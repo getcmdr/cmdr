@@ -101,14 +101,17 @@ impl Share {
             crate::network::smb_in_app_only::register_smb_volume_in_app_only(HOST, DOCS, None, None, server.port())
                 .await
                 .expect("a guest gets in");
-        crate::network::smb_saved_shares::remember_mount(crate::network::smb_saved_shares::MountedShare {
-            host_name: HOST,
-            address: HOST,
-            port: server.port(),
-            share: DOCS,
-            username: None,
-            mount_path: &root,
-        })
+        crate::network::smb_saved_shares::remember_mount(
+            crate::network::smb_saved_shares::MountedShare {
+                host_name: HOST,
+                address: HOST,
+                port: server.port(),
+                share: DOCS,
+                username: None,
+                mount_path: &root,
+            },
+            None,
+        )
         .await;
         let id = id.to_string();
         let direct = get_volume_manager().get(&id).expect("it's registered");

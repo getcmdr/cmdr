@@ -15,7 +15,7 @@
 //! is derived from (`cmdr_fs::volume::sftp_volume_id`), so two accounts on one
 //! server are two entries and two volumes rather than one of each.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
@@ -189,10 +189,8 @@ fn same_server(entry: &KnownSftpServer, host: &str, port: u16, username: &str) -
 /// Names that only repeat their server's own address are cleared first
 /// ([`clear_address_shaped_names`]), and the file is written back only when one
 /// was.
-pub fn load_known_sftp_servers<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    let Some((mut store, path)) = server_list_file::load(app, "known-sftp-servers.json", StateFile::SftpServers) else {
-        return;
-    };
+pub fn load_known_sftp_servers(data_dir: &Path) {
+    let (mut store, path) = server_list_file::load(data_dir, "known-sftp-servers.json", StateFile::SftpServers);
     let cleared = clear_address_shaped_names(&mut store);
     *known().lock_ignore_poison() = store;
     let _ = STORE_PATH.set(path);

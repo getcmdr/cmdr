@@ -230,7 +230,7 @@ async fn a_share_list_mount_of_the_old_address_that_lands_after_the_move_is_not_
         username: None,
         mount_path: "/nonexistent/listed-test",
     };
-    remember_mount_since(mounted("other-share"), set_out).await;
+    remember_mount_since(mounted("other-share"), set_out, None).await;
     let saved_at_old = |share: &str| {
         known_shares::saved_shares()
             .into_iter()
@@ -239,7 +239,7 @@ async fn a_share_list_mount_of_the_old_address_that_lands_after_the_move_is_not_
     assert!(!saved_at_old("other-share"), "the old address isn't saved again");
 
     // A mount the person starts AFTER the move is their own request, and saves.
-    remember_mount_since(mounted("after-share"), DialTicket::now()).await;
+    remember_mount_since(mounted("after-share"), DialTicket::now(), None).await;
     assert!(saved_at_old("after-share"));
 }
 

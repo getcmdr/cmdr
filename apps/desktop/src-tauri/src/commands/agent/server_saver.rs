@@ -43,8 +43,12 @@ impl ServerSaver for AppSaver {
                     name,
                     username,
                 } => SaveResult::of_smb_add(
-                    manual_servers::save_manual_server_without_contact(&address, &HostEdit { name, username }, &app)
-                        .map(|_| ()),
+                    manual_servers::save_manual_server_without_contact(
+                        &address,
+                        &HostEdit { name, username },
+                        crate::config::resolved_app_data_dir(&app).ok().as_deref(),
+                    )
+                    .map(|_| ()),
                 ),
                 // No address, so the edit saves in place: it can't move the host or its passwords.
                 ServerSave::SmbHostEdit {

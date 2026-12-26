@@ -16,7 +16,7 @@
 //! again, but it belongs to `ssh`, and a file manager appending to it is a
 //! surprise nobody asked for.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use cmdr_fs::volume::host::host_keys::{HostKeyVerdict, HostKeys};
@@ -87,10 +87,8 @@ fn trusted() -> &'static Mutex<TrustedHostKeysStore> {
 /// reads as first contact, which costs one approval and never trusts anything it
 /// shouldn't. One that doesn't read is set aside first, so the next approval's
 /// save can't land over every other approval (`server_list_file::read`).
-pub fn load_trusted_host_keys<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    let Some((store, path)) = server_list_file::load(app, "known-sftp-hosts.json", StateFile::SftpHostKeys) else {
-        return;
-    };
+pub fn load_trusted_host_keys(data_dir: &Path) {
+    let (store, path) = server_list_file::load(data_dir, "known-sftp-hosts.json", StateFile::SftpHostKeys);
     *trusted().lock_ignore_poison() = store;
     let _ = STORE_PATH.set(path);
 }

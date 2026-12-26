@@ -6,7 +6,6 @@
 use std::path::Path;
 
 use log::info;
-use tauri::{AppHandle, Runtime};
 
 use super::{
     AddServerError, Contact, HostEdit, MANUAL_SERVERS_FILENAME, ManualConnectResult, ManualServerEntry, get_store_lock,
@@ -24,14 +23,14 @@ use crate::network::server_identity::SmbServer;
 /// ❗ The save behind an approved Ask Cmdr suggestion. The add sheet's "Add anyway"
 /// (`add_manual_server` with `Reachability::Skip`) saves the same way: saving a
 /// server is a store write, and contact starts when the user connects (#777).
-pub fn save_manual_server_without_contact<R: Runtime>(
+pub fn save_manual_server_without_contact(
     input: &str,
     details: &HostEdit,
-    app_handle: &AppHandle<R>,
+    data_dir: Option<&Path>,
 ) -> Result<ManualConnectResult, AddServerError> {
     let parsed = parse_server_address(input).map_err(|e| AddServerError::InvalidAddress { message: e.to_string() })?;
     Ok(save_parsed_at(
-        get_store_path(app_handle).as_deref(),
+        get_store_path(data_dir).as_deref(),
         parsed,
         details,
         Contact::AwaitingFirstConnect,
@@ -42,11 +41,8 @@ pub fn save_manual_server_without_contact<R: Runtime>(
 /// from someone else's mount, that it names becomes an ordinary one, which the next
 /// load puts in the discovery list (`load_manual_servers`, on the next network action
 /// such as opening the servers view). Answers whether one was waiting.
-///
-/// ❗ Reads the store through the standalone data dir: it runs from the mount's
-/// bookkeeping (`smb_saved_shares::remember_mount`), which holds no `AppHandle`.
-pub fn note_first_connect(server: &SmbServer) -> bool {
-    let Some(path) = crate::config::standalone_app_data_dir().map(|dir| dir.join(MANUAL_SERVERS_FILENAME)) else {
+pub fn note_first_connect(server: &SmbServer, data_dir: Option<&Path>) -> bool {
+    let Some(path) = data_dir.map(|dir| dir.join(MANUAL_SERVERS_FILENAME)) else {
         return false;
     };
     note_first_connect_at_path(&path, server, &crate::network::fresh_discovered_hosts())

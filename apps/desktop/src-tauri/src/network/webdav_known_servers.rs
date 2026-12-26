@@ -18,7 +18,7 @@
 //! the username (`cmdr_fs::volume::webdav_volume_id`), so two accounts on one
 //! server are two entries and two volumes rather than one of each.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use cmdr_webdav::WebdavConnectionParams;
@@ -234,11 +234,8 @@ fn same_server(entry: &KnownWebdavServer, url: &str, username: &str) -> bool {
 /// Names that only repeat their server's own address are cleared first
 /// ([`clear_address_shaped_names`]), and the file is written back only when one
 /// was.
-pub fn load_known_webdav_servers<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    let Some((mut store, path)) = server_list_file::load(app, "webdav_known_servers.json", StateFile::WebdavServers)
-    else {
-        return;
-    };
+pub fn load_known_webdav_servers(data_dir: &Path) {
+    let (mut store, path) = server_list_file::load(data_dir, "webdav_known_servers.json", StateFile::WebdavServers);
     let cleared = clear_address_shaped_names(&mut store);
     *known().lock_ignore_poison() = store;
     let _ = STORE_PATH.set(path);

@@ -24,7 +24,16 @@ pub(crate) async fn edit_host(
     match plan_edit(id, &edit, address, app) {
         EditPlan::Answered(outcome) => outcome,
         EditPlan::Move { host, to, others } => {
-            let relocate = || manual_servers::relocate_manual_server(id, &to, &edit, app).map(|_| ());
+            let relocate = || {
+                manual_servers::relocate_manual_server(
+                    id,
+                    &to,
+                    &edit,
+                    crate::config::resolved_app_data_dir(app).ok().as_deref(),
+                    app,
+                )
+                .map(|_| ())
+            };
             crate::server_move::smb::move_host(host, to.clone(), &others, relocate).await
         }
     }
@@ -45,7 +54,16 @@ pub(crate) async fn eject_and_edit_host(
     match plan_edit(id, &edit, address, app) {
         EditPlan::Answered(answer) => EjectAndSaveOutcome::Settled { answer },
         EditPlan::Move { host, to, others } => {
-            let relocate = || manual_servers::relocate_manual_server(id, &to, &edit, app).map(|_| ());
+            let relocate = || {
+                manual_servers::relocate_manual_server(
+                    id,
+                    &to,
+                    &edit,
+                    crate::config::resolved_app_data_dir(app).ok().as_deref(),
+                    app,
+                )
+                .map(|_| ())
+            };
             eject_and_move(host, to.clone(), &others, relocate, cancel).await
         }
     }
@@ -70,7 +88,8 @@ enum EditPlan {
 fn plan_edit(id: &str, edit: &manual_servers::HostEdit, address: Option<&str>, app: &tauri::AppHandle) -> EditPlan {
     use crate::network::server_identity::SmbServer;
 
-    let manual = manual_servers::all(app);
+    let data_dir = crate::config::resolved_app_data_dir(app).ok();
+    let manual = manual_servers::all(data_dir.as_deref());
     let groups = smb_host_groups(
         manual,
         crate::network::known_shares::get_all_known_shares(),
@@ -87,7 +106,7 @@ fn plan_edit(id: &str, edit: &manual_servers::HostEdit, address: Option<&str>, a
     let group = &groups[at];
     let Some(to) = to.filter(|to| !(to.host().eq_ignore_ascii_case(&group.host) && to.port() == group.port)) else {
         return EditPlan::Answered(
-            if manual_servers::name_manual_server(id, &group.host, group.port, edit, app) {
+            if manual_servers::name_manual_server(id, &group.host, group.port, edit, data_dir.as_deref(), app) {
                 SavedServerOutcome::Saved
             } else {
                 SavedServerOutcome::Unreachable

@@ -20,20 +20,12 @@ use crate::state_recovery::StateFile;
 pub use crate::state_recovery::person_list::{PersonEntry, PersonList};
 pub use crate::state_recovery::unsaved::{SavedList, UnsavedReason};
 
-/// Reads `file_name` out of the app data dir into `T`, and hands back the path
-/// to write it to.
-///
-/// `None` only when the app data dir can't be resolved, which means there is
-/// nowhere to persist to at all. See [`read`] for the rest.
-pub fn load<R: tauri::Runtime, T: Default + DeserializeOwned>(
-    app: &tauri::AppHandle<R>,
-    file_name: &str,
-    file: StateFile,
-) -> Option<(T, PathBuf)> {
-    let dir = crate::config::resolved_app_data_dir(app).ok()?;
-    let path = dir.join(file_name);
+/// Reads `file_name` out of `data_dir` into `T`, and hands back the path to write it
+/// to. See [`read`] for the rest.
+pub fn load<T: Default + DeserializeOwned>(data_dir: &Path, file_name: &str, file: StateFile) -> (T, PathBuf) {
+    let path = data_dir.join(file_name);
     let store = read(&path, file);
-    Some((store, path))
+    (store, path)
 }
 
 /// Reads the list at `path` into `T`. A missing file is `T::default()`; so is one

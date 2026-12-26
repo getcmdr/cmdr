@@ -542,7 +542,7 @@ pub fn run() {
 
             // The `network` volume: the Servers list and each server's share list. It lists
             // nothing until a pane opens a share list, so registering it dials nothing.
-            network::share_list_volume::register(app.handle());
+            network::share_list_volume::register(data_dir.as_deref(), app.handle());
 
             // Network discovery (mDNS) startup is deferred. See the post-`load_settings`
             // block below. Starting mDNS here would trigger macOS's "Cmdr wants to find devices
@@ -682,20 +682,26 @@ pub fn run() {
             volume_broadcast::emit_volumes_changed_now();
 
             // Load known network shares from disk
-            network::known_shares::load_known_shares(app.handle());
+            if let Some(data_dir) = &data_dir {
+                network::known_shares::load_known_shares(data_dir);
+            }
 
             // And the two SFTP stores: the approved host keys and the saved
             // servers. Before any volume is built, so the first dial of a session
             // recognizes a server the user already trusted instead of asking again.
-            network::load_smb_link_consents(app.handle());
+            if let Some(data_dir) = &data_dir {
+                network::load_smb_link_consents(data_dir);
+            }
             // "Always require SMB encryption", for the same reason: the first session a
             // launch builds (a saved share's upgrade) must already honor it.
             network::smb_encryption::init(saved_settings.require_smb_encryption);
-            network::load_sftp_stores(app.handle());
-            // And the WebDAV server list, for the same picker.
-            network::load_webdav_stores(app.handle());
-            network::load_s3_stores(app.handle());
-            network::load_nfs_stores(app.handle());
+            if let Some(data_dir) = &data_dir {
+                network::load_sftp_stores(data_dir);
+                // And the WebDAV server list, for the same picker.
+                network::load_webdav_stores(data_dir);
+                network::load_s3_stores(data_dir);
+                network::load_nfs_stores(data_dir);
+            }
 
             // The tools' location resolver remembers every root a volume held, seeded
             // with each saved share's last mount path, so a path a model got before a
@@ -729,7 +735,7 @@ pub fn run() {
             shell_open::refresh_jump_list();
 
             // Load manually-added servers and inject into discovery state
-            network::manual_servers::load_manual_servers(app.handle());
+            network::manual_servers::load_manual_servers(data_dir.as_deref(), app.handle());
 
             // Drag image detection swizzle is installed in RunEvent::Ready (not here)
             // because wry 0.54+ registers the WryWebView ObjC class lazily. It doesn't
@@ -824,13 +830,13 @@ pub fn run() {
             // the mount table and the stores only, no network. An E2E run leaves the
             // developer's own mounts alone (`may_adopt_preexisting_network_mounts`).
             if test_mode::may_adopt_preexisting_network_mounts() {
-                tauri::async_runtime::spawn_blocking(network::manual_servers::remember_mounted_servers);
+                tauri::async_runtime::spawn_blocking(|| network::manual_servers::remember_mounted_servers(config::standalone_app_data_dir().as_deref()));
             }
             // Linux learns of GVFS's shares after this point, so both look again then.
             volume_lifecycle::once_late_shares_are_known(|| {
                 network::smb_launch_upgrade::upgrade_existing_smb_mounts(volume_lifecycle::let_go_if_unmounted);
                 if test_mode::may_adopt_preexisting_network_mounts() {
-                    std::thread::spawn(network::manual_servers::remember_mounted_servers);
+                    std::thread::spawn(|| network::manual_servers::remember_mounted_servers(config::standalone_app_data_dir().as_deref()));
                 }
             });
 

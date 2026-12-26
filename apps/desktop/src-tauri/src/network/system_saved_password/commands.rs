@@ -36,5 +36,6 @@ pub async fn list_shares_with_system_saved_password(
     app_handle: tauri::AppHandle,
 ) -> Result<Option<ShareListResult>, ShareListError> {
     let asked = PersonAsked(());
-    crate::network::share_list_sign_in::list_with_system_saved_password(&app_handle, &asked, &host).await
+    let data_dir = crate::config::resolved_app_data_dir(&app_handle).ok();
+    crate::network::share_list_sign_in::list_with_system_saved_password(data_dir.as_deref(), &asked, &host).await
 }

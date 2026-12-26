@@ -12,6 +12,7 @@ use smb_hosts::smb_hosts;
 use crate::network::{known_shares, manual_servers, sftp_known_servers, webdav_known_servers};
 use cmdr_fs::volume::VolumeId;
 use cmdr_saved_servers::webdav_params;
+use std::path::Path;
 
 /// The listing, over a manual-server list the caller supplies.
 ///
@@ -19,7 +20,7 @@ use cmdr_saved_servers::webdav_params;
 /// `volumes-changed`, and a probe here would turn a refresh into a round of
 /// network traffic.
 ///
-/// The manual SMB store reads a FILE through an `AppHandle`, and the union itself
+/// The manual SMB store reads a FILE, and the union itself
 /// is a pure fold that a cell can drive: the share store and the discovery list
 /// come in as arguments too, so a cell never races another over the
 /// process-global copies.
@@ -128,10 +129,8 @@ fn server_of_only_place(
 /// Cmdr's server proposals) rather than showing it.
 ///
 /// ❗ Cached state only, like [`listing`].
-pub(crate) fn saved_now<R: tauri::Runtime>(
-    app: &tauri::AppHandle<R>,
-) -> (Vec<SavedServer>, Vec<smb_hosts::SmbHostGroup>) {
-    let manual = manual_servers::all(app);
+pub(crate) fn saved_now(data_dir: Option<&Path>) -> (Vec<SavedServer>, Vec<smb_hosts::SmbHostGroup>) {
+    let manual = manual_servers::all(data_dir);
     let known = known_shares::get_all_known_shares();
     let hosts = crate::network::fresh_discovered_hosts();
     let smb = smb_hosts::smb_host_groups(manual.clone(), known.clone(), &hosts);
