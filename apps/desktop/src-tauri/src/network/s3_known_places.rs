@@ -19,7 +19,7 @@
 //! the ACCOUNT, so every bucket under one key finds the one secret.
 
 use cmdr_fs::volume::VolumeId;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use cmdr_s3::S3ConnectionParams;
@@ -152,12 +152,9 @@ fn known() -> &'static Mutex<KnownS3PlacesStore> {
 
 /// Loads the store from the app's data dir. Call once at startup; a missing file is an
 /// empty store, and one that doesn't read is set aside first (`server_list_file::read`).
-pub fn load_known_s3_places<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    let Some((file, path)) =
-        server_list_file::load::<_, StoredS3PlacesFile>(app, "s3_known_places.json", StateFile::S3Places)
-    else {
-        return;
-    };
+pub fn load_known_s3_places(data_dir: &Path) {
+    let (file, path) =
+        server_list_file::load::<StoredS3PlacesFile>(data_dir, "s3_known_places.json", StateFile::S3Places);
     let (store, migrated) = migrate(file);
     *known().lock_ignore_poison() = store;
     let _ = STORE_PATH.set(path);

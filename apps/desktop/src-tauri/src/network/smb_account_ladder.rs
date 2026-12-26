@@ -2,19 +2,21 @@
 //! host, from memory only. The sheet's listing asks here; a pane's share list climbs
 //! `share_list_sign_in`'s ladder, which reads the typed account here too.
 
+use std::path::Path;
+
 use crate::network::manual_servers;
 use crate::network::smb_client;
 
 /// Whether a listing of this host may try guest: not when the person typed an
 /// account for it (`manual_servers::typed_username`), by either name it goes by.
 pub(crate) fn guest_attempt_for(
-    app: &tauri::AppHandle,
+    data_dir: Option<&Path>,
     hostname: &str,
     ip_address: Option<&str>,
     port: u16,
 ) -> smb_client::GuestAttempt {
     guest_attempt(hostname, ip_address, port, |server| {
-        manual_servers::typed_username(app, server)
+        manual_servers::typed_username(data_dir, server)
     })
 }
 

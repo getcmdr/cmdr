@@ -9,7 +9,7 @@
 //! (`server_list_file::read`): the links ask again, and no sign-in goes anywhere
 //! on the strength of a guess.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
@@ -59,12 +59,9 @@ static STORE_PATH: OnceLock<PathBuf> = OnceLock::new();
 
 /// Loads the store and hands the pairs to `cmdr_smb`. One call at startup, ❗
 /// before any volume is built, or a share behind an allowed link asks again.
-pub fn load_smb_link_consents<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    let Some((store, path)) =
-        server_list_file::load::<R, SmbLinkConsentsStore>(app, "smb-link-consents.json", StateFile::SmbLinkConsents)
-    else {
-        return;
-    };
+pub fn load_smb_link_consents(data_dir: &Path) {
+    let (store, path) =
+        server_list_file::load::<SmbLinkConsentsStore>(data_dir, "smb-link-consents.json", StateFile::SmbLinkConsents);
     adopt(store);
     let _ = STORE_PATH.set(path);
 }

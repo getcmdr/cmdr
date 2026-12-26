@@ -243,7 +243,11 @@ fn check_for_mount_changes() {
     // it (the mount table and the stores only, no network). Off this thread: it reads
     // and maybe writes the store file.
     if !changes.mounted.is_empty() {
-        std::thread::spawn(crate::network::manual_servers::remember_mounted_servers);
+        std::thread::spawn(|| {
+            crate::network::manual_servers::remember_mounted_servers(
+                crate::config::standalone_app_data_dir().as_deref(),
+            )
+        });
     }
 }
 

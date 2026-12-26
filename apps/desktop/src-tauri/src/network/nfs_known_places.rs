@@ -19,7 +19,7 @@
 //! favorites.
 
 use cmdr_fs::volume::VolumeId;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use cmdr_nfs::{NfsConnectionParams, NfsIdentity, NfsServer};
@@ -198,12 +198,9 @@ fn known() -> &'static Mutex<KnownNfsPlacesStore> {
 
 /// Loads the store from the app's data dir. Call once at startup; a missing file is an
 /// empty store, and one that doesn't read is set aside first (`server_list_file::read`).
-pub fn load_known_nfs_places<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    let Some((store, path)) =
-        server_list_file::load::<_, KnownNfsPlacesStore>(app, "nfs_known_places.json", StateFile::NfsPlaces)
-    else {
-        return;
-    };
+pub fn load_known_nfs_places(data_dir: &Path) {
+    let (store, path) =
+        server_list_file::load::<KnownNfsPlacesStore>(data_dir, "nfs_known_places.json", StateFile::NfsPlaces);
     *known().lock_ignore_poison() = store;
     let _ = STORE_PATH.set(path);
 }

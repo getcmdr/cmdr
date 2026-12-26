@@ -180,6 +180,16 @@ async fn dial_saved_place_now(
             outcome_from_nfs(nfs_volume_wiring::connect_and_register_since(set_out, "", entry, attempt_id).await)
         }
         // A saved SMB share: mounted as its account, then connected the usual way.
-        SavedEntry::Smb(row) => smb_saved_shares::connect_saved_share(row, set_out, attempt_id, secret, username).await,
+        SavedEntry::Smb(row) => {
+            smb_saved_shares::connect_saved_share(
+                row,
+                set_out,
+                attempt_id,
+                secret,
+                username,
+                crate::config::standalone_app_data_dir().as_deref(),
+            )
+            .await
+        }
     })
 }

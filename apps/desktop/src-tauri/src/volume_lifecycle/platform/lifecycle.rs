@@ -64,7 +64,9 @@ pub(crate) fn handle_volume_mounted(volume_path: &str) {
 
     // A share's server joins the Servers list the moment it mounts, whoever mounted it.
     // The mount table and the stores only: no network, ❌ no `statfs` on the new mount.
-    std::thread::spawn(crate::network::manual_servers::remember_mounted_servers);
+    std::thread::spawn(|| {
+        crate::network::manual_servers::remember_mounted_servers(crate::config::standalone_app_data_dir().as_deref())
+    });
 
     if let Some(app) = APP_HANDLE.get() {
         let payload = VolumeMounted {

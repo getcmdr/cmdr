@@ -159,23 +159,14 @@ fn get_known_shares_mutex() -> &'static Mutex<KnownSharesStore> {
 }
 
 /// Where the store lives on disk, set once by [`load_known_shares`]. Kept here so a
-/// write needs no `AppHandle`: "Connect directly" records its consent from code the
+/// write needs no folder handed in: "Connect directly" records its consent from code the
 /// MCP executor also calls, and that holds none. Unset (tests, no data dir) means the
 /// store lives in memory only.
 static STORE_PATH: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
-/// Returns the path to the known shares store file.
-fn get_store_path<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<PathBuf> {
-    crate::config::resolved_app_data_dir(app)
-        .ok()
-        .map(|dir| dir.join("known-shares.json"))
-}
-
-/// Loads known shares from disk into memory.
-pub fn load_known_shares<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    let Some(path) = get_store_path(app) else {
-        return;
-    };
+/// Loads known shares from `data_dir` into memory.
+pub fn load_known_shares(data_dir: &Path) {
+    let path = data_dir.join("known-shares.json");
     let _ = STORE_PATH.set(path.clone());
     *get_known_shares_mutex().lock_ignore_poison() = read_store_from_path(&path);
 }

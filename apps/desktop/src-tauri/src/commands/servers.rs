@@ -57,7 +57,7 @@ use cmdr_saved_servers::{SavedServer, ServerTarget, webdav_params};
 #[specta::specta]
 pub fn list_saved_servers(app: tauri::AppHandle) -> Vec<SavedServer> {
     crate::saved_servers::listing(
-        manual_servers::all(&app),
+        manual_servers::all(crate::config::resolved_app_data_dir(&app).ok().as_deref()),
         known_shares::get_all_known_shares(),
         &crate::network::fresh_discovered_hosts(),
     )
@@ -77,7 +77,10 @@ pub fn place_landing(volume_id: String) -> Option<String> {
 #[tauri::command]
 #[specta::specta]
 pub fn saved_server_of_share_list(app: tauri::AppHandle, path: String) -> Option<String> {
-    crate::network::share_list_volume::saved_server_of_share_list(&app, &path)
+    crate::network::share_list_volume::saved_server_of_share_list(
+        crate::config::resolved_app_data_dir(&app).ok().as_deref(),
+        &path,
+    )
 }
 
 /// The host the share list at `path` signs in to, as its listing resolves it, or `None`:
@@ -402,7 +405,11 @@ pub async fn forget_server(id: String) -> bool {
 #[tauri::command]
 #[specta::specta]
 pub async fn has_server_secret(id: String, app: tauri::AppHandle) -> bool {
-    has_server_secret_among(&id, manual_servers::all(&app)).await
+    has_server_secret_among(
+        &id,
+        manual_servers::all(crate::config::resolved_app_data_dir(&app).ok().as_deref()),
+    )
+    .await
 }
 
 /// [`has_server_secret`] over the manual SMB entries `manual`, so a test needs no app.
@@ -429,7 +436,11 @@ pub(crate) async fn has_server_secret_among(id: &str, manual: Vec<manual_servers
 #[tauri::command]
 #[specta::specta]
 pub async fn forget_server_secret(id: String, app: tauri::AppHandle) -> bool {
-    forget_server_secret_among(&id, manual_servers::all(&app)).await
+    forget_server_secret_among(
+        &id,
+        manual_servers::all(crate::config::resolved_app_data_dir(&app).ok().as_deref()),
+    )
+    .await
 }
 
 /// [`forget_server_secret`] over the manual SMB entries `manual`, so a test needs no app.
@@ -662,13 +673,20 @@ pub async fn eject_and_update_saved_smb_host(
 #[tauri::command]
 #[specta::specta]
 pub fn forget_saved_smb_host(id: String, app: tauri::AppHandle) -> bool {
-    let Some(group) = smb_hosts::smb_host_group(&id, manual_servers::all(&app)) else {
+    let Some(group) = smb_hosts::smb_host_group(
+        &id,
+        manual_servers::all(crate::config::resolved_app_data_dir(&app).ok().as_deref()),
+    ) else {
         return false;
     };
     // An account this session typed for it goes with the server (memory only: the store
     // is "Forget saved password"'s). Its names come off the rows, so before they go.
     let hosts = crate::network::fresh_discovered_hosts();
-    if let Some(scope) = smb_hosts::smb_secret_scope(&id, manual_servers::all(&app), &hosts) {
+    if let Some(scope) = smb_hosts::smb_secret_scope(
+        &id,
+        manual_servers::all(crate::config::resolved_app_data_dir(&app).ok().as_deref()),
+        &hosts,
+    ) {
         crate::network::keychain::forget_session_credentials(&scope.names);
     }
     // And the share lists that credential bought, and who they signed in as, under EVERY
@@ -676,7 +694,9 @@ pub fn forget_saved_smb_host(id: String, app: tauri::AppHandle) -> bool {
     // id): served from the cache, a re-added server would list again without asking for
     // the account the person just made Cmdr forget. Before the rows go, which say which.
     crate::network::share_list_volume::forget_server_share_lists(&id);
-    let manual = group.manual && manual_servers::remove_manual_server(&id, &app).is_ok();
+    let manual = group.manual
+        && manual_servers::remove_manual_server(&id, crate::config::resolved_app_data_dir(&app).ok().as_deref(), &app)
+            .is_ok();
     let rows = known_shares::forget_rows(&group.rows);
     let forgotten = manual || rows > 0;
     if forgotten {
@@ -722,7 +742,11 @@ pub fn forget_saved_smb_host_password(
     app: tauri::AppHandle,
 ) -> Result<bool, crate::network::keychain::KeychainError> {
     let hosts = crate::network::fresh_discovered_hosts();
-    let Some(scope) = smb_hosts::smb_secret_scope(&id, manual_servers::all(&app), &hosts) else {
+    let Some(scope) = smb_hosts::smb_secret_scope(
+        &id,
+        manual_servers::all(crate::config::resolved_app_data_dir(&app).ok().as_deref()),
+        &hosts,
+    ) else {
         return Ok(false);
     };
     let gone = crate::network::keychain::forget_server_credentials(&scope.names, &scope.shares)?;

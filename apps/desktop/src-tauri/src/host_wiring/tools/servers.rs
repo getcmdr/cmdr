@@ -16,18 +16,32 @@ pub(super) fn answers<R: Runtime>(app: &AppHandle<R>) -> Servers {
         add: Box::new(move |address| {
             let app = add.clone();
             async move {
-                manual_servers::add_manual_server(&address, &Default::default(), Reachability::Check, &app)
-                    .await
-                    .map(|result| AddedServer {
-                        id: result.host.id,
-                        name: result.host.name,
-                    })
-                    .map_err(|e| e.to_string())
+                manual_servers::add_manual_server(
+                    &address,
+                    &Default::default(),
+                    Reachability::Check,
+                    crate::config::resolved_app_data_dir(&app).ok().as_deref(),
+                    &app,
+                )
+                .await
+                .map(|result| AddedServer {
+                    id: result.host.id,
+                    name: result.host.name,
+                })
+                .map_err(|e| e.to_string())
             }
             .boxed()
         }),
-        remove: Box::new(move |host_id| manual_servers::remove_manual_server(host_id, &remove)),
-        label: Box::new(move |host_id| manual_servers::manual_server_label(host_id, &label)),
+        remove: Box::new(move |host_id| {
+            manual_servers::remove_manual_server(
+                host_id,
+                crate::config::resolved_app_data_dir(&remove).ok().as_deref(),
+                &remove,
+            )
+        }),
+        label: Box::new(move |host_id| {
+            manual_servers::manual_server_label(host_id, crate::config::resolved_app_data_dir(&label).ok().as_deref())
+        }),
         saved: Box::new(move || crate::suggested_ops::saved_servers_now(&saved)),
         shares: || {
             known_shares::saved_shares()

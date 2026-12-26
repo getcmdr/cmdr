@@ -59,9 +59,10 @@ pub fn relocate_manual_server<R: Runtime>(
     old_id: &str,
     to: &SmbServer,
     edit: &HostEdit,
+    data_dir: Option<&Path>,
     app_handle: &AppHandle<R>,
 ) -> Result<bool, String> {
-    let Some(path) = get_store_path(app_handle) else {
+    let Some(path) = get_store_path(data_dir) else {
         return Ok(false);
     };
     let entry = relocate_at_path(&path, old_id, to, edit)?;

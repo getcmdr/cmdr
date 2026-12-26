@@ -878,7 +878,7 @@ async fn smb_integration_a_saved_share_connects_on_its_stored_password_and_asks_
     use crate::network::smb_saved_shares::connect_saved_share;
     use std::time::{Duration, Instant};
 
-    let _secrets = crate::test_support::isolate_secrets();
+    let secrets = crate::test_support::isolate_secrets();
     let _netfs = NetfsFixtureLock::acquire();
     let port: u16 = std::env::var("SMB_CONSUMER_AUTH_PORT")
         .ok()
@@ -912,6 +912,7 @@ async fn smb_integration_a_saved_share_connects_on_its_stored_password_and_asks_
         "unstored",
         None,
         None,
+        Some(secrets.as_ref()),
     )
     .await;
     assert!(
@@ -925,7 +926,15 @@ async fn smb_integration_a_saved_share_connects_on_its_stored_password_and_asks_
 
     crate::network::keychain::save_credentials("cmdr-test-stored", None, "testuser", "testpass")
         .expect("the scratch secret store takes the password");
-    let stored = connect_saved_share(saved("cmdr-test-stored"), DialTicket::now(), "stored", None, None).await;
+    let stored = connect_saved_share(
+        saved("cmdr-test-stored"),
+        DialTicket::now(),
+        "stored",
+        None,
+        None,
+        Some(secrets.as_ref()),
+    )
+    .await;
     if let ServerConnectOutcome::Connected { volume_id } = &stored
         && let Some(volume) = crate::volume_registry::get_volume_manager().get(volume_id)
     {

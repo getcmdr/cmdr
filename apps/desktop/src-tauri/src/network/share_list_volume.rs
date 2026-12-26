@@ -29,6 +29,7 @@
 use cmdr_fs::volume::{Answering, Flushed, RealPath};
 use std::collections::HashMap;
 use std::future::Future;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
@@ -546,7 +547,8 @@ impl Volume for SmbServerVolume {
 /// The app's servers and shares: discovery, the manual store, the share cache, and the
 /// pane listing's sign-in ladder (`share_list_sign_in::list_for_pane`).
 pub(crate) struct AppServerShares {
-    app: tauri::AppHandle,
+    /// The app's data folder, where the manual servers' file is.
+    data_dir: Option<PathBuf>,
 }
 
 impl AppServerShares {
@@ -560,11 +562,11 @@ impl AppServerShares {
 
 /// The servers a share-list path may name, as the app knows them: discovery, the manual
 /// store, and the display cache. Memory and the manual store only.
-pub(crate) fn app_known_hosts(app: &tauri::AppHandle) -> KnownHosts {
+pub(crate) fn app_known_hosts(data_dir: Option<&Path>) -> KnownHosts {
     use crate::network::manual_servers::{all, create_network_host};
     KnownHosts {
         fresh: crate::network::fresh_discovered_hosts(),
-        saved: all(app)
+        saved: all(data_dir)
             .iter()
             .map(|entry| create_network_host(&entry.address, entry.port))
             .collect(),
@@ -576,13 +578,13 @@ pub(crate) fn app_known_hosts(app: &tauri::AppHandle) -> KnownHosts {
 
 impl ServerShares for AppServerShares {
     fn known_hosts(&self) -> KnownHosts {
-        app_known_hosts(&self.app)
+        app_known_hosts(self.data_dir.as_deref())
     }
 
     fn server_sources(&self) -> ServerSources {
         let hosts = crate::network::fresh_discovered_hosts();
         let saved = crate::network::saved_listing::listing(
-            crate::network::manual_servers::all(&self.app),
+            crate::network::manual_servers::all(self.data_dir.as_deref()),
             crate::network::known_shares::get_all_known_shares(),
             &hosts,
         );
@@ -613,7 +615,7 @@ impl ServerShares for AppServerShares {
     fn cached(&self, host: &NetworkHost) -> Option<ShareListResult> {
         let hostname = Self::hostname_of(host);
         let guest = crate::network::smb_account_ladder::guest_attempt_for(
-            &self.app,
+            self.data_dir.as_deref(),
             &hostname,
             host.ip_address.as_deref(),
             host.port,
@@ -634,7 +636,7 @@ impl ServerShares for AppServerShares {
             if freshness == Freshness::Fresh {
                 crate::network::smb_client::invalidate_cache(&host.id);
             }
-            crate::network::share_list_sign_in::list_for_pane(&self.app, host).await
+            crate::network::share_list_sign_in::list_for_pane(self.data_dir.as_deref(), host).await
         })
     }
 }
@@ -692,20 +694,23 @@ pub(crate) fn server_rows_now() -> Option<Vec<ServerRow>> {
 
 /// The saved server whose Servers row opens the share list at `path`, by its id, or `None`
 /// (no share list, or a server nobody saved). Memory, the stores, and the mount table only.
-pub(crate) fn saved_server_of_share_list(app: &tauri::AppHandle, path: &str) -> Option<String> {
+pub(crate) fn saved_server_of_share_list(data_dir: Option<&Path>, path: &str) -> Option<String> {
     let NetworkPath::ShareList(address) = NetworkPath::of(path) else {
         return None;
     };
-    AppServerShares { app: app.clone() }
-        .server_sources()
-        .saved_row_opening(&address)
+    let shares = AppServerShares {
+        data_dir: data_dir.map(Path::to_path_buf),
+    };
+    shares.server_sources().saved_row_opening(&address)
 }
 
 /// Registers the `network` volume and subscribes its Servers list's re-list. Once, at
 /// startup: it dials nothing until a pane opens a share list, and the re-list does
 /// nothing until a pane shows the Servers list.
-pub(crate) fn register(app: &tauri::AppHandle) {
-    let shares = Arc::new(AppServerShares { app: app.clone() });
+pub(crate) fn register(data_dir: Option<&Path>, app: &tauri::AppHandle) {
+    let shares = Arc::new(AppServerShares {
+        data_dir: data_dir.map(Path::to_path_buf),
+    });
     crate::volume_registry::get_volume_manager().register(
         &cmdr_fs::volume::network_volume_id(),
         Arc::new(SmbServerVolume::new(shares)),
