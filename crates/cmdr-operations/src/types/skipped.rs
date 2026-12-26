@@ -39,4 +39,9 @@ pub struct TopLevelSkipped {
     pub folders: usize,
     /// Items nobody can tell the kind of: they were gone before the operation looked.
     pub kind_unknown: usize,
+    /// Picked folders a move took something from and still left standing, because something in
+    /// them stayed for a reason of its own (a link the destination can't hold, a Locked file). ❌
+    /// Not among `folders`: part of them landed. A clash isn't such a reason: "skipped N" says it.
+    #[serde(default)]
+    pub folders_kept: usize,
 }

@@ -483,6 +483,12 @@ impl CreatedPaths {
         !self.skipped_sources.lock_ignore_poison().is_empty()
     }
 
+    /// Whether something stayed for a reason of its own, ❌ not a clash.
+    pub(super) fn left_for_a_reason(&self) -> bool {
+        let skipped = self.skipped_sources.lock_ignore_poison();
+        skipped.iter().any(|(_, why)| why.reason().is_some())
+    }
+
     /// The FILES this copy left out, by why.
     pub(super) fn take_left_inside(&self) -> LeftInside {
         std::mem::take(&mut *self.left_inside.lock_ignore_poison())

@@ -581,7 +581,10 @@ pub(crate) fn copy_files_with_progress_inner(
                     file_count,
                     total_bytes,
                 );
-                return Ok(());
+                // Canceled, as in the loop: an `Ok` would write it into the history as done.
+                return Err(WriteOperationError::Cancelled {
+                    message: "Operation cancelled by user".into(),
+                });
             }
 
             // Land the scanned directories the per-file loop didn't create:

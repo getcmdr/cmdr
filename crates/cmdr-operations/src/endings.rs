@@ -218,6 +218,8 @@ struct Totals {
     landed: usize,
     in_place: usize,
     removed: usize,
+    /// Folders a delete removed, which no count of items has.
+    folders_removed: usize,
     out_of_reach: usize,
     originals_stayed: usize,
     bytes: u64,
@@ -246,7 +248,7 @@ impl Totals {
     /// made, or names items that are all still there. `None` for any other.
     fn nothing_done(&self) -> Option<HeaderCounts> {
         let only_never_started = self.planned.is_none() && self.settled() == self.never_started;
-        let all_stayed = self.is_removal && self.removed == 0;
+        let all_stayed = self.is_removal && self.removed == 0 && self.folders_removed == 0;
         (self.settled() > 0 && (only_never_started || all_stayed)).then_some(HeaderCounts {
             item_count: Some(0),
             items_done: 0,
@@ -379,6 +381,7 @@ impl Endings {
         totals.top_level.files += sources.files;
         totals.top_level.folders += sources.folders;
         totals.top_level.kind_unknown += sources.kind_unknown;
+        totals.top_level.folders_kept += sources.folders_kept;
     }
 
     /// [`Self::sources_left_out`] for one source.
@@ -424,6 +427,26 @@ impl Endings {
         totals.settled() - totals.never_started
     }
 
+    /// A delete removed a folder.
+    pub(crate) fn folder_removed(&self) {
+        self.0.lock_ignore_poison().folders_removed += 1;
+    }
+
+    /// A move took something from a picked folder and left the folder (`TopLevelSkipped::folders_kept`).
+    pub(crate) fn folder_kept(&self) {
+        self.sources_left_out(TopLevelSkipped {
+            folders_kept: 1,
+            ..TopLevelSkipped::default()
+        });
+    }
+
+    /// How many items so far stayed for a reason of their own, ❌ not a clash.
+    pub(crate) fn left_for_a_reason(&self) -> usize {
+        let totals = self.0.lock_ignore_poison();
+        let explained = totals.left_out.iter().filter(|(why, _)| why.reason().is_some());
+        explained.map(|(_, items)| items).sum()
+    }
+
     /// How many items are gone so far, as asked: what a stopped delete or trash reports, the same
     /// number its history has.
     pub(crate) fn removed(&self) -> usize {
@@ -452,6 +475,7 @@ impl Endings {
         WriteCompleteEvent {
             skip_reasons: reasons.collect(),
             top_level_skipped: Some(totals.top_level),
+            folders_removed: totals.folders_removed,
             ..WriteCompleteEvent::counted(
                 operation_id,
                 operation_type,
@@ -473,10 +497,16 @@ impl Endings {
                 if let Some(nothing) = totals.nothing_done() {
                     return nothing;
                 }
-                if totals.is_removal && totals.removed > 0 {
+                // One that only took empty folders counts those, or its history would say 0.
+                let gone = if totals.removed > 0 {
+                    totals.removed
+                } else {
+                    totals.folders_removed
+                };
+                if totals.is_removal && gone > 0 {
                     return HeaderCounts {
-                        item_count: Some(totals.removed as u64),
-                        items_done: totals.removed as u64,
+                        item_count: Some(gone as u64),
+                        items_done: gone as u64,
                         bytes_total: totals.bytes,
                     };
                 }

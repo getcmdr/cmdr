@@ -166,3 +166,43 @@ fn an_item_that_changed_before_the_delete_started_is_told_and_not_counted_as_del
     assert_eq!(complete[0].skip_reasons[0].reason, SkipReason::Drift);
     assert_eq!(header(&state, ExecutionStatus::Done), (Some(1), 1), "one went");
 }
+
+/// A delete that only took empty folders, beside an item that had left: the folders went, so neither the
+/// message nor the history says 0.
+#[tokio::test]
+async fn a_delete_of_empty_folders_beside_an_item_that_left_counts_the_folders() {
+    let engine = TestOperations::new();
+    let dir = TestDir::new("delete_endings_folders");
+    let delete = WriteOperationType::Delete;
+    for on_a_volume in [false, true] {
+        let state = Arc::new(engine.new_operation_state(Duration::ZERO));
+        let events = CollectorEventSink::new();
+        state.endings.source_never_started(SkipReason::SourceGone, None);
+        if on_a_volume {
+            let volume = Arc::new(InMemoryVolume::new("Testnas"));
+            volume.create_directory(app_path!("/empty")).await.expect("seed");
+            volume.create_directory(app_path!("/empty/inner")).await.expect("seed");
+            let sources = [app_path!("/empty").to_owned()];
+            let config = WriteOperationConfig::default();
+            delete_volume_files_with_progress_inner(volume, "nas", &events, "op", &state, &sources, &config)
+                .await
+                .expect("deletes");
+        } else {
+            std::fs::create_dir_all(dir.join("empty/inner")).expect("mkdir");
+            let sources = [dir.join("empty")];
+            delete_files_with_progress_inner(&events, "op", &state, &sources, &WriteOperationConfig::default())
+                .expect("deletes");
+            assert!(!sources[0].exists());
+        }
+
+        let complete = events.complete.lock_ignore_poison()[0].clone();
+        assert_eq!(complete.operation_type, delete);
+        assert_eq!((complete.files_processed, complete.files_skipped), (1, 1));
+        assert_eq!(complete.folders_removed, 2, "on a volume: {on_a_volume}");
+        assert_eq!(
+            header(&state, ExecutionStatus::Done),
+            (Some(2), 2),
+            "on a volume: {on_a_volume}"
+        );
+    }
+}
