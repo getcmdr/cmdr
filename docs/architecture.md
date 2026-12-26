@@ -222,7 +222,7 @@ All under `apps/desktop/src-tauri/src/`.
   upgrade passes, and edit / transfer driving
 - `file_system/git/`: the app's two git seams, the `.git/` listing overlay and the wiring (the parked portal, the
   toggle, and the `git-state-changed` event). The route itself sits with the registry in
-  `volume_registry/git_routing.rs`; everything a repository answers, typed git-error classification
+  `crates/cmdr-volumes/src/registry/git_routing.rs`; everything a repository answers, typed git-error classification
   (`FriendlyGitErrorKind`) included, is `crates/cmdr-git`
 - `file_system/terminal/`: "Open terminal here" on macOS and Windows: which terminal apps Cmdr knows per OS, how each
   one takes a folder, and whether a pane's folder has a path a shell can reach. Rationale: the module's own docs; the
@@ -275,7 +275,7 @@ All under `apps/desktop/src-tauri/src/`.
 - `visits_host.rs`: the one visit store (`visits()`), which folders the person opened
 - `volume_registry/`: the volumes this run holds, by id, and which one serves a path (`get_volume_manager()`,
   `VolumeManager::resolve`): mount roots, arrivals, and the git, restic, and archive routes. It names no other part of
-  the app. See `apps/desktop/src-tauri/src/volume_registry/CLAUDE.md`
+  the app. See `crates/cmdr-volumes/src/registry/CLAUDE.md`
 - `volume_host.rs`: the one `VolumeHost` a storage backend is built on (`host()`). Contract in the module doc
 - `host_wiring/`: what plugs this app into its hosts at launch: whoever answers each question a host's crate asks, built
   into the host and handed to its handle (`listing_host`, `operations_host`, `index_host`, `volume_host`). The listing

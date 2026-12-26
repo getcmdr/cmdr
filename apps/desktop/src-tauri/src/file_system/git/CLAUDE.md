@@ -16,7 +16,7 @@ Frontend counterpart: `apps/desktop/src/lib/file-explorer/git/CLAUDE.md`.
   `GitPortal::COUNT_ALL_LIMIT`, else the rows on screen), patching them into the listing.
 - `arming.rs`: the `ListingObserver` that keeps a repo's `.git/*` watcher armed while a pane is showing one
   of its virtual listings.
-- The route itself is `volume_registry/git_routing.rs`, with the registry that owns it. The IPC commands are
+- The route itself is `crates/cmdr-volumes/src/registry/git_routing.rs`, with the registry that owns it. The IPC commands are
   `commands/file_system/git.rs`.
 
 ## Must-knows

@@ -2,7 +2,7 @@
 
 Pull-tier docs for `volume_lifecycle/`. Must-knows live in `CLAUDE.md`. Which volumes there are: `volumes/DETAILS.md`; the
 trait and mount registration: `file_system/volume/DETAILS.md`; the registry and its mount roots:
-`volume_registry/DETAILS.md`.
+`crates/cmdr-volumes/src/registry/DETAILS.md`.
 
 ## Why a module of its own
 
@@ -1071,7 +1071,7 @@ Keep both cheap: `register_mount_root` is microseconds,
 `try_upgrade_smb_mount` and `emit_volumes_changed` both `tauri::async_runtime::spawn`, and `app.emit` is non-blocking.
 Don't add blocking I/O here without moving it onto a background task. The rename block does exactly that: following a
 rename derives an id (an NSURL read) and restarts the drive's index (a drain of up to seconds), so it hands
-`handle_volume_renamed` a thread of its own (`volume_registry/DETAILS.md` § "A renamed drive").
+`handle_volume_renamed` a thread of its own (`crates/cmdr-volumes/src/registry/DETAILS.md` § "A renamed drive").
 
 **Gotcha**: `userInfo` is downcast with `Retained::cast_unchecked` to `NSDictionary<NSString, NSURL>`.
 **Why**: AppKit documents the values under `NSWorkspaceVolumeURLKey` and, on a rename, `NSWorkspaceVolumeOldURLKey` as

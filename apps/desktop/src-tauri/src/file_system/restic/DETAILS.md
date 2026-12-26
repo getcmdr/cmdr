@@ -9,7 +9,7 @@ The same split as the git portal (`file_system/git/DETAILS.md`), for the same re
 whose real entries must stay editable and deletable, so the view can't be a volume over it.
 
 - **The route.** `VolumeManager::resolve` sends `<repo>/Browse snapshots` and everything below it to a
-  `cmdr_restic::ResticVolume` once the hub confirms `<repo>` is a repo (`apps/desktop/src-tauri/src/volume_registry/restic_routing.rs`). The path
+  `cmdr_restic::ResticVolume` once the hub confirms `<repo>` is a repo (`crates/cmdr-volumes/src/registry/restic_routing.rs`). The path
   stays the caller's; the view classifies it. The view is read-only by type, unwatchable, and `routes_over_a_parent`,
   so `mount_id_for_path` names the drive holding the repo.
 - **The overlay.** `ResticOverlay` adds the one row to a pane's listing of a folder whose ENTRIES look like a repo
@@ -65,8 +65,8 @@ index files, so by the time the folder shows, everything it names is on the pare
 ## The route's order
 
 The leftmost CONFIRMED boundary wins across git, restic, and archive routes; the rule and its why live in
-`apps/desktop/src-tauri/src/volume_registry/DETAILS.md` § "Resolving a path: the three routes". Cells:
-`apps/desktop/src-tauri/src/volume_registry/restic_routing_tests.rs`.
+`crates/cmdr-volumes/src/registry/DETAILS.md` § "Resolving a path: the three routes". Cells:
+`crates/cmdr-volumes/src/registry/restic_routing_tests.rs`.
 
 - **A non-repo passes through.** A real folder named `Browse snapshots` outside a repo resolves to the parent, which is
   stricter than git (its route answers `NotFound` for a `.git` that isn't a repo). Restic can afford the confirm
@@ -96,7 +96,7 @@ the passwords, opened repos, and indexes, so eviction never drops an index or fo
 `resolve` plus `RoutedKind::takes_writes` / `can_give_up_files`: a restic route takes no writes, and a move out of one
 is refused before anything is copied, like git's. When the confirm can't decide (the repo folder's listing failed or
 outran its deadline), `resolve` answers an UNDECIDED passthrough and those write gates refuse on it too
-(`volume_registry/DETAILS.md` § "Resolving a path: the three routes"). The local trash refuses through the same
+(`crates/cmdr-volumes/src/registry/DETAILS.md` § "Resolving a path: the three routes"). The local trash refuses through the same
 `resolve` once, in `Operations::trash_files_start` (pinned by `apps/desktop/src-tauri/src/operations_host/trash_routing_tests.rs`); the window's
 command carries no copy of the check. One seam bypasses `resolve` and asks here, CONFIRMED (❌ never the permissive
 path predicate, which would refuse a copy into a real folder named `Browse snapshots`):

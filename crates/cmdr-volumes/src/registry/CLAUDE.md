@@ -26,8 +26,8 @@ bottom of the app: `cmdr-fs`, the backend crates, the log, and `app_text` are al
   matches ANY known root, so compare `volume.root()`.
 - **A REMOVED volume is retired** (`Volume::retirement`), standing its watcher and reconnect loop down; a replace isn't.
 - **❌ Never probe a mount root for liveness**: one on a wedged mount blocks 30–120 s and once froze the app at launch.
-  Promotion waits for evidence: an unmount event, or `note_root_failure`'s mount-is-gone errno (`volumes/DETAILS.md`
-  § "Hung mounts").
+  Promotion waits for evidence: an unmount event, or `note_root_failure`'s mount-is-gone errno (`volumes/DETAILS.md` §
+  "Hung mounts").
 - **Work that must WAIT for a volume subscribes with `on_volume_arrival`, ❌ never polls the registry.** A listener gets
   the ID only and runs INSIDE the registration or reconnect: return at once, hand work to a task.
 - **Log targets here keep their old names** (`cmdr_lib::file_system::volume…`): filters and past reports know them.

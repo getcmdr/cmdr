@@ -212,6 +212,9 @@ cmdr-update-manifest = { path = "../../../crates/cmdr-update-manifest" }
 # Which folders the person opened, one small file per drive: their data, so nothing about
 # an index owns or deletes it. `src/visits_host.rs` holds the one store.
 cmdr-visits = { path = "../../../crates/cmdr-visits" }
+# The volumes this run holds, by id, and the routes a path can take into an archive, a repo,
+# or a restic snapshot. No `tauri` in its tree; `src/volume_registry.rs` holds the one instance.
+cmdr-volumes = { path = "../../../crates/cmdr-volumes" }
 tauri = { version = "2.13.1", features = ["macos-private-api", "tray-icon"] }
 tauri-plugin-opener = "2"
 tauri-plugin-mcp-bridge = "0.13"
@@ -779,6 +782,8 @@ cmdr-git = { path = "../../../crates/cmdr-git", features = ["testing"] }
 # Same for restic: the on-disk fixture repos the route, overlay, and walker cells
 # browse.
 cmdr-restic = { path = "../../../crates/cmdr-restic", features = ["testing"] }
+# Same for the registry: the retiring volume and the forced registration cells use.
+cmdr-volumes = { path = "../../../crates/cmdr-volumes", features = ["testing"] }
 # SMB integration tests hash source and destination bytes to catch pipeline
 # corruption (dropped/duplicated chunks, concurrency bleed) that a simple
 # size-check or `Vec<u8>` equality would either miss or report uselessly

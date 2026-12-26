@@ -11,7 +11,7 @@ unlock.
   `resolve`.
 - `snapshot_watch.rs`: the `ListingObserver` that watches a repo's real `snapshots/` while a pane shows its view root,
   and re-lists that pane when a backup lands (#626).
-- The route is `apps/desktop/src-tauri/src/volume_registry/restic_routing.rs`, ordered against git and
+- The route is `crates/cmdr-volumes/src/registry/restic_routing.rs`, ordered against git and
   archives in `routing.rs`.
 
 ## Must-knows

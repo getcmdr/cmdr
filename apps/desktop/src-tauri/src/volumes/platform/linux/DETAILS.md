@@ -137,7 +137,7 @@ pairs, not platform knowledge. What IS platform-specific is deriving the ID from
 collapse asks for the two fields it needs through `MountRootCandidate`, which `LocationInfo` implements.
 
 **What it does NOT do**: it never moves a pane and never makes a root unfindable. Collapsing only decides what the
-switcher lists; the registry keeps every mount root it learns about (`volume_registry/DETAILS.md` § "A volume ID owns
+switcher lists; the registry keeps every mount root it learns about (`crates/cmdr-volumes/src/registry/DETAILS.md` § "A volume ID owns
 a set of mount roots"), and the mount watchers' `register_if_absent` records a second mount as a fallback root when it
 arrives at runtime. The gap it leaves, same as macOS: mounts that already existed at launch are collapsed BEFORE
 `register_discovered_volumes` sees them, so only the canonical root is registered at startup.

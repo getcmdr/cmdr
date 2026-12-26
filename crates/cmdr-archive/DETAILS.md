@@ -363,7 +363,7 @@ All four are machine-readable.
 `cmdr_fs::archive_format::MAX_ARCHIVE_NESTING` (4) levels, the outermost included.
 
 - **Each level is an `ArchiveVolume` whose PARENT is the archive around it.** The host walks down after the outer
-  archive routes (`apps/desktop/src-tauri/src/volume_registry/archive_routing.rs::resolve_nested_archives`): the next
+  archive routes (`crates/cmdr-volumes/src/registry/archive_routing.rs::resolve_nested_archives`): the next
   archive-named FILE below the current root (a stat through it, a cached index lookup) registers as
   `RoutedKind::NestedArchive`, keyed on the outer volume by identity, the way an archive in a snapshot keys on its view.
   An inner archive's own path stays a FILE in the one around it unless a listing enters it (`resolve_to_list`).
@@ -475,11 +475,11 @@ An `ArchiveVolume` is never constructed here directly in production — it's min
   Only bytes that were READ decide against an archive (a mislabeled file, an empty one).
 - **Write-routing reuses the same parent-aware confirm.** The write seams (delete / rename / create / copy-out-source)
   don't `resolve` — they need only a yes/no "is this archive-inner?" — so they call
-  `VolumeManager::path_is_inside_archive` / `path_crosses_archive_boundary` (in
-  `apps/desktop/src-tauri/src/volume_registry/`), the async siblings of the `std::fs`-only `src/boundary.rs` predicates,
-  both over `ArchiveConfirmer::confirm_on_parent`. Without them a write inside a remote zip falls through to the parent
-  volume and errors; see `crates/cmdr-operations/DETAILS.md` for the "Reaching the edit driver: parent-aware
-  write-routing" section.
+  `VolumeManager::path_is_inside_archive` / `path_crosses_archive_boundary` (in `crates/cmdr-volumes/src/registry/`),
+  the async siblings of the `std::fs`-only `src/boundary.rs` predicates, both over
+  `ArchiveConfirmer::confirm_on_parent`. Without them a write inside a remote zip falls through to the parent volume and
+  errors; see `crates/cmdr-operations/DETAILS.md` for the "Reaching the edit driver: parent-aware write-routing"
+  section.
 
 **resolve returns the FULL path, unchanged.** The decision (over returning a stripped inner path): `ArchiveVolume`
 already maps a volume-namespace path to its inner key via `inner_path()`, `node_to_entry` builds full paths, and

@@ -1,0 +1,56 @@
+[package]
+name = "cmdr-volumes"
+version = "0.0.0"
+edition = "2024"
+license = "LicenseRef-BSL-1.1"
+publish = false
+
+# The house lint set lives in the workspace root's `[workspace.lints]`, so this
+# crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
+# one lint that stays at the crate root instead (it's judged per compilation unit).
+[lints]
+workspace = true
+
+[features]
+# "This is a test build." The app turns it on through a dev-dependency, which keeps it
+# off in every shipped build. It publishes `testing` (a volume that reports its own
+# retirement) and the registry calls only a test makes.
+testing = ["cmdr-fs/testing"]
+
+[dependencies]
+# The archive route: the boundary confirm and the `Volume` it mints.
+cmdr-archive = { path = "../cmdr-archive" }
+# The `Volume` trait, `VolumeId`, app paths, and the host seams.
+cmdr-fs = { path = "../cmdr-fs" }
+# The git route: `portal_route` and the `Volume` over a repo's virtual trees.
+cmdr-git = { path = "../cmdr-git" }
+# Whether a folder sits on a network mount, for an archive's content watch.
+cmdr-local = { path = "../cmdr-local" }
+# The restic route: the hub that confirms a repo and the `Volume` over its snapshots.
+cmdr-restic = { path = "../cmdr-restic" }
+log = "0.4"
+# `ArchiveWritability` crosses IPC.
+serde = { version = "1", features = ["derive"] }
+# Type export for the Rust↔TS bindings. Pinned to the EXACT same version the app
+# uses: two `specta` crates in one graph would make these `Type` impls stop
+# satisfying `tauri-specta`.
+specta = { version = "=2.0.0-rc.24", features = ["derive"] }
+# `sync` for the connection news, `time` and `macros` for the sfx probe's deadline.
+tokio = { version = "1", features = ["macros", "sync", "time"] }
+# `CancellationToken`: a person calling off an `.exe` probe.
+tokio-util = { version = "0.7.18", features = ["rt"] }
+
+[dev-dependencies]
+# Each backend's fixture files and repos.
+cmdr-archive = { path = "../cmdr-archive", features = ["testing"] }
+cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
+cmdr-git = { path = "../cmdr-git", features = ["testing"] }
+cmdr-local = { path = "../cmdr-local", features = ["testing"] }
+cmdr-restic = { path = "../cmdr-restic", features = ["testing"] }
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+zip = { version = "9.10.0", default-features = false, features = ["deflate"] }
+
+[target.'cfg(unix)'.dev-dependencies]
+# The errnos a mount that went away answers with.
+libc = "0.2"

@@ -9,7 +9,12 @@ use std::sync::{Arc, LazyLock, OnceLock};
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::FolderRoutes;
 
-use super::{RouteSources, VolumeManager};
+#[cfg(target_os = "macos")]
+pub(crate) use cmdr_volumes::RootMove;
+pub(crate) use cmdr_volumes::{
+    ArchiveWritability, ArrivalOnReconnect, RootRemoval, RootReplacement, RouteSources, SfxProbeVerdict,
+    StaleRootOutcome, VolumeManager, connection_news, is_stale_mount, volume_holds_real_repos,
+};
 
 /// The sources [`install_route_sources`] was handed.
 static SOURCES: OnceLock<Arc<dyn RouteSources>> = OnceLock::new();
@@ -51,14 +56,14 @@ fn uninstalled() -> Arc<dyn RouteSources> {
 }
 
 /// Whether a route, rather than the volume that physically holds it, could serve `path`, by the
-/// git portal switch right now: [`the registry's`](super::routing::app_path_routes_over_its_parent).
+/// git portal switch right now: [`the registry's`](cmdr_volumes::app_path_routes_over_its_parent).
 pub fn app_path_routes_over_its_parent(path: &AppPath) -> bool {
-    super::routing::app_path_routes_over_its_parent(path, sources().git_portal_enabled())
+    cmdr_volumes::app_path_routes_over_its_parent(path, sources().git_portal_enabled())
 }
 
-/// The same for every path right in `folder`: [`the registry's`](super::routing::app_path_routes_in_folder).
+/// The same for every path right in `folder`: [`the registry's`](cmdr_volumes::app_path_routes_in_folder).
 pub(crate) fn app_path_routes_in_folder(folder: &AppPath) -> FolderRoutes {
-    super::routing::app_path_routes_in_folder(folder, sources().git_portal_enabled())
+    cmdr_volumes::app_path_routes_in_folder(folder, sources().git_portal_enabled())
 }
 
 /// Test isolation for the process-global `VolumeManager`.
@@ -69,8 +74,8 @@ pub(crate) mod test_support {
     use cmdr_fs::testing::test_volume_id;
     use cmdr_fs::volume::{Volume, VolumeId};
 
-    pub(crate) use super::super::testing::{RetiringVolume, root_on_any_host};
     use super::{VolumeManager, get_volume_manager, sources};
+    pub(crate) use cmdr_volumes::testing::{RetiringVolume, root_on_any_host};
 
     /// A registry of a test's own, its routes reading what the app's do.
     pub(crate) fn own_registry() -> VolumeManager {

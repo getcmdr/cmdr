@@ -41,30 +41,21 @@ mod reconnects;
 
 /// Following a mount root that moved while its filesystem stayed mounted (a rename).
 /// Only the macOS mount watcher sees a rename.
-#[cfg(any(target_os = "macos", test))]
 mod root_move;
 
 pub use archive_routing::ArchiveWritability;
 pub use git_routing::volume_holds_real_repos;
 pub use reconnects::{ArrivalOnReconnect, connection_news};
-#[cfg(target_os = "macos")]
 pub use root_move::RootMove;
 pub use root_replace::RootReplacement;
 use roots::Registration;
 pub use roots::{RootRemoval, StaleRootOutcome, is_stale_mount};
 pub use route_sources::RouteSources;
+pub use routing::{app_path_routes_in_folder, app_path_routes_over_its_parent};
 pub use sfx_routing::SfxProbeVerdict;
 
-/// The app's own registry: the one instance, and what its routes read.
-mod app;
-pub(crate) use app::{
-    app_path_routes_in_folder, app_path_routes_over_its_parent, get_volume_manager, install_route_sources,
-};
-
-#[cfg(test)]
-pub(crate) use app::test_support;
-#[cfg(test)]
-pub(crate) mod testing;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 
 #[cfg(test)]
 mod test_routes;
@@ -349,7 +340,7 @@ impl VolumeManager {
     /// otherwise strand the test's own volume in the process-global registry.
     ///
     /// [`register`]: Self::register
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     pub fn force_register(&self, id: &VolumeId, volume: Arc<dyn Volume>) {
         self.volumes
             .write_ignore_poison()
@@ -488,14 +479,13 @@ impl VolumeManager {
     }
 
     /// Gets the default volume.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     pub fn default_volume(&self) -> Option<Arc<dyn Volume>> {
         let default_id = self.default_volume_id.read_ignore_poison().clone()?;
         self.get(default_id.as_str())
     }
 
     /// Gets the default volume ID.
-    #[cfg(any(target_os = "macos", target_os = "windows", test))]
     pub fn default_volume_id(&self) -> Option<VolumeId> {
         self.default_volume_id.read_ignore_poison().clone()
     }
@@ -545,7 +535,7 @@ impl VolumeManager {
     }
 
     /// Returns the number of registered volumes.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     pub fn count(&self) -> usize {
         self.volumes.read_ignore_poison().len()
     }

@@ -25,7 +25,7 @@ Three files, and each is one of the app's answers:
   armed while a pane is showing one of its virtual listings. § "Who arms the repo watcher".
 - **`mod.rs`** — the module declarations and the `cmdr_git` re-exports the IPC commands import.
 
-The route itself lives with the registry that owns it: `volume_registry/git_routing.rs`.
+The route itself lives with the registry that owns it: `crates/cmdr-volumes/src/registry/git_routing.rs`.
 
 ## A virtual listing is unwatchable by type, and `.git/` itself is watched
 
@@ -112,7 +112,7 @@ guard there once refused the REAL `.git/config` alongside the virtual folders, w
 
 1. **The route.** `VolumeManager::resolve` sends any `.git/<category>/…` path to the read-only `GitPortalVolume`. Read
    only by trait default, unwatchable by `can_watch_listings() == false`, invisible to `mount_id_for_path` by type.
-   `volume_registry/DETAILS.md` § "Resolving a path: the three routes".
+   `crates/cmdr-volumes/src/registry/DETAILS.md` § "Resolving a path: the three routes".
 2. **The overlay.** `git::overlay::GitPortalOverlay` contributes the six category rows to a repo's `.git/` listing, run
    by the listing engine's read pipeline (`crates/cmdr-listing/src/pipeline.rs`, on every read that builds or replaces a
    listing) after the volume's entries arrive and before the cache insert. Pane-only by construction:

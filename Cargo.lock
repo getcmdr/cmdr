@@ -1439,6 +1439,7 @@ dependencies = [
  "cmdr-update-trust",
  "cmdr-viewer",
  "cmdr-visits",
+ "cmdr-volumes",
  "cmdr-webdav",
  "cocoon",
  "core-foundation 0.10.1",
@@ -2474,6 +2475,25 @@ dependencies = [
  "rusqlite",
  "tempfile",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "cmdr-volumes"
+version = "0.0.0"
+dependencies = [
+ "cmdr-archive",
+ "cmdr-fs",
+ "cmdr-git",
+ "cmdr-local",
+ "cmdr-restic",
+ "libc",
+ "log",
+ "serde",
+ "specta",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "zip",
 ]
 
 [[package]]

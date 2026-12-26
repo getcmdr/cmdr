@@ -16,8 +16,8 @@ so all of it verifies with `cargo check -p cmdr-git --all-targets` and no app in
 **What an app decides** stays out:
 
 - **Whether the portal is on at all** — a user setting, read by the route and by the overlay. This crate has no opinion.
-- **Which paths route here** (`volume_registry/git_routing.rs`) — the app owns its `VolumeManager`, so it asks
-  [`portal_route`](src/path.rs) the lexical question and does the routing itself.
+- **Which paths route here** (`crates/cmdr-volumes/src/registry/git_routing.rs`) — the app owns its `VolumeManager`, so
+  it asks [`portal_route`](src/path.rs) the lexical question and does the routing itself.
 - **The `.git/` landing listing** (`file_system/git/overlay.rs`) — the six category rows reach a PANE and nothing else,
   which is a property of the app's listing pipeline. This crate only builds the rows, through
   `GitPortal::category_rows`.
@@ -42,9 +42,9 @@ methods are reachable but unmeasured, so what holds them is the list below rathe
 `GitPortalVolume`'s trait methods aren't counted. What IS counted serves one of four callers, and a new item should name
 which:
 
-- **Browsing** (`volume_registry/git_routing.rs`, `roots.rs`, `file_system/git/overlay.rs`): `GitPortal` (the value the
-  app parks, and everything a browse goes through), `GitPortalVolume` (a type the registry downcasts to, to tell a
-  routed volume from a mount), and `portal_route` (the lexical question `resolve` asks).
+- **Browsing** (`crates/cmdr-volumes/src/registry/git_routing.rs`, `roots.rs`, `file_system/git/overlay.rs`):
+  `GitPortal` (the value the app parks, and everything a browse goes through), `GitPortalVolume` (a type the registry
+  downcasts to, to tell a routed volume from a mount), and `portal_route` (the lexical question `resolve` asks).
 - **The breadcrumb chip** (`commands/file_system/git.rs`): `RepoInfo`, which crosses IPC, `repo_info`, and `RepoHandle`,
   which is what `GitPortal::discover` answers with.
 - **The status column** (the same commands file): `EntryStatus` and `EntryStatusCode`, both crossing IPC, and
@@ -340,9 +340,9 @@ above after any change to the chip pipeline.
 
 `GitPortalVolume` (`volume.rs`) is a read-only `Volume` over one repo's virtual trees, the same shape `ArchiveVolume`
 has. The host's `VolumeManager::resolve` routes any path with a `.git/<category>/` segment to it
-(`apps/desktop/src-tauri/src/volume_registry/DETAILS.md` § "Resolving a path: the three routes") and hands it the input
-path verbatim; the volume maps that path to `(repo, category, ref, tree path)` with `path::classify_in` and answers from
-the same `virtual_listing` / `log` / `tree` code `GitPortal::category_rows` calls for the host's `.git/` listing.
+(`crates/cmdr-volumes/src/registry/DETAILS.md` § "Resolving a path: the three routes") and hands it the input path
+verbatim; the volume maps that path to `(repo, category, ref, tree path)` with `path::classify_in` and answers from the
+same `virtual_listing` / `log` / `tree` code `GitPortal::category_rows` calls for the host's `.git/` listing.
 
 - **Its namespace is the six categories and what's under them, nothing else.** Listing its root (`<worktree>/.git`)
   answers the six category rows ALONE, via `virtual_listing::list_categories`. Real `.git/*` entries are the parent

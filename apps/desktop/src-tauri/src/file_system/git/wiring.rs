@@ -113,7 +113,7 @@ pub fn portal() -> &'static Arc<GitPortal> {
 /// `fileExplorer.git.showVirtualGitPortal` setting at startup and on every
 /// toggle.
 ///
-/// THE one app-side switch: the route (`volume_registry/git_routing.rs`) consults
+/// THE one app-side switch: the route (`crates/cmdr-volumes/src/registry/git_routing.rs`) consults
 /// it before routing and [`GitPortalOverlay`](super::overlay::GitPortalOverlay)
 /// before contributing, so `false` means a `.git` tree is whatever is on disk.
 static VIRTUAL_PORTAL_ENABLED: AtomicBool = AtomicBool::new(true);

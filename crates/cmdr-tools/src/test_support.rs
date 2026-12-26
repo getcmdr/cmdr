@@ -104,7 +104,7 @@ pub(crate) fn app() -> FromApp {
             },
             resolve: |volume_id, path| async move { plain(volume_id, path) }.boxed(),
             resolve_to_list: |volume_id, path| async move { plain(volume_id, path) }.boxed(),
-            // The lexical half of the app's rule (`volume_registry/routing.rs`).
+            // The lexical half of the app's rule (`crates/cmdr-volumes/src/registry/routing.rs`).
             routes_over_its_parent: |path| {
                 cmdr_fs::archive_format::sfx_boundary_candidate_at(path).is_some_and(|(_, inner)| !inner.is_empty())
                     || cmdr_git::portal_route(path).is_some()

@@ -37,8 +37,8 @@ field.
 
 `cmdr-index` does the opposite — process-wide statics behind accessors — and its own docs are explicit that this is a
 concession to ~50 pre-existing globals rather than the shape it would choose fresh. Backends have no such legacy: the
-app already constructs every one of them (`connect_smb_volume`, `volume_registry/archive_routing.rs`), so there's a
-constructor to thread a value through.
+app already constructs every one of them (`connect_smb_volume`, `crates/cmdr-volumes/src/registry/archive_routing.rs`),
+so there's a constructor to thread a value through.
 
 What that buys:
 
@@ -359,9 +359,9 @@ performs itself, from `Volume::on_superseded`, because the id lives on under the
 replace rather than a removal.
 
 **Never on a replace, and pinned by tests rather than by a rule.** A re-root hands the id to another instance of a share
-that is still live and still watching, so retiring there stands a healthy volume down. `volume_registry/tests.rs`'s
-`replacing_a_volume_at_its_own_root_retires_nobody` and `roots.rs`'s `promoting_a_surviving_mount_retires_nobody` both
-go red on an over-eager fix.
+that is still live and still watching, so retiring there stands a healthy volume down.
+`crates/cmdr-volumes/src/registry/tests.rs`'s `replacing_a_volume_at_its_own_root_retires_nobody` and `roots.rs`'s
+`promoting_a_surviving_mount_retires_nobody` both go red on an over-eager fix.
 
 **Scope it to the state, not to the instance.** SMB keeps the flag on `SmbVolumeInner`, the share-scoped half, because a
 re-rooted instance is the same share, the same session, and the same watcher. A per-instance flag would retire the

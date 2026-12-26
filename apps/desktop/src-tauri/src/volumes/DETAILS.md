@@ -115,7 +115,7 @@ only the index (fixes the cheapest store and leaves every store holding user int
   `windows_volume_ids::with_aliases` keeps the first letter by name as the row and makes the other an alias too, the
   UNC root listed once (#1495): one row per id, and `W:/x` still resolves to a row rooted at `W:/`. In the registry `W:/`
   is a fallback root of `V:/`'s volume, like the UNC root, in whichever order they registered
-  (`volume_registry/DETAILS.md` § "A mapped letter serves its share"). Its leave is gone at once (`sort_leaving` probes and keeps
+  (`crates/cmdr-volumes/src/registry/DETAILS.md` § "A mapped letter serves its share"). Its leave is gone at once (`sort_leaving` probes and keeps
   only a UNC alias), and `V:/` leaving promotes `W:/`, which the next read lists as the row (same root and id, so no
   arrival).
 - **A drive mapped to a folder below a share** (`net use W: \\server\share\sub`) is a volume of its own, keyed on the
@@ -138,7 +138,7 @@ only the index (fixes the cheapest store and leaves every store holding user int
   them are the frontend's. An empty optical drive or card reader lists nothing until media is in.
 - **A path that moved roots** (a stick back on another letter) follows its disk through `location/last_roots.rs`: the
   tab restore and the undo planner rebase a recorded path onto the volume's live root. A share at a letter or UNC root
-  always does, however many it has: its id names the share (`volume_registry/DETAILS.md` § "A mapped letter serves its
+  always does, however many it has: its id names the share (`crates/cmdr-volumes/src/registry/DETAILS.md` § "A mapped letter serves its
   share").
   - **Decision/Why: only an id that is provably one disk rebases.** An id the registry ever saw at two roots at once
     (`VolumeManager::has_shared_identity`: a `dd` clone, a double mount, a btrfs subvolume or bind mount) is
@@ -411,7 +411,7 @@ downstream keys on the ID:
 
 The shortest path wins because macOS suffixes the LATER mount, so the shortest is the original: the root every saved
 path, favorite, and index row already refers to. The choice is pure and order-independent, so discovery order can't
-decide identity. Registration keeps the incumbent on a conflict too (`volume_registry/DETAILS.md` § "Key
+decide identity. Registration keeps the incumbent on a conflict too (`crates/cmdr-volumes/src/registry/DETAILS.md` § "Key
 decisions"), so no single source has to get this right alone.
 
 **A dropped mount that provably names the survivor's own folder becomes its alias root** (`LocationInfo::alias_roots`,
@@ -423,7 +423,7 @@ keeps the trait's default (`None`, no aliases), since a bind mount of a subfolde
 
 **Publishing one location is not the same as forgetting the others.** The registry keeps every mount root that carries
 an ID and promotes a survivor when the active one dies, so the shortest-path rule here is the tie-break among live
-roots rather than a permanent binding: `volume_registry/DETAILS.md` § "A volume ID owns a set of mount roots". This
+roots rather than a permanent binding: `crates/cmdr-volumes/src/registry/DETAILS.md` § "A volume ID owns a set of mount roots". This
 collapse stays purely about what the switcher SHOWS, and it still runs without touching any mount.
 
 ## Hung mounts

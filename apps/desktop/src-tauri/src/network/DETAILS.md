@@ -1995,7 +1995,7 @@ built FIRST and statted through, because the live instance refuses any path abov
 
 ❗ **Never install through `connect_wiring::install_retiring_incumbent`.** Its `on_superseded` retires the `Retirement`
 the successor shares, standing the live place's reconnect loop and connection events down, and its identity guard
-refuses a changed root anyway (`volume_registry/DETAILS.md` § "Replacing a root in place"). A place that
+refuses a changed root anyway (`crates/cmdr-volumes/src/registry/DETAILS.md` § "Replacing a root in place"). A place that
 disconnected between the check and the install (`RootReplacement::NotRegistered`) announces nothing: the store holds
 the edit, and the next connect dials it. ❗ Neither does one that disconnected AND reconnected meanwhile
 (`Superseded`): the install replaces only the instance the check asked (`AcceptedEdit::checked`), because the successor

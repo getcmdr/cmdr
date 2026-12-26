@@ -12,7 +12,7 @@ Sync status, volume management, and file watching. The engines are crates: listi
 ## Gotchas
 
 - **Reach the volume manager at `volume_registry::get_volume_manager()`; ❌ never re-export it here**: that ties
-  everything below back into one circle. `volume_registry/CLAUDE.md`.
+  everything below back into one circle. `crates/cmdr-volumes/src/registry/CLAUDE.md`.
 - **Transient scratch hides on the listing READ path only** (`CachedListing::rows`): a watcher-side skip strands an
   entry forever. Cmdr's own (`.cmdr-tmp-*`) hides by OWNERSHIP, others' (`.sb-`) by NAME. § "Hiding transient scratch".
 - **Tag writes touch ONLY `_kMDItemUserTags`** (`FinderInfo` holds folder icons), as **binary** plist, through the
