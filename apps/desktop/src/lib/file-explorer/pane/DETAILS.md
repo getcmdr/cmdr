@@ -1648,22 +1648,23 @@ return-point bookkeeping. `navigate.ts` re-exports the names callers use, so the
 **A tab never holds a path its volume row's root doesn't hold** (`navigate.ts::homedOnItsRow`). One volume can be
 reached at a path its row doesn't name: a share mounted twice on macOS (`/Volumes/testshare-1`) carries the share's id
 while the row reads the shortest root, and on Windows a folder mount once did (#1385, whose backend half is
-`volumes/DETAILS.md` § "Windows: a volume per drive"). In place, that listing landed and `commitPathFromListing` dropped
-it as foreign, so the pane showed the new folder while its tab held the old one; committed as the pair, every operation
-read the path against the row's root and aimed a copy at the wrong folder (`toVolumeRelativePath`, and the backend's
-`anchor_at_root` hanging a POSIX path off the root). So a `{ goTo }` whose OS path is off its OS-path volume's row goes
-on the listed volume holding it (`volume-holding.ts`: the boot disk reaches the second mount as a folder), and stays as
-asked only when its volume has no row (a share nobody mapped) or no listed root holds it; a server's or a phone's
-mismatched pair is left to the refusals. A row's alias roots (`VolumeInfo.aliasRoots`, the backend's other spellings of
-its root) hold paths too: a path below one goes on that row, rebased onto its root, even when the boot disk's root holds
-it as text, so `/Volumes/testshare-1/x` opens as `/Volumes/testshare/x` on the share's own backend (#1391). Two
-backstops stay: the in-place arm hands an off-root path to the switch arm (a no-row volume), and a dropped landing the
-FilePane is SHOWING on the tab's own volume (`sendBackFromForeignLanding`) sends the pane back to its tab's folder. ❌
-Never a send-back while the FilePane still shows another volume: in the stale-listing-after-volume-switch race its props
-haven't caught up, and the switch's own load brings it to the tab. ❌ Both backstops act on an OS-path root only
-(`onPaneRoot`): a phone keeps two spellings of one folder, and Enter on a folder row lands on its inner path
-(`/Documents` under `mtp://…/65537`), which `isPathOnVolume` calls foreign. A send-back there undid every Enter on a
-phone (`mtp-rename.spec.ts`, Linux E2E on PR #1389).
+`crates/cmdr-volumes/src/discovery/DETAILS.md` § "Windows: a volume per drive"). In place, that listing landed and
+`commitPathFromListing` dropped it as foreign, so the pane showed the new folder while its tab held the old one;
+committed as the pair, every operation read the path against the row's root and aimed a copy at the wrong folder
+(`toVolumeRelativePath`, and the backend's `anchor_at_root` hanging a POSIX path off the root). So a `{ goTo }` whose OS
+path is off its OS-path volume's row goes on the listed volume holding it (`volume-holding.ts`: the boot disk reaches
+the second mount as a folder), and stays as asked only when its volume has no row (a share nobody mapped) or no listed
+root holds it; a server's or a phone's mismatched pair is left to the refusals. A row's alias roots
+(`VolumeInfo.aliasRoots`, the backend's other spellings of its root) hold paths too: a path below one goes on that row,
+rebased onto its root, even when the boot disk's root holds it as text, so `/Volumes/testshare-1/x` opens as
+`/Volumes/testshare/x` on the share's own backend (#1391). Two backstops stay: the in-place arm hands an off-root path
+to the switch arm (a no-row volume), and a dropped landing the FilePane is SHOWING on the tab's own volume
+(`sendBackFromForeignLanding`) sends the pane back to its tab's folder. ❌ Never a send-back while the FilePane still
+shows another volume: in the stale-listing-after-volume-switch race its props haven't caught up, and the switch's own
+load brings it to the tab. ❌ Both backstops act on an OS-path root only (`onPaneRoot`): a phone keeps two spellings of
+one folder, and Enter on a folder row lands on its inner path (`/Documents` under `mtp://…/65537`), which
+`isPathOnVolume` calls foreign. A send-back there undid every Enter on a phone (`mtp-rename.spec.ts`, Linux E2E on PR
+#1389).
 
 **Don't add `cd`-style heuristics in `commitPathFromListing`.** Stale `onPathChange` from a slow listing is dropped by
 the drop-foreign-listings policy in `navigate.ts::commitPathFromListing` (`smb://` prefix for `network`,
@@ -1938,7 +1939,7 @@ subscriber. Two behaviors the fold preserves byte-for-byte:
   right), not just the focused one.
 - **A drive that went by itself is named, once** (`fileExplorer.pane.driveDisconnectedToast`, #2443), however many panes
   and tabs showed it, and only when a pane stood on it. The event's `cause` decides, ❌ never the frontend: an eject
-  stays quiet, and so does a drive whose going an operation reports (`apps/desktop/src-tauri/src/volumes/DETAILS.md` §
+  stays quiet, and so does a drive whose going an operation reports (`crates/cmdr-volumes/src/discovery/DETAILS.md` §
   "Why a volume left"). The name is read before the first `await`, since the volume list drops the drive a moment later.
   The folder watcher or a failed listing can move the pane home before the mount watcher speaks (`navigateToFallback`,
   `fellOffVolume`), so `handleFellOffVolume` remembers what the pane fell off, for as long as it stands where that put

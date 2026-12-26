@@ -14,6 +14,7 @@
 //!
 //! See `CLAUDE.md` for must-knows and `DETAILS.md` for the map.
 
+pub mod discovery;
 mod registry;
 
 #[cfg(any(test, feature = "testing"))]

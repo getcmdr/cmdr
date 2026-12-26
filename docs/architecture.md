@@ -411,7 +411,7 @@ All under `apps/desktop/src-tauri/src/`.
   icons), and the two calls that need it, `list_locations` and `resolve_path_volume_fast`
 - `volume_listing.rs`: the one volume-list pipeline. Runs the platform's discovery, bounds it with a timeout, appends
   every device provider's storages (`device_volumes.rs`), and enriches from the registry; `commands/volumes.rs` and
-  `volume_broadcast.rs` both publish what it returns. See `apps/desktop/src-tauri/src/volumes/CLAUDE.md`
+  `volume_broadcast.rs` both publish what it returns. See `crates/cmdr-volumes/src/discovery/CLAUDE.md`
 - `location/`: the app side of the tools' location resolver: the in-memory volume facts and earlier-roots record it
   reads (`facts.rs`), each volume's saved last root, and the volume a sent path is on (`path_volume.rs`). The `Location`
   pair, the pure resolver (a `path` + optional `volumeId` placed on one volume, or a typed miss with `nearby`

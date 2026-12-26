@@ -78,7 +78,7 @@ Settled (each one's why lives where named):
 - **D8. Volume ids on Windows** (David, 2026-11-18): a volume's id is the disk's identity, its root only its address (a
   drive or folder mount keys on its volume GUID, a mapped drive and its UNC spelling are one `smb-` volume, a `subst`
   drive keys on its path, the system drive stays `root`), plus a saved last root per volume. Why and the rejected
-  options: `apps/desktop/src-tauri/src/volumes/DETAILS.md` § "Windows: a volume per drive". Task 34.
+  options: `crates/cmdr-volumes/src/discovery/DETAILS.md` § "Windows: a volume per drive". Task 34.
 
 Open, waiting on David:
 
@@ -146,13 +146,13 @@ owns its real body. Remove a line when its body lands.
   for the fixtures only they use. Each file un-gates as `LocalWindowsVolume` grows.
 - Tests ignored on Windows by issue: one `sqlite_util` deletion test (#1226). The app-path ignores (#1225) are gone with
   the typed app path. `cmdr-index`'s suite isn't green there yet: 158 of 1,911 fail, filed as #1232.
-- The drive table on Windows (`volumes/platform/windows/`), task 39a: read at startup, on each switcher refresh, and
-  whenever the drive watcher (`volume_lifecycle/platform/windows/watcher/`) hears a drive come or go, which also lets go
-  of a drive's handles on Windows' removal query (`volume_lifecycle/DETAILS.md` § "Windows: drive arrival and removal").
-  A mapped share carries no `SmbMountInfo`, so only a share Cmdr maps itself upgrades to a direct session (on its mount,
-  task 45); one Explorer mapped stays on the redirector. `live_volume_space`, `mount_identity_at`, and
-  `network_mount_under` answer nothing (task 35; the mount table they'd read is `cmdr_local::mounts`, real since
-  2026-11-21).
+- The drive table on Windows (`crates/cmdr-volumes/src/discovery/platform/windows/`), task 39a: read at startup, on each
+  switcher refresh, and whenever the drive watcher (`volume_lifecycle/platform/windows/watcher/`) hears a drive come or
+  go, which also lets go of a drive's handles on Windows' removal query (`volume_lifecycle/DETAILS.md` § "Windows: drive
+  arrival and removal"). A mapped share carries no `SmbMountInfo`, so only a share Cmdr maps itself upgrades to a direct
+  session (on its mount, task 45); one Explorer mapped stays on the redirector. `live_volume_space`,
+  `mount_identity_at`, and `network_mount_under` answer nothing (task 35; the mount table they'd read is
+  `cmdr_local::mounts`, real since 2026-11-21).
 - The app's eject on Windows (`volume_lifecycle/eject/platform/windows.rs`), task 39b: a stick, a hot-plug disk, a disc,
   and a mounted VHD or ISO eject through `drive_flight` (`volume_lifecycle/DETAILS.md` § "Windows: the drive flight"),
   and a refusal names who holds the drive (§ "Windows: who holds the drive" there); a share's unmount takes its drive
@@ -197,7 +197,7 @@ One line per task, with where its shape lives now. "Win" tasks were worth it wit
 17. [S] Win. Done: `cmdr-fs` metadata per OS in `metadata/platform/`.
 18. [M] Win. Done: one command per pinned seam for every command not tied to volumes.
 19. [S] Win. Done: the startup seam, `platform_startup/`.
-20. [M] Win. Done: one `volumes/` model (`apps/desktop/src-tauri/src/volumes/DETAILS.md`).
+20. [M] Win. Done: one `volumes/` model (`crates/cmdr-volumes/src/discovery/DETAILS.md`).
 21. [M] Win. Done: the remote backends and saved servers un-gated from `any(macos, linux)`.
 22. [M] Win. Done: `network/os_mount/`, the OS-mount half of `network/` behind its own seam.
 23. [S] Win. Done: the icons, intl, viewer read, and crash-reporter seams; the size measurer's inode dedup was left for
@@ -224,7 +224,7 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
 
 34. [M] Windows. Done (2026-11-18, D8): the multi-root path model in the app, a volume per drive, folder mount, and
     mapped share, path resolution for any drive and UNC path, and each volume's last roots saved across sessions
-    (`apps/desktop/src-tauri/src/volumes/DETAILS.md` § "Windows: a volume per drive"); the typed app path under it
+    (`crates/cmdr-volumes/src/discovery/DETAILS.md` § "Windows: a volume per drive"); the typed app path under it
     shipped too (D6, `crates/cmdr-fs/DETAILS.md` § "App paths"). Left for later tasks: arrival and removal (39), a
     mapped share's direct-SMB upgrade (45), and the mount table's identity and space readers (35).
 35. [L] Windows. `LocalWindowsVolume` in `cmdr-local`, a sibling of `LocalPosixVolume`. Needs 9, 10, 34. **Mostly real**

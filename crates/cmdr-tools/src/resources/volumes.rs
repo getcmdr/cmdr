@@ -215,7 +215,7 @@ pub async fn snapshot_volumes() -> Vec<VolumeSummary> {
 /// Discovery stays off-thread and timeout-guarded inside `list_with_timeout`: it runs
 /// blocking macOS metadata syscalls, and a resource read must never wedge the MCP
 /// handler (a dying mount once made `cmdr://state` reads take a flat 30 s). See
-/// `volumes/DETAILS.md` § "Hung mounts".
+/// `crates/cmdr-volumes/src/discovery/DETAILS.md` § "Hung mounts".
 pub(crate) async fn current_listing() -> (Vec<cmdr_fs::volume::LocationInfo>, bool) {
     (from_app().volumes.list_within)(Duration::from_secs(2)).await
 }

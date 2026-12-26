@@ -14,7 +14,7 @@ each favorite row tells the frontend about where it points. Full depth in `DETAI
 - `platform/`: which folders a first launch seeds and what each OS calls them (Windows' first row
   is "User folder", ❌ never "Home").
 - The types (`Favorite`, `FavoriteTarget`, `FavoriteReach`, `FavoriteVolume`) are `cmdr_fs::volume`'s; discovery's
-  side of a row is `volumes/favorite_probe.rs`. `reach.rs`: the listing's reach pass, rebase, and legacy claims.
+  side of a row is `crates/cmdr-volumes/src/discovery/favorite_probe.rs`. `reach.rs`: the listing's reach pass, rebase, and legacy claims.
 - IPC lives in `commands/favorites.rs`, thin pass-throughs; THE add gate, and the edits the agent tool shares, are `../favorite_gate.rs`. No `list_favorites`;
   listing rides `list_volumes` / `volumes-changed`.
 
@@ -33,7 +33,7 @@ each favorite row tells the frontend about where it points. Full depth in `DETAI
   `DETAILS.md` § The add gate.
 - **A favorite's identity is its volume id + the path under its root**, like a tab's. The reach
   pass decides `FavoriteReach` from rows alone, and ❌ a favorite row never carries
-  `connection_state` (volume-shaped consumers read it). `volumes/favorite_probe.rs` header.
+  `connection_state` (volume-shaped consumers read it). `crates/cmdr-volumes/src/discovery/favorite_probe.rs` header.
 - **The read side never touches a network path, and never hides a favorite.** Discovery stats a
   folder only on a local disk, never a TCC-protected one while the FDA gate is pending, and
   publishes a row for every stored favorite. `DETAILS.md` § The read side.

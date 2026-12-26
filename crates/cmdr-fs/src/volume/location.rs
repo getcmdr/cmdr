@@ -1,6 +1,6 @@
 //! One row of the location list: a volume, a cloud drive, a server place, or a favorite, as every
 //! OS's discovery publishes it and the frontend reads it. Vocabulary alone: finding the rows is the
-//! app's (`apps/desktop/src-tauri/src/volumes/`).
+//! app's (`crates/cmdr-volumes/src/discovery/`).
 //!
 //! ❗ The doc comments on these types reach `bindings.ts`, so editing one is a bindings diff.
 

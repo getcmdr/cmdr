@@ -103,7 +103,7 @@ impl OperationVolumes for AppOperationVolumes {
         })
     }
 
-    /// A cloud drive's folder that appeared since launch (`volumes/cloud_drives.rs`).
+    /// A cloud drive's folder that appeared since launch (`crates/cmdr-volumes/src/discovery/cloud_drives.rs`).
     fn adopt_unregistered<'a>(&'a self, volume_id: &'a VolumeId) -> VolumeAnswer<'a, ()> {
         Box::pin(crate::volume_discovery::cloud_drives().adopt_in_time(volume_id.as_str()))
     }

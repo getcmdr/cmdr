@@ -103,9 +103,9 @@ turned, nothing normalized), for the transfer destination, where a trailing sepa
 ## Case sensitivity is the volume's
 
 `VolumeInfo.caseSensitive` comes from Rust (`LocationInfo.case_sensitive`, answered per OS arm behind
-`volumes/platform/`: `apps/desktop/src-tauri/src/volumes/DETAILS.md` § "Case sensitivity"). `isPathOnVolume`,
-`pathRelativeTo`, and `samePath` take it as `{ caseSensitive }` and fold case (and Unicode form) only when it says
-`false`; without one they compare exactly.
+`crates/cmdr-volumes/src/discovery/platform/`: `crates/cmdr-volumes/src/discovery/DETAILS.md` § "Case sensitivity").
+`isPathOnVolume`, `pathRelativeTo`, and `samePath` take it as `{ caseSensitive }` and fold case (and Unicode form) only
+when it says `false`; without one they compare exactly.
 
 Few call sites pass it, on purpose. Most frontend path comparisons compare two spellings the BACKEND produced (a
 listing, a tab, a favorite, a volume root), and the backend spells one file one way, so the exact compare is right on

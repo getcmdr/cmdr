@@ -341,9 +341,10 @@ share, or `Servers` row while the switcher listed them all. Anchors:
 `every_volume_the_linux_switcher_lists_is_a_volume_the_agent_sees` (Linux). A row's `mountPath` and its path-routed
 index status key off `path_grammar::is_local_path` in the host flavor, so `C:/` and `//server/share/` count as mount
 points the way `/Volumes/X` does. `kind` asks each arm's `volumes::is_smb_fs_type` / `is_network_fs_type`
-(`volumes/platform/mod.rs`). ❗ A GVFS SMB share's row carries no `fs_type` (GVFS serves every share through one FUSE
-mount, `volumes/platform/linux/network_mounts.rs`), so until it's upgraded to a direct session it reads `kind: local`,
-while the switcher, which also reads the row's `network` category, tints it SMB.
+(`crates/cmdr-volumes/src/discovery/platform/mod.rs`). ❗ A GVFS SMB share's row carries no `fs_type` (GVFS serves every
+share through one FUSE mount, `crates/cmdr-volumes/src/discovery/platform/linux/network_mounts.rs`), so until it's
+upgraded to a direct session it reads `kind: local`, while the switcher, which also reads the row's `network` category,
+tints it SMB.
 
 ### View mode affects resource detail
 

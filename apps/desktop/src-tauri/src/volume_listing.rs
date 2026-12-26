@@ -46,7 +46,7 @@ pub(crate) enum ListingOutcome {
 /// discovery in this module.
 ///
 /// Every cloud drive it finds is a registered volume by the time it answers, so the switcher
-/// never lists one that can't be opened (`volumes/cloud_drives.rs`).
+/// never lists one that can't be opened (`crates/cmdr-volumes/src/discovery/cloud_drives.rs`).
 pub(crate) async fn discover_local(timeout: Duration) -> ListingOutcome {
     discover_with(timeout, crate::volume_discovery::list_locations).await
 }

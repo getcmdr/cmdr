@@ -71,6 +71,6 @@ impl RouteSources for TestRoutes {
 }
 
 /// A registry of a test's own, over routes of its own.
-pub(super) fn test_registry() -> VolumeManager {
+pub(crate) fn test_registry() -> VolumeManager {
     VolumeManager::new(TestRoutes::new())
 }

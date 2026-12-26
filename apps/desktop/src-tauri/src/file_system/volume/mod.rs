@@ -33,7 +33,7 @@ pub mod unlock;
 /// `/Volumes/testshare` in place and lands the reconnect at `/Volumes/testshare-1`, and
 /// the shortest-path rule then picks the corpse on every launch. Nothing may
 /// PROBE a mount to find out (a `statfs` on a wedged one blocks 30–120 s, see
-/// `volumes/DETAILS.md` § "Hung mounts"), so the evidence has to arrive as a
+/// `crates/cmdr-volumes/src/discovery/DETAILS.md` § "Hung mounts"), so the evidence has to arrive as a
 /// failed operation. Call this wherever one is observed with its volume ID in
 /// hand; it does no I/O, and an OS error that says something about the FILE rather
 /// than the mount changes nothing.

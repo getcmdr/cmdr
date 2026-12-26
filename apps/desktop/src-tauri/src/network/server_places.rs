@@ -210,7 +210,7 @@ fn landing_under(
 }
 
 /// What a saved SMB share is called while unmounted: the mount row's own spelling
-/// (`volumes/platform/macos/mounts.rs::network_name`), so a share reads the same greyed as it does mounted.
+/// (`crates/cmdr-volumes/src/discovery/platform/macos/mounts.rs::network_name`), so a share reads the same greyed as it does mounted.
 pub(crate) fn saved_share_name(share: &crate::network::known_shares::KnownNetworkShare) -> String {
     crate::network::smb_share_label::saved(share)
 }

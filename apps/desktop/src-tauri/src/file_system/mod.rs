@@ -123,7 +123,7 @@ pub fn init_volume_manager() {
     // whole app at launch, past the point where it could even be force-quit. Root
     // is enough for the default pane; the rest register a moment later and the
     // `volumes-changed` re-emit refreshes the switcher (and SMB connection state).
-    // See `volumes/DETAILS.md` § "Hung mounts".
+    // See `crates/cmdr-volumes/src/discovery/DETAILS.md` § "Hung mounts".
     std::thread::Builder::new()
         .name("volume-init".into())
         .spawn(|| {

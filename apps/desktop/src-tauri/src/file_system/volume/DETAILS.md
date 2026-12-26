@@ -251,7 +251,7 @@ Everything below is optional per the trait (methods default to `Err(NotSupported
 - [ ] If your backend holds a session that can drop (FTP, S3, SFTP, anything network-bound), emit `volume-connection-changed` (`network::VolumeConnectionChanged` + the `VolumeConnection` enum) on every transition and you inherit the whole frontend recovery story for free: the unreachable banner, the per-volume backoff cycle, and the "Sign in" prompt when saved credentials go stale. ❌ Don't add a backend-named connection event alongside it; the channel is backend-neutral on purpose. Map your internal state machine onto the wire enum the way `From<ConnectionState> for VolumeConnection` does in `crates/cmdr-smb/src/volume/state.rs`, and emit `NeedsCredentials` straight from your reconnect give-up path (no backend rests in it). Flow: `crates/cmdr-smb/DETAILS.md` § "SMB live-reconnect lifecycle".
 - [ ] If the volume needs async teardown (session close, handle drop), implement `on_unmount`. The default is a no-op.
 - [ ] If tearing that state down mid-flight would break a caller still holding an `Arc`, also implement `on_superseded` (it defaults to `on_unmount`).
-- [ ] If the volume is a DEVICE (a phone or a camera: something that appears and leaves on its own rather than being mounted or signed into), register a `device_volumes::DeviceVolumeProvider` at startup and call `device_volumes::notify_devices_changed(id)` on every hotplug edge. `volume_listing::complete` folds over every provider, and eject and path resolution ask the registry which provider owns an id or a path, so nothing outside `device_volumes.rs` names your backend. Answer `entries()` from cached state, ❌ never from the wire: the listing runs on every `volumes-changed`. `MtpDeviceProvider` (`mtp/volume_wiring.rs`) and `AdbDeviceProvider` (`adb/`) are the two; a network volume is not a device and stays out of it: it gets its row from the servers arm in `volume_listing::complete`, which reads the saved-server stores plus the registry (`apps/desktop/src-tauri/src/volumes/DETAILS.md`).
+- [ ] If the volume is a DEVICE (a phone or a camera: something that appears and leaves on its own rather than being mounted or signed into), register a `device_volumes::DeviceVolumeProvider` at startup and call `device_volumes::notify_devices_changed(id)` on every hotplug edge. `volume_listing::complete` folds over every provider, and eject and path resolution ask the registry which provider owns an id or a path, so nothing outside `device_volumes.rs` names your backend. Answer `entries()` from cached state, ❌ never from the wire: the listing runs on every `volumes-changed`. `MtpDeviceProvider` (`mtp/volume_wiring.rs`) and `AdbDeviceProvider` (`adb/`) are the two; a network volume is not a device and stays out of it: it gets its row from the servers arm in `volume_listing::complete`, which reads the saved-server stores plus the registry (`crates/cmdr-volumes/src/discovery/DETAILS.md`).
 - [ ] Add a branch to `detect_provider` / `provider_suggestion` in `friendly_error/provider.rs` (see `friendly_error/CLAUDE.md`) if there's a recognizable path shape or fs type worth calling out in friendly errors.
 - [ ] Add a capability-matrix row below and update the `docs/architecture.md` volume line if the shape changes meaningfully.
 
@@ -426,7 +426,7 @@ destination goes through, plus `path_exists`.
 **Decision**: `mount_registration::register_every_mount` registers every row of the kernel's mount table this account
 can reach at startup, browsable or not, and it is the only way a mount becomes a registered volume (the mount watcher and the listing's adoption
 path go through the same module). What the volume SWITCHER publishes stays a separate, stricter question that
-`volumes/platform/macos/mounts.rs` answers.
+`crates/cmdr-volumes/src/discovery/platform/macos/mounts.rs` answers.
 
 **Why**: path resolution and volume registration were two different answers to "which volumes exist", and resolution's
 was bigger. `resolve_path_volume_fast` reads `statfs`, so it mints an ID for any mount; registration took
@@ -444,8 +444,8 @@ right after).
 **The one row the sweep leaves out** is another account's own mount (a second user's cloud or FUSE drive), which this
 account can't open, so resolution has no business naming it either. The platform's `registrable_mount_roots` draws that
 line, and the mount watcher asks the same question; adoption below still covers the case where `statfs` does answer for
-a path inside one. The rule and its evidence: `volumes/DETAILS.md` § "Another account's mounts" (Linux:
-`volumes/platform/linux/DETAILS.md` § "Another account's FUSE mounts").
+a path inside one. The rule and its evidence: `crates/cmdr-volumes/src/discovery/DETAILS.md` § "Another account's mounts" (Linux:
+`crates/cmdr-volumes/src/discovery/platform/linux/DETAILS.md` § "Another account's FUSE mounts").
 
 **Adoption**, the net under the sweep: a listing whose ID nothing serves asks whether the mount under its path derives
 exactly that ID, and registers it if so (`adopt_mount_serving`). It covers the two gaps a startup sweep can't: a
