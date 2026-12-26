@@ -271,11 +271,17 @@ fn action_verb(action: &str) -> &'static str {
 #[cfg(all(test, target_os = "macos"))] // Finder tags: the tool and every helper here are macOS-only.
 mod tests {
     use super::*;
+
     #[test]
     fn color_index_maps_the_seven_names() {
-        assert_eq!(color_index("red"), Some(6));
+        // Finder's own indexes: a wrong one writes another color to the file.
+        for (index, name) in ["gray", "green", "purple", "blue", "yellow", "red", "orange"]
+            .iter()
+            .enumerate()
+        {
+            assert_eq!(color_index(name).map(usize::from), Some(index + 1), "{name}");
+        }
         assert_eq!(color_index("Orange"), Some(7));
-        assert_eq!(color_index("gray"), Some(1));
         assert_eq!(color_index("grey"), Some(1)); // alias
         assert_eq!(color_index("mauve"), None);
     }

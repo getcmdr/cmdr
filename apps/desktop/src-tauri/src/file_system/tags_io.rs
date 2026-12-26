@@ -34,7 +34,7 @@ use cmdr_listing::{ListingId, RowFacts};
 use std::time::Duration;
 
 /// What a tag write does to the files' color tags: the pane `tag` tool's three actions, which the
-/// agent tools' `Tags` seam (`tools/hosted/tags/`) writes through too.
+/// agent tools' `Tags` seam (`host_wiring/tools/tags/`) writes through too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TagVerb {
     /// Make the color tags exactly the colors given (colorless tags stay).

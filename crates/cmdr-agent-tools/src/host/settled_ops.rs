@@ -2,7 +2,7 @@
 //! one settles or parks.
 //!
 //! The engine forgets an operation the moment it settles, so its ending survives only where the
-//! host recorded it (the app's terminal ring, `ui_state/terminal_ops.rs`). The signal is what
+//! host recorded it (the app's terminal ring, `crates/cmdr-ui-state/src/terminal_ops.rs`). The signal is what
 //! lets `operation_status` wait without polling.
 
 use cmdr_operations::{SkippedItems, WriteOperationError, WriteOperationType};

@@ -20,7 +20,9 @@ static HOST: OnceLock<SuggestionHost> = OnceLock::new();
 
 /// Connects the host. Startup only, before anything can propose. The first call wins.
 pub fn connect(host: SuggestionHost) {
-    let _ = HOST.set(host);
+    if HOST.set(host).is_err() {
+        log::warn!(target: "agent::suggested_ops", "the suggestions were connected twice; keeping the first");
+    }
 }
 
 pub(crate) fn group_proposed(verb: ProposalVerb, op_count: usize) {

@@ -29,7 +29,7 @@ tools/
 ├── resources/        # Read-only resources (cmdr://state, logs, indexing, settings)
 └── tests/            # Tool and resource test suite, split by category
 
-ui_state/             # Frontend → backend state sync stores (pane_state.rs and friends)
+ui_state.rs           # The commands that push UI state; the stores are `crates/cmdr-ui-state/`
 ```
 
 Every tool is authored **exactly once** in the `mcp_tools!` table in `tools/table.rs`. That one table generates

@@ -76,7 +76,8 @@ and a module outside would cycle with the dispatch; what a seam needs of the run
 first use, and cached only once the write engine and the card lookup are there. The lookup `about_item` reads is
 `about`'s, and `about` reads through these tools, so `lib.rs` hands it over (`hosted::set_about`). Each other seam the
 app answers is its own file in `hosted/`
-(`volume_facts.rs`: the place facts; `log_reads.rs`: the journal; `settled_ops.rs`: the terminal ring and its signal; `tags.rs`, macOS only: the Finder tag write, over `actions::tags::apply_tag_action`, which the pane `tag` tool shares; `content_gate.rs`: the write rules, over `sensitive.rs`, § The sensitive-content gate). The crate's rules:
+(`volume_facts.rs`: the place facts; `log_reads.rs`: the journal; `settled_ops.rs`: the terminal ring and its signal; `content_gate.rs`: the write rules, over `sensitive.rs`, § The sensitive-content gate). The Finder tag write (macOS only) is `host_wiring/tools/tags/`, one
+write the `Tags` seam and the pane `tag` tool share. The crate's rules:
 `crates/cmdr-agent-tools/DETAILS.md`.
 
 **What the tools need of the running app is handed in once** (`from_app.rs`): one plain set of functions, `FromApp`, which

@@ -105,9 +105,9 @@ none, which the caller answers as "unavailable"):
   as `TagsWritten` (files changed, files already as asked, skips with a typed reason, the journaled operation, and where
   a write stopped partway). The host owns the I/O and the journal, so the window's menu and an agent write tags through
   one path; a host with no Finder tags supplies no seam, and `tag_items` answers "unavailable". The app answers it in
-  `apps/desktop/src-tauri/src/host_wiring/tools/tags/platform/macos.rs` over `actions::tags::apply_tag_action`, the
-  write the pane `tag` tool makes too. **Decision: the seam's `TagAction` / `TagColor` are plain facts, and the request
-  has its own enums** (`crates/cmdr-agent-tools/src/write/tag.rs`), since a request's enums are the tool's own types.
+  `apps/desktop/src-tauri/src/host_wiring/tools/tags/platform/macos.rs` over `macos_write.rs`, the write the pane `tag`
+  tool makes too. **Decision: the seam's `TagAction` / `TagColor` are plain facts, and the request has its own enums**
+  (`crates/cmdr-agent-tools/src/write/tag.rs`), since a request's enums are the tool's own types.
 
 - **`OperationCredit`** (`operation_credit.rs`): which outside agent started an operation, told to the host beside the
   start, for a call whose `CallCtx.agent` is set, and asked back with `agent_of` (§ "Whose operation it is"). Every
