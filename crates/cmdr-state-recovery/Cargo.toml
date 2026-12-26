@@ -1,0 +1,43 @@
+[package]
+name = "cmdr-state-recovery"
+version = "0.0.0"
+edition = "2024"
+license = "LicenseRef-BSL-1.1"
+publish = false
+
+# The house lint set lives in the workspace root's `[workspace.lints]`, so this
+# crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
+# one lint that stays at the crate root instead (it's judged per compilation unit).
+[lints]
+workspace = true
+
+[features]
+# "This is a test build." The app turns it on through a dev-dependency, which keeps it
+# off in every shipped build. It publishes `testing`: a thread's own capture of what
+# recovered, and the copies a file left.
+testing = ["cmdr-fs/testing", "dep:libc"]
+
+[dependencies]
+# The durable write, the folder reads, the OS error classes, and the private log forms.
+cmdr-fs = { path = "../cmdr-fs" }
+# The local time a kept copy is named by.
+jiff = "1.0.3"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Type export for the Rust↔TS bindings. Pinned to the EXACT same version the app
+# uses: two `specta` crates in one graph would make these `Type` impls stop
+# satisfying `tauri-specta`.
+specta = { version = "=2.0.0-rc.24", features = ["derive"] }
+thiserror.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# `testing` alone: the immutable flag, for a file that refuses to be moved.
+libc = { version = "0.2", optional = true }
+
+[dev-dependencies]
+cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
+
+[target.'cfg(unix)'.dev-dependencies]
+# Whether the tests run as root, who reads a mode-000 file anyway.
+libc = "0.2"

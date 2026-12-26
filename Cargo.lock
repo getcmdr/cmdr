@@ -1430,6 +1430,7 @@ dependencies = [
  "cmdr-search",
  "cmdr-sftp",
  "cmdr-smb",
+ "cmdr-state-recovery",
  "cmdr-suggested-ops",
  "cmdr-sync",
  "cmdr-theme",
@@ -2281,6 +2282,20 @@ dependencies = [
  "serde",
  "serde_json",
  "specta",
+]
+
+[[package]]
+name = "cmdr-state-recovery"
+version = "0.0.0"
+dependencies = [
+ "cmdr-fs",
+ "jiff 1.1.1",
+ "libc",
+ "log",
+ "serde",
+ "serde_json",
+ "specta",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
