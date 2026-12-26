@@ -195,7 +195,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   per-volume disconnect (`disconnect_smb_volume`: macOS shells out to
   `diskutil unmount`, Linux drops the smb2 session). Borrow Finder's saved password (macOS):
   `system_has_saved_smb_password` (prompt-free probe driving the "Use saved password" offer) and
-  `upgrade_to_smb_volume_using_saved_password` (consent-gated read via `secrets::system_keychain_smb` → direct smb2 →
+  `upgrade_to_smb_volume_using_saved_password` (consent-gated read via `cmdr_secrets::system_keychain_smb` → direct smb2 →
   copies the password into Cmdr's own store so future reconnects are silent → `CredentialsNeeded` fallback if
   absent/denied). User-initiated only. Lazy-startup hooks: `note_network_action` (manual-server
   load + smb-mount upgrade on a user network action), `set_servers_view_shown` (holds the mDNS browse while a Servers

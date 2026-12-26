@@ -1,5 +1,5 @@
 //! macOS: the login keychain, where Finder saves the SMB passwords it mounts with, read through
-//! `crate::secrets::system_keychain_smb`.
+//! `cmdr_secrets::system_keychain_smb`.
 
 use super::super::{
     CredentialsNeededReason, HOSTNAME_WAIT, MountedShare, UpgradeResult, claim_mounted_share, credentials_needed,
@@ -31,7 +31,7 @@ async fn find_mounted_share(volume_id: &str) -> Result<MountedShare, UpgradeResu
 /// `CredentialsNeeded`, which falls back to the sign-in sheet.
 pub(crate) async fn connect_directly_with_system_saved_password(volume_id: &str) -> UpgradeResult {
     use crate::network::smb_server_address::system_keychain_aliases;
-    use crate::secrets::system_keychain_smb::{self, SavedPassword};
+    use cmdr_secrets::system_keychain_smb::{self, SavedPassword};
 
     let MountedShare {
         volume_id,
@@ -96,7 +96,7 @@ pub(crate) async fn connect_directly_with_system_saved_password(volume_id: &str)
 /// responding included: the offer just doesn't appear.
 pub(crate) async fn system_has_saved_password(volume_id: &str) -> bool {
     use crate::network::smb_server_address::system_keychain_aliases;
-    use crate::secrets::system_keychain_smb;
+    use cmdr_secrets::system_keychain_smb;
 
     let Ok(MountedShare { info, .. }) = find_mounted_share(volume_id).await else {
         return false;

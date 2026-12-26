@@ -9,7 +9,8 @@ Kept as narrow as its callers allow, since everything here is next to people's p
 asks.
 
 - `SecretStore` and `SecretStoreError`: every caller, and the fakes that licensing's and the wipe's tests build.
-- `open`, `StoreSetup`, and `OpenedStore`: the app's `secrets.rs` alone, once per run.
+- `open`, `StoreSetup`, and `OpenedStore`: the app's `secrets.rs` alone, once per run. `clippy.toml` refuses `open`
+  anywhere else, and `crate::secrets` re-exports only what the rest of the app needs, so nobody builds a second store.
 - `item_name`: "Delete all Cmdr data", to name what it couldn't remove.
 - `system_keychain_smb` (macOS): `server_query_candidates`, `account_for_any`, `read_password`, and what the last one
   answers. The network's two saved-password arms ask.

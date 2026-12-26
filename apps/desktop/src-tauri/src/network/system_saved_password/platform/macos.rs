@@ -1,9 +1,9 @@
 //! macOS: the login keychain, where Finder saves the SMB passwords it signs in with, read through
-//! `crate::secrets::system_keychain_smb`.
+//! `cmdr_secrets::system_keychain_smb`.
 
 use crate::network::NetworkHost;
 use crate::network::keychain::SmbCredentials;
-use crate::secrets::system_keychain_smb::{self, SavedPassword};
+use cmdr_secrets::system_keychain_smb::{self, SavedPassword};
 
 /// The password is a data read, behind macOS's consent dialog.
 pub(crate) const READS_PASSWORD: bool = true;

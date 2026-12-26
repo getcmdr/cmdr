@@ -34,7 +34,7 @@ rebuild 24,000 lines of network.
    Shell calls). § "What piece 2 taught".
 3. **What `network` stands on**: done, in `crates/cmdr-state-recovery` and `crates/cmdr-secrets`; neither links `tauri`.
    The app keeps `state_recovery/` (who hears, the two events, and the plugin stores' check, 440 lines nothing below the
-   app asks for) and `secrets.rs` (the one store). Both re-export their crate, so no caller changed. § "What piece 3
+   app asks for) and `secrets.rs` (the one store). Both re-export what callers ask, so few changed. § "What piece 3
    taught".
 4. **The network** (`network`, 24,125 / 23,752) into `cmdr-network`. The largest; two landings.
    - Needs: registry 49, broadcast 21, index 4, listings 3, host 6: 83 calls. By name also `security_log` 7,

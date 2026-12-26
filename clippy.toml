@@ -21,6 +21,7 @@ disallowed-methods = [
   { path = "walkdir::WalkDir::new", reason = "use `cmdr_fs::dir_read::walk`: `walkdir` holds `std`'s reader, which panics when a drive leaves mid-walk" },
   { path = "tokio::fs::read_dir", reason = "use `cmdr_fs::dir_read::read_dir` on a blocking thread: tokio's wraps `std`'s, which panics when a drive leaves" },
   { path = "tokio::fs::remove_dir_all", reason = "use `cmdr_fs::dir_read::remove_dir_all` on a blocking thread: tokio's wraps `std`'s" },
+  { path = "cmdr_secrets::open", reason = "`crate::secrets::store()` is the app's one secret store; a second one could keep passwords somewhere else" },
   { path = "objc2_app_kit::NSMenuItem::setImage", reason = "a menu image goes through `menu::macos_appkit::set_menu_item_image`, or macOS 27 hides it" },
   { path = "tauri::menu::MenuBuilder::icon", reason = "builds an `IconMenuItem`, whose image macOS 27 hides; set it through `set_menu_item_image`" },
   { path = "tauri::menu::MenuBuilder::native_icon", reason = "builds an `IconMenuItem`, whose image macOS 27 hides; set it through `set_menu_item_image`" },

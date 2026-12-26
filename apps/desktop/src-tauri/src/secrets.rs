@@ -5,7 +5,9 @@
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
-pub(crate) use cmdr_secrets::*;
+// ❌ Not `open`: the rest of the app asks `store()` (`clippy.toml` holds that too).
+pub(crate) use cmdr_secrets::{SecretStore, SecretStoreError, item_name};
+use cmdr_secrets::{StoreSetup, open};
 
 /// Set during `init_store()` when the store FELL BACK to a file for lack of a system
 /// keyring, read by `is_file_backed()`. ❌ Not for a file store chosen on purpose.
@@ -52,6 +54,7 @@ fn init_store() -> Box<dyn SecretStore> {
         return Box::new(TestStore);
     }
 
+    #[expect(clippy::disallowed_methods, reason = "the one place that opens the app's store")]
     let opened = open(StoreSetup {
         dir: secret_store_dir,
         e2e_mode: crate::test_mode::is_e2e_mode(),
@@ -77,19 +80,19 @@ struct TestStore;
 #[cfg(test)]
 impl SecretStore for TestStore {
     fn set(&self, key: &str, value: &[u8]) -> Result<(), SecretStoreError> {
-        testing::file_store(isolated_store_dir()).set(key, value)
+        cmdr_secrets::testing::file_store(isolated_store_dir()).set(key, value)
     }
 
     fn get(&self, key: &str) -> Result<Vec<u8>, SecretStoreError> {
-        testing::file_store(isolated_store_dir()).get(key)
+        cmdr_secrets::testing::file_store(isolated_store_dir()).get(key)
     }
 
     fn delete(&self, key: &str) -> Result<(), SecretStoreError> {
-        testing::file_store(isolated_store_dir()).delete(key)
+        cmdr_secrets::testing::file_store(isolated_store_dir()).delete(key)
     }
 
     fn keys(&self) -> Result<Vec<String>, SecretStoreError> {
-        testing::file_store(isolated_store_dir()).keys()
+        cmdr_secrets::testing::file_store(isolated_store_dir()).keys()
     }
 }
 
