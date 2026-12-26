@@ -4,8 +4,8 @@
 //! frontend hears `volume-connection-changed` carrying that transition. Keeping
 //! the split here is what lets a backend crate carry no `tauri`, no
 //! `tauri_specta`, and no English: the payload struct
-//! (`network::VolumeConnectionChanged`), its derives, and the wire enum all live
-//! on this side.
+//! (`network_mapping::VolumeConnectionChanged`), its derives, and the wire enum all live
+//! in `network_mapping`.
 //!
 //! **The event is backend-neutral on purpose.** SMB is the only emitter today;
 //! the next connecting backend (FTP, S3, SFTP) rides this same channel and
@@ -18,7 +18,7 @@ use tauri_specta::Event;
 
 use cmdr_fs::volume::host::events::{SecurityRefusal, VolumeConnection, VolumeEventSink};
 
-use crate::network::{VolumeConnection as WireConnection, VolumeConnectionChanged};
+use super::network_mapping::{VolumeConnection as WireConnection, VolumeConnectionChanged};
 
 /// Turns a backend's typed connection transitions into the frontend's event.
 pub struct TauriVolumeEvents {
@@ -34,7 +34,7 @@ impl TauriVolumeEvents {
 
 /// What the frontend's reconnect manager branches on. The two enums stay
 /// separate on purpose: the backend-facing one ships in `cmdr-fs` with no serde
-/// and no `specta`, the wire one in `network` with both. This match is the only
+/// and no `specta`, the wire one in `network_mapping` with both. This match is the only
 /// place they meet, so widening either end is a compile error here rather than a
 /// silently stranded banner or sign-in prompt.
 fn wire_state(connection: VolumeConnection) -> WireConnection {

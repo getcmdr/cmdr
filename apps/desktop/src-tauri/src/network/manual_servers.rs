@@ -6,6 +6,7 @@
 //! until its first mount ([`save_manual_server_without_contact`]).
 
 use super::server_list_file::{PersonEntry, PersonList, SavedList, UnsavedReason};
+use crate::network::events::NetworkEvents;
 use crate::network::server_identity::SmbServer;
 use crate::network::{HostSource, NetworkHost, on_host_found, on_host_lost};
 use crate::state_recovery::StateFile;
@@ -16,7 +17,6 @@ use serde_json::json;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
-use tauri::{AppHandle, Runtime};
 
 const DEFAULT_SMB_PORT: u16 = 445;
 const MANUAL_SERVERS_FILENAME: &str = "manual-servers.json";
@@ -533,16 +533,16 @@ fn add_server_entry_to_path(path: &Path, mut entry: ManualServerEntry) {
 /// `details` is what the person typed beside the address: a name (empty
 /// leaves it unnamed) and an account, which falls back to the one an
 /// `smb://user@host` address names.
-pub async fn add_manual_server<R: Runtime>(
+pub async fn add_manual_server(
     input: &str,
     details: &HostEdit,
     reachability: Reachability,
     data_dir: Option<&Path>,
-    app_handle: &AppHandle<R>,
+    events: &dyn NetworkEvents,
 ) -> Result<ManualConnectResult, AddServerError> {
     let (saved, contact) = add_at(get_store_path(data_dir).as_deref(), input, details, reachability).await?;
     if contact == Contact::Ordinary {
-        on_host_found(saved.host.clone(), app_handle);
+        on_host_found(saved.host.clone(), events);
     }
     Ok(saved)
 }
@@ -708,13 +708,13 @@ pub fn typed_username(data_dir: Option<&Path>, server: &SmbServer) -> Option<Str
 ///
 /// A host saved this way joins the discovery list the way a typed one does, so
 /// it stays reachable when mDNS goes quiet.
-pub fn name_manual_server<R: Runtime>(
+pub fn name_manual_server(
     server_id: &str,
     address: &str,
     port: u16,
     edit: &HostEdit,
     data_dir: Option<&Path>,
-    app_handle: &AppHandle<R>,
+    events: &dyn NetworkEvents,
 ) -> bool {
     let Some(path) = get_store_path(data_dir) else {
         return false;
@@ -724,7 +724,7 @@ pub fn name_manual_server<R: Runtime>(
         return false;
     };
     if !was_saved {
-        on_host_found(create_network_host(&entry.address, entry.port), app_handle);
+        on_host_found(create_network_host(&entry.address, entry.port), events);
     }
     true
 }
@@ -762,10 +762,10 @@ pub fn manual_server_label(server_id: &str, data_dir: Option<&Path>) -> Option<S
 }
 
 /// Removes a manual server by ID from storage and discovery state.
-pub fn remove_manual_server<R: Runtime>(
+pub fn remove_manual_server(
     server_id: &str,
     data_dir: Option<&Path>,
-    app_handle: &AppHandle<R>,
+    events: &dyn NetworkEvents,
 ) -> Result<(), String> {
     let Some(path) = get_store_path(data_dir) else {
         return Err(format!("Server '{}' not found", server_id));
@@ -776,7 +776,7 @@ pub fn remove_manual_server<R: Runtime>(
     }
 
     // Remove from discovery state and notify frontend
-    on_host_lost(server_id, app_handle);
+    on_host_lost(server_id, events);
 
     info!("Removed manual server: serverId={server_id:?}");
     Ok(())
@@ -787,7 +787,7 @@ pub fn remove_manual_server<R: Runtime>(
 ///
 /// Called at startup, before the frontend subscribes to events, and on every
 /// network action (`note_network_action`).
-pub fn load_manual_servers<R: Runtime>(data_dir: Option<&Path>, app_handle: &AppHandle<R>) {
+pub fn load_manual_servers(data_dir: Option<&Path>, events: &dyn NetworkEvents) {
     let store = read_store(data_dir);
     let entries: Vec<&ManualServerEntry> = discoverable(&store.servers).collect();
 
@@ -799,7 +799,7 @@ pub fn load_manual_servers<R: Runtime>(data_dir: Option<&Path>, app_handle: &App
 
     for entry in entries {
         let host = create_network_host(&entry.address, entry.port);
-        on_host_found(host, app_handle);
+        on_host_found(host, events);
         debug!(
             "Loaded manual server: host={:?}, port={}, serverId={:?}",
             LogPrivate::host(&entry.address),

@@ -58,7 +58,7 @@ of the app build.
 - **Server places**: `server_places.rs`: every SFTP, WebDAV, S3, and NFS place, saved or live, from the stores and the
   volume registry, ❌ never the wire (`server_places`), a place's name and root (`saved_place_name`, `place_root`), and
   the one way its session goes (`disconnect_place_inner`). `server_volumes.rs` turns them into rows of the volume list.
-- **Events**: `events.rs`: every `tauri_specta::Event` payload the module emits (discovery, the host context menu, `volume-connection-changed`, `volume-reconnect-requested` (Ask Cmdr handing a dropped volume to the frontend's reconnect manager), the OS-mount fallback notice) plus the wire enums only they carry, re-exported from `mod.rs`. Always compiled, because `ipc.rs`'s `collect_events!` can't cfg-gate inline and names each one on every platform.
+- **Events**: `events.rs`: `NetworkEvents`, the one sender everything here reports through, a typed method per event (discovery, the OS-mount fallback notice). The payloads, their wire names, and the sink that emits them are the app's: `events/network_mapping.rs`, with `volume-connection-changed` and `volume-reconnect-requested` (Ask Cmdr handing a dropped volume to the frontend's reconnect manager) beside them.
 - **State**: `known_shares.rs`: Connection history in `known-shares.json` (usernames, last auth mode, timestamps), the saved SMB share places (rows with a share name, § "Saved SMB shares"), plus the shares switched off Cmdr's direct connection (`direct_connection_opt_outs`). `smb_saved_shares.rs` is the wiring around the share rows. `server_guid.rs` + `smb_server_guid.rs` record which server each share row is on (§ "Which server a share is on").
 
 ## Platform strategy
@@ -522,7 +522,7 @@ That label has one builder, `smb_share_label.rs`, which discovery is handed (`vo
 facts all call it). The server half is the Name typed in the Add server sheet when a person named the server ("private
 on Home NAS", #913), matched by `SmbServer::is` (same port, same machine), else the address with the port off 445. The
 names come from `manual_servers_names.rs`, an in-memory mirror of the app's store refreshed on every read and write of
-that file (never a test's temp path), since the mount-table volume list has no `AppHandle` to read the file with.
+that file (never a test's temp path), since the mount-table volume list is built where nobody holds the data folder.
 Finder's Get Info still shows the address.
 
 "Different server" is an identity comparison (`server_identity::same_machine`), never a string compare: `statfs`
@@ -1140,9 +1140,8 @@ Two look-alikes carry the same status on the wire and deliberately never reach t
 own variant: a scale-out cluster redirect (`Error::ShareRedirected`, MS-SMB2 § 2.2.2.2.2) and the namespace case above.
 Pinned by `smb_connect_failure_test.rs::a_missing_share_is_read_as_such_and_its_look_alikes_are_not`.
 
-**The module holds the `AppHandle` for it**, stashed from `lib.rs::setup`. It's the only `AppHandle` this corner of the
-app needs: a share's session-state transitions go out through the volume host's event seam instead, so the SMB backend
-names no `tauri` type at all.
+**It speaks through `NetworkEvents`** (`events.rs`). A share's session-state transitions go out through the volume
+host's event seam instead, so the SMB backend names no `tauri` type at all.
 
 **Only the auto paths speak, and only when someone is watching.** `register_smb_volume` is the fallback that nothing
 else announces: the startup pass over existing mounts, the FSEvents mount watcher, and Cmdr's own `mount_network_share`
@@ -1224,7 +1223,7 @@ type records Cmdr's own connects (server-level sign-in history, and the shares C
 shares"), so a share macOS mounted has no row; minting one would invent a connection history that then shows up in the
 Servers list. Absence means on, so a
 `known-shares.json` written before the setting existed keeps every share on the fast connection. The store writes
-without an `AppHandle` (the path is stashed at load), because "Connect directly" records consent from code the MCP
+without being handed the folder (the path is kept at load), because "Connect directly" records consent from code the MCP
 executor calls too.
 
 **Matched by `server_identity::same_machine`, never a key.** `statfs` spells one NAS `192.168.50.10` on one mount and
@@ -1498,7 +1497,7 @@ wire types are `cmdr-saved-servers`' (`crates/cmdr-saved-servers/src/listing.rs`
 `bindings.ts`.
 
 - `listing(manual, known, hosts)` (`mod.rs`) is a pure fold over the stores: the manual SMB list, the share store, and
-  the discovery list come in as arguments (the manual store reads a FILE through an `AppHandle`), so a cell drives it
+  the discovery list come in as arguments (the manual store reads a FILE), so a cell drives it
   without racing another over the process-global copies. SFTP, WebDAV, S3, and NFS are read from their stores inside.
 - One `SavedServer` per account: SFTP and WebDAV are one place each (the account IS the place); an S3 account's places
   are its buckets plus its root (`s3_accounts.rs`); an NFS server's are its exports (`nfs_servers.rs`); an SMB host's are
@@ -1539,7 +1538,7 @@ a listing").
   account) each ask for a re-list; requests debounce for `QUIET` (150 ms, trailing edge, one per burst), and the
   quiet one hands the fresh rows to the panes as `DirectoryChange::Replaced`, which the engine diffs by path. ❗ With
   no listing open on `smb://` a request schedules nothing, and the quiet one checks again before building rows.
-  It listens by each typed event's `NAME` with an untyped listener and never reads the payload, so a payload it can't
+  The app asks for them (`events/network_mapping.rs::relist_servers_on_changes`): it listens by each typed event's `NAME` with an untyped listener and never reads the payload, so a payload it can't
   parse still re-lists (why typed listeners are banned: `apps/desktop/src-tauri/DETAILS.md` § "Typed events from
   Rust").
   Pinned by `servers_relist_test.rs` and `the_engine_lists_the_servers_list_and_a_host_found_relists_it`.

@@ -30,7 +30,7 @@ pub(crate) async fn edit_host(
                     &to,
                     &edit,
                     crate::config::resolved_app_data_dir(app).ok().as_deref(),
-                    app,
+                    &crate::events::network_mapping::TauriNetworkEvents::new(app.clone()),
                 )
                 .map(|_| ())
             };
@@ -60,7 +60,7 @@ pub(crate) async fn eject_and_edit_host(
                     &to,
                     &edit,
                     crate::config::resolved_app_data_dir(app).ok().as_deref(),
-                    app,
+                    &crate::events::network_mapping::TauriNetworkEvents::new(app.clone()),
                 )
                 .map(|_| ())
             };
@@ -106,7 +106,14 @@ fn plan_edit(id: &str, edit: &manual_servers::HostEdit, address: Option<&str>, a
     let group = &groups[at];
     let Some(to) = to.filter(|to| !(to.host().eq_ignore_ascii_case(&group.host) && to.port() == group.port)) else {
         return EditPlan::Answered(
-            if manual_servers::name_manual_server(id, &group.host, group.port, edit, data_dir.as_deref(), app) {
+            if manual_servers::name_manual_server(
+                id,
+                &group.host,
+                group.port,
+                edit,
+                data_dir.as_deref(),
+                &crate::events::network_mapping::TauriNetworkEvents::new(app.clone()),
+            ) {
                 SavedServerOutcome::Saved
             } else {
                 SavedServerOutcome::Unreachable

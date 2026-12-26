@@ -14,15 +14,13 @@
 //! Manual servers and the E2E virtual hosts come from config, not the network, so
 //! they're always evidence ([`Evidence::Pinned`]).
 
-use super::{DiscoveryState, HostSource, NetworkDiscoveryStateChanged, NetworkHost, NetworkHostFound};
-use super::{NetworkHostLost, NetworkHostResolved};
+use super::events::NetworkEvents;
+use super::{DiscoveryState, HostSource, NetworkHost};
 use crate::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use log::debug;
 use std::collections::HashMap;
 use std::sync::Mutex;
-use tauri::{Emitter, Manager};
-use tauri_specta::Event;
 
 /// Where an entry's address came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -301,17 +299,14 @@ pub(crate) fn begin_browse() -> u64 {
 }
 
 /// Ends the live browse and tells the UI discovery is idle.
-pub(crate) fn end_browse<R: tauri::Runtime>(app_handle: &(impl Emitter<R> + Manager<R>)) {
+pub(crate) fn end_browse(events: &dyn NetworkEvents) {
     with_cache(DiscoveryCache::end_browse);
-    let _ = NetworkDiscoveryStateChanged {
-        state: DiscoveryState::Idle,
-    }
-    .emit(app_handle);
+    events.discovery_state_changed(DiscoveryState::Idle);
 }
 
 /// Drains the cached host map and resets discovery state to `Idle`. Pure
 /// mutation: returns the IDs of hosts that were removed so the caller can
-/// emit `network-host-lost` for each. Testable without a Tauri runtime.
+/// emit `network-host-lost` for each. Testable without anyone to tell.
 pub(crate) fn drain_discovered_hosts() -> Vec<String> {
     with_cache(|cache| {
         let ids: Vec<String> = cache.hosts.keys().cloned().collect();
@@ -324,50 +319,36 @@ pub(crate) fn drain_discovered_hosts() -> Vec<String> {
 /// Clears all discovered hosts and resets discovery state to `Idle`.
 /// Called when networking is disabled via the user toggle so the frontend store empties
 /// without waiting for `network-host-lost` events from a stopped daemon.
-pub fn clear_discovered_hosts<R: tauri::Runtime>(app_handle: &(impl Emitter<R> + Manager<R>)) {
+pub fn clear_discovered_hosts(events: &dyn NetworkEvents) {
     let removed_ids = drain_discovered_hosts();
     for id in removed_ids {
-        let _ = NetworkHostLost { id }.emit(app_handle);
+        events.host_lost(id);
     }
-    let _ = NetworkDiscoveryStateChanged {
-        state: DiscoveryState::Idle,
-    }
-    .emit(app_handle);
+    events.discovery_state_changed(DiscoveryState::Idle);
 }
 
 /// A host from config (a manual server, an E2E virtual host) joins the list.
-pub(crate) fn on_host_found<R: tauri::Runtime>(host: NetworkHost, app_handle: &(impl Emitter<R> + Manager<R>)) {
+pub(crate) fn on_host_found(host: NetworkHost, events: &dyn NetworkEvents) {
     let host = with_cache(|cache| cache.pinned_found(host));
-    let _ = NetworkHostFound { host }.emit(app_handle);
+    events.host_found(host);
 }
 
 /// A host leaves the list (a manual server removed).
-pub(crate) fn on_host_lost<R: tauri::Runtime>(host_id: &str, app_handle: &(impl Emitter<R> + Manager<R>)) {
+pub(crate) fn on_host_lost(host_id: &str, events: &dyn NetworkEvents) {
     if with_cache(|cache| cache.remove(host_id)) {
-        let _ = NetworkHostLost {
-            id: host_id.to_string(),
-        }
-        .emit(app_handle);
+        events.host_lost(host_id.to_string());
     }
 }
 
 /// The browse `browse` found a host.
-pub(crate) fn on_mdns_host_found<R: tauri::Runtime>(
-    host: NetworkHost,
-    browse: u64,
-    app_handle: &(impl Emitter<R> + Manager<R>),
-) {
+pub(crate) fn on_mdns_host_found(host: NetworkHost, browse: u64, events: &dyn NetworkEvents) {
     if let Some(host) = with_cache(|cache| cache.mdns_found(host, browse)) {
-        let _ = NetworkHostFound { host }.emit(app_handle);
+        events.host_found(host);
     }
 }
 
 /// The browse `browse` resolved a host's address.
-pub(crate) fn on_mdns_host_resolved<R: tauri::Runtime>(
-    resolved: MdnsResolution,
-    browse: u64,
-    app_handle: &(impl Emitter<R> + Manager<R>),
-) {
+pub(crate) fn on_mdns_host_resolved(resolved: MdnsResolution, browse: u64, events: &dyn NetworkEvents) {
     let MdnsResolution {
         host_id,
         name,
@@ -381,9 +362,9 @@ pub(crate) fn on_mdns_host_resolved<R: tauri::Runtime>(
         return;
     };
     if let Some(host) = found_first {
-        let _ = NetworkHostFound { host }.emit(app_handle);
+        events.host_found(host);
     }
-    let _ = NetworkHostResolved { host }.emit(app_handle);
+    events.host_resolved(host);
 }
 
 /// What mDNS resolved about one host.
@@ -396,35 +377,24 @@ pub(crate) struct MdnsResolution {
 }
 
 /// The browse `browse` saw a host leave.
-pub(crate) fn on_mdns_host_lost<R: tauri::Runtime>(
-    host_id: &str,
-    browse: u64,
-    app_handle: &(impl Emitter<R> + Manager<R>),
-) {
+pub(crate) fn on_mdns_host_lost(host_id: &str, browse: u64, events: &dyn NetworkEvents) {
     if with_cache(|cache| cache.mdns_lost(host_id, browse)) {
-        let _ = NetworkHostLost {
-            id: host_id.to_string(),
-        }
-        .emit(app_handle);
+        events.host_lost(host_id.to_string());
     }
 }
 
 /// The browse `browse` changed its discovery state.
-pub(crate) fn on_mdns_state_changed<R: tauri::Runtime>(
-    state: DiscoveryState,
-    browse: u64,
-    app_handle: &(impl Emitter<R> + Manager<R>),
-) {
+pub(crate) fn on_mdns_state_changed(state: DiscoveryState, browse: u64, events: &dyn NetworkEvents) {
     if with_cache(|cache| cache.mdns_state(state, browse)) {
-        let _ = NetworkDiscoveryStateChanged { state }.emit(app_handle);
+        events.discovery_state_changed(state);
     }
 }
 
 /// The browse `browse` has had time to hear from every host still on the network:
 /// drop the cached ones it didn't.
-pub(crate) fn settle_browse<R: tauri::Runtime>(browse: u64, app_handle: &(impl Emitter<R> + Manager<R>)) {
+pub(crate) fn settle_browse(browse: u64, events: &dyn NetworkEvents) {
     for id in with_cache(|cache| cache.drop_unseen(browse)) {
-        let _ = NetworkHostLost { id }.emit(app_handle);
+        events.host_lost(id);
     }
 }
 

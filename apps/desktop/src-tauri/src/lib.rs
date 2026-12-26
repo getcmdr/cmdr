@@ -536,13 +536,18 @@ pub fn run() {
             // Initialize the volume manager with the root volume
             file_system::init_volume_manager();
 
-            // Stash the AppHandle so a share that stays on the slow kernel mount can say so.
-            // Session-state transitions need none: they go through the volume host's event seam.
-            network::os_mount_notice::set_app_handle(app.handle().clone());
+            // Who hears of hosts found and lost, and of a share that stays on the slow kernel
+            // mount. Session-state transitions go through the volume host's event seam instead.
+            let network_events: std::sync::Arc<dyn network::events::NetworkEvents> = std::sync::Arc::new(
+                events::network_mapping::TauriNetworkEvents::new(app.handle().clone()),
+            );
+            network::os_mount_notice::install(std::sync::Arc::clone(&network_events));
 
             // The `network` volume: the Servers list and each server's share list. It lists
             // nothing until a pane opens a share list, so registering it dials nothing.
-            network::share_list_volume::register(data_dir.as_deref(), app.handle());
+            network::share_list_volume::register(data_dir.as_deref());
+            // The Servers list re-lists whenever an input of its rows changes; nothing until a pane shows it.
+            events::network_mapping::relist_servers_on_changes(app.handle(), network::servers_relist::request);
 
             // Network discovery (mDNS) startup is deferred. See the post-`load_settings`
             // block below. Starting mDNS here would trigger macOS's "Cmdr wants to find devices
@@ -735,7 +740,7 @@ pub fn run() {
             shell_open::refresh_jump_list();
 
             // Load manually-added servers and inject into discovery state
-            network::manual_servers::load_manual_servers(data_dir.as_deref(), app.handle());
+            network::manual_servers::load_manual_servers(data_dir.as_deref(), &*network_events);
 
             // Drag image detection swizzle is installed in RunEvent::Ready (not here)
             // because wry 0.54+ registers the WryWebView ObjC class lazily. It doesn't
@@ -763,7 +768,7 @@ pub fn run() {
             // get a short warm-up browse, so the Servers view opens on known servers. Fresh
             // installs stay quiet: the first network action is what asks. E2E builds always
             // warm up so virtual hosts are populated before tests run.
-            network::mdns_discovery::install(app.handle());
+            network::mdns_discovery::install(std::sync::Arc::clone(&network_events));
 
             let should_warm_network_at_launch = saved_settings.network_enabled.unwrap_or(true)
                 && (saved_settings.network_first_trigger_done.unwrap_or(false) || cfg!(feature = "smb-e2e"));
@@ -772,7 +777,7 @@ pub fn run() {
                 network::discovery_gate::hold_for(network::discovery_gate::LAUNCH_WARM_UP);
 
                 #[cfg(feature = "smb-e2e")]
-                network::virtual_smb_hosts::setup_virtual_smb_hosts(app.handle());
+                network::virtual_smb_hosts::setup_virtual_smb_hosts(&*network_events);
             }
 
             // Apply direct SMB connection setting (default: true)

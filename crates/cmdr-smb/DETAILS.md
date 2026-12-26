@@ -73,7 +73,7 @@ In the app, because the answer is no:
   wrapper, reading app settings.
 - **The upgrade passes** (`network/smb_upgrade.rs`) — they decide when to replace a kernel mount with a direct session,
   which needs the volume registry, the index, and analytics.
-- **Every event and every word** (`network/events.rs`'s `VolumeConnectionChanged`, `SmbFellBackToOsMount`,
+- **Every event and every word** (`events/network_mapping.rs`'s `VolumeConnectionChanged`, `SmbFellBackToOsMount`,
   `os_mount_notice.rs`) — `tauri_specta` payloads and the once-per-server ledger behind them.
 
 The full app-side story stays in `apps/desktop/src-tauri/src/network/DETAILS.md`; this document doesn't restate it.
@@ -283,15 +283,16 @@ the NAS's disks) awake forever, and the dial costs about 0.2 s. Pinned by
    `crates/cmdr-smb/src/volume/state.rs`) only ever produces the other two and the give-up path names the variant
    directly. That `VolumeConnection` is the BACKEND-FACING enum, `cmdr_fs::volume::host::events::VolumeConnection`, not
    the frontend's wire enum: the backend hands it to `host.events().connection_changed(...)`, whose app-side answer is
-   `events::volume_mapping::TauriVolumeEvents`, and that adapter alone widens it into `network::VolumeConnection`.
-   Converting straight into a `network` type here is what welded the backend and `network/` into one module cycle for
-   months; the invariant that keeps it apart, and how it hid from grep, is `network/CLAUDE.md` plus `network/DETAILS.md`
-   § "The one edge that must not come back". The reconnect manager flips to `needs-auth`, stops the futile backoff, and
-   FilePane shows a "Sign in" prompt (`SmbReauthView`) instead of the generic "unreachable" banner. The user signs in
-   via `Volume::reconnect_with_credentials` (Tauri `reconnect_smb_volume_with_credentials`), which updates the in-memory
-   params, runs the reconnect, and ❗ only once a session came up files the credentials as the sheet's Remember box
-   (`SignIn::remember`) says (`session::refresh_remembered_credentials`), so the next reconnect is silent. If the new
-   creds are also wrong, it re-emits `needs_credentials` — a bad retry re-prompts rather than dead-ending.
+   `events::volume_mapping::TauriVolumeEvents`, and that adapter alone widens it into
+   `events::network_mapping::VolumeConnection`. Converting straight into a `network` type here is what welded the
+   backend and `network/` into one module cycle for months; the invariant that keeps it apart, and how it hid from grep,
+   is `network/CLAUDE.md` plus `network/DETAILS.md` § "The one edge that must not come back". The reconnect manager
+   flips to `needs-auth`, stops the futile backoff, and FilePane shows a "Sign in" prompt (`SmbReauthView`) instead of
+   the generic "unreachable" banner. The user signs in via `Volume::reconnect_with_credentials` (Tauri
+   `reconnect_smb_volume_with_credentials`), which updates the in-memory params, runs the reconnect, and ❗ only once a
+   session came up files the credentials as the sheet's Remember box (`SignIn::remember`) says
+   (`session::refresh_remembered_credentials`), so the next reconnect is silent. If the new creds are also wrong, it
+   re-emits `needs_credentials` — a bad retry re-prompts rather than dead-ending.
    - **Which entry**: the one `refresh_credentials_from_store` reads (the share's own, else the server's), with the
      credentials that actually connected. ❗ A server-level entry for ANOTHER account stays: every other share on the
      server signs in with it, so Remember on files this share its own entry instead.

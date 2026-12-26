@@ -63,7 +63,7 @@ derive on a VALUE is fine there; a presentation decision is not. There is no pre
 phase here at all: what each phase is CALLED is a message key (`src/lib/indexing/indexing-steps.ts`), because the
 frontend is where a phase gets a name a human reads.
 
-`volume_mapping.rs` meets the same line from the other direction. Both `cmdr-fs`'s `VolumeConnection` and `network`'s
+`volume_mapping.rs` meets the same line from the other direction. Both `cmdr-fs`'s `VolumeConnection` and `network_mapping`'s
 wire enum are `Copy`, so a state that must CARRY something (a host key for the user to look at) hands it over through a
 command's typed outcome instead of growing a payload on the event.
 

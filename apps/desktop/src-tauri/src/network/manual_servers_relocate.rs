@@ -4,12 +4,11 @@
 
 use std::path::Path;
 
-use tauri::{AppHandle, Runtime};
-
 use super::{
     HostEdit, ManualServerEntry, create_network_host, generate_server_id, get_store_lock, get_store_path,
     read_store_from_path, typed_account, write_store_to_path,
 };
+use crate::network::events::NetworkEvents;
 use crate::network::server_identity::SmbServer;
 use crate::network::{on_host_found, on_host_lost};
 
@@ -55,19 +54,19 @@ pub(super) fn relocate_at_path(
 /// Moves the host `old_id` to `to` ([`relocate_at_path`]), and swaps it in the discovery
 /// list: the old address leaves, the new one joins the way a typed host does. `Ok(false)`
 /// when the store has no file to write; `Err` names the host already at the new address.
-pub fn relocate_manual_server<R: Runtime>(
+pub fn relocate_manual_server(
     old_id: &str,
     to: &SmbServer,
     edit: &HostEdit,
     data_dir: Option<&Path>,
-    app_handle: &AppHandle<R>,
+    events: &dyn NetworkEvents,
 ) -> Result<bool, String> {
     let Some(path) = get_store_path(data_dir) else {
         return Ok(false);
     };
     let entry = relocate_at_path(&path, old_id, to, edit)?;
-    on_host_lost(old_id, app_handle);
-    on_host_found(create_network_host(&entry.address, entry.port), app_handle);
+    on_host_lost(old_id, events);
+    on_host_found(create_network_host(&entry.address, entry.port), events);
     Ok(true)
 }
 

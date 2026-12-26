@@ -15,8 +15,7 @@ pub mod connect_wiring;
 pub mod dial_flights;
 pub mod discovery_cache;
 pub mod discovery_gate;
-// Every typed event the module emits. Always compiled: `collect_events!` in
-// `ipc.rs` can't cfg-gate inline.
+// What the network tells the app about, one method per event.
 pub mod events;
 pub mod known_shares;
 pub mod live_server_edit;
@@ -173,10 +172,6 @@ pub use discovery_cache::{
     get_host_for_resolution, update_host_resolution,
 };
 pub(crate) use discovery_cache::{on_host_found, on_host_lost};
-pub use events::{
-    NetworkDiscoveryStateChanged, NetworkHostFound, NetworkHostLost, NetworkHostResolved, SmbFellBackToOsMount,
-    SmbOsMountNoticeWithdrawn, VolumeConnection, VolumeConnectionChanged, VolumeReconnectRequested,
-};
 pub use smb_client::{ShareListError, ShareListResult};
 
 /// Runtime mirror of the `network.enabled` setting. Default `true` matches the
