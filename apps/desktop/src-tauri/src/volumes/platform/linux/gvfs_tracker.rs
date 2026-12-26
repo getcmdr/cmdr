@@ -11,7 +11,9 @@ use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 
 /// Who answers for GVFS's mounts: `gvfsd`, on the session bus.
 pub(crate) const TRACKER_NAME: &str = "org.gtk.vfs.Daemon";
+/// The tracker's object there.
 pub(crate) const TRACKER_PATH: &str = "/org/gtk/vfs/mounttracker";
+/// The interface the tracker answers on.
 pub(crate) const TRACKER_IFACE: &str = "org.gtk.vfs.MountTracker";
 
 /// One mount as `ListMounts2` answers it (`common/org.gtk.vfs.xml`): the bus name of the process
