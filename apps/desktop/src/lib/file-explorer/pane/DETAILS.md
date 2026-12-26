@@ -1574,7 +1574,7 @@ registration.
 
 **MCP surface.** `FilePane` mirrors `{ buffer, indicatorVisible, indicatorStale, lastMatchedName }` into the synced
 `PaneState.typeToJump` whenever the buffer or indicator is live, so MCP-driven E2E can assert without DOM poking. See
-`apps/desktop/src-tauri/src/ui_state/DETAILS.md` § State stores.
+`crates/cmdr-ui-state/DETAILS.md` § State stores.
 
 A mount that didn't go through reaches `cmdr://state` as `PaneState.mountError` (`{ share, reason, message }`: the typed
 `MountError` tag beside the sentence the pane shows, which is in the UI's language), the `refused` state and the sign-in

@@ -15,8 +15,8 @@ use crate::file_system::volume::friendly_error::{ErrorCategory, ListingError, Li
 use crate::file_system::volume::{BackendKind, ConnectionState, InMemoryVolume};
 use crate::redact::RedactionContext;
 use crate::test_support::isolate_secrets;
-use crate::ui_state::PaneStateStore;
-use crate::ui_state::pane_state::{PaneFileEntry, PaneSelection, PaneState, TabInfo};
+use cmdr_ui_state::PaneStateStore;
+use cmdr_ui_state::pane_state::{PaneFileEntry, PaneSelection, PaneState, TabInfo};
 
 const REPORT_ID: &str = "ERR-AB23X";
 const VOLUME_ID: &str = "full-report-test-share";
@@ -89,7 +89,7 @@ fn record_listing_failures() {
             retry_hint: false,
             raw_detail: String::new(),
         };
-        crate::ui_state::listing_errors::record(
+        cmdr_ui_state::listing_errors::record(
             &test_listing_id("listing-1"),
             VOLUME_ID,
             &path,

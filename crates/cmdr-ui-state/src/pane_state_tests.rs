@@ -1,5 +1,4 @@
-use crate::tools::every_listed_tool;
-use crate::ui_state::pane_state::{PaneFileEntry, PaneState, PaneStateStore};
+use crate::pane_state::{PaneFileEntry, PaneState, PaneStateStore};
 
 // =============================================================================
 // PaneStateStore tests
@@ -33,7 +32,7 @@ fn test_pane_state_store_update_left() {
         }],
         cursor_index: 0,
         view_mode: "brief".to_string(),
-        selection: crate::ui_state::pane_state::PaneSelection::rows(vec![]),
+        selection: crate::pane_state::PaneSelection::rows(vec![]),
         sort_field: "name".to_string(),
         sort_order: "asc".to_string(),
         sort_fallback: None,
@@ -105,7 +104,7 @@ fn test_pane_state_cursor_index_bounds() {
         }],
         cursor_index: 999, // Out of bounds
         view_mode: "brief".to_string(),
-        selection: crate::ui_state::pane_state::PaneSelection::rows(vec![]),
+        selection: crate::pane_state::PaneSelection::rows(vec![]),
         sort_field: "name".to_string(),
         sort_order: "asc".to_string(),
         sort_fallback: None,
@@ -177,18 +176,6 @@ fn test_file_entry_optional_fields_serialize_as_null() {
 // =============================================================================
 // Edge case tests
 // =============================================================================
-
-#[test]
-fn test_tool_names_are_case_sensitive() {
-    let tools = every_listed_tool();
-
-    // Should find move_cursor
-    assert!(tools.iter().any(|t| t.name == "move_cursor"));
-
-    // Should NOT find MOVE_CURSOR or Move_Cursor
-    assert!(!tools.iter().any(|t| t.name == "MOVE_CURSOR"));
-    assert!(!tools.iter().any(|t| t.name == "Move_Cursor"));
-}
 
 #[test]
 fn test_unicode_in_file_entries() {
@@ -264,7 +251,7 @@ fn test_empty_file_list() {
         files: vec![],
         cursor_index: 0,
         view_mode: "brief".to_string(),
-        selection: crate::ui_state::pane_state::PaneSelection::rows(vec![]),
+        selection: crate::pane_state::PaneSelection::rows(vec![]),
         sort_field: "name".to_string(),
         sort_order: "asc".to_string(),
         sort_fallback: None,
@@ -310,7 +297,7 @@ fn test_large_file_count() {
         files,
         cursor_index: 500,
         view_mode: "full".to_string(),
-        selection: crate::ui_state::pane_state::PaneSelection::rows(vec![1, 5, 10]), // Some selected files
+        selection: crate::pane_state::PaneSelection::rows(vec![1, 5, 10]), // Some selected files
         sort_field: "name".to_string(),
         sort_order: "asc".to_string(),
         sort_fallback: None,

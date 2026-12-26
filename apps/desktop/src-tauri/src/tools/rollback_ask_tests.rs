@@ -27,7 +27,7 @@ use super::hosted::test_host::FixedFacts;
 use super::{Caller, ToolCtx};
 use crate::test_support::{TestDir, wait_until_async};
 use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
-use crate::ui_state::dialog_state::SoftDialogTracker;
+use cmdr_ui_state::dialog_state::SoftDialogTracker;
 
 const WAIT: Duration = Duration::from_secs(10);
 

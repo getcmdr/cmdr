@@ -9,8 +9,7 @@
 use std::sync::Mutex;
 use std::time::Duration;
 
-use cmdr_agent_tools::Caution;
-use cmdr_agent_tools::WriteIntent;
+use cmdr_agent_tools::{Caution, WriteIntent};
 use cmdr_operation_log::types::{ArchiveSubkind, ExecutionStatus, Initiator, OpKind};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
@@ -20,7 +19,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::actions::ToolError;
 use super::refusal_tokens;
-use crate::ui_state::dialog_state::SoftDialogTracker;
+use cmdr_ui_state::dialog_state::SoftDialogTracker;
 
 /// The soft dialog id in `SoftDialogTracker` and the frontend's `dialog-registry.ts`.
 pub(crate) const TOOL_ASK_DIALOG: &str = "tool-ask";

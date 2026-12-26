@@ -12,8 +12,8 @@ use tauri::Manager;
 use super::*;
 use crate::tools::ask::ToolAskResponse;
 use crate::tools::grant_rig::{Given, Rig, rig, rig_with, token};
-use crate::ui_state::PaneStateStore;
-use crate::ui_state::pane_state::{PaneFileEntry, TabHistory};
+use cmdr_ui_state::PaneStateStore;
+use cmdr_ui_state::pane_state::{PaneFileEntry, TabHistory};
 
 fn journaled(rig: &Rig) -> i64 {
     rig.log.writer().flush_blocking().expect("the journal's writer");

@@ -15,13 +15,13 @@
 
 use super::analytics::emit_completion_analytics;
 use crate::grants::agent_ops::agent_ops;
-use crate::ui_state::terminal_ops;
 use cmdr_agent_tools::{SettledEnding, SettledOp, SkipList};
 use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{
     Operations, SkippedItems, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationError,
     WriteSettledEvent,
 };
+use cmdr_ui_state::terminal_ops;
 
 /// The app side effects a terminal event can carry, one method each.
 pub(crate) trait TerminalEffects {

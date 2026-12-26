@@ -9,10 +9,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use cmdr_agent_tools::VolumeFactsSource;
 use cmdr_agent_tools::place::{IndexSources, VolumeFact, VolumeFacts, VolumeKind};
 use cmdr_agent_tools::write::{TransferKind, copy_items, start_transfer};
-use cmdr_agent_tools::{CallCtx, Host};
+use cmdr_agent_tools::{CallCtx, Host, VolumeFactsSource};
 use cmdr_operations::testing::CollectorEventSink;
 use serde_json::{Value, json};
 use tauri::test::{MockRuntime, mock_app};
@@ -30,7 +29,7 @@ use super::hosted::test_host::FixedFacts;
 use super::{Caller, ToolCtx};
 use crate::test_support::{TestDir, wait_until_async};
 use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
-use crate::ui_state::dialog_state::SoftDialogTracker;
+use cmdr_ui_state::dialog_state::SoftDialogTracker;
 
 const WAIT: Duration = Duration::from_secs(10);
 
@@ -1045,7 +1044,7 @@ async fn between_the_ending_and_the_skip_list_the_operation_is_not_at_rest_and_n
     let complete = rig.sink.complete.lock().expect("no poison")[0].clone();
     let id = complete.operation_id.clone();
     assert_eq!(started["operationId"], id.as_str());
-    let mut changes = crate::ui_state::terminal_ops::subscribe();
+    let mut changes = cmdr_ui_state::terminal_ops::subscribe();
     changes.mark_unchanged();
     let call = call_agreed_to(None);
     let params = json!({ "operationId": id });

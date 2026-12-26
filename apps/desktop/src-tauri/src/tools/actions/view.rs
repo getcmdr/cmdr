@@ -7,7 +7,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use super::{AckSignal, DEFAULT_ACK_TIMEOUT, PaneStateStore, ToolError, ToolResult, snapshot_generation, wait_for_ack};
 use crate::menu::toggle_hidden_files;
-use crate::ui_state::pane_state::PaneListing;
+use cmdr_ui_state::pane_state::PaneListing;
 
 /// Execute toggle_hidden command. Ack: pane generation advances when the FE re-pushes
 /// state with the new visibility flag.
@@ -183,7 +183,7 @@ const TAG_HOLD_POLL: Duration = Duration::from_millis(250);
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui_state::pane_state::PaneState;
+    use cmdr_ui_state::pane_state::PaneState;
 
     /// Found in a live run: a pane in `full` view asked for `full` waited out the ack and came
     /// back an unknown outcome, because the frontend had nothing to push.

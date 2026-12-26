@@ -7,8 +7,8 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
 
 use super::{is_socket_listening, start_socket, stop_socket};
-use crate::ui_state::dialog_state::SoftDialogTracker;
-use crate::ui_state::pane_state::PaneStateStore;
+use cmdr_ui_state::dialog_state::SoftDialogTracker;
+use cmdr_ui_state::pane_state::PaneStateStore;
 
 fn app() -> tauri::App<tauri::test::MockRuntime> {
     let app = tauri::test::mock_app();

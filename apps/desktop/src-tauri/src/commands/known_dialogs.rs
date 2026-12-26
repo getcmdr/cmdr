@@ -3,8 +3,8 @@
 
 use tauri::{AppHandle, Manager};
 
-use crate::ui_state::SoftDialogTracker;
-use crate::ui_state::dialog_state::KnownDialog;
+use cmdr_ui_state::SoftDialogTracker;
+use cmdr_ui_state::dialog_state::KnownDialog;
 
 /// Tauri command: frontend registers all known soft dialog types at startup.
 #[tauri::command]
@@ -19,7 +19,7 @@ pub fn register_known_dialogs(app: AppHandle, dialogs: Vec<KnownDialog>) {
     // The archive-password mirror is the same shape of orphan: a reload never
     // fires the dismiss half, and a stale prompt would let `unlock`
     // answer a question nobody is asking.
-    if let Some(store) = app.try_state::<crate::ui_state::ArchivePasswordPromptStore>() {
+    if let Some(store) = app.try_state::<cmdr_ui_state::ArchivePasswordPromptStore>() {
         store.clear();
     }
     // The question that window showed can't be answered now, and its wait would otherwise run out

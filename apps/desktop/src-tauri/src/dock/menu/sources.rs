@@ -20,7 +20,7 @@
 use tauri::{AppHandle, Manager};
 
 use super::rows::Candidate;
-use crate::ui_state::pane_state::PaneStateStore;
+use cmdr_ui_state::pane_state::PaneStateStore;
 
 /// The favorites, in the order the user keeps them.
 pub fn bookmarks() -> Vec<Candidate> {

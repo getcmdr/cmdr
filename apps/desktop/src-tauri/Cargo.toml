@@ -154,6 +154,9 @@ cmdr-suggested-ops = { path = "../../../crates/cmdr-suggested-ops" }
 # place's provider and ids, and the name and start-folder rules. No `tauri` in its tree;
 # the stores, the listing, and the dials are `network/`'s and `saved_servers/`'s.
 cmdr-saved-servers = { path = "../../../crates/cmdr-saved-servers" }
+# The mirror of what the UI knows (panes, open dialogs, the password prompt, recent endings)
+# that the agent tools read. No `tauri` in its tree; `ui_state/` holds the commands that push.
+cmdr-ui-state = { path = "../../../crates/cmdr-ui-state" }
 # The write engine: copy, move, delete, trash, rename, create, and zip edits as
 # managed operations, behind one `Operations` handle the app builds once
 # (`operations_host`) and answers seams for. No `tauri` in its tree, so
@@ -741,6 +744,8 @@ cmdr-local = { path = "../../../crates/cmdr-local", features = ["testing"] }
 cmdr-operation-log = { path = "../../../crates/cmdr-operation-log", features = ["testing"] }
 # The migration ladder over an in-memory connection, and the live op binding.
 cmdr-main-db = { path = "../../../crates/cmdr-main-db", features = ["testing"] }
+# The rings' test-only writes.
+cmdr-ui-state = { path = "../../../crates/cmdr-ui-state", features = ["testing"] }
 # The counting fake index and the selector the suggestion cells share.
 cmdr-suggested-ops = { path = "../../../crates/cmdr-suggested-ops", features = ["testing"] }
 # The write engine's test scaffolding: an engine of a cell's own

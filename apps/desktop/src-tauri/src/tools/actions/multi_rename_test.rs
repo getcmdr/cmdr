@@ -51,7 +51,7 @@ fn answer_state_pushes(app: &tauri::App<tauri::test::MockRuntime>, pane: &'stati
 #[tokio::test]
 async fn a_pane_that_cannot_vouch_for_its_rows_ends_the_call() {
     let app = tauri::test::mock_app();
-    app.manage(crate::ui_state::PaneStateStore::new());
+    app.manage(cmdr_ui_state::PaneStateStore::new());
     answer_state_pushes(&app, "right", Some("The rows kept changing."));
     let ctx = ToolCtx::for_test(
         Caller::External { direct: false },
@@ -922,8 +922,8 @@ mod media {
         use tauri::Listener;
 
         use crate::tools::policy::Caller;
-        use crate::ui_state::pane_state::{PaneFileEntry, PaneState, PaneStateStore};
         use cmdr_main_db::types::TurnOrigin;
+        use cmdr_ui_state::pane_state::{PaneFileEntry, PaneState, PaneStateStore};
 
         let (dir, _entries, _listing) = folder("mcp-rename-media-silent", &["song.mp3", "photo.jpg"]);
         let app = tauri::test::mock_app();

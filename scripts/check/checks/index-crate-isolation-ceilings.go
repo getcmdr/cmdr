@@ -1113,6 +1113,21 @@ var surfaceGuardedCrates = []struct {
 		// Measured 2026-12-26, at the extraction (#2051), and set to exactly what the crate
 		// exposes, with no headroom.
 		//
+		// One public module per store, since each is its own vocabulary: the panes, the soft
+		// dialogs, the password prompt, and the two rings of recent endings. The root repeats the
+		// three stores the app manages. A new item is argued in `crates/cmdr-ui-state/DETAILS.md`
+		// first.
+		Name: "cmdr-ui-state",
+		Ceilings: surfaceCeilings{
+			RootPromises:   8,
+			PublicModules:  5,
+			SubsystemItems: 57,
+		},
+	},
+	{
+		// Measured 2026-12-26, at the extraction (#2051), and set to exactly what the crate
+		// exposes, with no headroom.
+		//
 		// The root holds the wire types of the Servers list and of a dial, the S3 place a store
 		// keeps, and the ids a target, an S3 account, and an NFS server go by. One public module,
 		// `server_fields`: the name and start-folder rules every store shares. A new item is

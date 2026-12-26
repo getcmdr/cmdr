@@ -339,10 +339,14 @@ pub(crate) fn on_main_destroyed<R: Runtime>(app: &AppHandle<R>, forget_window: i
         return false;
     }
     let ended = crate::listing_host::listings().end_all();
-    if let Some(dialogs) = app.try_state::<crate::ui_state::SoftDialogTracker>() {
+    if let Some(dialogs) = app.try_state::<cmdr_ui_state::SoftDialogTracker>() {
+        #[cfg(test)]
+        crate::test_support::note_effect("dialogs forgotten");
         dialogs.forget_frontend();
     }
-    if let Some(store) = app.try_state::<crate::ui_state::ArchivePasswordPromptStore>() {
+    if let Some(store) = app.try_state::<cmdr_ui_state::ArchivePasswordPromptStore>() {
+        #[cfg(test)]
+        crate::test_support::note_effect("password prompt cleared");
         store.clear();
     }
     forget_window(app);

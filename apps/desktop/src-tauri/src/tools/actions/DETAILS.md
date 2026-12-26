@@ -153,7 +153,7 @@ budget on timeout.
 - **`WindowCountBelow {prefix, threshold}`**: fires when the matching window count is `< threshold`. Used by
   `dialog close file-viewer` (snapshot count, ack when one closes; don't wait for all viewers to vanish).
 - **`ArchivePromptAdvanced {from}`**: fires when the archive-password prompt mirror
-  (`ui_state/archive_password.rs`) moves past `from` — the frontend either took the prompt down or put a new one up. Used by
+  (`crates/cmdr-ui-state/src/archive_password.rs`) moves past `from` — the frontend either took the prompt down or put a new one up. Used by
   `unlock`, and ❌ never `SoftDialogDisappeared` for it: a browse unlock re-lists at once, and a wrong password
   raises the prompt again fast enough that the dialog may never unmount, so a "closed" wait would spend its whole budget
   on a flow that worked. A generation moves whichever way it went.
@@ -358,7 +358,7 @@ copying out of an encrypted one — which is the same shape the conflict wedge l
 back.
 
 **Discovery is the `dialogs:` entry** (`../resources/mod.rs::format_archive_password_dialog`), fed by a mirror the frontend
-pushes as it raises the prompt (`ui_state/archive_password.rs`, `ArchivePasswordPromptStore`; cleared on dismissal and on
+pushes as it raises the prompt (`crates/cmdr-ui-state/src/archive_password.rs`, `ArchivePasswordPromptStore`; cleared on dismissal and on
 `register_known_dialogs`, since a webview reload never fires the dismiss half). It carries `container` (`archive` |
 `resticRepo`, supplied by the frontend), `name`, `path` (the string an answer must echo back), `mode`, `wrongAttempt`,
 `answerWith`, and for a transfer the `settledOperationId`. `wrongAttempt` is what makes the loop closeable from outside

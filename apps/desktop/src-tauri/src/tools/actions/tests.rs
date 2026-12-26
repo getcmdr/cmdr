@@ -72,7 +72,7 @@ fn pane_state_with(files: Vec<(&str, bool)>, cursor_index: usize, selected: Vec<
             })
             .collect(),
         cursor_index,
-        selection: crate::ui_state::pane_state::PaneSelection::rows(selected),
+        selection: cmdr_ui_state::pane_state::PaneSelection::rows(selected),
         total_files: 0,
         ..Default::default()
     }
@@ -87,7 +87,7 @@ fn test_empty_operation_error_selection_wins() {
 
 #[test]
 fn a_select_all_range_resolves_through_the_window_or_refuses_honestly() {
-    use crate::ui_state::pane_state::PaneSelection;
+    use cmdr_ui_state::pane_state::PaneSelection;
     let files = vec![("..", true), ("a.txt", false), ("b.txt", false), ("c.txt", false)];
     let mut state = pane_state_with(files, 0, vec![]);
     state.selection = PaneSelection::Range {
@@ -911,7 +911,7 @@ fn acting_on_a_selection_refuses_a_pane_with_none() {
         assert!(err.message.contains("right pane"), "{}", err.message);
     }
 
-    state.selection = crate::ui_state::pane_state::PaneSelection::rows(vec![1]);
+    state.selection = cmdr_ui_state::pane_state::PaneSelection::rows(vec![1]);
     assert!(refuse_without_selection(&state, "right", "copy").is_ok());
 }
 
@@ -1016,7 +1016,7 @@ fn fit_to_result_budget_never_returns_an_empty_page() {
 //
 // Which dialogs block lives in the FE's `dialog-registry.ts` and rides over IPC as
 // `KnownDialog::blocks_operations`; `SoftDialogTracker::blocking_dialog` picks the
-// topmost open one (tested in `ui_state/dialog_state.rs`).
+// topmost open one (tested in `crates/cmdr-ui-state/src/dialog_state.rs`).
 
 #[test]
 fn a_blocked_operation_names_the_dialog_in_a_typed_field() {

@@ -1,0 +1,43 @@
+[package]
+name = "cmdr-ui-state"
+version = "0.0.0"
+edition = "2024"
+license = "LicenseRef-BSL-1.1"
+publish = false
+
+# The house lint set lives in the workspace root's `[workspace.lints]`, so this
+# crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
+# one lint that stays at the crate root instead (it's judged per compilation unit).
+[lints]
+workspace = true
+
+[features]
+# "This is a test build." Consumers turn it on through a dev-dependency, which
+# keeps it off in every shipped build. It publishes the rings' test-only writes.
+testing = []
+
+[dependencies]
+# How a settled operation reads to an agent (`SettledOp`, `SkipList`).
+cmdr-agent-tools = { path = "../cmdr-agent-tools" }
+# `LockedContainer`, the listing errors' typed classes, and the poison policy.
+cmdr-fs = { path = "../cmdr-fs" }
+# `AgentId`: whose settled operations share a room in the ring.
+cmdr-grants = { path = "../cmdr-grants" }
+# A pane's selection and a listing's id.
+cmdr-listing = { path = "../cmdr-listing" }
+# The Full-view columns a tab shows.
+cmdr-menu = { path = "../cmdr-menu" }
+# What a settled operation left out (`SkippedItems`).
+cmdr-operations = { path = "../cmdr-operations" }
+# The frontend pushes these types over IPC.
+serde = { version = "1", features = ["derive"] }
+# Type export for the Rust↔TS bindings. Pinned to the EXACT same version the app
+# uses: two `specta` crates in one graph would make these `Type` impls stop
+# satisfying `tauri-specta`.
+specta = { version = "=2.0.0-rc.24", features = ["derive"] }
+# `watch`, the one change signal a waiting `operation_status` sleeps on.
+tokio = { version = "1", features = ["sync"] }
+
+[dev-dependencies]
+cmdr-listing = { path = "../cmdr-listing", features = ["testing"] }
+serde_json = "1"

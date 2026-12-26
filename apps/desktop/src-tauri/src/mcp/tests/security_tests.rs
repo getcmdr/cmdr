@@ -1,5 +1,5 @@
 use crate::tools::every_listed_tool;
-use crate::ui_state::pane_state::PaneFileEntry;
+use cmdr_ui_state::pane_state::PaneFileEntry;
 
 // =============================================================================
 // Security-focused tests

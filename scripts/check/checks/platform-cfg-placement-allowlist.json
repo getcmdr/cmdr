@@ -278,9 +278,6 @@
     "apps/desktop/src-tauri/src/tools/mod.rs": {
       "outsideSeam": 1
     },
-    "apps/desktop/src-tauri/src/ui_state/pane_state.rs": {
-      "outsideSeam": 2
-    },
     "apps/desktop/src-tauri/src/volume_lifecycle/drive_release/mod.rs": {
       "outsideSeam": 3
     },
