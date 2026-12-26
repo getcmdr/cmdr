@@ -273,6 +273,8 @@ pub struct WriteOperationState {
     /// Whether this is a compress that will move its sources, so its plan looks at each
     /// one closely ([`super::packed_originals`]).
     pub(crate) remembers_originals: bool,
+    /// Settles what a mounted share shows as its files' dates ([`Self::settle_date`]).
+    pub(crate) mounted_dates: Arc<super::mounted_dates::MountedDates>,
     /// What it answers by itself, nobody being there to ask (`state/answers.rs`).
     pub(crate) answers: Option<super::types::StartAnswers>,
     /// The byte budget `answers` set, counted across every read of this operation.
@@ -449,6 +451,7 @@ impl WriteOperationState {
             os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
             accepts_hidden_links: AtomicBool::new(false),
             remembers_originals: false,
+            mounted_dates: Arc::default(),
             answers: None,
             budget: None,
             protected: None,
@@ -956,6 +959,7 @@ mod controls;
 // The registry every by-id lookup goes through, and its walks over all of them.
 mod registry;
 // The RAII guard behind every op's one `write-settled`.
+mod settled_dates;
 mod settled_guard;
 // A part of a compound operation, run on a state of its own that obeys the whole's controls.
 mod child;

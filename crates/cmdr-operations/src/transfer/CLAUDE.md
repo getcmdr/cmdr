@@ -28,7 +28,7 @@ Drivers: `transfer_driver/CLAUDE.md`. Files and depth: `DETAILS.md`.
   with that identity".
 - **A move's source delete removes the LEDGER of what it copied, ❌ never the tree** (`source_sweep.rs`; DETAILS §
   Durability): what arrived mid-move keeps its original (`AppearedDuringMove`), as does one saved over after copying
-  (`../removal/stamp.rs`).
+  (`../removal/stamp.rs`; on a mount, open it before each look: `../mounted_dates.rs`).
 - **A MERGED move is NOT rollbackable, and a cross-FS move journals FINAL paths, never staging ones**
   (`note_not_rollbackable`; `JournalDestUnder` rebases, created-dir rows included).
   `crates/cmdr-operation-log/DETAILS.md` § "Why a directory merge isn't reversible".

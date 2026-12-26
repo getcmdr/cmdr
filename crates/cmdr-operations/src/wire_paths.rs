@@ -252,6 +252,14 @@ pub(crate) fn os_key_under(root: &AppPath, path: &AppPath) -> Option<PathBuf> {
     }
 }
 
+/// The OS's path of `path` when `volume` is a local disk.
+pub(crate) fn local_file(volume: &dyn cmdr_fs::volume::Volume, path: &AppPath) -> Option<PathBuf> {
+    if !volume.supports_local_fs_access() {
+        return None;
+    }
+    os_key_under(&volume.local_path()?, path)
+}
+
 /// A path the OS reported (a scratch file this engine made), as the app path a local volume
 /// addresses: read at the native row door, lossless, at its canonical twin (on Windows `D:\\x`
 /// reads as `D:/x`). `None` for one with neither (empty, a `..`).

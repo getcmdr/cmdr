@@ -38,12 +38,13 @@ use cmdr_fs::metadata::{CarriedMetadata, DosAttributes, ListedFlags, UserFlags, 
 use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::volume::{LaneKey, Volume, VolumeError};
 
+use super::mounted_dates::{MountedDates, Settled};
 #[cfg(test)]
 use super::removal::SidecarStamp;
 pub(crate) use super::removal::Stamp as Look;
 use super::removal::{LocalStamp, StillThe};
 use super::state::WriteOperationState;
-use super::wire_paths::os_key_under;
+pub(crate) use super::wire_paths::local_file;
 
 /// One thing a compress packs, as its planning walk saw it. The one capture both the
 /// undo's journal and the delete's [`PackedOriginals`] are made from.
@@ -151,6 +152,8 @@ pub(crate) struct PackedOriginals {
     source_archive: Option<(AppPathBuf, Option<Stamp>)>,
     /// What the compress left out: a folder holding nothing else goes with it.
     os_junk: OsJunkFiles,
+    /// Settles each file's date before the last look at it, as before the first.
+    mounted_dates: Arc<MountedDates>,
     /// Where the packed copies are: the originals go only while it's still there. `None`
     /// until it's published.
     made: Option<MadeArchive>,
@@ -192,6 +195,7 @@ impl PackedOriginals {
             held: held_xattrs,
             source_archive: source_archive.map(|(archive, look)| (archive, look.map(stamp))),
             os_junk,
+            mounted_dates: Arc::default(),
             made: None,
         }
     }
@@ -210,7 +214,7 @@ impl PackedOriginals {
             return Verdict::Changed;
         }
         match self.files.get(file) {
-            Some((Some(stamp), _)) => look_and_judge(stamp, native).0,
+            Some((Some(stamp), _)) => look_and_judge(stamp, native, &self.mounted_dates).0,
             _ => Verdict::Unproven,
         }
     }
@@ -313,24 +317,23 @@ pub(crate) fn compare_with_listed(listed: &FileEntry, now: &FileEntry) -> StillT
 /// (off the runtime, on its blocking pool), else what `listed` says.
 async fn look_at(state: &WriteOperationState, volume: &dyn Volume, path: &AppPath, listed: &FileEntry) -> Option<Look> {
     match local_file(volume, path) {
-        Some(file) => state
-            .scope()
-            .host()
-            .runtime()
-            .spawn_blocking(move || Look::of_local(&file).ok())
-            .await
-            .ok()
-            .flatten(),
+        Some(file) => {
+            let dates = Arc::clone(&state.mounted_dates);
+            state
+                .scope()
+                .host()
+                .runtime()
+                .spawn_blocking(move || {
+                    // One that won't open is looked at all the same: packing it needs to read it, too.
+                    dates.settle(&file);
+                    Look::of_local(&file).ok()
+                })
+                .await
+                .ok()
+                .flatten()
+        }
         None => Some(Look::of_listed(listed)),
     }
-}
-
-/// The OS's path of `path` when `volume` is a local disk.
-pub(crate) fn local_file(volume: &dyn Volume, path: &AppPath) -> Option<PathBuf> {
-    if !volume.supports_local_fs_access() {
-        return None;
-    }
-    os_key_under(&volume.local_path()?, path)
 }
 
 /// How `file` looks as the plan is about to pack it, `None` when this compress won't move
@@ -389,6 +392,7 @@ pub(crate) async fn judge_file(
         return Verdict::Unproven;
     };
     let (stamp, held) = (*stamp, packed.held.get(path).copied());
+    let dates = Arc::clone(&packed.mounted_dates);
     let Some(file) = local_file(volume, path) else {
         return match stamp.judge(&Look::of_listed(listed)) {
             Verdict::Unchanged if !missed_listed_flags(listed).is_empty() => Verdict::NotHeld,
@@ -399,13 +403,13 @@ pub(crate) async fn judge_file(
         .scope()
         .host()
         .runtime()
-        .spawn_blocking(move || judge_local(&stamp, held.as_ref(), &file))
+        .spawn_blocking(move || judge_local(&stamp, held.as_ref(), &file, &dates))
         .await
         .unwrap_or(Verdict::Unproven)
 }
 
-fn judge_local(stamp: &Stamp, held: Option<&AttributesPrint>, file: &Path) -> Verdict {
-    match look_and_judge(stamp, file) {
+fn judge_local(stamp: &Stamp, held: Option<&AttributesPrint>, file: &Path, dates: &MountedDates) -> Verdict {
+    match look_and_judge(stamp, file, dates) {
         (Verdict::Unchanged, Some(Look::Local(LocalStamp { flags, .. }))) if !archive_holds(file, flags, held) => {
             Verdict::NotHeld
         }
@@ -414,7 +418,10 @@ fn judge_local(stamp: &Stamp, held: Option<&AttributesPrint>, file: &Path) -> Ve
 }
 
 /// How the local file at `file` looks right now, and what that says about its contents.
-fn look_and_judge(stamp: &Stamp, file: &Path) -> (Verdict, Option<Look>) {
+fn look_and_judge(stamp: &Stamp, file: &Path, dates: &MountedDates) -> (Verdict, Option<Look>) {
+    if dates.settle(file) == Settled::Refused {
+        return (Verdict::Unproven, None);
+    }
     match Look::of_local(file) {
         Ok(now) => (stamp.judge(&now), Some(now)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => (Verdict::Gone, None),

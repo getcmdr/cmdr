@@ -19,6 +19,7 @@ use super::cross_fs::move_with_staging;
 use super::test_support::{make_state, outcomes_for, removal_flags_for};
 use super::*;
 use crate::event_sinks::CollectorEventSink;
+use crate::mounted_dates::played::PlayedMount;
 use crate::testing::TestOperations;
 use crate::types::{
     ConflictInfo, DryRunResult, ScanProgressEvent, WriteCancelledEvent, WriteCompleteEvent, WriteConflictResolvedEvent,
@@ -252,4 +253,54 @@ fn an_original_replaced_by_rename_survives_even_with_the_same_size_and_mtime() {
 
     assert_eq!(fs::read(&edited).unwrap(), b"version two");
     assert_eq!(fs::read(dst_root.join("Work/notes.txt")).unwrap(), b"version one");
+}
+
+/// ❗ #2538: a mounted share shows the server's date only once a file is opened, and the copy's own
+/// open used to make an untouched file look saved.
+#[test]
+fn an_untouched_original_on_a_mounted_share_goes() {
+    let (left, original) = move_off_a_mounted_share("op-mounted-untouched", 40, |_, _, _| {});
+    assert!(left.is_none(), "{left:?}");
+    assert_eq!(original, None);
+}
+
+/// A save of the same length that the mount doesn't show before the next open.
+#[test]
+fn an_original_saved_on_a_mounted_share_stays_though_its_date_hides_it() {
+    let (left, original) = move_off_a_mounted_share("op-mounted-saved", 0, |mount, file, shows| {
+        mount.save(file, b"new!", shows, shows + std::time::Duration::from_secs(9));
+    });
+    assert_eq!(left.map(|left| left.changed_count), Some(1));
+    assert_eq!(original.as_deref(), Some(&b"new!"[..]));
+}
+
+/// Moves one file off a played mount, with `before_sweep` once its copy has landed. Answers what the
+/// completion says stayed, and what the original holds now. `off_by`: how many milliseconds later the
+/// file's real date is than the shown one.
+fn move_off_a_mounted_share(
+    op_id: &str,
+    off_by: u64,
+    before_sweep: impl FnOnce(&PlayedMount, &Path, std::time::SystemTime) + Send + 'static,
+) -> (Option<crate::types::AppearedDuringMove>, Option<Vec<u8>>) {
+    let engine = TestOperations::new();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let (share, dst_root) = (tmp.path().join("share"), tmp.path().join("dst"));
+    fs::create_dir_all(&share).unwrap();
+    fs::create_dir_all(&dst_root).unwrap();
+    let mount = Arc::new(PlayedMount::at(&share));
+    let file = share.join("a.txt");
+    let shown = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+    mount.save(&file, b"old!", shown, shown + std::time::Duration::from_millis(off_by));
+
+    let (source, on_sweep) = (file.clone(), Arc::clone(&mount));
+    let events = move_editing_before_sweep(&engine, &file, &dst_root, op_id, move || {
+        // The copy opened it.
+        on_sweep.opened(&source);
+        let shows = fs::metadata(&source).unwrap().modified().unwrap();
+        before_sweep(&on_sweep, &source, shows);
+    });
+    let left = events.inner.complete.lock_ignore_poison()[0]
+        .appeared_during_move
+        .clone();
+    (left, fs::read(&file).ok())
 }

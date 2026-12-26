@@ -274,16 +274,16 @@ The full top-level inventory is here:
   destroy what the incoming link leads to; rule in `src/transfer/DETAILS.md` § "A link never replaces what it leads to";
   `removal/placeholder.rs`: whether the file holding a name for "Keep both" is still Cmdr's own empty one, and clearing
   it; same doc, "One rule clears a held name"; `removal/stamp.rs`: whether a file is still the one somebody looked at
-  before, § "One answer to 'is this still the same file?'"). `endings.rs` records how each item ended (§ "One ending per
-  item"; the event's types are in `src/types/skipped.rs`). Cancellation and durability: `cancellable.rs`, `rollback.rs`,
-  `durability.rs`. `rollback.rs` wears two hats: the history dialog's reversal, and the executor the operation-log
-  engine injects (its two in-place acts, a tag undo's xattr write and an attributes undo, in
-  `rollback/in_place_acts.rs`). `put_back.rs` (+ `put_back_waits.rs`) tries again when something holds an original this
-  operation set aside (`src/transfer/DETAILS.md` § "Putting an original back that something holds"). `trash_landing.rs`
-  says where a trashed item is, as far as the OS told (`src/delete/DETAILS.md`). `dispatch_rollback` takes the Operation
-  log tree's `RollbackSelection` (`None` = the whole operation, which MCP and undo always pass) and hands it to the
-  log's gate and its executor, which normalize it and only drop rows from the stream
-  (`crates/cmdr-operation-log/DETAILS.md` § "The selection").
+  before, § "One answer to 'is this still the same file?'"). `mounted_dates.rs`: has a mounted share show a file's real
+  date before either look (same section). `endings.rs` records how each item ended (§ "One ending per item"; the event's
+  types are in `src/types/skipped.rs`). Cancellation and durability: `cancellable.rs`, `rollback.rs`, `durability.rs`.
+  `rollback.rs` wears two hats: the history dialog's reversal, and the executor the operation-log engine injects (its
+  two in-place acts, a tag undo's xattr write and an attributes undo, in `rollback/in_place_acts.rs`). `put_back.rs` (+
+  `put_back_waits.rs`) tries again when something holds an original this operation set aside (`src/transfer/DETAILS.md`
+  § "Putting an original back that something holds"). `trash_landing.rs` says where a trashed item is, as far as the OS
+  told (`src/delete/DETAILS.md`). `dispatch_rollback` takes the Operation log tree's `RollbackSelection` (`None` = the
+  whole operation, which MCP and undo always pass) and hands it to the log's gate and its executor, which normalize it
+  and only drop rows from the stream (`crates/cmdr-operation-log/DETAILS.md` § "The selection").
 - Vocabulary and edges: `types.rs` (+ `types/events.rs`, every event payload the app broadcasts, and `types/errors.rs`,
   `WriteOperationError` with the typed payloads its variants carry, and `types/kept_aside.rs`, `RecoveredOriginal` and
   its `KeptAsideReason`, `src/types/trashed_items.rs`, what a trash couldn't take and what it may have deleted for good,
@@ -2213,6 +2213,24 @@ pass by itself: a save by rename takes it away too.
 
 `Stamp::shows_a_save_after` is a second question: whether the date is old enough that a later save can't land on the
 same step of the clock. A compress asks it, for its delete may come hours later.
+
+**On a share the OS mounted, a file is opened right before each look** (`src/mounted_dates.rs`, #2538). macOS shows a
+file saved through its own mount with a date it made up, and swaps it for the server's at the next open (10 to 110 ms
+off), so the copy's own open made an untouched file look saved. A save of the same length doesn't show at all until
+then, or for about three seconds, so a last look by `lstat` alone could delete it. Opening is enough, without a read,
+and the date then stays. A direct connection (SMB included) always says the server's own dates.
+
+- **Decision/Why open before the read, ❌ not take the date from after it**: between two looks around a read, a save of
+  the same length in place and macOS's correction are the same change (another date, the same size and file number), so
+  whatever forgives one loses the other. With the look between the open and the read, nothing has to be forgiven: a save
+  before the look is in the bytes, and one after it shows.
+- A file that won't open at the last look stays, as unproven: a save may be hiding.
+- **What it can't see**: an app on this Mac that saved and still holds the file open (macOS shows that date up to three
+  seconds later, whoever opens or syncs the file), and a save on the server itself in the last three seconds, which even
+  a read doesn't show. Another SMB client's save shows at the open.
+- (All verified on macOS 27.2, `smbfs` over the Samba fixture, `lstat` around each step, 2026-12-26.) Pinned by
+  `mounted_dates_tests.rs` and each engine's own cells over a played mount, and over a real one by the hand-run
+  `mounted_dates_mount_test.rs`.
 
 Who asks, and what "can't tell" means there:
 

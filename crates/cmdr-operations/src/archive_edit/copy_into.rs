@@ -334,7 +334,7 @@ async fn materialize_sources(
             .await
             .map_err(EditError::Op)?;
         for src in source_paths {
-            let stamped = stamp_source(source_volume, src).await.map_err(|e| {
+            let stamped = stamp_source(state, source_volume, src).await.map_err(|e| {
                 EditError::Op(WriteOperationError::ReadError {
                     path: failed_path_text(&e.path),
                     message: cmdr_fs::error_detail::ErrorDetail::of(e.error),

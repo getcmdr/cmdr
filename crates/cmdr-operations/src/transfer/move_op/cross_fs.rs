@@ -292,7 +292,7 @@ pub(in crate::transfer) fn move_with_staging(
             // that lands during the copy counts as a change too, not only one
             // that lands after it. Phase 4 keeps any original that no longer
             // matches.
-            let stamp = stamp_original(&file_info.path);
+            let stamp = stamp_original(&file_info.path, &state.mounted_dates);
             // Copy to staging directory instead of final destination
             let staged_before = transaction.created_files().len();
             // The tree tracks this COPY phase; the source sweep after it is a

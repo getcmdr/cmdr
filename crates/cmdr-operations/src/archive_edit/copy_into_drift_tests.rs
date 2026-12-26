@@ -212,3 +212,38 @@ async fn a_local_source_keeps_what_changed_or_appeared_during_a_move_into_a_zip(
     let left = complete.appeared_during_move.expect("what stayed is news");
     assert_eq!((left.item_count, left.changed_count), (1, 1));
 }
+
+/// On a mounted share a file shows its real date only once it's opened, and packing it opens it
+/// (#2538): an untouched one goes, and one saved meanwhile stays, though its date hides the save.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_into_a_zip_off_a_mounted_share_tells_an_untouched_file_from_a_saved_one() {
+    let shown = std::time::UNIX_EPOCH + Duration::from_millis(1_700_000_000_990);
+    for saved in [false, true] {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let share = dir.path().join("share");
+        std::fs::create_dir(&share).expect("mkdir");
+        let archive = dir.path().join("out.zip");
+        write_simple_zip(&archive, "there.txt", b"already");
+        let mount = Arc::new(crate::mounted_dates::played::PlayedMount::at(&share));
+        let file = share.join("a.txt");
+        // Where someone saves, only that may change the date.
+        let off_by = Duration::from_millis(if saved { 0 } else { 40 });
+        mount.save(&file, b"old!", shown, shown + off_by);
+        let events = EditOnFirstProgress::new({
+            let (mount, file) = (Arc::clone(&mount), file.clone());
+            move || {
+                mount.opened(&file);
+                if saved {
+                    mount.save(&file, b"new!", shown, shown + Duration::from_secs(9));
+                }
+            }
+        });
+        let volume = crate::local_disk::folder_volume("Share", share, crate::host::testing::pane_order_host());
+
+        let done = move_into(&TestOperations::new(), &events, volume, "a.txt", &archive).await;
+
+        assert_eq!(std::fs::read(&file).ok(), saved.then(|| b"new!".to_vec()));
+        let changed = done.appeared_during_move.map(|left| left.changed_count);
+        assert_eq!(changed, saved.then_some(1));
+    }
+}

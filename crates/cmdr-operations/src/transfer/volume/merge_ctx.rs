@@ -332,6 +332,11 @@ impl CreatedPaths {
         }
     }
 
+    /// Whether a move will sweep what this walk carries.
+    pub(super) fn records_sources(&self) -> bool {
+        self.source_ledger.is_some()
+    }
+
     /// Notes a source folder the copy walk listed. A no-op on a copy.
     pub(super) fn record_walked_source_dir(&self, dir: &AppPath) {
         if let Some(ledger) = &self.source_ledger {

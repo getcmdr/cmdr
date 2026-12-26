@@ -14,6 +14,7 @@ use super::super::listed_name::listed_path;
 use super::super::source_ledger::SourceLedger;
 use super::super::transfer_error::{AtPath, PathedVolumeError};
 use super::{FolderLeftovers, Sweep};
+use crate::mounted_dates::Settled;
 use crate::removal::{ListingAge, Stamp, StillThe};
 
 /// What the volume says of an original when asked again.
@@ -135,6 +136,10 @@ impl Sweep<'_> {
     }
 
     async fn ask_again(&self, file: &AppPath) -> Result<Now, PathedVolumeError> {
+        // On a mounted share a save may show only once the file is opened.
+        if self.state.settle_date(&**self.volume, file).await == Settled::Refused {
+            return Ok(Now::Unanswered);
+        }
         match self.volume.get_metadata(file).await {
             Ok(row) => Ok(Now::Row(Box::new(row))),
             Err(VolumeError::NotFound(_)) => Ok(Now::Gone),

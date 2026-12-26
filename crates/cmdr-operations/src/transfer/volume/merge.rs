@@ -52,6 +52,7 @@ use super::merge_leaves::{
 };
 use super::preflight::SourceFileFacts;
 use super::rename_merge::merges_as_a_directory;
+use super::source_ledger::with_settled_date;
 use super::strategy::Replaces;
 use super::strategy::{LandingName, staging_for};
 use super::transfer_error::{AtPath, PathRole, PathedVolumeError, failed_path_text};
@@ -1033,7 +1034,10 @@ impl<'a> Walk<'a, '_> {
             // the whole source, and a failed source is never swept. The one leaf
             // that fails WITHOUT failing its source, a refused name the person
             // skipped, comes off again (`LeafPool::settle_refused`).
-            created.record_carried_source(&**source_volume, &child_source, entry);
+            if created.records_sources() {
+                let row = with_settled_date(state, &**source_volume, &child_source, entry).await;
+                created.record_carried_source(&**source_volume, &child_source, &row);
+            }
 
             // PLAN MODE (one-pass sequential extract): the destination + conflict are
             // resolved; record the write and let the caller's single decode pass

@@ -1424,13 +1424,14 @@ the temp; on a failure INSIDE it the original goes back to its name, and only wh
 **Cross-volume move source-delete removes a LEDGER, never the tree** (`source_sweep.rs`, the twin of the local
 `move_op/source_sweep.rs`). The copy walk (`merge.rs::Walk`) records into `CreatedPaths::recording_sources()` every
 source folder it lists and every source file it carries, stamped from the listing that found it (`Stamp::of_source`:
-size, `modified_at`, and the node number or `inode` where the backend has one). The walk lists a level before any of its
-leaves stream, so a save during the copy counts too. After the copy lands, `sweep_moved_folder` lists each walked folder
-ONCE more (one round trip per folder) and deletes only a ledgered file whose listing still matches its stamp; a folder
-goes only once nothing stays in it, through the empty-only `Volume::delete_directory`. What stays is the user's only
-copy of something, and the completion event counts it through `AppearedDuringMove` (`../left_in_source.rs`, shared with
-the local engine): an entry the walk never saw APPEARED (a whole unknown folder counts once), a ledgered file that no
-longer matches CHANGED, and a merge Skip is spared without being counted. A top-level FILE source gets the same check
+size, `modified_at`, and the node number or `inode` where the backend has one). On a share the OS mounted the row is
+read anew once the file has been opened (`source_ledger.rs::with_settled_date`). The walk lists a level before any of
+its leaves stream, so a save during the copy counts too. After the copy lands, `sweep_moved_folder` lists each walked
+folder ONCE more (one round trip per folder) and deletes only a ledgered file whose listing still matches its stamp; a
+folder goes only once nothing stays in it, through the empty-only `Volume::delete_directory`. What stays is the user's
+only copy of something, and the completion event counts it through `AppearedDuringMove` (`../left_in_source.rs`, shared
+with the local engine): an entry the walk never saw APPEARED (a whole unknown folder counts once), a ledgered file that
+no longer matches CHANGED, and a merge Skip is spared without being counted. A top-level FILE source gets the same check
 with `get_metadata` before the copy and again before its delete (`stamp_file`, `look_at_file`); a stamp that couldn't be
 taken keeps the file. **Decision/Why an mtime**: both reads ask the same backend about the same file the same way, so a
 coarse clock truncates both alike. **A file without a size or a date stays** (`StillThe::CantTell`, counted as
@@ -1453,8 +1454,8 @@ as every delete since, and a file saved meanwhile has its new bytes nowhere else
 stays, and so does a file its volume won't answer for. The same three ways as the delete of a compress's originals
 (`../../delete/DETAILS.md` § "Originals a compress packed"):
 
-- **Most volumes**: a stat of the file, then its delete. That's one more round trip for each file on a server. SMB's
-  stat has no node number, so there it counts only where both looks have one.
+- **Most volumes**: a stat of the file (after an open, on a mounted share), then its delete. That's one more round trip
+  for each file on a server. SMB's stat has no node number, so there it counts only where both looks have one.
 - **An object store**: one listing of the stretch of names a batch covers (`Volume::list_files_again`), ❌ never a stat,
   whose date is another one.
 - **A phone over MTP**: a stat would list the folder, so its files go by a listing at most five seconds old, or ten

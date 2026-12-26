@@ -597,7 +597,7 @@ pub async fn move_volumes_with_progress(
                     let stamp_before = if source_is_dir || dest_name_refused {
                         None
                     } else {
-                        super::source_ledger::stamp_file(&source_volume, &source_path).await
+                        super::source_ledger::stamp_file(&state, &source_volume, &source_path).await
                     };
                     let copied = if dest_name_refused {
                         Err(name_refused_at(&dest_item_path))
@@ -904,6 +904,10 @@ mod locked_tests;
 #[cfg(test)]
 #[path = "move_merge_tests.rs"]
 mod merge_tests;
+/// Files whose real date shows only once they're opened (#2538).
+#[cfg(test)]
+#[path = "move_mounted_dates_tests.rs"]
+mod mounted_dates_tests;
 // Both drivers' in-flight tables, pinned side by side: a folder fans out the
 // same way whether it is moved or copied, so the table it renders is one
 // subject rather than two.

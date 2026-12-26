@@ -146,6 +146,11 @@ mod manager;
 mod metadata_losses;
 mod metadata_walk;
 mod mount_boundary;
+mod mounted_dates;
+#[cfg(all(test, target_os = "macos"))] // A share macOS mounted, whose dates are the subject.
+mod mounted_dates_mount_test;
+#[cfg(test)]
+mod mounted_dates_tests;
 #[cfg(all(test, target_os = "macos"))] // A share macOS mounted, whose listing is the subject.
 mod mounted_twins_test;
 mod mounted_walk;

@@ -36,6 +36,7 @@ use crate::endings::NotLanded;
 use crate::error_classification::IoResultExt;
 use crate::event_sinks::OperationEventSink;
 use crate::locked_sources::LockedPlan;
+use crate::mounted_dates::{MountedDates, Settled};
 use crate::removal::{Stamp, StillThe};
 use crate::scan_source_tracker::shared_reason;
 use crate::state::ScanResult;
@@ -61,7 +62,11 @@ use cmdr_fs::file_identity::device_of;
 /// truncates both alike and can't invent a change. What it can do is hide a
 /// same-size save inside one tick, which is why the node rides along: an
 /// editor's write-temp-then-rename gives the original a new one.
-pub(super) fn stamp_original(path: &Path) -> Option<Stamp> {
+///
+/// ❗ Settles the date first (`crate::mounted_dates`), or an untouched file on a mounted share would
+/// get another one from the copy's own open.
+pub(super) fn stamp_original(path: &Path, dates: &MountedDates) -> Option<Stamp> {
+    dates.settle(path);
     fs::symlink_metadata(path)
         .ok()
         .map(|metadata| Stamp::of_stat(path, &metadata))
@@ -398,7 +403,15 @@ pub(super) fn delete_sources_after_move(
             let landed = &sweep.per_source[index];
             let stops = || state.stop_or_park_sync();
             let spares = |original: &Path| sweep.spares(state, original);
-            let kept = match remove_landed(landed, &drive, locked, state.os_junk, &stops, &spares) {
+            let kept = match remove_landed(
+                landed,
+                &drive,
+                locked,
+                state.os_junk,
+                &stops,
+                &spares,
+                &state.mounted_dates,
+            ) {
                 Ok(Emptied::Through(kept)) => kept,
                 // Halfway through it, so it still counts.
                 Ok(Emptied::Stopped) => return Err(cancelled(sources_total - sources_done + originals_spared)),
@@ -492,6 +505,7 @@ fn remove_landed(
     os_junk: OsJunkFiles,
     stops: &dyn Fn() -> bool,
     spares: &dyn Fn(&Path) -> bool,
+    dates: &MountedDates,
 ) -> Result<Emptied, WriteOperationError> {
     let opened: Vec<_> = swept
         .scanned_dirs
@@ -504,7 +518,7 @@ fn remove_landed(
         if stops() {
             return Ok(Emptied::Stopped);
         }
-        match compare_since_copy(original)? {
+        match compare_since_copy(original, dates)? {
             StillThe::Same => {}
             StillThe::Changed => {
                 kept.changed += 1;
@@ -541,12 +555,15 @@ fn remove_landed(
 /// Whether the original is still what its copy read. A stamp that couldn't be taken
 /// counts as changed. A missing original doesn't: `remove_landed_file` owns what a `NotFound` means, drive and all.
 /// Any other failed stat stops the sweep rather than deleting a file it
-/// couldn't look at.
+/// couldn't look at. One on a mounted share that won't open can't tell, for a save may not show yet.
 ///
 /// A save that lands between this stat and the unlink after it still goes
 /// unseen; POSIX has no compare-and-unlink, and the window is two syscalls wide
 /// rather than the whole copy.
-fn compare_since_copy(original: &LandedOriginal) -> Result<StillThe, WriteOperationError> {
+fn compare_since_copy(original: &LandedOriginal, dates: &MountedDates) -> Result<StillThe, WriteOperationError> {
+    if dates.settle(&original.path) == Settled::Refused {
+        return Ok(StillThe::CantTell);
+    }
     match fs::symlink_metadata(&original.path) {
         Ok(metadata) => Ok(original.stamp.map_or(StillThe::Changed, |before| {
             before.compare(&Stamp::of_stat(&original.path, &metadata))

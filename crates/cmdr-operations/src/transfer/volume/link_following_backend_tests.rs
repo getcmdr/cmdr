@@ -468,7 +468,7 @@ async fn stamp_then_sweep_spares_a_link_target(source: Arc<dyn Volume>, root: &P
 
     let album = crate::testing::under_root(&*source, "src/album");
     let state = make_state(&TestOperations::new());
-    let carried = super::source_ledger::stamp_source(&source, &album)
+    let carried = super::source_ledger::stamp_source(&state, &source, &album)
         .await
         .expect("stamp");
     let left = super::source_sweep::sweep_carried_source(

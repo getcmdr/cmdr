@@ -61,6 +61,7 @@ use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 
+use crate::mounted_dates::Settled;
 use crate::removal::{ListingAge, Stamp, StillThe};
 
 mod last_look;
@@ -735,6 +736,9 @@ enum FileNow {
 /// Looks at a top-level source file again. A stamp that couldn't be taken proves nothing, so the
 /// file counts as changed and stays.
 async fn look_at_file(sweep: &Sweep<'_>, file: &AppPath, before: Option<Stamp>) -> Result<FileNow, PathedVolumeError> {
+    if sweep.state.settle_date(&**sweep.volume, file).await == Settled::Refused {
+        return Ok(FileNow::Unproven);
+    }
     let now = match sweep.volume.get_metadata(file).await {
         Ok(now) => now,
         Err(VolumeError::NotFound(_)) => return Ok(FileNow::Gone),

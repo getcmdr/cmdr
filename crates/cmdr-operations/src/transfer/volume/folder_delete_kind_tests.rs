@@ -144,9 +144,11 @@ async fn the_delete_walk_deletes_its_folders_as_folders() {
 async fn a_moves_source_sweep_deletes_its_folders_as_folders() {
     let spy = FolderDeleteSpy::seeded().await;
     let volume: Arc<dyn Volume> = spy.clone();
-    let carried = stamp_source(&volume, app_path!("/d")).await.expect("the walk stamps");
-    assert!(matches!(carried, CarriedSource::Folder(_)));
     let state = Arc::new(TestOperations::new().new_operation_state(Duration::from_millis(0)));
+    let carried = stamp_source(&state, &volume, app_path!("/d"))
+        .await
+        .expect("the walk stamps");
+    assert!(matches!(carried, CarriedSource::Folder(_)));
 
     sweep_carried_source(
         &state,

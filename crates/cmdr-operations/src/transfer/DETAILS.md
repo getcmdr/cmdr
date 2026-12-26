@@ -474,7 +474,8 @@ hands `AppearedDuringMove { item_count, changed_count, folder_name, folder_count
 frontend words. The operation still completes as a success.
 
 An original **saved over after its copy started** stays too. Phase 2 stamps each file
-(`source_sweep.rs::stamp_original`: size, mtime, and `(dev, ino)`, via `symlink_metadata`) right BEFORE
+(`source_sweep.rs::stamp_original`: size, mtime, and `(dev, ino)`, via `symlink_metadata`; on a mounted share after an
+open that settles the date, `../../DETAILS.md` § "One answer to 'is this still the same file?'") right BEFORE
 `copy_single_item` reads it, so a write that lands during the copy counts as well as one after it, and the stamp rides
 the ledger as `LandedOriginal`. The sweep stats each original again just before its `remove_file`; any difference, a
 stamp that couldn't be taken, or a drive that gives no date (`unproven_count`) keeps the file, and its directories stay

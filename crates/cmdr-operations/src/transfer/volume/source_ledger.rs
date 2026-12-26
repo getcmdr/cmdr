@@ -3,10 +3,13 @@
 //! copy's merge walk records it as it lists (`merge.rs`); a move into a zip stamps its sources up
 //! front ([`stamp_source`]).
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use super::super::super::mounted_dates::Settled;
 use super::super::super::removal::Stamp;
+use super::super::super::state::WriteOperationState;
 use super::listed_name::listed_path;
 use super::transfer_error::{AtPath, PathedVolumeError};
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
@@ -78,12 +81,13 @@ pub(crate) enum CarriedSource {
 /// not into the ledger, so it stays in the source too: a duplicate, never a
 /// loss.
 pub(crate) async fn stamp_source(
+    state: &WriteOperationState,
     volume: &Arc<dyn Volume>,
     source: &AppPath,
 ) -> Result<CarriedSource, PathedVolumeError> {
     // Every folder below it is walked typed, each child as its own listing row names it.
     if volume.entry_kind(source).await.at_source(source)? != EntryKind::Directory {
-        return Ok(CarriedSource::File(stamp_file(volume, source).await));
+        return Ok(CarriedSource::File(stamp_file(state, volume, source).await));
     }
     let mut ledger = SourceLedger::default();
     let mut pending: Vec<AppPathBuf> = vec![source.to_owned()];
@@ -92,7 +96,10 @@ pub(crate) async fn stamp_source(
             let path = listed_path(&entry).at_source(&*dir)?.into_owned();
             match kind_of(volume, &entry, &path).await? {
                 EntryKind::Directory => pending.push(path),
-                EntryKind::File => ledger.record_carried_file(path, Stamp::of_source(&**volume, &entry)),
+                EntryKind::File => {
+                    let row = with_settled_date(state, &**volume, &path, &entry).await;
+                    ledger.record_carried_file(path, Stamp::of_source(&**volume, &row));
+                }
                 // A link is never walked through (it could loop, and a move
                 // carries a link as itself); unrecorded, it stays in the source.
                 EntryKind::Symlink => {}
@@ -105,12 +112,39 @@ pub(crate) async fn stamp_source(
 
 /// The stamp of one top-level source FILE, read right before its copy so a save
 /// during the copy counts as a change too. `None` when the stat fails.
-pub(super) async fn stamp_file(volume: &Arc<dyn Volume>, file: &AppPath) -> Option<Stamp> {
+pub(super) async fn stamp_file(state: &WriteOperationState, volume: &Arc<dyn Volume>, file: &AppPath) -> Option<Stamp> {
+    state.settle_date(&**volume, file).await;
     volume
         .get_metadata(file)
         .await
         .ok()
         .map(|entry| Stamp::of_source(&**volume, &entry))
+}
+
+/// `listed`, the row of the file at `path`, with the date that a mounted share shows once the file has
+/// been opened (`crate::mounted_dates`): the copy opens it too, and an untouched file would look saved.
+///
+/// ❗ Before its bytes are read. The new row counts only while it names the same file at the same size;
+/// otherwise the listed one stands, and the sweep keeps the file.
+pub(super) async fn with_settled_date<'e>(
+    state: &WriteOperationState,
+    volume: &dyn Volume,
+    path: &AppPath,
+    listed: &'e FileEntry,
+) -> Cow<'e, FileEntry> {
+    if listed.is_symlink || state.settle_date(volume, path).await != Settled::Opened {
+        return Cow::Borrowed(listed);
+    }
+    match volume.get_metadata(path).await {
+        Ok(now)
+            if !now.is_directory
+                && !now.is_symlink
+                && (now.size, now.inode, now.node_id) == (listed.size, listed.inode, listed.node_id) =>
+        {
+            Cow::Owned(now)
+        }
+        _ => Cow::Borrowed(listed),
+    }
 }
 
 /// What a listed entry is. A plain file is taken at the listing's word; anything
