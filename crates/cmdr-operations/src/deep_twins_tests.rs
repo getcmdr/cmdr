@@ -897,10 +897,11 @@ async fn a_delete_leaves_the_other_twin_and_says_so() {
         assert_eq!(really_in(&share.old()), [HIDDEN], "{volume}: the rest went");
         assert_says(&events, ROW, 1, 0, 0);
         share.assert_not_reported_gone(&events);
+        let done = completed(&events);
         assert_eq!(
-            completed(&events).files_processed,
-            2,
-            "{volume}: plain.txt and the reachable one"
+            (done.files_processed, done.files_skipped),
+            (3, 1),
+            "{volume}: plain.txt and the reachable one went"
         );
     }
 }

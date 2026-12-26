@@ -31,7 +31,11 @@
             "outOfReach": null,
             "refused": null,
             "skipReasons": [],
-            "topLevelSkipped": null,
+            "topLevelSkipped": {
+              "files": 0,
+              "folders": 0,
+              "kindUnknown": 0
+            },
             "unlistedInArchive": 0
           }
         },
@@ -79,7 +83,7 @@
   ],
   "journal": [
     {
-      "bytesTotal": 0,
+      "bytesTotal": 6,
       "destVolume": null,
       "initiator": "User",
       "itemCount": 4,
@@ -117,7 +121,7 @@
           "source": "note.md"
         }
       ],
-      "itemsDone": 0,
+      "itemsDone": 4,
       "kind": "Delete",
       "notRollbackable": "PermanentDelete",
       "reverses": false,
