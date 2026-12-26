@@ -60,11 +60,16 @@ pub(super) fn set_account_at_path(
 
 /// Sets the account `server` is used with ("Sign in as…"). See [`set_account_at_path`].
 /// Answers whether the store could be written; `false` for a `server` that isn't an address.
-pub fn set_account<R: Runtime>(server: &SmbServer, username: Option<&str>, app_handle: &AppHandle<R>) -> bool {
+pub fn set_account<R: Runtime>(
+    server: &SmbServer,
+    username: Option<&str>,
+    data_dir: Option<&Path>,
+    app_handle: &AppHandle<R>,
+) -> bool {
     if !super::dialable::is_dialable(server.host()) {
         return false;
     }
-    let Some(path) = get_store_path(app_handle) else {
+    let Some(path) = get_store_path(data_dir) else {
         return false;
     };
     let hosts = crate::network::fresh_discovered_hosts();

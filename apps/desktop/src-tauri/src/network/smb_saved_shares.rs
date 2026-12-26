@@ -12,6 +12,7 @@
 //! The one other writer is an explicit "remember this place": favoriting a folder
 //! on a share nothing saved ([`remember_favorited_share`]).
 
+use std::path::Path;
 use std::time::Duration;
 
 use crate::network::connect_wiring::{AttemptGuard, AttemptTable, DialTicket, Landing, MovablePlace};
@@ -67,7 +68,7 @@ pub struct MountedShare<'a> {
 /// ❗ The first mount of a share whose server MOVED completes the move: its id is the
 /// one favorites and tabs re-key to (`smb_move_landing::complete`). It is also the
 /// first connect of a host saved without contact (`manual_servers::note_first_connect`).
-pub async fn remember_mount(mounted: MountedShare<'_>) -> Option<VolumeId> {
+pub async fn remember_mount(mounted: MountedShare<'_>, data_dir: Option<&Path>) -> Option<VolumeId> {
     // An in-app-only root has no `statfs` row to read an identity off: its
     // volume is the one the registry serves at that root, registered by the
     // dial that just landed.
@@ -102,10 +103,10 @@ pub async fn remember_mount(mounted: MountedShare<'_>) -> Option<VolumeId> {
         crate::network::smb_move_landing::complete(completed).await;
     }
     // A host saved without contact is connected now, so it may join the discovery list.
-    crate::network::manual_servers::note_first_connect(&crate::network::server_identity::SmbServer::new(
-        mounted.address,
-        mounted.port,
-    ));
+    crate::network::manual_servers::note_first_connect(
+        &crate::network::server_identity::SmbServer::new(mounted.address, mounted.port),
+        data_dir,
+    );
     if let Some(id) = &volume_id {
         crate::network::smb_server_guid::adopt_live_guid(id.as_str());
     }
@@ -125,13 +126,17 @@ pub fn server_place(host: &str, port: u16) -> MovablePlace {
 /// [`remember_mount`] for a mount that set out at `set_out` from a share list: one of a
 /// server that moved away since is NOT remembered, since that would save the old
 /// address again beside the moved host. The kernel mount itself stays; it's the person's.
-pub async fn remember_mount_since(mounted: MountedShare<'_>, set_out: DialTicket) -> Option<VolumeId> {
+pub async fn remember_mount_since(
+    mounted: MountedShare<'_>,
+    set_out: DialTicket,
+    data_dir: Option<&Path>,
+) -> Option<VolumeId> {
     let place = server_place(mounted.address, mounted.port);
     let Some(_landing) = crate::network::connect_wiring::land_since(&[place], set_out).await else {
         log::info!(target: "volume", "a share-list mount landed after its server moved; not saving the old address");
         return None;
     };
-    remember_mount(mounted).await
+    remember_mount(mounted, data_dir).await
 }
 
 /// Records a share an ADD named (`smb://test_user_6@host/Container`), before anything
@@ -264,6 +269,7 @@ pub async fn connect_saved_share(
     attempt_id: &str,
     secret: Option<SecretOffer>,
     username: Option<String>,
+    data_dir: Option<&Path>,
 ) -> ServerConnectOutcome {
     let place = known_shares::place_id(&row);
     let (cancel, attempt) = ATTEMPTS.register_dialing(attempt_id, vec![place], set_out);
@@ -321,14 +327,17 @@ pub async fn connect_saved_share(
         {
             store_password(&row.server_name, username, &offer.secret).await;
         }
-        let remembered = remember_mount(MountedShare {
-            host_name: &row.server_name,
-            address: &address,
-            port,
-            share: &row.share_name,
-            username: row.username.as_deref(),
-            mount_path: &root,
-        })
+        let remembered = remember_mount(
+            MountedShare {
+                host_name: &row.server_name,
+                address: &address,
+                port,
+                share: &row.share_name,
+                username: row.username.as_deref(),
+                mount_path: &root,
+            },
+            data_dir,
+        )
         .await;
         return match remembered
             .or(row.volume_id.map(VolumeId::from_wire))
@@ -379,14 +388,17 @@ pub async fn connect_saved_share(
         store_password(&row.server_name, username, &offer.secret).await;
     }
 
-    let volume_id = remember_mount(MountedShare {
-        host_name: &row.server_name,
-        address: &address,
-        port,
-        share: &row.share_name,
-        username: row.username.as_deref(),
-        mount_path: &mounted.mount_path,
-    })
+    let volume_id = remember_mount(
+        MountedShare {
+            host_name: &row.server_name,
+            address: &address,
+            port,
+            share: &row.share_name,
+            username: row.username.as_deref(),
+            mount_path: &mounted.mount_path,
+        },
+        data_dir,
+    )
     .await;
     match volume_id.or(row.volume_id.map(VolumeId::from_wire)) {
         Some(volume_id) => ServerConnectOutcome::Connected { volume_id },

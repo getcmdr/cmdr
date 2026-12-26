@@ -147,7 +147,12 @@ pub fn update_known_share(
 pub fn get_username_hint(host: NetworkHost, app_handle: tauri::AppHandle) -> Option<String> {
     manual_servers::dialable_server_of(&host)
         .or_else(|| manual_servers::dialable_name(&host.name))
-        .and_then(|server| manual_servers::typed_username(&app_handle, &server))
+        .and_then(|server| {
+            manual_servers::typed_username(
+                crate::config::resolved_app_data_dir(&app_handle).ok().as_deref(),
+                &server,
+            )
+        })
         .or_else(|| known_shares::get_username_hint(&host.name))
 }
 
@@ -225,6 +230,7 @@ pub async fn list_shares_with_credentials(
     cache_ttl_ms: Option<u64>,
     app_handle: tauri::AppHandle,
 ) -> Result<ShareListResult, ShareListError> {
+    let data_dir = crate::config::resolved_app_data_dir(&app_handle).ok();
     let credentials = match (username, password) {
         (Some(u), Some(p)) => Some((u, p)),
         _ => None,
@@ -241,7 +247,7 @@ pub async fn list_shares_with_credentials(
         dial_ip.as_deref(),
         port,
         credentials,
-        smb_account_ladder::guest_attempt_for(&app_handle, &hostname, ip_address.as_deref(), port),
+        smb_account_ladder::guest_attempt_for(data_dir.as_deref(), &hostname, ip_address.as_deref(), port),
         timeout_ms,
         cache_ttl_ms,
     )
@@ -254,7 +260,7 @@ pub async fn list_shares_with_credentials(
             username: username.to_string(),
             password: password.to_string(),
         };
-        let hosts = crate::network::share_list_volume::app_known_hosts(&app_handle);
+        let hosts = crate::network::share_list_volume::app_known_hosts(data_dir.as_deref());
         let names = crate::network::share_list_sign_in::names_for_sheet_answer(
             &hosts,
             &host_id,
@@ -332,6 +338,7 @@ pub async fn mount_network_share(
     attempt_id: Option<String>,
     app_handle: tauri::AppHandle,
 ) -> Result<MountResult, MountError> {
+    let data_dir = crate::config::resolved_app_data_dir(&app_handle).ok();
     let actual_port = port.unwrap_or(445);
     // ❗ Before the mount: a move of this server landing while the mount is out must
     // keep it from saving the old address again (`remember_mount_since`).
@@ -389,7 +396,7 @@ pub async fn mount_network_share(
         }
         _ => {
             let (result, used) = crate::network::share_list_sign_in::mount_with_session(
-                &app_handle,
+                data_dir.as_deref(),
                 &server,
                 host_name.as_deref(),
                 actual_port,
@@ -433,6 +440,7 @@ pub async fn mount_network_share(
             mount_path: &result.mount_path,
         },
         set_out,
+        data_dir.as_deref(),
     )
     .await;
 
@@ -638,6 +646,7 @@ pub async fn connect_to_server(
     check_reachability: bool,
     app_handle: tauri::AppHandle,
 ) -> Result<ManualConnectResult, manual_servers::AddServerError> {
+    let data_dir = crate::config::resolved_app_data_dir(&app_handle).ok();
     let details = manual_servers::HostEdit {
         name: name.unwrap_or_default(),
         username,
@@ -647,7 +656,7 @@ pub async fn connect_to_server(
     } else {
         manual_servers::Reachability::Skip
     };
-    manual_servers::add_manual_server(&address, &details, reachability, &app_handle).await
+    manual_servers::add_manual_server(&address, &details, reachability, data_dir.as_deref(), &app_handle).await
 }
 
 /// Sets the account the SMB server `host` is used with: "Sign in as…" in its share
@@ -668,7 +677,12 @@ pub fn set_smb_account_preference(host: NetworkHost, username: Option<String>, a
         );
         return false;
     };
-    let set = manual_servers::set_account(&server, username.as_deref(), &app_handle);
+    let set = manual_servers::set_account(
+        &server,
+        username.as_deref(),
+        crate::config::resolved_app_data_dir(&app_handle).ok().as_deref(),
+        &app_handle,
+    );
     if set {
         crate::volume_broadcast::emit_volumes_changed();
     }
@@ -686,7 +700,10 @@ pub fn set_smb_account_preference(host: NetworkHost, username: Option<String>, a
 #[tauri::command]
 #[specta::specta]
 pub fn note_network_action(app_handle: tauri::AppHandle) {
-    manual_servers::load_manual_servers(&app_handle);
+    manual_servers::load_manual_servers(
+        crate::config::resolved_app_data_dir(&app_handle).ok().as_deref(),
+        &app_handle,
+    );
     crate::network::smb_launch_upgrade::upgrade_existing_smb_mounts(crate::volume_lifecycle::let_go_if_unmounted);
 
     #[cfg(feature = "smb-e2e")]

@@ -45,8 +45,8 @@ const SAVE_RETRY_PAUSES: [Duration; 2] = [Duration::from_millis(100), Duration::
 /// the Servers list when one was. Runs at launch and on every mount event.
 ///
 /// ❗ Blocking (two small file reads, maybe a write): call it off the main thread.
-pub fn remember_mounted_servers() {
-    let Some(path) = crate::config::standalone_app_data_dir().map(|dir| dir.join(MANUAL_SERVERS_FILENAME)) else {
+pub fn remember_mounted_servers(data_dir: Option<&Path>) {
+    let Some(path) = data_dir.map(|dir| dir.join(MANUAL_SERVERS_FILENAME)) else {
         return;
     };
     let Some(mounts) = crate::volumes::smb_mounts() else {
