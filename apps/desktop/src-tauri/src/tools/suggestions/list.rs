@@ -6,13 +6,13 @@
 //! legitimate, and a tool that listed their paths to say "there are 60 000" would spend the
 //! whole turn's budget on the answer. `get_suggestion_group` pages the ops.
 
+use crate::tools::from_app::from_app;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::audience::Audience;
-use crate::suggested_ops::source_runs_as;
 use crate::tools::{ToolCtx, ToolError, ToolResult};
 use cmdr_agent_tools::zone::format_local_date;
 use cmdr_main_db::proposals::{GroupSummary, ProposalSweep, ServerDraft, get_sweep, list_groups};
@@ -282,7 +282,7 @@ pub(super) fn to_group_summary(summary: GroupSummary) -> GroupSummaryOut {
         retired_op_count,
         server,
     } = summary;
-    let runs_as = source_runs_as(group.verb, &group.source_volume_id);
+    let runs_as = (from_app().suggestions.source_runs_as)(group.verb, &group.source_volume_id);
     GroupSummaryOut {
         group_id: group.id,
         sweep_id: group.set_id,

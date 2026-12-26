@@ -1539,10 +1539,12 @@ var surfaceGuardedCrates = []struct {
 		//
 		// The app's `tools` naming no app module (#2051) adds `zone` (this machine's calendar, the
 		// `LocalDays` a desktop host hands in, with its three formatters) and `place`'s
-		// `to_store_path` / `from_store_path`: 6 modules, 84 items.
+		// `to_store_path` / `from_store_path`: 6 modules, 84 items. The same step adds `ContentTool`
+		// and `ProtectedContent`, how a read of contents and a refusal of one is written down, which
+		// the app's security log and the tools both name: 63 root promises.
 		Name: "cmdr-agent-tools",
 		Ceilings: surfaceCeilings{
-			RootPromises:   61,
+			RootPromises:   63,
 			PublicModules:  6,
 			SubsystemItems: 84,
 		},

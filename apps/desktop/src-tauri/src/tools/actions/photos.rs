@@ -28,9 +28,9 @@ use tauri::{AppHandle, Manager, Runtime};
 
 use super::{ToolError, ToolResult};
 use crate::media_index_state::MediaIndexVolumeState;
-use crate::security_log::ContentTool;
 use crate::tools::resources::volumes::{VolumeKind, snapshot_volumes};
 use crate::tools::sensitive::{Protected, classify, note_refusal, refuse_private_key_text};
+use cmdr_agent_tools::ContentTool;
 use cmdr_index::media_index::read::{MediaIndex, OcrHit, SemanticHit, TagHit};
 
 /// The default hit cap when the caller doesn't specify one, and the hard ceiling on any
@@ -50,7 +50,7 @@ fn off_note(has_engine: bool) -> String {
     if has_engine {
         format!(
             "Image indexing is off, so there are no photos to search. The user can turn it on under {} › AI › Image search. For a few images whose paths you have, image_facts still looks inside them.",
-            crate::intl::settings_window_name_en()
+            (from_app().window.settings_name)()
         )
     } else {
         "Cmdr can't search photos by content on this platform: it has no on-device image engine.".to_string()
@@ -60,7 +60,7 @@ fn off_note(has_engine: bool) -> String {
 fn model_missing_note() -> String {
     format!(
         "Description search needs the on-device photo-search model, which isn't installed. The user can download it under {} › AI › Image search, or search by in-image text (mode: ocr) instead.",
-        crate::intl::settings_window_name_en()
+        (from_app().window.settings_name)()
     )
 }
 

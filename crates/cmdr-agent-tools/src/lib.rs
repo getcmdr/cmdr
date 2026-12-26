@@ -24,6 +24,7 @@
 //! host's. Why it's shaped this way: `DETAILS.md`.
 
 mod budget;
+mod content_log;
 mod ctx;
 mod host;
 mod index_status;
@@ -43,6 +44,7 @@ pub mod zone;
 pub use budget::{
     CHARS_PER_TOKEN_ESTIMATE, FittedItems, estimate_serialized_tokens, estimate_tokens_str, fit_to_result_budget,
 };
+pub use content_log::{ContentTool, ProtectedContent};
 pub use ctx::{CallCtx, Caution, Consent, ToolAnswer, ToolFailure, WalkedPlaces, WriteIntent};
 pub use host::{
     About, AboutLookup, ContentGate, DiskAccess, DiskAccessFact, GrantedGround, Host, HostBuilder, IndexReads,

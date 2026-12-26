@@ -22,17 +22,7 @@ pub(crate) use crate::volumes::network_mount_under;
 // The `Servers` row
 // ============================================================================
 
-/// What the synthetic `Servers` volume row is called: the row that opens the Servers list.
-///
-/// This is the name agents see in every UI language (this row's own `VolumeInfo` in
-/// `commands/volumes.rs`, the MCP volumes resource, and `tools/actions/nav.rs`'s selector), and it
-/// equals the English `fileExplorer.navigation.networkVolume` catalog value. It says nothing about
-/// where a pane is: the frontend pushes its UI language's word, so that's told by the id, `network`.
-///
-/// The GROUP the row sits in is still called "Network"
-/// (`fileExplorer.navigation.groupNetwork`), and the row's path is still the
-/// `smb://` sentinel: the label grew up, the identity didn't.
-pub(crate) const SERVERS_VOLUME_NAME: &str = "Servers";
+pub(crate) use cmdr_fs::volume::SERVERS_VOLUME_NAME;
 
 // ============================================================================
 // The pipeline

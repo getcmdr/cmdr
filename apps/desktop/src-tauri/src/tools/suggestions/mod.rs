@@ -60,7 +60,7 @@ pub(crate) fn stage_for_test(
     let planned = input::plan_sweep(call, 0, facts).expect("the call is valid");
     let report = propose::apply_planned_sweep(
         conn,
-        &crate::suggested_ops::drive_index(),
+        &(crate::tools::from_app::from_app().suggestions.drive_index)(),
         planned,
         None,
         cmdr_operation_log::types::Initiator::Agent,

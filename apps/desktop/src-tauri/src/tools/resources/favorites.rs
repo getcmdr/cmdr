@@ -10,7 +10,7 @@
 //! Paths are user-chosen navigation targets shown in the favorites menu, so, like the
 //! `listings:` section, they render unredacted.
 
-use crate::favorites::target::{FavoriteReach, FavoriteTarget};
+use cmdr_fs::volume::{FavoriteReach, FavoriteTarget};
 use cmdr_fs::volume::{LocationCategory, LocationInfo};
 
 /// One `favorites:` entry.
@@ -43,7 +43,7 @@ fn from_listing(rows: &[LocationInfo]) -> Vec<FavoriteSummary> {
 
 /// The store's own list: what the section says when the listing came up short.
 fn from_store() -> Vec<FavoriteSummary> {
-    crate::favorites::store::list()
+    (crate::tools::from_app::from_app().favorites.list)()
         .into_iter()
         .map(|favorite| FavoriteSummary {
             id: favorite.id,

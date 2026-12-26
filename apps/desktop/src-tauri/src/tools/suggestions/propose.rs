@@ -172,7 +172,7 @@ pub(crate) async fn propose_in_thread<R: Runtime>(
         let conn = cmdr_main_db::open_write_connection(&db_path).map_err(ApplyRefusal::Store)?;
         apply_planned_sweep(
             &conn,
-            &crate::suggested_ops::drive_index(),
+            &(from_app().suggestions.drive_index)(),
             planned,
             conversation_id,
             proposer,

@@ -4,14 +4,15 @@
 //! selection and mandatory per-line PII redaction. See the resource entry in
 //! [`super::get_all_resources`] for the query syntax.
 
+use crate::tools::from_app::from_app;
 use std::borrow::Cow;
 use std::sync::LazyLock;
 
 use regex::{Captures, Regex};
 
 use super::{ResourceError, parse_query};
-use crate::security_log::ContentTool;
 use crate::tools::sensitive::{Protected, note_refusal, refuse_private_key_text};
+use cmdr_agent_tools::ContentTool;
 
 /// Options parsed from a `cmdr://logs?...` URI.
 #[derive(Debug, Clone, Default)]
@@ -62,7 +63,7 @@ pub fn read_log_tail(opts: &LogOptions) -> Result<String, ResourceError> {
 
     let unavailable = |what: String| ResourceError::Unavailable(what);
     let log_dir =
-        crate::logging::log_dir().ok_or_else(|| unavailable("Log directory is not configured yet".to_string()))?;
+        (from_app().logs.dir)().ok_or_else(|| unavailable("Log directory is not configured yet".to_string()))?;
     let log_path = log_dir.join("cmdr.log");
 
     let mut file =
@@ -125,7 +126,7 @@ pub fn select_log_lines(text: &str, skip_partial_first: bool, opts: &LogOptions)
         if picked.len() == opts.limit {
             break;
         }
-        let redacted = crate::redact::redact_line(line);
+        let redacted = (from_app().logs.redact_line)(line);
         let redacted = without_folders(&redacted);
         if opts.filter.as_deref().is_none_or(|filter| redacted.contains(filter)) {
             picked.push(redacted.into_owned());

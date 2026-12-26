@@ -8,6 +8,8 @@
 
 use serde::{Deserialize, Serialize};
 
+pub use cmdr_agent_tools::{ContentTool, ProtectedContent};
+
 /// The format version written as `v` on every line. 2: the SMB signature events carry `scope`
 /// (`{"volume": …}` or `{"host": …}`) where 1 carried `volume_id` (#1000). 3: they also carry
 /// `source`, which path refused the reply (#1007).
@@ -158,43 +160,6 @@ pub enum SmbSignatureSource {
     DirectConnection,
     /// A server's share listing, on [`SmbScope::Host`].
     ShareListing,
-}
-
-/// An AI tool that reads file contents or image-derived text.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ContentTool {
-    InspectFile,
-    ImageFacts,
-    SearchPhotos,
-    MultiRename,
-    /// `cmdr://logs`, the one resource that reads a file's text.
-    CmdrLogs,
-    /// `about_item`: no contents, but what Cmdr's Full Disk Access reads about an item (where it
-    /// was downloaded from, when it was last opened), which a process without it can't.
-    AboutItem,
-    /// `find_copies`: reads candidate files to compare them byte for byte, though it answers only
-    /// places and counts, never a byte.
-    FindCopies,
-    /// The "Tell me about this" card's verdict, whose short look inside a file goes through
-    /// `inspect_file`'s core and its gate.
-    AboutVerdict,
-}
-
-/// Why an AI tool wasn't given a file's contents.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ProtectedContent {
-    /// SSH, GPG, cloud, and tool credentials, and the OS keychains.
-    Credentials,
-    /// A browser's profile.
-    BrowserData,
-    /// Mail, Messages, or Notes.
-    MessageStore,
-    /// Cmdr's own data dir.
-    CmdrData,
-    /// The file's text holds a private key.
-    PrivateKey,
 }
 
 /// Who started or stopped something.

@@ -106,9 +106,9 @@ use tauri::{AppHandle, Runtime};
 
 use cmdr_media_meta::PHOTO_HEAD_LEN;
 
-use crate::security_log::ContentTool;
 use crate::tools::sensitive::{self, GateStop, PROTECTED_NOTE, Protected};
 use crate::tools::{ToolCtx, ToolError, ToolResult, fit_to_result_budget, is_virtual_path};
+use cmdr_agent_tools::ContentTool;
 use cmdr_agent_tools::zone::{format_local_date, format_local_datetime};
 use cmdr_search::query::format_size;
 use cmdr_viewer::content_kind::{

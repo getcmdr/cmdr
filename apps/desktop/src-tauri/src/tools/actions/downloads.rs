@@ -12,6 +12,7 @@ use tauri::{AppHandle, Runtime};
 use super::nav::{GoToFailure, PaneChoice, go_to_in_pane};
 use super::{ToolError, ToolResult};
 use crate::tools::ToolCtx;
+use crate::tools::from_app::{NoDownload, from_app};
 
 /// `go_to_latest_download` MCP tool. No parameters in v1 (the `index`
 /// argument from the plan is deferred until the scan fallback returns a
@@ -19,7 +20,7 @@ use crate::tools::ToolCtx;
 ///
 /// Flow:
 /// 1. Resolve the latest eligible download via the same code path as the
-///    Tauri command — typed `GoToLatestError` branches map directly onto
+///    Tauri command — typed `NoDownload` branches map directly onto
 ///    MCP error responses with descriptive messages.
 /// 2. Hand the parent dir + filename to `go_to_in_pane` (focused pane), the shared
 ///    navigate-then-cursor primitive (`../nav.rs`) the OS reveal handler uses too.
@@ -29,19 +30,13 @@ pub async fn execute_go_to_latest_download<R: Runtime>(
     ctx: &ToolCtx,
     _params: &Value,
 ) -> ToolResult {
-    let latest = crate::downloads::commands::go_to_latest_download()
-        .await
-        .map_err(|e| match e {
-            crate::downloads::commands::GoToLatestError::WatcherUnavailable => {
-                ToolError::internal("Downloads watcher isn't running. Grant Cmdr Full Disk Access and retry.")
-            }
-            crate::downloads::commands::GoToLatestError::Empty => {
-                ToolError::internal("No eligible downloads found in ~/Downloads.")
-            }
-            crate::downloads::commands::GoToLatestError::DownloadsDirUnresolved => {
-                ToolError::internal("Couldn't resolve the Downloads directory.")
-            }
-        })?;
+    let latest = (from_app().latest_download)().await.map_err(|e| match e {
+        NoDownload::NotWatching => {
+            ToolError::internal("Downloads watcher isn't running. Grant Cmdr Full Disk Access and retry.")
+        }
+        NoDownload::Empty => ToolError::internal("No eligible downloads found in ~/Downloads."),
+        NoDownload::NoFolder => ToolError::internal("Couldn't resolve the Downloads directory."),
+    })?;
 
     go_to_in_pane(
         app,

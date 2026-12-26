@@ -15,8 +15,8 @@
 //! to read prose to learn its memory is full will keep writing into a folder that is not saving
 //! anything. `error-string-match` is the same rule pointed at the model.
 
+use crate::tools::from_app::from_app;
 use serde_json::{Value, json};
-use tauri::{AppHandle, Runtime};
 
 use crate::tools::{ToolError, ToolResult};
 use cmdr_agent_memory::{MemoryRefusal, MemoryRefusalKind, MemoryWritten};
@@ -53,21 +53,21 @@ pub fn memory_edit_schema() -> Value {
 }
 
 /// Create or fully replace one memory file.
-pub async fn execute_memory_write<R: Runtime>(app: &AppHandle<R>, params: &Value) -> ToolResult {
+pub async fn execute_memory_write(params: &Value) -> ToolResult {
     let path = string_arg(params, "path")?;
     let content = string_arg(params, "content")?;
-    let Some(store) = crate::agent_memory::store_for(app) else {
+    let Some(store) = (from_app().memory)() else {
         return Ok(unavailable());
     };
     Ok(answer(store.write(&path, &content)))
 }
 
 /// Replace one exact, unique occurrence inside one memory file.
-pub async fn execute_memory_edit<R: Runtime>(app: &AppHandle<R>, params: &Value) -> ToolResult {
+pub async fn execute_memory_edit(params: &Value) -> ToolResult {
     let path = string_arg(params, "path")?;
     let old = string_arg(params, "oldString")?;
     let new = string_arg(params, "newString")?;
-    let Some(store) = crate::agent_memory::store_for(app) else {
+    let Some(store) = (from_app().memory)() else {
         return Ok(unavailable());
     };
     Ok(answer(store.edit(&path, &old, &new)))

@@ -379,7 +379,7 @@ async fn state_yaml<R: Runtime>(
     let mut yaml = String::from("# Only what you've been given access to.\n");
     yaml.push_str(&format!("focused: {}\n", store.get_focused_pane()));
     yaml.push_str(&format!("showHidden: {}\n", left.show_hidden));
-    yaml.push_str(&super::background_yaml(crate::background::status()));
+    yaml.push_str(&super::background_yaml((from_app().window.background)()));
 
     if opts.includes("panes") {
         for (side, pane) in [("left", left), ("right", right)] {

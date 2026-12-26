@@ -1,5 +1,6 @@
 //! Async tool handlers: network and settings.
 
+use crate::tools::from_app::from_app;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Runtime};
 
@@ -159,7 +160,7 @@ pub async fn execute_set_setting<R: Runtime>(app: &AppHandle<R>, params: &Value)
 /// The organization's policy refuses this write: checked here, before the round trip, so the
 /// frontend's own refusal is the backstop rather than the gate. `data.refusal` is the contract.
 pub(in crate::tools) fn managed_write_refusal(id: &str, value: &Value) -> Option<ToolError> {
-    crate::managed_policy::refuses_write(&crate::managed_policy::current(), id, value).then(|| {
+    (from_app().policy_refuses_setting)(id, value).then(|| {
         ToolError::refused(
             refusal_tokens::MANAGED_BY_ORGANIZATION,
             format!(

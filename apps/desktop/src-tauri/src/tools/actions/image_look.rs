@@ -27,9 +27,9 @@ use tokio_util::sync::CancellationToken;
 use super::image_facts::{
     FactsState, FileFacts, ImageFactsResult, MAX_TEXT_CHARS, fill_slot, mark_protected, not_indexed_slots,
 };
-use crate::security_log::ContentTool;
 use crate::tools::read::inspect::Held;
 use crate::tools::sensitive::{GateStop, note_refusal, path_gate_within};
+use cmdr_agent_tools::ContentTool;
 
 /// The most images one call looks at. Sized for a "help me sort these" turn: a dozen photos
 /// fit one call, and at a typical well under a second per image the call stays short.

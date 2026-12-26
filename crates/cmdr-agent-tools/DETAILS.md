@@ -826,10 +826,11 @@ question (`refuse_unasked_ground`), `hold_sources` (the sources as planned, for 
 ## The public surface
 
 Capped by `index-crate-isolation` at exactly what's exposed (`scripts/check/checks/index-crate-isolation-ceilings.go`):
-61 root promises, six public modules, 84 items in them. Item by item:
+63 root promises, six public modules, 84 items in them. Item by item:
 
 - **`pub mod zone` (four items)**: `SystemZone`, `format_local_date`, `format_local_datetime`, `summarize_query`, for
   the desktop host and what sits above it. § The shared helpers.
+- **How a contents read is logged (2)**: `ContentTool` and `ProtectedContent`, tokens in the app's security log.
 - **Shared shapers (8)**: `is_false`, `holds_escape`, `shown`, `shown_opt`, `shown_location` (the `location` serializer
   the app's pane tools share), `string_list_param`, `status_token`, `freshness_token`. The app's tools and the crate's
   both read them, so one copy (`is_zero` is crate-private: no app tool reads it).

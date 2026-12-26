@@ -31,11 +31,11 @@ use tauri::{AppHandle, Runtime};
 
 use super::photos::{VolumeCoverage, build_note, derive_coverage, resolve_search_volumes};
 use super::{ToolError, ToolResult};
-use crate::security_log::ContentTool;
 use crate::tools::policy::ToolCtx;
 use crate::tools::read::inspect::Held;
 use crate::tools::resources::granted::GrantedViews;
 use crate::tools::sensitive::{PROTECTED_NOTE, Protected, classify, note_refusal, refuse_private_key_text};
+use cmdr_agent_tools::ContentTool;
 use cmdr_index::media_index::read::{ImageFacts, ImageTag, MediaIndex};
 
 /// The most paths one call accepts. Over this is a hard `INVALID_PARAMS` rather than a

@@ -6,13 +6,13 @@
 //! `shape_ai_search`, so the two tools answer with one typed result and one set of rules about its
 //! counts and its coverage.
 
+use crate::tools::from_app::from_app;
 use std::time::Duration;
 
 use serde_json::Value;
 
 use super::{ToolError, ToolResult};
 use crate::managed_policy::ManagedAiRefusal;
-use crate::search;
 use crate::tools::refusal_tokens::{self, RefusalToken};
 use cmdr_agent_tools::read::{row_limit, run_search, shape_ai_search, wait_budget};
 use cmdr_agent_tools::zone::summarize_query;
@@ -37,7 +37,11 @@ fn build_search_query_from_translate(
 
     // Merge caller-provided scope (the explicit `scope` parameter from the MCP request)
     if let Some(scope) = scope_str {
-        let parsed = search::parse_scope(scope);
+        let parsed = cmdr_search::query::parse_scope(
+            scope,
+            cmdr_fs::tilde::home_folder().as_deref(),
+            cmdr_fs::app_path::PathFlavor::HOST,
+        );
         if !parsed.include_paths.is_empty() {
             include_paths.get_or_insert_with(Vec::new).extend(parsed.include_paths);
         }
@@ -93,7 +97,7 @@ fn translate_refusal(e: &crate::ai::AiTranslateError) -> ToolError {
     match e.kind {
         K::Off | K::NotConfigured => ToolError::invalid_params(format!(
             "AI isn't set up yet. Configure an AI provider in {} > AI, then run ai_search again.",
-            crate::intl::settings_window_name_en()
+            (from_app().window.settings_name)()
         )),
         // Only the user can allow it, in the app: an MCP client can't flip this switch.
         K::NoCloudConsent => ToolError::refused(
@@ -232,7 +236,7 @@ pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, par
 /// A translated query for the log: its shape and a scope the report redactor tokenizes, never
 /// the pattern text, which is the user's own words (`search::summarize_query_for_diagnostics`).
 fn translated_query_for_log(query: &SearchQuery) -> String {
-    search::summarize_query_for_diagnostics(query)
+    cmdr_search::query::summarize_query_for_diagnostics(query)
 }
 
 #[cfg(test)]

@@ -57,7 +57,6 @@ pub(crate) use live::{cancel_all_live_runs, cancel_dialog_runs_except, cancel_li
 
 // query.rs
 pub use query::SYSTEM_DIR_EXCLUDES;
-pub(crate) use query::summarize_query_for_diagnostics;
 
 /// This machine's home folder, as the search core takes it: a value, so the core
 /// never reads it ambiently and a test can pass its own. Its app path (`C:/Users/…` on
