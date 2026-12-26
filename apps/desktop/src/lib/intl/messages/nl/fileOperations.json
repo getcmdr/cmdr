@@ -2197,7 +2197,7 @@
   },
   "fileOperations.extract.outlook.folderTaken": "‘{folder}’ bestaat daar al, dus de map krijgt de eerstvolgende vrije naam",
   "@fileOperations.extract.outlook.folderTaken": {
-    "sourceHash": "50f394d"
+    "sourceHash": "2f06183"
   },
   "fileOperations.extract.outlook.loose": "Komt rechtstreeks in de doelmap",
   "@fileOperations.extract.outlook.loose": {
@@ -2209,7 +2209,7 @@
   },
   "fileOperations.extract.outlook.locked": "Beveiligd. Cmdr vraagt om het wachtwoord zodra het uitpakken begint.",
   "@fileOperations.extract.outlook.locked": {
-    "sourceHash": "a080b20"
+    "sourceHash": "e5be447"
   },
   "fileOperations.extract.outlook.unreadable": "Cmdr kon het archief niet lezen. Misschien is het beschadigd, maar je kunt het toch proberen.",
   "@fileOperations.extract.outlook.unreadable": {
@@ -2225,7 +2225,7 @@
   },
   "fileOperations.extract.outlook.unknown": "Wordt bepaald zodra het uitpakken begint",
   "@fileOperations.extract.outlook.unknown": {
-    "sourceHash": "5ac6928"
+    "sourceHash": "74d66d4"
   },
   "fileOperations.extract.outlook.leftOut": "{count, plural, one {{countText} onderdeel kan niet worden uitgepakt, dus het blijft in het archief} other {{countText} onderdelen kunnen niet worden uitgepakt, dus ze blijven in het archief}}",
   "@fileOperations.extract.outlook.leftOut": {

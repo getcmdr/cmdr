@@ -2198,7 +2198,7 @@
   },
   "fileOperations.extract.outlook.folderTaken": "“{folder}” já existe, então o conteúdo vai para uma pasta com o próximo nome disponível",
   "@fileOperations.extract.outlook.folderTaken": {
-    "sourceHash": "50f394d"
+    "sourceHash": "2f06183"
   },
   "fileOperations.extract.outlook.loose": "Vai direto para a pasta de destino",
   "@fileOperations.extract.outlook.loose": {
@@ -2210,7 +2210,7 @@
   },
   "fileOperations.extract.outlook.locked": "Bloqueado. O Cmdr vai pedir a senha quando a extração começar.",
   "@fileOperations.extract.outlook.locked": {
-    "sourceHash": "a080b20"
+    "sourceHash": "e5be447"
   },
   "fileOperations.extract.outlook.unreadable": "O Cmdr não conseguiu lê-lo. Talvez esteja danificado, mas você ainda pode tentar.",
   "@fileOperations.extract.outlook.unreadable": {
@@ -2226,7 +2226,7 @@
   },
   "fileOperations.extract.outlook.unknown": "Será definido quando a extração começar",
   "@fileOperations.extract.outlook.unknown": {
-    "sourceHash": "5ac6928"
+    "sourceHash": "74d66d4"
   },
   "fileOperations.extract.outlook.leftOut": "{count, plural, one {{countText} item não pode ser extraído, então fica no arquivo compactado} many {{countText} itens não podem ser extraídos, então ficam no arquivo compactado} other {{countText} itens não podem ser extraídos, então ficam no arquivo compactado}}",
   "@fileOperations.extract.outlook.leftOut": {
