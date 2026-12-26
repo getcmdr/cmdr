@@ -6,15 +6,19 @@ must-knows. The `Volume` trait and the app's side of each backend:
 
 ## Key files
 
-- **`mod.rs`**: `VolumeManager`, a thread-safe `RwLock<HashMap>` registry with a default volume, and the process-wide
-  instance behind `get_volume_manager()`. Registering takes a `VolumeId` and every answer names a volume by one; lookups
-  take an id or its text, since they can only find what was registered.
+- **`mod.rs`**: `VolumeManager`, a thread-safe `RwLock<HashMap>` registry with a default volume. Registering takes a
+  `VolumeId` and every answer names a volume by one; lookups take an id or its text, since they can only find what was
+  registered.
 - **`roots.rs`**: the mount-root set each entry owns and the promotion rules over it. `root_move.rs`, `root_replace.rs`,
   and `mapped_letter.rs` are the three other ways a root changes.
 - **`routing.rs`**: the dispatcher over the routes, one file each: `git_routing.rs`, `restic_routing.rs`,
   `archive_routing.rs` (with `nested_archive_routing.rs` and `sfx_routing.rs`). `routing_disk.rs` is the disk they ask.
 - **`route_sources.rs`**: what the routes ask the app (§ "What the routes ask the app").
 - **`reconnects.rs`**: a volume that reconnects in place announces itself, and every connection transition as news.
+- **`testing.rs`** (behind `testing`): `RetiringVolume` and `root_on_any_host`, for the app's tests too.
+  **`test_routes.rs`**: a registry of a cell's own over routes of its own.
+- **The app's half** is `apps/desktop/src-tauri/src/volume_registry.rs`: the one instance behind `get_volume_manager()`,
+  the installed sources, and the two path gates with the portal switch filled in.
 
 ## Resolving a path: the three routes
 
@@ -128,8 +132,8 @@ capped by an LRU of its own; `ResolvedVolume.routed` says which one fired. The a
   every path inside it. ❌ Never a downcast to a list of concrete types: a future routed backend that forgets to join
   the list reintroduces the steal silently. By the declaration rather than by LRU membership, because registration
   happens a moment before the LRU insert. The rule is pinned against a capability-only stub
-  (`volume_registry::tests::mount_id_for_path_skips_any_volume_that_routes_over_a_parent`), with the three shipping
-  backends covered beside their own routes.
+  (`mount_id_for_path_skips_any_volume_that_routes_over_a_parent`), with the three shipping backends covered beside
+  their own routes.
 - **`resolve_local_only` is the sync sibling, same leftmost order, with no network or remote I/O**: it confirms LOCAL
   archive boundaries only, routes restic on the hub's memo alone (❌ no confirm listing: a `read_dir` on a wedged OS
   mount blocks a scan walker for minutes), and routes git identically, canonicalizing inline. Its one caller is the
@@ -143,28 +147,30 @@ capped by an LRU of its own; `ResolvedVolume.routed` says which one fired. The a
 
 ## What the routes ask the app
 
-A route builds a volume over things the app parks elsewhere: the volume host, the git portal and its switch, the restic
+A route builds a volume over things its host parks elsewhere: the volume host, the git portal and its switch, the restic
 hub, and whether there are panes for an archive's content watch to refresh. `route_sources.rs::RouteSources` is that
-list, and `host_wiring/volume_routes.rs` answers it, so this module names nobody who uses it. Everyone who holds a file,
-a mount, a share, or a phone uses this module, so one name back up ties them all together again.
+list. `VolumeManager::new` takes it, and `host_wiring/volume_routes.rs` answers it for the app.
 
-- **Installed as `run()` starts**, not in `setup()`: `app_path_routes_over_its_parent` answers from plain path text and
-  the portal switch, and Tauri opens the configured windows before `setup()` runs. The adapter keeps nothing, so it
-  needs no `AppHandle`. A route asked earlier ends the app: answering without the git and restic trees would let a write
-  treat a path inside one as an ordinary folder, and no logger is up yet to record it. Pinned by
-  `the_app_wires_the_routes_before_anything_can_ask_for_a_path`.
-- **A test binary installs nothing** and gets the app's real answers, so a cell that flips the portal switch or seeds
-  the restic hub drives the same ones `resolve` asks.
-- **Log targets keep the name from before this was its own module** (`cmdr_lib::file_system::volume…`), so `RUST_LOG`
+- **The path gates take the switch as an argument** (`app_path_routes_over_its_parent`, `app_path_routes_in_folder`):
+  they answer from path text, with no registry in hand. The app's `volume_registry.rs` fills it in.
+- **Installed as `run()` starts**, not in `setup()`: a gate can be asked before `setup()` runs, since Tauri opens the
+  configured windows first. The adapter keeps nothing, so it needs no `AppHandle`. A registry or a gate used earlier
+  ends the app: answering without the git and restic trees would let a write treat a path inside one as an ordinary
+  folder, and no logger is up yet to record it. Pinned by `the_app_wires_the_routes_before_anything_can_ask_for_a_path`.
+- **The app's test binary installs nothing** and gets the app's real answers, so a cell that flips the portal switch or
+  seeds the restic hub drives the same ones `resolve` asks. This crate's cells get a `TestRoutes` each.
+- **An archive's content watch starts on the volume host's runtime**, which in the app is `tauri::async_runtime`'s.
+- **Log targets keep the name from when this was part of the app** (`cmdr_lib::file_system::volume…`), so `RUST_LOG`
   recipes and past reports still match.
 
 ## Key decisions
 
-**Decision**: the registry is a module of its own that names no other part of the app, and its bootstrap is
-`file_system`'s **Why**: `get_volume_manager()` is what nearly every subsystem reaches for. In a facade that re-exports
-downward, or beside the backends' wiring, it ties everything below into one circle: they reach up for the accessor while
-the facade reaches down. Which volumes get registered at startup is `file_system::init_volume_manager`'s, and what the
-routes need is handed in (§ "What the routes ask the app"). ❌ Never a `pub use` of it anywhere else: that brings the
+**Decision**: the registry is a crate below the app, and its bootstrap is `file_system`'s
+
+**Why**: nearly every subsystem reaches for `get_volume_manager()`. In a facade that re-exports downward, or beside the
+backends' wiring, it ties everything below into one circle: they reach up for the accessor while the facade reaches
+down. Which volumes get registered at startup is `file_system::init_volume_manager`'s, and what the routes need is
+handed in (§ "What the routes ask the app"). ❌ Never a `pub use` of `volume_registry` anywhere else: that brings the
 old edges back.
 
 **Decision**: `VolumeManager` uses `RwLock<HashMap>` (not `DashMap` or `Mutex`) **Why**: Volume
@@ -227,10 +233,10 @@ any other. The backends report transitions, not states, and a retired instance s
 speaks for its successor's id. Pinned by
 `arrival_tests.rs::a_registered_volume_that_reconnects_in_place_announces_itself`.
 
-**Every transition is also news in process** (`volume_registry::connection_news()`, a broadcast `ArrivalOnReconnect`
-feeds), for work waiting on ONE volume's next transition, including the ones that aren't arrivals (`NeedsCredentials`, a
-host key to approve): Ask Cmdr's `connect_volume` waits out a reconnect on it. Subscribe BEFORE asking for the change,
-or it can land unheard; a send with nobody listening is dropped.
+**Every transition is also news in process** (`connection_news()`, a broadcast `ArrivalOnReconnect` feeds), for work
+waiting on ONE volume's next transition, including the ones that aren't arrivals (`NeedsCredentials`, a host key to
+approve): Ask Cmdr's `connect_volume` waits out a reconnect on it. Subscribe BEFORE asking for the change, or it can
+land unheard; a send with nobody listening is dropped.
 
 ### A volume ID owns a set of mount roots
 
@@ -410,7 +416,7 @@ beside its UNC root or its second letter, which every mapping makes.
 
 ### Test isolation for the global `VolumeManager`
 
-Prefer a **private** `VolumeManager::new()` (most `mod.rs` and `archive_routing.rs` tests do), or a **unique** volume id
+In the app, prefer a **private** registry (`volume_registry::test_support::own_registry()`), or a **unique** volume id
 when the code under test reaches for `get_volume_manager()`. Neither works for the handful of tests whose subject IS a
 hardcoded id: `create_*_core(None, …)`, and `write_payload_to_dir(None, …)` resolve `None` to `"root"`, so the volume
 has to be registered under exactly that.

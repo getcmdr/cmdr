@@ -106,7 +106,7 @@ In the app a read before the install is a bug: `host()` reports it and answers d
 
 **The volume registry is split the same way.** `crates/cmdr-volumes/src/registry/route_sources.rs` declares what its routes ask, and
 `host_wiring/volume_routes.rs` answers. That one installs as `run()` starts, not in `setup()`, and a
-route asked earlier ends the app
+registry used earlier ends the app
 (`crates/cmdr-volumes/src/registry/DETAILS.md` § "What the routes ask the app").
 
 ## Number types over IPC (`ipc.rs`, specta bindings)

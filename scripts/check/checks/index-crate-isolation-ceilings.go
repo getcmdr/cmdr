@@ -1164,6 +1164,21 @@ var surfaceGuardedCrates = []struct {
 		},
 	},
 	{
+		// Measured 2026-12-26, at the extraction (#2562), and set to exactly what the crate
+		// exposes, with no headroom.
+		//
+		// Root promises alone, no public module: the registry (`VolumeManager`), what its routes
+		// read (`RouteSources`), what its calls answer, the two path gates a caller asks before a
+		// resolve, and the connection news. `VolumeManager`'s methods hang off the type. A new
+		// item is argued in `crates/cmdr-volumes/DETAILS.md` first.
+		Name: "cmdr-volumes",
+		Ceilings: surfaceCeilings{
+			RootPromises:   14,
+			PublicModules:  0,
+			SubsystemItems: 0,
+		},
+	},
+	{
 		// Measured 2026-12-26, at the extraction (#2051), and set to exactly what the crate
 		// exposes, with no headroom.
 		//

@@ -390,18 +390,34 @@ pub enum RootRemoval {
     /// No registration claims this root.
     Unknown,
     /// A FALLBACK root went away; the active root and the volume are untouched.
-    SiblingDropped { id: VolumeId },
+    SiblingDropped {
+        /// The entry that lost it.
+        id: VolumeId,
+    },
     /// The active root went away and a surviving sibling took over.
-    Promoted { id: VolumeId, new_root: AppPathBuf },
+    Promoted {
+        /// The entry that moved over.
+        id: VolumeId,
+        /// The root it serves from now.
+        new_root: AppPathBuf,
+    },
     /// The active root went away, a sibling survives, but the backend can't be
     /// re-rooted, so the registration stays where it is. The volume keeps serving
     /// whoever holds it, which beats unregistering a filesystem that's still
     /// reachable. No shipping backend declines today (`LocalPosixVolume` and
     /// `SmbVolume` both re-root), so this is the safety net for the next one.
-    ActiveRootStranded { id: VolumeId },
+    ActiveRootStranded {
+        /// The entry that stays.
+        id: VolumeId,
+    },
     /// The LAST root went away, so the registration is gone. The caller owns the
     /// teardown (`on_unmount`, index stop).
-    Unregistered { id: VolumeId, volume: Arc<dyn Volume> },
+    Unregistered {
+        /// The id nothing serves any more.
+        id: VolumeId,
+        /// The volume that served it, retired.
+        volume: Arc<dyn Volume>,
+    },
 }
 
 /// What marking a root stale did.
@@ -409,7 +425,10 @@ pub enum StaleRootOutcome {
     /// Nothing to do: no such volume, no such root, or nothing better to move to.
     Unchanged,
     /// A live sibling took over the ID.
-    Promoted { new_root: AppPathBuf },
+    Promoted {
+        /// The root the id is served from now.
+        new_root: AppPathBuf,
+    },
 }
 
 /// Whether an OS error of this class proves the MOUNT behind a path is gone or

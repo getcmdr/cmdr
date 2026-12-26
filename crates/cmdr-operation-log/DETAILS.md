@@ -851,8 +851,8 @@ cancelable managed op is `crates/cmdr-operations/src/rollback.rs::dispatch_rollb
 
 `rollback.rs` **plans**: it pages the journal, verifies each item, decides the inverse act, maps every failure to a
 typed skip reason, and keeps the books. It performs nothing. It looks volumes up through an injected `VolumeLookup`
-(`rollback/runner.rs`), which the app answers with its volume registry
-(`apps/desktop/src-tauri/src/operation_log_host/volumes.rs`). Each decided act goes to an injected `RollbackRunner`
+(`rollback/runner.rs`), which the app answers from its volume registry
+(`apps/desktop/src-tauri/src/host_wiring/operations/volumes.rs`). Each decided act goes to an injected `RollbackRunner`
 (`rollback/runner.rs`), whose production implementation is `cmdr_operations::rollback::ReversalRunner`. An act that
 didn't happen comes back as an `ActRefusal`: the volume's raw `VolumeError`, which the planner maps to a skip, or
 `Locked`, which `ReversalRunner` answers for a verified LOCAL item whose removal was refused and whose lock it can't

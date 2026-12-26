@@ -20,13 +20,22 @@ pub enum RootMove {
     Unknown,
     /// The ACTIVE root moved: the volume serves the id from the new root now, and
     /// the old one left the entry's root set.
-    Moved { id: VolumeId },
+    Moved {
+        /// The entry that moved.
+        id: VolumeId,
+    },
     /// A FALLBACK root moved; the active root and the volume are untouched.
-    SiblingMoved { id: VolumeId },
+    SiblingMoved {
+        /// The entry whose fallback moved.
+        id: VolumeId,
+    },
     /// The active root moved, but the backend can't be re-rooted, so it stays
     /// anchored to the old root, now gone and marked stale. No shipping local
     /// backend declines (`LocalPosixVolume` re-roots), so this is the safety net.
-    BackendCantReroot { id: VolumeId },
+    BackendCantReroot {
+        /// The entry that stays anchored.
+        id: VolumeId,
+    },
 }
 
 impl VolumeManager {

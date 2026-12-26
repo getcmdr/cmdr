@@ -65,7 +65,7 @@ the crate boundary is what makes that a compile error rather than a habit.
    could see a row with no inode behind it, deleting a repo folder stopped with `.git/` still on disk. The same rule is
    why a listing an overlay decorated is never authoritative for a walker: `CachedListing::has_overlay_rows` records
    it, and `Listings::authoritative_listing` declines any listing carrying some, whatever its watch reports.
-4. **The registry: `VolumeManager`** (`volume_registry/`, below this module). Volume id → `Arc<dyn Volume>`, plus the mount-root set per entry,
+4. **The registry: `VolumeManager`** (`crates/cmdr-volumes`). Volume id → `Arc<dyn Volume>`, plus the mount-root set per entry,
    archive routing in `resolve`, retirement on removal, and the arrival subscription.
 5. **The consumers.** `crates/cmdr-operations/` (copy, move, delete, the cross-volume engine), `cmdr-listing` (panes
    and the listing cache), `indexing/`'s BFS scanner, `file_viewer/`, and the MCP tools. All of them hold `Arc<dyn Volume>` and

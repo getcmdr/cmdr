@@ -76,7 +76,7 @@ startup wiring that legitimately needs to know every backend (`init_volume_manag
 the SMB-concurrency setting).
 
 What it deliberately does NOT own is the volume registry itself. The singleton and `get_volume_manager()` live in
-`volume_registry/`, and call sites import them from there. Reasons, and why a `pub use` shim back into this module is
+`volume_registry.rs`, and call sites import them from there. Reasons, and why a `pub use` shim back into this module is
 the thing to resist: `crates/cmdr-volumes/src/registry/DETAILS.md` § "Key decisions".
 
 ## Hiding transient scratch (`cmdr_fs::staging`)

@@ -4,7 +4,7 @@
 //! device and Shell notifications, `windows/watcher/`) and hands each volume root here. These
 //! handlers register and unregister the volume, stop or move its index, try the SMB upgrade, and
 //! tell the frontend. Why a renamed volume moves rather than leaving and arriving (macOS only:
-//! a Windows drive's letter doesn't move with its label): `../volume_registry/DETAILS.md` §
+//! a Windows drive's letter doesn't move with its label): `crates/cmdr-volumes/src/registry/DETAILS.md` §
 //! "A renamed drive".
 
 use cmdr_fs::log_private::LogPrivate;
@@ -17,9 +17,9 @@ use tauri_specta::Event;
 use crate::volume_broadcast::VolumeMounted;
 #[cfg(target_os = "macos")]
 use crate::volume_broadcast::{RootChangeKind, VolumeRootChanged};
-#[cfg(target_os = "macos")]
-use crate::volume_registry::RootMove;
 use crate::volume_registry::RootRemoval;
+#[cfg(target_os = "macos")]
+use cmdr_volumes::RootMove;
 
 /// The target these lines have always had: filters and past reports know it.
 const LOG_TARGET: &str = "cmdr_lib::volumes::platform::lifecycle";

@@ -1,21 +1,20 @@
 # Volume registry
 
-The volumes this run holds, by id, and which one serves a path: `get_volume_manager()`, `VolumeManager`. It sits at the
-bottom of the app: `cmdr-fs`, the backend crates, the log, and `app_text` are all it uses.
+The volumes a run holds, by id, and which one serves a path: `VolumeManager`. The app's one instance is
+`get_volume_manager()`, in `apps/desktop/src-tauri/src/volume_registry.rs`.
 
 ## Module map
 
 - `mod.rs`: register, look up, unregister, the listeners. `roots.rs` with `root_move.rs`, `root_replace.rs`, and
   `mapped_letter.rs`: the mount roots an entry owns. `reconnects.rs`: a reconnect as an arrival.
 - `routing.rs` (`resolve`), with one file per route and `routing_disk.rs`. `route_sources.rs`: what the routes ask the
-  app.
+  host. `testing.rs`: the retiring volume, for the app's tests too.
 
 ## Must-knows
 
-- **❌ Never name another part of the app here** (`file_system`, `volumes`, `network`, `mtp`, a host): nearly everything
-  uses this module, so one name back up ties them into one circle (`module-pairs`). What a route needs goes into
-  `RouteSources`, answered in `host_wiring/volume_routes.rs`. ❌ And no `pub use` of this module elsewhere. Test code
-  may name what it drives.
+- **❌ No global instance or source here**: what a route needs is a `RouteSources` question, handed to
+  `VolumeManager::new` and answered in `host_wiring/volume_routes.rs`. ❌ And no `pub use` of `volume_registry`
+  elsewhere in the app: that ties everything above it into one circle (`module-pairs`).
 - **A site passing a path calls `VolumeManager::resolve(volume_id, path).await`, ❌ never `get(volume_id)`.** It routes
   `.zip`, `.git/<category>/`, and `Browse snapshots` paths, path UNCHANGED, and answers `is_routed()`. The sync
   `resolve_local_only` serves the ONE caller that can't `.await`.

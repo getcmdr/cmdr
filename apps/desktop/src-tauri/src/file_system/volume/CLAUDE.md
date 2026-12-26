@@ -11,8 +11,8 @@ App-side backend and mount-registration wiring. Every operation goes through a `
 
 ## Must-knows
 
-- **The registry is `volume_registry/`** (`get_volume_manager()`, `resolve`, mount roots, arrivals): read its
-  `CLAUDE.md` first. ❌ Never re-export it here.
+- **The registry is `cmdr-volumes`'** (`resolve`, mount roots, arrivals), reached at
+  `volume_registry::get_volume_manager()`: read `crates/cmdr-volumes/src/registry/CLAUDE.md` first. ❌ Never re-export it here.
 - **❗ Registration must never be cleverer than resolution.** A mount is registered through `mount_registration`, ❌
   never a caller's own `LocalPosixVolume::new` + `register`: resolution mints an ID for any mount this account can reach,
   so the sweep takes all of those (switcher rows are a separate, stricter question). Its net, adoption, takes a live

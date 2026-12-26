@@ -9,8 +9,6 @@ use std::sync::{Arc, LazyLock, OnceLock};
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::FolderRoutes;
 
-#[cfg(target_os = "macos")]
-pub(crate) use cmdr_volumes::RootMove;
 pub(crate) use cmdr_volumes::{
     ArchiveWritability, ArrivalOnReconnect, RootRemoval, RootReplacement, RouteSources, SfxProbeVerdict,
     StaleRootOutcome, VolumeManager, connection_news, is_stale_mount, volume_holds_real_repos,

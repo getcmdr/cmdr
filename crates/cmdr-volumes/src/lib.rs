@@ -5,6 +5,7 @@
 // this crate's own contract, as in every crate whose surface is capped.
 #![warn(unused_crate_dependencies)]
 #![warn(unreachable_pub)]
+#![deny(missing_docs)]
 
 //! The volumes a run holds, by id, and which one serves a path: [`VolumeManager`].
 //!
