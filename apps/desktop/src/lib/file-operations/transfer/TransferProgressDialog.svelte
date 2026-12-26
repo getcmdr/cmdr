@@ -690,7 +690,7 @@
     {#snippet title()}
         {#if done !== null}
             <!-- What it DID, past tense: the done state outranks every phase. -->
-            {doneTitle(operationType, done.event, { fileCount, folderCount })}
+            {doneTitle(operationType, done.event, { fileCount, folderCount, extracted: extract !== undefined })}
         {:else if reversalVariant !== null}
             <!-- Named by what the reversal DOES, with the scope the journal
                  already counted, so the title agrees with the confirmation the

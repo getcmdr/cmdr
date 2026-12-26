@@ -855,8 +855,9 @@ the operation started.
 **One operation per archive.** Each can fail, ask for its password, or be canceled without the others.
 `../../file-explorer/pane/file-operations/extract-starts.ts` splits a confirm: ONE archive goes the way of any F5 (the
 progress dialog, or the background on F2); SEVERAL go straight to the background, each start awaited before the next so
-the queue holds them in the picked order, with one toast for the lot. Starts the backend refuses are named together in
-one more toast, and the rest go on. "One or several" counts what's left after the archives known to hold nothing. An MCP
+the queue holds them in the picked order, with one toast for the lot. The selection goes with the FIRST that started: a
+slow one after it would otherwise clear rows picked meanwhile. Starts the backend refuses are named together in one more
+toast, and the rest go on. "One or several" counts what's left after the archives known to hold nothing. An MCP
 `dialog_confirm` waits for one operation id, so it gets the first archive's that started and hears a refusal only when
 none did.
 
@@ -877,6 +878,12 @@ twice. Enter works from the first frame: an archive nobody has looked into start
 asked, and the remembered one is neither read nor saved. Off is `loose`: the contents go straight into the destination,
 and the policy radios show. **No conflict check runs** either way: what's inside isn't known until the backend lists it,
 so a clash is met by the policy, mid-run.
+
+**It ends as an extract, not a copy** (`extract-complete-toast.ts`, off `extractedArchive`): the toast counts what came
+out of the archive by its name, and a kept-open dialog says "Extracted 3 files". One that landed nothing is `info`, and
+speaks from the background too, where other completions stay quiet. ❗ With no files it says "There were no files to
+extract", ❌ never that the archive was empty: the completion counts files alone, so an archive of empty folders, which
+did land, looks the same. A dialog the queue's Show opened has no birth props, so its toast still counts a copy.
 
 **The box always names a folder**, for one archive too, so switching between a single item's Copy and Extract rewrites
 it (`readBoxAlike`). What describes the picked rows as they lie on disk is off here, since it would be about the archive

@@ -44,6 +44,14 @@ describe('extractSelection', () => {
     expect(split(...names.map(file))).toEqual({ archives: [first], skipped: 0 })
   })
 
+  it.each([
+    ['big.part1.exe', 'big.part2.rar'],
+    ['big.exe', 'big.r00'],
+  ])('takes a set that opens itself once too: %s and %s', (first, later) => {
+    rememberSfxArchive(`/test/${first}`)
+    expect(split(file(first), file(later))).toEqual({ archives: [first], skipped: 0 })
+  })
+
   it('counts a later part whose first part is not picked', () => {
     expect(split(file('big.part2.rar'), file('a.zip'))).toEqual({ archives: ['a.zip'], skipped: 1 })
   })

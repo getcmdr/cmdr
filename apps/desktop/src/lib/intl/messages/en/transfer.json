@@ -102,6 +102,36 @@
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
   },
+  "transfer.extract.done": "{count, plural, =0 {Extracted nothing from “{archiveName}”.} one {Extracted {countText} file from “{archiveName}”.} other {Extracted {countText} files from “{archiveName}”.}}",
+  "@transfer.extract.done": {
+    "description": "Toast after the user extracted one archive (a zip, tar, 7z, or RAR file) into a folder: how many files came out of it. The =0 form is for when files were in it, and all of them were skipped or stayed in the archive; a sentence that says why follows it. For an archive with no files, transfer.extract.noFiles speaks instead. transfer.extract.skipped can follow in the same toast.",
+    "placeholders": {
+      "archiveName": "the archive's file name with its extension, for example photos.zip",
+      "countText": "the number, already formatted for display (e.g. 1,234)",
+      "count": "the same number, used only to pick the plural form"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: what came out of an archive."
+  },
+  "transfer.extract.noFiles": "There were no files to extract from “{archiveName}”.",
+  "@transfer.extract.noFiles": {
+    "description": "Toast after the user extracted one archive that turned out to hold no files. It may have held empty folders, and those did get extracted, so don’t say that the archive is empty or that nothing was extracted. A neutral fact, not a warning.",
+    "placeholders": {
+      "archiveName": "the archive's file name with its extension, for example photos.zip"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: what came out of an archive."
+  },
+  "transfer.extract.skipped": "{count, plural, one {Skipped {countText} file that was already there.} other {Skipped {countText} files that were already there.}}",
+  "@transfer.extract.skipped": {
+    "description": "Sentence after “Extracted 3 files from “photos.zip”.” in the same toast: how many files the extract left out because the destination folder already had a file with that name, and the user chose to skip those. A neutral fact, not a warning.",
+    "placeholders": {
+      "countText": "the number, already formatted for display (e.g. 1,234)",
+      "count": "the same number, used only to pick the plural form"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: what came out of an archive."
+  },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {file} other {files}} and {foldersText} {folders, plural, one {folder} other {folders}}} foldersOnly {{foldersText} {folders, plural, one {folder} other {folders}}} other {{filesText} {files, plural, one {file} other {files}}}}",
   "@transfer.movedPhrase": {
     "description": "A reusable sentence fragment, not a full sentence: the \"2 files and 1 folder\" part of a copy/move success toast. Another message wraps it with a verb (\"Copied …\", \"Moved …\"). When only files or only folders were transferred, just that side appears, so the phrase never reads \"0 files and 3 folders\". Build the wording so each branch stands alone grammatically in your language.",

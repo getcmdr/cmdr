@@ -3458,6 +3458,14 @@
       "count": "the same number, used only to pick singular or plural"
     }
   },
+  "fileOperations.extract.titleDone": "{count, plural, =0 {Nothing extracted} one {Extracted {countText} file} other {Extracted {countText} files}}",
+  "@fileOperations.extract.titleDone": {
+    "description": "Title of the progress dialog once it finished extracting an archive, shown only when the person turned on 'Keep the progress window open when a file operation finishes' in Settings. Past tense: it says how many files came out of the archive. 'Nothing extracted' is for an archive with no files, and for when every file was skipped. Same style as fileOperations.transferProgress.titleDone.",
+    "placeholders": {
+      "countText": "how many files it extracted, already formatted for display (e.g. 1,234)",
+      "count": "the same number, used only to pick the plural form"
+    }
+  },
   "fileOperations.extract.ownFolder": "{count, plural, one {Put it in its own folder} other {Put each archive in its own folder}}",
   "@fileOperations.extract.ownFolder": {
     "description": "Checkbox in the transfer dialog's Extract mode, ticked by default. Ticked: what each archive holds lands together in one folder, so nothing at the destination gets mixed up or replaced. Unticked: it all goes straight into the destination folder. With one archive, “it” is that archive. The number is never shown.",
@@ -3516,7 +3524,7 @@
   },
   "fileOperations.extract.outlook.leftOut": "{count, plural, one {{countText} item in it can’t be extracted, so it stays in the archive} other {{countText} items in it can’t be extracted, so they stay in the archive}}",
   "@fileOperations.extract.outlook.leftOut": {
-    "description": "Extra line under an archive's name in the transfer dialog's Extract mode. A few files or links in the archive have a name or a target Cmdr won’t write to disk. They stay in the archive file, which is untouched, and everything else is extracted. The first “it” is the archive.",
+    "description": "Extra line under an archive's name in the transfer dialog's Extract mode. A few entries in the archive have a name Cmdr can’t use, so it won’t write them to disk. They stay in the archive file, which is untouched, and everything else is extracted. The first “it” is the archive.",
     "placeholders": {
       "countText": "how many items in the archive are left out, ready to drop into the sentence (for example 1,234)",
       "count": "the same number, used only to pick singular or plural"

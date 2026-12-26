@@ -31,9 +31,14 @@ const MIN_TIMED_MS = 1_000
 export function doneTitle(
   operationType: TransferOperationType,
   event: WriteCompleteEvent,
-  { fileCount, folderCount }: { fileCount?: number; folderCount?: number } = {},
+  {
+    fileCount,
+    folderCount,
+    extracted = false,
+  }: { fileCount?: number; folderCount?: number; /** A copy that extracted an archive. */ extracted?: boolean } = {},
 ): string {
   const count = itemsDone(event)
+  if (extracted) return tString('fileOperations.extract.titleDone', { count, countText: formatInteger(count) })
   if (operationType === 'trash') {
     const phrase = trashedPhrase(count, fileCount, folderCount, event.topLevelSkipped)
     if (phrase !== null) return tString('transfer.trashSplit', { phrase })

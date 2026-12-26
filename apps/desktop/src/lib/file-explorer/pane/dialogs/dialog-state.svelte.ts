@@ -107,7 +107,7 @@ import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
 import type { AttributeChangeRequest, TagRenameRequest, TrashRefusedItems } from '#lib/ipc/bindings.js'
 import { isAnySoftDialogOpen } from '#lib/ui/open-dialogs.svelte.js'
 import { announceOperationBlocked } from '../file-operations/operation-start-gate'
-import { startsFor } from '../file-operations/extract-starts'
+import { extractedArchiveName, extractLandedNothing, startsFor } from '../file-operations/extract-starts'
 import type { SoftDialogId } from '#lib/ui/dialog-registry.js'
 import { formatByteSize } from '#lib/units/index.js'
 import { pluralize } from '#lib/utils/pluralize.js'
@@ -425,6 +425,7 @@ export function createDialogState(deps: DialogStateDeps) {
         unlistedInArchive,
         foldersRemoved,
         nothingLeft,
+        extractedArchive: extractedArchiveName(props),
         onlyName: props?.sourcePaths.length === 1 ? shownName(lastName(props.sourcePaths[0])) : undefined,
       },
       { keptOpen: view.keptOpen, doneToasts: getSetting('behavior.notifications.operationDone') },
@@ -676,11 +677,11 @@ export function createDialogState(deps: DialogStateDeps) {
       // sources-gone toast already says why (`#lib/file-operations/sources-gone.svelte.ts`). One that
       // kept a compress's originals because nothing could vouch for them does have to say so.
       // A compress that asked about its archive says how that ended: Cmdr can't open the new
-      // archive, or it's a zip now.
+      // archive, or it's a zip now. An extract that landed nothing says that too.
       const saysMore =
         props.operationType === 'trash'
           ? itemsDone(payload) > 0 || payload.appearedDuringMove !== null
-          : payload.askedAboutArchive !== null
+          : payload.askedAboutArchive !== null || extractLandedNothing(props, payload)
       if (saysMore) announceCompletion(props, payload, operationId)
       afterCompress(props, payload, operationId)
     },
