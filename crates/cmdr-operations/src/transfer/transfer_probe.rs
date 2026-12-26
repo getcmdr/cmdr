@@ -373,6 +373,7 @@ impl OperationProbe {
             opening_source: !deliberate && self.opening_first_source(),
             source_inbound_bytes_per_second: if deliberate { None } else { self.inbound_rate() },
             reconnecting_volume: self.state.reconnecting_volume(waiting_on),
+            reopen_by_hand: self.state.reopen_by_hand(waiting_on),
             items_in_use: self.state.items_in_use(waiting_on),
         }
     }
@@ -412,6 +413,7 @@ impl OperationProbe {
             opening_source: false,
             source_inbound_bytes_per_second: None,
             reconnecting_volume: self.state.reconnecting_volume(waiting_on),
+            reopen_by_hand: self.state.reopen_by_hand(waiting_on),
             items_in_use: self.state.items_in_use(waiting_on),
             ..activity
         }

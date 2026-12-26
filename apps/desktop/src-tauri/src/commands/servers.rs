@@ -380,6 +380,7 @@ pub async fn forget_server(id: String) -> bool {
         SavedEntry::S3(_) => s3_known_places::forget(&id),
         SavedEntry::Nfs(_) => nfs_known_places::forget(&id),
         SavedEntry::Smb(row) => {
+            crate::network::smb_share_back::let_go_of(&id);
             // ❗ The row and its pin, and nothing else: a mounted share stays
             // mounted, so there's no pane to send home and no session to drop.
             let forgotten = known_shares::forget_rows(std::slice::from_ref(&row)) > 0;
@@ -509,6 +510,12 @@ fn has_smb_entries(names: &[String], shares: &[String]) -> bool {
 
 /// Forgets the SMB entries under `names` and `shares`, answering whether one was there.
 fn forget_smb_entries(names: &[String], shares: &[String]) -> bool {
+    // A share waiting to be opened again would still sign in with it.
+    let servers: Vec<_> = names
+        .iter()
+        .map(|name| crate::network::server_identity::SmbServer::from_name(name))
+        .collect();
+    crate::network::smb_share_back::let_go(&servers);
     crate::network::keychain::forget_server_credentials(crate::secrets::store(), names, shares)
         .is_ok_and(|gone| gone > 0)
 }
