@@ -204,13 +204,13 @@ fn the_stores_sweep_reader_answers_for_a_sweep_and_for_no_sweep() {
 }
 
 /// The agent reads the same "runs as a permanent delete" the user sees, from the same rule
-/// (`suggested_ops::facts::source_runs_as`): a trash group on a volume with no Trash deletes
+/// (`suggested_ops::source_runs_as`): a trash group on a volume with no Trash deletes
 /// for good once approved, so the agent never calls it undoable (#747).
 #[test]
 fn the_agent_hears_that_a_trash_group_on_a_volume_without_a_trash_runs_as_a_permanent_delete() {
     use crate::file_system::volume::InMemoryVolume;
-    use crate::suggested_ops::facts::RunsAs;
     use crate::volume_registry::test_support::TestVolumeRegistration;
+    use cmdr_suggested_ops::facts::RunsAs;
 
     let volume_id = "suggestions-list-no-trash-test";
     let _registration =

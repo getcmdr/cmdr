@@ -6,12 +6,12 @@
 //! source volume, before anything is written: a path that answers freezes its size, date, and
 //! inode, and one that doesn't (missing, refused, too slow) stays `NULL`. Never a zero.
 //!
-//! Every producer that names sources by hand stats them through `suggested_ops::facts`'s
+//! Every producer that names sources by hand stats them through `cmdr_suggested_ops::facts`'s
 //! `stat_sources` under [`snapshot_deadline`]: `propose_suggestions` (paths and renames) through
 //! [`freeze_paths`], and `propose_rename_plan` directly (`propose/rename/sources.rs`), because its
 //! one stat also answers whether each source exists. A call shares ONE deadline, so a sweep onto
 //! a dead mount costs the agent one budget, not one per file; the stats themselves are capped in
-//! `suggested_ops::facts`.
+//! `cmdr_suggested_ops::facts`.
 
 use std::sync::Arc;
 
@@ -19,8 +19,8 @@ use cmdr_fs::deadline::{Deadline, SESSION_IO_TIMEOUT};
 
 use super::input::{PlannedOps, PlannedSources, PlannedSweep};
 use crate::file_system::volume::Volume;
-use crate::suggested_ops::facts::stat_sources;
 use cmdr_main_db::proposals::OpSnapshot;
+use cmdr_suggested_ops::facts::stat_sources;
 
 /// One deadline for a whole proposal call's snapshot.
 pub(crate) fn snapshot_deadline() -> Deadline {

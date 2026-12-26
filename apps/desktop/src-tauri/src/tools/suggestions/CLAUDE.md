@@ -48,4 +48,4 @@ does. Depth: `DETAILS.md`.
 - **A schema here is prefix** (it rides every cached turn): keep it terse, and say the rest once, in the registry line
   or the system prompt.
 
-The store beneath: `crates/cmdr-main-db/src/proposals/CLAUDE.md`. The service between: `../../suggested_ops/CLAUDE.md`.
+The store beneath: `crates/cmdr-main-db/src/proposals/CLAUDE.md`. The service between: `crates/cmdr-suggested-ops/CLAUDE.md`.

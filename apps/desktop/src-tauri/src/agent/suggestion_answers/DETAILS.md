@@ -1,7 +1,8 @@
 # Suggestion answers details
 
 Pull-tier docs for `agent/suggestion_answers/`. Must-knows live in `CLAUDE.md`. What comes before the answer (selectors,
-facts, the metric, the event): `../../suggested_ops/DETAILS.md`. The claim transaction:
+facts): `crates/cmdr-suggested-ops/DETAILS.md`. The metric, the event, and the saved servers:
+`../../suggested_ops/DETAILS.md`. The claim transaction:
 `crates/cmdr-main-db/src/proposals/DETAILS.md`.
 
 ## The approval bridge
@@ -109,7 +110,7 @@ still stores one (`mark_server_group_completed`), ready for a core that grows a 
 - An SMB host's edit: `smb_hosts::edit_host` with NO address, so it saves in place and never moves the host or its
   passwords.
 
-**The card** is `../../suggested_ops/DETAILS.md` § A server card.
+**The card** is `apps/desktop/src-tauri/src/suggested_ops/DETAILS.md` § A server card.
 
 ## What the user's answer teaches the agent
 

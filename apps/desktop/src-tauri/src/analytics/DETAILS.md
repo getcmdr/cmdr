@@ -320,7 +320,7 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   `suggested_ops/analytics.rs`): `verb` (the `ProposalVerb` token, `add_server` / `edit_server` included) +
   `op_count` bucket (`0` for a server group, which has no ops; never a host or name). Acceptance rate is the
   agent's north-star metric, which is why the proposal and both outcomes are all counted; `approved` counts a group
-  whose operation STARTED, not a claim (`suggested_ops/DETAILS.md` § The metric). Never a path, filename,
+  whose operation STARTED, not a claim (`apps/desktop/src-tauri/src/suggested_ops/DETAILS.md` § The metric). Never a path, filename,
   rationale, or selector pattern.
 - `rename_plan_from_cut_listing` (backend, `../tools/propose/rename/cut_listing.rs`, when a rename plan stages):
   fires only when the thread's latest `list_pane_files` result was cut (`returned < total`) and the plan renames files

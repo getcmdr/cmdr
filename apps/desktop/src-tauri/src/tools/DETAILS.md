@@ -82,7 +82,7 @@ quiet grant check; `log_reads.rs`: the journal; `settled_ops.rs`: the terminal r
 
 **What `tools` may name.** `agent` and `mcp` sit on top: both import `tools`, and `tools` imports neither. The
 `tools-module-boundary` check pins that, tests included. What a tool and the assistant both need is below both:
-`crates/cmdr-main-db/` (the database and the proposal spine), `../suggested_ops/` (proposing), and `crates/cmdr-agent-memory/`. How large an
+`crates/cmdr-main-db/` (the database and the proposal spine), `crates/cmdr-suggested-ops/` (proposing), and `crates/cmdr-agent-memory/`. How large an
 answer may be is `budget.rs`'s; `ToolDeclaration` and `AgentToolResult` are `model_types.rs`'s, while the call itself
 (`AgentToolCall`) carries a provider's reasoning state, so it's `agent::llm::types`'. **Why**: outside clients use the
 same tools without an assistant, so a tool never depends on one.
@@ -385,7 +385,7 @@ or a handler reads it. Handlers keep reading strings; the strings are the resolv
   refused at approval: an approved group runs as if the person started it (`agent/suggestion_answers/CLAUDE.md`). A walk
   past the host's 2 s deadline (a hung mount) is `Landing::Unchecked`, which the card shows as `destinationState:
   unknown` ("couldn't check"), ❌ never as landing where its text says. The walk takes a slot of the list's
-  destination-check gate (`held`), freed when the walk's thread ends (`suggested_ops/DETAILS.md`).
+  destination-check gate (`held`), freed when the walk's thread ends (`apps/desktop/src-tauri/src/suggested_ops/DETAILS.md`).
 - **Which fields** is `fields(tool)`: for the crate's own tools (`create_folder`, `create_file`, `tag_items`) the crate's request types declare them (`cmdr_agent_tools::path_fields`, a `parent` a write target and the tag `paths` write sources), so a path field the door misses can't exist for those; for the app's tools, JSON pointers with `*` over arrays, plus a scope string (split and re-spelled by the search parser's own rules,
   `cmdr_search::query::split_scope_segments` and `escape_scope_value`, read with this platform's flavor (`crates/cmdr-search/DETAILS.md` § "The scope text"), so a quoted or escaped part can't hide a
   `..`; `!` excludes; only absolute parts resolved, a `~name` staying a pattern) and `await`'s `value` under `condition: "path"`.

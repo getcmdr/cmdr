@@ -45,8 +45,13 @@ thread_local! {
     static CAPTURED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// Take the event names the calling thread has captured so far, leaving nothing behind.
+/// Take the event names the calling thread has captured so far, leaving nothing behind. It connects
+/// proposing to this module first, as the app does at launch, so clear with it before what you count.
 #[cfg(test)]
 pub(crate) fn take_captured() -> Vec<String> {
+    cmdr_suggested_ops::connect(cmdr_suggested_ops::SuggestionHost {
+        group_proposed,
+        pending_moved: Box::new(|_| {}),
+    });
     CAPTURED.with(|captured| std::mem::take(&mut *captured.borrow_mut()))
 }

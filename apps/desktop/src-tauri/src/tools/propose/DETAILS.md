@@ -99,7 +99,7 @@ order:
    `propose_suggestions` does, and a rebased root likewise: the rows' paths are rewritten to where the files are now,
    because the stored rows are what preflight and apply read.
 5. **One bounded stat per source** (`sources.rs::check_sources`), through the placed volume, under the one
-   `snapshot_deadline()` the whole call shares (10 s), via `suggested_ops::facts::stat_sources` (detached, a spent
+   `snapshot_deadline()` the whole call shares (10 s), via `cmdr_suggested_ops::facts::stat_sources` (detached, a spent
    deadline asks nothing). Boot disk and remote volumes take the same path; the local volume's `get_metadata` reads
    `lstat`, so a symlink stays a link.
 
@@ -281,7 +281,7 @@ Dropping the fingerprints on restart means apply falls back to a fresh authorita
 answer. A refusal is not a failure here.
 
 Closing a review REJECTS its group rather than deleting it, so what the user was asked and what they answered stay in
-the decision record. Proposing goes through `suggested_ops/`, approving and rejecting through `agent/suggestion_answers/`, which is where the
+the decision record. Proposing goes through `crates/cmdr-suggested-ops/`, approving and rejecting through `agent/suggestion_answers/`, which is where the
 acceptance-rate metric is reported from.
 
 Preflight owns row warnings as well as blockers. It compares the final filename extension case-insensitively and marks

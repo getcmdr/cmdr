@@ -370,9 +370,9 @@ All under `apps/desktop/src-tauri/src/`.
   Its `agent/activity/` is the activity view's merged history over the agent's stores, the operation log, and the
   security log. The promise is in `apps/desktop/src-tauri/src/agent/DETAILS.md` § The promise. See its
   `apps/desktop/src-tauri/src/agent/CLAUDE.md`
-- `suggested_ops/`: proposing over that spine, below `tools/`, whose propose tools call it: selector resolution against
-  the drive index, the review's facts, the saved servers a card is checked against, and the acceptance-rate metric. See
-  its `apps/desktop/src-tauri/src/suggested_ops/CLAUDE.md`
+- `suggested_ops/`: the app's half of `cmdr-suggested-ops`: the index and volumes it reads, the acceptance-rate metric,
+  the `suggestions-changed` event, and the saved servers a card is checked against. See its
+  `apps/desktop/src-tauri/src/suggested_ops/CLAUDE.md`
 - `downloads/`: `notify`-based `~/Downloads` watcher, FDA-gated, browser-rename-aware filter, Cmdr-own-write ignore set
 - `search/`: In-memory search index (lazy load, rayon parallel scan, glob/regex) + the host of AI query translation
   (`apps/desktop/src-tauri/src/search/ai.rs`; the pipeline is `cmdr_search::translate`)
@@ -539,8 +539,8 @@ that against the `cargo metadata` graph, and caps the public surface of `cmdr-in
 `cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-operation-log`,
 `cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-scope`, `cmdr-multi-rename`, `cmdr-sync`,
 `cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`, `cmdr-agent-memory`, `cmdr-main-db`,
-`cmdr-cli`, `cmdr-explorer-command`, and `cmdr-update-manifest` at the numbers their audits landed on. The vendored fork
-is an ordinary member.
+`cmdr-suggested-ops`, `cmdr-cli`, `cmdr-explorer-command`, and `cmdr-update-manifest` at the numbers their audits landed
+on. The vendored fork is an ordinary member.
 
 - `crates/cmdr-cli/`: the `cmdr` command (shipped as `Cmdr.app/Contents/Helpers/cmdr`): `cmdr mcp` forwards an agent's
   stdio to the agent socket, starting Cmdr with no window when nothing listens; everything else goes to the bundled
@@ -630,6 +630,9 @@ is an ordinary member.
   handlers and schemas, the `Host` a host answers them through, the call types, the place vocabulary and location
   resolver (`place/`), and the one result fitter and size estimate. The app's table entries, `admit`, and the gates stay
   in `tools/`, whose `hosted/` builds the `Host`. See `crates/cmdr-agent-tools/CLAUDE.md`
+- `crates/cmdr-suggested-ops/`: proposing over `cmdr-main-db`'s spine, below the app's `tools/`, whose propose tools
+  call it: selector resolution against the drive index, the facts about a group's sources, and the pending set's moves.
+  See `crates/cmdr-suggested-ops/CLAUDE.md`
 - `crates/cmdr-agent-memory/`: the agent's own notes: a jailed, capped Markdown folder under the app data dir, which
   every Ask Cmdr turn carries. Below the app's `tools/`, whose memory tools write it, and `agent/`. See
   `crates/cmdr-agent-memory/CLAUDE.md`

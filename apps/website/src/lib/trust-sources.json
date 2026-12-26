@@ -343,6 +343,7 @@
         "apps/desktop/src-tauri/src/agent/chat/context.rs",
         "apps/desktop/src-tauri/src/agent/chat/context/**",
         "apps/desktop/src-tauri/src/suggested_ops/**",
+        "crates/cmdr-suggested-ops/**",
         "apps/desktop/src-tauri/src/agent/suggestion_answers/**",
         "crates/cmdr-index/src/media_index/**",
         "apps/desktop/src/lib/ai/**",

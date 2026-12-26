@@ -1,8 +1,7 @@
 # Proposal spine details
 
 Pull-tier docs for `crates/cmdr-main-db/src/proposals/`. Must-knows live in `CLAUDE.md`. The service above:
-`apps/desktop/src-tauri/src/suggested_ops/DETAILS.md`. The review surface:
-`apps/desktop/src/lib/suggested-ops/DETAILS.md`.
+`crates/cmdr-suggested-ops/DETAILS.md`. The review surface: `apps/desktop/src/lib/suggested-ops/DETAILS.md`.
 
 ## Why three levels, and why the middle one is the unit
 
@@ -171,7 +170,7 @@ run leaves no `approved` rows.
 - **`selector` holds the selector's JSON**, for display and provenance. It is never re-run, and that half needs no rule:
   `apps/desktop/src-tauri/src/agent/suggestion_answers/tests.rs::a_selector_freezes_at_creation_and_is_never_resolved_again`
   counts the resolver's calls across propose → preflight → approve and fails at two. Why freezing is what makes "what
-  the user saw is what runs" true: `apps/desktop/src-tauri/src/suggested_ops/DETAILS.md`.
+  the user saw is what runs" true: `crates/cmdr-suggested-ops/DETAILS.md`.
 - Every classification column is a TEXT token, so `main.db` stays `sqlite3`-inspectable and nothing branches on a
   message string.
 - **A server group's `source_volume_id`** is the edited place's id, or `""` for an add, and nothing reads it (§ A server
@@ -239,9 +238,9 @@ knows whether it landed.
 
 ## What lives a layer up
 
-Selector resolution, the analytics events, and proposing are `apps/desktop/src-tauri/src/suggested_ops/`; approving and
-rejecting are `apps/desktop/src-tauri/src/agent/suggestion_answers/`. This module keeps `rusqlite` as its only real
-dependency, so nothing about the drive index or analytics can reach into the persistence layer.
+Selector resolution, the analytics events, and proposing are `crates/cmdr-suggested-ops/`; approving and rejecting are
+`apps/desktop/src-tauri/src/agent/suggestion_answers/`. This module keeps `rusqlite` as its only real dependency, so
+nothing about the drive index or analytics can reach into the persistence layer.
 
 ## What execution writes back
 

@@ -29,13 +29,13 @@ use crate::network::saved_server_fields::SavedServerOutcome;
 use crate::network::ssh_config::SshHost;
 use crate::saved_servers::{PlaceEdit, ServerTarget};
 use crate::suggested_ops::server::{AddClash, SMB_PORT, SavedServers};
-use crate::suggested_ops::{SuggestionChange, announce};
 use cmdr_agent_memory::MemoryStore;
 use cmdr_main_db::AgentStoreError;
 use cmdr_main_db::proposals::{
     ClaimedServer, CompleteOutcome, ServerClaimOutcome, ServerDraft, claim_server_group, mark_server_group_completed,
 };
 use cmdr_main_db::types::DraftProtocol;
+use cmdr_suggested_ops::{SuggestionChange, announce};
 
 const LOG_TARGET: &str = "agent::suggested_ops";
 

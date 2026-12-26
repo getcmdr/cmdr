@@ -33,10 +33,6 @@ use super::input::{
 use super::problem::PlaceField;
 use crate::location::miss::LocationMissResult;
 use crate::location::same_share::Via;
-use crate::suggested_ops::{
-    DriveIndex, OpSelector, SelectorIndex, SelectorOps, SelectorRefusal, SleepingIndex, resolve_selector_ops,
-    selector_group,
-};
 use crate::tools::policy::ToolCtx;
 use crate::tools::{ToolError, ToolResult};
 use cmdr_main_db::AgentDb;
@@ -44,6 +40,9 @@ use cmdr_main_db::AgentStoreError;
 use cmdr_main_db::proposals::{GroupIntent, NewGroup, NewSweep, ReproposeOutcome, create_sweep, get_group, get_sweep};
 use cmdr_main_db::types::{ProposalStatus, ProposalVerb};
 use cmdr_operation_log::types::Initiator;
+use cmdr_suggested_ops::{
+    OpSelector, SelectorIndex, SelectorOps, SelectorRefusal, SleepingIndex, resolve_selector_ops, selector_group,
+};
 
 // ── The tool boundary ─────────────────────────────────────────────────────────
 
@@ -172,7 +171,14 @@ pub(crate) async fn propose_in_thread<R: Runtime>(
 
     let outcome = tokio::task::spawn_blocking(move || {
         let conn = cmdr_main_db::open_write_connection(&db_path).map_err(ApplyRefusal::Store)?;
-        apply_planned_sweep(&conn, &DriveIndex, planned, conversation_id, proposer, now)
+        apply_planned_sweep(
+            &conn,
+            &crate::suggested_ops::drive_index(),
+            planned,
+            conversation_id,
+            proposer,
+            now,
+        )
     })
     .await
     .map_err(|e| ToolError::internal(e.to_string()))?;
@@ -755,7 +761,7 @@ pub(super) fn write_group(
     let (group_id, outcome) = match entry.group_id {
         Some(group_id) => {
             let outcome =
-                crate::suggested_ops::repropose(conn, group_id, &entry.group, now).map_err(ApplyRefusal::Store)?;
+                cmdr_suggested_ops::repropose(conn, group_id, &entry.group, now).map_err(ApplyRefusal::Store)?;
             match outcome {
                 ReproposeOutcome::Reproposed => (group_id, GroupOutcome::Amended),
                 ReproposeOutcome::NotPending { .. } | ReproposeOutcome::Unknown => {
@@ -764,7 +770,7 @@ pub(super) fn write_group(
             }
         }
         None => (
-            crate::suggested_ops::add_group(conn, sweep_id, &entry.group, now).map_err(ApplyRefusal::Store)?,
+            cmdr_suggested_ops::add_group(conn, sweep_id, &entry.group, now).map_err(ApplyRefusal::Store)?,
             GroupOutcome::Created,
         ),
     };

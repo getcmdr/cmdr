@@ -1,0 +1,36 @@
+//! What the host does when something is proposed or the pending set moves. This crate knows no window and
+//! no analytics: the host hands [`connect`] both at launch.
+
+use std::sync::OnceLock;
+
+use cmdr_main_db::types::ProposalVerb;
+
+use crate::changed::PendingMove;
+
+/// The host's side of each moment this crate reports.
+pub struct SuggestionHost {
+    /// A group was proposed, with its verb and how many ops it holds. An amend isn't one.
+    pub group_proposed: fn(ProposalVerb, usize),
+    /// The pending set moved.
+    pub pending_moved: Box<dyn Fn(PendingMove) + Send + Sync>,
+}
+
+/// `None` before [`connect`], which is most unit tests, so reporting is a silent no-op there.
+static HOST: OnceLock<SuggestionHost> = OnceLock::new();
+
+/// Connects the host. Startup only, before anything can propose. The first call wins.
+pub fn connect(host: SuggestionHost) {
+    let _ = HOST.set(host);
+}
+
+pub(crate) fn group_proposed(verb: ProposalVerb, op_count: usize) {
+    if let Some(host) = HOST.get() {
+        (host.group_proposed)(verb, op_count);
+    }
+}
+
+pub(crate) fn pending_moved(moved: PendingMove) {
+    if let Some(host) = HOST.get() {
+        (host.pending_moved)(moved);
+    }
+}

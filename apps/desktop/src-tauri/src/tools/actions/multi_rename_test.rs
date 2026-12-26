@@ -247,7 +247,7 @@ fn a_proposal_stages_the_ready_rows_as_one_pending_rename_group() {
         rationale: None,
     };
     let proposed =
-        crate::suggested_ops::propose(&conn, &sweep, std::slice::from_ref(&group), 1_800_000_000).expect("proposed");
+        cmdr_suggested_ops::propose(&conn, &sweep, std::slice::from_ref(&group), 1_800_000_000).expect("proposed");
     let group_id = proposed.group_ids[0];
 
     let stored = get_group(&conn, group_id).expect("read").expect("group exists");

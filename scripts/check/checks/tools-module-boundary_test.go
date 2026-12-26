@@ -72,10 +72,10 @@ func TestToolsBoundary_FlagsEveryAgentImportInTools(t *testing.T) {
 // The modules below both share a prefix with `agent`, and a tool may name them.
 func TestToolsBoundary_AcceptsWhatSitsBelowBoth(t *testing.T) {
 	for _, source := range []string{
-		"use crate::agent_memory::MemoryStore;\n",
-		"use crate::main_db::proposals::OpSelection;\n",
-		"use crate::suggested_ops::facts::RunsAs;\n",
-		"use crate::{agent_memory, main_db};\n",
+		"use crate::agent_memory::store_for;\n",
+		"use cmdr_main_db::proposals::OpSelection;\n",
+		"use crate::suggested_ops::source_runs_as;\n",
+		"use crate::{agent_memory, suggested_ops};\n",
 	} {
 		result, err := runToolsBoundaryOn(t, map[string]string{"tools/read/a.rs": source})
 		if err != nil {
