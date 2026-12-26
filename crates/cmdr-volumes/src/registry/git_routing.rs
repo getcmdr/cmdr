@@ -162,6 +162,7 @@ mod tests {
     use cmdr_fs::volume::host::VolumeHost;
     use cmdr_git::test_fixtures::{Fixture, cleanup, temp_dir};
     use cmdr_local::LocalVolume;
+    use std::sync::atomic::Ordering;
 
     /// A fixture's native path as the app path a pane would hand the route.
     fn app(path: impl AsRef<Path>) -> AppPathBuf {
@@ -257,7 +258,7 @@ mod tests {
         let (dir, manager) = manager_over_a_repo_with("toggle", Arc::clone(&routes));
         let path = dir.join(".git/branches");
 
-        routes.set_git_portal_enabled(false);
+        routes.git_portal_enabled.store(false, Ordering::Relaxed);
         let resolved = manager.resolve("root", &app(&path)).await;
         assert_eq!(resolved.routed, None);
         let parent = resolved.volume.expect("parent volume");
@@ -270,7 +271,7 @@ mod tests {
             "the pane's recovery runs on a NotFound, ❌ never on a silent empty listing"
         );
 
-        routes.set_git_portal_enabled(true);
+        routes.git_portal_enabled.store(true, Ordering::Relaxed);
         assert_eq!(
             manager.resolve("root", &app(&path)).await.routed,
             Some(RoutedKind::GitPortal)

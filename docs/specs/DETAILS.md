@@ -44,8 +44,8 @@ Read this before adding, wiping, or reorganizing a spec.
   shape, the job model, and parallel milestones, read side first. Issue:
   [#1993](https://github.com/getcmdr/cmdr/issues/1993).
 - `2562-volumes-out-of-the-app.md`: **Drives, files, and network are the biggest related part left in the app crate, so
-  every edit there waits a minute for its test.** Which modules move together, in six pieces with their sizes, what each
-  still takes from the app, and what blocks it. Issue: [#2562](https://github.com/getcmdr/cmdr/issues/2562).
+  every edit there waits half a minute for its test.** Which modules move together, in six pieces with their sizes, what
+  each still takes from the app, and what blocks it. Issue: [#2562](https://github.com/getcmdr/cmdr/issues/2562).
 - `typed-core-plan.md`: **The window and the agents reach the same engines through two doors, each with its own edge
   code.** Finds the engines already are the typed core every door calls, so it types the agent door (a typed request,
   answer, and failures behind one JSON adapter, schemas derived, every refusal token in `data.refusal`), gives every

@@ -15,7 +15,8 @@ use super::{RouteSources, VolumeManager};
 /// that has met no repo, and no panes, so no archive starts a real OS watch.
 pub(super) struct TestRoutes {
     host: VolumeHost,
-    git_portal_enabled: AtomicBool,
+    /// The portal switch, for a cell that flips it as the setting does while the app runs.
+    pub(super) git_portal_enabled: AtomicBool,
     git_portal: Arc<GitPortal>,
     restic_repos: Arc<ResticRepos>,
     /// Where an archive inside an archive unpacks.
@@ -41,13 +42,6 @@ impl TestRoutes {
             host,
             _scratch: scratch,
         })
-    }
-
-    /// Flips the portal switch, as the setting does while the app runs.
-    /// The cell that does is a Unix one: its repo is a `LocalPosixVolume`.
-    #[cfg(unix)]
-    pub(super) fn set_git_portal_enabled(&self, enabled: bool) {
-        self.git_portal_enabled.store(enabled, Ordering::Relaxed);
     }
 }
 

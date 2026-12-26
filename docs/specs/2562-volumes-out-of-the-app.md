@@ -17,20 +17,18 @@ tests", calls in non-test code by a text scan, so read them as within a few of t
 
 ## The crates
 
-Four: `cmdr-volumes` (pieces 1 and 2), `cmdr-network` (4), `cmdr-drives` (5), `cmdr-file-tools` (6). The issue says one
-or two. **Why more**: `module-pairs` reads the app crate only, so inside one big crate nothing would keep the layers
-apart, and an edit to eject would rebuild 24,000 lines of network. David's call; the pieces are the same either way.
+Four: `cmdr-volumes` (piece 1, done, and 2), `cmdr-network` (4), `cmdr-drives` (5), `cmdr-file-tools` (6). The issue
+says one or two. **Why more**: `module-pairs` reads the app crate only, so inside one big crate nothing would keep the
+layers apart, and an edit to eject would rebuild 24,000 lines of network. David's call; the pieces are the same either
+way.
 
 **What stays in the app**: `commands/`, the statics behind `get_volume_manager()` and `host()`, `volume_broadcast`,
 `volume_listing`, `device_volumes`, `server_volumes`, `icons`, and whatever holds a window or a menu.
 
 ## The pieces, in order
 
-1. **The registry** (`volume_registry`, 3,539 / 3,709) into `cmdr-volumes`.
-   - Needs from the app: 1 call to `app_text`, which already lives in `cmdr-fs`, and its route sources, which already
-     come in through a seam (`route_sources.rs` names `host_wiring::volume_routes` once).
-   - Blocks it: nothing. The static and `get_volume_manager()` stay behind as a few lines, so no caller changes.
-   - Why first: `VolumeManager` has to be a type a crate can name before any crate can be handed one.
+1. **The registry**: done, in `crates/cmdr-volumes/src/registry/`. The app keeps `volume_registry.rs`: the one instance,
+   the installed route sources, and two path gates. What it means for the next pieces: § "What piece 1 taught".
 2. **Discovery** (`volumes`, 5,287 / 3,239) into `cmdr-volumes`.
    - Needs: registry 6, host 3, broadcast 2, and by name `icons` 11 (8 on Windows), `favorites` 9, `fda_gate` 7,
      `restricted_paths` 1.
@@ -61,12 +59,33 @@ apart, and an edit to eject would rebuild 24,000 lines of network. David's call;
    - Blocks it: `platform`'s shell half has to move below it first. The menus `send_to` and `open_rules` build with
      `tauri::Runtime` stay in the app.
 
-## What to do first
+## Measured
 
-1. Measure on today's `main`: edit one line in `network`, run one of its tests, note the seconds. The issue's numbers
-   (about 60 s in the app, 24 s in `cmdr-operations`) are from 2026-12-23.
-2. Land piece 1 and measure again. It's cheap, changes no caller, and shows whether a small crate pays off.
-3. Then decide on piece 2, and whether piece 6 starts beside it.
+From saving a one-line edit to a finished test, three runs each, on David's Mac (16 cores, shared with other builders,
+one-minute load in brackets), 2026-12-26:
+
+- **`network`, in the app**: 39, 29, and 24 s (7 to 12).
+- **The registry, in the app**: 31, 26, and 27 s (8 to 9).
+- **The registry, in `cmdr-volumes`**: 3.7, 4.3, and 2.4 s (6 to 7).
+- **An app test after an edit in `cmdr-volumes`**: 25 and 25 s (4), after a first build of 102 s.
+
+So a crate pays off about eightfold for the tests that move with their code, and changes nothing for a test that stays
+in the app. The app itself is at about half the 60 s the issue names. **Next**: piece 2, with piece 6 beside it if a
+second builder is free.
+
+## What piece 1 taught
+
+- **Look for `tauri::` in the code itself, too.** The count of calls to the app missed one `tauri::async_runtime` spawn.
+  A volume host carries the app's runtime (`VolumeHost::runtime`), so it's the way out wherever a host is in hand.
+- **The app can't implement another crate's trait for a type that moved.** One `impl VolumeLookup for VolumeManager`
+  existed for shared test cells. Look for `impl … for <moved type>` before a move.
+- **Shared test files hide callers**: `operations_host/backend_suites` compiles files from `cmdr-operations/tests` by
+  path, so a search of the app's folder doesn't find what they use.
+- **What was global became an argument, and the tests needed it most**: a registry takes its `RouteSources`, so each
+  test has its own git switch and restic hub. That was more work than the move, which was one script.
+- **Move in this order**: hand things in (still in the app), then move by script, then the crate's docs and checker
+  entries. The first and last are what a person can review.
+- **The Windows clippy catches what only Unix tests use**: a helper only a `cfg(unix)` test calls is dead code there.
 
 ## What will bite
 
