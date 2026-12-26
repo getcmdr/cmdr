@@ -15,7 +15,7 @@ use cmdr_fs::app_path::{AppPath, NativeRefusal};
 /// As [`AppPath::to_native_windows_plain`]: [`NativeRefusal::NotPlainSafe`] for a long path, a
 /// name ending in a dot or space, or a device name; [`NativeRefusal::NotLocal`] for a scheme
 /// path; and the rest for text no Windows file has.
-pub(crate) fn shell_path(path: &AppPath) -> Result<Vec<u16>, NativeRefusal> {
+pub fn shell_path(path: &AppPath) -> Result<Vec<u16>, NativeRefusal> {
     let mut units = path.to_native_windows_plain()?;
     units.push(0);
     Ok(units)
@@ -24,11 +24,11 @@ pub(crate) fn shell_path(path: &AppPath) -> Result<Vec<u16>, NativeRefusal> {
 /// The Shell's paths for a launch: the item's own, and its folder's, the working folder a
 /// program started from it gets (as File Explorer gives it). The folder is `None` at a root.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct ShellLaunchPaths {
+pub struct ShellLaunchPaths {
     /// The item, NUL-terminated.
-    pub(crate) item: Vec<u16>,
+    pub item: Vec<u16>,
     /// Its folder, NUL-terminated, or `None` for a drive or share root.
-    pub(crate) folder: Option<Vec<u16>>,
+    pub folder: Option<Vec<u16>>,
 }
 
 /// [`shell_path`] for `path` and its folder.
@@ -37,7 +37,7 @@ pub(crate) struct ShellLaunchPaths {
 ///
 /// As [`shell_path`] for `path` itself. A folder of a path with a plain form has one too, since
 /// every name in it already passed.
-pub(crate) fn shell_launch_paths(path: &AppPath) -> Result<ShellLaunchPaths, NativeRefusal> {
+pub fn shell_launch_paths(path: &AppPath) -> Result<ShellLaunchPaths, NativeRefusal> {
     use cmdr_fs::app_path::PathArithmetic;
 
     let item = shell_path(path)?;
@@ -48,7 +48,7 @@ pub(crate) fn shell_launch_paths(path: &AppPath) -> Result<ShellLaunchPaths, Nat
 /// The Win32 error code an `HRESULT` wraps (`HRESULT_FROM_WIN32`, facility 7), or `None` for
 /// any other `HRESULT`: `SHParseDisplayName` reports a missing file as `0x80070002`, which reads
 /// as `ERROR_FILE_NOT_FOUND`, the same code `ShellExecuteExW` sets.
-pub(crate) fn win32_code(hresult: i32) -> Option<u32> {
+pub fn win32_code(hresult: i32) -> Option<u32> {
     let bits = hresult.cast_unsigned();
     (bits & 0xFFFF_0000 == 0x8007_0000).then_some(bits & 0xFFFF)
 }

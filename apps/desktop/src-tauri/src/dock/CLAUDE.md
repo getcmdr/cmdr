@@ -10,7 +10,7 @@ frontend; every decision that has to look at the machine is here.
   `DockPinBlocker`, `DockPinFailure`) behind `../commands/dock.rs`.
 - **`entries.rs`**: `persistent-apps` as pure `plist::Value` data — build a tile, decide whether an
   app is in the array, put a tile first.
-- **`prefs.rs`**: the CFPreferences boundary (CF ⇄ `plist::Value` conversion is `crate::cf_plist`).
+- **`prefs.rs`**: the CFPreferences boundary (CF ⇄ `plist::Value` conversion is `cmdr_os_shell::platform::cf_plist`).
   **`restart.rs`**: asking the Dock to reload.
 - **`menu/`**: the tile's context menu, with its own `CLAUDE.md`. Separate concern,
   separate rules — it runs inside an AppKit callback where a panic is undefined

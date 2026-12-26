@@ -48,8 +48,6 @@ mod background;
 /// code references (Tauri reads them at build time).
 #[cfg(test)]
 mod capabilities;
-#[cfg(target_os = "macos")]
-mod cf_plist;
 mod child_window_lifecycle;
 mod child_window_state;
 // The `cmdr` terminal command: the URL its script sends and the app menu's install link.
@@ -110,8 +108,6 @@ mod linux_icons;
 mod listing_host;
 mod listing_index_sizes;
 mod location;
-#[cfg(target_os = "macos")]
-mod macos_icons;
 mod main_window_show;
 mod main_window_visibility;
 // What an organization's MDM profile restricts (telemetry, updates, AI).
@@ -188,7 +184,6 @@ mod space_poller;
 /// coupled to nothing: see the module's own docs.
 mod spotlight;
 mod state_recovery;
-mod subprocess;
 mod suggested_ops;
 // Synchronize folders (⌘S): the dialog's sessions and the presets file.
 mod sync;

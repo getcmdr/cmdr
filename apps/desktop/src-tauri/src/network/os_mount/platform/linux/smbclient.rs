@@ -62,14 +62,14 @@ pub async fn run_smbclient_list(
         }
     }
 
-    let output = crate::subprocess::output_within("smbclient -L", SMBCLIENT_LIST_LIMIT, &mut cmd)
+    let output = cmdr_os_shell::subprocess::output_within("smbclient -L", SMBCLIENT_LIST_LIMIT, &mut cmd)
         .await
         .map_err(|e| match e {
             // `smbclient` missing is the common case on a fresh Linux box and has
             // its own actionable answer, so it stays distinguishable from a
             // server that went quiet.
-            crate::subprocess::SubprocessError::Spawn(io_err) => io_err,
-            crate::subprocess::SubprocessError::TimedOut { limit } => std::io::Error::new(
+            cmdr_os_shell::subprocess::SubprocessError::Spawn(io_err) => io_err,
+            cmdr_os_shell::subprocess::SubprocessError::TimedOut { limit } => std::io::Error::new(
                 std::io::ErrorKind::TimedOut,
                 format!("smbclient -L gave up after {limit:?}"),
             ),

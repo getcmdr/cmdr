@@ -42,7 +42,7 @@ pub(super) fn render_plain(path: &Path, size: u32) -> Option<RgbaImage> {
 /// `SIIGBF_ICONONLY` keeps it to the icon: never a thumbnail, which would read the file's
 /// content (and on a cloud placeholder, download it).
 fn render_item(path: &Path, size: u32) -> Option<(RgbaImage, bool)> {
-    crate::platform::apartment::ensure_on_this_thread();
+    cmdr_os_shell::platform::windows::apartment::ensure_on_this_thread();
     let side = i32::try_from(size).ok()?;
     // SAFETY: the path is a live, NUL-terminated `HSTRING` for the whole call, and no bind
     // context is passed (`None`), which the API documents as allowed.
@@ -107,7 +107,7 @@ pub(crate) fn app_icon_at(location: &str, index: i32, size: u32) -> Option<RgbaI
 fn generic_program_icon(size: u32) -> Option<RgbaImage> {
     /// `shell32.dll`'s index for an application with no icon of its own.
     const PROGRAM_ICON_INDEX: i32 = 2;
-    let shell32 = crate::platform::files::system_dir()?.join("shell32.dll");
+    let shell32 = cmdr_os_shell::platform::windows::files::system_dir()?.join("shell32.dll");
     extracted_icon(&shell32.to_string_lossy(), PROGRAM_ICON_INDEX, size)
 }
 

@@ -1,11 +1,11 @@
 //! The Linux arm: the home folder first, as GNOME Files and Dolphin list it, then the Desktop,
 //! Documents, and Downloads folders wherever `user-dirs.dirs` puts them
-//! (`crate::platform::xdg_user_dirs`), so a German desktop seeds `~/Schreibtisch`. A folder the
+//! (`cmdr_os_shell::platform::xdg_user_dirs`), so a German desktop seeds `~/Schreibtisch`. A folder the
 //! file turns off (points at the home folder) isn't seeded twice.
 
 use std::path::{Path, PathBuf};
 
-use crate::platform::xdg_user_dirs::{self, UserDir, UserDirs};
+use cmdr_os_shell::platform::xdg_user_dirs::{self, UserDir, UserDirs};
 
 pub(crate) fn default_seed(home: &Path) -> Vec<(PathBuf, &'static str, char)> {
     seed_from(home, &xdg_user_dirs::of_this_user(home))

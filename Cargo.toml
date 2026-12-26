@@ -28,6 +28,7 @@ members = [
   "crates/cmdr-nfs",
   "crates/cmdr-operation-log",
   "crates/cmdr-operations",
+  "crates/cmdr-os-shell",
   "crates/cmdr-platform-cfg",
   "crates/cmdr-presets",
   "crates/cmdr-recents",

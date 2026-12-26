@@ -21,7 +21,7 @@ use plist::Value;
 use std::path::{Path, PathBuf};
 
 /// Gets the UTI (Uniform Type Identifier) for a file extension.
-pub(crate) fn get_uti_for_extension(ext: &str) -> Option<CFString> {
+pub fn get_uti_for_extension(ext: &str) -> Option<CFString> {
     let tag = CFString::new(ext);
 
     // SAFETY: `tag` is a live CFString passed by its concrete ref; `kUTTagClassFilenameExtension` is
@@ -99,7 +99,7 @@ fn get_app_url_for_bundle_id(bundle_id: &CFString) -> Option<PathBuf> {
 /// Asks by EXTENSION, never by a file's URL, so it never reads the file itself: on a
 /// slow share that read is the very wait the caller wants to explain. The price is
 /// that a per-file "Open with" override from Finder's Get Info isn't seen.
-pub(crate) fn default_app_path_for_extension(ext: &str) -> Option<PathBuf> {
+pub fn default_app_path_for_extension(ext: &str) -> Option<PathBuf> {
     let uti = get_uti_for_extension(ext)?;
     let bundle_id = get_default_app_bundle_id(&uti)?;
     get_app_url_for_bundle_id(&bundle_id)
@@ -107,7 +107,7 @@ pub(crate) fn default_app_path_for_extension(ext: &str) -> Option<PathBuf> {
 
 /// The bundle id of the app that opens files with this extension by default, or `None` when
 /// nothing claims it. Asked by extension, like [`default_app_path_for_extension`].
-pub(crate) fn default_app_bundle_id_for_extension(ext: &str) -> Option<String> {
+pub fn default_app_bundle_id_for_extension(ext: &str) -> Option<String> {
     let uti = get_uti_for_extension(ext)?;
     get_default_app_bundle_id(&uti).map(|id| id.to_string())
 }
@@ -145,7 +145,7 @@ fn document_icon_file(app_path: &Path, uti: &str) -> Option<PathBuf> {
 
 /// Loads an ICNS icon file and converts it to a DynamicImage.
 /// Uses the `icns` crate which properly parses macOS icon format.
-pub(crate) fn load_icns_icon(icon_path: &Path) -> Option<DynamicImage> {
+pub fn load_icns_icon(icon_path: &Path) -> Option<DynamicImage> {
     let file = std::fs::File::open(icon_path).ok()?;
     let icon_family = icns::IconFamily::read(file).ok()?;
 
@@ -176,7 +176,7 @@ pub(crate) fn load_icns_icon(icon_path: &Path) -> Option<DynamicImage> {
 
 /// Where the default app for an extension keeps the icons Cmdr may draw for its files.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct DefaultAppIcons {
+pub struct DefaultAppIcons {
     /// The app bundle, whose own icon stands in when its documents have none.
     pub app: PathBuf,
     /// The `.icns` the app declares for this type's documents, if it declares one.
@@ -185,7 +185,7 @@ pub(crate) struct DefaultAppIcons {
 
 /// The default app for `ext` and its document icon file, read from its bundle past the
 /// Launch Services icon cache, or `None` when nothing claims the extension.
-pub(crate) fn default_app_icons_for_extension(ext: &str) -> Option<DefaultAppIcons> {
+pub fn default_app_icons_for_extension(ext: &str) -> Option<DefaultAppIcons> {
     let uti = get_uti_for_extension(ext)?;
     let app = get_app_url_for_bundle_id(&get_default_app_bundle_id(&uti)?)?;
     let document_icns = document_icon_file(&app, &uti.to_string());
@@ -195,14 +195,14 @@ pub(crate) fn default_app_icons_for_extension(ext: &str) -> Option<DefaultAppIco
 /// Whether any pixel of `image` shows. A bundle can ship a fully transparent placeholder
 /// (Books' `AppIcon.icns`, its real icon in `Assets.car`), which decodes fine and would
 /// otherwise get cached as the type's icon, drawing every such row blank.
-pub(crate) fn has_visible_pixels(image: &DynamicImage) -> bool {
+pub fn has_visible_pixels(image: &DynamicImage) -> bool {
     image.to_rgba8().pixels().any(|pixel| pixel[3] > 0)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::TestDir;
+    use cmdr_fs::testing::TestDir;
     use image::{Rgba, RgbaImage};
 
     /// A minimal app bundle whose `Info.plist` declares `doc_types`, each a UTI list

@@ -97,7 +97,7 @@ pub(crate) fn known_folder_icon(name: &str) -> Option<String> {
             match cached {
                 Some(img) => img,
                 None => {
-                    let imageres = crate::platform::files::system_dir()?.join("imageres.dll");
+                    let imageres = cmdr_os_shell::platform::windows::files::system_dir()?.join("imageres.dll");
                     let img = extract_icon(&imageres, resource, ICON_SIZE)?;
                     KNOWN_FOLDER.lock_ignore_poison().insert(resource, img.clone());
                     img

@@ -293,7 +293,7 @@ card and a model word certainty honestly. `home` is a parameter, so a fixture ho
   English names, which stay English on disk whatever Finder or Explorer shows (`.localized`, `desktop.ini`), so a
   translated name never needs matching, and the card words the folder in the UI's language (`name: None`). On Linux the
   desktop names all eight in its own language in `~/.config/user-dirs.dirs` (`~/Videók`, `~/Vorlagen`, or anywhere on
-  the disk), the host reads that file (`apps/desktop/src-tauri/src/platform/xdg_user_dirs.rs`, English defaults for a
+  the disk), the host reads that file (`crates/cmdr-os-shell/src/platform/xdg_user_dirs.rs`, English defaults for a
   missing file or key) into `HomeFolders::linux`, and the claim carries the folder's name on disk, since a Linux file
   manager shows that name: the card says "Your Videók folder". A folder the file points at home is home. **Why**: a
   Hungarian desktop's `~/Videók` was an ordinary folder, and a Hungarian Cmdr on an English desktop called `~/Videos` "A

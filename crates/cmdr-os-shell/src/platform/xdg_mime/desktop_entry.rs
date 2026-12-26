@@ -5,11 +5,11 @@
 use std::path::{Path, PathBuf};
 
 /// The largest desktop entry read. A real one is a few KB.
-pub(crate) const MAX_DESKTOP_ENTRY_BYTES: u64 = 64 * 1024;
+pub const MAX_DESKTOP_ENTRY_BYTES: u64 = 64 * 1024;
 
 /// The locale a localized key (`Name[pt_BR]`) is matched against, in the spec's POSIX parts.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub(crate) struct DesktopLocale {
+pub struct DesktopLocale {
     lang: String,
     country: Option<String>,
     modifier: Option<String>,
@@ -17,14 +17,14 @@ pub(crate) struct DesktopLocale {
 
 impl DesktopLocale {
     /// No locale: every lookup reads the unlocalized key.
-    pub(crate) fn none() -> Self {
+    pub fn none() -> Self {
         Self::default()
     }
 
     /// From a BCP 47 tag (`pt-BR`, `zh-Hant-TW`, `sr-Latn`), the shape Cmdr's own UI language
     /// takes. A Latin script becomes glibc's `@latin` modifier, the one desktop entries use
     /// (`Name[sr@latin]`); any other script says nothing a key spells.
-    pub(crate) fn from_bcp47(tag: &str) -> Self {
+    pub fn from_bcp47(tag: &str) -> Self {
         let mut parts = tag.split(['-', '_']).filter(|part| !part.is_empty());
         let Some(lang) = parts.next() else {
             return Self::none();
@@ -198,7 +198,7 @@ impl DesktopEntry {
 }
 
 /// The unlocalized `Name=` of a desktop entry's `[Desktop Entry]` group.
-pub(crate) fn desktop_entry_name(text: &str) -> Option<String> {
+pub fn desktop_entry_name(text: &str) -> Option<String> {
     DesktopEntry::parse(text)
         .name(&DesktopLocale::none())
         .map(str::to_string)

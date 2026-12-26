@@ -12,7 +12,7 @@
 //!   "the set of apps changed" signal to subscribe to, and a right-click must stay fast.
 //!
 //! Every Shell call runs on a thread of its own in a COM apartment
-//! (`platform::shell::SHELL_THREAD_STACK`, `platform::apartment`). `DETAILS.md` § "Open with".
+//! (`cmdr_os_shell::platform::windows::shell::SHELL_THREAD_STACK`, `cmdr_os_shell::platform::windows::apartment`). `DETAILS.md` § "Open with".
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -111,7 +111,7 @@ pub fn compute_open_with_choices(paths: Vec<PathBuf>) -> OpenWithChoices {
     if extensions.is_empty() {
         return OpenWithChoices::default();
     }
-    let Some(lists) = crate::platform::shell::blocking_on_shell_thread("open-with-list", move || {
+    let Some(lists) = cmdr_os_shell::platform::windows::shell::blocking_on_shell_thread("open-with-list", move || {
         extensions
             .iter()
             .map(|extension| candidates_for(extension))
@@ -154,7 +154,7 @@ fn shell_items(paths: &[PathBuf]) -> Result<Vec<Vec<u16>>, OpenWithLaunchError> 
         .iter()
         .map(|path| {
             let app_path = AppPathBuf::from_native(path).map_err(|_| OpenWithLaunchError::NoPath)?;
-            crate::platform::windows_shell_path::shell_path(&app_path).map_err(|why| match why {
+            cmdr_os_shell::platform::windows_shell_path::shell_path(&app_path).map_err(|why| match why {
                 NativeRefusal::NotPlainSafe(_) => OpenWithLaunchError::NoPlainPath,
                 _ => OpenWithLaunchError::NoPath,
             })
@@ -227,18 +227,20 @@ pub fn choose_another_app(path: &Path, parent: isize) -> Result<(), OpenWithLaun
 )]
 fn on_own_thread(
     name: &'static str,
-    call: impl FnOnce() -> Result<(), crate::platform::shell::ShellRefusal> + Send + 'static,
+    call: impl FnOnce() -> Result<(), cmdr_os_shell::platform::windows::shell::ShellRefusal> + Send + 'static,
 ) -> Result<(), OpenWithLaunchError> {
-    use crate::platform::shell::ShellRefusal;
+    use cmdr_os_shell::platform::windows::shell::ShellRefusal;
     use windows_sys::Win32::Foundation::ERROR_CANCELLED;
 
     let spawned = std::thread::Builder::new()
         .name(name.to_string())
-        .stack_size(crate::platform::shell::SHELL_THREAD_STACK)
+        .stack_size(cmdr_os_shell::platform::windows::shell::SHELL_THREAD_STACK)
         .spawn(move || {
-            let answer = crate::platform::apartment::in_apartment(|| {
+            let answer = cmdr_os_shell::platform::windows::apartment::in_apartment(|| {
                 let answer = call();
-                crate::platform::apartment::pump_messages_for(crate::platform::shell::HANDOFF_LINGER);
+                cmdr_os_shell::platform::windows::apartment::pump_messages_for(
+                    cmdr_os_shell::platform::windows::shell::HANDOFF_LINGER,
+                );
                 answer
             });
             match answer {

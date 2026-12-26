@@ -205,7 +205,7 @@ impl execute::WipeHost for OsHost {
         }
         let mut command = tokio::process::Command::new("/usr/bin/defaults");
         command.arg("delete").arg(identifier);
-        let outcome = tauri::async_runtime::block_on(crate::subprocess::output_within(
+        let outcome = tauri::async_runtime::block_on(cmdr_os_shell::subprocess::output_within(
             "defaults delete",
             DEFAULTS_DEADLINE,
             &mut command,

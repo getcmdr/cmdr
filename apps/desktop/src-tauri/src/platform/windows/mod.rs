@@ -1,11 +1,8 @@
 //! The Windows arm of the platform-identity seam.
 
-pub(crate) mod apartment;
 pub(crate) mod app_identity;
-pub(crate) mod files;
 mod keymenu;
 pub(crate) mod registry;
-pub(crate) mod shell;
 mod stack;
 mod version;
 mod webview;

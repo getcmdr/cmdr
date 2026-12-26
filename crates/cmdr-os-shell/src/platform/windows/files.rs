@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 /// The system folder (`C:\Windows\System32`), as Windows reports it.
-pub(crate) fn system_dir() -> Option<PathBuf> {
+pub fn system_dir() -> Option<PathBuf> {
     use std::os::windows::ffi::OsStringExt;
     use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
 
@@ -18,6 +18,6 @@ pub(crate) fn system_dir() -> Option<PathBuf> {
 /// A file, or an app execution alias (the reparse points under
 /// `%LOCALAPPDATA%\Microsoft\WindowsApps`, which `metadata` / `is_file` can't follow, so they'd
 /// read as gone).
-pub(crate) fn is_file_or_alias(path: &Path) -> bool {
+pub fn is_file_or_alias(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|meta| !meta.is_dir())
 }

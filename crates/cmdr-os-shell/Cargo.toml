@@ -1,0 +1,77 @@
+[package]
+name = "cmdr-os-shell"
+version = "0.0.0"
+edition = "2024"
+license = "LicenseRef-BSL-1.1"
+publish = false
+
+# The house lint set lives in the workspace root's `[workspace.lints]`, so this
+# crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
+# one lint that stays at the crate root instead (it's judged per compilation unit).
+[lints]
+workspace = true
+
+[features]
+# "This is a test build." The app turns it on through a dev-dependency, which keeps it
+# off in every shipped build. It publishes a scratch preferences domain (`cf_plist`).
+testing = []
+
+[dependencies]
+# App paths and their native spellings, and poison-free locking.
+cmdr-fs = { path = "../cmdr-fs" }
+log = "0.4"
+thiserror.workspace = true
+# A child process, and its deadline.
+tokio = { version = "1", features = ["io-util", "macros", "process", "rt", "sync", "time"] }
+
+[target.'cfg(unix)'.dependencies]
+# `O_NONBLOCK`, so reading a FIFO's head never waits.
+libc = "0.2"
+# A file as a `file:` URL, for an app whose `Exec` line asks for one.
+url = "2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# The home folder, where the freedesktop base folders default to.
+dirs = "7"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Launch Services' C calls: an extension's type, its default app, and where that app is.
+core-foundation = "0.10.1"
+core-services = "1.0.0"
+# The home folder, for a test's scratch preferences domain.
+dirs = "7"
+# A document type's own `.icns`, decoded into `image`'s pixels.
+icns = "0.5.0"
+image = { version = "0.25.10", default-features = false }
+# Property lists over Core Foundation, and the person's languages.
+objc2-core-foundation = { version = "0.3.2", features = [
+  "CFBase",
+  "CFData",
+  "CFError",
+  "CFPreferences",
+  "CFPropertyList",
+  "CFString",
+] }
+objc2-foundation = { version = "0.3", features = ["NSArray", "NSString", "NSUserDefaults"] }
+# An app bundle's `Info.plist`, and the plain shape of a preferences value.
+plist = "1.10.5"
+# An app's URL as Launch Services spells it.
+urlencoding = "2.1.3"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+# The Shell's launch and reveal calls, the COM apartments they run in, and the system folder.
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_System_Com",
+  "Win32_System_Registry",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+# Scratch folders.
+cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

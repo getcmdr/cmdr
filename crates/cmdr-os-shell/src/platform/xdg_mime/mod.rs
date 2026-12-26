@@ -17,11 +17,10 @@ use std::ffi::OsString;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-pub(crate) use desktop_entry::DesktopLocale;
-pub(crate) use exec_line::AppCommand;
-// The installed-apps scan reads entries too (`about/platform/linux.rs`).
-#[cfg(target_os = "linux")]
-pub(crate) use desktop_entry::{MAX_DESKTOP_ENTRY_BYTES, desktop_entry_name};
+pub use desktop_entry::DesktopLocale;
+pub use exec_line::AppCommand;
+// The app's installed-apps scan reads entries too.
+pub use desktop_entry::{MAX_DESKTOP_ENTRY_BYTES, desktop_entry_name};
 
 use desktop_entry::{DesktopEntry, read_desktop_entry};
 use mimeapps::{AppList, Associations};
@@ -33,26 +32,31 @@ const SNIFF_BYTES: usize = 4096;
 /// default), plus the desktops this session names and the `PATH` an app's program is looked for
 /// in.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct XdgEnv {
-    pub(crate) config_home: Option<PathBuf>,
-    pub(crate) config_dirs: Vec<PathBuf>,
-    pub(crate) data_home: Option<PathBuf>,
-    pub(crate) data_dirs: Vec<PathBuf>,
+pub struct XdgEnv {
+    /// `XDG_CONFIG_HOME`: the person's own settings.
+    pub config_home: Option<PathBuf>,
+    /// `XDG_CONFIG_DIRS`: the system's settings, most important first.
+    pub config_dirs: Vec<PathBuf>,
+    /// `XDG_DATA_HOME`: the person's own data.
+    pub data_home: Option<PathBuf>,
+    /// `XDG_DATA_DIRS`: the system's data, most important first.
+    pub data_dirs: Vec<PathBuf>,
     /// `XDG_CURRENT_DESKTOP`'s names, lowercased, in order: each picks a `<desktop>-mimeapps.list`.
-    pub(crate) desktops: Vec<String>,
-    pub(crate) path: Vec<PathBuf>,
+    pub desktops: Vec<String>,
+    /// `PATH`, in order.
+    pub path: Vec<PathBuf>,
 }
 
 impl XdgEnv {
     /// This process's environment.
     #[cfg(target_os = "linux")]
-    pub(crate) fn of_this_process() -> Self {
+    pub fn of_this_process() -> Self {
         Self::from_vars(|name| std::env::var_os(name), dirs::home_dir())
     }
 
     /// From `var` (the environment, or a test's) and the home folder. The values stay the OS's
     /// own bytes. A relative path in a variable is ignored, as the base-directory spec says.
-    pub(crate) fn from_vars(var: impl Fn(&str) -> Option<OsString>, home: Option<PathBuf>) -> Self {
+    pub fn from_vars(var: impl Fn(&str) -> Option<OsString>, home: Option<PathBuf>) -> Self {
         let set = |name: &str| var(name).filter(|value| !value.is_empty());
         let one = |name: &str, default: &str| {
             set(name)
@@ -118,12 +122,12 @@ impl XdgEnv {
 
 /// The app that opens a file, by its desktop entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct DefaultHandler {
+pub struct DefaultHandler {
     /// The desktop-file id without `.desktop` (`org.gnome.TextEditor`), the shape the installed
     /// apps scan names them by.
-    pub(crate) id: String,
+    pub id: String,
     /// The entry's `Name`, localized when it carries the locale; the id when it has none.
-    pub(crate) name: String,
+    pub name: String,
 }
 
 /// The app a file named `file_name` opens with, or `None` when nothing is set for its type (or
@@ -136,7 +140,7 @@ pub(crate) struct DefaultHandler {
 /// type (`[Added Associations]`, minus the `[Removed Associations]` seen so far, then the
 /// entries a data folder's own desktop files list). A more specific type's handler wins over a
 /// default for its parent.
-pub(crate) fn default_handler(
+pub fn default_handler(
     env: &XdgEnv,
     file_name: &str,
     looks_like_text: impl FnOnce() -> bool,
@@ -150,7 +154,7 @@ pub(crate) fn default_handler(
 
 /// The MIME type of a file named `file_name`, `None` when its name doesn't say and it doesn't look
 /// like text.
-pub(crate) fn mime_type_of(env: &XdgEnv, file_name: &str, looks_like_text: impl FnOnce() -> bool) -> Option<String> {
+pub fn mime_type_of(env: &XdgEnv, file_name: &str, looks_like_text: impl FnOnce() -> bool) -> Option<String> {
     globs::mime_type_for_name(&env.mime_dirs(), file_name)
         .or_else(|| looks_like_text().then(|| "text/plain".to_string()))
 }
@@ -158,14 +162,14 @@ pub(crate) fn mime_type_of(env: &XdgEnv, file_name: &str, looks_like_text: impl 
 /// How to start the app files of `mime_type` open with ([`default_handler`]'s pick), or `None` when
 /// there's no app, or no command here can start it: one that runs in a terminal, one only D-Bus
 /// starts, or an `Exec` line that breaks the spec. `xdg-open` still opens those.
-pub(crate) fn default_command(env: &XdgEnv, mime_type: &str) -> Option<AppCommand> {
+pub fn default_command(env: &XdgEnv, mime_type: &str) -> Option<AppCommand> {
     let (id, _) = default_entry(env, mime_type)?;
     command_of(env, &id)
 }
 
 /// How to start the app the desktop entry `id` (with `.desktop`) names, `None` as
 /// [`default_command`].
-pub(crate) fn command_of(env: &XdgEnv, id: &str) -> Option<AppCommand> {
+pub fn command_of(env: &XdgEnv, id: &str) -> Option<AppCommand> {
     let entry_path = find_desktop_file(&env.application_dirs(), id)?;
     let entry = DesktopEntry::parse(&read_desktop_entry(&entry_path)?);
     AppCommand::from_entry(id, &entry, &entry_path)
@@ -181,7 +185,7 @@ fn default_entry(env: &XdgEnv, mime_type: &str) -> Option<(String, DesktopEntry)
 /// The default application for one MIME type as `xdg-mime query default` reads it: the
 /// `[Default Applications]` step alone, as the desktop-file id with `.desktop`.
 #[cfg(all(test, target_os = "linux"))]
-pub(crate) fn default_for_type(env: &XdgEnv, mime_type: &str) -> Option<String> {
+pub fn default_for_type(env: &XdgEnv, mime_type: &str) -> Option<String> {
     let lists = read_lists(env);
     explicit_default(env, &lists, mime_type).map(|(id, _)| id)
 }
@@ -287,7 +291,7 @@ fn id_spellings(id: &str) -> Vec<PathBuf> {
 /// fine) with no control characters but tabs, line breaks, form feeds, and escapes. An empty
 /// file, a non-regular one (a FIFO is opened non-blocking and never read), or an unreadable one
 /// isn't.
-pub(crate) fn looks_like_text(path: &Path) -> bool {
+pub fn looks_like_text(path: &Path) -> bool {
     let Some(head) = read_head(path) else {
         return false;
     };
@@ -305,8 +309,7 @@ pub(crate) fn looks_like_text(path: &Path) -> bool {
 
 /// Whether the file at `path` is a program by its first bytes, whatever it's called: Linux's own
 /// (ELF, an AppImage included), or Windows' (`MZ`), which Wine starts.
-#[cfg(target_os = "linux")]
-pub(crate) fn holds_a_program(path: &Path) -> bool {
+pub fn holds_a_program(path: &Path) -> bool {
     read_head(path).is_some_and(|head| head.starts_with(b"\x7fELF") || head.starts_with(b"MZ"))
 }
 

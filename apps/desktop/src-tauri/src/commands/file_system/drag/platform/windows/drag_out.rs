@@ -99,7 +99,9 @@ pub(super) fn start(app: AppHandle, items: DragItems) -> Result<(), String> {
 fn build_payload(app: &AppHandle, items: DragItems, generation: u64) -> Result<Payload, DragOutEnd> {
     match items {
         DragItems::Files(natives) => {
-            let built = crate::platform::apartment::in_apartment(|| item_lists(&natives, || still_wanted(generation)));
+            let built = cmdr_os_shell::platform::windows::apartment::in_apartment(|| {
+                item_lists(&natives, || still_wanted(generation))
+            });
             match built {
                 Ok(lists) => lists.map(Payload::Files),
                 Err(hresult) => {

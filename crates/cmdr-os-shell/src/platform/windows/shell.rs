@@ -20,17 +20,17 @@ use windows_sys::Win32::UI::Shell::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
+use super::super::windows_shell_path::{ShellLaunchPaths, win32_code};
 use super::apartment::in_apartment;
-use crate::platform::windows_shell_path::{ShellLaunchPaths, win32_code};
 
 /// A thread for one Shell call. The Shell loads third-party extensions into the caller, so it
 /// gets the same 8 MB stack a macOS framework call does (`file_system/CLAUDE.md`).
-pub(crate) const SHELL_THREAD_STACK: usize = 8 * 1024 * 1024;
+pub const SHELL_THREAD_STACK: usize = 8 * 1024 * 1024;
 
 /// Runs `call` in an apartment on a thread of its own, named `name`, and blocks until it answers:
 /// for a caller that is already off the main thread and bounded by its own deadline (a command's
 /// blocking task). `None` when the thread couldn't start, panicked, or the apartment refused.
-pub(crate) fn blocking_on_shell_thread<T: Send + 'static>(
+pub fn blocking_on_shell_thread<T: Send + 'static>(
     name: &'static str,
     call: impl FnOnce() -> T + Send + 'static,
 ) -> Option<T> {
@@ -61,14 +61,10 @@ pub(crate) fn blocking_on_shell_thread<T: Send + 'static>(
 
 /// How a Shell call run by [`on_shell_thread`] ended for its caller.
 #[derive(Debug)]
-pub(crate) enum ShellWait<T> {
+pub enum ShellWait<T> {
     /// The call ran and answered in time.
     Answered(T),
     /// The apartment couldn't be entered (its `HRESULT`), so the call didn't run.
-    #[expect(
-        dead_code,
-        reason = "read through `Debug`, in the log lines that name how the wait ended"
-    )]
     NoApartment(i32),
     /// No answer inside the deadline. The thread runs on; its late answer is logged.
     TimedOut,
@@ -80,16 +76,12 @@ pub(crate) enum ShellWait<T> {
 /// dialog keeps its apartment serving messages before it leaves (`apartment::pump_messages_for`):
 /// long enough for a DDE or asynchronous handler to take the files, short enough that a thread
 /// never lingers.
-pub(crate) const HANDOFF_LINGER: Duration = Duration::from_secs(3);
+pub const HANDOFF_LINGER: Duration = Duration::from_secs(3);
 
 /// Runs `call` in an apartment on a thread of its own, named `name`, and waits at most `deadline`
 /// for its answer. A Shell call can't be cut, so a thread past the deadline is left to finish,
 /// and what it answers then is logged rather than lost.
-#[cfg_attr(
-    feature = "playwright-e2e",
-    expect(dead_code, reason = "the E2E build records instead of launching")
-)]
-pub(crate) async fn on_shell_thread<T: Debug + Send + 'static>(
+pub async fn on_shell_thread<T: Debug + Send + 'static>(
     name: &'static str,
     deadline: Duration,
     call: impl FnOnce() -> T + Send + 'static,
@@ -100,7 +92,7 @@ pub(crate) async fn on_shell_thread<T: Debug + Send + 'static>(
 /// [`on_shell_thread`], with the thread staying in its apartment, serving messages, for `linger`
 /// after it answers ([`HANDOFF_LINGER`] after an `Invoke`). The answer goes out first, so the
 /// caller doesn't wait out the linger.
-pub(crate) async fn on_shell_thread_lingering<T: Debug + Send + 'static>(
+pub async fn on_shell_thread_lingering<T: Debug + Send + 'static>(
     name: &'static str,
     deadline: Duration,
     linger: Duration,
@@ -145,7 +137,7 @@ pub(crate) async fn on_shell_thread_lingering<T: Debug + Send + 'static>(
 
 /// Why the Shell didn't take a file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ShellRefusal {
+pub enum ShellRefusal {
     /// A Win32 error code: `ERROR_FILE_NOT_FOUND`, `ERROR_ACCESS_DENIED`, `ERROR_CANCELLED`, …
     /// ❗ Read as a number only, ❌ never as its message text.
     Win32(u32),
@@ -157,22 +149,23 @@ pub(crate) enum ShellRefusal {
 }
 
 impl ShellRefusal {
-    pub(crate) fn of_hresult(hresult: i32) -> Self {
+    /// The Win32 code `hresult` wraps, or the whole of it.
+    pub fn of_hresult(hresult: i32) -> Self {
         win32_code(hresult).map_or(Self::Other(hresult), Self::Win32)
     }
 }
 
 /// An ID list the Shell allocated for one item, freed on drop.
-pub(crate) struct ItemIdList(*mut ITEMIDLIST);
+pub struct ItemIdList(*mut ITEMIDLIST);
 
 impl ItemIdList {
     /// The list, for a call that reads it while `self` lives.
-    pub(crate) fn as_ptr(&self) -> *const core::ffi::c_void {
+    pub fn as_ptr(&self) -> *const core::ffi::c_void {
         self.0.cast_const().cast()
     }
 
     /// The item at `path` (NUL-terminated), pinned: the Shell finds it now, by this exact name.
-    pub(crate) fn parse(path: &[u16]) -> Result<Self, ShellRefusal> {
+    pub fn parse(path: &[u16]) -> Result<Self, ShellRefusal> {
         let mut item = std::ptr::null_mut();
         // SAFETY: `path` is NUL-terminated and outlives the call; no bind context, no attribute
         // query; `item` receives an ID list the Shell allocates, owned by `Self` from here.
@@ -212,11 +205,7 @@ const OPEN_AS: &[u16] = &[
 ///
 /// [`ShellRefusal`]: the item is gone or unreachable (`SHParseDisplayName`), or the launch was
 /// refused or cancelled (`ShellExecuteExW`).
-#[cfg_attr(
-    feature = "playwright-e2e",
-    expect(dead_code, reason = "the E2E build records instead of launching")
-)]
-pub(crate) fn open_with_default_app(paths: &ShellLaunchPaths) -> Result<(), ShellRefusal> {
+pub fn open_with_default_app(paths: &ShellLaunchPaths) -> Result<(), ShellRefusal> {
     let item = ItemIdList::parse(&paths.item)?;
     let folder = paths.folder.as_deref();
     match execute(&item, folder, None) {
@@ -255,11 +244,7 @@ fn execute(item: &ItemIdList, folder: Option<&[u16]>, verb: Option<&[u16]>) -> R
 ///
 /// [`ShellRefusal`]: the item is gone or unreachable (`SHParseDisplayName`), or Explorer said no
 /// (`SHOpenFolderAndSelectItems`).
-#[cfg_attr(
-    feature = "playwright-e2e",
-    expect(dead_code, reason = "the E2E build records instead of launching")
-)]
-pub(crate) fn reveal(path: &[u16]) -> Result<(), ShellRefusal> {
+pub fn reveal(path: &[u16]) -> Result<(), ShellRefusal> {
     let item = ItemIdList::parse(path)?;
     // SAFETY: `item` holds the fully qualified ID list parsed above, alive across the call; with
     // no children (`cidl` 0) the call opens the item's folder with the item selected.

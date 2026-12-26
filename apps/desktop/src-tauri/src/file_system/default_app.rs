@@ -11,13 +11,13 @@
 //!    volume and this asks it before anything launches.
 //! 2. **`open` said no.** It exits non-zero for a missing file or a file no app
 //!    takes, and the launch used to `spawn` and walk away. Now it waits for the
-//!    exit status, under a deadline (`crate::subprocess`), off the IPC thread.
+//!    exit status, under a deadline (`cmdr_os_shell::subprocess`), off the IPC thread.
 //!
 //! ❌ Never read `open`'s stderr to tell those apart: its wording is the OS's, and
 //! a missing file and an app-less one both exit 1. The exit code is the answer.
 //!
 //! Windows has no opener program: the Shell's default verb runs in-process
-//! (`platform::shell`), on its own thread under the same deadline, and its Win32 error
+//! (`cmdr_os_shell::platform::windows::shell`), on its own thread under the same deadline, and its Win32 error
 //! code stands in for the exit code. The path goes over in its plain spelling, so one
 //! with none (too long, a trailing dot, `CON`) is refused as `NoPlainPath` first.
 //!
@@ -64,7 +64,7 @@ pub enum OpenPathError {
     TimedOut,
     /// Windows: the path has no plain spelling another app reads as this same file (past 259
     /// characters, a name ending in a dot or space, or a device name like `CON`), so nothing
-    /// was launched (`platform::windows_shell_path`).
+    /// was launched (`cmdr_os_shell::platform::windows_shell_path`).
     #[error("the path has no plain form other apps read")]
     NoPlainPath,
     /// Windows: the person said no on the way (a cancelled UAC prompt, a dismissed "How do you
@@ -219,7 +219,7 @@ pub(super) async fn launch(path: String, _app: Option<std::path::PathBuf>) -> Re
     run_opener("xdg-open", Vec::new(), &[path]).await
 }
 
-/// The Shell's default verb (`platform::shell::open_with_default_app`), under [`OPEN_TIMEOUT`]: the
+/// The Shell's default verb (`cmdr_os_shell::platform::windows::shell::open_with_default_app`), under [`OPEN_TIMEOUT`]: the
 /// Shell's paths first ([`OpenPathError::NoPlainPath`], nothing launched, for a path with no
 /// faithful plain form), then the open on a Shell thread. A cancelled UAC prompt or a dismissed
 /// picker is [`OpenPathError::Cancelled`]. No open rules on Windows yet, so `_app` is always `None`
@@ -227,7 +227,7 @@ pub(super) async fn launch(path: String, _app: Option<std::path::PathBuf>) -> Re
 #[cfg(all(target_os = "windows", not(feature = "playwright-e2e")))]
 pub(super) async fn launch(path: String, _app: Option<std::path::PathBuf>) -> Result<(), OpenPathError> {
     use crate::file_system::open_selection::platform::{open_answer, shell_paths_of};
-    use crate::platform::shell::{self, ShellWait, on_shell_thread};
+    use cmdr_os_shell::platform::windows::shell::{self, ShellWait, on_shell_thread};
 
     let paths = shell_paths_of(&path)?;
     let wait = on_shell_thread("open-default-app", OPEN_TIMEOUT, move || {
@@ -271,7 +271,7 @@ pub(super) async fn run_opener(
     args: Vec<std::ffi::OsString>,
     paths: &[String],
 ) -> Result<(), OpenPathError> {
-    use crate::subprocess::{SubprocessError, output_within};
+    use cmdr_os_shell::subprocess::{SubprocessError, output_within};
 
     let mut command = tokio::process::Command::new(program);
     command.args(args);

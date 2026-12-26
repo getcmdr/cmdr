@@ -271,7 +271,7 @@ test's fixed answers); the rules are in `crates/cmdr-about/DETAILS.md` § The ow
   looks for the flatpak or snap install folder. **Decision/Why**: the app-folder scan alone calls a helper app under
   `/Library/Application Support` (Adobe's, for one) "not installed", and its container "left over"; another volume's app
   still never counts.
-- **Receipts** (macOS only, `OsCaps::install_receipts`): `pkgutil --file-info <path>` through `crate::subprocess` in the
+- **Receipts** (macOS only, `OsCaps::install_receipts`): `pkgutil --file-info <path>` through `cmdr_os_shell::subprocess` in the
   C locale under 800 ms. Its exit code is 0 whether a receipt lists the path or not (macOS 27.0.1, 2026-11-13), so the
   answer is the report's `pkgid:` fields, ❌ never its wording; a non-zero exit is `Unparseable`, the deadline
   `TimedOut`.
@@ -349,7 +349,7 @@ What the card answers there, verified in the Linux E2E container (`about-this.sp
 - **The download record** from `user.xdg.origin.url` / `user.xdg.referrer.url` (`platform/linux.rs`).
 - **No signature row**: `OsCaps::code_signing` is off, so the plan leaves it out (❌ never drawn as "not applicable").
 - **The default app** from the freedesktop MIME database, read as files, ❌ never an `xdg-mime` subprocess
-  (`platform/xdg_mime/`, `crate::platform`): the name's type from shared-mime-info's `globs2` (a name no glob knows is
+  (`crates/cmdr-os-shell/src/platform/xdg_mime/`): the name's type from shared-mime-info's `globs2` (a name no glob knows is
   `text/plain` if its first 4 KB read as text), then, per type from most specific to its `subclasses` parents (and
   `text/plain`), the first runnable `[Default Applications]` app across the `mimeapps.list` files in the mime-apps
   spec's order (`<desktop>-mimeapps.list` first at each level), else the first runnable association (added, minus

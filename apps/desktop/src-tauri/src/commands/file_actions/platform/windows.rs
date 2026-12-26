@@ -1,5 +1,5 @@
 //! Windows: reveals select the item in File Explorer (`SHOpenFolderAndSelectItems`, through
-//! `platform::shell`), the Recycle Bin opens there too (`open_trash_view`), and F4 hands the file
+//! `cmdr_os_shell::platform::windows::shell`), the Recycle Bin opens there too (`open_trash_view`), and F4 hands the file
 //! to the chosen plain-text handler (`file_system::text_editor`). No Get Info window.
 
 use std::path::PathBuf;
@@ -39,7 +39,7 @@ pub(crate) fn open_trash_view(path: &AppPath) -> Result<TrashView, MutationError
         // whatever the caller's thread already joined.
         std::thread::Builder::new()
             .name("open-recycle-bin".to_string())
-            .stack_size(crate::platform::shell::SHELL_THREAD_STACK)
+            .stack_size(cmdr_os_shell::platform::windows::shell::SHELL_THREAD_STACK)
             .spawn(open_recycle_bin)
             .map_err(|_| E_UNEXPECTED)
             .and_then(|thread| thread.join().unwrap_or(Err(E_UNEXPECTED)))
@@ -62,7 +62,7 @@ const E_UNEXPECTED: i32 = 0x8000_FFFF_u32.cast_signed();
 /// apartment it enters and leaves on this thread. Returns once Explorer has the request.
 #[cfg(not(feature = "playwright-e2e"))]
 fn open_recycle_bin() -> Result<(), i32> {
-    crate::platform::apartment::in_apartment(open_recycle_bin_in_apartment).and_then(|opened| opened)
+    cmdr_os_shell::platform::windows::apartment::in_apartment(open_recycle_bin_in_apartment).and_then(|opened| opened)
 }
 
 /// [`open_recycle_bin`]'s Shell calls, inside the apartment.
@@ -184,8 +184,8 @@ const REVEAL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 /// not when it didn't, typed, for the frontend's toast.
 ///
 /// [`RevealError::NoPlainPath`] up front, with nothing asked, for a path the Shell can't take
-/// (`platform::windows_shell_path`: past 259 units, a name ending in a dot or space, a device
-/// name). Otherwise the Shell calls run on a thread of their own (`platform::shell`), waited on
+/// (`cmdr_os_shell::platform::windows_shell_path`: past 259 units, a name ending in a dot or space, a device
+/// name). Otherwise the Shell calls run on a thread of their own (`cmdr_os_shell::platform::windows::shell`), waited on
 /// for at most [`REVEAL_TIMEOUT`]; a refusal there (the item is gone) is
 /// [`RevealError::NotShown`]. The E2E build records the path instead: Explorer would take the
 /// front.
@@ -197,7 +197,7 @@ pub(crate) async fn reveal_in_file_manager(path: String) -> Result<(), RevealErr
         .flatten()
         .ok_or(RevealError::NoPath)?;
     let app_path = as_explorer_sees_it(app_path);
-    let wide = crate::platform::windows_shell_path::shell_path(&app_path).map_err(|why| match why {
+    let wide = cmdr_os_shell::platform::windows_shell_path::shell_path(&app_path).map_err(|why| match why {
         NativeRefusal::NotPlainSafe(_) => RevealError::NoPlainPath,
         _ => RevealError::NoPath,
     })?;
@@ -209,7 +209,7 @@ pub(crate) async fn reveal_in_file_manager(path: String) -> Result<(), RevealErr
     }
     #[cfg(not(feature = "playwright-e2e"))]
     {
-        use crate::platform::shell::{ShellWait, on_shell_thread, reveal};
+        use cmdr_os_shell::platform::windows::shell::{ShellWait, on_shell_thread, reveal};
 
         let wait = on_shell_thread("reveal-in-explorer", REVEAL_TIMEOUT, move || reveal(&wide)).await;
         let shown = match wait {
