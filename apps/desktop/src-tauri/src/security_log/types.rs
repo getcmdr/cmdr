@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 
 pub use cmdr_agent_tools::{ContentTool, ProtectedContent};
 
+use crate::state_recovery::StateFile;
+
 /// The format version written as `v` on every line. 2: the SMB signature events carry `scope`
 /// (`{"volume": …}` or `{"host": …}`) where 1 carried `volume_id` (#1000). 3: they also carry
 /// `source`, which path refused the reply (#1007).
@@ -223,71 +225,6 @@ pub enum RecordingSwitch {
     User,
     /// The organization's policy started or stopped requiring the log.
     Organization,
-}
-
-/// One of Cmdr's own state files in the app data dir. Also crosses IPC in the recovery notice
-/// (`crate::state_recovery::StateRecovery`), where it rides the same tokens.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "snake_case")]
-pub enum StateFile {
-    /// `settings.json`.
-    Settings,
-    /// `shortcuts.json`.
-    Shortcuts,
-    /// `license.json`. The key itself lives in the secret store.
-    License,
-    /// `app-status.json`: each pane's folder, tabs, and layout.
-    AppStatus,
-    /// `operation-log.db`, which undo reads.
-    OperationLog,
-    /// `main.db`, Ask Cmdr's chats.
-    ChatHistory,
-    /// `favorites.json`.
-    Favorites,
-    /// The Go to path dialog's recent paths.
-    GoToPathHistory,
-    /// The search dialog's recent queries.
-    SearchHistory,
-    /// The Selection dialog's recent selections.
-    SelectionHistory,
-    /// Saved multi-rename presets.
-    MultiRenamePresets,
-    /// The multi-rename dialog's last settings.
-    MultiRenameLastSettings,
-    /// The multi-rename dialog's per-field history.
-    MultiRenameFieldHistory,
-    /// `sync-presets.json`: Synchronize folders' saved presets.
-    SyncPresets,
-    /// `sync-last.json`: the Synchronize folders dialog's last settings.
-    SyncLastSettings,
-    /// `open-with-rules.json`: which app Cmdr opens each extension in.
-    OpenWithRules,
-    /// `send-to-apps.json`: the apps "Open with" remembers for folders (its "Send to" list).
-    SendToApps,
-    /// `usage.json`, the days Cmdr was opened on.
-    LaunchDays,
-    /// `s3_known_places.json`: saved S3 accounts and bucket places.
-    S3Places,
-    /// `nfs_known_places.json`: saved NFS servers and export places.
-    NfsPlaces,
-    /// `known-sftp-servers.json`.
-    SftpServers,
-    /// `webdav_known_servers.json`.
-    WebdavServers,
-    /// `known-shares.json`: saved SMB shares and each server's last sign-in.
-    SmbShares,
-    /// `manual-servers.json`: SMB servers added by address.
-    SmbServers,
-    /// `known-sftp-hosts.json`: the SSH host keys the person approved.
-    SftpHostKeys,
-    /// `smb-link-consents.json`: the other servers the person let SMB links sign in to.
-    SmbLinkConsents,
-    /// `known-webdav-certificates.json`: the server certificates the person pinned.
-    WebdavCertificates,
-    /// `ai/ai-state.json`: whether local AI is installed, its server, and a dismissed offer.
-    LocalAi,
-    /// `credentials.enc`, the saved passwords and keys on a Linux without a keyring.
-    Credentials,
 }
 
 /// One line of the file: `{"v":3,"at":"<UTC ISO 8601>","event":{"kind":…}}`.

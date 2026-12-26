@@ -14,7 +14,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
 
 use super::{LOG_TARGET, StateFile};
-use crate::ignore_poison::IgnorePoison;
+use cmdr_fs::ignore_poison::IgnorePoison;
 
 /// What [`read_state_file`] found.
 #[derive(Debug, PartialEq, Eq)]
@@ -119,7 +119,7 @@ pub fn read_state_file<T>(
         }
         Ok(value) => {
             if guard(path).is_none() {
-                let dropped = crate::pluralize::pluralize_with(dropped as u64, "entry", "entries");
+                let dropped = cmdr_fs::pluralize::pluralize_with(dropped as u64, "entry", "entries");
                 log::warn!(
                     target: LOG_TARGET,
                     // allowed-log-private: `file` is the `StateFile` variant, not a path
@@ -212,9 +212,9 @@ where
 
 #[cfg(test)]
 mod tests {
+    use super::super::testing;
     use super::*;
-    use crate::state_recovery::testing;
-    use crate::test_support::TestDir;
+    use cmdr_fs::testing::TestDir;
     use serde::Serialize;
     #[cfg(unix)] // POSIX modes, for the unreadable-file cell.
     use std::os::unix::fs::PermissionsExt;

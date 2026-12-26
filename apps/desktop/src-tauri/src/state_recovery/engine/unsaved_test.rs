@@ -9,7 +9,7 @@ use std::fs;
 use serde_json::json;
 
 use super::*;
-use crate::test_support::TestDir;
+use cmdr_fs::testing::TestDir;
 
 #[derive(Serialize, Deserialize)]
 struct Server {

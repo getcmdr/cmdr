@@ -249,6 +249,7 @@ mod tests {
     /// says nothing.
     #[test]
     fn a_recovery_speaks_once_and_a_healthy_file_never() {
+        crate::state_recovery::install();
         let events = security_log::testing::capture_events();
         let notices = testing::capture_recoveries();
         let dir = TestDir::new("plugin_stores_once");
