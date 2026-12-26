@@ -69,7 +69,7 @@ goes (audited 2026-12-07):
   These hold what the person built, and each keeps its change for the session, so the notice says the change works until
   they quit, and why it didn't save (`UnsavedReason`, classified by `OsErrorClass`: `Blocked`, `DiskFull`, `NotLoaded`,
   `Other`). Its "Try again" rewrites the list's pending JSON.
-- **To the caller as a typed refusal**: `agent_memory/store.rs` (`MemoryRefusal::Unwritable`, to the agent's tool).
+- **To the caller as a typed refusal**: `crates/cmdr-agent-memory/src/store.rs` (`MemoryRefusal::Unwritable`, to the agent's tool).
 - **Logged and dropped, on purpose**: the six recents lists (history the next use rebuilds), `usage/ledger.rs`, the
   window-state stores, `location/last_roots.rs`, `install_id.rs`, `update_schedule.rs`, `after_update.rs`,
   `ai/state.rs`, `plugin_stores.rs`'s fresh `settings.json`, and the analytics spool and heartbeat. Each loses a

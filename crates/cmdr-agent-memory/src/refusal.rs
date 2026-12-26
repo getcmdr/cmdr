@@ -15,14 +15,24 @@ pub enum MemoryRefusal {
     /// The path was blank, or named nothing after the `.` segments came out.
     NoPath,
     /// The folder is at its cap. ❌ Never a silent failure: the model is told to prune.
-    DirectoryFull { used: u64, cap: u64, wanted: u64 },
+    DirectoryFull {
+        /// What the file's budget holds now, in bytes.
+        used: u64,
+        /// The most that budget may hold.
+        cap: u64,
+        /// What it would hold after the write.
+        wanted: u64,
+    },
     /// `memory_edit` on a file that isn't there.
     NoSuchFile,
     /// `memory_edit` whose `oldString` appears nowhere in the file.
     NoMatch,
     /// `memory_edit` whose `oldString` appears more than once. Guessing which one the model
     /// meant would rewrite a line it never looked at, in a file that rides every later turn.
-    NotUnique { matches: usize },
+    NotUnique {
+        /// How many times it appears.
+        matches: usize,
+    },
     /// The disk said no. The detail is for the model to relay, never to branch on.
     Unwritable(String),
 }
@@ -59,13 +69,21 @@ impl MemoryRefusal {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum MemoryRefusalKind {
+    /// [`MemoryRefusal::OutsideMemory`].
     OutsideMemory,
+    /// [`MemoryRefusal::NotMarkdown`].
     NotMarkdown,
+    /// [`MemoryRefusal::NoPath`].
     NoPath,
+    /// [`MemoryRefusal::DirectoryFull`].
     DirectoryFull,
+    /// [`MemoryRefusal::NoSuchFile`].
     NoSuchFile,
+    /// [`MemoryRefusal::NoMatch`].
     NoMatch,
+    /// [`MemoryRefusal::NotUnique`].
     NotUnique,
+    /// [`MemoryRefusal::Unwritable`].
     Unwritable,
     /// The memory folder couldn't be reached this session (the data dir didn't resolve).
     Unavailable,

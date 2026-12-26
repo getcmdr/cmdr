@@ -11,7 +11,7 @@ use super::refusal::MemoryRefusal;
 /// The only file extension memory holds. Markdown is what the hub is fed to the model as, and
 /// a folder that can hold a `.sh` or a `.json` is a folder the agent can drop something
 /// executable or config-shaped into.
-pub const MEMORY_EXTENSION: &str = "md";
+pub(crate) const MEMORY_EXTENSION: &str = "md";
 
 /// Where `requested` lands inside `root`, or the typed reason it may not land anywhere.
 ///

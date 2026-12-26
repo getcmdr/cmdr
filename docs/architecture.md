@@ -373,9 +373,6 @@ All under `apps/desktop/src-tauri/src/`.
 - `suggested_ops/`: proposing over that spine, below `tools/`, whose propose tools call it: selector resolution against
   the drive index, the review's facts, the saved servers a card is checked against, and the acceptance-rate metric. See
   its `apps/desktop/src-tauri/src/suggested_ops/CLAUDE.md`
-- `agent_memory/`: the agent's own notes: a jailed, capped Markdown folder under the app data dir, which every Ask Cmdr
-  turn carries. Below `tools/`, whose memory tools write it, and `agent/`. See its
-  `apps/desktop/src-tauri/src/agent_memory/CLAUDE.md`
 - `downloads/`: `notify`-based `~/Downloads` watcher, FDA-gated, browser-rename-aware filter, Cmdr-own-write ignore set
 - `search/`: In-memory search index (lazy load, rayon parallel scan, glob/regex) + the host of AI query translation
   (`apps/desktop/src-tauri/src/search/ai.rs`; the pipeline is `cmdr_search::translate`)
@@ -541,9 +538,9 @@ that against the `cargo metadata` graph, and caps the public surface of `cmdr-in
 `cmdr-sftp`, `cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`, `cmdr-mtp`, `cmdr-git`, `cmdr-restic`, `cmdr-listing`,
 `cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-operation-log`,
 `cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-scope`, `cmdr-multi-rename`, `cmdr-sync`,
-`cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`, `cmdr-main-db`, `cmdr-cli`,
-`cmdr-explorer-command`, and `cmdr-update-manifest` at the numbers their audits landed on. The vendored fork is an
-ordinary member.
+`cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`, `cmdr-agent-memory`, `cmdr-main-db`,
+`cmdr-cli`, `cmdr-explorer-command`, and `cmdr-update-manifest` at the numbers their audits landed on. The vendored fork
+is an ordinary member.
 
 - `crates/cmdr-cli/`: the `cmdr` command (shipped as `Cmdr.app/Contents/Helpers/cmdr`): `cmdr mcp` forwards an agent's
   stdio to the agent socket, starting Cmdr with no window when nothing listens; everything else goes to the bundled
@@ -633,6 +630,9 @@ ordinary member.
   handlers and schemas, the `Host` a host answers them through, the call types, the place vocabulary and location
   resolver (`place/`), and the one result fitter and size estimate. The app's table entries, `admit`, and the gates stay
   in `tools/`, whose `hosted/` builds the `Host`. See `crates/cmdr-agent-tools/CLAUDE.md`
+- `crates/cmdr-agent-memory/`: the agent's own notes: a jailed, capped Markdown folder under the app data dir, which
+  every Ask Cmdr turn carries. Below the app's `tools/`, whose memory tools write it, and `agent/`. See
+  `crates/cmdr-agent-memory/CLAUDE.md`
 - `crates/cmdr-main-db/`: `main.db`, the durable database the app's `agent/`, `tools/`, and `ai/` share, below all
   three: the migration ladder, the connections, the consent records, and in `src/proposals/` the proposal spine (sweeps,
   reviewable groups, ops, and the claim transaction that binds an approval to what the user saw). See

@@ -13,9 +13,9 @@ use crate::agent::chat::budget::{
     PLAN_ROW_TOKENS_PER_FILE, RENAME_TOKENS_PER_FILE, files_per_batch,
 };
 use crate::agent::llm::types::MemoryNotes;
-use crate::agent_memory::MemoryNote;
 use crate::tools::ToolId;
 use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
+use cmdr_agent_memory::MemoryNote;
 
 /// Average OCR text per screenshot in the real corpus the fabrication incident came from,
 /// well under `image_facts`' 2,000-char per-file cap. Every per-file number below assumes

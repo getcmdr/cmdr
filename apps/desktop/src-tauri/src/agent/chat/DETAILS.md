@@ -148,7 +148,7 @@ Three properties make the block safe to feed at all, all tested in `context/memo
   prefix by construction.
 
 Placement is part of the defence too: the block sits AFTER the rules, in user-role content, never in the system
-string's override positions. `../../agent_memory/DETAILS.md` § The injection surface.
+string's override positions. `crates/cmdr-agent-memory/DETAILS.md` § The injection surface.
 
 ## The handed-over card
 

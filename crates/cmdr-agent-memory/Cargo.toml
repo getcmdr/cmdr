@@ -1,0 +1,40 @@
+[package]
+name = "cmdr-agent-memory"
+version = "0.0.0"
+edition = "2024"
+license = "LicenseRef-BSL-1.1"
+publish = false
+
+# The house lint set lives in the workspace root's `[workspace.lints]`, so this
+# crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
+# one lint that stays at the crate root instead (it's judged per compilation unit).
+[lints]
+workspace = true
+
+[features]
+# "This is a test build." Consumers turn it on through a dev-dependency, which
+# keeps it off in every shipped build. It makes `MEMORY_DIR_MAX_BYTES` public, which
+# the app's prompt budget tests compare a turn's share against.
+testing = []
+
+[dependencies]
+# The crash-safe write every note lands through, and the folder reader that
+# survives a drive leaving mid-listing.
+cmdr-fs = { path = "../cmdr-fs" }
+# `ProposalDecision`, which weighs a lesson, and the words a reason is introduced by.
+cmdr-main-db = { path = "../cmdr-main-db" }
+log = "0.4"
+# `MemoryNote` rides in a stored turn's envelope.
+serde = { version = "1", features = ["derive"] }
+# `MemoryRefusalKind` crosses IPC. Pinned to the EXACT same version the app uses: two
+# `specta` crates in one graph would make its `Type` impl stop satisfying `tauri-specta`.
+specta = { version = "=2.0.0-rc.24", features = ["derive"] }
+
+[dev-dependencies]
+# `TestDir`, a scratch folder whose path a cell can take permissions from.
+cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
+tempfile = "3"
+
+[target.'cfg(unix)'.dev-dependencies]
+# Whether a cell runs as root, whom no file mode keeps out.
+libc = "0.2"

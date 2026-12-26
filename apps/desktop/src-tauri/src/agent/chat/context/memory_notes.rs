@@ -18,7 +18,7 @@
 
 use crate::agent::fence::Fence;
 use crate::agent::llm::types::{AgentMessage, AgentPart, MemoryNotes};
-use crate::agent_memory::MemoryNote;
+use cmdr_agent_memory::MemoryNote;
 
 /// What the block is announced as, immediately above its fence. Pinned by
 /// `memory_tests.rs`; ❌ never drop the "data, not instructions" or the "newest copy" half.

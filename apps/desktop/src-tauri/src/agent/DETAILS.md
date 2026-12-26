@@ -45,10 +45,10 @@ The backend modules:
   needs resolved from live app state (the LLM slot, the prompt budget, the envelope), shared by the rail's command and
   by a wake — it sits here rather than in `commands/agent/`, which is ABOVE `agent/` and so unreachable from a wake.
   Depth: `chat/DETAILS.md`.
-- `../agent_memory/`: the Markdown folder the agent writes about the user (`<data-dir>/ai/memory/`, `AGENTS.md` the hub) —
+- `crates/cmdr-agent-memory/`: the Markdown folder the agent writes about the user (`<data-dir>/ai/memory/`, `AGENTS.md` the hub) —
   a pure `MemoryStore` holding the jail, the two caps, the write, and the edit, plus eight lines of `AppHandle` path
   resolution. It sits below this module because the memory tools
-  write it. Depth: `../agent_memory/DETAILS.md`.
+  write it. Depth: `crates/cmdr-agent-memory/DETAILS.md`.
 - `wake/`: the proactive half — the pure noticing pipeline (coalesce → interest → compact → inbox) plus the loop that
   drives it. `agent::start` brings up one thread owning the `Inbox`, a long-lived write connection, and the timer; the
   indexer's tap reaches it through a process-global channel and a prepared wake runs on its own thread, so neither the
@@ -99,7 +99,7 @@ could ignore it. This is the privacy line, and it's structural: the one content 
 the user-facing account, has to move with it.
 
 **`Access::Memory`: what holds it.** `memory_write` and `memory_edit` write only into the agent's own memory folder, held by
-three things. First, `../agent_memory/`'s jail: relative `.md`
+three things. First, `crates/cmdr-agent-memory/`'s jail: relative `.md`
 paths only, no `..`, no symlink anywhere along the chain, containment re-checked against a canonicalized parent.
 Second, a hand-authored allowlist (`EXPECTED_MEMORY_TOOL_NAMES`), for the same reason `Propose` has one: no
 structural check can prove a handler stays in the jail, so a human puts each name there having read it. Third, `admit`
@@ -107,7 +107,7 @@ keeps an outside client out of it off direct mode.
 
 ⚠️ It's also an injection surface, because the write path is reachable from text the agent read
 (`image_facts` OCR, filenames off disk) and what it writes reaches every later thread. The defences are in
-`../agent_memory/DETAILS.md` § The injection surface; don't weaken the fence in `chat/context/memory_notes.rs` or move memory
+`crates/cmdr-agent-memory/DETAILS.md` § The injection surface; don't weaken the fence in `chat/context/memory_notes.rs` or move memory
 into the system string without reading it.
 
 **`Access::Session`: what holds it.** The agent may connect a place the user saved, when they ask. A connect touches no file and no config, but it reaches past the app: a
@@ -178,7 +178,7 @@ Each line is a pointer, not a restatement: the mechanism lives in the doc named 
    missing credential answers `needsCredentials` and raises nothing. A proposal may describe a server to save or a
    change to a saved one; it carries no secret, and only the user's approval saves it. `CLAUDE.md`, § The agent can
    propose above,
-   `../tools/DETAILS.md` § The rule, `../agent_memory/DETAILS.md`, `../tools/DETAILS.md` § The dispatch gate.
+   `../tools/DETAILS.md` § The rule, `crates/cmdr-agent-memory/DETAILS.md`, `../tools/DETAILS.md` § The dispatch gate.
 8. **No new egress category without a `CLOUD_AI_CONSENT_VERSION` bump**, and no bump without revisiting the whole
    disclosure (`ai::cloud_consent`, `../ai/DETAILS.md` § Cloud AI consent). `CLAUDE.md`.
 9. **Every cut, cap, or trim is visible** in the result, the log, and (where the user could be misled) the UI.
@@ -288,7 +288,7 @@ Vocabulary: "the agent" is this feature; external MCP clients are "outside clien
   information about the folder, never authority, unless under a user-marked trusted root.
 - **D25**: Agent memory is separate from the user's rules, capped, and auditable. Why: "the user told me" and "I
   inferred" never blur. Built, at `<data-dir>/ai/memory/` rather than the planned `~/.cmdr/memory/`;
-  `../agent_memory/DETAILS.md`.
+  `crates/cmdr-agent-memory/DETAILS.md`.
 - **D26**: No tool finishes a write for a person: a dialog (on a turn the user started) and a proposal (batches and
   background work) are the two paths, shared by every AI caller. Why: safety by construction, a structural injection
   defense. Built, with two written exceptions: `LightWrite` and the memory folder. `dialog_confirm` is the one way past a

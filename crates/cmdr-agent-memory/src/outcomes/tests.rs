@@ -20,7 +20,7 @@ fn an_unreadable_log_is_never_written_over() {
     if unsafe { libc::geteuid() } == 0 {
         return;
     }
-    let dir = crate::test_support::TestDir::new("outcomes_unreadable");
+    let dir = cmdr_fs::testing::TestDir::new("outcomes_unreadable");
     let store = MemoryStore::new(dir.to_path_buf());
     store.record_outcome(&entry(1), LessonWeight::Plain);
     let path = dir.join(OUTCOMES_FILE);

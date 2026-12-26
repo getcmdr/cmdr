@@ -35,7 +35,7 @@ const EXPECTED_PROPOSE_TOOL_NAMES: &[&str] = &[
     "propose_server",
 ];
 
-/// Writes the agent's own memory folder. The containment is `agent_memory`'s jail rather than this
+/// Writes the agent's own memory folder. The containment is `cmdr-agent-memory`'s jail rather than this
 /// tag, so a human puts each name here on purpose, having read the handler.
 const EXPECTED_MEMORY_TOOL_NAMES: &[&str] = &["memory_write", "memory_edit"];
 

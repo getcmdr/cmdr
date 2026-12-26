@@ -30,10 +30,10 @@ use rusqlite::Connection;
 
 use decorator::ProposalReportingSink;
 
-use crate::agent_memory::MemoryStore;
 use crate::file_system::volume::Volume;
 use crate::operations_host::{operations, refuse_not_installed};
 use crate::suggested_ops::facts::{RunsAs, runs_as};
+use cmdr_agent_memory::MemoryStore;
 use cmdr_main_db::AgentStoreError;
 use cmdr_main_db::proposals::{
     AcceptanceOutcome, ClaimOutcome, ClaimRefusal, ClaimedGroup, OpSelection, ProposalGroup, ProposalOp, get_group,
