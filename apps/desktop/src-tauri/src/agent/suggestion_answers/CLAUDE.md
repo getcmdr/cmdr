@@ -1,7 +1,7 @@
 # Suggestion answers (`agent/suggestion_answers/`)
 
 What the user's answer to a suggestion does: the claim, the operation or saved server it becomes, and what the agent
-learns. Proposing is one layer down, in `../../suggested_ops/CLAUDE.md`. Depth: `DETAILS.md`.
+learns. Proposing is one layer down, in `crates/cmdr-suggested-ops/CLAUDE.md`. Depth: `DETAILS.md`.
 
 ## Module map
 
@@ -27,4 +27,4 @@ learns. Proposing is one layer down, in `../../suggested_ops/CLAUDE.md`. Depth: 
   nothing is learned and no turn is asked for: that sweep's `conversation_id` is the user's active RAIL thread.
 - **The execution binding is a LIVE stat at preflight**, ❌ never the stored snapshot: the two answer different
   questions and only one is about a race (`DETAILS.md`). Fingerprints stay in memory, so a restart re-preflights.
-- **Every move of the pending set is announced** (`suggested_ops::announce`), an answer's too.
+- **Every move of the pending set is announced** (`cmdr_suggested_ops::announce`), an answer's too.

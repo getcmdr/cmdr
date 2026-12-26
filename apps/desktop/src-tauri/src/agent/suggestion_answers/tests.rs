@@ -4,9 +4,9 @@ use cmdr_operation_log::types::Initiator;
 use rusqlite::Connection;
 
 use super::*;
-use crate::suggested_ops::test_support::{FakeIndex, downloads_dmgs, file, migrated_conn};
-use crate::suggested_ops::{propose, resolve_selector_ops, selector_group};
 use cmdr_main_db::proposals::{AcceptanceOutcome, GroupIntent, NewGroup, NewSweep, page_ops, record_acceptance};
+use cmdr_suggested_ops::testing::{FakeIndex, downloads_dmgs, file, migrated_conn};
+use cmdr_suggested_ops::{propose, resolve_selector_ops, selector_group};
 
 /// A selector resolves to concrete ops at CREATION, and is never resolved again. Changing what
 /// the index would answer after the group exists changes nothing about the group: what the

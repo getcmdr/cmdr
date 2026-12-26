@@ -146,6 +146,10 @@ cmdr-operation-log = { path = "../../../crates/cmdr-operation-log" }
 # its migration ladder and the proposal spine. No `tauri` in its tree; the app opens it
 # (`agent/store/`) and hands in how an unreadable file is set aside.
 cmdr-main-db = { path = "../../../crates/cmdr-main-db" }
+# Proposing over `main.db`'s spine: selectors over the drive index, the facts about a
+# group's sources, and the pending set's moves. No `tauri` in its tree; `suggested_ops/`
+# hands it the index, and counts and emits what it reports.
+cmdr-suggested-ops = { path = "../../../crates/cmdr-suggested-ops" }
 # The write engine: copy, move, delete, trash, rename, create, and zip edits as
 # managed operations, behind one `Operations` handle the app builds once
 # (`operations_host`) and answers seams for. No `tauri` in its tree, so
@@ -733,6 +737,8 @@ cmdr-local = { path = "../../../crates/cmdr-local", features = ["testing"] }
 cmdr-operation-log = { path = "../../../crates/cmdr-operation-log", features = ["testing"] }
 # The migration ladder over an in-memory connection, and the live op binding.
 cmdr-main-db = { path = "../../../crates/cmdr-main-db", features = ["testing"] }
+# The counting fake index and the selector the suggestion cells share.
+cmdr-suggested-ops = { path = "../../../crates/cmdr-suggested-ops", features = ["testing"] }
 # The write engine's test scaffolding: an engine of a cell's own
 # (`testing::TestOperations`), the fakes it reads back, and the internals the
 # backend suites drive.

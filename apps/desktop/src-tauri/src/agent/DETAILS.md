@@ -29,8 +29,9 @@ The backend modules:
   `operation_log_host::start`. Depth: `crates/cmdr-main-db/DETAILS.md`, `crates/cmdr-main-db/src/proposals/DETAILS.md`.
 - `suggestion_answers/`: what the user's answer to a suggestion does: wrapping the store's claim, the approval bridge,
   a server card's save, and the rejection. Depth: `suggestion_answers/DETAILS.md`.
-- `../suggested_ops/`: the half below, which `tools/` calls: resolving a selector to a frozen op list against the drive
-  index, the review's facts, and the acceptance-rate metric. Depth: `../suggested_ops/DETAILS.md`.
+- `crates/cmdr-suggested-ops/`: the half below, which `tools/` calls: resolving a selector to a frozen op list against the drive
+  index and the review's facts. Depth: `crates/cmdr-suggested-ops/DETAILS.md`; the acceptance-rate metric and the saved
+  servers: `../suggested_ops/DETAILS.md`.
 - `tool_gate.rs`: the dispatch that shapes what `admit` decides, before `execute_tool`, plus `line/`, what the rail says
   about a call. Its `propose_rename_plan` branch skips `execute_tool`, so it runs the schema gate and the path door
   (`../tools/agent_path.rs`) itself. Depth: `line/DETAILS.md`, `../tools/DETAILS.md` § The dispatch gate and § An

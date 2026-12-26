@@ -1,49 +1,10 @@
-//! The one signal that says the pending suggestion set moved.
-//!
-//! The status-corner indicator is always mounted and shows a live pending count, and the
-//! review dialog needs to know when the agent amends a group somebody has open. Both are
-//! subscribe-shaped questions, and without an event both would have to poll `main.db` on a
-//! timer — against principle 5 and against subscribe-don't-poll, for a store that changes a
-//! handful of times a day.
-//!
-//! ❌ No path, filename, rationale, or selector pattern ever rides on this. It crosses to
-//! every window, and `main.db` is a map of the user's life that stays local; the ids and
-//! counts here are enough to render an indicator and to decide whether an open group is the
-//! one that moved.
+//! `suggestions-changed`, the event every window hears when the pending suggestion set moves. When it
+//! fires, and what never rides on it: `crates/cmdr-suggested-ops/src/changed.rs`.
 
 use serde::{Deserialize, Serialize};
 use tauri_specta::Event;
 
-use cmdr_main_db::AgentStoreError;
-use cmdr_main_db::proposals::count_pending;
-use cmdr_main_db::types::ProposalStatus;
-use rusqlite::Connection;
-
-/// Why the pending set changed.
-///
-/// The count alone can't tell these apart, and the dialog's recovery differs: an amend under
-/// an open group needs the non-destructive "this changed" affordance, while an approval of
-/// that same group means the review is over. Same id, different affordance, so the reason
-/// travels rather than being inferred from a follow-up status query.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "snake_case")]
-pub enum SuggestionChange {
-    /// A sweep landed, so one or more groups are newly pending.
-    Proposed,
-    /// The agent re-proposed a group that was already pending; its ops may be different.
-    Amended,
-    /// The user approved a group and its ops went to the queue.
-    Approved,
-    /// The user rejected a group.
-    Rejected,
-    /// An approval the write engine refused gave its group back: pending again, nothing ran.
-    GivenBack,
-    /// A run that settled already changed files other pending groups named, so those ops were
-    /// marked handled elsewhere: the groups shrank (their `revision` moved) or retired. Carries
-    /// no group id, since it's about the OTHER groups. A newer suggestion taking a file over
-    /// needs no reason of its own: it rides the `Proposed` or `Amended` that wrote it.
-    HandledElsewhere,
-}
+use cmdr_suggested_ops::{PendingMove, SuggestionChange};
 
 /// The pending suggestion set changed.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
@@ -61,49 +22,13 @@ pub struct SuggestionsChanged {
     pub reason: SuggestionChange,
 }
 
-/// The app handle the emitter uses and who else hears a move, wired once at startup like the
-/// operation manager's. `None` before wiring, which is every unit test, so emitting is a silent
-/// no-op there.
-static SUGGESTIONS_APP: std::sync::OnceLock<(tauri::AppHandle, fn())> = std::sync::OnceLock::new();
-
-/// Point the emitter at the app. Startup only. `moved` hears every move before the windows do:
-/// `lib.rs` hands in the activity view, which lists every group with where it stands.
-pub fn init_suggestions_event_emitter(app: &tauri::AppHandle, moved: fn()) {
-    let _ = SUGGESTIONS_APP.set((app.clone(), moved));
-}
-
-/// Announce that the pending set changed, counting it fresh from the store.
-///
-/// Counts come from `COUNT(*)`, never from loading rows: a group of 60 000 ops is legitimate
-/// and an indicator must not cost 60 000 rows to draw.
-///
-/// A count that can't be read is logged and dropped rather than propagated. This is a UI
-/// notification: failing the approval that just succeeded, because the badge could not be
-/// refreshed, would be the tail wagging the dog.
-pub fn announce(conn: &Connection, reason: SuggestionChange, group_id: Option<i64>) {
-    match pending_counts(conn) {
-        Ok((pending_group_count, pending_op_count)) => emit(SuggestionsChanged {
-            pending_group_count,
-            pending_op_count,
-            group_id,
-            reason,
-        }),
-        Err(e) => log::warn!(
-            target: "agent::suggested_ops",
-            "couldn't count pending suggestions after {reason:?}: {e}"
-        ),
+impl From<PendingMove> for SuggestionsChanged {
+    fn from(moved: PendingMove) -> Self {
+        Self {
+            pending_group_count: moved.group_count,
+            pending_op_count: moved.op_count,
+            group_id: moved.group_id,
+            reason: moved.reason,
+        }
     }
-}
-
-fn emit(event: SuggestionsChanged) {
-    let Some((app, moved)) = SUGGESTIONS_APP.get() else {
-        return;
-    };
-    moved();
-    let _ = event.emit(app);
-}
-
-/// How many groups are pending, and how many ops they hold between them.
-fn pending_counts(conn: &Connection) -> Result<(u64, u64), AgentStoreError> {
-    count_pending(conn, ProposalStatus::Pending)
 }

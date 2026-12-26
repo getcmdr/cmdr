@@ -6,19 +6,22 @@ use std::cell::RefCell;
 use rusqlite::Connection;
 
 use super::{IndexedFile, OpSelector, SelectorIndex, SelectorRefusal};
-use crate::location::Location;
+use cmdr_fs::location::Location;
 use cmdr_main_db::{MIGRATIONS, run_migrations};
 
 /// A drive index that answers from a fixed list, and counts how often it's asked. The count is
 /// what proves freeze-at-creation: a selector that got re-resolved would ask twice.
-pub(crate) struct FakeIndex {
-    pub(crate) files: RefCell<Vec<IndexedFile>>,
+pub struct FakeIndex {
+    /// What it answers.
+    pub files: RefCell<Vec<IndexedFile>>,
     refusal: Option<SelectorRefusal>,
-    pub(crate) calls: RefCell<u32>,
+    /// How often it was asked.
+    pub calls: RefCell<u32>,
 }
 
 impl FakeIndex {
-    pub(crate) fn holding(paths: &[&str]) -> Self {
+    /// An index that holds a file at each of `paths`.
+    pub fn holding(paths: &[&str]) -> Self {
         Self {
             files: RefCell::new(paths.iter().map(|p| file(p)).collect()),
             refusal: None,
@@ -26,7 +29,8 @@ impl FakeIndex {
         }
     }
 
-    pub(crate) fn refusing(refusal: SelectorRefusal) -> Self {
+    /// An index that refuses every selector.
+    pub fn refusing(refusal: SelectorRefusal) -> Self {
         Self {
             files: RefCell::new(Vec::new()),
             refusal: Some(refusal),
@@ -51,7 +55,8 @@ impl SelectorIndex for FakeIndex {
     }
 }
 
-pub(crate) fn file(path: &str) -> IndexedFile {
+/// A file the index knows everything about.
+pub fn file(path: &str) -> IndexedFile {
     IndexedFile {
         path: path.to_string(),
         size: Some(1_234),
@@ -60,14 +65,16 @@ pub(crate) fn file(path: &str) -> IndexedFile {
     }
 }
 
-pub(crate) fn migrated_conn() -> Connection {
-    let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");
+/// A migrated in-memory `main.db`.
+pub fn migrated_conn() -> Connection {
+    let conn = cmdr_fs::sqlite_util::open_in_memory().expect("in-memory db");
     conn.execute_batch("PRAGMA foreign_keys = ON;").expect("pragma");
     run_migrations(&conn, MIGRATIONS).expect("migrate");
     conn
 }
 
-pub(crate) fn downloads_dmgs() -> OpSelector {
+/// Old installers in Downloads.
+pub fn downloads_dmgs() -> OpSelector {
     OpSelector {
         root: Location {
             volume_id: "root".to_string(),

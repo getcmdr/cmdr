@@ -32,7 +32,6 @@ use decorator::ProposalReportingSink;
 
 use crate::file_system::volume::Volume;
 use crate::operations_host::{operations, refuse_not_installed};
-use crate::suggested_ops::facts::{RunsAs, runs_as};
 use cmdr_agent_memory::MemoryStore;
 use cmdr_main_db::AgentStoreError;
 use cmdr_main_db::proposals::{
@@ -46,6 +45,7 @@ use cmdr_operations::{
     SourceFingerprint, SourceUnread, TransferLeaves, VolumeCopyConfig, WriteOperationConfig, WriteOperationError,
     WriteOperationStartResult,
 };
+use cmdr_suggested_ops::facts::{RunsAs, runs_as};
 
 /// A group whose operation is running, and the operation it became.
 #[derive(Debug, Clone)]

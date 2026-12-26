@@ -12,7 +12,7 @@
 //!
 //! Persistence and the lifecycle machine, nothing else: it takes a [`NewGroup`] and hands
 //! back ids, pages, counts, and typed refusals. Selector resolution, analytics, and anything
-//! that reads the drive index live a layer up in `suggested_ops/`, so this module keeps
+//! that reads the drive index live a layer up in `crates/cmdr-suggested-ops/`, so this module keeps
 //! `rusqlite` as its only real dependency.
 //!
 //! ## The shapes that can't be built wrong

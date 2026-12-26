@@ -33,7 +33,7 @@ executor call, an **op** (`proposal_ops`) is one path that may be a whole direct
   is genuinely executing.
 - **`GroupIntent` makes the wrong shapes unrepresentable.** Each variant carries the target its executor binds AND its
   op shape, so a trash group with a destination can't be built. Reversibility falls out of the same enum (what a VOLUME
-  blocks: `apps/desktop/src-tauri/src/suggested_ops/facts.rs`). Add a verb by adding a variant, never a check.
+  blocks: `crates/cmdr-suggested-ops/src/facts.rs`). Add a verb by adding a variant, never a check.
 - **`completed` is written on SETTLE, whatever the operation did**: it answers "still in flight?". Marking only on
   success leaves a cancelled group to read `interrupted` next launch. Per-op statuses carry the rest.
 - **`WritableDestination` stops a group being built to write where a ROUTE serves**: inside an archive, or inside a
@@ -44,5 +44,5 @@ executor call, an **op** (`proposal_ops`) is one path that may be a whole direct
   closed on read; the revision is its binding. Neither claim takes the other's kind (`NotAFileGroup` /
   `NotAServerGroup`). `DETAILS.md` § A server group.
 
-Service layers above this: `apps/desktop/src-tauri/src/suggested_ops/CLAUDE.md` (proposing),
+Service layers above this: `crates/cmdr-suggested-ops/CLAUDE.md` (proposing),
 `apps/desktop/src-tauri/src/agent/suggestion_answers/CLAUDE.md`.

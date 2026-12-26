@@ -1,7 +1,8 @@
 # Suggested-ops tools — details
 
 Pull-tier docs for `tools/suggestions/`. Must-knows: `CLAUDE.md`. The rows and the lifecycle:
-`crates/cmdr-main-db/src/proposals/DETAILS.md`. Selector resolution and the metric: `../../suggested_ops/DETAILS.md`.
+`crates/cmdr-main-db/src/proposals/DETAILS.md`. Selector resolution: `crates/cmdr-suggested-ops/DETAILS.md`. The metric:
+`../../suggested_ops/DETAILS.md`.
 
 ## The three tools, and why the access classes fall where they do
 
@@ -27,7 +28,7 @@ The handler runs in that order, and the order is the contract:
 2. **Resolve** every group's ops (`apply_planned_sweep` from here on): a selector against the drive index, an explicit
    list as given.
 3. **Check** every amendment's target: the group exists, it belongs to the named sweep, and it is still `pending`.
-4. **Write**: create the sweep (or reuse the named one), then each group through `suggested_ops::add_group` /
+4. **Write**: create the sweep (or reuse the named one), then each group through `cmdr_suggested_ops::add_group` /
    `repropose`.
 
 A refusal anywhere in 1–3 leaves the store exactly as it was. The alternative (write what validates, report the rest)
@@ -97,7 +98,7 @@ while it was still talking (`place.rs`, over the location resolver: `../DETAILS.
 - **A selector re-addressed** resolves against the sibling's index. When the volume a selector's root is placed on has
   no live index (re-addressed or named directly), it resolves over the index a sleeping member of its share left on disk
   instead: `list_dir`'s offline tier, freshest first, the volume asked winning a tie (`place_selector_root`, then
-  `suggested_ops::selector::resolve_over_share`). Each match is re-addressed onto the placed volume with the same
+  `cmdr-suggested-ops`' `resolve_over_share`). Each match is re-addressed onto the placed volume with the same
   `rebase` `VolumeFacts::readers` uses, so the stored group runs on the live share, and the report's group carries
   `offlineIndex: { volumeId, asOf? }` so the model can say how old the match is. ❌ Only `notIndexed` falls back: a live
   index that lacks the root answers for itself, or a stale copy would shadow a live index mid-walk. With no member's

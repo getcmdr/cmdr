@@ -20,8 +20,8 @@ use cmdr_fs::log_error::LogError;
 use futures_util::StreamExt;
 use tokio::sync::Semaphore;
 
-use crate::IgnorePoison;
-use crate::file_system::volume::{Volume, VolumeError};
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::{Volume, VolumeError};
 use cmdr_main_db::proposals::OpSnapshot;
 use cmdr_main_db::types::ProposalVerb;
 
@@ -65,9 +65,11 @@ fn budget_for(volume_id: &str) -> Arc<Semaphore> {
 pub enum SourceStat {
     /// It's there. `size` is `None` for a folder, whose own stat size means nothing to a user.
     Present {
+        /// In bytes.
         size: Option<u64>,
         /// Unix seconds.
         modified: Option<i64>,
+        /// When the volume has one.
         inode: Option<u64>,
         /// A folder, as the volume says. Its own field because `size: None` also means a file
         /// whose volume reports no size, and a rename plan must refuse a folder for certain.
@@ -204,7 +206,7 @@ pub enum RunsAs {
 }
 
 /// What a group of `verb` on `source` would run as when that isn't its verb, or `None` when it
-/// runs as itself. Pure, so the rule is pinned by tests; [`source_runs_as`] is the registry
+/// runs as itself. Pure, so the rule is pinned by tests; the app's `source_runs_as` is the registry
 /// lookup both the dialog and the agent's own read go through.
 ///
 /// An unregistered source (`None`) runs as itself: approving it already refuses with its own
@@ -214,13 +216,6 @@ pub fn runs_as(verb: ProposalVerb, source: Option<&dyn Volume>) -> Option<RunsAs
         (ProposalVerb::Trash, Some(volume)) if !volume.has_trash() => Some(RunsAs::PermanentDelete),
         _ => None,
     }
-}
-
-/// [`runs_as`] for a stored group, against the volume registered under its source id.
-/// No I/O: a registry lookup and a predicate, so every read can ask it per group.
-pub fn source_runs_as(verb: ProposalVerb, source_volume_id: &str) -> Option<RunsAs> {
-    let source = crate::volume_registry::get_volume_manager().get(source_volume_id);
-    runs_as(verb, source.as_deref())
 }
 
 #[cfg(test)]

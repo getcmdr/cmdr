@@ -1113,6 +1113,22 @@ var surfaceGuardedCrates = []struct {
 		// Measured 2026-12-26, at the extraction (#2051), and set to exactly what the crate
 		// exposes, with no headroom.
 		//
+		// The root holds proposing (`propose`, `add_group`, `repropose`, a selector's freeze and
+		// the group it makes), the selector with its resolver seam, the pending set's moves, and
+		// what the host connects. One public module, `facts`: a source's stat and what a group
+		// would really run as, which the review and the approval both read. A new item is argued in
+		// `crates/cmdr-suggested-ops/DETAILS.md` first.
+		Name: "cmdr-suggested-ops",
+		Ceilings: surfaceCeilings{
+			RootPromises:   19,
+			PublicModules:  1,
+			SubsystemItems: 7,
+		},
+	},
+	{
+		// Measured 2026-12-26, at the extraction (#2051), and set to exactly what the crate
+		// exposes, with no headroom.
+		//
 		// The store with its landed write, the typed refusal and its token, the decision ring's name
 		// and size, a lesson's weight, the note a turn carries, where the folder sits, and the
 		// lexical half of the jail for display. No public module. A new item is argued in

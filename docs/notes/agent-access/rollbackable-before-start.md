@@ -7,7 +7,7 @@ action inside the grant's places that Cmdr can say, before it starts, is fully r
 
 - Code read at `4d76603476` (main, 2026-12-19), macOS 27.2: `crates/cmdr-operation-log/` (types, capture, interrupted
   ops) and `crates/cmdr-operations/` (conflict, conflict pre-flight, move engines, rename, compress, routing), plus
-  `apps/desktop/src-tauri/src/suggested_ops/`.
+  `crates/cmdr-suggested-ops/`.
 - One throwaway test, run and reverted (not committed): a forced rename over an existing file, through
   `TestOperations::journaling_into` and the real store. Result: `rollback_state=Rollbackable reason=None` with the
   replaced file's bytes gone (`cargo nextest run -p cmdr-operations`, 2026-12-19). See "Bugs found".
@@ -29,7 +29,7 @@ There's no single preflight that answers it. Three separate "reversibility" answ
 - `compute_eligibility` + driver notes (`crates/cmdr-operation-log/src/capture.rs:136-186`): the history-undo verdict,
   computed at FINALIZE from what happened.
 - `GroupIntent::reversibility` (`crates/cmdr-main-db/src/proposals/mod.rs:213-231`) and `runs_as`
-  (`apps/desktop/src-tauri/src/suggested_ops/facts.rs:186-215`): per-verb disclosure on the proposal spine. Knows
+  (`crates/cmdr-suggested-ops/src/facts.rs:186-215`): per-verb disclosure on the proposal spine. Knows
   compress-over-existing and trash-on-no-trash-volume, but not conflicts or merges, so it calls every move `RestoreMove`
   even when it'll merge.
 
@@ -105,9 +105,9 @@ Assumes the conflict policy is Skip (or Rename where it says so).
 - **Trash**: rollbackable on a local volume with a Trash (`Volume::has_trash`). On an SMB share, an MTP phone, SFTP, S3,
   or any network mount there's no Trash (`server_volumes.rs:234`, `device_volumes.rs:168`, `MountClass::SmbShare` in
   `crates/cmdr-fs/src/filesystem_kind.rs`): the OS refuses each item and nothing happens
-  (`apps/desktop/src-tauri/src/suggested_ops/DETAILS.md`, the `NoTrashForVolume` paragraph). So the agent's trash there
-  is a no-op failure, and the only way to remove a file there is a delete, which queues. Preflight: `has_trash()`, no
-  I/O. Linux carries the `TrashLocationUnknown` risk mid-run.
+  (`crates/cmdr-suggested-ops/DETAILS.md`, the `NoTrashForVolume` paragraph). So the agent's trash there is a no-op
+  failure, and the only way to remove a file there is a delete, which queues. Preflight: `has_trash()`, no I/O. Linux
+  carries the `TrashLocationUnknown` risk mid-run.
 - **Rename**: rollbackable when not forced (local renames are atomic-no-overwrite; volume renames refuse a taken name
   with `AlreadyExists`). A FORCED rename is mislabelled rollbackable (bug below), so unattended renames must be
   non-forced.

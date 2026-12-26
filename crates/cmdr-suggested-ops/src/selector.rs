@@ -7,7 +7,7 @@
 //! the user saw is what runs" true.
 //!
 //! Resolution reads the **drive index**, ❌ never a live filesystem walk (the no-live-FS rule
-//! in `tools/CLAUDE.md`): a tool handler that walked the filesystem would block on a
+//! in the app's `tools/CLAUDE.md`): a tool handler that walked the filesystem would block on a
 //! dead mount and would read ground the user never consented to index.
 //!
 //! A root whose volume has no live index can still resolve over the index a sleeping member
@@ -16,12 +16,13 @@
 //! proposal may point.
 
 use cmdr_fs::volume::VolumeId;
+use cmdr_index::Index;
 use serde::{Deserialize, Serialize};
 
-use crate::location::Location;
-use crate::search::NameRules;
-use crate::search::matcher::{Candidate, CompiledQuery, Evaluator};
-use crate::search::types::{PatternType, SearchQuery};
+use cmdr_fs::location::Location;
+use cmdr_search::NameRules;
+use cmdr_search::matcher::{Candidate, CompiledQuery, Evaluator};
+use cmdr_search::types::{PatternType, SearchQuery};
 
 /// A pattern the agent proposes over, in terms the drive index can answer. Every predicate is
 /// DETERMINISTIC: the user can check each one against the file itself, which is what makes a
@@ -33,7 +34,9 @@ pub struct OpSelector {
     pub root: Location,
     /// A glob over the file NAME (`*.dmg`). `None` matches every name.
     pub name_glob: Option<String>,
+    /// Only files of at least this many bytes.
     pub min_size: Option<u64>,
+    /// Only files of at most this many bytes.
     pub max_size: Option<u64>,
     /// Only files last modified strictly before this unix second ("older than 30 days").
     pub modified_before: Option<i64>,
@@ -106,9 +109,11 @@ impl OpSelector {
 pub struct IndexedFile {
     /// The absolute path, as an executor takes it.
     pub path: String,
+    /// In bytes, when the index knows.
     pub size: Option<u64>,
     /// Modification time, unix seconds.
     pub modified_at: Option<i64>,
+    /// When the index knows.
     pub inode: Option<u64>,
 }
 
@@ -118,16 +123,33 @@ pub struct IndexedFile {
 pub enum SelectorRefusal {
     /// The volume has no live index, so the honest answer is "I can't see that drive", not an
     /// empty list.
-    NotIndexed { volume_id: String },
+    NotIndexed {
+        /// The volume asked about.
+        volume_id: String,
+    },
     /// The root isn't on the volume the selector named.
-    NotOnVolume { volume_id: String, path: String },
+    NotOnVolume {
+        /// The volume named.
+        volume_id: String,
+        /// The root as named.
+        path: String,
+    },
     /// The volume is indexed, but the root isn't in its index (a typo, a folder that's gone,
     /// or ground the index hasn't walked yet).
-    RootNotFound { path: String },
+    RootNotFound {
+        /// The root as named.
+        path: String,
+    },
     /// The name glob doesn't compile. Carries the regex crate's own explanation, for logging.
-    BadPattern { reason: String },
+    BadPattern {
+        /// The compiler's words.
+        reason: String,
+    },
     /// The index couldn't be read. Carries its own words, for logging only.
-    IndexUnavailable { detail: String },
+    IndexUnavailable {
+        /// The index's words.
+        detail: String,
+    },
 }
 
 /// Where a selector resolves. A trait so the resolution logic is testable against a fixed set
@@ -160,7 +182,7 @@ pub struct SleepingIndex {
 
 /// What a selector resolved to, and which index answered when it wasn't the root's own.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Resolved {
+pub(crate) struct Resolved {
     /// The matches, every path on the root's own volume.
     pub files: Vec<IndexedFile>,
     /// The sleeping member whose index on disk answered, `None` when the live index did.
@@ -175,7 +197,7 @@ pub struct Resolved {
 ///
 /// Only `NotIndexed` falls back. A live index that lacks the root, or can't be read, is that
 /// index's own answer: a stale copy must never shadow a live index mid-walk.
-pub fn resolve_over_share(
+pub(crate) fn resolve_over_share(
     index: &dyn SelectorIndex,
     selector: &OpSelector,
     sleeping: &[SleepingIndex],
@@ -210,13 +232,20 @@ pub fn resolve_over_share(
     Err(refusal)
 }
 
-/// The production resolver: the app's live drive index.
-pub struct DriveIndex;
+/// The production resolver: the host's live drive index.
+pub struct DriveIndex<'a> {
+    /// The index to read.
+    pub index: &'a Index,
+    /// Where a volume's paths hang off, by its id: the boot volume's root where that's a drive (`C:/` on
+    /// Windows), a mounted volume's from the live registry. `None` for a volume that isn't there, and for
+    /// a boot volume rooted at `/`.
+    pub mount_root: fn(&str) -> Option<String>,
+}
 
-impl SelectorIndex for DriveIndex {
+impl SelectorIndex for DriveIndex<'_> {
     fn resolve(&self, selector: &OpSelector) -> Result<Vec<IndexedFile>, SelectorRefusal> {
         let volume_id = &VolumeId::from_wire(selector.root.volume_id.as_str());
-        let index = crate::index_host::index();
+        let index = self.index;
         let pool = index.read_pool(volume_id).ok_or_else(|| SelectorRefusal::NotIndexed {
             volume_id: volume_id.to_string(),
         })?;
@@ -229,14 +258,7 @@ impl SelectorIndex for DriveIndex {
                     volume_id: volume_id.to_string(),
                     path: selector.root.path.clone(),
                 })?;
-        // The boot volume's needs one only where its root is a drive (`C:/` on Windows).
-        // Same rule the search module's volume loader follows, and it keeps the
-        // volume-manager lookup off the common path.
-        let mount_root = if volume_id.as_str() == cmdr_index::ROOT_VOLUME_ID {
-            crate::search::volumes::boot_mount_root()
-        } else {
-            crate::search::volumes::registry_mount_root(volume_id.as_str())
-        };
+        let mount_root = (self.mount_root)(volume_id.as_str());
         let compiled = selector.compile()?;
         let mount_root = mount_root_to_join(selector, mount_root)?;
 
@@ -253,7 +275,7 @@ impl SelectorIndex for DriveIndex {
         let volume_id = &VolumeId::from_wire(selector.root.volume_id.as_str());
         let compiled = selector.compile()?;
         let list = |path: &str| {
-            crate::index_host::index()
+            self.index
                 .list_children(volume_id, path)
                 .map_err(|e| SelectorRefusal::IndexUnavailable { detail: e.to_string() })
         };

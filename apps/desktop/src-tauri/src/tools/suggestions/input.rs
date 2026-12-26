@@ -28,10 +28,10 @@ use crate::file_system::volume::Volume;
 use crate::location::Location;
 use crate::location::resolve::{LocationInput, VolumeFacts};
 use crate::location::same_share::Via;
-use crate::suggested_ops::{OpSelector, SleepingIndex};
 use crate::tools::read::expand_tilde;
 use cmdr_main_db::proposals::{GroupIntent, NewOp, NewRename, TransferOp, UnwritableDestination, WritableDestination};
 use cmdr_main_db::types::ProposalVerb;
+use cmdr_suggested_ops::{OpSelector, SleepingIndex};
 
 /// How many groups one call may propose: a sweep is what the user reads in one sitting.
 pub(crate) const MAX_GROUPS: usize = 16;
@@ -190,7 +190,7 @@ impl NamedShape {
 
 /// What names a group the model listed by hand: the volume its sources share, and the title
 /// the review dialog leads with. A selector group carries neither, because its pattern
-/// answers both (`suggested_ops::selector_group`), which is why they live down here beside
+/// answers both (`cmdr_suggested_ops::selector_group`), which is why they live down here beside
 /// the sources rather than on every group.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct ExplicitNaming {
