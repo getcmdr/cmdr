@@ -12,7 +12,12 @@ use cmdr_fs::app_path::{AppPathBuf, PathArithmetic};
 
 use crate::file_system::tags::TagReadError;
 use crate::file_system::tags_io::{TagVerb, TagWriteError, TagWrites, refresh_rows};
-use crate::tools::actions::tags::apply_tag_action;
+
+#[path = "macos_write.rs"]
+mod write_through;
+
+use write_through::apply_tag_action;
+pub(crate) use write_through::{color_of, rename_config, write};
 
 /// Finder tags are written here, by the one write the pane `tag` tool makes.
 pub(crate) fn tag_writer() -> Option<Arc<dyn Tags>> {
@@ -24,7 +29,7 @@ struct AppTags;
 
 impl Tags for AppTags {
     fn write<'a>(&'a self, change: TagChange) -> Pin<Box<dyn Future<Output = TagsWritten> + Send + 'a>> {
-        Box::pin(write(change))
+        Box::pin(write_colors(change))
     }
 }
 
@@ -49,7 +54,7 @@ fn verb_of(action: TagAction) -> TagVerb {
     }
 }
 
-async fn write(change: TagChange) -> TagsWritten {
+async fn write_colors(change: TagChange) -> TagsWritten {
     let colors: Vec<u8> = change.colors.iter().copied().map(color_index).collect();
     let mut written = TagWrites::by(change.initiator);
     let applied = apply_tag_action(
@@ -132,7 +137,7 @@ mod tests {
     use crate::file_system::tags::{TAGS_XATTR, system_color_name};
     use cmdr_operation_log::types::Initiator;
 
-    /// The seam's colors name the Finder indexes the pane tool's names do.
+    /// The seam's colors name Finder's own indexes.
     #[test]
     fn each_color_is_the_finder_index_its_name_has() {
         for (color, name) in [
@@ -144,11 +149,6 @@ mod tests {
             (TagColor::Purple, "purple"),
             (TagColor::Gray, "gray"),
         ] {
-            assert_eq!(
-                Some(color_index(color)),
-                crate::tools::actions::tags::color_index(name),
-                "{name}"
-            );
             let canonical = system_color_name(color_index(color)).expect("a system color");
             assert!(canonical.eq_ignore_ascii_case(name), "{canonical} vs {name}");
         }
@@ -180,7 +180,7 @@ mod tests {
             initiator: Initiator::AiClient,
         };
 
-        let first = write(change(TagAction::Set, vec![TagColor::Red])).await;
+        let first = write_colors(change(TagAction::Set, vec![TagColor::Red])).await;
         assert_eq!((first.changed, first.unchanged), (1, 0));
         assert_eq!(first.skipped.len(), 1);
         assert_eq!(first.skipped[0].path, paths[1]);
@@ -196,7 +196,7 @@ mod tests {
             "the one it couldn't read whole is left as it was"
         );
 
-        let again = write(change(TagAction::Set, vec![TagColor::Red])).await;
+        let again = write_colors(change(TagAction::Set, vec![TagColor::Red])).await;
         assert_eq!(
             (again.changed, again.unchanged),
             (0, 1),

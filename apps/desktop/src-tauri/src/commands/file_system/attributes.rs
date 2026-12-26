@@ -14,11 +14,11 @@ use tokio::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 use crate::commands::wire_path;
-use crate::file_system::attributes_change::AttributeChangeRequest;
 use crate::file_system::attributes_overview::AttributesOverview;
 use crate::ignore_poison::IgnorePoison;
 use crate::listing_host::listings;
 use crate::operations_host::{event_sink, operations, refuse_not_installed};
+use cmdr_operations::AttributeChangeRequest;
 
 /// Why the dialog got no summary. Each is worded by the frontend.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type, thiserror::Error)]

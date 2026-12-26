@@ -29,7 +29,6 @@ pub(crate) mod log_reads;
 pub(crate) mod operation_credit;
 pub(super) mod settled_ops;
 mod space;
-mod tags;
 #[cfg(test)]
 pub(crate) mod test_host;
 mod volume_facts;
@@ -116,7 +115,7 @@ fn build_host() -> Host {
         builder = builder.about(about);
     }
     builder = builder.content_gate(Arc::new(content_gate::AppContentGate));
-    if let Some(tag_writer) = tags::tag_writer() {
+    if let Some(tag_writer) = (from_app().tags.seam)() {
         builder = builder.tags(tag_writer);
     }
     if let Some(live_search) = (from_app().search.live)() {
@@ -134,7 +133,7 @@ fn build_host() -> Host {
 /// The app's own tag writer, for a rig that builds its host by hand.
 #[cfg(all(test, unix))] // the rig places real folders and links
 pub(super) fn tag_writer_for_test() -> Option<Arc<dyn cmdr_agent_tools::Tags>> {
-    tags::tag_writer()
+    (from_app().tags.seam)()
 }
 
 /// The app's own live search, for a rig that builds its host by hand.

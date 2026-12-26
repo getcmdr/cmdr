@@ -1,21 +1,19 @@
 # AI tools (`tools/`)
 
-Every AI-callable tool, for both callers: one authored table, the handlers, and the `cmdr://` resources. `../mcp/` is the
-transport for outside clients; `../agent/` is the in-process runtime, with the gated dispatch in `../agent/tool_gate.rs`.
+Every AI-callable tool, for both callers. `../mcp/` is the transport for outside clients; `../agent/` runs them in
+process, gated by `../agent/tool_gate.rs`.
 
 ## Module map
 
-- `registry.rs` + `table.rs`: the `mcp_tools!` mechanism and the one authored table, which generates `tools/list`,
-  `ToolId`, and the dispatch. `params.rs`: the schema gate. `schemas/`: per-tool `json!` blocks. `error_codes.rs`: JSON-RPC codes.
-  `budget.rs`: a result's ceiling. `model_types.rs`.
-- `actions/`: the handlers shared with outside clients, with the ack contract. `actions/CLAUDE.md`.
-- `resources/`: the read-only `cmdr://` views. `resources/CLAUDE.md`.
+- `registry.rs` + `table.rs`: the `mcp_tools!` mechanism and the one table behind `tools/list`, `ToolId`, and the
+  dispatch. `params.rs`: the schema gate. `schemas/`: per-tool `json!` blocks. `budget.rs`: a result's ceiling.
+- `actions/CLAUDE.md`: the handlers shared with outside clients. `resources/CLAUDE.md`: the `cmdr://` views.
 - `read/`: the agent's reads (`state`, `importance`, `volumes`, `inspect/`, `about`, …).
-- `propose/`, `suggestions/`: staged plans. `propose/CLAUDE.md`, `suggestions/CLAUDE.md`.
+- `propose/CLAUDE.md`, `suggestions/CLAUDE.md`: staged plans.
 - `hosted/`: hosts `cmdr-agent-tools` (path-addressed handlers; `host_params`). `from_app.rs`: all a tool needs of the
   running app, connected once at launch.
 - `memory.rs`: the agent's notes (rules: `crates/cmdr-agent-memory/`). `quiet.rs`: `nothing_to_suggest`, a
-  pure signal. `connect.rs`: `connect_volume`. `ssh_hosts.rs`: `list_ssh_hosts`. `meta.rs`: the tool-search pair. `sensitive.rs`: the content gate. `policy.rs`: `admit`, `Caller`, `ToolCtx`,
+  pure signal. `connect.rs`: `connect_volume`. `ssh_hosts.rs`: `list_ssh_hosts`. `meta.rs`: tool search. `sensitive.rs`: the content gate. `policy.rs`: `admit`, `Caller`, `ToolCtx`,
   direct mode. `ask.rs` + `ask_plans.rs`: the one way a tool waits for a person. `mod.rs`:
   `agent_tool_declarations()`.
 
@@ -29,7 +27,7 @@ transport for outside clients; `../agent/` is the in-process runtime, with the g
 - **`dialog_confirm` is the only way past a person** (`DevOnly`), and `dialog` has no `confirm`.
 - **A handler needing the caller takes `ctx_params`** (a sealed `ToolCtx`). A dialog opener's payload goes through
   `ctx.stamp`: it records who started it, and a guarded caller's dialog must arm. `DETAILS.md` § Who's calling.
-- **Under a grant, nothing outside it is looked at, and a refusal says the same whether it exists** (`granted.rs`,
+- **Under a grant, nothing outside it is looked at, and a refusal reads the same either way** (`granted.rs`,
   `agent_path/scoped.rs`). ❌ No second walk or never-grantable list. `DETAILS.md` § Scopes.
 - **A `Sensitive` tool names an `ask:` plan**, which reads and runs twice, ❌ never a question in a handler. `DETAILS.md`
   § The human gate.
@@ -37,7 +35,7 @@ transport for outside clients; `../agent/` is the in-process runtime, with the g
   environment-only, debug and `playwright-e2e` builds; ❌ never in release. `DETAILS.md` § Direct mode.
 - **A call is checked against its declared schema before a handler sees it** (`params.rs`). Every schema, nested
   ones too, sets `additionalProperties: false`. Params are camelCase, tool names snake_case.
-- **Whatever a user can reach, an agent must reach, answer, and OBSERVE**, modals too.
+- **Whatever a user can reach, an agent must reach, answer, and OBSERVE**.
 - **What a tool needs of the running app goes through `from_app.rs`**, ❌ never a new `crate::` path out of `tools/`.
 - **A handler calls a deterministic core** and only SHAPES the result.
 - **A place is `path` + optional `volumeId` in, `location` out, via `crate::location`'s resolver**, a miss a typed `Ok`.

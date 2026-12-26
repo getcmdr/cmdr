@@ -1877,7 +1877,7 @@ the optional seams), what each seam's contract is, and where Cmdr answers it: `s
 crate exposes, measured with no headroom, so an addition has to be argued for. Everything counted exists for a named
 caller.
 
-Root promises (133), by who needs them:
+Root promises (137), by who needs them:
 
 - **The handle** (3): `Operations`, `OperationsBuilder` (from `Operations::builder`), and `AlreadyClaimed` (a second
   `claim_ledger`'s refusal).
@@ -1904,6 +1904,8 @@ Root promises (133), by who needs them:
   `SyncStarted` (the run's id and its parts' ids, for an undo of the whole run). One run is one managed operation over
   two folders, which no existing start can be: several starts would be several queue rows, pauses, and cancels, and
   couldn't order deletes before copies or re-check each item right before it acts (§ "Synchronize").
+- **The Change attributes request** (4): `AttributeChangeRequest`, `AttributeFlag`, `AttributeDos`, and
+  `AttributesInsideChoice`, the wire twin the app's command and the agents' `change_attributes` both build.
 - **Changing attributes** (4): what `start_change_attributes` takes, `AttributesConfig` and `AttributesInside` (which
   items inside the selected folders the change reaches), and the dialog's read before it, `AttributesSummary` with a
   `BitSummary` per attribute (`attributes_summary`'s answer, which `get_attributes_summary` passes through). One

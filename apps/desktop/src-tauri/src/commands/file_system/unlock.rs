@@ -17,9 +17,10 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 use crate::IgnorePoison;
-use crate::file_system::volume::unlock::{UnlockError, resolve, unlock_within};
+use crate::file_system::volume::unlock::{resolve, unlock_within};
 use crate::file_system::volume::{PasswordForgotten, UnlockOutcome, VolumeError};
 use crate::volume_registry::get_volume_manager;
+use cmdr_fs::volume::UnlockError;
 
 /// How long an unlock may take. Covers a repo's key derivation plus its open
 /// over a slow NAS; an archive answers at once.

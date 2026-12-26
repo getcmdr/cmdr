@@ -2,8 +2,8 @@
 //! name, plus smart execute and "Also change what's inside". Becomes the engine's
 //! `AttributeChange` and `AttributesInside` here, so the frontend never computes a result.
 
+use crate::attributes::AttributesInside;
 use cmdr_fs::metadata::{AttributeChange, BitChange, DosAttributes, UserFlags};
-use cmdr_operations::AttributesInside;
 use serde::{Deserialize, Serialize};
 
 /// A macOS flag the dialog offers.
@@ -109,3 +109,7 @@ impl AttributeChangeRequest {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "attributes_request_test.rs"]
+mod tests;

@@ -33,9 +33,9 @@
 
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
-use tokio_util::sync::CancellationToken;
 
-use crate::file_system::volume::unlock::{UnlockError, unlock_within};
+use crate::tools::from_app::{UnlockAsk, from_app};
+use cmdr_fs::volume::UnlockError;
 use cmdr_fs::volume::UnlockOutcome;
 use cmdr_ui_state::archive_password::{ArchivePasswordPrompt, ArchivePasswordPromptStore, ArchivePromptMode};
 
@@ -64,14 +64,12 @@ pub async fn execute_unlock<R: Runtime>(app: &AppHandle<R>, params: &Value) -> T
 
     // An agent's unlock never saves to the Keychain: that's the person's call,
     // made with the dialog's checkbox.
-    let outcome = unlock_within(
-        &prompt.parent_volume_id,
-        &prompt.archive_path,
+    let outcome = (from_app().volumes.unlock)(UnlockAsk {
+        volume_id: prompt.parent_volume_id.clone(),
+        path: prompt.archive_path.clone(),
         password,
-        false,
-        &CancellationToken::new(),
-        UNLOCK_BUDGET,
-    )
+        budget: UNLOCK_BUDGET,
+    })
     .await
     .map_err(unlock_refused)?;
 

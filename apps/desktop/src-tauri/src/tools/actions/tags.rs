@@ -1,7 +1,7 @@
 //! The `tag` tool: set, toggle, or clear macOS Finder color tags on files; add or remove named
 //! tags; rename a tag across a folder (the managed operation the rename dialog starts).
 //!
-//! Thin adapter over `file_system::tags_io` (`toggle_colors` / `apply_merge`) — the same
+//! Thin adapter over the app's tag writes (`host_wiring/tools/tags/`), the same
 //! primitives the context-menu tag toggle uses. It resolves target paths off the
 //! pane state (names, else the pane's selection, via `pane_target_paths`), then
 //! patches the cached listing so the panes re-render the colored dots (reusing
@@ -13,7 +13,8 @@
 //! macOS-only: Finder tags don't exist elsewhere, so off macOS it returns a clean
 //! not-supported error.
 
-use crate::tools::from_app::from_app;
+#[cfg(target_os = "macos")]
+use crate::tools::from_app::{TagEdits, TagWriteAsk, TagsLeftAlone, from_app};
 use serde_json::Value;
 #[cfg(target_os = "macos")]
 use serde_json::json;
@@ -38,17 +39,25 @@ pub async fn execute_tag<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: 
 #[path = "tags_named.rs"]
 mod named;
 
+/// The color actions.
+#[cfg(target_os = "macos")]
+#[derive(Clone, Copy)]
+enum Verb {
+    Set,
+    Toggle,
+    Clear,
+}
+
 #[cfg(target_os = "macos")]
 async fn execute_tag_macos<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     let action = params
         .get("action")
         .and_then(|v| v.as_str())
         .ok_or_else(|| ToolError::invalid_params("Missing 'action' parameter"))?;
-    use crate::file_system::tags_io::TagVerb;
     let verb = match action {
-        "set" => TagVerb::Set,
-        "toggle" => TagVerb::Toggle,
-        "clear" => TagVerb::Clear,
+        "set" => Verb::Set,
+        "toggle" => Verb::Toggle,
+        "clear" => Verb::Clear,
         "add" | "remove" => return named::execute_named(app, ctx, params, action).await,
         "rename" => return named::execute_rename(app, ctx, params).await,
         _ => {
@@ -81,20 +90,27 @@ async fn execute_tag_macos<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params
     // This writes with nobody asked, and the selection or the folder can have changed since it was judged.
     ctx.refuse_if_the_pane_moved(&state.path, &paths)?;
 
-    let volume_id = state.volume_id.as_deref();
-    let mut written = crate::file_system::tags_io::TagWrites::by(ctx.caller().initiator());
-    let applied = apply_tag_action(volume_id, verb, &paths, &colors, &mut written)
-        .await
-        .map_err(|e| {
-            let what = match verb {
-                TagVerb::Set => "Couldn't set tags",
-                TagVerb::Toggle => "Couldn't toggle tag",
-                TagVerb::Clear => "Couldn't clear tags",
-            };
-            ToolError::internal(format!("{what}: {e}"))
-        });
-    // What landed stays in the history, even when a later file refused: those files changed.
-    let operation_id = written.finish_off_thread(applied.is_ok()).await;
+    let edits = match verb {
+        Verb::Set => TagEdits::Set(colors),
+        Verb::Toggle => TagEdits::Toggle(colors),
+        Verb::Clear => TagEdits::Clear,
+    };
+    let written = (from_app().tags.write)(TagWriteAsk {
+        volume_id: state.volume_id.clone(),
+        paths: paths.clone(),
+        edits,
+        initiator: ctx.caller().initiator(),
+    })
+    .await;
+    let applied = written.applied.map_err(|e| {
+        let what = match verb {
+            Verb::Set => "Couldn't set tags",
+            Verb::Toggle => "Couldn't toggle tag",
+            Verb::Clear => "Couldn't clear tags",
+        };
+        ToolError::internal(format!("{what}: {e}"))
+    });
+    let operation_id = written.operation_id;
     if let Some(operation_id) = &operation_id {
         crate::tools::hosted::operation_credit::credit_to_caller(ctx, operation_id);
     }
@@ -146,7 +162,7 @@ fn tag_answer(action: &str, pane: &str, changed: usize, skipped_note: &str, oper
 /// The result's account of files left alone because their existing tags couldn't be
 /// read or decoded. Empty when nothing was skipped.
 #[cfg(target_os = "macos")]
-fn skipped_note(skipped: &[crate::file_system::tags::TagSkip]) -> String {
+fn skipped_note(skipped: &[TagsLeftAlone]) -> String {
     // How many it names before summarizing the rest, so a big selection can't flood the caller.
     const MAX_SKIPS_NAMED: usize = 10;
     if skipped.is_empty() {
@@ -155,7 +171,7 @@ fn skipped_note(skipped: &[crate::file_system::tags::TagSkip]) -> String {
     let named: Vec<String> = skipped
         .iter()
         .take(MAX_SKIPS_NAMED)
-        .map(|s| format!("{} ({})", s.path, s.reason))
+        .map(|s| format!("{} ({})", s.path, s.why))
         .collect();
     let more = skipped.len().saturating_sub(MAX_SKIPS_NAMED);
     let tail = if more > 0 {
@@ -208,66 +224,6 @@ pub(crate) fn color_index(name: &str) -> Option<u8> {
     })
 }
 
-/// Applies the tag mutation and returns the resulting per-path tag sets so the
-/// caller can patch the listing cache, plus the files left alone. `set` preserves
-/// colorless (custom-named) tags and any existing colored tag whose color is
-/// requested; `toggle` uses Finder's all-have→remove rule per color; `clear`
-/// removes every tag.
-///
-/// `set` and `toggle` both MERGE with what's on disk, so a file whose existing tags
-/// can't be read or fully decoded is skipped and reported, never treated as
-/// untagged (that would drop its custom tags). `clear` keeps nothing, so a value it
-/// can't decode is cleared all the same, but a file it can't READ is skipped too: with no
-/// before to journal, the clear couldn't be undone.
-///
-/// Every file it changes lands in `written`, the record the caller journals for undo. The
-/// pane tool and the agent tools' `Tags` seam (`tools/hosted/tags.rs`) both write through this.
-#[cfg(target_os = "macos")]
-pub(crate) async fn apply_tag_action(
-    volume_id: Option<&str>,
-    verb: crate::file_system::tags_io::TagVerb,
-    paths: &[String],
-    colors: &[u8],
-    written: &mut crate::file_system::tags_io::TagWrites,
-) -> Result<crate::file_system::tags::TagToggleOutcome, crate::file_system::tags_io::TagWriteError> {
-    use crate::file_system::tags::TagToggleOutcome;
-    use crate::file_system::tags_io::{TagVerb, apply_merge, clear_tags, read_for_merge, toggle_colors};
-
-    match verb {
-        TagVerb::Clear => clear_tags(volume_id, paths.to_vec(), written).await,
-        TagVerb::Toggle => toggle_colors(volume_id, paths.to_vec(), colors, written).await,
-        TagVerb::Set => {
-            let (current, skipped) = read_for_merge(volume_id, paths.to_vec()).await;
-            let updates = apply_merge(current, |tags| desired_tags_for_set(tags, colors), written).await?;
-            Ok(TagToggleOutcome { updates, skipped })
-        }
-    }
-}
-
-/// The desired tag set for `set`: keep every colorless (custom-named) tag, keep an
-/// existing colored tag whose color is requested (preserving a custom name), drop
-/// colored tags whose color isn't requested, and add the canonical system tag for
-/// a requested color the file lacks. Pure, so it's unit-testable.
-#[cfg(target_os = "macos")]
-fn desired_tags_for_set(current: &[cmdr_fs::entry::TagRef], colors: &[u8]) -> Vec<cmdr_fs::entry::TagRef> {
-    use cmdr_fs::entry::TagRef;
-    let mut out: Vec<TagRef> = current.iter().filter(|t| t.color == 0).cloned().collect();
-    for &color in colors {
-        if out.iter().any(|t| t.color == color) {
-            continue; // deduped requested colors
-        }
-        if let Some(existing) = current.iter().find(|t| t.color == color) {
-            out.push(existing.clone());
-        } else if let Some(name) = crate::file_system::tags::system_color_name(color) {
-            out.push(TagRef {
-                name: name.to_string(),
-                color,
-            });
-        }
-    }
-    out
-}
-
 /// Patch the resulting tags into the focused pane's cached listing so the dots
 /// re-render immediately, reusing the same `Listings::apply_row_facts` (`RowFacts::Tags`) path the
 /// context-menu toggle and `enrich_tags` use. No matching listing (a rare
@@ -315,16 +271,6 @@ fn action_verb(action: &str) -> &'static str {
 #[cfg(all(test, target_os = "macos"))] // Finder tags: the tool and every helper here are macOS-only.
 mod tests {
     use super::*;
-    use crate::file_system::tags_io::TagVerb;
-    use cmdr_fs::entry::TagRef;
-
-    fn tag(name: &str, color: u8) -> TagRef {
-        TagRef {
-            name: name.to_string(),
-            color,
-        }
-    }
-
     #[test]
     fn color_index_maps_the_seven_names() {
         assert_eq!(color_index("red"), Some(6));
@@ -334,64 +280,17 @@ mod tests {
         assert_eq!(color_index("mauve"), None);
     }
 
+    /// #541: a file left alone is named in the answer, with why.
     #[test]
-    fn set_keeps_colorless_tags_and_adds_canonical_color() {
-        // A custom colorless "Important" tag survives; blue gets its canonical tag.
-        let current = vec![tag("Important", 0)];
-        let desired = desired_tags_for_set(&current, &[4]);
-        assert_eq!(desired, vec![tag("Important", 0), tag("Blue", 4)]);
-    }
-
-    #[test]
-    fn set_preserves_a_custom_named_tag_of_a_requested_color() {
-        // A custom red-colored tag is kept (name preserved) rather than replaced
-        // by the canonical "Red".
-        let current = vec![tag("Urgent", 6)];
-        let desired = desired_tags_for_set(&current, &[6]);
-        assert_eq!(desired, vec![tag("Urgent", 6)]);
-    }
-
-    #[test]
-    fn set_drops_colored_tags_not_requested() {
-        let current = vec![tag("Red", 6), tag("Blue", 4)];
-        let desired = desired_tags_for_set(&current, &[4]);
-        assert_eq!(desired, vec![tag("Blue", 4)]);
-    }
-
-    /// #541: `set` merges with the file's existing tags, so one it can't decode is
-    /// skipped and named in the result, its bytes untouched.
-    #[tokio::test]
-    async fn set_and_toggle_skip_a_file_with_undecodable_tags() {
-        use crate::file_system::tags::TAGS_XATTR;
-        const DISK: &str = "mcp-tags-test-disk";
-        let disk =
-            cmdr_local::LocalPosixVolume::local_folder("Disk", "/", cmdr_fs::volume::host::VolumeHost::detached());
-        crate::volume_registry::get_volume_manager()
-            .register(&cmdr_fs::testing::test_volume_id(DISK), std::sync::Arc::new(disk));
-        let dir = crate::test_support::TestDir::new(&format!("mcp_tags_skip_{}", std::process::id()));
-        let bad = dir.join("bad.txt");
-        let good = dir.join("good.txt");
-        std::fs::write(&bad, b"x").unwrap();
-        std::fs::write(&good, b"x").unwrap();
-        xattr::set(&bad, TAGS_XATTR, b"garbage").unwrap();
-        let paths = vec![bad.to_string_lossy().into_owned(), good.to_string_lossy().into_owned()];
-
-        for action in [TagVerb::Set, TagVerb::Toggle] {
-            let mut written = crate::file_system::tags_io::TagWrites::unrecorded();
-            let outcome = apply_tag_action(Some(DISK), action, &paths, &[6, 4], &mut written)
-                .await
-                .unwrap();
-            assert_eq!(
-                xattr::get(&bad, TAGS_XATTR).unwrap().as_deref(),
-                Some(&b"garbage"[..]),
-                "{action:?} must leave the undecodable value alone"
-            );
-            assert_eq!(outcome.skipped.len(), 1, "one skip reported by {action:?}");
-            assert_eq!(outcome.skipped[0].path, paths[0]);
-            assert_eq!(outcome.updates.len(), 1, "{action:?} still writes the readable file");
-            let note = skipped_note(&outcome.skipped);
-            assert!(note.contains(&paths[0]), "the result names the skipped file: {note}");
-        }
+    fn a_skipped_file_is_named_in_the_answer() {
+        let note = skipped_note(&[TagsLeftAlone {
+            path: "/test_dir/bad.txt".to_string(),
+            why: "the existing tags are in a format Cmdr can't decode".to_string(),
+        }]);
+        assert!(
+            note.contains("/test_dir/bad.txt (the existing tags are in a format"),
+            "{note}"
+        );
         assert_eq!(skipped_note(&[]), "");
     }
 
@@ -418,11 +317,5 @@ mod tests {
             tag_answer("set", "left", 1, "", Some("op-1")).expect("one was tagged"),
             json!("OK: Set tags on 1 item in the left pane. operationId: op-1 (operations_rollback undoes it).")
         );
-    }
-
-    #[test]
-    fn set_dedupes_repeated_requested_colors() {
-        let desired = desired_tags_for_set(&[], &[6, 6]);
-        assert_eq!(desired, vec![tag("Red", 6)]);
     }
 }

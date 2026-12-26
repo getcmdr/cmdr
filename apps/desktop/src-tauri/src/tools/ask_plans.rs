@@ -22,7 +22,6 @@ use super::ask::{
     PathWriteItem, PathWriteLeavesBehind, PathWriteUndo, SettingValueFact, SettingValueName, fact_text,
 };
 use super::refusal_tokens;
-use crate::file_system::text_editor::SYSTEM_DEFAULT_CHOICE;
 use crate::tools::resources::volumes::snapshot_volumes;
 
 // ── open_under_cursor ───────────────────────────────────────────────────────
@@ -93,20 +92,10 @@ pub(super) async fn plan_open_under_cursor<R: Runtime>(app: &AppHandle<R>, _ctx:
         Err(_) => return AskPlan::Refuse(couldnt_read("what's under the cursor")),
     };
     let opener = match &item {
-        Some(item) if !item.is_directory => default_opener(&item.path).await,
+        Some(item) if !item.is_directory => (from_app().apps.default_for)(item.path.clone()).await,
         _ => None,
     };
     open_plan(item.as_ref(), opener)
-}
-
-#[cfg(target_os = "macos")]
-async fn default_opener(path: &str) -> Option<String> {
-    crate::file_system::open_with::default_app_name(path.to_string(), false).await
-}
-
-#[cfg(not(target_os = "macos"))]
-async fn default_opener(_path: &str) -> Option<String> {
-    None
 }
 
 /// A question can't be worded without this, and asking without it would fail open.
@@ -150,7 +139,7 @@ pub(super) struct SettingDescription {
 const MASKED: &str = "********";
 
 /// `None` is a setting the registry doesn't know: it refuses, since nothing can say what it does.
-/// `app_name` names the app an app-picker value points at (`app_display_name` outside tests).
+/// `app_name` names the app an app-picker value points at (`Apps::display_name` outside tests).
 pub(super) fn setting_plan(
     id: &str,
     new_value: &Value,
@@ -238,7 +227,7 @@ fn value_fact(
         Some(SettingValueName::Named {
             text: fact_text(&label),
         })
-    } else if names_app && raw == SYSTEM_DEFAULT_CHOICE {
+    } else if names_app && raw == from_app().apps.system_default_choice {
         Some(SettingValueName::SystemDefault)
     } else if names_app {
         app_name(&raw).map(|text| SettingValueName::Named { text: fact_text(&text) })
@@ -247,27 +236,6 @@ fn value_fact(
     };
     let name = name.filter(|name| !matches!(name, SettingValueName::Named { text } if text.eq_ignore_ascii_case(&raw)));
     SettingValueFact { raw, name }
-}
-
-/// The app a stored app-picker value names, the way Finder shows it. A bundle id resolves through
-/// LaunchServices; a "Choose an app…" path reads its bundle, or its filename once it's gone.
-/// `None` when nothing on this Mac answers to it: the question then shows the raw id alone.
-#[cfg(target_os = "macos")]
-fn app_display_name(choice: &str) -> Option<String> {
-    use crate::file_system::open_with::{installed_app_path, read_app_display_name};
-    let path = std::path::Path::new(choice);
-    if path.is_absolute() {
-        if path.is_dir() {
-            return Some(read_app_display_name(path));
-        }
-        return path.file_stem().map(|stem| stem.to_string_lossy().into_owned());
-    }
-    installed_app_path(choice).map(|app| read_app_display_name(&app))
-}
-
-#[cfg(not(target_os = "macos"))]
-fn app_display_name(_choice: &str) -> Option<String> {
-    None
 }
 
 /// A value as a person reads it: a string as itself, anything else as JSON.
@@ -303,7 +271,7 @@ pub(super) async fn plan_set_setting<R: Runtime>(app: &AppHandle<R>, _ctx: &Tool
     )
     .await;
     match described {
-        Ok(described) => setting_plan(id, value, described, app_display_name),
+        Ok(described) => setting_plan(id, value, described, from_app().apps.display_name),
         Err(_) => AskPlan::Refuse(couldnt_read("that setting")),
     }
 }

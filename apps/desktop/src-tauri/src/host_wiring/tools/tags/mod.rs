@@ -6,5 +6,4 @@
 
 mod platform;
 
-/// The tag writer for this OS, or `None` where Finder tags don't exist.
-pub(super) use platform::tag_writer;
+pub(super) use platform::{color_of, rename_config, tag_writer, write};
