@@ -280,6 +280,9 @@ pub fn run() {
     // (`volume_registry.rs`). It keeps nothing, so it needs no running app.
     host_wiring::volume_routes::install();
 
+    // Before anything reads a state file: one set aside earlier would miss the security log.
+    state_recovery::install();
+
     // Before anything opens a file: a Dock-launched macOS app's soft open-file limit is
     // usually 256, which SQLite, watchers, sessions, and walks together outgrow. Logged once
     // the logger is up, below. See `cmdr_fs::open_file_limit`.
@@ -431,9 +434,8 @@ pub fn run() {
             // overwrite the evidence. After the instance lock (one process renames) and the
             // security log (each recovery is recorded), before the policy and crash reporter
             // below read `settings.json`. The notice waits in a queue until the main window asks.
+            // From here on, a list whose save doesn't land nudges the main window too.
             state_recovery::init(app.handle());
-            // From here on, a list whose save doesn't land nudges the main window.
-            state_recovery::unsaved::init(app.handle());
             state_recovery::recover_plugin_stores(app.handle());
 
             // What withdrawing cloud AI consent, or a policy that narrows AI, stops above `ai`: the
