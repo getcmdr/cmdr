@@ -1171,11 +1171,16 @@ var surfaceGuardedCrates = []struct {
 		// read (`RouteSources`), what its calls answer, the two path gates a caller asks before a
 		// resolve, and the connection news. `VolumeManager`'s methods hang off the type. A new
 		// item is argued in `crates/cmdr-volumes/DETAILS.md` first.
+		//
+		// Raised on 2026-12-26 (#2562) by `discovery`, which the app re-exports whole as its
+		// `crate::volumes`: the module with its two for cloud drives, and the model, what a host
+		// hands in, and what registers a cloud drive. The platform seam counts as one item, since
+		// `platform/mod.rs` is where its functions are listed and pinned.
 		Name: "cmdr-volumes",
 		Ceilings: surfaceCeilings{
-			RootPromises:   14,
-			PublicModules:  0,
-			SubsystemItems: 0,
+			RootPromises:   15,
+			PublicModules:  3,
+			SubsystemItems: 25,
 		},
 	},
 	{
