@@ -86,10 +86,6 @@
     "apps/desktop/src-tauri/src/favorites/store.rs": {
       "outsideSeam": 1
     },
-    "apps/desktop/src-tauri/src/favorites/target.rs": {
-      "negated": 1,
-      "outsideSeam": 1
-    },
     "apps/desktop/src-tauri/src/file_system/cloud_actions.rs": {
       "negated": 2,
       "outsideSeam": 5
@@ -472,6 +468,10 @@
     },
     "crates/cmdr-update-trust/src/main.rs": {
       "outsideSeam": 2
+    },
+    "crates/cmdr-volumes/src/discovery/favorite_probe.rs": {
+      "negated": 1,
+      "outsideSeam": 1
     }
   }
 }

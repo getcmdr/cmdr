@@ -17,10 +17,9 @@ tests", calls in non-test code by a text scan, so read them as within a few of t
 
 ## The crates
 
-Four: `cmdr-volumes` (piece 1, done, and 2), `cmdr-network` (4), `cmdr-drives` (5), `cmdr-file-tools` (6). The issue
-says one or two. **Why more**: `module-pairs` reads the app crate only, so inside one big crate nothing would keep the
-layers apart, and an edit to eject would rebuild 24,000 lines of network. David's call; the pieces are the same either
-way.
+Four: `cmdr-volumes` (pieces 1 and 2, done), `cmdr-network` (4), `cmdr-drives` (5), `cmdr-file-tools` (6). David decided
+on four on 2026-12-26, where the issue said one or two. **Why**: `module-pairs` reads the app crate only, so inside one
+big crate nothing would keep the layers apart, and an edit to eject would rebuild 24,000 lines of network.
 
 **What stays in the app**: `commands/`, the statics behind `get_volume_manager()` and `host()`, `volume_broadcast`,
 `volume_listing`, `device_volumes`, `server_volumes`, `icons`, and whatever holds a window or a menu.
@@ -29,13 +28,9 @@ way.
 
 1. **The registry**: done, in `crates/cmdr-volumes/src/registry/`. The app keeps `volume_registry.rs`: the one instance,
    the installed route sources, and two path gates. What it means for the next pieces: § "What piece 1 taught".
-2. **Discovery** (`volumes`, 5,287 / 3,239) into `cmdr-volumes`.
-   - Needs: registry 6, host 3, broadcast 2, and by name `icons` 11 (8 on Windows), `favorites` 9, `fda_gate` 7,
-     `restricted_paths` 1.
-   - Hand in: the favorites as a list, "is Full Disk Access still pending" as a `bool`, the icon lookup as a function
-     beside `SmbShareLabel`. By then `list_locations` has four arguments, so they become one struct.
-   - Blocks it: the stored `Favorite` type sits in `favorites` (which uses `mtp`, `adb`, and `analytics`). Move the type
-     to `cmdr-fs`, where `FavoriteTarget` is already.
+2. **Discovery**: done, in `crates/cmdr-volumes/src/discovery/`. The app keeps `volumes.rs` (the re-export, so callers
+   still ask `crate::volumes`) and `volume_discovery/` (what discovery is handed, and Windows' row icons, which are all
+   Shell calls). § "What piece 2 taught".
 3. **What `network` stands on** (`state_recovery` 1,067 / 850, `secrets` 1,279 / 703), each into a small crate.
    - Needs: `config` 5 (a folder path to hand in), `security_log` 2, `test_mode` 1, and `AppHandle` for the event that
      says a state file was repaired.
@@ -67,10 +62,12 @@ one-minute load in brackets), 2026-12-26:
 - **`network`, in the app**: 39, 29, and 24 s (7 to 12).
 - **The registry, in the app**: 31, 26, and 27 s (8 to 9).
 - **The registry, in `cmdr-volumes`**: 3.7, 4.3, and 2.4 s (6 to 7).
+- **Discovery, in the app**: 32, 22, and 23 s (8).
+- **Discovery, in `cmdr-volumes`**: 9.6, 3.6, and 3.3 s (53 to 55).
 - **An app test after an edit in `cmdr-volumes`**: 25 and 25 s (4), after a first build of 102 s.
 
 So a crate pays off about eightfold for the tests that move with their code, and changes nothing for a test that stays
-in the app. The app itself is at about half the 60 s the issue names. **Next**: piece 2, with piece 6 beside it if a
+in the app. The app itself is at about half the 60 s the issue names. **Next**: piece 3, with piece 6 beside it if a
 second builder is free.
 
 ## What piece 1 taught
@@ -86,6 +83,18 @@ second builder is free.
 - **Move in this order**: hand things in (still in the app), then move by script, then the crate's docs and checker
   entries. The first and last are what a person can review.
 - **The Windows clippy catches what only Unix tests use**: a helper only a `cfg(unix)` test calls is dead code there.
+
+## What piece 2 taught
+
+- **Look for who else's rule sits in the wrong place.** Whether a favorite's folder may be stat'd lived in `favorites`,
+  though only discovery asked. The map counted it as a use; it was a move.
+- **A lookup can differ in shape per OS.** macOS draws one place's icon at a time, Windows a whole list under one 400 ms
+  wait. One signature for both would have added up to one wait per row, so `RowIcons` is a type each arm names.
+- **Resolving one path must not cost what listing does**: it takes `RowSources` alone, so it never reads the favorites.
+- **Write the docs before the move.** `missing_docs` is on in the crate, so what a seam exports gets its doc lines
+  first, still in the app, and the move commit stays a move.
+- **A narrow `clippy -p <crate> --target x86_64-pc-windows-gnu` in the lanes' image** answers in under a minute, long
+  before the full lane.
 
 ## What will bite
 

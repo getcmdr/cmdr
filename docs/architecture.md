@@ -208,7 +208,7 @@ All under `apps/desktop/src-tauri/src/`.
 
 - `file_system/volume/`: mount registration plus the `backends/` umbrella, re-exporting the `Volume` trait and its types
   from `crates/cmdr-fs/`. Checklist + capability matrix for new backends
-- `volume_lifecycle/`: volumes coming and going, above `volumes/`, `file_system/`, and `network/`. `platform/` hears the
+- `volume_lifecycle/`: volumes coming and going, above `volumes`, `file_system/`, and `network/`. `platform/` hears the
   OS (macOS's mount observer and `unmount_approver/`, the DiskArbitration approval session that holds every DA-mediated
   unmount while the drive's index lets go; Windows' drive watcher). `drive_release/` is the one gate for every index
   stop of a removable drive and every non-root index start. See `apps/desktop/src-tauri/src/volume_lifecycle/CLAUDE.md`
@@ -396,8 +396,8 @@ All under `apps/desktop/src-tauri/src/`.
   (macOS's `-u-rg-` region override, Windows' Regional format), follows both live, and answers the frontend over
   `get_os_locales`. See its `CLAUDE.md`
 - `favorites/`: User-editable favorites. Ordered `favorites.json` store (`{ id, path, name }`) backing the favorites
-  menu. Seed-once-on-absence, dedup-by-path, pure testable core. Read by `get_favorites()` in each `volumes/` arm;
-  mutated via `commands/favorites.rs`, which re-emits `volumes-changed`
+  menu. Seed-once-on-absence, dedup-by-path, pure testable core. Handed to volume discovery as a list
+  (`volume_discovery/`); mutated via `commands/favorites.rs`, which re-emits `volumes-changed`
 - `favorite_gate.rs`: whether a path is somewhere a favorite can point, and on which volume. The command, the agent
   tool, and the context menus all add through it (`favorites/DETAILS.md` § The add gate); the command and the tool
   rename, remove, and reorder here too
@@ -405,8 +405,8 @@ All under `apps/desktop/src-tauri/src/`.
   and the agent tools' `indexing`. See `crates/cmdr-index/src/indexing/lifecycle/DETAILS.md`
 - `media_index_state.rs`: how much of a volume's images are indexed, the one answer the search UI and the agent tools
   voice. See `crates/cmdr-index/src/media_index/DETAILS.md` § Coverage honesty
-- `volumes/`: location/volume discovery, one model behind a platform seam. The Linux arm reads `/proc/mounts` and GVFS,
-  and watches both. Distinct from `file_system/volume/`. The favorites come in as a list
+- `volumes.rs`: which volumes and places there are, `cmdr-volumes`' `discovery` under the name the app asks by. See
+  `crates/cmdr-volumes/src/discovery/CLAUDE.md`
 - `volume_discovery/`: what discovery is handed by this app (the favorites, the Full Disk Access gate, share names,
   icons), and the two calls that need it, `list_locations` and `resolve_path_volume_fast`
 - `volume_listing.rs`: the one volume-list pipeline. Runs the platform's discovery, bounds it with a timeout, appends
@@ -648,8 +648,10 @@ numbers their audits landed on. The vendored fork is an ordinary member.
   `crates/cmdr-agent-memory/CLAUDE.md`
 - `crates/cmdr-visits/`: which folders the person opened, one `visits-{id}.db` per drive in the data dir: their data, so
   no index owns or deletes it. Reaches the folder scorer as counts. See `crates/cmdr-visits/CLAUDE.md`
-- `crates/cmdr-volumes/`: the volume registry, `VolumeManager`: volumes by id, their mount roots, arrivals, and the git,
-  restic, and archive routes a path can take. The app holds the one instance. See `crates/cmdr-volumes/CLAUDE.md`
+- `crates/cmdr-volumes/`: `src/discovery/`, the drives, mounts, cloud folders, and favorites the switcher lists, per OS
+  (Linux reads `/proc/mounts` and GVFS). `src/registry/`, the volume registry, `VolumeManager`: volumes by id, their
+  mount roots, arrivals, and the git, restic, and archive routes a path can take. The app holds the one instance. See
+  `crates/cmdr-volumes/CLAUDE.md`
 - `crates/cmdr-main-db/`: `main.db`, the durable database `cmdr-agent`, `cmdr-tools`, and the app's `ai/` share, below
   all three: the migration ladder, the connections, the consent records, and in `src/proposals/` the proposal spine
   (sweeps, reviewable groups, ops, and the claim transaction that binds an approval to what the user saw). See
