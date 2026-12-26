@@ -529,6 +529,18 @@ var AllChecks = []CheckDefinition{
 		Run:         RunAppPathStdBridge,
 	},
 	{
+		ID:          "desktop-rust-bare-operation-id",
+		Nickname:    "bare-operation-id",
+		DisplayName: "bare-operation-id",
+		App:         AppDesktop,
+		Tech:        "🦀 Rust",
+		DependsOn:   nil,
+		IsFast:      true,
+		NotInCI:     "not a step of rust-lane.yml yet; every local `--fast` and plain `pnpm check` runs it",
+		Inputs:      inputs(rustScanInputs(KindApp, KindTool), runnerDataInputs("bare-operation-id-allowlist.json")),
+		Run:         RunBareOperationID,
+	},
+	{
 		ID:          "desktop-rust-app-path-native-crossing",
 		Nickname:    "app-path-native-crossing",
 		DisplayName: "app-path-native-crossing",

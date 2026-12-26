@@ -19,7 +19,7 @@ recipe for adding one is § "Adding a new check". Only the layout rules live her
 - **An allowlist is a sibling JSON named `<check>-allowlist.json`**, and it's NEVER hand-edited: the owning check
   shrink-wraps it on local runs, so you run the check and commit its rewrite (§ "Allowlist consent"). The shared
   staleness policy, and why it lives inside each check rather than a meta-check, is § "Allowlist shrink-wrap".
-  Twenty-one exist today; `a11y-coverage-allowlist.json` and `ui-primitive-coverage-allowlist.json` are the two with no
+  Twenty-two exist today; `a11y-coverage-allowlist.json` and `ui-primitive-coverage-allowlist.json` are the two with no
   § of their own (both are exempt-with-reason lists whose checks FAIL on a dead or redundant entry rather than
   auto-removing it). `macos-availability-selectors.json` is a sibling JSON that isn't an allowlist: it's the SDK's own
   answer, cached so the Linux CI lanes can enforce it (§ "macOS availability"). Neither is `third-party-vendored.json`,
@@ -2793,15 +2793,21 @@ Checks by app and tech:
   `app-path-native-crossing-allowlist.json` is a strict shrink-wrapping ratchet (a local run lowers an entry to the
   current count and drops a file at zero; CI only reports), a file over its count fails naming the sites, and raising or
   adding one needs David's OK, `§ "Allowlist consent"`. No opt-out directive; cross at an existing door instead),
-  platform-cfg-placement (negated OS cfgs, and OS cfgs outside a `platform/` seam, on a per-file ratchet; § "Platform
-  cfg placement"), os-test-gate-reason (an OS-gated test file or test module with no reason comment, on a shrink-only
-  allowlist; § "OS-gated tests say why"), log-private-values (an unmarked path, name, or identity in a log macro, strict
-  with no allowlist, and a marked value made into a `String`; § "The log-private-values check"), test-sleep (flags a
-  fixed `thread::sleep` / `tokio::time::sleep` in test code, where a condition-based `wait_until` belongs; opt out a
-  genuine sleep-is-the-subject site with `// allowed-test-sleep: <reason>`), fixed-temp-dir (flags a test fixture built
-  on `std::env::temp_dir()`, where every process on the machine shares the path and two suite runs delete each other's
-  live fixtures; the sanctioned fixture is `crate::test_support::TestDir`, and a site where the temp root is load
-  bearing opts out with `// allowed-fixed-temp-dir: <reason>`), no-hand-rolled-fixture (bans a struct literal of
+  bare-operation-id (counts, per production Rust file, each field, parameter, or `let` named `op_id`, `operation_id`, or
+  `listing_id`, with any prefix, whose type is `String`, `&str`, or an `Option` of one: an id is an `OperationId` or a
+  `ListingId`, so it can't be swapped with a path or another id. The wire is text and doesn't count: an item with a
+  serde or specta derive, and an IPC command's signature. Test code doesn't either. ❗ It reads names, so an id in a
+  tuple, a `Vec`, or a map key, or under another name, gets past it. `bare-operation-id-allowlist.json` is a strict
+  shrink-wrapping ratchet that holds only `cmdr-operations`; every other crate is at zero), platform-cfg-placement
+  (negated OS cfgs, and OS cfgs outside a `platform/` seam, on a per-file ratchet; § "Platform cfg placement"),
+  os-test-gate-reason (an OS-gated test file or test module with no reason comment, on a shrink-only allowlist; §
+  "OS-gated tests say why"), log-private-values (an unmarked path, name, or identity in a log macro, strict with no
+  allowlist, and a marked value made into a `String`; § "The log-private-values check"), test-sleep (flags a fixed
+  `thread::sleep` / `tokio::time::sleep` in test code, where a condition-based `wait_until` belongs; opt out a genuine
+  sleep-is-the-subject site with `// allowed-test-sleep: <reason>`), fixed-temp-dir (flags a test fixture built on
+  `std::env::temp_dir()`, where every process on the machine shares the path and two suite runs delete each other's live
+  fixtures; the sanctioned fixture is `crate::test_support::TestDir`, and a site where the temp root is load bearing
+  opts out with `// allowed-fixed-temp-dir: <reason>`), no-hand-rolled-fixture (bans a struct literal of
   `CachedScanResult` / `SourceHint` / `VolumePreflight` / `WrittenFile` in test code, so a fixture can only be one of
   the shapes a named constructor actually builds; it ships with ZERO findings on purpose and is a regression fence
   rather than a finder — the shapes are already clean, and the point is that the next test author can't undo that by
