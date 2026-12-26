@@ -11,6 +11,7 @@ members = [
   "crates/cmdr-cli",
   "crates/cmdr-collation",
   "crates/cmdr-explorer-command",
+  "crates/cmdr-file-tools",
   "crates/cmdr-fs",
   "crates/cmdr-git",
   "crates/cmdr-grants",

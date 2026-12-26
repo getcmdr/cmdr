@@ -112,6 +112,7 @@ fn pane_holding(dir: &str, names: &[&str]) -> PaneState {
 impl FakeFrontend {
     /// A person who answers every question with `response`.
     fn with_person(response: ToolAskResponse) -> Self {
+        crate::host_wiring::file_tools::connect();
         let app = mock_app();
         app.manage(PaneStateStore::new());
         app.manage(SoftDialogTracker::new());
@@ -427,11 +428,7 @@ async fn the_agent_tags_a_file_itself_either_way() {
             answer.as_str().is_some_and(|text| text.starts_with("OK")),
             "{call:?}: {answer}"
         );
-        assert_eq!(
-            crate::file_system::tags::read_tags(&path).len(),
-            1,
-            "{call:?}: {answer}"
-        );
+        assert_eq!(cmdr_fs::finder_tags::read_tags(&path).len(), 1, "{call:?}: {answer}");
     }
 }
 

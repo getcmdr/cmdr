@@ -127,7 +127,7 @@ mod net;
 mod network;
 mod notifications;
 #[cfg(feature = "playwright-e2e")]
-mod open_mock;
+use cmdr_file_tools::open_mock;
 mod operation_log_host;
 mod operations_host;
 mod permissions;

@@ -1406,6 +1406,7 @@ dependencies = [
  "cmdr-cli",
  "cmdr-collation",
  "cmdr-explorer-command",
+ "cmdr-file-tools",
  "cmdr-fs",
  "cmdr-fsevent-stream",
  "cmdr-git",
@@ -1770,6 +1771,47 @@ dependencies = [
  "cmdr-fs",
  "windows 0.62.2",
  "windows-core 0.62.2",
+]
+
+[[package]]
+name = "cmdr-file-tools"
+version = "0.0.0"
+dependencies = [
+ "block2 0.6.2",
+ "cmdr-fs",
+ "cmdr-listing",
+ "cmdr-local",
+ "cmdr-operation-log",
+ "cmdr-operations",
+ "cmdr-os-shell",
+ "cmdr-volumes",
+ "core-foundation 0.10.1",
+ "core-services",
+ "dirs 7.0.0",
+ "futures-util",
+ "icns",
+ "image",
+ "libc",
+ "log",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-foundation 0.3.2",
+ "percent-encoding",
+ "plist",
+ "proptest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "specta",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "windows 0.62.2",
+ "windows-sys 0.61.2",
+ "xattr",
+ "zip",
 ]
 
 [[package]]
