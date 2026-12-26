@@ -46,6 +46,8 @@ pub(crate) use whole_read::owes_a_whole_read;
 use whole_read::read_whole_again;
 #[cfg(test)]
 pub(crate) use whole_read::scan_running_for_test;
+#[cfg(test)]
+pub(crate) use whole_read::whole_read_took_for_test;
 
 mod weights;
 use weights::{load_weights, store_weights};
@@ -211,6 +213,9 @@ pub(crate) struct LoadedVolume {
     /// The token from when every row was last read, ❌ not moved by a catch-up: what tells whether
     /// catch-ups since have missed a row ([`owes_a_whole_read`]).
     read_whole_at: CoverageToken,
+    /// Until when this arena, itself a read of a warm one again whole, isn't due for the next
+    /// (`whole_read::REST`). `None` for one that was loaded cold.
+    rests_until: Option<std::time::Instant>,
     /// When this arena's rows were last READ: its load, or its latest catch-up,
     /// taken before the token and the rows. The causal half of the same question:
     /// an answer taken before this instant saw only rows created before this read,
@@ -231,6 +236,7 @@ impl LoadedVolume {
             generation: 0,
             coverage_token: CoverageToken::UNINDEXED,
             read_whole_at: CoverageToken::UNINDEXED,
+            rests_until: None,
             read_started_at: std::time::Instant::now(),
         }
     }
@@ -527,6 +533,7 @@ fn load_volume_blocking(volume_id: &str, dirs: &SearchDirs, cancel: &AtomicBool)
         generation,
         coverage_token,
         read_whole_at: coverage_token,
+        rests_until: None,
         read_started_at,
     }))
 }

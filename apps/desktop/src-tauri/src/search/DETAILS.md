@@ -603,6 +603,14 @@ of all 6.3 M rows and a peak ~450 MiB higher, where the catch-up reads 0–2,400
   ❌ never whether a walk was running: a walk whose rows came in order costs nothing. ❌ Not while the scan runs, or
   every key typed would read the whole drive: until then a search goes on with the catch-up. A scan judged over too early
   (its last rows still queued) heals itself, since those rows count again.
+- **After a whole read the volume rests for ten times what the read took** (`whole_read::REST`), so at most about a tenth
+  of the time goes into them. Rows land out of order outside a scan too: a new folder's walk beside live changes, or a
+  search's own walk, none of which the scan status covers, so a build on a boot disk would have made every key typed read
+  6 M rows. Until the rest is over a search goes on with the catch-up and can lack such a row, as during a scan. On a
+  small drive the rest is milliseconds. The first whole read after a cold load never waits.
+- **One gap is left**: the index knows a row is late by the highest id in the table at that moment. If the row holding the
+  highest id was read by an arena and then deleted, rows landing between the two highest ids aren't counted, and a
+  catch-up skips them until the next whole read.
 - **Created rows are the half the promise needs.** A row the index DELETED or UPDATED stays as the arena read it: a stale
   extra result or a stale size, never a missing one, which is the lag background indexing leaves in any warm arena
   (Accepted difference 6). The background refresh in `get_loaded` still rebuilds a stale arena whole, 30 s apart, while

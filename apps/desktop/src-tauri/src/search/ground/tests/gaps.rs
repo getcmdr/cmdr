@@ -208,6 +208,32 @@ fn a_file_saved_below_the_newest_one_is_found_right_after_the_scan() {
     assert_eq!(volumes::arenas_built_for_test(), arenas + 1);
 }
 
+/// Rows land out of order outside a scan too: a new folder's walk beside live changes, all through a
+/// build. On a big drive a whole read takes seconds, so typing pays for one now and then, ❌ never
+/// for one a key.
+#[test]
+fn rows_that_keep_landing_out_of_order_dont_read_the_drive_whole_each_time() {
+    let bench = Bench::with(&drive_of(&[("t/x.txt", 1)]));
+    bench.index_folder("");
+    save_files(&bench, 1_090..1_100);
+    let count = || typed(query("", "late-*")).total_count;
+    assert_eq!(count(), 10);
+    save_files(&bench, 1_000..1_010);
+    assert_eq!(count(), 20, "the first time, at once");
+
+    volumes::whole_read_took_for_test(VOLUME_ID, Duration::from_secs(60));
+    let arenas = volumes::arenas_built_for_test();
+    for low in [1_010, 1_020, 1_030] {
+        save_files(&bench, low..low + 10);
+        count();
+    }
+    assert_eq!(volumes::arenas_built_for_test(), arenas, "it rests");
+
+    volumes::whole_read_took_for_test(VOLUME_ID, Duration::ZERO);
+    assert_eq!(count(), 50, "and then finds them all");
+    assert_eq!(volumes::arenas_built_for_test(), arenas + 1);
+}
+
 /// The same on Enter, where the first search after the scan is a live one.
 #[test]
 fn enter_finds_a_file_saved_below_the_newest_one() {

@@ -6,6 +6,9 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 #[cfg(test)]
 use std::sync::{LazyLock, Mutex};
+#[cfg(test)]
+use std::time::Duration;
+use std::time::Instant;
 
 use cmdr_fs::volume::VolumeId;
 use cmdr_index::CoverageToken;
@@ -21,7 +24,13 @@ use crate::index_host::index;
 /// ❌ Not while the index is scanning the volume. Its parallel walkers do this all the time, so every
 /// key typed would read the whole drive again; a search goes on with the catch-up until the scan is over
 /// (`search/DETAILS.md` § "Decision 12").
+///
+/// ❌ Nor right after the last one ([`REST`]). A folder's walk beside live changes saves rows out of order
+/// too, with no scan running, and a build on a big boot disk keeps doing it.
 pub(crate) fn owes_a_whole_read(volume_id: &str, arena: &LoadedVolume, tokens: &[CoverageToken]) -> bool {
+    if arena.rests_until.is_some_and(|until| Instant::now() < until) {
+        return false;
+    }
     let lacks_rows = tokens
         .iter()
         .any(|token| !token.only_grew_upward_since(&arena.read_whole_at));
@@ -59,6 +68,20 @@ impl Drop for ScanForTest {
     }
 }
 
+/// How long a volume rests after a whole read, in times what the read took: a tenth of the time at
+/// most goes into them, whoever keeps saving rows out of order.
+const REST: u32 = 10;
+
+/// Have the volume's warm arena be one that took this long to read again whole, just now.
+#[cfg(test)]
+pub(crate) fn whole_read_took_for_test(volume_id: &str, took: Duration) {
+    let mut arenas = SEARCH_INDICES.lock_ignore_poison();
+    let slot = arenas.get_mut(volume_id).expect("a warm arena");
+    let mut volume = LoadedVolume::clone(slot);
+    volume.rests_until = Some(Instant::now() + took * REST);
+    *slot = Arc::new(volume);
+}
+
 /// Load a warm volume again and put it in the place of the arena there is, unless that was dropped
 /// meanwhile. ❗ Under the volume's load gate, with room for one more arena.
 pub(super) fn read_whole_again(volume_id: &str, dirs: &SearchDirs) -> VolumeLoad {
@@ -66,7 +89,13 @@ pub(super) fn read_whole_again(volume_id: &str, dirs: &SearchDirs) -> VolumeLoad
     LOADING
         .lock_ignore_poison()
         .insert(volume_id.to_string(), cancel.clone());
-    let outcome = load_volume_blocking(volume_id, dirs, &cancel);
+    let started = Instant::now();
+    let mut outcome = load_volume_blocking(volume_id, dirs, &cancel);
+    if let VolumeLoad::Loaded(volume) = &mut outcome
+        && let Some(fresh) = Arc::get_mut(volume)
+    {
+        fresh.rests_until = Some(Instant::now() + started.elapsed() * REST);
+    }
     LOADING.lock_ignore_poison().remove(volume_id);
     if let VolumeLoad::Loaded(volume) = &outcome
         && let Some(slot) = SEARCH_INDICES.lock_ignore_poison().get_mut(volume_id)
