@@ -28,6 +28,7 @@
 //! flight and calls it off when nobody else waits; the handler also races the
 //! token itself so it answers in its own vocabulary.
 
+use crate::tools::from_app::from_app;
 use std::time::Duration;
 
 use cmdr_fs::volume::ConnectionState;
@@ -44,7 +45,7 @@ use crate::tools::agent_path::scoped::outside_grant;
 use crate::tools::policy::ToolCtx;
 use crate::tools::resources::granted::GrantedViews;
 use crate::tools::{ToolError, ToolResult};
-use crate::volume_registry::{ConnectionNews, connection_news, get_volume_manager};
+use crate::volume_registry::{ConnectionNews, connection_news};
 use cmdr_agent_tools::place::{RootSources, Via, VolumeFacts, volume_root};
 use cmdr_fs::location::Location;
 
@@ -453,7 +454,7 @@ struct AppPorts<'a, R: Runtime> {
 
 impl<R: Runtime> ConnectPorts for AppPorts<'_, R> {
     fn facts(&self) -> BoxFuture<'_, VolumeFacts> {
-        crate::location::facts::now().boxed()
+        (from_app().volumes.facts)().boxed()
     }
 
     fn last_connected(&self, volume_id: &str) -> Option<i64> {
@@ -462,7 +463,7 @@ impl<R: Runtime> ConnectPorts for AppPorts<'_, R> {
     }
 
     fn standing(&self, volume_id: &str) -> Standing {
-        get_volume_manager().get(volume_id).map_or(Standing::Absent, |volume| {
+        (from_app().volumes.get)(volume_id).map_or(Standing::Absent, |volume| {
             Standing::Registered(volume.connection_state())
         })
     }
@@ -498,7 +499,7 @@ impl<R: Runtime> ConnectPorts for AppPorts<'_, R> {
     }
 
     fn root(&self, volume_id: &str) -> Option<String> {
-        let volume = get_volume_manager().get(volume_id)?;
+        let volume = (from_app().volumes.get)(volume_id)?;
         let live = volume.root().wire().into_owned();
         volume_root(RootSources {
             live: Some(&live),

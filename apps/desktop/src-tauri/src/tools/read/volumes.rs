@@ -18,6 +18,7 @@
 //! The pure [`to_volume_map`] is what the app-state tool ([`super::state`]) shares
 //! to embed the volume list.
 
+use crate::tools::from_app::from_app;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Runtime};
@@ -261,7 +262,7 @@ pub(crate) async fn snapshot_volume_map() -> VolumeMap {
     let (rows, timed_out) = current_listing().await;
     let summaries = snapshot_volumes_from(&rows).await;
     let favorites = favorites::of_listing(&rows, timed_out);
-    let facts = crate::location::facts::now().await;
+    let facts = (from_app().volumes.facts)().await;
     to_volume_map(&summaries, &favorites, &facts, &share_recency())
 }
 
@@ -282,7 +283,7 @@ pub(crate) async fn snapshot_volume_map_inside(views: &GrantedViews<'_>) -> Volu
     for volume in &mut summaries {
         volume.space = None;
     }
-    let mut facts = crate::location::facts::now().await;
+    let mut facts = (from_app().volumes.facts)().await;
     facts
         .volumes
         .retain(|volume| views.lists_volume(&volume.id, Some(&volume.root)));

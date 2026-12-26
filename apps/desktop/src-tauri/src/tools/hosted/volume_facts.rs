@@ -1,6 +1,7 @@
 //! The app's answer to the crate's `VolumeFacts` seam: `location::facts::now`, the in-memory
 //! snapshot every location tool resolves over.
 
+use crate::tools::from_app::from_app;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -12,6 +13,6 @@ pub(super) struct AppVolumeFacts;
 
 impl VolumeFactsSource for AppVolumeFacts {
     fn now(&self) -> Pin<Box<dyn Future<Output = VolumeFacts> + Send + '_>> {
-        Box::pin(crate::location::facts::now())
+        Box::pin((from_app().volumes.facts)())
     }
 }

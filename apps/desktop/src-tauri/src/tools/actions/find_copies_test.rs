@@ -233,7 +233,7 @@ impl Folder {
         let id = format!("find-copies-{tag}-{}", uuid::Uuid::new_v4());
         let dir = TestDir::new(&id);
         let volume: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(&*id, &*dir, crate::volume_host::host()));
-        get_volume_manager().register(&cmdr_fs::testing::test_volume_id(&id), volume);
+        crate::volume_registry::get_volume_manager().register(&cmdr_fs::testing::test_volume_id(&id), volume);
         Self { id, dir }
     }
 
@@ -258,7 +258,7 @@ impl Folder {
 
 impl Drop for Folder {
     fn drop(&mut self) {
-        get_volume_manager().unregister(&self.id);
+        crate::volume_registry::get_volume_manager().unregister(&self.id);
     }
 }
 

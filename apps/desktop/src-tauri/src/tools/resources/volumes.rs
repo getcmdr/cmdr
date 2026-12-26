@@ -17,7 +17,7 @@
 //! and `stale` in the other.
 
 use super::indexing::status_token;
-use crate::index_host::index;
+use crate::tools::from_app::from_app;
 use cmdr_fs::deadline::{BlockingBudget, Deadline, timeout_detached_within};
 use cmdr_fs::volume::SpaceInfo;
 use cmdr_search::query::format_size;
@@ -76,7 +76,7 @@ pub(crate) struct VolumeSummary {
 /// which covers the volume a disk-space question is actually about. Anything
 /// unwatched reports no space at all rather than a stale or guessed number.
 pub(crate) fn space_summary(volume_id: &str) -> Option<SpaceInfo> {
-    crate::space_poller::cached_space(volume_id)
+    (from_app().volumes.cached_space)(volume_id)
 }
 
 /// The agent-facing token for a device's readiness. One mapping, beside
@@ -260,9 +260,9 @@ async fn index_statuses(rows: &[&cmdr_fs::volume::LocationInfo]) -> Vec<Option<c
         let by_path = !a_volume_per_drive && on_a_real_path(&path) && loc.connection_state.is_none();
         move || {
             if by_path {
-                index().volume_status_for_path(&path)
+                (from_app().engines.index)().volume_status_for_path(&path)
             } else {
-                index().volume_status(&id)
+                (from_app().engines.index)().volume_status(&id)
             }
         }
     });

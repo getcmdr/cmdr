@@ -12,6 +12,7 @@
 //! the normal per-kind pipeline, and [`TempCleanup`] removes the temp however the read ends.
 //! An encrypted file is refused before any byte is extracted: the tool has no password path.
 
+use crate::tools::from_app::from_app;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -25,15 +26,14 @@ use super::held;
 use super::photo_dates::{self, PhotoDates};
 use super::spreadsheet;
 use super::{Ask, Content, FileRow, ReadFailure, TextAsk, UnreadableReason, ok_row, status_for};
-use crate::file_viewer::materialize::MaterializedFile;
-use crate::volume_registry::get_volume_manager;
 use cmdr_archive::{ArchiveNode, ArchiveVolume};
 use cmdr_fs::archive_format::{ArchiveFormat, archive_boundary_candidate_at};
 use cmdr_fs::volume::{RoutedKind, Volume, VolumeError};
 use cmdr_viewer::ViewerError;
+use cmdr_viewer::preview_temp::MaterializedFile;
 
 /// The extract step, as a value so a test can shrink the cap and point the temp at its own
-/// dir. Production passes `materialize::extract_if_routed_for_inspect`.
+/// dir. Production passes `Previews::pull_routed`.
 pub(crate) type ExtractFn<'a> =
     &'a (dyn Fn(&AppPath, &str, &AtomicBool) -> Result<Option<MaterializedFile>, ViewerError> + Sync);
 
@@ -143,7 +143,7 @@ pub(super) fn resolve_archive(path: &str, volume_id: &str) -> Option<ArchiveRout
     // The one inner-path parser (`archive_format.rs`): the archive file, and the path inside
     // it (empty for the archive itself), which is also the index key.
     archive_boundary_candidate_at(&app_path)?;
-    let resolved = tauri::async_runtime::block_on(get_volume_manager().resolve(volume_id, &app_path));
+    let resolved = tauri::async_runtime::block_on((from_app().volumes.resolve)(volume_id, &app_path));
     if !resolved.routed.is_some_and(RoutedKind::is_archive) {
         return None;
     }

@@ -1,5 +1,6 @@
 //! Compact access to the focused pane's existing backend listing cache.
 
+use crate::tools::from_app::from_app;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::VolumeId;
 use std::collections::HashSet;
@@ -194,7 +195,7 @@ pub async fn execute_list_pane_files<R: Runtime>(app: &AppHandle<R>, ctx: &ToolC
         .ok_or_else(|| ToolError::internal("The focused pane's volume isn't available yet"))?;
     let entries = cmdr_fs::app_path::app_text::parse_on_volume(&state.path)
         .ok()
-        .and_then(|folder| crate::listing_host::listings().cached_entries(&VolumeId::from_wire(volume_id), &folder))
+        .and_then(|folder| (from_app().engines.listings)().cached_entries(&VolumeId::from_wire(volume_id), &folder))
         .ok_or_else(|| ToolError::internal("The focused pane's listing isn't available yet"))?
         .into_iter()
         .map(|entry| PaneListingSource::of(entry, ctx.reads_through_links()))

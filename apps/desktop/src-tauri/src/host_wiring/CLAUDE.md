@@ -10,7 +10,7 @@ each question, builds the host, and hands it to the handle's `install`.
   from a subsystem: that ties the whole app to itself again. Call the handle, or give the handle what's missing.
 - **An adapter resolves its subsystem per call, ❌ never at construction.** `listing::install` runs before
   `index::install`, so capturing `index()` there would win its slot with an unconfigured index.
-- **Startup order is a contract**: the volume routes before the app is built, then listings, volumes, the operation log, operations, then the instance lock, then index.
+- **Startup order is a contract**: the volume routes before the app is built, then listings, volumes, the operation log, operations, then the instance lock, then index. The tools are connected before operations.
   `lib.rs` says why at each call. The write engine's runtime is `volume_host::host()`'s, the APP runtime: ❌ never one
   built from `Handle::current()` in `setup()`, or an admitted operation lands on a runtime that dies under it.
 - **Listing observer order is a contract**: the change watch, git arming, the restic snapshot watch, index sizes.
@@ -27,6 +27,8 @@ each question, builds the host, and hands it to the handle's `install`.
 
 - `volumes.rs`, `index.rs`: the storage backends' host and the index's, one file each. `volume_routes.rs`: what the
   volume registry's routes ask.
+- `tools/`: what the agents' tools need of the app (`tools/from_app.rs`), with the two seams that are the app's own
+  (`live_search.rs`, `disk_access.rs`).
 - `listing/`: `mod.rs` (`install`, the observers, who hears of a changed directory before the panes, the test engines),
   `backends.rs` (`AppListings`, the backends' `cmdr_fs` `ListingHost`), `events.rs` (`TauriListingEvents` and the wire
   structs), `share_roots.rs` (a share shown at two of its roots), and one adapter per seam (`volumes.rs`, `index.rs`,

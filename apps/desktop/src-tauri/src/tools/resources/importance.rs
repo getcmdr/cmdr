@@ -23,6 +23,7 @@
 //! formatting is unit-testable without a live app (the `resources/indexing.rs`
 //! snapshot-then-format precedent).
 
+use crate::tools::from_app::from_app;
 use std::path::Path;
 
 use cmdr_fs::volume::{VolumeId, root_volume_id};
@@ -141,7 +142,7 @@ pub(crate) struct VolumeOverview {
 /// Shared with the wake loop's importance cache, which opens the same indexes for
 /// the same reason and must not fork the mask.
 pub(crate) fn available_for(volume_id: &VolumeId) -> SignalSet {
-    crate::index_host::index()
+    (from_app().engines.index)()
         .volume_kind(volume_id)
         .and_then(cmdr_index::importance::signal_availability)
         .unwrap_or_else(SignalSet::all)
@@ -156,7 +157,7 @@ pub(crate) fn floor_kind(volume_id: &VolumeId) -> IndexVolumeKind {
         ROOT_VOLUME_ID => IndexVolumeKind::Local,
         _ => IndexVolumeKind::LocalExternal,
     };
-    crate::index_host::index()
+    (from_app().engines.index)()
         .volume_kind(volume_id)
         .unwrap_or(unregistered)
 }
@@ -164,7 +165,7 @@ pub(crate) fn floor_kind(volume_id: &VolumeId) -> IndexVolumeKind {
 /// The kind token for a volume, or `None` when it isn't a registered index
 /// (offline). Never string-matches the id — routes through the typed `volume_kind`.
 fn kind_token(volume_id: &VolumeId) -> Option<&'static str> {
-    crate::index_host::index().volume_kind(volume_id).map(|k| match k {
+    (from_app().engines.index)().volume_kind(volume_id).map(|k| match k {
         IndexVolumeKind::Local => "local",
         IndexVolumeKind::LocalExternal => "external",
         IndexVolumeKind::Smb => "smb",

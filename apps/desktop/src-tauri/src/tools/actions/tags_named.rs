@@ -2,6 +2,7 @@
 //! under its one gate): `add` / `remove` through the tag editor's write, and `rename` as the
 //! managed operation the rename dialog starts.
 
+use crate::tools::from_app::from_app;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Runtime};
 
@@ -122,7 +123,7 @@ pub(super) async fn execute_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx
         folder: state.path.clone(),
     };
     let engine =
-        crate::operations_host::operations().map_err(|_| ToolError::internal("The write engine isn't up yet"))?;
+        (from_app().engines.operations)().ok_or_else(|| ToolError::internal("The write engine isn't up yet"))?;
     let events = engine
         .host()
         .operation_sink()

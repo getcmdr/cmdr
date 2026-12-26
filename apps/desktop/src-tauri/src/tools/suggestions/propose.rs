@@ -20,6 +20,7 @@
 //! ARE the proposal from then on. ❌ Nothing re-resolves at approval: freezing is what makes
 //! "what the user saw is what runs" true.
 
+use crate::tools::from_app::from_app;
 use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -150,12 +151,12 @@ pub(crate) async fn propose_in_thread<R: Runtime>(
     let now = now_secs();
     // One snapshot per call, in memory only: every place in every group resolves against it,
     // before the snapshot below stats a single source.
-    let facts = crate::location::facts::now().await;
+    let facts = (from_app().volumes.facts)().await;
     let mut planned = match plan_sweep(params, now, &facts) {
         Ok(planned) => planned,
         Err(refusal) => return Ok(plan_refusal_content(&refusal)),
     };
-    let registered = |volume_id: &str| crate::volume_registry::get_volume_manager().get(volume_id);
+    let registered = |volume_id: &str| (from_app().volumes.get)(volume_id);
     if let Err(refusal) = check_own_names(&planned, registered) {
         return Ok(plan_refusal_content(&refusal));
     }

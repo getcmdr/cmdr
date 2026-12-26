@@ -10,6 +10,7 @@
 //! agent's JSON, and adds the staleness comparison (`asOfGeneration` vs the
 //! volume's current `recomputeGeneration`, spec §2.4).
 
+use crate::tools::from_app::from_app;
 use std::path::Path;
 
 use cmdr_fs::volume::VolumeId;
@@ -298,9 +299,9 @@ pub fn important_folders_schema() -> Value {
     })
 }
 
-pub async fn execute_important_folders<R: Runtime>(app: &AppHandle<R>, params: &Value) -> ToolResult {
-    let data_dir = crate::config::resolved_app_data_dir(app).map_err(ToolError::internal)?;
-    important_folders_on(&data_dir, &crate::location::facts::now().await, params, now_secs())
+pub async fn execute_important_folders(params: &Value) -> ToolResult {
+    let data_dir = (from_app().data_dir)().map_err(ToolError::internal)?;
+    important_folders_on(&data_dir, &(from_app().volumes.facts)().await, params, now_secs())
 }
 
 /// `important_folders` over a data dir and the volume facts, so the whole call is
@@ -491,8 +492,8 @@ pub fn folder_importance_schema() -> Value {
 pub async fn execute_folder_importance<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     let input =
         LocationInput::from_params(params).ok_or_else(|| ToolError::invalid_params("Missing 'path' parameter"))?;
-    let data_dir = crate::config::resolved_app_data_dir(app).map_err(ToolError::internal)?;
-    let mut facts = crate::location::facts::now().await;
+    let data_dir = (from_app().data_dir)().map_err(ToolError::internal)?;
+    let mut facts = (from_app().volumes.facts)().await;
     let Some(scope) = ctx.scope() else {
         return folder_importance_on(&data_dir, &facts, &input, now_secs());
     };

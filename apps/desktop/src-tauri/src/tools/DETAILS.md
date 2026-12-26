@@ -71,14 +71,21 @@ needs none of that, so it lives in `crates/cmdr-agent-tools/`, which a core-only
 (`docs/specs/agent-access-plan.md` Decision 8). The entry stays in `table.rs` with its `access`, so `admit`, the path door,
 and the human gate don't change; it names the crate's schema and handler with the `host_params` run shape. That shape
 builds the crate's `Host` and `CallCtx` in `hosted/` (`hosted::host`, `call_ctx`) and maps its `ToolFailure` back onto
-`ToolError` with a plain function. `hosted/` sits inside `tools/` because the seams it answers reach `sensitive.rs`,
-`location/`, and `ui_state`, and a module outside would cycle with the dispatch. The `Host` is managed on the app on
+`ToolError` with a plain function. `hosted/` sits inside `tools/` because some seams it answers reach `sensitive.rs`,
+and a module outside would cycle with the dispatch; what a seam needs of the running app comes through `from_app.rs`. The `Host` is managed on the app on
 first use, and cached only once the write engine and the card lookup are there. The lookup `about_item` reads is
 `about`'s, and `about` reads through these tools, so `lib.rs` hands it over (`hosted::set_about`). Each other seam the
 app answers is its own file in `hosted/`
-(`volume_facts.rs`: the place facts; `disk_access.rs`: the Full Disk Access facts, over `fda_gate`, `tcc_paths`, and the
-quiet grant check; `log_reads.rs`: the journal; `settled_ops.rs`: the terminal ring and its signal; `tags.rs`, macOS only: the Finder tag write, over `actions::tags::apply_tag_action`, which the pane `tag` tool shares; `content_gate.rs`: the write rules, over `sensitive.rs`, § The sensitive-content gate). The crate's rules:
+(`volume_facts.rs`: the place facts; `log_reads.rs`: the journal; `settled_ops.rs`: the terminal ring and its signal; `tags.rs`, macOS only: the Finder tag write, over `actions::tags::apply_tag_action`, which the pane `tag` tool shares; `content_gate.rs`: the write rules, over `sensitive.rs`, § The sensitive-content gate). The crate's rules:
 `crates/cmdr-agent-tools/DETAILS.md`.
+
+**What the tools need of the running app is handed in once** (`from_app.rs`): one plain set of functions, `FromApp`, which
+`host_wiring/tools/` answers and `lib.rs` connects before anything can call a tool. A type the tools share with the app
+comes from a crate. **Why**: `tools` can become a crate only once it names no app module (#2051; what's left:
+`docs/notes/tools-crate-ties.md`), and functions need no trait per question. Each function asks its subsystem per call,
+since most aren't up at the connect. A read before the connect logs an error and answers as an app that holds nothing,
+with the whole disk as Cmdr's data folder, so the content gate refuses rather than guesses. A test binary runs no launch:
+its first read connects the app's own answers (`host_wiring::tools::for_tests`).
 
 **What `tools` may name.** `agent` and `mcp` sit on top: both import `tools`, and `tools` imports neither. The
 `tools-module-boundary` check pins that, tests included. What a tool and the assistant both need is below both:

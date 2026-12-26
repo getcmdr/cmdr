@@ -22,6 +22,7 @@ mod ask_plans;
 pub mod budget;
 pub mod connect;
 pub mod error_codes;
+pub(crate) mod from_app;
 #[cfg(all(test, unix))]
 mod grant_rig;
 mod granted;

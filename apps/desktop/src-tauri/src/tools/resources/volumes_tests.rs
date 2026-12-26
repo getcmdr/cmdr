@@ -180,12 +180,12 @@ async fn a_mapped_drive_reads_its_own_index_status_and_not_the_system_drives() {
     impl Drop for ForgetRoot {
         fn drop(&mut self) {
             // a cell that already ended has nothing left to forget
-            let _ = index().forget_volume(&root_volume_id());
+            let _ = crate::index_host::index().forget_volume(&root_volume_id());
         }
     }
     let _forget = ForgetRoot;
     assert_eq!(
-        index_status_token(&index().volume_status(&root_volume_id())),
+        index_status_token(&crate::index_host::index().volume_status(&root_volume_id())),
         "fresh",
         "precondition: root reads fresh"
     );
@@ -243,7 +243,7 @@ async fn a_saved_share_never_reads_roots_freshness_off_its_dead_mount_path() {
     // A live `root` index reads `fresh`, which is what leaked through.
     let _root = reserve_initializing_index_for_test(&root_volume_id(), IndexVolumeKind::Local);
     assert_eq!(
-        index_status_token(&index().volume_status(&root_volume_id())),
+        index_status_token(&crate::index_host::index().volume_status(&root_volume_id())),
         "fresh",
         "precondition: root reads fresh"
     );
@@ -274,7 +274,7 @@ async fn a_saved_share_never_reads_roots_freshness_off_its_dead_mount_path() {
         alias_roots: Vec::new(),
     };
     let volumes = snapshot_volumes_from(std::slice::from_ref(&saved)).await;
-    let _ = index().forget_volume(&root_volume_id());
+    let _ = crate::index_host::index().forget_volume(&root_volume_id());
 
     let row = volumes
         .iter()

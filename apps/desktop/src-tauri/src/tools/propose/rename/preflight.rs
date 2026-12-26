@@ -13,6 +13,7 @@
 //!
 //! A check has no time limit: it reports its count and stops when told ([`super::check`]).
 
+use crate::tools::from_app::from_app;
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -214,7 +215,7 @@ const NAME_RULES_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2
 /// The name rules of the folder every row renames in, the same answer every other rename
 /// meets (`Operations::naming_in_folder`).
 async fn folder_name_rules(proposal: &RenameProposal) -> NameRules {
-    let (Ok(engine), Some(row)) = (crate::operations_host::operations(), proposal.rows.first()) else {
+    let (Some(engine), Some(row)) = ((from_app().engines.operations)(), proposal.rows.first()) else {
         return NameRules::POSIX;
     };
     let folder = row_source(row).and_then(|source| source.parent().map(AppPath::to_owned));
@@ -432,7 +433,7 @@ async fn preflight_remote(
         allowed_sources,
     } = name_level_checks(proposal, allowed_row_ids, rules);
     let mut fingerprints = Vec::new();
-    let Some(volume) = crate::volume_registry::get_volume_manager().get(&proposal.volume_id) else {
+    let Some(volume) = (from_app().volumes.get)(&proposal.volume_id) else {
         for status in rows.values_mut() {
             if status.status == BulkRenameRowStatus::Ready {
                 block(status, BulkRenameBlockReason::VolumeUnavailable);

@@ -10,6 +10,7 @@
 //!   reads the same whatever it shows, and a number that counts places outside (a folder's size, a volume's
 //!   space, an index's entries, the push counter) is in no view.
 
+use crate::tools::from_app::from_app;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -266,7 +267,7 @@ impl<'a> GrantedViews<'a> {
 fn listed(pane: &PaneState) -> Vec<FileEntry> {
     let listed = pane.volume_id.as_deref().and_then(|volume_id| {
         let folder = cmdr_fs::app_path::app_text::parse_on_volume(&pane.path).ok()?;
-        crate::listing_host::listings().cached_entries(&VolumeId::from_wire(volume_id), &folder)
+        (from_app().engines.listings)().cached_entries(&VolumeId::from_wire(volume_id), &folder)
     });
     listed.unwrap_or_default()
 }
@@ -345,8 +346,8 @@ pub(super) async fn read<R: Runtime>(
         }
         "cmdr://importance" => {
             let views = GrantedViews::open(app, ctx, scope).await?;
-            let data_dir = crate::config::resolved_app_data_dir(app).map_err(unavailable)?;
-            let facts = crate::location::facts::now().await;
+            let data_dir = (from_app().data_dir)().map_err(unavailable)?;
+            let facts = (from_app().volumes.facts)().await;
             let text = importance::granted::build(&data_dir, &facts, &views, super::parse_query(query), now).await?;
             (text, "text/plain")
         }
@@ -416,7 +417,7 @@ async fn state_yaml<R: Runtime>(
     }
     if opts.includes("listings") {
         let mut inside = Vec::new();
-        for listing in crate::listing_host::listings().summaries() {
+        for listing in (from_app().engines.listings)().summaries() {
             if views.holds(&listing.path.wire()).await {
                 inside.push(listing);
             }

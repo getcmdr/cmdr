@@ -38,6 +38,7 @@ pub(crate) mod tags;
 pub(crate) mod unlock;
 pub(crate) mod view;
 
+use crate::tools::from_app::from_app;
 pub(crate) use ack::{
     AckSignal, DEFAULT_ACK_TIMEOUT, NAV_ACK_TIMEOUT, snapshot_generation, snapshot_window_count, wait_for_ack,
 };
@@ -362,7 +363,7 @@ async fn validate_path_exists(path: &str) -> Result<(), ToolError> {
     // Read as a volume's path (a POSIX `/x` on Windows is a share's or a phone's), then the
     // route gate over the app path.
     let routed = cmdr_fs::app_path::app_text::read_on_volume(path)
-        .is_ok_and(|place| crate::volume_registry::app_path_routes_over_its_parent(&place));
+        .is_ok_and(|place| (from_app().volumes.routes_over_its_parent)(&place));
     if is_virtual_path(path) || routed {
         return Ok(());
     }

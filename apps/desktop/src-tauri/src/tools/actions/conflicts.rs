@@ -21,6 +21,7 @@
 //! `conflictId` — is the `pendingConflict:` block in `cmdr://state` under
 //! `operations:` (`resources/operations.rs`).
 
+use crate::tools::from_app::from_app;
 use serde_json::{Value, json};
 
 use super::{ToolError, ToolResult};
@@ -51,7 +52,7 @@ pub async fn execute_resolve_conflict(params: &Value) -> ToolResult {
     let apply_to_all = params.get("applyToAll").and_then(Value::as_bool).unwrap_or(false);
 
     // Before `install` nothing is registered, so the id is unknown.
-    let outcome = crate::operations_host::operations().map_or(ConflictResolutionOutcome::UnknownOperation, |ops| {
+    let outcome = (from_app().engines.operations)().map_or(ConflictResolutionOutcome::UnknownOperation, |ops| {
         ops.resolve_write_conflict(
             &OperationId::from_wire(operation_id),
             conflict_id,

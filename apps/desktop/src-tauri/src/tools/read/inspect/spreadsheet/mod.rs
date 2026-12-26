@@ -18,6 +18,7 @@ mod sheet;
 mod tests;
 mod workbook;
 
+use crate::tools::from_app::from_app;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -234,7 +235,7 @@ pub(super) fn read_plain_with(
         Some(held) => Arc::new(HeldDisk::new(held.clone(), folder)),
         None => Arc::new(LocalVolume::local_folder_at("Disk", folder, VolumeHost::detached())),
     };
-    let archive = ArchiveVolume::new_at(disk, at, ArchiveFormat::Ooxml, crate::volume_host::host());
+    let archive = ArchiveVolume::new_at(disk, at, ArchiveFormat::Ooxml, (from_app().engines.volume_host)());
     if let Some(content) = read_with(&archive, ask, cancel, caps)? {
         return Ok(Some(content));
     }

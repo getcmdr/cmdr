@@ -343,6 +343,8 @@ pub fn run() {
 
             // The card lookup the agents' `about_item` reads. Before the engine, so before any
             // tool's host is built (`tools/hosted/mod.rs`).
+            // What the tools need of the app, before anything can call one.
+            host_wiring::tools::connect(app.handle());
             tools::hosted::set_about(std::sync::Arc::new(about::agent_tool::AppAbout));
 
             host_wiring::operations::install(

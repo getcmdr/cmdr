@@ -10,13 +10,14 @@ use std::sync::{Arc, Mutex};
 
 use super::ViewerError;
 use super::materialize::{
-    PREVIEW_CAP_BYTES, StreamedMember, extract_if_routed_with, init_materialize_dir, is_orphan_temp_name,
-    materialize_cancellable_in, materialize_for_viewer_with, reap_orphan_temps, stream_member_to_temp_in,
+    PREVIEW_CAP_BYTES, extract_if_routed_with, init_materialize_dir, is_orphan_temp_name, materialize_cancellable_in,
+    materialize_for_viewer_with, reap_orphan_temps, stream_member_to_temp_in,
 };
 use super::volume_error::map_volume_error;
 use crate::file_system::volume::RoutedKind;
 use crate::file_system::volume::VolumeError;
 use crate::file_viewer::app_viewer as viewer;
+use cmdr_viewer::preview_temp::StreamedMember;
 
 /// Serializes the tests that drive `open_session` (they share the process-wide extract
 /// dir set by `init_materialize_dir`).

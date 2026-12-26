@@ -67,7 +67,7 @@ none, which the caller answers as "unavailable"):
   (`Pending` while the in-app question is on screen and a macOS privacy rule covers it); `after_denial` is asked after
   the OS refused it and may probe the privacy anchor (`Refused` when privacy shut it, `Open` when the folder's own
   permissions did); `holds_full_disk_access` is the quiet grant check, so advice to grant it is offered only when it'd
-  help. The app answers it in `apps/desktop/src-tauri/src/tools/hosted/disk_access.rs` over `fda_gate`,
+  help. The app answers it in `apps/desktop/src-tauri/src/host_wiring/tools/disk_access.rs` over `fda_gate`,
   `cmdr_fs::tcc_paths`, and `permissions::check_full_disk_access_quiet`, the sources `list_dir`'s live gate and search's
   refusal note read today. **Decision**: two moment-shaped questions, not one "fact for a place": the pre-touch answer
   must never stat, and the post-refusal one has to (an anchor that opens means the refusal wasn't privacy's), so one
@@ -77,8 +77,8 @@ none, which the caller answers as "unavailable"):
   calls it on the runtime's blocking pool) and answers a `cmdr_search::run::LiveAnswer` or a typed `LiveSearchError`
   (`ScopeSpansVolumes`, `CouldntStart`); `home_dir()` is what `~` in a scope means. Dates read the host's one calendar
   (`Host::days`, below), ❌ never a calendar of the seam's own. The app answers it in
-  `apps/desktop/src-tauri/src/tools/hosted/live_search.rs` over `search::run_live_collected`, so an agent's search walks
-  exactly like a person's. **Decision**: one seam holding the run AND the home folder, because both are the search
+  `apps/desktop/src-tauri/src/host_wiring/tools/live_search.rs` over `search::run_live_collected`, so an agent's search
+  walks exactly like a person's. **Decision**: one seam holding the run AND the home folder, because both are the search
   host's facts. `run_within` is the run for a caller with a grant (§ Under a grant). The calendar is not among them:
   `search` and `list_dir` speak one clock, and a second one would let two tools render the same instant differently.
 

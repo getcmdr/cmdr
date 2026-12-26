@@ -20,6 +20,7 @@ pub(crate) mod volumes;
 
 pub use read_tool::ResourceError;
 
+use crate::tools::from_app::from_app;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tauri::{Emitter, Listener, Manager, Runtime, WebviewWindow};
@@ -343,11 +344,11 @@ async fn read_resource<R: Runtime>(app: &tauri::AppHandle<R>, uri: &str) -> Resu
             (text, "text/plain")
         }
         "cmdr://importance" => {
-            let data_dir = crate::config::resolved_app_data_dir(app).map_err(ResourceError::Unavailable)?;
+            let data_dir = (from_app().data_dir)().map_err(ResourceError::Unavailable)?;
             let q = importance::typed_query(query, &crate::go_to_path::AppHost::registry())
                 .await
                 .map_err(ResourceError::Path)?;
-            let facts = crate::location::facts::now().await;
+            let facts = (from_app().volumes.facts)().await;
             let now = indexing::now_unix_seconds();
             (
                 importance::build_importance_resource(&data_dir, &facts, &q, now),
@@ -502,7 +503,7 @@ async fn build_state_yaml<R: Runtime>(app: &tauri::AppHandle<R>, opts: &StateOpt
     }
 
     if opts.includes("listings") {
-        yaml.push_str(&build_listings_yaml(&crate::listing_host::listings().summaries()));
+        yaml.push_str(&build_listings_yaml(&(from_app().engines.listings)().summaries()));
     }
 
     if let Some((rows, timed_out)) = listing.as_ref().filter(|_| opts.includes("favorites")) {

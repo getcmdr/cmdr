@@ -17,6 +17,7 @@
 //! tool structurally can't hand a provider a thumbnail or pixel buffer — pinned by
 //! `tests::photo_hit_is_text_only_no_byte_fields`.
 
+use crate::tools::from_app::from_app;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -412,7 +413,7 @@ pub async fn execute_search_photos<R: Runtime>(app: &AppHandle<R>, params: &Valu
         });
     }
 
-    let data_dir = crate::config::resolved_app_data_dir(app).map_err(ToolError::internal)?;
+    let data_dir = (from_app().data_dir)().map_err(ToolError::internal)?;
     let model_installed = cmdr_index::media_index::clip::install::state(&data_dir).installed;
 
     let (mode, degraded_to_ocr) = match resolve_effective_mode(requested, model_installed) {

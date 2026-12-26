@@ -7,6 +7,7 @@
 //! calls it. Each later seam's answer goes in its own new file in this folder, and its one
 //! builder call goes at the end of [`build_host`].
 
+use crate::tools::from_app::from_app;
 use std::sync::{Arc, OnceLock};
 
 use cmdr_agent_tools::{About, CallCtx, Consent, Host, ToolAnswer, ToolFailure};
@@ -22,10 +23,8 @@ const _: () = assert!(MAX_TOOL_RESULT_TOKENS >= 8_000);
 
 pub(crate) mod content_gate;
 mod directory_sort_mode;
-mod disk_access;
 pub(crate) mod index_reads;
 mod live_listing;
-mod live_search;
 pub(crate) mod log_reads;
 pub(crate) mod operation_credit;
 pub(super) mod settled_ops;
@@ -77,7 +76,7 @@ pub(crate) fn host<R: Runtime>(app: &AppHandle<R>) -> Arc<Host> {
     if let Some(host) = slot.0.get() {
         return Arc::clone(host);
     }
-    let host = build_host(app);
+    let host = build_host();
     if host.engine().is_none() || host.about().is_none() {
         return Arc::new(host);
     }
@@ -94,17 +93,21 @@ pub(crate) fn stand_in_for_test<R: Runtime>(app: &AppHandle<R>, host: Host) {
 }
 
 /// The app's answers, one builder call per value or seam (append new seams at the end).
-fn build_host<R: Runtime>(app: &AppHandle<R>) -> Host {
-    let mut builder = Host::builder(crate::volume_host::host().runtime(), MAX_TOOL_RESULT_TOKENS);
-    if let Ok(engine) = crate::operations_host::operations() {
+fn build_host() -> Host {
+    let mut builder = Host::builder((from_app().engines.volume_host)().runtime(), MAX_TOOL_RESULT_TOKENS);
+    if let Some(engine) = (from_app().engines.operations)() {
         builder = builder.engine(engine.clone());
     }
     builder = builder.volume_facts(Arc::new(volume_facts::AppVolumeFacts));
-    builder = builder.disk_access(Arc::new(disk_access::AppDiskAccess::now()));
-    builder = builder.log_reads(Arc::new(log_reads::AppLogReads { app: app.clone() }));
+    if let Some(disk_access) = (from_app().disk_access)() {
+        builder = builder.disk_access(disk_access);
+    }
+    builder = builder.log_reads(Arc::new(log_reads::AppLogReads));
     builder = builder.settled_ops(Arc::new(settled_ops::AppSettledOps));
     builder = builder.days(Arc::new(cmdr_agent_tools::zone::SystemZone));
-    builder = builder.name_order(Arc::new(crate::operations_host::name_order::AppNameOrder));
+    if let Some(name_order) = (from_app().engines.name_order)() {
+        builder = builder.name_order(name_order);
+    }
     builder = builder.directory_sort_mode(Arc::new(directory_sort_mode::read));
     builder = builder.index_reads(Arc::new(index_reads::AppIndexReads));
     builder = builder.live_listing(Arc::new(live_listing::AppLiveListing));
@@ -116,8 +119,10 @@ fn build_host<R: Runtime>(app: &AppHandle<R>) -> Host {
     if let Some(tag_writer) = tags::tag_writer() {
         builder = builder.tags(tag_writer);
     }
-    builder = builder.live_search(Arc::new(live_search::AppLiveSearch));
-    if let Ok(engine) = crate::operations_host::operations() {
+    if let Some(live_search) = (from_app().search.live)() {
+        builder = builder.live_search(live_search);
+    }
+    if let Some(engine) = (from_app().engines.operations)() {
         builder = builder.operation_credit(Arc::new(operation_credit::AppOperationCredit::over(
             engine.clone(),
             Arc::clone(crate::grants::agent_ops::agent_ops()),
@@ -135,7 +140,7 @@ pub(super) fn tag_writer_for_test() -> Option<Arc<dyn cmdr_agent_tools::Tags>> {
 /// The app's own live search, for a rig that builds its host by hand.
 #[cfg(all(test, unix))] // the rig places real folders and links
 pub(super) fn live_search_for_test() -> Arc<dyn cmdr_agent_tools::LiveSearch> {
-    Arc::new(live_search::AppLiveSearch)
+    (from_app().search.live)().expect("a test binary is connected")
 }
 
 /// What a crate handler knows about the call: who to credit, how to stop, and whether a person

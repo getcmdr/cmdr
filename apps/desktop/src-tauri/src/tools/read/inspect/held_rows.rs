@@ -1,6 +1,7 @@
 //! What's built on the folder a grant holds ([`Held`]): the row for a file there, through whichever reader its kind
 //! has, and a temp copy of one.
 
+use crate::tools::from_app::from_app;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -13,16 +14,14 @@ use cmdr_fs::volume::Volume;
 use super::archive::{ArchiveRoute, TempCleanup, inspect_route, resolve_archive};
 use super::held::{Held, HeldDisk};
 use super::{Ask, FileRow, ReadFailure, modified_secs, ok_row, read_content, status_for};
-use crate::file_viewer::materialize::{extract_from_archive_for_inspect, temp_copy_of};
 use crate::tools::sensitive;
-use crate::volume_registry::get_volume_manager;
 use cmdr_viewer::ViewerError;
 use cmdr_viewer::source::file_name_of;
 
 impl Held {
     /// A temp of Cmdr's own with what [`Self::open`] opens at `place`, for a reader that takes a path.
     pub(crate) fn temp_copy(&self, place: &Path) -> Result<TempCopy, ViewerError> {
-        let copy = temp_copy_of(self.open(place)?, &file_name_of(place))?;
+        let copy = (from_app().previews.copy_open)(self.open(place)?, &file_name_of(place))?;
         Ok(TempCopy {
             file: copy.temp_file,
             _cleanup: TempCleanup(copy.cleanup_dir),
@@ -53,12 +52,10 @@ pub(super) fn inspect(held: &Held, path: &str, native: &Path, ask: &Ask, cancel:
     let Ok(at) = cmdr_fs::app_path::app_text::parse_on_volume(path) else {
         return missing(owned);
     };
-    let volume_id = get_volume_manager()
-        .mount_id_for_path(path)
-        .unwrap_or_else(cmdr_fs::volume::root_volume_id);
+    let volume_id = (from_app().volumes.holding)(path).unwrap_or_else(cmdr_fs::volume::root_volume_id);
     if let Some(route) = archive_route(held, path, &at, volume_id.as_str()) {
         let extract = |_: &AppPath, _: &str, cancel: &AtomicBool| {
-            extract_from_archive_for_inspect(Arc::clone(&route.volume), route.entry.clone(), cancel).map(Some)
+            (from_app().previews.pull_member)(Arc::clone(&route.volume), route.entry.clone(), cancel).map(Some)
         };
         return inspect_route(path, &route, volume_id.as_str(), ask, cancel, &extract)
             .unwrap_or_else(|| missing(owned));
@@ -108,7 +105,12 @@ fn through(route: ArchiveRoute, outermost: &AppPath, disk: Arc<dyn Volume>, volu
         // knows: read as the program it is.
         return None;
     }
-    let volume = ArchiveVolume::new_at(parent, route.archive_path.clone(), format, crate::volume_host::host());
+    let volume = ArchiveVolume::new_at(
+        parent,
+        route.archive_path.clone(),
+        format,
+        (from_app().engines.volume_host)(),
+    );
     Some(ArchiveRoute {
         volume: Arc::new(volume),
         ..route

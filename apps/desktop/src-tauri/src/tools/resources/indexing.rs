@@ -16,11 +16,11 @@
 //! live index. `snapshot_indexing` / `snapshot_volume_indexing` do the global
 //! reads.
 
+use crate::tools::from_app::from_app;
 use cmdr_fs::pluralize::grouped;
 use cmdr_fs::volume::VolumeId;
 
 use crate::events::index_mapping::StepsAheadMs;
-use crate::index_host::index;
 use cmdr_index::{ActivityPhase, Freshness, PhaseRecord};
 use cmdr_search::query::format_size;
 
@@ -477,9 +477,9 @@ fn kind_token(kind: cmdr_index::IndexVolumeKind) -> &'static str {
 /// `get_volume_index_status`; phase, counts, and DB internals from
 /// `get_debug_status`.
 fn collect_volume_snapshot(volume_id: &VolumeId, with_debug: bool) -> VolumeIndexingSnapshot {
-    let status = index().volume_status(volume_id);
-    let debug_status = index().debug_status(volume_id).ok();
-    let kind = index().volume_kind(volume_id).map(kind_token);
+    let status = (from_app().engines.index)().volume_status(volume_id);
+    let debug_status = (from_app().engines.index)().debug_status(volume_id).ok();
+    let kind = (from_app().engines.index)().volume_kind(volume_id).map(kind_token);
 
     let (
         activity_phase,
@@ -581,7 +581,7 @@ fn collect_volume_snapshot(volume_id: &VolumeId, with_debug: bool) -> VolumeInde
 /// The set of known (registered) volume ids, root first then the rest sorted, so
 /// the resource order is stable.
 fn known_volume_ids() -> Vec<VolumeId> {
-    let mut ids = index().volume_ids();
+    let mut ids = (from_app().engines.index)().volume_ids();
     ids.sort();
     ids.sort_by_key(|id| id.as_str() != cmdr_index::ROOT_VOLUME_ID);
     ids
@@ -599,7 +599,10 @@ pub(crate) fn snapshot_indexing() -> Vec<VolumeIndexingSnapshot> {
 /// volume isn't a known (registered) index — an honest "no index" beats showing
 /// another volume's global phase timeline.
 pub(crate) fn snapshot_volume_indexing(volume_id: &str) -> Option<VolumeIndexingSnapshot> {
-    let volume_id = index().volume_ids().into_iter().find(|id| id.as_str() == volume_id)?;
+    let volume_id = (from_app().engines.index)()
+        .volume_ids()
+        .into_iter()
+        .find(|id| id.as_str() == volume_id)?;
     Some(collect_volume_snapshot(&volume_id, true))
 }
 
