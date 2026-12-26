@@ -182,7 +182,7 @@ async fn the_state_lists_only_what_the_grant_covers() {
     );
     assert!(!volumes.contains("Bytes"), "{volumes}");
 
-    rig.credit(Rig::AGENT, &live.queued_id());
+    rig.credit(Rig::AGENT, live.queued_id());
     let state = read(&rig, "cmdr://state?include=operations").await;
     assert!(
         state.contains(live.queued_id().as_str()) && !state.contains(live.holder_id().as_str()),

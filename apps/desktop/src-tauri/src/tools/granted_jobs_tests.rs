@@ -141,7 +141,7 @@ async fn how_its_own_operation_ended_doesnt_go_away_as_others_end() {
     let live = QueuedOperationFixture::park_on(rig.engine(), "jobs-ended");
     let mine = live.queued_id().to_string();
     rig.credit(Rig::AGENT, &OperationId::from_wire(&mine));
-    rig.credit(OTHER, &live.holder_id());
+    rig.credit(OTHER, live.holder_id());
     let ends = |id: &str| {
         let ended = SettledOp {
             operation_type: WriteOperationType::Copy,
@@ -209,7 +209,7 @@ async fn waiting_for_an_idle_queue_waits_for_the_agents_own_operations() {
     let live = QueuedOperationFixture::park_on(rig.engine(), "jobs-idle");
     let idle = json!({ "condition": "operations_idle", "timeoutSeconds": 0 });
     rig.call("await", idle.clone()).await.expect("nothing of its own runs");
-    rig.credit(Rig::AGENT, &live.queued_id());
+    rig.credit(Rig::AGENT, live.queued_id());
     let waiting = rig.refusal("await", idle).await;
     assert!(
         waiting.message.contains("(1 still"),

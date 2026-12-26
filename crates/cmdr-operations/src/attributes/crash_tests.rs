@@ -59,7 +59,7 @@ fn outcomes(rig: &Rig, id: &OperationId) -> Vec<ItemOutcome> {
 /// What the history shows of the operation: how many items.
 fn shown(rig: &Rig, id: &OperationId) -> u32 {
     let conn = open_read_connection(rig.log.db()).expect("read conn");
-    let detail = query::get_operation(&conn, &id, 10, 0).expect("read");
+    let detail = query::get_operation(&conn, id, 10, 0).expect("read");
     detail.expect("the operation").total_items
 }
 

@@ -313,7 +313,7 @@ async fn what_went_before_the_source_drive_left_is_in_the_history() {
     let state = state(&engine);
     crate::journal::open_volume_op(
         state.scope(),
-        &cmdr_operation_log::types::OperationId::from_wire("op-vanished"),
+        &OperationId::from_wire("op-vanished"),
         cmdr_operation_log::types::OpKind::Move,
         cmdr_operation_log::types::Initiator::User,
         "vol-source",

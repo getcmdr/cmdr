@@ -154,7 +154,7 @@ fn a_crash_after_the_timer_fired_keeps_the_rows_of_an_operation_standing_still()
     assert_eq!(written_in_order(&path, &moved), ["f0", "f1", "f2"]);
     let conn = open_read_connection(&path).expect("read conn");
     let state = |op: &OperationId| {
-        let row = read_operation(&conn, &op).expect("read").expect("row");
+        let row = read_operation(&conn, op).expect("read").expect("row");
         (row.rollback_state, row.not_rollbackable_reason)
     };
     assert_eq!(state(&copy), (RollbackState::Rollbackable, None));
