@@ -3285,6 +3285,15 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.movedSoFar": "{count, plural, one {Cmdr had already moved # item when it stopped.} other {Cmdr had already moved # items when it stopped.}}",
+  "@errors.write.movedSoFar": {
+    "description": "Last sentence of the error dialog when a move stopped partway, appended after the sentence saying what stopped it: how many items (files or folders) are already in their new place. They stay there. Plain text, raw errors.* string with a plural block on {count}: write one whole sentence per plural category your language uses, with # where the number goes (Cmdr formats it). Shown only when at least one item was moved. Same shape as errors.write.permissionDenied.deletedSoFar.",
+    "placeholders": {
+      "count": "how many items were already moved, a raw number that picks the plural branch and shows as # (for example 1,529)"
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {You don’t have permission to move files to the Recycle Bin here.} other {You don’t have permission to move files to the trash here.}}",
   "@errors.write.permissionDenied.message.trash": {
     "description": "Body of the copy/move/delete error dialog when the user lacks permission (trash variant). Plain text. Uses a contraction (\"don't\"). This is a raw errors.* string (no ICU), so phrase the move-to-trash action naturally for this language. The Windows branch names the Recycle Bin, Windows' own name for it. The screenshot shows the macOS wording.",

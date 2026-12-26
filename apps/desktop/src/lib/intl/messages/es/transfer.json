@@ -11,6 +11,10 @@
   "@transfer.delete": {
     "sourceHash": "dc69b52"
   },
+  "transfer.deleteFolders": "Eliminación completada: {countText} {count, plural, one {carpeta vacía} many {carpetas vacías} other {carpetas vacías}}",
+  "@transfer.deleteFolders": {
+    "sourceHash": "279ac1a"
+  },
   "transfer.compress.split": "Se ha comprimido: {phrase}.",
   "@transfer.compress.split": {
     "sourceHash": "daf7381"
@@ -131,6 +135,10 @@
   "@transfer.skipReason.unverifiable": {
     "sourceHash": "945c26c"
   },
+  "transfer.skipReason.unfinished": "{count, plural, one {Cmdr no ha podido completar {countText} elemento.} many {Cmdr no ha podido completar {countText} elementos.} other {Cmdr no ha podido completar {countText} elementos.}}",
+  "@transfer.skipReason.unfinished": {
+    "sourceHash": "7177632"
+  },
   "transfer.skipReason.folderNotEmpty": "{count, plural, one {{countText} carpeta aún contiene elementos.} many {{countText} carpetas aún contienen elementos.} other {{countText} carpetas aún contienen elementos.}}",
   "@transfer.skipReason.folderNotEmpty": {
     "sourceHash": "a1e0792"
@@ -162,6 +170,14 @@
   "transfer.skipReason.linkNotHeld": "{count, plural, one {Se ha omitido {countText} elemento porque el destino no puede guardar enlaces.} many {Se han omitido {countText} elementos porque el destino no puede guardar enlaces.} other {Se han omitido {countText} elementos porque el destino no puede guardar enlaces.}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "938905d"
+  },
+  "transfer.skipReason.protected": "{count, plural, one {Se ha omitido {countText} elemento reservado, al que los agentes no tienen acceso.} many {Se han omitido {countText} elementos reservados, a los que los agentes no tienen acceso.} other {Se han omitido {countText} elementos reservados, a los que los agentes no tienen acceso.}}",
+  "@transfer.skipReason.protected": {
+    "sourceHash": "56889d9"
+  },
+  "transfer.skipReason.linkNotFollowed": "{count, plural, one {Se ha omitido {countText} enlace simbólico que un agente no puede seguir.} many {Se han omitido {countText} enlaces simbólicos que un agente no puede seguir.} other {Se han omitido {countText} enlaces simbólicos que un agente no puede seguir.}}",
+  "@transfer.skipReason.linkNotFollowed": {
+    "sourceHash": "eca035e"
   },
   "transfer.outOfReach.item": "“{name}” en “{folderName}”",
   "@transfer.outOfReach.item": {

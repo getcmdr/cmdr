@@ -55,9 +55,11 @@ const PAYLOAD = {
   askedAboutArchive: null,
   keptAside: [],
   unlistedInArchive: 0,
+  foldersRemoved: 0,
+  nothingLeft: false,
 }
 
-function complete(): void {
+function complete(nothingLeft = false): void {
   if (!listeners.complete) throw new Error('complete subscriber never registered')
   listeners.complete({
     operationId: 'op-1',
@@ -65,11 +67,21 @@ function complete(): void {
     filesProcessed: 5,
     filesSkipped: 1,
     bytesProcessed: 999,
+    nothingLeft,
   })
   flushSync()
 }
 
 describe('createTransferProgressState: the done state', () => {
+  it('closes with no done state when every queued item had left, since the notice says it (#2528)', async () => {
+    const { state, config } = await startedState({ keepOpenWhenDone: () => true })
+    complete(true)
+    await vi.waitFor(() => {
+      expect(config.onComplete).toHaveBeenCalledWith({ ...PAYLOAD, nothingLeft: true }, { keptOpen: false })
+    })
+    expect(state.done).toBeNull()
+  })
+
   it('without the setting, closes as before and says the dialog went away', async () => {
     const { state, config } = await startedState({ keepOpenWhenDone: () => false })
     complete()

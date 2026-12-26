@@ -14,7 +14,8 @@ import { joinSentences } from '#lib/intl/sentence-join.js'
 import { attributeSkipSentences } from '../attributes/attributes-outcome'
 import { askedAboutArchiveSentences } from './asked-about-archive'
 import { leftOutSentences } from './compress-left-out'
-import { itemsDone, trashedPhrase } from './transfer-complete-toast'
+import { lockedKeptSentences } from './locked-kept'
+import { deletedFolders, itemsDone, trashedPhrase } from './transfer-complete-toast'
 import { countsWithinReach } from './out-of-reach-toast'
 import { skipReasonSentences, unexplainedSkips } from './skip-reasons'
 
@@ -35,6 +36,10 @@ export function doneTitle(
     const phrase = trashedPhrase(count, fileCount, folderCount, event.topLevelSkipped)
     if (phrase !== null) return tString('transfer.trashSplit', { phrase })
   }
+  // One that only took empty folders counts no files.
+  if (operationType === 'delete' && count === 0 && (event.foldersRemoved ?? 0) > 0) {
+    return deletedFolders(event.foldersRemoved ?? 0)
+  }
   if (operationType === 'tag') {
     return tString('fileOperations.transferProgress.titleDoneTagRename', { count, countText: formatInteger(count) })
   }
@@ -45,11 +50,17 @@ export function doneTitle(
   })
 }
 
-/** What the alert after a cancel says became of the items. What a delete took can't come back, so it says
- *  how many: the number the operation log has too. */
+/** What the alert after a cancel says became of the items. What a delete took can't come back, and what a
+ *  move took stays in its new place, so both say how many: the number the operation log has too. */
 export function canceledMessage(event: Pick<WriteCancelledEvent, 'operationType' | 'filesProcessed'>): string {
   if (event.operationType === 'delete') {
     return tString('fileOperations.transferProgress.canceledDeleteMessage', {
+      count: event.filesProcessed,
+      countText: formatInteger(event.filesProcessed),
+    })
+  }
+  if (event.operationType === 'move') {
+    return tString('fileOperations.transferProgress.canceledMoveMessage', {
       count: event.filesProcessed,
       countText: formatInteger(event.filesProcessed),
     })
@@ -58,7 +69,7 @@ export function canceledMessage(event: Pick<WriteCancelledEvent, 'operationType'
 }
 
 /** What was left out, a line each: "Skipped 12 files that already existed", then a counted sentence
- *  per reason the engine gave. Empty with nothing skipped. A Change attributes run says why its
+ *  per reason the engine gave, Locked items first. Empty with nothing skipped. A Change attributes run says why its
  *  items stayed on one line (it has no "already existed"), and a compress which items its archive
  *  is missing, and how it went on after asking about an archive Cmdr can't open. */
 export function doneSkippedLines(event: WriteCompleteEvent): string[] {
@@ -68,10 +79,14 @@ export function doneSkippedLines(event: WriteCompleteEvent): string[] {
   }
   if (event.operationType === 'compress') {
     const sentences = [...leftOutSentences(event.leftOut), ...askedAboutArchiveSentences(event.askedAboutArchive)]
-    return sentences.length > 0 ? [joinSentences(sentences)] : []
+    return [...(sentences.length > 0 ? [joinSentences(sentences)] : []), ...skipReasonSentences(event.skipReasons)]
   }
   const counted = countedSkips(event)
-  return [...(counted === null ? [] : [counted]), ...skipReasonSentences(event.skipReasons)]
+  return [
+    ...(counted === null ? [] : [counted]),
+    ...lockedKeptSentences(event.lockedKept),
+    ...skipReasonSentences(event.skipReasons),
+  ]
 }
 
 /** The skips' own count line, or `null` when there are none to count there. */

@@ -58,6 +58,8 @@ function completeWith(finderMayTrash: string[]) {
     askedAboutArchive: null,
     keptAside: [],
     unlistedInArchive: 0,
+    foldersRemoved: 0,
+    nothingLeft: false,
   }
 }
 

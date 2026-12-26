@@ -129,6 +129,9 @@ const REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: MessageKey }
   brokenLink: null,
   linkNotHeld: null,
   linkLoop: null,
+  // An agent's copy leaves these where they are, and an undo has none of its own to leave.
+  protected: null,
+  linkNotFollowed: null,
   // Only the operation's own check of its sources, and “Move into the archive”, leave items for these.
   sourceGone: null,
   originalKept: null,

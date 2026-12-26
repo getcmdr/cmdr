@@ -2121,6 +2121,10 @@
   "@errors.write.permissionDenied.deletedSoFar": {
     "sourceHash": "1c666fe"
   },
+  "errors.write.movedSoFar": "{count, plural, other {Cmdr đã di chuyển # mục trước khi dừng lại.}}",
+  "@errors.write.movedSoFar": {
+    "sourceHash": "fb73dd8"
+  },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {Bạn không có quyền chuyển tệp vào Thùng rác ở đây.} other {Bạn không có quyền chuyển tệp vào thùng rác ở đây.}}",
   "@errors.write.permissionDenied.message.trash": {
     "sourceHash": "7d53afa"

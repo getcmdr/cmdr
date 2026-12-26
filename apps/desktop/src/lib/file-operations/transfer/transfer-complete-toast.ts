@@ -53,6 +53,7 @@ import type { TransferOperationType } from '#lib/file-explorer/types.js'
 import type { NonErrorToastLevel } from '#lib/ui/toast/index.js'
 import { askedAboutArchiveSentences } from './asked-about-archive'
 import { leftOutSentences } from './compress-left-out'
+import { lockedKeptSentences } from './locked-kept'
 import { composeOutOfReachToast, countsWithinReach } from './out-of-reach-toast'
 import { trashRefusedCountSentence, trashRefusedReasons } from './trash-refused-messages'
 import { attributeSkipSentences, attributesOutcome } from '../attributes/attributes-outcome'
@@ -116,6 +117,11 @@ export interface TransferCompleteToastInput {
   /** How many files the archive the items came from still holds that no pane shows. Adds one sentence
    *  that says so and to keep the archive: whoever deletes it now loses them. */
   unlistedInArchive?: number
+  /** How many folders a delete removed, for one that only took empty ones and so counts no files. */
+  foldersRemoved?: number
+  /** Every item had left while the operation waited its turn. The notice about that
+   *  (`../sources-gone.svelte.ts`) is the whole story, so the completion toast stays quiet. */
+  nothingLeft?: boolean
 }
 
 /**
@@ -134,7 +140,7 @@ export function composeTransferCompleteToast(input: TransferCompleteToastInput):
     ...(ownLine ? [] : unlisted),
     ...leftBehindInCompletion(input),
   ])
-  const outcome = withLockedKept(withMetadataLeftBehind(sentences, input), input.lockedKept)
+  const outcome = joinSentences([withMetadataLeftBehind(sentences, input), ...lockedKeptSentences(input.lockedKept)])
   return [
     outcome,
     ...(ownLine ? unlisted : []),
@@ -193,6 +199,7 @@ export function planCompletionToasts(
   const kept = composeKeptOriginalsToast(input)
   const saysOnlyCounts = !completionToastCarriesMore(input)
   const quiet =
+    input.nothingLeft === true ||
     (keptOpen && saysOnlyCounts) ||
     (!doneToasts && level === 'success' && saysOnlyCounts && !saysWhyItSkipped(input)) ||
     nothingWent(input, kept, outOfReach)
@@ -216,7 +223,8 @@ function completionLevel(input: TransferCompleteToastInput, somethingUnsettled: 
   if (input.askedAboutArchive) return 'info'
   if ((input.keptAside?.length ?? 0) > 0) return 'info'
   const { filesSkipped } = countsWithinReach(input)
-  return filesSkipped > 0 && itemsDone(input) === 0 ? 'info' : 'success'
+  const didNothing = itemsDone(input) === 0 && (input.foldersRemoved ?? 0) === 0
+  return filesSkipped > 0 && didNothing ? 'info' : 'success'
 }
 
 /** How many items the operation carried out: what it settled, less what it left out. */
@@ -228,8 +236,14 @@ export function itemsDone(
 }
 
 /** Whether the toast has a sentence on why something was skipped. */
-function saysWhyItSkipped(input: Pick<TransferCompleteToastInput, 'attributeSkips' | 'skipReasons'>): boolean {
-  return attributeSkipSentences(input.attributeSkips).length > 0 || skipReasonSentences(input.skipReasons).length > 0
+function saysWhyItSkipped(
+  input: Pick<TransferCompleteToastInput, 'attributeSkips' | 'lockedKept' | 'skipReasons'>,
+): boolean {
+  return (
+    attributeSkipSentences(input.attributeSkips).length > 0 ||
+    lockedKeptSentences(input.lockedKept).length > 0 ||
+    skipReasonSentences(input.skipReasons).length > 0
+  )
 }
 
 /** A "Move into the archive" delete that kept originals which changed, or may have, since the
@@ -284,41 +298,23 @@ function everyItemWasAlreadyGone(alreadyGone: AlreadyGone | null | undefined): b
 
 /**
  * Whether the completion toast says more than the counts: what a move left in the source, what
- * the destination couldn't store, Locked items kept, an entry under a new name, or files an archive still holds. A
+ * the destination couldn't store, an entry under a new name, or files an archive still holds. A
  * progress dialog kept open on its done
  * state says the counts and the skips, never these, so a toast carrying one still has to speak.
  */
 function completionToastCarriesMore(
   input: Pick<
     TransferCompleteToastInput,
-    'operationType' | 'appearedDuringMove' | 'metadataLeftBehind' | 'lockedKept' | 'keptAside' | 'unlistedInArchive'
+    'operationType' | 'appearedDuringMove' | 'metadataLeftBehind' | 'keptAside' | 'unlistedInArchive'
   >,
 ): boolean {
-  const { metadataLeftBehind, lockedKept } = input
+  const { metadataLeftBehind } = input
   return (
     (input.keptAside?.length ?? 0) > 0 ||
     leftBehindInCompletion(input).length > 0 ||
     unlistedInArchiveSentences(input.unlistedInArchive).length > 0 ||
-    (metadataLeftBehind?.classes.length ?? 0) > 0 ||
-    (lockedKept?.skipped ?? 0) > 0 ||
-    (lockedKept?.systemLocked ?? 0) > 0
+    (metadataLeftBehind?.classes.length ?? 0) > 0
   )
-}
-
-/** Appends what a move left in place because it was Locked: what the person chose to skip, then
- *  what macOS keeps locked (`crates/cmdr-operations/DETAILS.md` § "Moving Locked items"). */
-function withLockedKept(toast: string, kept: LockedKept | null | undefined): string {
-  if (!kept) return toast
-  const sentences = [toast]
-  if (kept.skipped > 0) {
-    sentences.push(tString('transfer.lockedSkipped', { count: kept.skipped, countText: formatNumber(kept.skipped) }))
-  }
-  if (kept.systemLocked > 0) {
-    sentences.push(
-      tString('transfer.systemLockedKept', { count: kept.systemLocked, countText: formatNumber(kept.systemLocked) }),
-    )
-  }
-  return joinSentences(sentences)
 }
 
 /** The catalog name of each metadata class, as it reads inside the note's list. */
@@ -467,10 +463,11 @@ function composeCompressOutcome({
   const packed = Math.max(0, filesProcessed - filesSkipped)
   const missing = leftOutSentences(leftOut)
   const asked = askedAboutArchiveSentences(askedAboutArchive)
-  if (fileCount !== undefined && folderCount !== undefined) {
+  if (fileCount !== undefined && folderCount !== undefined && canSplit(fileCount, folderCount, topLevelSkipped)) {
+    const unknown = topLevelSkipped?.kindUnknown ?? 0
     const phrase = describeCounts(
-      fileCount - (topLevelSkipped?.files ?? 0),
-      folderCount - (topLevelSkipped?.folders ?? 0),
+      fileCount - (topLevelSkipped?.files ?? 0) - (folderCount === 0 ? unknown : 0),
+      folderCount - (topLevelSkipped?.folders ?? 0) - (folderCount === 0 ? 0 : unknown),
     )
     if (phrase !== null) return joinSentences([tString('transfer.compress.split', { phrase }), ...missing, ...asked])
     // Everything picked was left out: that's the whole story.
@@ -522,9 +519,19 @@ export function hasSkippedTopLevel(skipped: TopLevelSkipped | null | undefined):
   return skipped ? skipped.files + skipped.folders + skipped.kindUnknown > 0 : false
 }
 
-/** A delete's sentence. One that only took empty folders counts no files, and is still complete. */
-function composeDeleteOutcome(filesProcessed: number, filesSkipped: number): string {
+/** What a delete that only took empty folders says it did. */
+export function deletedFolders(count: number): string {
+  return tString('transfer.deleteFolders', { count, countText: formatNumber(count) })
+}
+
+/** A delete's sentence. One that only took empty folders counts those: it has no files to name. */
+function composeDeleteOutcome({
+  filesProcessed,
+  filesSkipped,
+  foldersRemoved = 0,
+}: TransferCompleteToastInput): string {
   const deleted = Math.max(0, filesProcessed - filesSkipped)
+  if (deleted === 0 && foldersRemoved > 0) return deletedFolders(foldersRemoved)
   if (deleted === 0 && filesSkipped > 0) return nothingLanded('delete')
   return tString('transfer.delete', { countText: formatNumber(deleted), count: deleted })
 }
@@ -581,7 +588,7 @@ function composeOutcome(all: TransferCompleteToastInput): string {
   if (operationType === 'trash') {
     return composeTrashOutcome(input)
   }
-  if (operationType === 'delete') return composeDeleteOutcome(filesProcessed, filesSkipped)
+  if (operationType === 'delete') return composeDeleteOutcome(input)
   // Compress packs sources into ONE new archive, so it gets its own dedicated wording
   // rather than the copy/move "Copied/Moved" verb select.
   if (operationType === 'compress') return composeCompressOutcome(input)
@@ -652,8 +659,10 @@ function composeTransferOutcome(input: TransferCompleteToastInput): string {
 }
 
 /** Whether each kind's count can be told: an item that left before anyone looked was a file or a folder,
- *  and only a selection of one kind says which. */
+ *  and only a selection of one kind says which. A folder that something in it kept is still there, so it
+ *  isn't one that moved, and what did move is its files. */
 function canSplit(fileCount: number, folderCount: number, skipped: TopLevelSkipped | null | undefined): boolean {
+  if ((skipped?.foldersKept ?? 0) > 0) return false
   return (skipped?.kindUnknown ?? 0) === 0 || fileCount === 0 || folderCount === 0
 }
 

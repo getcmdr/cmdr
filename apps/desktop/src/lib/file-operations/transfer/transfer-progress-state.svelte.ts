@@ -462,7 +462,8 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
       refused: event.refused?.itemCount ?? 0,
     })
     const payload = completionPayload(event)
-    if (config.keepOpenWhenDone?.() ?? false) {
+    // Every item had left, and the notice about that said so: there's no done state to read.
+    if (!payload.nothingLeft && (config.keepOpenWhenDone?.() ?? false)) {
       // The done state: the view stays up until the person closes it, and the
       // parent hears NOW, so the panes refresh while the summary is read. No
       // floor to wait out either, since nothing is about to vanish.

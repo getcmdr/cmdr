@@ -43,6 +43,7 @@ use super::fresh_validate::{refuse_unholdable_folder_of, validate_stage};
 use super::left_out::LeftOut;
 use super::off_thread::off_thread;
 use super::outage_wait::{Next, StepError, clear_stage, first_or_again, wait_out};
+use super::sources_left::{Edit, sources_left};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{
     BackendKind, LaneKey, MutationEvent, StreamLength, StreamWriteProgress, Volume, VolumeError, VolumeId,
@@ -157,6 +158,7 @@ pub(super) async fn start(
     let op_id_for_task = operation_id.clone();
     let state_for_task = Arc::clone(&state);
     let events_for_task = Arc::clone(&events);
+    const COMPRESS: WriteOperationType = WriteOperationType::Compress;
     let deferred = move |ops: Operations| {
         Box::pin(async move {
             let op_id = op_id_for_task;
@@ -164,27 +166,16 @@ pub(super) async fn start(
             let events = events_for_task;
             let task_guard = ManagedTaskGuard::new(ops.manager(), op_id.clone());
             let settle_volume = (parent_volume_id != "root").then(|| parent_volume_id.clone());
-            let _settled = WriteSettledGuard::new(
-                Arc::clone(&events),
-                op_id.to_string(),
-                WriteOperationType::Compress,
-                settle_volume,
-            )
-            .reporting_skips(&state.skips);
+            let _settled = WriteSettledGuard::new(Arc::clone(&events), op_id.to_string(), COMPRESS, settle_volume)
+                .reporting_skips(&state.skips);
             // What the source keeps warm for this transfer, held until it settles
             // (`Volume::hold_for_transfer`).
             let _source_hold = source_volume.hold_for_transfer();
             let preview = ops.manager().claimed_preview_of(&op_id);
 
-            if super::super::scan_bridge::await_claimed_preview(
-                &ops,
-                &*events,
-                &op_id,
-                WriteOperationType::Compress,
-                &state,
-            )
-            .await
-            .stopped()
+            if super::super::scan_bridge::await_claimed_preview(&ops, &*events, &op_id, COMPRESS, &state)
+                .await
+                .stopped()
             {
                 task_guard.disarm();
                 ops.manager().on_settled(&op_id);
@@ -201,38 +192,17 @@ pub(super) async fn start(
                 source_paths.len() as u64,
             );
             // What left while this waited its turn is told, and the rest goes on (`queued_sources.rs`).
-            let source_paths = match crate::source_binding::retain_bound_sources_on(
-                source_volume.as_ref(),
-                &*events,
-                op_id.as_str(),
-                WriteOperationType::Compress,
-                &state,
-                None,
-                source_paths,
-            )
-            .await
-            {
-                Ok(kept) => kept,
-                // Its terminal event is out.
-                Err(ended) => {
-                    let status = super::super::journal::execution_status_from_error(ended.outcome().as_ref().err());
-                    super::super::journal::finalize_archive_op(
-                        state.scope(),
-                        ArchiveSubkind::Compress,
-                        net_new,
-                        status,
-                        &state.endings,
-                    );
-                    task_guard.disarm();
-                    ops.manager().on_settled(&op_id);
-                    return;
-                }
+            let edit = Edit(op_id.as_str(), COMPRESS, ArchiveSubkind::Compress, net_new);
+            let Some(source_paths) = sources_left(edit, &*source_volume, &*events, &state, source_paths).await else {
+                task_guard.disarm();
+                ops.manager().on_settled(&op_id);
+                return;
             };
             let hooks = Arc::new(MutatorHooks::new(
                 Arc::clone(&state),
                 Arc::clone(&events),
                 op_id.to_string(),
-                WriteOperationType::Compress,
+                COMPRESS,
                 Duration::from_millis(progress_interval_ms),
             ));
             if let Some(files) = counted_before {
@@ -316,7 +286,7 @@ pub(super) async fn start(
                 events.as_ref(),
                 &state,
                 op_id.as_str(),
-                WriteOperationType::Compress,
+                COMPRESS,
                 outcome,
                 EditLeftovers::of(&state, &parent_volume_id, None)
                     .leaving_out(&left_out)
@@ -331,7 +301,7 @@ pub(super) async fn start(
     engine.manager().spawn_managed(descriptor, state, Box::new(deferred));
     Ok(WriteOperationStartResult {
         operation_id: operation_id.to_string(),
-        operation_type: WriteOperationType::Compress,
+        operation_type: COMPRESS,
     })
 }
 

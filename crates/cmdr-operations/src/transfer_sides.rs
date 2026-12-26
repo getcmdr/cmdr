@@ -180,9 +180,21 @@ pub(crate) fn transfer_stop_event(
     WriteErrorEvent::new(operation_id.to_string(), operation_type, error).with_progress_at_stop(progress_at_stop(
         state,
         operation_id,
-        operation_type,
         sources,
     ))
+}
+
+/// [`transfer_stop_event`] for a move that renames, which says how many items it had moved.
+pub(crate) fn rename_stop_event(
+    operation_id: &str,
+    state: &Arc<WriteOperationState>,
+    error: WriteOperationError,
+) -> WriteErrorEvent {
+    let mut event = transfer_stop_event(operation_id, WriteOperationType::Move, state, error, None);
+    if let Some(progress) = &mut event.progress_at_stop {
+        progress.items_moved = u32::try_from(state.endings.landed()).ok();
+    }
+    event
 }
 
 /// Rewrites what a transfer answered into `DeviceDisconnected` when one of its
@@ -244,12 +256,10 @@ fn failing_path(error: &WriteOperationError) -> Option<&str> {
 fn progress_at_stop(
     state: &WriteOperationState,
     operation_id: &str,
-    operation_type: WriteOperationType,
     sources: Option<MoveSourceCounts>,
 ) -> Option<ProgressAtStop> {
     let status = state.scope().status().snapshot(operation_id, None);
-    let items_moved = (operation_type == WriteOperationType::Move).then(|| state.endings.moved() as u32);
-    if status.is_none() && sources.is_none() && items_moved.unwrap_or(0) == 0 {
+    if status.is_none() && sources.is_none() {
         return None;
     }
     let status = status.as_ref();
@@ -260,7 +270,7 @@ fn progress_at_stop(
         bytes_total: status.map_or(0, |s| s.bytes_total),
         sources_removed: sources.map(|counts| counts.removed),
         sources_left: sources.map(|counts| counts.left),
-        items_moved,
+        items_moved: None,
     })
 }
 

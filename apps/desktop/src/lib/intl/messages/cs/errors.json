@@ -2121,6 +2121,10 @@
   "@errors.write.permissionDenied.deletedSoFar": {
     "sourceHash": "1c666fe"
   },
+  "errors.write.movedSoFar": "{count, plural, one {Cmdr už stihl přesunout # položku, než se zastavil.} few {Cmdr už stihl přesunout # položky, než se zastavil.} many {Cmdr už stihl přesunout # položky, než se zastavil.} other {Cmdr už stihl přesunout # položek, než se zastavil.}}",
+  "@errors.write.movedSoFar": {
+    "sourceHash": "fb73dd8"
+  },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {Nemáte oprávnění tady přesouvat soubory do koše.} other {Nemáte oprávnění tady přesouvat soubory do koše.}}",
   "@errors.write.permissionDenied.message.trash": {
     "sourceHash": "7d53afa"

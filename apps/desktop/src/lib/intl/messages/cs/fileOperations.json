@@ -733,13 +733,17 @@
   "@fileOperations.transferProgress.canceledAlertTitle": {
     "sourceHash": "6ed4f5c"
   },
-  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Kopírování je zrušené. Soubory, které se už zkopírovaly, zůstávají, kde jsou.} move {Přesun je zrušený. Co se už přesunulo, zůstává tam, kam se dostalo.} compress {Komprimování je zrušené.} sync {Synchronizace je zrušená. Změny, které už proběhly, zůstávají, jak jsou.} trash {Přesun do koše je zrušený. Soubory, které se už přesunuly, zůstávají v koši, a zbytek je tam, kde byl.} attributes {Změna atributů je zrušená. Položky, které se už změnily, si ponechají nové atributy, a zbytek zůstává, jak byl.} other {Operace je zrušená.}}} other {{type, select, copy {Kopírování je zrušené. Soubory, které se už zkopírovaly, zůstávají, kde jsou.} move {Přesun je zrušený. Co se už přesunulo, zůstává tam, kam se dostalo.} compress {Komprimování je zrušené.} sync {Synchronizace je zrušená. Změny, které už proběhly, zůstávají, jak jsou.} trash {Přesun do koše je zrušený. Soubory, které se už přesunuly, zůstávají v koši, a zbytek je tam, kde byl.} attributes {Změna atributů je zrušená. Položky, které se už změnily, si ponechají nové atributy, a zbytek zůstává, jak byl.} other {Operace je zrušená.}}}}",
+  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Kopírování je zrušené. Soubory, které se už zkopírovaly, zůstávají, kde jsou.} compress {Komprimování je zrušené.} sync {Synchronizace je zrušená. Změny, které už proběhly, zůstávají, jak jsou.} trash {Přesun do koše je zrušený. Soubory, které se už přesunuly, zůstávají v koši, a zbytek je tam, kde byl.} attributes {Změna atributů je zrušená. Položky, které se už změnily, si ponechají nové atributy, a zbytek zůstává, jak byl.} other {Operace je zrušená.}}} other {{type, select, copy {Kopírování je zrušené. Soubory, které se už zkopírovaly, zůstávají, kde jsou.} compress {Komprimování je zrušené.} sync {Synchronizace je zrušená. Změny, které už proběhly, zůstávají, jak jsou.} trash {Přesun do koše je zrušený. Soubory, které se už přesunuly, zůstávají v koši, a zbytek je tam, kde byl.} attributes {Změna atributů je zrušená. Položky, které se už změnily, si ponechají nové atributy, a zbytek zůstává, jak byl.} other {Operace je zrušená.}}}}",
   "@fileOperations.transferProgress.canceledAlertMessage": {
-    "sourceHash": "94f60d5"
+    "sourceHash": "79a6700"
   },
   "fileOperations.transferProgress.canceledDeleteMessage": "{count, plural, =0 {Mazání je zrušené. Žádný soubor se nesmazal.} one {Mazání je zrušené. {countText} soubor je už smazaný a zbytek je pořád na místě.} few {Mazání je zrušené. {countText} soubory jsou už smazané a zbytek je pořád na místě.} many {Mazání je zrušené. {countText} souboru je už smazáno a zbytek je pořád na místě.} other {Mazání je zrušené. {countText} souborů je už smazaných a zbytek je pořád na místě.}}",
   "@fileOperations.transferProgress.canceledDeleteMessage": {
     "sourceHash": "fa42075"
+  },
+  "fileOperations.transferProgress.canceledMoveMessage": "{count, plural, =0 {Přesun je zrušený. Nic se nepřesunulo.} one {Přesun je zrušený. {countText} položka už je na novém místě a zbytek zůstal, kde byl.} few {Přesun je zrušený. {countText} položky už jsou na novém místě a zbytek zůstal, kde byl.} many {Přesun je zrušený. {countText} položky už je na novém místě a zbytek zůstal, kde byl.} other {Přesun je zrušený. {countText} položek už je na novém místě a zbytek zůstal, kde byl.}}",
+  "@fileOperations.transferProgress.canceledMoveMessage": {
+    "sourceHash": "bbb0a3d"
   },
   "fileOperations.transferProgress.titleCancellingSlow": "Rušení… (uklidí se rozpracované soubory)",
   "@fileOperations.transferProgress.titleCancellingSlow": {

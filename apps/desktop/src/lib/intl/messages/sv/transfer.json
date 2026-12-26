@@ -11,6 +11,10 @@
   "@transfer.delete": {
     "sourceHash": "dc69b52"
   },
+  "transfer.deleteFolders": "Radering klar: {countText} {count, plural, one {tom mapp} other {tomma mappar}}",
+  "@transfer.deleteFolders": {
+    "sourceHash": "279ac1a"
+  },
   "transfer.compress.split": "Komprimerade {phrase}.",
   "@transfer.compress.split": {
     "sourceHash": "daf7381"
@@ -131,6 +135,10 @@
   "@transfer.skipReason.unverifiable": {
     "sourceHash": "945c26c"
   },
+  "transfer.skipReason.unfinished": "{count, plural, one {Cmdr kunde inte slutföra {countText} objekt.} other {Cmdr kunde inte slutföra {countText} objekt.}}",
+  "@transfer.skipReason.unfinished": {
+    "sourceHash": "7177632"
+  },
   "transfer.skipReason.folderNotEmpty": "{count, plural, one {{countText} mapp innehåller fortfarande objekt.} other {{countText} mappar innehåller fortfarande objekt.}}",
   "@transfer.skipReason.folderNotEmpty": {
     "sourceHash": "a1e0792"
@@ -162,6 +170,14 @@
   "transfer.skipReason.linkNotHeld": "{count, plural, one {Hoppade över {countText} objekt eftersom målet inte kan lagra länkar.} other {Hoppade över {countText} objekt eftersom målet inte kan lagra länkar.}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "938905d"
+  },
+  "transfer.skipReason.protected": "{count, plural, one {Hoppade över {countText} objekt som agenter inte kommer åt.} other {Hoppade över {countText} objekt som agenter inte kommer åt.}}",
+  "@transfer.skipReason.protected": {
+    "sourceHash": "56889d9"
+  },
+  "transfer.skipReason.linkNotFollowed": "{count, plural, one {Hoppade över {countText} symbolisk länk som en agent inte kan följa.} other {Hoppade över {countText} symboliska länkar som en agent inte kan följa.}}",
+  "@transfer.skipReason.linkNotFollowed": {
+    "sourceHash": "eca035e"
   },
   "transfer.outOfReach.item": "”{name}” i ”{folderName}”",
   "@transfer.outOfReach.item": {

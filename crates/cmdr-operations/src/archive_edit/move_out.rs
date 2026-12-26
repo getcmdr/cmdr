@@ -29,6 +29,7 @@ use super::engine::{EditLeftovers, MutatorHooks, run_managed_edit};
 use super::opened_zip::{apply_edit, open_for_edit};
 use super::outage_wait::{StepError, rerun_through_outages};
 use super::routing::{archive_and_inner, ensure_archive_writable, normalize_inner_path, read_only_error};
+use super::sources_left::{Edit, sources_left};
 use crate::transfer::volume::{PathRole, failed_path_text};
 use cmdr_archive::mutator::{Changeset, OriginalZip};
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
@@ -238,26 +239,12 @@ impl crate::Operations {
                 );
 
                 // What left while this waited its turn is told, and the rest goes on (`queued_sources.rs`).
-                let source_paths = match crate::source_binding::retain_bound_sources_on(
-                    source_volume.as_ref(),
-                    &*events,
-                    op_id.as_str(),
-                    WriteOperationType::Move,
-                    &state,
-                    None,
-                    source_paths,
-                )
-                .await
-                {
-                    Ok(kept) => kept,
-                    // Its terminal event is out.
-                    Err(ended) => {
-                        let status = super::super::journal::execution_status_from_error(ended.outcome().as_ref().err());
-                        finalize_archive_op(state.scope(), ArchiveSubkind::Edit, false, status, &state.endings);
-                        task_guard.disarm();
-                        ops.manager().on_settled(&op_id);
-                        return;
-                    }
+                let edit = Edit(op_id.as_str(), WriteOperationType::Move, ArchiveSubkind::Edit, false);
+                let Some(source_paths) = sources_left(edit, &*source_volume, &*events, &state, source_paths).await
+                else {
+                    task_guard.disarm();
+                    ops.manager().on_settled(&op_id);
+                    return;
                 };
                 let mut inner_by_source = inner_by_source;
                 inner_by_source.retain(|(source, _)| source_paths.contains(source));

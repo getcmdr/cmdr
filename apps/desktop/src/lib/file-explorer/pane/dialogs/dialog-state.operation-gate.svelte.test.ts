@@ -269,6 +269,8 @@ describe('steering the operation that IS running', () => {
       askedAboutArchive: null,
       keptAside: [],
       unlistedInArchive: 0,
+      foldersRemoved: 0,
+      nothingLeft: false,
     })
 
     expect(dialogs.startTransferProgress(copyProps())).toBe('started')

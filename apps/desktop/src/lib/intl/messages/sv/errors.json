@@ -2121,6 +2121,10 @@
   "@errors.write.permissionDenied.deletedSoFar": {
     "sourceHash": "1c666fe"
   },
+  "errors.write.movedSoFar": "{count, plural, one {Cmdr hade redan flyttat # objekt när flytten stoppades.} other {Cmdr hade redan flyttat # objekt när flytten stoppades.}}",
+  "@errors.write.movedSoFar": {
+    "sourceHash": "fb73dd8"
+  },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {Du har inte behörighet att flytta filer till Papperskorgen här.} other {Du har inte behörighet att flytta filer till papperskorgen här.}}",
   "@errors.write.permissionDenied.message.trash": {
     "sourceHash": "7d53afa"

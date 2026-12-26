@@ -11,6 +11,10 @@
   "@transfer.delete": {
     "sourceHash": "dc69b52"
   },
+  "transfer.deleteFolders": "Löschen abgeschlossen: {countText} {count, plural, one {leerer Ordner} other {leere Ordner}}",
+  "@transfer.deleteFolders": {
+    "sourceHash": "279ac1a"
+  },
   "transfer.compress.split": "{phrase} komprimiert.",
   "@transfer.compress.split": {
     "sourceHash": "daf7381"
@@ -131,6 +135,10 @@
   "@transfer.skipReason.unverifiable": {
     "sourceHash": "945c26c"
   },
+  "transfer.skipReason.unfinished": "{count, plural, one {Cmdr konnte {countText} Objekt nicht fertig bearbeiten.} other {Cmdr konnte {countText} Objekte nicht fertig bearbeiten.}}",
+  "@transfer.skipReason.unfinished": {
+    "sourceHash": "7177632"
+  },
   "transfer.skipReason.folderNotEmpty": "{count, plural, one {{countText} Ordner enthält noch Objekte.} other {{countText} Ordner enthalten noch Objekte.}}",
   "@transfer.skipReason.folderNotEmpty": {
     "sourceHash": "a1e0792"
@@ -162,6 +170,14 @@
   "transfer.skipReason.linkNotHeld": "{count, plural, one {{countText} Objekt übersprungen, weil das Ziel keine Verknüpfungen speichern kann.} other {{countText} Objekte übersprungen, weil das Ziel keine Verknüpfungen speichern kann.}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "938905d"
+  },
+  "transfer.skipReason.protected": "{count, plural, one {{countText} Objekt übersprungen, das für Agenten gesperrt ist.} other {{countText} Objekte übersprungen, die für Agenten gesperrt sind.}}",
+  "@transfer.skipReason.protected": {
+    "sourceHash": "56889d9"
+  },
+  "transfer.skipReason.linkNotFollowed": "{count, plural, one {{countText} symbolische Verknüpfung übersprungen, der ein Agent nicht folgen kann.} other {{countText} symbolische Verknüpfungen übersprungen, denen ein Agent nicht folgen kann.}}",
+  "@transfer.skipReason.linkNotFollowed": {
+    "sourceHash": "eca035e"
   },
   "transfer.outOfReach.item": "„{name}“ in „{folderName}“",
   "@transfer.outOfReach.item": {

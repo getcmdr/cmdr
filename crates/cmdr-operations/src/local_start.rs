@@ -232,13 +232,12 @@ impl Operations {
                     }
                     Ok(Err(e)) => {
                         // Handler error (validation, I/O, etc.): emit write-error as safety net
-                        events.emit_error(transfer_sides::transfer_stop_event(
-                            op_id.as_str(),
-                            operation_type,
-                            &state_for_net,
-                            e,
-                            None,
-                        ));
+                        // A move that copies first says its own, so one that reaches here renamed.
+                        events.emit_error(if operation_type == WriteOperationType::Move {
+                            transfer_sides::rename_stop_event(op_id.as_str(), &state_for_net, e)
+                        } else {
+                            transfer_sides::transfer_stop_event(op_id.as_str(), operation_type, &state_for_net, e, None)
+                        });
                     }
                     Err(join_error) => {
                         // Panic/abort in spawn_blocking

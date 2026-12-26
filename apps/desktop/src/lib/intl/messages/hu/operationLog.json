@@ -268,6 +268,14 @@
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"
   },
+  "operationLog.skipReason.protected": "A Cmdr ezt kihagyta, mert az ágensek nem férhetnek hozzá.",
+  "@operationLog.skipReason.protected": {
+    "sourceHash": "49a1f52"
+  },
+  "operationLog.skipReason.linkNotFollowed": "A Cmdr ezt a szimbolikus linket kihagyta, mert egy ágens nem követheti.",
+  "@operationLog.skipReason.linkNotFollowed": {
+    "sourceHash": "96cd2d2"
+  },
   "operationLog.skipReason.alreadyGone": "Ez már úgy volt, ahogy korábban.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

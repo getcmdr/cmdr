@@ -453,6 +453,18 @@
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
   },
+  "operationLog.skipReason.protected": "Cmdr left this out because it’s kept from agents.",
+  "@operationLog.skipReason.protected": {
+    "description": "Why a copy or move that an AI agent started left one item out: Cmdr never lets an agent touch it (SSH keys, other credentials, Cmdr's own data). The item is still where it was. An agent is an AI acting for the user: use the word operationLog.initiator.agent uses. Same meaning as transfer.skipReason.protected. Shown under the item tree for the row under the cursor, and read by screen readers. 'Cmdr' is the app name and stays as it is.",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
+  },
+  "operationLog.skipReason.linkNotFollowed": "Cmdr left this symbolic link out because an agent can’t follow it.",
+  "@operationLog.skipReason.linkNotFollowed": {
+    "description": "Why a copy or move that an AI agent started left one symbolic link out: an agent's transfer never copies what a link leads to, and this link couldn't be copied as a link. It's still where it was. Same meaning and same terms as transfer.skipReason.linkNotFollowed. Shown under the item tree for the row under the cursor, and read by screen readers. 'Cmdr' is the app name and stays as it is.",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
+  },
   "operationLog.skipReason.alreadyGone": "This was already back the way it was.",
   "@operationLog.skipReason.alreadyGone": {
     "description": "Why a rollback had nothing to do for one item: someone already undid it by hand, so it counts as rolled back. Shown under the item tree for the row under the cursor, and read by screen readers.",

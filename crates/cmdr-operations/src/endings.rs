@@ -365,12 +365,6 @@ impl Endings {
         self.0.lock_ignore_poison().landed
     }
 
-    /// How many items landed whose originals went with them.
-    pub(crate) fn moved(&self) -> usize {
-        let totals = self.0.lock_ignore_poison();
-        totals.landed.saturating_sub(totals.originals_stayed)
-    }
-
     /// Nothing at all landed for these of the items the person picked.
     pub(crate) fn sources_left_out(&self, sources: TopLevelSkipped) {
         let mut totals = self.0.lock_ignore_poison();

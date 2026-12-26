@@ -2121,6 +2121,10 @@
   "@errors.write.permissionDenied.deletedSoFar": {
     "sourceHash": "1c666fe"
   },
+  "errors.write.movedSoFar": "{count, plural, one {O Cmdr já tinha movido # item quando parou.} many {O Cmdr já tinha movido # itens quando parou.} other {O Cmdr já tinha movido # itens quando parou.}}",
+  "@errors.write.movedSoFar": {
+    "sourceHash": "fb73dd8"
+  },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {Você não tem permissão para mover arquivos para a Lixeira aqui.} other {Você não tem permissão para mover arquivos para o Lixo aqui.}}",
   "@errors.write.permissionDenied.message.trash": {
     "sourceHash": "7d53afa"

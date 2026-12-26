@@ -732,13 +732,17 @@
   "@fileOperations.transferProgress.canceledAlertTitle": {
     "sourceHash": "6ed4f5c"
   },
-  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Bạn đã hủy thao tác sao chép này. Các tệp đã sao chép đến giờ vẫn nằm nguyên tại chỗ.} move {Bạn đã hủy thao tác di chuyển này. Mục nào đã di chuyển thì vẫn nằm ở nơi đã chuyển tới.} compress {Bạn đã hủy thao tác nén này.} sync {Bạn đã hủy thao tác đồng bộ hóa này. Những thay đổi đã thực hiện đến giờ vẫn giữ nguyên.} trash {Bạn đã hủy thao tác chuyển vào Thùng rác này. Các tệp đã chuyển đến giờ vẫn nằm trong Thùng rác và các tệp còn lại vẫn ở chỗ cũ.} attributes {Bạn đã hủy thao tác thay đổi thuộc tính này. Các mục đã thay đổi đến giờ vẫn giữ thuộc tính mới và các mục còn lại vẫn như cũ.} other {Bạn đã hủy thao tác này.}}} other {{type, select, copy {Bạn đã hủy thao tác sao chép này. Các tệp đã sao chép đến giờ vẫn nằm nguyên tại chỗ.} move {Bạn đã hủy thao tác di chuyển này. Mục nào đã di chuyển thì vẫn nằm ở nơi đã chuyển tới.} compress {Bạn đã hủy thao tác nén này.} sync {Bạn đã hủy thao tác đồng bộ hóa này. Những thay đổi đã thực hiện đến giờ vẫn giữ nguyên.} trash {Bạn đã hủy thao tác chuyển vào thùng rác này. Các tệp đã chuyển đến giờ vẫn nằm trong thùng rác và các tệp còn lại vẫn ở chỗ cũ.} attributes {Bạn đã hủy thao tác thay đổi thuộc tính này. Các mục đã thay đổi đến giờ vẫn giữ thuộc tính mới và các mục còn lại vẫn như cũ.} other {Bạn đã hủy thao tác này.}}}}",
+  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Bạn đã hủy thao tác sao chép này. Các tệp đã sao chép đến giờ vẫn nằm nguyên tại chỗ.} compress {Bạn đã hủy thao tác nén này.} sync {Bạn đã hủy thao tác đồng bộ hóa này. Những thay đổi đã thực hiện đến giờ vẫn giữ nguyên.} trash {Bạn đã hủy thao tác chuyển vào Thùng rác này. Các tệp đã chuyển đến giờ vẫn nằm trong Thùng rác và các tệp còn lại vẫn ở chỗ cũ.} attributes {Bạn đã hủy thao tác thay đổi thuộc tính này. Các mục đã thay đổi đến giờ vẫn giữ thuộc tính mới và các mục còn lại vẫn như cũ.} other {Bạn đã hủy thao tác này.}}} other {{type, select, copy {Bạn đã hủy thao tác sao chép này. Các tệp đã sao chép đến giờ vẫn nằm nguyên tại chỗ.} compress {Bạn đã hủy thao tác nén này.} sync {Bạn đã hủy thao tác đồng bộ hóa này. Những thay đổi đã thực hiện đến giờ vẫn giữ nguyên.} trash {Bạn đã hủy thao tác chuyển vào thùng rác này. Các tệp đã chuyển đến giờ vẫn nằm trong thùng rác và các tệp còn lại vẫn ở chỗ cũ.} attributes {Bạn đã hủy thao tác thay đổi thuộc tính này. Các mục đã thay đổi đến giờ vẫn giữ thuộc tính mới và các mục còn lại vẫn như cũ.} other {Bạn đã hủy thao tác này.}}}}",
   "@fileOperations.transferProgress.canceledAlertMessage": {
-    "sourceHash": "94f60d5"
+    "sourceHash": "79a6700"
   },
   "fileOperations.transferProgress.canceledDeleteMessage": "{count, plural, =0 {Bạn đã hủy thao tác xóa này. Chưa có tệp nào bị xóa.} other {Bạn đã hủy thao tác xóa này. {countText} tệp đã bị xóa và các tệp còn lại vẫn còn nguyên.}}",
   "@fileOperations.transferProgress.canceledDeleteMessage": {
     "sourceHash": "fa42075"
+  },
+  "fileOperations.transferProgress.canceledMoveMessage": "{count, plural, =0 {Bạn đã hủy thao tác di chuyển này. Chưa có mục nào được di chuyển.} other {Bạn đã hủy thao tác di chuyển này. {countText} mục đã ở vị trí mới và các mục còn lại vẫn ở chỗ cũ.}}",
+  "@fileOperations.transferProgress.canceledMoveMessage": {
+    "sourceHash": "bbb0a3d"
   },
   "fileOperations.transferProgress.titleCancellingSlow": "Đang hủy… (đang dọn dẹp)",
   "@fileOperations.transferProgress.titleCancellingSlow": {

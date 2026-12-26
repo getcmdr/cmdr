@@ -2121,6 +2121,10 @@
   "@errors.write.permissionDenied.deletedSoFar": {
     "sourceHash": "1c666fe"
   },
+  "errors.write.movedSoFar": "{count, plural, other {Cmdr 停下來時已經移動了 # 個項目。}}",
+  "@errors.write.movedSoFar": {
+    "sourceHash": "fb73dd8"
+  },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {你沒有權限在這裡把檔案移到資源回收筒。} other {你沒有權限在這裡把檔案移至垃圾桶。}}",
   "@errors.write.permissionDenied.message.trash": {
     "sourceHash": "7d53afa"

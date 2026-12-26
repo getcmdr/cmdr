@@ -2121,6 +2121,10 @@
   "@errors.write.permissionDenied.deletedSoFar": {
     "sourceHash": "1c666fe"
   },
+  "errors.write.movedSoFar": "{count, plural, one {Cmdr ya había movido # elemento cuando se detuvo.} many {Cmdr ya había movido # elementos cuando se detuvo.} other {Cmdr ya había movido # elementos cuando se detuvo.}}",
+  "@errors.write.movedSoFar": {
+    "sourceHash": "fb73dd8"
+  },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {No tienes permiso para mover archivos a la Papelera de reciclaje aquí.} other {No tienes permiso para mover archivos a la papelera aquí.}}",
   "@errors.write.permissionDenied.message.trash": {
     "sourceHash": "7d53afa"

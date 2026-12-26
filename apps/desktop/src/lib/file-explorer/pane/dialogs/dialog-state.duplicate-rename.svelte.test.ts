@@ -159,6 +159,8 @@ describe('a completed duplicate the trigger asked to name', () => {
       askedAboutArchive: null,
       keptAside: [],
       unlistedInArchive: 0,
+      foldersRemoved: 0,
+      nothingLeft: false,
     })
     await drain()
 
@@ -203,6 +205,8 @@ describe('a completed duplicate the trigger asked to name', () => {
       askedAboutArchive: null,
       keptAside: [],
       unlistedInArchive: 0,
+      foldersRemoved: 0,
+      nothingLeft: false,
     })
     await drain()
 
@@ -236,6 +240,8 @@ describe('a completed duplicate the trigger asked to name', () => {
       askedAboutArchive: null,
       keptAside: [],
       unlistedInArchive: 0,
+      foldersRemoved: 0,
+      nothingLeft: false,
     })
     emitSettled({ operationId: 'op-1', operationType: 'copy' })
     await drain()

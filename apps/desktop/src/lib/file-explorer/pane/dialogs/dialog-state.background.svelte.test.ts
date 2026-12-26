@@ -485,6 +485,8 @@ describe('an archive password, for a job with no dialog', () => {
       askedAboutArchive: null,
       keptAside: [],
       unlistedInArchive: 0,
+      foldersRemoved: 0,
+      nothingLeft: false,
     })
     await settle()
 

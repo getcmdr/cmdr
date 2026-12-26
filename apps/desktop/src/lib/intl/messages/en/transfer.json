@@ -28,6 +28,16 @@
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
   },
+  "transfer.deleteFolders": "Delete complete: {countText} {count, plural, one {empty folder} other {empty folders}}",
+  "@transfer.deleteFolders": {
+    "description": "Brief status toast shown right after the user permanently deletes something that held no files, only empty folders, and the title of the progress window's finished state for the same. Same wording as transfer.delete, which counts files.",
+    "placeholders": {
+      "countText": "number of folders deleted, ready to drop into the sentence (e.g. 1,234)",
+      "count": "the same number of folders (decides whether the noun is singular or plural)"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast."
+  },
   "transfer.compress.split": "Compressed {phrase}.",
   "@transfer.compress.split": {
     "description": "Success toast after the user compresses files into a new zip, when Cmdr knows the file-vs-folder breakdown. {phrase} is the already-built '2 files and 1 folder' fragment (shared with copy/move via transfer.movedPhrase). When something was left out, transfer.compress.leftOut follows in the same toast.",
@@ -332,6 +342,16 @@
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another line of the same toast, on a line of its own under the outcome."
   },
+  "transfer.skipReason.unfinished": "{count, plural, one {Cmdr couldn’t finish {countText} item.} other {Cmdr couldn’t finish {countText} items.}}",
+  "@transfer.skipReason.unfinished": {
+    "description": "A line of its own under the outcome in the notice (toast) after a folder synchronization or a batch rename, and in the progress window's finished state: something stopped Cmdr from doing its work on some items, for example a file another app has open. The rest went through. Don't say 'error' or 'failed'. Same shape as transfer.skipReason.unverifiable. Keep it short: the line above already says how many were skipped.",
+    "placeholders": {
+      "count": "how many items weren't finished, used only to pick the plural form",
+      "countText": "the same number, already formatted for display"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another line of the same toast, on a line of its own under the outcome."
+  },
   "transfer.skipReason.folderNotEmpty": "{count, plural, one {{countText} folder still holds items.} other {{countText} folders still hold items.}}",
   "@transfer.skipReason.folderNotEmpty": {
     "description": "A line of its own under the outcome in the notice (toast) after a folder synchronization, and in the progress window's finished state: the synchronization was going to delete some folders, but they still contain something (for example a file that appeared since the review), and Cmdr only removes empty folders, so it kept them. Calm: nothing went wrong. Keep it short.",
@@ -407,6 +427,26 @@
     "description": "A line of its own under the outcome in the notice (toast) after a copy, move, or folder synchronization, and in the progress window's finished state: links were left out because the destination's file system can't store them, a USB stick formatted as FAT or exFAT. \"Links\" are symbolic links, and on Windows also junctions, so say 'links', never 'symbolic links'. The item is usually the link itself, but it can be a folder that holds nothing but links, so count items. Everything else arrived, and the left-out items are still where they were. Calm and matter-of-fact. Say \"can’t hold links\" as errors.write.linksNotSupported.title does.",
     "placeholders": {
       "count": "how many items were left out, used only to pick the plural form",
+      "countText": "the same number, already formatted for display"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another line of the same toast, on a line of its own under the outcome."
+  },
+  "transfer.skipReason.protected": "{count, plural, one {Skipped {countText} item that’s kept from agents.} other {Skipped {countText} items that are kept from agents.}}",
+  "@transfer.skipReason.protected": {
+    "description": "A line of its own under the outcome in the notice (toast) after a copy or move that an AI agent started, and in the progress window's finished state: some items stayed where they were because Cmdr never lets an agent touch them, such as SSH keys, other credentials, or Cmdr's own data. Everything else arrived. An agent is an AI acting for the user: use the word operationLog.initiator.agent uses. Calm: this is a safety measure, not a problem. Keep it short.",
+    "placeholders": {
+      "count": "how many items were left out, used only to pick the plural form",
+      "countText": "the same number, already formatted for display"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another line of the same toast, on a line of its own under the outcome."
+  },
+  "transfer.skipReason.linkNotFollowed": "{count, plural, one {Skipped {countText} symbolic link that an agent can’t follow.} other {Skipped {countText} symbolic links that an agent can’t follow.}}",
+  "@transfer.skipReason.linkNotFollowed": {
+    "description": "A line of its own under the outcome in the notice (toast) after a copy or move that an AI agent started, and in the progress window's finished state: some symbolic links stayed where they were. An agent's transfer never copies what a link leads to, because that can be anywhere, and these links couldn't be copied as links. Everything else arrived. Call the link what transfer.skipReason.brokenLink calls it, without 'broken', and the agent what operationLog.initiator.agent does. Calm: this is a safety measure, not a problem.",
+    "placeholders": {
+      "count": "how many links were left out, used only to pick the plural form",
       "countText": "the same number, already formatted for display"
     },
     "screenshot": "toast-transfer-complete.png",

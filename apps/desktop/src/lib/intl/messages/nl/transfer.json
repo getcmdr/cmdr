@@ -11,6 +11,10 @@
   "@transfer.delete": {
     "sourceHash": "dc69b52"
   },
+  "transfer.deleteFolders": "Verwijderen voltooid: {countText} {count, plural, one {lege map} other {lege mappen}}",
+  "@transfer.deleteFolders": {
+    "sourceHash": "279ac1a"
+  },
   "transfer.compress.split": "{phrase} gecomprimeerd.",
   "@transfer.compress.split": {
     "sourceHash": "daf7381"
@@ -131,6 +135,10 @@
   "@transfer.skipReason.unverifiable": {
     "sourceHash": "945c26c"
   },
+  "transfer.skipReason.unfinished": "{count, plural, one {Cmdr kon {countText} onderdeel niet voltooien.} other {Cmdr kon {countText} onderdelen niet voltooien.}}",
+  "@transfer.skipReason.unfinished": {
+    "sourceHash": "7177632"
+  },
   "transfer.skipReason.folderNotEmpty": "{count, plural, one {In {countText} map staan nog onderdelen.} other {In {countText} mappen staan nog onderdelen.}}",
   "@transfer.skipReason.folderNotEmpty": {
     "sourceHash": "a1e0792"
@@ -162,6 +170,14 @@
   "transfer.skipReason.linkNotHeld": "{count, plural, one {{countText} onderdeel overgeslagen omdat de bestemming geen koppelingen kan bewaren.} other {{countText} onderdelen overgeslagen omdat de bestemming geen koppelingen kan bewaren.}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "938905d"
+  },
+  "transfer.skipReason.protected": "{count, plural, one {{countText} onderdeel overgeslagen omdat agents er niet bij mogen.} other {{countText} onderdelen overgeslagen omdat agents er niet bij mogen.}}",
+  "@transfer.skipReason.protected": {
+    "sourceHash": "56889d9"
+  },
+  "transfer.skipReason.linkNotFollowed": "{count, plural, one {{countText} symbolische koppeling overgeslagen die een agent niet kan volgen.} other {{countText} symbolische koppelingen overgeslagen die een agent niet kan volgen.}}",
+  "@transfer.skipReason.linkNotFollowed": {
+    "sourceHash": "eca035e"
   },
   "transfer.outOfReach.item": "‘{name}’ in ‘{folderName}’",
   "@transfer.outOfReach.item": {

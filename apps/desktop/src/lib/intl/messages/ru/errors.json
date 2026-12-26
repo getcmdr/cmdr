@@ -2121,6 +2121,10 @@
   "@errors.write.permissionDenied.deletedSoFar": {
     "sourceHash": "1c666fe"
   },
+  "errors.write.movedSoFar": "{count, plural, one {До остановки Cmdr успел переместить # объект.} few {До остановки Cmdr успел переместить # объекта.} many {До остановки Cmdr успел переместить # объектов.} other {До остановки Cmdr успел переместить # объекта.}}",
+  "@errors.write.movedSoFar": {
+    "sourceHash": "fb73dd8"
+  },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {У вас нет разрешения перемещать здесь файлы в Корзину.} other {У вас нет разрешения перемещать здесь файлы в Корзину.}}",
   "@errors.write.permissionDenied.message.trash": {
     "sourceHash": "7d53afa"

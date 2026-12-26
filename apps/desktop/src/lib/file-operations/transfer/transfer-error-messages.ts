@@ -43,6 +43,7 @@ import { volumeGoneMessage } from './transfer-error-volume-gone'
 import { keptAsideSentences, offTheirNames, replacementSentences } from './kept-aside-sentences'
 import { formatInteger } from '#lib/intl/number-format.js'
 import { joinSentences } from '#lib/intl/sentence-join.js'
+import { deletedSoFar, movedSoFar } from './transfer-error-so-far'
 import { lastName, parentOrRoot } from '#lib/path/grammar.js'
 import { colorizeSize } from '#lib/file-explorer/selection/selection-info-utils.js'
 import { escapeHtml } from '#lib/tooltip/tooltip.js'
@@ -591,20 +592,6 @@ function permissionDeniedMessage(
   }
 }
 
-/**
- * A permanent delete the OS stopped partway can't be undone, so the dialog says what's already
- * gone (ERR-RB2XQ). Nothing when nothing was, or for any other operation.
- */
-function deletedSoFar(op: TransferOperationType, progress: ProgressAtStop | null): string[] {
-  if (op !== 'delete' || progress === null || progress.filesDone === 0) return []
-  return [
-    w('permissionDenied.deletedSoFar', {
-      done: formatInteger(progress.filesDone),
-      total: progress.filesTotal,
-    }),
-  ]
-}
-
 /** The advice half of `permissionDeniedMessage`: the errno's answer first, then the operation's. */
 function permissionSuggestionKey(refusal: PermissionRefusal, op: TransferOperationType, sourceSide: boolean): string {
   // A refusal from the far side has the same advice whichever side or operation
@@ -1110,7 +1097,7 @@ export function getUserFriendlyMessage(
   const friendly = friendlyMessageFor(error, operationType, progressAtStop)
   return {
     title: withoutEscapes(friendly.title),
-    message: withoutEscapes(friendly.message),
+    message: withoutEscapes(joinSentences([friendly.message, ...movedSoFar(operationType, progressAtStop)])),
     suggestion: withoutEscapes(friendly.suggestion),
   }
 }
