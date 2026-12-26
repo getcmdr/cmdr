@@ -119,38 +119,38 @@ fn translate_refusal(e: &AiTranslateError) -> ToolError {
 /// Single-pass flow: translate natural language → structured query → search.
 pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, params: &Value) -> ToolResult {
     let natural_query = params.get("query").and_then(|v| v.as_str()).ok_or_else(|| {
-        log::warn!("MCP ai_search: missing 'query' parameter, returning error");
+        log::warn!(target: "cmdr_lib::tools::actions::search", "MCP ai_search: missing 'query' parameter, returning error");
         ToolError::invalid_params("Missing 'query' parameter")
     })?;
     let limit = row_limit(params.get("limit").and_then(Value::as_u64));
     let scope_str = params.get("scope").and_then(|v| v.as_str());
     let total_t = std::time::Instant::now();
     log::info!(
-        "MCP ai_search: handler entered, query ({} chars), limit={limit}, scope: {}",
+        target: "cmdr_lib::tools::actions::search", "MCP ai_search: handler entered, query ({} chars), limit={limit}, scope: {}",
         natural_query.chars().count(),
         scope_str.map_or_else(|| "none".to_string(), |scope| format!("path={scope:?}"))
     );
 
     // ── Translate query ──────────────────────────────────────────────
-    log::debug!("MCP ai_search: calling translate_search_query");
+    log::debug!(target: "cmdr_lib::tools::actions::search", "MCP ai_search: calling translate_search_query");
     let t = std::time::Instant::now();
     let translate_result = match (from_app().translate)(natural_query.to_string()).await {
         Ok(tr) => {
             log::info!(
-                "MCP ai_search: translate_search_query succeeded in {:.1}s",
+                target: "cmdr_lib::tools::actions::search", "MCP ai_search: translate_search_query succeeded in {:.1}s",
                 t.elapsed().as_secs_f64()
             );
             tr
         }
         Err(e) => {
-            log::warn!("MCP ai_search: translate returned {:?}: {e}", e.kind);
+            log::warn!(target: "cmdr_lib::tools::actions::search", "MCP ai_search: translate returned {:?}: {e}", e.kind);
             return Err(translate_refusal(&e));
         }
     };
 
     let query = build_search_query_from_translate(&translate_result, scope_str, limit);
     // allowed-log-private: the helper logs the query's shape, never its words
-    log::info!("MCP ai_search: translated to {}", translated_query_for_log(&query));
+    log::info!(target: "cmdr_lib::tools::actions::search", "MCP ai_search: translated to {}", translated_query_for_log(&query));
 
     // One budget for the whole call, however many searches it takes: the caller
     // is waiting on ONE tool call, and a fallback that got its own full budget
@@ -159,17 +159,17 @@ pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, par
     let host = crate::tools::hosted::host(app);
     let deadline = std::time::Instant::now() + budget;
 
-    log::debug!("MCP ai_search: running search...");
+    log::debug!(target: "cmdr_lib::tools::actions::search", "MCP ai_search: running search...");
     let t = std::time::Instant::now();
     let searched = run_search(&host, query.clone(), budget)
         .await
         .map_err(crate::tools::hosted::tool_error)
         .inspect_err(|e| {
             // allowed-log-private: a `ToolError`'s agent-facing `String`, no typed value left to mark
-            log_error!("MCP ai_search: the search couldn't run: {}", e.message);
+            log_error!(target: "cmdr_lib::tools::actions::search", "MCP ai_search: the search couldn't run: {}", e.message);
         })?;
     log::info!(
-        "MCP ai_search: search completed in {:.1}s, {} results (match_count={})",
+        target: "cmdr_lib::tools::actions::search", "MCP ai_search: search completed in {:.1}s, {} results (match_count={})",
         t.elapsed().as_secs_f64(),
         searched.answer.entries.len(),
         searched.answer.match_count
@@ -190,7 +190,7 @@ pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, par
             .is_some_and(|p| !p.is_empty())
     {
         log::info!(
-            "MCP ai_search: returned 0 results with {}, retrying full-drive search",
+            target: "cmdr_lib::tools::actions::search", "MCP ai_search: returned 0 results with {}, retrying full-drive search",
             // allowed-log-private: the helper logs the query's shape, never its words
             translated_query_for_log(&query)
         );
@@ -203,10 +203,10 @@ pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, par
             .map_err(crate::tools::hosted::tool_error)
             .inspect_err(|e| {
                 // allowed-log-private: a `ToolError`'s agent-facing `String`, no typed value left to mark
-                log_error!("MCP ai_search: the fallback search couldn't run: {}", e.message);
+                log_error!(target: "cmdr_lib::tools::actions::search", "MCP ai_search: the fallback search couldn't run: {}", e.message);
             })?;
         log::info!(
-            "MCP ai_search: fallback full-drive search completed in {:.1}s, {} results",
+            target: "cmdr_lib::tools::actions::search", "MCP ai_search: fallback full-drive search completed in {:.1}s, {} results",
             t.elapsed().as_secs_f64(),
             searched.answer.match_count
         );
@@ -225,7 +225,7 @@ pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, par
         summarize_query(&query),
     );
     log::info!(
-        "MCP ai_search: completed in {:.1}s, returned={returned}, matched={match_count}",
+        target: "cmdr_lib::tools::actions::search", "MCP ai_search: completed in {:.1}s, returned={returned}, matched={match_count}",
         total_t.elapsed().as_secs_f64(),
     );
     crate::tools::hosted::tool_result(result)

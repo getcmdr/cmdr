@@ -391,12 +391,12 @@ pub(crate) struct ErrorSite {
     pub(crate) line: u32,
 }
 
-/// Logs an error that can raise an error report, from the line it's written on.
+/// Logs an error that can raise an error report, from the line it's written on, the way the app's `log_error!` does.
 macro_rules! log_error {
-    ($($arg:tt)+) => {
+    (target: $target:expr, $($arg:tt)+) => {
         ($crate::tools::from_app::from_app().logs.report_error)(
             $crate::tools::from_app::ErrorSite {
-                target: module_path!(),
+                target: $target,
                 module: module_path!(),
                 line: line!(),
             },

@@ -31,6 +31,7 @@ impl RefusalToken {
                 // and keep the log to identifier-shaped text.
                 let shaped = !wire.is_empty() && wire.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
                 log::warn!(
+                    target: "cmdr_lib::tools::refusal_tokens",
                     "The window sent a refusal token the list doesn't know: {}",
                     if shaped { wire } else { "(not a token)" }
                 );

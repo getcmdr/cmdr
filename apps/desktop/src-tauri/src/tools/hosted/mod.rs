@@ -48,7 +48,7 @@ static ABOUT: OnceLock<Arc<dyn About>> = OnceLock::new();
 /// refuses to compile, test build included. ❌ No `allow(dead_code)` here: it's what guards the wiring.
 pub(crate) fn set_about(lookup: Arc<dyn About>) {
     if ABOUT.set(lookup).is_err() {
-        log::warn!("the card lookup was handed over twice; keeping the first");
+        log::warn!(target: "cmdr_lib::tools::hosted", "the card lookup was handed over twice; keeping the first");
     }
 }
 
