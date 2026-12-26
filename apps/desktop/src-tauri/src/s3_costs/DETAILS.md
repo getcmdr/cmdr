@@ -36,7 +36,7 @@ the_engine_sends_what_the_estimate_counts` on both fixtures.
   smaller, strictly older), and each one is `replace_object` at the destination plus, for an upload, `upload_over`. A
   server-side copy replaces in one request, so only `replace_object`.
 - **Move**: the copy, plus `check_move_within` for a move within one account, then the source sweep: `sweep_folder`
-  per folder (one `DeleteObjects` per level) with a `swept_object` per file inside, and a `delete_object` per selected
+  per folder (one last-look listing and one `DeleteObjects` per level) with a `swept_object` per file inside, and a `delete_object` per selected
   file. This is also F2's rename by move: the prefilled Move dialog runs the same scan. Before that, `estimate_rename`
   prices the rename editor's own tally (`Volume::tally_subtree`, at most 101 files, the renamed entry as the one
   selected item) as a same-account move: the engine's validity check hands the counted facts back unpriced

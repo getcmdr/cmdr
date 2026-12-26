@@ -273,13 +273,14 @@ impl Workload {
     }
 
     /// One folder level a move's source sweep clears
-    /// (`source_sweep.rs::sweep_level`): a HEAD and a capped listing for its
-    /// kind, the full listing it reads, a `DeleteObjects` for its files, and
-    /// then the folder's own removal (a capped listing and the marker's
-    /// delete). Each swept file is [`swept_object`](Self::swept_object).
+    /// (`source_sweep.rs`): a HEAD and a capped listing for its
+    /// kind, the full listing it reads, the last look at its files
+    /// (`Volume::list_files_again`, one more listing), a `DeleteObjects` for
+    /// them, and then the folder's own removal (a capped listing and the
+    /// marker's delete). Each swept file is [`swept_object`](Self::swept_object).
     pub fn sweep_folder(&mut self) {
         self.add(RequestKind::HeadObject, 1);
-        self.add(RequestKind::ListObjectsV2, 2);
+        self.add(RequestKind::ListObjectsV2, 3);
         self.add(RequestKind::DeleteObjects, 1);
         self.delete_folder();
     }
