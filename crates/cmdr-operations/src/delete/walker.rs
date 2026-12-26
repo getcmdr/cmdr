@@ -12,11 +12,12 @@ use super::super::scan::scan_sources;
 use super::super::scan_source_tracker::{FileVerdict, SourceItemTracker};
 use super::super::state::WriteOperationState;
 use super::super::types::{
-    CancelRollback, DryRunResult, SourceItemOutcome, WriteCancelledEvent, WriteOperationConfig, WriteOperationError,
-    WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
+    DryRunResult, SourceItemOutcome, WriteOperationConfig, WriteOperationError, WriteOperationPhase,
+    WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
 };
 
-use super::completed::emit_deleted;
+use super::super::endings::ItemEnding;
+use super::completed::{emit_deleted, emit_stopped};
 use super::folder_stayed::{folder_stayed, is_not_empty};
 use super::volume_loops::link_leads_back;
 
@@ -169,6 +170,10 @@ pub(crate) fn delete_files_with_progress_inner(
     // drive's files. Asked again here, right before anything is removed.
     super::super::mount_boundary::refuse_deleting_a_mount(sources)?;
 
+    state
+        .endings
+        .plan_removal(scan_result.file_count, scan_result.dedup_bytes);
+
     // Phase 2: Delete files first (deepest first)
     let mut files_done = 0;
     let mut bytes_done = 0u64;
@@ -212,15 +217,13 @@ pub(crate) fn delete_files_with_progress_inner(
         // Only the delete phase is gated; the scan recursion is not, so pausing
         // mid-scan can't freeze a half-counted "Scanning…".
         if state.stop_or_park_sync() {
-            events.emit_cancelled(WriteCancelledEvent {
-                operation_id: operation_id.to_string(),
-                operation_type: WriteOperationType::Delete,
-                files_processed: files_done,
-                rollback: CancelRollback::none(), // Delete operations can't be rolled back
-            });
-            return Err(WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            });
+            return Err(emit_stopped(
+                events,
+                state,
+                operation_id,
+                WriteOperationType::Delete,
+                None,
+            ));
         }
 
         // Use `progress_bytes` (dedup'd per file) so the numerator stays in
@@ -251,6 +254,7 @@ pub(crate) fn delete_files_with_progress_inner(
 
         files_done += 1;
         bytes_done += progress_bytes;
+        state.settle(ItemEnding::Removed { bytes: progress_bytes }, 1);
 
         // Delete has no Skip: reaching here means the entry is unlinked, so
         // every file is a `CarriedOut` and the tracker's verdict is always
@@ -308,15 +312,13 @@ pub(crate) fn delete_files_with_progress_inner(
     for dir in scan_result.dirs.iter().rev() {
         // The cooperative boundary (delete phase, between dirs).
         if state.stop_or_park_sync() {
-            events.emit_cancelled(WriteCancelledEvent {
-                operation_id: operation_id.to_string(),
-                operation_type: WriteOperationType::Delete,
-                files_processed: files_done,
-                rollback: CancelRollback::none(), // Delete operations can't be rolled back
-            });
-            return Err(WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            });
+            return Err(emit_stopped(
+                events,
+                state,
+                operation_id,
+                WriteOperationType::Delete,
+                None,
+            ));
         }
 
         // Only remove if empty (files should already be deleted)
@@ -356,7 +358,7 @@ pub(crate) fn delete_files_with_progress_inner(
     // reduction of an already-weak fire-and-forget guarantee, not an accident.
     // See `CLAUDE.md` § "Durability".
 
-    emit_deleted(events, operation_id, state, files_done, bytes_done);
+    emit_deleted(events, state, operation_id);
 
     Ok(())
 }

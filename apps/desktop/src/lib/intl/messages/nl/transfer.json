@@ -123,6 +123,10 @@
   "@transfer.skipReason.changed": {
     "sourceHash": "098dbdb"
   },
+  "transfer.skipReason.sourceGone": "{count, plural, one {{countText} onderdeel was al weg toen dit begon.} other {{countText} onderdelen waren al weg toen dit begon.}}",
+  "@transfer.skipReason.sourceGone": {
+    "sourceHash": "d1b03a6"
+  },
   "transfer.skipReason.unverifiable": "{count, plural, one {Cmdr kon {countText} onderdeel niet controleren.} other {Cmdr kon {countText} onderdelen niet controleren.}}",
   "@transfer.skipReason.unverifiable": {
     "sourceHash": "945c26c"

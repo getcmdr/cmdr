@@ -120,10 +120,10 @@ pub(super) fn mtime_secs(meta: &Metadata) -> Option<i64> {
 mod split;
 use split::{journal_split, journal_split_app};
 
-/// What a compress packed, for its undo, and what the delete of it took.
+/// What a compress packed, for its undo.
 #[path = "journal_originals.rs"]
 mod originals;
-pub(super) use originals::{OriginalsGone, finalize_op_counting, record_packed_originals};
+pub(super) use originals::record_packed_originals;
 
 /// A metadata edit's rows, recorded a chunk ahead of its writes.
 #[path = "journal_in_place.rs"]

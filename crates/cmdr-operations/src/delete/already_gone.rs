@@ -42,6 +42,7 @@ use cmdr_fs::log_private::{LogPrivate, LogText};
 use cmdr_fs::volume::{Volume, VolumeError};
 
 use super::super::transfer::volume::{failed_path_text, label_of};
+use super::completed::completion;
 use super::outage::Listed;
 use super::volume_scan::top_level_entry;
 
@@ -173,6 +174,7 @@ fn finish_split<P: LogText>(
     for source in at(Probed::Unreached).map(|position| &sources[position]) {
         let source_path = named(source).shown;
         state.note_unreached(source_path.clone(), 1);
+        state.endings.source_of_unknown_kind_left_out();
         events.emit_source_item_done(WriteSourceItemDoneEvent {
             operation_id: operation_id.to_string(),
             source_path,
@@ -236,10 +238,11 @@ pub(crate) fn complete_all_gone(
     operation_type: WriteOperationType,
     already_gone: Option<AlreadyGone>,
 ) {
-    let mut complete = WriteCompleteEvent::all_skipped(operation_id, operation_type, 0);
-    complete.already_gone = already_gone;
-    complete.out_of_reach = state.out_of_reach([]);
-    events.emit_complete(complete);
+    state.endings.plan_removal(0, 0);
+    events.emit_complete(WriteCompleteEvent {
+        already_gone,
+        ..completion(state, operation_id, operation_type)
+    });
 }
 
 /// A sink that stamps `already_gone` on the completion the walk emits, and

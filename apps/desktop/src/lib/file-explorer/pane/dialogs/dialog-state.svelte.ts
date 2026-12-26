@@ -33,7 +33,11 @@ import { getSetting } from '#lib/settings/index.js'
 import { dismissQueueHandoffToast } from '#lib/file-operations/queue/queue-handoff-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { OUT_OF_REACH_TOAST } from '#lib/file-operations/transfer/out-of-reach-toast.js'
-import { planCompletionToasts } from '#lib/file-operations/transfer/transfer-complete-toast.js'
+import {
+  hasSkippedTopLevel,
+  itemsDone,
+  planCompletionToasts,
+} from '#lib/file-operations/transfer/transfer-complete-toast.js'
 import TrashCompleteToastContent from '#lib/file-operations/delete/TrashCompleteToastContent.svelte'
 import { raiseTrashRefusedToast } from '#lib/file-operations/delete/trash-refused-toast.js'
 import { offersAskFinder } from '#lib/file-operations/delete/ask-finder.js'
@@ -427,8 +431,8 @@ export function createDialogState(deps: DialogStateDeps) {
       props?.sourceFolderPath,
       {
         // A picked item that stayed went in part at most, so none of them names what went.
-        sourcePaths: topLevelSkipped === null ? (props?.sourcePaths ?? []) : [],
-        itemCount: filesProcessed,
+        sourcePaths: hasSkippedTopLevel(topLevelSkipped) ? [] : (props?.sourcePaths ?? []),
+        itemCount: itemsDone({ filesProcessed, filesSkipped, outOfReach }),
         // With an item nobody can find, the operation log can't undo the trash either.
         canBePutBack: mayBeDeleted === null,
       },
@@ -666,7 +670,7 @@ export function createDialogState(deps: DialogStateDeps) {
       // archive, or it's a zip now.
       const saysMore =
         props.operationType === 'trash'
-          ? payload.filesProcessed > 0 || payload.appearedDuringMove !== null
+          ? itemsDone(payload) > 0 || payload.appearedDuringMove !== null
           : payload.askedAboutArchive !== null
       if (saysMore) announceCompletion(props, payload, operationId)
       afterCompress(props, payload, operationId)

@@ -582,6 +582,9 @@ const SKIP_REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: Message
   brokenLink: null,
   linkNotHeld: null,
   linkLoop: null,
+  // A rename has no source that leaves before it starts, and moves nothing into an archive.
+  sourceGone: null,
+  originalKept: null,
   linkToDestination: null,
   alsoPicked: null,
   alreadyGone: null,

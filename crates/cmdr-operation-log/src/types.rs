@@ -376,6 +376,14 @@ token_enum! {
         /// would go in circles. Only a transfer's `source_item_done` and its counts carry it; no
         /// rollback stores it.
         LinkLoop => "link_loop",
+        /// A copy, move, delete, or trash found the picked item gone before it got to start, while
+        /// it waited its turn or since the person reviewed it. Only that operation's
+        /// `source_item_done` and its counts carry it; no rollback stores it.
+        SourceGone => "source_gone",
+        /// "Move into the archive" kept the original: it changed since it was packed, or nothing
+        /// shows that the archive holds it whole. Only that removal's counts carry it, and its
+        /// `appeared_during_move` says which of the two; no rollback stores it.
+        OriginalKept => "original_kept",
     }
 }
 

@@ -169,16 +169,16 @@ async fn copy_and_read(label: &str, bound: Option<super::source_binding::Expecte
     read_header(&log, &started.operation_id)
 }
 
-/// The header comes from how each item ended, so it counts what the start's own check left out
-/// too, before any engine ran.
+/// The header comes from how each item ended, and what the start's own check left out was never
+/// copied: "Copied 1 item" over it would be a lie.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_copy_counts_its_item_whether_it_landed_or_the_start_left_it_out() {
+async fn a_copy_counts_its_item_only_when_the_start_let_it_through() {
     let landed = copy_and_read("finished-copy-landed", None).await;
     assert_eq!((landed.item_count, landed.items_done), (1, 1), "{landed:?}");
     // Nothing in this binding vouches for the file.
     let none_of_them = super::source_binding::ExpectedSources::new([]);
     let left_out = copy_and_read("finished-copy-left-out", Some(none_of_them)).await;
-    assert_eq!((left_out.item_count, left_out.items_done), (1, 1), "{left_out:?}");
+    assert_eq!((left_out.item_count, left_out.items_done), (0, 0), "{left_out:?}");
 }
 
 /// Windows' shape: the rows and the header name the file's own drive.

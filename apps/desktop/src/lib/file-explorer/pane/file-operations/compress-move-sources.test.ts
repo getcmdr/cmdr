@@ -103,7 +103,7 @@ describe('compressedSourcesFate', () => {
   })
 
   it('keeps every original when a whole top-level item landed nothing', () => {
-    const payload = completed({ topLevelSkipped: { files: 0, folders: 1 } })
+    const payload = completed({ topLevelSkipped: { files: 0, folders: 1, kindUnknown: 0 } })
     expect(compressedSourcesFate(compressProps(), payload)).toEqual({ kind: 'keep', reason: 'leftOut', skipped: 1 })
   })
 

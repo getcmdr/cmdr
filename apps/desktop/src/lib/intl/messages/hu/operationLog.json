@@ -256,6 +256,14 @@
   "@operationLog.skipReason.linkLoop": {
     "sourceHash": "dfe0538"
   },
+  "operationLog.skipReason.sourceGone": "Ez már nem volt meg, amikor a művelet elindult.",
+  "@operationLog.skipReason.sourceGone": {
+    "sourceHash": "b95e28e"
+  },
+  "operationLog.skipReason.originalKept": "A Cmdr ezt megtartotta, mert nem tudta ellenőrizni, hogy az archívumban minden benne van-e belőle.",
+  "@operationLog.skipReason.originalKept": {
+    "sourceHash": "0961b28"
+  },
   "operationLog.skipReason.linkNotHeld": "A Cmdr ezt kihagyta, mert a célhely nem tud linkeket tárolni.",
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"

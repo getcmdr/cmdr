@@ -255,6 +255,14 @@
   "@operationLog.skipReason.linkLoop": {
     "sourceHash": "dfe0538"
   },
+  "operationLog.skipReason.sourceGone": "這項操作開始時，這個項目已經不在了。",
+  "@operationLog.skipReason.sourceGone": {
+    "sourceHash": "b95e28e"
+  },
+  "operationLog.skipReason.originalKept": "Cmdr 無法確認封存檔裡有這個項目的全部內容，所以保留了它。",
+  "@operationLog.skipReason.originalKept": {
+    "sourceHash": "0961b28"
+  },
   "operationLog.skipReason.linkNotHeld": "目標位置存不了連結，所以 Cmdr 略過了這個項目。",
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"

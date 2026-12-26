@@ -257,6 +257,14 @@
   "@operationLog.skipReason.linkLoop": {
     "sourceHash": "dfe0538"
   },
+  "operationLog.skipReason.sourceGone": "Este item já tinha sumido quando a operação começou.",
+  "@operationLog.skipReason.sourceGone": {
+    "sourceHash": "b95e28e"
+  },
+  "operationLog.skipReason.originalKept": "O Cmdr manteve este item porque não conseguiu confirmar que o arquivo compactado contém tudo dele.",
+  "@operationLog.skipReason.originalKept": {
+    "sourceHash": "0961b28"
+  },
   "operationLog.skipReason.linkNotHeld": "O Cmdr ignorou este item porque o destino não pode armazenar links.",
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"

@@ -67,6 +67,9 @@ mod delete_integration_test;
 mod delete_outage_tests;
 #[cfg(test)]
 mod delete_volume_reuse_tests;
+/// What a delete or trash says of each item: the message, the stopped one, and the history agree.
+#[cfg(test)]
+mod endings_tests;
 #[cfg(test)]
 mod hardlink_progress_tests;
 /// A volume delete removes a symbolic link and never walks into its target (#505).

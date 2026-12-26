@@ -312,6 +312,16 @@
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another line of the same toast, on a line of its own under the outcome."
   },
+  "transfer.skipReason.sourceGone": "{count, plural, one {{countText} item was gone by the time this started.} other {{countText} items were gone by the time this started.}}",
+  "@transfer.skipReason.sourceGone": {
+    "description": "A line of its own under the outcome in the notice (toast) after a copy, move, delete, or move to trash, and in the progress window's finished state: some of the picked files or folders had already been moved or deleted, by the user or another app, before this operation got its turn, so it did nothing with them. The count above doesn't include them. 'This' is the operation the notice is about. Calm and matter-of-fact: nothing went wrong. Keep it short.",
+    "placeholders": {
+      "count": "how many items were left out, used only to pick the plural form",
+      "countText": "the same number, already formatted for display"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The notice after a finished operation, pictured here without your line. Yours stands on a line of its own under the first sentence."
+  },
   "transfer.skipReason.unverifiable": "{count, plural, one {Cmdr couldn’t check {countText} item.} other {Cmdr couldn’t check {countText} items.}}",
   "@transfer.skipReason.unverifiable": {
     "description": "A line of its own under the outcome in the notice (toast) after a copy, move, or folder synchronization, and in the progress window's finished state: Cmdr couldn't look at some items right before acting on them, so it left them as they are. In a synchronization it can't tell whether they are still what the user reviewed; in a copy or move it can't tell whether a symbolic link leads to the very file it would replace. Keep it short: the line above already says how many were skipped.",

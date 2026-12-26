@@ -154,6 +154,8 @@ describe('the words never blame the person or reach for "error" and "failed"', (
     'brokenLink',
     'linkNotHeld',
     'linkLoop',
+    'sourceGone',
+    'originalKept',
     'linkToDestination',
     'alsoPicked',
   ]

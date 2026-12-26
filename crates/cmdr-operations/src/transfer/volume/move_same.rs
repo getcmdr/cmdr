@@ -192,7 +192,6 @@ impl crate::Operations {
                 // moment there is: an approved operation can sit queued behind a long
                 // transfer, so the check belongs after admission, not at approval.
                 // `../../source_binding.rs`.
-                let picked = source_paths.len();
                 let bound = crate::source_binding::retain_bound_sources_on(
                     volume.as_ref(),
                     &*events,
@@ -207,10 +206,7 @@ impl crate::Operations {
                 // The check that ended the operation already sent its terminal event; how it
                 // ended (nothing left to do, or cancelled) is the journal's to say below.
                 let result: Result<(), WriteOperationError> = match bound {
-                    Err(ended) => {
-                        state.note_nothing_left(ended, picked);
-                        ended.outcome()
-                    }
+                    Err(ended) => ended.outcome(),
                     Ok(source_paths) => {
                         // A picked link its mount gives away: a rename there takes what it leads to.
                         let links = crate::share_links::refuse_picked_links(

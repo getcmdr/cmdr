@@ -72,7 +72,7 @@ fn transfer(is_move: bool, policy: ConflictResolution) -> StepAct {
 }
 
 fn complete(operation_type: WriteOperationType) -> WriteCompleteEvent {
-    WriteCompleteEvent::all_skipped("op", operation_type, 0)
+    WriteCompleteEvent::counted("op", operation_type, 0, 0, 0)
 }
 
 fn judge(before: &Snapshot, after: &Snapshot, act: &StepAct, outcome: Outcome<'_>) -> Judged {
@@ -432,7 +432,10 @@ fn picked_beside(is_move: bool, policy: ConflictResolution, answer: ConflictReso
 fn left_out_for_a_pick(operation_type: WriteOperationType, skipped: usize, spared: usize) -> WriteCompleteEvent {
     WriteCompleteEvent {
         files_skipped: skipped,
-        top_level_skipped: Some(TopLevelSkipped { files: 0, folders: 1 }),
+        top_level_skipped: Some(TopLevelSkipped {
+            folders: 1,
+            ..TopLevelSkipped::default()
+        }),
         skip_reasons: vec![SkipReasonCount {
             reason: SkipReason::AlsoPicked,
             count: spared,

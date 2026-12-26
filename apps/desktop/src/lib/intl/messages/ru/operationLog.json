@@ -256,6 +256,14 @@
   "@operationLog.skipReason.linkLoop": {
     "sourceHash": "dfe0538"
   },
+  "operationLog.skipReason.sourceGone": "Этого объекта уже не было к началу операции.",
+  "@operationLog.skipReason.sourceGone": {
+    "sourceHash": "b95e28e"
+  },
+  "operationLog.skipReason.originalKept": "Cmdr оставил этот объект, потому что не удалось подтвердить, что он есть в архиве целиком.",
+  "@operationLog.skipReason.originalKept": {
+    "sourceHash": "0961b28"
+  },
   "operationLog.skipReason.linkNotHeld": "Cmdr пропустил этот объект, потому что место назначения не может хранить ссылки.",
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"

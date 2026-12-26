@@ -289,7 +289,7 @@ describe('createTransferProgressState: birth', () => {
     listeners.settled({ operationId: 'op-1', operationType: 'copy' })
     flushSync()
 
-    expect(state.cancelAcknowledgement).toEqual({ operationType: 'copy' })
+    expect(state.cancelAcknowledgement).toEqual({ operationType: 'copy', filesProcessed: 0 })
     expect(config.onCancelled).not.toHaveBeenCalled()
     state.acknowledgeCancel()
     expect(config.onCancelled).toHaveBeenCalledExactlyOnceWith(0)
@@ -511,7 +511,7 @@ describe('createTransferProgressState: cancel + settle close-out', () => {
     flushSync()
     vi.advanceTimersByTime(20_000)
 
-    expect(state.cancelAcknowledgement).toEqual({ operationType: 'copy' })
+    expect(state.cancelAcknowledgement).toEqual({ operationType: 'copy', filesProcessed: 4 })
     expect(config.onCancelled, 'the dialog waits for OK').not.toHaveBeenCalled()
 
     state.acknowledgeCancel()

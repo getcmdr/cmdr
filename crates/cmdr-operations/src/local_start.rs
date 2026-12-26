@@ -8,7 +8,7 @@ use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use cmdr_fs::log_private::LogPrivate;
@@ -32,8 +32,8 @@ use super::state::{WriteOperationState, WriteSettledGuard};
 use super::transfer::copy::copy_files_with_progress_inner;
 use super::transfer::move_op::{gather_move_sources, move_gathered};
 use super::types::{
-    ConflictResolution, RollbackSupport, StartAnswers, WriteCompleteEvent, WriteErrorEvent, WriteOperationConfig,
-    WriteOperationError, WriteOperationStartResult, WriteOperationType,
+    ConflictResolution, RollbackSupport, StartAnswers, WriteErrorEvent, WriteOperationConfig, WriteOperationError,
+    WriteOperationStartResult, WriteOperationType,
 };
 use super::validation::{
     ensure_destination_dir, validate_destination_not_inside_sources, validate_destination_writable,
@@ -190,12 +190,10 @@ impl Operations {
                 journal::open_local_op(state.scope(), &op_id, op_kind, initiator, item_count, dest_volume_id);
 
                 let op_id_for_blocking = op_id.to_string();
-                let completed = Arc::new(AtomicUsize::new(0));
                 let errored = Arc::new(AtomicBool::new(false));
                 let (events_heard, ending) = EndingSaid::over(Arc::clone(&events));
-                let events_for_handler: Arc<dyn OperationEventSink> = Arc::new(CompletionTally {
+                let events_for_handler: Arc<dyn OperationEventSink> = Arc::new(ErrorHeard {
                     inner: events_heard,
-                    done: Arc::clone(&completed),
                     errored: Arc::clone(&errored),
                 });
                 // Kept out of the handler's move so the safety net below can still
@@ -221,16 +219,7 @@ impl Operations {
                     _ => cmdr_operation_log::types::ExecutionStatus::Failed,
                 };
                 let scope = state_for_net.scope();
-                match operation_type {
-                    // These record how each item ended.
-                    WriteOperationType::Copy | WriteOperationType::Move => {
-                        journal::finalize_op_recorded(scope, op_kind, execution_status, &state_for_net.endings);
-                    }
-                    _ => {
-                        let completed = completed.load(Ordering::Relaxed);
-                        journal::finalize_op_reporting(scope, op_kind, execution_status, completed);
-                    }
-                }
+                journal::finalize_op_recorded(scope, op_kind, execution_status, &state_for_net.endings);
 
                 match result {
                     Ok(Ok(())) => {} // Handler already emitted write-complete or write-cancelled
@@ -339,7 +328,6 @@ impl Operations {
             config.answers.clone(),
             move |events, op_id, state| {
                 state.note_hidden_links_accepted(config.accept_hidden_links);
-                let picked = sources.len();
                 let sources = match retain_bound_sources(
                     &*events,
                     &op_id,
@@ -349,10 +337,7 @@ impl Operations {
                     sources,
                 ) {
                     Ok(sources) => sources,
-                    Err(ended) => {
-                        state.note_nothing_left(ended, picked);
-                        return ended.outcome();
-                    }
+                    Err(ended) => return ended.outcome(),
                 };
                 // The one read of each source (`preflight.rs`): cancellable, and reporting.
                 let mut preflight = Preflight::new(&*events, &op_id, WriteOperationType::Copy, &state, sources.len());
@@ -438,7 +423,6 @@ impl Operations {
                 move |events, op_id, state| {
                     op_clock.lap("admission, the preview wait, and the journal row");
                     state.note_hidden_links_accepted(config.accept_hidden_links);
-                    let picked = sources.len();
                     let sources = match retain_bound_sources(
                         &*events,
                         &op_id,
@@ -448,10 +432,7 @@ impl Operations {
                         sources,
                     ) {
                         Ok(sources) => sources,
-                        Err(ended) => {
-                            state.note_nothing_left(ended, picked);
-                            return ended.outcome();
-                        }
+                        Err(ended) => return ended.outcome(),
                     };
                     op_clock.lap("the source binding");
                     // The one read of each source (`preflight.rs`), with what only a move asks
@@ -692,25 +673,17 @@ pub(crate) fn one_local_side(volumes: &dyn OperationVolumes, source: &Path) -> O
     })
 }
 
-/// Counts the items a finished op reports done ([`WriteCompleteEvent::files_processed`]),
-/// so its journal header says so: delete and trash update the status cache only on a
-/// throttled progress frame, so one that finishes inside the first frame left
-/// `itemsDone: 0` on a done op (#1433). Forwards every event unchanged.
-struct CompletionTally {
+/// Hears whether the handler emitted its own `write-error`, so the safety net stays quiet: a second
+/// one is a second WARN, retained failure, and frontend event for one failure. Forwards every
+/// event unchanged.
+struct ErrorHeard {
     inner: Arc<dyn OperationEventSink>,
-    done: Arc<AtomicUsize>,
-    /// The handler emitted its own `write-error`, so the safety net stays quiet: a second one
-    /// is a second WARN, retained failure, and frontend event for one failure.
     errored: Arc<AtomicBool>,
 }
 
-impl SinkDecorator for CompletionTally {
+impl SinkDecorator for ErrorHeard {
     fn inner(&self) -> &dyn OperationEventSink {
         &*self.inner
-    }
-    fn emit_complete(&self, event: WriteCompleteEvent) {
-        self.done.fetch_max(event.files_processed, Ordering::Relaxed);
-        self.inner.emit_complete(event);
     }
     fn emit_error(&self, event: WriteErrorEvent) {
         self.errored.store(true, Ordering::Relaxed);

@@ -6,17 +6,18 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use super::super::endings::ItemEnding;
 use super::super::event_sinks::OperationEventSink;
 use super::super::state::WriteOperationState;
 use super::super::transfer::volume::{failed_path_text, label_of};
 use super::super::transfer::volume_outage::StartedOn;
 use super::super::types::{
-    CancelRollback, DryRunResult, SourceItemOutcome, WriteCancelledEvent, WriteOperationConfig, WriteOperationError,
-    WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
+    DryRunResult, SourceItemOutcome, WriteOperationConfig, WriteOperationError, WriteOperationPhase,
+    WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
 };
 use super::after_a_wait::FoldersOnTheWay;
 use super::checked_file::first_locked_path;
-use super::completed::emit_deleted;
+use super::completed::{emit_deleted, emit_stopped};
 use super::folder_stayed::{folder_stayed, still_holds_items};
 use super::outage::{EntryStop, Listed, Removed, delete_entry};
 use super::volume_loops;
@@ -189,20 +190,23 @@ fn record_deleted_leaf(state: &Arc<WriteOperationState>, volume_id: &str, entry:
 /// Emits `write-cancelled` when `result` is `Err(Cancelled)`. Use this after
 /// every top-level `scan_volume_recursive` call so the FE sees the proper
 /// terminal event before the error propagates up. See `scan_volume_recursive`'s
-/// "Cancel contract" doc for why this is the caller's responsibility.
+/// "Cancel contract" doc for why this is the caller's responsibility. The files the scan counted are
+/// all still there, so the event says none went.
 fn emit_cancelled_if_aborted(
-    result: &Result<(), WriteOperationError>,
+    result: Result<(), WriteOperationError>,
     events: &dyn OperationEventSink,
+    state: &WriteOperationState,
     operation_id: &str,
-    tracker: &VolumeScanTracker,
-) {
-    if matches!(result, Err(WriteOperationError::Cancelled { .. })) {
-        events.emit_cancelled(WriteCancelledEvent {
-            operation_id: operation_id.to_string(),
-            operation_type: WriteOperationType::Delete,
-            files_processed: tracker.files_so_far.load(std::sync::atomic::Ordering::Relaxed),
-            rollback: CancelRollback::none(),
-        });
+) -> Result<(), WriteOperationError> {
+    match result {
+        Err(WriteOperationError::Cancelled { .. }) => Err(emit_stopped(
+            events,
+            state,
+            operation_id,
+            WriteOperationType::Delete,
+            None,
+        )),
+        other => other,
     }
 }
 
@@ -305,15 +309,13 @@ pub(super) async fn delete_volume_files_with_progress_probed(
 
         for source in sources {
             if state.intent().is_cancelled() {
-                events.emit_cancelled(WriteCancelledEvent {
-                    operation_id: operation_id.to_string(),
-                    operation_type: WriteOperationType::Delete,
-                    files_processed: 0,
-                    rollback: CancelRollback::none(),
-                });
-                return Err(WriteOperationError::Cancelled {
-                    message: "Operation cancelled by user".into(),
-                });
+                return Err(emit_stopped(
+                    events,
+                    state,
+                    operation_id,
+                    WriteOperationType::Delete,
+                    None,
+                ));
             }
 
             match by_path.get(source) {
@@ -370,8 +372,7 @@ pub(super) async fn delete_volume_files_with_progress_probed(
                         &tracker,
                     )
                     .await;
-                    emit_cancelled_if_aborted(&result, events, operation_id, &tracker);
-                    result?;
+                    emit_cancelled_if_aborted(result, events, state, operation_id)?;
                 }
                 None => {
                     // Scan preview was non-volume (local-FS) or didn't include
@@ -398,8 +399,7 @@ pub(super) async fn delete_volume_files_with_progress_probed(
                         &tracker,
                     )
                     .await;
-                    emit_cancelled_if_aborted(&result, events, operation_id, &tracker);
-                    result?;
+                    emit_cancelled_if_aborted(result, events, state, operation_id)?;
                 }
             }
 
@@ -475,8 +475,7 @@ pub(super) async fn delete_volume_files_with_progress_probed(
                 &tracker,
             )
             .await;
-            emit_cancelled_if_aborted(&result, events, operation_id, &tracker);
-            result?;
+            emit_cancelled_if_aborted(result, events, state, operation_id)?;
         }
     }
 
@@ -518,6 +517,8 @@ pub(super) async fn delete_volume_files_with_progress_probed(
     // since and a Linux bind mount, whose device matches its parent's.
     super::super::mount_boundary::refuse_deleting_a_volume_mount(&*volume, sources, state).await?;
 
+    state.endings.plan_removal(file_count, total_bytes);
+
     // Phase 2: Delete. Files first, then directories deepest-first.
     // entries are already in order: children before parents (due to recursive scan).
     // We process files first, then dirs in reverse order.
@@ -539,15 +540,13 @@ pub(super) async fn delete_volume_files_with_progress_probed(
             folders.note_a_wait();
         }
         if state.stop_or_park_async().await {
-            events.emit_cancelled(WriteCancelledEvent {
-                operation_id: operation_id.to_string(),
-                operation_type: WriteOperationType::Delete,
-                files_processed: files_done,
-                rollback: CancelRollback::none(),
-            });
-            return Err(WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            });
+            return Err(emit_stopped(
+                events,
+                state,
+                operation_id,
+                WriteOperationType::Delete,
+                None,
+            ));
         }
 
         // E2E throttle so cancel-during-delete tests on fast virtual MTP have a
@@ -606,15 +605,13 @@ pub(super) async fn delete_volume_files_with_progress_probed(
                 // event, breaking the settle contract (see the module
                 // CLAUDE.md § "Settle contract").
                 Err(EntryStop::Cancelled) => {
-                    events.emit_cancelled(WriteCancelledEvent {
-                        operation_id: operation_id.to_string(),
-                        operation_type: WriteOperationType::Delete,
-                        files_processed: files_done,
-                        rollback: CancelRollback::none(),
-                    });
-                    return Err(WriteOperationError::Cancelled {
-                        message: "Operation cancelled by user".into(),
-                    });
+                    return Err(emit_stopped(
+                        events,
+                        state,
+                        operation_id,
+                        WriteOperationType::Delete,
+                        None,
+                    ));
                 }
                 Err(stop) => {
                     if first_failure.is_none() {
@@ -629,6 +626,8 @@ pub(super) async fn delete_volume_files_with_progress_probed(
             // with the dedup'd `total_bytes` denominator. See
             // `VolumeDeleteEntry::progress_bytes` for the contract.
             bytes_done += entry.progress_bytes;
+            let bytes = entry.progress_bytes;
+            state.settle(ItemEnding::Removed { bytes }, 1);
             countdown.entry_done(events, operation_id, &entry.path, true);
         }
         if let Some(failure) = first_failure {
@@ -671,15 +670,13 @@ pub(super) async fn delete_volume_files_with_progress_probed(
     for entry in entries.iter().filter(|e| e.is_dir) {
         // The cooperative boundary (delete phase, between dirs).
         if state.stop_or_park_async().await {
-            events.emit_cancelled(WriteCancelledEvent {
-                operation_id: operation_id.to_string(),
-                operation_type: WriteOperationType::Delete,
-                files_processed: files_done,
-                rollback: CancelRollback::none(),
-            });
-            return Err(WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            });
+            return Err(emit_stopped(
+                events,
+                state,
+                operation_id,
+                WriteOperationType::Delete,
+                None,
+            ));
         }
 
         match delete_entry(&volume, state, &entry.path, entry.listed, None).await {
@@ -688,15 +685,13 @@ pub(super) async fn delete_volume_files_with_progress_probed(
                 countdown.entry_done(events, operation_id, &entry.path, true)
             }
             Err(EntryStop::Cancelled) => {
-                events.emit_cancelled(WriteCancelledEvent {
-                    operation_id: operation_id.to_string(),
-                    operation_type: WriteOperationType::Delete,
-                    files_processed: files_done,
-                    rollback: CancelRollback::none(),
-                });
-                return Err(WriteOperationError::Cancelled {
-                    message: "Operation cancelled by user".into(),
-                });
+                return Err(emit_stopped(
+                    events,
+                    state,
+                    operation_id,
+                    WriteOperationType::Delete,
+                    None,
+                ));
             }
             // A folder still holding something refuses, and stays; the rest still goes.
             // Deepest first, so the first such folder is the cause of any above it.
@@ -721,7 +716,7 @@ pub(super) async fn delete_volume_files_with_progress_probed(
         return Err(error);
     }
 
-    emit_deleted(events, operation_id, state, files_done, bytes_done);
+    emit_deleted(events, state, operation_id);
 
     Ok(())
 }

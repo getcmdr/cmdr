@@ -9,7 +9,9 @@ use cmdr_operation_log::rollback::{RollbackReport, VolumeLookup, execute_rollbac
 use cmdr_operation_log::store::{open_read_connection, read_operation};
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OperationId, RollbackState, SkipReason};
 
-use super::packed_sweep_tests::{ActOn, Cell, LOCAL, REMOTE, WAIT, an_hour_ago, counts, posix, set_modified};
+use super::packed_sweep_tests::{
+    ActOn, Cell, LOCAL, REMOTE, WAIT, an_hour_ago, counts, posix, set_modified, went_and_kept,
+};
 use crate::rollback::Reversal;
 use crate::testing::{TestOperationLog, TestOperations, app_path_of};
 use cmdr_fs::app_path;
@@ -58,7 +60,7 @@ async fn originals_whose_compress_was_undone_stay() {
     let done = cell.delete(LOCAL, &sources, &packed_by).await;
 
     assert_eq!(std::fs::read(&file).expect("the only copy left"), b"aaaa");
-    assert_eq!(done.files_processed, 0);
+    assert_eq!(went_and_kept(&done), (0, 1));
     let left = done.appeared_during_move.expect("what stayed is news");
     assert!(left.archive_unconfirmed, "it says the archive is why");
 }
@@ -114,7 +116,7 @@ async fn originals_stay_when_their_archive_is_gone_or_changed() {
             cell.local("docs/a.txt").exists()
         };
         assert!(kept, "{case}, remote: {remote}");
-        assert_eq!(done.files_processed, 0, "{case}, remote: {remote}");
+        assert_eq!(went_and_kept(&done), (0, 1), "{case}, remote: {remote}");
         let left = done.appeared_during_move.expect("what stayed is news");
         assert!(left.archive_unconfirmed, "{case}, remote: {remote}");
         assert_eq!(counts(Some(left)), (0, 0, 1), "{case}, remote: {remote}");
@@ -167,6 +169,7 @@ async fn entries_of_a_zip_stay_when_the_archive_made_from_them_is_gone() {
 
     let mut read = zip::ZipArchive::new(std::fs::File::open(&zip).expect("open")).expect("zip");
     assert!(read.by_name("a.txt").is_ok());
+    assert_eq!(went_and_kept(&done), (0, 1), "as on a disk or a server");
     assert!(done.appeared_during_move.is_some_and(|left| left.archive_unconfirmed));
 }
 

@@ -34,8 +34,8 @@ use cmdr_fs::metadata::UserFlags;
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 
 use self::last_look::{CutOff, ends_the_sweep};
+use super::super::endings::{ItemEnding, ORIGINAL_KEPT};
 use super::super::event_sinks::OperationEventSink;
-use super::super::journal::OriginalsGone;
 use super::super::packed_attributes::Answers;
 use super::super::packed_originals::{PackedOriginals, Verdict, judge_file, local_file, missed_listed_flags};
 use super::super::removal::ListingAge;
@@ -47,9 +47,10 @@ use super::super::transfer::volume::{
 };
 use super::super::transfer::volume_outage::{LostConnection, OutageFailure, cancelled, through_outages};
 use super::super::types::{
-    CancelRollback, SourceItemOutcome, WriteCancelledEvent, WriteCompleteEvent, WriteOperationError,
-    WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
+    SourceItemOutcome, WriteCompleteEvent, WriteOperationError, WriteOperationPhase, WriteOperationType,
+    WriteProgressEvent, WriteSourceItemDoneEvent,
 };
+use super::completed::{completion, emit_stopped};
 
 /// What stayed under one top-level source.
 // DEFAULT-OK: zero is "nothing has stayed yet", true of a sweep that hasn't looked
@@ -75,7 +76,12 @@ impl Stayed {
     }
 
     fn anything(&self) -> bool {
-        self.refused || self.appeared + self.changed + self.unproven + self.not_held > 0
+        self.refused || self.appeared > 0 || self.originals() > 0
+    }
+
+    /// How many of what the compress packed stay.
+    fn originals(&self) -> usize {
+        (self.changed + self.unproven + self.not_held) as usize
     }
 }
 
@@ -154,7 +160,7 @@ struct Sweep<'s> {
 }
 
 /// Deletes `sources` as far as compress `packed_by` vouches for them, and
-/// reports what stayed on the completion event. Answers what went. With no record of that compress
+/// reports what stayed on the completion event. With no record of that compress
 /// (the app restarted since), everything stays.
 #[allow(
     clippy::too_many_arguments,
@@ -168,7 +174,7 @@ pub(super) async fn delete_packed_originals(
     state: &Arc<WriteOperationState>,
     sources: &[AppPathBuf],
     packed_by: &str,
-) -> Result<OriginalsGone, WriteOperationError> {
+) -> Result<(), WriteOperationError> {
     super::super::mount_boundary::refuse_deleting_a_volume_mount(&**volume, sources, state).await?;
     let packed = state
         .scope()
@@ -177,15 +183,16 @@ pub(super) async fn delete_packed_originals(
         .of(packed_by)
         .filter(|packed| packed.was_read_from(&**volume));
     let mut left = LeftInSource::default();
-    let mut tally = (0, 0);
+    state.endings.plan_removal(0, 0);
     let archive_in_place = match &packed {
         Some(packed) => archive_in_place(state, packed)
             .await
-            .map_err(|stop| ended_early(events, operation_id, 0, stop))?,
+            .map_err(|stop| ended_early(events, state, operation_id, stop))?,
         None => false,
     };
     if let Some(packed) = packed.as_ref().filter(|_| archive_in_place) {
         let (files_total, bytes_total) = packed.totals();
+        state.endings.plan_removal(files_total, bytes_total);
         let in_order = items_first(sources);
         let sweep = Sweep {
             volume,
@@ -212,6 +219,7 @@ pub(super) async fn delete_packed_originals(
                 Err(stop) => return Err(sweep.end_on(stop)),
             };
             sweep.source_done(source, &stayed);
+            state.settle(ORIGINAL_KEPT, stayed.originals());
             left.note_packed(
                 leftover_folder_name(source, packed.walked(source)),
                 stayed.appeared,
@@ -220,7 +228,6 @@ pub(super) async fn delete_packed_originals(
                 stayed.not_held,
             );
         }
-        tally = sweep.done_so_far();
     } else {
         log::warn!(
             target: "delete",
@@ -231,6 +238,8 @@ pub(super) async fn delete_packed_originals(
         for source in sources {
             let was_folder = packed.as_ref().is_some_and(|packed| packed.walked(source));
             left.note_packed(leftover_folder_name(source, was_folder), 0, 0, 1, 0);
+            state.settle(ORIGINAL_KEPT, 1);
+            state.endings.source_left_out(was_folder);
         }
         if packed.is_some() {
             left.note_archive_unconfirmed();
@@ -238,31 +247,10 @@ pub(super) async fn delete_packed_originals(
     }
     state.scope().stores().packed_originals().release(packed_by);
     events.emit_complete(WriteCompleteEvent {
-        operation_id: operation_id.to_string(),
-        operation_type: WriteOperationType::Delete,
-        files_processed: tally.0,
-        files_skipped: 0,
-        bytes_processed: tally.1,
         appeared_during_move: left.appeared_during_move(),
-        top_level_skipped: None,
-        refused: None,
-        may_be_deleted: None,
-        metadata_left_behind: None,
-        durability_unconfirmed: None,
-        locked_kept: None,
-        already_gone: None,
-        attribute_skips: None,
-        left_out: None,
-        skip_reasons: Vec::new(),
-        out_of_reach: None,
-        asked_about_archive: None,
-        kept_aside: Vec::new(),
-        unlisted_in_archive: 0,
+        ..completion(state, operation_id, WriteOperationType::Delete)
     });
-    Ok(OriginalsGone {
-        files: tally.0,
-        bytes: tally.1,
-    })
+    Ok(())
 }
 
 /// Whether the archive `packed` went into is still there as it was made. A share that
@@ -292,20 +280,12 @@ pub(super) async fn archive_in_place(
 /// The typed error a stopped delete ends with, a cancel announced.
 fn ended_early(
     events: &dyn OperationEventSink,
+    state: &WriteOperationState,
     operation_id: &str,
-    files_processed: usize,
     stop: SweepStop,
 ) -> WriteOperationError {
     if !stop.locked && matches!(stop.error, VolumeError::Cancelled(_)) {
-        events.emit_cancelled(WriteCancelledEvent {
-            operation_id: operation_id.to_string(),
-            operation_type: WriteOperationType::Delete,
-            files_processed,
-            rollback: CancelRollback::none(),
-        });
-        return WriteOperationError::Cancelled {
-            message: "Operation cancelled by user".into(),
-        };
+        return emit_stopped(events, state, operation_id, WriteOperationType::Delete, None);
     }
     stop.into_error()
 }
@@ -699,16 +679,12 @@ impl Sweep<'_> {
             let mut tally = self.tally.lock_ignore_poison();
             tally.files_done += 1;
             tally.bytes_done += bytes;
+            self.state.settle(ItemEnding::Removed { bytes }, 1);
             crate::rt::since(tally.last_emit) >= self.state.progress_interval
         };
         if due {
             self.report(label_of(file));
         }
-    }
-
-    fn done_so_far(&self) -> (usize, u64) {
-        let tally = self.tally.lock_ignore_poison();
-        (tally.files_done, tally.bytes_done)
     }
 
     /// Reports the progress so far, to the dialog and the status cache alike.
@@ -745,6 +721,9 @@ impl Sweep<'_> {
     fn source_done(&self, source: &AppPath, stayed: &Stayed) {
         // A kept FILE was left alone whole; a folder that stays may have lost files.
         let left_alone = stayed.anything() && !self.packed.walked(source);
+        if left_alone {
+            self.state.endings.source_left_out(false);
+        }
         self.events.emit_source_item_done(WriteSourceItemDoneEvent {
             operation_id: self.operation_id.to_string(),
             source_path: failed_path_text(source),
@@ -766,6 +745,6 @@ impl Sweep<'_> {
     /// record first (the `write-error` reads it) and a cancel announced.
     fn end_on(&self, stop: SweepStop) -> WriteOperationError {
         self.report(None);
-        ended_early(self.events, self.operation_id, self.done_so_far().0, stop)
+        ended_early(self.events, self.state, self.operation_id, stop)
     }
 }

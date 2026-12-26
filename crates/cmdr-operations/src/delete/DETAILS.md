@@ -386,11 +386,31 @@ the file was saved right before the compress, an app still writing through an op
 made on a mounted share, which macOS can hide for as long as it caches the file's attributes. New tags on a server can
 be missed for as long as an ask's answers are used (above).
 
-**The history counts what went** (`finalize_op_counting`), ❌ never the plan: a finished operation is summed up by its
-item count, and "Deleted 3 items" over a file that stayed is a lie.
+**What stays is recorded one way** wherever the originals are, on a disk or a server, in the trash's own round, or
+inside a zip (`../archive_edit/driver.rs`): `endings::ORIGINAL_KEPT`, one per original. It's left out for a reason
+(`SkipReason::OriginalKept`) that no sentence of the skip list words, since `appearedDuringMove` says it. A newcomer was
+never an original, so it isn't counted, nor is a `._name` that stays with its item. How it's counted: § "What a delete
+or trash says of each item".
 
 What stayed goes out on the completion's `appearedDuringMove` (`unprovenCount` is this delete's alone, `notHeldCount`
 also a move into a zip's). Pinned by `packed_sweep_tests.rs` and `../packed_originals_tests.rs`.
+
+## What a delete or trash says of each item
+
+Every count comes from `Endings` (`../../DETAILS.md` § "One ending per item"): a file a walker unlinks and an item the
+trash takes is `ItemEnding::Removed`, and `completed.rs` makes both endings from the record.
+
+- **The history counts what went, ❌ never the plan** (`Endings::plan_removal`): it sums a finished operation up by its
+  item count, and "Deleted 3 items" over a file that stayed is a lie. A delete of empty folders alone counts no files,
+  so it keeps the count its start wrote.
+- **A stopped one says how many are gone** (`emit_stopped`), the number its history has. ❗ Stopped during its scan,
+  that's none, however many files the scan had counted: the person reads it in the alert after a cancel.
+- **What the trash refused is in neither count**: `refused` says it, as in a synchronize run.
+- **What had left or changed before it started** is left out with its reason (`../source_binding.rs`,
+  `../queued_sources.rs`). An item the already-gone check finds first (§ "An item that's already gone is done") stays
+  with `already_gone` and its own note, in neither count.
+
+Pinned by `endings_tests.rs`, `packed_archive_tests.rs`, `trash_tests.rs`, and `../finished_header_tests.rs`.
 
 ## A folder that stays
 
