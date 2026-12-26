@@ -254,8 +254,7 @@ pub(crate) async fn register_smb_volume_in_app_only(
             )
             .await
             .map_err(switched_off_now)?;
-            log::info!(
-                "Registered in-app-only SmbVolume for share={} on server={} at {}",
+            log::info!(target: "cmdr_lib::network::smb_in_app_only", "Registered in-app-only SmbVolume for share={} on server={} at {}",
                 LogPrivate::volume(share),
                 LogPrivate::host(server),
                 LogPrivate::dir_path(&served_root),

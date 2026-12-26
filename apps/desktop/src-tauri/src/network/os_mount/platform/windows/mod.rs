@@ -58,8 +58,7 @@ pub(crate) fn mount_share_sync(
         match wnet_rules::read_connect_code(code, &attempt) {
             ConnectAnswer::Connected => {
                 crate::volumes::forget_drive_table();
-                log::info!(
-                    "Mapped share={:?} on server={:?} to device={device}", // allowed-log-private: a drive letter, not the person's data
+                log::info!(target: "cmdr_lib::network::os_mount::platform::imp", "Mapped share={:?} on server={:?} to device={device}", // allowed-log-private: a drive letter, not the person's data
                     LogPrivate::volume(share),
                     LogPrivate::host(server)
                 );
@@ -89,12 +88,11 @@ pub(crate) fn unmount_smb_shares_from_host(targets: &[SmbServer]) -> Vec<String>
         match wnet::cancel_connection(&device, false) {
             0 => {
                 crate::volumes::forget_drive_table();
-                log::info!("Disconnected a mapped drive: device={device}"); // allowed-log-private: a drive letter
+                log::info!(target: "cmdr_lib::network::os_mount::platform::imp", "Disconnected a mapped drive: device={device}"); // allowed-log-private: a drive letter
                 unmounted.push(mapped.root);
             }
             code => {
-                log::warn!(
-                    // allowed-log-private: a drive letter
+                log::warn!(target: "cmdr_lib::network::os_mount::platform::imp", // allowed-log-private: a drive letter
                     "Kept a mapped drive: device={device}, source=os, backend=wnet, error_kind=cancel, code={code}"
                 );
             }
@@ -120,7 +118,7 @@ pub(crate) fn unmap_drive(root: &str, force: bool) -> Option<u32> {
     let code = wnet::cancel_connection(&device, force);
     if code == 0 {
         crate::volumes::forget_drive_table();
-        log::info!("Disconnected a mapped drive: device={device}"); // allowed-log-private: a drive letter
+        log::info!(target: "cmdr_lib::network::os_mount::platform::imp", "Disconnected a mapped drive: device={device}"); // allowed-log-private: a drive letter
     }
     Some(code)
 }
@@ -154,8 +152,7 @@ pub(crate) fn remember_os_sign_in(server: &str, username: &str, password: &str) 
         return;
     };
     if let Err(code) = credential_manager::save(&target, username, password) {
-        log::warn!(
-            "Credential Manager didn't keep the sign-in for server={:?}: source=os, backend=credman, error_kind=write, code={code}",
+        log::warn!(target: "cmdr_lib::network::os_mount::platform::imp", "Credential Manager didn't keep the sign-in for server={:?}: source=os, backend=credman, error_kind=write, code={code}",
             LogPrivate::host(server)
         );
     }
@@ -171,8 +168,7 @@ pub(crate) fn forget_os_sign_in(server: &str) {
         return;
     };
     if let Err(code) = credential_manager::forget(&target) {
-        log::warn!(
-            "Credential Manager didn't forget the sign-in for server={:?}: source=os, backend=credman, error_kind=delete, code={code}",
+        log::warn!(target: "cmdr_lib::network::os_mount::platform::imp", "Credential Manager didn't forget the sign-in for server={:?}: source=os, backend=credman, error_kind=delete, code={code}",
             LogPrivate::host(server)
         );
     }

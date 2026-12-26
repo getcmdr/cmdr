@@ -56,8 +56,7 @@ pub(crate) async fn list_shares_cli_as_guest(
 ) -> Result<ShareListResult, ShareListError> {
     use log::debug;
     let host = ip_address.unwrap_or(hostname);
-    debug!(
-        "Trying share-list fallback: host={:?}, port={}, backend=smbclient, auth=guest",
+    debug!(target: "cmdr_lib::network::os_mount::platform::imp", "Trying share-list fallback: host={:?}, port={}, backend=smbclient, auth=guest",
         cmdr_fs::log_private::LogPrivate::host(host),
         port
     );
@@ -103,8 +102,7 @@ async fn smbclient_with_password(
 ) -> Result<ShareListResult, ShareListError> {
     use log::debug;
     let host = ip_address.unwrap_or(hostname);
-    debug!(
-        "Trying share-list fallback: host={:?}, port={}, user={:?}, backend=smbclient, auth=credentials",
+    debug!(target: "cmdr_lib::network::os_mount::platform::imp", "Trying share-list fallback: host={:?}, port={}, user={:?}, backend=smbclient, auth=credentials",
         cmdr_fs::log_private::LogPrivate::host(host),
         port,
         cmdr_fs::log_private::LogPrivate::user(username)

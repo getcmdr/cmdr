@@ -162,8 +162,7 @@ pub fn setup_virtual_smb_hosts(events: &dyn NetworkEvents) {
         registered.push(format!("{name} ({hostname}:{port})"));
     }
 
-    info!(
-        "Registered {} virtual SMB hosts for E2E testing: {}",
+    info!(target: "cmdr_lib::network::virtual_smb_hosts", "Registered {} virtual SMB hosts for E2E testing: {}",
         registered.len(),
         registered.join(", ")
     );

@@ -261,8 +261,7 @@ pub(crate) async fn serve_without_direct_connection(app: &FromApp, volume_id: &s
     // The session's watcher stopped with it, and nothing on the OS mount sees another
     // machine's changes, so an index of this share can't go on reading as fresh.
     app.host.indexing().watch_gap(&registered_id, WatchGap::WatcherStopped);
-    log::info!(
-        "Handed {volume_id} back to the macOS mount at {}",
+    log::info!(target: "cmdr_lib::network::smb_direct_switch", "Handed {volume_id} back to the macOS mount at {}",
         LogPrivate::dir_path(current.root().wire().as_ref())
     );
     ServedBy::OsMount
@@ -301,7 +300,7 @@ async fn disconnect(live: &LiveVolumes, volume_id: &str, volume: &std::sync::Arc
     live.registry.unregister(volume_id);
     live.news.volumes_changed();
     live.news.volume_gone(volume_id, &root);
-    log::info!("Disconnected {volume_id}: its direct connection is switched off, and no system mount serves it");
+    log::info!(target: "cmdr_lib::network::smb_direct_switch", "Disconnected {volume_id}: its direct connection is switched off, and no system mount serves it");
 }
 
 #[cfg(test)]

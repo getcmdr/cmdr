@@ -33,8 +33,7 @@ pub async fn check_reachability(host: &str, port: u16) -> Result<(), AddServerEr
     use tokio::time::{Duration, timeout};
 
     let addr = format!("{}:{}", host, port);
-    debug!(
-        "Checking TCP reachability: host={host:?}, port={port}",
+    debug!(target: "cmdr_lib::network::manual_servers::reachability", "Checking TCP reachability: host={host:?}, port={port}",
         host = LogPrivate::host(host)
     );
     let unreachable = |message: String, hint| AddServerError::Unreachable { message, hint };
@@ -54,13 +53,12 @@ pub async fn check_reachability(host: &str, port: u16) -> Result<(), AddServerEr
     };
     match timeout(Duration::from_secs(REACHABILITY_TIMEOUT_SECS), probe).await {
         Ok(Ok(())) => {
-            debug!("Reachable: host={host:?}, port={port}", host = LogPrivate::host(host));
+            debug!(target: "cmdr_lib::network::manual_servers::reachability", "Reachable: host={host:?}, port={port}", host = LogPrivate::host(host));
             Ok(())
         }
         Ok(Err((e, peers))) => {
             let hint = unreachable_hint(&e, &peers);
-            debug!(
-                "Unreachable: host={:?}, port={}, source=os, error_kind={:?}, code={:?}, hint={:?}, detail={:?}",
+            debug!(target: "cmdr_lib::network::manual_servers::reachability", "Unreachable: host={:?}, port={}, source=os, error_kind={:?}, code={:?}, hint={:?}, detail={:?}",
                 LogPrivate::host(host),
                 port,
                 e.kind(),
@@ -71,8 +69,7 @@ pub async fn check_reachability(host: &str, port: u16) -> Result<(), AddServerEr
             Err(unreachable(format!("Couldn't reach {}: {}", addr, e), hint))
         }
         Err(_) => {
-            debug!(
-                "Timed out connecting to host={host:?}, port={port}",
+            debug!(target: "cmdr_lib::network::manual_servers::reachability", "Timed out connecting to host={host:?}, port={port}",
                 host = LogPrivate::host(host)
             );
             Err(unreachable(

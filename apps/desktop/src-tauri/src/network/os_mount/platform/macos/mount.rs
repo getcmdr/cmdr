@@ -344,8 +344,7 @@ pub fn mount_share_sync(
         let url_ref =
             core_foundation::url::CFURLCreateWithString(ptr::null(), cf_url_string.as_concrete_TypeRef(), ptr::null());
         if url_ref.is_null() {
-            log::warn!(
-                "Mount URL rejected: server={:?}, share={:?}, source=netfs, error_kind=invalid_url",
+            log::warn!(target: "cmdr_lib::network::os_mount::platform::imp::mount", "Mount URL rejected: server={:?}, share={:?}, source=netfs, error_kind=invalid_url",
                 LogPrivate::host(target.server),
                 LogPrivate::volume(target.share)
             );
@@ -474,8 +473,7 @@ pub fn mount_share_sync(
         );
     let settled = settle_netfs_answer(result, target, sightings, &hosts);
     if matches!(settled, Err(MountError::MountMissing { .. })) {
-        log::warn!(
-            "NetFS answered {result} for {url_string} and named {reported_path:?} as the mount point, but no mount of share={share:?} on server={server:?} is there",
+        log::warn!(target: "cmdr_lib::network::os_mount::platform::imp::mount", "NetFS answered {result} for {url_string} and named {reported_path:?} as the mount point, but no mount of share={share:?} on server={server:?} is there",
             url_string = LogPrivate::host(&url_string),
             reported_path = reported_path.as_deref().map(LogPrivate::dir_path),
             share = LogPrivate::volume(share),
@@ -599,8 +597,7 @@ fn disambiguated_mount_path(target: MountTarget<'_>, hosts: &[NetworkHost]) -> O
     for n in 1..100 {
         let candidate = format!("/Volumes/{}-{}", share, n);
         if !std::path::Path::new(&candidate).exists() {
-            log::info!(
-                "Mount path {} taken by another server, using {}",
+            log::info!(target: "cmdr_lib::network::os_mount::platform::imp::mount", "Mount path {} taken by another server, using {}",
                 LogPrivate::dir_path(&default_path),
                 LogPrivate::dir_path(&candidate)
             );
@@ -638,19 +635,18 @@ fn find_mount_path_for_share(target: MountTarget<'_>, hosts: &[NetworkHost]) -> 
 pub fn unmount_smb_shares_from_host(targets: &[SmbServer]) -> Vec<String> {
     let mut unmounted = Vec::new();
     for mount_path in super::smb_mounts_from_host(targets) {
-        log::info!("Unmounting SMB share at path={:?}", LogPrivate::dir_path(&mount_path));
+        log::info!(target: "cmdr_lib::network::os_mount::platform::imp::mount", "Unmounting SMB share at path={:?}", LogPrivate::dir_path(&mount_path));
         let output = std::process::Command::new("diskutil")
             .args(["unmount", &mount_path])
             .output();
 
         match output {
             Ok(o) if o.status.success() => {
-                log::info!("Unmounted path={:?}", LogPrivate::dir_path(&mount_path));
+                log::info!(target: "cmdr_lib::network::os_mount::platform::imp::mount", "Unmounted path={:?}", LogPrivate::dir_path(&mount_path));
                 unmounted.push(mount_path);
             }
             Ok(o) => {
-                log::warn!(
-                    "Unmount stopped: path={:?}, source=cli, backend=diskutil, error_kind=exit, code={:?}, stderr={:?}",
+                log::warn!(target: "cmdr_lib::network::os_mount::platform::imp::mount", "Unmount stopped: path={:?}, source=cli, backend=diskutil, error_kind=exit, code={:?}, stderr={:?}",
                     LogPrivate::dir_path(&mount_path),
                     o.status.code(),
                     cmdr_fs::log_detail::LogDetail(&String::from_utf8_lossy(&o.stderr))
@@ -658,8 +654,7 @@ pub fn unmount_smb_shares_from_host(targets: &[SmbServer]) -> Vec<String> {
                 );
             }
             Err(e) => {
-                log::warn!(
-                    "Unmount stopped: path={:?}, source=os, backend=diskutil, error_kind={:?}, code={:?}, detail={:?}",
+                log::warn!(target: "cmdr_lib::network::os_mount::platform::imp::mount", "Unmount stopped: path={:?}, source=os, backend=diskutil, error_kind={:?}, code={:?}, detail={:?}",
                     LogPrivate::dir_path(&mount_path),
                     e.kind(),
                     e.raw_os_error(),

@@ -85,8 +85,7 @@ pub(crate) async fn discover_server(server: &str, timeout: Duration) -> Discover
         answer = known();
     }
     if waits && answer.is_none() {
-        log::debug!(
-            "Discovery didn't vouch for server={server:?} within {timeout:?}; proceeding without",
+        log::debug!(target: "cmdr_lib::network::smb_server_address", "Discovery didn't vouch for server={server:?} within {timeout:?}; proceeding without",
             server = LogPrivate::host(server)
         );
     }
@@ -136,8 +135,7 @@ pub(crate) fn resolve_server_address(server: &str) -> ServerAddress {
     if is_single_label_name(server) {
         let address = single_label_address_in(server, &fresh_discovered_hosts());
         if let Some(address) = &address {
-            log::debug!(
-                "Resolved single-label server={server:?} to host={address:?} by discovery",
+            log::debug!(target: "cmdr_lib::network::smb_server_address", "Resolved single-label server={server:?} to host={address:?} by discovery",
                 server = LogPrivate::host(server),
                 address = LogPrivate::host(address)
             );
@@ -148,8 +146,7 @@ pub(crate) fn resolve_server_address(server: &str) -> ServerAddress {
         return ServerAddress::Connectable(server.to_string());
     }
     if let Some(address) = service_address(server) {
-        log::debug!(
-            "Resolved mDNS service name server={server:?} to host={address:?}",
+        log::debug!(target: "cmdr_lib::network::smb_server_address", "Resolved mDNS service name server={server:?} to host={address:?}",
             server = LogPrivate::host(server),
             address = LogPrivate::host(&address)
         );
@@ -160,8 +157,7 @@ pub(crate) fn resolve_server_address(server: &str) -> ServerAddress {
     // hits this routinely, and the pass that runs after it resolves the name and
     // connects. Handing the unresolved name to the dialer instead is what turned
     // this into a visible failure.
-    log::debug!(
-        "mDNS service name server={:?} isn't discovered yet, so there's nothing to dial for it",
+    log::debug!(target: "cmdr_lib::network::smb_server_address", "mDNS service name server={:?} isn't discovered yet, so there's nothing to dial for it",
         LogPrivate::host(server)
     );
     ServerAddress::UndiscoveredService
@@ -241,16 +237,14 @@ async fn single_label_dial_address_with<L>(
     let start = std::time::Instant::now();
     loop {
         if let Some(address) = discovered() {
-            log::debug!(
-                "Discovery found single-label server={:?} after {:?}",
+            log::debug!(target: "cmdr_lib::network::smb_server_address", "Discovery found single-label server={:?} after {:?}",
                 LogPrivate::host(server),
                 start.elapsed()
             );
             return Some(address);
         }
         if start.elapsed() >= wait {
-            log::debug!(
-                "Nothing resolves single-label server={:?}, and discovery didn't find it within {wait:?}",
+            log::debug!(target: "cmdr_lib::network::smb_server_address", "Nothing resolves single-label server={:?}, and discovery didn't find it within {wait:?}",
                 LogPrivate::host(server)
             );
             return None;
@@ -332,8 +326,7 @@ async fn dialable_name_with(server: &str, lookup: impl AsyncFn(&str) -> NameLook
         let local = format!("{server}.local");
         match lookup(&local).await {
             NameLookup::Resolves | NameLookup::NoAnswer => {
-                log::debug!(
-                    "Dialing single-label server={:?} as its mDNS hostname, since DNS doesn't know it",
+                log::debug!(target: "cmdr_lib::network::smb_server_address", "Dialing single-label server={:?} as its mDNS hostname, since DNS doesn't know it",
                     LogPrivate::host(server)
                 );
                 return Ok(local);
@@ -341,8 +334,7 @@ async fn dialable_name_with(server: &str, lookup: impl AsyncFn(&str) -> NameLook
             NameLookup::DoesNotResolve => {}
         }
     }
-    log::debug!(
-        "Nothing resolves server={:?}, so there's no address to dial",
+    log::debug!(target: "cmdr_lib::network::smb_server_address", "Nothing resolves server={:?}, so there's no address to dial",
         LogPrivate::host(server)
     );
     Err(NameNotFound)
@@ -488,8 +480,7 @@ pub(crate) async fn get_keychain_password(
                 CredentialLookup::PersonStarted => keychain::read_share_credentials_once(&*secrets, server, &share),
             };
             if let Some(creds) = share_level {
-                log::debug!(
-                    "Found Keychain credentials via server={:?}, share={:?}",
+                log::debug!(target: "cmdr_lib::network::smb_server_address", "Found Keychain credentials via server={:?}, share={:?}",
                     LogPrivate::host(server),
                     LogPrivate::volume(&share)
                 );
@@ -502,8 +493,7 @@ pub(crate) async fn get_keychain_password(
                 CredentialLookup::PersonStarted => keychain::read_server_credentials_once(&*secrets, server),
             };
             if let Some(creds) = server_level {
-                log::debug!(
-                    "Found Keychain credentials via server={:?} (server-level)",
+                log::debug!(target: "cmdr_lib::network::smb_server_address", "Found Keychain credentials via server={:?} (server-level)",
                     LogPrivate::host(server)
                 );
                 note(server);
@@ -520,8 +510,7 @@ pub(crate) async fn get_keychain_password(
             }
             Ok(())
         });
-        log::debug!(
-            "No Keychain credentials for [{tried}], share={share:?}",
+        log::debug!(target: "cmdr_lib::network::smb_server_address", "No Keychain credentials for [{tried}], share={share:?}",
             share = LogPrivate::volume(&share)
         );
         None

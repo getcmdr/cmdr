@@ -65,7 +65,7 @@ Variations, all inside `platform/`:
 - **An arm that grows submodules becomes a directory**: `#[cfg_attr(target_os = "linux", path = "linux/mod.rs")]`, and
   its children resolve beside that `mod.rs`.
 - **An OS-only extra** that only same-OS code can use is re-exported under a positive gate in `mod.rs`
-  (`#[cfg(target_os = "linux")] pub(crate) use imp::distro::LinuxDistro;`), never stubbed on the others.
+  (`#[cfg(target_os = "windows")] pub(crate) use imp::registry;`), never stubbed on the others.
 - **A feature that IS the platform** (`apps/desktop/src-tauri/src/platform/`, which OS and version this is) has the arms
   directly under its own `platform/` directory.
 
@@ -127,4 +127,4 @@ down. The fix for a file over its number is to name the OSes an arm is for (`tar
 it counts exactly, and why: `scripts/check/checks/DETAILS.md` § "Platform cfg placement".
 
 The first seams in this shape: `platform/`, `system_memory/platform/`, and `diagnostics_snapshot/platform/` under
-`apps/desktop/src-tauri/src/`, with the Linux distro reader at `platform/linux/distro.rs`.
+`apps/desktop/src-tauri/src/`.

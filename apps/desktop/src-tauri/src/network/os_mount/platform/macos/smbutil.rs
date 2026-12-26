@@ -14,8 +14,7 @@ pub(crate) async fn list_shares_cli_as_guest(
     port: u16,
 ) -> Result<ShareListResult, ShareListError> {
     let url = build_smbutil_url(hostname, ip_address, port);
-    debug!(
-        "Running smbutil view: host={:?}, port={}, backend=smbutil, auth=guest",
+    debug!(target: "cmdr_lib::network::os_mount::platform::imp::smbutil", "Running smbutil view: host={:?}, port={}, backend=smbutil, auth=guest",
         cmdr_fs::log_private::LogPrivate::host(hostname),
         port
     );
@@ -43,8 +42,7 @@ pub(crate) async fn list_shares_cli_on_open_session(
     port: u16,
 ) -> Result<ShareListResult, ShareListError> {
     let url = build_smbutil_url(hostname, ip_address, port);
-    debug!(
-        "Running smbutil view: host={:?}, port={}, backend=smbutil, auth=open_session",
+    debug!(target: "cmdr_lib::network::os_mount::platform::imp::smbutil", "Running smbutil view: host={:?}, port={}, backend=smbutil, auth=open_session",
         cmdr_fs::log_private::LogPrivate::host(hostname),
         port
     );
@@ -65,7 +63,7 @@ pub(crate) async fn list_shares_cli_on_open_session(
         });
     }
 
-    debug!("smbutil listed {} shares through an open session", shares.len());
+    debug!(target: "cmdr_lib::network::os_mount::platform::imp::smbutil", "smbutil listed {} shares through an open session", shares.len());
 
     Ok(ShareListResult {
         shares,
@@ -146,8 +144,7 @@ async fn run_smbutil_view(url: &str, use_guest: bool) -> Result<Vec<ShareInfo>, 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let stdout = String::from_utf8_lossy(&output.stdout);
-        debug!(
-            "smbutil share listing stopped: source=cli, backend=smbutil, error_kind=exit, code={:?}, stderr={:?}, stdout={:?}",
+        debug!(target: "cmdr_lib::network::os_mount::platform::imp::smbutil", "smbutil share listing stopped: source=cli, backend=smbutil, error_kind=exit, code={:?}, stderr={:?}, stdout={:?}",
             output.status.code(),
             cmdr_fs::log_detail::LogDetail(&stderr),
             cmdr_fs::log_detail::LogDetail(&stdout)

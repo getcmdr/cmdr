@@ -50,7 +50,7 @@ static RESOLVE_TIMEOUT_MS: AtomicU64 = AtomicU64::new(DEFAULT_RESOLVE_TIMEOUT_MS
 /// This affects future service resolutions; ongoing resolutions keep their original timeout.
 pub fn update_resolve_timeout(ms: u64) {
     RESOLVE_TIMEOUT_MS.store(ms, Ordering::Relaxed);
-    debug!("mDNS resolve timeout updated to {} ms", ms);
+    debug!(target: "cmdr_lib::network::mdns_discovery", "mDNS resolve timeout updated to {} ms", ms);
 }
 
 /// The running browse's daemon, `None` while nothing browses.
@@ -90,8 +90,7 @@ pub(super) fn start_browse() -> bool {
     let daemon = match ServiceDaemon::new() {
         Ok(d) => d,
         Err(e) => {
-            warn!(
-                "mDNS operation stopped: source=mdns, operation=daemon_create, error_kind={}, detail={:?}",
+            warn!(target: "cmdr_lib::network::mdns_discovery", "mDNS operation stopped: source=mdns, operation=daemon_create, error_kind={}, detail={:?}",
                 mdns_error_kind(&e),
                 cmdr_fs::log_detail::LogDetail(&e.to_string())
             );
@@ -101,8 +100,7 @@ pub(super) fn start_browse() -> bool {
     let receiver = match daemon.browse(SMB_SERVICE_TYPE) {
         Ok(r) => r,
         Err(e) => {
-            warn!(
-                "mDNS operation stopped: source=mdns, operation=browse_start, error_kind={}, detail={:?}",
+            warn!(target: "cmdr_lib::network::mdns_discovery", "mDNS operation stopped: source=mdns, operation=browse_start, error_kind={}, detail={:?}",
                 mdns_error_kind(&e),
                 cmdr_fs::log_detail::LogDetail(&e.to_string())
             );
@@ -117,8 +115,7 @@ pub(super) fn start_browse() -> bool {
         .name("mdns-event-loop".into())
         .spawn(move || process_events(receiver, browse, &*browse_events))
     {
-        warn!(
-            "mDNS operation stopped: source=os, operation=thread_spawn, error_kind={:?}, code={:?}, detail={:?}",
+        warn!(target: "cmdr_lib::network::mdns_discovery", "mDNS operation stopped: source=os, operation=thread_spawn, error_kind={:?}, code={:?}, detail={:?}",
             e.kind(),
             e.raw_os_error(),
             cmdr_fs::log_detail::LogDetail(&e.to_string())
@@ -128,7 +125,7 @@ pub(super) fn start_browse() -> bool {
         return false;
     }
     *guard = Some(daemon);
-    debug!("mDNS browse {browse} started");
+    debug!(target: "cmdr_lib::network::mdns_discovery", "mDNS browse {browse} started");
 
     let settle_events = Arc::clone(events);
     runtime.spawn(async move {
@@ -151,7 +148,7 @@ pub(super) fn stop_browse() {
     if let Some(Installed { events, .. }) = INSTALLED.get() {
         discovery_cache::end_browse(&**events);
     }
-    debug!("mDNS browse stopped");
+    debug!(target: "cmdr_lib::network::mdns_discovery", "mDNS browse stopped");
 }
 
 /// Main event loop: maps mdns-sd events to the discovery cache, tagged with `browse`
@@ -166,17 +163,16 @@ fn process_events(receiver: Receiver<ServiceEvent>, browse: u64, events: &dyn Ne
                 // Only transition to Searching before the initial scan is complete.
                 // After that, we stay in Active to avoid resetting the UI spinner.
                 if !initial_scan_complete {
-                    debug!("mDNS SearchStarted: service=\"{}\"", stype);
+                    debug!(target: "cmdr_lib::network::mdns_discovery", "mDNS SearchStarted: service=\"{}\"", stype);
                     on_mdns_state_changed(DiscoveryState::Searching, browse, events);
                 } else {
-                    debug!("mDNS SearchStarted (ignored, already active): service=\"{}\"", stype);
+                    debug!(target: "cmdr_lib::network::mdns_discovery", "mDNS SearchStarted (ignored, already active): service=\"{}\"", stype);
                 }
             }
             ServiceEvent::ServiceFound(_, fullname) => {
                 let name = extract_instance_name(&fullname);
                 let id = service_name_to_id(&name);
-                debug!(
-                    "mDNS ServiceFound: server={:?} serverId={id:?}",
+                debug!(target: "cmdr_lib::network::mdns_discovery", "mDNS ServiceFound: server={:?} serverId={id:?}",
                     LogPrivate::host(&name)
                 );
 
@@ -196,7 +192,7 @@ fn process_events(receiver: Receiver<ServiceEvent>, browse: u64, events: &dyn Ne
                 // sees a host, so the "Searching…" spinner should stop.
                 if !initial_scan_complete {
                     initial_scan_complete = true;
-                    debug!("mDNS initial scan complete, transitioning to Active");
+                    debug!(target: "cmdr_lib::network::mdns_discovery", "mDNS initial scan complete, transitioning to Active");
                     on_mdns_state_changed(DiscoveryState::Active, browse, events);
                 }
             }
@@ -208,8 +204,7 @@ fn process_events(receiver: Receiver<ServiceEvent>, browse: u64, events: &dyn Ne
                 let ip_address = extract_preferred_ip(info.get_addresses());
                 let port = info.get_port();
 
-                debug!(
-                    "mDNS ServiceResolved: serverId={:?} host={:?}, ip={:?}, port={}",
+                debug!(target: "cmdr_lib::network::mdns_discovery", "mDNS ServiceResolved: serverId={:?} host={:?}, ip={:?}, port={}",
                     id,
                     hostname.as_deref().map(LogPrivate::host),
                     ip_address.as_deref().map(LogPrivate::host),
@@ -228,19 +223,17 @@ fn process_events(receiver: Receiver<ServiceEvent>, browse: u64, events: &dyn Ne
             ServiceEvent::ServiceRemoved(_, fullname) => {
                 let name = extract_instance_name(&fullname);
                 let id = service_name_to_id(&name);
-                debug!(
-                    "mDNS ServiceRemoved: server={:?} serverId={id:?}",
+                debug!(target: "cmdr_lib::network::mdns_discovery", "mDNS ServiceRemoved: server={:?} serverId={id:?}",
                     LogPrivate::host(&name)
                 );
                 on_mdns_host_lost(&id, browse, events);
             }
             ServiceEvent::SearchStopped(stype) => {
-                debug!("mDNS SearchStopped: service=\"{}\"", stype);
+                debug!(target: "cmdr_lib::network::mdns_discovery", "mDNS SearchStopped: service=\"{}\"", stype);
                 on_mdns_state_changed(DiscoveryState::Idle, browse, events);
             }
             other => {
-                debug!(
-                    "mDNS event unhandled: source=mdns, detail={:?}",
+                debug!(target: "cmdr_lib::network::mdns_discovery", "mDNS event unhandled: source=mdns, detail={:?}",
                     cmdr_fs::log_detail::LogDetail(&format!("{other:?}"))
                 );
             }
@@ -248,7 +241,7 @@ fn process_events(receiver: Receiver<ServiceEvent>, browse: u64, events: &dyn Ne
     }
 
     // Channel closed: daemon was shut down
-    debug!("mDNS event loop for browse {browse} ended");
+    debug!(target: "cmdr_lib::network::mdns_discovery", "mDNS event loop for browse {browse} ended");
 }
 
 /// Extracts the instance name from a full mDNS service name.

@@ -190,8 +190,7 @@ pub fn remember_favorited_share(mount_path: &str, volume_id: &str, runtime: &Run
     let info = crate::volumes::smb_mount_info_at(mount_path);
     let Some(info) = info else {
         // A non-SMB mount has no source to read.
-        log::debug!(
-            "No SMB mount source at {mount_path:?}; the favorite's share isn't saved",
+        log::debug!(target: "cmdr_lib::network::smb_saved_shares", "No SMB mount source at {mount_path:?}; the favorite's share isn't saved",
             mount_path = LogPrivate::dir_path(mount_path)
         );
         return;
@@ -206,8 +205,7 @@ pub fn remember_favorited_share(mount_path: &str, volume_id: &str, runtime: &Run
     );
     if known_shares::remember_share_unless_saved(row) {
         crate::network::smb_server_guid::adopt_live_guid(volume_id, runtime, run);
-        log::info!(
-            "Saved the share {:?} on {:?} for a favorite",
+        log::info!(target: "cmdr_lib::network::smb_saved_shares", "Saved the share {:?} on {:?} for a favorite",
             LogPrivate::volume(&info.share),
             LogPrivate::host(&info.server)
         );
@@ -453,8 +451,7 @@ async fn store_password(secrets: &Arc<dyn SecretStore>, host_name: &str, usernam
     })
     .await;
     if !stored {
-        log::warn!(
-            "The share mounted, but the Keychain didn't store its password for host={host_name:?}",
+        log::warn!(target: "cmdr_lib::network::smb_saved_shares", "The share mounted, but the Keychain didn't store its password for host={host_name:?}",
             host_name = LogPrivate::host(host_name)
         );
     }
@@ -489,7 +486,7 @@ pub(crate) fn outcome_of(error: &MountError) -> ServerConnectOutcome {
         | MountError::SignedInAsAnother { .. }
         | MountError::PortNotSupported { .. }
         | MountError::Unexpected { .. } => {
-            log::info!("A saved share didn't mount: {error:?}");
+            log::info!(target: "cmdr_lib::network::smb_saved_shares", "A saved share didn't mount: {error:?}");
             ServerConnectOutcome::Unreachable
         }
     }

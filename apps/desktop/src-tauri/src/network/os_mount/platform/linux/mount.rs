@@ -112,8 +112,7 @@ pub(crate) fn mount_share_sync(
     port: u16,
 ) -> Result<MountResult, MountError> {
     if !is_gio_available() {
-        log::warn!(
-            "Can't mount share={share:?} on server={server:?}: `gio` isn't installed (the gvfs-smb package provides it)",
+        log::warn!(target: "cmdr_lib::network::os_mount::platform::imp::mount", "Can't mount share={share:?} on server={server:?}: `gio` isn't installed (the gvfs-smb package provides it)",
             share = LogPrivate::volume(share),
             server = LogPrivate::host(server),
         );
@@ -127,7 +126,7 @@ pub(crate) fn mount_share_sync(
         username,
     };
     if let Some(mount_path) = find_gvfs_mount(&wanted) {
-        debug!("Share already mounted at path={:?}", LogPrivate::dir_path(&mount_path));
+        debug!(target: "cmdr_lib::network::os_mount::platform::imp::mount", "Share already mounted at path={:?}", LogPrivate::dir_path(&mount_path));
         return Ok(MountResult {
             mount_path,
             already_mounted: true,
@@ -146,8 +145,7 @@ pub(crate) fn mount_share_sync(
         format!("smb://{}/{}", server_part, share)
     };
 
-    debug!(
-        "Mounting SMB share: server={:?}, share={:?}, backend=gio",
+    debug!(target: "cmdr_lib::network::os_mount::platform::imp::mount", "Mounting SMB share: server={:?}, share={:?}, backend=gio",
         LogPrivate::host(server),
         LogPrivate::volume(share)
     );
@@ -159,8 +157,7 @@ pub(crate) fn mount_share_sync(
     })?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
-        log::info!(
-            "Mount stopped: server={:?}, share={:?}, source=cli, backend=gio, error_kind=exit, code={:?}, stderr={:?}",
+        log::info!(target: "cmdr_lib::network::os_mount::platform::imp::mount", "Mount stopped: server={:?}, share={:?}, source=cli, backend=gio, error_kind=exit, code={:?}, stderr={:?}",
             LogPrivate::host(server),
             LogPrivate::volume(share),
             output.status.code(),
@@ -174,8 +171,7 @@ pub(crate) fn mount_share_sync(
     // a path sent on its own say-so: a pane sent to a folder that doesn't exist bounces,
     // and the direct-connect upgrade that follows speaks about a mount nobody made.
     let Some(mount_path) = wait_for_gvfs_mount(&wanted) else {
-        log::warn!(
-            "Mount missing after success: server={:?}, share={:?}, source=cli, backend=gio, error_kind=mount_missing",
+        log::warn!(target: "cmdr_lib::network::os_mount::platform::imp::mount", "Mount missing after success: server={:?}, share={:?}, source=cli, backend=gio, error_kind=mount_missing",
             LogPrivate::host(server),
             LogPrivate::volume(share)
         );

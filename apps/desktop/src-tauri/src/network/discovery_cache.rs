@@ -109,8 +109,7 @@ impl DiscoveryCache {
         } else {
             "ADDED"
         };
-        debug!(
-            "Host {change}: serverId={:?}, server={:?}, ip={:?}, host={:?}",
+        debug!(target: "cmdr_lib::network::discovery_cache", "Host {change}: serverId={:?}, server={:?}, ip={:?}, host={:?}",
             host.id,
             LogPrivate::host(&host.name),
             host.ip_address.as_deref().map(LogPrivate::host),
@@ -132,8 +131,7 @@ impl DiscoveryCache {
             return None;
         }
         let entry = self.hosts.entry(host.id.clone()).or_insert_with(|| {
-            debug!(
-                "Host ADDED: serverId={:?}, server={:?}",
+            debug!(target: "cmdr_lib::network::discovery_cache", "Host ADDED: serverId={:?}, server={:?}",
                 host.id,
                 LogPrivate::host(&host.name)
             );
@@ -173,8 +171,7 @@ impl DiscoveryCache {
         }
         let mut found_first = None;
         let entry = self.hosts.entry(host_id.to_string()).or_insert_with(|| {
-            debug!(
-                "Host RESOLVED before FOUND, creating entry: serverId={host_id:?}, server={name:?}",
+            debug!(target: "cmdr_lib::network::discovery_cache", "Host RESOLVED before FOUND, creating entry: serverId={host_id:?}, server={name:?}",
                 name = LogPrivate::host(name)
             );
             let host = NetworkHost {
@@ -213,8 +210,7 @@ impl DiscoveryCache {
                 resolved_in: Some(browse),
             };
         }
-        debug!(
-            "Host RESOLVED: serverId={host_id:?}, host={:?}, ip={:?}, port={port}",
+        debug!(target: "cmdr_lib::network::discovery_cache", "Host RESOLVED: serverId={host_id:?}, host={:?}, ip={:?}, port={port}",
             entry.host.hostname.as_deref().map(LogPrivate::host),
             entry.host.ip_address.as_deref().map(LogPrivate::host)
         );
@@ -258,8 +254,7 @@ impl DiscoveryCache {
         let Some(removed) = self.hosts.remove(host_id) else {
             return false;
         };
-        debug!(
-            "Host REMOVED: serverId={:?}, server={:?}, ip={:?}",
+        debug!(target: "cmdr_lib::network::discovery_cache", "Host REMOVED: serverId={:?}, server={:?}, ip={:?}",
             removed.host.id,
             LogPrivate::host(&removed.host.name),
             removed.host.ip_address.as_deref().map(LogPrivate::host)

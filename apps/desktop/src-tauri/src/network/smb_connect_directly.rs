@@ -165,8 +165,7 @@ async fn find_mounted_share_within(
     // ❗ Only this read is bounded, ❌ never the whole flow: the saved-password door
     // goes on to wait for the person's answer to the Keychain consent dialog.
     let Some(mount) = blocking_with_timeout(limit, None, move || Some(read(&path))).await else {
-        log::warn!(
-            "The mount at {mount_path} didn't answer a status read within {limit:?}; not dialing",
+        log::warn!(target: "cmdr_lib::network::smb_connect_directly", "The mount at {mount_path} didn't answer a status read within {limit:?}; not dialing",
             mount_path = LogPrivate::dir_path(&mount_path)
         );
         return Err(UpgradeResult::MountNotResponding);
@@ -307,8 +306,7 @@ async fn stored_sign_in(secrets: &Arc<dyn SecretStore>, share: &MountedShare) ->
         info,
         asked_by: _,
     } = share;
-    log::info!(
-        "Upgrading volume {} to SmbVolume: server={:?}, share={:?}, user={:?}",
+    log::info!(target: "cmdr_lib::network::smb_connect_directly", "Upgrading volume {} to SmbVolume: server={:?}, share={:?}, user={:?}",
         volume_id,
         LogPrivate::host(&info.server),
         LogPrivate::volume(&info.share),
@@ -353,12 +351,12 @@ async fn connect_with_stored(app: &FromApp, share: MountedShare, sign_in: Stored
     // every upgrade nobody clicked for does.
     let (username, password) = match auto_sign_in(info.username.as_deref(), credentials) {
         AutoSignIn::Saved { username, password } => {
-            log::info!("Found Keychain credentials for user={:?}", LogPrivate::user(&username));
+            log::info!(target: "cmdr_lib::network::smb_connect_directly", "Found Keychain credentials for user={:?}", LogPrivate::user(&username));
             (Some(username), Some(password))
         }
         AutoSignIn::Guest => (None, None),
         AutoSignIn::StayOnMount { account } => {
-            log::info!("No stored credentials found, requesting credentials from user");
+            log::info!(target: "cmdr_lib::network::smb_connect_directly", "No stored credentials found, requesting credentials from user");
             return credentials_needed(info, display_name, Some(account), CredentialsNeededReason::NoCredential);
         }
     };
@@ -376,12 +374,12 @@ async fn connect_with_stored(app: &FromApp, share: MountedShare, sign_in: Stored
     match upgraded {
         Ok(()) => UpgradeResult::Success,
         Err(UpgradeError::Refused(refusal)) if username.is_none() => {
-            log::info!("The server turned a guest down ({refusal:?}), requesting credentials from user");
+            log::info!(target: "cmdr_lib::network::smb_connect_directly", "The server turned a guest down ({refusal:?}), requesting credentials from user");
             let hint = info.username.clone();
             credentials_needed(info, display_name, hint, CredentialsNeededReason::NoCredential)
         }
         Err(UpgradeError::Refused(refusal)) => {
-            log::info!("Stored credentials didn't work ({refusal:?}), requesting new credentials");
+            log::info!(target: "cmdr_lib::network::smb_connect_directly", "Stored credentials didn't work ({refusal:?}), requesting new credentials");
             credentials_needed(info, display_name, username, refusal.into())
         }
         Err(UpgradeError::Network { reason, display_name }) => UpgradeResult::NetworkError { reason, display_name },
@@ -429,7 +427,7 @@ pub(crate) async fn connect_directly_with_credentials(
                 let server_key =
                     &crate::network::server_identity::smb_server(hostname.unwrap_or(&info.server), info.port);
                 if let Err(e) = keychain::save_credentials(&*app.secrets, server_key, Some(&info.share), u, p) {
-                    log::warn!("Couldn't save credentials to Keychain: {}", e);
+                    log::warn!(target: "cmdr_lib::network::smb_connect_directly", "Couldn't save credentials to Keychain: {}", e);
                 }
             }
             UpgradeResult::Success

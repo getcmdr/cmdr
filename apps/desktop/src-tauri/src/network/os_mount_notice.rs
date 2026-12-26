@@ -171,16 +171,14 @@ pub(crate) fn announce_os_mount_fallback(
         .admit(notice, server, volume_id, &hosts)
     {
         if notice == FallbackNotice::StayQuiet {
-            log::debug!(
-                "Leaving server={server:?}, share={share:?} on the kernel mount without a notice: nobody asked about it",
+            log::debug!(target: "cmdr_lib::network::os_mount_notice", "Leaving server={server:?}, share={share:?} on the kernel mount without a notice: nobody asked about it",
                 server = LogPrivate::host(server),
                 share = LogPrivate::volume(share),
             );
         }
         return;
     }
-    log::debug!(
-        "Telling the frontend about the kernel-mount fallback on server={server:?}, share={share:?}",
+    log::debug!(target: "cmdr_lib::network::os_mount_notice", "Telling the frontend about the kernel-mount fallback on server={server:?}, share={share:?}",
         server = LogPrivate::host(server),
         share = LogPrivate::volume(share),
     );

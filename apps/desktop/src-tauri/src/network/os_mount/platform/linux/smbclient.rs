@@ -92,8 +92,7 @@ pub async fn run_smbclient_list(
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
-    debug!(
-        "smbclient exit={:?}, stdout_len={}, stderr_len={}",
+    debug!(target: "cmdr_lib::network::os_mount::platform::imp::smbclient", "smbclient exit={:?}, stdout_len={}, stderr_len={}",
         output.status.code(),
         stdout.len(),
         stderr.len()
@@ -104,8 +103,7 @@ pub async fn run_smbclient_list(
         // the last-resort fallback, its stderr is the only direct window into what the
         // server said. `stderr=` / `stdout=` fields stay whole locally; a report redacts
         // and caps them (`redact/DETAILS.md` § "External-text fields").
-        warn!(
-            "smbclient share listing stopped: host={:?}, port={}, source=cli, backend=smbclient, error_kind=exit, code={:?}, nt_status={}, has_creds={}, stderr={:?}, stdout={:?}",
+        warn!(target: "cmdr_lib::network::os_mount::platform::imp::smbclient", "smbclient share listing stopped: host={:?}, port={}, source=cli, backend=smbclient, error_kind=exit, code={:?}, nt_status={}, has_creds={}, stderr={:?}, stdout={:?}",
             cmdr_fs::log_private::LogPrivate::host(host),
             port,
             output.status.code(),

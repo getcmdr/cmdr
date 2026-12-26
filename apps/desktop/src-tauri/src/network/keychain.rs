@@ -137,8 +137,7 @@ pub fn save_credentials(
     let account = make_account_name(server, share);
     let entry = make_password_entry(username, password);
 
-    debug!(
-        "Saving credentials: server={server:?}, share={share:?}",
+    debug!(target: "cmdr_lib::network::keychain", "Saving credentials: server={server:?}, share={share:?}",
         server = LogPrivate::host(server),
         share = share.map(LogPrivate::volume)
     );
@@ -172,16 +171,14 @@ pub fn get_credentials(
 
     // Check in-memory cache first
     if let Some(creds) = CREDENTIAL_CACHE.read_ignore_poison().get(&account) {
-        debug!(
-            "Returning cached credentials: server={server:?}, share={share:?}",
+        debug!(target: "cmdr_lib::network::keychain", "Returning cached credentials: server={server:?}, share={share:?}",
             server = LogPrivate::host(server),
             share = share.map(LogPrivate::volume)
         );
         return Ok(creds.clone());
     }
 
-    debug!(
-        "Getting credentials: server={server:?}, share={share:?}",
+    debug!(target: "cmdr_lib::network::keychain", "Getting credentials: server={server:?}, share={share:?}",
         server = LogPrivate::host(server),
         share = share.map(LogPrivate::volume)
     );
@@ -200,8 +197,7 @@ pub fn get_credentials(
 pub fn delete_credentials(secrets: &dyn SecretStore, server: &str, share: Option<&str>) -> Result<(), KeychainError> {
     let account = make_account_name(server, share);
 
-    debug!(
-        "Deleting credentials: server={server:?}, share={share:?}",
+    debug!(target: "cmdr_lib::network::keychain", "Deleting credentials: server={server:?}, share={share:?}",
         server = LogPrivate::host(server),
         share = share.map(LogPrivate::volume)
     );
@@ -292,8 +288,7 @@ pub fn forget_server_credentials(
             found.remove(&crate::network::server_identity::credential_key(server));
         }
     }
-    debug!(
-        "Forgot {gone} stored SMB credential entries across {} names",
+    debug!(target: "cmdr_lib::network::keychain", "Forgot {gone} stored SMB credential entries across {} names",
         names.len()
     );
     Ok(gone)

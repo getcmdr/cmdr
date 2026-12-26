@@ -40,8 +40,7 @@ impl MountWatch {
                 tokio::select! {
                     // Resolves when the watch is finished or dropped: the sender never sends.
                     _ = &mut stopped => return,
-                    () = tokio::time::sleep(threshold) => log::warn!(
-                        "Mounting share={:?} on server={:?} is still waiting on the system's mount service after {} s",
+                    () = tokio::time::sleep(threshold) => log::warn!(target: "cmdr_lib::network::os_mount::mount_watch", "Mounting share={:?} on server={:?} is still waiting on the system's mount service after {} s",
                         LogPrivate::volume(&watched_share),
                         LogPrivate::host(&watched_server),
                         started.elapsed().as_secs()
@@ -64,8 +63,7 @@ impl MountWatch {
         if took < self.threshold {
             return;
         }
-        log::warn!(
-            "Mounting share={:?} on server={:?} came back from the system's mount service after {} s ({})",
+        log::warn!(target: "cmdr_lib::network::os_mount::mount_watch", "Mounting share={:?} on server={:?} came back from the system's mount service after {} s ({})",
             LogPrivate::volume(&self.share),
             LogPrivate::host(&self.server),
             took.as_secs(),

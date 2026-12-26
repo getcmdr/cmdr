@@ -90,7 +90,7 @@ pub(crate) async fn connect_directly_with_system_saved_password(
                 &creds.username,
                 &creds.password,
             ) {
-                log::warn!("Couldn't copy borrowed credentials into Cmdr's store: {}", e);
+                log::warn!(target: "cmdr_lib::network::smb_connect_directly::platform::imp", "Couldn't copy borrowed credentials into Cmdr's store: {}", e);
             }
             UpgradeResult::Success
         }

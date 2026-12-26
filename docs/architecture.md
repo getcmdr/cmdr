@@ -319,10 +319,10 @@ All under `apps/desktop/src-tauri/src/`.
 - `prod_instance.rs`: The one definition of "this process is not a real user's production install" (the env vars every
   dev, E2E, and capture launcher sets). Read by the analytics gate and the updater's update-check gate.
   `prod_instance/platform/` adds macOS's own bundle identifier, for the reveal handler and the `cmdr` command
-- `platform/`: Which OS and version this is (`os_name()`, `os_version()`, `macos_at_least()`, Linux's `LinuxDistro`),
-  used by crash + error reports and the heartbeat. The first platform seam: every OS split takes the shape in
-  `docs/guides/platform-seams.md`. `platform/conventions.rs` holds `PlatformConventions`, how each desktop's own apps
-  behave (dialog button order, access keys, menu model), which the frontend reads through `#lib/platform`
+- `platform/`: Which OS and version this is (`os_name()`, `os_version()`, `macos_at_least()`), used by crash + error
+  reports and the heartbeat. The first platform seam: every OS split takes the shape in `docs/guides/platform-seams.md`.
+  `platform/conventions.rs` holds `PlatformConventions`, how each desktop's own apps behave (dialog button order, access
+  keys, menu model), which the frontend reads through `#lib/platform`
 - `licensing/`: Ed25519 license verification, server validation
 - `settings/`: Settings persistence (tauri-plugin-store)
 - `priority/`: Who gets the volume, and which of its folders come first. The per-volume signals background work yields

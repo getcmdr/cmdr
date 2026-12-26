@@ -610,8 +610,7 @@ fn save_parsed_at(
 
     // The address, never `host.name` (a `host:port` display form) or the typed display name:
     // `Loaded manual server` logs the same address, so one server reads as one token.
-    info!(
-        "Added manual server: host={:?}, port={}, serverId={:?}, contact={contact:?}",
+    info!(target: "cmdr_lib::network::manual_servers", "Added manual server: host={:?}, port={}, serverId={:?}, contact={contact:?}",
         LogPrivate::host(&parsed.host),
         parsed.port,
         host.id
@@ -782,7 +781,7 @@ pub fn remove_manual_server(
     // Remove from discovery state and notify frontend
     on_host_lost(server_id, events);
 
-    info!("Removed manual server: serverId={server_id:?}");
+    info!(target: "cmdr_lib::network::manual_servers", "Removed manual server: serverId={server_id:?}");
     Ok(())
 }
 
@@ -799,13 +798,12 @@ pub fn load_manual_servers(data_dir: Option<&Path>, events: &dyn NetworkEvents) 
         return;
     }
 
-    info!("Loading {} persisted manual server(s)", entries.len());
+    info!(target: "cmdr_lib::network::manual_servers", "Loading {} persisted manual server(s)", entries.len());
 
     for entry in entries {
         let host = create_network_host(&entry.address, entry.port);
         on_host_found(host, events);
-        debug!(
-            "Loaded manual server: host={:?}, port={}, serverId={:?}",
+        debug!(target: "cmdr_lib::network::manual_servers", "Loaded manual server: host={:?}, port={}, serverId={:?}",
             LogPrivate::host(&entry.address),
             entry.port,
             entry.id

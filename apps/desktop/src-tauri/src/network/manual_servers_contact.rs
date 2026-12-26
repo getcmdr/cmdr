@@ -71,7 +71,7 @@ pub(super) fn note_first_connect_at_path(path: &Path, server: &SmbServer, hosts:
     }
     if woke {
         write_store_to_path(path, &store);
-        info!("A manual server nobody had connected through Cmdr was connected; it joins the discovery list");
+        info!(target: "cmdr_lib::network::manual_servers::contact", "A manual server nobody had connected through Cmdr was connected; it joins the discovery list");
     }
     woke
 }

@@ -95,8 +95,7 @@ where
                 {
                     return Err(FailedDial { error, slowest_attempt });
                 }
-                log::debug!(
-                    "Direct connect didn't reach the server: backend=smb2, error_kind={:?}, nt_status={:?}, {}, took={took:?}, detail={:?}; retrying in {delay:?}",
+                log::debug!(target: "cmdr_lib::network::smb_upgrade", "Direct connect didn't reach the server: backend=smb2, error_kind={:?}, nt_status={:?}, {}, took={took:?}, detail={:?}; retrying in {delay:?}",
                     error.kind(),
                     error.status(),
                     dial_detail(&error),
@@ -213,7 +212,7 @@ pub(crate) async fn register_replacing_predecessor(
     // promotion has to refuse a root that is perfectly good.
     carry_mount_roots(manager.get(volume_id).as_deref(), new_volume.as_ref());
     if !refused && let Some(prev) = manager.get(volume_id) {
-        log::debug!("Replacing existing volume at id={volume_id}; retiring the predecessor (session stays up)");
+        log::debug!(target: "cmdr_lib::network::smb_upgrade", "Replacing existing volume at id={volume_id}; retiring the predecessor (session stays up)");
         let _ = tokio::task::spawn_blocking(move || prev.on_superseded()).await;
     }
     manager.register(volume_id, new_volume);
@@ -250,7 +249,7 @@ pub(crate) async fn register_session_unless_switched_off(
         if let Some(switch) = switch {
             switch.switch_off().await;
         }
-        log::info!("Direct connections were switched off while {volume_id} was being dialed, so its session is closed");
+        log::info!(target: "cmdr_lib::network::smb_upgrade", "Direct connections were switched off while {volume_id} was being dialed, so its session is closed");
         return Err(off);
     }
     register_replacing_predecessor(live, volume_id, std::sync::Arc::new(volume)).await;
@@ -309,8 +308,7 @@ pub(crate) async fn register_smb_volume(app: &FromApp, mount: MountToUpgrade<'_>
     // anyway can only burn the resolver timeout and report a failure that isn't
     // one. The pass that runs once discovery goes active resolves it and connects.
     let ServerAddress::Connectable(resolved_server) = resolve_server_address(server) else {
-        log::debug!(
-            "Leaving {mount_path} on the kernel mount for now: server={server:?} isn't discovered yet",
+        log::debug!(target: "cmdr_lib::network::smb_upgrade", "Leaving {mount_path} on the kernel mount for now: server={server:?} isn't discovered yet",
             mount_path = LogPrivate::dir_path(mount_path),
             server = LogPrivate::host(server),
         );
@@ -330,8 +328,7 @@ pub(crate) async fn register_smb_volume(app: &FromApp, mount: MountToUpgrade<'_>
     let identity = match read_identity_within(mount_path, MOUNT_READ_LIMIT, identity_from_statfs).await {
         IdentityRead::Answered(identity) => identity,
         IdentityRead::NotResponding => {
-            log::warn!(
-                "Leaving {mount_path} on the kernel mount: it didn't answer a status read within {MOUNT_READ_LIMIT:?}, so there's no telling which volume it is",
+            log::warn!(target: "cmdr_lib::network::smb_upgrade", "Leaving {mount_path} on the kernel mount: it didn't answer a status read within {MOUNT_READ_LIMIT:?}, so there's no telling which volume it is",
                 mount_path = LogPrivate::dir_path(mount_path),
             );
             return;
@@ -356,7 +353,7 @@ pub(crate) async fn register_smb_volume(app: &FromApp, mount: MountToUpgrade<'_>
     // and hands every in-flight holder to a superseded instance for no reason.
     let _upgrade_guard = lock_volume_upgrade(volume_id.as_str()).await;
     if is_already_direct(app.live.registry, volume_id.as_str()) {
-        log::debug!("{volume_id} is already a direct smb2 connection; skipping the upgrade");
+        log::debug!(target: "cmdr_lib::network::smb_upgrade", "{volume_id} is already a direct smb2 connection; skipping the upgrade");
         // On Windows a share outlives its letter on its UNC root, so opening it again maps a
         // letter the live session has to move to before the pane lists it (#1905).
         app.live
@@ -371,8 +368,7 @@ pub(crate) async fn register_smb_volume(app: &FromApp, mount: MountToUpgrade<'_>
     // and either may be the one the choice was saved under. A share that stays on the OS
     // mount never dials, so it never fails, and never raises a fallback notice either.
     if let Some(off) = switched_off(&[server, &resolved_server], share) {
-        log::debug!(
-            "Direct connections are switched off ({off:?}) for share={share:?} on server={server:?}; not upgrading {volume_id}",
+        log::debug!(target: "cmdr_lib::network::smb_upgrade", "Direct connections are switched off ({off:?}) for share={share:?} on server={server:?}; not upgrading {volume_id}",
             share = LogPrivate::volume(share),
             server = LogPrivate::host(server),
         );
@@ -400,8 +396,7 @@ pub(crate) async fn register_smb_volume(app: &FromApp, mount: MountToUpgrade<'_>
         return;
     };
 
-    log::debug!(
-        "Establishing smb2 connection for SmbVolume: host={:?}, port={}, share={:?}",
+    log::debug!(target: "cmdr_lib::network::smb_upgrade", "Establishing smb2 connection for SmbVolume: host={:?}, port={}, share={:?}",
         LogPrivate::host(&resolved_server),
         port,
         LogPrivate::volume(share)
@@ -432,8 +427,7 @@ pub(crate) async fn register_smb_volume(app: &FromApp, mount: MountToUpgrade<'_>
             {
                 return;
             }
-            log::info!(
-                "Registered SmbVolume for {} (id={})",
+            log::info!(target: "cmdr_lib::network::smb_upgrade", "Registered SmbVolume for {} (id={})",
                 LogPrivate::dir_path(mount_path),
                 volume_id
             );
@@ -481,15 +475,13 @@ pub(crate) async fn register_smb_volume(app: &FromApp, mount: MountToUpgrade<'_>
             // signature raises `SmbDirectSignatureRefused`, and this one's "Try connecting
             // directly" would only be refused again (#1013).
             if security == SecurityRecord::RaisesNotice {
-                log::debug!(
-                    "Not announcing the kernel-mount fallback for share={:?}: the security notice speaks for it",
+                log::debug!(target: "cmdr_lib::network::smb_upgrade", "Not announcing the kernel-mount fallback for share={:?}: the security notice speaks for it",
                     LogPrivate::volume(share)
                 );
             } else if reason == UpgradeFailure::EncryptionRequired
                 && crate::network::smb_mount_gate::refuses(app.live.registry, volume_id.as_str()).await
             {
-                log::debug!(
-                    "Not announcing the kernel-mount fallback for share={:?}: the mount is refused for encryption too",
+                log::debug!(target: "cmdr_lib::network::smb_upgrade", "Not announcing the kernel-mount fallback for share={:?}: the mount is refused for encryption too",
                     LogPrivate::volume(share)
                 );
             } else {
@@ -645,11 +637,11 @@ pub(crate) async fn try_smb_upgrade(
     // is mid-attempt we want its answer rather than a second connection racing it.
     let _upgrade_guard = lock_volume_upgrade(volume_id.as_str()).await;
     if is_already_direct(app.live.registry, volume_id.as_str()) {
-        log::debug!("{volume_id} is already a direct smb2 connection; nothing to upgrade");
+        log::debug!(target: "cmdr_lib::network::smb_upgrade", "{volume_id} is already a direct smb2 connection; nothing to upgrade");
         return Ok(());
     }
     if asked_by.refused(&[server, &resolved_server], share).is_some() {
-        log::info!("Direct connections were switched off before {volume_id} was dialed, so it isn't");
+        log::info!(target: "cmdr_lib::network::smb_upgrade", "Direct connections were switched off before {volume_id} was dialed, so it isn't");
         return Err(UpgradeError::SwitchedOff);
     }
     // Unreachable, like an undiscovered service name above (`NameNotFound` says why).
@@ -685,8 +677,7 @@ pub(crate) async fn try_smb_upgrade(
             register_session_unless_switched_off(&app.live, volume_id, volume, asked_by, &servers, share)
                 .await
                 .map_err(|_| UpgradeError::SwitchedOff)?;
-            log::info!(
-                "Registered SmbVolume for {} (id={})",
+            log::info!(target: "cmdr_lib::network::smb_upgrade", "Registered SmbVolume for {} (id={})",
                 LogPrivate::dir_path(mount_path),
                 volume_id
             );

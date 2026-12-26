@@ -79,7 +79,7 @@ pub fn remember_mounted_servers(data_dir: Option<&Path>, news: &dyn VolumeNews) 
         return; // Logged by the save.
     };
     if saved > 0 {
-        info!("Saved {saved} SMB server(s) a share was mounted from, so they stay in the Servers list");
+        info!(target: "cmdr_lib::network::manual_servers::mounted", "Saved {saved} SMB server(s) a share was mounted from, so they stay in the Servers list");
         news.volumes_changed();
     }
 }

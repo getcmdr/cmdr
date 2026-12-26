@@ -184,8 +184,7 @@ async fn read_given_up(
     why: netfs_wedge::GaveUpWhy,
     waited: std::time::Duration,
 ) -> MountError {
-    log::warn!(
-        "Mounting share={:?} on server={:?} stopped waiting after {} s ({why:?})",
+    log::warn!(target: "cmdr_lib::network::os_mount", "Mounting share={:?} on server={:?} stopped waiting after {} s ({why:?})",
         cmdr_fs::log_private::LogPrivate::volume(attempt.share()),
         cmdr_fs::log_private::LogPrivate::host(attempt.server()),
         waited.as_secs()

@@ -101,7 +101,7 @@ fn plan(
         return None;
     }
     if !switched_on(&info) {
-        log::debug!("A pane landed on {volume_id}, which is set to stay on the macOS mount; not upgrading it");
+        log::debug!(target: "cmdr_lib::network::smb_pane_upgrade", "A pane landed on {volume_id}, which is set to stay on the macOS mount; not upgrading it");
         return None;
     }
     if !cooldowns.try_claim(volume_id, now) {
@@ -146,8 +146,7 @@ pub(crate) fn upgrade_on_pane_open(app: &FromApp, volume_id: &str, let_go_if_unm
     let Some(upgrade) = upgrade else {
         return;
     };
-    log::debug!(
-        "A pane landed on {volume_id}, which rides the OS mount at {}; trying the direct connection",
+    log::debug!(target: "cmdr_lib::network::smb_pane_upgrade", "A pane landed on {volume_id}, which rides the OS mount at {}; trying the direct connection",
         cmdr_fs::log_private::LogPrivate::dir_path(&upgrade.mount_path)
     );
     // The dial holds the mDNS browse for its own resolution (`discover_server`).

@@ -151,8 +151,7 @@ async fn list_shares_uncached(
     // Before either leg, so neither the smb2 guest attempt nor the CLI fallback
     // (which lists as guest) answers a question the credentials asked.
     let guest = guest.given_credentials(credentials.is_some());
-    debug!(
-        "list_shares_uncached: host={:?}, ip_address={:?}, port={}, has_creds={}, guest={:?}",
+    debug!(target: "cmdr_lib::network::smb_client", "list_shares_uncached: host={:?}, ip_address={:?}, port={}, has_creds={}, guest={:?}",
         LogPrivate::host(hostname),
         ip_address.map(LogPrivate::host),
         port,
@@ -174,8 +173,7 @@ async fn list_shares_uncached(
             // RUST_LOG=debug: we need this for diagnosing intermittent
             // SMB E2E failures where both paths fail and the user only sees
             // the secondary error.
-            warn!(
-                "smb2 share listing stopped: host={:?}, port={}, has_creds={}, source=backend, backend=smb2, error_kind=protocol, detail={:?}; falling back to CLI",
+            warn!(target: "cmdr_lib::network::smb_client", "smb2 share listing stopped: host={:?}, port={}, has_creds={}, source=backend, backend=smb2, error_kind=protocol, detail={:?}; falling back to CLI",
                 LogPrivate::host(hostname),
                 port,
                 credentials.is_some(),
@@ -191,16 +189,14 @@ async fn list_shares_uncached(
         Err(unsupported @ ShareListError::ProtocolUnsupported { .. })
             if guest == GuestAttempt::Try && cli_fallback_allowed() =>
         {
-            debug!(
-                "smb2 share listing stopped: host={:?}, port={}, error_kind=protocol_unsupported; trying the CLI, which may speak SMB1",
+            debug!(target: "cmdr_lib::network::smb_client", "smb2 share listing stopped: host={:?}, port={}, error_kind=protocol_unsupported; trying the CLI, which may speak SMB1",
                 LogPrivate::host(hostname),
                 port
             );
             match list_shares_cli_as_guest(hostname, ip_address, port).await {
                 Ok(result) => Ok(result),
                 Err(cli) => {
-                    debug!(
-                        "SMB1 share-list fallback stopped: error_kind={}; keeping protocol_unsupported",
+                    debug!(target: "cmdr_lib::network::smb_client", "SMB1 share-list fallback stopped: error_kind={}; keeping protocol_unsupported",
                         cli.kind()
                     );
                     Err(unsupported)
@@ -220,8 +216,7 @@ async fn list_shares_smb2(
     guest: GuestAttempt,
     timeout: Duration,
 ) -> Result<ShareListResult, ShareListError> {
-    debug!(
-        "list_shares_smb2: host={:?}, ip={:?}, has_creds={}",
+    debug!(target: "cmdr_lib::network::smb_client", "list_shares_smb2: host={:?}, ip={:?}, has_creds={}",
         LogPrivate::host(hostname),
         ip_address.map(LogPrivate::host),
         credentials.is_some()
@@ -241,8 +236,7 @@ async fn list_shares_smb2(
             }
             None => {
                 // allowed-pluralize-noun: `{port}` is a port number, and "wants" is a verb.
-                debug!(
-                    "host={hostname:?}, port={port} wants an account and none was offered; not listing as guest", // allowed-pluralize-noun: `wants` is the verb, `port` a number field
+                debug!(target: "cmdr_lib::network::smb_client", "host={hostname:?}, port={port} wants an account and none was offered; not listing as guest", // allowed-pluralize-noun: `wants` is the verb, `port` a number field
                     hostname = LogPrivate::host(hostname)
                 );
                 Err(ShareListError::AuthRequired {
@@ -262,23 +256,21 @@ async fn list_shares_smb2(
     )
     .await
     .unwrap_or_else(|_| {
-        warn!(
-            "Guest share listing on host={hostname:?}, port={port} gave up after {outer_timeout:?}",
+        warn!(target: "cmdr_lib::network::smb_client", "Guest share listing on host={hostname:?}, port={port} gave up after {outer_timeout:?}",
             hostname = LogPrivate::host(hostname)
         );
         Err(smb2::Error::Timeout)
     });
     match guest_attempt {
         Ok(shares) => {
-            debug!("Guest access succeeded, got {} shares", shares.len());
+            debug!(target: "cmdr_lib::network::smb_client", "Guest access succeeded, got {} shares", shares.len());
             Ok(converted(shares, AuthMode::GuestAllowed))
         }
         Err(e) if guest_refusal_wants_an_account(&e) => {
             // Guest refused. No credentials reach this leg (they skip guest), so
             // try smbutil, which can list through a session macOS already has open
             // to the server (a share Finder mounted). It reads no Keychain item.
-            debug!(
-                "Guest share listing refused: backend=smb2, error_kind={:?}, nt_status={:?}, detail={:?}; trying smbutil on an open session",
+            debug!(target: "cmdr_lib::network::smb_client", "Guest share listing refused: backend=smb2, error_kind={:?}, nt_status={:?}, detail={:?}; trying smbutil on an open session",
                 e.kind(),
                 e.status(),
                 cmdr_fs::log_detail::LogDetail(&e.to_string())
@@ -293,12 +285,11 @@ async fn list_shares_smb2(
             }
             match list_shares_cli_on_open_session(hostname, ip_address, port).await {
                 Ok(result) => {
-                    debug!("smbutil listed {} shares on an open session", result.shares.len());
+                    debug!(target: "cmdr_lib::network::smb_client", "smbutil listed {} shares on an open session", result.shares.len());
                     Ok(result)
                 }
                 Err(e) => {
-                    debug!(
-                        "Open-session share-list fallback stopped: detail={:?}; asking for a sign-in",
+                    debug!(target: "cmdr_lib::network::smb_client", "Open-session share-list fallback stopped: detail={:?}; asking for a sign-in",
                         cmdr_fs::log_detail::LogDetail(&format!("{e:?}"))
                     );
                     Err(ShareListError::AuthRequired {
@@ -308,8 +299,7 @@ async fn list_shares_smb2(
             }
         }
         Err(e) => {
-            debug!(
-                "Guest share listing stopped: source=backend, backend=smb2, error_kind={:?}, nt_status={:?}, detail={:?}",
+            debug!(target: "cmdr_lib::network::smb_client", "Guest share listing stopped: source=backend, backend=smb2, error_kind={:?}, nt_status={:?}, detail={:?}",
                 e.kind(),
                 e.status(),
                 cmdr_fs::log_detail::LogDetail(&e.to_string())
@@ -332,8 +322,7 @@ async fn list_authenticated(
     outer_timeout: Duration,
     connect_timeout: Duration,
 ) -> Result<ShareListResult, ShareListError> {
-    debug!(
-        "Trying authenticated access with user={user:?}",
+    debug!(target: "cmdr_lib::network::smb_client", "Trying authenticated access with user={user:?}",
         user = LogPrivate::user(user)
     );
 
@@ -344,7 +333,7 @@ async fn list_authenticated(
     .await
     {
         Ok(Ok(shares)) if !shares.is_empty() => {
-            debug!("Authenticated access succeeded, got {} shares", shares.len());
+            debug!(target: "cmdr_lib::network::smb_client", "Authenticated access succeeded, got {} shares", shares.len());
             Ok(converted(shares, AuthMode::CredsRequired))
         }
         Ok(inner) => {
@@ -362,15 +351,13 @@ async fn list_authenticated(
             {
                 return match result {
                     Ok(result) => {
-                        debug!(
-                            "CLI share list with credentials succeeded, got {} shares",
+                        debug!(target: "cmdr_lib::network::smb_client", "CLI share list with credentials succeeded, got {} shares",
                             result.shares.len()
                         );
                         Ok(result)
                     }
                     Err(e) => {
-                        debug!(
-                            "Authenticated CLI share-list fallback stopped: detail={:?}",
+                        debug!(target: "cmdr_lib::network::smb_client", "Authenticated CLI share-list fallback stopped: detail={:?}",
                             cmdr_fs::log_detail::LogDetail(&format!("{e:?}"))
                         );
                         // A server that hung up on smb2's NEGOTIATE is the clearer
@@ -389,8 +376,7 @@ async fn list_authenticated(
                     message: "Invalid username or password".to_string(),
                 }),
                 Err(e) => {
-                    debug!(
-                        "Authenticated share listing stopped: source=backend, backend=smb2, error_kind={:?}, nt_status={:?}, detail={:?}",
+                    debug!(target: "cmdr_lib::network::smb_client", "Authenticated share listing stopped: source=backend, backend=smb2, error_kind={:?}, nt_status={:?}, detail={:?}",
                         e.kind(),
                         e.status(),
                         cmdr_fs::log_detail::LogDetail(&e.to_string())
@@ -426,8 +412,7 @@ fn with_unique_share_names(mut result: ShareListResult) -> ShareListResult {
         .shares
         .retain(|share| seen.insert(share.name.nfc().flat_map(char::to_lowercase).collect::<String>()));
     if result.shares.len() < before {
-        debug!(
-            "Dropped {} share(s) the server listed under a name it already gave",
+        debug!(target: "cmdr_lib::network::smb_client", "Dropped {} share(s) the server listed under a name it already gave",
             before - result.shares.len()
         );
     }
@@ -481,8 +466,7 @@ async fn negotiate_hang_up(
         timeout.min(NEGOTIATE_PROBE_LIMIT),
     )
     .await;
-    debug!(
-        "Negotiate probe after a lost listing connection: host={:?}, port={port}, probe={:?}",
+    debug!(target: "cmdr_lib::network::smb_client", "Negotiate probe after a lost listing connection: host={:?}, port={port}, probe={:?}",
         LogPrivate::host(ip_address.unwrap_or(hostname)),
         probe.as_ref().map(|_| ()).map_err(smb2::Error::kind)
     );
@@ -503,7 +487,7 @@ fn lost_connection(err: &smb2::Error) -> bool {
 /// smb2's shares in Cmdr's `ShareInfo` shape, as a fresh listing.
 fn converted(shares: Vec<smb2::ShareInfo>, auth_mode: AuthMode) -> ShareListResult {
     let converted_shares = convert_shares(shares);
-    debug!("Converted {} shares", converted_shares.len());
+    debug!(target: "cmdr_lib::network::smb_client", "Converted {} shares", converted_shares.len());
     ShareListResult {
         shares: converted_shares,
         auth_mode,
