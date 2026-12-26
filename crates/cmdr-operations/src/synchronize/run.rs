@@ -38,7 +38,6 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::Volume;
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OperationId, SkipReason};
 
-use super::super::endings::LeftOut;
 use super::super::event_sinks::OperationEventSink;
 use super::super::manager::ManagedTaskGuard;
 use super::super::state::{WriteOperationState, WriteSettledGuard};
@@ -550,21 +549,6 @@ impl Runner {
             .and_then(|targets| targets.skip_reason_for(landing))
     }
 
-    /// Whether `item`, skipped by the copy engine with no reason of its own, was
-    /// skipped for a clash. A file always was. A folder was only if the target
-    /// binding skipped a clash inside it: it may also hold children left out for
-    /// several reasons, and nothing at its landing changed then.
-    fn clashed(&self, item: &CopyItem) -> bool {
-        !item.fingerprint.is_directory() || self.clashes_inside(item) > 0
-    }
-
-    /// How many files met something new inside the folder `item` lands as, a place
-    /// the review saw empty.
-    fn clashes_inside(&self, item: &CopyItem) -> usize {
-        let targets = self.state.expected_targets.as_deref();
-        targets.map_or(0, |targets| targets.skipped_inside(&item.landing))
-    }
-
     /// One copy batch: re-check each item, then one call into the copy engine.
     async fn copy(
         &mut self,
@@ -716,16 +700,9 @@ impl Runner {
         }
         let reports = sink.take_reports();
         let before = self.tally.before_batch();
-        // Why the engine left out what it did, a file at a time. A clash is the binding's
-        // to say: the engine skips one with no reason of its own.
+        // Why the engine left out what it did, a file at a time, a clash the binding held back included.
         let unreached = self.skipped_out_of_reach().saturating_sub(unreached_before);
-        let mut left_out = sink.left_out(unreached);
-        for item in &kept {
-            if let Some(reason) = self.skip_reason_at(&item.landing) {
-                left_out.explain(LeftOut::Because(reason), 1);
-            }
-            left_out.explain(LeftOut::Because(SkipReason::TargetChanged), self.clashes_inside(item));
-        }
+        let left_out = sink.left_out(unreached);
         for item in kept {
             let reason = self.skip_reason_at(&item.landing);
             let report = report_of(&reports, &item.source);
@@ -735,9 +712,7 @@ impl Runner {
                     self.report(&item.source, SourceItemOutcome::Failed, false, None);
                 }
                 (None, Some(SourceItemOutcome::Skipped)) => {
-                    let reason = report
-                        .and_then(|r| r.skip_reason)
-                        .or_else(|| self.clashed(item).then_some(SkipReason::TargetChanged));
+                    let reason = report.and_then(|r| r.skip_reason);
                     self.report(&item.source, SourceItemOutcome::Skipped, false, reason);
                 }
                 (None, Some(SourceItemOutcome::Done)) => {

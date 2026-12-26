@@ -569,6 +569,35 @@ impl crate::Operations {
                     &parent_volume_id,
                 );
 
+                // What left while this waited its turn is told, and the rest goes on (`queued_sources.rs`).
+                let source_paths = match crate::source_binding::retain_bound_sources_on(
+                    source_volume.as_ref(),
+                    &*events,
+                    op_id.as_str(),
+                    operation_type,
+                    &state,
+                    None,
+                    source_paths,
+                )
+                .await
+                {
+                    Ok(kept) => kept,
+                    // Its terminal event is out.
+                    Err(ended) => {
+                        let status = super::super::journal::execution_status_from_error(ended.outcome().as_ref().err());
+                        super::super::journal::finalize_archive_op(
+                            state.scope(),
+                            prov.subkind,
+                            prov.net_new,
+                            status,
+                            &state.endings,
+                        );
+                        task_guard.disarm();
+                        ops.manager().on_settled(&op_id);
+                        return;
+                    }
+                };
+
                 let hooks = MutatorHooks::new(
                     Arc::clone(&state),
                     Arc::clone(&events),

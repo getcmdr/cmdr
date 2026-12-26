@@ -14,9 +14,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::cancellable::run_cancellable_scoped;
+use super::endings::NotLanded;
 use super::event_sinks::OperationEventSink;
 use super::mount_boundary::refused_at;
 use super::scan_walker::{WalkContext, walk_dir_recursive};
+use cmdr_operation_log::types::SkipReason;
+
 use super::state::{ScanResult, WriteOperationState};
 use super::types::{
     MountedVolumeAction, SkipCause, WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent,
@@ -147,6 +150,8 @@ fn scan_sources_internal(
             state
                 .skips
                 .record(crate::wire_paths::engine_text(path), SkipCause::Protected);
+            // Never in the scan's list, so the engine that copies it can't say it.
+            state.settle(NotLanded::because(SkipReason::Protected).ending(0), 1);
         }
         left_out
     };

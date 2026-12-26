@@ -41,7 +41,7 @@ use super::event_sinks::OperationEventSink;
 use super::state::WriteOperationState;
 use super::types::{
     CancelRollback, SkipCause, SourceItemOutcome, SourcesGoneAnswerOutcome, SourcesGoneNext, WriteCancelledEvent,
-    WriteOperationType, WriteSourceItemDoneEvent, WriteSourcesGoneEvent,
+    WriteCompleteEvent, WriteOperationType, WriteSourceItemDoneEvent, WriteSourcesGoneEvent,
 };
 use cmdr_fs::volume::{Volume, VolumeError};
 use cmdr_operation_log::types::{OperationId, SkipReason};
@@ -193,7 +193,10 @@ fn plan(
         );
         announce_gone(events, operation_id, state, sources, gone);
         events.emit_sources_gone(question(SourcesGoneNext::NothingLeft));
-        events.emit_complete(state.endings.completion(operation_id, operation_type));
+        events.emit_complete(WriteCompleteEvent {
+            nothing_left: true,
+            ..state.endings.completion(operation_id, operation_type)
+        });
         return Plan::Ended(CheckEnded::NothingLeft);
     }
 

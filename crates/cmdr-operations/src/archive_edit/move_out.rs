@@ -237,6 +237,31 @@ impl crate::Operations {
                     journal_item_count,
                 );
 
+                // What left while this waited its turn is told, and the rest goes on (`queued_sources.rs`).
+                let source_paths = match crate::source_binding::retain_bound_sources_on(
+                    source_volume.as_ref(),
+                    &*events,
+                    op_id.as_str(),
+                    WriteOperationType::Move,
+                    &state,
+                    None,
+                    source_paths,
+                )
+                .await
+                {
+                    Ok(kept) => kept,
+                    // Its terminal event is out.
+                    Err(ended) => {
+                        let status = super::super::journal::execution_status_from_error(ended.outcome().as_ref().err());
+                        finalize_archive_op(state.scope(), ArchiveSubkind::Edit, false, status, &state.endings);
+                        task_guard.disarm();
+                        ops.manager().on_settled(&op_id);
+                        return;
+                    }
+                };
+                let mut inner_by_source = inner_by_source;
+                inner_by_source.retain(|(source, _)| source_paths.contains(source));
+
                 // What the extract moved: set once the extract is read back.
                 let moved: Endings;
                 let status: ExecutionStatus = 'run: {
