@@ -20,9 +20,9 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{MountClass, Volume, VolumeId, VolumeScheme};
 
 use super::{LocationCategory, LocationInfo};
-#[cfg(test)]
-use crate::ignore_poison::IgnorePoison;
 use crate::volume_registry::{RootReplacement, get_volume_manager};
+#[cfg(test)]
+use cmdr_fs::ignore_poison::IgnorePoison;
 
 /// How long an adoption may hold up the start that asked for it. It lists one local folder, so only
 /// a wedged one gets near this.

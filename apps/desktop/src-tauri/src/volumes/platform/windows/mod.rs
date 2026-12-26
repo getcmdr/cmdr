@@ -20,12 +20,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
-use crate::ignore_poison::IgnorePoison;
 use crate::volumes::cloud_drives::CloudDriveFolder;
 use crate::volumes::{
     DEFAULT_VOLUME_ID, LocationCategory, LocationInfo, NetworkMount, SmbMountInfo, SmbShareLabel, VolumeInfo,
 };
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::path_grammar::{self, PathFlavor, PathKind, app_spelling};
 use cmdr_fs::volume::windows_eject::{LetterCheck, check_letter};
 use cmdr_fs::volume::windows_volume_ids::{
@@ -217,7 +217,8 @@ fn favorite_location(
     drives: &[WindowsDrive],
     exists: impl FnOnce(&Path) -> bool,
 ) -> LocationInfo {
-    use crate::favorites::target::{FavoriteTarget, Probe, on_disk};
+    use crate::volumes::favorite_probe::{Probe, on_disk};
+    use cmdr_fs::volume::FavoriteTarget;
 
     let drive = covering_drive(drives, &favorite.path);
     let probe = match drive.map(|drive| drive.kind) {

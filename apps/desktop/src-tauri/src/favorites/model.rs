@@ -2,47 +2,15 @@
 //! store (`store.rs`, which loads, caches, and writes it) and the letter rules (`letters.rs`),
 //! which is why it's its own module: both read the shape, and neither names the other's internals.
 
-pub use cmdr_fs::volume::FavoriteVolume;
+pub use cmdr_fs::volume::{Favorite, FavoriteVolume};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::state_recovery::person_list::{PersonEntry, PersonList};
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 
 /// Bump when the on-disk shape changes in an incompatible way.
 pub(super) const CURRENT_SCHEMA_VERSION: u32 = 1;
-
-/// A single favorite, persisted verbatim and serialized to the frontend.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct Favorite {
-    /// Stable random id minted on add. Never derived from `path`.
-    pub id: String,
-    /// Absolute filesystem path the favorite points at.
-    pub path: String,
-    /// Display label. Defaults to the path's filename on add; the user can override via rename.
-    pub name: String,
-    /// Optional unmodified A–Z key that opens this favorite while its menu is visible.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub shortcut: Option<String>,
-    /// The volume the folder lives on. `None` only on an entry written before this field existed
-    /// that no listing has claimed yet (`claim_volumes`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub volume: Option<FavoriteVolume>,
-}
-
-impl Favorite {
-    /// The folder as this OS names it, for a mount lookup, a stat, or the local walker: the
-    /// stored path read as an app path (a trailing `/` dropped, each escape decoded at the
-    /// crossing) and crossed once in the plain form
-    /// (`app_text::native_plain`): the priority walker dedupes it against the plain home and tab
-    /// spellings, which a verbatim `\\?\` path never `starts_with`. `None` for a favorite on a
-    /// server or a phone (a scheme path) and for text that's no app path here.
-    pub(crate) fn native_path(&self) -> Option<PathBuf> {
-        crate::app_text::native_plain(&self.path)
-    }
-}
 
 /// On-disk shape. `_schemaVersion` lets future versions detect incompatible files.
 #[derive(Debug, Clone, Serialize, Deserialize)]

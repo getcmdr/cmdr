@@ -7,8 +7,8 @@
 //! 1. **Discovery** (each `volumes/platform/` arm's `get_favorites`) runs blocking under
 //!    its own timeout and can look at the disk, but sees no servers and no devices. It stats a
 //!    favorite's folder only where that can't hang ([`on_disk`]) and seeds the row's
-//!    [`FavoriteTarget`] from the store ([`FavoriteTarget::discovered`]).
-//! 2. **The reach pass** (`super::reach`) runs inside `volume_listing::complete`, sees every row
+//!    [`FavoriteTarget`](cmdr_fs::volume::FavoriteTarget) from the store ([`FavoriteTarget::discovered`](cmdr_fs::volume::FavoriteTarget::discovered)).
+//! 2. **The reach pass** (`favorites::reach`) runs inside `volume_listing::complete`, sees every row
 //!    (mounts, saved shares, server places, device storages) with its final connection state, and
 //!    must never touch a disk. It decides the [`FavoriteReach`](cmdr_fs::volume::FavoriteReach).
 //!
@@ -19,7 +19,7 @@
 
 use std::path::Path;
 
-pub use cmdr_fs::volume::{FavoriteTarget, OnDisk};
+use cmdr_fs::volume::OnDisk;
 
 /// Whether discovery may stat a favorite's folder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,7 +43,7 @@ pub(crate) enum Probe {
 /// A scheme path (`sftp://…`, `mtp://…`) is never stat'd: it isn't an OS path at all.
 pub(crate) fn on_disk(path: &str, probe: Probe, exists: impl FnOnce(&Path) -> bool) -> OnDisk {
     // The stored app path's native folder: text with none (a server's, a phone's) is no OS path.
-    let Some(path) = crate::app_text::native_plain(path) else {
+    let Some(path) = cmdr_fs::app_path::app_text::native_plain(path) else {
         return OnDisk::Unchecked;
     };
     match probe {
@@ -55,5 +55,5 @@ pub(crate) fn on_disk(path: &str, probe: Probe, exists: impl FnOnce(&Path) -> bo
 }
 
 #[cfg(test)]
-#[path = "target_tests.rs"]
+#[path = "favorite_probe_tests.rs"]
 mod tests;
