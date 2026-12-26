@@ -1166,15 +1166,17 @@ walk counts every name in a level it created as free by proof (`LandingName::Fre
 breaks: the second item goes for the name the first just took.
 
 - **A repeat is a clash with the batch's own item.** The walk marks each entry whose name an earlier entry of the level
-  listing had, in any Unicode form (`Level::repeats`, keyed by the composed spelling: a composing destination lands two
-  form twins on one name, and any other meets them as look-alikes). Such a repeat drains the leaves in flight (so the
-  first item has landed), probes the destination afresh (`DestFolder::Unlisted`, never the level's index or "created by
-  us"), and lands as `ExpectedFree` at most. The probe finds the first item, which this operation placed, so Rename
-  lands the second beside it and every other policy skips it without a prompt (`../DETAILS.md` § "An item the batch
-  itself placed").
+  listing had, in any Unicode form or case (`Level::repeats`, keyed by the folded spelling: a composing destination
+  lands two form twins on one name, any other meets them as look-alikes, and an archive made on Linux can hold
+  `Photo.txt` beside `photo.txt`, one file on most Macs. A destination that keeps two cases apart says the second is
+  free, and gets both). Such a repeat drains the leaves in flight (so the first item has landed), probes the destination
+  afresh (`DestFolder::Unlisted`, never the level's index or "created by us"), and lands as `ExpectedFree` at most. The
+  probe finds the first item, which this operation placed, so Rename lands the second beside it and every other policy
+  skips it without a prompt (`../DETAILS.md` § "An item the batch itself placed").
 - **Two same-named rows SELECTED** need nothing extra: the top-level driver probes each source's name itself.
-- Pinned by `repeated_name_tests.rs` (Rename lands both, Skip lands one), `batch_landing_tests.rs` (twins in one folder
-  onto a composing share), and app-side by `operations_host/backend_suites/mtp_twins_test.rs` on a virtual MTP device.
+- Pinned by `repeated_name_tests.rs` (Rename lands both, Skip lands one, in another case too), `batch_landing_tests.rs`
+  (twins in one folder onto a composing share), and app-side by `operations_host/backend_suites/mtp_twins_test.rs` on a
+  virtual MTP device.
 
 ### A source is listed as a source
 
