@@ -15,6 +15,7 @@ import type { SkipReason, SkipReasonCount } from '#lib/ipc/bindings.js'
 /** What a person hears, which is coarser than the engine's reasons. */
 type SkipSentence =
   | 'changed'
+  | 'sourceGone'
   | 'unverifiable'
   | 'folderNotEmpty'
   | 'nameRefused'
@@ -29,6 +30,7 @@ type SkipSentence =
  *  what stays the same however often they try. */
 const SENTENCE_KEYS: Record<SkipSentence, MessageKey> = {
   changed: 'transfer.skipReason.changed',
+  sourceGone: 'transfer.skipReason.sourceGone',
   unverifiable: 'transfer.skipReason.unverifiable',
   folderNotEmpty: 'transfer.skipReason.folderNotEmpty',
   nameRefused: 'transfer.skipReason.nameRefused',
@@ -40,12 +42,12 @@ const SENTENCE_KEYS: Record<SkipSentence, MessageKey> = {
   noContent: 'transfer.skipReason.noContent',
 }
 
-/** The sentence for each reason, or `null` for one no finished copy, move, or synchronize run
- *  reports. Exhaustive, so a new reason can't go unsaid by accident. */
+/** The sentence for each reason, or `null` for one no finished operation reports here. Exhaustive, so a new reason can't go unsaid by accident. */
 const SENTENCE_FOR: Record<SkipReason, SkipSentence | null> = {
   // The source changed, or the other side did: either way, not what the person reviewed.
   drift: 'changed',
   targetChanged: 'changed',
+  sourceGone: 'sourceGone',
   unverifiablePrecondition: 'unverifiable',
   dirNotEmpty: 'folderNotEmpty',
   nameRefused: 'nameRefused',
@@ -58,6 +60,9 @@ const SENTENCE_FOR: Record<SkipReason, SkipSentence | null> = {
   // A move that left Locked items says so in a sentence of its own, counted as the person picked
   // them (`transfer.lockedSkipped`), so they need none here (`SAID_ELSEWHERE`).
   locked: null,
+  // “Move into the archive” says what it kept in sentences of its own (`appearedDuringMove`), and
+  // a trash that kept a changed file says nothing about it (`packed_trash.rs`).
+  originalKept: null,
   // Only an undo reports these, in its own words (`operationLog.skipReason.*`).
   restoreTargetOccupied: null,
   alreadyGone: null,
@@ -72,7 +77,7 @@ const SENTENCE_FOR: Record<SkipReason, SkipSentence | null> = {
 }
 
 /** The reasons another sentence of the outcome says, so they explain a skip and get none here. */
-const SAID_ELSEWHERE: ReadonlySet<SkipReason> = new Set<SkipReason>(['locked'])
+const SAID_ELSEWHERE: ReadonlySet<SkipReason> = new Set<SkipReason>(['locked', 'originalKept'])
 
 /** How many items each sentence counts: several reasons may share one. */
 function countsBySentence(reasons: readonly SkipReasonCount[]): Map<SkipSentence, number> {

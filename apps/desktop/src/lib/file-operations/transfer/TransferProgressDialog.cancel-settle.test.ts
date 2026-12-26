@@ -321,7 +321,9 @@ describe('TransferProgressDialog cancel-settle gate', () => {
     const alert = document.querySelector('[role="alertdialog"]')
     expect(alert, 'the acknowledgment is up').not.toBeNull()
     expect(alert?.textContent).toContain('Delete canceled')
-    expect(alert?.textContent).toContain('You’ve canceled this delete.')
+    expect(alert?.textContent).toContain(
+      'You’ve canceled this delete. 3 files are already gone, and the rest are still there.',
+    )
     expect(target.querySelector('[data-dialog-id="transfer-progress"]'), 'the dialog stays behind it').not.toBeNull()
     expect(onCancelled).not.toHaveBeenCalled()
 

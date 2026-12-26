@@ -11,10 +11,12 @@ use super::super::event_sinks::OperationEventSink;
 use super::super::mutation_error::MutationError;
 use super::super::state::WriteOperationState;
 use super::super::types::{
-    CancelRollback, MayBeDeletedItems, SourceItemOutcome, TrashRefusalKind, TrashRefusedItems, TrashRefusedReason,
-    WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationError, WriteOperationPhase,
-    WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
+    MayBeDeletedItems, SourceItemOutcome, TrashRefusalKind, TrashRefusedItems, TrashRefusedReason, WriteCompleteEvent,
+    WriteErrorEvent, WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent,
+    WriteSourceItemDoneEvent,
 };
+use super::completed::{completion, emit_stopped};
+use crate::endings::ItemEnding;
 use crate::trash_landing::TrashLanding;
 use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::log_error::{ErrorLogText, ErrorText, LogError, write_plain};
@@ -298,20 +300,14 @@ pub(super) fn trash_files_through(
     let mut last_progress_time = crate::rt::now();
 
     while queue.left() > 0 {
+        state.endings.plan_removal(items_taken + queue.left(), bytes_total);
         // The cooperative boundary, between items. Trash hands a whole tree to
         // the OS in one call, so this is the only place it can stop, and it's
         // the same boundary the two delete walkers park at.
         if state.stop_or_park_sync() {
-            events.emit_cancelled(WriteCancelledEvent {
-                operation_id: operation_id.to_string(),
-                operation_type: WriteOperationType::Trash,
-                files_processed: items_done,
-                // Trash is recoverable, no rollback needed. What may not be is said.
-                rollback: CancelRollback::none().with_may_be_deleted(may_be_deleted),
-            });
-            return Err(WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            });
+            // Trash is recoverable, no rollback needed. What may not be is said.
+            let trash = WriteOperationType::Trash;
+            return Err(emit_stopped(events, state, operation_id, trash, may_be_deleted));
         }
 
         // Only now, past the park: a pause can last for hours.
@@ -381,9 +377,9 @@ pub(super) fn trash_files_through(
                 }
                 let in_trash = landing.path();
                 let item_size = item_sizes.and_then(|s| s.get(i).copied());
-                if let Some(size) = item_size {
-                    bytes_done += size;
-                }
+                let bytes = item_size.unwrap_or(0);
+                bytes_done += bytes;
+                state.settle(ItemEnding::Removed { bytes }, 1);
 
                 // Journal the trashed top-level item as the rollback unit (one
                 // restore-from-trash reverses the whole subtree). The in-trash
@@ -526,31 +522,14 @@ pub(super) fn trash_files_through(
     // sitting in the pane with nothing said about them, so the completion carries
     // them: the count the FE names, and the same `strongest_refusal` the
     // all-refused error reports, so the wording can offer the same way through.
-    // ❌ Not `files_skipped`, which means a deliberate skip.
+    // ❌ Not among the counts: they are neither gone nor a deliberate skip.
     let refused = TrashRefusedItems::of(reasons_of(&errors), finder_may_trash);
 
     // Emit completion (may include partial errors)
     events.emit_complete(WriteCompleteEvent {
-        operation_id: operation_id.to_string(),
-        operation_type: WriteOperationType::Trash,
-        files_processed: items_done,
-        files_skipped: 0,
-        bytes_processed: bytes_done,
-        appeared_during_move: None,
-        top_level_skipped: None,
         refused,
         may_be_deleted,
-        metadata_left_behind: None,
-        durability_unconfirmed: None,
-        locked_kept: None,
-        already_gone: None,
-        attribute_skips: None,
-        left_out: None,
-        skip_reasons: Vec::new(),
-        out_of_reach: state.out_of_reach([]),
-        asked_about_archive: None,
-        kept_aside: Vec::new(),
-        unlisted_in_archive: 0,
+        ..completion(state, operation_id, WriteOperationType::Trash)
     });
 
     // Log partial failures

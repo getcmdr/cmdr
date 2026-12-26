@@ -123,6 +123,10 @@
   "@transfer.skipReason.changed": {
     "sourceHash": "098dbdb"
   },
+  "transfer.skipReason.sourceGone": "{count, plural, other {這項操作開始時，有 {countText} 個項目已經不在了。}}",
+  "@transfer.skipReason.sourceGone": {
+    "sourceHash": "d1b03a6"
+  },
   "transfer.skipReason.unverifiable": "{count, plural, other {Cmdr 無法檢查 {countText} 個項目。}}",
   "@transfer.skipReason.unverifiable": {
     "sourceHash": "945c26c"

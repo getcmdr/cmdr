@@ -440,6 +440,13 @@ fn a_partly_refused_batch_reports_what_it_left_behind() {
         complete[0].files_processed, 1,
         "only the item that actually went counts"
     );
+    assert_eq!(complete[0].files_skipped, 0, "what the OS refused is in neither count");
+    let header = state.endings.header(cmdr_operation_log::types::ExecutionStatus::Done);
+    assert_eq!(
+        (header.item_count, header.items_done),
+        (Some(1), 1),
+        "nor in the history"
+    );
     assert_eq!(
         complete[0].refused,
         Some(TrashRefusedItems {

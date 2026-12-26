@@ -123,6 +123,10 @@
   "@transfer.skipReason.changed": {
     "sourceHash": "098dbdb"
   },
+  "transfer.skipReason.sourceGone": "{count, plural, one {Než tohle začalo, {countText} položka už neexistovala.} few {Než tohle začalo, {countText} položky už neexistovaly.} many {Než tohle začalo, {countText} položky už neexistovalo.} other {Než tohle začalo, {countText} položek už neexistovalo.}}",
+  "@transfer.skipReason.sourceGone": {
+    "sourceHash": "d1b03a6"
+  },
   "transfer.skipReason.unverifiable": "{count, plural, one {Cmdr nemohl ověřit {countText} položku.} few {Cmdr nemohl ověřit {countText} položky.} many {Cmdr nemohl ověřit {countText} položky.} other {Cmdr nemohl ověřit {countText} položek.}}",
   "@transfer.skipReason.unverifiable": {
     "sourceHash": "945c26c"

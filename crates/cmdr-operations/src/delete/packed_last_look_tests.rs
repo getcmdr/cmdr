@@ -12,7 +12,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError, XattrNames};
 use tokio_util::sync::CancellationToken;
 
-use super::packed_sweep_tests::{ActOn, Cell, REMOTE, an_hour_ago, counts, posix, unix};
+use super::packed_sweep_tests::{ActOn, Cell, REMOTE, an_hour_ago, counts, posix, unix, went_and_kept};
 
 /// How a server takes requests, and what its dates say.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -222,7 +222,7 @@ async fn a_file_saved_after_its_folder_was_listed_stays() {
             );
             assert_eq!(server.content("a.txt").await, None, "{what}: an untouched file goes");
             assert_eq!(server.content("z.txt").await, None, "{what}: an untouched file goes");
-            assert_eq!(done.files_processed, 2, "{what}");
+            assert_eq!(went_and_kept(&done), (2, 1), "{what}");
             assert_eq!(counts(done.appeared_during_move), (0, 1, 0), "{what}");
         }
     }

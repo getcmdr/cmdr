@@ -123,6 +123,10 @@
   "@transfer.skipReason.changed": {
     "sourceHash": "098dbdb"
   },
+  "transfer.skipReason.sourceGone": "{count, plural, one {{countText} Objekt war beim Start schon weg.} other {{countText} Objekte waren beim Start schon weg.}}",
+  "@transfer.skipReason.sourceGone": {
+    "sourceHash": "d1b03a6"
+  },
   "transfer.skipReason.unverifiable": "{count, plural, one {Cmdr konnte {countText} Objekt nicht prüfen.} other {Cmdr konnte {countText} Objekte nicht prüfen.}}",
   "@transfer.skipReason.unverifiable": {
     "sourceHash": "945c26c"

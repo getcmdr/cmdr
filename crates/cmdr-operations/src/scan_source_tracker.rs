@@ -99,7 +99,7 @@ pub(super) fn count_left_behind(
     let mut behind = LeftBehind {
         files: 0,
         by_reason: Vec::new(),
-        top_level: TopLevelSkipped { files: 0, folders: 0 },
+        top_level: TopLevelSkipped::default(),
     };
     let mut holding_files: HashSet<&Path> = HashSet::new();
     let mut by_source: HashMap<PathBuf, FilesOfSource> = HashMap::new();
@@ -198,7 +198,7 @@ impl SourceItemTracker {
             processed: HashMap::new(),
             landed_something: HashSet::new(),
             reasons: HashMap::new(),
-            skipped: TopLevelSkipped { files: 0, folders: 0 },
+            skipped: TopLevelSkipped::default(),
         }
     }
 

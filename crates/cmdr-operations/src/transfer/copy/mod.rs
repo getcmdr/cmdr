@@ -386,7 +386,7 @@ pub(crate) fn copy_files_with_progress_inner(
         // All of them files: the filter above refuses what stats as a directory, or as nothing.
         state.endings.sources_left_out(TopLevelSkipped {
             files: pre_skip_top_levels.len(),
-            folders: 0,
+            ..TopLevelSkipped::default()
         });
         log::info!(
             "copy_files_with_progress: bulk-skipping {} files ({} bytes) for {} pre-known conflicting top-level sources",

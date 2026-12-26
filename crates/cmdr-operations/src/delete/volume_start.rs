@@ -29,7 +29,6 @@ use super::volume_walker::delete_volume_files_with_progress_probed;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::volume::LaneKey;
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId};
-use journal::OriginalsGone;
 
 /// Registers a volume-aware delete with the manager and hands it a deferred
 /// async start.
@@ -174,7 +173,6 @@ async fn drive_volume_delete(op: DeferredDelete) {
     );
 
     let (events, ending) = EndingSaid::over(events);
-    let mut originals_gone = None;
     let execution_status = run_volume_delete(
         &*events,
         operation_id.as_str(),
@@ -183,13 +181,9 @@ async fn drive_volume_delete(op: DeferredDelete) {
         sources,
         &config,
         expected_sources.as_ref(),
-        &mut originals_gone,
     )
     .await;
-    match originals_gone {
-        Some(gone) => journal::finalize_op_counting(state.scope(), OpKind::Delete, execution_status, gone),
-        None => journal::finalize_op(state.scope(), OpKind::Delete, execution_status),
-    }
+    journal::finalize_op_recorded(state.scope(), OpKind::Delete, execution_status, &state.endings);
     if matches!(execution_status, ExecutionStatus::Canceled) {
         ending.say_cancelled(operation_id.as_str(), WriteOperationType::Delete);
     }
@@ -200,8 +194,7 @@ async fn drive_volume_delete(op: DeferredDelete) {
 
 /// The op body: resolve the volume, hold it to the caller's source binding, walk.
 /// Returns the `ExecutionStatus` the journal finalizes with, and emits the
-/// terminal event for every outcome that owes one. `originals_gone` is set by a finished
-/// delete of a compress's originals, whose plan counts files that may well have stayed.
+/// terminal event for every outcome that owes one.
 #[allow(clippy::too_many_arguments, reason = "the op's own inputs plus its emit context")]
 async fn run_volume_delete(
     events: &dyn OperationEventSink,
@@ -211,7 +204,6 @@ async fn run_volume_delete(
     sources: Vec<AppPathBuf>,
     config: &WriteOperationConfig,
     expected_sources: Option<&ExpectedSources>,
-    originals_gone: &mut Option<OriginalsGone>,
 ) -> ExecutionStatus {
     state.note_hidden_links_accepted(config.accept_hidden_links);
     let host = state.scope().host();
@@ -290,9 +282,7 @@ async fn run_volume_delete(
         // A compress's originals: only what it packed, while it's still that. A dry
         // run removes nothing, so it scans like any other.
         Some(packed_by) if !config.dry_run => {
-            delete_packed_originals(&volume, volume_id, events, op_id, state, &sources, packed_by)
-                .await
-                .map(|gone| *originals_gone = Some(gone))
+            delete_packed_originals(&volume, volume_id, events, op_id, state, &sources, packed_by).await
         }
         _ => {
             delete_volume_files_with_progress_probed(volume, volume_id, events, op_id, state, &sources, config, &probed)

@@ -41,10 +41,10 @@ use super::event_sinks::OperationEventSink;
 use super::state::WriteOperationState;
 use super::types::{
     CancelRollback, SkipCause, SourceItemOutcome, SourcesGoneAnswerOutcome, SourcesGoneNext, WriteCancelledEvent,
-    WriteCompleteEvent, WriteOperationType, WriteSourceItemDoneEvent, WriteSourcesGoneEvent,
+    WriteOperationType, WriteSourceItemDoneEvent, WriteSourcesGoneEvent,
 };
 use cmdr_fs::volume::{Volume, VolumeError};
-use cmdr_operation_log::types::OperationId;
+use cmdr_operation_log::types::{OperationId, SkipReason};
 
 /// How many gone sources the question names. The count beside it is the whole
 /// truth; the names only help the person recognize what moved.
@@ -102,7 +102,7 @@ pub(crate) fn kept_after_queue_local(
         Plan::Ended(ended) => Err(ended),
         Plan::Ask(answer, kept) => {
             let carried_on = answer.blocking_recv().is_ok();
-            settle_answer(events, operation_id, operation_type, &texts, &gone, carried_on).map(|()| kept)
+            settle_answer(events, operation_id, operation_type, state, &texts, &gone, carried_on).map(|()| kept)
         }
     }
 }
@@ -131,7 +131,7 @@ pub(crate) async fn kept_after_queue_on(
         Plan::Ended(ended) => Err(ended),
         Plan::Ask(answer, kept) => {
             let carried_on = answer.await.is_ok();
-            settle_answer(events, operation_id, operation_type, &texts, &gone, carried_on).map(|()| kept)
+            settle_answer(events, operation_id, operation_type, state, &texts, &gone, carried_on).map(|()| kept)
         }
     }
 }
@@ -191,13 +191,9 @@ fn plan(
             target: "queued_sources",
             "op={operation_id}: all {gone_count} source(s) left while it was queued; nothing to do"
         );
-        announce_gone(events, operation_id, sources, gone);
+        announce_gone(events, operation_id, state, sources, gone);
         events.emit_sources_gone(question(SourcesGoneNext::NothingLeft));
-        events.emit_complete(WriteCompleteEvent::all_skipped(
-            operation_id,
-            operation_type,
-            sources.len(),
-        ));
+        events.emit_complete(state.endings.completion(operation_id, operation_type));
         return Plan::Ended(CheckEnded::NothingLeft);
     }
 
@@ -207,7 +203,7 @@ fn plan(
             "op={operation_id}: {gone_count} of {} source(s) left while it was queued; carrying on without them",
             sources.len()
         );
-        announce_gone(events, operation_id, sources, gone);
+        announce_gone(events, operation_id, state, sources, gone);
         return Plan::Proceed(kept);
     }
     log::info!(
@@ -234,12 +230,13 @@ fn settle_answer(
     events: &dyn OperationEventSink,
     operation_id: &str,
     operation_type: WriteOperationType,
+    state: &WriteOperationState,
     sources: &[String],
     gone: &[bool],
     carried_on: bool,
 ) -> Result<(), CheckEnded> {
     if carried_on {
-        announce_gone(events, operation_id, sources, gone);
+        announce_gone(events, operation_id, state, sources, gone);
         return Ok(());
     }
     announce_cancelled(events, operation_id, operation_type);
@@ -263,16 +260,24 @@ pub(super) fn announce_cancelled(
 }
 
 /// One `Skipped` per gone source, with `source_removed: true`: the operation
-/// decided nothing about them, and they really are gone from where it looked.
+/// decided nothing about them, and they really are gone from where it looked. Its completion
+/// counts them as left out for [`SkipReason::SourceGone`].
 /// `sources` are the sources' texts, as an event carries a path.
-fn announce_gone(events: &dyn OperationEventSink, operation_id: &str, sources: &[String], gone: &[bool]) {
+fn announce_gone(
+    events: &dyn OperationEventSink,
+    operation_id: &str,
+    state: &WriteOperationState,
+    sources: &[String],
+    gone: &[bool],
+) {
     for (source, _) in sources.iter().zip(gone).filter(|(_, gone)| **gone) {
+        state.endings.source_never_started(SkipReason::SourceGone, None);
         events.emit_source_item_done(WriteSourceItemDoneEvent {
             operation_id: operation_id.to_string(),
             source_path: source.clone(),
             source_removed: true,
             outcome: SourceItemOutcome::Skipped,
-            skip_reason: None,
+            skip_reason: Some(SkipReason::SourceGone),
         });
     }
 }

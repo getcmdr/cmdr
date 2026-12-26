@@ -19,6 +19,7 @@ use crate::types::{SourceItemOutcome, WriteOperationType};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
+use cmdr_operation_log::types::SkipReason;
 
 /// A scratch file, as the start hands it to its bodies.
 fn write_file(dir: &Path, name: &str, contents: &[u8]) -> PathBuf {
@@ -197,6 +198,45 @@ fn a_source_that_vanished_is_dropped_and_reported_as_removed() {
     );
 }
 
+/// ❗ "Gone" and "changed" are two different things to hear, and a folder that left is known to be
+/// one, since the binding knows what was reviewed.
+#[test]
+fn what_left_and_what_changed_each_say_so_and_keep_their_kind() {
+    let dir = TestDir::new("binding_gone_or_changed");
+    let changed = write_file(&dir, "report.pdf", b"one");
+    let kept = write_file(&dir, "kept.pdf", b"kept");
+    let folder = dir.join("folder");
+    std::fs::create_dir(&folder).expect("mkdir");
+    let sources = [changed, folder.clone(), kept.clone()];
+    let expected = expect_current(&sources);
+    write_file(&dir, "report.pdf", b"a different document");
+    std::fs::remove_dir(&folder).expect("rmdir");
+
+    let (sink, state) = (CollectorEventSink::new(), unqueued());
+    let left = retain_bound_sources(
+        &sink,
+        "op",
+        WriteOperationType::Copy,
+        &state,
+        Some(&expected),
+        sources.to_vec(),
+    );
+
+    assert_eq!(left, Ok(vec![kept]));
+    let said = state.endings.completion("op", WriteOperationType::Copy);
+    let reasons: Vec<_> = said.skip_reasons.iter().map(|r| (r.reason, r.count)).collect();
+    assert_eq!(reasons, [(SkipReason::Drift, 1), (SkipReason::SourceGone, 1)]);
+    let top = said.top_level_skipped.expect("a tally");
+    assert_eq!((top.files, top.folders, top.kind_unknown), (1, 1, 0));
+    let per_source: Vec<_> = sink
+        .source_items_done
+        .lock_ignore_poison()
+        .iter()
+        .map(|event| event.skip_reason)
+        .collect();
+    assert_eq!(per_source, [Some(SkipReason::Drift), Some(SkipReason::SourceGone)]);
+}
+
 /// An operation the binding emptied is OVER, and it did not fail: every source
 /// already went out as a `Skipped` item, and a failure dialog on top of that would
 /// be the engine editorializing about a decision the person may make differently.
@@ -215,8 +255,9 @@ fn an_operation_the_binding_emptied_completes_rather_than_failing() {
 
     let complete = sink.complete.lock_ignore_poison();
     assert_eq!(complete.len(), 1, "the operation announces its own end");
-    assert_eq!(complete[0].files_processed, 0);
-    assert_eq!(complete[0].files_skipped, 1);
+    assert_eq!((complete[0].files_processed, complete[0].files_skipped), (1, 1));
+    let reasons: Vec<_> = complete[0].skip_reasons.iter().map(|r| (r.reason, r.count)).collect();
+    assert_eq!(reasons, [(SkipReason::Drift, 1)], "it changed");
     assert_eq!(complete[0].bytes_processed, 0);
     assert!(sink.errors.lock_ignore_poison().is_empty(), "nothing failed");
 }

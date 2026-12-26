@@ -19,7 +19,7 @@
     import { getSetting } from '#lib/settings/index.js'
     import { isOperationLogRecording } from '#lib/operation-log/recording.js'
     import { createDoneUndo } from './transfer-done-undo.svelte'
-    import { doneTitle } from './transfer-done-summary'
+    import { canceledMessage, doneTitle } from './transfer-done-summary'
     import TransferDoneSummary from './TransferDoneSummary.svelte'
     import { getVolumes } from '#lib/stores/volume-store.svelte.js'
     import DirectionIndicator from './DirectionIndicator.svelte'
@@ -965,9 +965,7 @@
         title={tString('fileOperations.transferProgress.canceledAlertTitle', {
             type: progress.cancelAcknowledgement.operationType,
         })}
-        message={tString('fileOperations.transferProgress.canceledAlertMessage', {
-            type: progress.cancelAcknowledgement.operationType,
-        })}
+        message={canceledMessage(progress.cancelAcknowledgement)}
         onClose={progress.acknowledgeCancel}
     />
 {/if}

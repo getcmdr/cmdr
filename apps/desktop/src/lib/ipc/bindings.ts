@@ -28338,6 +28338,18 @@ export type SkipReason =
    *  rollback stores it.
    */
   | 'linkLoop'
+  /**
+   *  A copy, move, delete, or trash found the picked item gone before it got to start, while
+   *  it waited its turn or since the person reviewed it. Only that operation's
+   *  `source_item_done` and its counts carry it; no rollback stores it.
+   */
+  | 'sourceGone'
+  /**
+   *  "Move into the archive" kept the original: it changed since it was packed, or nothing
+   *  shows that the archive holds it whole. Only that removal's counts carry it, and its
+   *  `appeared_during_move` says which of the two; no rollback stores it.
+   */
+  | 'originalKept'
 
 /**
  *  How many items one completed operation left out for one typed reason. Typed,
@@ -30888,6 +30900,8 @@ export type TopFolderParent = {
 export type TopLevelSkipped = {
   files: number
   folders: number
+  // Items nobody can tell the kind of: they were gone before the operation looked.
+  kindUnknown: number
 }
 
 // How many rows a file has, and whether that is a count or an estimate.

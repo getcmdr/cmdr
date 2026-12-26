@@ -129,6 +129,9 @@ const REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: MessageKey }
   brokenLink: null,
   linkNotHeld: null,
   linkLoop: null,
+  // Only the operation's own check of its sources, and “Move into the archive”, leave items for these.
+  sourceGone: null,
+  originalKept: null,
   // A reversal never replaces what it finds, so no link of its can lead there.
   linkToDestination: null,
   // Nor can one item of it take another's place.

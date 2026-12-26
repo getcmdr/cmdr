@@ -18,7 +18,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::testing::{TestDir, wait_until_async};
 use cmdr_fs::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError};
-use cmdr_operation_log::types::Initiator;
+use cmdr_operation_log::types::{Initiator, SkipReason};
 
 use crate::OperationEventSink;
 use crate::event_sinks::CollectorEventSink;
@@ -304,6 +304,17 @@ pub(super) fn append_to(path: &Path, more: &'static [u8]) -> impl FnOnce() + Sen
 }
 
 /// (appeared, changed, unproven)
+/// How many files went, and how many originals stayed, each of those with the one reason they share.
+pub(super) fn went_and_kept(done: &WriteCompleteEvent) -> (usize, usize) {
+    let kept = done
+        .skip_reasons
+        .iter()
+        .find(|said| said.reason == SkipReason::OriginalKept);
+    let kept = kept.map_or(0, |said| said.count);
+    assert_eq!(done.files_skipped, kept, "nothing else is left out: {done:?}");
+    (done.files_processed - done.files_skipped, kept)
+}
+
 pub(super) fn counts(left: Option<AppearedDuringMove>) -> (u32, u32, u32) {
     left.map_or((0, 0, 0), |left| {
         (left.item_count, left.changed_count, left.unproven_count)
@@ -608,7 +619,7 @@ async fn a_server_keeps_what_was_saved_or_added_and_lets_the_rest_go() {
     assert!(server.exists(app_path!("/docs/sub/new.txt")).await);
     assert!(!server.exists(app_path!("/docs/a.txt")).await);
     assert!(!server.exists(app_path!("/docs/sub/c.txt")).await);
-    assert_eq!(done.files_processed, 2);
+    assert_eq!(went_and_kept(&done), (2, 1), "the newcomer was never an original");
     assert_eq!(counts(done.appeared_during_move), (1, 1, 0));
 }
 
@@ -695,7 +706,7 @@ async fn a_delete_naming_a_compress_nobody_remembers_keeps_everything() {
     let done = cell.delete(LOCAL, &[app_path_of(&file)], "op-long-gone").await;
 
     assert!(file.exists());
-    assert_eq!(done.files_processed, 0);
+    assert_eq!(went_and_kept(&done), (0, 1));
     assert_eq!(counts(done.appeared_during_move), (0, 0, 1));
 }
 

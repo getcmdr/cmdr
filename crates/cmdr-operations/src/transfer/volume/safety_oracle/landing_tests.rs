@@ -77,8 +77,8 @@ impl Case<'_> {
         } else {
             WriteOperationType::Copy
         };
-        let mut done = WriteCompleteEvent::all_skipped("op", operation_type, 0);
-        done.top_level_skipped = Some(TopLevelSkipped { files: 0, folders: 0 });
+        let mut done = WriteCompleteEvent::counted("op", operation_type, 0, 0, 0);
+        done.top_level_skipped = Some(TopLevelSkipped::default());
         if let End::Done(skipped) = end {
             done.files_skipped = skipped;
         }

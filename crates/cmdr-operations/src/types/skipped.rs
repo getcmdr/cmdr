@@ -37,4 +37,6 @@ pub struct SkipReasonCount {
 pub struct TopLevelSkipped {
     pub files: usize,
     pub folders: usize,
+    /// Items nobody can tell the kind of: they were gone before the operation looked.
+    pub kind_unknown: usize,
 }
