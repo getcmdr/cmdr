@@ -69,6 +69,7 @@ impl Volume for SwappedMidListing {
             let successor = self.successor.lock().expect("test lock").take();
             if let Some(successor) = successor {
                 crate::network::smb_upgrade::register_replacing_predecessor(
+                    &crate::network_host::network().live,
                     &cmdr_fs::testing::test_volume_id(&self.volume_id),
                     successor,
                 )

@@ -46,7 +46,9 @@ impl VolumeEventSink for SilentVolumeEvents {
 fn wire(events: Option<Arc<dyn VolumeEventSink>>, state_root: Option<&std::path::Path>) -> VolumeHost {
     let builder = VolumeHost::builder()
         .listings(Arc::new(super::listing::backends::AppListings))
-        .credentials(Arc::new(crate::network::credential_store::KeychainCredentials))
+        .credentials(Arc::new(crate::network::credential_store::KeychainCredentials::new(
+            Arc::new(super::network::AppSecrets),
+        )))
         .host_keys(Arc::new(crate::network::sftp_host_keys::AppHostKeys))
         .certificates(Arc::new(crate::network::webdav_certificates::AppTrustedCertificates))
         // Mapped rather than passed through: a backend crate must not depend on

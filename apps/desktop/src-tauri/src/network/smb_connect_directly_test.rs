@@ -2,6 +2,8 @@
 //! there's no OS-mounted SMB share behind the volume anymore.
 
 use super::*;
+use crate::network::from_app::FromApp;
+use crate::network::testing::OwnNetwork;
 use crate::test_support::TestDir;
 use cmdr_local::LocalVolume;
 use std::sync::Arc;
@@ -9,23 +11,17 @@ use std::sync::Arc;
 /// An id no test ever registers a volume under.
 const NEVER_REGISTERED: &str = "test-connect-directly-never-registered";
 
-/// A volume registered for the length of one test, under an id no other test uses.
+/// A volume registered in the test's own registry.
 struct Registered(String);
 
 impl Registered {
-    fn at(label: &str, root: &std::path::Path) -> Self {
+    fn at(own: &FromApp, label: &str, root: &std::path::Path) -> Self {
         let id = format!("test-connect-directly-{label}");
-        get_volume_manager().register(
+        own.live.registry.register(
             &cmdr_fs::testing::test_volume_id(&id),
-            Arc::new(LocalVolume::local_folder(label, root, crate::volume_host::host())),
+            Arc::new(LocalVolume::local_folder(label, root, own.host.clone())),
         );
         Self(id)
-    }
-}
-
-impl Drop for Registered {
-    fn drop(&mut self) {
-        get_volume_manager().unregister(&self.0);
     }
 }
 
@@ -33,7 +29,8 @@ impl Drop for Registered {
 /// button ran into an id nothing is registered under.
 #[tokio::test]
 async fn an_id_nothing_is_registered_under_answers_volume_gone() {
-    let answer = connect_directly(NEVER_REGISTERED).await;
+    let own = OwnNetwork::new();
+    let answer = connect_directly(&own, NEVER_REGISTERED).await;
 
     assert!(matches!(answer, UpgradeResult::VolumeGone), "got {answer:?}");
 }
@@ -42,10 +39,11 @@ async fn an_id_nothing_is_registered_under_answers_volume_gone() {
 /// mount watcher caught up.
 #[tokio::test]
 async fn a_volume_whose_mount_point_is_gone_answers_volume_gone() {
+    let own = OwnNetwork::new();
     let dir = TestDir::new("connect_directly_unmounted");
-    let volume = Registered::at("unmounted", &dir.join("unmounted"));
+    let volume = Registered::at(&own, "unmounted", &dir.join("unmounted"));
 
-    let answer = connect_directly(&volume.0).await;
+    let answer = connect_directly(&own, &volume.0).await;
 
     assert!(matches!(answer, UpgradeResult::VolumeGone), "got {answer:?}");
 }
@@ -53,10 +51,11 @@ async fn a_volume_whose_mount_point_is_gone_answers_volume_gone() {
 /// Something is mounted there, just not an SMB share.
 #[tokio::test]
 async fn a_volume_on_another_filesystem_answers_not_smb_mount() {
+    let own = OwnNetwork::new();
     let dir = TestDir::new("connect_directly_local");
-    let volume = Registered::at("local", &dir);
+    let volume = Registered::at(&own, "local", &dir);
 
-    let answer = connect_directly(&volume.0).await;
+    let answer = connect_directly(&own, &volume.0).await;
 
     assert!(matches!(answer, UpgradeResult::NotSmbMount), "got {answer:?}");
 }
@@ -66,14 +65,15 @@ async fn a_volume_on_another_filesystem_answers_not_smb_mount() {
 /// answer says the mount isn't responding rather than dialing anything.
 #[tokio::test]
 async fn a_mount_that_doesnt_answer_in_time_answers_mount_not_responding() {
+    let own = OwnNetwork::new();
     let dir = TestDir::new("connect_directly_hung");
-    let volume = Registered::at("hung", &dir);
+    let volume = Registered::at(&own, "hung", &dir);
     // Stands in for a `statfs` on a hung mount: it returns only once the test lets it.
     let (release, hung) = std::sync::mpsc::channel::<()>();
 
     let answer = tokio::time::timeout(
         Duration::from_secs(3),
-        find_mounted_share_within(&volume.0, Duration::from_millis(200), move |_| {
+        find_mounted_share_within(own.live.registry, &volume.0, Duration::from_millis(200), move |_| {
             let _ = hung.recv();
             MountRead::Gone
         }),
@@ -93,7 +93,9 @@ async fn a_mount_that_doesnt_answer_in_time_answers_mount_not_responding() {
 /// user typed comes back as gone rather than as a breakdown.
 #[tokio::test]
 async fn the_sign_in_door_answers_volume_gone_too() {
+    let own = OwnNetwork::new();
     let answer = connect_directly_with_credentials(
+        &own,
         NEVER_REGISTERED,
         Some("test_user_3".to_string()),
         Some("hunter2".to_string()),
@@ -211,7 +213,8 @@ fn the_reason_crosses_ipc_as_a_tag() {
 /// dialog, so a gone share never costs the user a system prompt.
 #[tokio::test]
 async fn the_saved_password_door_answers_volume_gone_too() {
-    let answer = connect_directly_with_system_saved_password(NEVER_REGISTERED).await;
+    let own = OwnNetwork::new();
+    let answer = connect_directly_with_system_saved_password(&own, NEVER_REGISTERED).await;
 
     assert!(matches!(answer, UpgradeResult::VolumeGone), "got {answer:?}");
 }
@@ -222,14 +225,15 @@ async fn the_saved_password_door_answers_volume_gone_too() {
 /// would stay on the OS mount again at every launch.
 #[tokio::test]
 async fn asking_for_a_direct_session_switches_the_share_back_on() {
+    let own = OwnNetwork::new();
     use crate::network::known_shares::{direct_connection_enabled, set_direct_connection_enabled};
 
     let dir = TestDir::new("connect_directly_consent");
-    let volume = Registered::at("consent", &dir);
+    let volume = Registered::at(&own, "consent", &dir);
     let (server, share) = ("198.51.100.44", "switched-off");
     set_direct_connection_enabled(server, share, false);
 
-    let found = claim_mounted_share_within(&volume.0, Duration::from_secs(3), move |_| {
+    let found = claim_mounted_share_within(own.live.registry, &volume.0, Duration::from_secs(3), move |_| {
         MountRead::Smb(SmbMountInfo {
             server: server.to_string(),
             share: share.to_string(),
@@ -251,24 +255,30 @@ async fn asking_for_a_direct_session_switches_the_share_back_on() {
 /// indexing off and on again was enough.
 #[tokio::test]
 async fn an_upgrade_nobody_clicked_for_leaves_what_a_person_switched_off() {
+    let own = OwnNetwork::new();
     use crate::network::known_shares::{direct_connection_enabled, set_direct_connection_enabled};
     use crate::network::smb_switches::set_direct_smb_enabled;
 
     let dir = TestDir::new("connect_directly_unasked");
-    let volume = Registered::at("unasked", &dir);
+    let volume = Registered::at(&own, "unasked", &dir);
     let (server, share) = ("198.51.100.45", "stays-off");
     let limit = Duration::from_secs(3);
 
     set_direct_connection_enabled(server, share, false);
     let share_off =
-        connect_directly_unless_switched_off_within(&volume.0, limit, move |_| mounted_share(server, share)).await;
+        connect_directly_unless_switched_off_within(&own, &volume.0, limit, move |_| mounted_share(server, share))
+            .await;
     let still_off = !direct_connection_enabled(&[server], share);
     set_direct_connection_enabled(server, share, true);
 
     set_direct_smb_enabled(false);
     let all_off =
-        connect_directly_unless_switched_off_within(&volume.0, limit, move |_| mounted_share(server, share)).await;
-    let clicked = claim_mounted_share_within(&volume.0, limit, move |_| mounted_share(server, share)).await;
+        connect_directly_unless_switched_off_within(&own, &volume.0, limit, move |_| mounted_share(server, share))
+            .await;
+    let clicked = claim_mounted_share_within(own.live.registry, &volume.0, limit, move |_| {
+        mounted_share(server, share)
+    })
+    .await;
     set_direct_smb_enabled(true);
 
     assert!(
@@ -297,7 +307,7 @@ fn mounted_share(server: &str, share: &str) -> MountRead {
 async fn a_guests_mount_connects_as_a_guest_and_an_accounts_mount_asks() {
     use cmdr_smb::volume::testing::memory_server::MemorySmbServer;
 
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let server = MemorySmbServer::start(&["docs"]).await;
     let port = server.port();
     let mounted_as = move |account: Option<&'static str>| {
@@ -314,16 +324,17 @@ async fn a_guests_mount_connects_as_a_guest_and_an_accounts_mount_asks() {
     let limit = Duration::from_secs(3);
     let dir = TestDir::new("connect_directly_guest");
 
-    let account = Registered::at("account", &dir);
-    let asked = connect_directly_unless_switched_off_within(&account.0, limit, mounted_as(Some("test_user_1"))).await;
+    let account = Registered::at(&own, "account", &dir);
+    let asked =
+        connect_directly_unless_switched_off_within(&own, &account.0, limit, mounted_as(Some("test_user_1"))).await;
     assert!(
         matches!(asked, Ok(UpgradeResult::CredentialsNeeded { .. })),
         "{asked:?}"
     );
 
-    let guest = Registered::at("guest", &dir);
-    let connected = connect_directly_unless_switched_off_within(&guest.0, limit, mounted_as(Some("GUEST"))).await;
+    let guest = Registered::at(&own, "guest", &dir);
+    let connected = connect_directly_unless_switched_off_within(&own, &guest.0, limit, mounted_as(Some("GUEST"))).await;
     assert!(matches!(connected, Ok(UpgradeResult::Success)), "{connected:?}");
-    let volume = get_volume_manager().get(&guest.0).expect("registered");
+    let volume = own.live.registry.get(&guest.0).expect("registered");
     assert_eq!(volume.backend_kind(), cmdr_fs::volume::BackendKind::Smb);
 }

@@ -6,6 +6,7 @@
 //! share (or all of them) switched off is refused, ❌ never dialed. It announces nothing either:
 //! the dialog that asked says what came of it.
 
+use crate::network::from_app::FromApp;
 use crate::network::smb_connect_failure::UpgradeError;
 use crate::network::smb_direct_off::{self, AskedBy, DirectOffScope};
 use crate::network::smb_direct_switch::{ShareRead, read_share_within};
@@ -15,7 +16,6 @@ use crate::network::smb_server_address::{
 };
 use crate::network::smb_switches::is_direct_smb_enabled;
 use crate::network::smb_upgrade::{MOUNT_READ_LIMIT, try_smb_upgrade};
-use crate::volume_registry::get_volume_manager;
 use crate::volumes::{SmbMountInfo, get_smb_mount_info};
 use cmdr_fs::app_path::{AppPath, PathArithmetic as _};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -35,19 +35,19 @@ const HOSTNAME_WAIT: Duration = Duration::from_millis(1500);
 /// # Errors
 ///
 /// Why nobody can tell this share's links from its folders.
-pub(crate) async fn connect_to_see_links(volume_id: &str) -> Result<(), LinkDoubt> {
-    connect_to_see_links_within(volume_id, MOUNT_READ_LIMIT, get_smb_mount_info).await
+pub(crate) async fn connect_to_see_links(app: &FromApp, volume_id: &str) -> Result<(), LinkDoubt> {
+    connect_to_see_links_within(app, volume_id, MOUNT_READ_LIMIT, get_smb_mount_info).await
 }
 
 /// [`connect_to_see_links`], with the mount read and its limit passed in so a test can stand in a
 /// share.
 async fn connect_to_see_links_within(
+    app: &FromApp,
     volume_id: &str,
     limit: Duration,
     read: impl FnOnce(&str) -> Option<SmbMountInfo> + Send + 'static,
 ) -> Result<(), LinkDoubt> {
-    let manager = get_volume_manager();
-    let Some((volume_id, volume)) = manager.registered(volume_id) else {
+    let Some((volume_id, volume)) = app.live.registry.registered(volume_id) else {
         return Err(LinkDoubt::NotReachable);
     };
     if volume.backend_kind() == BackendKind::Smb {
@@ -61,7 +61,7 @@ async fn connect_to_see_links_within(
     if !is_direct_smb_enabled() {
         return Err(LinkDoubt::SwitchedOffForAll);
     }
-    let ShareRead::Smb(info) = read_share_within(volume_id.as_str(), limit, read).await else {
+    let ShareRead::Smb(info) = read_share_within(app.live.registry, volume_id.as_str(), limit, read).await else {
         return Err(LinkDoubt::NotReachable);
     };
     if let Some(off) = switched_off(&info) {
@@ -73,6 +73,7 @@ async fn connect_to_see_links_within(
     let discovered = discover_server(&info.server, HOSTNAME_WAIT).await;
     // A person started the operation, or said yes to the agent that did.
     let saved = get_keychain_password(
+        &app.secrets,
         &info.server,
         discovered.hostname.as_deref(),
         info.port,
@@ -87,6 +88,7 @@ async fn connect_to_see_links_within(
         AutoSignIn::StayOnMount { .. } => return Err(LinkDoubt::SignInNeeded),
     };
     let dialed = try_smb_upgrade(
+        app,
         &info,
         AskedBy::Cmdr,
         &mount_path,
@@ -114,19 +116,17 @@ static LATELY_NOT: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(Mut
 /// where the switches allow it, and only if it comes up [`SOON`]; one that didn't isn't tried again
 /// for as long as a pane leaves such a share alone ([`RETRY_COOLDOWN`]). It says nothing and refuses
 /// nothing. Free for a share that's connected, and for any other volume.
-pub(crate) async fn connect_soon(volume_id: &str, runtime: &Runtime) {
+pub(crate) async fn connect_soon(app: &FromApp, volume_id: &str) {
     if VolumeScheme::of(volume_id) != VolumeScheme::Smb || !is_direct_smb_enabled() {
         return;
     }
-    let on_its_mount = (get_volume_manager().get(volume_id)).is_some_and(|v| v.backend_kind() != BackendKind::Smb);
+    let on_its_mount = (app.live.registry.get(volume_id)).is_some_and(|v| v.backend_kind() != BackendKind::Smb);
     if on_its_mount {
-        let share = volume_id.to_string();
-        connect_soon_within(
-            volume_id,
-            SOON,
-            runtime,
-            async move { connect_to_see_links(&share).await },
-        )
+        let (app, share) = (app.clone(), volume_id.to_string());
+        let runtime = app.host.runtime();
+        connect_soon_within(volume_id, SOON, &runtime, async move {
+            connect_to_see_links(&app, &share).await
+        })
         .await;
     }
 }

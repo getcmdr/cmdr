@@ -18,6 +18,7 @@
 //! name (`Testnas._smb._tcp.local`) is keyed by its `.local` hostname, which the
 //! Servers list pairs with the discovered host of that name.
 
+use crate::network::live_volumes::VolumeNews;
 use std::net::IpAddr;
 use std::path::Path;
 use std::time::Duration;
@@ -45,7 +46,7 @@ const SAVE_RETRY_PAUSES: [Duration; 2] = [Duration::from_millis(100), Duration::
 /// the Servers list when one was. Runs at launch and on every mount event.
 ///
 /// ❗ Blocking (two small file reads, maybe a write): call it off the main thread.
-pub fn remember_mounted_servers(data_dir: Option<&Path>) {
+pub fn remember_mounted_servers(data_dir: Option<&Path>, news: &dyn VolumeNews) {
     let Some(path) = data_dir.map(|dir| dir.join(MANUAL_SERVERS_FILENAME)) else {
         return;
     };
@@ -79,7 +80,7 @@ pub fn remember_mounted_servers(data_dir: Option<&Path>) {
     };
     if saved > 0 {
         info!("Saved {saved} SMB server(s) a share was mounted from, so they stay in the Servers list");
-        crate::volume_broadcast::emit_volumes_changed();
+        news.volumes_changed();
     }
 }
 

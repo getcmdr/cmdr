@@ -384,7 +384,7 @@ async fn disconnecting_a_connected_place_tells_the_panes_and_keeps_it_saved() {
     let (gone_id, _) = crate::volume_broadcast::last_volume_gone().expect("❗ the panes were told");
     assert_eq!(gone_id, volume_id.as_str());
     assert!(manager.get(&volume_id).is_none(), "the volume left the registry");
-    let place = server_places::server_places()
+    let place = server_places::server_places(crate::network_host::network().live.registry)
         .into_iter()
         .find(|place| place.id == volume_id)
         .expect("❗ a disconnect never forgets the place");
@@ -611,13 +611,20 @@ async fn an_smb_shares_own_entry_is_remembered_and_forgotten_with_the_servers() 
     let server = "192.0.2.75";
     let row = share_row(server, "Ledger", Some("test_user_2"), Some("smb-ledger-530"));
     known_shares::remember_share(row.clone());
-    crate::network::keychain::save_credentials(server, Some("Ledger"), "test_user_2", "test_user_2-pw").expect("saved");
+    crate::network::keychain::save_credentials(
+        crate::secrets::store(),
+        server,
+        Some("Ledger"),
+        "test_user_2",
+        "test_user_2-pw",
+    )
+    .expect("saved");
 
     assert!(has_server_secret_among("smb-ledger-530", Vec::new()).await);
     assert!(forget_server_secret_among("smb-ledger-530", Vec::new()).await);
 
     assert!(matches!(
-        crate::network::keychain::get_credentials(server, Some("Ledger")),
+        crate::network::keychain::get_credentials(crate::secrets::store(), server, Some("Ledger")),
         Err(crate::network::keychain::KeychainError::NotFound(_))
     ));
     assert!(!has_server_secret_among("smb-ledger-530", Vec::new()).await);
@@ -660,11 +667,11 @@ fn signed_in_manual_server(
 
     // The share list's sign-in (`share-list-sign-in.ts` → `save_smb_credentials`), under the
     // host's discovery name.
-    save_credentials(&discovery_name, None, "test_user_1", "pw").expect("saved");
+    save_credentials(crate::secrets::store(), &discovery_name, None, "test_user_1", "pw").expect("saved");
     let resolved = smb_server(address.trim_end_matches('.'), port);
-    save_credentials(&resolved, Some("private"), "test_user_1", "pw").expect("saved");
+    save_credentials(crate::secrets::store(), &resolved, Some("private"), "test_user_1", "pw").expect("saved");
     let dialed = smb_server(ip, port);
-    save_credentials(&dialed, Some("private"), "test_user_1", "pw").expect("saved");
+    save_credentials(crate::secrets::store(), &dialed, Some("private"), "test_user_1", "pw").expect("saved");
     // What a save under the sheet's spelling made before the key dropped the dot.
     let legacy = format!("smb://{}", discovery_name.to_lowercase());
     crate::secrets::store()
@@ -686,7 +693,7 @@ fn assert_all_forgotten(keys: &[(String, Option<String>)], legacy_host: &str) {
     for (server, share) in keys {
         assert!(
             matches!(
-                get_credentials(server, share.as_deref()),
+                get_credentials(crate::secrets::store(), server, share.as_deref()),
                 Err(KeychainError::NotFound(_))
             ),
             "❗ {server} / {share:?} outlived the forget"

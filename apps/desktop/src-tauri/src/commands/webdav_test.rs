@@ -87,16 +87,19 @@ async fn the_credential_trio_agrees_on_where_a_secret_lives() {
 #[tokio::test]
 async fn the_known_servers_trio_round_trips() {
     let url = "https://known-servers-trio.webdav.test/dav";
-    let saved = webdav_volume_wiring::save_without_connecting(KnownWebdavServer {
-        url: url.to_string(),
-        username: "test_user_1".to_string(),
-        display_name: "Trio".to_string(),
-        remote_root: "/".to_string(),
-        start_folder: None,
-        auto_reconnect: false,
-        pinned: true,
-        last_connected_at: crate::timestamps::now_rfc3339(),
-    })
+    let saved = webdav_volume_wiring::save_without_connecting(
+        &crate::network_host::network().live,
+        KnownWebdavServer {
+            url: url.to_string(),
+            username: "test_user_1".to_string(),
+            display_name: "Trio".to_string(),
+            remote_root: "/".to_string(),
+            start_folder: None,
+            auto_reconnect: false,
+            pinned: true,
+            last_connected_at: crate::timestamps::now_rfc3339(),
+        },
+    )
     .await;
     assert_eq!(saved, SavedServerOutcome::Saved);
 

@@ -147,7 +147,7 @@ pub async fn save_webdav_credentials(url: String, username: String, secret: Stri
     cmdr_fs::deadline::blocking_with_timeout(
         std::time::Duration::from_secs(15),
         Err(keychain_timed_out()),
-        move || keychain::save_credentials(&service, Some(&username), &username, &secret),
+        move || keychain::save_credentials(crate::secrets::store(), &service, Some(&username), &username, &secret),
     )
     .await
 }
@@ -166,7 +166,7 @@ pub(crate) async fn has_webdav_credentials(url: String, username: String) -> boo
         return false;
     };
     cmdr_fs::deadline::blocking_with_timeout(std::time::Duration::from_secs(15), false, move || {
-        keychain::has_credentials(&service, Some(&username))
+        keychain::has_credentials(crate::secrets::store(), &service, Some(&username))
     })
     .await
 }
@@ -179,7 +179,7 @@ pub(crate) async fn delete_webdav_credentials(url: String, username: String) -> 
     cmdr_fs::deadline::blocking_with_timeout(
         std::time::Duration::from_secs(15),
         Err(keychain_timed_out()),
-        move || keychain::delete_credentials(&service, Some(&username)),
+        move || keychain::delete_credentials(crate::secrets::store(), &service, Some(&username)),
     )
     .await
 }
@@ -216,7 +216,7 @@ pub fn get_known_webdav_servers() -> Vec<KnownWebdavServer> {
 #[tauri::command]
 #[specta::specta]
 pub async fn get_webdav_unattended_reconnect(volume_id: String) -> Option<WebdavUnattendedReconnect> {
-    webdav_volume_wiring::unattended_reconnect(&volume_id)
+    webdav_volume_wiring::unattended_reconnect(crate::network_host::network().live.registry, &volume_id)
         .await
         .map(WebdavUnattendedReconnect::from)
 }

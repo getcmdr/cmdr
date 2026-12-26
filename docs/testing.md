@@ -221,9 +221,11 @@ let _secrets = isolate_secrets();
 save_sftp_credentials(host, 22, "test_user_1".into(), "pa55".into()).await.unwrap();
 ```
 
-The reach is wider than it looks: `network::keychain`, `network::credential_store`, `ai::api_keys`, the
-`#[tauri::command]`s wrapping any of them, `sftp_volume_wiring` / `webdav_volume_wiring`'s connect paths, and
-`volume_host::host().credentials()` all land there.
+The reach is wider than it looks: `ai::api_keys`, every `#[tauri::command]` that saves or reads a password, whatever
+takes `network_host::network()`, and `volume_host::host().credentials()` all land there.
+
+A test inside `network` needs none of this: it holds a `network::testing::OwnNetwork`, whose store and folder are its
+own (`apps/desktop/src-tauri/src/network/DETAILS.md` § "What the app hands in").
 
 - **The helper points `CMDR_DATA_DIR` at a scratch dir**, which is the only thing that keeps the store off the
   developer's real one (`~/Library/Application Support/com.veszelovszki.cmdr/secrets.json` on macOS). It also sets

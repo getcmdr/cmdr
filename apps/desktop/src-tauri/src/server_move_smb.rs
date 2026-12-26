@@ -376,8 +376,16 @@ async fn copy_secrets(from: &str, to: &str, shares: &[String]) -> Result<Vec<Opt
             Err(KeychainError::Other("the secret store didn't answer".to_string())),
             move || {
                 copy_secret_with(
-                    || keychain::get_credentials(&from, key.as_deref()),
-                    |creds| keychain::save_credentials(&to, key.as_deref(), &creds.username, &creds.password),
+                    || keychain::get_credentials(crate::secrets::store(), &from, key.as_deref()),
+                    |creds| {
+                        keychain::save_credentials(
+                            crate::secrets::store(),
+                            &to,
+                            key.as_deref(),
+                            &creds.username,
+                            &creds.password,
+                        )
+                    },
                 )
             },
         )
@@ -401,7 +409,7 @@ async fn delete_secret(server: &str, share: Option<String>) {
     let deleted = cmdr_fs::deadline::blocking_with_timeout(
         SECRET_STORE_BUDGET,
         Err(KeychainError::Other("the secret store didn't answer".to_string())),
-        move || keychain::delete_credentials(&server, share.as_deref()),
+        move || keychain::delete_credentials(crate::secrets::store(), &server, share.as_deref()),
     )
     .await;
     if let Err(e) = deleted {

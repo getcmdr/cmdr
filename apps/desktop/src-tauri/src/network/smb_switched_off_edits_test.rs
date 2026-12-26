@@ -24,12 +24,13 @@ impl Share {
     /// open" does.
     async fn back_on(&mut self) {
         self.switch_on(Switch::EveryShare);
-        let answer = crate::saved_servers::connect_saved_place(&self.id, "back-on", None, None).await;
-        assert!(
-            matches!(answer, Ok(crate::saved_servers::ServerConnectOutcome::Connected { .. })),
-            "{answer:?}"
-        );
-        self.direct = get_volume_manager().get(&self.id).expect("it's registered");
+        let answer = self.opened_again("back-on").await;
+        assert!(matches!(answer, ServerConnectOutcome::Connected { .. }), "{answer:?}");
+        self.direct = crate::network_host::network()
+            .live
+            .registry
+            .get(&self.id)
+            .expect("it's registered");
     }
 
     /// Every file on the server, a transfer's own names included.

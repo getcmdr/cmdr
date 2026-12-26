@@ -52,7 +52,12 @@ struct CoreSaver;
 
 impl ServerSaver for CoreSaver {
     fn saved(&self) -> SavedServers {
-        let listing = crate::saved_servers::listing(Vec::new(), Vec::new(), &[]);
+        let listing = crate::saved_servers::listing(
+            crate::network_host::network().live.registry,
+            Vec::new(),
+            Vec::new(),
+            &[],
+        );
         crate::suggested_ops::from_listing(listing, Vec::new(), crate::saved_servers::saved_by_id)
     }
 

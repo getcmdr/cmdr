@@ -4,6 +4,7 @@
 use crate::network::s3_known_places;
 use cmdr_fs::volume::VolumeId;
 use cmdr_saved_servers::{SavedPlace, SavedServer, ServerNameSource, ServerProtocol};
+use cmdr_volumes::VolumeManager;
 
 /// Every saved S3 place, grouped under its ACCOUNT: one [`SavedServer`] per
 /// endpoint plus access key id, its places the saved buckets (and the root,
@@ -18,7 +19,7 @@ use cmdr_saved_servers::{SavedPlace, SavedServer, ServerNameSource, ServerProtoc
 /// reads as the account (`s3_known_places::place_label`), which the Servers list
 /// opens as the account's own row (`network/servers_listing.rs`).
 pub(super) fn s3_accounts(
-    manager: &crate::volume_registry::VolumeManager,
+    volumes: &VolumeManager,
     app_roots: &std::collections::HashMap<VolumeId, String>,
 ) -> Vec<SavedServer> {
     let mut accounts: Vec<SavedServer> = Vec::new();
@@ -34,7 +35,7 @@ pub(super) fn s3_accounts(
         };
         let account_id = cmdr_saved_servers::s3_account_id(&params);
         let place = SavedPlace {
-            connected: manager.get(&volume_id).is_some(),
+            connected: volumes.get(&volume_id).is_some(),
             volume_id,
             name: s3_known_places::place_label(&entry),
             pinned: entry.pinned,

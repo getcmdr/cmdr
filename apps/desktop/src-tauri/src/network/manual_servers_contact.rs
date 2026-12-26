@@ -3,6 +3,7 @@
 //! and the first connect that makes it an ordinary one. A child of `manual_servers`
 //! so it shares that store's lock and file helpers.
 
+use crate::network::live_volumes::VolumeNews;
 use std::path::Path;
 
 use log::info;
@@ -27,6 +28,7 @@ pub fn save_manual_server_without_contact(
     input: &str,
     details: &HostEdit,
     data_dir: Option<&Path>,
+    news: &dyn VolumeNews,
 ) -> Result<ManualConnectResult, AddServerError> {
     let parsed = parse_server_address(input).map_err(|e| AddServerError::InvalidAddress { message: e.to_string() })?;
     Ok(save_parsed_at(
@@ -34,6 +36,7 @@ pub fn save_manual_server_without_contact(
         parsed,
         details,
         Contact::AwaitingFirstConnect,
+        news,
     ))
 }
 

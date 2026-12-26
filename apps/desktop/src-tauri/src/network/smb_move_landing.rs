@@ -7,7 +7,7 @@ use cmdr_fs::log_private::LogPrivate;
 
 use crate::favorites::store::FavoriteVolume;
 use crate::network::known_shares::CompletedMove;
-use crate::volume_broadcast::{self, MovedPlace, ServerPlaceMoved};
+use crate::network::live_volumes::{LiveVolumes, MovedShare};
 use cmdr_fs::volume::ConnectionState;
 
 /// Completes a share's pending move at its first mount at the new address: favorites
@@ -16,7 +16,7 @@ use cmdr_fs::volume::ConnectionState;
 /// ❗ The new id is LIVE (it just mounted), so the event carries its state: a pane
 /// following it to a `saved` row would dial a share that's already up. Go to path's
 /// recents hold OS paths under the mount, which name no server, so they stay.
-pub(crate) async fn complete(moved: CompletedMove) {
+pub(crate) async fn complete(moved: CompletedMove, live: &LiveVolumes) {
     let name = share_label(&moved.share_name, &moved.server_name);
     let volume = FavoriteVolume {
         id: moved.new_volume_id.clone(),
@@ -29,7 +29,8 @@ pub(crate) async fn complete(moved: CompletedMove) {
     if followed.is_err() {
         log::warn!(target: "volume", "following a moved share's favorites broke down");
     }
-    let state = crate::volume_registry::get_volume_manager()
+    let state = live
+        .registry
         .get(&moved.new_volume_id)
         .and_then(|volume| volume.connection_state())
         .unwrap_or(ConnectionState::OsMount);
@@ -40,17 +41,13 @@ pub(crate) async fn complete(moved: CompletedMove) {
         moved.old_volume_id,
         moved.new_volume_id
     );
-    volume_broadcast::emit_server_place_moved(ServerPlaceMoved {
+    live.news.share_moved(MovedShare {
         old_prefix: moved.old_mount_path.unwrap_or_else(|| moved.new_mount_path.clone()),
-        new_prefix: moved.new_mount_path.clone(),
-        places: vec![MovedPlace {
-            old_volume_id: moved.old_volume_id,
-            new_volume_id: moved.new_volume_id,
-            new_root: moved.new_mount_path.clone(),
-            new_landing: moved.new_mount_path,
-            name,
-            connection_state: Some(state),
-        }],
+        old_volume_id: moved.old_volume_id,
+        new_volume_id: moved.new_volume_id,
+        new_mount_path: moved.new_mount_path,
+        name,
+        connection_state: state,
     });
 }
 

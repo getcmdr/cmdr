@@ -25,6 +25,7 @@
 //! they go through `smb_upgrade::register_smb_volume` instead, and it's their
 //! failure the OS-mount notice announces.
 
+use crate::network::from_app::FromApp;
 use crate::network::keychain;
 use crate::network::smb_connect_failure::{CredentialsNeededReason, UpgradeError, UpgradeFailure};
 use crate::network::smb_direct_off::AskedBy;
@@ -33,11 +34,13 @@ use crate::network::smb_server_address::{
     get_keychain_password,
 };
 use crate::network::smb_upgrade::{MOUNT_READ_LIMIT, try_smb_upgrade};
-use crate::volume_registry::get_volume_manager;
 use crate::volumes::{SmbMountInfo, get_smb_mount_info};
 use cmdr_fs::deadline::blocking_with_timeout;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::VolumeId;
+use cmdr_secrets::SecretStore;
+use cmdr_volumes::VolumeManager;
+use std::sync::Arc;
 use std::time::Duration;
 
 mod platform;
@@ -140,11 +143,12 @@ fn read_mount(mount_path: &str) -> MountRead {
 /// `find_mounted_share`, with the mount read and its limit passed in so a test
 /// can stand in a mount that never answers.
 async fn find_mounted_share_within(
+    volumes: &VolumeManager,
     volume_id: &str,
     limit: Duration,
     read: impl FnOnce(&str) -> MountRead + Send + 'static,
 ) -> Result<MountedShare, UpgradeResult> {
-    let Some((volume_id, volume)) = get_volume_manager().registered(volume_id) else {
+    let Some((volume_id, volume)) = volumes.registered(volume_id) else {
         return Err(UpgradeResult::VolumeGone);
     };
     // ❗ A session that was switched off a moment ago is no connection: what serves the share
@@ -185,18 +189,19 @@ async fn find_mounted_share_within(
 /// Asking is consent, and the switch has to follow it: otherwise a share switched
 /// off would get this one session and then stay on the OS mount at every launch,
 /// with no way to click back to the default short of finding the switch.
-async fn claim_mounted_share(volume_id: &str) -> Result<MountedShare, UpgradeResult> {
-    claim_mounted_share_within(volume_id, MOUNT_READ_LIMIT, read_mount).await
+async fn claim_mounted_share(volumes: &VolumeManager, volume_id: &str) -> Result<MountedShare, UpgradeResult> {
+    claim_mounted_share_within(volumes, volume_id, MOUNT_READ_LIMIT, read_mount).await
 }
 
 /// [`claim_mounted_share`], with the mount read and its limit passed in so a test can
 /// stand in a share.
 async fn claim_mounted_share_within(
+    volumes: &VolumeManager,
     volume_id: &str,
     limit: Duration,
     read: impl FnOnce(&str) -> MountRead + Send + 'static,
 ) -> Result<MountedShare, UpgradeResult> {
-    let share = find_mounted_share_within(volume_id, limit, read).await?;
+    let share = find_mounted_share_within(volumes, volume_id, limit, read).await?;
     crate::network::known_shares::set_direct_connection_enabled(&share.info.server, &share.info.share, true);
     Ok(MountedShare {
         asked_by: AskedBy::person(),
@@ -226,13 +231,13 @@ fn credentials_needed(
 /// as a guest.
 ///
 /// ❗ Only for a person's click: it connects a switched-off share too, and switches it on.
-pub(crate) async fn connect_directly(volume_id: &str) -> UpgradeResult {
-    let share = match claim_mounted_share(volume_id).await {
+pub(crate) async fn connect_directly(app: &FromApp, volume_id: &str) -> UpgradeResult {
+    let share = match claim_mounted_share(app.live.registry, volume_id).await {
         Ok(share) => share,
         Err(answer) => return answer,
     };
-    let sign_in = stored_sign_in(&share).await;
-    connect_with_stored(share, sign_in).await
+    let sign_in = stored_sign_in(&app.secrets, &share).await;
+    connect_with_stored(app, share, sign_in).await
 }
 
 /// A person switched direct connections off, for this share or for all of them, so
@@ -244,19 +249,21 @@ pub(crate) struct DirectConnectionOff;
 /// a person switched off stays off. A share that's already direct answers `Success`, since
 /// the person connected it themselves.
 pub(crate) async fn connect_directly_unless_switched_off(
+    app: &FromApp,
     volume_id: &str,
 ) -> Result<UpgradeResult, DirectConnectionOff> {
-    connect_directly_unless_switched_off_within(volume_id, MOUNT_READ_LIMIT, read_mount).await
+    connect_directly_unless_switched_off_within(app, volume_id, MOUNT_READ_LIMIT, read_mount).await
 }
 
 /// [`connect_directly_unless_switched_off`], with the mount read and its limit passed in so a
 /// test can stand in a share.
 async fn connect_directly_unless_switched_off_within(
+    app: &FromApp,
     volume_id: &str,
     limit: Duration,
     read: impl FnOnce(&str) -> MountRead + Send + 'static,
 ) -> Result<UpgradeResult, DirectConnectionOff> {
-    let share = match find_mounted_share_within(volume_id, limit, read).await {
+    let share = match find_mounted_share_within(app.live.registry, volume_id, limit, read).await {
         Ok(share) => share,
         Err(answer) => return Ok(answer),
     };
@@ -266,9 +273,9 @@ async fn connect_directly_unless_switched_off_within(
     // read answers that rather than a connection that's gone.
     let (server, name) = (share.info.server.clone(), share.info.share.clone());
     refuse_if_switched_off(&server, &name)?;
-    let sign_in = stored_sign_in(&share).await;
+    let sign_in = stored_sign_in(&app.secrets, &share).await;
     refuse_if_switched_off(&server, &name)?;
-    match connect_with_stored(share, sign_in).await {
+    match connect_with_stored(app, share, sign_in).await {
         UpgradeResult::SwitchedOff => Err(DirectConnectionOff),
         answer => {
             refuse_if_switched_off(&server, &name)?;
@@ -293,7 +300,7 @@ struct StoredSignIn {
 }
 
 /// Looks up the credentials Cmdr stored for `share`.
-async fn stored_sign_in(share: &MountedShare) -> StoredSignIn {
+async fn stored_sign_in(secrets: &Arc<dyn SecretStore>, share: &MountedShare) -> StoredSignIn {
     let MountedShare {
         volume_id,
         mount_path,
@@ -313,6 +320,7 @@ async fn stored_sign_in(share: &MountedShare) -> StoredSignIn {
     // warm up, so nobody is asked for a password they already saved.
     let discovered = discover_server(&info.server, HOSTNAME_WAIT).await;
     let credentials = get_keychain_password(
+        secrets,
         &info.server,
         discovered.hostname.as_deref(),
         info.port,
@@ -329,7 +337,7 @@ async fn stored_sign_in(share: &MountedShare) -> StoredSignIn {
 }
 
 /// Dials `share` with what [`stored_sign_in`] found.
-async fn connect_with_stored(share: MountedShare, sign_in: StoredSignIn) -> UpgradeResult {
+async fn connect_with_stored(app: &FromApp, share: MountedShare, sign_in: StoredSignIn) -> UpgradeResult {
     let MountedShare {
         volume_id,
         mount_path,
@@ -356,6 +364,7 @@ async fn connect_with_stored(share: MountedShare, sign_in: StoredSignIn) -> Upgr
     };
 
     let upgraded = try_smb_upgrade(
+        app,
         &info,
         asked_by,
         &mount_path,
@@ -383,6 +392,7 @@ async fn connect_with_stored(share: MountedShare, sign_in: StoredSignIn) -> Upgr
 /// Upgrades `volume_id` with the credentials the user typed into the sign-in
 /// sheet, saving them to the Keychain on success when `remember_in_keychain` asks.
 pub(crate) async fn connect_directly_with_credentials(
+    app: &FromApp,
     volume_id: &str,
     username: Option<String>,
     password: Option<String>,
@@ -393,7 +403,7 @@ pub(crate) async fn connect_directly_with_credentials(
         mount_path,
         info,
         asked_by,
-    } = match claim_mounted_share(volume_id).await {
+    } = match claim_mounted_share(app.live.registry, volume_id).await {
         Ok(share) => share,
         Err(answer) => return answer,
     };
@@ -404,6 +414,7 @@ pub(crate) async fn connect_directly_with_credentials(
     let display_name = friendly_server_name(&info.server);
 
     let upgraded = try_smb_upgrade(
+        app,
         &info,
         asked_by,
         &mount_path,
@@ -417,7 +428,7 @@ pub(crate) async fn connect_directly_with_credentials(
             if remember_in_keychain && let (Some(u), Some(p)) = (&username, &password) {
                 let server_key =
                     &crate::network::server_identity::smb_server(hostname.unwrap_or(&info.server), info.port);
-                if let Err(e) = keychain::save_credentials(server_key, Some(&info.share), u, p) {
+                if let Err(e) = keychain::save_credentials(&*app.secrets, server_key, Some(&info.share), u, p) {
                     log::warn!("Couldn't save credentials to Keychain: {}", e);
                 }
             }

@@ -16,6 +16,7 @@
 use crate::network::known_shares::KnownNetworkShare;
 use crate::network::{NetworkHost, manual_servers};
 use cmdr_saved_servers::{SavedPlace, SavedServer, ServerNameSource, ServerProtocol};
+use cmdr_volumes::VolumeManager;
 
 /// SMB's port when a store row names none.
 const DEFAULT_SMB_PORT: u16 = 445;
@@ -84,19 +85,25 @@ impl SmbHostGroup {
 /// The SMB hosts, from the manually-typed list and the share store, deduped, each
 /// carrying its saved shares as places. See [`smb_host_groups`].
 pub(super) fn smb_hosts(
+    volumes: &VolumeManager,
     manual: Vec<manual_servers::ManualServerEntry>,
     known: Vec<KnownNetworkShare>,
     hosts: &[NetworkHost],
 ) -> Vec<SavedServer> {
-    smb_host_groups(manual, known, hosts)
+    smb_host_groups(volumes, manual, known, hosts)
         .into_iter()
         .map(|group| group.server)
         .collect()
 }
 
 /// The saved SMB host the listing calls `id`, read from the stores as they are now.
-pub(crate) fn smb_host_group(id: &str, manual: Vec<manual_servers::ManualServerEntry>) -> Option<SmbHostGroup> {
+pub(crate) fn smb_host_group(
+    volumes: &VolumeManager,
+    id: &str,
+    manual: Vec<manual_servers::ManualServerEntry>,
+) -> Option<SmbHostGroup> {
     smb_host_groups(
+        volumes,
         manual,
         crate::network::known_shares::get_all_known_shares(),
         &crate::network::fresh_discovered_hosts(),
@@ -123,11 +130,17 @@ pub(crate) struct SmbSecretScope {
 /// ([`SmbHostGroup::credential_names`]), ❌ never the share row's server name alone, which
 /// missed the entry a mount or "Connect directly" filed under the dialed address.
 pub(crate) fn smb_secret_scope(
+    volumes: &VolumeManager,
     id: &str,
     manual: Vec<manual_servers::ManualServerEntry>,
     hosts: &[NetworkHost],
 ) -> Option<SmbSecretScope> {
-    let groups = smb_host_groups(manual, crate::network::known_shares::get_all_known_shares(), hosts);
+    let groups = smb_host_groups(
+        volumes,
+        manual,
+        crate::network::known_shares::get_all_known_shares(),
+        hosts,
+    );
     if let Some(group) = groups.iter().find(|group| group.server.id == id) {
         return Some(SmbSecretScope {
             names: group.credential_names(hosts),
@@ -161,11 +174,11 @@ pub(crate) fn smb_secret_scope(
 /// person typed. A share-history row for the same host then only lends it the time
 /// it was last used.
 pub(crate) fn smb_host_groups(
+    volumes: &VolumeManager,
     manual: Vec<manual_servers::ManualServerEntry>,
     known: Vec<KnownNetworkShare>,
     hosts: &[NetworkHost],
 ) -> Vec<SmbHostGroup> {
-    let manager = crate::volume_registry::get_volume_manager();
     let mut groups: Vec<SmbHostGroup> = Vec::new();
 
     for entry in manual {
@@ -221,7 +234,7 @@ pub(crate) fn smb_host_groups(
             group.server.last_connected_at = Some(at.clone());
         }
         if row.is_share() {
-            group.server.places.push(share_place(&row, manager));
+            group.server.places.push(share_place(&row, volumes));
         }
         group.rows.push(row);
     }
@@ -289,10 +302,10 @@ fn is_host_of(group: &SmbHostGroup, row: &KnownNetworkShare, hosts: &[NetworkHos
 /// a mount by its host's name would mint, only so the listing has something stable to
 /// key it by: nothing in the volume list carries it, which is how the app knows
 /// to open such a share through its host's share list instead.
-fn share_place(row: &KnownNetworkShare, manager: &crate::volume_registry::VolumeManager) -> SavedPlace {
+fn share_place(row: &KnownNetworkShare, volumes: &VolumeManager) -> SavedPlace {
     let volume_id = crate::network::known_shares::place_id(row);
     SavedPlace {
-        connected: manager.get(&volume_id).is_some(),
+        connected: volumes.get(&volume_id).is_some(),
         app_root: row
             .mount_path
             .clone()
@@ -306,6 +319,15 @@ fn share_place(row: &KnownNetworkShare, manager: &crate::volume_registry::Volume
     }
 }
 
+/// What goes with a forgotten server from the panes' memory.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ForgottenServer {
+    /// The server's own id and every saved share's place id.
+    pub volume_ids: Vec<String>,
+    /// Its share-list paths, one per name it lists under.
+    pub share_list_paths: Vec<String>,
+}
+
 /// What Forget tells the panes about the host `id` that dials `host:port`: the places it
 /// had (`gone`: its own id and its saved shares' place ids) and the paths of every share
 /// list it lists under, its own address's and each discovered twin's (`hosts` with its id),
@@ -316,7 +338,7 @@ pub(crate) fn forgotten_server(
     host: &str,
     port: u16,
     hosts: &[NetworkHost],
-) -> crate::volume_broadcast::ServerForgotten {
+) -> ForgottenServer {
     use crate::network::share_list_path::share_list_path;
 
     let own = manual_servers::create_network_host(host, port);
@@ -327,7 +349,7 @@ pub(crate) fn forgotten_server(
             share_list_paths.push(path);
         }
     }
-    crate::volume_broadcast::ServerForgotten {
+    ForgottenServer {
         volume_ids: gone,
         share_list_paths,
     }

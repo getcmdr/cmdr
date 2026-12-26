@@ -2,6 +2,8 @@
 //! wait, and what a `statfs` server string can be dialed as.
 
 use super::*;
+use crate::network::from_app::FromApp;
+use crate::network::testing::OwnNetwork;
 use std::time::Duration;
 
 #[test]
@@ -516,11 +518,12 @@ async fn an_ip_is_dialable_without_a_lookup() {
 /// guest while the macOS mount was signed in (QA 2026-09-25).
 #[tokio::test]
 async fn the_upgrade_finds_a_password_the_sheet_saved_off_port_445() {
-    let _secrets = crate::test_support::isolate_secrets();
-    crate::network::keychain::save_credentials("keytest-offport:11482", None, "testuser", "pw")
+    let own = OwnNetwork::new();
+    crate::network::keychain::save_credentials(&*own.secrets, "keytest-offport:11482", None, "testuser", "pw")
         .expect("the test secret store always accepts");
 
     let found = get_keychain_password(
+        &own.secrets,
         "keytest-offport",
         None,
         11482,
@@ -537,11 +540,12 @@ async fn the_upgrade_finds_a_password_the_sheet_saved_off_port_445() {
 /// for a server off 445, tried after the port-keyed ones.
 #[tokio::test]
 async fn a_password_saved_without_the_port_is_still_found() {
-    let _secrets = crate::test_support::isolate_secrets();
-    crate::network::keychain::save_credentials("keytest-legacy", None, "old", "pw")
+    let own = OwnNetwork::new();
+    crate::network::keychain::save_credentials(&*own.secrets, "keytest-legacy", None, "old", "pw")
         .expect("the test secret store always accepts");
 
     let found = get_keychain_password(
+        &own.secrets,
         "keytest-legacy",
         None,
         11482,
@@ -553,9 +557,11 @@ async fn a_password_saved_without_the_port_is_still_found() {
 
     assert_eq!(found, Some(("old".to_string(), "pw".to_string())));
     // ❗ Noted, so forgetting this server's password takes the entry it was found under.
-    crate::network::keychain::forget_server_credentials(&["keytest-legacy:11482".to_string()], &[]).expect("forgot");
+    crate::network::keychain::forget_server_credentials(&*own.secrets, &["keytest-legacy:11482".to_string()], &[])
+        .expect("forgot");
     assert_eq!(
         get_keychain_password(
+            &own.secrets,
             "keytest-legacy",
             None,
             11482,
@@ -576,8 +582,8 @@ async fn a_password_saved_without_the_port_is_still_found() {
 #[tokio::test]
 async fn the_upgrade_signs_in_as_the_saved_server_whatever_address_the_mount_has() {
     use crate::network::known_shares::{AuthOptions, ConnectionMode, KnownNetworkShare, forget_rows};
-    let _secrets = crate::test_support::isolate_secrets();
-    crate::network::keychain::save_credentials("keytest-saved-by-name", None, "test_user_1", "pw")
+    let own = OwnNetwork::new();
+    crate::network::keychain::save_credentials(&*own.secrets, "keytest-saved-by-name", None, "test_user_1", "pw")
         .expect("the test secret store always accepts");
     let row = KnownNetworkShare {
         server_name: "keytest-saved-by-name".to_string(),
@@ -598,6 +604,7 @@ async fn the_upgrade_signs_in_as_the_saved_server_whatever_address_the_mount_has
     crate::network::known_shares::update_known_share(row.clone());
 
     let found = get_keychain_password(
+        &own.secrets,
         "fd00::7",
         None,
         445,
@@ -615,12 +622,13 @@ async fn the_upgrade_signs_in_as_the_saved_server_whatever_address_the_mount_has
 /// handed to the other.
 #[tokio::test]
 async fn a_password_for_another_port_of_the_machine_is_not_found() {
-    let _secrets = crate::test_support::isolate_secrets();
-    crate::network::keychain::save_credentials("keytest-twoports:11480", None, "other", "pw")
+    let own = OwnNetwork::new();
+    crate::network::keychain::save_credentials(&*own.secrets, "keytest-twoports:11480", None, "other", "pw")
         .expect("the test secret store always accepts");
 
     assert_eq!(
         get_keychain_password(
+            &own.secrets,
             "keytest-twoports",
             None,
             11482,
@@ -636,13 +644,13 @@ async fn a_password_for_another_port_of_the_machine_is_not_found() {
 /// Files `username` under `server`'s (and `share`'s, when given) account in the store
 /// itself, behind the keychain's in-memory cache: a password saved in an earlier session,
 /// which only a store read (and maybe a system prompt) can find.
-fn stored_behind_the_cache(server: &str, share: Option<&str>, username: &str) {
+fn stored_behind_the_cache(own: &FromApp, server: &str, share: Option<&str>, username: &str) {
     let key = crate::network::server_identity::credential_key(server);
     let account = match share {
         Some(share) => format!("smb://{key}/{share}"),
         None => format!("smb://{key}"),
     };
-    crate::secrets::store()
+    own.secrets
         .set(&account, format!("{username}\x0012345678").as_bytes())
         .expect("the test secret store always accepts");
 }
@@ -654,14 +662,23 @@ fn stored_behind_the_cache(server: &str, share: Option<&str>, username: &str) {
 /// person starts still reads it.
 #[tokio::test]
 async fn a_background_upgrade_never_reads_the_keychain() {
-    let _secrets = crate::test_support::isolate_secrets();
-    stored_behind_the_cache("keytest-bg-share:11482", Some("public"), "share_user");
-    stored_behind_the_cache("keytest-bg-server:11482", None, "server_user");
-    stored_behind_the_cache("keytest-bg-portless", None, "portless_user");
+    let own = OwnNetwork::new();
+    stored_behind_the_cache(&own, "keytest-bg-share:11482", Some("public"), "share_user");
+    stored_behind_the_cache(&own, "keytest-bg-server:11482", None, "server_user");
+    stored_behind_the_cache(&own, "keytest-bg-portless", None, "portless_user");
 
     for server in ["keytest-bg-share", "keytest-bg-server", "keytest-bg-portless"] {
         assert_eq!(
-            get_keychain_password(server, None, 11482, "public", "", CredentialLookup::SessionOnly).await,
+            get_keychain_password(
+                &own.secrets,
+                server,
+                None,
+                11482,
+                "public",
+                "",
+                CredentialLookup::SessionOnly
+            )
+            .await,
             None,
             "{server}: a background upgrade found a password it could only have read from the store"
         );
@@ -669,6 +686,7 @@ async fn a_background_upgrade_never_reads_the_keychain() {
 
     assert_eq!(
         get_keychain_password(
+            &own.secrets,
             "keytest-bg-portless",
             None,
             11482,
@@ -688,10 +706,11 @@ async fn a_background_upgrade_never_reads_the_keychain() {
 /// memory, and the store isn't asked again.
 #[tokio::test]
 async fn the_first_person_started_open_reads_once_then_the_upgrade_uses_it() {
-    let _secrets = crate::test_support::isolate_secrets();
-    stored_behind_the_cache("keytest-person:11482", Some("public"), "share_user");
+    let own = OwnNetwork::new();
+    stored_behind_the_cache(&own, "keytest-person:11482", Some("public"), "share_user");
 
     let first = get_keychain_password(
+        &own.secrets,
         "keytest-person",
         None,
         11482,
@@ -703,12 +722,12 @@ async fn the_first_person_started_open_reads_once_then_the_upgrade_uses_it() {
     assert_eq!(first.map(|(username, _)| username), Some("share_user".to_string()));
 
     // Gone from the store: only what the first read left in memory can answer now.
-    crate::secrets::store()
+    own.secrets
         .delete("smb://keytest-person:11482/public")
         .expect("deleted from the store");
     for lookup in [CredentialLookup::SessionOnly, CredentialLookup::PersonStarted] {
         assert_eq!(
-            get_keychain_password("keytest-person", None, 11482, "public", "", lookup)
+            get_keychain_password(&own.secrets, "keytest-person", None, 11482, "public", "", lookup)
                 .await
                 .map(|(username, _)| username),
             Some("share_user".to_string()),
@@ -722,10 +741,11 @@ async fn the_first_person_started_open_reads_once_then_the_upgrade_uses_it() {
 /// asked twice in a session.
 #[tokio::test]
 async fn a_person_started_miss_is_not_read_again() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
 
     assert_eq!(
         get_keychain_password(
+            &own.secrets,
             "keytest-miss",
             None,
             11482,
@@ -736,12 +756,13 @@ async fn a_person_started_miss_is_not_read_again() {
         .await,
         None
     );
-    stored_behind_the_cache("keytest-miss:11482", Some("public"), "share_user");
-    stored_behind_the_cache("keytest-miss:11482", None, "server_user");
-    stored_behind_the_cache("keytest-miss", None, "portless_user");
+    stored_behind_the_cache(&own, "keytest-miss:11482", Some("public"), "share_user");
+    stored_behind_the_cache(&own, "keytest-miss:11482", None, "server_user");
+    stored_behind_the_cache(&own, "keytest-miss", None, "portless_user");
 
     assert_eq!(
         get_keychain_password(
+            &own.secrets,
             "keytest-miss",
             None,
             11482,

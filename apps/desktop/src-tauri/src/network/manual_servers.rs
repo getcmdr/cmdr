@@ -7,6 +7,7 @@
 
 use super::server_list_file::{PersonEntry, PersonList, SavedList, UnsavedReason};
 use crate::network::events::NetworkEvents;
+use crate::network::live_volumes::VolumeNews;
 use crate::network::server_identity::SmbServer;
 use crate::network::{HostSource, NetworkHost, on_host_found, on_host_lost};
 use crate::state_recovery::StateFile;
@@ -539,8 +540,9 @@ pub async fn add_manual_server(
     reachability: Reachability,
     data_dir: Option<&Path>,
     events: &dyn NetworkEvents,
+    news: &dyn VolumeNews,
 ) -> Result<ManualConnectResult, AddServerError> {
-    let (saved, contact) = add_at(get_store_path(data_dir).as_deref(), input, details, reachability).await?;
+    let (saved, contact) = add_at(get_store_path(data_dir).as_deref(), input, details, reachability, news).await?;
     if contact == Contact::Ordinary {
         on_host_found(saved.host.clone(), events);
     }
@@ -554,13 +556,14 @@ async fn add_at(
     input: &str,
     details: &HostEdit,
     reachability: Reachability,
+    news: &dyn VolumeNews,
 ) -> Result<(ManualConnectResult, Contact), AddServerError> {
     let parsed = checked_parse(input, reachability).await?;
     let contact = match reachability {
         Reachability::Check => Contact::Ordinary,
         Reachability::Skip => Contact::AwaitingFirstConnect,
     };
-    Ok((save_parsed_at(path, parsed, details, contact), contact))
+    Ok((save_parsed_at(path, parsed, details, contact, news), contact))
 }
 
 /// Whether a save may put its host in the discovery list.
@@ -579,6 +582,7 @@ fn save_parsed_at(
     parsed: ParsedAddress,
     details: &HostEdit,
     contact: Contact,
+    news: &dyn VolumeNews,
 ) -> ManualConnectResult {
     let host = create_network_host(&parsed.host, parsed.port);
     let username = typed_account(details.username.as_deref()).or_else(|| parsed.username.clone());
@@ -601,7 +605,7 @@ fn save_parsed_at(
     // person meant to save, so it becomes a row under the host now, before any
     // mount: `network/DETAILS.md` § "Saved SMB shares".
     if let Some(share) = parsed.share_path.as_deref().and_then(|path| path.split('/').next()) {
-        crate::network::smb_saved_shares::remember_named_share(&host.name, share, username.as_deref());
+        crate::network::smb_saved_shares::remember_named_share(news, &host.name, share, username.as_deref());
     }
 
     // The address, never `host.name` (a `host:port` display form) or the typed display name:
@@ -614,7 +618,7 @@ fn save_parsed_at(
     );
     // The saved lists changed (the host's account, maybe its name), even where no
     // volume did: the Servers list re-lists them on `volumes-changed`.
-    crate::volume_broadcast::emit_volumes_changed();
+    news.volumes_changed();
 
     ManualConnectResult {
         host,

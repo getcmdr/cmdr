@@ -162,7 +162,8 @@ async fn look_and_connect(folder: &Arc<ShareFolder>) {
         // Whoever mounted it, as for a CIFS share (`watcher.rs`). No network.
         std::thread::spawn(|| {
             crate::network::manual_servers::remember_mounted_servers(
-                crate::config::standalone_app_data_dir().as_deref(),
+                crate::network_host::network().data_dir.as_deref(),
+                &*crate::network_host::network().live.news,
             )
         });
     }
@@ -185,6 +186,7 @@ async fn try_direct_connection(path: String) {
         return;
     };
     crate::network::smb_upgrade::resolve_and_register_smb_volume(
+        crate::network_host::network(),
         &share,
         &path,
         crate::network::os_mount_notice::FallbackNotice::Announce,

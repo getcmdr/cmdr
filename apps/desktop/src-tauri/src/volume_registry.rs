@@ -10,8 +10,8 @@ use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::FolderRoutes;
 
 pub(crate) use cmdr_volumes::{
-    ArchiveWritability, ArrivalOnReconnect, RootRemoval, RootReplacement, RouteSources, SfxProbeVerdict,
-    StaleRootOutcome, VolumeManager, connection_news, is_stale_mount, volume_holds_real_repos,
+    ArchiveWritability, ArrivalOnReconnect, RootRemoval, RouteSources, SfxProbeVerdict, StaleRootOutcome,
+    VolumeManager, connection_news, is_stale_mount, volume_holds_real_repos,
 };
 
 /// The sources [`install_route_sources`] was handed.
