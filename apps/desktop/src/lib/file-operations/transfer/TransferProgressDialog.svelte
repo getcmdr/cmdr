@@ -18,6 +18,7 @@
     import type { CompletionView, TransferCompletePayload } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
     import { getSetting } from '#lib/settings/index.js'
     import { isOperationLogRecording } from '#lib/operation-log/recording.js'
+    import type { ExtractStart } from './extract-types'
     import { createDoneUndo } from './transfer-done-undo.svelte'
     import { canceledMessage, doneTitle } from './transfer-done-summary'
     import TransferDoneSummary from './TransferDoneSummary.svelte'
@@ -116,6 +117,8 @@
         compressMovesSources?: boolean
         /** The compress whose originals this deletes, so the ones that changed since stay. */
         packedBy?: string
+        /** A copy that extracts this archive, handed to the dispatch. */
+        extract?: ExtractStart
         /** Per-item sizes for trash progress (from scan or drive index, optional) */
         itemSizes?: number[]
         /** Started only: the top-level files and folders among `sourcePaths`, so the
@@ -177,6 +180,7 @@
         compressEncryptFilenames,
         compressMovesSources,
         packedBy,
+        extract,
         itemSizes,
         fileCount,
         folderCount,
@@ -295,6 +299,7 @@
         compressEncryptFilenames,
         compressMovesSources,
         packedBy,
+        extract,
         itemSizes,
         fileCount,
         folderCount,

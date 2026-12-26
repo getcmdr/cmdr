@@ -148,6 +148,7 @@ file_copy file.copy@file 1 0 0 1
 file_move file.move@file 1 0 0 1
 file_duplicate file.duplicate@file 1 0 1 1
 file_compress file.compress@file 1 0 0 1
+file_extract file.extract@file 1 0 0 1
 file_new_folder file.newFolder@file 1 0 0 1
 file_new_file file.newFile@file 1 0 0 1
 file_delete file.delete@file 1 0 0 1
@@ -256,6 +257,7 @@ file_copy file.copy@file 1 0 0 1
 file_move file.move@file 1 0 0 1
 file_duplicate file.duplicate@file 1 0 1 1
 file_compress file.compress@file 1 0 0 1
+file_extract file.extract@file 1 0 0 1
 file_new_folder file.newFolder@file 1 0 0 1
 file_new_file file.newFile@file 1 0 0 1
 file_delete file.delete@file 1 0 0 1
@@ -369,6 +371,7 @@ file_copy file.copy@file 1 0 0 1
 file_move file.move@file 1 0 0 1
 file_duplicate file.duplicate@file 1 0 1 1
 file_compress file.compress@file 1 0 0 1
+file_extract file.extract@file 1 0 0 1
 file_new_folder file.newFolder@file 1 0 0 1
 file_new_file file.newFile@file 1 0 0 1
 file_delete file.delete@file 1 0 0 1

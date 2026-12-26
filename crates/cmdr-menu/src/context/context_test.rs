@@ -113,6 +113,7 @@ fn facts<'a>(filename: &'a str, is_directory: bool, pane: PaneFacts) -> FileMenu
             count: 1,
             count_text: None,
             size_text: Some("2.1 MB"),
+            holds_archive: false,
         },
         same_kind: None,
     }
@@ -324,6 +325,30 @@ fn a_search_result_row_drops_the_destination_actions() {
     assert!(rendered.contains("item show_search_result_in_folder menu.context.showInFolder [of go_parent]\n"));
     assert!(rendered.contains("item ctx:open_terminal_here menu.file.openTerminalHere [own] disabled\n"));
     assert!(rendered.contains("slot Share\n") && rendered.contains("slot Services\n"));
+}
+
+/// Extract sits right below Compress over an archive, on every platform and on a pane that can't
+/// be written to, since it reads the source. Without an archive there's no row.
+#[test]
+fn an_archive_row_offers_extract_right_below_compress() {
+    let restricted = PaneFacts {
+        restrict_destination_actions: true,
+        ..PaneFacts::default()
+    };
+    for platform in [Platform::MacOs, Platform::Windows, Platform::Linux] {
+        for pane in [EVERY_PANE_FACT, restricted] {
+            let mut archive = facts("photos.zip", false, pane);
+            assert!(!render(&file_menu(&archive, platform)).contains("file_extract"));
+            archive.target.holds_archive = true;
+            let rendered = render(&file_menu(&archive, platform));
+            assert!(
+                rendered.contains(
+                    "item ctx:file_compress menu.file.compress [own]\nitem ctx:file_extract menu.file.extract [own]\n"
+                ),
+                "{rendered}"
+            );
+        }
+    }
 }
 
 /// A surface that can't answer anything (`PaneFacts::default()`) offers nothing that needs a yes.
@@ -925,6 +950,7 @@ fn target<'a>(count: usize, count_text: Option<&'a str>, size_text: Option<&'a s
         count,
         count_text,
         size_text,
+        holds_archive: false,
     }
 }
 

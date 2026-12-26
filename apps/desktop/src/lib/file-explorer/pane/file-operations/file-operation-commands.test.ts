@@ -778,6 +778,49 @@ describe('openCopyDialog / openMoveDialog', () => {
   })
 })
 
+describe('openExtractDialog', () => {
+  const archive = { path: '/left/dir/a.zip', name: 'a.zip' }
+
+  it('opens in Extract mode when an archive is picked', async () => {
+    buildFromCursorSpy.mockResolvedValue({ operationType: 'extract', extractable: { archives: [archive], skipped: 0 } })
+    const access = buildAccess({ focusedPane: 'left', volumes: [volume()] })
+    const dialogs = buildDialogs()
+
+    await create(access, dialogs).openExtractDialog()
+
+    expect(buildFromCursorSpy.mock.calls[0]?.[0]).toBe('extract')
+    expect(dialogs.showTransfer.mock.calls[0]?.[0]).toMatchObject({ operationType: 'extract', initiator: 'user' })
+    expect(spies.addToast).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['the row isn’t one', buildPaneRef()],
+    ['the cursor is on the parent row', buildPaneRef({ hasParent: true, cursorIndex: 0 })],
+  ])('says there’s no archive, in one toast and no dialog, when %s', async (_case, left) => {
+    buildFromCursorSpy.mockResolvedValue({ operationType: 'extract' })
+    const access = buildAccess({ focusedPane: 'left', volumes: [volume()], paneRefs: { left } })
+    const dialogs = buildDialogs()
+
+    await create(access, dialogs).openExtractDialog()
+
+    expect(dialogs.showTransfer).not.toHaveBeenCalled()
+    expect(spies.addToast).toHaveBeenCalledExactlyOnceWith(
+      'No archive selected. Put the cursor on one, or select a few, to extract.',
+      { level: 'info' },
+    )
+  })
+
+  it('answers an agent instead of toasting', async () => {
+    buildFromCursorSpy.mockResolvedValue({ operationType: 'extract' })
+    const access = buildAccess({ focusedPane: 'left', volumes: [volume()] })
+
+    await create(access, buildDialogs()).openExtractDialog({ initiator: 'user', mcpRequestId: 'r-1' })
+
+    expect(spies.addToast).not.toHaveBeenCalled()
+    expect(emit).toHaveBeenCalledWith('mcp-response', expect.objectContaining({ requestId: 'r-1', ok: false }))
+  })
+})
+
 describe('the home-folder guard, asked before any confirm UI', () => {
   const homeRefusal = (action: string) => ({ type: 'home_folder', path: '/Users/me', relation: 'isHome', action })
 

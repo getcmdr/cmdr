@@ -68,6 +68,7 @@ export const menuCommands = [
   'file.move',
   'file.duplicate',
   'file.compress',
+  'file.extract',
   'file.newFolder',
   'file.newFile',
   'file.delete',

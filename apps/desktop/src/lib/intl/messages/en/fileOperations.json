@@ -1824,7 +1824,7 @@
   },
   "fileOperations.lockedSources.moreItems": "{count, plural, one {and {countText} more} other {and {countText} more}}",
   "@fileOperations.lockedSources.moreItems": {
-    "description": "Last line of the short list of Locked item names in the fileOperations.lockedSources.title prompt, when more items are Locked than the list shows. The toast fileExplorer.openSelection.stayedClosed ends its lists of filenames with it too. Lowercase on purpose: it continues the list above it.",
+    "description": "Last line of the short list of Locked item names in the fileOperations.lockedSources.title prompt, when more items are Locked than the list shows. The toasts fileExplorer.openSelection.stayedClosed and fileOperations.extract.refusedToast end their lists of filenames with it too. Lowercase on purpose: it continues the list above it.",
     "placeholders": {
       "countText": "how many more items are Locked beyond the listed names, ready to drop into the sentence (for example 17)",
       "count": "the same number, used only to pick singular or plural"
@@ -3441,5 +3441,136 @@
   "@fileOperations.attributes.change": {
     "description": "The Change attributes dialog's confirm button: applies the changed permissions and attributes. A verb.",
     "screenshot": "change-attributes-one-file.png"
+  },
+  "fileOperations.extract.toggle": "Extract",
+  "@fileOperations.extract.toggle": {
+    "description": "Label of the segmented-control option that sets the operation to extract: unpack the selected archives into the destination folder. Short control label, sits next to Copy, Move, and Compress (fileOperations.transferDialog.toggleCompress); use the opposite of that word. Shown only when an archive is selected."
+  },
+  "fileOperations.extract.confirm": "Extract",
+  "@fileOperations.extract.confirm": {
+    "description": "Primary confirm button in the transfer dialog when the operation is extract (unpack the selected archives into the destination folder). Control label, the same verb as fileOperations.extract.toggle."
+  },
+  "fileOperations.extract.title": "{count, plural, one {Extract {countText} archive} other {Extract {countText} archives}}",
+  "@fileOperations.extract.title": {
+    "description": "Title of the transfer dialog when the operation is extract, for example “Extract 3 archives”. An archive is a zip, tar, 7z, or RAR file. Same style as fileOperations.transferDialog.titleWithCounts.",
+    "placeholders": {
+      "countText": "how many of the selected items are archives, ready to drop into the sentence (for example 1,234)",
+      "count": "the same number, used only to pick singular or plural"
+    }
+  },
+  "fileOperations.extract.ownFolder": "{count, plural, one {Put it in its own folder} other {Put each archive in its own folder}}",
+  "@fileOperations.extract.ownFolder": {
+    "description": "Checkbox in the transfer dialog's Extract mode, ticked by default. Ticked: what each archive holds lands together in one folder, so nothing at the destination gets mixed up or replaced. Unticked: it all goes straight into the destination folder. With one archive, “it” is that archive. The number is never shown.",
+    "placeholders": {
+      "count": "how many archives are selected (picks between “it” and “each archive”)"
+    }
+  },
+  "fileOperations.extract.listLabel": "{count, plural, one {Archive} other {Archives}}",
+  "@fileOperations.extract.listLabel": {
+    "description": "Heading over the short list of selected archives in the transfer dialog's Extract mode. Under each name, a line says what will happen to it. The number is never shown.",
+    "placeholders": {
+      "count": "how many archives the list holds"
+    }
+  },
+  "fileOperations.extract.outlook.folder": "Goes into “{folder}”",
+  "@fileOperations.extract.outlook.folder": {
+    "description": "Line under an archive's name in the transfer dialog's Extract mode, saying which folder in the destination its contents will land in.",
+    "placeholders": {
+      "folder": "the name of the folder that gets made, for example “photos”"
+    }
+  },
+  "fileOperations.extract.outlook.folderTaken": "“{folder}” is already there, so it goes into the next free name",
+  "@fileOperations.extract.outlook.folderTaken": {
+    "description": "Line under an archive's name in the transfer dialog's Extract mode. The destination already has something with the folder's name, so Cmdr makes a folder with a number added instead, like “photos (1)”, and touches nothing that’s there. “It” is the archive.",
+    "placeholders": {
+      "folder": "the folder name that’s already in use, for example “photos”"
+    }
+  },
+  "fileOperations.extract.outlook.loose": "Goes straight into the destination folder",
+  "@fileOperations.extract.outlook.loose": {
+    "description": "Line under an archive's name in the transfer dialog's Extract mode, when the fileOperations.extract.ownFolder checkbox is unticked: what the archive holds lands directly in the destination folder, not in a folder of its own."
+  },
+  "fileOperations.extract.outlook.notChecked": "Not checked yet",
+  "@fileOperations.extract.outlook.notChecked": {
+    "description": "Line under an archive's name in the transfer dialog's Extract mode, while Cmdr hasn’t looked inside that archive yet. It replaces itself with what will happen once Cmdr has looked. Short."
+  },
+  "fileOperations.extract.outlook.locked": "Locked. Cmdr asks for the password when it starts.",
+  "@fileOperations.extract.outlook.locked": {
+    "description": "Line under an archive's name in the transfer dialog's Extract mode. The archive is encrypted, and even the names inside can’t be read without its password. Nothing to do now: a password prompt comes once the extraction starts. “It” is the extraction."
+  },
+  "fileOperations.extract.outlook.unreadable": "Cmdr couldn’t read it. It may be damaged, but you can still try.",
+  "@fileOperations.extract.outlook.unreadable": {
+    "description": "Line under an archive's name in the transfer dialog's Extract mode. A quick look inside didn’t work: the archive may be damaged, incomplete, or in an unusual form. Extracting it is still allowed. Friendly and calm; don’t use a word for “error” or “failed”."
+  },
+  "fileOperations.extract.outlook.empty": "Empty, so Cmdr skips it",
+  "@fileOperations.extract.outlook.empty": {
+    "description": "Line under an archive's name in the transfer dialog's Extract mode. The archive holds nothing, so there’s nothing to extract and Cmdr leaves it out."
+  },
+  "fileOperations.extract.outlook.notAnArchive": "Not an archive inside, so Cmdr skips it",
+  "@fileOperations.extract.outlook.notAnArchive": {
+    "description": "Line under a file's name in the transfer dialog's Extract mode. The file is named like an archive (say, .zip), but what it holds isn’t one, so there’s nothing to extract and Cmdr leaves it out."
+  },
+  "fileOperations.extract.outlook.unknown": "Decided when it starts",
+  "@fileOperations.extract.outlook.unknown": {
+    "description": "Line under an archive's name in the transfer dialog's Extract mode. Cmdr can’t tell cheaply what the archive holds (say, a big one on a network server), so where its contents land is worked out once the extraction starts. “It” is the extraction."
+  },
+  "fileOperations.extract.outlook.leftOut": "{count, plural, one {{countText} item in it can’t be extracted, so it stays in the archive} other {{countText} items in it can’t be extracted, so they stay in the archive}}",
+  "@fileOperations.extract.outlook.leftOut": {
+    "description": "Extra line under an archive's name in the transfer dialog's Extract mode. A few files or links in the archive have a name or a target Cmdr won’t write to disk. They stay in the archive file, which is untouched, and everything else is extracted. The first “it” is the archive.",
+    "placeholders": {
+      "countText": "how many items in the archive are left out, ready to drop into the sentence (for example 1,234)",
+      "count": "the same number, used only to pick singular or plural"
+    }
+  },
+  "fileOperations.extract.checking": "Still checking what’s inside. You can start now.",
+  "@fileOperations.extract.checking": {
+    "description": "Quiet line under the list of archives in the transfer dialog's Extract mode, beside a spinner, while Cmdr looks into the archives. The second sentence matters: the user doesn’t have to wait for the check."
+  },
+  "fileOperations.extract.skipped": "{count, plural, one {{countText} selected item isn’t an archive, so Cmdr leaves it out.} other {{countText} selected items aren’t archives, so Cmdr leaves them out.}}",
+  "@fileOperations.extract.skipped": {
+    "description": "Note in the transfer dialog's Extract mode when the selection also holds files or folders that aren’t archives. Nothing happens to them.",
+    "placeholders": {
+      "countText": "how many selected items aren’t archives, ready to drop into the sentence (for example 1,234)",
+      "count": "the same number, used only to pick singular or plural"
+    }
+  },
+  "fileOperations.extract.nothingToExtract": "{count, plural, one {There’s nothing to extract from this archive.} other {There’s nothing to extract from these archives.}}",
+  "@fileOperations.extract.nothingToExtract": {
+    "description": "Shown in the transfer dialog's Extract mode when a look inside found every selected archive to be empty or not an archive at all. It explains why the Extract button is disabled. The number is never shown.",
+    "placeholders": {
+      "count": "how many archives are selected (picks between “this archive” and “these archives”)"
+    }
+  },
+  "fileOperations.extract.conflictQuestion": "If an item with the same name already exists:",
+  "@fileOperations.extract.conflictQuestion": {
+    "description": "Lead-in above the conflict options (Skip, Overwrite, and so on) in the transfer dialog's Extract mode, shown when the archives’ contents go straight into the destination folder, where they can meet items with the same names. The options below complete it."
+  },
+  "fileOperations.extract.targetWillBeCreated": "This folder doesn’t exist yet. Cmdr will create it when it extracts.",
+  "@fileOperations.extract.targetWillBeCreated": {
+    "description": "Yellow inline warning beneath the destination path box in the transfer dialog's Extract mode, shown when the typed destination folder doesn’t exist yet. Reassures the user the folder will be made automatically. Same tone as fileOperations.transferDialog.targetWillBeCreatedCopy. Keep the product name “Cmdr” as-is."
+  },
+  "fileOperations.extract.pathErrorInsideArchive": "An archive can’t be extracted into itself.",
+  "@fileOperations.extract.pathErrorInsideArchive": {
+    "description": "Red message under the destination path box in the transfer dialog's Extract mode, when the typed folder is inside one of the archives being extracted."
+  },
+  "fileOperations.extract.noArchiveToast": "No archive selected. Put the cursor on one, or select a few, to extract.",
+  "@fileOperations.extract.noArchiveToast": {
+    "description": "Quiet toast when the user presses Extract while no selected item, nor the one under the cursor, is an archive (a zip, tar, 7z, or RAR file). “One” is an archive."
+  },
+  "fileOperations.extract.startedToast": "{count, plural, one {Sent {countText} archive to the background.} other {Sent {countText} archives to the background.}}",
+  "@fileOperations.extract.startedToast": {
+    "description": "Quiet toast after the user starts extracting several archives at once. Each becomes its own operation in the queue, and this one toast speaks for all of them. It carries a \"Show in operation queue\" button (queue.handoffToast.action). They may be running already or waiting their turn, so don’t claim they’re running. Matches fileOperations.backgroundStart.startedToast.",
+    "placeholders": {
+      "countText": "how many archives were sent off, ready to drop into the sentence (for example 1,234)",
+      "count": "the same number, used only to pick singular or plural"
+    }
+  },
+  "fileOperations.extract.refusedToast": "{count, plural, one {{countText} archive couldn’t start extracting:} other {{countText} archives couldn’t start extracting:}}",
+  "@fileOperations.extract.refusedToast": {
+    "description": "First line of a toast after the user starts extracting several archives at once and some couldn’t start. The names follow on their own lines, then the reason when it’s the same for all. Don’t use a word for “error” or “failed”.",
+    "placeholders": {
+      "countText": "how many archives didn’t start, ready to drop into the sentence (for example 1,234)",
+      "count": "the same number, used only to pick singular or plural"
+    }
   }
 }

@@ -8,6 +8,7 @@
 import { afterEach, describe, it, expect } from 'vitest'
 import {
   contextMenuCountText,
+  contextMenuHoldsArchive,
   contextMenuSizeBytes,
   contextMenuSelectionSizeBytes,
   contextMenuSizeText,
@@ -35,6 +36,24 @@ function statsOf(over: Partial<ListingStats> = {}): ListingStats {
 function row(isDirectory: boolean, size: number | null) {
   return { isDirectory, shownSize: { logical: size, physical: size, smart: size, onDiskDiffers: false } }
 }
+
+describe('contextMenuHoldsArchive', () => {
+  const file = (path: string) => ({ path, isDirectory: false })
+
+  it('takes an archive among other rows', () => {
+    expect(contextMenuHoldsArchive([file('/dir/notes.txt'), file('/dir/photos.zip')])).toBe(true)
+  })
+
+  it('takes a document only when it is the one row', () => {
+    expect(contextMenuHoldsArchive([file('/dir/report.docx')])).toBe(true)
+    expect(contextMenuHoldsArchive([file('/dir/report.docx'), file('/dir/notes.txt')])).toBe(false)
+  })
+
+  it('takes no folder, even one named like an archive', () => {
+    expect(contextMenuHoldsArchive([{ path: '/dir/photos.zip', isDirectory: true }])).toBe(false)
+    expect(contextMenuHoldsArchive([])).toBe(false)
+  })
+})
 
 describe('contextMenuSizeBytes', () => {
   it('totals the rows it is given', () => {

@@ -160,6 +160,10 @@
   "@menu.file.compress": {
     "description": "VERB (imperative). Packs the selected files into one archive (zip, tar, 7z). This is Finder's \"Compress\" item; use your language's standard word for it in file managers. The trailing … is U+2026 and must stay: the dialog picks the archive name, format, and destination."
   },
+  "menu.file.extract": "Extract…",
+  "@menu.file.extract": {
+    "description": "VERB (imperative). Unpacks the selected archives (zip, tar, 7z, RAR) into the other pane (⌥F9). Sits right under menu.file.compress, its counterpart. Use your language's standard word for extracting an archive in file managers. The trailing … is U+2026 and must stay: a dialog picks the destination."
+  },
   "menu.file.newFolder": "New folder…",
   "@menu.file.newFolder": {
     "description": "NOUN phrase, not a verb: it names what gets created (F7). Creates a directory in the active pane. Use your language's standard word for a folder, the one the OS's own file managers use, so it matches what people see everywhere else. The trailing … is U+2026 and must stay: the dialog takes the name."

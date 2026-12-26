@@ -619,6 +619,7 @@ pub(crate) const NATIVE_STRINGS: &[LocaleStrings] = &[
             ("menu.file.deletePermanently", All("Delete permanently")),
             ("menu.file.duplicate", All("Duplicate")),
             ("menu.file.edit", All("Edit in editor")),
+            ("menu.file.extract", All("Extract…")),
             ("menu.file.getInfo", All("Get info")),
             ("menu.file.move", All("Move…")),
             ("menu.file.multiRename", All("Multi-rename…")),

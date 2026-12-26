@@ -37,6 +37,10 @@ fn test_menu_id_to_command_file_scoped() {
         Some(("file.compress", CommandScope::FileScoped))
     );
     assert_eq!(
+        menu_id_to_command(FILE_EXTRACT_ID),
+        Some(("file.extract", CommandScope::FileScoped))
+    );
+    assert_eq!(
         menu_id_to_command(GO_BACK_ID),
         Some(("nav.back", CommandScope::FileScoped))
     );
@@ -157,6 +161,7 @@ fn test_command_id_to_menu_id_roundtrip() {
         "file.move",
         "file.duplicate",
         "file.compress",
+        "file.extract",
         "file.newFolder",
         "file.newFile",
         "file.delete",

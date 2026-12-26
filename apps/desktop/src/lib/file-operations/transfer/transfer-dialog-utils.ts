@@ -4,6 +4,7 @@
  */
 
 import type { TransferOperationType, VolumeInfo } from '#lib/file-explorer/types.js'
+import type { DialogOperation } from '../write-operation-types'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type { WriteConflictEvent } from '#lib/ipc/bindings.js'
 import { tString } from '#lib/intl/messages.svelte.js'
@@ -273,16 +274,34 @@ export function shouldShowHardlinkNote(args: {
   return operationType === 'copy' && scanComplete && dedupBytes > 0 && dedupBytes < writeBytes
 }
 
+/** The setup dialog's title in `mode`: what's picked, or in Extract mode how many archives of it. */
+export function setupTitle(mode: DialogOperation, files: number, folders: number, archives: number): string {
+  if (mode !== 'extract') return generateTitle(mode, files, folders)
+  return tString('fileOperations.extract.title', { countText: formatInteger(archives), count: archives })
+}
+
 /** The i18n key for the transfer dialog's primary confirm button, per mode. */
-export function confirmLabelKey(operationType: TransferOperationType): MessageKey {
+export function confirmLabelKey(operationType: DialogOperation): MessageKey {
+  if (operationType === 'extract') return 'fileOperations.extract.confirm'
   if (operationType === 'copy') return 'fileOperations.transferDialog.confirmCopy'
   if (operationType === 'compress') return 'fileOperations.transferDialog.confirmCompress'
   return 'fileOperations.transferDialog.confirmMove'
 }
 
-/** Copy and Move name a single destination item; batches target a folder. */
+/**
+ * Whether two modes read the destination box alike, so a switch between them leaves what's typed in
+ * it (and selected). Compress names an archive; Extract always names a folder; Copy and Move name a
+ * folder for several items, and a single item's own new name.
+ */
+export function readBoxAlike(a: DialogOperation, b: DialogOperation, sourceCount: number): boolean {
+  if (a === 'compress' || b === 'compress') return false
+  if (a === b) return true
+  return sourceCount !== 1 || (a !== 'extract' && b !== 'extract')
+}
+
+/** Copy and Move name a single destination item; batches and Extract target a folder. */
 export function initialEditedPath(
-  operationType: TransferOperationType,
+  operationType: DialogOperation,
   destinationPath: string,
   volumePath: string,
   sourcePaths: string[],
@@ -403,8 +422,8 @@ function splitNormalizedPath(absolute: string): { parent: string; name: string }
 
 /** Keep the target folder when switching between folder and filename modes. */
 export function editedPathAfterOperationChange(args: {
-  operationType: TransferOperationType
-  nextOperationType: TransferOperationType
+  operationType: DialogOperation
+  nextOperationType: DialogOperation
   editedPath: string
   targetParent?: string
   volumePath: string
@@ -414,7 +433,7 @@ export function editedPathAfterOperationChange(args: {
   compressFormat?: CompressFormat
 }): string {
   const { operationType, nextOperationType, editedPath, targetParent, volumePath, sourcePaths, sourceFolderPath } = args
-  if (sourcePaths.length === 1 && operationType !== 'compress' && nextOperationType !== 'compress') return editedPath
+  if (sourcePaths.length === 1 && readBoxAlike(operationType, nextOperationType, 1)) return editedPath
   let folder =
     targetParent ?? (operationType === 'compress' ? (containingFolder(editedPath) ?? editedPath) : editedPath)
   if (volumePath !== '/' && isPlainFilesystemPath(volumePath) && !isPathOnVolume(folder, volumePath)) {

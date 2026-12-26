@@ -33,7 +33,11 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   (`crates/cmdr-operations/DETAILS.md` § "Routing a transfer"). `scan_volume_for_conflicts` is itself a thin
   wrapper around `Operations::scan_volume_for_conflicts_within` (`conflict_preflight.rs`), which owns the whole
   budgeted pre-flight check (`VolumeScanError`, `SourceItemInput`, the source-stat/self-collision machinery):
-  `crates/cmdr-operations/DETAILS.md` § "The pre-flight conflict check". `stat.rs`:
+  `crates/cmdr-operations/DETAILS.md` § "The pre-flight conflict check".
+  `extract.rs`: `extract_archive` starts the extract of one whole archive, and `examine_archive` looks inside one for the
+  dialog, both pass-throughs (`crates/cmdr-operations/DETAILS.md` § "Extracting a whole archive"). The look answers
+  `unknown` at 10 s and reads on, so the extract finds the archive parsed; two reads at most run at once, abandoned ones
+  included, and past them the answer is `unknown` right away. `stat.rs`:
   `stat_paths_kinds(paths) -> TimedOut<Vec<Option<bool>>>`, a batched top-level "is this a directory?" probe for the
   drag-and-drop transfer path (`Some(true)` = dir, `Some(false)` = file, `None` = unknown / non-local / vanished). One
   `spawn_blocking` under the read timeout, never a subtree walk (a link reads as a link; `link_target_is_dir(volume_id,

@@ -54,6 +54,7 @@ fn an_escaped_name_labels_the_file_menu_as_shown() {
             count: 1,
             count_text: None,
             size_text: None,
+            holds_archive: false,
         },
         same_kind: None,
     };

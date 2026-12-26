@@ -204,12 +204,13 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
     hostWindow: 'main',
     status: 'ready',
     usesFixtureDir: true,
-    note: 'Everything the dialog computes runs for real: the source scan, the destination free-space query, and the conflict pre-check (the destination folder already holds entries named like some of the sources, so it finds actual conflicts). Confirming copies, moves, or packs NOTHING — the operation lives in the onConfirm prop, which the gallery leaves empty.',
+    note: 'Everything the dialog computes runs for real: the source scan, the destination free-space query, and the conflict pre-check (the destination folder already holds entries named like some of the sources, so it finds actual conflicts). Confirming copies, moves, packs, or extracts NOTHING — the operation lives in the onConfirm prop, which the gallery leaves empty. The fixture directory holds no archive, so the extract state looks into a zip that isn’t there and a file that isn’t one.',
     states: [
       { id: 'copy', label: 'Copy five items' },
       { id: 'move', label: 'Move five items' },
       { id: 'copy-single', label: 'Copy one item' },
       { id: 'compress', label: 'Compress five items' },
+      { id: 'extract', label: 'Extract two archives' },
     ],
   },
   {

@@ -91,6 +91,7 @@ struct MenuContextArgs {
 struct TargetArgs {
     count_text: Option<String>,
     size_text: Option<String>,
+    holds_archive: bool,
 }
 
 #[derive(Deserialize)]
@@ -197,6 +198,7 @@ impl DemoMenu {
                         count,
                         count_text: a.target.count_text.as_deref(),
                         size_text: a.target.size_text.as_deref(),
+                        holds_archive: a.target.holds_archive,
                     },
                     same_kind: a.same_kind.as_ref(),
                 };

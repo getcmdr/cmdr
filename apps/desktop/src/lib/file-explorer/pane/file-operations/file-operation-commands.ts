@@ -452,6 +452,14 @@ export function createFileOperationCommands(
   }
 
   /**
+   * Opens the dialog in Extract mode (⌥F9), or says there's no archive to extract. Without args a
+   * person pressed it, and nothing skips this dialog: it asks where each archive lands.
+   */
+  async function openExtractDialog(args: OpenTransferDialogArgs = { initiator: 'user' }) {
+    await openTransferDialog('extract', args)
+  }
+
+  /**
    * Search-results pane delete path. The focused pane is on the
    * `search-results://<id>` virtual volume, so there's no backend listing to
    * fetch entries from; we read the snapshot directly.
@@ -757,6 +765,7 @@ export function createFileOperationCommands(
     },
     openMoveDialog,
     openCompressDialog,
+    openExtractDialog,
     openDeleteDialog,
     openChangeAttributesDialog: (args: OpenChangeAttributesDialogArgs) =>
       openChangeAttributesDialog(access, dialogs, pendingPressKeys, args),

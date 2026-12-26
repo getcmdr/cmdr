@@ -134,6 +134,9 @@ Registry order, primary key first. W = Windows, L = Linux. Only commands that ex
   `Ctrl+D` for Favorites.
 - `file.compress` (Compress): macOS `⌥F5`; W `Alt+F5`; L `Alt+F5`, `Alt+Shift+P`. `Alt+F5` is dead on GNOME and
   Cinnamon; `Alt+Shift+P` is Krusader's pack key and free on all five.
+- `file.extract` (Extract): macOS `⌥F9`; W `Alt+F9`; L `Alt+F9`, `Alt+Shift+U`. `Alt+Shift+U` is Krusader's unpack key
+  (KDE/krusader `app/Panel/listpanelactions.cpp`, master, read 2026-12-26), `Alt+F9` is Xfce's minimize, and
+  `Alt+Shift+U` is in none of our reserved tables.
 - `file.changeAttributes` (Change attributes): macOS `⌃A`; W `Alt+Shift+A`; L `Alt+Shift+A`. TC's own `Alt+A` is a menu
   accelerator off macOS, `Ctrl+Alt+A` is AltGr on many layouts, and `Ctrl+Shift+A` is Deselect all. Free in the default
   keymaps, the page-owned keys, and the reserved table (checked 2026-12-17).
@@ -319,11 +322,11 @@ Every new or moved Linux key against those five plus IBus and GTK:
 - Free on all five: `Ctrl+Shift+L`, `Q`, `V`, `E`, `K`, `M`, `C`, `D`; `Ctrl+Shift+PageUp/PageDown`;
   `Ctrl+PageUp/PageDown`; `Alt+Shift+←/→`; `Alt+↑`, `Alt+←`, `Alt+→`; `Alt+1`, `Alt+2` (no desktop binds `Alt+<digit>`;
   GTK notebooks do, but WebKitGTK isn't one); `Ctrl+I`; `Ctrl+\`; `Ctrl+<`; `Shift+F5`; `Shift+F10`; `F11`;
-  `Ctrl+Shift+F1`, `Ctrl+Shift+F2`, `Ctrl+Shift+F5`, `Ctrl+Shift+F6`; `Alt+Shift+P`; and all 11 Multi-rename
-  `Alt+<letter>` keys.
+  `Ctrl+Shift+F1`, `Ctrl+Shift+F2`, `Ctrl+Shift+F5`, `Ctrl+Shift+F6`; `Alt+Shift+P`, `Alt+Shift+U`; and all 11
+  Multi-rename `Alt+<letter>` keys.
 - Dead somewhere, with the working key named first or beside it: `Alt+F1` (KDE, Xfce, Cinnamon), `Alt+F2` (all five),
-  `Alt+F5` (GNOME, Cinnamon), `Alt+F7` (GNOME, Xfce, Cinnamon; `Ctrl+F` first), `Ctrl+F1`/`F2` (KDE, Xfce),
-  `Ctrl+F3`–`F6` sorts (KDE for F3 and F4, Xfce for all; `Ctrl+3`–`Ctrl+6` first), `Ctrl+Alt+→/←` (GNOME, Xfce,
+  `Alt+F5` (GNOME, Cinnamon), `Alt+F7` (GNOME, Xfce, Cinnamon; `Ctrl+F` first), `Alt+F9` (Xfce), `Ctrl+F1`/`F2` (KDE,
+  Xfce), `Ctrl+F3`–`F6` sorts (KDE for F3 and F4, Xfce for all; `Ctrl+3`–`Ctrl+6` first), `Ctrl+Alt+→/←` (GNOME, Xfce,
   Cinnamon; Linux drops it).
 - Menu bar: Linux HAD access keys in its GTK bar: an allocator gave every title and item a mnemonic from the translated
   label at build time, and GTK takes a title's `Alt+<letter>` before WebKit sees it, so `preventDefault` can't help;

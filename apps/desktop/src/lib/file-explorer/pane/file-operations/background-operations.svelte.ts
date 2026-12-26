@@ -43,6 +43,7 @@ import { raiseMayBeDeletedToast } from '#lib/file-operations/delete/may-be-delet
 import { getOperationSessions } from '#lib/file-operations/operation-session/window-operation-sessions.svelte.js'
 import type { OperationOutcome } from '#lib/file-operations/operation-session/operation-session.svelte.js'
 import { createTransferPaneEffects, type TransferPaneEffectsDeps } from './transfer-pane-effects'
+import { startExtracts } from './extract-starts'
 import { transferOpLabel } from './transfer-op-label'
 import type { WriteOperationError } from '../../types'
 import type { TransferCompletePayload, TransferProgressPropsData } from '../dialogs/dialog-props'
@@ -147,6 +148,12 @@ export function createBackgroundOperations(deps: BackgroundOperationsDeps) {
 
   return {
     start,
+    /** Starts what one confirm asked for (`startsFor`): one operation, or several archives to extract,
+     *  each watched like any other background job. */
+    startAll(starts: TransferProgressPropsData[]): Promise<void> {
+      if (starts.length === 1) return start(starts[0])
+      return startExtracts(starts, { ...deps, watch })
+    },
     watch,
     /** Whether `operationId` is a background job this module asks for, so a view
      *  adopted onto it (Show) reports its password stop through the prompt

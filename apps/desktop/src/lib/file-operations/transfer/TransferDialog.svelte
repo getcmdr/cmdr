@@ -2,7 +2,7 @@
     import { onMount, onDestroy, tick, untrack } from 'svelte'
     import { slide } from 'svelte/transition'
     import { getHomeFolder, getVolumeSpace, DEFAULT_VOLUME_ID, type SpaceInfo } from '#lib/tauri-commands/index.js'
-    import type { ConflictResolution, TransferOperationType } from '#lib/file-explorer/types.js'
+    import type { ConflictResolution } from '#lib/file-explorer/types.js'
     import type { ConfirmOptions, TransferConfirmPayload, TransferConfirmer } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
     import { isStillConnecting } from '#lib/adb/device-readiness.js'
     import StartInBackgroundButton from '../StartInBackgroundButton.svelte'
@@ -29,6 +29,10 @@
     } from './remembered-conflict-policy'
     import CompressSection from './CompressSection.svelte'
     import CompressMoveToggle from './CompressMoveToggle.svelte'
+    import ExtractSection from './ExtractSection.svelte'
+    import ExtractLandingToggle from './ExtractLandingToggle.svelte'
+    import { createExtractMode } from './extract-mode.svelte'
+    import { operationTypeFor, type ExtractableRows } from './extract-types'
     import { CompressOptions } from './compress-options.svelte'
     import { COMPRESS_FORMATS, compressFormatFromPath, withArchiveExtension } from './compress-format'
     import { isInsideSignedPackage } from '#lib/file-explorer/pane/volume/archive-paths.js'
@@ -56,11 +60,12 @@
     } from './os-junk-files'
     import {
         confirmLabelKey,
-        generateTitle,
         getFolderName,
         initialEditedPath,
         editedPathAfterOperationChange,
         joinPathLeaf,
+        readBoxAlike,
+        setupTitle,
         shouldShowHardlinkNote,
         splitPathLeaf,
         toVolumeRelativePath,
@@ -96,8 +101,11 @@
     const log = getAppLogger('transferDialog')
 
     interface Props {
-        operationType: TransferOperationType
+        /** The mode it opens in. */
+        operationType: DialogOperation
         sourcePaths: string[]
+        /** The archives among `sourcePaths`. Without any, there's no Extract cell. */
+        extractable?: ExtractableRows
         destinationPath: string
         currentVolumeId: string
         fileCount: number
@@ -124,7 +132,7 @@
          * (`pending-press-keys.ts`). Acted on once, as soon as the dialog can take it.
          */
         queuedKey?: QueuedConfirmKey
-        /** The copy, move, and compress keys pressed during that same wait, before any Enter or F2, in order. */
+        /** The copy, move, compress, and extract keys pressed during that same wait, before any Enter or F2, in order. */
         queuedOperations?: readonly DialogOperation[]
         onConfirm: (payload: TransferConfirmPayload) => void
         /** Takes this dialog's own confirm for as long as it's mounted, so an MCP
@@ -139,6 +147,7 @@
     const {
         operationType: initialOperationType,
         sourcePaths,
+        extractable,
         destinationPath,
         currentVolumeId,
         fileCount,
@@ -160,7 +169,11 @@
 
     const isRenameMode = newName !== undefined
 
-    let activeOperationType = $state<TransferOperationType>(initialOperationType)
+    let activeMode = $state<DialogOperation>(initialOperationType)
+    const isExtract = $derived(activeMode === 'extract')
+    /** What a confirm starts: an extract is a COPY, so what asks this treats it like one, and
+     *  `isExtract` marks the places where it differs. */
+    const activeOperationType = $derived(operationTypeFor(activeMode))
 
     /**
      * How long the compress-only block takes to slide open or shut. Zero when the
@@ -181,7 +194,8 @@
         operationOption('copy', tString('fileOperations.transferDialog.toggleCopy')),
         operationOption('move', tString('fileOperations.transferDialog.toggleMove')),
         operationOption('compress', tString('fileOperations.transferDialog.toggleCompress')),
-    ])
+        operationOption('extract', tString('fileOperations.extract.toggle')),
+    ].filter(({ value }) => value !== 'extract' || extractable !== undefined))
 
     /** One toggle cell, with the key that picks it (`operation-keys.ts`) in its tooltip and for screen readers. */
     function operationOption(value: DialogOperation, label: string): ToggleGroupOption {
@@ -287,7 +301,9 @@
     )
 
 
-    const singleTransfer = $derived(!isRenameMode && activeOperationType !== 'compress' && sourcePaths.length === 1)
+    const singleTransfer = $derived(
+        !isRenameMode && !isExtract && activeOperationType !== 'compress' && sourcePaths.length === 1,
+    )
     const namedTarget = $derived(singleTransfer ? resolveTransferTarget({
         enteredPath: editedPath, sourceFolderPath, sourcePath: sourcePaths[0], sourceVolumeId, selectedVolumeId, volumes, homePath: userHomePath,
     }) : null)
@@ -353,37 +369,42 @@
         box.set(path)
     }
 
+    const keepsBoxText = (change: { from: DialogOperation; to: DialogOperation }) =>
+        readBoxAlike(change.from, change.to, sourcePaths.length)
+
     function changeOperation(next: string) {
-        const nextOperationType = next as TransferOperationType
+        const nextMode = next as DialogOperation
         // Copy and Move read the box alike, so what's typed in it (and selected) stays.
-        if (activeOperationType !== 'compress' && nextOperationType !== 'compress') {
-            activeOperationType = nextOperationType
+        if (keepsBoxText({ from: activeMode, to: nextMode })) {
+            activeMode = nextMode
             return
         }
         const volumeId = targetVolumeId
         const nextPath = editedPathAfterOperationChange({
-            operationType: activeOperationType, nextOperationType, editedPath: folderTarget?.path ?? editedPath, targetParent: namedTarget?.parent,
+            operationType: activeMode, nextOperationType: nextMode, editedPath: folderTarget?.path ?? editedPath, targetParent: namedTarget?.parent,
             volumePath: volumes.find((v) => v.id === volumeId)?.path ?? '/', sourcePaths, sourceFolderPath,
             compressFormat: compress.format,
         })
         selectedVolumeId = volumeId
-        activeOperationType = nextOperationType
+        activeMode = nextMode
         fillBox(nextPath, volumeId)
         // Leaving Compress drops the move choice and the password section with its secret:
         // neither lingers behind a Copy or Move it doesn't apply to.
-        if (nextOperationType !== 'compress') compress.leaveCompress()
+        if (nextMode !== 'compress') compress.leaveCompress()
     }
 
     const operationIsLocked = (): boolean => confirmed || confirmsUnderWay > 0
     const operationKeys = createOperationKeys({
         queued: queuedOperations,
         moveOnly: isRenameMode,
-        getActive: () => activeOperationType,
+        offersExtract: extractable !== undefined,
+        getActive: () => activeMode,
+        keepsText: keepsBoxText,
         changeOperation,
         getInput: () => pathInputRef,
         getLastNameIs: () => {
             if (activeOperationType === 'compress') return 'file'
-            if (sourcePaths.length > 1) return 'targetFolder'
+            if (isExtract || sourcePaths.length > 1) return 'targetFolder'
             return folderCount > 0 ? 'directory' : 'file'
         },
         isLocked: operationIsLocked,
@@ -414,7 +435,8 @@
     const scan = createTransferScanState({
         getSourcePaths: () => sourcePaths,
         getSourceVolumeId: () => sourceVolumeId,
-        getIsSameVolumeMove: () => isSameVolumeMove,
+        // Nothing is counted for an extract: its files are inside the archives.
+        getIsSameVolumeMove: () => isSameVolumeMove || isExtract,
         getConfirmed: () => confirmed,
         getDestroyed: () => destroyed,
         getScanPurpose: () => (activeOperationType === 'compress' ? 'compress' : 'transfer'),
@@ -434,6 +456,21 @@
         getDestroyed: () => destroyed,
         log,
     })
+
+    // Which archives there are, where they land, and what a look inside each one found.
+    const extract = createExtractMode({
+        rows: extractable,
+        getActive: () => isExtract,
+        getSourceVolumeId: () => sourceVolumeId,
+        getTargetPath: () => targetPath,
+        getTargetVolumeId: () => targetVolumeId,
+        getDestroyed: () => destroyed,
+        log,
+    })
+    const nothingToExtract = $derived(isExtract && extract.blocksConfirm)
+    /** The modes with no list of names to check: compress makes ONE new file (the dest-exists affordance
+     *  answers), a rename's new name was checked, and only the archives know what an extract lands. */
+    const skipsConflictCheck = $derived(isRenameMode || isExtract || activeOperationType === 'compress')
 
     // Local aliases over the factory getters so the markup reads the same names
     // it always has. Each tracks the factory's reactive `$state`, so the template
@@ -458,13 +495,14 @@
     )
     const hasTypeMismatchConflict = $derived(conflicts.hasTypeMismatchConflict)
     const isCheckingConflicts = $derived(conflicts.isCheckingConflicts)
-    /** The policy radios are on screen: the check answered and found a clash or a merge. */
+    /** The policy radios are on screen: the check answered and found a clash or a merge. An extract
+     *  offers them when it lands loose; in folders of their own, nothing can clash. */
     const conflictChoiceVisible = $derived(
-        !isCheckingConflicts && !conflicts.conflictCheckUnknown && (totalConflictCount > 0 || mergeFolderCount > 0),
+        isExtract ? !extract.ownFolder : !isCheckingConflicts && !conflicts.conflictCheckUnknown && (totalConflictCount > 0 || mergeFolderCount > 0),
     )
     /** What a confirm sends right now: a remembered policy nobody can see yet asks instead. */
     const dispatchPolicy = $derived(
-        dispatchedConflictPolicy({
+        isExtract && !conflictChoiceVisible ? 'stop' : dispatchedConflictPolicy({
             policy: conflictPolicy,
             source: conflictPolicySource,
             choiceVisible: conflictChoiceVisible,
@@ -483,7 +521,7 @@
         return () => { clearTimeout(timer); }
     })
 
-    const dialogTitle = $derived(generateTitle(activeOperationType, fileCount, folderCount))
+    const dialogTitle = $derived(setupTitle(activeMode, fileCount, folderCount, extract.archiveCount))
     const showHardlinkNote = $derived(
         shouldShowHardlinkNote({
             operationType: activeOperationType,
@@ -493,7 +531,7 @@
         }),
     )
 
-    const confirmLabel = $derived(tString(confirmLabelKey(activeOperationType)))
+    const confirmLabel = $derived(tString(confirmLabelKey(activeMode)))
     // A same-volume move that renames in one call never scans, so it never asks.
     // The overwrites the policy makes are priced from the conflict check's
     // clashes, once it has answered (rename mode's new name is never taken).
@@ -540,8 +578,7 @@
      *  would have to guess at the clean one. This marker makes both observable:
      *   - `checking` → the dest listing is in flight (or about to start on mount).
      *   - `done`     → the check settled; the conflicts section below is final.
-     *   - `skipped`  → compress makes ONE new file, so the multi-file check never
-     *                  runs and the dest-exists affordance answers instead.
+     *   - `skipped`  → this mode has no list of names to check (`skipsConflictCheck`).
      *   - `unknown`  → the check couldn't run, so nothing is known about the
      *                  destination. ⚠️ Never folded into `done`: an empty conflict
      *                  list from a check that never ran reads as "all clear".
@@ -551,7 +588,7 @@
             ? 'done'
             : conflicts.conflictCheckUnknown
               ? 'unknown'
-              : activeOperationType === 'compress' || isRenameMode
+              : skipsConflictCheck
                 ? 'skipped'
                 : 'checking',
     )
@@ -567,9 +604,9 @@
         if (structural.severity === 'error') return structural.message
         // `fullPath` is already rooted; `anchorOnVolume` passes a path on the volume through.
         return getPathValidationError(
-            sourcePaths,
+            isExtract ? extract.archivePaths : sourcePaths,
             namedTarget?.fullPath ?? targetPath,
-            activeOperationType,
+            activeMode,
             {
                 sourceVolumePath: volumes.find((v) => v.id === sourceVolumeId)?.path ?? '/',
                 destinationVolumePath: selectedVolume?.path ?? '/',
@@ -615,14 +652,14 @@
     // copied or moved. Never blocks Confirm.
     const leftBehindStreams = createTransferLeftBehindStreams({
         getFinishedPreviewId: () =>
-            scan.scanComplete && !isRenameMode && activeOperationType !== 'compress' ? scan.previewId : null,
+            scan.scanComplete && !isRenameMode && !isExtract && activeOperationType !== 'compress' ? scan.previewId : null,
         getVolumeId: () => targetVolumeId,
         getPath: () => targetPath,
         getDestroyed: () => destroyed,
     })
 
     const namePortability = $derived(
-        isRenameMode ? null : namePortabilitySummary(scan.namePortability, destNameRules.current),
+        isRenameMode || isExtract ? null : namePortabilitySummary(scan.namePortability, destNameRules.current),
     )
 
     // Destination-existence check (debounced, async) behind the yellow "will be
@@ -666,6 +703,7 @@
         if (activeOperationType === 'compress')
             return destExists.targetExists ? tString('fileOperations.transferDialog.targetWillBeOverwritten') : null
         if (!destExists.targetMissing) return null
+        if (isExtract) return tString('fileOperations.extract.targetWillBeCreated')
         return tString(
             activeOperationType === 'copy'
                 ? 'fileOperations.transferDialog.targetWillBeCreatedCopy'
@@ -729,12 +767,12 @@
 
     let checkedTarget = ''
     $effect(() => {
-        const key = JSON.stringify([targetVolumeId, targetPath, namedTarget?.name, activeOperationType])
+        const key = JSON.stringify([targetVolumeId, targetPath, namedTarget?.name, activeMode])
         if (!isOpen || key === checkedTarget) return
         checkedTarget = key
         conflicts.reset()
         conflictCheckPromise = null
-        if (activeOperationType === 'compress' || isRenameMode || pathError) return
+        if (skipsConflictCheck || pathError) return
         const timer = setTimeout(() => {
             conflictCheckPromise ??= conflicts.check()
         }, 300)
@@ -786,9 +824,8 @@
         scan.start()
 
         // Run the cheap top-level conflict check in parallel with the scan preview
-        // (one dest listing, not the recursive byte scan). Compress makes ONE new file, so multi-file dest conflicts
-        // are meaningless — it skips the check and uses the dest-exists affordance.
-        if (activeOperationType !== 'compress' && !isRenameMode && !pathError) {
+        // (one dest listing, not the recursive byte scan).
+        if (!skipsConflictCheck && !pathError) {
             conflictCheckPromise ??= conflicts.check()
         }
 
@@ -809,6 +846,7 @@
         destExists.cancel()
         renameProbe.cancel()
         conflicts.cancel()
+        extract.cancel()
         // Free the scan preview unless the confirm dispatched (then the
         // TransferProgressDialog / the started op takes over the same scan and
         // consumes the cached result). We call this regardless of `isScanning`:
@@ -873,6 +911,8 @@
         // be for the path before the last edit. A no-op (no round trip) off the local disk.
         await renameProbe.checkNow()
         if (backedOut() || pathError || scan.sourceRefusal || confirmed || compressPasswordBlocksConfirm) return false
+        // Known by now to hold nothing: an MCP `dialog_confirm` starts it no more than the button does.
+        if (nothingToExtract) return false
         // Taken NOW: a field edited while the confirm awaits the scan must never unprotect an archive.
         const compressFields = compress.forConfirm(activeOperationType === 'compress')
         confirmed = true
@@ -881,8 +921,9 @@
         // backend renames, zero bytes), so there's nothing to wait for and no cached
         // preview to consume. Pass `previewId = null`, which the backend reads as "no
         // preview" rather than a miss. Should the move cross filesystems after all (a
-        // source that is itself a mount point), its engine walks for itself.
-        if (isSameVolumeMove) {
+        // source that is itself a mount point), its engine walks for itself. An extract never scans
+        // either: what it lands is inside the archives, and it waits for no look at them.
+        if (isSameVolumeMove || isExtract) {
             scan.cancelPreview()
             dispatched = true
             confirmTransfer({ previewId: null, startInBackground, confirmRequestId, compressFields, warnedBy: null })
@@ -935,7 +976,8 @@
             previewId,
             conflictResolution: commitConflictPolicy(),
             operationType: activeOperationType,
-            preKnownConflicts: conflicts.conflictNames,
+            preKnownConflicts: isExtract ? [] : conflicts.conflictNames,
+            ...(isExtract ? { extract: extract.forConfirm() } : {}),
             // Rename mode shows no toggle: a rename leaves nothing out, whatever the default.
             osJunkFiles: isRenameMode ? 'include' : osJunkFilesFor(skipOsJunkFiles),
             ...compressFields,
@@ -991,10 +1033,14 @@
      * an MCP confirm goes through that, and it meets the backend's typed refusal.
      */
     function confirmFromUser(options: ConfirmOptions = {}) {
-        if (targetRefusal) return
+        if (targetRefusal || nothingToExtract) return
         // Taken at the press: a line that shows up while the confirm waits warned nobody.
         void handleConfirm(options, toldOfLoss.current)
     }
+
+    const confirmDisabled = $derived(
+        !!pathError || !!targetRefusal || !!scan.sourceRefusal || compressPasswordBlocksConfirm || nothingToExtract || confirmPending,
+    )
 
     function handleKeydown(event: KeyboardEvent) {
         if (event.key === 'Enter') {
@@ -1038,7 +1084,7 @@
     {#snippet title()}{dialogTitle}{/snippet}
 
     <div class="dialog-body" data-conflict-state={conflictState}>
-        <!-- Copy / Move / Compress. `fullWidth` so the segmented control spans the
+        <!-- Copy / Move / Compress, and Extract with an archive picked. `fullWidth` so the segmented control spans the
              same column as the fields below it. Rename mode is a move and nothing
              else, so it shows why instead. -->
         {#if isRenameMode}
@@ -1046,7 +1092,7 @@
         {:else}
             <ToggleGroup
                 semantics="toggles"
-                value={activeOperationType}
+                value={activeMode}
                 options={operationOptions}
                 onChange={(next: string) => {
                     if (!operationIsLocked()) changeOperation(next)
@@ -1079,7 +1125,7 @@
                             onChange={(id: string) => {
                                 selectedVolumeId = id
                                 const root = volumes.find((v) => v.id === id)?.path ?? '/'
-                                fillBox(initialEditedPath(activeOperationType, root, root, sourcePaths, sourceFolderPath, compress.format), id)
+                                fillBox(initialEditedPath(activeMode, root, root, sourcePaths, sourceFolderPath, compress.format), id)
                             }}
                         />
                     </div>
@@ -1167,9 +1213,15 @@
                 <!-- What this one transfer leaves out (#314). The link opens the setting
                      the toggle started from; flipping the toggle never changes it. A
                      rename leaves nothing out, so rename mode has no toggle. Compress adds
-                     "Move into the archive" under it, in the same tight rhythm. -->
+                     "Move into the archive" under it, in the same tight rhythm; Extract puts
+                     its own-folder choice first, since that one decides where things land. -->
                 {#if !isRenameMode}
                     <div class="what-happens">
+                        {#if isExtract}
+                            <div transition:slide={{ duration: isOpen ? revealMs : 0 }}>
+                                <ExtractLandingToggle {extract} locked={confirmPending} />
+                            </div>
+                        {/if}
                         <div class="os-junk-row type-small">
                             <Checkbox
                                 checked={skipOsJunkFiles}
@@ -1198,6 +1250,9 @@
             </div>
         </SectionCard>
 
+        {#if isExtract}
+            <ExtractSection {extract} />
+        {:else}
         <!-- Scan stats (live counting) -->
         <div class="scan-stats type-small" data-scan-state={scanState}>
             <!-- A rename measures nothing, so it shows no size: "0 bytes" would be a number nobody measured. -->
@@ -1252,6 +1307,7 @@
             />
         {/if}
         <S3CostLine request={costRequest} />
+        {/if}
 
         <!-- The size scan couldn't finish. Said plainly, because the tallies
              above are now a floor rather than a total, and a dialog that goes
@@ -1268,7 +1324,7 @@
                 </span>
                 <span>{tString('fileOperations.transferDialog.sourceNoLongerConnected')}</span>
             </p>
-        {:else if scan.scanFailure}
+        {:else if scan.scanFailure && !isExtract}
             <p class="scan-unavailable type-small" role="status">
                 <span class="scan-unavailable-icon" aria-hidden="true">
                     <Icon name="triangle-alert" size={16} />
@@ -1305,7 +1361,7 @@
          written exceed the source's on-disk size. Clarify the gap so the
          headline size doesn't look wrong against Finder's number. Copy-only:
          a same-filesystem move renames in place and writes nothing. -->
-        {#if showHardlinkNote}
+        {#if showHardlinkNote && !isExtract}
             <p class="hardlink-note type-caption">
                 <Trans key="fileOperations.transferDialog.hardlinkNote" snippets={{ written, ondisk }} />
             </p>
@@ -1316,6 +1372,7 @@
             choiceVisible={conflictChoiceVisible}
             {totalConflictCount}
             {mergeFolderCount}
+            question={isExtract ? tString('fileOperations.extract.conflictQuestion') : undefined}
             {namedFolderHint}
             {hasTypeMismatchConflict}
             policy={conflictPolicy}
@@ -1344,9 +1401,9 @@
              accessible name exactly `confirmLabel` and needs no new catalog string. -->
         <StartInBackgroundButton
             onclick={() => { confirmFromUser({ startInBackground: true }); }}
-            disabled={!!pathError || !!targetRefusal || !!scan.sourceRefusal || compressPasswordBlocksConfirm || confirmPending}
+            disabled={confirmDisabled}
         />
-        <Button variant="primary" isDefault onclick={() => { confirmFromUser(); }} disabled={!!pathError || !!targetRefusal || !!scan.sourceRefusal || compressPasswordBlocksConfirm || confirmPending}>
+        <Button variant="primary" isDefault onclick={() => { confirmFromUser(); }} disabled={confirmDisabled}>
             <span class="confirm-content">
                 {#if confirmPending}
                     <Spinner size="sm" />

@@ -191,6 +191,7 @@
                 <TransferDialog
                     operationType={shownTransfer.current.operationType}
                     sourcePaths={shownTransfer.current.sourcePaths}
+                    extractable={shownTransfer.current.extractable}
                     destinationPath={shownTransfer.current.destinationPath}
                     currentVolumeId={shownTransfer.current.currentVolumeId}
                     fileCount={shownTransfer.current.fileCount}
@@ -257,6 +258,7 @@
             compressEncryptFilenames={transferProgressProps.compressEncryptFilenames}
             compressMovesSources={transferProgressProps.compressMovesSources}
             packedBy={transferProgressProps.packedBy}
+            extract={transferProgressProps.extract}
             spaceShortfall={transferProgressProps.spaceShortfall}
             askFinderToTrash={transferProgressProps.askFinderToTrash}
             acceptHiddenLinks={transferProgressProps.acceptHiddenLinks}

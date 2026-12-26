@@ -36,7 +36,7 @@
     import { tString } from '#lib/intl/messages.svelte.js'
     import { snapshotBasename, snapshotContextMenuPaths, snapshotContextMenuRows } from './snapshot-context-menu'
     import { sameKindTargetFor } from '../../selection/select-same-kind'
-    import { contextMenuCountText, contextMenuSizeBytes, contextMenuSizeText } from '../../selection/context-menu-target'
+    import { contextMenuCountText, contextMenuHoldsArchive, contextMenuSizeBytes, contextMenuSizeText } from '../../selection/context-menu-target'
     import { boundShortcuts } from '#lib/shortcuts/index.js'
     import type { SearchResultEntry } from '#lib/ipc/bindings.js'
     import type { ListViewAPI } from '../types'
@@ -311,6 +311,7 @@
                 {
                     countText: contextMenuCountText(paths.length),
                     sizeText: contextMenuSizeText(contextMenuSizeBytes(targets)),
+                    holdsArchive: contextMenuHoldsArchive(targets),
                 },
                 boundShortcuts(),
                 null,

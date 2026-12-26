@@ -6,6 +6,7 @@ mod drag;
 #[cfg(any(feature = "playwright-e2e", debug_assertions))]
 mod e2e_support;
 mod edited_destination;
+mod extract;
 mod git;
 mod hidden_links_guard;
 mod home_folder_guard;
@@ -27,6 +28,7 @@ pub use drag::*;
 #[cfg(any(feature = "playwright-e2e", debug_assertions))]
 pub use e2e_support::*;
 pub use edited_destination::*;
+pub use extract::*;
 pub use git::*;
 pub use hidden_links_guard::*;
 pub use home_folder_guard::*;

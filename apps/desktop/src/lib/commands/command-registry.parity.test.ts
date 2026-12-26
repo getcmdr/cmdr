@@ -247,6 +247,7 @@ const EXPECTED_NAMES: Record<string, string> = {
   'file.move': 'Move',
   'file.duplicate': 'Duplicate',
   'file.compress': 'Compress',
+  'file.extract': 'Extract',
   'edit.copy': 'Copy to clipboard',
   'edit.cut': 'Cut to clipboard',
   'edit.paste': 'Paste',
@@ -379,6 +380,7 @@ const EXPECTED_DESCRIPTIONS: Record<string, string | undefined> = {
   'pane.copyPathRightToLeft':
     'Opens the right pane’s location on the left. When the right pane is focused and the cursor is on a folder, that folder opens on the left instead.',
   'file.duplicate': 'Makes a copy of the selected files in the same folder',
+  'file.extract': 'Unpacks the selected archives into the other pane',
   'edit.copy': 'Copies selected files to the clipboard for pasting',
   'edit.cut': 'Cuts selected files (pasting moves them)',
   'edit.paste': 'Pastes files from the clipboard into the current folder',

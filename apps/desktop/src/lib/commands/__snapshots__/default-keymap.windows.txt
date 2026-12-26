@@ -115,6 +115,7 @@ file.copy	F5
 file.move	F6
 file.duplicate	Shift+F5
 file.compress	Alt+F5
+file.extract	Alt+F9
 edit.copy	Ctrl+C
 edit.cut	Ctrl+X
 edit.paste	Ctrl+V

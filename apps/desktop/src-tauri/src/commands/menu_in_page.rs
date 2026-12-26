@@ -143,6 +143,7 @@ pub async fn open_context_menu_in_page(
                     count,
                     count_text: target.count_text.as_deref(),
                     size_text: target.size_text.as_deref(),
+                    holds_archive: target.holds_archive,
                 },
                 same_kind: same_kind.as_ref(),
             };

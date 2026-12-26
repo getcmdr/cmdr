@@ -1298,6 +1298,14 @@
     "description": "Command name for the ⌥F5 compress operation that packs the cursor item or selection into a new zip archive in the other pane. Appears in the command palette. A terse control label.",
     "screenshot": "settings-keyboard-shortcuts-page-12.png"
   },
+  "commands.fileExtract.label": "Extract",
+  "@commands.fileExtract.label": {
+    "description": "VERB (imperative). Command name for unpacking the cursor item or the selected archives (zip, tar, 7z, RAR) into the other pane (⌥F9). Appears in the command palette. The counterpart of commands.fileCompress.label. A terse control label."
+  },
+  "commands.fileExtract.description": "Unpacks the selected archives into the other pane",
+  "@commands.fileExtract.description": {
+    "description": "Longer help text for the \"Extract\" command, shown as a secondary line in the command palette. \"The other pane\" is the second of the app's two side-by-side file lists."
+  },
   "commands.editCopy.label": "Copy to clipboard",
   "@commands.editCopy.label": {
     "description": "Command name that copies the selected files to the system clipboard (for pasting). Appears in the command palette. Distinct from the F5 \"Copy\" operation.",

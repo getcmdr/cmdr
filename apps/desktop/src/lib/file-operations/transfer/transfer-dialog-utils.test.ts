@@ -514,6 +514,25 @@ describe('operation changes preserve the destination folder', () => {
       }),
     ).toBe('/Volumes/External/docs/new.txt')
   })
+  it('drops the leaf when switching to Extract, and names the item again on the way back', () => {
+    expect(
+      editedPathAfterOperationChange({
+        ...base,
+        operationType: 'copy',
+        nextOperationType: 'extract',
+        editedPath: '/Volumes/External/docs/new.txt',
+        targetParent: '/Volumes/External/docs',
+      }),
+    ).toBe('/docs')
+    expect(
+      editedPathAfterOperationChange({
+        ...base,
+        operationType: 'extract',
+        nextOperationType: 'move',
+        editedPath: '/Volumes/External/docs',
+      }),
+    ).toBe('/Volumes/External/docs/notes.txt')
+  })
   it('replaces the archive filename when switching from compress to copy', () => {
     expect(
       editedPathAfterOperationChange({

@@ -80,6 +80,7 @@ const noopUnlisten = () => {}
 export function tauriCommandsMock() {
   return {
     copyBetweenVolumes: vi.fn(() => Promise.resolve({ operationId: 'op-1', operationType: 'copy' })),
+    extractArchive: vi.fn(() => Promise.resolve({ operationId: 'op-1', operationType: 'copy' })),
     moveBetweenVolumes: vi.fn(() => Promise.resolve({ operationId: 'op-1', operationType: 'move' })),
     compressFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1', operationType: 'copy' })),
     deleteFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1', operationType: 'delete' })),

@@ -31,6 +31,7 @@ import type {
   SpaceShortfall,
   LockedContainer,
 } from '#lib/ipc/bindings.js'
+import type { ExtractChoice, ExtractStart } from '#lib/file-operations/transfer/extract-types.js'
 import type { SoftDialogId } from '#lib/ui/dialog-registry.js'
 import type { CloudOnlineOnlyExtent, DeleteItems } from '#lib/file-operations/delete/delete-dialog-utils.js'
 import type { OverviewRead } from '#lib/file-operations/attributes/overview-read.js'
@@ -69,6 +70,9 @@ export interface TransferConfirmPayload {
   compressEncryptFilenames?: boolean
   /** Compress only: "Move into the archive", sent only as `true`. */
   compressMovesSources?: boolean
+  /** Extract mode only, with `operationType: 'copy'`: one operation per archive starts
+   *  (`extract-starts.ts`), each into `destination`. */
+  extract?: ExtractChoice
   /** Move only, sent only as `true`: the person confirmed with the line about extra data the
    *  destination can't store on screen (`transfer-left-behind-streams.svelte.ts`). Absent, the move
    *  keeps every original that would lose some. */
@@ -272,6 +276,9 @@ export interface TransferProgressPropsData {
   /** Set on the delete (or trash) of a moving compress's originals: that compress's operation
    *  id. Both then keep every original that changed since it was packed. */
   packedBy?: string
+  /** A copy that extracts this one archive. ❗ It rides every re-dispatch (retry, password prompt), so
+   *  each of them extracts again, ❌ never copies the archive file (`transfer-dispatch.ts`). */
+  extract?: ExtractStart
   /** Top-level files the operation will transfer (for the completion toast's per-type
    *  split). Supplied by F5/F6 (real selection counts), drag-and-drop, and clipboard
    *  paste (each from a top-level kind probe). Absent only when the split is unknown

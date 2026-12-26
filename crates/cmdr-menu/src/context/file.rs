@@ -9,12 +9,12 @@ use super::{ContextItem, ContextLabel, ContextRow, Shortcut, Slot, command, plai
 use crate::bar::SHOW_IN_FILE_MANAGER_KEY;
 use crate::ids::{
     BROWSE_INSIDE_ID, CHANGE_ATTRIBUTES_ID, COPY_FILENAME_ID, COPY_PATH_ID, DESELECT_ALL_ID, DESELECT_FILES_ID,
-    EDIT_ID, FAVORITES_ADD_CONTEXT_ID, FILE_COMPRESS_ID, FILE_COPY_ID, FILE_DELETE_ID, FILE_DUPLICATE_ID, FILE_MOVE_ID,
-    FILE_NEW_FILE_ID, FILE_NEW_FOLDER_ID, FILE_VIEW_ID, GET_INFO_ID, GO_PARENT_ID, INVERT_SELECTION_ID, OPEN_ID,
-    OPEN_IN_DEFAULT_APP_ID, OPEN_IN_NEW_TAB_ID, OPEN_TERMINAL_HERE_ID, QUICK_LOOK_ID, RENAME_ID, SELECT_ALL_ID,
-    SELECT_FILES_ID, SELECT_SAME_KIND_ID, SHARE_LINK_ONE_DAY_ID, SHARE_LINK_ONE_HOUR_ID, SHARE_LINK_SEVEN_DAYS_ID,
-    SHARE_LINK_SUBMENU_ID, SHOW_IN_FINDER_ID, SHOW_SEARCH_RESULT_IN_FOLDER_ID, TAGS_EDIT_ID, TELL_ME_ABOUT_ID,
-    TOGGLE_SELECTION_ID,
+    EDIT_ID, FAVORITES_ADD_CONTEXT_ID, FILE_COMPRESS_ID, FILE_COPY_ID, FILE_DELETE_ID, FILE_DUPLICATE_ID,
+    FILE_EXTRACT_ID, FILE_MOVE_ID, FILE_NEW_FILE_ID, FILE_NEW_FOLDER_ID, FILE_VIEW_ID, GET_INFO_ID, GO_PARENT_ID,
+    INVERT_SELECTION_ID, OPEN_ID, OPEN_IN_DEFAULT_APP_ID, OPEN_IN_NEW_TAB_ID, OPEN_TERMINAL_HERE_ID, QUICK_LOOK_ID,
+    RENAME_ID, SELECT_ALL_ID, SELECT_FILES_ID, SELECT_SAME_KIND_ID, SHARE_LINK_ONE_DAY_ID, SHARE_LINK_ONE_HOUR_ID,
+    SHARE_LINK_SEVEN_DAYS_ID, SHARE_LINK_SUBMENU_ID, SHOW_IN_FINDER_ID, SHOW_SEARCH_RESULT_IN_FOLDER_ID, TAGS_EDIT_ID,
+    TELL_ME_ABOUT_ID, TOGGLE_SELECTION_ID,
 };
 use crate::ids::{
     CLOUD_MAKE_OFFLINE_ID, CLOUD_REMOVE_DOWNLOAD_ID, DRIVE_ASK_GEMINI_ID, DRIVE_COPY_LINK_ID, DRIVE_OPEN_ID,
@@ -76,13 +76,16 @@ pub struct PaneFacts {
     pub can_change_attributes: bool,
 }
 
-/// What the right-clicked ROW(S) are, for the header line: how many, and the frontend's own words
-/// for the count and the total size (it owns number formatting).
+/// What the right-clicked ROW(S) are: for the header line, how many, and the frontend's own words
+/// for the count and the total size (it owns number formatting); and whether Extract applies.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct TargetFacts<'a> {
     pub count: usize,
     pub count_text: Option<&'a str>,
     pub size_text: Option<&'a str>,
+    /// Whether the rows the menu acts on hold an archive Extract takes, as the frontend's one rule
+    /// reads it (`extractable-archives.ts`). Off means no Extract row.
+    pub holds_archive: bool,
 }
 
 /// Everything one right-click on a row decides the menu from.
@@ -217,7 +220,7 @@ pub fn file_menu(facts: &FileMenuFacts<'_>, platform: Platform) -> Vec<ContextRo
         rows.push(ContextRow::Separator);
     }
 
-    // Copy / Move / Duplicate / Compress / Rename, in the File menu's order. Rename and Duplicate
+    // Copy / Move / Duplicate / Compress / Extract / Rename, in the File menu's order. Rename and Duplicate
     // are left out on the search-results pane: renaming from the snapshot splits the file (the
     // snapshot keeps the old name), and a duplicate would have to land in each item's own folder,
     // which one transfer can't express. Compress stays, as Copy and Move do: it writes into the
@@ -229,6 +232,11 @@ pub fn file_menu(facts: &FileMenuFacts<'_>, platform: Platform) -> Vec<ContextRo
         rows.push(command(FILE_DUPLICATE_ID, "menu.file.duplicate"));
     }
     rows.push(command(FILE_COMPRESS_ID, "menu.file.compress"));
+    // Right below Compress, and only over an archive. It reads the source, so a pane that can't be
+    // written to offers it too.
+    if target.holds_archive {
+        rows.push(command(FILE_EXTRACT_ID, "menu.file.extract"));
+    }
     if !restrict {
         rows.push(command(RENAME_ID, "menu.file.rename"));
     }

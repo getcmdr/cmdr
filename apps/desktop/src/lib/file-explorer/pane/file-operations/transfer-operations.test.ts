@@ -18,12 +18,13 @@ vi.mock('#lib/tauri-commands/index.js', async () => {
   )
   return {
     getSelectionSnapshot: vi.fn(),
+    getSelectionEntries: vi.fn(),
     asListingLookupError: actual.asListingLookupError,
   }
 })
 vi.mock('./operation-start-gate', () => ({ announceRowsStillSettling: vi.fn() }))
 
-const { getSelectionSnapshot } = await import('#lib/tauri-commands/index.js')
+const { getSelectionSnapshot, getSelectionEntries } = await import('#lib/tauri-commands/index.js')
 const { announceRowsStillSettling } = await import('./operation-start-gate')
 
 describe('getDestinationVolumeInfo', () => {
@@ -116,6 +117,30 @@ describe('buildTransferPropsFromSelection / buildTransferPropsFromCursor', () =>
   })
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('offers the picked archives, asking which are folders at the same revision', async () => {
+    vi.mocked(getSelectionSnapshot).mockResolvedValueOnce({
+      paths: ['/source/a.zip', '/source/dir', '/source/folder.zip'],
+      fileCount: 1,
+      folderCount: 2,
+    })
+    vi.mocked(getSelectionEntries).mockResolvedValueOnce([
+      { path: '/source/a.zip', isDirectory: false },
+      { path: '/source/folder.zip', isDirectory: true },
+    ] as Awaited<ReturnType<typeof getSelectionEntries>>)
+
+    const result = await buildTransferPropsFromSelection(
+      'extract',
+      paneOf({ selected: [4, 6, 9], sequence: 7 }),
+      true,
+      context,
+    )
+
+    expect(getSelectionEntries).toHaveBeenCalledExactlyOnceWith('listing-1', false, [3, 8], 7)
+    expect(result?.extractable).toEqual({ archives: [{ path: '/source/a.zip', name: 'a.zip' }], skipped: 2 })
+    // Every row stays picked, so a switch to Copy still copies all three.
+    expect(result?.sourcePaths).toHaveLength(3)
   })
 
   it('reads the selection as backend rows under the revision the pane applied', async () => {

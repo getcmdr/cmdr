@@ -15,7 +15,7 @@
  * - F2 is the Enter that starts in the background, for the two dialogs that have that key (the
  *   transfer and the delete one). The first of the two wins. For any other command it's
  *   `file.rename`, which `holdOperation` drops.
- * - A second command never starts a second press. A copy, move, or compress for a waiting transfer
+ * - A second command never starts a second press. A copy, move, compress, or extract for a waiting transfer
  *   is held, and its dialog runs it as if pressed there (F5, F6 opens on Move); any other pair
  *   (F5 then F8, F8 twice) drops the second. ❌ Never turn one kind into another. Held as COMMANDS,
  *   off the dispatch core, which already dropped the native menu's echo of the key.

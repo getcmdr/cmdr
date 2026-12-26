@@ -1,12 +1,12 @@
 /**
- * The copy, move, and compress keys inside the open transfer dialog: the active operation's key
+ * The copy, move, compress, and extract keys inside the open transfer dialog: the active operation's key
  * steps the destination box's selection (`destination-selection.ts`), another operation's switches
  * to it. Keys pressed before the box is ready (`pending-press-keys.ts`, then the mount's own
  * awaits) wait here and run in order. `DETAILS.md` § "The operation keys inside the dialog".
  */
 
 import { flushSync } from 'svelte'
-import type { DialogOperation, TransferOperationType } from '../write-operation-types'
+import type { DialogOperation } from '../write-operation-types'
 import type { TextRange } from '#lib/file-explorer/rename/rename-selection.js'
 import type { CommandId } from '#lib/commands/command-ids.js'
 import { claimMenuCommand } from '#lib/commands/menu-claims.js'
@@ -22,9 +22,10 @@ export const OPERATION_COMMANDS: Readonly<Record<DialogOperation, CommandId>> = 
   copy: 'file.copy',
   move: 'file.move',
   compress: 'file.compress',
+  extract: 'file.extract',
 }
 
-const OPERATIONS: readonly DialogOperation[] = ['copy', 'move', 'compress']
+const OPERATIONS: readonly DialogOperation[] = ['copy', 'move', 'compress', 'extract']
 
 /** The operation this keypress asks for, or `null` when it's none, or a field's own key in a field. */
 function operationOf(event: KeyboardEvent): DialogOperation | null {
@@ -62,7 +63,11 @@ export interface OperationKeysDeps {
   queued: readonly DialogOperation[]
   /** Rename mode is a move and nothing else. */
   moveOnly: boolean
-  getActive: () => TransferOperationType
+  /** The picked rows hold an archive. Without one there's no Extract cell, and its key does nothing. */
+  offersExtract: boolean
+  getActive: () => DialogOperation
+  /** Whether a switch leaves the box's text (`readBoxAlike`). */
+  keepsText: (change: { from: DialogOperation; to: DialogOperation }) => boolean
   /** The toggle's own handler. */
   changeOperation: (next: DialogOperation) => void
   getInput: () => HTMLInputElement | undefined
@@ -75,17 +80,23 @@ export function createOperationKeys(deps: OperationKeysDeps) {
   /** What waits for the box's first focus and selection; `null` once that's done. */
   let waiting: DialogOperation[] | null = [...deps.queued]
   // One each: F5 then F6 inside the window are two presses, whichever roads they took.
-  const isEcho = { copy: createKeyRoadEcho(), move: createKeyRoadEcho(), compress: createKeyRoadEcho() }
+  const isEcho = {
+    copy: createKeyRoadEcho(),
+    move: createKeyRoadEcho(),
+    compress: createKeyRoadEcho(),
+    extract: createKeyRoadEcho(),
+  }
 
   function run(operation: DialogOperation): void {
     const active = deps.getActive()
     if (deps.moveOnly && operation !== 'move') return
+    if (operation === 'extract' && !deps.offersExtract) return
     if (operation !== active) {
       deps.changeOperation(operation)
       // The box's new text has to be in the field before anything is selected in it.
       flushSync()
-      // Between copy and move the text stays, and so do the selection and focus.
-      if (operation !== 'compress' && active !== 'compress') return
+      // Where the text stays (copy and move, say), so do the selection and focus.
+      if (deps.keepsText({ from: active, to: operation })) return
     }
     const input = deps.getInput()
     if (!input) return

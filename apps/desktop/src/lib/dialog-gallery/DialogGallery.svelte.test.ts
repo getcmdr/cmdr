@@ -47,6 +47,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   cancelScanPreview: vi.fn(() => Promise.resolve()),
   // Change attributes' read, cancelled when its "Still reading" state closes.
   cancelAttributesSummary: vi.fn(() => Promise.resolve()),
+  examineArchive: vi.fn(() => Promise.resolve({ kind: 'notAnArchive' })),
   localMoveIsRename: vi.fn(() => Promise.resolve(false)),
   checkScanPreviewStatus: vi.fn(() => Promise.resolve(null)),
   onScanPreviewProgress: vi.fn(() => Promise.resolve(() => {})),

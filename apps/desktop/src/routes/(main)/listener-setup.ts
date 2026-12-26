@@ -81,7 +81,7 @@ import { openTransferProgressPreview } from '#lib/dialog-gallery/transfer-progre
 import { isE2eRun } from '#lib/app-mode.js'
 import type { MountScope } from '#lib/utils/mount-scope.js'
 import type { ExplorerAPI } from './explorer-api'
-import type { TransferOperationType } from '#lib/file-explorer/types.js'
+import type { DropOperation } from '#lib/file-explorer/drag/drop-operation.js'
 
 const log = getAppLogger('mainListeners')
 
@@ -679,7 +679,7 @@ export async function setupDialogListeners(ctx: ListenerSetupContext): Promise<v
       paths: string[]
       targetPane: 'left' | 'right'
       targetFolderPath?: string
-      operation?: TransferOperationType
+      operation?: DropOperation
       recordedIdentity?: { sourceVolumeId: string; sourcePaths: string[] }
     }
     getExplorer()?.triggerFileDrop(paths, targetPane, targetFolderPath, operation, recordedIdentity)

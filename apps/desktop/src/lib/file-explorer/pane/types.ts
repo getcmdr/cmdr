@@ -138,8 +138,8 @@ export interface CopyPathBetweenPanesArgs {
 }
 
 /**
- * Shared args for the copy / move / compress dialog openers. Used by
- * `ExplorerAPI.openCopyDialog` / `.openMoveDialog` / `.openCompressDialog`.
+ * Shared args for the copy / move / compress / extract dialog openers. Used by
+ * `ExplorerAPI.openCopyDialog` / `.openMoveDialog` / `.openCompressDialog` / `.openExtractDialog`.
  * `pane` is the source, defaulting to the focused one. `onConflict` is an MCP
  * policy name the dialog opens on as a preset (`remembered-conflict-policy.ts`).
  * `mcpRequestId` is the round trip that asked: the opener answers it when the

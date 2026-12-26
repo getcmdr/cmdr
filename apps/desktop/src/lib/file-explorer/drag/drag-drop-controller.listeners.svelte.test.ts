@@ -427,6 +427,26 @@ describe('drag-drop-controller — native listeners', () => {
       })
     })
 
+    it('never offers Extract for promised files, whose folder goes with the first operation', async () => {
+      resolveDropTargetSpy.mockReturnValue(paneTarget('right'))
+      const { controller, showTransfer } = create({ paths: { right: '/Users/x/Pictures' } })
+      await controller.init()
+      const fire = dragDropHandler()
+      listenHandler('drag-payload-kind')({ payload: { kind: 'promises' } })
+      fire({ payload: { type: 'enter', paths: [], position: { x: 1, y: 1 } } })
+      listenHandler('promise-drop-started')({
+        payload: { dropId: 'drop-1-0', itemCount: 1, source: { appName: 'Google Chrome', pageUrl: null } },
+      })
+      fire({ payload: { type: 'drop', paths: [], position: { x: 1, y: 1 } } })
+      listenHandler('promise-drop-ready')({
+        payload: { dropId: 'drop-1-0', paths: ['/tmp/drops/drop-1-0/photos.zip'], failedCount: 0 },
+      })
+      await flushDrop()
+
+      expect(showTransfer).toHaveBeenCalledOnce()
+      expect(showTransfer.mock.calls[0]?.[0]).toMatchObject({ extractable: undefined })
+    })
+
     it('a browser image dropped outside both panes lets its drop folder go', async () => {
       resolveDropTargetSpy.mockReturnValue(null)
       const { controller, showTransfer } = create()

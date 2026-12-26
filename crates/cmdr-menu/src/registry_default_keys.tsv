@@ -41,6 +41,7 @@ macos	file.copy	F5
 macos	file.move	F6
 macos	file.duplicate	⌘D
 macos	file.compress	⌥F5
+macos	file.extract	⌥F9
 macos	file.newFolder	F7
 macos	file.newFile	⇧F4
 macos	file.delete	F8
@@ -140,6 +141,7 @@ windows	file.copy	F5
 windows	file.move	F6
 windows	file.duplicate	Shift+F5
 windows	file.compress	Alt+F5
+windows	file.extract	Alt+F9
 windows	file.newFolder	F7
 windows	file.newFile	Shift+F4
 windows	file.delete	F8
@@ -231,6 +233,7 @@ linux	file.copy	F5
 linux	file.move	F6
 linux	file.duplicate	Shift+F5
 linux	file.compress	Alt+F5
+linux	file.extract	Alt+F9
 linux	file.newFolder	F7
 linux	file.newFile	Shift+F4
 linux	file.delete	F8

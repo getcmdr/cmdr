@@ -25,7 +25,7 @@
 /// fact. It lives HERE rather than beside `PaneContextMenuFacts` in `commands/menu.rs`
 /// (which is where the pane pair sits) because the whole rationale for the one field is
 /// the header's, and one copy of that rationale is better than two.
-/// ❗ Both fields are TEXT the frontend already rendered, and that is the whole design:
+/// ❗ The two text fields are TEXT the frontend already rendered, and that is the whole design:
 /// a locale's thousands separator, decimal separator, plural category, and size unit are
 /// all things `crate::intl` deliberately can't do (`menu_t` is a table lookup with no ICU
 /// and no number formatting), while the webview owns all four. Composing either half here
@@ -35,6 +35,9 @@
 #[derive(Debug, Default, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ContextMenuTarget {
+    /// Whether the rows the menu acts on hold an archive Extract takes
+    /// (`extractable-archives.ts`), which is what shows the Extract row.
+    pub holds_archive: bool,
     /// How many rows the menu acts on, as the frontend words it (`3 items`,
     /// `12,345 items`) — the count with its grouping separator and the plural form its
     /// language needs, from `fileExplorer.contextMenu.itemCount`.

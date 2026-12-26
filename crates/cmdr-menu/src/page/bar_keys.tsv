@@ -6,6 +6,7 @@ windows	main	file_copy	F5	file.copy
 windows	main	file_move	F6	file.move
 windows	main	file_duplicate	Shift+F5	file.duplicate
 windows	main	file_compress	Alt+F5	file.compress
+windows	main	file_extract	Alt+F9	file.extract
 windows	main	file_new_folder	F7	file.newFolder
 windows	main	file_new_file	Shift+F4	file.newFile
 windows	main	file_delete	F8	file.delete
@@ -78,6 +79,7 @@ linux	main	file_copy	F5	file.copy
 linux	main	file_move	F6	file.move
 linux	main	file_duplicate	Shift+F5	file.duplicate
 linux	main	file_compress	Alt+F5	file.compress
+linux	main	file_extract	Alt+F9	file.extract
 linux	main	file_new_folder	F7	file.newFolder
 linux	main	file_new_file	Shift+F4	file.newFile
 linux	main	file_delete	F8	file.delete
