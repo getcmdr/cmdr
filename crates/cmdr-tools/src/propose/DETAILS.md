@@ -218,7 +218,7 @@ It is there because a refused plan is otherwise indistinguishable from one nobod
 "nothing is waiting for you right now" either way, which is the truth and not a diagnosis. In one real report a plan
 died at the schema gate, the model told the user it was waiting in the panel, and working out what had happened meant
 reading the conversation rows out of `main.db`. The gate's own half of that trace is in `crates/cmdr-tools/DETAILS.md` §
-What a gate refusal answers with.
+What a gate refusal says.
 
 ⚠️ **The tool schema asks for `volumeId` on every row; the stored proposal has one, plan-level** (below). A model reads
 one plan, one volume, and sends one `volumeId` beside `renames` — which is what happened, and the boundary can only

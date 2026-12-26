@@ -676,5 +676,14 @@ mod tests {
         let dir = crate::test_support::TestDir::new("tools-unconnected");
         let place = (app.data_dir_place)().expect("a disk");
         assert!(dir.starts_with(&place), "{place:?} holds every folder");
+        // Whatever decides access refuses, and nothing quits past a gate that isn't there.
+        let automation = (app.automation)();
+        assert!(
+            !automation.honored && !automation.running,
+            "no outside client gets past a person"
+        );
+        assert!((app.quit.request)().is_held());
+        assert!((app.policy_refuses_setting)("ai.provider", &serde_json::json!("cloud")));
+        assert!((app.servers.label)("any").is_none() && (app.servers.shares)().is_empty());
     }
 }

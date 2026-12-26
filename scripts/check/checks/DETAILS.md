@@ -2537,6 +2537,9 @@ A member's roots are its `src/` AND its `tests/` (`RustSrcRoots`; `cfg-gate` wal
 suites are 17,000 lines in a `tests/` target, and rules written for tests (no sleeps, no shared temp folders, a reason
 on every OS gate) have to reach them there.
 
+- **An app-tree scanner can walk a crate too** (`AndCrates`): code that left the app and still answers to the app's
+  rule. Today that's `cmdr-tools`, for `log-error-macro`, `discarded-outcome`, and `tools-module-boundary`. The coverage
+  check fails when a named crate isn't a workspace member, so a rename can't empty the scan.
 - **`desktop-rust-log-error-macro`** is `AppTreeOnly`. `log_error!` is a crate-root `macro_rules!` no separate crate can
   invoke, so pointing it at `crates/` would make every diagnostic `log::error!` there a hard failure with no legal
   alternative. Crates raise errors as typed values the app re-raises.

@@ -51,4 +51,4 @@ Every AI-callable tool, for both callers: outside clients (the app's `mcp/`) and
   fixture. `DETAILS.md` § Adding a tool.
 - **A cell that needs the running app lives in the app's `tool_cells/`**, grant and escape cells among them.
 
-Depth: `DETAILS.md`. Read it first.
+Depth: `DETAILS.md`. Read first.

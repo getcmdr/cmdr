@@ -262,7 +262,7 @@ cd apps/desktop/src-tauri && cargo check
 ### Tests failing
 
 ```bash
-cargo test tools::tests::tool_registry_tests::schemas::test_my_action_schema -- --nocapture
+cargo test -p cmdr-tools tests::tool_registry_tests::schemas::test_my_action_schema -- --nocapture
 ```
 
 ### Events not reaching the frontend

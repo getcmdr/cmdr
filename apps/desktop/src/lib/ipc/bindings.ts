@@ -12218,7 +12218,7 @@ export type ColumnTrack =
   | 'attributes'
 
 /**
- *  Who asked through MCP, where the tool's event said (`tools/DETAILS.md` § Who's calling): the
+ *  Who asked through MCP, where the tool's event said (`crates/cmdr-tools/DETAILS.md` § Who's calling): the
  *  same split as the operation log's `initiator`.
  */
 export type CommandCaller =
@@ -14528,7 +14528,7 @@ export type EjectError =
  *
  *  ❗ The answer an automated caller reads: the MCP `eject` tool returns this as
  *  a typed tag rather than a sentence, so an agent learns which teardown ran
- *  (`tools/actions/eject.rs`). The frontend ignores it; its feedback is the
+ *  (`crates/cmdr-tools/src/actions/eject.rs`). The frontend ignores it; its feedback is the
  *  volume leaving the switcher.
  */
 export type EjectOutcome =
@@ -14610,7 +14610,11 @@ export type EnableIndexingOutcome =
    *  credentials needed, disconnected). The FE shows an honest status and, for
    *  `credentials_needed`, can route into the reconnect/login flow.
    */
-  | { status: 'refused'; reason: DriveIndexRefusal }
+  | {
+      status: 'refused'
+      // Why the drive can't be indexed yet.
+      reason: DriveIndexRefusal
+    }
   /**
    *  An unmount of the drive was under way, so no start ran: it hadn't settled
    *  when the wait for it ran out (`drive_release::UNMOUNT_PENDING_WAIT`), or it
@@ -14852,7 +14856,7 @@ export type ExecutableCheck =
 /**
  *  `execute-command`: the single unified menu/cross-window command relay. The
  *  native menu (`menu/menu_handlers.rs`), the Dock menu, the MCP dialog/app tools
- *  (`tools/actions/`), and the settings window's License section all emit this to
+ *  (`crates/cmdr-tools/src/actions/`), and the settings window's License section all emit this to
  *  the main window, which narrows `command_id` to a registry `CommandId` and
  *  dispatches it down the road `road` names. Wire key stays `commandId` via `rename_all`.
  */
@@ -19201,7 +19205,7 @@ export type LowDiskSpacePayload = {
   isLow: boolean
 }
 
-// Why the policy refused an AI request. Produced only by [`super::ManagedPolicy::ai_destination`].
+// Why the policy refused an AI request. Produced only by the app's `ManagedPolicy::ai_destination`.
 export type ManagedAiRefusal =
   // `DisableAI`: no AI at all, local included.
   | 'aiOff'
@@ -23868,7 +23872,7 @@ export type QuickLookOutcome =
   | { kind: 'superseded' }
 
 /**
- *  What [`QuitGate::confirm`] / [`QuitGate::cancel`] did with the answer.
+ *  What a confirmed or called-off quit did with the answer.
  *
  *  Either answer can arrive late or never, and the gate's own deadline may have
  *  claimed the decision first. A caller that can't see the dialog (an agent over
