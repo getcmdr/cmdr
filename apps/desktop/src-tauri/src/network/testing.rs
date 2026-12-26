@@ -1,6 +1,7 @@
 //! A network of a test's own: its data folder, its secret store, its registry, and a record of
-//! what it told the app. Two tests that each hold one share none of these, so they run side by
-//! side, and neither can reach a real keychain or a real server list.
+//! what it told the app. Two tests that each hold one share none of these, and neither can reach
+//! a real keychain or a real server list. What they do still share: `DETAILS.md` § "What the app
+//! hands in".
 
 use std::ops::Deref;
 use std::sync::{Arc, Mutex};

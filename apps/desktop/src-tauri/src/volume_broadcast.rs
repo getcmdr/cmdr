@@ -284,8 +284,7 @@ pub struct MovedPlace {
     pub connection_state: Option<cmdr_fs::volume::ConnectionState>,
 }
 
-/// The `ServerPlaceMoved` events emitted so far. Test-only, like
-/// [`volume_root_changes`].
+/// The `ServerPlaceMoved` events emitted so far. Test-only.
 #[cfg(test)]
 static SERVER_PLACES_MOVED: Mutex<Vec<ServerPlaceMoved>> = Mutex::new(Vec::new());
 
@@ -449,12 +448,13 @@ pub fn emit_volume_gone(volume_id: &str, volume_path: &str) {
 }
 
 /// The `VolumeRootChanged` events emitted so far. Test-only; a cell reads its
-/// own through [`volume_root_changes`], by a volume id no other cell uses.
-#[cfg(test)]
+/// own through [`volume_root_changes`], by a volume id no other cell uses. macOS only, like the
+/// renamed-drive cell that reads it: an edited place's cells read `network::testing`'s record.
+#[cfg(all(test, target_os = "macos"))]
 static VOLUME_ROOTS_CHANGED: Mutex<Vec<VolumeRootChanged>> = Mutex::new(Vec::new());
 
 /// Every `VolumeRootChanged` this process emitted for `volume_id`, in order.
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 pub(crate) fn volume_root_changes(volume_id: &str) -> Vec<VolumeRootChanged> {
     VOLUME_ROOTS_CHANGED
         .lock_ignore_poison()
@@ -468,7 +468,7 @@ pub(crate) fn volume_root_changes(volume_id: &str) -> Vec<VolumeRootChanged> {
 /// on the old one follows. Not debounced: the registry already serves the new
 /// root when this goes out.
 pub fn emit_volume_root_changed(change: VolumeRootChanged) {
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "macos"))]
     VOLUME_ROOTS_CHANGED.lock_ignore_poison().push(change.clone());
     let Some(app) = APP_HANDLE.get() else {
         // No app in a unit test; the recording above is what a cell reads.
