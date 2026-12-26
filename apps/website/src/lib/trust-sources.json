@@ -219,6 +219,7 @@
         "apps/desktop/src/lib/settings/definitions/updates-privacy.ts",
         "crates/cmdr-index/src/volume_files.rs",
         "crates/cmdr-index/src/importance/store/**",
+        "crates/cmdr-visits/**",
         "crates/cmdr-index/src/media_index/store/**",
         "crates/cmdr-index/src/indexing/store/**",
         "crates/cmdr-operation-log/src/**",

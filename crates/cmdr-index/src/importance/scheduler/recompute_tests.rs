@@ -445,5 +445,5 @@ fn a_pass_scores_the_visit_counts_it_is_handed() {
     let (count, busy) = scored(&visited);
     let (none, quiet) = scored(&format!("{home}/branch0/leaf0"));
     assert_eq!((count, none), (Some(7), None));
-    assert!(busy > quiet, "{busy} beats its unvisited twin's {quiet}");
+    assert!(busy > quiet, "visited {busy}, unvisited {quiet}");
 }

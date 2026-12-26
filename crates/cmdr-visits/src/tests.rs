@@ -7,7 +7,6 @@ use std::sync::Arc;
 use cmdr_fs::name_fold::normalize_for_comparison;
 use cmdr_fs::sqlite_util;
 use cmdr_fs::testing::test_volume_id;
-use rusqlite::Connection;
 
 use super::*;
 use crate::file::{all_visits, path_of};
@@ -299,7 +298,7 @@ fn visits_recorded_at_once_all_count() {
 #[test]
 fn visits_only_in_the_write_ahead_log_survive() {
     let live = data_dir_from_0_66_0();
-    let conn = Connection::open(path_of(live.path(), &root())).expect("open");
+    let conn = sqlite_util::open(&path_of(live.path(), &root())).expect("open");
     conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0;")
         .expect("wal");
     file::bump(&conn, PROJECTS, 5_000).expect("visit");

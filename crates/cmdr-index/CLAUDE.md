@@ -39,9 +39,10 @@ with no host at all.
 - **We never build a runtime.** The host injects a `tokio::runtime::Handle`; a second pool would compete for cores and
   split the thread-QoS story that lets indexing run in-process.
 - **Rebuild, don't migrate.** Caches rescan on a format or scope change; ❌ no machinery to preserve them without
-  David's say-so. Except importance's visits: user data.
-- **The drive index and importance's weights live in the cache dir**; visits and media in the data dir. ❌ Never derive
-  a store's folder from another's path; ask `StoreDirs`. `DETAILS.md` § "Where the stores live".
+  David's say-so.
+- **The drive index and importance's weights live in the cache dir**, media in the data dir. Ask `StoreDirs`, ❌ never
+  derive one.
+- **A person's visits aren't the index's** (`crates/cmdr-visits/CLAUDE.md`). ❌ No `VolumeStore` or dependency for them.
 
 Why the crate exists, what each subsystem owes the others, the two gated surfaces, and the traps that have already
 fired: `DETAILS.md`. Read it before moving anything across the boundary in either direction.

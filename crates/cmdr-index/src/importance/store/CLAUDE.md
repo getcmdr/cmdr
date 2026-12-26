@@ -1,9 +1,8 @@
-# Importance store (`importance-{id}.db` + `visits-{id}.db`)
+# Importance store (`importance-{id}.db`)
 
-Two files per volume: the weights, a SQLite cache in the cache dir (`mod.rs`: schema, `SCHEMA_VERSION`, the read
-helpers, `needs_full_pass`; `connection.rs`: the connection factories), and the visits, user data in the data dir
-(`visits.rs`). `legacy_split.rs` splits an older build's combined file at build time. `../writer.rs` owns every write,
-on ONE thread per volume. The disposable-cache rule and the floor doctrine are in `../CLAUDE.md`.
+One file per volume: the weights, a SQLite cache in the cache dir (`mod.rs`: schema, `SCHEMA_VERSION`, the read helpers,
+`needs_full_pass`; `connection.rs`: the connection factories). `../writer.rs` owns every write, on ONE thread per
+volume. The disposable-cache rule and the floor doctrine are in `../CLAUDE.md`.
 
 ## Must-knows
 
@@ -17,10 +16,8 @@ on ONE thread per volume. The disposable-cache rule and the floor doctrine are i
 - **`SCHEMA_VERSION` is a cache version, not a migration target.** A bump delete-and-recreates every user's
   `importance-{volume_id}.db` on next launch (one recompute, nothing lost). ❌ Don't write a migration. Bump it for a
   change to what rows or JSON the store persists, not only for a `CREATE TABLE` change. ❗ `open` refuses to recreate a
-  file that still holds visit rows (`HoldsVisits`): that's an older build's combined file the split hasn't reached.
-- **The visits file is NOT a cache.** ❌ Never delete-and-recreate it on a schema change (a change is a migration, and
-  David's call); only a file SQLite calls unsound is replaced. Its `visits` SQL is unchanged because the writer ATTACHes
-  it.
+  file that still holds visit rows (`HoldsVisits`): that's an older build's combined file whose visits, the person's
+  data, haven't moved to their own store yet (`crates/cmdr-visits/CLAUDE.md`).
 - **`needs_full_pass` must force the WRITE-path open FIRST, then read the meta table.** ❌ Never a read-path generation
   probe: the recreate is lazy and write-path only, so a read probe sees the OUTGOING schema's stamped generation, skips
   the pass, and the recreate then wipes it — the volume sticks at "never scored" forever. The ordering, and which

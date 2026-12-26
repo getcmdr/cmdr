@@ -164,6 +164,7 @@ var rustMemberTrees = []rustMemberTree{
 	{Pkg: "cmdr-update-manifest", Kind: KindApp, Glob: "crates/cmdr-update-manifest/**"},
 	{Pkg: "cmdr-update-trust", Kind: KindApp, Glob: "crates/cmdr-update-trust/**"},
 	{Pkg: "cmdr-viewer", Kind: KindApp, Glob: "crates/cmdr-viewer/**"},
+	{Pkg: "cmdr-visits", Kind: KindApp, Glob: "crates/cmdr-visits/**"},
 	{Pkg: "cmdr-webdav", Kind: KindApp, Glob: "crates/cmdr-webdav/**"},
 	{Pkg: "index-query", Kind: KindTool, Glob: "crates/index-query/**"},
 	{Pkg: "operation-log-dump", Kind: KindTool, Glob: "crates/operation-log-dump/**"},

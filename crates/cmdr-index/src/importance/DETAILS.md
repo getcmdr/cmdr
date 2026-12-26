@@ -190,29 +190,30 @@ over its rescore subset. **Why:** a floored folder gets no row, so its date was 
 measured home index 73 of the first 500 floored, and the filter lifted scored folders reached per pass from 409 to 482
 for the same 500 queries.
 
-## The visit signal (`apps/desktop/src-tauri/src/commands/importance.rs` + `visits-{id}.db`)
+## The visit signal (`visits.rs`)
 
 A typed `record_visit(Location)` IPC command the frontend's navigation-commit point calls fire-and-forget (the
 `persistLastUsedPath` hook in `apps/desktop/src/lib/file-explorer/pane/persistence-subscriber.svelte.ts`, alongside the
-existing last-used-path save). It persists a compact per-volume `visits` row in the volume's visits file, apart from the
-weights so backups keep it and skip them (`store/DETAILS.md` § Two files): **counts and timestamps only, no content,
-local-only** — the privacy-sane shape, noted in `docs/security.md`. The scorer's visit-activity signal reads it on the
-next recompute.
+existing last-used-path save). It records into the person's own visit store (`crates/cmdr-visits/DETAILS.md`), outside
+this crate: **counts and timestamps only, no content, local-only** — the privacy-sane shape, noted in
+`docs/security.md`. A pass asks the host for them once, through `VisitCounts::counts`, before it scores; the app answers
+from that store (`host_wiring/visits.rs`). Handing 20,000 counts over takes about 4.5 ms of a 2.06 s pass over 700,702
+folders, the same pass time as when this crate read the file itself (release build, M3 Max, old and new binaries
+alternated, 2026-12-26).
 
 Fire-and-forget and failure-silent by contract: a visit that can't be recorded must never block or break navigation, so
-the command returns `Ok(())` even on a write hiccup (it logs at debug). If the scheduler isn't in managed state yet
-(startup raced ahead of `start`), the visit is dropped and the next navigation records it. **Recorded for any
-background-scored volume, Local and SMB**; an unregistered or MTP volume is skipped (recording a visit no recompute
-reads is dead weight), gated on the registered volume's TYPED kind (`indexing::volume_kind`), never its id string.
+the command returns `Ok(())` even on a write hiccup (it logs it). **Recorded for any background-scored volume, Local and
+SMB**; an unregistered or MTP volume is skipped (recording a visit no recompute reads is dead weight), gated on the
+registered volume's TYPED kind (`indexing::volume_kind`), never its id string.
 
 **A visit is stored in the store's path space, not as the app path the pane hands over.** The recompute looks visits up
-by each folder's index-relative path (`scheduler/recompute.rs::load_visits`), which is absolute only on the boot disk,
-so the command strips the registered volume's root first (`crates/cmdr-agent-tools/src/place/store_path.rs`, shared with
-the agent's importance tools): `/Volumes/testshare-1/documents` → `/documents`, and a cloud drive's folder relative to
-the DRIVE's root (its store is the drive's own, though `root`'s index walks it). A path off its volume's root, or a
-volume with no live root, records nothing. Rows written before this as app paths (`/Volumes/…`,
-`/Users/…/Library/CloudStorage/…` on non-root stores; seen in a prod data dir, 2026-10-26) are inert: they match no
-folder, and rewriting them is ambiguous once the mount moved. Pinned by `commands::importance::tests`.
+by each folder's index-relative path (`scheduler/recompute.rs`), which is absolute only on the boot disk, so the command
+strips the registered volume's root first (`crates/cmdr-agent-tools/src/place/store_path.rs`, shared with the agent's
+importance tools): `/Volumes/testshare-1/documents` → `/documents`, and a cloud drive's folder relative to the DRIVE's
+root (its store is the drive's own, though `root`'s index walks it). A path off its volume's root, or a volume with no
+live root, records nothing. Rows written before this as app paths (`/Volumes/…`, `/Users/…/Library/CloudStorage/…` on
+non-root stores; seen in a prod data dir, 2026-10-26) are inert: they match no folder, and rewriting them is ambiguous
+once the mount moved. Pinned by `commands::importance::tests`.
 
 The agent spec's planned `user_action_log` is this signal's future superset — when it lands, `record_visit` folds into
 it, never two parallel recorders.
@@ -220,10 +221,10 @@ it, never two parallel recorders.
 ## The writer (`writer.rs`)
 
 `ImportanceWriter` mirrors the index's `IndexWriter`: exactly ONE writer thread owns the single write connection per DB,
-and all writes cross a bounded channel (1,024 messages, plenty because a whole pass is one message, while still giving
-backpressure on a pathological visit storm). The handle is cloneable; every clone shares the one channel and thread.
-Each message is applied under a single transaction, so a crash mid-pass leaves the prior generation intact — recompute
-is idempotent and re-runs from the bus on the next scan completion.
+and all writes cross a bounded channel (1,024 messages, plenty because a whole pass is one message). The handle is
+cloneable; every clone shares the one channel and thread. Each message is applied under a single transaction, so a crash
+mid-pass leaves the prior generation intact — recompute is idempotent and re-runs from the bus on the next scan
+completion.
 
 - `write_weights(generation, rows)` — a full pass: clear the table, insert, and advance the generation in ONE
   transaction, so a reader never sees a bumped generation with un-written or stale rows. Clearing first is what purges a
@@ -234,8 +235,7 @@ is idempotent and re-runs from the bus on the next scan completion.
   `StoredRowFate`, which is what keeps the delete and the insert from disagreeing. The transition model this implements
   is `scheduler/DETAILS.md` § Transition semantics, the skip and its signals-not-score equality key are the same file's
   § "Only what moved is written", and the index-served range math is `store/DETAILS.md` § The folded-key primary key.
-- `purge_volume` — drop all weights and visits (a consumer forgot the volume); the schema stays.
-- `record_visit(path, at_secs)` — bump a path's visit count and last-visit timestamp.
+- `purge_volume` — drop all weights (a consumer forgot the volume); the schema stays.
 - `next_generation()` — read the current generation on the writer thread's OWN connection and return `current + 1`, so
   the generation stays a single-writer-owned value with no reader racing a concurrent write.
 - `flush_blocking`, `checkpoint_wal`, `shutdown`.
@@ -262,21 +262,19 @@ and moves on; the recompute callers `let _ =` the result, so a checkpoint hiccup
 
 ## The shared writer registry (`writer_registry.rs`)
 
-The one-writer-per-DB invariant must hold in spirit, not be papered over by WAL busy-timeouts: both `record_visit` and
-every recompute write to a volume's importance stores (one connection: the weights, with the visits file ATTACHed).
-`WriterRegistry` (owned by the `ImportanceScheduler`, in Tauri managed state) hands both a SHARED long-lived
-`ImportanceWriter` per volume, created lazily on first use and living until the volume's importance database is removed.
-`record_visit` reaches it via `app.try_state::<Arc<ImportanceScheduler>>()`; the scheduler's recompute reaches it via
-`writer_for`. Creation reserves the slot then builds outside the map lock, so two concurrent first-uses can't race two
-threads onto one DB. Keyed by volume id and independent of the index registry, so a writer outlives an unmount and a
-late `record_visit` or queued recompute still has one writer to go through.
+The one-writer-per-DB invariant must hold in spirit, not be papered over by WAL busy-timeouts: a full pass and an
+incremental rescore both write to a volume's weights. `WriterRegistry` (owned by the `ImportanceScheduler`, in Tauri
+managed state) hands both a SHARED long-lived `ImportanceWriter` per volume, created lazily on first use and living
+until the volume's importance database is removed. Every pass reaches it via `ImportanceScheduler::writer_for`. Creation
+reserves the slot then builds outside the map lock, so two concurrent first-uses can't race two threads onto one DB.
+Keyed by volume id and independent of the index registry, so a writer outlives an unmount and a queued recompute still
+has one writer to go through.
 
-**The one thing that ends a writer early is its database being deleted.** The scheduler registers as the holder of both
-importance stores, and a removal (a forgotten or evicted volume, or a rebuild, which takes the weights alone) calls
-`WriterRegistry::retire` first: the thread is shut down and joined, and the next `writer_for` builds a fresh one on a
-fresh database. A pass looks at its stop signal right before it asks for a writer, because asking CREATES the database
-and a forgotten volume has just had its one deleted. The whole mechanism: `crates/cmdr-index/DETAILS.md` § "A volume's
-files, and the one door they leave by".
+**The one thing that ends a writer early is its database being deleted.** The scheduler registers as the holder of the
+weights, and a removal (a forgotten or evicted volume, or a rebuild) calls `WriterRegistry::retire` first: the thread is
+shut down and joined, and the next `writer_for` builds a fresh one on a fresh database. A pass looks at its stop signal
+right before it asks for a writer, because asking CREATES the database and a forgotten volume has just had its one
+deleted. The whole mechanism: `crates/cmdr-index/DETAILS.md` § "A volume's files, and the one door they leave by".
 
 ## Synthetic-home fixture generator (`fixtures.rs`, `cfg(test)`)
 

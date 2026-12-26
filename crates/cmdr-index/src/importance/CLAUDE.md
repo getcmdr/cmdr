@@ -15,16 +15,15 @@ dispositions in `../indexing/handle/DETAILS.md` § "The other two subsystems".
 Each area subdir has its own `CLAUDE.md` (must-knows) + `DETAILS.md` (depth).
 
 - **`scorer/CLAUDE.md`** — the pure formula: `score` / `explain`, `FolderSignals`, the tunable `Weights`.
-  **`store/CLAUDE.md`** — per-volume weights and visits files: schema, folded PK, the older build's split.
+  **`store/CLAUDE.md`** — the per-volume weights file: schema, folded PK.
 - **`scheduler/CLAUDE.md`** — bus-driven full and incremental recompute, the O(dirs) full walk and the O(touched) scoped
   one, the kind policy. **`read/CLAUDE.md`** — `ImportanceIndex`, the ONLY consumer entry, plus the recompute
   subscription.
 - **`evals/CLAUDE.md`** — the ranking-quality suite and the anonymized real-index corpus.
 
 Top-level leaves this file owns: `classify.rs` (the shared categorical classifiers), `signals.rs` (index rows ⇒
-`FolderSignals`), `last_used.rs` (sampled Spotlight `kMDItemLastUsedDate`), `writer.rs`
-
-- `writer_registry.rs` (ONE writer thread per volume), and `fixtures.rs` (`cfg(test)`, `SyntheticHome`).
+`FolderSignals`), `last_used.rs` (sampled Spotlight `kMDItemLastUsedDate`), `visits.rs` (the visit counts' seam),
+`writer.rs`, `writer_registry.rs` (ONE writer thread per volume), and `fixtures.rs` (`cfg(test)`, `SyntheticHome`).
 
 ## Subsystem-wide must-knows
 
@@ -41,9 +40,9 @@ Top-level leaves this file owns: `classify.rs` (the shared categorical classifie
 - **A classifier change is INERT until `store::SCORING_POLICY_KEY` re-arms stores** (a full pass runs once, an
   incremental only touches changed folders). It hashes the lists plus `SCORING_RULES_VERSION`; bump the latter by hand
   for a rule no list can see.
-- **Two files per volume.** `importance-{id}.db` (weights, cache dir) is a disposable cache. `visits-{id}.db` (data dir)
-  is user data: ❌ never recreated; a rebuild keeps it. ONE `ImportanceWriter` per volume through `writer_registry`,
-  visits ATTACHed, retired before either file goes. ❌ Never a second writer thread.
+- **The weights are a disposable cache.** ONE `ImportanceWriter` per volume through `writer_registry`, retired before
+  the file goes. ❌ Never a second writer thread.
+- **Visits are the person's data, outside this crate** (`crates/cmdr-visits/CLAUDE.md`): a pass is handed counts.
 - **Volume kind ⇒ policy, TYPED** (`scheduler::ScoringPolicy::for_kind`): Local and SMB scored, **MTP excluded** at
   every entry point. ❌ NEVER a filesystem syscall against an SMB or MTP mount — read the local index DB only.
 - **A pass stops with its volume** (its `CancellationToken`'s child, plus a `stop_all_indexing` hook).
@@ -53,6 +52,6 @@ Top-level leaves this file owns: `classify.rs` (the shared categorical classifie
   store holds hundreds of thousands of rows at generation 0). A consumer asking "genuinely unscored?" keys on the row
   count.
 
-Why it's a separate subsystem, the writer and its registry, the WAL checkpoint, `record_visit`, Spotlight sampling, the
-floor-propagation rule, and the fixtures: `DETAILS.md`. Read it before any non-trivial work here: editing, planning,
+Why it's a separate subsystem, the writer and its registry, the WAL checkpoint, the visit signal, Spotlight sampling,
+the floor-propagation rule, and the fixtures: `DETAILS.md`. Read it before any non-trivial work here: editing, planning,
 reorganizing, or advising.

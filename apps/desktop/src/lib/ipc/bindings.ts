@@ -5658,7 +5658,8 @@ export const commands = {
    *  Every volume, not just `root`: a search walks the drive it's pointed at, so
    *  the disk this reclaims can belong to a share or an external drive the user
    *  never turned indexing on for. Per-drive clearing has its own action
-   *  ([`forget_drive_index`], from the drive's badge menu).
+   *  ([`forget_drive_index`], from the drive's badge menu). Which folders the user opened
+   *  stays: that's their data, and an index is a cache.
    */
   clearDriveIndex: () => typedError<null, string>(__TAURI_INVOKE('clear_drive_index')),
   /**
@@ -5770,7 +5771,8 @@ export const commands = {
    *  Forget a drive's index entirely: stop it, DELETE its index DB and the
    *  folder-importance DB that scores it (each with its WAL/SHM sidecars), and
    *  drop its registry instance, so its badge goes gray and a future enable does a
-   *  clean fresh scan rather than resuming a stale DB. The media index stays.
+   *  clean fresh scan rather than resuming a stale DB. How often the user opened its
+   *  folders goes too, since this is the user forgetting the drive. The media index stays.
    *
    *  This is the per-volume sibling of `clear_drive_index` (which clears every volume):
    *  the user-facing "forget this drive" action for an external (SMB/MTP) index
@@ -5798,12 +5800,7 @@ export const commands = {
    *  Recorded for any background-scored volume — Local and SMB. A volume
    *  that isn't registered, or is MTP (on-demand only, never scored), is silently
    *  ignored: recording a visit no recompute ever reads is dead weight, so the gate
-   *  is the volume's TYPED kind, never its id string. The
-   *  write goes through the scheduler's SHARED long-lived writer for the volume (one
-   *  writer thread per DB — the subsystem invariant held in spirit, not absorbed by
-   *  WAL busy-timeouts), reached through Tauri managed state. If the scheduler isn't
-   *  managed yet (startup raced ahead of `start`), the visit is silently dropped —
-   *  the next navigation records it.
+   *  is the volume's TYPED kind, never its id string.
    */
   recordVisit: (location: Location) => typedError<null, string>(__TAURI_INVOKE('record_visit', { location })),
   /**

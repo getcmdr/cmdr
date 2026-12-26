@@ -244,11 +244,12 @@ The folder-importance subsystem records a lightweight navigation-visit signal to
 (feeding the importance scorer). Privacy posture:
 
 - **Local-only, and no agent gets them.** Visits live in a per-volume `visits-{id}.db` in the app data dir on the user's
-  disk, apart from the rebuildable importance weights, and go when the user forgets the volume or clears the index. The
-  user's own backups (Time Machine) include that file; nothing else copies it. Nothing from that file goes to the
-  maintainer, to PostHog analytics, or into error reports. It's not telemetry. (An error report's log lines do record
-  folders being opened, with names redacted as § Shared redactor says.) An agent, whichever AI it runs on, gets a
-  folder's rank and the other reasons for it, never how often or how recently the folder was opened
+  disk, in a store of their own that no index can delete from (`crates/cmdr-visits/CLAUDE.md`). Only the user forgetting
+  the drive takes them; clearing, rebuilding, or evicting an index doesn't, nor does an agent's forget. The user's own
+  backups (Time Machine) include that file; nothing else copies it. Nothing from that file goes to the maintainer, to
+  PostHog analytics, or into error reports. It's not telemetry. (An error report's log lines do record folders being
+  opened, with names redacted as § Shared redactor says.) An agent, whichever AI it runs on, gets a folder's rank and
+  the other reasons for it, never how often or how recently the folder was opened
   (`apps/desktop/src-tauri/src/tool_cells/tests/visits_stay_home_tests.rs` walks the reads an agent can make). Visits
   are one part of the rank, so the score an agent gets has one decimal: a second one would give the count away.
 - **What an agent does see of folders being opened.** What's open right now: both panes, their tabs, and the folders

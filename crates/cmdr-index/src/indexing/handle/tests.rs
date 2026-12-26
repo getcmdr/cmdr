@@ -40,6 +40,48 @@ fn a_second_build_reports_already_built_rather_than_a_second_index() {
     }
 }
 
+/// Clearing the index, for one drive or all of them, never costs a person the record of
+/// which folders they opened: that's theirs, and an index is a cache. Before the visits
+/// had a store of their own, both of these deleted them.
+#[test]
+fn no_way_of_clearing_an_index_takes_what_a_person_visited() {
+    let _serialized = crate::indexing::handle::test_lock();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let (index, _installed) = Index::builder().data_dir(dir.path()).install_for_test();
+    let ids = ["root", "smb-cleared-share"];
+    let caches: Vec<_> = ids
+        .iter()
+        .flat_map(|id| ["index", "importance"].map(|store| dir.path().join(format!("{store}-{id}.db"))))
+        .collect();
+    let write_caches = || {
+        for file in &caches {
+            std::fs::write(file, [0u8; 64]).expect("write a cache");
+        }
+    };
+    let visits = ids.map(|id| dir.path().join(format!("visits-{id}.db")));
+    for file in &visits {
+        std::fs::write(file, b"where the person went").expect("visits");
+    }
+
+    write_caches();
+    index.forget_all_volumes().expect("clear everything");
+    assert!(caches.iter().all(|file| !file.exists()), "every cache went");
+    write_caches();
+    for id in ids {
+        index.forget_volume(&test_volume_id(id)).expect("clear one");
+    }
+    assert!(caches.iter().all(|file| !file.exists()), "every cache went");
+
+    for file in &visits {
+        assert_eq!(std::fs::read(file).expect("kept"), b"where the person went");
+    }
+    assert_eq!(
+        index.disk_footprint(),
+        0,
+        "and they don't count as the index's disk use"
+    );
+}
+
 /// Three files and a subdirectory on a volume that exists only in memory.
 fn in_memory_share(root: &str) -> Arc<dyn Volume> {
     let entries = vec![

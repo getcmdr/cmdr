@@ -160,36 +160,34 @@ symmetric stamp-and-compare test while silently skipping the work the stamp exis
 - **`drive_index_dir`**: the rebuildable caches, the drive index and importance's weights. Cmdr points it at
   `~/Library/Caches/com.veszelovszki.cmdr/drive-index/` (app side: `config::drive_index_dir`, which also covers dev,
   worktree, and E2E instances).
-- **`data_dir`**: what a scan can't bring back, importance's visits and the media index, in
-  `~/Library/Application Support/com.veszelovszki.cmdr/` beside the app's own state.
+- **`data_dir`**: the media index, hours of work to rebuild, in `~/Library/Application Support/com.veszelovszki.cmdr/`
+  beside the app's own state.
 
 A caller names the host by its data dir, and `StoreDirs::for_data_dir` answers both folders from it (the configured pair
 when that's the configured data dir, else one folder for a test's own). That's why `ImportanceIndex::open(data_dir, …)`
 finds weights that live in the cache dir without deriving one folder from the other.
 
 **Decision: the rebuildable caches move to Caches.** Why: they're the bulk (1.08 GB of drive index and about 180 MB of
-importance weights on David's Mac, against 104 KB of visits and 31 MB of media, 2026-10-06), they change constantly, and
-a rescan or rescore rebuilds every byte, so backing them up costs disk and backup time for nothing. `~/Library/Caches`
-is the platform's own "don't back up, may be purged" folder: Time Machine skips it (verified on macOS 27.0 with
+importance weights on David's Mac, against 31 MB of media, 2026-10-06), they change constantly, and a rescan or rescore
+rebuilds every byte, so backing them up costs disk and backup time for nothing. `~/Library/Caches` is the platform's own
+"don't back up, may be purged" folder: Time Machine skips it (verified on macOS 27.0 with
 `tmutil isexcluded ~/Library/Caches`, 2026-10-06; `tmutil` hung without Full Disk Access when re-checked 2026-11-03),
 and it's the conventional exclusion for other backup tools too (not verified tool by tool), which a per-file Time
-Machine attribute isn't. A cleaner app emptying it costs a rescan and a rescore, the same path as any missing store.
-Visits and media stay in the data dir: the visits are the user's navigation history, and the media index is hours of OCR
-and embedding work. A purge of either would silently lose that, and a backup restore should bring it back.
+Machine attribute isn't. A cleaner app emptying it costs a rescan and a rescore, the same path as any missing store. The
+media index stays in the data dir: it's hours of OCR and embedding work, a purge would silently lose that, and a backup
+restore should bring it back.
 
-**Decision (David, 2026-11-03): split importance into a weights store and a visits store, and rescore rather than move
-the weights.** An older build kept both in one `importance-{id}.db` in the data dir, so ~180 MB of churn rode every
-backup for 104 KB that mattered (GitHub issue #378). The weights moved beside the drive index in `drive-index/` rather
-than to a folder of their own: they're scores of the drive index's folders, a third configured folder would buy nothing,
-and renaming `drive-index/` would mean another move of gigabytes. Moving the weights across was rejected for a one-time
-background, cancelable full pass per volume (a missing weights store is already what triggers one), which keeps the
-split down to the small, precious part. The split is `importance/store/legacy_split.rs`, below.
+**Which folders a person opened is not here.** It's their data, so it has a store of its own outside this crate
+(`crates/cmdr-visits/DETAILS.md`), and the host hands scoring the counts through `importance::VisitCounts`. An older
+build kept them inside `importance-{id}.db` in the data dir; that store moves them out and deletes the file, and the
+weights aren't carried across: a missing weights store triggers a one-time background full pass per volume (David,
+2026-11-03). The weights live beside the drive index in `drive-index/` rather than in a folder of their own: they're
+scores of its folders.
 
 **Rejected: `NSURLIsExcludedFromBackupKey` on the data-dir files.** It's per file and lost when SQLite deletes and
 recreates one (a schema bump, a corruption rebuild), so it would need re-asserting on every open plus each sidecar; only
-Time Machine honors it; and excluding importance or media would drop exactly the data that justifies keeping them out of
-Caches. Excluding a dedicated FOLDER would hold up better, but nothing in the data dir is a pure cache except what
-moved.
+Time Machine honors it; and excluding media would drop exactly the data that justifies keeping them out of Caches.
+Excluding a dedicated FOLDER would hold up better, but nothing in the data dir is a pure cache except what moved.
 
 **Gotcha: the cache dir is shared.** WebKit (`WebKit/`) and Core ML (`com.apple.e5rt.e5bundlecache/`) keep their caches
 in the same `~/Library/Caches/<bundle id>/`, which is why the index has a `drive-index/` folder of its own.
@@ -213,54 +211,16 @@ then ONE `rename` of the database file. A crash at any point leaves either nothi
 - **A stray `-wal` in the destination is deleted before the move**: SQLite would replay a log that belongs to no
   database onto the one that arrives, which is corruption
   (`a_stray_log_in_the_new_folder_is_never_replayed_onto_the_moved_database`).
-- **`IndexStore::open` creates its parent folder** (so do importance's weights and visits opens), so a cache folder
-  emptied while Cmdr runs costs a rescan of what's opened next, never a failed volume until the next launch.
-
-### Splitting an older build's importance store (`importance/store/legacy_split.rs`)
-
-`IndexBuilder::build` starts it right after the drive-index move, every launch, on a blocking thread (`build` runs on
-the host's setup thread, which a slow disk must never hold up). Everything that opens the visits or the weights (the
-writer registry, the launch probe, a pass's visit read), and every `volume_files::remove` (a forget at launch could
-otherwise delete files the split then recreates), waits for it first. The wait is `volume_files::wait_for_store_work`,
-marked by a drop guard so a panicking split can't leave waiters hanging, and the instance lock keeps other processes
-out. For each `importance-{id}.db` in the data dir that still has a `visits` table, it moves the visits into
-`visits-{id}.db` and deletes the old file. Unlike the move it runs when both folders are one too (the visits must leave
-the combined file either way), and in that layout a weights-only file at the same path is this build's own store and is
-left alone. The module docs carry the per-volume cases. The shape that makes it crash-safe:
-
-1. Stamp a random token into the OLD file's `meta` (kept if it has one).
-2. In ONE transaction on the NEW file, merge the old rows in, record the token in `split_from`, and record in the
-   `split_rows` ledger how much of each row that token contributed.
-3. Only once step 2 is on disk (`synchronous = FULL` + `fullfsync` on both files, the new WAL folded in, the folder
-   entry synced): fold the old WAL in, close, delete.
-
-A crash before step 2 commits redoes the copy; after it, the ledger says everything is accounted for and the re-run only
-deletes. How a row merges (module docs § How a row merges) is what keeps the round trips honest:
-
-- **A token in the ledger** adds only what the row has beyond it: a re-run adds nothing, and an older build that kept
-  recording into a file whose delete failed has exactly its new visits added.
-- **A new token, rows visited after the latest split** (an older build started a fresh combined file): added.
-- **A new token, rows visited no later than the latest split** (Time Machine restored the old store from before its
-  split): merged by `max`, so restored history adds nothing.
-
-An unreadable old file is deleted (no earlier build kept one either), but only when the OLD file is the damaged one;
-damage found in the new visits file, and any other failure, leaves the old file whole for the next launch.
-
-- **The guards behind it**: `ImportanceStore::open` never recreates a file that still holds visit rows
-  (`ImportanceStoreError::HoldsVisits`), and `volume_files::remove` never deletes one for a removal that keeps the
-  visits (a rebuild), so in the one-folder layout neither can drop history the split hasn't moved. A forget takes the
-  old combined file too, so a forgotten volume's history can't come back with the next split.
-- **Every crash point is a test** in `legacy_split_tests.rs`, plus the build-level
-  `building_splits_an_older_builds_importance_store`.
+- **`IndexStore::open` creates its parent folder** (so does the open of importance's weights), so a cache folder emptied
+  while Cmdr runs costs a rescan of what's opened next, never a failed volume until the next launch.
 
 ## A volume's files, and the one door they leave by (`volume_files.rs`)
 
-Four stores each keep a file set per volume, all named after the volume id, each in its own folder (§ "Where the stores
+Three stores each keep a file set per volume, all named after the volume id, each in its own folder (§ "Where the stores
 live"):
 
 - The drive index: `index-{id}.db`, plus SQLite's `-wal` and `-shm`.
 - Folder importance's weights: `importance-{id}.db`, plus the same two.
-- Folder importance's visits: `visits-{id}.db`, plus the same two.
 - The media index: `media-{id}.db`, the same two, and one vector index per ANN space beside it
   (`media-{id}.clip.usearch`, `.usearch.meta`, `.usearch.dirty`).
 
@@ -273,16 +233,18 @@ Forgetting a share left its importance database behind for good (tens of MB each
 did the same, and the retired-ID sweep took the media database and left its vector index. So a caller now names a REASON
 and never a list of stores, and `Removal::takes` answers per store in one exhaustive match:
 
-- **`Forgotten`** (the user forgot the drive, cleared every index, or the retention cap evicted it): the index and both
-  importance stores. Importance scores the folders of an index that is going.
+- **`Forgotten`** (the user forgot the drive, cleared every index, or the retention cap evicted it): the index and
+  importance's weights, which score the folders of an index that is going.
 - **`IndexRebuild`** (a `Failed` index a start clears, a walk-built index that predates the exclusion policy): the index
-  and the weights scored from it. The visits stay: the volume is staying, and its navigation history is not something a
-  scan brings back.
+  and the weights scored from it. Today the same two as `Forgotten`; the reasons stay apart because they aren't the same
+  request.
 - **`Unreachable`** (a volume ID from a retired scheme): every store. Nothing can open any of it again.
 
-A fourth store is a new `VolumeStore` variant, and the compiler then asks what each reason does with it.
-`each_removal_takes_the_stores_it_names_and_no_others` pins the table, because a change to it is a change to what a user
-loses. ❌ Never unlink a per-volume file anywhere else.
+Another store is a new `VolumeStore` variant, and the compiler then asks what each reason does with it. ❌ Never one for
+the visits: no reason to drop a cache may be able to name a person's data
+(`no_removal_can_touch_what_a_person_visited`). `remove` also keeps a weights path that still holds visit rows, an older
+build's combined store in a one-folder host. `each_removal_takes_the_stores_it_names_and_no_others` pins the table,
+because a change to it is a change to what a user loses. ❌ Never unlink a per-volume file anywhere else.
 
 **Decision: forgetting a volume keeps its media index.** Its rows are hours of OCR and embedding work, `media_index`
 deletes rows on exactly four named paths and never on a volume's absence (`src/media_index/DETAILS.md` § GC safety
@@ -296,13 +258,13 @@ and why it brackets the unlink: `crates/cmdr-fs/DETAILS.md` § "Retiring cached 
 
 **Holders.** A subsystem that keeps a store open outside the lifecycle registry registers a release through
 `register_holder`, so `indexing` never calls `importance` by name. The importance scheduler is the one holder today,
-registered for the weights AND the visits (its writer holds both on one connection, and a rebuild takes only the
-weights): its per-volume writer thread is shut down and joined (`WriterRegistry::retire`) before the unlink. Skipping
-that costs twice: the writer's connection keeps the unlinked file's blocks allocated, and the writer stays in the
-registry, so a share indexed again writes every weight into the unlinked file while the new database on disk stays empty
-(`a_forgotten_volumes_writer_lets_go_of_its_database`). A release is handed the data dir as well as the volume id and
-ignores one that isn't its own, since two hosts in one process (tests) can share an id. The index database's own holders
-are the lifecycle's, drained by the teardown in its own load-bearing order, and are not registered here.
+registered for the weights: its per-volume writer thread is shut down and joined (`WriterRegistry::retire`) before the
+unlink. Skipping that costs twice: the writer's connection keeps the unlinked file's blocks allocated, and the writer
+stays in the registry, so a share indexed again writes every weight into the unlinked file while the new database on
+disk stays empty (`a_forgotten_volumes_writer_lets_go_of_its_database`). A release is handed the data dir as well as the
+volume id and ignores one that isn't its own, since two hosts in one process (tests) can share an id. The index
+database's own holders are the lifecycle's, drained by the teardown in its own load-bearing order, and are not
+registered here.
 
 **A stop retires too.** A volume that stops and keeps its files (disconnected, turned off, the watchdog) has the
 connections cached to its databases retired through `volume_files::retire_read_connections`, called where the teardown
@@ -318,8 +280,8 @@ database behind, and nothing collects it automatically:
 - ❌ There is no startup sweep for a current-ID leftover, deliberately. "An importance database with no index beside it"
   is not proof of abandonment: a production data dir held `importance-cloud-google-drive.db` with no index database for
   that volume and no record of one ever being forgotten (verified on macOS, `ls` of the data dir, 2026-09-30). A sweep
-  keyed on that would delete visit history for a volume that may still be in use. The missing piece is a positive signal
-  that a volume was forgotten, not a better guess.
+  keyed on that would drop the scores of a volume that may still be in use. The missing piece is a positive signal that
+  a volume was forgotten, not a better guess.
 
 ## What deliberately stayed with the host
 

@@ -271,6 +271,7 @@ All under `apps/desktop/src-tauri/src/`.
 - `listing_host/`: the app's one listing engine (`listings()`), and the composer every directory change enters through
   (index, badges, panes). See `apps/desktop/src-tauri/src/listing_host/CLAUDE.md`
 - `index_host.rs`: the one `Index` handle (`index()`). Contract in the module doc
+- `visits_host.rs`: the one visit store (`visits()`), which folders the person opened
 - `volume_registry/`: the volumes this run holds, by id, and which one serves a path (`get_volume_manager()`,
   `VolumeManager::resolve`): mount roots, arrivals, and the git, restic, and archive routes. It names no other part of
   the app. See `apps/desktop/src-tauri/src/volume_registry/CLAUDE.md`
@@ -528,15 +529,16 @@ All under `crates/`, alongside the four apps. `cmdr-fs`, `cmdr-index`, `cmdr-arc
 `cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-media-meta`, `cmdr-menu`,
 `cmdr-operation-log`, `cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-scope`, `cmdr-viewer`,
 `cmdr-multi-rename`, `cmdr-sync`, `cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`,
-`cmdr-main-db`, `cmdr-cli`, `cmdr-explorer-command`, `cmdr-update-trust`, and `cmdr-update-manifest` carry no `tauri`
-dependency and no reach into the app, and neither do `cmdr-demo` and the two dev CLIs; `index-crate-isolation` enforces
-that against the `cargo metadata` graph, and caps the public surface of `cmdr-index`, `cmdr-archive`, `cmdr-smb`,
-`cmdr-sftp`, `cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`, `cmdr-mtp`, `cmdr-git`, `cmdr-restic`, `cmdr-listing`,
-`cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-operation-log`,
-`cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-scope`, `cmdr-multi-rename`, `cmdr-sync`,
-`cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`, `cmdr-agent-memory`, `cmdr-main-db`,
-`cmdr-suggested-ops`, `cmdr-saved-servers`, `cmdr-ui-state`, `cmdr-tools`, `cmdr-cli`, `cmdr-explorer-command`, and
-`cmdr-update-manifest` at the numbers their audits landed on. The vendored fork is an ordinary member.
+`cmdr-main-db`, `cmdr-visits`, `cmdr-cli`, `cmdr-explorer-command`, `cmdr-update-trust`, and `cmdr-update-manifest`
+carry no `tauri` dependency and no reach into the app, and neither do `cmdr-demo` and the two dev CLIs;
+`index-crate-isolation` enforces that against the `cargo metadata` graph, and caps the public surface of `cmdr-index`,
+`cmdr-archive`, `cmdr-smb`, `cmdr-sftp`, `cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`, `cmdr-mtp`, `cmdr-git`, `cmdr-restic`,
+`cmdr-listing`, `cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`,
+`cmdr-operation-log`, `cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-scope`,
+`cmdr-multi-rename`, `cmdr-sync`, `cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`,
+`cmdr-agent-memory`, `cmdr-main-db`, `cmdr-suggested-ops`, `cmdr-saved-servers`, `cmdr-ui-state`, `cmdr-visits`,
+`cmdr-tools`, `cmdr-cli`, `cmdr-explorer-command`, and `cmdr-update-manifest` at the numbers their audits landed on. The
+vendored fork is an ordinary member.
 
 - `crates/cmdr-cli/`: the `cmdr` command (shipped as `Cmdr.app/Contents/Helpers/cmdr`): `cmdr mcp` forwards an agent's
   stdio to the agent socket, starting Cmdr with no window when nothing listens; everything else goes to the bundled
@@ -640,6 +642,8 @@ that against the `cargo metadata` graph, and caps the public surface of `cmdr-in
 - `crates/cmdr-agent-memory/`: the agent's own notes: a jailed, capped Markdown folder under the app data dir, which
   every Ask Cmdr turn carries. Below `cmdr-tools`, whose memory tools write it, and `agent/`. See
   `crates/cmdr-agent-memory/CLAUDE.md`
+- `crates/cmdr-visits/`: which folders the person opened, one `visits-{id}.db` per drive in the data dir: their data, so
+  no index owns or deletes it. Reaches the folder scorer as counts. See `crates/cmdr-visits/CLAUDE.md`
 - `crates/cmdr-main-db/`: `main.db`, the durable database the app's `agent/` and `ai/` and `cmdr-tools` share, below all
   three: the migration ladder, the connections, the consent records, and in `src/proposals/` the proposal spine (sweeps,
   reviewable groups, ops, and the claim transaction that binds an approval to what the user saw). See
@@ -791,9 +795,9 @@ that against the `cargo metadata` graph, and caps the public surface of `cmdr-in
     `crates/cmdr-index/src/indexing/CLAUDE.md`
   - `importance/`: Deterministic folder-importance scoring (pure `scorer/`: values-in/score-out `Weights` + explain
     breakdown) that expensive features (agent, media-ML enrichment) consume. A read-consumer of `indexing/`, sibling to
-    `search/`, with its own per-volume stores (weights in the cache dir, visits in the data dir), a multi-volume
-    kind-aware scheduler (Local + SMB scored, MTP excluded) that recomputes on scan completion (full) and on live
-    listing changes (incremental) — both driven by a neutral lifecycle bus in `indexing/` — and the consumable
+    `search/`, with its own per-volume weights store in the cache dir, handed the visit counts by the host, a
+    multi-volume kind-aware scheduler (Local + SMB scored, MTP excluded) that recomputes on scan completion (full) and
+    on live listing changes (incremental) — both driven by a neutral lifecycle bus in `indexing/` — and the consumable
     `ImportanceIndex` read API consumers reach it through (queryable even for an unmounted volume). See its
     `crates/cmdr-index/src/importance/CLAUDE.md`
   - `media_index/`: Image-ML enrichment — makes a volume's images searchable by their content (OCR text, Vision scene/

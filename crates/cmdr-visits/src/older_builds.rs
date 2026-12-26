@@ -77,8 +77,9 @@ impl Moved {
             let rows: u64 = self.moved.iter().map(|(_, rows)| rows).sum();
             log::info!(
                 target: "visits",
-                "moved older visits over: {} moved ({rows} rows), {} discarded, {} damaged and set aside",
+                "moved older visits over: {} moved ({}), {} discarded, {} damaged and set aside",
                 self.moved.len(),
+                cmdr_fs::pluralize::pluralize(rows, "row"),
                 self.discarded.len(),
                 self.set_aside.len()
             );

@@ -1027,50 +1027,6 @@ fn forgetting_a_share_nothing_is_registered_for_takes_its_importance_database_to
     }
 }
 
-/// Clearing the index, for one drive or all of them, never costs a person the record of
-/// which folders they opened: that's theirs, and an index is a cache. Before the visits
-/// had a store of their own, both of these deleted them.
-#[test]
-fn no_way_of_clearing_an_index_takes_what_a_person_visited() {
-    let _lock = crate::indexing::handle::test_lock();
-    let _guard = INDEX_REGISTRY_TEST_GUARD.lock().unwrap_or_else(|e| e.into_inner());
-    clear_registry_and_pools();
-
-    let dir = tempfile::tempdir().expect("temp dir");
-    let _config = crate::indexing::host::config::install_data_dir_for_test(dir.path());
-    let ids = ["root", "smb-cleared-share"];
-    let write_indexes = || {
-        for id in ids {
-            std::fs::write(dir.path().join(format!("index-{id}.db")), [0u8; 64]).expect("write db");
-            write_importance_files(dir.path(), &test_volume_id(id));
-        }
-    };
-    let visits = ids.map(|id| dir.path().join(format!("visits-{id}.db")));
-    for file in &visits {
-        std::fs::write(file, b"where the person went").expect("visits");
-    }
-
-    write_indexes();
-    clear_every_index().expect("clear everything");
-    write_indexes();
-    for id in ids {
-        clear_index(&test_volume_id(id), Removal::Forgotten).expect("clear one");
-    }
-
-    for id in ids {
-        assert!(!dir.path().join(format!("index-{id}.db")).exists(), "the index went");
-        assert!(!dir.path().join(format!("importance-{id}.db")).exists());
-    }
-    for file in &visits {
-        assert_eq!(std::fs::read(file).expect("kept"), b"where the person went");
-    }
-    assert_eq!(
-        crate::indexing::resources::retention::total_index_db_bytes(),
-        0,
-        "and they don't count as the index's disk use"
-    );
-}
-
 /// "Clear index" reaches an importance database whose index is ALREADY gone: the
 /// leftovers of every share forgotten before the two were removed together. It
 /// is the one way a person reclaims them, so the sweep reads every store's files

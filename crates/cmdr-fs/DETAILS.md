@@ -1919,10 +1919,10 @@ would otherwise be left holding the unlinked file. A refused unlink retires once
 while a handle is open, and a reader may have opened in between). A missing file is fine, every file is attempted, and
 the second attempt's first refusal is returned. ⚠️ It only reaches cached READ connections: the caller stops whatever
 writes the database first. Every place that deletes or replaces a database goes through it (the index reset, the
-importance, media, and visits stores, the operation log's and `main.db`'s set-aside), and "Delete all Cmdr data" closes
-the caches under each target with `retire_read_connections_under` before it moves the folder. `cmdr-index` builds its
-per-volume removal on it (`crates/cmdr-index/DETAILS.md` § "A volume's files, and the one door they leave by"), and the
-three stores' schema-mismatch wipes call it too.
+importance and media stores, a forgotten drive's visits, the operation log's and `main.db`'s set-aside), and "Delete all
+Cmdr data" closes the caches under each target with `retire_read_connections_under` before it moves the folder.
+`cmdr-index` builds its per-volume removal on it (`crates/cmdr-index/DETAILS.md` § "A volume's files, and the one door
+they leave by"), and the three stores' schema-mismatch wipes call it too.
 
 ## What the app kept, and why
 

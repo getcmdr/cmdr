@@ -166,11 +166,14 @@ var surfaceGuardedCrates = []struct {
 		// agent tools both read: `StepsAheadMs`, `MediaIndexVolumeState`, `EnableIndexingOutcome`.
 		// The tools became a crate, so a type they share with the app has to sit below both. Data
 		// alone; the app fills them in. In the audit doc under "What the app says about an index".
+		//
+		// Lowered on 2026-12-26 (#2177), `SubsystemItems` 158 -> 157: visits left the crate, so
+		// only passes write through `ImportanceScheduler::writer_for`, which is private now.
 		Ceilings: surfaceCeilings{
 			RootPromises:   62,
 			HandleMethods:  44,
 			PublicModules:  17,
-			SubsystemItems: 158,
+			SubsystemItems: 157,
 		},
 	},
 	{
@@ -1141,6 +1144,20 @@ var surfaceGuardedCrates = []struct {
 			RootPromises:   8,
 			PublicModules:  5,
 			SubsystemItems: 57,
+		},
+	},
+	{
+		// Measured 2026-12-26, the day visits left the index (#2177), and set to exactly
+		// what the crate exposes, with no headroom.
+		//
+		// Two root promises: `VisitStore`, whose one deleting method is `forget_drive`, and
+		// `VisitStoreError`. The six items are the store's methods. ❗ A second way to delete visits is a decision about the
+		// person's data, argued in `crates/cmdr-visits/DETAILS.md` first.
+		Name: "cmdr-visits",
+		Ceilings: surfaceCeilings{
+			RootPromises:   2,
+			PublicModules:  0,
+			SubsystemItems: 6,
 		},
 	},
 	{

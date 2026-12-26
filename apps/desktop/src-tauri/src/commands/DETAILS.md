@@ -415,7 +415,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   `__cmd__*` macros through the same path. The subsystem itself is reached through `media_index::read` / `gate` /
   `network::config`. Behavior rationale: `media_index/DETAILS.md` § "The IPC surface".
 - **`importance.rs`**: `record_visit(Location)`, the fire-and-forget navigation-visit feeder. Gated on the volume's
-  typed kind, failure-silent by contract. Rationale: `importance/DETAILS.md` § "The visit signal".
+  typed kind, failure-silent by contract, into `visits_host`'s store. Rationale: `crates/cmdr-index/src/importance/DETAILS.md` § "The visit signal".
 - **`clipboard.rs`**: `copy_paths_to_clipboard` / `cut_paths_to_clipboard` (paths by value: the frontend resolves a
   pane selection through the revision-checked `get_selection_snapshot` first, never sends row numbers),
   `read_clipboard_files`, `clear_clipboard_cut_state`, each refusing with `ClipboardFilesError`. Each OS's clipboard is

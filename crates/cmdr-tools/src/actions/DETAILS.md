@@ -409,16 +409,17 @@ The semantic tools, grouped by category:
 - Indexing (1): `indexing` (`action` = `enable` | `disable` | `rescan` | `forget`, `volumeId`). A thin adapter over
   `drive_indexing` (`enable_drive_index` / `disable_drive_index` / `rescan_drive_index` / `forget_drive_index`) — no FE
   dispatch, no invented ack (the `connect_to_server` precedent). `enable`/`rescan` map the typed `EnableIndexingOutcome`
-  to honest text and carry the ordering contract (below); `disable`/`forget` map `Result<(), String>` directly. Either
-  deferral (`DeferredUntilSearchEnds`, `DeferredUntilScanEnds`) returns straight away, saying which holder the scan is
-  waiting on: the index remembers the request and runs it when that holder ends (model:
-  `crates/cmdr-index/src/indexing/lifecycle/DETAILS.md` § The one walk a volume remembers), so the freshness the
-  ordering contract waits for isn't going to move yet and waiting for it would just burn the budget and then lie.
-  `DriveLeaving` (an unmount of the drive was under way, so the drive-release gate ran no start) and `IndexingDisabled`
-  (the master switch) are tool errors. A `rescan` whose freshness never moved answers `outcome_unknown`, ❌ never `OK`.
-  Because the generic executor can't supply the concrete `AppHandle` that `enable`/`rescan` need, they route through
-  handle-free `*_via_handle` wrappers backed by a startup-cached handle (`set_app_handle` in `setup()`). Status is NOT
-  an action — it lives in `cmdr://indexing`.
+  to honest text and carry the ordering contract (below); `disable`/`forget` map `Result<(), String>` directly. `forget`
+  takes the index and ❌ never the person's folder visits: the question names the index alone, so only their own "Forget
+  this drive's index" does (`drive_indexing::forget_drive`). Either deferral (`DeferredUntilSearchEnds`,
+  `DeferredUntilScanEnds`) returns straight away, saying which holder the scan is waiting on: the index remembers the
+  request and runs it when that holder ends (model: `crates/cmdr-index/src/indexing/lifecycle/DETAILS.md` § The one walk
+  a volume remembers), so the freshness the ordering contract waits for isn't going to move yet and waiting for it would
+  just burn the budget and then lie. `DriveLeaving` (an unmount of the drive was under way, so the drive-release gate
+  ran no start) and `IndexingDisabled` (the master switch) are tool errors. A `rescan` whose freshness never moved
+  answers `outcome_unknown`, ❌ never `OK`. Because the generic executor can't supply the concrete `AppHandle` that
+  `enable`/`rescan` need, they route through handle-free `*_via_handle` wrappers backed by a startup-cached handle
+  (`set_app_handle` in `setup()`). Status is NOT an action — it lives in `cmdr://indexing`.
 - Queue (1): `queue` (`action` = `pause` | `resume` | `cancel` | `pause_all` | `resume_all`; `operationId` for the
   per-op actions, `operationIds` array for multi-cancel, `rollback` bool on cancel). A thin adapter over the
   `cmdr-operations` manager (`pause_operation` / `resume_operation` / `pause_all` / `resume_all` / `cancel_operation` /
