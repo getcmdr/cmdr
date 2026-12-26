@@ -20,6 +20,8 @@ mod ending_tests;
 #[cfg(all(test, unix))] // On `test_support`'s disk.
 mod examine_tests;
 #[cfg(all(test, unix))] // On `test_support`'s disk.
+mod hostile_tests;
+#[cfg(all(test, unix))] // On `test_support`'s disk.
 mod landing_tests;
 #[cfg(all(test, unix))] // On `test_support`'s disk.
 mod link_tests;

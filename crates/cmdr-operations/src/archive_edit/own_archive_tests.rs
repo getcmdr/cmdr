@@ -145,6 +145,23 @@ async fn an_entry_is_refused_onto_an_archive_with_any_name() {
     assert_eq!(refusal(&reader, &["/docs/setup.exe/docs"], &drive, "/").await, None);
 }
 
+/// A drive that can't say where a path really is (an SMB share) may still call `Docs` and `docs`
+/// one folder, whichever of the names on the way is spelled another way.
+#[tokio::test]
+async fn an_entry_is_refused_onto_its_archive_in_any_case() {
+    for (entry, source, dest) in [
+        ("/docs/box.zip/box.zip", "/docs/box.zip/box.zip", "/Docs"),
+        ("/docs/box.zip/Docs/box.zip", "/docs/box.zip/Docs", "/"),
+        ("/docs/box.zip/docs/BOX.zip", "/docs/box.zip/docs", "/"),
+    ] {
+        let (_, volume) = archive_reader(&[entry]).await;
+        assert!(
+            refusal(&volume, &[source], &volume, dest).await.is_some(),
+            "{entry} into {dest}"
+        );
+    }
+}
+
 /// A zip names its entries in bytes and a share its files in UTF-16 units (a 7z on a Linux disk
 /// is the reverse), so an entry and the archive it's in spell one name two ways (#1244). The
 /// extract lands on the archive all the same, so it's refused all the same: the archive's own

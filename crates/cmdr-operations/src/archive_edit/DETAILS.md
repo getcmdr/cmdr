@@ -769,18 +769,21 @@ The readers are a setting (`SidecarReaders`), so tests run on any system.
 - **Onto its own archive** (`own_archive.rs`). A copy or move out of a zip whose destination is the archive's own drive
   (`lane_key`, the parent's) is refused whole at the routed start, before anything is read or written
   (`WriteOperationError::LandsOnItsOwnArchive`), when a top-level source would land on an archive its read goes through:
-  the archive file itself (the leaf folded, as a clash is found), or, for a folder merged over a folder holding the
-  archive, an entry of its own at the archive's place (a probe that can't say `NotFound` counts as one). An archive is
-  known by its name, by being the one the volume reads, or by being a file on the drive: a `setup.exe` that unpacks
-  itself has no archive's name. Both questions cross alphabets (`crates/cmdr-fs/DETAILS.md` § "App paths"): a zip's
-  reader and the share it sits on may spell one name two ways. Every policy gets it. **Why**: the extract reads the
-  archive until its last entry lands, and the move rewrites it after. Under Overwrite the archive was replaced by its
-  own entry, losing every entry left in it (a copy too); under Skip the clash kept the archive and the move then rewrote
-  it, so a Skip didn't mean "untouched". A per-item redirect (the self-collision's ` (N)`, `../transfer/DETAILS.md` §
-  "Self-collision") would need the conflict scan and the oracle to learn a new landing rule for a corner nobody reaches
-  on purpose, so it refuses like a folder copied into itself. Found by the generated write sequences (#881, slow-checks
-  run 47951762315: a copy of the zip moved into it, then that entry moved back out next to it). Pinned by
-  `own_archive_tests.rs` and
+  the archive file itself, or, for a folder merged over a folder holding the archive, an entry of its own at the
+  archive's place (a listing that can't say `NotFound` counts as one). Both ends are compared where they really are
+  (`Volume::resolved_path`) as well as by their text, and every name folded: a destination reached through a link, or
+  typed in another case, is the archive's own folder too, and an Overwrite there replaced the archive under the extract.
+  Two folders that differ only in case on a drive that keeps them apart are refused with them, the cheap side of being
+  wrong. An archive is known by its name, by being the one the volume reads, or by being a file on the drive: a
+  `setup.exe` that unpacks itself has no archive's name. Both questions cross alphabets (`crates/cmdr-fs/DETAILS.md` §
+  "App paths"): a zip's reader and the share it sits on may spell one name two ways. Every policy gets it. **Why**: the
+  extract reads the archive until its last entry lands, and the move rewrites it after. Under Overwrite the archive was
+  replaced by its own entry, losing every entry left in it (a copy too); under Skip the clash kept the archive and the
+  move then rewrote it, so a Skip didn't mean "untouched". A per-item redirect (the self-collision's ` (N)`,
+  `../transfer/DETAILS.md` § "Self-collision") would need the conflict scan and the oracle to learn a new landing rule
+  for a corner nobody reaches on purpose, so it refuses like a folder copied into itself. Found by the generated write
+  sequences (#881, slow-checks run 47951762315: a copy of the zip moved into it, then that entry moved back out next to
+  it). Pinned by `own_archive_tests.rs`, `../extract/hostile_tests.rs`, and
   `fuzzing/judge_tests.rs::an_archive_entry_headed_onto_its_own_archive_is_refused_before_anything_moves` (Skip, Rename,
   and Overwrite, as a move and a copy).
 - **Conflicts.** An add whose inner path already exists is resolved against the archive index. BOTH the pre-resolved

@@ -89,7 +89,7 @@ pub(crate) use cut_off_rename::rename_settled;
 pub(crate) use displaced_destination::{DisplacedDestination, displace_destination, displace_destination_as};
 /// The cross-volume copy body, reused as the extract phase of an out-of-zip
 /// move (`archive_edit`).
-pub(crate) use item_identity::{is_the_same_volume_path, same_item_key};
+pub(crate) use item_identity::same_item_key;
 /// Whether an extract's own folder can keep its name.
 pub(crate) use landing::refuses_folder_name;
 /// Whether a synchronize run's replacement would clear a place for nothing.

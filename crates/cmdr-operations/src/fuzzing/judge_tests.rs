@@ -487,7 +487,7 @@ fn an_archive_moved_into_an_archive_keeps_its_entries_and_trips_clause_5_when_th
 
 /// The S3 move-out finding, as found: S3 A (behind an outage) holds
 /// `/box.zip`, and three of its entries move out to Local B's `/album/inner`
-/// under `OverwriteSmaller`, with the session gone at call 45 (36 as found), after the swap
+/// under `OverwriteSmaller`, with the session gone at call 47 (36 as found), after the swap
 /// set the original archive aside. The name stays empty, the original whole
 /// only at its aside for the share's return, and the failure said only "lost
 /// the connection": the person couldn't find their archive. It now names the
@@ -495,7 +495,7 @@ fn an_archive_moved_into_an_archive_keeps_its_entries_and_trips_clause_5_when_th
 #[test]
 fn a_move_out_of_a_zip_whose_session_goes_mid_swap_names_the_original_at_its_aside() {
     let program = Program::decode(&[
-        0x02, 0x44, 0x00, 0x00, 0x00, 0x5a, 0x38, 0xf6, 0x45, 0x0b, 0x46, 0x08, 0x07, 0x2d,
+        0x02, 0x44, 0x00, 0x00, 0x00, 0x5a, 0x38, 0xf6, 0x45, 0x0b, 0x46, 0x08, 0x07, 0x2f,
     ]);
     let ran = run_program(&program);
     let transfer = transfer_of(&ran);
@@ -527,7 +527,7 @@ fn a_move_out_of_a_zip_whose_session_goes_mid_swap_names_the_original_at_its_asi
 #[test]
 fn a_move_into_a_zip_whose_session_goes_mid_swap_keeps_its_dest_only_entries_at_the_named_aside() {
     let program = Program::decode(&[
-        0x01, 0x42, 0x00, 0x00, 0x00, 0x53, 0x20, 0xbf, 0x44, 0x00, 0x0b, 0x03, 0x11, 0x0a, 0x04, 0x05, 0x0a, 0x12,
+        0x01, 0x42, 0x00, 0x00, 0x00, 0x53, 0x20, 0xbf, 0x44, 0x00, 0x0b, 0x03, 0x11, 0x0c, 0x04, 0x05, 0x0a, 0x12,
         0x00, 0x00, 0x25, 0x34, 0x46, 0x14, 0x00, 0x00, 0x40, 0x30, 0x5b, 0x02, 0x00, 0x00, 0xc2, 0x80, 0x1c, 0x00,
         0x00, 0x00, 0x43, 0x81, 0x31, 0x10, 0x07, 0x21,
     ]);
@@ -695,7 +695,7 @@ fn a_rescued_file_the_next_step_moves_keeps_its_name_and_its_bytes() {
 #[test]
 fn an_overwrite_of_a_folder_from_a_zip_whose_session_blips_names_the_folder_at_its_aside() {
     let program = Program::decode(&[
-        0x01, 0x41, 0x00, 0x00, 0x00, 0x03, 0x00, 0x1d, 0x84, 0x50, 0x00, 0x01, 0x06, 0x20,
+        0x01, 0x41, 0x00, 0x00, 0x00, 0x03, 0x00, 0x1d, 0x84, 0x50, 0x00, 0x01, 0x06, 0x22,
     ]);
     let ran = run_program(&program);
     let Some(super::Terminal::Failed(event)) = ran.steps[0].terminal.as_ref() else {
