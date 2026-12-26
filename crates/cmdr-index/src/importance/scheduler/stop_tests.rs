@@ -213,7 +213,7 @@ fn scoring_stops_at_its_next_look_and_returns_no_rows() {
 fn a_stopped_full_pass_leaves_the_last_finished_pass_in_place() {
     let dir = tempfile::tempdir().expect("temp");
     let home = "/Users/test";
-    let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), &root_volume_id()), None).expect("writer");
+    let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), &root_volume_id())).expect("writer");
 
     // A finished pass over one set of folders.
     let before_paths = user_folders(home, "Documents", 40);
@@ -280,7 +280,7 @@ fn a_stopped_full_pass_leaves_the_last_finished_pass_in_place() {
 fn a_stopped_first_pass_is_still_owed() {
     let dir = tempfile::tempdir().expect("temp");
     let home = "/Users/test";
-    let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), &root_volume_id()), None).expect("writer");
+    let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), &root_volume_id())).expect("writer");
     let paths = user_folders(home, "Documents", 10);
     let path_refs: Vec<&str> = paths.iter().map(String::as_str).collect();
 
@@ -322,7 +322,7 @@ fn a_stopped_pass_announces_nothing_and_the_next_one_does() {
     let volume_id = test_volume_id(VOLUME);
     let dir = tempfile::tempdir().expect("temp");
     install_index_for(dir.path(), &volume_id);
-    let scheduler = ImportanceScheduler::new(dir.path().to_path_buf());
+    let scheduler = ImportanceScheduler::new(dir.path().to_path_buf(), Arc::new(NoVisits));
     let mut notices = crate::importance::read::subscribe(&volume_id);
 
     // The volume is wired, then stops (its root token fires, and the child with it).
@@ -370,7 +370,7 @@ fn a_stopped_rescore_keeps_its_batch_for_the_next_one() {
     let volume_id = test_volume_id(VOLUME);
     let dir = tempfile::tempdir().expect("temp");
     install_index_for(dir.path(), &volume_id);
-    let scheduler = ImportanceScheduler::new(dir.path().to_path_buf());
+    let scheduler = ImportanceScheduler::new(dir.path().to_path_buf(), Arc::new(NoVisits));
     let home = boot_home();
     // Unfloored wherever `$HOME` points, so the batch gate lets it through.
     let batch = vec![format!("{home}/importance-stop-tests/changed")];
@@ -405,7 +405,7 @@ fn the_stop_hook_stops_every_wired_volume_until_it_is_wired_again() {
     let hook_a = test_volume_id("hook-a");
     let hook_b = test_volume_id("hook-b");
     let dir = tempfile::tempdir().expect("temp");
-    let scheduler = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf()));
+    let scheduler = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf(), Arc::new(NoVisits)));
     scheduler.adopt_stop(&hook_a, CancellationToken::new());
     scheduler.adopt_stop(&hook_b, CancellationToken::new());
     assert!(!scheduler.stop_for(&hook_a).is_cancelled());
@@ -430,7 +430,7 @@ fn the_stop_hook_stops_every_wired_volume_until_it_is_wired_again() {
 #[test]
 fn a_volume_nothing_wired_reads_as_stopped() {
     let dir = tempfile::tempdir().expect("temp");
-    let scheduler = ImportanceScheduler::new(dir.path().to_path_buf());
+    let scheduler = ImportanceScheduler::new(dir.path().to_path_buf(), Arc::new(NoVisits));
     assert!(scheduler.stop_for(&test_volume_id("never-wired")).is_cancelled());
     assert_eq!(
         scheduler.run_pass_under_current_stop(
@@ -463,7 +463,7 @@ fn a_scan_whose_pass_was_stopped_is_still_owed_after_a_relaunch() {
 
     // One life: a scan completes and its pass finishes.
     complete_a_scan(dir.path(), &volume_id, "1000");
-    let scheduler = ImportanceScheduler::new(dir.path().to_path_buf());
+    let scheduler = ImportanceScheduler::new(dir.path().to_path_buf(), Arc::new(NoVisits));
     scheduler.adopt_stop(&volume_id, CancellationToken::new());
     scheduler
         .run_pass_under_current_stop(
@@ -498,7 +498,7 @@ fn a_scan_whose_pass_was_stopped_is_still_owed_after_a_relaunch() {
 
     // The relaunch: a new scheduler wires the volume, whose scan bus stays `Pending`
     // (the Fresh-at-launch shape). Nothing but the probe can score it now.
-    let relaunched = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf()));
+    let relaunched = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf(), Arc::new(NoVisits)));
     let life = CancellationToken::new();
     wiring::wire_volume(
         Arc::clone(&relaunched),

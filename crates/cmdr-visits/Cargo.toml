@@ -1,0 +1,26 @@
+[package]
+name = "cmdr-visits"
+version = "0.0.0"
+edition = "2024"
+license = "LicenseRef-BSL-1.1"
+publish = false
+
+# The house lint set lives in the workspace root's `[workspace.lints]`, so this
+# crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
+# one lint that stays at the crate root instead (it's judged per compilation unit).
+[lints]
+workspace = true
+
+[dependencies]
+# `VolumeId`, the SQLite connection factory every store opens through, the
+# path-folding key, and the durable folder sync.
+cmdr-fs = { path = "../cmdr-fs" }
+log = "0.4"
+# The features match every other copy in the workspace, so the graph links one SQLite.
+rusqlite = { version = "0.44", features = ["bundled", "collation", "fallible_uint"] }
+thiserror.workspace = true
+
+[dev-dependencies]
+cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
+# Scratch directories: a test never opens a real data dir.
+tempfile = "3"

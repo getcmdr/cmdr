@@ -382,6 +382,24 @@ mod tests {
         }
     }
 
+    /// Nobody asks for an eviction or a sweep, so neither takes the record of which
+    /// folders a person opened on the drive.
+    #[test]
+    fn an_eviction_and_the_legacy_sweep_keep_what_a_person_visited() {
+        const LEGACY: &str = "smb-testnas-445-testshare";
+        let dir = tempfile::tempdir().expect("temp dir");
+        let evicted = write_aged(dir.path(), "index-smb-old.db", 300);
+        write_aged(dir.path(), "index-smb-new.db", 10);
+        let swept = write_aged(dir.path(), &format!("importance-{LEGACY}.db"), 300);
+        let visits = ["smb-old", LEGACY].map(|id| write_aged(dir.path(), &format!("visits-{id}.db"), 300));
+
+        evict_over_cap(&StoreDirs::single(dir.path()), &[], 1);
+        sweep_legacy_scheme_dbs_in(&StoreDirs::single(dir.path()), &[]);
+
+        assert!(!evicted.exists() && !swept.exists(), "test setup: both ran");
+        assert!(visits.iter().all(|file| file.exists()));
+    }
+
     /// A volume ID from the retired scheme keys state nothing can reach again, in
     /// EVERY store: the sweep takes the index, the importance database, the media
     /// database, and the vector index the media database carries beside it.

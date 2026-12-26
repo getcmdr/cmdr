@@ -25,7 +25,7 @@ fn write_into(data_dir: &Path, volume_id: &VolumeId, generation: u64, rows: &[(&
     let mut signals = FolderSignals::neutral();
     signals.path_class = PathClass::UserContent;
     let signals_json = serde_json::to_string(&signals).expect("serialize signals");
-    let writer = ImportanceWriter::spawn(&importance_db_path(data_dir, volume_id), None).expect("spawn writer");
+    let writer = ImportanceWriter::spawn(&importance_db_path(data_dir, volume_id)).expect("spawn writer");
     writer
         .write_weights(
             generation,

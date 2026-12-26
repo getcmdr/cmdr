@@ -1,12 +1,11 @@
 //! A volume's state on disk: every file the index keeps for one volume, and the
 //! one way any of them is removed.
 //!
-//! Four stores each keep a file set per volume, all named after the volume id. Two
+//! Three stores each keep a file set per volume, all named after the volume id. Two
 //! are rebuildable caches in the drive-index dir, which the app keeps out of
 //! backups: the drive index (`index-{id}.db`) and importance's folder weights
-//! (`importance-{id}.db`). Two hold what a scan can't bring back and stay in the
-//! data dir: importance's navigation visits (`visits-{id}.db`) and the media index
-//! (`media-{id}.db` plus the vector index it carries beside it). [`StoreDirs`] says
+//! (`importance-{id}.db`). The media index (`media-{id}.db` plus the vector index it
+//! carries beside it) is hours of work and stays in the data dir. [`StoreDirs`] says
 //! which folder each store is in. Each store opens and migrates its own database;
 //! what they share is here, because it's what goes wrong when it's spread out:
 //! the NAMES, and the decision of which stores go when a volume's files are
@@ -15,8 +14,13 @@
 //! behind for good, and the sweep for retired IDs left the vector index.
 //!
 //! So a removal names its reason ([`Removal`]) and [`Removal::takes`] answers per
-//! store in ONE exhaustive match. A fourth store is a new [`VolumeStore`]
+//! store in ONE exhaustive match. Another store is a new [`VolumeStore`]
 //! variant, and the compiler then asks what every reason does with it.
+//!
+//! ❗ **Which folders a person opened isn't one of them.** Those files
+//! (`visits-{id}.db`, crate `cmdr-visits`) are the person's data, and this crate
+//! neither depends on that one nor has a name for its files, so no reason to drop a
+//! cache can reach them. ❌ Never add a variant for them.
 //!
 //! A leaf on purpose: it names files and deletes them, and imports no subsystem.
 //! The stores delegate their path functions here, and a subsystem that holds a
@@ -24,8 +28,7 @@
 //! name, so `indexing` never has to know what `importance` keeps alive.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Condvar, Mutex};
-use std::time::Duration;
+use std::sync::Mutex;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
@@ -39,9 +42,6 @@ pub(crate) enum VolumeStore {
     Index,
     /// Folder importance's weights: `importance-{id}.db`. Rebuildable by a rescore.
     Importance,
-    /// Folder importance's navigation visits: `visits-{id}.db`. NOT rebuildable:
-    /// it records where the user actually went.
-    Visits,
     /// The media index: `media-{id}.db`, and one vector index per ANN space.
     Media,
 }
@@ -71,12 +71,12 @@ pub(crate) fn ann_file(media_db: &Path, space: &str, extension: &str) -> PathBuf
 }
 
 /// The folders the per-volume stores live in: the rebuildable caches (the drive
-/// index and importance's weights) in the drive-index dir, and what a scan can't
-/// bring back (visits and media) in the data dir. One folder for both is fine
+/// index and importance's weights) in the drive-index dir, and the media index, hours
+/// of work, in the data dir. One folder for both is fine
 /// (tests, and a host that keeps everything together).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct StoreDirs {
-    /// Importance's visits and the media index: backed up.
+    /// The media index: backed up.
     pub(crate) data: PathBuf,
     /// The drive index and importance's weights: kept out of backups.
     pub(crate) drive_index: PathBuf,
@@ -127,18 +127,13 @@ impl StoreDirs {
     pub(crate) fn of(&self, store: VolumeStore) -> &Path {
         match store {
             VolumeStore::Index | VolumeStore::Importance => &self.drive_index,
-            VolumeStore::Visits | VolumeStore::Media => &self.data,
+            VolumeStore::Media => &self.data,
         }
     }
 
     /// `store`'s database for `volume_id`.
     pub(crate) fn db_path(&self, store: VolumeStore, volume_id: &VolumeId) -> PathBuf {
         store.db_path(self.of(store), volume_id)
-    }
-
-    /// Whether the data dir and the drive-index dir are one folder.
-    pub(crate) fn is_single(&self) -> bool {
-        self.data == self.drive_index
     }
 
     /// Each distinct folder once, so a scan over both never reads one twice.
@@ -153,19 +148,13 @@ impl StoreDirs {
 
 impl VolumeStore {
     /// Every store, in the order a removal works through them.
-    pub(crate) const ALL: [VolumeStore; 4] = [
-        VolumeStore::Index,
-        VolumeStore::Importance,
-        VolumeStore::Visits,
-        VolumeStore::Media,
-    ];
+    pub(crate) const ALL: [VolumeStore; 3] = [VolumeStore::Index, VolumeStore::Importance, VolumeStore::Media];
 
     /// What this store's filenames start with, before the volume id.
     fn prefix(self) -> &'static str {
         match self {
             VolumeStore::Index => "index-",
             VolumeStore::Importance => "importance-",
-            VolumeStore::Visits => "visits-",
             VolumeStore::Media => "media-",
         }
     }
@@ -217,7 +206,7 @@ impl VolumeStore {
     /// What the store keeps beside its database that SQLite doesn't own.
     fn derived_files(self, db_path: &Path) -> Vec<PathBuf> {
         match self {
-            VolumeStore::Index | VolumeStore::Importance | VolumeStore::Visits => Vec::new(),
+            VolumeStore::Index | VolumeStore::Importance => Vec::new(),
             VolumeStore::Media => ANN_SPACES
                 .iter()
                 .flat_map(|space| ANN_EXTENSIONS.map(|extension| ann_file(db_path, space, extension)))
@@ -242,7 +231,7 @@ pub(crate) enum Removal {
     Forgotten,
     /// The volume stays and its index database is being thrown away to be built
     /// again: it failed, or its rows predate this build's exclusion policy. The
-    /// weights scored from it go too; the visits stay.
+    /// weights scored from it go too.
     IndexRebuild,
     /// Nothing can ever open these files again: they are keyed by a volume ID from
     /// a retired scheme.
@@ -261,11 +250,6 @@ impl Removal {
             // The weights score the folders of the index that's going, so they go
             // with it every time: a rebuild's next completed scan rescores in full.
             (Removal::Forgotten | Removal::IndexRebuild | Removal::Unreachable, VolumeStore::Importance) => true,
-            // The visits are the user's navigation history, which no scan can bring
-            // back: a forgotten volume takes them, a rebuild keeps them (the volume
-            // is staying, and its next scores still want them).
-            (Removal::Forgotten | Removal::Unreachable, VolumeStore::Visits) => true,
-            (Removal::IndexRebuild, VolumeStore::Visits) => false,
             // ⚠️ Forgetting a volume's INDEX deliberately keeps its media index.
             // Those rows are hours of OCR and embedding work, the media subsystem
             // deletes rows on exactly four named paths and never on a volume's
@@ -331,49 +315,8 @@ fn release_holders(store: VolumeStore, data_dir: &Path, volume_id: &VolumeId) {
     }
 }
 
-/// How much background work is rewriting store files right now (today, only
-/// importance's split of an older build's combined store). A removal waits for it,
-/// or it could delete files the work recreates a moment later.
-static STORE_WORK: Mutex<usize> = Mutex::new(0);
-static STORE_WORK_DONE: Condvar = Condvar::new();
-
-/// How long a caller waits for store work before going ahead: far more than the
-/// split takes (about 100 KB per volume), short enough that a stuck disk can't
-/// hold a writer or a removal forever.
-const STORE_WORK_WAIT_CAP: Duration = Duration::from_secs(30);
-
-/// Marks background store work until dropped, a panic included.
-#[must_use = "the work is over when this drops"]
-pub(crate) struct StoreWork(());
-
-impl Drop for StoreWork {
-    fn drop(&mut self) {
-        let mut running = STORE_WORK.lock_ignore_poison();
-        *running = running.saturating_sub(1);
-        STORE_WORK_DONE.notify_all();
-    }
-}
-
-/// Mark background store work as running, until the returned guard drops.
-pub(crate) fn begin_store_work() -> StoreWork {
-    *STORE_WORK.lock_ignore_poison() += 1;
-    StoreWork(())
-}
-
-/// Block until no background store work runs (at most 30 s). Instant when none
-/// does. Blocking threads only.
-pub(crate) fn wait_for_store_work() {
-    let running = STORE_WORK.lock_ignore_poison();
-    let (_running, timeout) = STORE_WORK_DONE
-        .wait_timeout_while(running, STORE_WORK_WAIT_CAP, |running| *running > 0)
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if timeout.timed_out() {
-        log::warn!(target: "indexing::retention", "background store work still running after {STORE_WORK_WAIT_CAP:?}; going ahead");
-    }
-}
-
 /// Remove the files `why` takes for `volume_id`, each store's from its own folder
-/// in `dirs`, once any background store work has finished ([`wait_for_store_work`]).
+/// in `dirs`.
 ///
 /// Per store: ask its holders to let go, then delete the database through
 /// [`sqlite_util::delete_database`] (which retires the read connections threads
@@ -381,37 +324,25 @@ pub(crate) fn wait_for_store_work() {
 /// it. A file that isn't there is fine. Every store is attempted even when one
 /// refuses, and the first refusal is what comes back.
 ///
-/// An older build's combined importance store (weights AND visits in one
-/// `importance-{id}.db` in the data dir, until `importance/store/legacy_split.rs`
-/// splits it) belongs to BOTH importance stores, so:
-///
-/// - A removal that keeps the visits never deletes a weights path that still holds
-///   visit rows (one folder for both dirs, where it IS the weights path).
-/// - A removal that takes the visits takes it too, wherever it is, or the next
-///   split would bring a forgotten volume's history back.
+/// ❗ A weights path that still holds visit rows is kept, whatever the reason. That's
+/// an older build's combined store, in a host with one folder for both dirs, before
+/// the visits' own store has moved them out: the person's data, not a cache.
 ///
 /// ⚠️ The caller has already made sure nothing reads or writes the INDEX database:
 /// its holders are the lifecycle's, not this module's.
 pub(crate) fn remove(dirs: &StoreDirs, volume_id: &VolumeId, why: Removal) -> Result<(), String> {
-    wait_for_store_work();
     let mut first_refusal = None;
     for store in why.stores() {
         let db_path = dirs.db_path(store, volume_id);
-        if store == VolumeStore::Importance && !why.takes(VolumeStore::Visits) && holds_visit_rows(&db_path) {
+        if store == VolumeStore::Importance && holds_visit_rows(&db_path) {
             log::warn!(
                 target: "indexing::retention",
-                "keeping {}: it still holds visits an older build kept there, and this removal keeps visits",
+                "keeping {}: it still holds visits an older build kept there",
                 LogPrivate::file_path(&db_path)
             );
             continue;
         }
         delete_store(dirs, store, volume_id, &mut first_refusal);
-    }
-    if why.takes(VolumeStore::Visits) {
-        let combined = VolumeStore::Importance.db_path(&dirs.data, volume_id);
-        if let Err(e) = sqlite_util::delete_database(&combined) {
-            first_refusal.get_or_insert(format!("Failed to delete {}: {e}", combined.display()));
-        }
     }
     first_refusal.map_or(Ok(()), Err)
 }
@@ -449,17 +380,28 @@ fn delete_store(dirs: &StoreDirs, store: VolumeStore, volume_id: &VolumeId, firs
     }
 }
 
-/// Whether the database at `db_path` has a `visits` table with at least one row.
-/// A file that's missing or can't be read answers no: nothing in it can be kept.
+/// Whether the database at `db_path` has a `visits` table with at least one row, or
+/// may have: a file that can't be read right now (locked, no permission) answers yes,
+/// so nothing is deleted on a guess. One that's missing or damaged answers no; the
+/// visits' own store sets a damaged one aside before anything here opens it.
 pub(crate) fn holds_visit_rows(db_path: &Path) -> bool {
-    if !db_path.exists() {
+    if matches!(db_path.try_exists(), Ok(false)) {
         return false;
     }
-    let Ok(conn) = sqlite_util::open(db_path) else {
-        return false;
-    };
-    conn.query_row("SELECT EXISTS (SELECT 1 FROM visits)", [], |row| row.get::<_, bool>(0))
-        .unwrap_or(false)
+    let has_rows = sqlite_util::open(db_path).and_then(|conn| {
+        let has_table: bool = conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'visits')",
+            [],
+            |row| row.get(0),
+        )?;
+        Ok(has_table && conn.query_row("SELECT EXISTS (SELECT 1 FROM visits)", [], |row| row.get(0))?)
+    });
+    has_rows.unwrap_or_else(|e| {
+        !matches!(
+            e.sqlite_error_code(),
+            Some(rusqlite::ErrorCode::NotADatabase | rusqlite::ErrorCode::DatabaseCorrupt)
+        )
+    })
 }
 
 /// Close the read connections every thread caches to `volume_id`'s databases,

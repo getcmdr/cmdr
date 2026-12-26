@@ -22,6 +22,7 @@ pub(crate) mod scorer;
 pub(crate) mod signals;
 pub(crate) mod stop;
 pub(crate) mod store;
+pub(crate) mod visits;
 pub(crate) mod writer;
 pub(crate) mod writer_registry;
 
@@ -44,3 +45,4 @@ pub use scorer::{
     Explanation, FolderSignals, PathClass, Score, SignalContribution, SignalKind, SignalSet, Weights, explain, score,
 };
 pub use store::ImportanceStoreError;
+pub use visits::VisitCounts;

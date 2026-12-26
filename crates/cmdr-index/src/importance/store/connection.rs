@@ -1,5 +1,4 @@
-//! Connection factories for `importance-{id}.db` (the weights) and, through
-//! `visits.rs`, `visits-{id}.db`.
+//! Connection factories for `importance-{id}.db`, the weights.
 //!
 //! Every connection registers the shared `platform_case` collation (reused from
 //! `indexing::store`) for parity with the index store's connection setup and creates
@@ -20,7 +19,7 @@ use crate::indexing::store::register_platform_case_collation;
 /// index store's `apply_pragmas` so the two DBs behave identically under
 /// contention, page-cache budget included
 /// ([`cmdr_fs::sqlite_util::apply_page_cache`]).
-pub(super) fn apply_pragmas(conn: &Connection, readonly: bool) -> Result<(), ImportanceStoreError> {
+fn apply_pragmas(conn: &Connection, readonly: bool) -> Result<(), ImportanceStoreError> {
     if !readonly {
         conn.execute_batch(
             "PRAGMA auto_vacuum = INCREMENTAL;
@@ -70,7 +69,7 @@ pub(crate) fn open_read_connection(db_path: &Path) -> Result<Connection, Importa
 /// Register the shared `platform_case` collation, mapping the index store's error
 /// into ours. The registrar only fails with an underlying sqlite error (a
 /// collation-registration failure), which our `Sqlite` variant carries directly.
-pub(super) fn register_collation(conn: &Connection) -> Result<(), ImportanceStoreError> {
+fn register_collation(conn: &Connection) -> Result<(), ImportanceStoreError> {
     register_platform_case_collation(conn).map_err(|e| match e {
         crate::indexing::store::IndexStoreError::Sqlite(e) => ImportanceStoreError::Sqlite(e),
         crate::indexing::store::IndexStoreError::Io(e) => ImportanceStoreError::Io(e),

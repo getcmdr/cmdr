@@ -2,14 +2,13 @@
 //!
 //! The subsystem's "ONE writer thread per DB" invariant (mirroring the index's
 //! `IndexWriter`) must hold in spirit, not just be papered over by WAL
-//! busy-timeouts: both the recompute scheduler and the `record_visit` command
-//! write to a volume's importance stores, and if each spawned its own short-lived
-//! writer thread they'd be two writers on one file. This registry hands both a
-//! SHARED, long-lived writer per volume, created on first use and living until
+//! busy-timeouts: a full pass and an incremental rescore both write to a volume's
+//! weights, and if each spawned its own short-lived writer thread they'd be two
+//! writers on one file. This registry hands both a SHARED, long-lived writer per volume, created on first use and living until
 //! the volume's importance database is removed.
 //!
 //! Keyed by volume id, independent of the index registry: a writer outlives a
-//! volume unmount so a late `record_visit` or a queued recompute still has one
+//! volume unmount so a queued recompute still has one
 //! writer to go through. Creation is guarded so two concurrent first-uses can't
 //! race two threads onto one DB (reserve the slot, then build).
 //!
@@ -21,7 +20,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Mutex;
 
-use super::store::{ImportanceStoreError, importance_db_path, visits_db_path};
+use super::store::{ImportanceStoreError, importance_db_path};
 use super::writer::ImportanceWriter;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::VolumeId;
@@ -42,8 +41,8 @@ impl WriterRegistry {
     }
 
     /// Get (or lazily create) the shared writer for `volume_id`, for the host
-    /// whose data dir is `data_dir`: its weights wherever `StoreDirs` keeps them,
-    /// its visits attached. Returns a cloned handle sharing the one writer thread.
+    /// whose data dir is `data_dir`, on its weights wherever `StoreDirs` keeps them.
+    /// Returns a cloned handle sharing the one writer thread.
     ///
     /// The DB file and schema are opened first ([`super::store::ImportanceStore`]
     /// owns the schema-version stamp) so the writer's own connection finds the
@@ -59,11 +58,9 @@ impl WriterRegistry {
         // then insert, taking whichever writer won if two callers raced. The
         // loser's freshly-spawned writer is dropped (its thread shuts down when the
         // last handle drops); no second live writer persists on the DB.
-        // The visits file it attaches may still be filling from an older build's store.
-        super::store::wait_for_background_split();
         let db_path = importance_db_path(data_dir, volume_id);
         super::store::ImportanceStore::open(&db_path)?; // create file + schema.
-        let built = ImportanceWriter::spawn(&db_path, Some(&visits_db_path(data_dir, volume_id)))?;
+        let built = ImportanceWriter::spawn(&db_path)?;
 
         let mut map = self.writers.lock_ignore_poison();
         let entry = map.entry(volume_id.clone()).or_insert(built);

@@ -66,6 +66,7 @@ use super::stop::{PassError, check};
 use super::writer::ImportanceWriter;
 use crate::IndexVolumeKind;
 use crate::importance::read::WeightsChanged;
+use crate::importance::visits::VisitCounts;
 use cmdr_fs::ignore_poison::IgnorePoison;
 
 #[cfg(any(test, feature = "tooling"))]
@@ -76,7 +77,7 @@ mod walk;
 /// Construction plus the lifecycle subscriptions that decide when a pass runs.
 mod wiring;
 use recompute::{
-    IncrementalInputs, IncrementalReport, RecomputeInputs, incremental_rescore, load_previous_markers, load_visits,
+    IncrementalInputs, IncrementalReport, RecomputeInputs, incremental_rescore, load_previous_markers,
     recompute_folders, sanitize_incremental_batch,
 };
 use scoped_walk::walk_for_incremental;
@@ -133,8 +134,8 @@ impl Scoring {
 }
 
 /// Whether a volume of this kind is background-scored (Local/SMB), as opposed to
-/// on-demand only (MTP). The `record_visit` command uses it to skip persisting a
-/// visit for a volume that's never scored — typed, never a volume-id string check.
+/// on-demand only (MTP). The host uses it to skip persisting a visit for a volume
+/// that's never scored — typed, never a volume-id string check.
 pub fn is_background_scored(kind: IndexVolumeKind) -> bool {
     matches!(ScoringPolicy::for_kind(kind), ScoringPolicy::Scored(_))
 }
@@ -269,13 +270,14 @@ impl PassCoordinator {
 /// The importance scheduler. Holds the coalescing coordinator, the default
 /// weights, the app data dir (for resolving each volume's `importance.db`), and
 /// the long-lived per-volume writer registry. Cloneable-by-`Arc` for use across
-/// the bus-listener tasks and as Tauri managed state (so `record_visit` reaches
-/// the shared writer).
+/// the bus-listener tasks and as Tauri managed state.
 pub struct ImportanceScheduler {
     coordinator: PassCoordinator,
     weights: Weights,
     data_dir: PathBuf,
     writers: super::writer_registry::WriterRegistry,
+    /// How often each folder was opened, from the host's own store of it.
+    visits: Arc<dyn VisitCounts>,
     /// Per-volume accumulator of changed paths awaiting an incremental rescore. A
     /// burst of dir-changed batches coalesces here so overlapping passes drain one
     /// combined set, not one pass per batch.
@@ -288,9 +290,13 @@ pub struct ImportanceScheduler {
 }
 
 impl ImportanceScheduler {
-    /// The shared writer for a volume (long-lived, one thread per DB). Both the
-    /// recompute pass and `record_visit` route writes through this.
-    pub fn writer_for(&self, volume_id: &VolumeId) -> Result<ImportanceWriter, super::store::ImportanceStoreError> {
+    /// The shared writer for a volume (long-lived, one thread per DB), which every pass
+    /// writes through.
+    pub(crate) fn writer_for(
+        &self,
+        volume_id: &VolumeId,
+    ) -> Result<ImportanceWriter, super::store::ImportanceStoreError> {
+        self.visits.wait_until_settled();
         self.writers.writer_for(&self.data_dir, volume_id)
     }
 
@@ -308,9 +314,11 @@ impl ImportanceScheduler {
     ///
     /// `None` when there's no data dir to run under, which is a host that hasn't
     /// applied its config yet. Never registers itself anywhere: the host owns the
-    /// returned value, and `record_visit` resolves it from there.
-    pub fn start() -> Option<Arc<Self>> {
-        wiring::build_and_wire()
+    /// returned value.
+    ///
+    /// `visits` answers how often each folder was opened. The scheduler only reads it.
+    pub fn start(visits: Arc<dyn VisitCounts>) -> Option<Arc<Self>> {
+        wiring::build_and_wire(visits)
     }
 }
 
@@ -341,13 +349,15 @@ mod walk_memory_tests;
 mod wiring_tests;
 
 impl ImportanceScheduler {
-    /// Construct a scheduler with the default weights and the app's data dir.
-    pub fn new(data_dir: PathBuf) -> Self {
+    /// Construct a scheduler with the default weights, the app's data dir, and what
+    /// answers for visits.
+    pub(crate) fn new(data_dir: PathBuf, visits: Arc<dyn VisitCounts>) -> Self {
         Self {
             coordinator: PassCoordinator::new(),
             weights: Weights::default(),
             data_dir,
             writers: super::writer_registry::WriterRegistry::new(),
+            visits,
             pending_incremental: Mutex::new(HashMap::new()),
             stops: Mutex::new(HashMap::new()),
         }
@@ -467,8 +477,8 @@ impl ImportanceScheduler {
     ///
     /// Resolves the volume's index read pool (a `None` — the index isn't
     /// registered — makes this a no-op returning `Ok(0)`, the same skip-on-`None`
-    /// discipline as enrichment), walks the index ONCE, loads the visit signal
-    /// from `importance.db`, samples `kMDItemLastUsedDate` for the local case over
+    /// discipline as enrichment), walks the index ONCE, asks for the visit
+    /// counts, samples `kMDItemLastUsedDate` for the local case over
     /// that one walk's paths, and writes through the shared long-lived writer. The
     /// async driver calls this on a blocking task after a `request` returns
     /// `Start`.
@@ -512,7 +522,7 @@ impl ImportanceScheduler {
         }
         let folders_walked = folders.len();
 
-        let visits = load_visits(&self.data_dir, volume_id);
+        let visits = self.visits.counts(volume_id);
 
         // The sample below is the one stretch that doesn't poll (at most `SAMPLE_CAP`
         // framework round-trips on its own thread), so look before starting it.
@@ -636,7 +646,7 @@ impl ImportanceScheduler {
         // Returning early would leave every deleted folder's weight behind until the
         // next full pass.
 
-        let visits = load_visits(&self.data_dir, volume_id);
+        let visits = self.visits.counts(volume_id);
         // Asking for the writer creates the database, so look first: see the full pass.
         check(stop)?;
         let writer = self.writer_for(volume_id)?;

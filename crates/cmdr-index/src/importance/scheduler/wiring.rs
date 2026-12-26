@@ -16,6 +16,7 @@ use tokio_util::sync::CancellationToken;
 use super::{BeginOutcome, FinishOutcome, ImportanceScheduler, Scoring, ScoringPolicy};
 use crate::IndexVolumeKind;
 use crate::importance::stop::PassError;
+use crate::importance::visits::VisitCounts;
 use crate::indexing::host::runtime::spawn_until_stopped;
 use crate::indexing::lifecycle::lifecycle_bus;
 use crate::indexing::paths::routing::index_read_path;
@@ -27,7 +28,7 @@ use crate::indexing::paths::routing::index_read_path;
 /// whose index starts on a spawned task while `start()` runs synchronously right after
 /// it, so the sweep usually sees an empty registry. Subscribing to the bus BEFORE the
 /// sweep closes the gap so no registration is missed.
-pub(super) fn build_and_wire() -> Option<Arc<ImportanceScheduler>> {
+pub(super) fn build_and_wire(visits: Arc<dyn VisitCounts>) -> Option<Arc<ImportanceScheduler>> {
     let data_dir = match crate::indexing::host::config::data_dir() {
         Ok(d) => d,
         Err(e) => {
@@ -35,7 +36,7 @@ pub(super) fn build_and_wire() -> Option<Arc<ImportanceScheduler>> {
             return None;
         }
     };
-    let scheduler = Arc::new(ImportanceScheduler::new(data_dir));
+    let scheduler = Arc::new(ImportanceScheduler::new(data_dir, visits));
 
     crate::indexing::resources::subsystem_stop::register_subsystem_stop_hook(stop_hook_for(&scheduler));
     hold_the_importance_store(&scheduler);
@@ -68,9 +69,7 @@ pub(super) fn build_and_wire() -> Option<Arc<ImportanceScheduler>> {
         wire_volume(Arc::clone(&scheduler), ready.volume_id, ready.kind, ready.stop);
     }
 
-    // The caller owns the handle: the app keeps it in Tauri state so `record_visit`
-    // can route its write through the shared per-volume writer the scheduler owns
-    // (one writer thread per DB) rather than spawning one per navigation.
+    // The caller owns the handle and keeps it for the process.
     Some(scheduler)
 }
 
@@ -94,27 +93,22 @@ pub(super) fn stop_hook_for(scheduler: &Arc<ImportanceScheduler>) -> Box<dyn Fn(
     })
 }
 
-/// Register the scheduler as what holds each volume's importance databases open
-/// (the weights, and the visits its writer attaches), so a removal of either asks
-/// it to let go first (`crate::volume_files::register_holder`). A rebuild takes
-/// the weights alone, and the writer holds both, so each store needs its own
-/// registration; letting go twice for a removal that takes both is harmless.
+/// Register the scheduler as what holds each volume's weights open, so a removal asks
+/// it to let go first (`crate::volume_files::register_holder`).
 ///
 /// Weak, for the same reason as the stop hook: the registry lives for the process,
 /// and must not keep alive a scheduler its host dropped.
 pub(super) fn hold_the_importance_store(scheduler: &Arc<ImportanceScheduler>) {
     use crate::volume_files::VolumeStore;
-    for store in [VolumeStore::Importance, VolumeStore::Visits] {
-        let scheduler = Arc::downgrade(scheduler);
-        crate::volume_files::register_holder(
-            store,
-            Box::new(move |data_dir, volume_id| {
-                if let Some(scheduler) = scheduler.upgrade() {
-                    scheduler.let_go_of(data_dir, volume_id);
-                }
-            }),
-        );
-    }
+    let scheduler = Arc::downgrade(scheduler);
+    crate::volume_files::register_holder(
+        VolumeStore::Importance,
+        Box::new(move |data_dir, volume_id| {
+            if let Some(scheduler) = scheduler.upgrade() {
+                scheduler.let_go_of(data_dir, volume_id);
+            }
+        }),
+    );
 }
 
 /// For a volume being wired, enqueue a full recompute IFF its store can't be trusted:
@@ -145,11 +139,12 @@ pub(super) fn enqueue_full_pass_if_needed(
         ScoringPolicy::Excluded => return,
     };
     crate::indexing::host::runtime::spawn(async move {
-        let data_dir = scheduler.data_dir().to_path_buf();
-        let vid = volume_id.clone();
-        let needs =
-            crate::indexing::host::runtime::spawn_blocking(move || should_enqueue_full_pass(kind, &data_dir, &vid))
-                .await;
+        let (sched, vid) = (Arc::clone(&scheduler), volume_id.clone());
+        let needs = crate::indexing::host::runtime::spawn_blocking(move || {
+            sched.visits.wait_until_settled();
+            should_enqueue_full_pass(kind, sched.data_dir(), &vid)
+        })
+        .await;
         match needs {
             Ok(Ok(true)) => {
                 log::info!(

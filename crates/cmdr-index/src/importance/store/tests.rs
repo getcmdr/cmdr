@@ -1,6 +1,6 @@
 //! Importance store tests: smoke round-trip first, then the disposable-cache
-//! discipline, the as-of-generation staleness predicate, and the visits file
-//! beside it. The older build's split is in `legacy_split_tests.rs`.
+//! discipline, the as-of-generation staleness predicate, and the older build's file
+//! it must leave alone.
 
 use cmdr_fs::testing::test_volume_id;
 
@@ -39,7 +39,7 @@ fn explain_plan(conn: &Connection, sql: &str) -> String {
 fn subtree_read_is_index_served() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = importance_db_path(dir.path(), &test_volume_id("root"));
-    let writer = ImportanceWriter::spawn(&path, None).expect("spawn");
+    let writer = ImportanceWriter::spawn(&path).expect("spawn");
 
     // Populate a realistically-shaped tree so the planner sees a genuine b-tree.
     let mut rows = Vec::new();
@@ -85,7 +85,7 @@ fn smoke_round_trips_one_weight() {
     assert_eq!(store.recompute_generation().expect("gen"), 0);
 
     // Write one weight at generation 1 through the writer thread.
-    let writer = ImportanceWriter::spawn(&path, None).expect("spawn writer");
+    let writer = ImportanceWriter::spawn(&path).expect("spawn writer");
     writer
         .write_weights(
             1,
@@ -120,7 +120,7 @@ fn schema_mismatch_recreates_the_db() {
 
     // Create a DB and write a weight.
     {
-        let writer = ImportanceWriter::spawn(&path, None).expect("spawn");
+        let writer = ImportanceWriter::spawn(&path).expect("spawn");
         writer
             .write_weights(
                 1,
@@ -167,7 +167,7 @@ fn schema_mismatch_recreates_the_db() {
 fn weight_lookup_is_platform_case_insensitive() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = importance_db_path(dir.path(), &test_volume_id("root"));
-    let writer = ImportanceWriter::spawn(&path, None).expect("spawn");
+    let writer = ImportanceWriter::spawn(&path).expect("spawn");
     writer
         .write_weights(
             1,
@@ -199,7 +199,7 @@ fn weight_lookup_is_platform_case_insensitive() {
 fn incremental_write_resolves_a_case_and_nfd_variant() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = importance_db_path(dir.path(), &test_volume_id("root"));
-    let writer = ImportanceWriter::spawn(&path, None).expect("spawn");
+    let writer = ImportanceWriter::spawn(&path).expect("spawn");
 
     // Full pass at generation 1 (an unrelated row, so the store isn't empty).
     writer
@@ -252,7 +252,7 @@ fn incremental_write_resolves_a_case_and_nfd_variant() {
 fn a_full_pass_replaces_the_table_and_restamps_the_generation() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = importance_db_path(dir.path(), &test_volume_id("root"));
-    let writer = ImportanceWriter::spawn(&path, None).expect("spawn");
+    let writer = ImportanceWriter::spawn(&path).expect("spawn");
 
     // Pass 1 writes /old and /keep at generation 1.
     writer
@@ -322,7 +322,7 @@ fn a_full_pass_replaces_the_table_and_restamps_the_generation() {
 fn writing_the_same_path_upserts() {
     let (store, _dir) = fresh_store();
     let path = store.db_path().to_path_buf();
-    let writer = ImportanceWriter::spawn(&path, None).expect("spawn");
+    let writer = ImportanceWriter::spawn(&path).expect("spawn");
 
     writer
         .write_weights(
@@ -355,14 +355,13 @@ fn writing_the_same_path_upserts() {
     writer.shutdown();
 }
 
-/// Purging a volume drops every weight and visit row but keeps the schema (the
+/// Purging a volume drops every weight row but keeps the schema (the
 /// file stays; only the data goes). Used when a consumer forgets a volume.
 #[test]
-fn purge_clears_weights_and_visits() {
-    let (store, dir) = fresh_store();
+fn purge_clears_the_weights() {
+    let (store, _dir) = fresh_store();
     let path = store.db_path().to_path_buf();
-    let visits_db = visits_db_path(dir.path(), &test_volume_id("root"));
-    let writer = ImportanceWriter::spawn(&path, Some(&visits_db)).expect("spawn");
+    let writer = ImportanceWriter::spawn(&path).expect("spawn");
     writer
         .write_weights(
             1,
@@ -373,7 +372,6 @@ fn purge_clears_weights_and_visits() {
             }],
         )
         .expect("write");
-    writer.record_visit("/p", 100).expect("visit");
     writer.flush_blocking().expect("flush");
 
     writer.purge_volume().expect("purge");
@@ -381,58 +379,12 @@ fn purge_clears_weights_and_visits() {
 
     let store2 = ImportanceStore::open(&path).expect("open");
     assert_eq!(store2.weight_for("/p").expect("read"), None, "weights gone after purge");
-    assert_eq!(
-        visits::visit_for(&visits_db, "/p").expect("read"),
-        None,
-        "visits gone after purge"
-    );
-    writer.shutdown();
-}
-
-/// A visit accumulates: the first `record_visit` creates the row at count 1, a
-/// second bumps to 2 and advances the timestamp. Counts and timestamps only —
-/// the privacy-sane shape.
-#[test]
-fn record_visit_accumulates_count_and_recency() {
-    let (store, dir) = fresh_store();
-    let path = store.db_path().to_path_buf();
-    let visits_db = visits_db_path(dir.path(), &test_volume_id("root"));
-    let writer = ImportanceWriter::spawn(&path, Some(&visits_db)).expect("spawn");
-
-    writer.record_visit("/Users/me/docs", 1000).expect("visit 1");
-    writer.flush_blocking().expect("flush");
-    writer.record_visit("/Users/me/docs", 2000).expect("visit 2");
-    writer.flush_blocking().expect("flush");
-
-    let (count, last) = visits::visit_for(&visits_db, "/Users/me/docs")
-        .expect("read")
-        .expect("present");
-    assert_eq!(count, 2, "two visits ⇒ count 2");
-    assert_eq!(last, 2000, "last-visit timestamp advances to the newer visit");
-    assert!(
-        !holds_visits(&path),
-        "the visits land in their own file, never in the weights"
-    );
-    writer.shutdown();
-}
-
-/// A writer staging weights only (a test, a dev tool) has nowhere to put a visit:
-/// the write fails and logs, and the weights file never grows a `visits` table.
-#[test]
-fn a_weights_only_writer_records_no_visit() {
-    let (store, dir) = fresh_store();
-    let path = store.db_path().to_path_buf();
-    let writer = ImportanceWriter::spawn(&path, None).expect("spawn");
-    writer.record_visit("/Users/me/docs", 1000).expect("queued");
-    writer.flush_blocking().expect("flush");
-    assert!(!holds_visits(&path));
-    assert!(!visits_db_path(dir.path(), &test_volume_id("root")).exists());
     writer.shutdown();
 }
 
 /// A schema bump recreates the weights, and an older build's combined file that
-/// still holds visits is the one file it must never recreate: the split hasn't
-/// moved them yet. The open refuses, and the file stays whole for the next split.
+/// still holds visits is the one file it must never recreate: they
+/// haven't moved out yet. The open refuses, and the file stays whole.
 #[test]
 fn a_weights_open_never_recreates_a_file_still_holding_visits() {
     let dir = tempfile::tempdir().expect("temp dir");
@@ -547,7 +499,7 @@ fn needs_full_pass_is_false_for_an_already_scored_store() {
 
 /// Run one full pass over a store, the way the scheduler's recompute does.
 fn write_one_full_pass(path: &Path) {
-    let writer = ImportanceWriter::spawn(path, None).expect("spawn");
+    let writer = ImportanceWriter::spawn(path).expect("spawn");
     writer
         .write_weights(
             1,
@@ -641,40 +593,6 @@ fn an_unstamped_store_needs_a_full_pass() {
     );
 }
 
-/// A superseded policy re-arms the weights while the user's navigation history
-/// survives.
-#[test]
-fn re_arming_the_scoring_policy_keeps_the_visit_history() {
-    let volume_id = test_volume_id("root");
-    let dir = tempfile::tempdir().expect("temp dir");
-    let path = importance_db_path(dir.path(), &volume_id);
-    let visits_db = visits_db_path(dir.path(), &volume_id);
-    let writer = ImportanceWriter::spawn(&path, Some(&visits_db)).expect("spawn");
-    writer.record_visit("/Users/me/projects/thing", 1_000).expect("visit");
-    writer.flush_blocking().expect("flush");
-    writer.shutdown();
-    write_one_full_pass(&path);
-
-    {
-        let conn = open_write_connection(&path).expect("conn");
-        conn.execute(
-            "INSERT OR REPLACE INTO meta (key, value) VALUES (?1, 'an-older-policy')",
-            rusqlite::params![SCORING_POLICY_KEY],
-        )
-        .expect("rewind stamp");
-    }
-    assert!(
-        needs_full_pass(dir.path(), &volume_id, None).expect("probe"),
-        "a pass is due"
-    );
-
-    assert_eq!(
-        visits::visit_for(&visits_db, "/Users/me/projects/thing").expect("visit"),
-        Some((1, 1_000)),
-        "the probe re-arms the weights without touching the visit history"
-    );
-}
-
 /// Read-only connections open with the smaller page cache, write connections
 /// with the bigger one. `ImportanceIndex` holds thread-local read connections
 /// (`../read/mod.rs`'s `READ_CONNS`), so these are the many; the writer is the
@@ -695,7 +613,7 @@ fn read_connections_get_a_smaller_page_cache_than_write_connections() {
 
 /// One full pass over a store, stamped as scored against the index scan `scan`.
 fn write_a_pass_against(path: &Path, scan: Option<&str>) {
-    let writer = ImportanceWriter::spawn(path, None).expect("spawn");
+    let writer = ImportanceWriter::spawn(path).expect("spawn");
     let rows = vec![WeightRow {
         path: "/p".to_string(),
         score: 0.5,
@@ -763,35 +681,4 @@ fn a_pass_over_an_index_with_no_completed_scan_clears_the_stamp() {
     let store = ImportanceStore::open(&path).expect("open");
     assert_eq!(read_meta_value(store.read_conn(), SCORED_SCAN_KEY).expect("meta"), None);
     assert!(needs_full_pass(dir.path(), &test_volume_id("root"), Some("1000")).expect("probe"));
-}
-
-/// A visit's `path` is user data, stored as recorded: every shape a pane path takes
-/// reads back byte for byte, and a trailing `/` is its own row (a pane path never
-/// carries one; the app-path type drops it at the wire, so no new row forms).
-#[test]
-fn a_visit_path_reads_back_byte_for_byte_and_a_trailing_slash_is_its_own_row() {
-    let (store, dir) = fresh_store();
-    let path = store.db_path().to_path_buf();
-    let visits_db = visits_db_path(dir.path(), &test_volume_id("root"));
-    let writer = ImportanceWriter::spawn(&path, Some(&visits_db)).expect("spawn");
-    let visited = [
-        "/Users/test_user_1/a b",
-        "/srv/a\\b/c:d",
-        "/Users/test_user_1/.config",
-        "/Users/test_user_1/cafe\u{0301}",
-        "sftp://test_user_1@testnas.local:22/srv/data",
-        "/Users/test_user_1/docs",
-        "/Users/test_user_1/docs/",
-    ];
-    for (at, visit) in visited.iter().enumerate() {
-        writer.record_visit(visit, 1000 + at as u64).expect("visit");
-    }
-    writer.flush_blocking().expect("flush");
-
-    let mut stored: Vec<String> = visits::all_visits(&visits_db).into_iter().map(|(p, _, _)| p).collect();
-    stored.sort();
-    let mut expected: Vec<String> = visited.iter().map(|p| p.to_string()).collect();
-    expected.sort();
-    assert_eq!(stored, expected);
-    writer.shutdown();
 }

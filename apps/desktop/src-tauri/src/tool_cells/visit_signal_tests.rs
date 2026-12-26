@@ -4,16 +4,26 @@ use std::path::{Path, PathBuf};
 
 /// The app's and the tools' own code that names the stored visit signal, with why no agent, log, or report gets it
 /// from there. A new file here is a new way out to think through, ❌ never a line to add in passing.
-const READS_THE_VISIT_SIGNAL: [(&str, &str); 2] = [
+const READS_THE_VISIT_SIGNAL: [(&str, &str); 6] = [
     (
         "about/index.rs",
         "the card's Importance row, for the person and the card's own AI take, whose consent line names it, \
          and the reasons an agent's lookup gets instead, picked without either signal",
     ),
+    ("commands/importance.rs", "records a visit and reads none"),
+    (
+        "drive_indexing.rs",
+        "deletes a drive's visits when the person forgets it, and reads none",
+    ),
+    (
+        "host_wiring/visits.rs",
+        "builds the store at launch and hands its counts to the folder scorer, which stays on this machine",
+    ),
     (
         "resources/importance.rs",
         "the match that leaves the two signals out of a folder's reasons",
     ),
+    ("visits_host.rs", "holds the one store for the callers above"),
 ];
 
 fn rust_files(folder: &Path) -> Vec<PathBuf> {
@@ -66,8 +76,8 @@ fn only_known_code_reads_the_visit_signal() {
                         "VisitActivity",
                         "visitActivity",
                         "last_visit",
-                        "visits_db",
-                        "VolumeStore::Visits",
+                        "cmdr_visits",
+                        "visits_host",
                         ".contributions",
                     ]
                     .iter()

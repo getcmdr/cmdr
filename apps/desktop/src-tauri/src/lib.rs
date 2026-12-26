@@ -218,6 +218,7 @@ mod update_schedule;
 mod updater;
 mod usage;
 mod usb_speed;
+mod visits_host;
 mod volume_broadcast;
 mod volume_host;
 // Ejecting, letting go of a drive, and the OS's mount and unmount news. Above `volumes`,
@@ -396,6 +397,10 @@ pub fn run() {
             shell_open::start(app.handle());
 
             proxy::start(app.handle());
+
+            // Which folders the person opened: their data, so a store of its own. After the
+            // instance lock too, since it moves what an older build kept inside its index.
+            host_wiring::visits::install(app.handle());
 
             // Everything the index needs from this app, in one place. Must run before anything
             // can start background work, and AFTER the instance lock: building the index moves a
@@ -913,8 +918,8 @@ pub fn run() {
             // registration bus instead. Everything the scheduler owes a volume
             // therefore hangs off `wire_volume`, which both paths share, never off the
             // sweep alone. See `crates/cmdr-index/src/importance/scheduler/DETAILS.md`.
-            if let Some(scheduler) = cmdr_index::importance::scheduler::ImportanceScheduler::start() {
-                // Reachable from the IPC layer: `record_visit` resolves it here.
+            let visits = host_wiring::visits::for_scoring();
+            if let Some(scheduler) = cmdr_index::importance::scheduler::ImportanceScheduler::start(visits) {
                 app.manage(scheduler);
             }
 

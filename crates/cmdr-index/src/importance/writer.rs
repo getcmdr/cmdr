@@ -1,5 +1,5 @@
 //! `ImportanceWriter`: the single writer thread for one volume's weights
-//! (`importance-{id}.db`) and visits (`visits-{id}.db`, attached to its connection).
+//! (`importance-{id}.db`).
 //!
 //! Mirrors the index's `IndexWriter` discipline: exactly ONE writer thread owns
 //! the single write connection per DB (the index's one-writer-per-DB invariant),
@@ -19,11 +19,8 @@
 //!   CURRENT generation — write only the rows whose SIGNALS moved, delete the ones
 //!   the pass no longer scores, leave the rest untouched. Blocks, and reports the
 //!   [`WeightDelta`] a weight-map consumer applies instead of reloading.
-//! - [`purge_volume`](ImportanceWriter::purge_volume): drop all weights and
-//!   visits (a consumer forgot the volume). Schema stays.
-//! - [`record_visit`](ImportanceWriter::record_visit): the navigation-visit
-//!   signal — bump a path's visit count and last-visit timestamp. Counts and
-//!   timestamps only.
+//! - [`purge_volume`](ImportanceWriter::purge_volume): drop all weights
+//!   (a consumer forgot the volume). Schema stays.
 //!
 //! Writes are applied under a single transaction per message so a crash mid-pass
 //! leaves the prior generation intact (crash-safety: recompute is idempotent and
@@ -50,7 +47,7 @@ use cmdr_fs::pluralize::pluralize;
 
 /// Bounded channel capacity. A recompute pass sends one `WriteWeights` message
 /// carrying the whole volume, so the queue never holds many messages; a modest
-/// bound is plenty and provides backpressure on a pathological visit storm.
+/// bound is plenty.
 const CHANNEL_CAPACITY: usize = 1024;
 
 /// The row-level edits one INCREMENTAL transaction made to the store's NON-ZERO
@@ -118,11 +115,8 @@ enum WriteMessage {
         rescored_subtrees: Vec<String>,
         reply: mpsc::Sender<IncrementalWrite>,
     },
-    /// Drop all weight rows, and visit rows when attached (a consumer forgot the volume).
+    /// Drop all weight rows (a consumer forgot the volume).
     PurgeVolume,
-    /// Record a navigation visit: bump the path's count and set its last-visit
-    /// timestamp to `at_secs` (Unix seconds).
-    RecordVisit { path: String, at_secs: u64 },
     /// Read the current recompute generation on the writer's own connection and
     /// reply with `current + 1` — the generation the caller stamps its next pass
     /// at. Reading it here (not on a separate connection) keeps the generation a
@@ -148,26 +142,19 @@ pub struct ImportanceWriter {
 
 impl ImportanceWriter {
     /// Spawn the writer thread with its own write connection to the weights at
-    /// `db_path`, the visits file at `visits_db` attached (created if missing).
-    ///
-    /// `visits_db` is `None` only for a writer staging weights (a test, a dev
-    /// tool): a [`record_visit`](Self::record_visit) then only logs a failure.
+    /// `db_path`.
     ///
     /// Open the [`ImportanceStore`] first: it owns the schema-version stamp
     /// `open_write_connection` doesn't write. The registry does both.
     ///
     /// [`ImportanceStore`]: super::store::ImportanceStore
-    pub fn spawn(db_path: &Path, visits_db: Option<&Path>) -> Result<Self, ImportanceStoreError> {
+    pub fn spawn(db_path: &Path) -> Result<Self, ImportanceStoreError> {
         let conn = open_write_connection(db_path)?;
-        if let Some(visits_db) = visits_db {
-            super::store::visits::attach(&conn, visits_db)?;
-        }
-        let has_visits = visits_db.is_some();
         let (sender, receiver) = mpsc::sync_channel::<WriteMessage>(CHANNEL_CAPACITY);
 
         let handle = thread::Builder::new()
             .name("importance-writer".into())
-            .spawn(move || writer_loop(conn, has_visits, receiver))
+            .spawn(move || writer_loop(conn, receiver))
             .map_err(ImportanceStoreError::Io)?;
 
         Ok(Self {
@@ -272,17 +259,9 @@ impl ImportanceWriter {
         })
     }
 
-    /// Drop every weight and visit row for this volume (forget). Schema stays.
+    /// Drop every weight row for this volume (forget). Schema stays.
     pub fn purge_volume(&self) -> Result<(), ImportanceStoreError> {
         self.send(WriteMessage::PurgeVolume)
-    }
-
-    /// Record a navigation visit to `path` at `at_secs` (Unix seconds).
-    pub fn record_visit(&self, path: &str, at_secs: u64) -> Result<(), ImportanceStoreError> {
-        self.send(WriteMessage::RecordVisit {
-            path: path.to_string(),
-            at_secs,
-        })
     }
 
     /// The generation the next recompute pass should stamp: the current stored
@@ -343,7 +322,7 @@ impl ImportanceWriter {
 
 /// The writer thread's main loop: own the write connection, apply each message
 /// under a transaction, exit on `Shutdown` or when the channel closes.
-fn writer_loop(mut conn: Connection, has_visits: bool, receiver: mpsc::Receiver<WriteMessage>) {
+fn writer_loop(mut conn: Connection, receiver: mpsc::Receiver<WriteMessage>) {
     while let Ok(msg) = receiver.recv() {
         match msg {
             WriteMessage::WriteWeights {
@@ -381,13 +360,8 @@ fn writer_loop(mut conn: Connection, has_visits: bool, receiver: mpsc::Receiver<
                 let _ = reply.send(write);
             }
             WriteMessage::PurgeVolume => {
-                if let Err(e) = apply_purge(&conn, has_visits) {
+                if let Err(e) = apply_purge(&conn) {
                     log::warn!(target: "importance", "purge_volume failed: {e}");
-                }
-            }
-            WriteMessage::RecordVisit { path, at_secs } => {
-                if let Err(e) = super::store::visits::bump(&conn, &path, at_secs) {
-                    log::warn!(target: "importance", "record_visit failed: {e}");
                 }
             }
             WriteMessage::NextGeneration(reply) => {
@@ -745,12 +719,9 @@ fn insert_rows<'a>(
     Ok(())
 }
 
-/// Drop every weight row, and every visit row when attached. Schema stays.
-fn apply_purge(conn: &Connection, has_visits: bool) -> Result<(), ImportanceStoreError> {
+/// Drop every weight row. Schema stays.
+fn apply_purge(conn: &Connection) -> Result<(), ImportanceStoreError> {
     conn.execute_batch("DELETE FROM weights;")?;
-    if has_visits {
-        conn.execute_batch("DELETE FROM visits;")?;
-    }
     Ok(())
 }
 

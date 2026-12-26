@@ -53,8 +53,28 @@ pub async fn disable_drive_index(volume_id: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-/// Deletes a drive's index, and drops its search arena.
-/// `commands::indexing::forget_drive_index` says what the caller sees.
+/// Forgets a drive because the person asked: its index, its search arena, and which of its
+/// folders they opened. `commands::indexing::forget_drive_index` says what the caller sees.
+///
+/// ❗ Only for the person's own click. An agent's request goes to [`forget_drive_index`],
+/// which keeps the visits: the question Cmdr asks for it names the index alone.
+///
+/// The visits go last: an index that couldn't be let go of comes back as an error with
+/// everything still in place, so asking again does the whole job.
+pub async fn forget_drive(volume_id: String) -> Result<(), String> {
+    forget_drive_index(volume_id.clone()).await?;
+    let Some(visits) = crate::visits_host::visits() else {
+        return Ok(());
+    };
+    let volume_id = VolumeId::from_wire(volume_id);
+    // Off the async worker: it may wait for an older build's visits to finish moving.
+    tauri::async_runtime::spawn_blocking(move || visits.forget_drive(&volume_id))
+        .await
+        .map_err(|e| format!("Deleting the drive's visits didn't finish: {e}"))?
+        .map_err(|e| e.to_string())
+}
+
+/// Deletes a drive's index and drops its search arena, keeping the person's visits.
 pub async fn forget_drive_index(volume_id: String) -> Result<(), String> {
     index()
         .forget_volume(&VolumeId::from_wire(volume_id.as_str()))
@@ -73,4 +93,53 @@ pub async fn rescan_drive_index(volume_id: String) -> Result<EnableIndexingOutco
         })
         .await;
     gated_outcome(&volume_id, gated)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use cmdr_fs::testing::test_volume_id;
+    use cmdr_index::Index;
+    use cmdr_index::testing::host::test_lock;
+    use cmdr_visits::VisitStore;
+
+    use super::*;
+
+    /// Only the person's own "Forget this drive" takes what they visited. An agent's
+    /// forget and "Clear index" take the index alone.
+    ///
+    /// The one test that installs the app's visit store, whose slot is set once.
+    #[test]
+    fn only_the_persons_own_forget_deletes_their_visits() {
+        let _serialized = test_lock();
+        let dir = tempfile::tempdir().expect("temp dir");
+        let (_index, _installed) = Index::builder().data_dir(dir.path()).install_for_test();
+        crate::visits_host::install(Arc::new(VisitStore::new(dir.path())));
+        let visits = crate::visits_host::visits().expect("installed");
+        let (id, other) = ("smb-forget-visits", test_volume_id("smb-forget-visits-other"));
+        let volume_id = test_volume_id(id);
+        for volume_id in [&volume_id, &other] {
+            visits.record(volume_id, "/photos", 1).expect("visit");
+        }
+        let index_db = dir.path().join(format!("index-{id}.db"));
+        let write_index = || std::fs::write(&index_db, [0u8; 16]).expect("an index to forget");
+
+        write_index();
+        tauri::async_runtime::block_on(forget_drive_index(id.to_string())).expect("an agent's forget");
+        assert!(!index_db.exists(), "the index went");
+        assert_eq!(visits.counts(&volume_id)["/photos"], 1);
+
+        write_index();
+        tauri::async_runtime::block_on(crate::commands::indexing::clear_drive_index()).expect("Clear index");
+        assert!(!index_db.exists(), "the index went");
+        assert_eq!(visits.counts(&volume_id)["/photos"], 1);
+
+        write_index();
+        tauri::async_runtime::block_on(crate::commands::indexing::forget_drive_index(id.to_string()))
+            .expect("the person's forget");
+        assert!(!index_db.exists(), "the index went");
+        assert!(visits.counts(&volume_id).is_empty(), "and the visits with it");
+        assert_eq!(visits.counts(&other)["/photos"], 1, "another drive keeps its own");
+    }
 }

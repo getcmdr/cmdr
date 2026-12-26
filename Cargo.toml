@@ -46,6 +46,7 @@ members = [
   "crates/cmdr-update-manifest",
   "crates/cmdr-update-trust",
   "crates/cmdr-viewer",
+  "crates/cmdr-visits",
   "crates/cmdr-webdav",
   "crates/fsevent-stream",
   "crates/index-query",

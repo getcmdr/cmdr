@@ -1,5 +1,5 @@
-//! The split of an older build's combined importance store: every crash point
-//! between its steps, a re-run after a partial split, and the files it must
+//! Moving an older build's visits out of its combined importance store: every crash
+//! point between its steps, a re-run after a partial move, and the files it must
 //! leave alone. What's at stake is the user's navigation history, so each test
 //! states the visit rows it expects to find, counted exactly once.
 
@@ -9,8 +9,7 @@ use cmdr_fs::sqlite_util;
 use cmdr_fs::testing::test_volume_id;
 
 use super::*;
-use crate::importance::store::visits::all_visits;
-use crate::importance::store::{ImportanceStore, needs_full_pass};
+use crate::file::{all_visits, bump, open_for_writing};
 
 const ID: &str = "root";
 
@@ -29,40 +28,42 @@ const LEGACY_SCHEMA: &str = "
     INSERT INTO meta VALUES ('recompute_generation', '9');
 ";
 
-/// A data dir and a cache dir apart, as the app lays them out.
+/// A data dir, with the index's caches in a folder of their own as the app lays them
+/// out, or in the same one.
 struct Dirs {
-    _root: tempfile::TempDir,
-    dirs: StoreDirs,
+    root: tempfile::TempDir,
+    index_shares_the_dir: bool,
 }
 
 impl Dirs {
     fn apart() -> Self {
-        let root = tempfile::tempdir().expect("temp dir");
-        let dirs = StoreDirs {
-            data: root.path().join("data"),
-            drive_index: root.path().join("cache"),
-        };
-        std::fs::create_dir_all(&dirs.data).expect("data");
-        std::fs::create_dir_all(&dirs.drive_index).expect("cache");
-        Self { _root: root, dirs }
+        Self {
+            root: tempfile::tempdir().expect("temp dir"),
+            index_shares_the_dir: false,
+        }
     }
 
     fn together() -> Self {
-        let root = tempfile::tempdir().expect("temp dir");
-        let dirs = StoreDirs::single(root.path());
-        Self { _root: root, dirs }
+        Self {
+            index_shares_the_dir: true,
+            ..Self::apart()
+        }
+    }
+
+    fn data(&self) -> &Path {
+        self.root.path()
     }
 
     fn old(&self) -> PathBuf {
-        VolumeStore::Importance.db_path(&self.dirs.data, &test_volume_id(ID))
-    }
-
-    fn weights(&self) -> PathBuf {
-        self.dirs.db_path(VolumeStore::Importance, &test_volume_id(ID))
+        combined_store(self.data(), &test_volume_id(ID))
     }
 
     fn visits(&self) -> PathBuf {
-        self.dirs.db_path(VolumeStore::Visits, &test_volume_id(ID))
+        file::path_of(self.data(), &test_volume_id(ID))
+    }
+
+    fn run(&self) -> Moved {
+        move_visits(self.data(), self.index_shares_the_dir)
     }
 }
 
@@ -116,6 +117,21 @@ fn write_crashed_legacy(path: &Path, visits: &[(&str, i64, i64)]) {
     drop(conn);
 }
 
+/// A store with weights and no `visits` table, as this build's index keeps one.
+fn write_weights_only(path: &Path) {
+    write_legacy(path, &[]);
+    sqlite_util::open(path)
+        .expect("open")
+        .execute_batch("DROP TABLE visits; UPDATE meta SET value = '4' WHERE key = 'schema_version';")
+        .expect("weights only");
+}
+
+fn holds_visits(db: &Path) -> bool {
+    sqlite_util::open(db)
+        .and_then(|conn| conn.query_row("SELECT EXISTS (SELECT 1 FROM visits)", [], |row| row.get(0)))
+        .unwrap_or(false)
+}
+
 fn none_of(db: &Path) -> bool {
     sqlite_util::database_files(db).iter().all(|file| !file.exists())
 }
@@ -139,36 +155,12 @@ fn the_visits_move_to_their_own_file_and_the_old_store_goes() {
     let d = Dirs::apart();
     write_legacy(&d.old(), &TWO_VISITS);
 
-    let report = split_legacy_stores(&d.dirs);
+    let report = d.run();
 
-    assert_eq!(report.split, [(test_volume_id(ID), 2)]);
+    assert_eq!(report.moved, [(test_volume_id(ID), 2)]);
     assert!(report.discarded.is_empty() && report.left.is_empty(), "{report:?}");
     assert_eq!(all_visits(&d.visits()), two_visits());
     assert!(none_of(&d.old()), "the old file and its sidecars are gone");
-    assert!(
-        !d.weights().exists(),
-        "the weights aren't carried over; a pass rebuilds them"
-    );
-}
-
-/// The split leaves nothing behind that would stop the volume being scored: the
-/// launch probe sees no weights and asks for the one full pass.
-#[test]
-fn after_a_split_the_volume_is_due_its_full_pass() {
-    let d = Dirs::together();
-    write_legacy(&d.old(), &TWO_VISITS);
-
-    split_legacy_stores(&d.dirs);
-
-    assert!(
-        needs_full_pass(&d.dirs.data, &test_volume_id(ID), None).expect("probe"),
-        "generation 0 after the split"
-    );
-    assert_eq!(
-        all_visits(&d.visits()),
-        two_visits(),
-        "and the probe's recreate kept them"
-    );
 }
 
 /// Rows an older build committed but never checkpointed live only in the `-wal`.
@@ -178,9 +170,9 @@ fn visits_only_in_the_old_write_ahead_log_come_over_too() {
     let d = Dirs::apart();
     write_crashed_legacy(&d.old(), &TWO_VISITS);
 
-    let report = split_legacy_stores(&d.dirs);
+    let report = d.run();
 
-    assert_eq!(report.split, [(test_volume_id(ID), 2)]);
+    assert_eq!(report.moved, [(test_volume_id(ID), 2)]);
     assert_eq!(all_visits(&d.visits()), two_visits());
     assert!(none_of(&d.old()));
 }
@@ -190,9 +182,9 @@ fn an_empty_visit_table_still_splits_and_the_old_store_goes() {
     let d = Dirs::apart();
     write_legacy(&d.old(), &[]);
 
-    let report = split_legacy_stores(&d.dirs);
+    let report = d.run();
 
-    assert_eq!(report.split, [(test_volume_id(ID), 0)]);
+    assert_eq!(report.moved, [(test_volume_id(ID), 0)]);
     assert!(all_visits(&d.visits()).is_empty());
     assert!(none_of(&d.old()));
 }
@@ -201,7 +193,7 @@ fn an_empty_visit_table_still_splits_and_the_old_store_goes() {
 fn with_no_old_store_nothing_happens() {
     let d = Dirs::apart();
 
-    assert_eq!(split_legacy_stores(&d.dirs), LegacySplit::default());
+    assert_eq!(d.run(), Moved::default());
     assert!(!d.visits().exists(), "no visits file is created for nothing");
 }
 
@@ -211,13 +203,13 @@ fn each_volume_splits_on_its_own() {
     let smb_nas = test_volume_id("smb-nas");
     let d = Dirs::apart();
     write_legacy(&d.old(), &TWO_VISITS);
-    let other = VolumeStore::Importance.db_path(&d.dirs.data, &smb_nas);
+    let other = combined_store(d.data(), &smb_nas);
     write_legacy(&other, &[("/share/photos", 1, 5)]);
-    std::fs::create_dir(VolumeStore::Visits.db_path(&d.dirs.data, &smb_nas)).expect("block it");
+    std::fs::create_dir(file::path_of(d.data(), &smb_nas)).expect("block it");
 
-    let report = split_legacy_stores(&d.dirs);
+    let report = d.run();
 
-    assert_eq!(report.split, [(test_volume_id(ID), 2)]);
+    assert_eq!(report.moved, [(test_volume_id(ID), 2)]);
     assert_eq!(report.left.len(), 1);
     assert_eq!(report.left[0].0, smb_nas.clone());
     assert!(none_of(&d.old()));
@@ -234,9 +226,9 @@ fn a_crash_after_the_token_redoes_the_copy_once() {
     write_legacy(&d.old(), &TWO_VISITS);
     let token = stamp_token(&sqlite_util::open(&d.old()).expect("open")).expect("token");
 
-    let report = split_legacy_stores(&d.dirs);
+    let report = d.run();
 
-    assert_eq!(report.split, [(test_volume_id(ID), 2)]);
+    assert_eq!(report.moved, [(test_volume_id(ID), 2)]);
     assert_eq!(all_visits(&d.visits()), two_visits());
     let marked: i64 = sqlite_util::open(&d.visits())
         .expect("visits")
@@ -254,7 +246,7 @@ fn a_crash_inside_the_copy_leaves_nothing_half_copied() {
     {
         let old = sqlite_util::open(&d.old()).expect("open");
         let token = stamp_token(&old).expect("token");
-        let mut new = crate::importance::store::visits::open_write_connection(&d.visits()).expect("new");
+        let mut new = open_for_writing(&d.visits()).expect("new");
         let tx = new.transaction().expect("tx");
         tx.execute(
             "INSERT INTO visits VALUES ('/users/me/projects', '/Users/me/projects', 12, 1000)",
@@ -267,7 +259,7 @@ fn a_crash_inside_the_copy_leaves_nothing_half_copied() {
     }
     assert!(all_visits(&d.visits()).is_empty(), "test setup: nothing landed");
 
-    split_legacy_stores(&d.dirs);
+    d.run();
 
     assert_eq!(all_visits(&d.visits()), two_visits());
     assert!(none_of(&d.old()));
@@ -282,10 +274,10 @@ fn a_crash_after_the_copy_only_deletes_the_old_store() {
     let copied = copy_visits(&open_old(&d.old()).expect("open").expect("visits"), &d.visits(), now()).expect("copy");
     assert_eq!(copied, 2, "test setup: the copy committed");
 
-    let report = split_legacy_stores(&d.dirs);
+    let report = d.run();
 
     assert_eq!(
-        report.split,
+        report.moved,
         [(test_volume_id(ID), 0)],
         "nothing copied the second time"
     );
@@ -300,12 +292,12 @@ fn a_crash_after_the_copy_only_deletes_the_old_store() {
 fn a_crash_inside_the_delete_leaves_sidecars_the_next_run_clears() {
     for d in [Dirs::apart(), Dirs::together()] {
         write_legacy(&d.old(), &TWO_VISITS);
-        split_legacy_stores(&d.dirs);
+        d.run();
         let [_, wal, shm] = sqlite_util::database_files(&d.old());
         std::fs::write(&wal, b"a log that belongs to no database").expect("stray wal");
         std::fs::write(&shm, [0u8; 64]).expect("stray shm");
 
-        let report = split_legacy_stores(&d.dirs);
+        let report = d.run();
 
         assert_eq!(report.discarded, [test_volume_id(ID)]);
         assert!(none_of(&d.old()));
@@ -318,25 +310,29 @@ fn a_crash_inside_the_delete_leaves_sidecars_the_next_run_clears() {
 fn a_second_run_after_a_full_split_does_nothing() {
     let d = Dirs::apart();
     write_legacy(&d.old(), &TWO_VISITS);
-    split_legacy_stores(&d.dirs);
+    d.run();
 
-    assert_eq!(split_legacy_stores(&d.dirs), LegacySplit::default());
+    assert_eq!(d.run(), Moved::default());
     assert_eq!(all_visits(&d.visits()), two_visits());
 }
 
 // ── Files it must handle with care ──────────────────────────────────────────
 
-/// A file SQLite can't read as a database has nothing to save: it goes, as an
-/// older build would have deleted it on open, and no visits file appears.
+/// A file SQLite can't read as a database may still hold visits, so it's kept, under a
+/// name no build opens, and it's never picked up again.
 #[test]
-fn an_unreadable_old_store_is_discarded() {
+fn an_unreadable_old_store_is_set_aside_whole() {
     let d = Dirs::apart();
-    std::fs::write(d.old(), b"this was never a database, just bytes that say so").expect("garbage");
+    let bytes = b"this was never a database, just bytes that say so";
+    std::fs::write(d.old(), bytes).expect("garbage");
 
-    let report = split_legacy_stores(&d.dirs);
+    let report = d.run();
 
-    assert_eq!(report.discarded, [test_volume_id(ID)]);
+    assert_eq!(report.set_aside, [test_volume_id(ID)]);
     assert!(none_of(&d.old()));
+    let kept = d.data().join("importance-root.db.unsound-1");
+    assert_eq!(std::fs::read(&kept).expect("kept"), bytes);
+    assert_eq!(d.run(), Moved::default(), "the next launch leaves it alone");
     assert!(all_visits(&d.visits()).is_empty());
 }
 
@@ -348,17 +344,14 @@ fn a_failure_that_may_pass_leaves_the_old_store_whole() {
     write_legacy(&d.old(), &TWO_VISITS);
     std::fs::create_dir(d.visits()).expect("block the visits file");
 
-    let report = split_legacy_stores(&d.dirs);
+    let report = d.run();
 
     assert_eq!(report.left.len(), 1, "{report:?}");
-    assert!(
-        crate::importance::store::holds_visits(&d.old()),
-        "every visit still there"
-    );
+    assert!(holds_visits(&d.old()), "every visit still there");
 
     std::fs::remove_dir(d.visits()).expect("unblock");
-    let report = split_legacy_stores(&d.dirs);
-    assert_eq!(report.split, [(test_volume_id(ID), 2)]);
+    let report = d.run();
+    assert_eq!(report.moved, [(test_volume_id(ID), 2)]);
     assert_eq!(all_visits(&d.visits()), two_visits());
 }
 
@@ -367,9 +360,9 @@ fn a_failure_that_may_pass_leaves_the_old_store_whole() {
 #[test]
 fn apart_a_weights_only_file_in_the_data_dir_is_a_stray() {
     let d = Dirs::apart();
-    ImportanceStore::open(&d.old()).expect("a weights store in the wrong folder");
+    write_weights_only(&d.old());
 
-    let report = split_legacy_stores(&d.dirs);
+    let report = d.run();
 
     assert_eq!(report.discarded, [test_volume_id(ID)]);
     assert!(none_of(&d.old()));
@@ -380,27 +373,13 @@ fn apart_a_weights_only_file_in_the_data_dir_is_a_stray() {
 #[test]
 fn together_this_builds_weights_store_is_left_alone() {
     let d = Dirs::together();
-    let writer = crate::importance::writer::ImportanceWriter::spawn(&d.weights(), Some(&d.visits())).expect("writer");
-    {
-        ImportanceStore::open(&d.weights()).expect("schema");
-        writer.record_visit("/Users/me", 1).expect("visit");
-        writer
-            .write_weights(
-                3,
-                vec![crate::importance::writer::WeightRow {
-                    path: "/Users/me".to_string(),
-                    score: 0.5,
-                    signals_json: "{}".to_string(),
-                }],
-            )
-            .expect("weights");
-        writer.flush_blocking().expect("flush");
-    }
-    writer.shutdown();
+    write_weights_only(&d.old());
+    let before = std::fs::read(d.old()).expect("weights");
+    bump(&open_for_writing(&d.visits()).expect("visits"), "/Users/me", 1).expect("visit");
 
-    assert_eq!(split_legacy_stores(&d.dirs), LegacySplit::default());
-    let store = ImportanceStore::open(&d.weights()).expect("still there");
-    assert_eq!(store.recompute_generation().expect("generation"), 3);
+    assert_eq!(d.run(), Moved::default());
+
+    assert_eq!(std::fs::read(d.old()).expect("still there"), before);
     assert_eq!(all_visits(&d.visits()), rows(&[("/Users/me", 1, 1)]));
 }
 
@@ -410,9 +389,9 @@ fn together_the_combined_store_splits_too() {
     let d = Dirs::together();
     write_legacy(&d.old(), &TWO_VISITS);
 
-    let report = split_legacy_stores(&d.dirs);
+    let report = d.run();
 
-    assert_eq!(report.split, [(test_volume_id(ID), 2)]);
+    assert_eq!(report.moved, [(test_volume_id(ID), 2)]);
     assert_eq!(all_visits(&d.visits()), two_visits());
     assert!(none_of(&d.old()));
 }
@@ -433,7 +412,7 @@ fn now() -> i64 {
 fn a_downgrade_round_trip_merges_both_histories() {
     let d = Dirs::apart();
     write_legacy(&d.old(), &TWO_VISITS);
-    split_legacy_stores(&d.dirs);
+    d.run();
 
     // The older build's session: one known folder again, one new.
     let later = now() + 100;
@@ -442,9 +421,9 @@ fn a_downgrade_round_trip_merges_both_histories() {
         &[("/Users/me/projects", 2, later), ("/Users/me/Music", 1, later)],
     );
 
-    let report = split_legacy_stores(&d.dirs);
+    let report = d.run();
 
-    assert_eq!(report.split, [(test_volume_id(ID), 2)]);
+    assert_eq!(report.moved, [(test_volume_id(ID), 2)]);
     assert_eq!(
         all_visits(&d.visits()),
         rows(&[
@@ -482,7 +461,7 @@ fn an_older_build_writing_under_a_marked_token_adds_only_what_it_wrote() {
         .expect("a new folder");
     }
 
-    split_legacy_stores(&d.dirs);
+    d.run();
 
     assert_eq!(
         all_visits(&d.visits()),
@@ -503,7 +482,7 @@ fn a_restored_copy_of_a_split_store_adds_nothing() {
     for stamped in [false, true] {
         let d = Dirs::apart();
         write_legacy(&d.old(), &TWO_VISITS);
-        let backup = d.dirs.data.join("backup.db");
+        let backup = d.data().join("backup.db");
         if stamped {
             copy_visits(&open_old(&d.old()).expect("open").expect("visits"), &d.visits(), now()).expect("copy");
         }
@@ -512,10 +491,10 @@ fn a_restored_copy_of_a_split_store_adds_nothing() {
             .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
             .expect("fold");
         std::fs::copy(d.old(), &backup).expect("back it up");
-        split_legacy_stores(&d.dirs);
+        d.run();
 
         std::fs::rename(&backup, d.old()).expect("restore it");
-        split_legacy_stores(&d.dirs);
+        d.run();
 
         assert_eq!(all_visits(&d.visits()), two_visits(), "stamped: {stamped}");
         assert!(none_of(&d.old()));
@@ -529,7 +508,7 @@ fn damage_in_the_new_visits_file_leaves_the_old_store_whole() {
     let d = Dirs::apart();
     write_legacy(&d.old(), &TWO_VISITS);
     {
-        let conn = crate::importance::store::visits::open_write_connection(&d.visits()).expect("new");
+        let conn = open_for_writing(&d.visits()).expect("new");
         let tx = conn.unchecked_transaction().expect("tx");
         for i in 0..2_000 {
             tx.execute(
@@ -557,14 +536,11 @@ fn damage_in_the_new_visits_file_leaves_the_old_store_whole() {
         file.write_all(&[0xFF; 4096]).expect("damage the visits table");
     }
 
-    let report = split_legacy_stores(&d.dirs);
+    let report = d.run();
 
     assert_eq!(report.left.len(), 1, "{report:?}");
     assert!(report.discarded.is_empty(), "{report:?}");
-    assert!(
-        crate::importance::store::holds_visits(&d.old()),
-        "every old visit still there"
-    );
+    assert!(holds_visits(&d.old()), "every old visit still there");
 }
 
 /// The copy and the token are what the delete relies on, so both reach the disk
@@ -592,13 +568,13 @@ fn the_copy_and_the_token_are_written_durably() {
 fn a_clock_set_back_after_a_split_still_adds_a_downgrades_visits() {
     let d = Dirs::apart();
     write_legacy(&d.old(), &TWO_VISITS);
-    split_legacy_stores(&d.dirs);
+    d.run();
 
     write_legacy(
         &d.old(),
         &[("/Users/me/projects", 13, 500), ("/Users/me/Music", 1, 500)],
     );
-    split_legacy_stores(&d.dirs);
+    d.run();
 
     assert_eq!(
         all_visits(&d.visits()),
@@ -610,33 +586,17 @@ fn a_clock_set_back_after_a_split_still_adds_a_downgrades_visits() {
     );
 }
 
-/// A panic in the split or in its report still ends the background run: nothing
-/// waits out the cap behind it.
+/// The move runs off the caller's thread; whatever needs the visits waits for it.
 #[test]
-fn a_panicking_background_split_still_lets_waiters_go() {
+fn a_background_move_is_waited_for() {
     let d = Dirs::apart();
     write_legacy(&d.old(), &TWO_VISITS);
 
-    split_in_background(d.dirs.clone(), |_| panic!("the report panics"));
-    let started = std::time::Instant::now();
-    wait_for_background_split();
+    let store = std::sync::Arc::new(crate::VisitStore::new(d.data()));
+    store.move_older_builds_visits_in(Path::new("/a/folder/of/its/own"));
+    let counts = store.counts(&test_volume_id(ID));
 
-    assert!(
-        started.elapsed() < std::time::Duration::from_secs(5),
-        "{:?}",
-        started.elapsed()
-    );
-}
-
-/// The split runs off the caller's thread; whatever needs the visits waits for it.
-#[test]
-fn a_background_split_is_waited_for() {
-    let d = Dirs::apart();
-    write_legacy(&d.old(), &TWO_VISITS);
-
-    split_in_background(d.dirs.clone(), |_| {});
-    wait_for_background_split();
-
-    assert_eq!(all_visits(&d.visits()), two_visits());
+    assert_eq!(counts.get("/Users/me/projects"), Some(&12));
+    assert_eq!(counts.len(), 2);
     assert!(none_of(&d.old()));
 }

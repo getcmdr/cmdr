@@ -1437,6 +1437,7 @@ dependencies = [
  "cmdr-update-manifest",
  "cmdr-update-trust",
  "cmdr-viewer",
+ "cmdr-visits",
  "cmdr-webdav",
  "cocoon",
  "core-foundation 0.10.1",
@@ -2423,6 +2424,17 @@ dependencies = [
  "url",
  "urlencoding",
  "uuid",
+]
+
+[[package]]
+name = "cmdr-visits"
+version = "0.0.0"
+dependencies = [
+ "cmdr-fs",
+ "log",
+ "rusqlite",
+ "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

@@ -1,17 +1,17 @@
 //! The `record_visit` IPC command: the navigation-visit signal feeder.
 //!
 //! The frontend's navigation-commit point calls this fire-and-forget when a pane
-//! settles on a folder. It persists a compact per-volume visit count + last-visit
-//! timestamp in `importance.db` (counts and timestamps only — no content,
-//! local-only; privacy posture in `docs/security.md`). The scorer's visit-activity
-//! signal reads this on the next recompute.
+//! settles on a folder. It records a compact per-volume visit count + last-visit
+//! timestamp in the person's visit store (crate `cmdr-visits`; counts and timestamps
+//! only — no content, local-only; privacy posture in `docs/security.md`). The scorer's
+//! visit-activity signal reads this on the next recompute.
 //!
-//! Thin per the commands-layer rule: resolve the shared writer, hand off the
-//! visit. Failure-silent by contract — a visit that can't be recorded must never
-//! break or block navigation, so the command returns `Ok(())` even on a write
-//! hiccup (it logs at debug). Recorded for any background-scored volume
-//! (Local/SMB), skipped for MTP (on-demand only, never scored — a typed check on
-//! the registered kind, not the volume-id string).
+//! Thin per the commands-layer rule: resolve the drive and hand off the visit.
+//! Failure-silent by contract — a visit that can't be recorded must never break or
+//! block navigation, so the command returns `Ok(())` even on a write hiccup (it logs
+//! it). Recorded for any background-scored volume (Local/SMB), skipped for MTP
+//! (on-demand only, never scored — a typed check on the registered kind, not the
+//! volume-id string).
 //!
 //! The pane hands over an APP path; the store keys visits by the path the
 //! recompute looks them up by, its volume-relative index path. So the visit is
@@ -19,17 +19,13 @@
 //! and the one root rule): `/Volumes/testshare-1/documents` is stored as `/documents`, and a
 //! cloud drive's folder relative to the drive's own root.
 
-use std::sync::Arc;
-
 use cmdr_fs::volume::VolumeId;
-use tauri::{AppHandle, Manager};
 
 use crate::location::Location;
 use crate::location::resolve::{RootSources, volume_root};
 use cmdr_agent_tools::place::to_store_path;
 
 use cmdr_index::importance::is_background_scored;
-use cmdr_index::importance::scheduler::ImportanceScheduler;
 
 /// Record that the user navigated into `location`. Fire-and-forget and
 /// failure-silent: never blocks or breaks navigation.
@@ -37,15 +33,10 @@ use cmdr_index::importance::scheduler::ImportanceScheduler;
 /// Recorded for any background-scored volume — Local and SMB. A volume
 /// that isn't registered, or is MTP (on-demand only, never scored), is silently
 /// ignored: recording a visit no recompute ever reads is dead weight, so the gate
-/// is the volume's TYPED kind, never its id string. The
-/// write goes through the scheduler's SHARED long-lived writer for the volume (one
-/// writer thread per DB — the subsystem invariant held in spirit, not absorbed by
-/// WAL busy-timeouts), reached through Tauri managed state. If the scheduler isn't
-/// managed yet (startup raced ahead of `start`), the visit is silently dropped —
-/// the next navigation records it.
+/// is the volume's TYPED kind, never its id string.
 #[tauri::command]
 #[specta::specta]
-pub async fn record_visit(app: AppHandle, location: Location) -> Result<(), String> {
+pub async fn record_visit(location: Location) -> Result<(), String> {
     // Gate on the registered volume's typed kind: record for a background-scored
     // volume (Local/SMB), skip an unregistered or on-demand-only (MTP) one.
     let volume_id = VolumeId::from_wire(location.volume_id.as_str());
@@ -54,8 +45,7 @@ pub async fn record_visit(app: AppHandle, location: Location) -> Result<(), Stri
         _ => return Ok(()),
     }
 
-    let Some(scheduler) = app.try_state::<Arc<ImportanceScheduler>>().map(|s| Arc::clone(&s)) else {
-        log::debug!(target: "importance", "record_visit skipped (scheduler not managed yet)");
+    let Some(visits) = crate::visits_host::visits() else {
         return Ok(());
     };
 
@@ -64,32 +54,24 @@ pub async fn record_visit(app: AppHandle, location: Location) -> Result<(), Stri
         .map(|d| d.as_secs())
         .unwrap_or(0);
 
-    // Do the enqueue off the IPC thread (the shared writer's channel send is quick
-    // but resolving/creating the writer can open a DB). A failure is swallowed to
-    // `Ok(())`: the visit signal is best-effort, navigation never depends on it.
     let live_root = crate::volume_registry::get_volume_manager()
         .get(&volume_id)
         .map(|volume| volume.root().wire().into_owned());
     let Some(path) = store_path_of_visit(&location, live_root.as_deref()) else {
-        log::debug!(target: "importance", "record_visit skipped (path not on its volume's root)");
+        log::debug!(target: "visits", "record_visit skipped (path not on its volume's root)");
         return Ok(());
     };
-    let result = tauri::async_runtime::spawn_blocking(move || {
-        let writer = scheduler.writer_for(&volume_id)?;
-        writer.record_visit(&path, now)?;
-        Ok::<(), cmdr_index::importance::ImportanceStoreError>(())
-    })
-    .await;
-
-    match result {
+    // Off the IPC thread: it writes to disk. A failure is swallowed to `Ok(())`:
+    // navigation never depends on it.
+    match tauri::async_runtime::spawn_blocking(move || visits.record(&volume_id, &path, now)).await {
         Ok(Ok(())) => {}
-        Ok(Err(e)) => log::debug!(target: "importance", "record_visit write failed: {e}"),
-        Err(e) => log::debug!(target: "importance", "record_visit task panicked: {e}"),
+        Ok(Err(e)) => log::warn!(target: "visits", "a visit wasn't recorded: {e}"),
+        Err(e) => log::warn!(target: "visits", "the task recording a visit panicked: {e}"),
     }
     Ok(())
 }
 
-/// The visit's path in its volume's importance store, the path space the recompute
+/// The visit's path in its volume's store, the path space the recompute
 /// looks visits up in. `None` for a volume that isn't registered, or a path off it.
 fn store_path_of_visit(location: &Location, live_root: Option<&str>) -> Option<String> {
     let root = volume_root(RootSources {

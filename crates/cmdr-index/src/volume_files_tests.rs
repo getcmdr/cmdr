@@ -91,10 +91,7 @@ fn the_media_store_carries_its_vector_index_files() {
 fn each_removal_takes_the_stores_it_names_and_no_others() {
     let dir = tempfile::tempdir().expect("temp dir");
     let cases = [
-        (
-            Removal::Forgotten,
-            vec![VolumeStore::Index, VolumeStore::Importance, VolumeStore::Visits],
-        ),
+        (Removal::Forgotten, vec![VolumeStore::Index, VolumeStore::Importance]),
         (Removal::IndexRebuild, vec![VolumeStore::Index, VolumeStore::Importance]),
         (Removal::Unreachable, VolumeStore::ALL.to_vec()),
     ];
@@ -134,15 +131,15 @@ fn a_stores_holder_is_asked_to_let_go_before_its_files_are_deleted() {
     let dir = tempfile::tempdir().expect("temp dir");
     let dirs = StoreDirs::single(dir.path());
     write_every_file(&dirs, &test_volume_id(VOLUME_ID));
-    let visits_db = VolumeStore::Visits.db_path(dir.path(), &test_volume_id(VOLUME_ID));
+    let media_db = VolumeStore::Media.db_path(dir.path(), &test_volume_id(VOLUME_ID));
 
     // What the holder saw when it was called: whether the database was still
     // on disk. Keyed on this test's own data dir, since the registry is
     // process-wide.
     let seen: std::sync::Arc<Mutex<Vec<bool>>> = std::sync::Arc::default();
-    let (seen_by_holder, own_dir, held_db) = (seen.clone(), dir.path().to_path_buf(), visits_db.clone());
+    let (seen_by_holder, own_dir, held_db) = (seen.clone(), dir.path().to_path_buf(), media_db.clone());
     register_holder(
-        VolumeStore::Visits,
+        VolumeStore::Media,
         Box::new(move |data_dir, volume_id| {
             if data_dir == own_dir && volume_id.as_str() == VOLUME_ID {
                 seen_by_holder.lock_ignore_poison().push(held_db.exists());
@@ -150,19 +147,19 @@ fn a_stores_holder_is_asked_to_let_go_before_its_files_are_deleted() {
         }),
     );
 
-    remove(&dirs, &test_volume_id(VOLUME_ID), Removal::IndexRebuild).expect("rebuild");
+    remove(&dirs, &test_volume_id(VOLUME_ID), Removal::Forgotten).expect("forget");
     assert!(
         seen.lock_ignore_poison().is_empty(),
         "a removal that keeps the store doesn't disturb whoever holds it"
     );
 
-    remove(&dirs, &test_volume_id(VOLUME_ID), Removal::Forgotten).expect("forget");
+    remove(&dirs, &test_volume_id(VOLUME_ID), Removal::Unreachable).expect("sweep");
     assert_eq!(
         *seen.lock_ignore_poison(),
         [true],
         "asked once, while the database was still there"
     );
-    assert!(!visits_db.exists());
+    assert!(!media_db.exists());
 }
 
 #[test]
@@ -172,9 +169,7 @@ fn the_volumes_on_disk_are_read_from_every_store_the_removal_takes() {
         "index-root.db",
         "index-root.db-wal",
         "importance-root.db",
-        "visits-root.db",
         "importance-smb-index-already-gone.db",
-        "visits-smb-visits-only.db",
         "media-smb-media-only.db",
         "operation-log.db",
     ] {
@@ -184,63 +179,21 @@ fn the_volumes_on_disk_are_read_from_every_store_the_removal_takes() {
     let dirs = StoreDirs::single(dir.path());
     let mut forgettable = volume_ids_on_disk(&dirs, Removal::Forgotten);
     forgettable.sort();
-    assert_eq!(
-        forgettable,
-        ["root", "smb-index-already-gone", "smb-visits-only"].map(test_volume_id)
-    );
+    assert_eq!(forgettable, ["root", "smb-index-already-gone"].map(test_volume_id));
 
     let mut rebuildable = volume_ids_on_disk(&dirs, Removal::IndexRebuild);
     rebuildable.sort();
-    assert_eq!(
-        rebuildable,
-        ["root", "smb-index-already-gone"].map(test_volume_id),
-        "a rebuild never reads visits"
-    );
+    assert_eq!(rebuildable, ["root", "smb-index-already-gone"].map(test_volume_id));
 
     let mut unreachable = volume_ids_on_disk(&dirs, Removal::Unreachable);
     unreachable.sort();
     assert_eq!(
         unreachable,
-        ["root", "smb-index-already-gone", "smb-media-only", "smb-visits-only"].map(test_volume_id)
+        ["root", "smb-index-already-gone", "smb-media-only"].map(test_volume_id)
     );
 
-    assert_eq!(bytes_on_disk(&dirs, &test_volume_id("root"), Removal::Forgotten), 40);
+    assert_eq!(bytes_on_disk(&dirs, &test_volume_id("root"), Removal::Forgotten), 30);
     assert_eq!(bytes_on_disk(&dirs, &test_volume_id("root"), Removal::IndexRebuild), 30);
-}
-
-/// A removal waits for background store work (the split recreating a visits
-/// file), so a forget at launch can't delete files the work then brings back.
-#[test]
-fn a_removal_waits_for_background_store_work() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let dirs = StoreDirs::single(dir.path());
-    let work = begin_store_work();
-    let visits = dirs.db_path(VolumeStore::Visits, &test_volume_id(VOLUME_ID));
-    let forget = {
-        let dirs = dirs.clone();
-        std::thread::spawn(move || remove(&dirs, &test_volume_id(VOLUME_ID), Removal::Forgotten))
-    };
-
-    // The work writes its file, then ends; only then may the forget run.
-    std::fs::write(&visits, [0u8; 8]).expect("the work writes its file");
-    drop(work);
-    forget.join().expect("forget thread").expect("forget");
-
-    assert!(!visits.exists(), "the forget ran after the work, so its file is gone");
-}
-
-/// A store-work guard dropped by a panic still ends the work.
-#[test]
-fn store_work_ends_when_its_guard_unwinds() {
-    let panicked = std::thread::spawn(|| {
-        let _work = begin_store_work();
-        panic!("the work panics");
-    })
-    .join();
-    assert!(panicked.is_err());
-    let started = std::time::Instant::now();
-    wait_for_store_work();
-    assert!(started.elapsed() < Duration::from_secs(5));
 }
 
 /// An older build's combined store (weights AND visits) at `path`.
@@ -254,47 +207,65 @@ fn write_combined(path: &Path) {
     .expect("combined store");
 }
 
-/// With one folder for both dirs, the weights path IS an older build's combined
-/// store until its split lands. A rebuild keeps visits, so it must not delete
-/// that file as if it were only weights.
+/// With one folder for both dirs, the weights path IS an older build's combined store
+/// until its visits move out. Those are the person's, so no reason deletes that file,
+/// and in the data dir of a host with two folders nothing here even looks at it.
 #[test]
-fn a_rebuild_never_deletes_a_weights_path_still_holding_visits() {
+fn no_removal_deletes_an_older_builds_store_still_holding_visits() {
     let volume_id = test_volume_id(VOLUME_ID);
-    let dir = tempfile::tempdir().expect("temp dir");
-    let dirs = StoreDirs::single(dir.path());
-    let combined = dirs.db_path(VolumeStore::Importance, &volume_id);
-    write_combined(&combined);
+    for why in [Removal::Forgotten, Removal::IndexRebuild, Removal::Unreachable] {
+        let root = tempfile::tempdir().expect("temp dir");
+        let apart = StoreDirs {
+            data: root.path().join("data"),
+            drive_index: root.path().join("cache"),
+        };
+        for dirs in [apart, StoreDirs::single(&root.path().join("one"))] {
+            std::fs::create_dir_all(&dirs.data).expect("data");
+            let combined = VolumeStore::Importance.db_path(&dirs.data, &volume_id);
+            write_combined(&combined);
 
-    remove(&dirs, &volume_id, Removal::IndexRebuild).expect("rebuild");
-    assert!(combined.exists(), "the visits in it are kept");
-
-    remove(&dirs, &volume_id, Removal::Forgotten).expect("forget");
-    assert!(!combined.exists(), "a forget takes the visits anyway");
+            remove(&dirs, &volume_id, why).expect("remove");
+            assert!(combined.exists(), "{why:?} keeps the visits in it");
+        }
+    }
 }
 
-/// Forgetting a volume takes an older build's combined store left in the data
-/// dir too (a split that hasn't landed yet), or the next split would bring the
-/// forgotten history back. A rebuild leaves it for the split.
+/// Which folders a person opened is their data, and nothing that throws a cache away
+/// can reach it: not through a reason, and not by listing or weighing what's on disk.
 #[test]
-fn forgetting_takes_an_older_builds_combined_store_too() {
+fn no_removal_can_touch_what_a_person_visited() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let dirs = StoreDirs::single(dir.path());
     let volume_id = test_volume_id(VOLUME_ID);
-    let root = tempfile::tempdir().expect("temp dir");
-    let dirs = StoreDirs {
-        data: root.path().join("data"),
-        drive_index: root.path().join("cache"),
-    };
-    std::fs::create_dir_all(&dirs.data).expect("data");
-    let combined = VolumeStore::Importance.db_path(&dirs.data, &volume_id);
-    write_combined(&combined);
+    let only_visited = test_volume_id("smb-visited-only");
+    let visits: Vec<PathBuf> = [&volume_id, &only_visited]
+        .iter()
+        .flat_map(|id| sqlite_util::database_files(&dir.path().join(format!("visits-{id}.db"))))
+        .collect();
+    for file in &visits {
+        std::fs::write(file, b"where the person went").expect("visits");
+    }
 
-    remove(&dirs, &volume_id, Removal::IndexRebuild).expect("rebuild");
-    assert!(combined.exists());
+    for why in [Removal::Forgotten, Removal::IndexRebuild, Removal::Unreachable] {
+        assert!(volume_ids_on_disk(&dirs, why).is_empty(), "{why:?} lists no visits");
+        assert_eq!(bytes_on_disk(&dirs, &volume_id, why), 0, "{why:?} counts no visits");
+        write_every_file(&dirs, &volume_id);
+        remove(&dirs, &volume_id, why).expect("remove");
+        remove(&dirs, &volume_id, Removal::Unreachable).expect("take the rest");
+        for file in &visits {
+            assert_eq!(std::fs::read(file).expect("kept"), b"where the person went", "{why:?}");
+        }
+    }
+    remove_every_media_store(&dirs).expect("media");
+    assert!(visits.iter().all(|file| file.exists()));
+}
 
-    remove(&dirs, &volume_id, Removal::Forgotten).expect("forget");
-    assert!(
-        sqlite_util::database_files(&combined).iter().all(|f| !f.exists()),
-        "gone with its sidecars"
-    );
+/// The index can't name the visits' own store either: scoring is handed counts
+/// (`importance::VisitCounts`), and a dependency would put the delete within reach.
+#[test]
+fn the_index_does_not_depend_on_the_visit_store() {
+    let manifest = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml")).expect("manifest");
+    assert!(!manifest.contains("cmdr-visits"));
 }
 
 /// With the drive index in a folder of its own, each store is found, measured,
@@ -311,7 +282,7 @@ fn a_drive_index_kept_apart_is_found_and_removed_in_its_own_folder() {
     std::fs::create_dir_all(&dirs.data).expect("data");
     std::fs::create_dir_all(&dirs.drive_index).expect("cache");
     let written = write_every_file(&dirs, &volume_id);
-    std::fs::write(dirs.drive_index.join("visits-stray.db"), [0u8; 4]).expect("stray");
+    std::fs::write(dirs.drive_index.join("media-stray.db"), [0u8; 4]).expect("stray");
     std::fs::write(dirs.data.join("index-left-behind.db"), [0u8; 4]).expect("stray");
     std::fs::write(dirs.data.join("importance-left-behind.db"), [0u8; 4]).expect("stray");
 
@@ -331,9 +302,7 @@ fn a_drive_index_kept_apart_is_found_and_removed_in_its_own_folder() {
             "{store:?}"
         );
     }
-    for store in [VolumeStore::Visits, VolumeStore::Media] {
-        assert!(dirs.db_path(store, &volume_id).starts_with(&dirs.data), "{store:?}");
-    }
+    assert!(dirs.db_path(VolumeStore::Media, &volume_id).starts_with(&dirs.data));
 
     remove(&dirs, &volume_id, Removal::Unreachable).expect("remove");
     for (_, file) in &written {

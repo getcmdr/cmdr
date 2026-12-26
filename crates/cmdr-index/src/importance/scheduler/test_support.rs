@@ -15,6 +15,7 @@ pub(super) use super::recompute::{
 pub(super) use super::walk::WalkedFolders;
 pub(super) use crate::importance::signals::OptionalSignals;
 pub(super) use crate::importance::store::{ImportanceStore, importance_db_path};
+pub(super) use crate::importance::visits::NoVisits;
 pub(super) use crate::importance::writer::WeightRow;
 pub(super) use crate::indexing::paths::app_text::parent_and_name;
 
@@ -26,7 +27,7 @@ pub(super) static NEVER_STOPPED: std::sync::LazyLock<CancellationToken> =
 /// Full-pass a hand-built walk, returning the writer + store path for a follow-up
 /// incremental. Shared by the two transition tests.
 pub(super) fn full_pass_walk(dir: &std::path::Path, home: &str, folders: &mut WalkedFolders) -> ImportanceWriter {
-    let writer = ImportanceWriter::spawn(&importance_db_path(dir, &root_volume_id()), None).expect("writer");
+    let writer = ImportanceWriter::spawn(&importance_db_path(dir, &root_volume_id())).expect("writer");
     recompute_folders(
         &RecomputeInputs {
             writer: &writer,

@@ -83,7 +83,7 @@ fn wire_volume_probes_for_a_full_pass_for_a_volume_that_registers_after_start() 
     let dir = tempfile::tempdir().expect("temp dir");
     install_index_for(dir.path(), &volume_id);
 
-    let scheduler = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf()));
+    let scheduler = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf(), Arc::new(NoVisits)));
     assert!(
         !store_is_stamped(dir.path(), &volume_id),
         "the store starts unscored (no full pass has run)"
@@ -123,7 +123,7 @@ fn wire_volume_does_not_kick_a_pass_for_an_already_scored_volume() {
     install_index_for(dir.path(), &volume_id);
 
     // Seed a completed full pass: generation 1, stamped with this build's policy.
-    let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), &volume_id), None).expect("writer");
+    let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), &volume_id)).expect("writer");
     writer
         .write_weights(
             1,
@@ -142,7 +142,7 @@ fn wire_volume_does_not_kick_a_pass_for_an_already_scored_volume() {
         "the seeded store is already scored at generation 1"
     );
 
-    let scheduler = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf()));
+    let scheduler = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf(), Arc::new(NoVisits)));
     wire_volume(
         Arc::clone(&scheduler),
         test_volume_id(SCORED_VOLUME_ID),
@@ -169,14 +169,14 @@ fn a_live_change_rescores_its_folder(volume_id: &VolumeId, kind: IndexVolumeKind
     install_index_for(dir.path(), volume_id);
     // Already scored under this build's policy, so no full pass answers for the rescore.
     let db = importance_db_path(dir.path(), volume_id);
-    let writer = ImportanceWriter::spawn(&db, None).expect("writer");
+    let writer = ImportanceWriter::spawn(&db).expect("writer");
     writer.write_weights(1, Vec::new()).expect("write weights");
     writer.flush_blocking().expect("flush");
     writer.shutdown();
 
     let stop = CancellationToken::new();
     wire_volume(
-        Arc::new(ImportanceScheduler::new(dir.path().to_path_buf())),
+        Arc::new(ImportanceScheduler::new(dir.path().to_path_buf(), Arc::new(NoVisits))),
         volume_id.clone(),
         kind,
         stop.child_token(),
@@ -247,100 +247,45 @@ fn a_forgotten_volumes_writer_lets_go_of_its_database() {
     let volume_id = test_volume_id(VOLUME_ID);
 
     let dir = tempfile::tempdir().expect("temp dir");
-    let scheduler = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf()));
+    let scheduler = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf(), Arc::new(NoVisits)));
     wiring::hold_the_importance_store(&scheduler);
     let importance_db = importance_db_path(dir.path(), &volume_id);
-    let visits_db = crate::importance::store::visits_db_path(dir.path(), &volume_id);
-    let visits = |db: &std::path::Path| -> i64 {
-        open_read_connection(db)
-            .and_then(|conn| Ok(conn.query_row("SELECT COUNT(*) FROM visits", [], |row| row.get(0))?))
-            .unwrap_or(-1)
+    let row = |path: &str| {
+        vec![WeightRow {
+            path: path.to_string(),
+            score: 0.5,
+            signals_json: "{}".to_string(),
+        }]
     };
 
-    let first = scheduler.writer_for(&volume_id).expect("writer");
-    first.record_visit("/share/photos", 1).expect("visit");
-    first.flush_blocking().expect("flush");
-    let files: Vec<_> = [&importance_db, &visits_db]
-        .into_iter()
-        .flat_map(|db| cmdr_fs::sqlite_util::database_files(db))
-        .collect();
-    assert!(
-        files.iter().all(|file| file.exists()),
-        "test setup: a live writer keeps both databases, their WALs, and their SHMs on disk"
-    );
+    for why in [Removal::Forgotten, Removal::IndexRebuild] {
+        let first = scheduler.writer_for(&volume_id).expect("writer");
+        first.write_weights(1, row("/share/photos")).expect("weights");
+        first.flush_blocking().expect("flush");
+        let files = cmdr_fs::sqlite_util::database_files(&importance_db);
+        assert!(
+            files.iter().all(|file| file.exists()),
+            "test setup: a live writer keeps the database, its WAL, and its SHM on disk"
+        );
 
-    volume_files::remove(&StoreDirs::single(dir.path()), &volume_id, Removal::Forgotten).expect("forget");
+        volume_files::remove(&StoreDirs::single(dir.path()), &volume_id, why).expect("remove");
 
-    for file in &files {
-        assert!(!file.exists(), "{} must be gone", file.display());
+        for file in &files {
+            assert!(!file.exists(), "{why:?}: {} must be gone", file.display());
+        }
+        assert!(
+            first.write_weights(2, row("/share/photos")).is_err(),
+            "{why:?}: the old writer is shut down, so nothing can write into the unlinked file"
+        );
+
+        // The share is indexed again: a new writer, on a new database.
+        let second = scheduler.writer_for(&volume_id).expect("a fresh writer");
+        second.write_weights(1, row("/share/music")).expect("weights");
+        second.flush_blocking().expect("flush");
+        let store = ImportanceStore::open(&importance_db).expect("weights");
+        assert!(store.weight_for("/share/music").expect("read").is_some(), "{why:?}");
+        assert!(store.weight_for("/share/photos").expect("read").is_none(), "{why:?}");
     }
-    assert!(
-        first.record_visit("/share/photos", 2).is_err(),
-        "the old writer is shut down, so nothing can write into the unlinked file"
-    );
-
-    // The share is indexed again: a new writer, on a new database.
-    let second = scheduler.writer_for(&volume_id).expect("a fresh writer");
-    second.record_visit("/share/music", 3).expect("visit");
-    second.flush_blocking().expect("flush");
-    assert_eq!(
-        visits(&visits_db),
-        1,
-        "the new database holds the new visit and nothing of the forgotten one"
-    );
-}
-
-/// A rebuild throws the volume's weights away with its index, and keeps its
-/// visits: the writer lets go of both files (it holds them on one connection), and
-/// the next one finds the old visits where they were.
-#[test]
-fn a_rebuild_drops_the_weights_and_keeps_the_visits() {
-    use crate::volume_files::{self, Removal, StoreDirs};
-
-    const VOLUME_ID: &str = "smb-wiring-rebuilt";
-    let volume_id = test_volume_id(VOLUME_ID);
-
-    let dir = tempfile::tempdir().expect("temp dir");
-    let scheduler = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf()));
-    wiring::hold_the_importance_store(&scheduler);
-    let importance_db = importance_db_path(dir.path(), &volume_id);
-    let visits_db = crate::importance::store::visits_db_path(dir.path(), &volume_id);
-
-    let first = scheduler.writer_for(&volume_id).expect("writer");
-    first.record_visit("/share/photos", 1).expect("visit");
-    first
-        .write_weights(
-            1,
-            vec![WeightRow {
-                path: "/share/photos".to_string(),
-                score: 0.5,
-                signals_json: "{}".to_string(),
-            }],
-        )
-        .expect("weights");
-    first.flush_blocking().expect("flush");
-
-    volume_files::remove(&StoreDirs::single(dir.path()), &volume_id, Removal::IndexRebuild).expect("rebuild");
-
-    assert!(!importance_db.exists(), "the weights go with the index");
-    assert!(
-        first.record_visit("/share/photos", 2).is_err(),
-        "the old writer let go of both files"
-    );
-    let second = scheduler.writer_for(&volume_id).expect("a fresh writer");
-    second.record_visit("/share/photos", 3).expect("visit");
-    second.flush_blocking().expect("flush");
-    assert_eq!(
-        crate::importance::store::visits::visit_for(&visits_db, "/share/photos").expect("read"),
-        Some((2, 3)),
-        "the visit from before the rebuild still counts"
-    );
-    let weights = ImportanceStore::open(&importance_db).expect("weights");
-    assert_eq!(
-        weights.recompute_generation().expect("generation"),
-        0,
-        "rescored from scratch"
-    );
 }
 
 /// A volume's listeners last exactly as long as the life of the volume they were
@@ -361,7 +306,7 @@ fn a_volumes_listeners_end_when_the_volume_stops() {
     let volume_id = test_volume_id(VOLUME_ID);
 
     let dir = tempfile::tempdir().expect("temp dir");
-    let scheduler = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf()));
+    let scheduler = Arc::new(ImportanceScheduler::new(dir.path().to_path_buf(), Arc::new(NoVisits)));
     let volume_root = CancellationToken::new();
 
     wire_volume(

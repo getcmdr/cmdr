@@ -206,6 +206,9 @@ cmdr-menu = { path = "../../../crates/cmdr-menu" }
 # `latest.json`'s reader, shared with the release gate (`cmdr-check-update-manifest`) so a
 # manifest the app can't read never ships. `updater/manifest.rs` re-exports it.
 cmdr-update-manifest = { path = "../../../crates/cmdr-update-manifest" }
+# Which folders the person opened, one small file per drive: their data, so nothing about
+# an index owns or deletes it. `src/visits_host.rs` holds the one store.
+cmdr-visits = { path = "../../../crates/cmdr-visits" }
 tauri = { version = "2.13.1", features = ["macos-private-api", "tray-icon"] }
 tauri-plugin-opener = "2"
 tauri-plugin-mcp-bridge = "0.13"

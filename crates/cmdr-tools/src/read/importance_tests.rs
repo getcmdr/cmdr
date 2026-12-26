@@ -440,8 +440,7 @@ fn shares_on_a_name_derived_guid_keep_their_own_rows() {
 /// and is still scoring.
 fn write_empty_db(dir: &Path, volume_id: &str) {
     use cmdr_index::importance::testing::{ImportanceWriter, importance_db_path};
-    let writer =
-        ImportanceWriter::spawn(&importance_db_path(dir, &test_volume_id(volume_id)), None).expect("spawn writer");
+    let writer = ImportanceWriter::spawn(&importance_db_path(dir, &test_volume_id(volume_id))).expect("spawn writer");
     writer.flush_blocking().expect("flush");
     writer.shutdown();
 }

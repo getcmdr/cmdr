@@ -109,14 +109,14 @@ impl Fixture {
             signals_json: serde_json::to_string(&signals).expect("signals serialize"),
         };
         let data_dir: &Path = self.data_dir.as_ref();
-        let writer = ImportanceWriter::spawn(
-            &importance_db_path(data_dir, &test_volume_id("root")),
-            Some(&data_dir.join("visits-root.db")),
-        )
-        .expect("spawn the writer");
+        let writer =
+            ImportanceWriter::spawn(&importance_db_path(data_dir, &test_volume_id("root"))).expect("spawn the writer");
         if visited {
+            let visits = cmdr_visits::VisitStore::new(data_dir);
             for _ in 0..12 {
-                writer.record_visit(&store_path, now).expect("record a visit");
+                visits
+                    .record(&test_volume_id("root"), &store_path, now)
+                    .expect("record a visit");
             }
         }
         writer

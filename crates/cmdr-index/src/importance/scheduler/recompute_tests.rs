@@ -36,7 +36,7 @@ fn full_recompute_ranks_meaningful_folders_above_machine_output() {
         .with_conn(|conn| walk_index_folders(conn, &home.home, &NEVER_STOPPED))
         .expect("pool")
         .expect("walk");
-    let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), &root_volume_id()), None).expect("writer");
+    let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), &root_volume_id())).expect("writer");
     let weights = Weights::default();
     let outcome = recompute_folders(
         &RecomputeInputs {
@@ -306,7 +306,7 @@ fn descendants_of_a_floored_folder_floor_too() {
     }
 
     // Score the walk and assert the deep dist floors to 0 despite mixed, recent files.
-    let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), &root_volume_id()), None).expect("writer");
+    let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), &root_volume_id())).expect("writer");
     let weights = Weights::default();
     recompute_folders(
         &RecomputeInputs {
@@ -389,4 +389,61 @@ fn the_spotlight_sample_skips_floored_folders() {
         sample[..2],
         "the cap takes the first scorable folders in walk order"
     );
+}
+
+/// A pass asks the host how often each folder was opened, once, and scores each folder
+/// by the answer for its own path. It waits for the host's store before it opens the
+/// weights, which an older build's visits may still be sitting in.
+#[test]
+fn a_pass_scores_the_visit_counts_it_is_handed() {
+    use std::sync::Mutex as Log;
+
+    struct Handed(HashMap<String, u32>, Log<Vec<&'static str>>);
+    impl crate::importance::visits::VisitCounts for Handed {
+        fn counts(&self, _volume_id: &VolumeId) -> HashMap<String, u32> {
+            self.1.lock_ignore_poison().push("counts");
+            self.0.clone()
+        }
+        fn wait_until_settled(&self) {
+            self.1.lock_ignore_poison().push("settled");
+        }
+    }
+
+    let volume_id = cmdr_fs::testing::test_volume_id("recompute-handed-visits");
+    let dir = tempfile::tempdir().expect("temp");
+    let index_path = dir.path().join("index.db");
+    let home = build_folder_heavy_index(&index_path, 2, 2, 1);
+    let pool = crate::indexing::read::enrichment::ReadPool::new(index_path).expect("pool");
+    crate::indexing::read::enrichment::install_read_pool(&volume_id, Arc::new(pool));
+    let visited = format!("{home}/branch0/leaf1");
+    let host = Arc::new(Handed(HashMap::from([(visited.clone(), 7)]), Log::default()));
+    let scheduler = ImportanceScheduler::new(dir.path().to_path_buf(), Arc::clone(&host) as _);
+    let available = SignalSet {
+        visit_available: true,
+        last_used_available: false,
+    };
+
+    scheduler
+        .run_pass_blocking(
+            &volume_id,
+            Scoring::new(available, Disk::Other),
+            1_000_100_000,
+            &NEVER_STOPPED,
+        )
+        .expect("pass");
+    crate::indexing::read::enrichment::uninstall_read_pool(&volume_id);
+
+    assert_eq!(*host.1.lock_ignore_poison(), ["counts", "settled"]);
+    let store = ImportanceStore::open(&importance_db_path(dir.path(), &volume_id)).expect("weights");
+    let scored = |path: &str| {
+        let row = store.weight_for(path).expect("read").expect("scored");
+        let signals: crate::importance::FolderSignals = serde_json::from_str(&row.signals_json).expect("signals");
+        let expected = crate::importance::explain(&signals, &available, &Weights::default(), 1_000_100_000);
+        assert_eq!(row.score, expected.score.value());
+        (signals.visit_count, row.score)
+    };
+    let (count, busy) = scored(&visited);
+    let (none, quiet) = scored(&format!("{home}/branch0/leaf0"));
+    assert_eq!((count, none), (Some(7), None));
+    assert!(busy > quiet, "{busy} beats its unvisited twin's {quiet}");
 }

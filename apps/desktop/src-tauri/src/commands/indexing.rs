@@ -71,7 +71,8 @@ pub async fn get_index_disk_usage() -> Result<u64, String> {
 /// Every volume, not just `root`: a search walks the drive it's pointed at, so
 /// the disk this reclaims can belong to a share or an external drive the user
 /// never turned indexing on for. Per-drive clearing has its own action
-/// ([`forget_drive_index`], from the drive's badge menu).
+/// ([`forget_drive_index`], from the drive's badge menu). Which folders the user opened
+/// stays: that's their data, and an index is a cache.
 #[tauri::command]
 #[specta::specta]
 pub async fn clear_drive_index() -> Result<(), String> {
@@ -235,7 +236,8 @@ pub async fn disable_drive_index(volume_id: String) -> Result<(), String> {
 /// Forget a drive's index entirely: stop it, DELETE its index DB and the
 /// folder-importance DB that scores it (each with its WAL/SHM sidecars), and
 /// drop its registry instance, so its badge goes gray and a future enable does a
-/// clean fresh scan rather than resuming a stale DB. The media index stays.
+/// clean fresh scan rather than resuming a stale DB. How often the user opened its
+/// folders goes too, since this is the user forgetting the drive. The media index stays.
 ///
 /// This is the per-volume sibling of `clear_drive_index` (which clears every volume):
 /// the user-facing "forget this drive" action for an external (SMB/MTP) index
@@ -246,7 +248,7 @@ pub async fn disable_drive_index(volume_id: String) -> Result<(), String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn forget_drive_index(volume_id: String) -> Result<(), String> {
-    drive_indexing::forget_drive_index(volume_id).await
+    drive_indexing::forget_drive(volume_id).await
 }
 
 /// Force a fresh full rescan of a drive (the menu's "Rescan now").
