@@ -11,8 +11,8 @@ use super::super::programs;
 use crate::file_system::default_app::{OPEN_TIMEOUT, OpenPathError, launch_alone};
 use crate::file_system::open_rules::RuleOpen;
 #[cfg(not(feature = "playwright-e2e"))]
-use crate::platform::xdg_mime::AppCommand;
-use crate::platform::xdg_mime::{XdgEnv, default_command, holds_a_program, looks_like_text, mime_type_of};
+use cmdr_os_shell::platform::xdg_mime::AppCommand;
+use cmdr_os_shell::platform::xdg_mime::{XdgEnv, default_command, holds_a_program, looks_like_text, mime_type_of};
 
 struct Freedesktop {
     env: XdgEnv,
@@ -76,7 +76,7 @@ pub(super) async fn launch_together(app: String, files: Vec<String>) -> Result<(
     // Small local reads, off the async workers; a home folder on a mount that stopped answering is
     // what the deadline is for.
     let command = cmdr_fs::deadline::blocking_with_timeout(OPEN_TIMEOUT, None, move || {
-        crate::platform::xdg_mime::command_of(&XdgEnv::of_this_process(), &app)
+        cmdr_os_shell::platform::xdg_mime::command_of(&XdgEnv::of_this_process(), &app)
     })
     .await
     .ok_or(OpenPathError::NotOpened { exit_code: None })?;
@@ -235,8 +235,8 @@ mod plan_tests {
 #[cfg(all(test, not(feature = "playwright-e2e")))]
 mod tests {
     use super::*;
-    use crate::platform::xdg_mime::command_of;
     use crate::test_support::{TestDir, wait_until_async};
+    use cmdr_os_shell::platform::xdg_mime::command_of;
     use std::time::Duration;
 
     /// A stand-in app that writes one line per file it was handed, each start to a file of its

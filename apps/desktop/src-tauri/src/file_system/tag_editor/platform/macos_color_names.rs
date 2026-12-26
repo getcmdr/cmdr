@@ -24,7 +24,7 @@ static NAMES: LazyLock<ColorNames> = LazyLock::new(|| read(FINDER_STRINGS));
 
 /// Every name macOS uses for each color, and red's in the language this Mac speaks now.
 pub(crate) fn system_color_names() -> SystemTagColorNames {
-    NAMES.for_languages(&crate::system_strings::apple_languages())
+    NAMES.for_languages(&cmdr_os_shell::platform::apple_languages())
 }
 
 fn read(path: &str) -> ColorNames {

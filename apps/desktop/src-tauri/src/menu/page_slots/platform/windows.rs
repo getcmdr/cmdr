@@ -69,7 +69,7 @@ async fn read_open_with(rows: &[String]) -> OpenWith {
     // re-associate a type Windows runs.
     let runs = native.iter().any(|path| {
         path.extension()
-            .is_some_and(|ext| crate::platform::windows_assoc_rules::runs_when_opened(&ext.to_string_lossy()))
+            .is_some_and(|ext| cmdr_os_shell::platform::windows_assoc_rules::runs_when_opened(&ext.to_string_lossy()))
     });
     let offer_another = !runs && !crate::file_viewer::open_with_extract::any_needs_extraction(&native);
     // Only the extensions matter to the Shell's handler lists, so an archive's insides ask as

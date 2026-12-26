@@ -12,9 +12,6 @@
 //! times and the pool (512 threads, shared with every directory listing in the
 //! app) starts running out. Here the deadline is applied to a `tokio::process`
 //! child with `kill_on_drop`, so expiry actually ends the process.
-//!
-//! Which subprocesses need a deadline and which don't: `DETAILS.md` §
-//! "Subprocesses run under a deadline".
 
 use std::process::Output;
 use std::time::Duration;
@@ -31,7 +28,10 @@ pub enum SubprocessError {
     /// It ran past its deadline and was killed. Carries the deadline so the
     /// caller can say how long it waited without repeating the constant.
     #[error("stopped answering after {:.0}s", limit.as_secs_f64())]
-    TimedOut { limit: Duration },
+    TimedOut {
+        /// How long it had.
+        limit: Duration,
+    },
 }
 
 /// Runs `command` to completion, or kills it once `limit` is up.
@@ -87,10 +87,6 @@ pub async fn output_within(what: &str, limit: Duration, command: &mut Command) -
 /// Every tool whose stdout or stderr gets parsed goes through here. Without it a
 /// Swedish `LANG` silently changes what the parser sees, and the parser fails in
 /// a way that reads like the server being broken.
-///
-/// macOS-only, because its one caller is: the `smbutil` share-listing fallback.
-/// Linux reaches SMB through `gio`, which doesn't route through here yet.
-#[cfg(target_os = "macos")]
 pub fn command_in_c_locale(program: &str) -> Command {
     let mut command = Command::new(program);
     command.env("LC_ALL", "C").env("LANG", "C");

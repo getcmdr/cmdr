@@ -10,8 +10,8 @@
 //! - [`choose_another_app`] shows Windows' own "How do you want to open this file?" dialog
 //!   (`SHOpenWithDialog`), which opens the file in what the user picks.
 //!
-//! Every call here wants a COM apartment (`platform::apartment`) on an 8 MB thread
-//! (`platform::shell::SHELL_THREAD_STACK`): a handler's icon and its launch run third-party code.
+//! Every call here wants a COM apartment (`cmdr_os_shell::platform::windows::apartment`) on an 8 MB thread
+//! (`cmdr_os_shell::platform::windows::shell::SHELL_THREAD_STACK`): a handler's icon and its launch run third-party code.
 
 use image::RgbaImage;
 use windows::Win32::System::Com::{CoTaskMemFree, IDataObject};
@@ -23,8 +23,8 @@ use windows::Win32::UI::Shell::{
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
-use crate::platform::shell::{ItemIdList, ShellRefusal};
-use crate::platform::windows_assoc_rules::{assoc_extension, default_index, is_app_picker};
+use cmdr_os_shell::platform::windows::shell::{ItemIdList, ShellRefusal};
+use cmdr_os_shell::platform::windows_assoc_rules::{assoc_extension, default_index, is_app_picker};
 
 /// One app Windows offers for a type.
 #[derive(Debug, Clone)]

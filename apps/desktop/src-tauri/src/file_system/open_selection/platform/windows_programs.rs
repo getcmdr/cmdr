@@ -1,7 +1,7 @@
 //! Which files run when opened on Windows, for `../programs.rs`' reason. Pure, so its tests run on
 //! every OS.
 
-use crate::platform::windows_assoc_rules::runs_when_opened;
+use cmdr_os_shell::platform::windows_assoc_rules::runs_when_opened;
 
 /// Windows types that are scripts to the system and source files to a developer: which one
 /// depends on the app they're set to open in, and with no word on that app, they run.

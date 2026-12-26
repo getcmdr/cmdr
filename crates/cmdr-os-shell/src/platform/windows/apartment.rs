@@ -44,7 +44,7 @@ impl Drop for ScopedApartment {
 /// # Errors
 ///
 /// The `CoInitializeEx` `HRESULT` when the apartment can't be entered; `call` didn't run.
-pub(crate) fn in_apartment<T>(call: impl FnOnce() -> T) -> Result<T, i32> {
+pub fn in_apartment<T>(call: impl FnOnce() -> T) -> Result<T, i32> {
     let entered = enter();
     if entered < 0 {
         return Err(entered);
@@ -65,7 +65,7 @@ pub(crate) fn in_apartment<T>(call: impl FnOnce() -> T) -> Result<T, i32> {
 /// # Errors
 ///
 /// The `HRESULT` when the apartment can't be held or joined; `call` didn't run.
-pub(crate) fn in_multithreaded_apartment<T>(call: impl FnOnce() -> T) -> Result<T, i32> {
+pub fn in_multithreaded_apartment<T>(call: impl FnOnce() -> T) -> Result<T, i32> {
     use std::sync::OnceLock;
     use windows_sys::Win32::System::Com::{COINIT_MULTITHREADED, CoIncrementMTAUsage};
 
@@ -96,7 +96,7 @@ pub(crate) fn in_multithreaded_apartment<T>(call: impl FnOnce() -> T) -> Result<
 /// those, and a DDE or asynchronous handler finishes its launch through messages to this
 /// apartment, so a thread that left at once could drop it. Microsoft's advice for a short-lived
 /// thread is to stay and pump; `bound` caps how long.
-pub(crate) fn pump_messages_for(bound: std::time::Duration) {
+pub fn pump_messages_for(bound: std::time::Duration) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         DispatchMessageW, MSG, MsgWaitForMultipleObjects, PM_REMOVE, PeekMessageW, QS_ALLINPUT, TranslateMessage,
     };
@@ -150,6 +150,6 @@ thread_local! {
 
 /// Makes sure this thread is in a COM apartment before it asks the Shell, entering an STA on the
 /// first ask and leaving it when the thread ends.
-pub(crate) fn ensure_on_this_thread() {
+pub fn ensure_on_this_thread() {
     THREAD_APARTMENT.with(|_| ());
 }

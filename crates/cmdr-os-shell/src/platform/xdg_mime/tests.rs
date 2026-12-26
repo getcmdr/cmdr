@@ -2,7 +2,7 @@
 //! `sh`, which every test machine has in `/bin`.
 
 use super::*;
-use crate::test_support::TestDir;
+use cmdr_fs::testing::TestDir;
 
 /// A fixture XDG tree: a home with its config and data folders, and one system config folder and
 /// one system data folder.

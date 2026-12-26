@@ -1,10 +1,10 @@
 //! The Linux arm: wherever `user-dirs.dirs` puts the folders (a German desktop's `~/Bilder`,
-//! `crate::platform::xdg_user_dirs`), with XDG's Videos as the home for videos. A folder the
+//! `cmdr_os_shell::platform::xdg_user_dirs`), with XDG's Videos as the home for videos. A folder the
 //! file turns off (points at home) isn't one.
 
 use std::path::{Path, PathBuf};
 
-use crate::platform::xdg_user_dirs::{UserDir, UserDirs, of_this_user};
+use cmdr_os_shell::platform::xdg_user_dirs::{UserDir, UserDirs, of_this_user};
 
 pub(crate) fn standard_home_folders(home: &Path) -> Vec<PathBuf> {
     in_walk_order(&of_this_user(home))

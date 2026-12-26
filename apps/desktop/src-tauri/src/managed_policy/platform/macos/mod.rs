@@ -51,15 +51,15 @@ impl ManagedPrefsSource for CfPrefsSource {
             return None;
         }
         let value = CFPreferencesCopyAppValue(&key, &self.domain)?;
-        Some(crate::cf_plist::to_plist(&value).unwrap_or_else(unreadable_forced_value))
+        Some(cmdr_os_shell::platform::cf_plist::to_plist(&value).unwrap_or_else(unreadable_forced_value))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cf_plist::{ScratchDomain, from_plist};
     use crate::managed_policy::keys::{self, DISABLE_USAGE_STATS};
+    use cmdr_os_shell::platform::cf_plist::{ScratchDomain, from_plist};
 
     #[test]
     fn a_value_in_the_users_own_layer_is_not_policy() {

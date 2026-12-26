@@ -1213,6 +1213,19 @@ var surfaceGuardedCrates = []struct {
 		},
 	},
 	{
+		// Measured 2026-12-26, at the extraction (#2562), and set to exactly what the crate
+		// exposes, with no headroom.
+		//
+		// A module per question the system is asked. Its callers sit in the app and in the crates
+		// above it, each in its own OS arm. A new item is argued in `crates/cmdr-os-shell/DETAILS.md` first.
+		Name: "cmdr-os-shell",
+		Ceilings: surfaceCeilings{
+			RootPromises:   2,
+			PublicModules:  12,
+			SubsystemItems: 63,
+		},
+	},
+	{
 		// Measured 2026-12-26, at the extraction (#2051), and set to exactly what the crate
 		// exposes, with no headroom.
 		//

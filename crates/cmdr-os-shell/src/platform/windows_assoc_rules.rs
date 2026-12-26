@@ -4,7 +4,7 @@
 
 /// The Shell's type key for an extension given without its dot (`txt` → `.txt`), or `None` for
 /// no extension at all, or text that isn't one (a separator, a NUL): there's nothing to ask.
-pub(crate) fn assoc_extension(extension: &str) -> Option<String> {
+pub fn assoc_extension(extension: &str) -> Option<String> {
     let clean = !extension.is_empty() && !extension.contains(['.', '\\', '/', '\0']);
     clean.then(|| format!(".{extension}"))
 }
@@ -13,11 +13,7 @@ pub(crate) fn assoc_extension(extension: &str) -> Option<String> {
 /// default's program (`ASSOCSTR_EXECUTABLE`, a classic app's id is its program's path), else the
 /// one whose name is the default's (`ASSOCSTR_FRIENDLYAPPNAME`: a packaged app's id is no path).
 /// Both compare ignoring case, as Windows paths and names do. `None` when neither matches.
-pub(crate) fn default_index(
-    handlers: &[(&str, &str)],
-    executable: Option<&str>,
-    friendly: Option<&str>,
-) -> Option<usize> {
+pub fn default_index(handlers: &[(&str, &str)], executable: Option<&str>, friendly: Option<&str>) -> Option<usize> {
     let by_program =
         executable.and_then(|program| handlers.iter().position(|(id, _)| id.eq_ignore_ascii_case(program)));
     by_program.or_else(|| {
@@ -31,7 +27,7 @@ pub(crate) fn default_index(
 
 /// Whether a type's "default program" is Windows' own "How do you want to open this file?" picker,
 /// which some Windows versions name for a type nothing is set to open.
-pub(crate) fn is_app_picker(program: &str) -> bool {
+pub fn is_app_picker(program: &str) -> bool {
     program
         .rsplit(['\\', '/'])
         .next()
@@ -71,7 +67,7 @@ const RUNS_WHEN_OPENED: &[&str] = &[
 
 /// Whether a file with this extension (no dot, any case) runs when opened. "Choose another app"
 /// isn't offered for one: its "Always use this app" would re-associate a program type.
-pub(crate) fn runs_when_opened(extension: &str) -> bool {
+pub fn runs_when_opened(extension: &str) -> bool {
     RUNS_WHEN_OPENED
         .iter()
         .any(|known| known.eq_ignore_ascii_case(extension))

@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use super::super::super::unmount_tool::{TOOL_TIMEOUT, ToolOutcome};
 use super::open_files::{self, ShareUse};
-use crate::subprocess::{SubprocessError, output_within};
+use cmdr_os_shell::subprocess::{SubprocessError, output_within};
 
 /// How often, and how far apart, the folder is looked at after `gio` said the share is unmounted.
 /// `gvfsd-fuse` hears of it on its own, so its folder can lag.

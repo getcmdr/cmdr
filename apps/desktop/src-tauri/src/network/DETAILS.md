@@ -910,14 +910,14 @@ the share browser's spinner waits on them. Neither has a timeout flag, and neith
 accepts the connection and then goes quiet. `list_shares`'s `timeout_ms` only ever reached the smb2 attempt, so the
 CLI fallback had no bound at all.
 
-Both run under `crate::subprocess::output_within` with a 20 s limit (`SMBUTIL_VIEW_LIMIT` / `SMBCLIENT_LIST_LIMIT`),
+Both run under `cmdr_os_shell::subprocess::output_within` with a 20 s limit (`SMBUTIL_VIEW_LIMIT` / `SMBCLIENT_LIST_LIMIT`),
 set well above the ~1 s a working tool takes on a slow LAN: the number only decides how long a dead server is allowed
 to look alive.
 
 ❌ Don't "fix" a future one with `tokio::time::timeout` around `spawn_blocking`. That releases the caller and leaks
 both the child and the blocking-pool thread parked in `wait()`; the pool caps at 512 threads and is shared with every
 directory listing in the app. `output_within` bounds a `tokio::process` child with `kill_on_drop`, so expiry ends the
-process. Rationale and the stdio trap it closes: the module doc on `subprocess.rs`.
+process. Rationale and the stdio trap it closes: the module doc on `crates/cmdr-os-shell/src/subprocess.rs`.
 
 ## The direct-connect fallback names its cause
 

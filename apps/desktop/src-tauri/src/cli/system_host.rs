@@ -72,15 +72,15 @@ impl CommandHost for SystemHost {
         command.arg("-e").arg(ADMIN_SCRIPT).arg(shell).arg(prompt);
         // Runs on a blocking-pool thread (the IPC command's `spawn_blocking`), so blocking on the
         // runtime here is allowed, and it buys `output_within`'s kill-on-timeout.
-        let output = tauri::async_runtime::block_on(crate::subprocess::output_within(
+        let output = tauri::async_runtime::block_on(cmdr_os_shell::subprocess::output_within(
             "osascript admin prompt",
             ADMIN_PROMPT_TIMEOUT,
             &mut command,
         ));
         match output {
             Ok(output) => parse_admin_reply(&String::from_utf8_lossy(&output.stdout)),
-            Err(crate::subprocess::SubprocessError::Spawn(err)) => AdminOutcome::Failed(err.raw_os_error()),
-            Err(crate::subprocess::SubprocessError::TimedOut { .. }) => AdminOutcome::Failed(None),
+            Err(cmdr_os_shell::subprocess::SubprocessError::Spawn(err)) => AdminOutcome::Failed(err.raw_os_error()),
+            Err(cmdr_os_shell::subprocess::SubprocessError::TimedOut { .. }) => AdminOutcome::Failed(None),
         }
     }
 }

@@ -10,7 +10,7 @@ use objc2_core_foundation::{
 
 /// A Core Foundation property list as a `plist::Value`. `None` when Core Foundation and `plist`
 /// disagree about the value, which shouldn't happen.
-pub(crate) fn to_plist(value: &CFPropertyList) -> Option<plist::Value> {
+pub fn to_plist(value: &CFPropertyList) -> Option<plist::Value> {
     // SAFETY: `value` is a live property list (callers get it from CFPreferences or from
     // `from_plist`); the null error pointer is allowed and means "don't hand me a CFError".
     let data = unsafe {
@@ -27,7 +27,7 @@ pub(crate) fn to_plist(value: &CFPropertyList) -> Option<plist::Value> {
 }
 
 /// A `plist::Value` as a Core Foundation property list. `None` when it can't be encoded.
-pub(crate) fn from_plist(value: &plist::Value) -> Option<CFRetained<CFPropertyList>> {
+pub fn from_plist(value: &plist::Value) -> Option<CFRetained<CFPropertyList>> {
     let mut encoded = Vec::new();
     value.to_writer_binary(&mut encoded).ok()?;
     let data = CFData::from_bytes(&encoded);
@@ -42,23 +42,24 @@ pub(crate) fn from_plist(value: &plist::Value) -> Option<CFRetained<CFPropertyLi
 /// One domain per test, so the teardown can delete the whole thing without racing a sibling test
 /// writing to it (nextest runs each test in its own process, concurrently). ❌ Never point one at a
 /// real app's domain: a test run would rewrite that app's preferences.
-#[cfg(test)]
-pub(crate) struct ScratchDomain(String);
+#[cfg(any(test, feature = "testing"))]
+pub struct ScratchDomain(String);
 
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 impl ScratchDomain {
     /// `domain` must be unique to the test, like `com.getcmdr.docktest.roundtrip`.
-    pub(crate) fn new(domain: &str) -> Self {
+    pub fn new(domain: &str) -> Self {
         Self(domain.to_string())
     }
 
-    pub(crate) fn domain(&self) -> &str {
+    /// Its name.
+    pub fn domain(&self) -> &str {
         &self.0
     }
 
     /// Writes a raw value under `key` in the CURRENT USER's layer (what `defaults write` does) and
     /// flushes it; `None` removes the key.
-    pub(crate) fn set(&self, key: &str, value: Option<&CFPropertyList>) {
+    pub fn set(&self, key: &str, value: Option<&CFPropertyList>) {
         use objc2_core_foundation::{
             CFPreferencesAppSynchronize, CFPreferencesSetValue, CFString, kCFPreferencesAnyHost,
             kCFPreferencesCurrentUser,
@@ -76,7 +77,7 @@ impl ScratchDomain {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 impl Drop for ScratchDomain {
     /// Takes the whole domain with it, so a test run leaves nothing in `~/Library/Preferences`.
     ///

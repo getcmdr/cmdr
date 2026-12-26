@@ -29,22 +29,6 @@ mod windows_version;
 #[cfg(any(target_os = "windows", test))]
 pub(crate) mod windows_app_identity;
 
-// Pure text too: the path the Shell takes for an app path.
-#[cfg(any(target_os = "windows", test))]
-pub(crate) mod windows_shell_path;
-
-// Pure text too: which handler is a type's default, for "Open with" and F4's editors.
-#[cfg(any(target_os = "windows", test))]
-pub(crate) mod windows_assoc_rules;
-
-// Plain file reads: which app the freedesktop MIME database opens a file with.
-#[cfg(any(target_os = "linux", all(test, unix)))]
-pub(crate) mod xdg_mime;
-
-// Plain file reads: where `user-dirs.dirs` puts the person's standard folders.
-#[cfg(any(target_os = "linux", all(test, unix)))]
-pub(crate) mod xdg_user_dirs;
-
 /// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
 fn _signatures() {
     let _: fn() -> String = os_version;
@@ -128,18 +112,6 @@ pub(crate) use imp::registry;
 /// Which AppUserModelID toasts go out under (`windows/app_identity.rs`).
 #[cfg(target_os = "windows")]
 pub(crate) use imp::app_identity;
-
-/// The single-threaded COM apartment every Shell call asks for (`windows/apartment.rs`).
-#[cfg(target_os = "windows")]
-pub(crate) use imp::apartment;
-
-/// Where the system folder is, and whether a program path starts something (`windows/files.rs`).
-#[cfg(target_os = "windows")]
-pub(crate) use imp::files;
-
-/// The Shell calls that open a file in its default app and show one in File Explorer.
-#[cfg(target_os = "windows")]
-pub(crate) use imp::shell;
 
 #[cfg(test)]
 mod tests {

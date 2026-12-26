@@ -13,16 +13,12 @@ use super::desktop_entry::{DesktopEntry, DesktopLocale};
 const MAX_FILE_BYTES: usize = 1024 * 1024;
 
 /// The app a file opens with, and how to start it.
-#[cfg_attr(
-    feature = "playwright-e2e",
-    allow(dead_code, reason = "the E2E build finds the command and starts nothing")
-)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct AppCommand {
+pub struct AppCommand {
     /// The desktop-file id, `.desktop` included.
-    pub(crate) id: String,
+    pub id: String,
     /// The folder the entry asks to start in.
-    pub(crate) working_dir: Option<PathBuf>,
+    pub working_dir: Option<PathBuf>,
     words: Vec<Vec<Piece>>,
 }
 
@@ -40,10 +36,6 @@ enum Piece {
     Urls,
 }
 
-#[cfg_attr(
-    feature = "playwright-e2e",
-    allow(dead_code, reason = "the E2E build finds the command and starts nothing")
-)]
 impl AppCommand {
     /// From the entry at `entry_path`, whose id is `id`. `None`: no `Exec` line to run here, or one
     /// the spec forbids.
@@ -85,7 +77,7 @@ impl AppCommand {
 
     /// Whether one start opens several files (`%F`, `%U`). Without it the spec has the app started
     /// once per file.
-    pub(crate) fn takes_several(&self) -> bool {
+    pub fn takes_several(&self) -> bool {
         self.words
             .iter()
             .flatten()
@@ -93,7 +85,7 @@ impl AppCommand {
     }
 
     /// The commands (program first) that open `files`, in order.
-    pub(crate) fn for_files(&self, files: &[PathBuf]) -> Vec<Vec<OsString>> {
+    pub fn for_files(&self, files: &[PathBuf]) -> Vec<Vec<OsString>> {
         self.for_files_within(files, MAX_FILE_BYTES)
     }
 
