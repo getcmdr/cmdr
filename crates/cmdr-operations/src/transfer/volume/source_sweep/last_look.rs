@@ -121,6 +121,38 @@ impl Sweep<'_> {
         Ok(look)
     }
 
+    /// Whether the carried `link`, which its folder's listing had as `listed`, still leads where it did.
+    ///
+    /// ❗ By the folder's listing, ❌ never a stat: on SFTP and NFS that one answers for what the link
+    /// leads to. A listing that got old while a neighbor's files went is taken again.
+    pub(super) async fn link_as_carried(
+        &self,
+        ledger: &SourceLedger,
+        dir: &AppPath,
+        link: &AppPath,
+        listed: &FileEntry,
+        rows: &mut FolderRows,
+    ) -> Result<StillThe, PathedVolumeError> {
+        // A link to a folder that the walk went through has no stamp: only its target was copied.
+        let Some(before) = ledger.files.get(link) else {
+            return Ok(StillThe::Same);
+        };
+        if rows.age.is_stale() {
+            let age = ListingAge::asking_now();
+            rows.since = Some(by_path(dir, self.volume.list_directory_as_source(dir).await)?);
+            rows.age = age.answered();
+        }
+        let now = match &rows.since {
+            // Gone by now, which its delete finds out.
+            Some(since) => match since.get(link) {
+                Some(row) => row,
+                None => return Ok(StillThe::Same),
+            },
+            None => listed,
+        };
+        Ok(before.compare(&Stamp::of_source_since(before, &**self.volume, link, now).await))
+    }
+
     /// Whether `file`, which `now` describes, is still what the move carried. `by_a_stat`: it's a stat's
     /// answer about a file that a listing had cleared.
     async fn judge(&self, before: &Stamp, file: &AppPath, now: &FileEntry, by_a_stat: bool) -> StillThe {

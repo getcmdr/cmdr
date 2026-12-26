@@ -211,6 +211,10 @@ crate::forward_volume_methods!(impl Volume for SharedSource, inner => every_othe
 
 /// Moves `picked` to another volume, and answers what the completion says stayed.
 async fn move_away(source: &Arc<SharedSource>, picked: &[&str]) -> Option<AppearedDuringMove> {
+    move_volume_away(Arc::clone(source) as Arc<dyn Volume>, picked).await
+}
+
+async fn move_volume_away(source: Arc<dyn Volume>, picked: &[&str]) -> Option<AppearedDuringMove> {
     let engine = TestOperations::new();
     let mut state = engine.new_operation_state(Duration::ZERO);
     // One batch, so every original goes after every copy.
@@ -221,7 +225,7 @@ async fn move_away(source: &Arc<SharedSource>, picked: &[&str]) -> Option<Appear
         events.clone(),
         "op-last-look",
         &Arc::new(state),
-        Arc::clone(source) as Arc<dyn Volume>,
+        source,
         &app_path_bufs(picked.iter().copied()),
         dest as Arc<dyn Volume>,
         &app_path_buf("/"),
@@ -311,6 +315,147 @@ async fn a_file_without_a_date_stays() {
         assert_eq!((stayed.changed_count, stayed.unproven_count), (0, 1), "{picked}");
         assert_eq!(stayed.folder_name, "docs", "{picked}");
     }
+}
+
+/// A folder's link on a server, pointed elsewhere once the move has read what it led to.
+struct LinkedSource {
+    inner: Arc<InMemoryVolume>,
+    /// When the link is pointed elsewhere, if ever.
+    due: Mutex<Option<LinkMoment>>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LinkMoment {
+    /// The move has copied what it leads to.
+    Copied,
+    /// The folder is listed for the sweep, and the slow delete of a neighbor's file is over.
+    NeighborWent,
+}
+
+const LINK: &str = "/docs/link.txt";
+
+impl LinkedSource {
+    async fn new(due: Option<LinkMoment>) -> Arc<Self> {
+        let inner = InMemoryVolume::new("Testnas")
+            .with_space_info(10_000_000, 10_000_000)
+            .with_links();
+        for folder in ["/docs", "/docs/inner"] {
+            inner.create_directory(&app_path_buf(folder)).await.expect("mkdir");
+        }
+        for file in ["/target.txt", "/docs/inner/a.txt"] {
+            inner.create_file(&app_path_buf(file), b"text").await.expect("seed");
+        }
+        let link = app_path_buf(LINK);
+        inner
+            .create_symlink(&link, std::path::Path::new("/target.txt"))
+            .await
+            .expect("link");
+        inner.set_modified_at(&link, Some(DATED));
+        Arc::new(Self {
+            inner: Arc::new(inner),
+            due: Mutex::new(due),
+        })
+    }
+
+    async fn reached(&self, moment: LinkMoment) {
+        if self.due.lock_ignore_poison().take_if(|due| *due == moment).is_none() {
+            return;
+        }
+        let link = app_path_buf(LINK);
+        self.inner.delete(&link).await.expect("the old link goes");
+        self.inner
+            .create_symlink(&link, std::path::Path::new("/elsewhere.txt"))
+            .await
+            .expect("the new one");
+        self.inner.set_modified_at(&link, Some(DATED + 1));
+    }
+}
+
+crate::forward_volume_methods!(impl Volume for LinkedSource, inner => every_other_method {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+    /// Follows the link, as SFTP's does.
+    fn get_metadata<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            let target = app_path_buf("/target.txt");
+            self.inner.get_metadata(if *path == *app_path_buf(LINK) { &target } else { path }).await
+        })
+    }
+    fn open_read_stream_for_copy<'a>(
+        &'a self,
+        path: &'a AppPath,
+        size_hint: Option<u64>,
+        ask: cmdr_fs::metadata::MetadataAsk,
+    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn cmdr_fs::volume::VolumeReadStream>, VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            if *path != *app_path_buf(LINK) {
+                return self.inner.open_read_stream_for_copy(path, size_hint, ask).await;
+            }
+            let read = self.inner.open_read_stream(&app_path_buf("/target.txt")).await;
+            self.reached(LinkMoment::Copied).await;
+            read
+        })
+    }
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            let gone = self.inner.delete(path).await;
+            if *path == *app_path_buf("/docs/inner/a.txt") {
+                // allowed-test-sleep: these tests run on tokio's paused clock, so it takes no time
+                tokio::time::sleep(Duration::from_secs(6)).await;
+                self.reached(LinkMoment::NeighborWent).await;
+            }
+            gone
+        })
+    }
+    fn delete_files<'a>(
+        &'a self,
+        paths: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = Vec<Result<(), VolumeError>>> + Send + 'a>> {
+        Box::pin(async move {
+            let mut answers = Vec::new();
+            for path in paths {
+                answers.push(self.delete(path).await);
+            }
+            answers
+        })
+    }
+});
+
+/// A link in a moved folder is held to its stamp, as a picked one is: whoever points it elsewhere
+/// meanwhile has the new place written nowhere else. Its own row says so, never a stat, which may
+/// answer for what it leads to.
+#[tokio::test(start_paused = true)]
+async fn a_folders_link_pointed_elsewhere_meanwhile_stays() {
+    for moment in [LinkMoment::Copied, LinkMoment::NeighborWent] {
+        let source = LinkedSource::new(Some(moment)).await;
+
+        let stayed = move_volume_away(Arc::clone(&source) as Arc<dyn Volume>, &["/docs"]).await;
+
+        assert!(source.due.lock_ignore_poison().is_none(), "{moment:?}: precondition");
+        let link = source
+            .inner
+            .read_link_target(&app_path_buf(LINK))
+            .await
+            .expect("it stays");
+        assert_eq!(link, Some(std::path::PathBuf::from("/elsewhere.txt")), "{moment:?}");
+        assert_eq!(stayed.map(|left| left.changed_count), Some(1), "{moment:?}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_folders_link_nobody_touched_goes_with_it() {
+    let source = LinkedSource::new(None).await;
+    let stayed = move_volume_away(Arc::clone(&source) as Arc<dyn Volume>, &["/docs"]).await;
+    assert!(stayed.is_none(), "{stayed:?}");
+    assert!(!source.inner.exists(&app_path_buf("/docs")).await);
+    assert!(
+        source.inner.exists(&app_path_buf("/target.txt")).await,
+        "what it led to is no original"
+    );
 }
 
 /// Moves the local folder `folder` to another volume, and answers what the completion says stayed.

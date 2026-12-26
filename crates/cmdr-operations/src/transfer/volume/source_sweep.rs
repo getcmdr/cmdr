@@ -324,6 +324,7 @@ impl Sweep<'_> {
             first_failure,
             doomed_app,
             husk_app,
+            rows,
             ..
         } = level;
         while let Some(entry) = entries.get(*next) {
@@ -359,16 +360,30 @@ impl Sweep<'_> {
                     // A link the move carried goes as the link, ❌ never through it:
                     // on a backend whose listing follows links the walk copied what
                     // it points at, and that target is not the user's selection.
-                    // It stays while something it leads to was left out.
+                    // It stays while something it leads to was left out, or once someone
+                    // pointed it elsewhere.
                     Ok(EntryKind::Symlink) if ledger.carried(&path_app) => {
                         if self.left_out_behind(&path_app, left) {
                             note_outcome(Ok(true), remains, first_failure);
                             continue;
                         }
-                        if self.halts() {
-                            return Advanced::Halted;
+                        match self.link_as_carried(ledger, dir, &path_app, entry, rows).await {
+                            Err(e) => Err(e),
+                            Ok(StillThe::Changed) => {
+                                left.changed += 1;
+                                Ok(true)
+                            }
+                            Ok(StillThe::CantTell) => {
+                                left.unproven += 1;
+                                Ok(true)
+                            }
+                            Ok(StillThe::Same) => {
+                                if self.halts() {
+                                    return Advanced::Halted;
+                                }
+                                self.remove_entry(&path_app).await.at_source(&*path_app).map(|()| false)
+                            }
                         }
-                        self.remove_entry(&path_app).await.at_source(&*path_app).map(|()| false)
                     }
                     Ok(EntryKind::Directory | EntryKind::Symlink) => {
                         left.appeared += 1;

@@ -1461,6 +1461,10 @@ stays, and so does a file its volume won't answer for. The same three ways as th
 - **A phone over MTP**: a stat would list the folder, so its files go by a listing at most five seconds old, or ten
   times as long as it took (`removal/listing_age.rs`).
 
+**A link in a folder is held to its stamp too** (`Sweep::link_as_carried`), as a picked one is: once someone points it
+elsewhere, it stays, as changed. ❗ Its folder's listing answers, taken again once it's old, ❌ never a stat: SFTP's and
+NFS's answer for what the link leads to. A link to a folder that the walk went through has no stamp and goes as before.
+
 A file that's gone by then isn't deleted by its name, for a new one could have turned up there, but the history has it.
 For a move into a zip, what the original wears is asked first, since that takes longer. The files go one after another
 here, so the looks do too, where a compress's originals go up to 16 at a time. Pinned by `move_last_look_tests.rs`. ❌
