@@ -77,6 +77,10 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   land last"). `links_last_tests.rs` pins what a person sees, `links_last_attack_tests.rs` the safety rules,
   `links_last_undo_tests.rs` the undo and two extracts at once, on `links_last_test_support.rs`'s real disk and a
   folding one.
+- **`sources_at_turn.rs` settles what a cross-volume copy copies once it's admitted**: its own sources, held to their
+  binding, or what a planner aboard says (`PlansAtTurn`, an extract's: `../../../DETAILS.md` § "Extracting a whole
+  archive"). A trait object, since the planner's module starts copies itself and naming it here would close a cycle.
+  `free_folder_name.rs` picks the name of a folder that must be a new one.
 - **`replaced_by_link.rs` asks every Overwrite whether the incoming link leads to what it would replace**, called from
   `conflict.rs::enact`. The rule and what each kind of server can answer: `../DETAILS.md` § "A link never replaces what
   it leads to".
@@ -2832,6 +2836,7 @@ none):
 | Drag out to another app, macOS                       | `native_drag/fulfillment.rs` walks by itself     | its own last step, for each dragged item                    |
 | Drag out to another app, Windows                     | left out of the offer, named in the toast        | none: a file descriptor carries files and folders only      |
 | Copy from an archive into another zip                | a counted skip: our zips hold no links           | none                                                        |
+| Top level of an archive extracted whole              | as a folder's, or as several selected sources    | the pass (`../../extract/plan.rs`)                          |
 | An agent's copy, or its move out of a zip            | left out, counted `link`; a move keeps it        | none (`WriteOperationState::is_an_agents`)                  |
 
 **What keeps anything from being written, dated, marked, or deleted through one:**

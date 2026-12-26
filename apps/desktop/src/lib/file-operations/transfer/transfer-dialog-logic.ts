@@ -6,7 +6,7 @@
  * this file is the "math" half.
  */
 
-import type { TransferOperationType } from '#lib/file-explorer/types.js'
+import type { DialogOperation } from '../write-operation-types'
 import type { SpaceInfo } from '#lib/tauri-commands/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { anchorOnVolume } from './transfer-dialog-utils'
@@ -42,7 +42,7 @@ export interface TransferVolumeRoots {
 export function getPathValidationError(
   sources: string[],
   destination: string,
-  operationType: TransferOperationType,
+  operationType: DialogOperation,
   roots: TransferVolumeRoots,
   includesName = false,
 ): string | null {
@@ -58,9 +58,15 @@ export function getPathValidationError(
     return null
   }
 
-  const verb = operationType === 'copy' ? 'copy' : 'move'
+  const verb = operationType === 'move' ? 'move' : 'copy'
   const anchoredDest = anchorOnVolume(destination, roots.destinationVolumePath).replace(/\/+$/, '')
   const anchoredSources = sources.map((source) => anchorOnVolume(source, roots.sourceVolumePath).replace(/\/+$/, ''))
+
+  if (operationType === 'extract') {
+    // The sources are the archives alone: a folder picked beside them isn't extracted.
+    const inside = anchoredSources.some((source) => anchoredDest === source || anchoredDest.startsWith(`${source}/`))
+    return inside ? tString('fileOperations.extract.pathErrorInsideArchive') : null
+  }
 
   for (const normSource of anchoredSources) {
     const refusal = sourceDestinationError(normSource, anchoredDest, verb, includesName)

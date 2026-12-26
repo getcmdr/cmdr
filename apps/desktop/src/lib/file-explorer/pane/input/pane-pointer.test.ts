@@ -275,7 +275,7 @@ describe('createPanePointer', () => {
           canOpenInNewTab: true,
           canChangeAttributes: true,
         },
-        { countText: '2 items', sizeText: undefined },
+        { countText: '2 items', sizeText: undefined, holdsArchive: false },
         boundCombos,
         null,
         sameKindOfEntry,
@@ -308,7 +308,7 @@ describe('createPanePointer', () => {
           canOpenInNewTab: true,
           canChangeAttributes: true,
         },
-        { countText: undefined, sizeText: undefined },
+        { countText: undefined, sizeText: undefined, holdsArchive: false },
         boundCombos,
         null,
         sameKindOfEntry,
@@ -373,7 +373,7 @@ describe('createPanePointer', () => {
           canOpenInNewTab: true,
           canChangeAttributes: false,
         },
-        { countText: undefined, sizeText: undefined },
+        { countText: undefined, sizeText: undefined, holdsArchive: false },
         boundCombos,
         null,
         sameKindOfEntry,
@@ -402,7 +402,7 @@ describe('createPanePointer', () => {
           canOpenInNewTab: true,
           canChangeAttributes: false,
         },
-        { countText: undefined, sizeText: undefined },
+        { countText: undefined, sizeText: undefined, holdsArchive: false },
         boundCombos,
         null,
         sameKindOfEntry,
@@ -428,7 +428,7 @@ describe('createPanePointer', () => {
           canOpenInNewTab: true,
           canChangeAttributes: false,
         },
-        { countText: undefined, sizeText: undefined },
+        { countText: undefined, sizeText: undefined, holdsArchive: false },
         boundCombos,
         null,
         sameKindOfEntry,
@@ -507,14 +507,39 @@ describe('createPanePointer', () => {
 
   describe("the header's size", () => {
     /** The `target` argument, whatever else the call carried. */
-    function targetArg(): { countText?: string; sizeText?: string } {
-      return ipc.showFileContextMenu.mock.calls[0][5] as { countText?: string; sizeText?: string }
+    function targetArg(): { countText?: string; sizeText?: string; holdsArchive?: boolean } {
+      return ipc.showFileContextMenu.mock.calls[0][5] as {
+        countText?: string
+        sizeText?: string
+        holdsArchive?: boolean
+      }
     }
+
+    it('says the right-clicked archive outside the selection holds one, whatever is selected', async () => {
+      state.selected = [1, 2]
+      ipc.getSelectionSnapshot.mockResolvedValue(snapshotOf(['/dir/b.txt', '/dir/c.txt']))
+      await createPanePointer(deps).handleContextMenu(entryOf({ name: 'a.zip', path: '/dir/a.zip' }))
+      expect(targetArg().holdsArchive).toBe(true)
+    })
+
+    it('says a selection holds an archive when one of its paths is one', async () => {
+      state.selected = [1, 2]
+      ipc.getSelectionSnapshot.mockResolvedValue(snapshotOf(['/dir/a.txt', '/dir/b.zip']))
+      await createPanePointer(deps).handleContextMenu(entryOf())
+      expect(targetArg().holdsArchive).toBe(true)
+    })
+
+    it('reads a selection of folders alone as holding none, however they are named', async () => {
+      state.selected = [1, 2]
+      ipc.getSelectionSnapshot.mockResolvedValue({ paths: ['/dir/a.txt', '/dir/b.zip'], fileCount: 0, folderCount: 2 })
+      await createPanePointer(deps).handleContextMenu(entryOf({ isDirectory: true }))
+      expect(targetArg().holdsArchive).toBe(false)
+    })
 
     it("sends the one row's own size when the click landed outside the selection", async () => {
       const shownSize = { logical: 2_100_000, physical: 2_101_248, smart: 2_100_000, onDiskDiffers: false }
       await createPanePointer(deps).handleContextMenu(entryOf({ size: 2_100_000, shownSize }))
-      expect(targetArg()).toEqual({ countText: undefined, sizeText: '2.10 MB' })
+      expect(targetArg()).toEqual({ countText: undefined, sizeText: '2.10 MB', holdsArchive: false })
     })
 
     it('sends the selection total when the click landed inside the selection', async () => {
@@ -523,12 +548,12 @@ describe('createPanePointer', () => {
       ipc.getSelectionSnapshot.mockResolvedValue(snapshotOf(['/dir/a.txt', '/dir/b.txt']))
       await createPanePointer(deps).handleContextMenu(entryOf({ size: 2_100_000 }))
       // The total, never the clicked row's own size: the menu acts on all of them.
-      expect(targetArg()).toEqual({ countText: '2 items', sizeText: '3.36 MB' })
+      expect(targetArg()).toEqual({ countText: '2 items', sizeText: '3.36 MB', holdsArchive: false })
     })
 
     it('sends no size for a folder, whose size is its subtree and may still be settling', async () => {
       await createPanePointer(deps).handleContextMenu(entryOf({ isDirectory: true, size: 4096 }))
-      expect(targetArg()).toEqual({ countText: undefined, sizeText: undefined })
+      expect(targetArg()).toEqual({ countText: undefined, sizeText: undefined, holdsArchive: false })
     })
 
     it("sends no size when the pane can't total the selection honestly", async () => {
@@ -537,7 +562,7 @@ describe('createPanePointer', () => {
       ipc.getSelectionSnapshot.mockResolvedValue(snapshotOf(['/dir/a.txt', '/dir/b.txt']))
       await createPanePointer(deps).handleContextMenu(entryOf({ size: 2_100_000 }))
       // ❌ Never the clicked row's size as a stand-in: it would read as the total.
-      expect(targetArg()).toEqual({ countText: '2 items', sizeText: undefined })
+      expect(targetArg()).toEqual({ countText: '2 items', sizeText: undefined, holdsArchive: false })
     })
   })
 

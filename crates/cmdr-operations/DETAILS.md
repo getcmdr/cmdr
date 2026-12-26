@@ -317,13 +317,14 @@ The full top-level inventory is here:
   itself is `archive_edit/remote.rs`). Entry points: `create/` + `create.rs`, `rename/` + `rename.rs`,
   `create_numbered.rs` (paste-as-file's numbered create), `routing.rs` (the one routing every cross-volume transfer
   takes: `start_volume_{copy,move,compress}`, plus `start_rename_by_move` (`src/routing/renames.rs`); `routing/retry.rs`
-  is the Retry recipe a copy or move leaves with the manager), `routed_writes.rs` (the refusal every drive-only entry
-  point asks first for an in-zip or `.git/<category>/` path, `host/DETAILS.md`), `twin_names.rs` (the refusal for a name
-  two files share) and `out_of_reach.rs` (what an operation leaves behind because no path reaches it; both § "Two files
-  under one listed name"). `preflight.rs` is the start's one read of each top-level source (§ "One read of each
-  source"), and `start_clock.rs` its stage-by-stage `debug` timing. `serving_root.rs` takes a start's paths to the root
-  their share answers at (a Windows share at `Z:/` and at its UNC root is one volume, and the engine compares paths as
-  text), so ❗ a new start asks it first. `source_binding.rs` is the optional set of sources an op may touch (keyed, as
+  is the Retry recipe a copy, move, or extract leaves with the manager), `extract/` (§ "Extracting a whole archive"; its
+  wire types are `src/types/extract.rs`), `routed_writes.rs` (the refusal every drive-only entry point asks first for an
+  in-zip or `.git/<category>/` path, `host/DETAILS.md`), `twin_names.rs` (the refusal for a name two files share) and
+  `out_of_reach.rs` (what an operation leaves behind because no path reaches it; both § "Two files under one listed
+  name"). `preflight.rs` is the start's one read of each top-level source (§ "One read of each source"), and
+  `start_clock.rs` its stage-by-stage `debug` timing. `serving_root.rs` takes a start's paths to the root their share
+  answers at (a Windows share at `Z:/` and at its UNC root is one volume, and the engine compares paths as text), so ❗
+  a new start asks it first. `source_binding.rs` is the optional set of sources an op may touch (keyed, as
   `TransferLeaves::per_source` is, by the source's app path through `source_keys.rs`), `target_binding.rs` its twin for
   the landings (§ "Binding the targets"), and `synchronize.rs` + `synchronize/` the synchronize run (§ "Synchronize";
   `src/state/child.rs` is the per-part state it runs each driver on). `queued_sources.rs` is the check an op that waited
@@ -3170,10 +3171,11 @@ only by duplicating it.
   boundary is confirmed at the place the path names: unanchored, `/z/box.zip` on a drive rooted at `C:/` (or a folder
   volume below `/`) confirmed nothing, and a copy into the zip fell through to the local engine as
   `destination_not_a_folder` (#1369; `routing::tests::a_volume_relative_destination_still_routes_into_its_zip`).
-- **`start_volume_copy` / `start_volume_move` / `start_volume_compress`** are the three entry points. Between them they
-  cover the plain cross-volume engine, copy/move INTO a zip (one `{ add }` changeset), move OUT of one (the compound
-  extract-then-delete op), and compress (seed an empty archive, then copy into it). Each takes an injected
-  `Arc<dyn OperationEventSink>`; the IPC commands build the sink and pass it in, nothing more.
+- **`start_volume_copy` / `start_volume_move` / `start_volume_compress`** are the three entry points; extracting one
+  whole archive has its own (§ "Extracting a whole archive"). Between them they cover the plain cross-volume engine,
+  copy/move INTO a zip (one `{ add }` changeset), move OUT of one (the compound extract-then-delete op), and compress
+  (seed an empty archive, then copy into it). Each takes an injected `Arc<dyn OperationEventSink>`; the IPC commands
+  build the sink and pass it in, nothing more.
 
 **A route that cannot hold a binding refuses the transfer rather than running it unbound.** The archive-changeset routes
 (copy or move INTO a zip, move OUT of one) plan their work from their own `dir_read::walk` instead of the per-source
@@ -3186,11 +3188,74 @@ error the caller sees. Extract itself is unaffected: it resolves to an `ArchiveV
 SOURCE volume happens to be an `ArchiveVolume`, which `resolve_source_volume` arranges. `ArchiveSubkind::Extract` is an
 operation-log label describing what a copy was for, not a second driver. A `WriteOperationType::Extract` would need its
 own lane rules, its own conflict handling, and its own progress accounting, all of which already exist and already work.
+Extracting a WHOLE archive is that copy too; what it has of its own is a start (`Operations::start_extract`), because
+its sources and the folder's name are only known once its turn comes (next section).
 
 **Decision: a compress over an existing archive overwrites it, and this module does not refuse.** **Why**: the seed is
 unconditional and the prior bytes aren't retained, which makes it the one transfer here that can't be reversed at all.
 That is a fact to DISCLOSE before someone commits to it (the review surface's job), never a refusal in the engine: if a
 person can do it from the dialog, an operation they approved does the same thing. Same rule as § "Binding the sources".
+
+## Extracting a whole archive
+
+`extract/` (#728). `Operations::start_extract` takes one archive FILE and a destination folder, and registers an
+ordinary copy of the archive's root with a planner aboard (`src/transfer/volume/sources_at_turn.rs`,
+`SourcesAtTurn::Planned`). Once the copy is admitted, `src/extract/plan.rs` reads the archive and settles which copy it
+is:
+
+| Landing                                                    | Sources                    | Name                                  |
+| ---------------------------------------------------------- | -------------------------- | ------------------------------------- |
+| `OwnFolder`, the archive holds one folder and nothing else | that folder                | its own, counted up when taken        |
+| `OwnFolder`, anything else (a single file too)             | the archive's root, as ONE | `archive_stem`, counted up when taken |
+| `Loose`                                                    | every top-level entry      | their own, clashes per the policy     |
+
+A link beside the only folder is something else: it needs a place too, and it may well lead to that folder.
+
+- **Decision: the plan is made at the turn, ❌ never at the start.** **Why**: a queue can hold two archives named the
+  same. Both starts would see "photos" free, and the second extract would merge into the first one's folder. The archive
+  can also change, go, or be unlocked meanwhile. So the start only finds the volume that serves the archive.
+- **`OwnFolder` is one source with `TransferLeaves::single`**, so the merge walk makes the folder and journals it, and
+  an undo takes it away. ❌ Never `create_directory` beside the copy: no row would name that folder.
+- **The folder is always a new one, ❌ never a merge** (`src/transfer/volume/free_folder_name.rs`;
+  `WriteOperationState::root_must_be_new`, set at the turn). A file, a folder, or a dangling link takes a name, and a
+  destination that can't say whether a name is taken ends the operation. The serial driver counts the name up in its own
+  look (`landing.rs::name_at_destination`), so no clash comes up and no policy is asked. A scan, a space check, or a
+  pause can still pass between that look and the walk's create, so a create that answers "already there" for that folder
+  ends the walk before its first write (`CreatedPaths::take_root_is_taken`), and the driver walks again under the next
+  free name. Only while something is there, and for 100 names at most: a WebDAV server that makes no folders answers
+  MKCOL with the 405 of a taken name every time, and then the create's own answer ends the extract. A drop that runs the
+  level's prepare again finds the folder this walk made (`CreatedPaths::made_folder`) and carries on in it. One that a
+  dropped server made without saying so counts as taken, and stays there empty.
+- **An own folder whose name the destination refuses lands under the archive's name** (`Trip: Rome/` out of `trip.zip`,
+  onto a stick that takes no `:`). With that one refused too, the person is asked, as about any refused name (§ "A name
+  the destination refuses").
+- **A top-level link lands as any link of an archive does** (`src/transfer/volume/DETAILS.md` § "An archive's links land
+  last"): with the root as the source the walk notes it, and `Loose` picks it as a source of its own. Where the
+  destination holds no links it's a counted skip there.
+- **What stays in the archive wherever it lands is a counted skip**: a name no folder takes (`NameRefused`).
+- **The password is asked for before the folder is made** (`ArchiveVolume::check_password`, the first locked file). The
+  copy would find out too, with a "photos" already there, and the next try would land in "photos (1)". A stored file
+  bigger than 16 MiB only shows a wrong password at its end, so there the copy does find out.
+- **An archive with nothing in it completes** with zero files. One that left while the extract waited ends as any queued
+  copy whose sources left does (`queued_sources.rs`), asked of the folder holding it: the archive's own volume can't
+  tell a file that's gone from one that doesn't open.
+- **A stop doesn't wait for the read**, which runs on a task of its own and finishes behind it. A parse has no stop of
+  its own, so a big compressed tar keeps a thread until it's through.
+- **A Retry calls `start_extract` again** (`RetryStart::Extract`), so it reads the archive anew and picks a new free
+  name: what the first try landed stays where it is.
+- **Decision: a destination inside an archive refuses** (`ReadOnlyDevice`, side destination), though a zip takes a copy.
+  **Why**: that driver plans its own walk of sources known up front and has no turn to settle a name in.
+- **A file that turns out to be no archive refuses with `ArchiveEntryDamaged`**, naming it: the one existing refusal
+  about the file's contents.
+
+**`Operations::examine_archive`** (`src/extract/examine.rs`) answers what an extract WOULD do, for the dialog, from the
+same index and the same naming rule (`plan.rs::own_folder`). It answers `Unknown` where the contents list means fetching
+the whole archive from a server (`ArchiveVolume::listing_fetches_it_whole`, an OS-mounted share included). It has no
+deadline of its own; the command has (`apps/desktop/src-tauri/src/commands/file_system/extract.rs`).
+
+The agent's `extract_archive` shares `ArchiveVolume::top_level` and ❌ not this start: it extracts a folder inside an
+archive too, always loose, binds its sources, and refuses by its own rules (`crates/cmdr-agent-tools/DETAILS.md` §
+"`extract_archive`").
 
 ## Binding the sources
 

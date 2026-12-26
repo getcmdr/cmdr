@@ -24,7 +24,7 @@ import {
 import { resolveDropTarget } from './drop-target-hit-testing'
 import { isInvalidSelfDescendantDrop } from './drop-target-validation'
 import { pathCrossesArchiveBoundary, pathInsideArchive } from '../pane/volume/archive-paths'
-import { isForcedCopyDrag, pickDropOperation, type ModifierState } from './drop-operation'
+import { isForcedCopyDrag, pickDropOperation, type DropOperation, type ModifierState } from './drop-operation'
 import { reportDropReceived, type DropOutcome } from './drag-analytics'
 import { askDropChoice } from '#lib/context-menu/window-context-menu.js'
 import { convention } from '#lib/platform/index.js'
@@ -50,7 +50,6 @@ import { operationStartIsBlocked } from '../pane/file-operations/operation-start
 import { passesHomeFolderGuard } from '../pane/navigate/home-folder-guard'
 import type { SelfDragIdentity } from './drag-drop'
 import type { PathVolumeResolution } from '#lib/tauri-commands/index.js'
-import type { TransferOperationType } from '../types'
 import type { PaneAccess } from '../pane/pane-access'
 import {
   queuedForTransfer,
@@ -221,7 +220,7 @@ export function createDragDropController(deps: DragDropControllerDeps) {
     paths: string[],
     targetPane: 'left' | 'right',
     targetFolderPath?: string,
-    operation: TransferOperationType = 'copy',
+    operation: DropOperation = 'copy',
     recordedIdentity?: SelfDragIdentity,
     promised?: { dropId: string; sourceDisplay: string },
   ) {
@@ -234,14 +233,15 @@ export function createDragDropController(deps: DragDropControllerDeps) {
   /**
    * What the dialog gets on top of the transfer: what the person pressed since the drop, or a
    * promised drop's own facts. Promised files land whenever the other app is done, so a key
-   * pressed then answers nothing here.
+   * pressed then answers nothing here. Nor does it offer Extract: an operation per archive would
+   * share one temp folder, which goes with the first that ends.
    */
   function dropExtras(
     held: HeldPress,
     promised: { dropId: string; sourceDisplay: string } | undefined,
   ): Partial<TransferDialogPropsData> {
     return promised
-      ? { sourceDisplay: promised.sourceDisplay, promiseDropId: promised.dropId }
+      ? { sourceDisplay: promised.sourceDisplay, promiseDropId: promised.dropId, extractable: undefined }
       : queuedForTransfer(held)
   }
 
@@ -250,7 +250,7 @@ export function createDragDropController(deps: DragDropControllerDeps) {
     paths: string[],
     targetPane: 'left' | 'right',
     targetFolderPath: string | undefined,
-    operation: TransferOperationType,
+    operation: DropOperation,
     recordedIdentity: SelfDragIdentity | undefined,
     promised: { dropId: string; sourceDisplay: string } | undefined,
     waiting: WaitingPress,

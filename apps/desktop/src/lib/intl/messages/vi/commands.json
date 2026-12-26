@@ -1044,6 +1044,14 @@
   "@commands.fileCompress.label": {
     "sourceHash": "033fc04"
   },
+  "commands.fileExtract.label": "Giải nén",
+  "@commands.fileExtract.label": {
+    "sourceHash": "c15301c"
+  },
+  "commands.fileExtract.description": "Giải nén các tệp nén đã chọn vào khung kia",
+  "@commands.fileExtract.description": {
+    "sourceHash": "8bc5df1"
+  },
   "commands.editCopy.label": "Sao chép vào bảng nhớ tạm",
   "@commands.editCopy.label": {
     "sourceHash": "b749e20"

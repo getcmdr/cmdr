@@ -1044,6 +1044,14 @@
   "@commands.fileCompress.label": {
     "sourceHash": "033fc04"
   },
+  "commands.fileExtract.label": "Extrahera",
+  "@commands.fileExtract.label": {
+    "sourceHash": "c15301c"
+  },
+  "commands.fileExtract.description": "Extraherar de markerade arkiven till den andra panelen",
+  "@commands.fileExtract.description": {
+    "sourceHash": "8bc5df1"
+  },
   "commands.editCopy.label": "Kopiera till urklipp",
   "@commands.editCopy.label": {
     "sourceHash": "b749e20"

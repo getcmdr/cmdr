@@ -476,6 +476,18 @@ impl<'a> Walk<'a, '_> {
                             }
                         };
 
+                        // ❗ A folder that must be new takes another name, ❌ never a merge
+                        // (`free_folder_name.rs`). ❗ Its own, made before a drop that ran this
+                        // prepare again, isn't taken. One a dropped server made without saying
+                        // so does count as taken, and stays there empty.
+                        if level_pre_existed
+                            && *source_path == *self.root
+                            && state.root_must_be_new()
+                            && !created.made_folder(dest_path_app)
+                        {
+                            created.note_root_is_taken();
+                            return Err(VolumeError::AlreadyExists(failed_path_text(dest_path_app)));
+                        }
                         // ❗ Something is there that no listing showed as a folder: it came
                         // since (another extract's link), or the disk calls two names one.
                         // A link here leads out of the folder the person picked, so it's

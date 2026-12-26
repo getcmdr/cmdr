@@ -2162,5 +2162,105 @@
   "fileOperations.attributes.change": "Cambiar",
   "@fileOperations.attributes.change": {
     "sourceHash": "c0bf75b"
+  },
+  "fileOperations.extract.toggle": "Extraer",
+  "@fileOperations.extract.toggle": {
+    "sourceHash": "c15301c"
+  },
+  "fileOperations.extract.confirm": "Extraer",
+  "@fileOperations.extract.confirm": {
+    "sourceHash": "c15301c"
+  },
+  "fileOperations.extract.title": "{count, plural, one {Extraer {countText} archivo comprimido} many {Extraer {countText} archivos comprimidos} other {Extraer {countText} archivos comprimidos}}",
+  "@fileOperations.extract.title": {
+    "sourceHash": "4d0b796"
+  },
+  "fileOperations.extract.titleDone": "{count, plural, =0 {No se ha extraído nada} one {Se ha extraído {countText} archivo} many {Se han extraído {countText} archivos} other {Se han extraído {countText} archivos}}",
+  "@fileOperations.extract.titleDone": {
+    "sourceHash": "a505c6b"
+  },
+  "fileOperations.extract.ownFolder": "{count, plural, one {Extraerlo en su propia carpeta} many {Extraer cada archivo comprimido en su propia carpeta} other {Extraer cada archivo comprimido en su propia carpeta}}",
+  "@fileOperations.extract.ownFolder": {
+    "sourceHash": "45eae1a"
+  },
+  "fileOperations.extract.listLabel": "{count, plural, one {Archivo comprimido} many {Archivos comprimidos} other {Archivos comprimidos}}",
+  "@fileOperations.extract.listLabel": {
+    "sourceHash": "1091b61"
+  },
+  "fileOperations.extract.outlook.folder": "Se extraerá en “{folder}”",
+  "@fileOperations.extract.outlook.folder": {
+    "sourceHash": "7db5243"
+  },
+  "fileOperations.extract.outlook.folderTaken": "“{folder}” ya existe, así que el contenido irá a una carpeta con el siguiente nombre disponible",
+  "@fileOperations.extract.outlook.folderTaken": {
+    "sourceHash": "50f394d"
+  },
+  "fileOperations.extract.outlook.loose": "Se extraerá directamente en la carpeta de destino",
+  "@fileOperations.extract.outlook.loose": {
+    "sourceHash": "163f8cb"
+  },
+  "fileOperations.extract.outlook.notChecked": "Sin comprobar todavía",
+  "@fileOperations.extract.outlook.notChecked": {
+    "sourceHash": "881d23f"
+  },
+  "fileOperations.extract.outlook.locked": "Bloqueado. Cmdr pedirá la contraseña cuando empiece la extracción.",
+  "@fileOperations.extract.outlook.locked": {
+    "sourceHash": "a080b20"
+  },
+  "fileOperations.extract.outlook.unreadable": "Cmdr no ha podido leerlo. Puede que esté dañado, pero puedes intentarlo de todos modos.",
+  "@fileOperations.extract.outlook.unreadable": {
+    "sourceHash": "4ec2a83"
+  },
+  "fileOperations.extract.outlook.empty": "Está vacío, así que Cmdr lo omite",
+  "@fileOperations.extract.outlook.empty": {
+    "sourceHash": "69ffbd6"
+  },
+  "fileOperations.extract.outlook.notAnArchive": "Por dentro no es un archivo comprimido, así que Cmdr lo omite",
+  "@fileOperations.extract.outlook.notAnArchive": {
+    "sourceHash": "6ddfb2b"
+  },
+  "fileOperations.extract.outlook.unknown": "Se decidirá cuando empiece la extracción",
+  "@fileOperations.extract.outlook.unknown": {
+    "sourceHash": "5ac6928"
+  },
+  "fileOperations.extract.outlook.leftOut": "{count, plural, one {{countText} elemento no se puede extraer, así que se queda en el archivo comprimido} many {{countText} elementos no se pueden extraer, así que se quedan en el archivo comprimido} other {{countText} elementos no se pueden extraer, así que se quedan en el archivo comprimido}}",
+  "@fileOperations.extract.outlook.leftOut": {
+    "sourceHash": "dc9eb50"
+  },
+  "fileOperations.extract.checking": "Todavía se está comprobando el contenido. Ya puedes empezar.",
+  "@fileOperations.extract.checking": {
+    "sourceHash": "7ba7068"
+  },
+  "fileOperations.extract.skipped": "{count, plural, one {{countText} elemento seleccionado no es un archivo comprimido, así que Cmdr lo deja fuera.} many {{countText} elementos seleccionados no son archivos comprimidos, así que Cmdr los deja fuera.} other {{countText} elementos seleccionados no son archivos comprimidos, así que Cmdr los deja fuera.}}",
+  "@fileOperations.extract.skipped": {
+    "sourceHash": "e0ef227"
+  },
+  "fileOperations.extract.nothingToExtract": "{count, plural, one {No hay nada que extraer de este archivo comprimido.} many {No hay nada que extraer de estos archivos comprimidos.} other {No hay nada que extraer de estos archivos comprimidos.}}",
+  "@fileOperations.extract.nothingToExtract": {
+    "sourceHash": "befec8c"
+  },
+  "fileOperations.extract.conflictQuestion": "Si ya existe un elemento con el mismo nombre:",
+  "@fileOperations.extract.conflictQuestion": {
+    "sourceHash": "2672fcd"
+  },
+  "fileOperations.extract.targetWillBeCreated": "Esta carpeta todavía no existe. Cmdr la creará durante la extracción.",
+  "@fileOperations.extract.targetWillBeCreated": {
+    "sourceHash": "ca06414"
+  },
+  "fileOperations.extract.pathErrorInsideArchive": "Un archivo comprimido no se puede extraer dentro de sí mismo.",
+  "@fileOperations.extract.pathErrorInsideArchive": {
+    "sourceHash": "a28c9c8"
+  },
+  "fileOperations.extract.noArchiveToast": "No hay ningún archivo comprimido seleccionado. Para extraer, pon el cursor sobre uno o selecciona varios.",
+  "@fileOperations.extract.noArchiveToast": {
+    "sourceHash": "570d12d"
+  },
+  "fileOperations.extract.startedToast": "{count, plural, one {Se ha enviado {countText} archivo comprimido a segundo plano.} many {Se han enviado {countText} archivos comprimidos a segundo plano.} other {Se han enviado {countText} archivos comprimidos a segundo plano.}}",
+  "@fileOperations.extract.startedToast": {
+    "sourceHash": "9dd6f7b"
+  },
+  "fileOperations.extract.refusedToast": "{count, plural, one {No se ha podido empezar a extraer {countText} archivo comprimido:} many {No se ha podido empezar a extraer {countText} archivos comprimidos:} other {No se ha podido empezar a extraer {countText} archivos comprimidos:}}",
+  "@fileOperations.extract.refusedToast": {
+    "sourceHash": "1cca233"
   }
 }

@@ -35,6 +35,7 @@ use super::super::transfer_driver::{
 };
 use super::super::transfer_probe::{DriverPhase, OperationProbe, TaskRole, TaskRow};
 use super::copy::CopyCells;
+use super::free_folder_name::next_free_folder_name;
 use super::links_last::{HeldSource, LinkPass, set_selected_links_aside};
 use super::preflight::SourceFileFacts;
 use super::preflight::SourceHint;
@@ -268,7 +269,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                 let leaf_ledger = Arc::clone(&leaf_ledger);
                 let journal_volumes = journal_volumes.clone();
                 let source_path = ctx.source_path.to_owned();
-                let dest_item_path = ctx
+                let mut dest_item_path = ctx
                     .dest_path
                     .expect("async driver always supplies dest_path")
                     .to_owned();
@@ -397,9 +398,14 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                         .as_ref()
                         .map(super::super::transfer_probe::TaskProbeHandle::probe);
 
-                    let copy_result = if dest_name_refused {
-                        Err(name_refused_at(&dest_item_path))
-                    } else {
+                    let mut names_taken = 0;
+                    let copy_result = loop {
+                        if state.root_must_be_new() {
+                            state.transfer_tree.reporter().only_source_lands_at(&dest_item_path);
+                        }
+                        if dest_name_refused {
+                            break Err(name_refused_at(&dest_item_path));
+                        }
                         let copy_fut = copy_single_path(
                             &source_volume,
                             &source_path,
@@ -416,13 +422,23 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                         // Bind this source's probe as a task-local for the whole
                         // copy, so `stream_pipe_file` and `CheckpointStream`
                         // record their phases with no signature threading.
-                        match probe_handle {
+                        let copied = match probe_handle.clone() {
                             Some(probe) => {
                                 super::super::transfer_probe::CURRENT_TASK_PROBE
                                     .scope(probe, copy_fut)
                                     .await
                             }
                             None => copy_fut.await,
+                        };
+                        if !created.take_root_is_taken() {
+                            break copied;
+                        }
+                        // Somebody took the name of a folder that must be new since the
+                        // driver looked, and nothing was written yet.
+                        names_taken += 1;
+                        match next_free_folder_name(&state, &dest_volume, &dest_item_path, names_taken).await? {
+                            Some(next) => dest_item_path = next,
+                            None => break copied,
                         }
                     };
                     match copy_result {

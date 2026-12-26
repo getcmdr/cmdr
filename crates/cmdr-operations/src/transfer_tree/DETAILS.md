@@ -190,11 +190,12 @@ A driver holds a `TreeReporter` (`TransferTreeSlot::reporter`), cloned freely, s
   landing, so the tree also knows where its sources land (`TreeLanding`, handed over with the tree at `install`): the
   destination folder (plus a cross-FS move's staging folder, which its copy phase writes into first), where each source
   lands under its own name, or under the name the user gave a single source's copy. The first component past the landing
-  folder picks the source, the rest walks down. A path the tree never held marks nothing: a landing renamed on a clash,
-  the destination folder itself, a name two sources share. A local staged write names its target, never the
-  `.cmdr-tmp-*` temp (`overwrite::stage_and_land_file` via `WriteOperationError::on_item_instead`), which the user never
-  saw either. The row shows while the error is on screen; keeping it past settle is #261's. A compress lands in one
-  archive (`TreeLanding::nowhere`), so a compress failure marks no row.
+  folder picks the source, the rest walks down. An extract's folder that counted its name up tells the tree
+  (`TreeReporter::only_source_lands_at`). A path the tree never held marks nothing: a landing renamed on a clash, the
+  destination folder itself, a name two sources share. A local staged write names its target, never the `.cmdr-tmp-*`
+  temp (`overwrite::stage_and_land_file` via `WriteOperationError::on_item_instead`), which the user never saw either.
+  The row shows while the error is on screen; keeping it past settle is #261's. A compress lands in one archive
+  (`TreeLanding::nowhere`), so a compress failure marks no row.
 - **Two path spaces** (`keys.rs`): a tree keys its sources and landing folders in the space its engine holds paths in,
   the local engine's native `Path` (`from_local_scan`, `from_sources::<Path>`, `TreeLanding::under_native`,
   `TreeReporter::native_source`) or a volume engine's `AppPath` (`TreeRecorder`, `from_per_path`, `TreeLanding::under`,

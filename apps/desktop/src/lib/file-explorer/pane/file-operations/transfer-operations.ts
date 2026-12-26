@@ -1,8 +1,10 @@
-import { getSelectionSnapshot, type Initiator } from '#lib/tauri-commands/index.js'
+import { getSelectionEntries, getSelectionSnapshot, type Initiator } from '#lib/tauri-commands/index.js'
 import { readPressedRows, type PressedPane } from '../listing/pressed-rows'
-import type { TransferOperationType, VolumeInfo } from '../../types'
+import type { VolumeInfo } from '../../types'
 import type { DuplicateFollowUp } from './duplicate-rename'
 import type { DialogOperation, QueuedConfirmKey } from '#lib/file-operations/write-operation-types.js'
+import type { ExtractableRows } from '#lib/file-operations/transfer/extract-types.js'
+import { extractableAmong, extractableRows } from './extractable-rows'
 
 export interface TransferContext {
   showHiddenFiles: boolean
@@ -19,8 +21,11 @@ export interface TransferContext {
 }
 
 export interface TransferDialogPropsData {
-  operationType: TransferOperationType
+  /** The mode it opens in. */
+  operationType: DialogOperation
   sourcePaths: string[]
+  /** The archives among `sourcePaths`, when there are any: the dialog then offers Extract too. */
+  extractable?: ExtractableRows
   destinationPath: string
   direction: 'left' | 'right'
   currentVolumeId: string
@@ -64,7 +69,7 @@ export interface TransferDialogPropsData {
    */
   queuedKey?: QueuedConfirmKey
   /**
-   * The copy, move, and compress commands given during that wait, which the dialog runs as if
+   * The copy, move, compress, and extract commands given during that wait, which the dialog runs as if
    * pressed in it. ❗ With confirmations skipped no dialog shows and they're dropped: the first
    * press's operation runs, ❌ never another one nobody saw.
    */
@@ -92,7 +97,7 @@ export type TransferDialogPropsDraft = Omit<
  * nothing started because the rows never settled.
  */
 async function buildTransferPropsFromPane(
-  operationType: TransferOperationType,
+  operationType: DialogOperation,
   paneRef: PressedPane,
   isLeft: boolean,
   context: TransferContext,
@@ -100,8 +105,17 @@ async function buildTransferPropsFromPane(
 ): Promise<TransferDialogPropsDraft | null> {
   const pressed = await readPressedRows(
     paneRef,
-    ({ listingId, backendRows, expectedSequence }) =>
-      getSelectionSnapshot(listingId, context.showHiddenFiles, backendRows, expectedSequence),
+    async ({ listingId, backendRows, expectedSequence }) => {
+      const read = await getSelectionSnapshot(listingId, context.showHiddenFiles, backendRows, expectedSequence)
+      // The snapshot names no kinds, so a folder called `x.zip` is told apart by asking for the few rows
+      // that matter, at the same revision: rows that moved meanwhile refuse the whole read, which retries.
+      const foldersAmong = async (positions: number[]) => {
+        const rows = positions.map((position) => backendRows[position])
+        const entries = await getSelectionEntries(listingId, context.showHiddenFiles, rows, expectedSequence)
+        return entries.filter((entry) => entry.isDirectory).map((entry) => entry.path)
+      }
+      return { ...read, extractable: await extractableRows(read, foldersAmong) }
+    },
     {
       cursorFallback,
       deadline: context.deadline,
@@ -126,12 +140,13 @@ async function buildTransferPropsFromPane(
     sourceFolderPath: context.sourcePath,
     sourceVolumeId: context.sourceVolumeId,
     destVolumeId: context.destVolumeId,
+    ...(snapshot.extractable ? { extractable: snapshot.extractable } : {}),
   }
 }
 
 /** The transfer of the pane's selection. A selection that vanishes while the rows settle is refused. */
 export function buildTransferPropsFromSelection(
-  operationType: TransferOperationType,
+  operationType: DialogOperation,
   paneRef: PressedPane,
   isLeft: boolean,
   context: TransferContext,
@@ -141,7 +156,7 @@ export function buildTransferPropsFromSelection(
 
 /** The transfer of the pane's cursor row, with nothing selected. */
 export function buildTransferPropsFromCursor(
-  operationType: TransferOperationType,
+  operationType: DialogOperation,
   paneRef: PressedPane,
   isLeft: boolean,
   context: TransferContext,
@@ -164,7 +179,7 @@ export function buildTransferPropsFromCursor(
  * storage. The transfer pipeline reads this to pick the dispatch path.
  */
 export function buildTransferPropsFromSnapshot(
-  operationType: TransferOperationType,
+  operationType: DialogOperation,
   sourcePaths: string[],
   isDirectoryFlags: boolean[],
   isLeft: boolean,
@@ -198,7 +213,17 @@ export function buildTransferPropsFromSnapshot(
     sourceFolderPath: getCommonParentPath(sourcePaths),
     sourceVolumeId,
     destVolumeId,
+    ...offeredArchives(sourcePaths, isDirectoryFlags),
   }
+}
+
+/** The `extractable` prop for paths whose kinds the caller knows (`true` is a folder, `null` nobody could say). */
+function offeredArchives(
+  paths: string[],
+  isDirectoryFlags?: (boolean | null)[],
+): Pick<TransferDialogPropsDraft, 'extractable'> {
+  const extractable = extractableAmong(paths, (position) => isDirectoryFlags?.[position] === true)
+  return extractable ? { extractable } : {}
 }
 
 /** Derives the common parent directory from a list of absolute paths. */
@@ -248,7 +273,7 @@ export function getCommonParentPath(paths: string[]): string {
  * partial split would misreport, so we degrade the whole batch at once.
  */
 export function buildTransferPropsFromDroppedPaths(
-  operationType: TransferOperationType,
+  operationType: DialogOperation,
   droppedPaths: string[],
   destPath: string,
   direction: 'left' | 'right',
@@ -271,6 +296,7 @@ export function buildTransferPropsFromDroppedPaths(
     sourceFolderPath,
     sourceVolumeId,
     destVolumeId,
+    ...offeredArchives(droppedPaths, isDirectoryFlags),
   }
 }
 

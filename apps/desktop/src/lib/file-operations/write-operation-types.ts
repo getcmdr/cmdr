@@ -68,8 +68,9 @@ export type TransferOperationType =
   | 'attributes'
   | 'tag'
 
-/** The operations the transfer dialog sets up, and switches between. */
-export type DialogOperation = Extract<TransferOperationType, 'copy' | 'move' | 'compress'>
+/** The modes the transfer dialog sets up, and switches between. ❗ `extract` is one of the DIALOG's
+ *  alone: what runs is a `copy` (`transfer/extract-types.ts::operationTypeFor`). */
+export type DialogOperation = Extract<TransferOperationType, 'copy' | 'move' | 'compress'> | 'extract'
 
 /**
  * The key a person pressed while the command behind a setup dialog waited, which the dialog confirms

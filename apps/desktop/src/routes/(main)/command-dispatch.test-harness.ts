@@ -238,6 +238,7 @@ export function makeExplorerSpy(): Record<string, ReturnType<typeof vi.fn>> {
     'duplicateInPlace',
     'openMoveDialog',
     'openCompressDialog',
+    'openExtractDialog',
     'openNewFolderDialog',
     'openNewFileDialog',
     'openDeleteDialog',
@@ -775,6 +776,12 @@ export const DELEGATE_ROWS: DelegateRow[] = [
     id: 'file.compress',
     expect: (e) => {
       expect(e.openCompressDialog).toHaveBeenCalledExactlyOnceWith({ initiator: 'user' })
+    },
+  },
+  {
+    id: 'file.extract',
+    expect: (e) => {
+      expect(e.openExtractDialog).toHaveBeenCalledOnce()
     },
   },
   {

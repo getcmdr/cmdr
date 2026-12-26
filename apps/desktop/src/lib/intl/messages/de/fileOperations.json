@@ -2167,5 +2167,106 @@
   "fileOperations.attributes.change": "Ändern",
   "@fileOperations.attributes.change": {
     "sourceHash": "c0bf75b"
+  },
+  "fileOperations.extract.toggle": "Entpacken",
+  "@fileOperations.extract.toggle": {
+    "sourceHash": "c15301c"
+  },
+  "fileOperations.extract.confirm": "Entpacken",
+  "@fileOperations.extract.confirm": {
+    "sourceHash": "c15301c"
+  },
+  "fileOperations.extract.title": "{count, plural, one {{countText} Archiv entpacken} other {{countText} Archive entpacken}}",
+  "@fileOperations.extract.title": {
+    "sourceHash": "4d0b796"
+  },
+  "fileOperations.extract.titleDone": "{count, plural, =0 {Nichts entpackt} one {{countText} Datei entpackt} other {{countText} Dateien entpackt}}",
+  "@fileOperations.extract.titleDone": {
+    "sourceHash": "a505c6b"
+  },
+  "fileOperations.extract.ownFolder": "{count, plural, one {In einen eigenen Ordner entpacken} other {Jedes Archiv in einen eigenen Ordner entpacken}}",
+  "@fileOperations.extract.ownFolder": {
+    "sourceHash": "45eae1a"
+  },
+  "fileOperations.extract.listLabel": "{count, plural, one {Archiv} other {Archive}}",
+  "@fileOperations.extract.listLabel": {
+    "sourceHash": "1091b61",
+    "sameAsSourceJustification": "The German plural of Archiv is Archive, which happens to equal the English singular (as in settings.section.archives)."
+  },
+  "fileOperations.extract.outlook.folder": "Landet in „{folder}“",
+  "@fileOperations.extract.outlook.folder": {
+    "sourceHash": "7db5243"
+  },
+  "fileOperations.extract.outlook.folderTaken": "„{folder}“ gibt es schon, deshalb nimmt Cmdr den nächsten freien Namen",
+  "@fileOperations.extract.outlook.folderTaken": {
+    "sourceHash": "50f394d"
+  },
+  "fileOperations.extract.outlook.loose": "Landet direkt im Zielordner",
+  "@fileOperations.extract.outlook.loose": {
+    "sourceHash": "163f8cb"
+  },
+  "fileOperations.extract.outlook.notChecked": "Noch nicht geprüft",
+  "@fileOperations.extract.outlook.notChecked": {
+    "sourceHash": "881d23f"
+  },
+  "fileOperations.extract.outlook.locked": "Passwortgeschützt. Cmdr fragt nach dem Passwort, sobald das Entpacken beginnt.",
+  "@fileOperations.extract.outlook.locked": {
+    "sourceHash": "a080b20"
+  },
+  "fileOperations.extract.outlook.unreadable": "Cmdr konnte das Archiv nicht lesen. Vielleicht ist es beschädigt, aber du kannst es trotzdem versuchen.",
+  "@fileOperations.extract.outlook.unreadable": {
+    "sourceHash": "4ec2a83"
+  },
+  "fileOperations.extract.outlook.empty": "Leer, deshalb überspringt Cmdr das Archiv",
+  "@fileOperations.extract.outlook.empty": {
+    "sourceHash": "69ffbd6"
+  },
+  "fileOperations.extract.outlook.notAnArchive": "Der Inhalt ist kein Archiv, deshalb überspringt Cmdr die Datei",
+  "@fileOperations.extract.outlook.notAnArchive": {
+    "sourceHash": "6ddfb2b"
+  },
+  "fileOperations.extract.outlook.unknown": "Entscheidet sich beim Entpacken",
+  "@fileOperations.extract.outlook.unknown": {
+    "sourceHash": "5ac6928"
+  },
+  "fileOperations.extract.outlook.leftOut": "{count, plural, one {{countText} Objekt darin lässt sich nicht entpacken und bleibt deshalb im Archiv} other {{countText} Objekte darin lassen sich nicht entpacken und bleiben deshalb im Archiv}}",
+  "@fileOperations.extract.outlook.leftOut": {
+    "sourceHash": "dc9eb50"
+  },
+  "fileOperations.extract.checking": "Der Inhalt wird noch geprüft. Du kannst jetzt schon starten.",
+  "@fileOperations.extract.checking": {
+    "sourceHash": "7ba7068"
+  },
+  "fileOperations.extract.skipped": "{count, plural, one {{countText} ausgewähltes Objekt ist kein Archiv, deshalb lässt Cmdr es aus.} other {{countText} ausgewählte Objekte sind keine Archive, deshalb lässt Cmdr sie aus.}}",
+  "@fileOperations.extract.skipped": {
+    "sourceHash": "e0ef227"
+  },
+  "fileOperations.extract.nothingToExtract": "{count, plural, one {In diesem Archiv gibt es nichts zu entpacken.} other {In diesen Archiven gibt es nichts zu entpacken.}}",
+  "@fileOperations.extract.nothingToExtract": {
+    "sourceHash": "befec8c"
+  },
+  "fileOperations.extract.conflictQuestion": "Wenn ein Objekt mit demselben Namen bereits vorhanden ist:",
+  "@fileOperations.extract.conflictQuestion": {
+    "sourceHash": "2672fcd"
+  },
+  "fileOperations.extract.targetWillBeCreated": "Diesen Ordner gibt es noch nicht. Cmdr erstellt ihn beim Entpacken.",
+  "@fileOperations.extract.targetWillBeCreated": {
+    "sourceHash": "ca06414"
+  },
+  "fileOperations.extract.pathErrorInsideArchive": "Ein Archiv lässt sich nicht in sich selbst entpacken.",
+  "@fileOperations.extract.pathErrorInsideArchive": {
+    "sourceHash": "a28c9c8"
+  },
+  "fileOperations.extract.noArchiveToast": "Kein Archiv ausgewählt. Setze zum Entpacken den Cursor auf ein Archiv oder wähle mehrere aus.",
+  "@fileOperations.extract.noArchiveToast": {
+    "sourceHash": "570d12d"
+  },
+  "fileOperations.extract.startedToast": "{count, plural, one {Cmdr kümmert sich im Hintergrund um {countText} Archiv.} other {Cmdr kümmert sich im Hintergrund um {countText} Archive.}}",
+  "@fileOperations.extract.startedToast": {
+    "sourceHash": "9dd6f7b"
+  },
+  "fileOperations.extract.refusedToast": "{count, plural, one {Bei {countText} Archiv ließ sich das Entpacken nicht starten:} other {Bei {countText} Archiven ließ sich das Entpacken nicht starten:}}",
+  "@fileOperations.extract.refusedToast": {
+    "sourceHash": "1cca233"
   }
 }

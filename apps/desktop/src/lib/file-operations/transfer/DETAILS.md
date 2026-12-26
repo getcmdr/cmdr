@@ -85,9 +85,9 @@ dialog after each test so pending debounce work cannot reach another test's mock
 Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`. The area's shape: `CLAUDE.md` § Module
 map. What the pieces DO is in the sections below: the two dialogs and both state factories in § "How transfer flows",
 the compress components (level slider, estimate line, name helper, dest-exists check, move into the archive) in §
-"Compress mode", the password prompt in § "The unlock prompt (archives and restic repos)", the `..` helpers in § "Index
-conversion for `..` entry", and pause / queue / `backgrounded` in § "Pause, Queue, and auto-queue". Only the layout
-facts that none of those carry live here:
+"Compress mode", the extract ones in § "Extract mode", the password prompt in § "The unlock prompt (archives and restic
+repos)", the `..` helpers in § "Index conversion for `..` entry", and pause / queue / `backgrounded` in § "Pause, Queue,
+and auto-queue". Only the layout facts that none of those carry live here:
 
 - **In `transfer-progress-state.svelte.ts`, `backgrounded` and `destroyed` are plain `let`s, NOT `$state`.** They're
   read on teardown paths that run during synchronous reactive-scope disposal, where a `$state` rune read returns a STALE
@@ -833,10 +833,71 @@ compress, and an archive that's gone. Pinned by `compress-move-sources.test.ts`,
 `dialog-state.compress-move.svelte.test.ts`, `TransferDialog.compress-move.test.ts`, `compress-basic.spec.ts` (the
 trash), and `mtp-move-into-archive.spec.ts` (no trash).
 
+### Extract mode (the Transfer dialog's fourth operation)
+
+⌥F9 (`file.extract`) opens the dialog in it, and the F5, F6, and ⌥F5 dialogs offer it as a fourth cell whenever a picked
+row is an archive. Which rows are is decided once, before the dialog, from the selection the operation reads anyway
+(`../../file-explorer/pane/file-operations/extractable-rows.ts`), and travels as `extractable` (the archives in picked
+order, plus how many other rows are left out). `sourcePaths` keeps EVERY picked row, so a switch to Copy still copies
+them all. With no archive picked there's no cell, and ⌥F9 is a toast instead of a dialog.
+
+**An extract is a `copy` operation with facts attached**, ❌ never an operation type of its own: progress, queue,
+conflicts, undo, and the journal are a copy's. What makes it one is `extract: { archivePath, landing }` on
+`TransferProgressPropsData` → `DialogManager` → `TransferProgressDialog` → `TransferDispatchConfig`, where
+`transfer-dispatch.ts` routes on it to `extractArchive` BEFORE looking at the operation type. ❗ **Those facts are the
+only thing between a re-dispatch and a wrong write.** The unlock's submit (progress dialog and background), the error
+dialog's Retry, "Copy anyway", and Skip all start again from the birth props, and one that lost `extract` would copy the
+archive FILE to the destination and look like it worked. So ❌ never rebuild those props field by field without it.
+Pinned by `../../file-explorer/pane/dialogs/dialog-state.extract.svelte.test.ts` (each re-dispatch, with
+`copyBetweenVolumes` asserted untouched after every case), `DialogManager.svelte.test.ts`, and
+`TransferProgressDialog.policy.test.ts`. The queue row's Retry is the backend's (`retryFailedOperation`), which kept how
+the operation started.
+
+**One operation per archive.** Each can fail, ask for its password, or be canceled without the others.
+`../../file-explorer/pane/file-operations/extract-starts.ts` splits a confirm: ONE archive goes the way of any F5 (the
+progress dialog, or the background on F2); SEVERAL go straight to the background, each start awaited before the next so
+the queue holds them in the picked order, with one toast for the lot. The selection goes with the FIRST that started: a
+slow one after it would otherwise clear rows picked meanwhile. Starts the backend refuses are named together in one more
+toast, and the rest go on. "One or several" counts what's left after the archives known to hold nothing. An MCP
+`dialog_confirm` waits for one operation id, so it gets the first archive's that started and hears a refusal only when
+none did.
+
+**The dialog looks inside, and nothing waits for it** (`extract-mode.svelte.ts`). `examineArchive` runs one archive at a
+time, only while this mode is up, and an answer stays for the dialog's life, so a trip to Copy and back asks nothing
+twice. Enter works from the first frame: an archive nobody has looked into starts, and the backend finds out.
+`ExtractSection.svelte` gives each archive a line saying what will happen, in place of Copy's size count:
+
+- **A folder name that's taken** (`destinationExists`, asked again once the typing pauses) says it goes into the next
+  free name, ❌ never which: the backend picks it when the operation gets its turn, and one queued before it may take
+  the name this dialog saw free. Of two picked archives with one folder name, the later line says it too.
+- **Locked, damaged, or nobody could say** still starts: the password prompt, the ordinary error dialog, or the backend
+  answers. **Empty or not an archive** isn't started, and with nothing left to start the confirm button is off, with the
+  reason above it.
+
+**"Put each archive in its own folder"** (`ExtractLandingToggle.svelte`, above the junk-files row, on for every open and
+❌ never remembered) is `landing`: `ownFolder` lands in a folder nothing else uses, so nothing can clash, no policy is
+asked, and the remembered one is neither read nor saved. Off is `loose`: the contents go straight into the destination,
+and the policy radios show. **No conflict check runs** either way: what's inside isn't known until the backend lists it,
+so a clash is met by the policy, mid-run.
+
+**It ends as an extract, not a copy** (`extract-complete-toast.ts`, off `extractedArchive`): the toast counts what came
+out of the archive by its name, and a kept-open dialog says "Extracted 3 files". One that landed nothing is `info`, and
+speaks from the background too, where other completions stay quiet. ❗ With no files it says "There were no files to
+extract", ❌ never that the archive was empty: the completion counts files alone, so an archive of empty folders, which
+did land, looks the same. A dialog the queue's Show opened has no birth props, so its toast still counts a copy.
+
+**The box always names a folder**, for one archive too, so switching between a single item's Copy and Extract rewrites
+it (`readBoxAlike`). What describes the picked rows as they lie on disk is off here, since it would be about the archive
+file: the scan preview and its tallies, the S3 cost line, and the notes on hardlinks, portable names, and extra data.
+
+A drop of promised files (another app's, landing in a temp folder) never offers Extract: that folder goes with the first
+operation that ends, under the archives still queued.
+
 ### The operation keys inside the dialog
 
-F5, F6, and ⌥F5 (`file.copy`, `file.move`, `file.compress`, rebound keys included) keep working in the open dialog
-(#2505, Total Commander's F5, F5). The toggle's cells show each key in their tooltip and `aria-keyshortcuts`.
+F5, F6, ⌥F5, and, with an archive picked, ⌥F9 (`file.copy`, `file.move`, `file.compress`, `file.extract`, rebound keys
+included) keep working in the open dialog (#2505, Total Commander's F5, F5). The toggle's cells show each key in their
+tooltip and `aria-keyshortcuts`.
 
 - **The active operation's key steps the box's selection**: the whole path (how it opens), the last name without its
   extension, that name with it, and round (`destination-selection.ts`). Empty and repeated steps drop out, so a folder
@@ -844,9 +905,10 @@ F5, F6, and ⌥F5 (`file.copy`, `file.move`, `file.compress`, rebound keys inclu
   from the text as it is now. A trailing slash is skipped and makes the name a folder's; several items' box names a
   folder, whose dots never split. Unlike F2's cycle there's no extension-only step.
 - **Another operation's key is the toggle** (`changeOperation`). Copy ↔ Move leaves the box alone, so the text, the
-  selection, and focus stay; to or from Compress the text is new, and its bare name gets selected. The free archive name
-  arriving later keeps whichever step was selected (`suggested-archive-name.svelte.ts`).
-- **Rename mode is a move only**: the move key steps, the other two are claimed and do nothing.
+  selection, and focus stay; to or from Compress, or between one item's leaf and Extract's folder, the text is new, and
+  its bare name gets selected. The free archive name arriving later keeps whichever step was selected
+  (`suggested-archive-name.svelte.ts`).
+- **Rename mode is a move only**: the move key steps, the others are claimed and do nothing.
 - **Nothing switches the operation once a confirm is under way** (`operationIsLocked`, for the toggle too): the confirm
   awaits the box, the scan's start, or, for a queued Enter or F2, the destination check, and reads the operation after
   that.
@@ -1839,9 +1901,9 @@ back/settled, no conflict prompt up).
 
 ## Starting in the background (F2 in a setup dialog)
 
-Total Commander's "F2 Queue": in the copy / move / compress dialog (`TransferDialog.svelte`) and the trash dialog
-(`../delete/DeleteDialog.svelte`), F2 or the Background / Queue button beside Confirm starts the operation with NO
-progress dialog (#381). So F5, F2, F5, F2 queues two copies without a modal in between.
+Total Commander's "F2 Queue": in the copy / move / compress / extract dialog (`TransferDialog.svelte`) and the trash
+dialog (`../delete/DeleteDialog.svelte`), F2 or the Background / Queue button beside Confirm starts the operation with
+NO progress dialog (#381). So F5, F2, F5, F2 queues two copies without a modal in between.
 
 **The key is on the button.** Both Background / Queue buttons (here and the progress dialog's) carry `keyHint="F2"`
 (`Button`'s key slot, the same chip the decision prompts use for their letters), so a mouse user learns the key. The

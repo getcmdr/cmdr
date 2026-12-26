@@ -15,6 +15,9 @@ import type { VolumeInfo } from '#lib/file-explorer/types.js'
 import { isPathOnVolume } from '#lib/path/canonical.js'
 import { convention } from '#lib/platform/index.js'
 
+/** What a drop starts. The dialog it opens can still switch to another operation. */
+export type DropOperation = 'move' | 'copy'
+
 export interface ModifierState {
   altHeld: boolean
   cmdHeld: boolean
@@ -88,7 +91,7 @@ export function pickDropOperation(opts: {
   targetInsideArchive: boolean
   volumes: readonly VolumeInfo[]
   modifiers: ModifierState
-}): 'move' | 'copy' {
+}): DropOperation {
   if (isForcedCopyDrag(opts.modifiers)) return 'copy'
   if (isForcedMoveDrag(opts.modifiers)) return 'move'
   if (opts.sourceInsideArchive || opts.targetInsideArchive) return 'copy'

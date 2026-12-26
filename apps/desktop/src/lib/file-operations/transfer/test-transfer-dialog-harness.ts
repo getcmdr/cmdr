@@ -4,6 +4,9 @@ import { mount, unmount, tick } from 'svelte'
 import TransferDialog from './TransferDialog.svelte'
 import { pinMintedIds, unpinMintedIds } from '../test-minted-ids'
 import * as commands from '#lib/tauri-commands/index.js'
+import type { ArchiveExamination } from '#lib/ipc/bindings.js'
+import type { DialogOperation } from '../write-operation-types'
+import type { ExtractableRows } from './extract-types'
 import type { VolumeConflictInfo } from '#lib/tauri-commands/index.js'
 import type { TransferConfirmPayload, TransferConfirmer } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
 
@@ -50,6 +53,19 @@ export const scanVolumeForConflictsMock = vi.fn<
 export const destinationExistsMock = vi.fn<
   (payload: { path: string; volumeId?: string }) => Promise<{ data: boolean; timedOut: boolean }>
 >(() => Promise.resolve({ data: true, timedOut: false }))
+
+// What a look inside an archive finds (`examineArchive`). Defaults to one named folder's worth.
+export const READY: ArchiveExamination = {
+  kind: 'ready',
+  folder: 'photos',
+  hasOwnFolder: true,
+  files: 12,
+  bytes: 2048,
+  leftOut: 0,
+}
+export const examineArchiveMock = vi.fn<
+  (payload: { volumeId: string; archivePath: string }) => Promise<ArchiveExamination>
+>(() => Promise.resolve(READY))
 
 // The free archive name (`free_archive_path`). Defaults to "it's free".
 export const freeArchivePathMock = vi.fn<(payload: { path: string; volumeId: string }) => Promise<string | null>>(
@@ -137,6 +153,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
     sourcePaths?: string[],
   ) => scanVolumeForConflictsMock({ volumeId, sourceItems, destPath, sourceVolumeId, sourcePaths }),
   destinationExists: (path: string, volumeId?: string) => destinationExistsMock({ path, volumeId }),
+  examineArchive: (volumeId: string, archivePath: string) => examineArchiveMock({ volumeId, archivePath }),
   freeArchivePath: (path: string, volumeId: string) => freeArchivePathMock({ path, volumeId }),
   destinationWriteAccess: (volumeId: string, path: string) => destinationWriteAccessMock({ volumeId, path }),
   destinationRootEcho: (volumeId: string, path: string) => destinationRootEchoMock({ volumeId, path }),
@@ -271,7 +288,9 @@ interface MountOpts {
   presetOnConflict?: string
   onConfirm?: ConfirmFn
   onCancel?: () => void
-  operationType?: 'copy' | 'move' | 'compress'
+  operationType?: DialogOperation
+  /** The archives among `sourcePaths`; without any, the dialog offers no Extract. */
+  extractable?: ExtractableRows
   sourceVolumeId?: string
   /** The destination volume the dialog starts on (= `selectedVolumeId`). */
   currentVolumeId?: string
@@ -285,7 +304,7 @@ interface MountOpts {
   /** The Enter or F2 typed while the opening F5/F6 waited (`pending-press-keys.ts`). */
   queuedKey?: 'Enter' | 'F2'
   /** The operation keys pressed during that wait. */
-  queuedOperations?: ('copy' | 'move' | 'compress')[]
+  queuedOperations?: DialogOperation[]
   /** The selection's top-level counts, as the pane hands them over. Default one each. */
   fileCount?: number
   folderCount?: number
@@ -303,6 +322,7 @@ export function mountDialog(opts: MountOpts = {}): HTMLDivElement {
     props: {
       operationType: opts.operationType ?? 'copy',
       sourcePaths: opts.sourcePaths ?? ['/Users/test/photos', '/Users/test/notes.txt'],
+      extractable: opts.extractable,
       destinationPath: opts.destinationPath ?? '/Users/test/dest',
       currentVolumeId: opts.currentVolumeId ?? 'root',
       fileCount: opts.fileCount ?? 1,
@@ -340,6 +360,8 @@ beforeEach(() => {
   scanVolumeForConflictsMock.mockResolvedValue([])
   destinationExistsMock.mockReset()
   destinationExistsMock.mockResolvedValue({ data: true, timedOut: false })
+  examineArchiveMock.mockReset()
+  examineArchiveMock.mockResolvedValue(READY)
   freeArchivePathMock.mockReset()
   freeArchivePathMock.mockImplementation((payload) => Promise.resolve(payload.path))
   destinationWriteAccessMock.mockReset()
@@ -398,7 +420,7 @@ export function closeButton(target: HTMLElement): HTMLButtonElement {
 }
 
 /** Clicks the Copy/Move segmented toggle option by its label. */
-export function clickToggle(target: HTMLElement, label: 'Copy' | 'Move' | 'Compress' | 'zip' | '7z'): void {
+export function clickToggle(target: HTMLElement, label: 'Copy' | 'Move' | 'Compress' | 'Extract' | 'zip' | '7z'): void {
   const buttons = Array.from(target.querySelectorAll<HTMLButtonElement>('.tg-root .tg-item'))
   const btn = buttons.find((b) => b.textContent.trim() === label)
   if (!btn) throw new Error(`toggle option "${label}" not found`)

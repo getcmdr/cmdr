@@ -2159,5 +2159,105 @@
   "fileOperations.attributes.change": "Thay đổi",
   "@fileOperations.attributes.change": {
     "sourceHash": "c0bf75b"
+  },
+  "fileOperations.extract.toggle": "Giải nén",
+  "@fileOperations.extract.toggle": {
+    "sourceHash": "c15301c"
+  },
+  "fileOperations.extract.confirm": "Giải nén",
+  "@fileOperations.extract.confirm": {
+    "sourceHash": "c15301c"
+  },
+  "fileOperations.extract.title": "{count, plural, other {Giải nén {countText} tệp nén}}",
+  "@fileOperations.extract.title": {
+    "sourceHash": "4d0b796"
+  },
+  "fileOperations.extract.titleDone": "{count, plural, =0 {Không giải nén tệp nào} other {Đã giải nén {countText} tệp}}",
+  "@fileOperations.extract.titleDone": {
+    "sourceHash": "a505c6b"
+  },
+  "fileOperations.extract.ownFolder": "{count, plural, =1 {Đặt vào một thư mục riêng} other {Đặt mỗi tệp nén vào một thư mục riêng}}",
+  "@fileOperations.extract.ownFolder": {
+    "sourceHash": "45eae1a"
+  },
+  "fileOperations.extract.listLabel": "{count, plural, other {Tệp nén}}",
+  "@fileOperations.extract.listLabel": {
+    "sourceHash": "1091b61"
+  },
+  "fileOperations.extract.outlook.folder": "Đặt vào “{folder}”",
+  "@fileOperations.extract.outlook.folder": {
+    "sourceHash": "7db5243"
+  },
+  "fileOperations.extract.outlook.folderTaken": "“{folder}” đã có sẵn, nên Cmdr dùng tên còn trống tiếp theo",
+  "@fileOperations.extract.outlook.folderTaken": {
+    "sourceHash": "50f394d"
+  },
+  "fileOperations.extract.outlook.loose": "Đặt thẳng vào thư mục đích",
+  "@fileOperations.extract.outlook.loose": {
+    "sourceHash": "163f8cb"
+  },
+  "fileOperations.extract.outlook.notChecked": "Chưa kiểm tra",
+  "@fileOperations.extract.outlook.notChecked": {
+    "sourceHash": "881d23f"
+  },
+  "fileOperations.extract.outlook.locked": "Bị khóa bằng mật khẩu. Cmdr sẽ hỏi mật khẩu khi bắt đầu giải nén.",
+  "@fileOperations.extract.outlook.locked": {
+    "sourceHash": "a080b20"
+  },
+  "fileOperations.extract.outlook.unreadable": "Cmdr không đọc được tệp nén này. Có thể tệp bị hỏng, nhưng bạn vẫn có thể thử.",
+  "@fileOperations.extract.outlook.unreadable": {
+    "sourceHash": "4ec2a83"
+  },
+  "fileOperations.extract.outlook.empty": "Trống, nên Cmdr bỏ qua",
+  "@fileOperations.extract.outlook.empty": {
+    "sourceHash": "69ffbd6"
+  },
+  "fileOperations.extract.outlook.notAnArchive": "Thực chất không phải là tệp nén, nên Cmdr bỏ qua",
+  "@fileOperations.extract.outlook.notAnArchive": {
+    "sourceHash": "6ddfb2b"
+  },
+  "fileOperations.extract.outlook.unknown": "Sẽ quyết định khi bắt đầu giải nén",
+  "@fileOperations.extract.outlook.unknown": {
+    "sourceHash": "5ac6928"
+  },
+  "fileOperations.extract.outlook.leftOut": "{count, plural, other {{countText} mục bên trong không giải nén được, nên vẫn ở lại trong tệp nén}}",
+  "@fileOperations.extract.outlook.leftOut": {
+    "sourceHash": "dc9eb50"
+  },
+  "fileOperations.extract.checking": "Vẫn đang kiểm tra nội dung bên trong. Bạn có thể bắt đầu ngay.",
+  "@fileOperations.extract.checking": {
+    "sourceHash": "7ba7068"
+  },
+  "fileOperations.extract.skipped": "{count, plural, other {{countText} mục đã chọn không phải là tệp nén, nên Cmdr bỏ qua.}}",
+  "@fileOperations.extract.skipped": {
+    "sourceHash": "e0ef227"
+  },
+  "fileOperations.extract.nothingToExtract": "{count, plural, =1 {Không có gì để giải nén từ tệp nén này.} other {Không có gì để giải nén từ các tệp nén này.}}",
+  "@fileOperations.extract.nothingToExtract": {
+    "sourceHash": "befec8c"
+  },
+  "fileOperations.extract.conflictQuestion": "Nếu đã có mục trùng tên:",
+  "@fileOperations.extract.conflictQuestion": {
+    "sourceHash": "2672fcd"
+  },
+  "fileOperations.extract.targetWillBeCreated": "Thư mục này chưa tồn tại. Cmdr sẽ tạo nó khi giải nén.",
+  "@fileOperations.extract.targetWillBeCreated": {
+    "sourceHash": "ca06414"
+  },
+  "fileOperations.extract.pathErrorInsideArchive": "Không thể giải nén một tệp nén vào chính nó.",
+  "@fileOperations.extract.pathErrorInsideArchive": {
+    "sourceHash": "a28c9c8"
+  },
+  "fileOperations.extract.noArchiveToast": "Chưa chọn tệp nén nào. Hãy đặt con trỏ vào một tệp nén, hoặc chọn vài tệp nén, để giải nén.",
+  "@fileOperations.extract.noArchiveToast": {
+    "sourceHash": "570d12d"
+  },
+  "fileOperations.extract.startedToast": "{count, plural, other {Đã chuyển {countText} tệp nén sang chế độ nền.}}",
+  "@fileOperations.extract.startedToast": {
+    "sourceHash": "9dd6f7b"
+  },
+  "fileOperations.extract.refusedToast": "{count, plural, other {Không thể bắt đầu giải nén {countText} tệp nén:}}",
+  "@fileOperations.extract.refusedToast": {
+    "sourceHash": "1cca233"
   }
 }

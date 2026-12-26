@@ -99,6 +99,7 @@ pub const FILE_COPY_ID: &str = "file_copy";
 pub const FILE_MOVE_ID: &str = "file_move";
 pub const FILE_DUPLICATE_ID: &str = "file_duplicate";
 pub const FILE_COMPRESS_ID: &str = "file_compress";
+pub const FILE_EXTRACT_ID: &str = "file_extract";
 pub const FILE_NEW_FOLDER_ID: &str = "file_new_folder";
 pub const FILE_NEW_FILE_ID: &str = "file_new_file";
 pub const FILE_DELETE_ID: &str = "file_delete";
@@ -530,6 +531,7 @@ pub fn menu_id_to_command(menu_id: &str) -> Option<(&'static str, CommandScope)>
         FILE_MOVE_ID => Some(("file.move", CommandScope::FileScoped)),
         FILE_DUPLICATE_ID => Some(("file.duplicate", CommandScope::FileScoped)),
         FILE_COMPRESS_ID => Some(("file.compress", CommandScope::FileScoped)),
+        FILE_EXTRACT_ID => Some(("file.extract", CommandScope::FileScoped)),
         FILE_NEW_FOLDER_ID => Some(("file.newFolder", CommandScope::FileScoped)),
         FILE_NEW_FILE_ID => Some(("file.newFile", CommandScope::FileScoped)),
         FILE_DELETE_ID => Some(("file.delete", CommandScope::FileScoped)),
@@ -659,6 +661,7 @@ pub fn command_id_to_menu_id(command_id: &str) -> Option<&'static str> {
         "file.move" => Some(FILE_MOVE_ID),
         "file.duplicate" => Some(FILE_DUPLICATE_ID),
         "file.compress" => Some(FILE_COMPRESS_ID),
+        "file.extract" => Some(FILE_EXTRACT_ID),
         "file.newFolder" => Some(FILE_NEW_FOLDER_ID),
         "file.newFile" => Some(FILE_NEW_FILE_ID),
         "file.delete" => Some(FILE_DELETE_ID),

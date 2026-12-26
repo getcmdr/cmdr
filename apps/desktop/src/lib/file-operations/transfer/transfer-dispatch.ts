@@ -17,6 +17,7 @@ import {
   compressFiles,
   copyBetweenVolumes,
   deleteFiles,
+  extractArchive,
   moveBetweenVolumes,
   renameByMove,
   trashFiles,
@@ -27,6 +28,7 @@ import {
 } from '#lib/tauri-commands/index.js'
 import { emit } from '@tauri-apps/api/event'
 import type { ConflictResolution, TransferOperationType, WriteOperationError } from '#lib/file-explorer/types.js'
+import type { ExtractStart } from './extract-types'
 import { getSetting } from '#lib/settings/index.js'
 import type {
   AttributeChangeRequest,
@@ -81,6 +83,9 @@ export interface TransferDispatchConfig {
   compressEncryptFilenames?: boolean
   /** Compress only: the originals go once the archive is in place (`compress-move-sources.ts`). */
   compressMovesSources?: boolean
+  /** A copy that EXTRACTS this one archive. ❗ While it's set, the start is `extractArchive`, on a
+   *  retry and a password re-dispatch too; `sourcePaths` only names the archive for the log. */
+  extract?: ExtractStart
   /** Delete and trash: the compress whose originals these are. The backend keeps the ones that
    *  changed since it packed them. */
   packedBy?: string
@@ -131,6 +136,21 @@ export function holdOperationStartReply(mcpRequestId: string, holdMs: number): v
   void emit('mcp-response', { requestId: mcpRequestId, holdMs })
 }
 
+/** Answers the agent waiting on `mcpRequestId` with the operation it can now follow (`queue`, `await
+ *  operation_complete`). Fire-and-forget: the operation runs regardless. */
+export function answerOperationStarted(mcpRequestId: string, operationId: string): void {
+  void emit('mcp-response', { requestId: mcpRequestId, ok: true, operationId })
+}
+
+/** Answers the agent waiting on `mcpRequestId` that nothing started, and why. */
+export function answerOperationRefused(
+  mcpRequestId: string,
+  error: unknown,
+  operationType: TransferOperationType,
+): void {
+  void emit('mcp-response', { requestId: mcpRequestId, ok: false, error: whyForAgent(error, operationType) })
+}
+
 /** What the waiting agent hears about a start that was refused: the words a person would read. */
 function whyForAgent(err: unknown, operationType: TransferOperationType): string {
   if (err instanceof Error) return err.message
@@ -160,18 +180,11 @@ export async function startTransferOperation(config: TransferStartConfig): Promi
   try {
     const { operationId } = await dispatchTransferOperation(config)
     log.info('{op} operation started with operationId: {operationId}', { op: config.operationType, operationId })
-    // So the waiting tool can return the id for a follow-up `queue` / `await
-    // operation_complete`. Fire-and-forget: the op runs regardless.
-    if (config.mcpRequestId) {
-      void emit('mcp-response', { requestId: config.mcpRequestId, ok: true, operationId })
-    }
+    if (config.mcpRequestId) answerOperationStarted(config.mcpRequestId, operationId)
     return { started: true, operationId }
   } catch (err: unknown) {
     // The op never spawned, so the round-trip fails with no operationId.
-    if (config.mcpRequestId) {
-      const message = whyForAgent(err, config.operationType)
-      void emit('mcp-response', { requestId: config.mcpRequestId, ok: false, error: message })
-    }
+    if (config.mcpRequestId) answerOperationRefused(config.mcpRequestId, err, config.operationType)
     // Tauri commands reject with a structured `WriteOperationError` on a
     // validation failure (like `destination_inside_source`); pass it through so
     // the error dialog can speak to the specific case.
@@ -310,7 +323,8 @@ export function dispatchTransferOperation(config: TransferDispatchConfig): Promi
   return dispatchCopy(config, progressIntervalMs, maxConflictsToShow, compressionLevel, sourceKinds, osJunkFiles)
 }
 
-/** Copy: always via `copyBetweenVolumes`; the backend optimizes local-to-local. */
+/** Copy: via `copyBetweenVolumes`, where the backend optimizes local-to-local. An EXTRACT is a copy
+ *  too, told apart by `config.extract` alone: it goes to `extractArchive` with the same config. */
 function dispatchCopy(
   config: TransferDispatchConfig,
   progressIntervalMs: number,
@@ -319,24 +333,39 @@ function dispatchCopy(
   sourceKinds: ItemKinds | undefined,
   osJunkFiles: OsJunkFiles,
 ): Promise<{ operationId: string }> {
+  const destVolumeId = config.destVolumeId ?? DEFAULT_VOLUME_ID
+  const destinationPath = config.destinationPath ?? ''
+  const copyConfig = {
+    conflictResolution: config.conflictResolution ?? 'stop',
+    progressIntervalMs,
+    maxConflictsToShow,
+    previewId: config.previewId,
+    preKnownConflicts: config.preKnownConflicts ?? [],
+    compressionLevel,
+    destinationName: config.destinationName,
+    spaceShortfall: config.spaceShortfall ?? 'refuse',
+    sourceKinds,
+    osJunkFiles,
+    acceptHiddenLinks: config.acceptHiddenLinks,
+  }
+  if (config.extract) {
+    const { archivePath, landing } = config.extract
+    return extractArchive(
+      config.sourceVolumeId,
+      archivePath,
+      destVolumeId,
+      destinationPath,
+      landing,
+      copyConfig,
+      config.initiator,
+    )
+  }
   return copyBetweenVolumes(
     config.sourceVolumeId,
     config.sourcePaths,
-    config.destVolumeId ?? DEFAULT_VOLUME_ID,
-    config.destinationPath ?? '',
-    {
-      conflictResolution: config.conflictResolution ?? 'stop',
-      progressIntervalMs,
-      maxConflictsToShow,
-      previewId: config.previewId,
-      preKnownConflicts: config.preKnownConflicts ?? [],
-      compressionLevel,
-      destinationName: config.destinationName,
-      spaceShortfall: config.spaceShortfall ?? 'refuse',
-      sourceKinds,
-      osJunkFiles,
-      acceptHiddenLinks: config.acceptHiddenLinks,
-    },
+    destVolumeId,
+    destinationPath,
+    copyConfig,
     config.initiator,
   )
 }

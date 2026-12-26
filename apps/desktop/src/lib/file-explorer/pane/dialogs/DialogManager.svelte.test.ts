@@ -219,6 +219,16 @@ describe('DialogManager progress dialog', () => {
     expect(markers()[0].getAttribute('data-adopted')).toBe('')
   })
 
+  // Dropped here, the progress dialog would copy the archive file instead of extracting it.
+  it('hands the progress dialog the archive an extract names', () => {
+    render({
+      showTransferProgressDialog: true,
+      transferProgressProps: { ...dispatching, extract: { archivePath: '/src/a.zip', landing: 'ownFolder' } },
+    })
+
+    expect(markers()[0].getAttribute('data-extracts')).toBe('/src/a.zip')
+  })
+
   it('never stacks two progress dialogs, even with both slots filled', () => {
     // `foregroundOperation` refuses an occupied slot, so this state can't occur
     // upstream today. The markup is a chain so that stays true for free: one

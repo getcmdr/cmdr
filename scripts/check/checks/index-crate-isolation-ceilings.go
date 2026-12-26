@@ -392,11 +392,16 @@ var surfaceGuardedCrates = []struct {
 		// `boundary`, `read`, `volume`, `watch`. `mutation` is private and reaches the
 		// root only as the `mutator` re-export; `test_fixtures` is `testing`-gated and
 		// counts apart.
+		//
+		// Raised to 34 module items on 2026-12-26 for extracting a whole archive (#728):
+		// `volume::TopLevel`, what `ArchiveVolume::top_level` answers. The write engine's extract
+		// and the agents' `extract_archive` both read the top of an archive, and one sorting of it
+		// (what lands, the links, the unusable names) keeps them from drifting.
 		Name: "cmdr-archive",
 		Ceilings: surfaceCeilings{
 			RootPromises:   33,
 			PublicModules:  4,
-			SubsystemItems: 33,
+			SubsystemItems: 34,
 		},
 	},
 	{
@@ -956,9 +961,15 @@ var surfaceGuardedCrates = []struct {
 		// Raised on 2026-12-26 (#2051): `QuitOutcome` and `QuitAnswer`, what asking to quit answers while
 		// operations run. The gate is the app's, and its `quit` tool is a crate of its own, so the
 		// words between them sit beside `OperationSnapshot`, which they carry.
+		//
+		// Raised to 141 root promises and 78 methods on 2026-12-26 for extracting a whole archive
+		// (#728): `start_extract` with `ExtractLanding`, since its sources and its folder's name are
+		// settled at the operation's turn, which no copy a host starts can say, and `examine_archive`
+		// with `ArchiveExamination`, what the dialog shows first, off the same naming rule. The two
+		// enums are the app's commands' own wire types.
 		Ceilings: surfaceCeilings{
-			RootPromises:   139,
-			HandleMethods:  76,
+			RootPromises:   141,
+			HandleMethods:  78,
 			PublicModules:  1,
 			SubsystemItems: 27,
 		},

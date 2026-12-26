@@ -18,7 +18,8 @@ import type { NamedResult } from '#lib/file-explorer/pane/mcp/result-rows.js'
 import type { ActiveTabMove, TabMoveRequest } from '#lib/file-explorer/tabs/tab-operations.js'
 import type { MoveTabResult } from '#lib/file-explorer/tabs/tab-state-manager.svelte.js'
 import type { QuickLookKeyEventPayload } from '#lib/file-explorer/quick-look/quick-look-state.svelte.js'
-import type { FileEntry, TransferOperationType } from '#lib/file-explorer/types.js'
+import type { FileEntry } from '#lib/file-explorer/types.js'
+import type { DropOperation } from '#lib/file-explorer/drag/drop-operation.js'
 import type {
   AdoptedOperationData,
   BrowseUnlockRequest,
@@ -337,6 +338,8 @@ export interface ExplorerAPI {
   duplicateInPlace: () => Promise<void>
   openMoveDialog: (args: OpenTransferDialogArgs) => Promise<void>
   openCompressDialog: (args: OpenTransferDialogArgs) => Promise<void>
+  /** Without args, a person pressed it. */
+  openExtractDialog: (args?: OpenTransferDialogArgs) => Promise<void>
   copyToClipboard: () => Promise<void>
   cutToClipboard: () => Promise<void>
   pasteFromClipboard: (forceMove: boolean) => Promise<void>
@@ -415,7 +418,7 @@ export interface ExplorerAPI {
     paths: string[],
     targetPane: 'left' | 'right',
     targetFolderPath?: string,
-    operation?: TransferOperationType,
+    operation?: DropOperation,
     recordedIdentity?: { sourceVolumeId: string; sourcePaths: string[] },
   ) => void
   newTab: () => boolean

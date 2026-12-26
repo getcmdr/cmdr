@@ -128,6 +128,7 @@ const EXPECTED_PALETTE_IDS: readonly CommandId[] = [
   'file.move',
   'file.duplicate',
   'file.compress',
+  'file.extract',
   'edit.copy',
   'edit.cut',
   'edit.paste',

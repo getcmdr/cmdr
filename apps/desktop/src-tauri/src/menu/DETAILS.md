@@ -1308,7 +1308,8 @@ All three platforms share: File, Edit, Select, View (with Sort by and Zoom subme
 The **file context menu opens with the target header** (`append_context_menu_header`, above everything else), then a
 separator, then the Open / View / Edit group. See "The context menu's header line".
 
-The **File** submenu's transfer group runs `Copy…` (F5), `Move…` (F6), `Duplicate` (⌘D), `Compress…` (⌥F5). `Duplicate`
+The **File** submenu's transfer group runs `Copy…` (F5), `Move…` (F6), `Duplicate` (⌘D), `Compress…` (⌥F5), `Extract…`
+(⌥F9). `Duplicate`
 carries no ellipsis because it picks nothing: it copies the selection into the folder it already sits in, and the
 backend resolves the self-collision per item. The context menu (`file_context_menu.rs`) offers it only when
 `restrict_destination_actions` is false, so it is absent on the search-results virtual pane alongside `Rename`: each
@@ -1317,6 +1318,12 @@ selected item would have to land in its own real folder, which one transfer can'
 `apps/desktop/src/lib/file-explorer/pane/DETAILS.md`. The file context menu runs the same group in the same order, with
 `Rename` after `Compress…`; `Compress…` stays on the search-results pane because, like Copy and Move, it writes into
 the other pane. Its ⌥F5 label comes from the registry through its row's `Shortcut`, like every other row.
+
+`Extract…` sits right below `Compress…`. The File menu always lists it (with nothing to unpack, the frontend says so in
+a toast). The file context menu offers it only when the rows it acts on hold an archive: the frontend answers that with
+the dialog's own rule and sends it as `ContextMenuTarget::holds_archive` (`contextMenuHoldsArchive`, by path, since a
+pane holds no rows for its selection). It stays where the pane can't be written to, because it reads the source. Its
+macOS SF Symbol is `arrow.up.bin`.
 
 The **creation** group is `New folder…` (F7) then `New file…` (⇧F4), in the File menu and the file context menu alike:
 both create into the active pane's folder, so they read as a pair and stay adjacent. Like `Duplicate` and `Rename`, both

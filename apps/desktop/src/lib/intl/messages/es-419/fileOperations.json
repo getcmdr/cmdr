@@ -498,5 +498,21 @@
   "fileOperations.compressMove.keptNotConfirmed": "Los originales se quedaron donde estaban: Cmdr no pudo confirmar que el archivo comprimido esté a salvo en la unidad.",
   "@fileOperations.compressMove.keptNotConfirmed": {
     "sourceHash": "ba99a48"
+  },
+  "fileOperations.extract.titleDone": "{count, plural, =0 {No se extrajo nada} one {Se extrajo {countText} archivo} many {Se extrajeron {countText} archivos} other {Se extrajeron {countText} archivos}}",
+  "@fileOperations.extract.titleDone": {
+    "sourceHash": "c5f03fa"
+  },
+  "fileOperations.extract.outlook.unreadable": "Cmdr no pudo leerlo. Puede que esté dañado, pero puedes intentarlo de todos modos.",
+  "@fileOperations.extract.outlook.unreadable": {
+    "sourceHash": "c432463"
+  },
+  "fileOperations.extract.startedToast": "{count, plural, one {Se envió {countText} archivo comprimido a segundo plano.} many {Se enviaron {countText} archivos comprimidos a segundo plano.} other {Se enviaron {countText} archivos comprimidos a segundo plano.}}",
+  "@fileOperations.extract.startedToast": {
+    "sourceHash": "8e1274e"
+  },
+  "fileOperations.extract.refusedToast": "{count, plural, one {No se pudo empezar a extraer {countText} archivo comprimido:} many {No se pudo empezar a extraer {countText} archivos comprimidos:} other {No se pudo empezar a extraer {countText} archivos comprimidos:}}",
+  "@fileOperations.extract.refusedToast": {
+    "sourceHash": "af88a6a"
   }
 }

@@ -51,22 +51,23 @@ menu menu.bar.file id=menu_file
   7 item file_move menu.file.move [F6] tracked
   8 item file_duplicate menu.file.duplicate [Cmd+D] tracked
   9 item file_compress menu.file.compress [Alt+F5] tracked
-  10 item file_new_folder menu.file.newFolder [F7] tracked
-  11 item file_new_file menu.file.newFile [Shift+F4] tracked
-  12 item file_delete menu.file.delete [F8] tracked
-  13 item file_delete_permanently menu.file.deletePermanently [Shift+F8] tracked
-  14 separator
-  15 item rename menu.file.rename [F2] tracked
-  16 item multi_rename menu.file.multiRename [Ctrl+M] tracked
-  17 item change_attributes menu.file.changeAttributes [Ctrl+A] tracked
-  18 item tags_edit menu.file.tags [Ctrl+T] tracked
-  19 item synchronize_folders menu.file.synchronizeFolders [Alt+Shift+F5] tracked
-  20 separator
-  21 item show_in_finder menu.file.showInFileManager [Alt+Cmd+O] tracked
-  22 item open_terminal_here menu.file.openTerminalHere [F9] tracked
-  23 item get_info menu.file.getInfo [Cmd+I] tracked
-  24 item tell_me_about menu.file.tellMeAbout [Cmd+Shift+I] tracked
-  25 item quick_look menu.file.quickLook [Shift+Space] tracked
+  10 item file_extract menu.file.extract [Alt+F9] tracked
+  11 item file_new_folder menu.file.newFolder [F7] tracked
+  12 item file_new_file menu.file.newFile [Shift+F4] tracked
+  13 item file_delete menu.file.delete [F8] tracked
+  14 item file_delete_permanently menu.file.deletePermanently [Shift+F8] tracked
+  15 separator
+  16 item rename menu.file.rename [F2] tracked
+  17 item multi_rename menu.file.multiRename [Ctrl+M] tracked
+  18 item change_attributes menu.file.changeAttributes [Ctrl+A] tracked
+  19 item tags_edit menu.file.tags [Ctrl+T] tracked
+  20 item synchronize_folders menu.file.synchronizeFolders [Alt+Shift+F5] tracked
+  21 separator
+  22 item show_in_finder menu.file.showInFileManager [Alt+Cmd+O] tracked
+  23 item open_terminal_here menu.file.openTerminalHere [F9] tracked
+  24 item get_info menu.file.getInfo [Cmd+I] tracked
+  25 item tell_me_about menu.file.tellMeAbout [Cmd+Shift+I] tracked
+  26 item quick_look menu.file.quickLook [Shift+Space] tracked
 menu menu.bar.edit id=menu_edit
   0 item edit_undo menu.edit.undo [Cmd+Z] tracked
   1 predefined redo menu.edit.redo
@@ -190,20 +191,21 @@ menu menu.bar.file
   6 item file_move menu.file.move (F6) tracked
   7 item file_duplicate menu.file.duplicate (Shift+F5) tracked
   8 item file_compress menu.file.compress (Alt+F5) tracked
-  9 item file_new_folder menu.file.newFolder (F7) tracked
-  10 item file_new_file menu.file.newFile (Shift+F4) tracked
-  11 item file_delete menu.file.delete (F8) tracked
-  12 item file_delete_permanently menu.file.deletePermanently (Shift+F8) tracked
-  13 separator
-  14 item rename menu.file.rename (F2) tracked
-  15 item multi_rename menu.file.multiRename [Ctrl+M] tracked
-  16 item change_attributes menu.file.changeAttributes [Alt+Shift+A] tracked
-  17 item synchronize_folders menu.file.synchronizeFolders (Alt+Shift+F5) tracked
-  18 separator
-  19 item show_in_finder menu.file.showInFileManager [Ctrl+Shift+E] tracked
-  20 item tell_me_about menu.file.tellMeAbout (Alt+Enter) tracked
-  21 separator
-  22 item quit menu.file.quit tracked
+  9 item file_extract menu.file.extract (Alt+F9) tracked
+  10 item file_new_folder menu.file.newFolder (F7) tracked
+  11 item file_new_file menu.file.newFile (Shift+F4) tracked
+  12 item file_delete menu.file.delete (F8) tracked
+  13 item file_delete_permanently menu.file.deletePermanently (Shift+F8) tracked
+  14 separator
+  15 item rename menu.file.rename (F2) tracked
+  16 item multi_rename menu.file.multiRename [Ctrl+M] tracked
+  17 item change_attributes menu.file.changeAttributes [Alt+Shift+A] tracked
+  18 item synchronize_folders menu.file.synchronizeFolders (Alt+Shift+F5) tracked
+  19 separator
+  20 item show_in_finder menu.file.showInFileManager [Ctrl+Shift+E] tracked
+  21 item tell_me_about menu.file.tellMeAbout (Alt+Enter) tracked
+  22 separator
+  23 item quit menu.file.quit tracked
 menu menu.bar.edit
   0 item edit_undo menu.edit.undo (Ctrl+Z) tracked
   1 item undo_trash menu.edit.undoTrash disabled tracked
@@ -333,21 +335,22 @@ menu menu.bar.file
   6 item file_move menu.file.move (F6) tracked
   7 item file_duplicate menu.file.duplicate (Shift+F5) tracked
   8 item file_compress menu.file.compress (Alt+F5) tracked
-  9 item file_new_folder menu.file.newFolder (F7) tracked
-  10 item file_new_file menu.file.newFile (Shift+F4) tracked
-  11 item file_delete menu.file.delete (F8) tracked
-  12 item file_delete_permanently menu.file.deletePermanently (Shift+F8) tracked
-  13 separator
-  14 item rename menu.file.rename (F2) tracked
-  15 item multi_rename menu.file.multiRename [Ctrl+M] tracked
-  16 item change_attributes menu.file.changeAttributes [Alt+Shift+A] tracked
-  17 item synchronize_folders menu.file.synchronizeFolders (Alt+Shift+F5) tracked
-  18 separator
-  19 item show_in_finder menu.file.showInFileManager [Ctrl+Shift+E] tracked
-  20 item open_terminal_here menu.file.openTerminalHere [F9] tracked
-  21 item tell_me_about menu.file.tellMeAbout (Alt+Enter) tracked
-  22 separator
-  23 item quit menu.file.quit tracked
+  9 item file_extract menu.file.extract (Alt+F9) tracked
+  10 item file_new_folder menu.file.newFolder (F7) tracked
+  11 item file_new_file menu.file.newFile (Shift+F4) tracked
+  12 item file_delete menu.file.delete (F8) tracked
+  13 item file_delete_permanently menu.file.deletePermanently (Shift+F8) tracked
+  14 separator
+  15 item rename menu.file.rename (F2) tracked
+  16 item multi_rename menu.file.multiRename [Ctrl+M] tracked
+  17 item change_attributes menu.file.changeAttributes [Alt+Shift+A] tracked
+  18 item synchronize_folders menu.file.synchronizeFolders (Alt+Shift+F5) tracked
+  19 separator
+  20 item show_in_finder menu.file.showInFileManager [Ctrl+Shift+E] tracked
+  21 item open_terminal_here menu.file.openTerminalHere [F9] tracked
+  22 item tell_me_about menu.file.tellMeAbout (Alt+Enter) tracked
+  23 separator
+  24 item quit menu.file.quit tracked
 menu menu.bar.edit
   0 item edit_undo menu.edit.undo (Ctrl+Z) tracked
   1 item undo_trash menu.edit.undoTrash disabled tracked

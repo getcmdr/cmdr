@@ -22,7 +22,8 @@ in-memory test fixture. Callers never touch the filesystem directly; they call `
   `smb_volume_id`, `mtp_device_id`, `is_legacy_volume_id`). Which constructor a macOS mount goes through is
   `crate::volumes::ids`; the Linux twin is the Linux arm's `volume_id_for_mount`
 - **`unlock.rs`**: the one place a password is handed to a locked container (an archive, a restic repo), for the dialog's
-  `unlock_container` and the agent tools' `unlock` alike. Why an unlock is dropped rather than detached:
+  `unlock_container` and the agent tools' `unlock` alike. An archive inside another container (an archive, a backup) is
+  entered at its own path, so its password never goes to the container around it. Why an unlock is dropped rather than detached:
   `commands/DETAILS.md` § "IPC deadlines detach, never drop"
 - **`backends/`**: what a caller reaching a backend crate from the app still has to know, and no backend: every one is a crate, imported by crate name at its call sites. See `backends/CLAUDE.md`.
 - **`friendly_error/`**: User-facing error messages + provider detection. See `friendly_error/CLAUDE.md`.

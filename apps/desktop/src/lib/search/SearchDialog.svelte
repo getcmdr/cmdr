@@ -27,7 +27,7 @@
     import { getSetting, onSpecificSettingChange } from '#lib/settings/index.js'
     import { showFileContextMenu, type HistoryEntry, type SearchResultEntry } from '#lib/tauri-commands/index.js'
     import { searchDialogRowMenuFacts } from './search-hit-menu'
-    import { contextMenuSizeBytes, contextMenuSizeText } from '#lib/file-explorer/selection/context-menu-target.js'
+    import { contextMenuHoldsArchive, contextMenuSizeBytes, contextMenuSizeText } from '#lib/file-explorer/selection/context-menu-target.js'
     import { boundShortcuts } from '#lib/shortcuts/index.js'
     import { resolveDefaultScope, defaultScopeLabel } from './searchable-folder'
     import type { ScopePresets } from '#lib/query-ui/query-dialog-config.js'
@@ -273,7 +273,10 @@
             entry.isDirectory,
             [entry.path],
             searchDialogRowMenuFacts(entry),
-            { sizeText: contextMenuSizeText(contextMenuSizeBytes([entry])) },
+            {
+                sizeText: contextMenuSizeText(contextMenuSizeBytes([entry])),
+                holdsArchive: contextMenuHoldsArchive([entry]),
+            },
             boundShortcuts(),
         ).catch(() => {
             // Silent: a missing menu is preferable to a stuck dialog.

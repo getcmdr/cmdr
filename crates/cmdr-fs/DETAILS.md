@@ -152,7 +152,8 @@ the next section.
   of each listed child through `ScanBoundary::leaves_out`; the sets: § "OS junk files"; what a transfer does with them:
   `crates/cmdr-operations/src/transfer/DETAILS.md` § "OS junk files a transfer leaves out"), `archive_format.rs` (sole
   source of truth for archive detection, and the extension-only split of a path at its archive component) with
-  `archive_extensions.rs` (the person's added and removed extensions it reads: § "Archive extensions the person edits"),
+  `archive_extensions.rs` (the person's added and removed extensions it reads: § "Archive extensions the person edits")
+  and `archive_stem.rs` (an archive's name without its suffix, always usable as a folder's: what an extract makes),
   `file_extension.rs` (what counts as a name's extension, product-wide: § "What counts as an extension"),
   `file_identity/` (which node, which device, how many links: § "File identity"), `os_error/` (`OsErrorClass`: what an
   OS error code means, per OS, so nothing above it compares an errno: § "OS error classes"), `restic_view.rs` (the

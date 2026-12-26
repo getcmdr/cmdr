@@ -2161,5 +2161,105 @@
   "fileOperations.attributes.change": "Módosítás",
   "@fileOperations.attributes.change": {
     "sourceHash": "c0bf75b"
+  },
+  "fileOperations.extract.toggle": "Kicsomagolás",
+  "@fileOperations.extract.toggle": {
+    "sourceHash": "c15301c"
+  },
+  "fileOperations.extract.confirm": "Kicsomagolás",
+  "@fileOperations.extract.confirm": {
+    "sourceHash": "c15301c"
+  },
+  "fileOperations.extract.title": "{count, plural, one {{countText} archívum kicsomagolása} other {{countText} archívum kicsomagolása}}",
+  "@fileOperations.extract.title": {
+    "sourceHash": "4d0b796"
+  },
+  "fileOperations.extract.titleDone": "{count, plural, =0 {Nem történt kicsomagolás} one {{countText} fájl kicsomagolva} other {{countText} fájl kicsomagolva}}",
+  "@fileOperations.extract.titleDone": {
+    "sourceHash": "a505c6b"
+  },
+  "fileOperations.extract.ownFolder": "{count, plural, one {Kicsomagolás külön mappába} other {Minden archívum kicsomagolása külön mappába}}",
+  "@fileOperations.extract.ownFolder": {
+    "sourceHash": "45eae1a"
+  },
+  "fileOperations.extract.listLabel": "{count, plural, one {Archívum} other {Archívumok}}",
+  "@fileOperations.extract.listLabel": {
+    "sourceHash": "1091b61"
+  },
+  "fileOperations.extract.outlook.folder": "Ide kerül: „{folder}”",
+  "@fileOperations.extract.outlook.folder": {
+    "sourceHash": "7db5243"
+  },
+  "fileOperations.extract.outlook.folderTaken": "„{folder}” már létezik, ezért a Cmdr a következő szabad nevet használja",
+  "@fileOperations.extract.outlook.folderTaken": {
+    "sourceHash": "50f394d"
+  },
+  "fileOperations.extract.outlook.loose": "Közvetlenül a célmappába kerül",
+  "@fileOperations.extract.outlook.loose": {
+    "sourceHash": "163f8cb"
+  },
+  "fileOperations.extract.outlook.notChecked": "Még nincs ellenőrizve",
+  "@fileOperations.extract.outlook.notChecked": {
+    "sourceHash": "881d23f"
+  },
+  "fileOperations.extract.outlook.locked": "Jelszóval védett. A Cmdr a kicsomagolás indulásakor elkéri a jelszót.",
+  "@fileOperations.extract.outlook.locked": {
+    "sourceHash": "a080b20"
+  },
+  "fileOperations.extract.outlook.unreadable": "A Cmdr nem tudta beolvasni. Lehet, hogy sérült, de azért megpróbálhatod.",
+  "@fileOperations.extract.outlook.unreadable": {
+    "sourceHash": "4ec2a83"
+  },
+  "fileOperations.extract.outlook.empty": "Üres, ezért a Cmdr kihagyja",
+  "@fileOperations.extract.outlook.empty": {
+    "sourceHash": "69ffbd6"
+  },
+  "fileOperations.extract.outlook.notAnArchive": "A tartalma nem archívum, ezért a Cmdr kihagyja",
+  "@fileOperations.extract.outlook.notAnArchive": {
+    "sourceHash": "6ddfb2b"
+  },
+  "fileOperations.extract.outlook.unknown": "A kicsomagolás indulásakor dől el",
+  "@fileOperations.extract.outlook.unknown": {
+    "sourceHash": "5ac6928"
+  },
+  "fileOperations.extract.outlook.leftOut": "{count, plural, one {{countText} elem nem csomagolható ki belőle, ezért az archívumban marad} other {{countText} elem nem csomagolható ki belőle, ezért az archívumban marad}}",
+  "@fileOperations.extract.outlook.leftOut": {
+    "sourceHash": "dc9eb50"
+  },
+  "fileOperations.extract.checking": "A Cmdr még ellenőrzi a tartalmat. Már most is elindíthatod a kicsomagolást.",
+  "@fileOperations.extract.checking": {
+    "sourceHash": "7ba7068"
+  },
+  "fileOperations.extract.skipped": "{count, plural, one {{countText} kijelölt elem nem archívum, ezért a Cmdr kihagyja.} other {{countText} kijelölt elem nem archívum, ezért a Cmdr kihagyja.}}",
+  "@fileOperations.extract.skipped": {
+    "sourceHash": "e0ef227"
+  },
+  "fileOperations.extract.nothingToExtract": "{count, plural, one {Ebből az archívumból nincs mit kicsomagolni.} other {Ezekből az archívumokból nincs mit kicsomagolni.}}",
+  "@fileOperations.extract.nothingToExtract": {
+    "sourceHash": "befec8c"
+  },
+  "fileOperations.extract.conflictQuestion": "Ha már létezik azonos nevű elem:",
+  "@fileOperations.extract.conflictQuestion": {
+    "sourceHash": "2672fcd"
+  },
+  "fileOperations.extract.targetWillBeCreated": "Ez a mappa még nem létezik. A Cmdr létrehozza a kicsomagolás során.",
+  "@fileOperations.extract.targetWillBeCreated": {
+    "sourceHash": "ca06414"
+  },
+  "fileOperations.extract.pathErrorInsideArchive": "Egy archívum nem csomagolható ki saját magába.",
+  "@fileOperations.extract.pathErrorInsideArchive": {
+    "sourceHash": "a28c9c8"
+  },
+  "fileOperations.extract.noArchiveToast": "Nincs kijelölt archívum. A kicsomagoláshoz állítsd a kurzort egy archívumra, vagy jelölj ki néhányat.",
+  "@fileOperations.extract.noArchiveToast": {
+    "sourceHash": "570d12d"
+  },
+  "fileOperations.extract.startedToast": "{count, plural, one {{countText} archívum kicsomagolását a háttérben intézi a Cmdr.} other {{countText} archívum kicsomagolását a háttérben intézi a Cmdr.}}",
+  "@fileOperations.extract.startedToast": {
+    "sourceHash": "9dd6f7b"
+  },
+  "fileOperations.extract.refusedToast": "{count, plural, one {{countText} archívum kicsomagolása nem indult el:} other {{countText} archívum kicsomagolása nem indult el:}}",
+  "@fileOperations.extract.refusedToast": {
+    "sourceHash": "1cca233"
   }
 }

@@ -2159,5 +2159,105 @@
   "fileOperations.attributes.change": "Изменить",
   "@fileOperations.attributes.change": {
     "sourceHash": "c0bf75b"
+  },
+  "fileOperations.extract.toggle": "Распаковать",
+  "@fileOperations.extract.toggle": {
+    "sourceHash": "c15301c"
+  },
+  "fileOperations.extract.confirm": "Распаковать",
+  "@fileOperations.extract.confirm": {
+    "sourceHash": "c15301c"
+  },
+  "fileOperations.extract.title": "{count, plural, one {Распаковать {countText} архив} few {Распаковать {countText} архива} many {Распаковать {countText} архивов} other {Распаковать {countText} архива}}",
+  "@fileOperations.extract.title": {
+    "sourceHash": "4d0b796"
+  },
+  "fileOperations.extract.titleDone": "{count, plural, =0 {Ничего не распаковано} one {Распакован {countText} файл} few {Распакованы {countText} файла} many {Распаковано {countText} файлов} other {Распаковано {countText} файла}}",
+  "@fileOperations.extract.titleDone": {
+    "sourceHash": "a505c6b"
+  },
+  "fileOperations.extract.ownFolder": "{count, plural, =1 {Распаковать в отдельную папку} one {Распаковать каждый архив в отдельную папку} few {Распаковать каждый архив в отдельную папку} many {Распаковать каждый архив в отдельную папку} other {Распаковать каждый архив в отдельную папку}}",
+  "@fileOperations.extract.ownFolder": {
+    "sourceHash": "45eae1a"
+  },
+  "fileOperations.extract.listLabel": "{count, plural, =1 {Архив} one {Архивы} few {Архивы} many {Архивы} other {Архивы}}",
+  "@fileOperations.extract.listLabel": {
+    "sourceHash": "1091b61"
+  },
+  "fileOperations.extract.outlook.folder": "Распакуется в папку «{folder}»",
+  "@fileOperations.extract.outlook.folder": {
+    "sourceHash": "7db5243"
+  },
+  "fileOperations.extract.outlook.folderTaken": "Имя «{folder}» уже занято, поэтому папка получит следующее свободное имя",
+  "@fileOperations.extract.outlook.folderTaken": {
+    "sourceHash": "50f394d"
+  },
+  "fileOperations.extract.outlook.loose": "Распакуется прямо в папку назначения",
+  "@fileOperations.extract.outlook.loose": {
+    "sourceHash": "163f8cb"
+  },
+  "fileOperations.extract.outlook.notChecked": "Еще не проверен",
+  "@fileOperations.extract.outlook.notChecked": {
+    "sourceHash": "881d23f"
+  },
+  "fileOperations.extract.outlook.locked": "Защищен паролем. Cmdr запросит его, когда начнется распаковка.",
+  "@fileOperations.extract.outlook.locked": {
+    "sourceHash": "a080b20"
+  },
+  "fileOperations.extract.outlook.unreadable": "Cmdr не удалось прочитать архив. Возможно, он поврежден, но попробовать все равно можно.",
+  "@fileOperations.extract.outlook.unreadable": {
+    "sourceHash": "4ec2a83"
+  },
+  "fileOperations.extract.outlook.empty": "Пустой, поэтому Cmdr его пропустит",
+  "@fileOperations.extract.outlook.empty": {
+    "sourceHash": "69ffbd6"
+  },
+  "fileOperations.extract.outlook.notAnArchive": "На самом деле это не архив, поэтому Cmdr его пропустит",
+  "@fileOperations.extract.outlook.notAnArchive": {
+    "sourceHash": "6ddfb2b"
+  },
+  "fileOperations.extract.outlook.unknown": "Станет ясно, когда начнется распаковка",
+  "@fileOperations.extract.outlook.unknown": {
+    "sourceHash": "5ac6928"
+  },
+  "fileOperations.extract.outlook.leftOut": "{count, plural, one {{countText} объект нельзя распаковать, поэтому он останется в архиве} few {{countText} объекта нельзя распаковать, поэтому они останутся в архиве} many {{countText} объектов нельзя распаковать, поэтому они останутся в архиве} other {{countText} объекта нельзя распаковать, поэтому они останутся в архиве}}",
+  "@fileOperations.extract.outlook.leftOut": {
+    "sourceHash": "dc9eb50"
+  },
+  "fileOperations.extract.checking": "Cmdr еще проверяет, что внутри. Начать можно уже сейчас.",
+  "@fileOperations.extract.checking": {
+    "sourceHash": "7ba7068"
+  },
+  "fileOperations.extract.skipped": "{count, plural, one {{countText} выделенный объект — не архив, поэтому Cmdr его пропустит.} few {{countText} выделенных объекта — не архивы, поэтому Cmdr их пропустит.} many {{countText} выделенных объектов — не архивы, поэтому Cmdr их пропустит.} other {{countText} выделенного объекта — не архивы, поэтому Cmdr их пропустит.}}",
+  "@fileOperations.extract.skipped": {
+    "sourceHash": "e0ef227"
+  },
+  "fileOperations.extract.nothingToExtract": "{count, plural, =1 {В этом архиве нечего распаковывать.} one {В этих архивах нечего распаковывать.} few {В этих архивах нечего распаковывать.} many {В этих архивах нечего распаковывать.} other {В этих архивах нечего распаковывать.}}",
+  "@fileOperations.extract.nothingToExtract": {
+    "sourceHash": "befec8c"
+  },
+  "fileOperations.extract.conflictQuestion": "Если объект с таким именем уже существует:",
+  "@fileOperations.extract.conflictQuestion": {
+    "sourceHash": "2672fcd"
+  },
+  "fileOperations.extract.targetWillBeCreated": "Этой папки еще нет. Cmdr создаст ее при распаковке.",
+  "@fileOperations.extract.targetWillBeCreated": {
+    "sourceHash": "ca06414"
+  },
+  "fileOperations.extract.pathErrorInsideArchive": "Нельзя распаковать архив внутрь него самого.",
+  "@fileOperations.extract.pathErrorInsideArchive": {
+    "sourceHash": "a28c9c8"
+  },
+  "fileOperations.extract.noArchiveToast": "Архивы не выделены. Чтобы распаковать, поставьте курсор на архив или выделите несколько.",
+  "@fileOperations.extract.noArchiveToast": {
+    "sourceHash": "570d12d"
+  },
+  "fileOperations.extract.startedToast": "{count, plural, one {{countText} архив будет распакован в фоновом режиме.} few {{countText} архива будут распакованы в фоновом режиме.} many {{countText} архивов будут распакованы в фоновом режиме.} other {{countText} архива будут распакованы в фоновом режиме.}}",
+  "@fileOperations.extract.startedToast": {
+    "sourceHash": "9dd6f7b"
+  },
+  "fileOperations.extract.refusedToast": "{count, plural, one {Не удалось начать распаковку {countText} архива:} few {Не удалось начать распаковку {countText} архивов:} many {Не удалось начать распаковку {countText} архивов:} other {Не удалось начать распаковку {countText} архива:}}",
+  "@fileOperations.extract.refusedToast": {
+    "sourceHash": "1cca233"
   }
 }

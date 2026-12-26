@@ -2163,5 +2163,105 @@
   "fileOperations.attributes.change": "Alterar",
   "@fileOperations.attributes.change": {
     "sourceHash": "c0bf75b"
+  },
+  "fileOperations.extract.toggle": "Extrair",
+  "@fileOperations.extract.toggle": {
+    "sourceHash": "c15301c"
+  },
+  "fileOperations.extract.confirm": "Extrair",
+  "@fileOperations.extract.confirm": {
+    "sourceHash": "c15301c"
+  },
+  "fileOperations.extract.title": "{count, plural, one {Extrair {countText} arquivo compactado} many {Extrair {countText} arquivos compactados} other {Extrair {countText} arquivos compactados}}",
+  "@fileOperations.extract.title": {
+    "sourceHash": "4d0b796"
+  },
+  "fileOperations.extract.titleDone": "{count, plural, =0 {Nada foi extraído} one {{countText} arquivo extraído} many {{countText} arquivos extraídos} other {{countText} arquivos extraídos}}",
+  "@fileOperations.extract.titleDone": {
+    "sourceHash": "a505c6b"
+  },
+  "fileOperations.extract.ownFolder": "{count, plural, one {Extrair para uma pasta própria} many {Extrair cada arquivo compactado para uma pasta própria} other {Extrair cada arquivo compactado para uma pasta própria}}",
+  "@fileOperations.extract.ownFolder": {
+    "sourceHash": "45eae1a"
+  },
+  "fileOperations.extract.listLabel": "{count, plural, one {Arquivo compactado} many {Arquivos compactados} other {Arquivos compactados}}",
+  "@fileOperations.extract.listLabel": {
+    "sourceHash": "1091b61"
+  },
+  "fileOperations.extract.outlook.folder": "Vai para “{folder}”",
+  "@fileOperations.extract.outlook.folder": {
+    "sourceHash": "7db5243"
+  },
+  "fileOperations.extract.outlook.folderTaken": "“{folder}” já existe, então o conteúdo vai para uma pasta com o próximo nome disponível",
+  "@fileOperations.extract.outlook.folderTaken": {
+    "sourceHash": "50f394d"
+  },
+  "fileOperations.extract.outlook.loose": "Vai direto para a pasta de destino",
+  "@fileOperations.extract.outlook.loose": {
+    "sourceHash": "163f8cb"
+  },
+  "fileOperations.extract.outlook.notChecked": "Ainda não verificado",
+  "@fileOperations.extract.outlook.notChecked": {
+    "sourceHash": "881d23f"
+  },
+  "fileOperations.extract.outlook.locked": "Bloqueado. O Cmdr vai pedir a senha quando a extração começar.",
+  "@fileOperations.extract.outlook.locked": {
+    "sourceHash": "a080b20"
+  },
+  "fileOperations.extract.outlook.unreadable": "O Cmdr não conseguiu lê-lo. Talvez esteja danificado, mas você ainda pode tentar.",
+  "@fileOperations.extract.outlook.unreadable": {
+    "sourceHash": "4ec2a83"
+  },
+  "fileOperations.extract.outlook.empty": "Está vazio, então o Cmdr vai ignorá-lo",
+  "@fileOperations.extract.outlook.empty": {
+    "sourceHash": "69ffbd6"
+  },
+  "fileOperations.extract.outlook.notAnArchive": "Por dentro, não é um arquivo compactado, então o Cmdr vai ignorá-lo",
+  "@fileOperations.extract.outlook.notAnArchive": {
+    "sourceHash": "6ddfb2b"
+  },
+  "fileOperations.extract.outlook.unknown": "Será definido quando a extração começar",
+  "@fileOperations.extract.outlook.unknown": {
+    "sourceHash": "5ac6928"
+  },
+  "fileOperations.extract.outlook.leftOut": "{count, plural, one {{countText} item não pode ser extraído, então fica no arquivo compactado} many {{countText} itens não podem ser extraídos, então ficam no arquivo compactado} other {{countText} itens não podem ser extraídos, então ficam no arquivo compactado}}",
+  "@fileOperations.extract.outlook.leftOut": {
+    "sourceHash": "dc9eb50"
+  },
+  "fileOperations.extract.checking": "Ainda verificando o que há dentro. Você já pode começar.",
+  "@fileOperations.extract.checking": {
+    "sourceHash": "7ba7068"
+  },
+  "fileOperations.extract.skipped": "{count, plural, one {{countText} item selecionado não é um arquivo compactado, então o Cmdr vai deixá-lo de fora.} many {{countText} itens selecionados não são arquivos compactados, então o Cmdr vai deixá-los de fora.} other {{countText} itens selecionados não são arquivos compactados, então o Cmdr vai deixá-los de fora.}}",
+  "@fileOperations.extract.skipped": {
+    "sourceHash": "e0ef227"
+  },
+  "fileOperations.extract.nothingToExtract": "{count, plural, one {Não há nada para extrair deste arquivo compactado.} many {Não há nada para extrair destes arquivos compactados.} other {Não há nada para extrair destes arquivos compactados.}}",
+  "@fileOperations.extract.nothingToExtract": {
+    "sourceHash": "befec8c"
+  },
+  "fileOperations.extract.conflictQuestion": "Se já existir um item com o mesmo nome:",
+  "@fileOperations.extract.conflictQuestion": {
+    "sourceHash": "2672fcd"
+  },
+  "fileOperations.extract.targetWillBeCreated": "Esta pasta ainda não existe. O Cmdr vai criá-la durante a extração.",
+  "@fileOperations.extract.targetWillBeCreated": {
+    "sourceHash": "ca06414"
+  },
+  "fileOperations.extract.pathErrorInsideArchive": "Não é possível extrair um arquivo compactado para dentro dele mesmo.",
+  "@fileOperations.extract.pathErrorInsideArchive": {
+    "sourceHash": "a28c9c8"
+  },
+  "fileOperations.extract.noArchiveToast": "Nenhum arquivo compactado selecionado. Para extrair, ponha o cursor em um ou selecione vários.",
+  "@fileOperations.extract.noArchiveToast": {
+    "sourceHash": "570d12d"
+  },
+  "fileOperations.extract.startedToast": "{count, plural, one {{countText} arquivo compactado enviado para segundo plano.} many {{countText} arquivos compactados enviados para segundo plano.} other {{countText} arquivos compactados enviados para segundo plano.}}",
+  "@fileOperations.extract.startedToast": {
+    "sourceHash": "9dd6f7b"
+  },
+  "fileOperations.extract.refusedToast": "{count, plural, one {Não foi possível começar a extrair {countText} arquivo compactado:} many {Não foi possível começar a extrair {countText} arquivos compactados:} other {Não foi possível começar a extrair {countText} arquivos compactados:}}",
+  "@fileOperations.extract.refusedToast": {
+    "sourceHash": "1cca233"
   }
 }

@@ -19,7 +19,8 @@ import {
   type DeleteItems,
   type DeleteSourceItem,
 } from '#lib/file-operations/delete/delete-dialog-utils.js'
-import type { TransferOperationType } from '#lib/file-explorer/types.js'
+import type { ExtractableRows } from '#lib/file-operations/transfer/extract-types.js'
+import type { DialogOperation } from '#lib/file-operations/write-operation-types.js'
 import type { ToolInitiator } from '#lib/ui/started-elsewhere-guard.js'
 import type { GalleryDiskFixture } from '../gallery-state.svelte'
 
@@ -38,8 +39,9 @@ export interface DeleteFixture {
 
 /** Props of `TransferDialog.svelte`, minus its callbacks. */
 export interface TransferFixture {
-  operationType: TransferOperationType
+  operationType: DialogOperation
   sourcePaths: string[]
+  extractable?: ExtractableRows
   destinationPath: string
   direction: 'left' | 'right'
   currentVolumeId: string
@@ -115,7 +117,7 @@ function deleteFixture(
   }
 }
 
-function transferFixture(disk: GalleryDiskFixture, operationType: TransferOperationType, count: number) {
+function transferFixture(disk: GalleryDiskFixture, operationType: DialogOperation, count: number) {
   const entries = sources(disk, count)
   return {
     operationType,
@@ -129,6 +131,23 @@ function transferFixture(disk: GalleryDiskFixture, operationType: TransferOperat
     sourceFolderPath: disk.root,
     sourceVolumeId: disk.volumeId,
     destVolumeId: disk.volumeId,
+  }
+}
+
+/**
+ * Extract mode over the first five items. The fixture tree holds no archive, so the two rows are a
+ * zip that isn't there and a real item that isn't one: the dialog looks into both for real, and says
+ * what it finds.
+ */
+function extractFixture(disk: GalleryDiskFixture): TransferFixture {
+  const base = transferFixture(disk, 'extract', 5)
+  const missing = { path: `${disk.root}/Testville harbor, July 2026.zip`, name: 'Testville harbor, July 2026.zip' }
+  const real = sources(disk, disk.entries.length).find((entry) => !entry.isDirectory)
+  const archives = real ? [missing, { path: real.path, name: real.name }] : [missing]
+  return {
+    ...base,
+    sourcePaths: [missing.path, ...base.sourcePaths],
+    extractable: { archives, skipped: base.sourcePaths.length + 1 - archives.length },
   }
 }
 
@@ -169,6 +188,7 @@ export const transferFixtures: Record<string, DiskFixtureBuilder<TransferFixture
   move: (disk) => transferFixture(disk, 'move', 5),
   'copy-single': (disk) => transferFixture(disk, 'copy', 1),
   compress: (disk) => transferFixture(disk, 'compress', 5),
+  extract: extractFixture,
 }
 
 /** Keyed by the `mkdir-confirmation` entry's state ids in `gallery-registry.ts`. */

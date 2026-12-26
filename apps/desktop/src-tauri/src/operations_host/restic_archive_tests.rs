@@ -8,22 +8,27 @@
 
 #![cfg(unix)] // Builds on `restic::test_repo`, which is POSIX (modes, symlinks, a FIFO)
 
-use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::{test_volume_id, wait_until_async};
 use cmdr_operation_log::types::OperationId;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
+use tokio_util::sync::CancellationToken;
 
 use crate::file_system::restic::test_repo::{BackedUpDrive, SourceFile, backed_up_drive};
+use crate::file_system::volume::unlock;
 use crate::test_support::{isolate_secrets, native_app_path};
 use crate::volume_registry::get_volume_manager;
 use cmdr_archive::test_fixtures::{build_encrypted_7z, build_zip, deflated, dir, stored};
-use cmdr_fs::volume::{LockedContainer, RoutedKind, Volume, VolumeError};
+use cmdr_fs::volume::{LockedContainer, RoutedKind, UnlockOutcome, Volume, VolumeError};
 use cmdr_listing::host::ListingVolumes;
 use cmdr_local::LocalVolume;
 use cmdr_operation_log::types::Initiator;
 use cmdr_operations::testing::{CollectorEventSink, copy_volumes_with_progress, new_operation_state};
-use cmdr_operations::{MutationError, ReadOnlySide, VolumeCopyConfig, WriteOperationConfig, WriteOperationError};
+use cmdr_operations::{
+    ExtractLanding, MutationError, ReadOnlySide, VolumeCopyConfig, WriteOperationConfig, WriteOperationError,
+};
 
 const README: &[u8] = b"hello from the backup\n";
 const NOTES: &[u8] = b"notes inside a zip inside a snapshot\n";
@@ -181,6 +186,77 @@ async fn a_locked_7z_in_a_snapshot_asks_for_the_archive_password() {
         ),
         "{listed:?}"
     );
+}
+
+/// The password for an archive in a snapshot goes to the ARCHIVE at its own path, which an
+/// extract's prompt names, ❌ never to the backup around it: that one refused it as wrong for
+/// good, and a Cancel locked the whole repo.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_locked_archive_in_a_snapshot_unlocks_and_extracts() {
+    let _secrets = isolate_secrets();
+    // One whose names are locked too, and one that only asks for its files.
+    static LOCKED: LazyLock<[(bool, Vec<u8>); 2]> = LazyLock::new(|| {
+        [true, false].map(|header_too| {
+            let files: &[(&str, &[u8])] = &[("secret.txt", b"backed-up secret")];
+            (header_too, build_encrypted_7z(files, "test-password", header_too))
+        })
+    });
+    for (header_too, bytes) in LOCKED.iter() {
+        let sevenz = SourceFile {
+            path: "locked.7z",
+            bytes: bytes.as_slice(),
+            mode: 0o644,
+            modified: 1_600_000_000,
+        };
+        let tag = format!("restic-archive-unlock-{header_too}");
+        let drive = backed_up_drive(&tag, &[sevenz], &[]).await;
+        drive.unlock().await;
+        let sevenz = drive.backed_up.join("locked.7z");
+        let path = sevenz.display().to_string();
+        let (_dest_dir, dest_root, dest_id, _dest) = dest_drive(&format!("{tag}-dest"));
+
+        // A prompt cancelled first leaves the backup open.
+        let asked = unlock::resolve(&drive.volume_id, &path).await.expect("a volume");
+        asked.as_password_locked().expect("a lock").forget_password();
+        let unlocked = unlock::unlock_within(
+            &drive.volume_id,
+            &path,
+            "test-password".to_string(),
+            false,
+            &CancellationToken::new(),
+            Duration::from_secs(20),
+        )
+        .await;
+        assert!(
+            matches!(unlocked, Ok(UnlockOutcome::Stored)),
+            "{header_too}: {unlocked:?}"
+        );
+
+        let events = Arc::new(CollectorEventSink::new());
+        let started = super::test_engine()
+            .start_extract(
+                Arc::clone(&events) as _,
+                test_volume_id(&drive.volume_id),
+                native_app_path(&sevenz),
+                test_volume_id(&dest_id),
+                dest_root.display().to_string(),
+                ExtractLanding::OwnFolder,
+                VolumeCopyConfig::default(),
+                Initiator::User,
+            )
+            .await;
+        started.expect("the extract starts");
+        wait_until_async(Duration::from_secs(20), "the extract settles", || {
+            !events.settled.lock_ignore_poison().is_empty()
+        })
+        .await;
+        assert_eq!(
+            std::fs::read(dest_root.join("locked/secret.txt")).ok().as_deref(),
+            Some(&b"backed-up secret"[..]),
+            "{header_too}: {:?}",
+            events.errors.lock_ignore_poison()
+        );
+    }
 }
 
 /// Copying the zip ITSELF out restores the file the backup holds, byte for byte:

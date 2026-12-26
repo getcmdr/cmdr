@@ -1330,9 +1330,10 @@
     "exceptions": {
       "ai.local.installStepExtracting": "Unpacking the AI runtime during install is packa upp; extrahera is for a user's archive."
     },
-    "forms": "Extraherade ett arkiv; Total Commander's packa upp is the two-pane alternative, not used",
+    "forms": "Extraherade ett arkiv; the act as a noun → extraheringen (under extraheringen, like kopieringen); Total Commander’s packa upp is the two-pane alternative, not used",
     "sources": "Nautilus/Thunar/Dolphin (extrahera)",
-    "note": "Aria pair: `ui.loadingIcon.unpackingArchiveAria` (Extraherar arkivet) is the text of `ui.loadingIcon.unpackingArchive` before its colon; reword both together."
+    "note": "Aria pair: `ui.loadingIcon.unpackingArchiveAria` (Extraherar arkivet) is the text of `ui.loadingIcon.unpackingArchive` before its colon; reword both together.",
+    "accept": ["extrahering"]
   },
   "failed": {
     "accept": ["går inte", "kunde inte", "gick det inte", "inte går", "klarade inte"],

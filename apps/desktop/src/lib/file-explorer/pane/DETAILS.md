@@ -1335,6 +1335,10 @@ below rather than merely spreading lines:
   closes at once) or a restic repo (checked with the prompt up, cancelable mid-check).
 - `background-operations.svelte.ts`: operations with NO progress dialog, started there (F2 in a setup dialog) or sent
   there (Queue). Holds their birth context privately and watches each for the one stop nobody else asks about.
+- `file-operations/extract-starts.ts`: which operations one confirm starts (an extract is one per archive), and the
+  start of several with one toast. `file-operations/extractable-rows.ts` decides which picked rows those are, asking
+  which of the archive-named ones are folders under the selection's own revision. Why:
+  `#lib/file-operations/transfer/DETAILS.md` § "Extract mode".
 - `transfer-op-label.ts`: the log-line label for an operation type, shared by the two families.
 - `programmatic-confirm.ts`: the MCP `dialog_confirm`, owning the transfer, delete, and naming dialogs' registered
   confirms. `rename-tool-commit.ts` is its rename half, through `pane-commands.ts`, since the editor belongs to a pane.
@@ -2567,24 +2571,24 @@ is worded per mode and promises no more than that.
   turn. Retry unsettled revisions using `COMPARE_RETRY_DELAY_MS` / `COMPARE_ATTEMPTS`, then warn. A local view
   generation drops answers overtaken by reconfiguration, including hidden off/on ABA; per-pane request tokens make the
   latest comparison mode win. A `gone` listing stays quiet; `timedOut` / `internal` toast.
-- **F5 / F6 / ⌥F5 wait for settled rows; they never drop the press.** `transfer-dialog-opener.ts` reads a selection only
-  once the rows are ready (`whenRowStateReady`, event-driven: row-state answers waiters from its own transitions, and
-  `FilePane`'s `$effect` calls `recheck` when loading, the listing, an operation snapshot, a pending rename cursor, or
-  hidden visibility changes). A view generation that moves during the build means a rebuild over the same listing. All
-  of it fits one `ROW_SETTLE_BUDGET_MS` (3 s). A budget run out, a selection that vanished, or a different listing ends
-  in `announceRowsStillSettling` (`operation-start-gate.ts`): a toast, plus a failed round-trip for MCP. Its words
-  follow what held the rows: real churn (or rows that moved) reads "still updating" as an info toast; anything else
-  means the pane never got ready, so a warn toast says to reopen the folder, which resets the row state (ERR-MESYQ
-  called "still updating" on two idle two-file folders inappropriate). A press on a selection never falls through to the
-  cursor row. The silent return this replaced was the top Linux E2E flake (12 of 17 retry-rescued flakes in 109 CI runs,
-  #557). The refusal's log line names what held the rows (`PaneRowState.unsettledBy`: `loading`, `viewChange`,
-  `asyncWork`, `operation`, `diffGap`, …), because ERR-VC6Q7's five refused F6 presses came with an idle backend and
-  nothing said which condition never cleared. Duplicate, Multi-rename, and the selected-paths read still return quietly
-  on unsettled rows.
+- **F5 / F6 / ⌥F5 / ⌥F9 wait for settled rows; they never drop the press.** `transfer-dialog-opener.ts` reads a
+  selection only once the rows are ready (`whenRowStateReady`, event-driven: row-state answers waiters from its own
+  transitions, and `FilePane`'s `$effect` calls `recheck` when loading, the listing, an operation snapshot, a pending
+  rename cursor, or hidden visibility changes). A view generation that moves during the build means a rebuild over the
+  same listing. All of it fits one `ROW_SETTLE_BUDGET_MS` (3 s). A budget run out, a selection that vanished, or a
+  different listing ends in `announceRowsStillSettling` (`operation-start-gate.ts`): a toast, plus a failed round-trip
+  for MCP. Its words follow what held the rows: real churn (or rows that moved) reads "still updating" as an info toast;
+  anything else means the pane never got ready, so a warn toast says to reopen the folder, which resets the row state
+  (ERR-MESYQ called "still updating" on two idle two-file folders inappropriate). A press on a selection never falls
+  through to the cursor row. The silent return this replaced was the top Linux E2E flake (12 of 17 retry-rescued flakes
+  in 109 CI runs, #557). The refusal's log line names what held the rows (`PaneRowState.unsettledBy`: `loading`,
+  `viewChange`, `asyncWork`, `operation`, `diffGap`, …), because ERR-VC6Q7's five refused F6 presses came with an idle
+  backend and nothing said which condition never cleared. Duplicate, Multi-rename, and the selected-paths read still
+  return quietly on unsettled rows.
 - **A key typed while a file command waits belongs to that command, ❌ never to the pane.** "F6, Enter" is Total
   Commander muscle memory, and ERR-MESYQ's Enter landed while F6 waited, so the pane OPENED the selected files. Every
   command of a person's that awaits something before its dialog or start runs through `pendingPressKeys.run`
-  (`file-operations/pending-press-keys.ts`): F5 / F6 / ⌥F5, F8 / ⇧F8, New folder, New file, Change attributes,
+  (`file-operations/pending-press-keys.ts`): F5 / F6 / ⌥F5 / ⌥F9, F8 / ⇧F8, New folder, New file, Change attributes,
   Duplicate, paste, a drop, ⌃M, ⌃T, and F2 on a folder (its home-folder guard). ❗ A new one must too, and asks
   `waiting.goOn()` right before it opens or starts. `key-dispatch.ts` hands the keys there first and claims them. An
   agent's or a guarded command neither holds nor is held. One `PendingPressKeys` per explorer, made in

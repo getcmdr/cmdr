@@ -13,7 +13,7 @@ use cmdr_operation_log::store::{open_read_connection, read_operation};
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OperationId, SkipReason};
 
 use super::move_same::move_within_same_volume_with_progress;
-use super::{copy_volumes_with_progress, move_volumes_with_progress};
+use super::{SourcesAtTurn, copy_volumes_with_progress, move_volumes_with_progress};
 use crate::event_sinks::{CollectorEventSink, OperationEventSink};
 use crate::source_binding::ExpectedSources;
 use crate::state::{OperationIntent, WriteOperationState};
@@ -486,7 +486,7 @@ async fn journaled(verb: WriteOperationType, bound: Option<ExpectedSources>) -> 
                 root,
                 skipping(),
                 Initiator::User,
-                bound,
+                SourcesAtTurn::AsAsked(bound),
             )
             .await
     } else {

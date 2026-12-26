@@ -364,6 +364,16 @@ export const fileListCommands: CommandSource[] = [
     shortcuts: { macos: ['⌥F5'], windows: ['Alt+F5'], linux: ['Alt+F5', 'Alt+Shift+P'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
+  {
+    id: 'file.extract',
+    nameKey: 'commands.fileExtract.label',
+    scope: 'Main window/File list',
+    showInPalette: true,
+    keywords: ['unpack', 'unzip'],
+    shortcuts: { macos: ['⌥F9'], windows: ['Alt+F9'], linux: ['Alt+F9', 'Alt+Shift+U'] },
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+    descriptionKey: 'commands.fileExtract.description',
+  },
 
   // ============================================================================
   // File list - Edit commands (clipboard operations)

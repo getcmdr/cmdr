@@ -19,13 +19,32 @@
  * rather than a zero the user would read as "empty".
  */
 
+import { lastName } from '#lib/path/grammar.js'
 import { formatSizeText } from './selection-info-utils'
+import { holdsExtractableArchive } from '../pane/opening/extractable-archives'
+import { hasSupportedArchiveExtension } from '../pane/volume/archive-paths'
 import { shownSize, shownStatsSizes } from '../views/full-list-utils'
 import type { ShownSizes } from '#lib/ipc/bindings.js'
 import type { ListingStats } from '../types'
 import { formatInteger } from '#lib/intl/number-format.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getFileSizeFormat, getFileSizeUnit, getSizeDisplayMode } from '#lib/settings/reactive-settings.svelte.js'
+
+/**
+ * Whether the rows the menu acts on hold an archive Extract takes, which shows its row.
+ *
+ * By path, since a pane holds no rows for its selection, only the paths it just read for the menu.
+ * `isDirectory` is what the caller knows: a folder named like an archive inside a mixed selection
+ * reads as a file here, and Extract then skips it and says so.
+ */
+export function contextMenuHoldsArchive(rows: readonly { path: string; isDirectory: boolean }[]): boolean {
+  return holdsExtractableArchive(
+    rows.map(({ path, isDirectory }) => {
+      const name = lastName(path)
+      return { path, name, isDirectory, isArchive: !isDirectory && hasSupportedArchiveExtension(name) }
+    }),
+  )
+}
 
 /** What the size rule needs off a row. Both file panes' rows and search hits fit it. */
 export interface SizedRow {

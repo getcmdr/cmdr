@@ -132,6 +132,10 @@
   "@menu.file.compress": {
     "sourceHash": "66b9d2c"
   },
+  "menu.file.extract": "Entpacken …",
+  "@menu.file.extract": {
+    "sourceHash": "fc088c1"
+  },
   "menu.file.newFolder": "Neuer Ordner …",
   "@menu.file.newFolder": {
     "sourceHash": "6cca529"

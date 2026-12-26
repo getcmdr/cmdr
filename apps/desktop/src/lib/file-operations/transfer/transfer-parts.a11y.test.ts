@@ -63,6 +63,9 @@ import CompressLevelControl from './CompressLevelControl.svelte'
 import CompressEncryptionControl from './CompressEncryptionControl.svelte'
 import CompressSection from './CompressSection.svelte'
 import CompressMoveToggle from './CompressMoveToggle.svelte'
+import ExtractSection from './ExtractSection.svelte'
+import ExtractLandingToggle from './ExtractLandingToggle.svelte'
+import type { ExtractMode, ExtractOutlook } from './extract-mode.svelte'
 import { CompressOptions } from './compress-options.svelte'
 import DirectionIndicator from './DirectionIndicator.svelte'
 import FallbackErrorContent from './FallbackErrorContent.svelte'
@@ -254,6 +257,47 @@ describe('CompressMoveToggle a11y', () => {
       await tick()
       await expectNoA11yViolations(target)
     }
+  })
+})
+
+/** The Extract mode's rows, notes, and checkbox: every outlook at once, still checking, and nothing to extract. */
+describe('ExtractSection and ExtractLandingToggle a11y', () => {
+  const outlooks: ExtractOutlook[] = [
+    { kind: 'folder', folder: 'photos', taken: false, leftOut: 2 },
+    { kind: 'folder', folder: 'photos', taken: true, leftOut: 0 },
+    { kind: 'loose', leftOut: 0 },
+    { kind: 'locked' },
+    { kind: 'unreadable' },
+    { kind: 'empty' },
+    { kind: 'notAnArchive' },
+    { kind: 'unknown' },
+    { kind: 'checking' },
+  ]
+  const modeWith = (shown: ExtractOutlook[], over: Partial<ExtractMode> = {}): ExtractMode => ({
+    ownFolder: true,
+    skipped: 0,
+    archiveCount: shown.length,
+    archivePaths: [],
+    rows: shown.map((outlook, i) => ({
+      archive: { path: `/test/${String(i)}.zip`, name: `${String(i)}.zip` },
+      outlook,
+    })),
+    isChecking: false,
+    blocksConfirm: false,
+    forConfirm: () => ({ archivePaths: [], landing: 'ownFolder' }),
+    cancel: () => {},
+    ...over,
+  })
+
+  it.each([
+    ['every outlook, still checking, with items left out', modeWith(outlooks, { skipped: 3, isChecking: true })],
+    ['one archive with nothing to extract', modeWith([{ kind: 'empty' }], { blocksConfirm: true })],
+  ])('has no a11y violations with %s', async (_case, extract) => {
+    const target = container()
+    mount(ExtractSection, { target, props: { extract } })
+    mount(ExtractLandingToggle, { target, props: { extract, locked: false } })
+    await tick()
+    await expectNoA11yViolations(target)
   })
 })
 

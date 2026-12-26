@@ -32,7 +32,7 @@ use super::share_links::{WayIn, way_into};
 use super::source_binding::ExpectedSources;
 use super::target_names::TargetNames;
 use super::transfer::volume::{
-    PathRole, failed_path_text, label_of, native_roots, on_local_root, unregistered_volume_error,
+    PathRole, SourcesAtTurn, failed_path_text, label_of, native_roots, on_local_root, unregistered_volume_error,
 };
 use super::twin_names::{refuse_shared_source_names, refuse_twin_transfer, refuse_unreachable_look_alikes};
 use super::types::{
@@ -43,18 +43,19 @@ use super::wire_paths::{distinct_sources, start_key, start_native, start_native_
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::volume::{RoutedKind, Volume, VolumeId};
 use cmdr_operation_log::types::Initiator;
-use destination::ResolvedDestination;
+pub(crate) use destination::ResolvedDestination;
 pub use destination::resolve_dest_path;
 #[cfg(test)]
 use destination::resolve_dest_path_as;
 use destination::{destination_undecided, no_such_destination};
+pub(crate) use retry::{RetryRecipe, RetryStart, attach as attach_retry};
 
 /// The folder a transfer's sources land in, as its engine takes it: a zip's
 /// inner path as anchored on its drive (the archive driver splits it at the
 /// boundary), any other destination anchored again on the volume that serves it
 /// ([`resolve_dest_path`], idempotent). The routed start validates the leaves
 /// against this, once. Crosses into the engine's `std::path` bodies here.
-fn landing_parent(
+pub(crate) fn landing_parent(
     dest_volume: &Arc<dyn Volume>,
     dest_path: &AppPath,
     into_zip: bool,
@@ -269,7 +270,7 @@ fn source_cannot_give_up_its_files(source_volume: &Arc<dyn Volume>) -> WriteOper
 ///
 /// A `.zip` destination is NOT this case: it routes to the archive-edit driver,
 /// which really does write.
-fn destination_takes_no_writes(dest_volume: &Arc<dyn Volume>) -> WriteOperationError {
+pub(crate) fn destination_takes_no_writes(dest_volume: &Arc<dyn Volume>) -> WriteOperationError {
     WriteOperationError::ReadOnlyDevice {
         path: shown_root(dest_volume.root()),
         device_name: Some(dest_volume.name().to_string()),
@@ -295,7 +296,7 @@ fn route_cannot_hold_a_binding(route: &str) -> WriteOperationError {
 
 /// The refusal for a batch whose source volume isn't registered, named by its
 /// first source (`unregistered_volume_error`).
-async fn source_volume_missing(
+pub(crate) async fn source_volume_missing(
     host: &host::EngineHost,
     volume_id: &VolumeId,
     source_paths: &[AppPathBuf],
@@ -319,7 +320,8 @@ impl crate::Operations {
     /// `WriteOperationType` and there should not be one: pulling entries out of a
     /// `.zip` is a copy whose source volume happens to be an `ArchiveVolume`, which
     /// [`Self::resolve_source_volume`] arranges. `ArchiveSubkind::Extract` is an
-    /// operation-log label, not a second execution path.
+    /// operation-log label, not a second execution path. Extracting one WHOLE archive
+    /// has a start of its own (`extract/start.rs`), and is the same copy from there on.
     #[allow(
         clippy::too_many_arguments,
         reason = "both volumes travel with their ids, and the source binding is a separate input from the config on purpose (a bound op and a user-started one must share one config); a bag struct would shuffle the same fields"
@@ -415,7 +417,7 @@ impl crate::Operations {
             dest_app,
             config,
             initiator,
-            expected_sources,
+            SourcesAtTurn::AsAsked(expected_sources),
         )
         .await
     }
@@ -607,8 +609,8 @@ impl crate::Operations {
                 expected_sources,
             )
             .await;
-        let recipe = retry::RetryRecipe {
-            start: retry::RetryStart::Copy,
+        let recipe = RetryRecipe {
+            start: RetryStart::Copy,
             events: Arc::clone(&events),
             source_volume_id: source_volume_id.clone(),
             source_paths: source_paths.clone(),
@@ -628,7 +630,7 @@ impl crate::Operations {
                 expected_sources,
             )
             .await?;
-        retry::attach(self, &OperationId::from_wire(started.operation_id.as_str()), recipe);
+        attach_retry(self, &OperationId::from_wire(started.operation_id.as_str()), recipe);
         Ok(started)
     }
 
@@ -666,8 +668,8 @@ impl crate::Operations {
                 expected_sources,
             )
             .await;
-        let recipe = retry::RetryRecipe {
-            start: retry::RetryStart::Move,
+        let recipe = RetryRecipe {
+            start: RetryStart::Move,
             events: Arc::clone(&events),
             source_volume_id: source_volume_id.clone(),
             source_paths: source_paths.clone(),
@@ -691,7 +693,7 @@ impl crate::Operations {
                 clock,
             )
             .await?;
-        retry::attach(self, &OperationId::from_wire(started.operation_id.as_str()), recipe);
+        attach_retry(self, &OperationId::from_wire(started.operation_id.as_str()), recipe);
         Ok(started)
     }
 

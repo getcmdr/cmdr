@@ -36,7 +36,6 @@ use super::super::super::host::OperationErrorReport;
 use super::super::super::journal;
 use super::super::super::manager;
 use super::super::super::refused_destination::hold_to_the_name_rules;
-use super::super::super::source_binding::{ExpectedSources, retain_bound_sources_on};
 use super::super::super::state::{OperationIntent, WindDown, WriteOperationState};
 use super::super::super::transfer_tree::{TreeLanding, TreeOrder};
 use super::super::super::types::{
@@ -49,6 +48,7 @@ use super::super::transfer_driver::{LeafProgressLedger, PreSkips, build_pre_skip
 use super::super::volume_outage::through_outages;
 use super::link_carry::LinkCarry;
 use super::preflight::{SourceHint, scan_volume_sources, sources_in_tree_order};
+use super::sources_at_turn::{SourcesAtTurn, Turn};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{DirectoryCreation, SpaceInfo, Volume, VolumeError, VolumeId};
@@ -154,6 +154,7 @@ impl crate::Operations {
     /// * `dest_volume` - The destination volume to copy to
     /// * `dest_path` - Destination directory path (relative to dest volume root)
     /// * `config` - Copy operation configuration
+    /// * `at_turn` - What becomes of the sources once the operation's turn comes
     ///
     /// # Events emitted
     ///
@@ -176,7 +177,7 @@ impl crate::Operations {
         dest_path: AppPathBuf,
         config: VolumeCopyConfig,
         initiator: cmdr_operation_log::types::Initiator,
-        expected_sources: Option<ExpectedSources>,
+        at_turn: SourcesAtTurn,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         // Idempotent; the routed start already held it (`held_to_its_answers`).
         let config = config.held_to_its_answers();
@@ -259,7 +260,7 @@ impl crate::Operations {
                     vec![source_volume_id, dest_volume_id],
                     Some(lanes),
                     initiator,
-                    expected_sources,
+                    at_turn.binding(),
                     Some(sides),
                 )
                 .await;
@@ -380,33 +381,33 @@ impl crate::Operations {
 
                 // Hold the operation to what its caller was promised, at the latest
                 // moment there is: an approved operation can sit queued behind a long
-                // transfer, so the check belongs after admission, not at approval.
-                // `../../source_binding.rs`.
-                let bound = retain_bound_sources_on(
-                    source_volume.as_ref(),
-                    &*events,
-                    &op_id,
-                    WriteOperationType::Copy,
-                    &state,
-                    expected_sources.as_ref(),
-                    source_paths,
-                )
-                .await;
+                // transfer, so the check belongs after admission, not at approval. What an
+                // extract lands is settled here too (`sources_at_turn.rs`).
+                let turn = Turn {
+                    events: &*events,
+                    operation_id: &op_id,
+                    state: &state,
+                    source_volume: &source_volume,
+                    dest_volume: &dest_volume,
+                    dest_path: &dest_path,
+                };
+                let settled = at_turn.settle(turn, source_paths, config).await;
 
-                // The check that ended the operation already sent its terminal event; how it
-                // ended (nothing left to do, or cancelled) is the journal's to say below.
-                let result: Result<(), WriteFailure> = match bound {
-                    Err(ended) => ended.outcome().map_err(WriteFailure::synthetic),
-                    Ok(source_paths) => {
+                // How a check that ended the operation ended it (nothing left to do, or
+                // cancelled) is the journal's to say below.
+                let result: Result<(), WriteFailure> = match settled {
+                    Err(error) => Err(WriteFailure::synthetic(error)),
+                    Ok(None) => Ok(()),
+                    Ok(Some(planned)) => {
                         copy_volumes_with_progress(
                             Arc::clone(&events),
                             &op_id,
                             &state,
                             source_volume,
-                            &source_paths,
+                            &planned.sources,
                             dest_volume,
                             &dest_path,
-                            &config,
+                            &planned.config,
                         )
                         .await
                     }
@@ -1339,6 +1340,9 @@ mod extract_apple_double_tests;
 #[path = "copy_extract_out_tests.rs"]
 mod extract_out_tests;
 #[cfg(test)]
+#[path = "copy_extract_whole_tests.rs"]
+mod extract_whole_tests;
+#[cfg(test)]
 #[path = "copy_failure_drain_tests.rs"]
 mod failure_drain_tests;
 #[cfg(test)]
@@ -1373,6 +1377,9 @@ mod merge_placeholder_tests;
 #[cfg(test)]
 #[path = "copy_native_delegation_tests.rs"]
 mod native_delegation_tests;
+#[cfg(test)]
+#[path = "copy_new_root_tests.rs"]
+mod new_root_tests;
 #[cfg(test)]
 #[path = "copy_outage_tests.rs"]
 mod outage_tests;

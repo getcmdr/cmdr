@@ -186,10 +186,10 @@ export interface PaneContextMenuFacts {
 }
 
 /**
- * The TEXT the header line at the top of the menu shows about the right-clicked ROW(S),
+ * What the right-clicked ROW(S) contribute: the header line's TEXT and Extract's one fact,
  * as opposed to what the pane they sit in contributes ({@link PaneContextMenuFacts}).
  *
- * Every field is rendered on this side because every one of them needs locale-aware
+ * The text fields are rendered on this side because they need locale-aware
  * number formatting, which `crate::intl` deliberately doesn't have. Build them with
  * `#lib/file-explorer/selection/context-menu-target`, never by hand.
  */
@@ -210,6 +210,11 @@ export interface ContextMenuTarget {
    * fabricated zero.
    */
   sizeText?: string
+  /**
+   * Whether those rows hold an archive Extract takes, which shows the Extract row. Build it with
+   * `contextMenuHoldsArchive`. Omitting it hides the item.
+   */
+  holdsArchive?: boolean
 }
 
 /**
@@ -284,6 +289,7 @@ export async function showFileContextMenu(
     target: {
       countText: target.countText ?? null,
       sizeText: target.sizeText ?? null,
+      holdsArchive: target.holdsArchive ?? false,
     },
     shortcuts,
     anchor,

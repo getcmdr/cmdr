@@ -2167,5 +2167,106 @@
   "fileOperations.attributes.change": "Modifier",
   "@fileOperations.attributes.change": {
     "sourceHash": "c0bf75b"
+  },
+  "fileOperations.extract.toggle": "Extraire",
+  "@fileOperations.extract.toggle": {
+    "sourceHash": "c15301c"
+  },
+  "fileOperations.extract.confirm": "Extraire",
+  "@fileOperations.extract.confirm": {
+    "sourceHash": "c15301c"
+  },
+  "fileOperations.extract.title": "{count, plural, one {Extraire {countText} archive} many {Extraire {countText} archives} other {Extraire {countText} archives}}",
+  "@fileOperations.extract.title": {
+    "sourceHash": "4d0b796"
+  },
+  "fileOperations.extract.titleDone": "{count, plural, =0 {Aucun fichier extrait} one {{countText} fichier extrait} many {{countText} fichiers extraits} other {{countText} fichiers extraits}}",
+  "@fileOperations.extract.titleDone": {
+    "sourceHash": "a505c6b"
+  },
+  "fileOperations.extract.ownFolder": "{count, plural, one {L’extraire dans son propre dossier} many {Extraire chaque archive dans son propre dossier} other {Extraire chaque archive dans son propre dossier}}",
+  "@fileOperations.extract.ownFolder": {
+    "sourceHash": "45eae1a"
+  },
+  "fileOperations.extract.listLabel": "{count, plural, one {Archive} many {Archives} other {Archives}}",
+  "@fileOperations.extract.listLabel": {
+    "sourceHash": "1091b61",
+    "sameAsSourceJustification": "French spells it the same: une archive / des archives (terms.json `archive`, as in settings.section.archives)."
+  },
+  "fileOperations.extract.outlook.folder": "Sera extraite dans « {folder} »",
+  "@fileOperations.extract.outlook.folder": {
+    "sourceHash": "7db5243"
+  },
+  "fileOperations.extract.outlook.folderTaken": "« {folder} » existe déjà, le contenu ira donc dans un dossier portant le prochain nom disponible",
+  "@fileOperations.extract.outlook.folderTaken": {
+    "sourceHash": "50f394d"
+  },
+  "fileOperations.extract.outlook.loose": "Sera extraite directement dans le dossier de destination",
+  "@fileOperations.extract.outlook.loose": {
+    "sourceHash": "163f8cb"
+  },
+  "fileOperations.extract.outlook.notChecked": "Pas encore vérifiée",
+  "@fileOperations.extract.outlook.notChecked": {
+    "sourceHash": "881d23f"
+  },
+  "fileOperations.extract.outlook.locked": "Verrouillée. Cmdr vous demandera le mot de passe au démarrage de l’extraction.",
+  "@fileOperations.extract.outlook.locked": {
+    "sourceHash": "a080b20"
+  },
+  "fileOperations.extract.outlook.unreadable": "Cmdr n’a pas pu la lire. Elle est peut-être endommagée, mais vous pouvez quand même essayer.",
+  "@fileOperations.extract.outlook.unreadable": {
+    "sourceHash": "4ec2a83"
+  },
+  "fileOperations.extract.outlook.empty": "Archive vide : Cmdr l’ignore",
+  "@fileOperations.extract.outlook.empty": {
+    "sourceHash": "69ffbd6"
+  },
+  "fileOperations.extract.outlook.notAnArchive": "Le contenu n’est pas celui d’une archive : Cmdr ignore ce fichier",
+  "@fileOperations.extract.outlook.notAnArchive": {
+    "sourceHash": "6ddfb2b"
+  },
+  "fileOperations.extract.outlook.unknown": "Sera déterminé au démarrage de l’extraction",
+  "@fileOperations.extract.outlook.unknown": {
+    "sourceHash": "5ac6928"
+  },
+  "fileOperations.extract.outlook.leftOut": "{count, plural, one {{countText} élément ne peut pas être extrait et reste donc dans l’archive} many {{countText} éléments ne peuvent pas être extraits et restent donc dans l’archive} other {{countText} éléments ne peuvent pas être extraits et restent donc dans l’archive}}",
+  "@fileOperations.extract.outlook.leftOut": {
+    "sourceHash": "dc9eb50"
+  },
+  "fileOperations.extract.checking": "Vérification du contenu toujours en cours. Vous pouvez déjà lancer l’extraction.",
+  "@fileOperations.extract.checking": {
+    "sourceHash": "7ba7068"
+  },
+  "fileOperations.extract.skipped": "{count, plural, one {{countText} élément sélectionné n’est pas une archive, Cmdr le laisse donc de côté.} many {{countText} éléments sélectionnés ne sont pas des archives, Cmdr les laisse donc de côté.} other {{countText} éléments sélectionnés ne sont pas des archives, Cmdr les laisse donc de côté.}}",
+  "@fileOperations.extract.skipped": {
+    "sourceHash": "e0ef227"
+  },
+  "fileOperations.extract.nothingToExtract": "{count, plural, one {Il n’y a rien à extraire de cette archive.} many {Il n’y a rien à extraire de ces archives.} other {Il n’y a rien à extraire de ces archives.}}",
+  "@fileOperations.extract.nothingToExtract": {
+    "sourceHash": "befec8c"
+  },
+  "fileOperations.extract.conflictQuestion": "Si un élément portant le même nom existe déjà :",
+  "@fileOperations.extract.conflictQuestion": {
+    "sourceHash": "2672fcd"
+  },
+  "fileOperations.extract.targetWillBeCreated": "Ce dossier n’existe pas encore. Cmdr le créera lors de l’extraction.",
+  "@fileOperations.extract.targetWillBeCreated": {
+    "sourceHash": "ca06414"
+  },
+  "fileOperations.extract.pathErrorInsideArchive": "Impossible d’extraire une archive dans elle-même.",
+  "@fileOperations.extract.pathErrorInsideArchive": {
+    "sourceHash": "a28c9c8"
+  },
+  "fileOperations.extract.noArchiveToast": "Aucune archive sélectionnée. Pour extraire, placez le curseur sur une archive ou sélectionnez-en plusieurs.",
+  "@fileOperations.extract.noArchiveToast": {
+    "sourceHash": "570d12d"
+  },
+  "fileOperations.extract.startedToast": "{count, plural, one {{countText} archive envoyée en arrière-plan.} many {{countText} archives envoyées en arrière-plan.} other {{countText} archives envoyées en arrière-plan.}}",
+  "@fileOperations.extract.startedToast": {
+    "sourceHash": "9dd6f7b"
+  },
+  "fileOperations.extract.refusedToast": "{count, plural, one {L’extraction de {countText} archive n’a pas pu démarrer :} many {L’extraction de {countText} archives n’a pas pu démarrer :} other {L’extraction de {countText} archives n’a pas pu démarrer :}}",
+  "@fileOperations.extract.refusedToast": {
+    "sourceHash": "1cca233"
   }
 }
