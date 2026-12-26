@@ -156,7 +156,6 @@ pub(crate) async fn resolve_path_to_volume(path: String, fs_timeout: Duration) -
     // inherited from one resolver's failure mode — a stat-based fast path on Linux would
     // otherwise start returning `None` here with nothing to catch it.
     let confirmer = crate::volume_registry::get_volume_manager().archive_confirmer();
-    let share_label = crate::network::smb_share_label::mounted;
     let result = blocking_with_timeout_flag(fs_timeout, None, move || {
         // The archive's own file, read as the OS spells it; text that's no app path (or
         // holds a `..`) has no archive to split off and goes as sent.
@@ -165,8 +164,8 @@ pub(crate) async fn resolve_path_to_volume(path: String, fs_timeout: Duration) -
             .and_then(|app_path| confirmer.confirm_on_disk(&app_path))
             .and_then(|(zip_path, _inner, _format)| crate::app_text::native(&zip_path.to_text()));
         match archive_file {
-            Some(zip_path) => crate::volumes::resolve_path_volume_fast(&zip_path.to_string_lossy(), share_label),
-            None => crate::volumes::resolve_path_volume_fast(&path, share_label),
+            Some(zip_path) => crate::volume_discovery::resolve_path_volume_fast(&zip_path.to_string_lossy()),
+            None => crate::volume_discovery::resolve_path_volume_fast(&path),
         }
     })
     .await;

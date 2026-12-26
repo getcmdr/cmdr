@@ -48,10 +48,7 @@ pub(crate) enum ListingOutcome {
 /// Every cloud drive it finds is a registered volume by the time it answers, so the switcher
 /// never lists one that can't be opened (`volumes/cloud_drives.rs`).
 pub(crate) async fn discover_local(timeout: Duration) -> ListingOutcome {
-    discover_with(timeout, || {
-        crate::volumes::list_locations(crate::network::smb_share_label::mounted)
-    })
-    .await
+    discover_with(timeout, crate::volume_discovery::list_locations).await
 }
 
 /// [`discover_local`] with the listing injected.

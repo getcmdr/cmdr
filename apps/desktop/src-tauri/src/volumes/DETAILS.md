@@ -20,9 +20,12 @@ With the row in the app, one of the two would use the other in a circle.
 `volume_listing`, which reads the model and the arm root. A model in `mod.rs` beside the seam's re-exports closes that
 into a module cycle (`desktop-rust-module-cycles`).
 
-**Decision**: this module never names `network`; what to call a share is handed in (`SmbShareLabel`, always
-`network::smb_share_label::mounted`). **Why**: `network` reads the mounts here, so naming it back ties the two together
-(`module-pairs`). Only macOS asks it: Linux and Windows name a share by its folder or drive.
+**Decision**: what discovery can't find out itself is handed in, in one struct (`DiscoverySources`): the stored
+favorites as a list, and per row (`RowSources`) whether the Full Disk Access question is open, what to call a share, and
+the icon lookup. The app fills it in `volume_discovery/`. **Why**: discovery names no favorites store, no gate, no
+`network`, and no icon cache, so it can be tested with answers of a test's own and live outside the app. Resolving one
+path takes `RowSources` alone, so it never reads the favorites. Only macOS asks for a share's name: Linux and Windows go
+by its folder or drive.
 
 `local_volume_id_for_path` answers which local volume a path lies on, from the path alone, for a command handed a path
 without its volume (`commands/rename.rs`, `commands/file_system/path_checks.rs`): macOS and Linux have one local root
@@ -97,7 +100,7 @@ only the index (fixes the cheapest store and leaves every store holding user int
   holds is left to the reach pass). **Why (#1489)**: the arm once listed a hardcoded `home\Desktop` / `Documents` /
   `Downloads` plus a "Home" row, so a Desktop moved to `D:` listed at its old `C:` path, missed the special-folder
   table, and drew a plain folder.
-- **Row icons** (`platform/windows/drive_icons.rs`): filled in `list_locations` only. Only the system drive shows the
+- **Row icons** (`volume_discovery/platform/windows.rs`, handed in as `RowIcons`): filled in `list_locations` only. Only the system drive shows the
   Shell's icon (bounded wait), every other drive its kind's stock icon with no call to it. Which kind
   gets which, and why: `src/icons/DETAILS.md` § "Asking Windows for the pixels" (Drive icons).
 - **When it's read**: at startup (`register_every_mount` through `registrable_mount_roots`), on every switcher refresh
@@ -617,7 +620,7 @@ sit in the data dir until the LRU cap happened to reach them, which for a user u
 IDs need no migration at all: `pane/initialization.ts` already re-resolves every tab's volume from its path at startup
 precisely because a stored ID can go stale.
 
-**Decision**: Gate launch-time icon fetches on the FDA decision (`crate::fda_gate::is_fda_pending_runtime()`).
+**Decision**: Gate launch-time icon fetches on the FDA decision (`RowSources::fda_pending`, the app's `fda_gate`).
 **Why**: `NSWorkspace.iconForFile:` resolution touches LaunchServices and several adjacent TCC services beyond the input
 path. On a fresh prod install with FDA off, calling it for `/Applications`, `~/Desktop`, `~/Documents`, `~/Downloads`,
 the iCloud root, and per-provider cloud-storage paths stacked 5-10 macOS native permission popups (MediaLibrary,
@@ -712,4 +715,4 @@ objects accumulate in a default pool that's never drained, leaking memory over h
 ## Dependencies
 
 - External: `dirs`, `objc2`, `objc2_foundation`, `objc2_app_kit` (`NSWorkspace`).
-- Internal: `crate::volume_registry::get_volume_manager`, `crate::file_system::volume::LocalPosixVolume`, `crate::icons::get_icon_for_path`.
+- Internal: `crate::volume_registry::get_volume_manager`, `cmdr_local::LocalVolume`.

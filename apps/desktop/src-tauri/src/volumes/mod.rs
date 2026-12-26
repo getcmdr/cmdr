@@ -12,6 +12,9 @@ mod favorite_probe;
 mod model;
 mod mount_class;
 mod platform;
+mod sources;
+
+pub(crate) use sources::{DiscoverySources, RowSources};
 
 pub(crate) use mount_class::{mount_class_at, smb_volume_id_for_path};
 
