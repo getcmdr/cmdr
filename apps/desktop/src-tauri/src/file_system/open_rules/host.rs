@@ -1,20 +1,18 @@
 //! What the app asks of the open rules: the rule's app for a file and a role (Enter, "View in
 //! app", F4, the "Opening in …" toast),
-//! the views Settings shows, a change and its `open-rules-changed` broadcast (Settings and the
-//! "Cmdr rule for .ext files" menu), the editor's app chooser, and the open panel. Portable: each
-//! OS's answers come from `platform/`.
+//! the views Settings shows, a change (Settings and the "Cmdr rule for .ext files" menu), and the
+//! editor's app chooser. Portable: each OS's answers come from `platform/`.
 
 use std::path::PathBuf;
 use std::time::Duration;
 
-use tauri::{AppHandle, Runtime};
-use tauri_specta::Event as _;
+use crate::file_system::from_app::from_app;
 
 use super::rules::extension_key;
 use super::store::RuleStore;
 use super::{
-    OPEN_RULES, OpenRule, OpenRuleAppChoice, OpenRuleRefusal, OpenRuleView, OpenRulesChanged, RuleApp, RuleAppPlace,
-    RuleOpen, RuleRole, platform,
+    OPEN_RULES, OpenRule, OpenRuleAppChoice, OpenRuleRefusal, OpenRuleView, RuleApp, RuleAppPlace, RuleOpen, RuleRole,
+    platform,
 };
 
 const LOG_TARGET: &str = "open_rules";
@@ -34,7 +32,7 @@ const CHOICES_TIMEOUT: Duration = Duration::from_secs(5);
 pub fn rule_open_for(path_text: &str, role: RuleRole) -> RuleOpen {
     // Where rules aren't offered, a rules file (copied from a Mac, say) must never stop an open:
     // no app could be found for it, and every file of that type would refuse to open.
-    if !crate::platform::capabilities().open_with_rules {
+    if !(from_app().offers_open_rules)() {
         return RuleOpen::NoRule;
     }
     rule_open_in(&OPEN_RULES, path_text, role, platform::find_app)
@@ -67,7 +65,7 @@ pub(super) fn rule_open_in(
 /// rules. Looks nothing up, so a rule whose app is gone still answers its name: the open then
 /// refuses with the missing-app toast, which says so. The first call reads the rules file.
 pub fn rule_app_name_for(filename: &str) -> Option<String> {
-    if !crate::platform::capabilities().open_with_rules {
+    if !(from_app().offers_open_rules)() {
         return None;
     }
     open_app_name_in(&OPEN_RULES, filename)
@@ -122,7 +120,7 @@ pub async fn views_within(rules: Vec<OpenRule>) -> Vec<OpenRuleView> {
 /// Every rule, with where its apps are now.
 pub async fn list() -> Vec<OpenRuleView> {
     // The first use reads the rules file: off the async workers, like the views.
-    let rules = tauri::async_runtime::spawn_blocking(|| OPEN_RULES.rules())
+    let rules = tokio::task::spawn_blocking(|| OPEN_RULES.rules())
         .await
         .unwrap_or_else(|e| {
             log::warn!(target: LOG_TARGET, "Reading the open rules stopped: {e}");
@@ -132,20 +130,17 @@ pub async fn list() -> Vec<OpenRuleView> {
 }
 
 /// Changes the rules as one step (with `rules.rs`' functions), saves them, and when they changed,
-/// tells every window (`open-rules-changed`). Answers the list after. Settings' commands and the
-/// "Cmdr rule for .ext files" menu both come through here.
-pub async fn change<R: Runtime>(
-    app: &AppHandle<R>,
+/// hands the list after to `announce`. Answers that list.
+pub async fn change(
     op: &str,
     change: impl FnOnce(&mut Vec<OpenRule>) -> Result<(), OpenRuleRefusal>,
+    announce: impl FnOnce(&[OpenRuleView]),
 ) -> Result<Vec<OpenRuleView>, OpenRuleRefusal> {
     // A small local file, written under the store's lock: no wait worth a deadline.
     let edited = OPEN_RULES.edit(op, change)?;
     let views = views_within(edited.rules).await;
-    if edited.changed
-        && let Err(e) = (OpenRulesChanged { rules: views.clone() }).emit(app)
-    {
-        log::warn!(target: LOG_TARGET, "Couldn't announce the open rules after {op}: {e}");
+    if edited.changed {
+        announce(&views);
     }
     Ok(views)
 }
@@ -160,15 +155,4 @@ pub async fn apps_for_extensions(extensions: Vec<String>) -> Vec<OpenRuleAppChoi
         log::warn!(target: LOG_TARGET, "Listing the apps for an open rule took over {CHOICES_TIMEOUT:?}");
     }
     answer.data
-}
-
-/// The "Choose an app" open panel, as a rule app, or `None` for a cancel. No deadline: the person
-/// is choosing.
-pub async fn pick_app(app: AppHandle) -> Option<RuleApp> {
-    tauri::async_runtime::spawn_blocking(move || platform::pick_app(&app))
-        .await
-        .unwrap_or_else(|e| {
-            log::warn!(target: LOG_TARGET, "The open panel's pick didn't come back: {e}");
-            None
-        })
 }

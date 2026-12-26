@@ -5,10 +5,15 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use super::plan::{AtPath, DefaultApp, Desktop, Group, Launch, Plan, plan};
+use super::plan::{AtPath, DefaultApp, Desktop, Group, Launch, Plan};
 use super::*;
 use crate::file_system::open_rules::RuleOpen;
 use crate::ignore_poison::IgnorePoison;
+
+/// [`plan::plan`], reading path texts as the frontend's are read.
+fn plan(paths: &[String], desktop: &dyn Desktop) -> Plan {
+    plan::plan(paths, desktop, from_app().sent_paths.native)
+}
 
 /// An absolute path text for `name` that's native on the OS the test runs on.
 fn at(name: &str) -> String {

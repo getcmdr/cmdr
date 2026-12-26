@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 
 use super::plan::{AtPath, Desktop, Launch};
 use crate::file_system::default_app::OpenPathError;
+use crate::file_system::from_app::SentPaths;
 use crate::file_system::open_rules::{RuleOpen, RuleRole, host::rule_open_for};
 
 #[cfg_attr(target_os = "macos", path = "macos.rs")]
@@ -29,15 +30,18 @@ pub(in crate::file_system) use imp::{open_answer, shell_paths_of};
 
 /// Runs `ask` with this OS's [`Desktop`], on the thread and stack its lookups need, and waits for
 /// it. `None` when that thread couldn't run. Blocking: call it off the async workers.
-pub(super) fn with_desktop<T: Send + 'static>(ask: impl FnOnce(&dyn Desktop) -> T + Send + 'static) -> Option<T> {
-    imp::with_desktop(ask)
+pub(super) fn with_desktop<T: Send + 'static>(
+    sent: SentPaths,
+    ask: impl FnOnce(&dyn Desktop) -> T + Send + 'static,
+) -> Option<T> {
+    imp::with_desktop(sent, ask)
 }
 
 /// Starts one group: `files` are path texts, in the pane's order.
-pub(super) async fn launch(launch: Launch, files: Vec<String>) -> Result<(), OpenPathError> {
+pub(super) async fn launch(launch: Launch, files: Vec<String>, sent: SentPaths) -> Result<(), OpenPathError> {
     #[cfg(feature = "playwright-e2e")]
     {
-        let _ = launch;
+        let _ = (launch, sent);
         for file in files {
             crate::open_mock::record(file);
         }
@@ -45,10 +49,10 @@ pub(super) async fn launch(launch: Launch, files: Vec<String>) -> Result<(), Ope
     }
     #[cfg(not(feature = "playwright-e2e"))]
     match launch {
-        Launch::Together { app } => imp::launch_together(app, files).await,
+        Launch::Together { app } => imp::launch_together(app, files, sent).await,
         Launch::Alone => {
             for file in files {
-                crate::file_system::default_app::launch_alone(file).await?;
+                crate::file_system::default_app::launch_alone(file, sent).await?;
             }
             Ok(())
         }

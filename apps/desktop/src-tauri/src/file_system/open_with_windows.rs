@@ -22,6 +22,7 @@ use std::time::{Duration, Instant};
 use super::{
     AppCandidate, AppIcon, OpenWithChoices, OpenWithLaunchError, extension_cache_key, intersect_candidate_lists,
 };
+use crate::file_system::from_app::{IconAtLocation, from_app};
 use crate::ignore_poison::IgnorePoison;
 
 /// The Shell's handlers themselves. `open_with.rs` re-exports the module for F4's editors
@@ -58,13 +59,13 @@ pub(super) fn listed_name(id: &Path) -> Option<String> {
 
 /// `extension`'s candidates, cached. Call it in a COM apartment. A lookup that broke answers
 /// none for now and caches nothing, so the next right-click asks again.
-fn candidates_for(extension: &str) -> Vec<AppCandidate> {
+fn candidates_for(extension: &str, draw: IconAtLocation) -> Vec<AppCandidate> {
     if let Some(entry) = CACHE.lock_ignore_poison().get(extension)
         && entry.fetched_at.elapsed() < CACHE_TTL
     {
         return entry.candidates.clone();
     }
-    let apps = match shell_handlers_windows::apps_for(extension, Some(ICON_SIZE)) {
+    let apps = match shell_handlers_windows::apps_for(extension, Some((draw, ICON_SIZE))) {
         Ok(apps) => apps,
         Err(refusal) => {
             log::warn!(target: "open_with", "The Shell's handler lookup broke: {refusal:?}");
@@ -111,10 +112,11 @@ pub fn compute_open_with_choices(paths: Vec<PathBuf>) -> OpenWithChoices {
     if extensions.is_empty() {
         return OpenWithChoices::default();
     }
+    let draw = from_app().icons.at_location;
     let Some(lists) = cmdr_os_shell::platform::windows::shell::blocking_on_shell_thread("open-with-list", move || {
         extensions
             .iter()
-            .map(|extension| candidates_for(extension))
+            .map(|extension| candidates_for(extension, draw))
             .collect::<Vec<_>>()
     }) else {
         return OpenWithChoices::default();

@@ -91,7 +91,6 @@ fn image_to_data_url(img: &DynamicImage) -> Option<String> {
 ///
 /// For icons that were read straight out of an app rather than fetched for a place: the
 /// "open terminal here" and text editor app lists, and Windows' "Open with" rows.
-#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) fn rgba_to_data_url(rgba: &[u8], width: u32, height: u32) -> Option<String> {
     let img = image::RgbaImage::from_raw(width, height, rgba.to_vec())?;
     image_to_data_url(&DynamicImage::ImageRgba8(img))

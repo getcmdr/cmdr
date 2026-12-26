@@ -5,6 +5,8 @@ use cmdr_fs::deadline::TimedOut;
 use cmdr_fs::entry::TagRef;
 use cmdr_listing::ListingId;
 
+use crate::file_system::tags::TagSkip;
+
 use super::super::{
     SystemTagColorNames, TagEditRefusal, TagEditReply, TagEditRequest, TagRenameCountRefusal, TagsOnSelection,
     writer_edits,
@@ -43,10 +45,10 @@ pub(crate) async fn summarize_for_command(_listing_id: ListingId, paths: Vec<Str
 ///
 /// The first edit whose name can't be written, or whose color isn't one of Finder's.
 pub(crate) async fn edit_for_command(
-    _app: tauri::AppHandle,
     _listing_id: ListingId,
     _paths: Vec<String>,
     edits: Vec<TagEditRequest>,
+    _report_skips: impl FnOnce(&[TagSkip]) + Send + 'static,
 ) -> Result<TimedOut<TagEditReply>, TagEditRefusal> {
     writer_edits(edits)?;
     Ok(TimedOut {
@@ -61,6 +63,7 @@ pub(crate) async fn edit_for_command(
 ///
 /// Always [`SpotlightRefusal::NotHere`].
 pub(crate) async fn spotlight_items(
+    _volumes: &cmdr_volumes::VolumeManager,
     _volume_id: &str,
     _name: &str,
     _cancel: &tokio_util::sync::CancellationToken,

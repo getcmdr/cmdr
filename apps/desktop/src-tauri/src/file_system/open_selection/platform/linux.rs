@@ -9,6 +9,7 @@ use super::super::plan::{AtPath, DefaultApp, Desktop};
 use super::super::programs;
 #[cfg(not(feature = "playwright-e2e"))]
 use crate::file_system::default_app::{OPEN_TIMEOUT, OpenPathError, launch_alone};
+use crate::file_system::from_app::SentPaths;
 use crate::file_system::open_rules::RuleOpen;
 #[cfg(not(feature = "playwright-e2e"))]
 use cmdr_os_shell::platform::xdg_mime::AppCommand;
@@ -21,7 +22,10 @@ struct Freedesktop {
     by_type: RefCell<HashMap<String, DefaultApp>>,
 }
 
-pub(super) fn with_desktop<T: Send + 'static>(ask: impl FnOnce(&dyn Desktop) -> T + Send + 'static) -> Option<T> {
+pub(super) fn with_desktop<T: Send + 'static>(
+    _sent: SentPaths,
+    ask: impl FnOnce(&dyn Desktop) -> T + Send + 'static,
+) -> Option<T> {
     Some(ask(&Freedesktop {
         env: XdgEnv::of_this_process(),
         by_type: RefCell::default(),
@@ -69,9 +73,9 @@ impl Desktop for Freedesktop {
 /// Starts the entry `app` names on `files`. One file goes the way Enter alone sends it, so the
 /// desktop's own opener has the last word.
 #[cfg(not(feature = "playwright-e2e"))]
-pub(super) async fn launch_together(app: String, files: Vec<String>) -> Result<(), OpenPathError> {
+pub(super) async fn launch_together(app: String, files: Vec<String>, sent: SentPaths) -> Result<(), OpenPathError> {
     if let [file] = files.as_slice() {
-        return launch_alone(file.clone()).await;
+        return launch_alone(file.clone(), sent).await;
     }
     // Small local reads, off the async workers; a home folder on a mount that stopped answering is
     // what the deadline is for.
@@ -80,10 +84,7 @@ pub(super) async fn launch_together(app: String, files: Vec<String>) -> Result<(
     })
     .await
     .ok_or(OpenPathError::NotOpened { exit_code: None })?;
-    let paths: Vec<PathBuf> = files
-        .iter()
-        .filter_map(|file| crate::wire_path::native(file).ok())
-        .collect();
+    let paths: Vec<PathBuf> = files.iter().filter_map(|file| (sent.native)(file)).collect();
     start(&command, &paths)
 }
 
@@ -121,6 +122,15 @@ mod plan_tests {
     use crate::file_system::open_selection::plan::{Launch, Plan, plan};
     use crate::test_support::TestDir;
 
+    /// [`plan`], reading path texts as the frontend's are read.
+    fn plan_of(files: &[String], desktop: &dyn Desktop) -> Plan {
+        plan(
+            files,
+            desktop,
+            crate::file_system::from_app::from_app().sent_paths.native,
+        )
+    }
+
     /// Plans `files` (name and content) over a real folder and a small freedesktop setup: an editor
     /// for text, a player for videos, and an app each for `.gz` and `.tar.gz`.
     fn plan_over(dir: &TestDir, files: &[(&str, &[u8])]) -> Plan {
@@ -155,7 +165,7 @@ mod plan_tests {
     }
 
     fn plan_paths(env: XdgEnv, paths: &[String]) -> Plan {
-        plan(
+        plan_of(
             paths,
             &Freedesktop {
                 env,

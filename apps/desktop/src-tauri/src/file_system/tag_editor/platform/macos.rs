@@ -5,7 +5,7 @@
 use cmdr_fs::deadline::{TimedOut, timeout_detached_typed};
 use cmdr_fs::entry::TagRef;
 use cmdr_fs::finder_tags::{TagEdit, tag_key};
-use cmdr_listing::{ListingId, RowFacts};
+use cmdr_listing::{ListingId, Listings, RowFacts};
 use cmdr_operation_log::types::Initiator;
 
 #[path = "macos_color_names.rs"]
@@ -16,6 +16,8 @@ pub(crate) use color_names::system_color_names;
 pub(crate) use spotlight::{SpotlightRefusal, spotlight_items};
 
 use super::super::{TagEditRefusal, TagEditReply, TagEditRequest, TagOnSelection, TagsOnSelection, writer_edits};
+use crate::file_system::from_app::from_app;
+use crate::file_system::tags::TagSkip;
 use crate::file_system::tags_io::{READ_TIMEOUT, TagWrites, WRITE_TIMEOUT, read_for_merge, volume_of_listing, wait_on};
 
 /// What `paths` carry, for the popover's tri-state rows: each tag once ([`tag_key`]), in the
@@ -54,8 +56,9 @@ pub(crate) async fn summarize(volume_id: Option<&str>, paths: Vec<String>) -> Ta
 /// The `get_tags_on_selection` command: [`summarize`] for `listing_id`'s rows. The reply
 /// gives up after the read tier and answers an empty summary with `timed_out`.
 pub async fn summarize_for_command(listing_id: ListingId, paths: Vec<String>) -> TimedOut<TagsOnSelection> {
-    let volume_id = volume_of_listing(&listing_id);
-    let wait = wait_on(volume_id.as_deref(), READ_TIMEOUT);
+    let app = from_app();
+    let volume_id = volume_of_listing((app.listings)(), &listing_id);
+    let wait = wait_on((app.volumes)(), volume_id.as_deref(), READ_TIMEOUT);
     let item_count = count_u32(paths.len());
     let work = async move { Ok::<_, ()>(summarize(volume_id.as_deref(), paths).await) };
     match timeout_detached_typed(wait, || (), |_| (), work).await {
@@ -73,22 +76,27 @@ pub async fn summarize_for_command(listing_id: ListingId, paths: Vec<String>) ->
 
 /// The `edit_tags` command: the popover's staged changes on `listing_id`'s rows, one write per
 /// file, journaled as ONE `tag` operation credited to the person (its id comes back for the
-/// toast's Undo). Skipped files raise `tags-skipped` like a toggle. The reply gives up after
+/// toast's Undo). `report_skips` hears which files were left alone, like a toggle's. The reply gives up after
 /// the write tier; the write lands and patches the listing all the same.
 ///
 /// # Errors
 ///
 /// A refused name or color, before anything is read.
 pub async fn edit_for_command(
-    app: tauri::AppHandle,
     listing_id: ListingId,
     paths: Vec<String>,
     edits: Vec<TagEditRequest>,
+    report_skips: impl FnOnce(&[TagSkip]) + Send + 'static,
 ) -> Result<TimedOut<TagEditReply>, TagEditRefusal> {
     let edits = writer_edits(edits)?;
-    let volume_id = volume_of_listing(&listing_id);
-    let wait = wait_on(volume_id.as_deref(), WRITE_TIMEOUT);
-    let work = async move { Ok::<_, ()>(edit_and_patch(&app, &listing_id, volume_id.as_deref(), paths, &edits).await) };
+    let app = from_app();
+    let listings = (app.listings)();
+    let volume_id = volume_of_listing(listings, &listing_id);
+    let wait = wait_on((app.volumes)(), volume_id.as_deref(), WRITE_TIMEOUT);
+    let work = async move {
+        let edited = edit_and_patch(listings, &listing_id, volume_id.as_deref(), paths, &edits, report_skips);
+        Ok::<_, ()>(edited.await)
+    };
     Ok(match timeout_detached_typed(wait, || (), |_| (), work).await {
         Ok(data) => TimedOut { data, timed_out: false },
         Err(()) => TimedOut {
@@ -99,11 +107,12 @@ pub async fn edit_for_command(
 }
 
 async fn edit_and_patch(
-    app: &tauri::AppHandle,
+    listings: &Listings,
     listing_id: &ListingId,
     volume_id: Option<&str>,
     paths: Vec<String>,
     edits: &[TagEdit],
+    report_skips: impl FnOnce(&[TagSkip]),
 ) -> TagEditReply {
     let mut written = TagWrites::by(Initiator::User);
     let edited = crate::file_system::tags_io::edit_tags(volume_id, paths, edits, &mut written).await;
@@ -111,10 +120,10 @@ async fn edit_and_patch(
     let operation_id = written.finish_off_thread(edited.is_ok()).await;
     let skipped = match edited {
         Ok(outcome) => {
-            crate::file_system::tags::report_skips(app, &outcome.skipped);
+            report_skips(&outcome.skipped);
             let skipped = count_u32(outcome.skipped.len());
             if !outcome.updates.is_empty() {
-                crate::listing_host::listings().apply_row_facts(listing_id, RowFacts::Tags(outcome.updates));
+                listings.apply_row_facts(listing_id, RowFacts::Tags(outcome.updates));
             }
             skipped
         }

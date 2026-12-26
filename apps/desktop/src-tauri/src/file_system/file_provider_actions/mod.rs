@@ -120,7 +120,7 @@ pub fn offer_for(paths: &[PathBuf], budget: Duration) -> Option<ProviderOffer> {
     let tables = objc::label_tables(
         &domain.extension,
         &domain.declarations.version,
-        &crate::intl::active_locale(),
+        &(crate::file_system::from_app::from_app().locale)(),
     );
     let tables: Vec<_> = tables.iter().collect();
     Some(ProviderOffer {

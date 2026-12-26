@@ -24,6 +24,7 @@ use futures_util::StreamExt as _;
 use serde::{Deserialize, Serialize};
 
 use super::default_app::{OpenPathError, paths_reach_other_apps};
+use super::from_app::from_app;
 use plan::{Launch, Plan};
 
 const LOG_TARGET: &str = "file_actions";
@@ -107,7 +108,11 @@ pub struct OpenSelectionReport {
 /// `volume_id` is the volume the ROWS live on, asked as a single open asks it
 /// (`default_app::open_with_default_app`).
 pub async fn open_selection(paths: Vec<String>, volume_id: Option<String>) -> OpenSelectionReport {
-    let volume_reaches_apps = volume_id.as_deref().is_none_or(paths_reach_other_apps);
+    let app = from_app();
+    let sent = app.sent_paths;
+    let volume_reaches_apps = volume_id
+        .as_deref()
+        .is_none_or(|id| paths_reach_other_apps((app.volumes)(), id));
     if !volume_reaches_apps {
         log::info!(target: LOG_TARGET, "Not opening a selection of {}: its volume has no OS mount right now", paths.len());
         return report(&paths, |_| Some(StayedClosed::NotOnThisMac));
@@ -115,14 +120,14 @@ pub async fn open_selection(paths: Vec<String>, volume_id: Option<String>) -> Op
     let budget = PLAN_TIMEOUT + PLAN_TIMEOUT_PER_FILE * u32::try_from(paths.len()).unwrap_or(u32::MAX).min(1_000);
     let asked = paths.clone();
     let planned = cmdr_fs::deadline::blocking_with_timeout(budget, None, move || {
-        platform::with_desktop(move |desktop| plan::plan(&asked, desktop))
+        platform::with_desktop(sent, move |desktop| plan::plan(&asked, desktop, sent.native))
     })
     .await;
     let Some(plan) = planned else {
         log::warn!(target: LOG_TARGET, "Finding the apps for a selection of {} got no answer", paths.len());
         return report(&paths, |_| Some(StayedClosed::TimedOut));
     };
-    run(&paths, plan, platform::launch).await
+    run(&paths, plan, |launch, files| platform::launch(launch, files, sent)).await
 }
 
 /// Starts `plan`'s launches, in order and at most [`LAUNCHES_AT_ONCE`] waiting at a time, and

@@ -15,9 +15,10 @@ mod platform;
 use cmdr_fs::app_path::PathArithmetic;
 
 use cmdr_fs::file_extension::needs_package_lookup;
-use cmdr_listing::ListingId;
+use cmdr_listing::{ListingId, Listings};
+use cmdr_volumes::VolumeManager;
 
-use crate::listing_host::listings;
+use crate::file_system::from_app::from_app;
 
 /// Whether the OS presents the one folder at `path` as an item, beyond the list
 /// (`NSURLIsPackageKey` on macOS, `false` elsewhere). Blocking: call it from an
@@ -47,13 +48,15 @@ pub(crate) fn lookup_candidates(paths: Vec<String>) -> Vec<String> {
 /// answers into the listing, which tells the pane. Returns whether the lookups
 /// ran out of time (the pane then keeps the list's answer for this range).
 pub(crate) async fn enrich(listing_id: ListingId, paths: Vec<String>) -> bool {
+    let app = from_app();
+    let listings = (app.listings)();
     let candidates = lookup_candidates(paths);
-    if candidates.is_empty() || crate::fda_gate::is_fda_pending_runtime() || !is_on_local_disk(&listing_id) {
+    if candidates.is_empty() || (app.is_fda_pending)() || !is_on_local_disk((app.volumes)(), listings, &listing_id) {
         return false;
     }
     match platform::look_up(candidates).await {
         Some(updates) => {
-            listings().apply_row_facts(&listing_id, cmdr_listing::RowFacts::Packages(updates));
+            listings.apply_row_facts(&listing_id, cmdr_listing::RowFacts::Packages(updates));
             false
         }
         None => true,
@@ -62,11 +65,11 @@ pub(crate) async fn enrich(listing_id: ListingId, paths: Vec<String>) -> bool {
 
 /// Whether the listing's volume is the local filesystem (`Volume::local_path`),
 /// the only place an NSURL lookup reads the folder the row names.
-fn is_on_local_disk(listing_id: &ListingId) -> bool {
-    let Some((volume_id, _)) = listings().location(listing_id) else {
+fn is_on_local_disk(volumes: &VolumeManager, listings: &Listings, listing_id: &ListingId) -> bool {
+    let Some((volume_id, _)) = listings.location(listing_id) else {
         return false;
     };
-    crate::volume_registry::get_volume_manager()
+    volumes
         .get(&volume_id)
         .is_some_and(|volume| volume.local_path().is_some())
 }

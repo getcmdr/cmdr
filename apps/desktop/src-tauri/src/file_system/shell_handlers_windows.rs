@@ -26,6 +26,8 @@ use windows::core::{HSTRING, PCWSTR, PWSTR};
 use cmdr_os_shell::platform::windows::shell::{ItemIdList, ShellRefusal};
 use cmdr_os_shell::platform::windows_assoc_rules::{assoc_extension, default_index, is_app_picker};
 
+use crate::file_system::from_app::IconAtLocation;
+
 /// One app Windows offers for a type.
 #[derive(Debug, Clone)]
 pub(crate) struct AssocApp {
@@ -100,12 +102,12 @@ fn handlers(extension: &str, filter: ASSOC_FILTER) -> Result<Vec<Handler>, Shell
 }
 
 /// The apps File Explorer's "Open with" offers for files ending in `.extension` (no dot), the
-/// default first and marked. With `icon_size`, each carries its icon at that size.
+/// default first and marked. With `icon`, each carries its icon, drawn by it at that size.
 ///
 /// # Errors
 ///
 /// As [`handlers`]: the lookup broke, which is no answer about which apps exist.
-pub(crate) fn apps_for(extension: &str, icon_size: Option<u32>) -> Result<Vec<AssocApp>, ShellRefusal> {
+pub(crate) fn apps_for(extension: &str, icon: Option<(IconAtLocation, u32)>) -> Result<Vec<AssocApp>, ShellRefusal> {
     let found = handlers(extension, ASSOC_FILTER_RECOMMENDED)?;
     let default = assoc_extension(extension).and_then(|key| {
         let executable = query(&key, ASSOCSTR_EXECUTABLE);
@@ -119,7 +121,7 @@ pub(crate) fn apps_for(extension: &str, icon_size: Option<u32>) -> Result<Vec<As
         .map(|(index, handler)| AssocApp {
             id: handler.id.clone(),
             name: handler.name.clone(),
-            icon: icon_size.and_then(|size| icon_of(&handler.handler, size)),
+            icon: icon.and_then(|(draw, size)| icon_of(&handler.handler, draw, size)),
             is_default: Some(index) == default,
         })
         .collect();
@@ -167,13 +169,13 @@ pub(crate) fn type_default(extension: &str) -> Result<TypeDefault, ShellRefusal>
 }
 
 /// A handler's own icon at `size`.
-fn icon_of(handler: &IAssocHandler, size: u32) -> Option<RgbaImage> {
+fn icon_of(handler: &IAssocHandler, draw: IconAtLocation, size: u32) -> Option<RgbaImage> {
     let mut location = PWSTR::null();
     let mut index = 0i32;
     // SAFETY: both out-pointers are live locals; the path comes back COM-allocated (`take`).
     unsafe { handler.GetIconLocation(&raw mut location, &raw mut index) }.ok()?;
     let location = take(location)?;
-    crate::icons::platform::app_icon_at(&location, index, size)
+    draw(&location, index, size)
 }
 
 /// `AssocQueryStringW` for the type's default verb, or `None` when the Shell has no answer.

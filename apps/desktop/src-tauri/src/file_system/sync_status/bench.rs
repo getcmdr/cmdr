@@ -55,7 +55,7 @@ struct Sample {
 }
 
 fn bench_dir() -> Option<PathBuf> {
-    crate::native_text::env_path("CMDR_SYNC_STATUS_BENCH_DIR")
+    cmdr_fs::native_text::env_path("CMDR_SYNC_STATUS_BENCH_DIR")
 }
 
 /// The folder's files as a pane's rows spell them (app text), which is what the service takes.
@@ -138,8 +138,8 @@ fn legacy_fan_out(paths: &[String], threads_spawned: &Arc<AtomicUsize>) -> HashM
                             .into_iter()
                             .map(|path| {
                                 // A row read off its native file, as the service reads one.
-                                let status =
-                                    crate::app_text::native(&path).map(|native| probe::sync_status_for(&native));
+                                let status = cmdr_fs::app_path::app_text::native(&path)
+                                    .map(|native| probe::sync_status_for(&native));
                                 (path, status)
                             })
                             .collect::<Vec<_>>()
@@ -266,7 +266,10 @@ fn bench_outside_a_domain() {
     }
 
     // Read off their native files before the clock starts: the probe's cost is the number.
-    let natives: Vec<PathBuf> = all.iter().filter_map(|path| crate::app_text::native(path)).collect();
+    let natives: Vec<PathBuf> = all
+        .iter()
+        .filter_map(|path| cmdr_fs::app_path::app_text::native(path))
+        .collect();
     let per_path = |domains: &cmdr_fs::file_provider::FileProviderDomains| {
         let started = Instant::now();
         for native in &natives {

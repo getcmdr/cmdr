@@ -5,7 +5,7 @@
 //!
 //! Read on first use, not at startup: most sessions never open a file with Enter before Settings
 //! does, and the read is one small local file. Cached after that, and every change is one locked
-//! step that writes temp+rename through `crate::state_recovery`, so a file that won't read is set
+//! step that writes temp+rename through the app's `state_files`, so a file that won't read is set
 //! aside (and the person told once), never saved over.
 //!
 //! One lock for the cache and the write: an edit's write can't land after a later edit's, and a
@@ -18,8 +18,8 @@ use serde::{Deserialize, Serialize};
 
 use super::rules::tidy_loaded;
 use super::{OpenRule, OpenRuleRefusal, RuleApp, RuleRole};
+use crate::file_system::state_files::{StateFiles, WriteRefusal};
 use crate::ignore_poison::IgnorePoison;
-use crate::state_recovery::{StateFile, StateRead};
 
 pub const FILENAME: &str = "open-with-rules.json";
 const LOG_TARGET: &str = "open_rules";
@@ -77,7 +77,7 @@ fn parse(bytes: &[u8]) -> Result<Vec<OpenRule>, String> {
     }
 }
 
-/// The rules. Pointed at its file at startup (`attach`), read on first use.
+/// The rules. Pointed at its file at startup (`attach_at`), read on first use.
 pub static OPEN_RULES: RuleStore = RuleStore::new();
 
 /// What an edit did: the list after, and whether it changed (and so was written).
@@ -93,17 +93,18 @@ pub struct RuleStore {
 }
 
 struct State {
-    /// Where the file lives. `None` before startup attached it (and in tests that don't): the
-    /// list then lives in memory only, starting empty.
-    path: Option<PathBuf>,
+    /// Where the file lives, and how it's read and written. `None` before startup attached it (and
+    /// in tests that don't): the list then lives in memory only, starting empty.
+    file: Option<(PathBuf, StateFiles)>,
     /// `None` until the first read.
     rules: Option<Vec<OpenRule>>,
 }
 
 impl State {
     fn rules(&mut self) -> &mut Vec<OpenRule> {
-        let path = self.path.as_deref();
-        self.rules.get_or_insert_with(|| path.map(read).unwrap_or_default())
+        let file = self.file.as_ref();
+        self.rules
+            .get_or_insert_with(|| file.map(|(path, files)| read(path, *files)).unwrap_or_default())
     }
 }
 
@@ -117,25 +118,17 @@ impl RuleStore {
     pub const fn new() -> Self {
         Self {
             state: Mutex::new(State {
-                path: None,
+                file: None,
                 rules: None,
             }),
         }
     }
 
-    /// Points the store at its file. The next use reads it.
-    pub fn attach_at(&self, path: PathBuf) {
+    /// Points the store at its file, and at how the app reads and writes it. The next use reads it.
+    pub fn attach_at(&self, path: PathBuf, files: StateFiles) {
         let mut state = self.state.lock_ignore_poison();
-        state.path = Some(path);
+        state.file = Some((path, files));
         state.rules = None;
-    }
-
-    /// [`Self::attach_at`] the app data dir's file. Call once at startup; reads nothing.
-    pub fn attach<R: tauri::Runtime>(&self, app: &tauri::AppHandle<R>) {
-        match crate::config::resolved_app_data_dir(app) {
-            Ok(dir) => self.attach_at(dir.join(FILENAME)),
-            Err(e) => log::warn!(target: LOG_TARGET, "No app data dir for the open rules, so they live in memory: {e}"),
-        }
     }
 
     /// Every rule, in list order.
@@ -162,8 +155,8 @@ impl RuleStore {
         change(&mut next)?;
         let changed = next != *state.rules();
         if changed {
-            if let Some(path) = state.path.as_deref()
-                && let Err(e) = write(path, &next)
+            if let Some((path, files)) = state.file.as_ref()
+                && let Err(e) = write(path, *files, &next)
             {
                 log::warn!(target: LOG_TARGET, "Couldn't write the open rules after {op}: {e}");
             }
@@ -176,14 +169,14 @@ impl RuleStore {
 /// Reads the list at `path`. No file is no rules. A file that won't read or parse, or carries a
 /// version from a newer Cmdr, is set aside and the list starts empty: the person's rules are in the copy.
 /// A rule that reads but breaks the list's invariant is tidied here, with a log line.
-fn read(path: &Path) -> Vec<OpenRule> {
+fn read(path: &Path, files: StateFiles) -> Vec<OpenRule> {
     let tmp = path.with_extension("json.tmp");
     if tmp.exists() {
         // A killed write's leftover, so it can't shadow a later one.
         let _ = std::fs::remove_file(&tmp);
     }
-    match crate::state_recovery::read_state_file(path, StateFile::OpenWithRules, parse) {
-        StateRead::Read(rules) => {
+    match files.load(path, parse) {
+        Some(rules) => {
             let (rules, dropped) = tidy_loaded(rules);
             if dropped > 0 {
                 log::warn!(
@@ -193,15 +186,15 @@ fn read(path: &Path) -> Vec<OpenRule> {
             }
             rules
         }
-        StateRead::Missing | StateRead::SetAside | StateRead::Held => Vec::new(),
+        None => Vec::new(),
     }
 }
 
-fn write(path: &Path, rules: &[OpenRule]) -> Result<(), crate::state_recovery::StateWriteError> {
+fn write(path: &Path, files: StateFiles, rules: &[OpenRule]) -> Result<(), WriteRefusal> {
     let envelope = Envelope {
         version: VERSION,
         rules,
     };
     let json = serde_json::to_string_pretty(&envelope).map_err(std::io::Error::other)?;
-    crate::state_recovery::write_state_file(path, &json)
+    (files.write)(path, &json)
 }

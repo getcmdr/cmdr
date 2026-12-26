@@ -8,6 +8,7 @@
 //!
 //! macOS only; `tags_io_off_macos.rs` stands in under this name elsewhere.
 
+use super::from_app::{TagsToggled, from_app};
 use super::tags_journal::TagWrite;
 pub use super::tags_journal::TagWrites;
 
@@ -20,8 +21,8 @@ use cmdr_operation_log::OpJournal;
 use cmdr_operation_log::types::Initiator;
 
 use super::tags::{
-    TAGS_XATTR, TagReadError, TagSkip, TagToggleOutcome, emit_tag_analytics, encode_tags_plist, parse_tags_plist,
-    parse_tags_plist_strict, system_color_name, toggled_tags,
+    TAGS_XATTR, TagReadError, TagSkip, TagToggleOutcome, encode_tags_plist, parse_tags_plist, parse_tags_plist_strict,
+    system_color_name, toggled_tags,
 };
 use cmdr_fs::entry::TagRef;
 use cmdr_fs::log_error::LogError;
@@ -30,7 +31,8 @@ use std::sync::Arc;
 
 use cmdr_fs::deadline::{BlockingBudget, TimedOut, io_budget, timeout_detached_typed};
 use cmdr_fs::volume::{Volume, VolumeError, VolumeId, XattrReadMode};
-use cmdr_listing::{ListingId, RowFacts};
+use cmdr_listing::{ListingId, Listings, RowFacts};
+use cmdr_volumes::VolumeManager;
 use std::time::Duration;
 
 /// What a tag write does to the files' color tags: the pane `tag` tool's three actions, which the
@@ -75,8 +77,7 @@ static TAG_READS: BlockingBudget = BlockingBudget::new(4);
 /// `volume_id`).
 ///
 /// `app` is the row's app path, which the route and the root match read.
-async fn tag_store_for(volume_id: Option<&str>, app: &AppPath) -> Option<TagStore> {
-    let manager = crate::volume_registry::get_volume_manager();
+async fn tag_store_for(manager: &VolumeManager, volume_id: Option<&str>, app: &AppPath) -> Option<TagStore> {
     if let Some(volume_id) = volume_id {
         let resolved = manager.resolve(volume_id, app.parent().unwrap_or(app)).await;
         if resolved.is_routed() || resolved.unconfirmed.is_some() {
@@ -114,12 +115,16 @@ struct VolumeGroup {
 /// here as the app path it spells (`app_text::parse_on_volume`), ❌ never through a
 /// `std::path` value, which would hand a live escape to the volume as literal text. Text
 /// that's no app path (relative, a `..` name) names no row, so nothing stores tags for it.
-async fn group_by_store(volume_id: Option<&str>, paths: Vec<String>) -> (Vec<VolumeGroup>, Vec<String>) {
+async fn group_by_store(
+    volumes: &VolumeManager,
+    volume_id: Option<&str>,
+    paths: Vec<String>,
+) -> (Vec<VolumeGroup>, Vec<String>) {
     let mut by_parent: HashMap<Option<AppPathBuf>, Option<TagStore>> = HashMap::new();
     let mut groups: Vec<VolumeGroup> = Vec::new();
     let mut nowhere = Vec::new();
     for path in paths {
-        let Ok(app) = crate::app_text::parse_on_volume(&path) else {
+        let Ok(app) = cmdr_fs::app_path::app_text::parse_on_volume(&path) else {
             nowhere.push(path);
             continue;
         };
@@ -127,7 +132,7 @@ async fn group_by_store(volume_id: Option<&str>, paths: Vec<String>) -> (Vec<Vol
         let store = match by_parent.get(&parent) {
             Some(store) => store.clone(),
             None => {
-                let store = tag_store_for(volume_id, &app).await;
+                let store = tag_store_for(volumes, volume_id, &app).await;
                 by_parent.insert(parent, store.clone());
                 store
             }
@@ -152,15 +157,15 @@ async fn group_by_store(volume_id: Option<&str>, paths: Vec<String>) -> (Vec<Vol
 }
 
 /// The volume a listing reads through, `None` for a listing that's gone.
-pub(crate) fn volume_of_listing(listing_id: &ListingId) -> Option<String> {
-    let location = crate::listing_host::listings().location(listing_id);
+pub(crate) fn volume_of_listing(listings: &Listings, listing_id: &ListingId) -> Option<String> {
+    let location = listings.location(listing_id);
     location.map(|(volume_id, _)| volume_id.into_unswept())
 }
 
 /// How long a reply waits on `volume_id`: the local tier, or the live-session floor.
-pub(crate) fn wait_on(volume_id: Option<&str>, local: Duration) -> Duration {
+pub(crate) fn wait_on(volumes: &VolumeManager, volume_id: Option<&str>, local: Duration) -> Duration {
     let state = volume_id
-        .and_then(|id| crate::volume_registry::get_volume_manager().get(id))
+        .and_then(|id| volumes.get(id))
         .and_then(|volume| volume.connection_state());
     io_budget(state, local)
 }
@@ -196,8 +201,12 @@ async fn read_on_group(group: &VolumeGroup, mode: XattrReadMode) -> Vec<(String,
 }
 
 /// Tags for rows a listing just named, so a row gone since then reads as none.
-async fn read_for_display(volume_id: Option<&str>, paths: Vec<String>) -> Vec<(String, Vec<TagRef>)> {
-    let (groups, _nowhere) = group_by_store(volume_id, paths).await;
+async fn read_for_display(
+    volumes: &VolumeManager,
+    volume_id: Option<&str>,
+    paths: Vec<String>,
+) -> Vec<(String, Vec<TagRef>)> {
+    let (groups, _nowhere) = group_by_store(volumes, volume_id, paths).await;
     let mut out = Vec::new();
     for group in &groups {
         out.extend(read_on_group(group, XattrReadMode::AssumePathsExist).await);
@@ -206,16 +215,21 @@ async fn read_for_display(volume_id: Option<&str>, paths: Vec<String>) -> Vec<(S
 }
 
 /// Reads tags off `paths` and patches them into `listing_ids`.
-async fn read_and_apply(volume_id: Option<String>, paths: Vec<String>, listing_ids: Vec<ListingId>) {
+async fn read_and_apply(
+    volumes: &'static VolumeManager,
+    listings: &'static Listings,
+    volume_id: Option<String>,
+    paths: Vec<String>,
+    listing_ids: Vec<ListingId>,
+) {
     let runtime = tokio::runtime::Handle::current();
     let budgeted = TAG_READS.run(move || {
         // On a blocking thread, holding the budget's permit until the read really ends:
         // that's what keeps a dead mount's stragglers counted.
-        let updates = runtime.block_on(read_for_display(volume_id.as_deref(), paths));
+        let updates = runtime.block_on(read_for_display(volumes, volume_id.as_deref(), paths));
         if updates.is_empty() {
             return;
         }
-        let listings = crate::listing_host::listings();
         for listing_id in &listing_ids {
             listings.apply_row_facts(listing_id, RowFacts::Tags(updates.clone()));
         }
@@ -235,9 +249,10 @@ pub fn holds_tags(volume: &dyn Volume) -> bool {
 /// watcher share, so a sweep never starves them (never all four permits for its whole
 /// run). A path whose read failed is left out (`read_on_group`).
 pub async fn read_chunk(volume_id: &str, paths: Vec<String>) -> Vec<(String, Vec<TagRef>)> {
+    let volumes = (from_app().volumes)();
     let volume_id = volume_id.to_string();
     let runtime = tokio::runtime::Handle::current();
-    let budgeted = TAG_READS.run(move || runtime.block_on(read_for_display(Some(&volume_id), paths)));
+    let budgeted = TAG_READS.run(move || runtime.block_on(read_for_display(volumes, Some(&volume_id), paths)));
     match budgeted.await {
         Ok(updates) => updates,
         Err(e) => {
@@ -250,10 +265,12 @@ pub async fn read_chunk(volume_id: &str, paths: Vec<String>) -> Vec<(String, Vec
 /// The `enrich_tags` command: reads tags for `paths` and patches them into the listing.
 /// The reply gives up after [`wait_on`]; the read runs on and still lands.
 pub async fn enrich_listing(listing_id: ListingId, paths: Vec<String>) -> TimedOut<()> {
-    let volume_id = volume_of_listing(&listing_id);
-    let wait = wait_on(volume_id.as_deref(), READ_TIMEOUT);
+    let app = from_app();
+    let (volumes, listings) = ((app.volumes)(), (app.listings)());
+    let volume_id = volume_of_listing(listings, &listing_id);
+    let wait = wait_on(volumes, volume_id.as_deref(), READ_TIMEOUT);
     let work = async move {
-        read_and_apply(volume_id, paths, vec![listing_id]).await;
+        read_and_apply(volumes, listings, volume_id, paths, vec![listing_id]).await;
         Ok::<(), ()>(())
     };
     let timed_out = timeout_detached_typed(wait, || (), |_| (), work).await.is_err();
@@ -268,7 +285,8 @@ pub async fn enrich_listing(listing_id: ListingId, paths: Vec<String>) -> TimedO
 /// a sibling.
 pub fn refresh_rows(volume_id: &VolumeId, parent: &AppPath, paths: Vec<AppPathBuf>) {
     // Only panes that want tags: no tag I/O otherwise.
-    let listings = crate::listing_host::listings();
+    let app = from_app();
+    let listings = (app.listings)();
     let showing = listings.wanting_tags(listings.listings_for_path_on_volume(volume_id, parent));
     if showing.is_empty() {
         return;
@@ -277,17 +295,20 @@ pub fn refresh_rows(volume_id: &VolumeId, parent: &AppPath, paths: Vec<AppPathBu
     // A batch names one file per event, and one stream write is several events.
     let paths: std::collections::BTreeSet<String> = paths.iter().map(|path| path.to_text().into_owned()).collect();
     let paths = paths.into_iter().collect();
-    tauri::async_runtime::spawn(read_and_apply(Some(volume_id), paths, showing));
+    let work = read_and_apply((app.volumes)(), listings, Some(volume_id), paths, showing);
+    (app.runtime)().spawn(work);
 }
 
 /// Which colors every one of `paths` carries, for the right-click menu's circles. Called
 /// from a worker thread, so it blocks; a store that doesn't answer in time reads as none.
 pub fn applied_colors_blocking(listing_id: Option<ListingId>, paths: Vec<String>) -> [bool; 8] {
-    tauri::async_runtime::block_on(async move {
+    let app = from_app();
+    let (volumes, listings) = ((app.volumes)(), (app.listings)());
+    (app.runtime)().block_on(async move {
         let work = async move {
-            let volume_id = listing_id.as_ref().and_then(volume_of_listing);
+            let volume_id = listing_id.as_ref().and_then(|id| volume_of_listing(listings, id));
             let count = paths.len();
-            let (groups, nowhere) = group_by_store(volume_id.as_deref(), paths).await;
+            let (groups, nowhere) = group_by_store(volumes, volume_id.as_deref(), paths).await;
             let mut per_path = vec![Vec::new(); nowhere.len()];
             for group in &groups {
                 per_path.extend(
@@ -346,7 +367,7 @@ pub(crate) struct CurrentTags {
 /// decoded goes in the skip list, never the keep list: writing it would replace tags
 /// nobody saw (#541). So does one nothing stores tags for.
 pub(crate) async fn read_for_merge(volume_id: Option<&str>, paths: Vec<String>) -> (Vec<CurrentTags>, Vec<TagSkip>) {
-    let (groups, nowhere) = group_by_store(volume_id, paths).await;
+    let (groups, nowhere) = group_by_store((from_app().volumes)(), volume_id, paths).await;
     let mut current = Vec::new();
     let mut skipped: Vec<TagSkip> = nowhere
         .into_iter()
@@ -495,7 +516,7 @@ pub(crate) async fn clear_tags(
     paths: Vec<String>,
     written: &mut TagWrites,
 ) -> Result<TagToggleOutcome, TagWriteError> {
-    let (groups, nowhere) = group_by_store(volume_id, paths).await;
+    let (groups, nowhere) = group_by_store((from_app().volumes)(), volume_id, paths).await;
     let mut skipped: Vec<TagSkip> = nowhere
         .into_iter()
         .map(|path| TagSkip {
@@ -582,8 +603,19 @@ pub async fn toggle_colors(
         })
     };
     let updates = apply_merge(current, toggled, written).await;
+    let tell = from_app().tags_toggled;
     for &(_, name, add) in &toggles {
-        emit_tag_analytics(add, name, path_count, updates.is_ok() && skipped.is_empty());
+        // Told at this one exit, so it covers every trigger (the keyboard commands, the context-menu
+        // circles, and the MCP `tag` tool) without any of them having to remember. `succeeded` takes
+        // in the partial write (an earlier file kept its new tags and a later one didn't) and the
+        // skipped file: a tagging feature that keeps bouncing off permissions reads as "unused"
+        // otherwise.
+        tell(TagsToggled {
+            applied: add,
+            color: name,
+            item_count: path_count,
+            succeeded: updates.is_ok() && skipped.is_empty(),
+        });
     }
     Ok(TagToggleOutcome {
         updates: updates?,
@@ -616,18 +648,24 @@ pub(crate) async fn edit_tags(
 /// command and the context-menu circles both land here. A write failure is logged, not
 /// surfaced: tags are low-stakes, each write is atomic, and the pane shows what's on disk
 /// at its next read. What landed is journaled as the user's, so the history can undo it.
-async fn toggle_and_patch(app: tauri::AppHandle, listing_id: Option<ListingId>, paths: Vec<String>, color: u8) {
-    let volume_id = listing_id.as_ref().and_then(volume_of_listing);
+async fn toggle_and_patch(
+    listings: &Listings,
+    listing_id: Option<ListingId>,
+    paths: Vec<String>,
+    color: u8,
+    report_skips: impl FnOnce(&[TagSkip]),
+) {
+    let volume_id = listing_id.as_ref().and_then(|id| volume_of_listing(listings, id));
     let mut written = TagWrites::by(Initiator::User);
     let toggled = toggle_colors(volume_id.as_deref(), paths, &[color], &mut written).await;
     written.finish_off_thread(toggled.is_ok()).await;
     match toggled {
         Ok(outcome) => {
-            super::tags::report_skips(&app, &outcome.skipped);
+            report_skips(&outcome.skipped);
             if let Some(listing_id) = listing_id
                 && !outcome.updates.is_empty()
             {
-                crate::listing_host::listings().apply_row_facts(&listing_id, RowFacts::Tags(outcome.updates));
+                listings.apply_row_facts(&listing_id, RowFacts::Tags(outcome.updates));
             }
         }
         Err(e) => log::warn!(target: "tags", "tag toggle failed (color={color}): {e}"),
@@ -635,15 +673,19 @@ async fn toggle_and_patch(app: tauri::AppHandle, listing_id: Option<ListingId>, 
 }
 
 /// The `toggle_tags` command. The reply gives up after the write tier; the write lands.
+/// `report_skips` hears which files were left alone.
 pub async fn toggle_for_command(
-    app: tauri::AppHandle,
     listing_id: ListingId,
     paths: Vec<String>,
     color: u8,
+    report_skips: impl FnOnce(&[TagSkip]) + Send + 'static,
 ) -> TimedOut<()> {
-    let wait = wait_on(volume_of_listing(&listing_id).as_deref(), WRITE_TIMEOUT);
+    let app = from_app();
+    let listings = (app.listings)();
+    let volume_id = volume_of_listing(listings, &listing_id);
+    let wait = wait_on((app.volumes)(), volume_id.as_deref(), WRITE_TIMEOUT);
     let work = async move {
-        toggle_and_patch(app, Some(listing_id), paths, color).await;
+        toggle_and_patch(listings, Some(listing_id), paths, color, report_skips).await;
         Ok::<(), ()>(())
     };
     let timed_out = timeout_detached_typed(wait, || (), |_| (), work).await.is_err();
@@ -651,7 +693,15 @@ pub async fn toggle_for_command(
 }
 
 /// A context-menu circle's click: off the main (menu) thread, with nobody waiting. `None`
-/// is a menu over no listing: the tags still write, with no rows to patch.
-pub fn toggle_from_menu(app: tauri::AppHandle, listing_id: Option<ListingId>, paths: Vec<String>, color: u8) {
-    tauri::async_runtime::spawn(toggle_and_patch(app, listing_id, paths, color));
+/// is a menu over no listing: the tags still write, with no rows to patch. `report_skips` hears
+/// which files were left alone.
+pub fn toggle_from_menu(
+    listing_id: Option<ListingId>,
+    paths: Vec<String>,
+    color: u8,
+    report_skips: impl FnOnce(&[TagSkip]) + Send + 'static,
+) {
+    let app = from_app();
+    let work = toggle_and_patch((app.listings)(), listing_id, paths, color, report_skips);
+    (app.runtime)().spawn(work);
 }

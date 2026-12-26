@@ -13,6 +13,9 @@ pub mod file_provider_actions;
 /// A bounded pool of 8 MB-stack OS threads for synchronous macOS framework calls, and on
 /// every OS for blocking reads that can hang on a dead mount ("Tell me about this").
 pub(crate) mod framework_pool;
+/// What the file tools need of the running app, connected once at launch.
+#[allow(dead_code, reason = "each OS reads the part it needs")]
+pub(crate) mod from_app;
 // Ungated: `get_info` answers with its error type on every platform.
 pub mod get_info;
 pub mod git;
@@ -34,6 +37,8 @@ pub mod restic;
 pub mod send_to;
 #[cfg(target_os = "macos")]
 pub mod share;
+/// How the open rules' and "Send to"'s lists read and write their files.
+pub(crate) mod state_files;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub mod sync_status;
 /// The tag editor's reads, staged writes, and suggestions (the ⌃T popover).
@@ -53,6 +58,8 @@ pub mod tags_journal;
 pub mod terminal;
 /// Ungated: `open_in_editor` answers with its wire types on every platform.
 pub mod text_editor;
+/// The app's side of the file tools: their events, their files, and their one panel.
+pub(crate) mod tool_wiring;
 /// Ungated: `view_in_app` answers "no View rule" where the platform offers no rules.
 pub mod view_in_app;
 pub mod volume;

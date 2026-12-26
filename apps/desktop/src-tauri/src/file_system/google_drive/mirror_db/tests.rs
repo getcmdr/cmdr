@@ -155,18 +155,18 @@ impl Fixture {
     }
 
     fn mirror(&self, f: impl FnOnce(&Connection)) {
-        let conn = crate::sqlite_util::open(&self.account.join(MIRROR_DB)).expect("open mirror db");
+        let conn = cmdr_fs::sqlite_util::open(&self.account.join(MIRROR_DB)).expect("open mirror db");
         f(&conn);
     }
 
     fn metadata(&self, f: impl FnOnce(&Connection)) {
-        let conn = crate::sqlite_util::open(&self.account.join(MIRROR_METADATA_DB)).expect("open metadata db");
+        let conn = cmdr_fs::sqlite_util::open(&self.account.join(MIRROR_METADATA_DB)).expect("open metadata db");
         f(&conn);
     }
 }
 
 fn exec(db_path: &Path, ddl: &str) {
-    let conn = crate::sqlite_util::open(db_path).expect("create fixture db");
+    let conn = cmdr_fs::sqlite_util::open(db_path).expect("create fixture db");
     conn.execute_batch(ddl).expect("apply ddl");
 }
 

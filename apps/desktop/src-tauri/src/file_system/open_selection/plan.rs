@@ -83,15 +83,18 @@ pub(super) struct Plan {
     pub(super) closed: Vec<Option<StayedClosed>>,
 }
 
-/// Plans `paths`, the selection's path texts in the pane's order. Blocking: a `stat` and an app
+/// Reads a path text the frontend sent as the native path this OS opens (`SentPaths::native`).
+pub(super) type ReadNative = fn(&str) -> Option<PathBuf>;
+
+/// Plans `paths`, the selection's path texts in the pane's order, each read by `read_native`. Blocking: a `stat` and an app
 /// lookup per file.
-pub(super) fn plan(paths: &[String], desktop: &dyn Desktop) -> Plan {
+pub(super) fn plan(paths: &[String], desktop: &dyn Desktop, read_native: ReadNative) -> Plan {
     let mut launches: Vec<Group> = Vec::new();
     let mut group_of: HashMap<String, usize> = HashMap::new();
     let mut rules: HashMap<Option<String>, RuleOpen> = HashMap::new();
     let mut closed = Vec::with_capacity(paths.len());
     for (at, text) in paths.iter().enumerate() {
-        let destination = destination_of(text, desktop, &mut rules);
+        let destination = destination_of(text, desktop, read_native, &mut rules);
         closed.push(destination.as_ref().err().cloned());
         let Ok(launch) = destination else { continue };
         if let Launch::Together { app } = &launch {
@@ -117,9 +120,10 @@ pub(super) fn plan(paths: &[String], desktop: &dyn Desktop) -> Plan {
 fn destination_of(
     text: &str,
     desktop: &dyn Desktop,
+    read_native: ReadNative,
     rules: &mut HashMap<Option<String>, RuleOpen>,
 ) -> Result<Launch, StayedClosed> {
-    let path: PathBuf = crate::wire_path::native(text).map_err(|_| StayedClosed::NotOnThisMac)?;
+    let path = read_native(text).ok_or(StayedClosed::NotOnThisMac)?;
     match desktop.at(text, &path) {
         AtPath::File => {}
         AtPath::Nothing => return Err(StayedClosed::Gone),

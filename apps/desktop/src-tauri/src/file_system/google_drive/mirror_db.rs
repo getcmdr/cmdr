@@ -333,7 +333,7 @@ fn kind_for_mime(mime_type: &str, is_folder: bool) -> DriveItemKind {
 /// Opens one of Drive's databases read-only, logging at debug and answering `None` on
 /// anything that goes wrong (missing, locked, mid-recovery, or replaced under us).
 fn open_read_only(db_path: &Path) -> Option<Connection> {
-    match crate::sqlite_util::open_read_only(db_path) {
+    match cmdr_fs::sqlite_util::open_read_only(db_path) {
         Ok(conn) => Some(conn),
         Err(e) => {
             log::debug!(target: "google_drive", "can't read {}: {e}", LogPrivate::file_path(db_path));
