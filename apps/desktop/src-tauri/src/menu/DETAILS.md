@@ -94,7 +94,7 @@ display-only keys, swaps) are the native bar's, so macOS's; the rows themselves 
   `retry.rs` parks a launch a locked archive held back, and its `retry_open_with` command re-runs it once the main
   window's password prompt has the password (`../file_viewer/DETAILS.md` § "Open with on a routed file").
   macOS also draws "Cmdr rule for .ext files" at the end of the submenu (Cmdr's own open rule, #729) when every row shares
-  one extension: `append_always_submenu` over the rows `apps/desktop/src-tauri/src/file_system/open_rules/platform/always.rs` models (the rule's app a check
+  one extension: `append_always_submenu` over the rows `crates/cmdr-file-tools/src/open_rules/platform/always.rs` models (the rule's app a check
   item, "Other…", "Remove the rule", ids `open-with-always:<bundle_id>`, `open-with-always-other`,
   `open-with-always-stop`). The offer rides on `OpenWithMenu.choices.always`, so the pending → filled swap appends it below
   "Other…" (nothing above moves). `platform/macos_always.rs` handles the pick before `handle_pick`'s plain ones: launch via
@@ -105,11 +105,11 @@ display-only keys, swaps) are the native bar's, so macOS's; the rows themselves 
 - `share_submenu.rs` (macOS): `build_share_submenu` for the file context menu's `Share` (`SHARE_SUBMENU_ID`), one
   plain item per service in `FileContextInfo::share_services`, plus the `share-service:<index>` id
   pair (`share_service_id` / `share_service_index`). `build_pending_share_submenu` / `fill_share_submenu` are the late
-  pair. The services themselves and the click side live in `file_system/share.rs`.
+  pair. The services themselves and the click side live in `crates/cmdr-file-tools/src/share.rs`.
 - `file_provider_items.rs` (macOS): the file context menu's File Provider group, `append_file_provider_group` over a
   `ProviderOffer`, plus the `fp-action:<index>` id pair (`file_provider_action_id` / `file_provider_action_index`),
   and `append_pending_file_provider_group`, its `PENDING_SLOTS` hidden slots for a late offer. The offer itself and the
-  click side live in `file_system/file_provider_actions/`.
+  click side live in `crates/cmdr-file-tools/src/file_provider_actions/`.
 - `context_menu_icons.rs` (macOS): every image the file context menu carries, through `lend_context_menu_icons` and the
   pure `image_runs`: the `FILE_CONTEXT_ICONS` SF Symbols, the provider logo on each provider action, the app icons in
   "Open with", each service's icon in `Share`, and the tag circles, plus the dimmed " (default)" in "Open with". See
@@ -266,7 +266,7 @@ Exceptions that do NOT use `"execute-command"`. Every context-menu lane among th
   until then the right-clicked row's, read off its name (`remember::kind_by_name`: a known package suffix is a
   package), so a `.rtfd` or `.app` counts as a file on both paths. "Other…"'s panel says "the selected items" when a
   row is a folder, else "the selected files".
-  The list itself: `../file_system/DETAILS.md` § "Send to".
+  The list itself: `crates/cmdr-file-tools/DETAILS.md` § "Send to".
 - **Finder tag colors** (macOS): the file context menu carries seven circle items
   (`file_context_menu.rs::append_tag_color_group`, shown for files AND folders wherever `can_tag` says the row can hold one:
   hidden on a phone, ADB, SFTP, WebDAV, an archive's insides, and a `.git`-portal row, and on a share with no named
@@ -292,7 +292,7 @@ Exceptions that do NOT use `"execute-command"`. Every context-menu lane among th
   `share_submenu.rs` from the enumeration `show_file_context_menu` made. Ids are
   `share-service:<index>` into that offer, prefix-routed in `handle_menu_event` rather than listed in
   `menu_id_to_command` — the same reason `open-with:` and the tag colors are. Why it's hand-built,
-  what the empty case is, and where the offer lives: `file_system/DETAILS.md` § "The Share submenu",
+  what the empty case is, and where the offer lives: `crates/cmdr-file-tools/DETAILS.md` § "The Share submenu",
   plus `src/lib/file-explorer/pane/DETAILS.md` § "Sharing a row" for the pane gate.
 
   **The click is deferred one main-thread turn** (`run_on_main_thread`) rather than performed inline.
@@ -304,7 +304,7 @@ Exceptions that do NOT use `"execute-command"`. Every context-menu lane among th
   `MenuContext.file_provider_offer` keeps, prefix-routed in `handle_menu_event` like `share-service:`,
   since the items exist only once File Provider vouched for the rows, which a palette entry or shortcut
   couldn't check first. The click runs `file_provider_actions::perform` off the main thread; the
-  provider shows its own windows. `file_system/DETAILS.md` § "File Provider actions".
+  provider shows its own windows. `crates/cmdr-file-tools/DETAILS.md` § "File Provider actions".
 - **Image-search group** (media_index): a folder's context menu carries TWO items, shown only while
   image indexing is enabled: chosen-folder membership ("Add to indexed folders" / "Remove from indexed
   folders", `media_index_{add,remove}_folder`) and the privacy veto ("Don't index images in this
@@ -450,7 +450,7 @@ each `show_*` wrapper forks in `popContextMenu`, and the window draws and picks 
   same `ContextRow`s, OS slots left out except the one Windows fills, and the caller's anchor handed back (a
   keyboard-opened menu opens at the row, Shift+F10 and the Menu key included; `None` opens at the pointer).
 - **Windows' "Open with" is the one slot a page fills** (`page_slots/`): the command waits (at most 1.5 s, `read`) for
-  the Shell's handlers (`file_system/DETAILS.md` § "Open with on Windows"), and `page_context::open` draws them through
+  the Shell's handlers (`crates/cmdr-file-tools/DETAILS.md` § "Open with on Windows"), and `page_context::open` draws them through
   `PageSlots::fill`, which calls `open_with::platform::page_open_with_submenu`: one row per app with its icon (`Row::Item.icon`, a data URL), the default
   marked, then "Choose another app" (`open-with-other`). `PageSlots::keep` stores the `id → app` map in
   `MenuState.context.open_with_apps` after the stash, so a pick runs `open_with::handle_pick` exactly as a native one
@@ -1348,7 +1348,7 @@ do, rather than one iCloud-shaped block.
 - **Google Drive** contributes `Open in Google Drive` and `Copy Google Drive link`, shown whenever
   `FileContextInfo.google_drive_links` is `Some`, plus `Ask Gemini` when that value's `gemini_url` is also `Some`
   (files only). That gate is a resolved Drive item ID, NOT a path prefix, because Drive's mirror mode keeps real files
-  outside `~/Library/CloudStorage` (`file_system/google_drive/`). No label takes an ellipsis: each acts on the item it
+  outside `~/Library/CloudStorage` (`crates/cmdr-file-tools/src/google_drive/`). No label takes an ellipsis: each acts on the item it
   was invoked on and picks nothing.
 - **iCloud Drive** contributes the eviction pair, `Make available offline` / `Remove download`, exactly one of them,
   keyed on `SyncStatus`. ❌ Don't widen it to other providers: the `FileManager` ubiquity APIs behind it reject

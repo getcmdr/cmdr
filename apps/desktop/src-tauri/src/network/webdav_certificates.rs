@@ -21,7 +21,7 @@
 //! Cmdr's, and trusting a certificate system-wide is a bigger promise than
 //! "this file manager may talk to my NAS".
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use cmdr_fs::volume::host::certificates::TrustedCertificates;
@@ -86,12 +86,12 @@ fn trusted() -> &'static Mutex<TrustedCertificatesStore> {
 /// Call once at startup, ❗ before any WebDAV volume is built: a dial that runs
 /// first reads every pinned server as first contact. A missing file is an empty
 /// store; one that doesn't read is set aside first (`server_list_file::read`).
-pub fn load_trusted_certificates<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    let Some((store, path)) =
-        server_list_file::load(app, "known-webdav-certificates.json", StateFile::WebdavCertificates)
-    else {
-        return;
-    };
+pub fn load_trusted_certificates(data_dir: &Path) {
+    let (store, path) = server_list_file::load(
+        data_dir,
+        "known-webdav-certificates.json",
+        StateFile::WebdavCertificates,
+    );
     *trusted().lock_ignore_poison() = store;
     let _ = STORE_PATH.set(path);
 }

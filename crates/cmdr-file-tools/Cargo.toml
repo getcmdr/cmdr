@@ -1,0 +1,124 @@
+[package]
+name = "cmdr-file-tools"
+version = "0.0.0"
+edition = "2024"
+license = "LicenseRef-BSL-1.1"
+publish = false
+
+# The house lint set lives in the workspace root's `[workspace.lints]`, so this
+# crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
+# one lint that stays at the crate root instead (it's judged per compilation unit).
+[lints]
+workspace = true
+
+[features]
+# Every launch records its file in `open_mock` instead of starting an app, so an E2E run
+# piles up no windows. Never enable in a production build; the app's `playwright-e2e`
+# forwards to it.
+playwright-e2e = []
+# "This is a test build." The app turns it on through a dev-dependency, which keeps it
+# off in every shipped build. It publishes the calls only a test makes.
+testing = ["cmdr-operation-log/testing"]
+
+[dependencies]
+# App paths, the `Volume` trait, tags as data, deadlines, and poison-free locking.
+cmdr-fs = { path = "../cmdr-fs" }
+# The open panes' rows, which a tag or a package answer lands in.
+cmdr-listing = { path = "../cmdr-listing" }
+# A tag write's entry in the history.
+cmdr-operation-log = { path = "../cmdr-operation-log" }
+# Renaming a tag across files is the write engine's.
+cmdr-operations = { path = "../cmdr-operations" }
+# Asking the system about other apps.
+cmdr-os-shell = { path = "../cmdr-os-shell" }
+# Which volume serves a path.
+cmdr-volumes = { path = "../cmdr-volumes" }
+# The home folder, where the cloud clients keep their state.
+dirs = "7"
+futures-util = "0.3"
+# An app's icon as pixels.
+image = { version = "0.25.10", default-features = false }
+log = "0.4"
+# Google Drive's own mirror database, read-only.
+rusqlite = { version = "0.44", features = ["bundled", "collation", "fallible_uint"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Type export for the Rust↔TS bindings. Pinned to the EXACT same version the app
+# uses: two `specta` crates in one graph would make these `Type` impls stop
+# satisfying `tauri-specta`.
+specta = { version = "=2.0.0-rc.24", features = ["derive", "serde_json"] }
+thiserror.workspace = true
+tokio = { version = "1", features = ["macros", "process", "rt-multi-thread", "sync", "time"] }
+# `CancellationToken`: a person calling off a tag rename's count.
+tokio-util = { version = "0.7.18", features = ["rt"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+xattr = "1"
+
+# The versions and the family the app uses, so no second copy is linked.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+# Whether a folder is a package, and whether a file is an alias.
+cmdr-local = { path = "../cmdr-local" }
+core-foundation = "0.10.1"
+core-services = "1.0.0"
+# An app bundle's own `.icns`.
+icns = "0.5.0"
+objc2 = { version = "0.6", features = ["std", "exception"] }
+objc2-app-kit = { version = "0.3", features = [
+  "NSImage",
+  "NSResponder",
+  "NSRunningApplication",
+  "NSSharingService",
+  "NSView",
+  "NSWorkspace",
+  "block2",
+] }
+objc2-core-foundation = { version = "0.3.2", features = ["CFPreferences", "CFPropertyList", "CFString"] }
+objc2-foundation = { version = "0.3", features = [
+  "NSArray",
+  "NSBundle",
+  "NSData",
+  "NSDictionary",
+  "NSError",
+  "NSNotification",
+  "NSOperation",
+  "NSPredicate",
+  "NSString",
+  "NSURL",
+  "NSValue",
+] }
+percent-encoding = "2"
+# Finder tags, and an app's `Info.plist`.
+plist = "1.10.5"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_System_Com",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
+] }
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+# Scratch folders, and a volume that answers its flags alone.
+cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
+cmdr-listing = { path = "../cmdr-listing", features = ["testing"] }
+# A real local volume under a tag write.
+cmdr-local = { path = "../cmdr-local", features = ["testing"] }
+cmdr-operation-log = { path = "../cmdr-operation-log", features = ["testing"] }
+cmdr-operations = { path = "../cmdr-operations", features = ["testing"] }
+# A registry of the tests' own.
+cmdr-volumes = { path = "../cmdr-volumes", features = ["testing"] }
+# What macOS' color-name tables look like, read by a table every OS's tests run.
+plist = "1.10.5"
+proptest = "1.12.0"
+tempfile = "3"
+# A zip on disk, whose rows no tag write reaches. The app's features, so one `zip` is built.
+zip = { version = "9.10.0", default-features = false, features = ["deflate", "aes-crypto", "unreserved"] }

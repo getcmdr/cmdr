@@ -31,55 +31,13 @@
 
 use crate::ignore_poison::IgnorePoison;
 use crate::network::NetworkHost;
+use crate::network::events::{NetworkEvents, OsMountFallback};
 use crate::network::server_identity::same_machine;
 use crate::network::smb_connect_failure::CredentialsNeededReason;
 use crate::network::smb_connect_failure::UpgradeFailure;
 use crate::network::smb_server_address::CredentialLookup;
 use cmdr_fs::log_private::LogPrivate;
-use std::sync::{LazyLock, Mutex, OnceLock};
-use tauri::AppHandle;
-
-/// The `AppHandle` [`announce_os_mount_fallback`] emits through, stashed once
-/// from `lib.rs::setup`. The notice is the one thing this module says out loud,
-/// and a share's session-state transitions no longer come this way: those go
-/// through the volume host's event seam.
-static APP_HANDLE: OnceLock<Mutex<Option<AppHandle>>> = OnceLock::new();
-
-/// Stores the `AppHandle` so the fallback notice can reach the frontend.
-pub fn set_app_handle(handle: AppHandle) {
-    let storage = APP_HANDLE.get_or_init(|| Mutex::new(None));
-    *storage.lock_ignore_poison() = Some(handle);
-}
-
-fn app_handle() -> Option<AppHandle> {
-    APP_HANDLE.get().map(|m| m.lock_ignore_poison().clone())?
-}
-
-/// Tells the frontend a share is staying on the macOS kernel mount, so it can
-/// offer a retry instead of leaving someone on the slow path with no explanation.
-fn emit_fell_back_to_os_mount(
-    server: &str,
-    volume_id: &str,
-    share: &str,
-    reason: UpgradeFailure,
-    sign_in: Option<CredentialsNeededReason>,
-    after_update: bool,
-) {
-    use tauri_specta::Event;
-    if let Some(app) = app_handle()
-        && let Err(e) = (crate::network::SmbFellBackToOsMount {
-            volume_id: volume_id.to_string(),
-            share: share.to_string(),
-            reason,
-            display_name: crate::network::smb_server_address::friendly_server_name(server),
-            after_update,
-            sign_in,
-        })
-        .emit(&app)
-    {
-        log::warn!("Failed to emit smb-fell-back-to-os-mount: {}", e);
-    }
-}
+use std::sync::{LazyLock, Mutex};
 
 /// Whether an auto upgrade's caller may raise the kernel-mount notice when the
 /// direct connect fails. ❌ Deliberately no `Default`: every trigger picks one.
@@ -210,6 +168,7 @@ pub(crate) fn announce_os_mount_fallback(
     reason: UpgradeFailure,
     sign_in: Option<CredentialsNeededReason>,
     notice: FallbackNotice,
+    events: &dyn NetworkEvents,
 ) {
     let after_update = update_explains_a_block(
         crate::after_update::is_first_run_after_update(),
@@ -236,7 +195,14 @@ pub(crate) fn announce_os_mount_fallback(
         share = LogPrivate::volume(share),
     );
     let blocked_after_update = reason == UpgradeFailure::BlockedByThisMac && after_update;
-    emit_fell_back_to_os_mount(server, volume_id, share, reason, sign_in, blocked_after_update);
+    events.fell_back_to_os_mount(OsMountFallback {
+        volume_id: volume_id.to_string(),
+        share: share.to_string(),
+        reason,
+        display_name: crate::network::smb_server_address::friendly_server_name(server),
+        after_update: blocked_after_update,
+        sign_in,
+    });
 }
 
 /// Forgets `server` once a direct session lands on it.
@@ -268,17 +234,9 @@ pub(crate) fn forget_unmounted_volume(volume_id: &str) {
 /// fallback on another of its shares with nothing on screen to account for it.
 /// Harmless when no notice named this volume: nothing is forgotten, and the
 /// frontend finds no toast to dismiss.
-pub(crate) fn withdraw_os_mount_notice(volume_id: &str) {
+pub(crate) fn withdraw_os_mount_notice(volume_id: &str, events: &dyn NetworkEvents) {
     OS_MOUNT_NOTICES.lock_ignore_poison().forget_volume(volume_id);
-    use tauri_specta::Event;
-    if let Some(app) = app_handle()
-        && let Err(e) = (crate::network::SmbOsMountNoticeWithdrawn {
-            volume_id: volume_id.to_string(),
-        })
-        .emit(&app)
-    {
-        log::warn!("Failed to emit smb-os-mount-notice-withdrawn: {}", e);
-    }
+    events.os_mount_notice_withdrawn(volume_id);
 }
 
 /// Whether the run-wide ledger counts `server` as told, for tests that drive it

@@ -243,7 +243,12 @@ fn check_for_mount_changes() {
     // it (the mount table and the stores only, no network). Off this thread: it reads
     // and maybe writes the store file.
     if !changes.mounted.is_empty() {
-        std::thread::spawn(crate::network::manual_servers::remember_mounted_servers);
+        std::thread::spawn(|| {
+            crate::network::manual_servers::remember_mounted_servers(
+                crate::network_host::network().data_dir.as_deref(),
+                &*crate::network_host::network().live.news,
+            )
+        });
     }
 }
 
@@ -353,9 +358,13 @@ fn register_volume_with_manager(volume_path: &str) {
     };
 
     let mount = crate::volumes::mount_class_at(crate::volumes::os_mount_path(volume_path));
-    let Some(volume) =
-        crate::network::smb_mount_gate::mount_volume(&name, crate::volumes::os_mount_path(volume_path), mount)
-    else {
+    let Some(volume) = crate::network::smb_mount_gate::mount_volume(
+        &name,
+        crate::volumes::os_mount_path(volume_path),
+        mount,
+        &crate::network_host::network().host,
+        &crate::network_host::network().live,
+    ) else {
         return;
     };
     // ❌ Never `register`: the share's direct session may already serve this root (Cmdr's own

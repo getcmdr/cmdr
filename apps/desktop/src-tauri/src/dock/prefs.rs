@@ -17,7 +17,7 @@ use objc2_core_foundation::{
     CFPropertyList, CFRetained, CFString, kCFPreferencesAnyHost, kCFPreferencesCurrentUser,
 };
 
-use crate::cf_plist;
+use cmdr_os_shell::platform::cf_plist;
 
 /// What can go wrong reaching a preferences domain. Each variant is a distinct thing the caller
 /// can say to a person; ❌ never a message to match on.
@@ -96,8 +96,8 @@ fn from_plist(value: &plist::Value) -> Result<CFRetained<CFPropertyList>, PrefsE
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cf_plist::ScratchDomain;
     use crate::dock::entries::{PERSISTENT_APPS_KEY, app_tile};
+    use cmdr_os_shell::platform::cf_plist::ScratchDomain;
     use std::path::Path;
 
     /// The Dock's real domain, read-only. Reading is safe; writing here from a test is not.

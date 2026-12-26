@@ -75,7 +75,13 @@ pub async fn save_s3_credentials(
         return Err(not_an_account());
     };
     blocking_with_timeout(Duration::from_secs(15), Err(keychain_timed_out()), move || {
-        keychain::save_credentials(&service, Some(&access_key_id), &access_key_id, &secret)
+        keychain::save_credentials(
+            crate::secrets::store(),
+            &service,
+            Some(&access_key_id),
+            &access_key_id,
+            &secret,
+        )
     })
     .await
 }
@@ -89,7 +95,7 @@ pub(crate) async fn has_s3_credentials(provider: S3ProviderChoice, access_key_id
         return false;
     };
     blocking_with_timeout(Duration::from_secs(15), false, move || {
-        keychain::has_credentials(&service, Some(&access_key_id))
+        keychain::has_credentials(crate::secrets::store(), &service, Some(&access_key_id))
     })
     .await
 }
@@ -105,7 +111,7 @@ pub(crate) async fn delete_s3_credentials(
         return Err(not_an_account());
     };
     blocking_with_timeout(Duration::from_secs(15), Err(keychain_timed_out()), move || {
-        keychain::delete_credentials(&service, Some(&access_key_id))
+        keychain::delete_credentials(crate::secrets::store(), &service, Some(&access_key_id))
     })
     .await
 }
@@ -211,7 +217,9 @@ pub async fn get_s3_bucket_versioning(volume_id: String, path: String) -> Option
     let path = crate::commands::wire_path::app_path(&path).ok().flatten()?;
     // Detached, so an answer landing after the deadline still fills the cache
     // for the next dialog.
-    let asked = async move { s3_volume_wiring::bucket_versioning(&volume_id, &path).await };
+    let asked = async move {
+        s3_volume_wiring::bucket_versioning(crate::network_host::network().live.registry, &volume_id, &path).await
+    };
     match race_detached(VERSIONING_TIMEOUT, asked).await {
         Raced::Answered(Ok(state)) => state.map(S3BucketVersioning::from),
         Raced::Answered(Err(_)) | Raced::StillRunning(_) => None,
@@ -228,7 +236,7 @@ const VERSIONING_TIMEOUT: Duration = cmdr_fs::deadline::SESSION_IO_TIMEOUT;
 #[tauri::command]
 #[specta::specta]
 pub async fn get_s3_unattended_reconnect(volume_id: String) -> Option<S3UnattendedReconnect> {
-    s3_volume_wiring::unattended_reconnect(&volume_id)
+    s3_volume_wiring::unattended_reconnect(crate::network_host::network().live.registry, &volume_id)
         .await
         .map(S3UnattendedReconnect::from)
 }

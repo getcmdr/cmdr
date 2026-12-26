@@ -1515,8 +1515,8 @@ matching folder, a pre-v4 row, a volume that can't say),
 Finder color tags live in one xattr per file (`cmdr_fs::entry::FINDER_TAGS_XATTR`), and a `set`, `toggle`, or `clear`
 across a selection can wipe tags people organize with. So every tag write journals as a `tag` op, one `rollback_unit`
 row per file it changed, carrying the raw value before and after (`TagsChange`, columns `tags_before` + `tags_after`,
-schema v5). Who writes them: `apps/desktop/src-tauri/src/file_system/tags_journal.rs`, for the keyboard command, the
-context-menu circles (`user`), and the `tag` tool (`agent` or `ai_client`, by caller).
+schema v5). Who writes them: `crates/cmdr-file-tools/src/tags_journal.rs`, for the keyboard command, the context-menu
+circles (`user`), and the `tag` tool (`agent` or `ai_client`, by caller).
 
 - **Opaque bytes, never a decoded tag list.** The plist codec is the app's; the log and the engine only compare and
   write bytes. That also makes the restore exact: every tag, colorless ones and their order included, and even a value

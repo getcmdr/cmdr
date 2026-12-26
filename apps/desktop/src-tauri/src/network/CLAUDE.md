@@ -6,13 +6,11 @@ Frontend: `apps/desktop/src/lib/servers/CLAUDE.md` and `apps/desktop/src/lib/fil
 
 ## Module map
 
-SMB (discovery, share listing with CLI fallbacks, mounting through `mod.rs::mount_share`, the OS-mount → direct
-upgrade), SFTP, WebDAV, S3, and NFS (host keys, a saved-server store each, ❗ one entry per
+SMB (discovery, share listing with CLI fallbacks, `os_mount/`, the OS-mount → direct upgrade), SFTP, WebDAV, S3, and NFS (host keys, a saved-server store each, ❗ one entry per
 PLACE for S3 and NFS, a `*_volume_wiring.rs` that dials and registers), and their shared seams (`connect_wiring.rs`,
-`server_list_file.rs`, `server_fields.rs`, `one_shot_credentials.rs`, `credential_store.rs`). Typed events:
-`events.rs`. Places: `server_places.rs`. Share lists: `share_list_volume.rs` (❗ only a pane's open dials, #324);
-Servers rows: `servers_listing.rs` over `saved_listing/`, live via `servers_relist.rs`. Moved shares:
-`smb_move_landing.rs`. `~/.ssh/config` aliases: `ssh_config/`.
+`server_list_file.rs`, `one_shot_credentials.rs`, `credential_store.rs`). News:
+`events.rs`. Share lists: `share_list_volume.rs` (❗ only a pane's open dials, #324);
+Servers rows: `servers_listing.rs` over `saved_listing/`, `servers_relist.rs`. `~/.ssh/config`: `ssh_config/`.
 
 ## Must-knows
 
@@ -44,7 +42,8 @@ Servers rows: `servers_listing.rs` over `saved_listing/`, live via `servers_reli
   unencrypted mount (`DETAILS.md` § "Requiring SMB encryption").
 - **A mount's volume ID and anchor come off ONE `statfs` row** (`identity_from_statfs`), ❌ never derived apart. Every
   mount read on an async path is bounded (`MOUNT_READ_LIMIT`).
-- **Every SMB subprocess takes a deadline** via `crate::subprocess::output_within`, ❌ not a `timeout` around
+- **Take what you use as an argument, ❌ never `network_host::network()`** (`from_app.rs`).
+- **Every SMB subprocess takes a deadline** via `cmdr_os_shell::subprocess::output_within`, ❌ not a `timeout` around
   `spawn_blocking`.
 - **Read a refusal by status AND step (`RefusedAt::of`), ❌ never off `is_auth_error` alone**: access denied at
   TreeConnect is the share turning an account away, not a wrong password.

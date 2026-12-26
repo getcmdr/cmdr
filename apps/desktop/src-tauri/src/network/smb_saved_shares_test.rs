@@ -1,6 +1,8 @@
 //! How a saved share's mount answers read to the servers family.
 
 use super::*;
+use crate::network::from_app::FromApp;
+use crate::network::testing::{OwnNetwork, Said};
 
 fn outcome(error: MountError) -> String {
     format!("{:?}", outcome_of(&error))
@@ -55,6 +57,7 @@ fn a_refused_mount_asks_the_right_question() {
 /// dialing anything.
 #[tokio::test]
 async fn a_share_that_never_mounted_has_nothing_to_dial() {
+    let own = OwnNetwork::new();
     let row = KnownNetworkShare {
         server_name: "nas".to_string(),
         share_name: "photos".to_string(),
@@ -71,7 +74,7 @@ async fn a_share_that_never_mounted_has_nothing_to_dial() {
         server_guid: None,
         server_guid_proof: crate::network::server_guid::GuidProof::Unauthenticated,
     };
-    let answer = connect_saved_share(row, DialTicket::now(), "never-mounted", None, None).await;
+    let answer = connect_saved_share(&own, row, DialTicket::now(), "never-mounted", None, None).await;
     assert!(matches!(answer, ServerConnectOutcome::Unreachable), "got {answer:?}");
 }
 
@@ -81,10 +84,9 @@ async fn a_share_that_never_mounted_has_nothing_to_dial() {
 /// left and came back (QA round 7).
 #[test]
 fn an_added_share_row_tells_the_lists_to_redraw() {
-    let _recorder = crate::volume_broadcast::recorder_test_lock();
-    let before = crate::volume_broadcast::volumes_changed_requests();
-    remember_named_share("192.0.2.77", "redraw-test", Some("testuser"));
-    assert!(crate::volume_broadcast::volumes_changed_requests() > before);
+    let own = OwnNetwork::new();
+    remember_named_share(&*own.live.news, "192.0.2.77", "redraw-test", Some("testuser"));
+    assert_eq!(own.news.said(), [Said::VolumesChanged]);
 }
 
 /// The share a favorite saves is a PLACE (address, port, volume id, mount path), so a pick can dial
@@ -145,17 +147,21 @@ fn a_favorited_share_off_445_files_under_the_same_server_name_a_cmdr_mount_uses(
 /// system prompt, even once a password sits in the store behind the cache.
 #[tokio::test]
 async fn a_saved_share_reads_the_store_once_hit_or_miss() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let host = "saved-share-once.local";
 
-    assert_eq!(stored_password(host, "test_user_1").await, None, "nothing stored yet");
+    assert_eq!(
+        stored_password(&own.secrets, host, "test_user_1").await,
+        None,
+        "nothing stored yet"
+    );
     let account = format!("smb://{}", crate::network::server_identity::credential_key(host));
-    crate::secrets::store()
+    own.secrets
         .set(&account, b"test_user_1\x0012345678")
         .expect("stored behind the cache");
 
     assert_eq!(
-        stored_password(host, "test_user_1").await,
+        stored_password(&own.secrets, host, "test_user_1").await,
         None,
         "the one read was spent on the miss"
     );
@@ -164,12 +170,12 @@ async fn a_saved_share_reads_the_store_once_hit_or_miss() {
 // -- an in-app-only dial that lands after its place moved --
 
 /// A volume shaped like a registered in-app-only share: SMB backend, synthetic root.
-fn registered_in_app_volume(volume_id: &str, root: &str) {
+fn registered_in_app_volume(own: &FromApp, volume_id: &str, root: &str) {
     use cmdr_fs::volume::{BackendKind, InMemoryVolume};
 
-    crate::volume_registry::get_volume_manager().register(
+    own.live.registry.register(
         &cmdr_fs::testing::test_volume_id(volume_id),
-        std::sync::Arc::new(
+        Arc::new(
             InMemoryVolume::new("MovedShare")
                 .with_root(root)
                 .with_backend_kind(BackendKind::Smb),
@@ -181,8 +187,9 @@ fn registered_in_app_volume(volume_id: &str, root: &str) {
 /// session is let go, ❌ not left registered as a connected share nobody asked for.
 #[tokio::test]
 async fn an_in_app_dial_that_lands_after_its_place_moved_lets_its_session_go() {
+    let own = OwnNetwork::new();
     let (place, volume_id) = ("in-app-moved-place", "in-app-moved-volume");
-    registered_in_app_volume(volume_id, "smb-in-app://testnas.local:445/MovedShare");
+    registered_in_app_volume(&own, volume_id, "smb-in-app://testnas.local:445/MovedShare");
     let (_cancel, attempt) = ATTEMPTS.register_dialing(
         "in-app-moved-attempt",
         vec![cmdr_fs::testing::test_volume_id(place)],
@@ -194,12 +201,12 @@ async fn an_in_app_dial_that_lands_after_its_place_moved_lets_its_session_go() {
     drop(moving);
 
     assert!(
-        land_in_app_only(&attempt, &cmdr_fs::testing::test_volume_id(volume_id))
+        land_in_app_only(&own.live, &attempt, &cmdr_fs::testing::test_volume_id(volume_id))
             .await
             .is_none()
     );
     assert!(
-        crate::volume_registry::get_volume_manager().get(volume_id).is_none(),
+        own.live.registry.get(volume_id).is_none(),
         "the refused landing unregisters the session it dialed"
     );
 }
@@ -208,16 +215,17 @@ async fn an_in_app_dial_that_lands_after_its_place_moved_lets_its_session_go() {
 /// session stays registered.
 #[tokio::test]
 async fn an_in_app_dial_whose_place_stayed_put_keeps_its_session() {
+    let own = OwnNetwork::new();
     let (place, volume_id) = ("in-app-steady-place", "in-app-steady-volume");
-    registered_in_app_volume(volume_id, "smb-in-app://testnas.local:445/SteadyShare");
+    registered_in_app_volume(&own, volume_id, "smb-in-app://testnas.local:445/SteadyShare");
     let (_cancel, attempt) = ATTEMPTS.register_dialing(
         "in-app-steady-attempt",
         vec![cmdr_fs::testing::test_volume_id(place)],
         DialTicket::now(),
     );
 
-    let landing = land_in_app_only(&attempt, &cmdr_fs::testing::test_volume_id(volume_id)).await;
-    let manager = crate::volume_registry::get_volume_manager();
+    let landing = land_in_app_only(&own.live, &attempt, &cmdr_fs::testing::test_volume_id(volume_id)).await;
+    let manager = own.live.registry;
     let still_registered = manager.get(volume_id).is_some();
     drop(landing);
     manager.unregister(volume_id);

@@ -11,7 +11,7 @@
 //! delete" click or the "Always do this" setting), because the first ask raises
 //! macOS's one-time "Cmdr wants access to control Finder" prompt, which must never
 //! come as a surprise. `osascript` and not an in-process Apple Event for the reason
-//! the app's `file_system/get_info.rs` gives: the hardened runtime refuses an
+//! the app's `crates/cmdr-file-tools/src/get_info.rs` gives: the hardened runtime refuses an
 //! in-process sender without an entitlement Cmdr doesn't carry, and never prompts.
 
 use std::io::Read as _;

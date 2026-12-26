@@ -141,11 +141,14 @@ async fn dial_saved_place_now(
             params.auto_reconnect = entry.auto_reconnect;
             outcome_from_sftp(
                 sftp_volume_wiring::connect_and_register_since(
-                    set_out,
+                    crate::network_host::network(),
                     &entry.display_name,
                     entry.start_folder,
                     params,
-                    attempt_id,
+                    crate::network::connect_wiring::DialAttempt {
+                        id: attempt_id,
+                        set_out,
+                    },
                     secret,
                     ssh,
                 )
@@ -159,6 +162,7 @@ async fn dial_saved_place_now(
             params.auto_reconnect = entry.auto_reconnect;
             outcome_from_webdav(
                 webdav_volume_wiring::connect_and_register_since(
+                    crate::network_host::network(),
                     set_out,
                     &entry.display_name,
                     entry.start_folder,
@@ -171,15 +175,36 @@ async fn dial_saved_place_now(
         }
         SavedEntry::S3(entry) => outcome_from_s3(
             s3_volume_wiring::connect_and_register_since(
+                crate::network_host::network(),
                 set_out, // Nothing typed: the account keeps the name it has.
-                "", entry, attempt_id, secret,
+                "",
+                entry,
+                attempt_id,
+                secret,
             )
             .await,
         ),
-        SavedEntry::Nfs(entry) => {
-            outcome_from_nfs(nfs_volume_wiring::connect_and_register_since(set_out, "", entry, attempt_id).await)
-        }
+        SavedEntry::Nfs(entry) => outcome_from_nfs(
+            nfs_volume_wiring::connect_and_register_since(
+                crate::network_host::network(),
+                set_out,
+                "",
+                entry,
+                attempt_id,
+            )
+            .await,
+        ),
         // A saved SMB share: mounted as its account, then connected the usual way.
-        SavedEntry::Smb(row) => smb_saved_shares::connect_saved_share(row, set_out, attempt_id, secret, username).await,
+        SavedEntry::Smb(row) => {
+            smb_saved_shares::connect_saved_share(
+                crate::network_host::network(),
+                row,
+                set_out,
+                attempt_id,
+                secret,
+                username,
+            )
+            .await
+        }
     })
 }

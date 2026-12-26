@@ -196,6 +196,7 @@ mod tests {
     /// skipped and named, its bytes untouched.
     #[tokio::test]
     async fn set_and_toggle_skip_a_file_with_undecodable_tags() {
+        crate::host_wiring::file_tools::connect();
         use crate::file_system::tags::TAGS_XATTR;
         const DISK: &str = "mcp-tags-test-disk";
         let disk =

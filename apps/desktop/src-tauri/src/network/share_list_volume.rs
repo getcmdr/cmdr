@@ -26,9 +26,12 @@
 //! (`supports_local_fs_access` is `false`), so Quick Look and every `std::fs` fast path
 //! leave them alone.
 
+use crate::network::from_app::FromApp;
 use cmdr_fs::volume::{Answering, Flushed, RealPath};
+use cmdr_volumes::VolumeManager;
 use std::collections::HashMap;
 use std::future::Future;
+use std::path::Path;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
@@ -546,7 +549,9 @@ impl Volume for SmbServerVolume {
 /// The app's servers and shares: discovery, the manual store, the share cache, and the
 /// pane listing's sign-in ladder (`share_list_sign_in::list_for_pane`).
 pub(crate) struct AppServerShares {
-    app: tauri::AppHandle,
+    app: FromApp,
+    /// Hears that a share list signed in as someone else.
+    rows_changed: Arc<dyn Fn() + Send + Sync>,
 }
 
 impl AppServerShares {
@@ -560,11 +565,11 @@ impl AppServerShares {
 
 /// The servers a share-list path may name, as the app knows them: discovery, the manual
 /// store, and the display cache. Memory and the manual store only.
-pub(crate) fn app_known_hosts(app: &tauri::AppHandle) -> KnownHosts {
+pub(crate) fn app_known_hosts(data_dir: Option<&Path>) -> KnownHosts {
     use crate::network::manual_servers::{all, create_network_host};
     KnownHosts {
         fresh: crate::network::fresh_discovered_hosts(),
-        saved: all(app)
+        saved: all(data_dir)
             .iter()
             .map(|entry| create_network_host(&entry.address, entry.port))
             .collect(),
@@ -574,46 +579,52 @@ pub(crate) fn app_known_hosts(app: &tauri::AppHandle) -> KnownHosts {
     }
 }
 
+/// What the Servers list's rows fold over, read now. Memory, the stores, and the mount table only.
+fn app_server_sources(volumes: &VolumeManager, data_dir: Option<&Path>) -> ServerSources {
+    let hosts = crate::network::fresh_discovered_hosts();
+    let saved = crate::network::saved_listing::listing(
+        volumes,
+        crate::network::manual_servers::all(data_dir),
+        crate::network::known_shares::get_all_known_shares(),
+        &hosts,
+    );
+    // Each saved place's standing in the registry, the switcher's own read.
+    let volume_states = crate::network::server_places::server_places(volumes)
+        .into_iter()
+        .map(|place| (place.id.into_unswept(), place.state))
+        .collect();
+    // The kernel's mount-table snapshot: no call per mount, so a dead share can't
+    // stall the Servers list.
+    let smb_mounts = crate::volumes::smb_mounts()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(_, mount)| mount)
+        .collect();
+    ServerSources {
+        saved,
+        hosts,
+        volume_states,
+        smb_mounts,
+    }
+}
+
 impl ServerShares for AppServerShares {
     fn known_hosts(&self) -> KnownHosts {
-        app_known_hosts(&self.app)
+        app_known_hosts(self.app.data_dir.as_deref())
     }
 
     fn server_sources(&self) -> ServerSources {
-        let hosts = crate::network::fresh_discovered_hosts();
-        let saved = crate::network::saved_listing::listing(
-            crate::network::manual_servers::all(&self.app),
-            crate::network::known_shares::get_all_known_shares(),
-            &hosts,
-        );
-        // Each saved place's standing in the registry, the switcher's own read.
-        let volume_states = crate::network::server_places::server_places()
-            .into_iter()
-            .map(|place| (place.id.into_unswept(), place.state))
-            .collect();
-        // The kernel's mount-table snapshot: no call per mount, so a dead share can't
-        // stall the Servers list.
-        let smb_mounts = crate::volumes::smb_mounts()
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(_, mount)| mount)
-            .collect();
-        ServerSources {
-            saved,
-            hosts,
-            volume_states,
-            smb_mounts,
-        }
+        app_server_sources(self.app.live.registry, self.app.data_dir.as_deref())
     }
 
     fn rows_may_have_changed(&self) {
-        crate::network::servers_relist::request();
+        (self.rows_changed)();
     }
 
     fn cached(&self, host: &NetworkHost) -> Option<ShareListResult> {
         let hostname = Self::hostname_of(host);
         let guest = crate::network::smb_account_ladder::guest_attempt_for(
-            &self.app,
+            self.app.data_dir.as_deref(),
             &hostname,
             host.ip_address.as_deref(),
             host.port,
@@ -634,35 +645,35 @@ impl ServerShares for AppServerShares {
             if freshness == Freshness::Fresh {
                 crate::network::smb_client::invalidate_cache(&host.id);
             }
-            crate::network::share_list_sign_in::list_for_pane(&self.app, host).await
+            crate::network::share_list_sign_in::list_for_pane(&self.app.secrets, self.app.data_dir.as_deref(), host)
+                .await
         })
     }
 }
 
 /// The account the share list at `path` on `volume_id` signed in as, when that's the
 /// `network` volume ([`SmbServerVolume::listed_account`]). Memory only.
-pub(crate) fn listed_account(volume_id: &str, path: &AppPath) -> Option<ShareListAccount> {
+pub(crate) fn listed_account(volumes: &VolumeManager, volume_id: &str, path: &AppPath) -> Option<ShareListAccount> {
     if volume_id != NETWORK_VOLUME_ID {
         return None;
     }
-    let volume = crate::volume_registry::get_volume_manager().get(volume_id)?;
+    let volume = volumes.get(volume_id)?;
     volume.as_any().downcast_ref::<SmbServerVolume>()?.listed_account(path)
 }
 
 /// The server the share list at `path` lists under ([`SmbServerVolume::share_list_host`]),
 /// for the frontend's sign-in to a server it holds no host for (one saved without contact,
 /// which discovery never lists). Memory and the stores only.
-pub(crate) fn share_list_host(path: &str) -> Option<NetworkHost> {
-    let volume = crate::volume_registry::get_volume_manager().get(NETWORK_VOLUME_ID)?;
+pub(crate) fn share_list_host(volumes: &VolumeManager, path: &str) -> Option<NetworkHost> {
+    let volume = volumes.get(NETWORK_VOLUME_ID)?;
     volume.as_any().downcast_ref::<SmbServerVolume>()?.share_list_host(path)
 }
 
 /// Forgets what the share lists of the Servers row `row_id` signed in as and cached
 /// ([`SmbServerVolume::forget_server_share_lists`]). Call it while the row is still listed:
 /// before Forget takes its store rows. Memory only.
-pub(crate) fn forget_server_share_lists(row_id: &str) {
-    let manager = crate::volume_registry::get_volume_manager();
-    match manager
+pub(crate) fn forget_server_share_lists(volumes: &VolumeManager, row_id: &str) {
+    match volumes
         .get(NETWORK_VOLUME_ID)
         .as_ref()
         .and_then(|volume| volume.as_any().downcast_ref::<SmbServerVolume>())
@@ -675,8 +686,8 @@ pub(crate) fn forget_server_share_lists(row_id: &str) {
 
 /// The path of the Servers row that stands for the server the share list at `path` lists
 /// ([`SmbServerVolume::servers_row_path`]). Memory, the stores, and the mount table only.
-pub(crate) fn servers_row_path(path: &str) -> Option<String> {
-    let volume = crate::volume_registry::get_volume_manager().get(NETWORK_VOLUME_ID)?;
+pub(crate) fn servers_row_path(volumes: &VolumeManager, path: &str) -> Option<String> {
+    let volume = volumes.get(NETWORK_VOLUME_ID)?;
     volume
         .as_any()
         .downcast_ref::<SmbServerVolume>()?
@@ -685,32 +696,36 @@ pub(crate) fn servers_row_path(path: &str) -> Option<String> {
 
 /// The Servers list's rows now ([`SmbServerVolume::server_rows`]), or `None` before the
 /// `network` volume is registered. Memory, the stores, and the mount table only.
-pub(crate) fn server_rows_now() -> Option<Vec<ServerRow>> {
-    let volume = crate::volume_registry::get_volume_manager().get(NETWORK_VOLUME_ID)?;
+pub(crate) fn server_rows_now(volumes: &VolumeManager) -> Option<Vec<ServerRow>> {
+    let volume = volumes.get(NETWORK_VOLUME_ID)?;
     Some(volume.as_any().downcast_ref::<SmbServerVolume>()?.server_rows())
 }
 
 /// The saved server whose Servers row opens the share list at `path`, by its id, or `None`
 /// (no share list, or a server nobody saved). Memory, the stores, and the mount table only.
-pub(crate) fn saved_server_of_share_list(app: &tauri::AppHandle, path: &str) -> Option<String> {
+pub(crate) fn saved_server_of_share_list(
+    volumes: &VolumeManager,
+    data_dir: Option<&Path>,
+    path: &str,
+) -> Option<String> {
     let NetworkPath::ShareList(address) = NetworkPath::of(path) else {
         return None;
     };
-    AppServerShares { app: app.clone() }
-        .server_sources()
-        .saved_row_opening(&address)
+    app_server_sources(volumes, data_dir).saved_row_opening(&address)
 }
 
-/// Registers the `network` volume and subscribes its Servers list's re-list. Once, at
-/// startup: it dials nothing until a pane opens a share list, and the re-list does
-/// nothing until a pane shows the Servers list.
-pub(crate) fn register(app: &tauri::AppHandle) {
-    let shares = Arc::new(AppServerShares { app: app.clone() });
-    crate::volume_registry::get_volume_manager().register(
+/// Registers the `network` volume. Once, at startup: it dials nothing until a pane opens a
+/// share list. `rows_changed` re-lists the Servers list (`servers_relist::ServersRelist`),
+/// which reads this volume, so it's handed in rather than named here.
+pub(crate) fn register(app: &FromApp, rows_changed: Arc<dyn Fn() + Send + Sync>) {
+    let shares = Arc::new(AppServerShares {
+        app: app.clone(),
+        rows_changed,
+    });
+    app.live.registry.register(
         &cmdr_fs::volume::network_volume_id(),
         Arc::new(SmbServerVolume::new(shares)),
     );
-    crate::network::servers_relist::subscribe(app);
 }
 
 #[cfg(test)]

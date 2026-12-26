@@ -21,7 +21,7 @@ workspace = true
 # builds and clippies this feature so the unused path can't rot.
 mimalloc = ["cmdr-fs/mimalloc"]
 # Playwright E2E testing plugin (socket bridge to real webview). Never enable in production builds.
-playwright-e2e = ["dep:tauri-plugin-playwright", "cmdr-fs/playwright-e2e", "cmdr-index/playwright-e2e", "cmdr-listing/playwright-e2e", "cmdr-local/playwright-e2e", "cmdr-nfs/playwright-e2e", "cmdr-tools/playwright-e2e", "cmdr-agent/playwright-e2e"]
+playwright-e2e = ["dep:tauri-plugin-playwright", "cmdr-file-tools/playwright-e2e", "cmdr-fs/playwright-e2e", "cmdr-index/playwright-e2e", "cmdr-listing/playwright-e2e", "cmdr-local/playwright-e2e", "cmdr-nfs/playwright-e2e", "cmdr-tools/playwright-e2e", "cmdr-agent/playwright-e2e"]
 # Virtual MTP device for E2E testing (registers a fake Android device). Never enable in production builds.
 #
 # It forwards through `cmdr-mtp`, which owns the session layer and the virtual
@@ -221,6 +221,12 @@ cmdr-state-recovery = { path = "../../../crates/cmdr-state-recovery" }
 # Passwords, API keys, and the license key, in each OS's own secret store. No `tauri` in its tree;
 # `src/secrets.rs` holds the one store.
 cmdr-secrets = { path = "../../../crates/cmdr-secrets" }
+# How the system is asked about other apps: the Windows Shell and its COM apartments, the
+# freedesktop MIME database and folders, and Launch Services. Also a child process with a deadline.
+cmdr-os-shell = { path = "../../../crates/cmdr-os-shell" }
+# Opening, tagging, and asking the cloud about a file: what a pane does with one beyond copying
+# it. It compiles and tests without the app.
+cmdr-file-tools = { path = "../../../crates/cmdr-file-tools" }
 tauri = { version = "2.13.1", features = ["macos-private-api", "tray-icon"] }
 tauri-plugin-opener = "2"
 tauri-plugin-mcp-bridge = "0.13"
@@ -477,7 +483,7 @@ windows-sys = { version = "0.61", features = [
 # (`commands/file_system/drag/platform/windows/`): OLE's `IDropTarget`, the Shell's data object
 # and `SHDoDragDrop`, `CF_HDROP` reads, and the window and key reads around them; the same
 # features wry turns on, so no new crate. And "Open with" and F4's editors
-# (`file_system/shell_handlers_windows.rs`): `IAssocHandler` invoked on an item array's data
+# (`crates/cmdr-file-tools/src/shell_handlers_windows.rs`): `IAssocHandler` invoked on an item array's data
 # object (ID lists are `Win32_UI_Shell_Common`'s), its icon drawn from an `HICON`
 # (`Win32_UI_WindowsAndMessaging`).
 windows = { version = "0.62", features = [
@@ -527,7 +533,7 @@ windows-core = "0.62"
 cmdr-update-trust = { path = "../../../crates/cmdr-update-trust" }
 # Percent-encoding the folder inside Warp's `warp://action/new_window?path=…` URI
 # ("open terminal here"). Sits here rather than in `[dependencies]` for the
-# reason `cmdr-update-trust` gives: `file_system/terminal.rs` is macOS-only, so on Linux the lib never
+# reason `cmdr-update-trust` gives: `crates/cmdr-file-tools/src/terminal.rs` is macOS-only, so on Linux the lib never
 # touches it. `urlencoding` can't do the job: it escapes `/` too, and
 # the scheme wants a literal path. Already in the lockfile via `cmdr-webdav`.
 percent-encoding = "2"
@@ -543,7 +549,7 @@ objc2-foundation = { version = "0.3", features = [
     "NSData", "NSFileManager", "NSNotification", "NSBundle", "NSDistributedNotificationCenter", "NSUserDefaults",
     # `NSCurrentLocaleDidChangeNotification`, half of the live-language-change signal (`intl/live_locale.rs`).
     "NSLocale",
-    # `NSPredicate`: evaluating File Provider actions' activation rules (`file_system/file_provider_actions/`).
+    # `NSPredicate`: evaluating File Provider actions' activation rules (`crates/cmdr-file-tools/src/file_provider_actions/`).
     "NSOperation", "NSPredicate", "NSProcessInfo",
     # `NSSetUncaughtExceptionHandler`: the crash report's uncaught Objective-C exception reason
     # (`crash_reporter/objc_exception.rs`).
@@ -573,7 +579,7 @@ objc2-app-kit = { version = "0.3", features = [
     # Drawing an NSWorkspace icon into an RGBA buffer (`icons/macos_workspace.rs`):
     # the context to draw into, and `NSCompositingOperation` to draw with.
     "NSGraphicsContext", "NSGraphics",
-    # The system share sheet (`file_system/share.rs`): `NSSharingServicePicker`, plus
+    # The system share sheet (`crates/cmdr-file-tools/src/share.rs`): `NSSharingServicePicker`, plus
     # `NSView` for the content view it anchors its popover to.
     "NSSharingService", "NSView",
     # `Cmdr > Services` (`services_menu/`): the per-file pasteboard items the
@@ -771,12 +777,16 @@ cmdr-git = { path = "../../../crates/cmdr-git", features = ["testing"] }
 # Same for restic: the on-disk fixture repos the route, overlay, and walker cells
 # browse.
 cmdr-restic = { path = "../../../crates/cmdr-restic", features = ["testing"] }
+# A tag write that leaves no history, and how many of a pool's threads are busy.
+cmdr-file-tools = { path = "../../../crates/cmdr-file-tools", features = ["testing"] }
 # Same for the registry: the retiring volume and the forced registration cells use.
 cmdr-volumes = { path = "../../../crates/cmdr-volumes", features = ["testing"] }
 # Same for state recovery: a test's own capture of what recovered, and the copies it kept.
 cmdr-state-recovery = { path = "../../../crates/cmdr-state-recovery", features = ["testing"] }
 # Same for secrets: the file store every test keeps its own secrets in.
 cmdr-secrets = { path = "../../../crates/cmdr-secrets", features = ["testing"] }
+# A preferences domain that belongs to nobody, for the Dock and managed-policy cells.
+cmdr-os-shell = { path = "../../../crates/cmdr-os-shell", features = ["testing"] }
 # SMB integration tests hash source and destination bytes to catch pipeline
 # corruption (dropped/duplicated chunks, concurrency bleed) that a simple
 # size-check or `Vec<u8>` equality would either miss or report uselessly

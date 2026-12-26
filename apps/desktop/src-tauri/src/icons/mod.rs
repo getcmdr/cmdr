@@ -91,7 +91,6 @@ fn image_to_data_url(img: &DynamicImage) -> Option<String> {
 ///
 /// For icons that were read straight out of an app rather than fetched for a place: the
 /// "open terminal here" and text editor app lists, and Windows' "Open with" rows.
-#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) fn rgba_to_data_url(rgba: &[u8], width: u32, height: u32) -> Option<String> {
     let img = image::RgbaImage::from_raw(width, height, rgba.to_vec())?;
     image_to_data_url(&DynamicImage::ImageRgba8(img))
@@ -415,7 +414,7 @@ pub fn refresh_icons_for_directory(
     // real user folders, which for iCloud/Dropbox folders make synchronous XPC
     // round-trips into `fileproviderd` with deep override chains — enough to
     // overflow rayon's default 2 MB worker stack. So this branch runs on dedicated
-    // 8 MB-stack OS threads (same pattern as `file_system/sync_status.rs` and
+    // 8 MB-stack OS threads (same pattern as `crates/cmdr-file-tools/src/sync_status.rs` and
     // `open_with.rs`), NOT rayon. The extension branch above stays on rayon because
     // it fetches from sample temp paths that never descend into a cloud provider.
     if !directory_paths.is_empty() {

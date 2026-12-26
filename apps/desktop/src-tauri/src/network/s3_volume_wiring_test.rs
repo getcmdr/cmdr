@@ -7,6 +7,7 @@
 //! ❗ Every `s3_integration_` cell here needs the Docker stack:
 //! `apps/desktop/test/s3-servers/start.sh`. Everything else runs without one.
 
+use crate::network::testing::OwnNetwork;
 use cmdr_s3::S3ConnectError;
 use cmdr_s3::volume::testing::{FIXTURE_ACCESS_KEY, FIXTURE_BUCKET, VERSITYGW, fixture_port, fixture_secret};
 
@@ -60,17 +61,15 @@ fn a_secret_files_under_the_account_every_bucket_reads() {
 #[tokio::test]
 #[ignore = "needs the S3 fixture stack: apps/desktop/test/s3-servers/start.sh (s3-fixture)"]
 async fn s3_integration_connecting_registers_the_place_and_remembers_it() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let offer = SecretOffer {
         secret: fixture_secret(),
         remember: true,
     };
     let S3Connection::Connected { volume_id } = s3_volume_wiring::connect_and_register(
+        &own,
         "Fixture bucket",
-        fixture_choice(),
-        FIXTURE_ACCESS_KEY,
-        Some(FIXTURE_BUCKET),
-        true,
+        s3_volume_wiring::typed_place(fixture_choice(), FIXTURE_ACCESS_KEY, Some(FIXTURE_BUCKET), true),
         "s3-register",
         Some(offer),
     )
@@ -79,7 +78,7 @@ async fn s3_integration_connecting_registers_the_place_and_remembers_it() {
         panic!("the fixture bucket with its secret offered must connect");
     };
 
-    let manager = crate::volume_registry::get_volume_manager();
+    let manager = own.live.registry;
     let volume = manager.get(&volume_id).expect("a connect registers the volume it made");
     assert!(
         volume.list_directory(volume.root(), None).await.is_ok(),
@@ -94,11 +93,11 @@ async fn s3_integration_connecting_registers_the_place_and_remembers_it() {
     assert_eq!(saved.bucket.as_deref(), Some(FIXTURE_BUCKET));
     let service = s3_volume_wiring::credential_service(&fixture_choice(), FIXTURE_ACCESS_KEY).expect("valid");
     assert!(
-        keychain::has_credentials(&service, Some(FIXTURE_ACCESS_KEY)),
+        keychain::has_credentials(&*own.secrets, &service, Some(FIXTURE_ACCESS_KEY)),
         "Remember on files the secret once the dial went through"
     );
 
-    assert!(s3_volume_wiring::disconnect(volume_id.as_str()).await);
+    assert!(s3_volume_wiring::disconnect(&own.live, volume_id.as_str()).await);
     assert!(manager.get(&volume_id).is_none(), "a disconnect unregisters");
     s3_known_places::forget(volume_id.as_str());
 }
@@ -106,17 +105,15 @@ async fn s3_integration_connecting_registers_the_place_and_remembers_it() {
 #[tokio::test]
 #[ignore = "needs the S3 fixture stack: apps/desktop/test/s3-servers/start.sh (s3-fixture)"]
 async fn s3_integration_a_refused_secret_registers_and_remembers_nothing() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let offer = SecretOffer {
         secret: "f".repeat(64),
         remember: true,
     };
     let outcome = s3_volume_wiring::connect_and_register(
+        &own,
         "",
-        fixture_choice(),
-        FIXTURE_ACCESS_KEY,
-        Some("cmdr-test-2"),
-        true,
+        s3_volume_wiring::typed_place(fixture_choice(), FIXTURE_ACCESS_KEY, Some("cmdr-test-2"), true),
         "s3-refused",
         Some(offer),
     )
@@ -132,12 +129,12 @@ async fn s3_integration_a_refused_secret_registers_and_remembers_nothing() {
         last_connected_at: String::new(),
     };
     let volume_id = params.volume_id().expect("valid");
-    let manager = crate::volume_registry::get_volume_manager();
+    let manager = own.live.registry;
     assert!(manager.get(&volume_id).is_none(), "nothing registered");
     assert!(s3_known_places::find(volume_id.as_str()).is_none(), "nothing saved");
     let service = s3_volume_wiring::credential_service(&fixture_choice(), FIXTURE_ACCESS_KEY).expect("valid");
     assert!(
-        !keychain::has_credentials(&service, Some(FIXTURE_ACCESS_KEY)),
+        !keychain::has_credentials(&*own.secrets, &service, Some(FIXTURE_ACCESS_KEY)),
         "a refused secret is never filed"
     );
 }

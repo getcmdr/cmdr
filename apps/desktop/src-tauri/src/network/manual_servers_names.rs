@@ -1,5 +1,5 @@
 //! The names people typed for their manual SMB servers, kept in memory so a label
-//! can use one where no `AppHandle` reaches (the volume list built off the mount
+//! can use one where no store file is at hand (the volume list built off the mount
 //! table, the saved-share rows).
 //!
 //! ❗ A mirror of the APP's store file only: refreshed every time Cmdr reads or writes

@@ -1006,6 +1006,8 @@ async fn the_engine_lists_the_servers_list_and_a_host_found_relists_it() {
     get_volume_manager().register(&test_volume_id(&volume_id), Arc::new(volume));
     let list = AppServersList {
         volume_id: test_volume_id(&volume_id),
+        volumes: get_volume_manager(),
+        host: crate::volume_host::host(),
     };
     let listing_id = unique_listing_id("share-list");
     assert!(!list.is_shown(), "no pane shows it yet");

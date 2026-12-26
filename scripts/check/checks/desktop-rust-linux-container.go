@@ -78,7 +78,7 @@ const linuxTargetVolumePrefix = "cmdr-rust-linux-target-"
 // macOS's case-insensitive disks that's one file, on Linux it's a missing header.
 //
 // `xdg-utils` is the reference the "Opens with" lookup is tested against
-// (`platform/xdg_mime/tests.rs` asks `xdg-mime query default` over the same fixture tree).
+// (`crates/cmdr-os-shell/src/platform/xdg_mime/tests.rs` asks `xdg-mime query default` over the same fixture tree).
 //
 // nextest (vs raw `cargo test`) is required: a handful of tests (e.g.
 // `ai::api_keys::tests::*`) rely on per-test process isolation because the secret-store

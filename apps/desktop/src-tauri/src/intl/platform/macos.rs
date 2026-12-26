@@ -22,7 +22,7 @@ pub(crate) fn webview_ui_locale() -> Option<String> {
 /// `NSUserDefaults` lookup (~65 µs), and caching it is what would make a live language change
 /// invisible.
 pub(crate) fn os_ui_locale() -> String {
-    let preferences = crate::system_strings::apple_languages();
+    let preferences = cmdr_os_shell::platform::apple_languages();
     resolve_ui_locale(&preferences, SHIPPED_LOCALES).unwrap_or_else(|| "en".to_string())
 }
 

@@ -24,7 +24,9 @@ pub(crate) fn saved_account(candidates: &[String]) -> Option<String> {
 }
 
 pub(crate) fn saved_password(candidates: &[String]) -> Option<SmbCredentials> {
-    match system_keychain_smb::read_password(candidates) {
+    #[expect(clippy::disallowed_methods, reason = "`read_once` got here with a `PersonAsked`")]
+    let read = system_keychain_smb::read_password(candidates);
+    match read {
         SavedPassword::Found(saved) => Some(SmbCredentials {
             username: saved.username,
             password: saved.password,

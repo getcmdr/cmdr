@@ -6,8 +6,10 @@
 //! Over a fake backend ([`FakeNfs`]) standing in for `cmdr_nfs`: an
 //! `InMemoryVolume` per dial, keyed by its app root. The dial itself is the
 //! crate's own cells (`crates/cmdr-nfs/DETAILS.md`). Each cell uses a host of its
-//! own, since the store and the registry are process-global.
+//! own, since the saved list is process-global.
 
+use crate::network::from_app::FromApp;
+use crate::network::testing::OwnNetwork;
 use cmdr_fs::app_path::{AppName, PathArithmetic};
 use std::collections::{HashMap, VecDeque};
 use std::future::Future;
@@ -21,7 +23,6 @@ use tokio_util::sync::CancellationToken;
 
 use super::{ATTEMPTS, Dialed, NfsBackend, NfsConnection, failed};
 use crate::network::nfs_known_places::{self, KnownNfsPlace};
-use crate::volume_registry::get_volume_manager;
 use cmdr_fs::volume::InMemoryVolume;
 use cmdr_saved_servers::server_fields::SavedServerOutcome;
 
@@ -148,9 +149,10 @@ fn id_of(host: &str, export: &str) -> VolumeId {
     place(host, export).volume_id()
 }
 
-async fn connect(backend: &FakeNfs, name: &str, place: KnownNfsPlace, attempt: &str) -> NfsConnection {
+async fn connect(own: &FromApp, backend: &FakeNfs, name: &str, place: KnownNfsPlace, attempt: &str) -> NfsConnection {
     super::connect_and_register_with(
         backend,
+        &own.live,
         crate::network::connect_wiring::DialTicket::now(),
         name,
         place,
@@ -184,12 +186,13 @@ fn every_connect_refusal_keeps_its_own_outcome() {
 
 #[tokio::test]
 async fn a_connect_registers_and_saves_under_the_resolved_export() {
+    let own = OwnNetwork::new();
     let backend = FakeNfs::answering([Answer::Resolves {
         export: "/share/Public",
         folder: Some("/photos"),
     }]);
     let typed = place("resolve.test", "/share/Public/photos");
-    let outcome = connect(&backend, "Home NAS", typed, "nfs-resolve").await;
+    let outcome = connect(&own, &backend, "Home NAS", typed, "nfs-resolve").await;
 
     let resolved_id = id_of("resolve.test", "/share/Public");
     assert_eq!(
@@ -198,7 +201,7 @@ async fn a_connect_registers_and_saves_under_the_resolved_export() {
             volume_id: resolved_id.clone()
         }
     );
-    let manager = get_volume_manager();
+    let manager = own.live.registry;
     assert!(manager.get(&resolved_id).is_some(), "registered under the export's id");
     let typed_id = id_of("resolve.test", "/share/Public/photos");
     assert!(manager.get(&typed_id).is_none(), "❌ never under the typed path's id");
@@ -227,7 +230,14 @@ async fn a_connect_registers_and_saves_under_the_resolved_export() {
         "the volume reads as its resolved export"
     );
 
-    assert!(super::disconnect_with(&backend, resolved_id.as_str()).await);
+    assert!(
+        super::disconnect_with(
+            |volume| backend.params_of(volume).is_some(),
+            &own.live,
+            resolved_id.as_str()
+        )
+        .await
+    );
     assert!(manager.get(&resolved_id).is_none(), "a disconnect unregisters");
     assert!(
         nfs_known_places::find(resolved_id.as_str()).is_some(),
@@ -238,11 +248,19 @@ async fn a_connect_registers_and_saves_under_the_resolved_export() {
 
 #[tokio::test]
 async fn a_refused_connect_registers_and_saves_nothing() {
+    let own = OwnNetwork::new();
     let backend = FakeNfs::answering([Answer::Refuses(NfsConnectError::ReservedPortRequired)]);
-    let outcome = connect(&backend, "Refused", place("refused.test", "/secure"), "nfs-refused").await;
+    let outcome = connect(
+        &own,
+        &backend,
+        "Refused",
+        place("refused.test", "/secure"),
+        "nfs-refused",
+    )
+    .await;
     assert_eq!(outcome, NfsConnection::ReservedPortRequired);
     let id = id_of("refused.test", "/secure");
-    assert!(get_volume_manager().get(&id).is_none(), "nothing registered");
+    assert!(own.live.registry.get(&id).is_none(), "nothing registered");
     assert!(nfs_known_places::find(id.as_str()).is_none(), "nothing saved");
     assert_eq!(
         nfs_known_places::server_name(&place("refused.test", "/")),
@@ -253,10 +271,21 @@ async fn a_refused_connect_registers_and_saves_nothing() {
 
 #[tokio::test]
 async fn a_cancelled_connect_registers_and_saves_nothing() {
+    let own = OwnNetwork::new();
     let backend = Arc::new(FakeNfs::answering([Answer::Hangs]));
     let dialing = {
         let backend = Arc::clone(&backend);
-        tokio::spawn(async move { connect(&backend, "Cancelled", place("cancel.test", "/Public"), "nfs-cancel").await })
+        let app = FromApp::clone(&own);
+        tokio::spawn(async move {
+            connect(
+                &app,
+                &backend,
+                "Cancelled",
+                place("cancel.test", "/Public"),
+                "nfs-cancel",
+            )
+            .await
+        })
     };
     crate::test_support::wait_until_async(Duration::from_secs(5), "the connect is cancelable", || {
         ATTEMPTS.is_filed("nfs-cancel")
@@ -265,13 +294,14 @@ async fn a_cancelled_connect_registers_and_saves_nothing() {
     assert!(super::cancel_connect("nfs-cancel"));
     assert_eq!(dialing.await.expect("the connect ends"), NfsConnection::Cancelled);
     let id = id_of("cancel.test", "/Public");
-    assert!(get_volume_manager().get(&id).is_none(), "nothing registered");
+    assert!(own.live.registry.get(&id).is_none(), "nothing registered");
     assert!(nfs_known_places::find(id.as_str()).is_none(), "nothing saved");
     assert!(!ATTEMPTS.is_filed("nfs-cancel"), "the attempt is gone");
 }
 
 #[tokio::test]
 async fn a_reconnect_keeps_the_pin_the_user_moved() {
+    let own = OwnNetwork::new();
     let backend = FakeNfs::answering([
         Answer::Resolves {
             export: "/Public",
@@ -283,12 +313,13 @@ async fn a_reconnect_keeps_the_pin_the_user_moved() {
         },
     ]);
     let id = id_of("repin.test", "/Public");
-    let _ = connect(&backend, "", place("repin.test", "/Public"), "nfs-repin-1").await;
+    let _ = connect(&own, &backend, "", place("repin.test", "/Public"), "nfs-repin-1").await;
     assert!(nfs_known_places::set_pinned(id.as_str(), false));
-    assert!(super::disconnect_with(&backend, id.as_str()).await);
+    assert!(super::disconnect_with(|volume| backend.params_of(volume).is_some(), &own.live, id.as_str()).await);
     let saved = nfs_known_places::find(id.as_str()).expect("saved");
     let outcome = super::connect_and_register_with(
         &backend,
+        &own.live,
         crate::network::connect_wiring::DialTicket::now(),
         "",
         saved,
@@ -300,12 +331,13 @@ async fn a_reconnect_keeps_the_pin_the_user_moved() {
         !nfs_known_places::find(id.as_str()).expect("saved").pinned,
         "❌ a connect never re-pins"
     );
-    assert!(super::disconnect_with(&backend, id.as_str()).await);
+    assert!(super::disconnect_with(|volume| backend.params_of(volume).is_some(), &own.live, id.as_str()).await);
     nfs_known_places::forget(id.as_str());
 }
 
 #[tokio::test]
 async fn an_edit_to_a_place_nobody_has_open_saves_without_dialing() {
+    let own = OwnNetwork::new();
     let backend = FakeNfs::default();
     let id = id_of("offline-edit.test", "/Public");
     nfs_known_places::remember(KnownNfsPlace {
@@ -322,7 +354,7 @@ async fn an_edit_to_a_place_nobody_has_open_saves_without_dialing() {
         ..place("offline-edit.test", "/Public")
     };
     assert_eq!(
-        super::save_without_connecting_with(&backend, edit, "Attic").await,
+        super::save_without_connecting_with(&backend, &own.live, edit, "Attic").await,
         SavedServerOutcome::Saved
     );
     assert_eq!(backend.dial_count(), 0, "nothing open, nothing dialed");
@@ -337,6 +369,7 @@ async fn an_edit_to_a_place_nobody_has_open_saves_without_dialing() {
 
 #[tokio::test]
 async fn a_changed_uid_on_an_open_place_redials_over_a_new_connection() {
+    let own = OwnNetwork::new();
     let backend = FakeNfs::answering([
         Answer::Resolves {
             export: "/Public",
@@ -348,8 +381,8 @@ async fn a_changed_uid_on_an_open_place_redials_over_a_new_connection() {
         },
     ]);
     let id = id_of("redial.test", "/Public");
-    let _ = connect(&backend, "", place("redial.test", "/Public"), "nfs-redial").await;
-    let before = get_volume_manager().get(&id).expect("connected");
+    let _ = connect(&own, &backend, "", place("redial.test", "/Public"), "nfs-redial").await;
+    let before = own.live.registry.get(&id).expect("connected");
 
     let edit = KnownNfsPlace {
         uid: 1026,
@@ -358,7 +391,7 @@ async fn a_changed_uid_on_an_open_place_redials_over_a_new_connection() {
         ..place("redial.test", "/Public")
     };
     assert_eq!(
-        super::save_without_connecting_with(&backend, edit, "").await,
+        super::save_without_connecting_with(&backend, &own.live, edit, "").await,
         SavedServerOutcome::Saved
     );
     assert_eq!(backend.dial_count(), 2, "the new identity dialed its own connection");
@@ -371,17 +404,18 @@ async fn a_changed_uid_on_an_open_place_redials_over_a_new_connection() {
             other_gids: vec![2001],
         }
     );
-    let after = get_volume_manager().get(&id).expect("still connected, same id");
+    let after = own.live.registry.get(&id).expect("still connected, same id");
     assert!(!Arc::ptr_eq(&before, &after), "the new connection serves the place");
     let saved = nfs_known_places::find(id.as_str()).expect("saved");
     assert_eq!((saved.uid, saved.gid), (1026, 1026));
 
-    assert!(super::disconnect_with(&backend, id.as_str()).await);
+    assert!(super::disconnect_with(|volume| backend.params_of(volume).is_some(), &own.live, id.as_str()).await);
     nfs_known_places::forget(id.as_str());
 }
 
 #[tokio::test]
 async fn a_uid_the_server_refuses_saves_nothing_and_keeps_the_live_place() {
+    let own = OwnNetwork::new();
     let backend = FakeNfs::answering([
         Answer::Resolves {
             export: "/Public",
@@ -390,19 +424,26 @@ async fn a_uid_the_server_refuses_saves_nothing_and_keeps_the_live_place() {
         Answer::Refuses(NfsConnectError::ExportRefused),
     ]);
     let id = id_of("refused-uid.test", "/Public");
-    let _ = connect(&backend, "", place("refused-uid.test", "/Public"), "nfs-refused-uid").await;
-    let before = get_volume_manager().get(&id).expect("connected");
+    let _ = connect(
+        &own,
+        &backend,
+        "",
+        place("refused-uid.test", "/Public"),
+        "nfs-refused-uid",
+    )
+    .await;
+    let before = own.live.registry.get(&id).expect("connected");
 
     let edit = KnownNfsPlace {
         uid: 0,
         ..place("refused-uid.test", "/Public")
     };
     assert_eq!(
-        super::save_without_connecting_with(&backend, edit, "").await,
+        super::save_without_connecting_with(&backend, &own.live, edit, "").await,
         SavedServerOutcome::Unreachable,
         "an edit nobody could confirm"
     );
-    let after = get_volume_manager().get(&id).expect("still connected");
+    let after = own.live.registry.get(&id).expect("still connected");
     assert!(Arc::ptr_eq(&before, &after), "the live connection is untouched");
     assert_eq!(
         nfs_known_places::find(id.as_str()).expect("saved").uid,
@@ -410,38 +451,39 @@ async fn a_uid_the_server_refuses_saves_nothing_and_keeps_the_live_place() {
         "❗ nothing saved"
     );
 
-    assert!(super::disconnect_with(&backend, id.as_str()).await);
+    assert!(super::disconnect_with(|volume| backend.params_of(volume).is_some(), &own.live, id.as_str()).await);
     nfs_known_places::forget(id.as_str());
 }
 
 #[tokio::test]
 async fn a_changed_name_on_an_open_place_shares_its_connection() {
+    let own = OwnNetwork::new();
     let backend = FakeNfs::answering([Answer::Resolves {
         export: "/",
         folder: None,
     }]);
     let id = id_of("rename.test", "/");
-    let _ = connect(&backend, "", place("rename.test", "/"), "nfs-rename").await;
-    assert_eq!(get_volume_manager().get(&id).expect("connected").name(), "rename.test");
+    let _ = connect(&own, &backend, "", place("rename.test", "/"), "nfs-rename").await;
+    assert_eq!(own.live.registry.get(&id).expect("connected").name(), "rename.test");
 
     let edit = KnownNfsPlace {
         auto_reconnect: false,
         ..place("rename.test", "/")
     };
     assert_eq!(
-        super::save_without_connecting_with(&backend, edit, "Basement").await,
+        super::save_without_connecting_with(&backend, &own.live, edit, "Basement").await,
         SavedServerOutcome::Saved
     );
     assert_eq!(backend.dial_count(), 1, "❌ a name change never redials");
     assert_eq!(
-        get_volume_manager().get(&id).expect("connected").name(),
+        own.live.registry.get(&id).expect("connected").name(),
         "Basement",
         "the root export reads as its newly named server"
     );
     assert_eq!(*backend.switched.lock().expect("test lock"), vec![false]);
     assert!(!nfs_known_places::find(id.as_str()).expect("saved").auto_reconnect);
 
-    assert!(super::disconnect_with(&backend, id.as_str()).await);
+    assert!(super::disconnect_with(|volume| backend.params_of(volume).is_some(), &own.live, id.as_str()).await);
     nfs_known_places::forget(id.as_str());
 }
 
@@ -451,13 +493,14 @@ async fn a_changed_name_on_an_open_place_shares_its_connection() {
 /// reconnect.
 #[tokio::test]
 async fn a_changed_start_folder_on_an_open_place_moves_the_live_volume_params() {
+    let own = OwnNetwork::new();
     let backend = FakeNfs::answering([Answer::Resolves {
         export: "/",
         folder: None,
     }]);
     let id = id_of("start-folder.test", "/");
-    let _ = connect(&backend, "", place("start-folder.test", "/"), "nfs-start-folder").await;
-    let live = get_volume_manager().get(&id).expect("connected");
+    let _ = connect(&own, &backend, "", place("start-folder.test", "/"), "nfs-start-folder").await;
+    let live = own.live.registry.get(&id).expect("connected");
     let photos = live
         .root()
         .join(AppName::from_app_spelling("photos").expect("a plain name"))
@@ -469,12 +512,12 @@ async fn a_changed_start_folder_on_an_open_place_moves_the_live_volume_params() 
         ..place("start-folder.test", "/")
     };
     assert_eq!(
-        super::save_without_connecting_with(&backend, edit, "").await,
+        super::save_without_connecting_with(&backend, &own.live, edit, "").await,
         SavedServerOutcome::Saved
     );
 
     assert_eq!(backend.dial_count(), 1, "❌ a start-folder change never redials");
-    let live = get_volume_manager().get(&id).expect("still connected");
+    let live = own.live.registry.get(&id).expect("still connected");
     assert_eq!(
         backend
             .params_of(&*live)
@@ -490,7 +533,7 @@ async fn a_changed_start_folder_on_an_open_place_moves_the_live_volume_params() 
         Some("/photos")
     );
 
-    assert!(super::disconnect_with(&backend, id.as_str()).await);
+    assert!(super::disconnect_with(|volume| backend.params_of(volume).is_some(), &own.live, id.as_str()).await);
     nfs_known_places::forget(id.as_str());
 }
 
@@ -506,7 +549,7 @@ fn a_server_id_ignores_which_export_it_was_asked_through() {
 /// The real crate, pointed at the fixture's relocated portmapper: the one
 /// change the knfsd fixture needs (`NfsServer::portmap_port`), made here in the
 /// test, ❌ never in the app. Everything else is [`super::CrateNfs`].
-struct FixtureNfs;
+struct FixtureNfs(super::CrateNfs);
 
 impl NfsBackend for FixtureNfs {
     fn dial<'a>(
@@ -516,29 +559,30 @@ impl NfsBackend for FixtureNfs {
         cancel: CancellationToken,
     ) -> Pin<Box<dyn Future<Output = Result<Dialed, NfsConnectError>> + Send + 'a>> {
         params.server.portmap_port = cmdr_nfs::testing::fixture_server().portmap_port;
-        super::CrateNfs.dial(name, params, cancel)
+        self.0.dial(name, params, cancel)
     }
 
     fn params_of(&self, volume: &dyn Volume) -> Option<NfsConnectionParams> {
-        super::CrateNfs.params_of(volume)
+        self.0.params_of(volume)
     }
 
     fn sharing_connection(&self, volume: &dyn Volume, name: &str) -> Option<Arc<dyn Volume>> {
-        super::CrateNfs.sharing_connection(volume, name)
+        self.0.sharing_connection(volume, name)
     }
 
     fn set_auto_reconnect(&self, volume: &dyn Volume, on: bool) {
-        super::CrateNfs.set_auto_reconnect(volume, on);
+        self.0.set_auto_reconnect(volume, on);
     }
 
     fn set_start_folder(&self, volume: &dyn Volume, folder: Option<String>) {
-        super::CrateNfs.set_start_folder(volume, folder);
+        self.0.set_start_folder(volume, folder);
     }
 }
 
 #[tokio::test]
 #[ignore = "needs the NFS fixture stack: apps/desktop/test/nfs-servers/start.sh (nfs-fixture)"]
 async fn nfs_integration_a_typed_folder_connects_registers_the_export_and_saves_the_split() {
+    let own = OwnNetwork::new();
     let typed = KnownNfsPlace {
         host: "127.0.0.1".to_string(),
         port: None,
@@ -552,8 +596,10 @@ async fn nfs_integration_a_typed_folder_connects_registers_the_export_and_saves_
         last_connected_at: String::new(),
     };
 
+    let backend = FixtureNfs(super::CrateNfs { host: own.host.clone() });
     let outcome = super::connect_and_register_with(
-        &FixtureNfs,
+        &backend,
+        &own.live,
         crate::network::connect_wiring::DialTicket::now(),
         "Fixture NAS",
         typed,
@@ -569,7 +615,7 @@ async fn nfs_integration_a_typed_folder_connects_registers_the_export_and_saves_
         id_of("127.0.0.1", "/insecure"),
         "registered under the RESOLVED export"
     );
-    let manager = get_volume_manager();
+    let manager = own.live.registry;
     let volume = manager.get(&volume_id).expect("a connect registers the volume it made");
     assert_eq!(volume.backend_kind(), BackendKind::Nfs);
     let entries = volume
@@ -584,7 +630,14 @@ async fn nfs_integration_a_typed_folder_connects_registers_the_export_and_saves_
     assert_eq!(saved.export, "/insecure");
     assert_eq!(saved.start_folder.as_deref(), Some("/photos/2024 summer"));
 
-    assert!(super::disconnect_with(&FixtureNfs, volume_id.as_str()).await);
+    assert!(
+        super::disconnect_with(
+            |volume| backend.params_of(volume).is_some(),
+            &own.live,
+            volume_id.as_str()
+        )
+        .await
+    );
     assert!(manager.get(&volume_id).is_none(), "a disconnect unregisters");
     nfs_known_places::forget(volume_id.as_str());
 }

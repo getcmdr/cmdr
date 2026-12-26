@@ -10,6 +10,8 @@
 use crate::network::discovery_gate::{self, DiscoveryLease};
 use crate::network::{HostSource, NetworkHost, cached_discovered_hosts, fresh_discovered_hosts};
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_secrets::SecretStore;
+use std::sync::Arc;
 use std::time::Duration;
 
 /// The mDNS name discovery pairs with `ip` right now, lowercased (what Keychain
@@ -436,6 +438,7 @@ pub(crate) enum CredentialLookup {
 /// under [`CredentialLookup::PersonStarted`] and memory only under
 /// [`CredentialLookup::SessionOnly`], so no key is read from a background pass or twice.
 pub(crate) async fn get_keychain_password(
+    secrets: &Arc<dyn SecretStore>,
     server_ip: &str,
     hostname: Option<&str>,
     port: u16,
@@ -466,6 +469,7 @@ pub(crate) async fn get_keychain_password(
         servers_to_try.append(&mut names);
     }
     let share = share.to_string();
+    let secrets = Arc::clone(secrets);
 
     tokio::task::spawn_blocking(move || {
         use crate::network::keychain;
@@ -481,7 +485,7 @@ pub(crate) async fn get_keychain_password(
             // Share-level credentials first (more specific).
             let share_level = match lookup {
                 CredentialLookup::SessionOnly => keychain::cached_share_credentials(server, &share),
-                CredentialLookup::PersonStarted => keychain::read_share_credentials_once(server, &share),
+                CredentialLookup::PersonStarted => keychain::read_share_credentials_once(&*secrets, server, &share),
             };
             if let Some(creds) = share_level {
                 log::debug!(
@@ -495,7 +499,7 @@ pub(crate) async fn get_keychain_password(
             // Then the server's, asked only now: a share-level hit spends no server read.
             let server_level = match lookup {
                 CredentialLookup::SessionOnly => keychain::session_credentials(server),
-                CredentialLookup::PersonStarted => keychain::read_server_credentials_once(server),
+                CredentialLookup::PersonStarted => keychain::read_server_credentials_once(&*secrets, server),
             };
             if let Some(creds) = server_level {
                 log::debug!(

@@ -26,7 +26,7 @@ Decision/Why: this replaced the `file_icon_provider` crate, which did the same d
 - **Decision/Why `IShellItemImageFactory`, not `SHGetFileInfoW`**: `GetImage` hands back exactly the size asked for, picking the icon resource's own frame for it (the hand-drawn 32 px frame, not a resample), whatever the process's DPI. `SHGetFileInfoW` only knows the system's small and large sizes (`SM_CXICON`, which moves with DPI), and its `SHGetImageList(SHIL_JUMBO)` route draws a type with no 256 px frame as a 48 px icon in the corner of a 256 px canvas. (Microsoft Learn: `IShellItemImageFactory::GetImage`, `SHGetImageList`, read 2026-11-24; the pixels are unverified on hardware, see the real-Windows checklist in #942 task 41.)
 - **`SIIGBF_ICONONLY`, always**: a thumbnail would read the file's content, and on a cloud placeholder start a download.
 - **Premultiplied unless proven straight**: the Shell's 32-bit icons come back premultiplied, so each color is divided by its alpha. A buffer where some color exceeds its alpha can't be premultiplied and is taken as straight; a buffer with every alpha 0 (an old 24-bit icon) is opaque; a buffer of nothing but zero bytes is no icon (`None`), not a black square. Pinned by the `bgra_*` and `an_all_zero_buffer_is_no_icon` tests.
-- **One STA per asking thread** (`../platform/windows/apartment.rs`'s `ensure_on_this_thread`, a `thread_local`, left when the thread ends): the image factory and `ShellLink` are documented for STA, and an apartment-threaded third-party icon handler can fail quietly from an MTA. A thread another library already put in an MTA keeps it. The same pattern as `cmdr-operations`' trash and `commands/file_actions/platform/windows.rs`.
+- **One STA per asking thread** (`crates/cmdr-os-shell/src/platform/windows/apartment.rs`'s `ensure_on_this_thread`, a `thread_local`, left when the thread ends): the image factory and `ShellLink` are documented for STA, and an apartment-threaded third-party icon handler can fail quietly from an MTA. A thread another library already put in an MTA keeps it. The same pattern as `cmdr-operations`' trash and `commands/file_actions/platform/windows.rs`.
 - **Type ids ask Cmdr's own samples**, as on macOS: `ext:{x}` an empty `<temp>/cmdr-icon-samples/sample.{x}`, `dir` the sample folder, and `file` / `symlink*` an extensionless `sample-file` (the Unix arms' `/etc/hosts` has no Windows twin). So a type lookup never touches a user's file, and samples skip the no-touch rule (a `%TEMP%` on a network home folder still draws every type).
 
 **Files with their own icon (`path:{file}`).** Explorer draws a program, a shortcut, and an icon file with the icon it holds or points at, so `file_extension::has_own_icon` (a pure name check, `crates/cmdr-fs/src/file_extension/platform/windows.rs` holds the list) gives such a file its `path:` key during listing (`cmdr_fs::icons::own_icons`). It shares the `path:` lifecycle (LRU-capped, never in localStorage) and the disk tier, whose mtime token tracks a rebuilt `.exe`. A shortcut (`.lnk`, `.appref-ms`) stays out of the disk tier (`own_icons::keeps_on_disk`): its icon follows a file its own mtime can't see.
@@ -116,7 +116,7 @@ deliberate: re-creating an empty file every launch buys nothing. Pinned by
 
 ## Tier A: the default app's icons (macOS, `fresh_extension_icon`)
 
-Before the sample, macOS asks the extension's default app directly (`crate::macos_icons`: extension → UTI → default
+Before the sample, macOS asks the extension's default app directly (`cmdr_os_shell::platform::macos_icons`: extension → UTI → default
 app → its `Info.plist`), past Launch Services' icon cache, so a "Change All" in Finder's Get Info shows at once. The
 document type's own `CFBundleTypeIconFile` `.icns` wins; with "Use app icons for documents" on, a type with none takes
 the app's main icon; with it off, the sample's Finder-style document icon does.
@@ -138,7 +138,7 @@ lookup with no disk I/O (no `canonicalize`, which would block on a dead mount). 
 every name in it (0.2 µs per folder row against 0.02 µs, 100,000 rows, Linux x86-64 release build, 2026-12-23).
 
 `get_icons` re-keys each uncached `special:*` id to its real path, fetches via the 8 MB `fetch_path_icons` thread (the
-real folder can be iCloud-synced and descend into `fileproviderd`; see `file_system/CLAUDE.md` § Gotchas), then caches
+real folder can be iCloud-synced and descend into `fileproviderd`; see `crates/cmdr-file-tools/CLAUDE.md`), then caches
 under the bounded `special:{name}` key. The FE renders the fetched icon and falls back to the generic folder placeholder
 while the fetch is pending, FDA-gated, or timed out: purely additive. A folder placeholder on every OS, even where
 `special:*` skips the gold recolor (Windows drew a blank page there, #1479).
@@ -157,7 +157,7 @@ actually deviate, detected cheaply. Two signals with deliberately different dete
 - **Packages** (`Safari.app`, `Foo.bundle`, …): `cmdr_fs::file_extension::is_listed_package` is a pure, no-I/O suffix
   check against the product's one package list. Cheap enough to run for every entry, so `get_icon_id` routes a listed
   package straight to a `pkg:{path}` key during listing. A dotted folder the list doesn't know gets the same key once
-  macOS calls it a package on a visible row (`apps/desktop/src-tauri/src/file_system/packages.rs` → `FileEntry::set_package`), arriving as a row
+  macOS calls it a package on a visible row (`crates/cmdr-file-tools/src/packages.rs` → `FileEntry::set_package`), arriving as a row
   update. `.app` icons are per-app (each distinct), so the key carries the full path; they can't share a bounded
   `special:`-style key.
 - **Custom-icon folders**: the `kHasCustomIcon` flag (`0x0400`) in the folder's `com.apple.FinderInfo` xattr (one
@@ -216,7 +216,7 @@ detection during listing; the cost is bounded to the ~50 visible rows.
 
 **An icon that was never fetched from the OS** still reaches the frontend in the same base64 WebP form:
 `rgba_to_data_url(rgba, w, h)` encodes a raw buffer at `ICON_SIZE`. Its one caller is the "open terminal here" app list
-(`../file_system/terminal/platform/macos.rs`), which reads each app's `.icns` straight out of its bundle rather than asking NSWorkspace,
+(`crates/cmdr-file-tools/src/terminal/platform/macos.rs`), which reads each app's `.icns` straight out of its bundle rather than asking NSWorkspace,
 so it needs no TCC permission and can't descend into a FileProvider XPC chain. Nothing here caches it: that list is a
 handful of apps, rendered when the settings row opens. It's `#[cfg(target_os = "macos")]` for the same reason its caller
 is: `.app` bundles are a macOS thing, and an ungated copy is dead code in the Linux build.

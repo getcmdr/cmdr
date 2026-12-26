@@ -224,16 +224,16 @@ All under `apps/desktop/src-tauri/src/`.
   toggle, and the `git-state-changed` event). The route itself sits with the registry in
   `crates/cmdr-volumes/src/registry/git_routing.rs`; everything a repository answers, typed git-error classification
   (`FriendlyGitErrorKind`) included, is `crates/cmdr-git`
-- `file_system/terminal/`: "Open terminal here" on macOS and Windows: which terminal apps Cmdr knows per OS, how each
-  one takes a folder, and whether a pane's folder has a path a shell can reach. Rationale: the module's own docs; the
-  sources behind the table: `docs/notes/terminal-launch-sources-2026-09-04.md`
-- `file_system/text_editor/`: which app F4 opens a file in: the text editors LaunchServices lists, the stored choice
-  (the system default, a bundle id, or a picked `.app`), and the fallback when that app is gone. Rationale: the module's
-  own docs
-- `file_system/open_selection/`: Enter on several selected files, each app started once with its own.
-- `file_system/open_rules/`: Cmdr's own per-extension rules for which app opens, views, and edits a file (macOS): the
-  list rules, the `open-with-rules.json` store, where a rule's app is now, and the Enter path that follows them.
-  Rationale: `apps/desktop/src-tauri/src/file_system/DETAILS.md` § "Open rules"
+- `crates/cmdr-file-tools/src/terminal/`: "Open terminal here" on macOS and Windows: which terminal apps Cmdr knows per
+  OS, how each one takes a folder, and whether a pane's folder has a path a shell can reach. Rationale: the module's own
+  docs; the sources behind the table: `docs/notes/terminal-launch-sources-2026-09-04.md`
+- `crates/cmdr-file-tools/src/text_editor/`: which app F4 opens a file in: the text editors LaunchServices lists, the
+  stored choice (the system default, a bundle id, or a picked `.app`), and the fallback when that app is gone.
+  Rationale: the module's own docs
+- `crates/cmdr-file-tools/src/open_selection/`: Enter on several selected files, each app started once with its own.
+- `crates/cmdr-file-tools/src/open_rules/`: Cmdr's own per-extension rules for which app opens, views, and edits a file
+  (macOS): the list rules, the `open-with-rules.json` store, where a rule's app is now, and the Enter path that follows
+  them. Rationale: `crates/cmdr-file-tools/DETAILS.md` § "Open rules"
 - `about/`: the host behind "Tell me about this": routes a card by volume, runs one budgeted job per planned row on its
   own pool, streams the plan, each fact, and the AI take over one channel, serves the agent's `about_item` through the
   one model projection, and hands an open card to Ask Cmdr (`handoff.rs`). `verdict/` is the AI take (gate, peek, fence,
@@ -275,11 +275,13 @@ All under `apps/desktop/src-tauri/src/`.
 - `volume_registry.rs`: the one volume registry (`get_volume_manager()`), and what `lib.rs` hands its routes. The
   registry is `crates/cmdr-volumes`. Contract in the module doc
 - `volume_host.rs`: the one `VolumeHost` a storage backend is built on (`host()`). Contract in the module doc
+- `network_host.rs`: what the app hands `network` at every call (`network()`). Contract in the module doc
 - `host_wiring/`: what plugs this app into its hosts at launch: whoever answers each question a host's crate asks, built
-  into the host and handed to its handle (`listing_host`, `operations_host`, `index_host`, `volume_host`). The listing
-  engine's part holds its events' wire payloads, its adapters, the git overlay, and the observers; the write engine's
-  holds its adapters, what becomes of each engine-wide fact, and the per-op Tauri sink with its terminal side effects.
-  Only `lib.rs` uses it, and `ipc.rs` for the listing events. See `apps/desktop/src-tauri/src/host_wiring/CLAUDE.md`
+  into the host and handed to its handle (`listing_host`, `operations_host`, `index_host`, `volume_host`,
+  `network_host`). The listing engine's part holds its events' wire payloads, its adapters, the git overlay, and the
+  observers; the write engine's holds its adapters, what becomes of each engine-wide fact, and the per-op Tauri sink
+  with its terminal side effects. Only `lib.rs` uses it, and `ipc.rs` for the listing events. See
+  `apps/desktop/src-tauri/src/host_wiring/CLAUDE.md`
 - `listing_index_sizes/`: delivers the drive index's folder-size updates only to the open listings they touch
   (`listing-index-sizes-changed`), through a `ListingObserver` of its own. See
   `apps/desktop/src-tauri/src/listing_index_sizes/CLAUDE.md`
@@ -505,7 +507,6 @@ All under `apps/desktop/src-tauri/src/`.
   themes folder and its safe reads, the last good theme (persisted), the theme list and starter file, the commands, the
   `cmdr-theme-changed` event, the native window fills, and the watcher that follows a theme file's saves. See
   `apps/desktop/src-tauri/src/themes/CLAUDE.md`
-- `cf_plist.rs`: macOS-only. Core Foundation property lists as `plist::Value`, shared by every CFPreferences reader
 - `redact/`: Shared PII redactor (path-shape preserving). Used by both crash and error reporters
 - `logging/`: Log directory resolver, `KeepSome(N)` post-rotation pruner, `list_recent_log_files`, `log_error!` and its
   one listener
@@ -521,17 +522,17 @@ All under `crates/`, alongside the four apps. `cmdr-fs`, `cmdr-index`, `cmdr-arc
 `cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-media-meta`, `cmdr-menu`,
 `cmdr-operation-log`, `cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-scope`, `cmdr-viewer`,
 `cmdr-multi-rename`, `cmdr-sync`, `cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`,
-`cmdr-main-db`, `cmdr-visits`, `cmdr-volumes`, `cmdr-state-recovery`, `cmdr-secrets`, `cmdr-cli`,
-`cmdr-explorer-command`, `cmdr-update-trust`, and `cmdr-update-manifest` carry no `tauri` dependency and no reach into
-the app, and neither do `cmdr-demo` and the two dev CLIs; `index-crate-isolation` enforces that against the
-`cargo metadata` graph, and caps the public surface of `cmdr-index`, `cmdr-archive`, `cmdr-smb`, `cmdr-sftp`,
-`cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`, `cmdr-mtp`, `cmdr-git`, `cmdr-restic`, `cmdr-listing`, `cmdr-collation`,
-`cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-operation-log`, `cmdr-operations`,
-`cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-scope`, `cmdr-multi-rename`, `cmdr-sync`, `cmdr-platform-cfg`,
-`cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`, `cmdr-agent-memory`, `cmdr-main-db`,
+`cmdr-main-db`, `cmdr-visits`, `cmdr-volumes`, `cmdr-state-recovery`, `cmdr-secrets`, `cmdr-os-shell`,
+`cmdr-file-tools`, `cmdr-cli`, `cmdr-explorer-command`, `cmdr-update-trust`, and `cmdr-update-manifest` carry no `tauri`
+dependency and no reach into the app, and neither do `cmdr-demo` and the two dev CLIs; `index-crate-isolation` enforces
+that against the `cargo metadata` graph, and caps the public surface of `cmdr-index`, `cmdr-archive`, `cmdr-smb`,
+`cmdr-sftp`, `cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`, `cmdr-mtp`, `cmdr-git`, `cmdr-restic`, `cmdr-listing`,
+`cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-operation-log`,
+`cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-scope`, `cmdr-multi-rename`, `cmdr-sync`,
+`cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`, `cmdr-agent-memory`, `cmdr-main-db`,
 `cmdr-suggested-ops`, `cmdr-saved-servers`, `cmdr-ui-state`, `cmdr-visits`, `cmdr-volumes`, `cmdr-state-recovery`,
-`cmdr-secrets`, `cmdr-tools`, `cmdr-agent`, `cmdr-cli`, `cmdr-explorer-command`, and `cmdr-update-manifest` at the
-numbers their audits landed on. The vendored fork is an ordinary member.
+`cmdr-secrets`, `cmdr-os-shell`, `cmdr-file-tools`, `cmdr-tools`, `cmdr-agent`, `cmdr-cli`, `cmdr-explorer-command`, and
+`cmdr-update-manifest` at the numbers their audits landed on. The vendored fork is an ordinary member.
 
 - `crates/cmdr-cli/`: the `cmdr` command (shipped as `Cmdr.app/Contents/Helpers/cmdr`): `cmdr mcp` forwards an agent's
   stdio to the agent socket, starting Cmdr with no window when nothing listens; everything else goes to the bundled
@@ -656,6 +657,12 @@ numbers their audits landed on. The vendored fork is an ordinary member.
   `crates/cmdr-state-recovery/CLAUDE.md`
 - `crates/cmdr-secrets/`: server passwords, AI keys, and the license key, in the Keychain (macOS), Credential Manager
   (Windows), or the Secret Service (Linux, else an encrypted file). See `crates/cmdr-secrets/CLAUDE.md`
+- `crates/cmdr-os-shell/`: how the system is asked about other apps, below the file tools, icons, drag, and eject: the
+  Windows Shell and its COM apartments, the freedesktop MIME database and standard folders, Launch Services, Core
+  Foundation property lists, and a child process with a deadline. See `crates/cmdr-os-shell/CLAUDE.md`
+- `crates/cmdr-file-tools/`: what a person does with a file beyond copying it: opening it (default app, Cmdr's own
+  rules, "Open with", "Send to", F4, a terminal), Finder tags, Share, and what its cloud service offers, with the cloud
+  badges in `src/sync_status/`. The menus stay in the app. See `crates/cmdr-file-tools/CLAUDE.md`
 - `crates/cmdr-main-db/`: `main.db`, the durable database `cmdr-agent`, `cmdr-tools`, and the app's `ai/` share, below
   all three: the migration ladder, the connections, the consent records, and in `src/proposals/` the proposal spine
   (sweeps, reviewable groups, ops, and the claim transaction that binds an approval to what the user saw). See
@@ -893,13 +900,13 @@ for backend work and live in `apps/desktop/src-tauri/CLAUDE.md` § Platform cons
 - **Keychain**: stores network credentials and trial state. Uses `security-framework` crate.
 - **copyfile(3)**: preserves xattrs, ACLs, resource forks. `COPYFILE_CLONE` for instant APFS clones.
 - **ptpcamerad**: auto-claims USB devices. MTP shows workaround dialog with Terminal command.
-- **File Provider integration**: `file_system/cloud_actions.rs` evicts / downloads on iCloud Drive only (the
-  `FileManager` ubiquity APIs). `file_system/file_provider_actions/` offers every provider's own custom actions
-  (Dropbox, Google Drive, MacDroid, …) in the file context menu through FileProvider.framework's private host API.
-  `file_system/open_with.rs` uses `NSWorkspace.URLsForApplicationsToOpenURL:` for "Open with" candidates. These descend
-  into `fileproviderd` XPC for cloud-stub files, which can blow rayon's 2 MB worker stack, so they stay on dedicated 8
-  MB-stack OS threads. The Services menu (Quick Actions, third-party action extensions) is wired via
-  `PredefinedMenuItem::services` in the `cmdr` app menu.
+- **File Provider integration**: `crates/cmdr-file-tools/src/cloud_actions.rs` evicts / downloads on iCloud Drive only
+  (the `FileManager` ubiquity APIs). `crates/cmdr-file-tools/src/file_provider_actions/` offers every provider's own
+  custom actions (Dropbox, Google Drive, MacDroid, …) in the file context menu through FileProvider.framework's private
+  host API. `crates/cmdr-file-tools/src/open_with.rs` uses `NSWorkspace.URLsForApplicationsToOpenURL:` for "Open with"
+  candidates. These descend into `fileproviderd` XPC for cloud-stub files, which can blow rayon's 2 MB worker stack, so
+  they stay on dedicated 8 MB-stack OS threads. The Services menu (Quick Actions, third-party action extensions) is
+  wired via `PredefinedMenuItem::services` in the `cmdr` app menu.
 
 ### Dev mode
 

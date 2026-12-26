@@ -16,9 +16,9 @@ use cmdr_fs::log_error::LogError;
 use cmdr_fs::volume::remote_paths::RemoteRoot;
 use cmdr_fs::volume::{Volume, VolumeError, VolumeId};
 
-use crate::volume_broadcast::{self, RootChangeKind, VolumeRootChanged};
-use crate::volume_registry::{RootReplacement, VolumeManager};
+use crate::network::live_volumes::{EditedRoot, LiveVolumes};
 use cmdr_saved_servers::server_fields::SavedServerOutcome;
+use cmdr_volumes::RootReplacement;
 
 /// How long the live session gets to confirm the folders an edit names, shared
 /// by the root and the start folder. The IPC writes tier: a person is waiting on
@@ -60,7 +60,7 @@ pub struct AcceptedEdit {
     /// The instance to swap in, when the label or the root moved.
     successor: Option<Arc<dyn Volume>>,
     /// What to tell the panes, when the root or the landing moved.
-    root_changed: Option<VolumeRootChanged>,
+    root_changed: Option<EditedRoot>,
 }
 
 /// Asks the live session to confirm the folders `edit` names, and plans what
@@ -117,13 +117,12 @@ pub async fn check(
         confirm_folder(asked, &new_landing, deadline, SavedServerOutcome::StartFolderNotFound).await?;
     }
 
-    let root_changed = (root_moved || landing_moved).then(|| VolumeRootChanged {
+    let root_changed = (root_moved || landing_moved).then(|| EditedRoot {
         volume_id: place.volume_id.to_string(),
         old_root: old_root.wire().into_owned(),
         new_root: new_root.app_root().wire().into_owned(),
         old_landing: old_landing.wire().into_owned(),
         new_landing: new_landing.wire().into_owned(),
-        kind: RootChangeKind::Edited,
     });
     Ok(AcceptedEdit {
         volume_id: place.volume_id.clone(),
@@ -170,10 +169,13 @@ async fn confirm_folder(
 impl AcceptedEdit {
     /// Installs an accepted edit, AFTER the store holds it: swaps the successor
     /// in through the registry's non-retiring replace, then tells the panes.
-    pub fn install(self, manager: &VolumeManager) {
+    pub fn install(self, live: &LiveVolumes) {
         if let Some(successor) = self.successor {
-            match manager.replace_root_in_place(self.volume_id.as_str(), &self.checked, successor) {
-                RootReplacement::Replaced { .. } => volume_broadcast::emit_volumes_changed(),
+            match live
+                .registry
+                .replace_root_in_place(self.volume_id.as_str(), &self.checked, successor)
+            {
+                RootReplacement::Replaced { .. } => live.news.volumes_changed(),
                 // The place disconnected between the check and now. The store holds
                 // the edit and the next connect dials it, so there's no live root to
                 // announce.
@@ -191,7 +193,7 @@ impl AcceptedEdit {
             }
         }
         if let Some(change) = self.root_changed {
-            volume_broadcast::emit_volume_root_changed(change);
+            live.news.root_edited(change);
         }
     }
 }

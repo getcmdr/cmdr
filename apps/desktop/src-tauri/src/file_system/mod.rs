@@ -1,66 +1,29 @@
 //! File system module - operations, watchers, volumes, and providers.
+//!
+//! What a person does with a file beyond copying it (opening, tagging, the cloud's actions) is
+//! `crates/cmdr-file-tools`, whose modules read from here as if they were this one's.
 
 pub mod archive_scratch;
-pub mod attributes_overview;
 pub mod backend_settings;
-pub mod cloud_actions;
-/// Ungated: `open_path` answers with its error type on every platform.
-pub mod default_app;
 /// Whether the startup sweep has registered every discovered volume yet.
 pub(crate) mod discovery;
-#[cfg(target_os = "macos")]
-pub mod file_provider_actions;
-/// A bounded pool of 8 MB-stack OS threads for synchronous macOS framework calls, and on
-/// every OS for blocking reads that can hang on a dead mount ("Tell me about this").
-pub(crate) mod framework_pool;
-// Ungated: `get_info` answers with its error type on every platform.
-pub mod get_info;
 pub mod git;
-pub mod google_drive;
 /// The app's `VolumeProvider`: what the index asks about mounted volumes.
 pub(crate) mod index_provider;
-/// Cmdr's own "open with this app" rules. Ungated: the wire types cross IPC on every platform;
-/// only macOS offers rules today.
-pub mod open_rules;
-/// Enter on a selection: each app started once with its files.
-pub mod open_selection;
-#[cfg(any(target_os = "macos", target_os = "windows"))]
-pub mod open_with;
-/// Asking macOS which visible dotted folders are packages.
-pub(crate) mod packages;
 pub mod restic;
-/// "Send to": the apps "Open with" remembers for folders and mixed selections. Ungated, like the
-/// open rules: the wire types cross IPC on every platform; only macOS's menu fills it.
-pub mod send_to;
-#[cfg(target_os = "macos")]
-pub mod share;
-#[cfg(any(target_os = "macos", target_os = "windows"))]
-pub mod sync_status;
-/// The tag editor's reads, staged writes, and suggestions (the ⌃T popover).
-pub mod tag_editor;
-pub mod tags;
-#[cfg(target_os = "macos")]
-pub mod tags_io;
-#[cfg(not(target_os = "macos"))]
-#[path = "tags_io_off_macos.rs"]
-pub mod tags_io;
 #[cfg(all(test, target_os = "macos"))] // Finder tags are a macOS xattr
 mod tags_io_integration_test;
-#[cfg(target_os = "macos")]
-pub mod tags_journal;
-/// "Open terminal here": macOS and Windows carry a terminal table; Linux has none yet.
-#[cfg(any(target_os = "macos", target_os = "windows"))]
-pub mod terminal;
-/// Ungated: `open_in_editor` answers with its wire types on every platform.
-pub mod text_editor;
-/// Ungated: `view_in_app` answers "no View rule" where the platform offers no rules.
-pub mod view_in_app;
+/// The app's side of the file tools: their events, their files, and their one panel.
+pub(crate) mod tool_wiring;
 pub mod volume;
 pub(crate) mod watcher;
 
 use std::sync::atomic::Ordering;
 
 use crate::volume_registry::get_volume_manager;
+
+/// The file tools, each under its own name.
+pub(crate) use cmdr_file_tools::*;
 
 // Re-export volume types (some not used externally yet)
 #[allow(unused_imports, reason = "Public API re-exports for future use")]

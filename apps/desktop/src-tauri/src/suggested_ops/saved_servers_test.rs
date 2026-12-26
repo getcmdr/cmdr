@@ -28,7 +28,12 @@ fn the_saved_facts_draft_each_place_and_its_smb_host() {
         Some("test_user_3"),
         Some("smb-attic-media"),
     )];
-    let smb_hosts = crate::saved_servers::smb_hosts::smb_host_groups(manual, known, &[]);
+    let smb_hosts = crate::saved_servers::smb_hosts::smb_host_groups(
+        crate::network_host::network().live.registry,
+        manual,
+        known,
+        &[],
+    );
     let sftp = sftp_entry("192.0.2.78", true);
     let sftp_id = cmdr_fs::volume::sftp_volume_id(&sftp.host, sftp.port, &sftp.username).into_unswept();
     let listing = vec![SavedServer {

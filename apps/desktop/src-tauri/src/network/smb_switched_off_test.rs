@@ -21,9 +21,11 @@ use cmdr_operations::{OperationEventSink, Operations, VolumeCopyConfig, WriteOpe
 use cmdr_smb::volume::testing::memory_server::{HeldRequest, Hold, HoldAt, MemorySmbServer};
 use cmdr_smb::volume::{MountAnchor, SmbConnectionParams, connect_smb_volume};
 
+use crate::network::server_connect_outcome::ServerConnectOutcome;
 use crate::network::smb_direct_off::{AskedBy, DirectOffScope};
 use crate::network::smb_in_app_only::{WayIn, way_in};
 use crate::network::smb_upgrade::register_session_unless_switched_off;
+use crate::network::testing::OwnNetwork;
 use crate::test_support::{TestDir, wait_until_async};
 
 const HOST: &str = "127.0.0.1";
@@ -47,6 +49,8 @@ const BOTH: [Switch; 2] = [Switch::EveryShare, Switch::ThisShare];
 
 /// A share with its direct session up, and what serves it without one.
 struct Share {
+    /// Beside the app: its write engine and viewer read the app's registry.
+    own: OwnNetwork,
     server: MemorySmbServer,
     /// Stands in for the system mount.
     mount: TestDir,
@@ -57,6 +61,7 @@ struct Share {
 impl Share {
     /// Mounted by the system, with the direct session beside it.
     async fn mounted(label: &str) -> Self {
+        let own = OwnNetwork::beside_the_app();
         let server = MemorySmbServer::start(&[DOCS]).await;
         let mount = TestDir::new(label);
         let id = format!("smb-switched-off-{}", server.port());
@@ -67,16 +72,21 @@ impl Share {
             MountAnchor::at_share_root(app_path_of(&mount).wire().into_owned()),
             &volume_id,
             SmbConnectionParams::new(HOST, DOCS, server.port(), None, None),
-            crate::volume_host::host(),
+            crate::network_host::network().host.clone(),
         )
         .await
         .expect("a guest gets in");
-        register_session_unless_switched_off(&volume_id, session, AskedBy::Cmdr, &[HOST], DOCS)
+        register_session_unless_switched_off(&own.live, &volume_id, session, AskedBy::Cmdr, &[HOST], DOCS)
             .await
             .expect("both switches are on");
-        let direct = get_volume_manager().get(&id).expect("it's registered");
+        let direct = crate::network_host::network()
+            .live
+            .registry
+            .get(&id)
+            .expect("it's registered");
         drop(lock_volume_upgrade(&id).await);
         Self {
+            own,
             server,
             mount,
             id,
@@ -95,24 +105,39 @@ impl Share {
 
     /// Kept inside Cmdr only: the direct session is all there is, and the share is saved.
     async fn kept_in_app(label: &str) -> Self {
+        let own = OwnNetwork::beside_the_app();
         crate::network::smb_switches::set_smb_in_app_only(true);
         let server = MemorySmbServer::start(&[DOCS]).await;
-        let (id, root) =
-            crate::network::smb_in_app_only::register_smb_volume_in_app_only(HOST, DOCS, None, None, server.port())
-                .await
-                .expect("a guest gets in");
-        crate::network::smb_saved_shares::remember_mount(crate::network::smb_saved_shares::MountedShare {
-            host_name: HOST,
-            address: HOST,
-            port: server.port(),
-            share: DOCS,
-            username: None,
-            mount_path: &root,
-        })
+        let (id, root) = crate::network::smb_in_app_only::register_smb_volume_in_app_only(
+            &own,
+            HOST,
+            DOCS,
+            None,
+            None,
+            server.port(),
+        )
+        .await
+        .expect("a guest gets in");
+        crate::network::smb_saved_shares::remember_mount(
+            &own,
+            crate::network::smb_saved_shares::MountedShare {
+                host_name: HOST,
+                address: HOST,
+                port: server.port(),
+                share: DOCS,
+                username: None,
+                mount_path: &root,
+            },
+        )
         .await;
         let id = id.to_string();
-        let direct = get_volume_manager().get(&id).expect("it's registered");
+        let direct = crate::network_host::network()
+            .live
+            .registry
+            .get(&id)
+            .expect("it's registered");
         Self {
+            own,
             server,
             mount: TestDir::new(label),
             id,
@@ -120,6 +145,13 @@ impl Share {
         }
         .once_watched()
         .await
+    }
+
+    /// Opens the saved share the way its row does.
+    async fn opened_again(&self, attempt: &str) -> ServerConnectOutcome {
+        let row = known_shares::share_by_volume_id(&self.id).expect("it's saved");
+        let set_out = crate::network::connect_wiring::DialTicket::now();
+        crate::network::smb_saved_shares::connect_saved_share(&self.own, row, set_out, attempt, None, None).await
     }
 
     fn at(&self, path: &str) -> AppPathBuf {
@@ -130,11 +162,11 @@ impl Share {
     async fn switch_off(&self, switch: Switch) {
         match switch {
             Switch::EveryShare => {
-                set_direct_connections_enabled(false);
+                set_direct_connections_enabled(&self.own, false);
                 self.nothing_direct_serves_it().await;
             }
             Switch::ThisShare => {
-                let answer = set_direct_connection_within(&self.id, false, WAIT, on_docs).await;
+                let answer = set_direct_connection_within(&self.own, &self.id, false, WAIT, on_docs).await;
                 assert!(
                     matches!(
                         answer,
@@ -151,14 +183,16 @@ impl Share {
 
     fn switch_on(&self, switch: Switch) {
         match switch {
-            Switch::EveryShare => set_direct_connections_enabled(true),
+            Switch::EveryShare => set_direct_connections_enabled(&self.own, true),
             Switch::ThisShare => allow_direct_connection(HOST, DOCS),
         }
     }
 
     async fn nothing_direct_serves_it(&self) {
         wait_until_async(WAIT, "the direct session to be replaced", || {
-            get_volume_manager()
+            self.own
+                .live
+                .registry
                 .get(&self.id)
                 .is_none_or(|volume| volume.backend_kind() != BackendKind::Smb)
         })
@@ -190,7 +224,7 @@ impl Share {
 
 impl Drop for Share {
     fn drop(&mut self) {
-        get_volume_manager().unregister(&self.id);
+        crate::network_host::network().live.registry.unregister(&self.id);
         // ❗ Two saved rows for one share name make Cmdr ask both servers who they are
         // (`smb_server_guid::rows_to_probe`), which the next case would count as a dial.
         if let Some(row) = known_shares::share_by_volume_id(&self.id) {
@@ -235,10 +269,13 @@ impl Local {
         let volume: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
             label,
             &*dir,
-            crate::volume_host::host(),
+            crate::network_host::network().host.clone(),
         ));
         let id = format!("test-local-{label}");
-        get_volume_manager().register(&test_volume_id(&id), Arc::clone(&volume));
+        crate::network_host::network()
+            .live
+            .registry
+            .register(&test_volume_id(&id), Arc::clone(&volume));
         Self { dir, volume, id }
     }
 
@@ -257,7 +294,7 @@ impl Local {
 
 impl Drop for Local {
     fn drop(&mut self) {
-        get_volume_manager().unregister(&self.id);
+        crate::network_host::network().live.registry.unregister(&self.id);
     }
 }
 
@@ -476,11 +513,11 @@ async fn a_mount_that_hangs_keeps_no_direct_connection_open() {
     };
     let limit = Duration::from_millis(50);
     assert_eq!(
-        direct_connection_enabled_within(&share.id, limit, hung()).await,
+        direct_connection_enabled_within(share.own.live.registry, &share.id, limit, hung()).await,
         Some(true),
         "there's a switch to flip"
     );
-    let answer = set_direct_connection_within(&share.id, false, limit, hung()).await;
+    let answer = set_direct_connection_within(&share.own, &share.id, false, limit, hung()).await;
     assert_eq!(answer, DirectConnectionSwitch::ReturnedToOsMount);
     assert!(!known_shares::direct_connection_enabled(&[HOST], DOCS), "saved");
     share.assert_over(opened).await;
@@ -697,26 +734,27 @@ async fn a_share_kept_in_app_is_disconnected_and_says_why_it_will_not_open() {
         assert!(stopped_by_the_switch(&events), "{switch:?}");
         assert_eq!(share.named(), ["first.txt"], "{switch:?}");
         assert!(
-            get_volume_manager().get(&share.id).is_none(),
+            crate::network_host::network().live.registry.get(&share.id).is_none(),
             "{switch:?}: disconnected"
         );
         let row = known_shares::share_by_volume_id(&share.id).expect("still in the Servers list");
         assert_eq!(
-            direct_connection_enabled_for(&share.id).await,
+            direct_connection_enabled_for(share.own.live.registry, &share.id).await,
             Some(switch == Switch::EveryShare)
         );
 
         assert_eq!(way_in(&[HOST], DOCS, share.server.port()), WayIn::SwitchedOff(scope));
-        let answer = crate::saved_servers::connect_saved_place(&share.id, "off-open", None, None).await;
+        let answer = share.opened_again("off-open").await;
         assert!(
             matches!(
                 &answer,
-                Ok(crate::saved_servers::ServerConnectOutcome::DirectConnectionOff { server, share, scope: which })
+                ServerConnectOutcome::DirectConnectionOff { server, share, scope: which }
                     if server == HOST && share == DOCS && *which == scope
             ),
             "{switch:?}: {answer:?}"
         );
         let again = crate::network::smb_in_app_only::register_smb_volume_in_app_only(
+            &share.own,
             HOST,
             DOCS,
             None,
@@ -735,9 +773,9 @@ async fn a_share_kept_in_app_is_disconnected_and_says_why_it_will_not_open() {
 
         // What the offer does: the switch back on, and the same open works.
         share.switch_on(switch);
-        let answer = crate::saved_servers::connect_saved_place(&share.id, "on-open", None, None).await;
+        let answer = share.opened_again("on-open").await;
         assert!(
-            matches!(answer, Ok(crate::saved_servers::ServerConnectOutcome::Connected { .. })),
+            matches!(answer, ServerConnectOutcome::Connected { .. }),
             "{switch:?}: {answer:?}"
         );
         assert_eq!(row.share_name, DOCS);
@@ -770,18 +808,21 @@ async fn nothing_reconnects_afterwards() {
 
         let mount = share.mount.to_string_lossy().into_owned();
         crate::network::smb_upgrade::register_smb_volume(
-            HOST,
-            DOCS,
-            &mount,
-            None,
-            None,
-            share.server.port(),
+            &share.own,
+            crate::network::smb_upgrade::MountToUpgrade {
+                server: HOST,
+                share: DOCS,
+                mount_path: &mount,
+                port: share.server.port(),
+                username: None,
+                password: None,
+            },
             crate::network::os_mount_notice::FallbackNotice::Announce,
         )
         .await;
-        crate::network::smb_pane_upgrade::upgrade_on_pane_open(&share.id, |_| {});
+        crate::network::smb_pane_upgrade::upgrade_on_pane_open(&share.own, &share.id, |_| {});
         if switch == Switch::EveryShare {
-            set_direct_connections_enabled(false);
+            set_direct_connections_enabled(&share.own, false);
         }
         share.assert_over(opened).await;
         share.switch_on(switch);
@@ -798,11 +839,16 @@ async fn a_dial_in_flight_at_the_flip_registers_nothing() {
         let port = server.port();
         let hold: Hold = server.hold(HeldRequest::Open, "", 0, HoldAt::BeforeItHappens);
         let dial = tokio::spawn(crate::network::smb_in_app_only::register_smb_volume_in_app_only(
-            HOST, DOCS, None, None, port,
+            crate::network_host::network(),
+            HOST,
+            DOCS,
+            None,
+            None,
+            port,
         ));
         hold.reached().await;
         match switch {
-            Switch::EveryShare => set_direct_connections_enabled(false),
+            Switch::EveryShare => set_direct_connections_enabled(crate::network_host::network(), false),
             Switch::ThisShare => known_shares::set_direct_connection_enabled(HOST, DOCS, false),
         }
         hold.release();
@@ -816,7 +862,7 @@ async fn a_dial_in_flight_at_the_flip_registers_nothing() {
         );
         server.all_connections_closed().await;
         match switch {
-            Switch::EveryShare => set_direct_connections_enabled(true),
+            Switch::EveryShare => set_direct_connections_enabled(crate::network_host::network(), true),
             Switch::ThisShare => allow_direct_connection(HOST, DOCS),
         }
     }
@@ -841,13 +887,15 @@ async fn a_click_still_on_its_way_at_the_flip_connects_nothing_and_one_after_it_
             let id = test_volume_id(&format!("smb-off-click-{}", server.port()));
             let click = |asked_by| {
                 let (info, id, mount) = (info.clone(), id.clone(), mount.to_string_lossy().into_owned());
-                async move { try_smb_upgrade(&info, asked_by, &mount, None, None, &id).await }
+                async move {
+                    try_smb_upgrade(crate::network_host::network(), &info, asked_by, &mount, None, None, &id).await
+                }
             };
 
             let clicked = AskedBy::person();
             let hold = server.hold(HeldRequest::Open, "", 0, HoldAt::BeforeItHappens);
             let flip = || match switch {
-                Switch::EveryShare => set_direct_connections_enabled(false),
+                Switch::EveryShare => set_direct_connections_enabled(crate::network_host::network(), false),
                 Switch::ThisShare => known_shares::set_direct_connection_enabled(HOST, DOCS, false),
             };
             let answer = if dialing {
@@ -864,7 +912,7 @@ async fn a_click_still_on_its_way_at_the_flip_connects_nothing_and_one_after_it_
             assert!(matches!(answer, Err(UpgradeError::SwitchedOff)), "{case}: {answer:?}");
             server.all_connections_closed().await;
             assert!(
-                get_volume_manager().get(id.as_str()).is_none(),
+                crate::network_host::network().live.registry.get(id.as_str()).is_none(),
                 "{case}: nothing registered"
             );
 
@@ -872,10 +920,14 @@ async fn a_click_still_on_its_way_at_the_flip_connects_nothing_and_one_after_it_
             allow_direct_connection(HOST, DOCS);
             let answer = click(AskedBy::person()).await;
             assert!(answer.is_ok(), "{case}: {answer:?}");
-            let direct = get_volume_manager().get(id.as_str()).expect("it's registered");
+            let direct = crate::network_host::network()
+                .live
+                .registry
+                .get(id.as_str())
+                .expect("it's registered");
             assert_eq!(direct.connection_state(), Some(ConnectionState::Direct), "{case}");
-            get_volume_manager().unregister(id.as_str());
-            set_direct_connections_enabled(true);
+            crate::network_host::network().live.registry.unregister(id.as_str());
+            set_direct_connections_enabled(crate::network_host::network(), true);
         }
     }
 }
@@ -885,7 +937,7 @@ async fn a_click_still_on_its_way_at_the_flip_connects_nothing_and_one_after_it_
 /// The viewer's next read fails with the reason, and closing it works as ever.
 #[test]
 fn a_file_open_in_the_viewer_stops_reading_and_says_why() {
-    let share = tauri::async_runtime::block_on(async {
+    let share = crate::network_host::network().host.runtime().block_on(async {
         let share = Share::mounted("off-viewer").await;
         // Past the size the viewer reads whole.
         share
@@ -906,7 +958,11 @@ fn a_file_open_in_the_viewer_stops_reading_and_says_why() {
         )
     };
     assert!(!read(0.2).expect("reads").rows.is_empty());
-    tauri::async_runtime::block_on(share.switch_off(Switch::EveryShare));
+    crate::network_host::network()
+        .host
+        .clone()
+        .runtime()
+        .block_on(share.switch_off(Switch::EveryShare));
     let answer = read(0.9);
     assert!(
         matches!(answer, Err(crate::file_viewer::ViewerError::DirectConnectionOff)),

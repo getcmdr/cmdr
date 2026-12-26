@@ -117,7 +117,7 @@ shape it did:
   answer rather than changing it: `crates/cmdr-operations/src/transfer/transfer_driver/DETAILS.md` § "The file counter
   counts COMPLETED files".
 - **The `sync_status` thread pile-up**, the separate defect the samples caught:
-  `apps/desktop/src-tauri/src/file_system/sync_status/DETAILS.md`, with the before/after numbers in
+  `crates/cmdr-file-tools/src/sync_status/DETAILS.md`, with the before/after numbers in
   `docs/notes/sync-status-pool-bench-2026-07-31.md`.
 - **The two windows disagreeing about the same byte count**: `apps/desktop/src/lib/units/DETAILS.md`, and
   `apps/desktop/src/lib/settings/DETAILS.md` § "Restricted-window mode" for the settings half of that split.

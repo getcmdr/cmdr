@@ -9,6 +9,8 @@
 //! ❗ Every `sftp_integration_` cell here needs the Docker stack:
 //! `apps/desktop/test/sftp-servers/start.sh`.
 
+use crate::network::from_app::FromApp;
+use crate::network::testing::OwnNetwork;
 use cmdr_fs::app_path::AppPath;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -18,10 +20,10 @@ use cmdr_sftp::auth::{SignInReason, SignInWith, UnattendedReconnect};
 use cmdr_sftp::volume::testing::{FIXTURE_PASSWORD, FIXTURE_ROOT, FIXTURE_USER, fixture_port};
 
 use crate::network::one_shot_credentials::SecretOffer;
+use crate::network::server_connect_outcome::{ServerConnectOutcome, outcome_from_sftp};
 use crate::network::sftp_known_servers::KnownSftpServer;
 use crate::network::sftp_volume_wiring::{self, SftpConnection};
 use crate::network::{keychain, sftp_host_keys, sftp_known_servers};
-use crate::saved_servers::ServerConnectOutcome;
 use cmdr_saved_servers::server_fields::SavedServerOutcome;
 use cmdr_sftp::{SftpConnectionParams, SftpVolume};
 
@@ -39,10 +41,10 @@ fn stock_params() -> SftpConnectionParams {
 /// in once would leave them.
 ///
 /// The trust store is in-memory in a test binary (nothing has named a file), and
-/// the secret store is the test backend, which writes inside the caller's
-/// `isolate_secrets()` scratch dir and goes with it.
-async fn signed_in_already(params: &SftpConnectionParams) {
+/// the secret store is the caller's own, which goes with its folder.
+async fn signed_in_already(own: &FromApp, params: &SftpConnectionParams) {
     keychain::save_credentials(
+        &*own.secrets,
         &params.credential_service(),
         Some(&params.username),
         &params.username,
@@ -52,15 +54,22 @@ async fn signed_in_already(params: &SftpConnectionParams) {
 
     // First contact, then the approval, which is exactly what the frontend does.
     let first =
-        sftp_volume_wiring::connect_and_register("fixture", None, params.clone(), "fixture-attempt", None, None).await;
+        sftp_volume_wiring::connect_and_register(own, "fixture", None, params.clone(), "fixture-attempt", None, None)
+            .await;
     let SftpConnection::NeedsHostKeyApproval(prompt) = first else {
         // Another cell in this binary may have approved the same fixture already;
         // that is a connected volume, not a failure.
         return;
     };
-    sftp_volume_wiring::approve_host_key(&prompt.host, prompt.port, &prompt.algorithm, &prompt.fingerprint)
-        .await
-        .expect(FIXTURE);
+    sftp_volume_wiring::approve_host_key(
+        &own.host,
+        &prompt.host,
+        prompt.port,
+        &prompt.algorithm,
+        &prompt.fingerprint,
+    )
+    .await
+    .expect(FIXTURE);
 }
 
 /// A successful connect leaves two things behind: a volume under its id, and a
@@ -68,18 +77,25 @@ async fn signed_in_already(params: &SftpConnectionParams) {
 #[tokio::test]
 #[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
 async fn sftp_integration_connecting_registers_the_volume_and_remembers_the_server() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let params = stock_params();
-    signed_in_already(&params).await;
+    signed_in_already(&own, &params).await;
 
-    let outcome =
-        sftp_volume_wiring::connect_and_register("Fixture server", None, params.clone(), "fixture-attempt", None, None)
-            .await;
+    let outcome = sftp_volume_wiring::connect_and_register(
+        &own,
+        "Fixture server",
+        None,
+        params.clone(),
+        "fixture-attempt",
+        None,
+        None,
+    )
+    .await;
     let SftpConnection::Connected { volume_id } = outcome else {
         panic!("a fixture with its key approved and its password stored must connect");
     };
 
-    let manager = crate::volume_registry::get_volume_manager();
+    let manager = own.live.registry;
     let volume = manager.get(&volume_id).expect("a connect registers the volume it made");
     assert!(
         volume
@@ -96,7 +112,7 @@ async fn sftp_integration_connecting_registers_the_volume_and_remembers_the_serv
     assert_eq!(remembered.remote_root, FIXTURE_ROOT);
     assert!(!remembered.use_agent);
 
-    sftp_volume_wiring::disconnect(volume_id.as_str()).await;
+    sftp_volume_wiring::disconnect(&own.live, volume_id.as_str()).await;
 }
 
 /// ❗ **A reconnect never puts an unpinned server back in the switcher.**
@@ -109,13 +125,20 @@ async fn sftp_integration_connecting_registers_the_volume_and_remembers_the_serv
 #[tokio::test]
 #[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
 async fn sftp_integration_reconnecting_leaves_an_unpinned_server_unpinned() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let params = stock_params();
-    signed_in_already(&params).await;
+    signed_in_already(&own, &params).await;
 
-    let first =
-        sftp_volume_wiring::connect_and_register("Fixture server", None, params.clone(), "fixture-attempt", None, None)
-            .await;
+    let first = sftp_volume_wiring::connect_and_register(
+        &own,
+        "Fixture server",
+        None,
+        params.clone(),
+        "fixture-attempt",
+        None,
+        None,
+    )
+    .await;
     let SftpConnection::Connected { volume_id, .. } = first else {
         panic!("a fixture with its key approved and its password stored must connect");
     };
@@ -132,9 +155,10 @@ async fn sftp_integration_reconnecting_leaves_an_unpinned_server_unpinned() {
     unpinned.pinned = false;
     sftp_known_servers::forget(&params.host, params.port, &params.username);
     sftp_known_servers::remember(unpinned);
-    sftp_volume_wiring::disconnect(volume_id.as_str()).await;
+    sftp_volume_wiring::disconnect(&own.live, volume_id.as_str()).await;
 
     let again = sftp_volume_wiring::connect_and_register(
+        &own,
         "Fixture server",
         None,
         params.clone(),
@@ -148,7 +172,7 @@ async fn sftp_integration_reconnecting_leaves_an_unpinned_server_unpinned() {
     };
     assert!(!saved(&params).pinned, "the unpin survives the reconnect");
 
-    sftp_volume_wiring::disconnect(volume_id.as_str()).await;
+    sftp_volume_wiring::disconnect(&own.live, volume_id.as_str()).await;
 }
 
 /// ❗ **Disconnecting DROPS the session; it never closes it.**
@@ -159,20 +183,20 @@ async fn sftp_integration_reconnecting_leaves_an_unpinned_server_unpinned() {
 #[tokio::test]
 #[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
 async fn sftp_integration_disconnecting_drops_the_session_and_unregisters_the_volume() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let params = stock_params();
-    signed_in_already(&params).await;
+    signed_in_already(&own, &params).await;
     let SftpConnection::Connected { volume_id, .. } =
-        sftp_volume_wiring::connect_and_register("fixture", None, params, "fixture-attempt", None, None).await
+        sftp_volume_wiring::connect_and_register(&own, "fixture", None, params, "fixture-attempt", None, None).await
     else {
         panic!("a fixture with its key approved and its password stored must connect");
     };
-    let manager = crate::volume_registry::get_volume_manager();
+    let manager = own.live.registry;
     let volume = manager.get(&volume_id).expect("just registered");
 
     let disconnected = tokio::time::timeout(
         Duration::from_secs(5),
-        sftp_volume_wiring::disconnect(volume_id.as_str()),
+        sftp_volume_wiring::disconnect(&own.live, volume_id.as_str()),
     )
     .await
     .expect("a hang here means someone reached for `Sftp::close()`");
@@ -195,8 +219,9 @@ async fn sftp_integration_disconnecting_drops_the_session_and_unregisters_the_vo
 /// tearing down whatever is under that id.
 #[tokio::test]
 async fn disconnecting_a_volume_that_is_not_sftp_does_nothing() {
+    let own = OwnNetwork::new();
     assert!(
-        !sftp_volume_wiring::disconnect("sftp-nothing-is-registered-here").await,
+        !sftp_volume_wiring::disconnect(&own.live, "sftp-nothing-is-registered-here").await,
         "an unknown id is a no, not a panic"
     );
 }
@@ -206,7 +231,7 @@ async fn disconnecting_a_volume_that_is_not_sftp_does_nothing() {
 #[tokio::test]
 #[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
 async fn sftp_integration_an_unapproved_server_asks_before_it_connects() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     // A port of its own so this cell is first contact whatever else ran before
     // it; `sftp-fixture-twokeys` is a different identity from the stock server.
     let params = SftpConnectionParams::new("127.0.0.1", fixture_port("TWOKEYS", 12484), FIXTURE_USER, FIXTURE_ROOT)
@@ -220,7 +245,8 @@ async fn sftp_integration_an_unapproved_server_asks_before_it_connects() {
     }
 
     let outcome =
-        sftp_volume_wiring::connect_and_register("fixture", None, params.clone(), "fixture-attempt", None, None).await;
+        sftp_volume_wiring::connect_and_register(&own, "fixture", None, params.clone(), "fixture-attempt", None, None)
+            .await;
     let SftpConnection::NeedsHostKeyApproval(prompt) = outcome else {
         panic!("a server with no approved key must ask about it before anything else");
     };
@@ -229,7 +255,7 @@ async fn sftp_integration_an_unapproved_server_asks_before_it_connects() {
 
     let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username).into_unswept();
     assert!(
-        crate::volume_registry::get_volume_manager().get(&volume_id).is_none(),
+        own.live.registry.get(&volume_id).is_none(),
         "❗ nothing is registered while a key is waiting to be approved"
     );
 }
@@ -256,14 +282,14 @@ async fn cancelling_an_attempt_nobody_is_running_is_a_plain_no() {
 /// sign-in dialog with it.
 #[tokio::test]
 async fn cancelling_a_hanging_connect_ends_it_and_registers_nothing() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     const ATTEMPT: &str = "sftp-cancel-a-hanging-connect";
     let params = SftpConnectionParams::new("192.0.2.1", 22, "nobody", "/nowhere").without_agent();
     let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username).into_unswept();
 
-    let dialing = params.clone();
+    let (dialing, app) = (params.clone(), FromApp::clone(&own));
     let connecting = tokio::spawn(async move {
-        sftp_volume_wiring::connect_and_register("Nowhere", None, dialing, ATTEMPT, None, None).await
+        sftp_volume_wiring::connect_and_register(&app, "Nowhere", None, dialing, ATTEMPT, None, None).await
     });
 
     // The attempt is cancelable from the moment the dial is in the air, which is
@@ -283,7 +309,7 @@ async fn cancelling_a_hanging_connect_ends_it_and_registers_nothing() {
     );
 
     assert!(
-        crate::volume_registry::get_volume_manager().get(&volume_id).is_none(),
+        own.live.registry.get(&volume_id).is_none(),
         "❗ a cancelled connect registers nothing"
     );
     assert!(
@@ -293,7 +319,7 @@ async fn cancelling_a_hanging_connect_ends_it_and_registers_nothing() {
         "❗ a cancelled connect remembers no server either"
     );
     assert!(
-        !keychain::has_credentials(&params.credential_service(), Some(&params.username)),
+        !keychain::has_credentials(&*own.secrets, &params.credential_service(), Some(&params.username)),
         "❗ and it writes no secret: only `save_sftp_credentials` ever does"
     );
 
@@ -305,16 +331,23 @@ async fn cancelling_a_hanging_connect_ends_it_and_registers_nothing() {
 
 /// Approves the fixture's host key without leaving a secret behind, so a cell
 /// about where the secret came from starts with an empty store.
-async fn host_key_approved(params: &SftpConnectionParams) {
+async fn host_key_approved(own: &FromApp, params: &SftpConnectionParams) {
     let first =
-        sftp_volume_wiring::connect_and_register("fixture", None, params.clone(), "fixture-approve", None, None).await;
+        sftp_volume_wiring::connect_and_register(own, "fixture", None, params.clone(), "fixture-approve", None, None)
+            .await;
     let SftpConnection::NeedsHostKeyApproval(prompt) = first else {
         // Another cell in this binary may have approved the same fixture already.
         return;
     };
-    sftp_volume_wiring::approve_host_key(&prompt.host, prompt.port, &prompt.algorithm, &prompt.fingerprint)
-        .await
-        .expect(FIXTURE);
+    sftp_volume_wiring::approve_host_key(
+        &own.host,
+        &prompt.host,
+        prompt.port,
+        &prompt.algorithm,
+        &prompt.fingerprint,
+    )
+    .await
+    .expect(FIXTURE);
 }
 
 /// ❗ **A one-shot secret connects and stays out of the store.**
@@ -326,15 +359,16 @@ async fn host_key_approved(params: &SftpConnectionParams) {
 #[tokio::test]
 #[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
 async fn sftp_integration_a_one_shot_secret_connects_and_leaves_the_store_empty() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let params = stock_params();
-    host_key_approved(&params).await;
+    host_key_approved(&own, &params).await;
     assert!(
-        !keychain::has_credentials(&params.credential_service(), Some(&params.username)),
+        !keychain::has_credentials(&*own.secrets, &params.credential_service(), Some(&params.username)),
         "the cell starts with nothing stored, which is what makes the dial's source unambiguous"
     );
 
     let outcome = sftp_volume_wiring::connect_and_register(
+        &own,
         "Fixture server",
         None,
         params.clone(),
@@ -351,11 +385,11 @@ async fn sftp_integration_a_one_shot_secret_connects_and_leaves_the_store_empty(
     };
 
     assert!(
-        !keychain::has_credentials(&params.credential_service(), Some(&params.username)),
+        !keychain::has_credentials(&*own.secrets, &params.credential_service(), Some(&params.username)),
         "❗ a one-shot secret is never written: that is the whole meaning of the switch"
     );
 
-    sftp_volume_wiring::disconnect(volume_id.as_str()).await;
+    sftp_volume_wiring::disconnect(&own.live, volume_id.as_str()).await;
 }
 
 /// The other half of the switch: `remember: true` writes the secret first, so the
@@ -363,11 +397,12 @@ async fn sftp_integration_a_one_shot_secret_connects_and_leaves_the_store_empty(
 #[tokio::test]
 #[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
 async fn sftp_integration_a_remembered_secret_is_in_the_store_after_the_dial() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let params = stock_params();
-    host_key_approved(&params).await;
+    host_key_approved(&own, &params).await;
 
     let outcome = sftp_volume_wiring::connect_and_register(
+        &own,
         "Fixture server",
         None,
         params.clone(),
@@ -384,11 +419,11 @@ async fn sftp_integration_a_remembered_secret_is_in_the_store_after_the_dial() {
     };
 
     assert!(
-        keychain::has_credentials(&params.credential_service(), Some(&params.username)),
+        keychain::has_credentials(&*own.secrets, &params.credential_service(), Some(&params.username)),
         "the switch means exactly one thing: the secret is in the store"
     );
 
-    sftp_volume_wiring::disconnect(volume_id.as_str()).await;
+    sftp_volume_wiring::disconnect(&own.live, volume_id.as_str()).await;
 }
 
 /// ❗ **Forgetting a server drops its session too.** Leaving the session up would
@@ -398,15 +433,16 @@ async fn sftp_integration_a_remembered_secret_is_in_the_store_after_the_dial() {
 #[tokio::test]
 #[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
 async fn sftp_integration_forgetting_a_server_drops_its_session_and_unregisters_it() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::beside_the_app();
     let params = stock_params();
-    signed_in_already(&params).await;
+    signed_in_already(&own, &params).await;
     let SftpConnection::Connected { volume_id, .. } =
-        sftp_volume_wiring::connect_and_register("fixture", None, params, "fixture-forget-attempt", None, None).await
+        sftp_volume_wiring::connect_and_register(&own, "fixture", None, params, "fixture-forget-attempt", None, None)
+            .await
     else {
         panic!("a fixture with its key approved and its password stored must connect");
     };
-    let manager = crate::volume_registry::get_volume_manager();
+    let manager = own.live.registry;
     assert!(manager.get(&volume_id).is_some(), "just registered");
 
     let forgotten = tokio::time::timeout(
@@ -442,16 +478,23 @@ async fn sftp_integration_forgetting_a_server_drops_its_session_and_unregisters_
 #[tokio::test]
 #[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
 async fn sftp_integration_the_reconnect_switch_moves_the_saved_entry_and_the_live_volume() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::beside_the_app();
     let params = stock_params();
-    signed_in_already(&params).await;
-    let SftpConnection::Connected { volume_id } =
-        sftp_volume_wiring::connect_and_register("fixture", None, params.clone(), "sftp-auto-reconnect", None, None)
-            .await
+    signed_in_already(&own, &params).await;
+    let SftpConnection::Connected { volume_id } = sftp_volume_wiring::connect_and_register(
+        &own,
+        "fixture",
+        None,
+        params.clone(),
+        "sftp-auto-reconnect",
+        None,
+        None,
+    )
+    .await
     else {
         panic!("a fixture with its key approved and its password stored must connect");
     };
-    let manager = crate::volume_registry::get_volume_manager();
+    let manager = own.live.registry;
     let volume = manager.get(&volume_id).expect("just registered");
     let sftp = volume.as_any().downcast_ref::<SftpVolume>().expect("an SFTP volume");
     let saved = || {
@@ -484,7 +527,7 @@ async fn sftp_integration_the_reconnect_switch_moves_the_saved_entry_and_the_liv
         "❗ and so is the live volume"
     );
 
-    sftp_volume_wiring::disconnect(volume_id.as_str()).await;
+    sftp_volume_wiring::disconnect(&own.live, volume_id.as_str()).await;
 }
 
 // ── Where it opens ───────────────────────────────────────────────────
@@ -495,8 +538,8 @@ async fn sftp_integration_the_reconnect_switch_moves_the_saved_entry_and_the_liv
 #[tokio::test]
 #[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
 async fn sftp_integration_a_server_with_no_start_folder_opens_at_home() {
-    let _secrets = crate::test_support::isolate_secrets();
-    signed_in_already(&stock_params()).await;
+    let own = OwnNetwork::new();
+    signed_in_already(&own, &stock_params()).await;
     let home = format!("/home/{FIXTURE_USER}");
     for (root, start, saved, landing) in [
         ("/", None, None, Some(home.as_str())),
@@ -510,6 +553,7 @@ async fn sftp_integration_a_server_with_no_start_folder_opens_at_home() {
             ..stock_params()
         };
         let SftpConnection::Connected { volume_id } = sftp_volume_wiring::connect_and_register(
+            &own,
             "",
             start.map(str::to_string),
             params.clone(),
@@ -521,7 +565,7 @@ async fn sftp_integration_a_server_with_no_start_folder_opens_at_home() {
         else {
             panic!("a fixture with its key approved and its password stored must connect");
         };
-        let landing_now = || crate::network::server_places::landing_of(volume_id.as_str());
+        let landing_now = || crate::network::server_places::landing_of(own.live.registry, volume_id.as_str());
         assert_eq!(
             landing_now(),
             landing.map(|folder| app_path(&params, folder)),
@@ -531,7 +575,7 @@ async fn sftp_integration_a_server_with_no_start_folder_opens_at_home() {
         assert_eq!(entry.start_folder.as_deref(), saved, "{root} {start:?}: what's saved");
 
         if start == Some(FIXTURE_ROOT) {
-            let outcome = sftp_volume_wiring::save_without_connecting(edited(&params, root)).await;
+            let outcome = sftp_volume_wiring::save_without_connecting(&own.live, edited(&params, root)).await;
             assert_eq!(outcome, SavedServerOutcome::Saved);
             assert_eq!(
                 landing_now(),
@@ -539,7 +583,7 @@ async fn sftp_integration_a_server_with_no_start_folder_opens_at_home() {
                 "cleared, it opens at home"
             );
         }
-        sftp_volume_wiring::disconnect(volume_id.as_str()).await;
+        sftp_volume_wiring::disconnect(&own.live, volume_id.as_str()).await;
     }
 }
 
@@ -580,18 +624,18 @@ fn app_path(params: &SftpConnectionParams, remote: &str) -> String {
 #[tokio::test]
 #[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
 async fn sftp_integration_widening_a_connected_root_applies_live_over_the_same_session() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let params = SftpConnectionParams {
         remote_root: PathBuf::from(format!("{FIXTURE_ROOT}/photos")),
         ..stock_params()
     };
-    signed_in_already(&params).await;
+    signed_in_already(&own, &params).await;
     let SftpConnection::Connected { volume_id, .. } =
-        sftp_volume_wiring::connect_and_register("", None, params.clone(), "sftp-edit-widen", None, None).await
+        sftp_volume_wiring::connect_and_register(&own, "", None, params.clone(), "sftp-edit-widen", None, None).await
     else {
         panic!("a fixture with its key approved and its password stored must connect");
     };
-    let manager = crate::volume_registry::get_volume_manager();
+    let manager = own.live.registry;
     let narrow = manager.get(&volume_id).expect("just registered");
     let session_before = narrow
         .as_any()
@@ -601,7 +645,7 @@ async fn sftp_integration_widening_a_connected_root_applies_live_over_the_same_s
         .await
         .expect("a live session");
 
-    let outcome = sftp_volume_wiring::save_without_connecting(edited(&params, FIXTURE_ROOT)).await;
+    let outcome = sftp_volume_wiring::save_without_connecting(&own.live, edited(&params, FIXTURE_ROOT)).await;
 
     assert_eq!(outcome, SavedServerOutcome::Saved);
     let wide = manager.get(&volume_id).expect("still registered");
@@ -662,7 +706,7 @@ async fn sftp_integration_widening_a_connected_root_applies_live_over_the_same_s
         "the redialed session serves the wider root"
     );
 
-    sftp_volume_wiring::disconnect(volume_id.as_str()).await;
+    sftp_volume_wiring::disconnect(&own.live, volume_id.as_str()).await;
 }
 
 /// ❗ **A root the server doesn't have is refused over the live session, and
@@ -670,16 +714,18 @@ async fn sftp_integration_widening_a_connected_root_applies_live_over_the_same_s
 #[tokio::test]
 #[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
 async fn sftp_integration_a_connected_root_the_server_lacks_is_refused_and_writes_nothing() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let params = stock_params();
-    signed_in_already(&params).await;
+    signed_in_already(&own, &params).await;
     let SftpConnection::Connected { volume_id, .. } =
-        sftp_volume_wiring::connect_and_register("", None, params.clone(), "sftp-edit-missing-root", None, None).await
+        sftp_volume_wiring::connect_and_register(&own, "", None, params.clone(), "sftp-edit-missing-root", None, None)
+            .await
     else {
         panic!("a fixture with its key approved and its password stored must connect");
     };
 
-    let outcome = sftp_volume_wiring::save_without_connecting(edited(&params, "/srv/cmdr-no-such-root")).await;
+    let outcome =
+        sftp_volume_wiring::save_without_connecting(&own.live, edited(&params, "/srv/cmdr-no-such-root")).await;
 
     assert_eq!(outcome, SavedServerOutcome::RootNotFound);
     assert_eq!(
@@ -689,13 +735,13 @@ async fn sftp_integration_a_connected_root_the_server_lacks_is_refused_and_write
         FIXTURE_ROOT,
         "❗ a refusal writes nothing"
     );
-    let manager = crate::volume_registry::get_volume_manager();
+    let manager = own.live.registry;
     assert_eq!(
         manager.get(&volume_id).expect("still registered").root(),
         AppPath::from_normalized(&app_path(&params, FIXTURE_ROOT)).expect("a canonical app path")
     );
 
-    sftp_volume_wiring::disconnect(volume_id.as_str()).await;
+    sftp_volume_wiring::disconnect(&own.live, volume_id.as_str()).await;
 }
 
 // ── What a sign-in keeps ─────────────────────────────────────────────
@@ -706,10 +752,10 @@ async fn sftp_integration_a_connected_root_the_server_lacks_is_refused_and_write
 #[tokio::test]
 #[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
 async fn sftp_integration_a_picked_key_is_saved_only_once_it_connected() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let params = SftpConnectionParams::new("127.0.0.1", fixture_port("KEYONLY", 12481), FIXTURE_USER, FIXTURE_ROOT)
         .without_agent();
-    signed_in_already(&params).await;
+    signed_in_already(&own, &params).await;
     sftp_known_servers::remember(KnownSftpServer {
         host: params.host.clone(),
         port: params.port,
@@ -732,10 +778,14 @@ async fn sftp_integration_a_picked_key_is_saved_only_once_it_connected() {
         .to_string_lossy()
         .to_string();
     let pick = |path: &str| SignInWith::KeyFile { path: path.to_string() };
+    // What a saved row's dial does with the entry (`saved_servers/dial.rs`), over this test's store.
     let dial = async |with| {
-        crate::saved_servers::sign_in_to_saved_place(&place, "keys", None, None, with)
-            .await
-            .expect("it's saved and not connected")
+        let (key_file, use_agent) = keys();
+        let mut params = params.clone();
+        // allowed-native-text: a key file on this computer, as the store keeps it
+        params.key_file = key_file.map(PathBuf::from);
+        params.use_agent = use_agent;
+        outcome_from_sftp(sftp_volume_wiring::connect_and_register(&own, "", None, params, "keys", None, with).await)
     };
 
     let refused = dial(None).await;
@@ -773,20 +823,27 @@ async fn sftp_integration_a_picked_key_is_saved_only_once_it_connected() {
     assert_eq!(keys(), (Some(good.clone()), false));
 
     // The same on the volume that's registered now, whose saved key goes missing.
-    let manager = crate::volume_registry::get_volume_manager();
+    let manager = own.live.registry;
     let volume = manager.get(&place).expect("a connect registers its volume");
     let sftp = volume.as_any().downcast_ref::<SftpVolume>().expect("an SFTP one");
     sftp.set_redial_params(&params.remote_root, None, false);
     sftp_known_servers::set_keys(&params.host, params.port, &params.username, None, false);
     sftp.simulate_session_loss().await;
 
-    let missing = sftp_volume_wiring::sign_in(&place, pick("/nowhere/id_ed25519"), None, "keys-again").await;
+    let missing = sftp_volume_wiring::sign_in(
+        own.live.registry,
+        &place,
+        pick("/nowhere/id_ed25519"),
+        None,
+        "keys-again",
+    )
+    .await;
     assert!(matches!(missing.connection, SftpConnection::SignInRefused(_)));
     assert_eq!(keys(), (None, false));
 
-    let back = sftp_volume_wiring::sign_in(&place, pick(&good), None, "keys-again").await;
+    let back = sftp_volume_wiring::sign_in(own.live.registry, &place, pick(&good), None, "keys-again").await;
     assert!(matches!(back.connection, SftpConnection::Connected { .. }));
     assert_eq!(keys(), (Some(good), false));
 
-    sftp_volume_wiring::disconnect(&place).await;
+    sftp_volume_wiring::disconnect(&own.live, &place).await;
 }

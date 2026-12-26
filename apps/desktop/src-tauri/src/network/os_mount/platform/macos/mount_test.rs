@@ -7,6 +7,7 @@
 
 use super::*;
 use crate::network::os_mount::mount_share;
+use crate::network::testing::OwnNetwork;
 use tokio_util::sync::CancellationToken;
 
 /// `CFURLCreateWithString` parses, it does not escape: it returns NULL for any
@@ -878,7 +879,7 @@ async fn smb_integration_a_saved_share_connects_on_its_stored_password_and_asks_
     use crate::network::smb_saved_shares::connect_saved_share;
     use std::time::{Duration, Instant};
 
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let _netfs = NetfsFixtureLock::acquire();
     let port: u16 = std::env::var("SMB_CONSUMER_AUTH_PORT")
         .ok()
@@ -907,6 +908,7 @@ async fn smb_integration_a_saved_share_connects_on_its_stored_password_and_asks_
 
     let started = Instant::now();
     let unstored = connect_saved_share(
+        &own,
         saved("cmdr-test-nothing-stored"),
         DialTicket::now(),
         "unstored",
@@ -923,11 +925,11 @@ async fn smb_integration_a_saved_share_connects_on_its_stored_password_and_asks_
         "answered before any mount could raise a dialog"
     );
 
-    crate::network::keychain::save_credentials("cmdr-test-stored", None, "testuser", "testpass")
+    crate::network::keychain::save_credentials(&*own.secrets, "cmdr-test-stored", None, "testuser", "testpass")
         .expect("the scratch secret store takes the password");
-    let stored = connect_saved_share(saved("cmdr-test-stored"), DialTicket::now(), "stored", None, None).await;
+    let stored = connect_saved_share(&own, saved("cmdr-test-stored"), DialTicket::now(), "stored", None, None).await;
     if let ServerConnectOutcome::Connected { volume_id } = &stored
-        && let Some(volume) = crate::volume_registry::get_volume_manager().get(volume_id)
+        && let Some(volume) = own.live.registry.get(volume_id)
     {
         let mount = volume.root().to_native().expect("a mount path the OS opens");
         let _ = std::process::Command::new("diskutil")

@@ -2,6 +2,7 @@
 //! per-share cooldown, and the per-share switch.
 
 use super::*;
+use crate::network::testing::OwnNetwork;
 use cmdr_fs::volume::smb_volume_id;
 
 const SERVER: &str = "192.168.50.10";
@@ -143,7 +144,7 @@ fn a_switched_off_share_is_not_upgraded_and_keeps_its_cooldown() {
 /// time. Nothing is dialed and nothing is registered.
 #[tokio::test]
 async fn the_dial_reads_the_switch_again_at_act_time() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     // TEST-NET-2 (RFC 5737): never routed, and not a private range, so no mDNS wait.
     // A dial would burn the connect retries before failing.
     let server = "198.51.100.41";
@@ -153,6 +154,7 @@ async fn the_dial_reads_the_switch_again_at_act_time() {
 
     let start = Instant::now();
     dial(
+        &own,
         PaneUpgrade {
             mount_path: "/Volumes/pane-open-switched-off".to_string(),
             info: mount_of(server, share),
@@ -168,7 +170,7 @@ async fn the_dial_reads_the_switch_again_at_act_time() {
         "must return before any connect attempt; took {elapsed:?}"
     );
     assert!(
-        crate::volume_registry::get_volume_manager().get(&volume_id).is_none(),
+        own.live.registry.get(&volume_id).is_none(),
         "nothing may be registered for a share that stays on the OS mount"
     );
 }

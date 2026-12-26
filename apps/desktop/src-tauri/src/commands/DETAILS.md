@@ -355,21 +355,21 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   ERR-APXNK, 2026-10-24).
 - **`file_actions.rs`**: direct file actions from the palette / menus: `reveal_in_file_manager` (async; Finder; File Explorer with the item selected via `SHOpenFolderAndSelectItems` on Windows, waited on for 5 s; the parent folder on Linux; a typed `RevealError` the frontend words in `../../../src/lib/file-explorer/file-manager-reveal.ts`; on Windows a packaged (Store) Cmdr's AppData item is shown at the package's private `LocalCache` copy when that exists, since Explorer outside the package can't see the virtualized path, `file_actions/platform/msix_appdata.rs`, #1467), `open_trash_view` (Windows' Recycle Bin opens in File Explorer, a typed `TrashView`; `noView` elsewhere, `crates/cmdr-operations/src/delete/DETAILS.md` § "Windows: the Recycle Bin"), `get_info`, `open_in_editor`,
   `copy_to_clipboard`, and `cloud_make_available_offline` / `cloud_remove_download` (iCloud Drive download/eviction via
-  `FileManager` ubiquity APIs; see `file_system/cloud_actions.rs`). `google_drive_links(path)` returns a Drive item's
+  `FileManager` ubiquity APIs; see `crates/cmdr-file-tools/src/cloud_actions.rs`). `google_drive_links(path)` returns a Drive item's
   `viewUrl` plus its `geminiUrl` (absent for folders) or `None`, backing the three Drive menu items from ONE
-  resolution; that resolution lives in `file_system/google_drive/`, and a timeout yields `None` rather than an error
+  resolution; that resolution lives in `crates/cmdr-file-tools/src/google_drive/`, and a timeout yields `None` rather than an error
   because a missing link only means the caller shows nothing. Plus the "open terminal
   here" pair,
   `list_terminal_apps(app_choice)`, `open_terminal_here(path, volume_id, app_choice)`, and the sync
-  `terminal_app_display_name(app_choice)`, all pass-throughs to `../file_system/terminal/mod.rs`, which owns the table, the
+  `terminal_app_display_name(app_choice)`, all pass-throughs to `crates/cmdr-file-tools/src/terminal/mod.rs`, which owns the table, the
   recipes, and the volume gate. The chosen app arrives as an argument because the frontend owns the settings store.
   The display-name lookup is I/O-free on purpose: the toast that needs it fires exactly when the app it names has been
   uninstalled, so the table is all that's left to read a name from. `open_in_editor(path, app_choice,
-  ask_about_other_editors, ignore_rules)` is F4's launch, passing through to `../file_system/text_editor/`: async on macOS (5 s),
+  ask_about_other_editors, ignore_rules)` is F4's launch, passing through to `crates/cmdr-file-tools/src/text_editor/`: async on macOS (5 s),
   answering an `EditorOpenReport` or a typed `OpenInEditorError`, and a sync `xdg-open` with a plain report on Linux.
   Beside it sits the macOS-only `list_text_editors(app_choice)` (2 s, `TimedOut`). `open_path(path, volume_id)` is the
-  default-app open, async on every platform and passing through to `../file_system/default_app.rs`, answering a typed
-  `OpenPathError`. `view_in_app(path, volume_id, listing_id)` is ⌥F3's, through `../file_system/view_in_app.rs` with
+  default-app open, async on every platform and passing through to `crates/cmdr-file-tools/src/default_app.rs`, answering a typed
+  `OpenPathError`. `view_in_app(path, volume_id, listing_id)` is ⌥F3's, through `crates/cmdr-file-tools/src/view_in_app.rs` with
   the same errors, handing in the copy launch for a file inside an archive (`file_actions/platform/`, macOS only).
   `open_path`, `view_in_app`, `open_in_editor`,
   `open_terminal_here`, `reveal_in_file_manager`, and `open_trash_view` all record into `crate::open_mock` instead of launching under

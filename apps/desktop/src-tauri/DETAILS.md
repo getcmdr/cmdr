@@ -59,10 +59,10 @@ depend on each other. A block whose only home would be "startup, part 4" stays i
 
 ## The E2E build's launch mock (`open_mock.rs`)
 
-Every action that hands a path to another app records into `crate::open_mock` under the `playwright-e2e` feature
-instead of launching: `open_path` (`src/file_system/default_app.rs`) and `open_in_editor` (`commands/file_actions.rs`), and "open terminal here"
-(`src/file_system/terminal/mod.rs`). The suite creates files and opens them, and it can't close a TextEdit or terminal window,
-so real launches would pile up unbounded across runs. It's crate-level rather than colocated with any one of them
+Every action that hands a path to another app records into `cmdr_file_tools::open_mock` under the `playwright-e2e` feature
+instead of launching: `open_path` (`crates/cmdr-file-tools/src/default_app.rs`) and `open_in_editor` (`commands/file_actions.rs`), and "open terminal here"
+(`crates/cmdr-file-tools/src/terminal/mod.rs`). The suite creates files and opens them, and it can't close a TextEdit or terminal window,
+so real launches would pile up unbounded across runs. It has a module of its own rather than colocated with any one of them
 because all three share the store the specs read back through `e2e_opened_paths`. Same shape as the clipboard mock
 (`clipboard/mock.rs`): compiled only under the feature, so prod and dev binaries never link it, and it never touches
 the OS.
@@ -84,8 +84,8 @@ called from `setup()` before anything can start background work or construct a v
 index?" has a single readable answer, and adding a seam over there means adding a line here.
 
 **Decision: a host is a handle plus its wiring.** The handle (`listing_host::listings()`,
-`operations_host::operations()`, `index_host::index()`, `volume_host::host()`) is what everyone
-calls, so it names no other part of the app; the wiring names whoever answers each question, builds the host, and hands it to the
+`operations_host::operations()`, `index_host::index()`, `volume_host::host()`, `network_host::network()`) is what
+everyone calls, so it names no other part of the app; the wiring names whoever answers each question, builds the host, and hands it to the
 handle's `install`. Only `lib.rs` uses `host_wiring/` (and `ipc.rs`, for the
 listing events it registers). Why: with both in one module, every caller of the handle
 depended on everything the wiring touches, and most of the app was one circle (`module-pairs`, #2051). ❌ Don't cut a
@@ -108,6 +108,9 @@ In the app a read before the install is a bug: `host()` reports it and answers d
 `host_wiring/volume_routes.rs` answers. That one installs as `run()` starts, not in `setup()`, and a
 registry used earlier ends the app
 (`crates/cmdr-volumes/src/registry/DETAILS.md` § "What the routes ask the app").
+
+**The file tools take a plain list instead of traits** (`crates/cmdr-file-tools/src/from_app.rs`), which
+`host_wiring/file_tools/` answers and connects right after the volume routes. A tool used earlier ends the app too.
 
 ## Number types over IPC (`ipc.rs`, specta bindings)
 

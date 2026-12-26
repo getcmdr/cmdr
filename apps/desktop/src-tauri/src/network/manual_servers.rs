@@ -6,6 +6,8 @@
 //! until its first mount ([`save_manual_server_without_contact`]).
 
 use super::server_list_file::{PersonEntry, PersonList, SavedList, UnsavedReason};
+use crate::network::events::NetworkEvents;
+use crate::network::live_volumes::VolumeNews;
 use crate::network::server_identity::SmbServer;
 use crate::network::{HostSource, NetworkHost, on_host_found, on_host_lost};
 use crate::state_recovery::StateFile;
@@ -16,7 +18,6 @@ use serde_json::json;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
-use tauri::{AppHandle, Runtime};
 
 const DEFAULT_SMB_PORT: u16 = 445;
 const MANUAL_SERVERS_FILENAME: &str = "manual-servers.json";
@@ -436,11 +437,10 @@ pub fn create_network_host(address: &str, port: u16) -> NetworkHost {
 // Persistence
 // ---------------------------------------------------------------------------
 
-/// Returns the path to the manual servers store file.
-fn get_store_path<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
-    let path = crate::config::resolved_app_data_dir(app)
-        .ok()
-        .map(|dir| dir.join(MANUAL_SERVERS_FILENAME))?;
+/// The manual servers store file in the app's `data_dir`, or `None` for an app without one
+/// (its folder couldn't be made), which then has nowhere to save to.
+fn get_store_path(data_dir: Option<&Path>) -> Option<PathBuf> {
+    let path = data_dir?.join(MANUAL_SERVERS_FILENAME);
     names::note_app_store(&path);
     Some(path)
 }
@@ -451,8 +451,8 @@ fn get_store_path<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
 /// host map is where a loaded entry ends up, and that map is about what's
 /// reachable rather than what's saved), so a caller on a hot path wants to ask
 /// once. Only the typed NAMES are mirrored, for labels ([`typed_name`]).
-pub fn all<R: Runtime>(app: &AppHandle<R>) -> Vec<ManualServerEntry> {
-    read_store(app).servers
+pub fn all(data_dir: Option<&Path>) -> Vec<ManualServerEntry> {
+    read_store(data_dir).servers
 }
 
 /// Reads the store from a path on disk (`server_list_file::read`): a file that
@@ -488,15 +488,15 @@ fn try_write_store_to_path(path: &Path, store: &ManualServersStore) -> Result<()
 }
 
 /// Loads the store from disk.
-fn read_store<R: Runtime>(app: &AppHandle<R>) -> ManualServersStore {
-    let Some(path) = get_store_path(app) else {
+fn read_store(data_dir: Option<&Path>) -> ManualServersStore {
+    let Some(path) = get_store_path(data_dir) else {
         return ManualServersStore::default();
     };
     read_store_from_path(&path)
 }
 
 /// Adds a server entry to the store file at the given path, protected by `STORE_LOCK`.
-/// Extracted so it can be tested without an `AppHandle`.
+/// Extracted so a test names a file of its own.
 ///
 /// ❗ Re-adding a host keeps the name and account it had when the new add brings none: adding
 /// an address someone saved earlier is an ordinary move, and it must not unname
@@ -534,15 +534,17 @@ fn add_server_entry_to_path(path: &Path, mut entry: ManualServerEntry) {
 /// `details` is what the person typed beside the address: a name (empty
 /// leaves it unnamed) and an account, which falls back to the one an
 /// `smb://user@host` address names.
-pub async fn add_manual_server<R: Runtime>(
+pub async fn add_manual_server(
     input: &str,
     details: &HostEdit,
     reachability: Reachability,
-    app_handle: &AppHandle<R>,
+    data_dir: Option<&Path>,
+    events: &dyn NetworkEvents,
+    news: &dyn VolumeNews,
 ) -> Result<ManualConnectResult, AddServerError> {
-    let (saved, contact) = add_at(get_store_path(app_handle).as_deref(), input, details, reachability).await?;
+    let (saved, contact) = add_at(get_store_path(data_dir).as_deref(), input, details, reachability, news).await?;
     if contact == Contact::Ordinary {
-        on_host_found(saved.host.clone(), app_handle);
+        on_host_found(saved.host.clone(), events);
     }
     Ok(saved)
 }
@@ -554,13 +556,14 @@ async fn add_at(
     input: &str,
     details: &HostEdit,
     reachability: Reachability,
+    news: &dyn VolumeNews,
 ) -> Result<(ManualConnectResult, Contact), AddServerError> {
     let parsed = checked_parse(input, reachability).await?;
     let contact = match reachability {
         Reachability::Check => Contact::Ordinary,
         Reachability::Skip => Contact::AwaitingFirstConnect,
     };
-    Ok((save_parsed_at(path, parsed, details, contact), contact))
+    Ok((save_parsed_at(path, parsed, details, contact, news), contact))
 }
 
 /// Whether a save may put its host in the discovery list.
@@ -579,6 +582,7 @@ fn save_parsed_at(
     parsed: ParsedAddress,
     details: &HostEdit,
     contact: Contact,
+    news: &dyn VolumeNews,
 ) -> ManualConnectResult {
     let host = create_network_host(&parsed.host, parsed.port);
     let username = typed_account(details.username.as_deref()).or_else(|| parsed.username.clone());
@@ -601,7 +605,7 @@ fn save_parsed_at(
     // person meant to save, so it becomes a row under the host now, before any
     // mount: `network/DETAILS.md` § "Saved SMB shares".
     if let Some(share) = parsed.share_path.as_deref().and_then(|path| path.split('/').next()) {
-        crate::network::smb_saved_shares::remember_named_share(&host.name, share, username.as_deref());
+        crate::network::smb_saved_shares::remember_named_share(news, &host.name, share, username.as_deref());
     }
 
     // The address, never `host.name` (a `host:port` display form) or the typed display name:
@@ -614,7 +618,7 @@ fn save_parsed_at(
     );
     // The saved lists changed (the host's account, maybe its name), even where no
     // volume did: the Servers list re-lists them on `volumes-changed`.
-    crate::volume_broadcast::emit_volumes_changed();
+    news.volumes_changed();
 
     ManualConnectResult {
         host,
@@ -695,8 +699,8 @@ fn typed_username_in(entries: &[ManualServerEntry], server: &SmbServer, hosts: &
 /// ❗ Two jobs, one answer: it is the first sign-in's prefill (`get_username_hint`),
 /// and a host that has one is never listed as guest (`smb_client::GuestAttempt`).
 /// Reads the store file, like [`all`].
-pub fn typed_username<R: Runtime>(app: &AppHandle<R>, server: &SmbServer) -> Option<String> {
-    let entries = all(app);
+pub fn typed_username(data_dir: Option<&Path>, server: &SmbServer) -> Option<String> {
+    let entries = all(data_dir);
     if entries.iter().all(|entry| entry.username.is_none()) {
         return None;
     }
@@ -708,14 +712,15 @@ pub fn typed_username<R: Runtime>(app: &AppHandle<R>, server: &SmbServer) -> Opt
 ///
 /// A host saved this way joins the discovery list the way a typed one does, so
 /// it stays reachable when mDNS goes quiet.
-pub fn name_manual_server<R: Runtime>(
+pub fn name_manual_server(
     server_id: &str,
     address: &str,
     port: u16,
     edit: &HostEdit,
-    app_handle: &AppHandle<R>,
+    data_dir: Option<&Path>,
+    events: &dyn NetworkEvents,
 ) -> bool {
-    let Some(path) = get_store_path(app_handle) else {
+    let Some(path) = get_store_path(data_dir) else {
         return false;
     };
     let was_saved = read_store_from_path(&path).servers.iter().any(|s| s.id == server_id);
@@ -723,7 +728,7 @@ pub fn name_manual_server<R: Runtime>(
         return false;
     };
     if !was_saved {
-        on_host_found(create_network_host(&entry.address, entry.port), app_handle);
+        on_host_found(create_network_host(&entry.address, entry.port), events);
     }
     true
 }
@@ -752,8 +757,8 @@ fn remove_server_entry_from_path(path: &Path, server_id: &str) -> bool {
 }
 
 /// What the UI calls a saved server, or `None` for an id nothing's saved under.
-pub fn manual_server_label<R: Runtime>(server_id: &str, app_handle: &AppHandle<R>) -> Option<String> {
-    read_store(app_handle)
+pub fn manual_server_label(server_id: &str, data_dir: Option<&Path>) -> Option<String> {
+    read_store(data_dir)
         .servers
         .iter()
         .find(|entry| entry.id == server_id)
@@ -761,8 +766,12 @@ pub fn manual_server_label<R: Runtime>(server_id: &str, app_handle: &AppHandle<R
 }
 
 /// Removes a manual server by ID from storage and discovery state.
-pub fn remove_manual_server<R: Runtime>(server_id: &str, app_handle: &AppHandle<R>) -> Result<(), String> {
-    let Some(path) = get_store_path(app_handle) else {
+pub fn remove_manual_server(
+    server_id: &str,
+    data_dir: Option<&Path>,
+    events: &dyn NetworkEvents,
+) -> Result<(), String> {
+    let Some(path) = get_store_path(data_dir) else {
         return Err(format!("Server '{}' not found", server_id));
     };
 
@@ -771,7 +780,7 @@ pub fn remove_manual_server<R: Runtime>(server_id: &str, app_handle: &AppHandle<
     }
 
     // Remove from discovery state and notify frontend
-    on_host_lost(server_id, app_handle);
+    on_host_lost(server_id, events);
 
     info!("Removed manual server: serverId={server_id:?}");
     Ok(())
@@ -782,8 +791,8 @@ pub fn remove_manual_server<R: Runtime>(server_id: &str, app_handle: &AppHandle<
 ///
 /// Called at startup, before the frontend subscribes to events, and on every
 /// network action (`note_network_action`).
-pub fn load_manual_servers<R: Runtime>(app_handle: &AppHandle<R>) {
-    let store = read_store(app_handle);
+pub fn load_manual_servers(data_dir: Option<&Path>, events: &dyn NetworkEvents) {
+    let store = read_store(data_dir);
     let entries: Vec<&ManualServerEntry> = discoverable(&store.servers).collect();
 
     if entries.is_empty() {
@@ -794,7 +803,7 @@ pub fn load_manual_servers<R: Runtime>(app_handle: &AppHandle<R>) {
 
     for entry in entries {
         let host = create_network_host(&entry.address, entry.port);
-        on_host_found(host, app_handle);
+        on_host_found(host, events);
         debug!(
             "Loaded manual server: host={:?}, port={}, serverId={:?}",
             LogPrivate::host(&entry.address),

@@ -122,7 +122,7 @@ shares (`SharedCopies::copy_out`, `apps/desktop/src-tauri/src/file_viewer/DETAIL
 ## Coexistence with NSOpenPanel
 
 `QLPreviewPanel` and `NSOpenPanel` are both AppKit panels that take main-thread key focus. Cmdr opens `NSOpenPanel` for
-"Open with… Other" (`file_system/open_with.rs`) and for save dialogs via Tauri's file plugin. Empirically, with no native
+"Open with… Other" (`crates/cmdr-file-tools/src/open_with.rs`) and for save dialogs via Tauri's file plugin. Empirically, with no native
 UI driving in test, AppKit serializes:
 
 - While `NSOpenPanel` is the modal key window, our `makeKeyAndOrderFront:` on `QLPreviewPanel` runs but the panel

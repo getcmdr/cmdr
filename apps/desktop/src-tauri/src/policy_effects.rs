@@ -42,7 +42,11 @@ fn stop_and_tell<R: Runtime>(app: &AppHandle<R>, change: &PolicyChange) {
 /// The first part of a change: the security log's entry, SMB encryption, and the agent socket.
 pub(crate) fn stop_what_needs_no_app(change: &PolicyChange) {
     crate::security_log::on_policy_applied(Some(&change.old), &change.new);
-    crate::network::smb_encryption::on_policy_applied(&change.new);
+    crate::network::smb_encryption::on_policy_applied(
+        &change.new,
+        &crate::network_host::network().host,
+        &crate::network_host::network().live,
+    );
     crate::mcp::stop_for_policy(&change.new);
 }
 

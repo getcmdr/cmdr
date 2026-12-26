@@ -331,8 +331,8 @@ The semantic tools, grouped by category:
   / `clear_tags`), the context-menu toggle's primitives, on the pane's volume. Every file it changed is journaled as ONE
   `tag` operation credited to the caller (`Caller::initiator`: `agent` or `ai_client`), even when a later file refused,
   and the `OK` names its `operationId` so `operations_rollback` can put each file's prior tags back
-  (`apps/desktop/src-tauri/src/file_system/tags_journal.rs`; the undo: `crates/cmdr-operation-log/DETAILS.md` § "A tag
-  write restores the exact prior value"). Resolves target paths off the pane state (`pane_target_paths`: an unresolvable
+  (`crates/cmdr-file-tools/src/tags_journal.rs`; the undo: `crates/cmdr-operation-log/DETAILS.md` § "A tag write
+  restores the exact prior value"). Resolves target paths off the pane state (`pane_target_paths`: an unresolvable
   name/selection is an honest error), then patches the focused pane's cached listing via `apply_tags_to_listing` (the
   `enrich_tags` refresh path) so the dots re-render. Before resolving, it `flush_pane_state`s the target pane (the
   shared `mcp-sync-state` round-trip — the `syncStateToMcpNow` freshness `move_cursor` / `select` get as a side effect,

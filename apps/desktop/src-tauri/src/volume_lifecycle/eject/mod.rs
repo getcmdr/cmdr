@@ -301,7 +301,7 @@ fn is_busy(volume_id: &str) -> bool {
 /// common way to meet this (a pinned server sits in the switcher disconnected),
 /// and it deserves words about a server rather than about a drive.
 fn nothing_registered_under(volume_id: &str) -> EjectError {
-    if crate::network::server_places::place_root(volume_id).is_some() {
+    if crate::network::server_places::place_root(crate::network_host::network().live.registry, volume_id).is_some() {
         return EjectError::RemoteNotConnected {
             volume_id: VolumeId::from_wire(volume_id),
         };
@@ -318,7 +318,7 @@ fn nothing_registered_under(volume_id: &str) -> EjectError {
 /// `disconnect_place_inner`, which also emits the event that sends a pane
 /// standing on the place home.
 async fn disconnect_remote_session(volume_id: &str) -> Result<(), EjectError> {
-    if crate::network::server_places::disconnect_place_inner(volume_id).await {
+    if crate::network::server_places::disconnect_place_inner(&crate::network_host::network().live, volume_id).await {
         return Ok(());
     }
     Err(EjectError::RemoteNotConnected {
@@ -712,7 +712,7 @@ pub async fn disconnect_smb(volume_id: &str) -> Result<(), EjectError> {
     // through `disconnect_place_inner` (which also sends panes home) is the
     // whole disconnect, on every platform.
     if crate::network::smb_in_app_only::is_in_app_root(&volume.root().wire()) {
-        crate::network::server_places::disconnect_place_inner(volume_id).await;
+        crate::network::server_places::disconnect_place_inner(&crate::network_host::network().live, volume_id).await;
         return Ok(());
     }
 

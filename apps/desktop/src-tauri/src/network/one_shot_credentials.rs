@@ -17,6 +17,8 @@
 //! reads the real (empty) store and asks a person. That IS what "don't remember
 //! it" means: `crates/cmdr-sftp/DETAILS.md` § "The two switches".
 
+use crate::network::from_app::FromApp;
+use cmdr_secrets::SecretStore;
 use std::sync::{Arc, Mutex};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -229,8 +231,13 @@ impl CredentialStore for HostCredentials {
 ///   WENT THROUGH ([`DialOffer::went_through`]). Writing it before the dial left a
 ///   password in the store for an Add the person cancelled at the host-key step,
 ///   or one the server refused.
-pub async fn host_for_dial(service: &str, account: &str, offer: Option<SecretOffer>) -> (VolumeHost, DialOffer) {
-    let host = crate::volume_host::host();
+pub async fn host_for_dial(
+    app: &FromApp,
+    service: &str,
+    account: &str,
+    offer: Option<SecretOffer>,
+) -> (VolumeHost, DialOffer) {
+    let host = app.host.clone();
     let Some(offer) = offer else {
         return (host, DialOffer::default());
     };
@@ -238,9 +245,12 @@ pub async fn host_for_dial(service: &str, account: &str, offer: Option<SecretOff
         username: account.to_string(),
         secret: offer.secret,
     };
-    let to_remember = offer
-        .remember
-        .then(|| (service.to_string(), account.to_string(), credentials.secret.clone()));
+    let to_remember = offer.remember.then(|| ToRemember {
+        secrets: Arc::clone(&app.secrets),
+        service: service.to_string(),
+        account: account.to_string(),
+        secret: credentials.secret.clone(),
+    });
     let (host, guard) = offer_for_one_dial(host, service, Some(account), credentials);
     (
         host,
@@ -257,8 +267,16 @@ pub async fn host_for_dial(service: &str, account: &str, offer: Option<SecretOff
 #[must_use]
 pub struct DialOffer {
     _guard: Option<OneShotGuard>,
-    /// `(service, account, secret)` to file on success; `None` for `remember: false`.
-    to_remember: Option<(String, String, String)>,
+    /// What to file on success; `None` for `remember: false`.
+    to_remember: Option<ToRemember>,
+}
+
+/// A secret to file once its dial went through, and where.
+struct ToRemember {
+    secrets: Arc<dyn SecretStore>,
+    service: String,
+    account: String,
+    secret: String,
 }
 
 impl DialOffer {
@@ -268,7 +286,13 @@ impl DialOffer {
     /// connected, and all that's lost is "silent next time", which is what
     /// `CredentialsNotStored` means everywhere else.
     pub async fn went_through(mut self) {
-        let Some((service, account, secret)) = self.to_remember.take() else {
+        let Some(ToRemember {
+            secrets,
+            service,
+            account,
+            secret,
+        }) = self.to_remember.take()
+        else {
             return;
         };
         // ❗ On a blocking task with a deadline, like every other write: the store
@@ -279,7 +303,7 @@ impl DialOffer {
             Err(crate::network::keychain::KeychainError::Other(
                 "the secret store didn't answer".to_string(),
             )),
-            move || crate::network::keychain::save_credentials(&service, Some(&account), &account, &secret),
+            move || crate::network::keychain::save_credentials(&*secrets, &service, Some(&account), &account, &secret),
         )
         .await;
         if let Err(e) = written {

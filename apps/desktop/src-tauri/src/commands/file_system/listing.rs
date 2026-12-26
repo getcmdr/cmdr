@@ -80,7 +80,10 @@ pub async fn enrich_packages(listing_id: String, paths: Vec<String>) -> TimedOut
 #[tauri::command]
 #[specta::specta]
 pub async fn toggle_tags(app: tauri::AppHandle, listing_id: String, paths: Vec<String>, color: u8) -> TimedOut<()> {
-    crate::file_system::tags_io::toggle_for_command(app, ListingId::from_wire(listing_id), paths, color).await
+    crate::file_system::tags_io::toggle_for_command(ListingId::from_wire(listing_id), paths, color, move |skipped| {
+        crate::file_system::tool_wiring::tags::report_skips(&app, skipped);
+    })
+    .await
 }
 
 // ============================================================================
@@ -108,7 +111,11 @@ pub async fn list_directory_start_streaming(
     crate::priority::foreground::note_foreground_activity_on(&VolumeId::from_wire(&volume_id));
     // A pane on an SMB share macOS mounted, and Cmdr hasn't upgraded yet, tries the
     // direct connection in the background. Returns at once (issue #123).
-    crate::network::smb_pane_upgrade::upgrade_on_pane_open(&volume_id, crate::volume_lifecycle::let_go_if_unmounted);
+    crate::network::smb_pane_upgrade::upgrade_on_pane_open(
+        crate::network_host::network(),
+        &volume_id,
+        crate::volume_lifecycle::let_go_if_unmounted,
+    );
     // Only expand tilde for local volumes (not MTP)
     let expanded_path = if volume_id == "root" {
         expand_tilde(&path)
@@ -337,7 +344,10 @@ pub async fn find_path_index(
     };
     match position(&path)? {
         Some(found) => Ok(Some(found)),
-        None => match crate::network::share_list_volume::servers_row_path(&path) {
+        None => match crate::network::share_list_volume::servers_row_path(
+            crate::network_host::network().live.registry,
+            &path,
+        ) {
             Some(row_path) if row_path != path => position(&row_path),
             _ => Ok(None),
         },

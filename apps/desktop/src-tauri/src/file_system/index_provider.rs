@@ -96,10 +96,11 @@ impl VolumeProvider for AppVolumeProvider {
         Box::pin(async move {
             // ❌ Never `connect_directly`: turning drive indexing back on, or a reconnect, resumes a
             // share's index with nobody asking for a direct connection.
-            let answer = match connect_directly_unless_switched_off(volume_id.as_str()).await {
-                Ok(answer) => answer,
-                Err(DirectConnectionOff) => return Err(SmbUpgradeRefusal::DirectConnectionOff),
-            };
+            let answer =
+                match connect_directly_unless_switched_off(crate::network_host::network(), volume_id.as_str()).await {
+                    Ok(answer) => answer,
+                    Err(DirectConnectionOff) => return Err(SmbUpgradeRefusal::DirectConnectionOff),
+                };
             match answer {
                 UpgradeResult::Success => Ok(()),
                 UpgradeResult::SwitchedOff => Err(SmbUpgradeRefusal::DirectConnectionOff),

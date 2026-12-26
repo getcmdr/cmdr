@@ -3,6 +3,8 @@
 //! test in its own process, so a switch flipped here reaches no other test.
 
 use super::*;
+use crate::network::from_app::FromApp;
+use crate::network::testing::OwnNetwork;
 use crate::test_support::TestDir;
 use cmdr_fs::app_path::{AppName, AppPathBuf, PathArithmetic};
 use cmdr_fs::testing::AppTestDir;
@@ -69,11 +71,13 @@ fn a_table_without_the_row_proves_nothing() {
     );
 }
 
-fn gate_over(dir: &AppTestDir) -> UnverifiedSmbMount {
+fn gate_over(own: &FromApp, dir: &AppTestDir) -> UnverifiedSmbMount {
     UnverifiedSmbMount::new(
-        crate::volumes::local_volume_on_mount("share", dir.native(), MountClass::SmbShare, crate::volume_host::host())
+        crate::volumes::local_volume_on_mount("share", dir.native(), MountClass::SmbShare, own.host.clone())
             .expect("a scratch folder is a mount root"),
         dir.native().to_path_buf(),
+        own.host.clone(),
+        own.live.clone(),
     )
 }
 
@@ -88,10 +92,11 @@ fn child(dir: &AppTestDir, name: &str) -> AppPathBuf {
 /// reading, and writing alike, with the typed error that names the setting.
 #[tokio::test]
 async fn an_unproven_mount_is_refused_while_encryption_is_required() {
+    let own = OwnNetwork::new();
     let dir = AppTestDir::new("smb-gate-refused");
     std::fs::write(dir.native().join("a.txt"), b"a").expect("writes the fixture");
     cmdr_smb::SmbEncryption::set_required(true);
-    let gate = gate_over(&dir);
+    let gate = gate_over(&own, &dir);
 
     assert!(matches!(
         gate.list_directory(dir.app_path(), None).await,
@@ -117,10 +122,11 @@ async fn an_unproven_mount_is_refused_while_encryption_is_required() {
 /// the registry has swapped it out.
 #[tokio::test]
 async fn a_lifted_requirement_lets_the_listing_through() {
+    let own = OwnNetwork::new();
     let dir = AppTestDir::new("smb-gate-lifted");
     std::fs::write(dir.native().join("a.txt"), b"a").expect("writes the fixture");
     cmdr_smb::SmbEncryption::set_required(false);
-    let gate = gate_over(&dir);
+    let gate = gate_over(&own, &dir);
 
     let entries = gate
         .list_directory(dir.app_path(), None)
@@ -133,39 +139,43 @@ async fn a_lifted_requirement_lets_the_listing_through() {
 /// both ways, and leaves every other volume alone.
 #[tokio::test]
 async fn a_flip_moves_every_smb_mount_behind_the_gate_and_back() {
+    let own = OwnNetwork::new();
     let share = TestDir::new("smb-gate-flip-share");
     let disk = TestDir::new("smb-gate-flip-disk");
-    let manager = crate::volume_registry::get_volume_manager();
+    let manager = own.live.registry;
     let (share_id, disk_id) = ("test-smb-gate-flip-share", "test-smb-gate-flip-disk");
     cmdr_smb::SmbEncryption::set_required(false);
     manager.register(
         &cmdr_fs::testing::test_volume_id(share_id),
-        mount_volume("share", &share, MountClass::SmbShare).expect("a mount root"),
+        mount_volume("share", &share, MountClass::SmbShare, &own.host, &own.live).expect("a mount root"),
     );
     manager.register(
         &cmdr_fs::testing::test_volume_id(disk_id),
-        mount_volume("disk", &disk, MountClass::LocalDisk).expect("a mount root"),
+        mount_volume("disk", &disk, MountClass::LocalDisk, &own.host, &own.live).expect("a mount root"),
     );
 
     cmdr_smb::SmbEncryption::set_required(true);
-    follow_requirement().await;
+    follow_requirement(&own.host, &own.live).await;
     let gated = manager.get(share_id).expect("the share stays registered");
     assert!(
         gated.as_any().is::<UnverifiedSmbMount>(),
         "the share is behind the gate"
     );
-    assert!(refuses(share_id).await, "a scratch folder never proves encrypted");
+    assert!(
+        refuses(own.live.registry, share_id).await,
+        "a scratch folder never proves encrypted"
+    );
     assert!(crate::volumes::is_local_volume(
         manager.get(disk_id).expect("registered").as_ref()
     ));
 
     cmdr_smb::SmbEncryption::set_required(false);
-    follow_requirement().await;
+    follow_requirement(&own.host, &own.live).await;
     assert!(
         crate::volumes::is_local_volume(manager.get(share_id).expect("registered").as_ref()),
         "the requirement lifted hands the share back to the plain mount"
     );
-    assert!(!refuses(share_id).await);
+    assert!(!refuses(own.live.registry, share_id).await);
 
     manager.unregister(share_id);
     manager.unregister(disk_id);
@@ -175,22 +185,23 @@ async fn a_flip_moves_every_smb_mount_behind_the_gate_and_back() {
 /// none does while it isn't; other mounts never do.
 #[tokio::test]
 async fn the_gate_stands_only_for_an_smb_mount_under_the_requirement() {
+    let own = OwnNetwork::new();
     let dir = TestDir::new("smb-gate-choice");
     cmdr_smb::SmbEncryption::set_required(false);
     assert!(crate::volumes::is_local_volume(
-        mount_volume("share", &dir, MountClass::SmbShare)
+        mount_volume("share", &dir, MountClass::SmbShare, &own.host, &own.live)
             .expect("a mount root")
             .as_ref()
     ));
     cmdr_smb::SmbEncryption::set_required(true);
     assert!(
-        mount_volume("share", &dir, MountClass::SmbShare)
+        mount_volume("share", &dir, MountClass::SmbShare, &own.host, &own.live)
             .expect("a mount root")
             .as_any()
             .is::<UnverifiedSmbMount>()
     );
     assert!(crate::volumes::is_local_volume(
-        mount_volume("disk", &dir, MountClass::OtherNetwork)
+        mount_volume("disk", &dir, MountClass::OtherNetwork, &own.host, &own.live)
             .expect("a mount root")
             .as_ref()
     ));
@@ -202,15 +213,21 @@ async fn the_gate_stands_only_for_an_smb_mount_under_the_requirement() {
 #[test]
 #[cfg(unix)] // POSIX-only: mount roots spelled the POSIX way.
 fn the_registry_survives_a_dot_dot_mount_root() {
+    let own = OwnNetwork::new();
     use std::path::Path;
 
     for root in [Path::new("/Volumes/.."), Path::new("/Volumes/../X"), Path::new("")] {
         assert!(
-            crate::volumes::local_volume_on_mount("other", root, MountClass::LocalDisk, crate::volume_host::host())
-                .is_none(),
+            crate::volumes::local_volume_on_mount("other", root, MountClass::LocalDisk, own.host.clone()).is_none(),
             "{root:?}"
         );
-        assert!(mount_volume("share", root, MountClass::LocalDisk).is_none(), "{root:?}");
-        assert!(mount_volume("share", root, MountClass::SmbShare).is_none(), "{root:?}");
+        assert!(
+            mount_volume("share", root, MountClass::LocalDisk, &own.host, &own.live).is_none(),
+            "{root:?}"
+        );
+        assert!(
+            mount_volume("share", root, MountClass::SmbShare, &own.host, &own.live).is_none(),
+            "{root:?}"
+        );
     }
 }

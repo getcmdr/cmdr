@@ -15,11 +15,13 @@ pub mod connect_wiring;
 pub mod dial_flights;
 pub mod discovery_cache;
 pub mod discovery_gate;
-// Every typed event the module emits. Always compiled: `collect_events!` in
-// `ipc.rs` can't cfg-gate inline.
+// What the network tells the app about, one method per event.
 pub mod events;
+// What the app hands the network, and the registry with who hears of its changes.
+pub mod from_app;
 pub mod known_shares;
 pub mod live_server_edit;
+pub mod live_volumes;
 pub mod manual_servers;
 pub mod mdns_discovery;
 pub mod nfs_known_places;
@@ -55,8 +57,8 @@ pub mod webdav_volume_wiring;
 
 /// Reads the servers a person let SMB links sign in to off disk. One call at
 /// startup, ❗ before any volume is built, or an allowed link asks again.
-pub fn load_smb_link_consents<R: tauri::Runtime>(app: &AppHandle<R>) {
-    smb_link_consents::load_smb_link_consents(app);
+pub fn load_smb_link_consents(data_dir: &Path) {
+    smb_link_consents::load_smb_link_consents(data_dir);
 }
 
 /// Reads both SFTP stores off disk: the host keys the user has approved and the
@@ -65,29 +67,29 @@ pub fn load_smb_link_consents<R: tauri::Runtime>(app: &AppHandle<R>) {
 /// One call at startup, ❗ before any volume is built: a dial that runs before
 /// the trust store is loaded reads every server as first contact and asks about
 /// a key the user already approved.
-pub fn load_sftp_stores<R: tauri::Runtime>(app: &AppHandle<R>) {
-    sftp_host_keys::load_trusted_host_keys(app);
-    sftp_known_servers::load_known_sftp_servers(app);
+pub fn load_sftp_stores(data_dir: &Path) {
+    sftp_host_keys::load_trusted_host_keys(data_dir);
+    sftp_known_servers::load_known_sftp_servers(data_dir);
 }
 
 /// Reads both WebDAV stores off disk: the certificates the user pinned and the
 /// servers they've connected to. One call at startup, beside
 /// [`load_sftp_stores`], ❗ before any volume is built, for the same reason.
-pub fn load_webdav_stores<R: tauri::Runtime>(app: &AppHandle<R>) {
-    webdav_certificates::load_trusted_certificates(app);
-    webdav_known_servers::load_known_webdav_servers(app);
+pub fn load_webdav_stores(data_dir: &Path) {
+    webdav_certificates::load_trusted_certificates(data_dir);
+    webdav_known_servers::load_known_webdav_servers(data_dir);
 }
 
 /// Reads the S3 place list off disk. One call at startup, beside
 /// [`load_webdav_stores`].
-pub fn load_s3_stores<R: tauri::Runtime>(app: &AppHandle<R>) {
-    s3_known_places::load_known_s3_places(app);
+pub fn load_s3_stores(data_dir: &Path) {
+    s3_known_places::load_known_s3_places(data_dir);
 }
 
 /// Reads the NFS place list off disk. One call at startup, beside
 /// [`load_s3_stores`].
-pub fn load_nfs_stores<R: tauri::Runtime>(app: &AppHandle<R>) {
-    nfs_known_places::load_known_nfs_places(app);
+pub fn load_nfs_stores(data_dir: &Path) {
+    nfs_known_places::load_known_nfs_places(data_dir);
 }
 
 // Mounting a share through the OS, the OS's share-list tools, and NetFS's sign-in
@@ -165,18 +167,14 @@ pub(crate) mod os_mount_notice;
 pub mod virtual_smb_hosts;
 
 use serde::{Deserialize, Serialize};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::AppHandle;
 
 pub use discovery_cache::{
     cached_discovered_hosts, clear_discovered_hosts, fresh_discovered_hosts, get_discovery_state_value,
     get_host_for_resolution, update_host_resolution,
 };
 pub(crate) use discovery_cache::{on_host_found, on_host_lost};
-pub use events::{
-    NetworkDiscoveryStateChanged, NetworkHostFound, NetworkHostLost, NetworkHostResolved, SmbFellBackToOsMount,
-    SmbOsMountNoticeWithdrawn, VolumeConnection, VolumeConnectionChanged, VolumeReconnectRequested,
-};
 pub use smb_client::{ShareListError, ShareListResult};
 
 /// Runtime mirror of the `network.enabled` setting. Default `true` matches the
@@ -339,6 +337,10 @@ pub fn resolve_host_ip(hostname: &str) -> Option<String> {
         Err(_) => None,
     }
 }
+
+// A network of a test's own: its folder, secret store, registry, and record of what it said.
+#[cfg(test)]
+pub(crate) mod testing;
 
 #[cfg(test)]
 mod tests {

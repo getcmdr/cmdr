@@ -46,7 +46,9 @@ pub(super) fn eject(root: &str, device: &[u16], holders: impl FnOnce() -> Option
         return not_possible("the drive has no path the Shell takes");
     };
     let Some(invoked) =
-        crate::platform::shell::blocking_on_shell_thread("drive-eject-shell", move || invoke_eject(&drive))
+        cmdr_os_shell::platform::windows::shell::blocking_on_shell_thread("drive-eject-shell", move || {
+            invoke_eject(&drive)
+        })
     else {
         return not_possible("the Shell's Eject couldn't run");
     };

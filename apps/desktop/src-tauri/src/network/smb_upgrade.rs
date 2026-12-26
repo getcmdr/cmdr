@@ -15,6 +15,8 @@
 //! go with it) is `smb_server_address`'s question.
 
 use crate::ignore_poison::IgnorePoison;
+use crate::network::from_app::FromApp;
+use crate::network::live_volumes::LiveVolumes;
 use crate::network::os_mount_notice::FallbackNotice;
 use crate::network::smb_connect_failure::CredentialsNeededReason;
 use crate::network::smb_connect_failure::{
@@ -29,6 +31,8 @@ use crate::network::smb_server_address::{
 use crate::volumes::SmbMountInfo;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::VolumeId;
+use cmdr_fs::volume::host::VolumeHost;
+use cmdr_volumes::VolumeManager;
 
 #[cfg(test)]
 use crate::network::smb_mount_identity::MountIdentity;
@@ -121,11 +125,11 @@ where
 /// `Disconnected` deliberately does NOT count. That's the manual "Connect
 /// directly" recovery path after a share dropped; short-circuiting it would
 /// dead-end the user on a broken volume.
-pub(crate) fn is_already_direct(volume_id: &str) -> bool {
+pub(crate) fn is_already_direct(volumes: &VolumeManager, volume_id: &str) -> bool {
     use cmdr_fs::volume::{BackendKind, ConnectionState};
     // ❗ Both halves: a live SFTP or WebDAV session also reports `Direct`, and
     // treating one as an upgraded share would skip the mount this function guards.
-    crate::volume_registry::get_volume_manager()
+    volumes
         .get(volume_id)
         .is_some_and(|v| v.backend_kind() == BackendKind::Smb && v.connection_state() == Some(ConnectionState::Direct))
 }
@@ -172,105 +176,6 @@ pub(crate) fn tried_volume_ids() -> Vec<String> {
     VOLUME_UPGRADE_LOCKS.lock_ignore_poison().keys().cloned().collect()
 }
 
-/// Whether an existing-mount upgrade pass is in flight.
-static UPGRADE_PASS_PENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// A single in-flight run of `network::smb_launch_upgrade::upgrade_existing_smb_mounts`.
-///
-/// `note_network_action` fires on EVERY user networking action
-/// (opening Network, "Connect to server…", clicking "Connect directly"), and
-/// each pass waits up to 15 s for mDNS before it does anything. Two clicks nine
-/// seconds apart stacked two passes that both fired blind. Holding this guard
-/// for the lifetime of the pass means extra triggers are dropped instead of
-/// queued; the running pass re-scans after its wait, so it still picks up
-/// anything that mounted in the meantime.
-pub(crate) struct UpgradePass;
-
-impl UpgradePass {
-    /// `Some` if no pass is in flight, `None` if one already is.
-    pub(crate) fn begin() -> Option<Self> {
-        use std::sync::atomic::Ordering;
-        UPGRADE_PASS_PENDING
-            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-            .ok()
-            .map(|_| Self)
-    }
-}
-
-impl Drop for UpgradePass {
-    fn drop(&mut self) {
-        UPGRADE_PASS_PENDING.store(false, std::sync::atomic::Ordering::Release);
-    }
-}
-
-/// The shares the adopter pass has dialed this run, by volume id: each gets ONE try
-/// from the pass per app run.
-///
-/// The pass runs on every networking intent, and every Servers visit is one. Without
-/// this, a share whose upgrade failed (a guest refusal, a missing password) was
-/// re-dialed and its Keychain entry re-read on each visit: 24 rounds, 123 guest
-/// refusals, and 276 Keychain lookups in one QA session. Retries belong to paths
-/// where someone is looking at the share: the pane-open upgrade (its own cooldown),
-/// the mount watcher on a remount, "Connect directly", and the per-share switch.
-#[derive(Default)]
-pub(crate) struct AdopterTries {
-    tried: std::collections::HashSet<VolumeId>,
-}
-
-impl AdopterTries {
-    /// The shares in `mounts` the pass hasn't tried yet, recording nothing: the
-    /// pass's cheap pre-gate, which must not spend a try it may never make.
-    pub(crate) fn untried(&self, mounts: Vec<(String, SmbMountInfo)>) -> Vec<(String, SmbMountInfo)> {
-        mounts
-            .into_iter()
-            .filter(|(_, info)| !self.tried.contains(&adopter_volume_id(info)))
-            .collect()
-    }
-
-    /// The shares in `mounts` the pass hasn't tried yet, each recorded as tried now.
-    pub(crate) fn claim(&mut self, mounts: Vec<(String, SmbMountInfo)>) -> Vec<(String, SmbMountInfo)> {
-        mounts
-            .into_iter()
-            .filter(|(_, info)| self.tried.insert(adopter_volume_id(info)))
-            .collect()
-    }
-}
-
-fn adopter_volume_id(info: &SmbMountInfo) -> VolumeId {
-    cmdr_fs::volume::smb_volume_id(&info.server, info.port, &info.share)
-}
-
-/// This run's [`AdopterTries`].
-pub(crate) static ADOPTER_TRIES: std::sync::LazyLock<std::sync::Mutex<AdopterTries>> =
-    std::sync::LazyLock::new(std::sync::Mutex::default);
-
-/// Which of the kernel's SMB mounts an adopter pass should upgrade: every one whose
-/// share `served_by_smb_volume` says has no session yet, once per share.
-///
-/// `kernel_smb_mounts` comes from the mount table, not the registry (see
-/// `network::smb_launch_upgrade::os_mounted_smb_shares`). Two mounts of one share (a DFS referral's
-/// second mount inside the namespace root) are one volume, so they get one attempt,
-/// from the share-root mount when there is one: two would dial twice whenever the
-/// first attempt fails.
-pub(crate) fn shares_to_adopt(
-    kernel_smb_mounts: Vec<(String, SmbMountInfo)>,
-    served_by_smb_volume: impl Fn(&str) -> bool,
-) -> Vec<(String, SmbMountInfo)> {
-    let mut picked: Vec<(VolumeId, String, SmbMountInfo)> = Vec::new();
-    for (mount_path, info) in kernel_smb_mounts {
-        let volume_id = cmdr_fs::volume::smb_volume_id(&info.server, info.port, &info.share);
-        if served_by_smb_volume(volume_id.as_str()) {
-            continue;
-        }
-        match picked.iter_mut().find(|(id, _, _)| *id == volume_id) {
-            Some(slot) if slot.2.subpath.is_some() && info.subpath.is_none() => *slot = (volume_id, mount_path, info),
-            Some(_) => {}
-            None => picked.push((volume_id, mount_path, info)),
-        }
-    }
-    picked.into_iter().map(|(_, path, info)| (path, info)).collect()
-}
-
 /// Register `new_volume` under `volume_id`, retiring any predecessor first.
 ///
 /// **The predecessor is superseded, never unmounted.** A re-register (a manual
@@ -291,10 +196,11 @@ pub(crate) fn shares_to_adopt(
 /// keeps that default legal for any backend. Awaited so the retirement completes
 /// before `register` swaps the new volume in.
 pub(crate) async fn register_replacing_predecessor(
+    live: &LiveVolumes,
     volume_id: &VolumeId,
     new_volume: std::sync::Arc<dyn cmdr_fs::volume::Volume>,
 ) {
-    let manager = crate::volume_registry::get_volume_manager();
+    let manager = live.registry;
     // Ask BEFORE retiring anyone. When a second mount root claims this ID (macOS
     // suffixes the later mount of one share), the registry keeps the incumbent and
     // only records the new root, so retiring the incumbent here would leave the ID
@@ -315,20 +221,21 @@ pub(crate) async fn register_replacing_predecessor(
     // kernel mount's paths decompose every name, and the direct connection matches
     // names byte-for-byte: re-read them through the new one, in its spelling.
     if !refused {
-        crate::listing_host::listings().respell_on_volume(volume_id);
+        live.news.backend_replaced(volume_id);
     }
 
     // Tell the frontend the volume's connection state changed (os_mount → direct).
     // The auto-upgrade paths often coincide with an FSEvents mount event that triggers
     // a broadcast anyway, but the after-sign-in and already-mounted paths have no
     // mount event at all: without this, the picker keeps the stale os_mount dot.
-    crate::volume_broadcast::emit_volumes_changed();
+    live.news.volumes_changed();
 }
 
 /// Registers the direct session just dialed for `share`, unless a person switched direct
 /// connections off for it while the dial was out: then the session is closed, nothing is
 /// registered, and the switch that did it is the answer.
 pub(crate) async fn register_session_unless_switched_off(
+    live: &LiveVolumes,
     volume_id: &VolumeId,
     volume: cmdr_smb::volume::SmbVolume,
     asked_by: AskedBy,
@@ -346,7 +253,7 @@ pub(crate) async fn register_session_unless_switched_off(
         log::info!("Direct connections were switched off while {volume_id} was being dialed, so its session is closed");
         return Err(off);
     }
-    register_replacing_predecessor(volume_id, std::sync::Arc::new(volume)).await;
+    register_replacing_predecessor(live, volume_id, std::sync::Arc::new(volume)).await;
     Ok(())
 }
 
@@ -368,20 +275,33 @@ fn carry_mount_roots(incumbent: Option<&dyn cmdr_fs::volume::Volume>, newcomer: 
     newcomer.exchange_mount_roots_with(incumbent);
 }
 
+/// The OS mount a direct session should take over from, and the account it signs in as.
+#[derive(Clone, Copy)]
+pub(crate) struct MountToUpgrade<'a> {
+    /// What the mount calls its server, a service name included.
+    pub server: &'a str,
+    pub share: &'a str,
+    pub mount_path: &'a str,
+    pub port: u16,
+    /// `None` for a guest.
+    pub username: Option<&'a str>,
+    pub password: Option<&'a str>,
+}
+
 /// Tries to establish a direct smb2 connection and register as `SmbVolume`.
 ///
 /// Best-effort: logs a warning on failure, and raises the kernel-mount notice when
 /// `notice` says someone is watching. The FSEvents watcher will register a
 /// `LocalPosixVolume` as fallback.
-pub(crate) async fn register_smb_volume(
-    server: &str,
-    share: &str,
-    mount_path: &str,
-    username: Option<&str>,
-    password: Option<&str>,
-    port: u16,
-    notice: FallbackNotice,
-) {
+pub(crate) async fn register_smb_volume(app: &FromApp, mount: MountToUpgrade<'_>, notice: FallbackNotice) {
+    let MountToUpgrade {
+        server,
+        share,
+        mount_path,
+        port,
+        username,
+        password,
+    } = mount;
     use cmdr_smb::volume::connect_smb_volume;
 
     // Resolve mDNS service names (like "Testnas._smb._tcp.local") to an IP.
@@ -435,11 +355,12 @@ pub(crate) async fn register_smb_volume(
     // lock itself. Replacing a healthy direct volume costs a whole session setup
     // and hands every in-flight holder to a superseded instance for no reason.
     let _upgrade_guard = lock_volume_upgrade(volume_id.as_str()).await;
-    if is_already_direct(volume_id.as_str()) {
+    if is_already_direct(app.live.registry, volume_id.as_str()) {
         log::debug!("{volume_id} is already a direct smb2 connection; skipping the upgrade");
         // On Windows a share outlives its letter on its UNC root, so opening it again maps a
         // letter the live session has to move to before the pane lists it (#1905).
-        crate::volume_registry::get_volume_manager()
+        app.live
+            .registry
             .note_mapped_letter(&volume_id, crate::volumes::os_mount_path(mount_path));
         return;
     }
@@ -474,6 +395,7 @@ pub(crate) async fn register_smb_volume(
             reason,
             None,
             notice,
+            &*app.events,
         );
         return;
     };
@@ -492,7 +414,7 @@ pub(crate) async fn register_smb_volume(
             cmdr_smb::volume::MountAnchor::new(mount_path, &share_root),
             &volume_id,
             params.clone(),
-            crate::volume_host::host(),
+            app.host.clone(),
         )
     })
     .await
@@ -504,7 +426,7 @@ pub(crate) async fn register_smb_volume(
             // window, and any prior SmbVolume is retired (not torn down) before
             // we replace it.
             let servers = [server, resolved_server.as_str()];
-            if register_session_unless_switched_off(&volume_id, volume, AskedBy::Cmdr, &servers, share)
+            if register_session_unless_switched_off(&app.live, &volume_id, volume, AskedBy::Cmdr, &servers, share)
                 .await
                 .is_err()
             {
@@ -523,7 +445,7 @@ pub(crate) async fn register_smb_volume(
             // scan), resume it — the backend-autonomous recovery that keeps a NAS
             // index from silently going dark after a disconnect/restart. No-op for
             // a never-enabled share.
-            crate::index_host::index().resume_after_reconnect(volume_id.clone());
+            app.host.indexing().resume_after_reconnect(&volume_id);
         }
         Err(dial) => {
             let security = record_security_refusal(volume_id.as_str(), &dial);
@@ -564,7 +486,7 @@ pub(crate) async fn register_smb_volume(
                     LogPrivate::volume(share)
                 );
             } else if reason == UpgradeFailure::EncryptionRequired
-                && crate::network::smb_mount_gate::refuses(volume_id.as_str()).await
+                && crate::network::smb_mount_gate::refuses(app.live.registry, volume_id.as_str()).await
             {
                 log::debug!(
                     "Not announcing the kernel-mount fallback for share={:?}: the mount is refused for encryption too",
@@ -578,6 +500,7 @@ pub(crate) async fn register_smb_volume(
                     reason,
                     sign_in,
                     notice,
+                    &*app.events,
                 );
             }
         }
@@ -613,6 +536,7 @@ pub(crate) async fn register_smb_volume(
 /// `let_go_if_unmounted` hears the mount path once the attempt is over, however it went:
 /// `volume_lifecycle::let_go_if_unmounted`, handed in because that module sits above this one.
 pub(crate) async fn resolve_and_register_smb_volume(
+    app: &FromApp,
     mount: &SmbMountInfo,
     mount_path: &str,
     notice: FallbackNotice,
@@ -621,22 +545,36 @@ pub(crate) async fn resolve_and_register_smb_volume(
 ) {
     let (server, share, port) = (mount.server.as_str(), mount.share.as_str(), mount.port);
     let discovered = discover_server(server, std::time::Duration::from_millis(1500)).await;
-    let creds = get_keychain_password(server, discovered.hostname.as_deref(), port, share, mount_path, lookup).await;
+    let creds = get_keychain_password(
+        &app.secrets,
+        server,
+        discovered.hostname.as_deref(),
+        port,
+        share,
+        mount_path,
+        lookup,
+    )
+    .await;
     let notice = crate::network::os_mount_notice::notice_for_lookup(notice, lookup, creds.is_some());
-    match auto_sign_in(mount.username.as_deref(), creds) {
+    let account = mount.username.as_deref();
+    let mount = MountToUpgrade {
+        server,
+        share,
+        mount_path,
+        port,
+        username: None,
+        password: None,
+    };
+    match auto_sign_in(account, creds) {
         AutoSignIn::Saved { username, password } => {
-            register_smb_volume(
-                server,
-                share,
-                mount_path,
-                Some(&username),
-                Some(&password),
-                port,
-                notice,
-            )
-            .await;
+            let mount = MountToUpgrade {
+                username: Some(&username),
+                password: Some(&password),
+                ..mount
+            };
+            register_smb_volume(app, mount, notice).await;
         }
-        AutoSignIn::Guest => register_smb_volume(server, share, mount_path, None, None, port, notice).await,
+        AutoSignIn::Guest => register_smb_volume(app, mount, notice).await,
         AutoSignIn::StayOnMount { account } => log::info!(
             target: "smb_fallback",
             "server={server:?}, share={share:?} is mounted as user={account:?}, and Cmdr has no saved password for it, so it stays on the kernel mount rather than connecting as a guest with fewer rights. \"Connect directly\" asks for the password.",
@@ -653,10 +591,12 @@ pub(crate) async fn resolve_and_register_smb_volume(
 pub(crate) fn os_mount_at(
     name: &str,
     root: &cmdr_fs::app_path::AppPath,
+    host: &VolumeHost,
+    live: &LiveVolumes,
 ) -> Option<std::sync::Arc<dyn cmdr_fs::volume::Volume>> {
     // The OS path the registry read the mount's root from.
     let mount_root = root.to_native_row().ok()?;
-    crate::network::smb_mount_gate::os_mount_volume(name, &mount_root)
+    crate::network::smb_mount_gate::os_mount_volume(name, &mount_root, host, live)
 }
 
 /// Attempts the smb2 connection for the mount `info` describes, and registers the
@@ -669,6 +609,7 @@ pub(crate) fn os_mount_at(
 /// `asked_by` says what a switch that's off means for it, asked under the lock before the
 /// dial and again once it lands, like the auto path's.
 pub(crate) async fn try_smb_upgrade(
+    app: &FromApp,
     info: &SmbMountInfo,
     asked_by: AskedBy,
     mount_path: &str,
@@ -703,7 +644,7 @@ pub(crate) async fn try_smb_upgrade(
     // enough time for another path to have upgraded this volume already, and if one
     // is mid-attempt we want its answer rather than a second connection racing it.
     let _upgrade_guard = lock_volume_upgrade(volume_id.as_str()).await;
-    if is_already_direct(volume_id.as_str()) {
+    if is_already_direct(app.live.registry, volume_id.as_str()) {
         log::debug!("{volume_id} is already a direct smb2 connection; nothing to upgrade");
         return Ok(());
     }
@@ -733,7 +674,7 @@ pub(crate) async fn try_smb_upgrade(
             cmdr_smb::volume::MountAnchor::new(mount_path, &share_root),
             volume_id,
             params.clone(),
-            crate::volume_host::host(),
+            app.host.clone(),
         )
     })
     .await
@@ -741,7 +682,7 @@ pub(crate) async fn try_smb_upgrade(
         Ok(volume) => {
             crate::network::smb_server_guid::record_session_guid(&volume, volume_id.as_str(), share, username).await;
             let servers = [server, resolved_server.as_str()];
-            register_session_unless_switched_off(volume_id, volume, asked_by, &servers, share)
+            register_session_unless_switched_off(&app.live, volume_id, volume, asked_by, &servers, share)
                 .await
                 .map_err(|_| UpgradeError::SwitchedOff)?;
             log::info!(
@@ -755,7 +696,7 @@ pub(crate) async fn try_smb_upgrade(
             // Manual "Connect directly" also installs a Direct session; resume the
             // drive index the same way the auto-upgrade path does (no-op unless the
             // user had it enabled), so the two install paths stay consistent.
-            crate::index_host::index().resume_after_reconnect(volume_id.clone());
+            app.host.indexing().resume_after_reconnect(volume_id);
             Ok(())
         }
         Err(dial) => {

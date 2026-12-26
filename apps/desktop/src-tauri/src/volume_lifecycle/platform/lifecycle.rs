@@ -64,7 +64,12 @@ pub(crate) fn handle_volume_mounted(volume_path: &str) {
 
     // A share's server joins the Servers list the moment it mounts, whoever mounted it.
     // The mount table and the stores only: no network, ❌ no `statfs` on the new mount.
-    std::thread::spawn(crate::network::manual_servers::remember_mounted_servers);
+    std::thread::spawn(|| {
+        crate::network::manual_servers::remember_mounted_servers(
+            crate::network_host::network().data_dir.as_deref(),
+            &*crate::network_host::network().live.news,
+        )
+    });
 
     if let Some(app) = APP_HANDLE.get() {
         let payload = VolumeMounted {
@@ -350,6 +355,7 @@ fn try_upgrade_smb_mount(volume_path: &str) {
     // (`SessionOnly`, #1515): no Keychain prompt rides on a mount event.
     tauri::async_runtime::spawn(async move {
         crate::network::smb_upgrade::resolve_and_register_smb_volume(
+            crate::network_host::network(),
             &info,
             &mount_path,
             crate::network::os_mount_notice::FallbackNotice::Announce,

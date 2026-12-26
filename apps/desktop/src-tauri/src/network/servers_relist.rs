@@ -13,12 +13,14 @@
 //! a lookup and schedules nothing, and a quiet burst checks again before it builds rows.
 //! A discovery storm is one re-list per quiet window, ❌ never one per event.
 
+use cmdr_volumes::VolumeManager;
 use std::future::Future;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{DirectoryChange, DirectoryRead, VolumeId};
 
 use crate::network::share_list_path::NetworkPath;
@@ -73,13 +75,19 @@ impl Relist {
 /// The Servers list on a registered volume: the app's `network`, or a test's own id.
 pub(crate) struct AppServersList {
     pub volume_id: VolumeId,
+    /// Where the volume is.
+    pub volumes: &'static VolumeManager,
+    /// What the panes show, and how they hear of a change.
+    pub host: VolumeHost,
 }
 
 impl AppServersList {
     /// Every spelling of `smb://` and of a share list a listing on the volume is open at,
     /// as the listing host seam hands it back: what a change is reported under.
     fn shown_at(&self) -> Vec<AppPathBuf> {
-        let mut paths: Vec<AppPathBuf> = crate::listing_host::listings()
+        let mut paths: Vec<AppPathBuf> = self
+            .host
+            .listings()
             .open_listing_paths(&self.volume_id)
             .into_iter()
             .filter(|path| {
@@ -104,7 +112,7 @@ impl ServersList for AppServersList {
     /// with its saved shares' facts read afresh (a pin, a Forget share, a mount), and
     /// stays as it is when the cache holds nothing. ❌ Neither dials.
     fn relist(&self) {
-        let Some(volume) = crate::volume_registry::get_volume_manager().get(&self.volume_id) else {
+        let Some(volume) = self.volumes.get(&self.volume_id) else {
             return;
         };
         let Some(servers) = volume.as_any().downcast_ref::<SmbServerVolume>() else {
@@ -125,50 +133,37 @@ impl ServersList for AppServersList {
                 entries,
                 read: DirectoryRead::undated(),
             };
-            crate::listing_host::directory_changed(&self.volume_id, &path, change);
+            self.host.listings().directory_changed(&self.volume_id, &path, change);
         }
     }
 }
 
-/// The app's one debounce, over the `network` volume.
-fn app_relist() -> &'static Arc<Relist> {
-    static RELIST: OnceLock<Arc<Relist>> = OnceLock::new();
-    RELIST.get_or_init(|| {
-        Relist::new(Arc::new(AppServersList {
-            volume_id: cmdr_fs::volume::network_volume_id(),
-        }))
-    })
+/// The app's one debounce, over the `network` volume, and the host its waits run on.
+/// Whoever learns of a changed input holds a clone.
+#[derive(Clone)]
+pub(crate) struct ServersRelist {
+    relist: Arc<Relist>,
+    host: VolumeHost,
 }
 
-/// Asks the app's Servers list to re-list once its inputs go quiet. Any thread.
-pub(crate) fn request() {
-    if let Some(wait) = app_relist().request() {
-        tauri::async_runtime::spawn(wait);
+impl ServersRelist {
+    pub(crate) fn new(volumes: &'static VolumeManager, host: VolumeHost) -> Self {
+        Self {
+            relist: Relist::new(Arc::new(AppServersList {
+                volume_id: cmdr_fs::volume::network_volume_id(),
+                volumes,
+                host: host.clone(),
+            })),
+            host,
+        }
     }
-}
 
-/// Subscribes the re-list to every event that changes a Servers row's input: discovery
-/// (found, lost, resolved) and the volume list, which every mount, unmount, saved-store
-/// write, and remembered mounted server republishes (`volume_broadcast.rs`).
-///
-/// ❗ By the typed event's NAME with an untyped listener: the re-list needs only "it
-/// changed", so it never parses the payload, and a payload it can't read still re-lists.
-/// tauri-specta's typed listeners are banned in `clippy.toml` (`src-tauri/DETAILS.md`
-/// § "Typed events from Rust").
-pub(crate) fn subscribe(app: &tauri::AppHandle) {
-    use tauri::Listener;
-    use tauri_specta::Event;
-
-    use crate::network::events::{NetworkHostFound, NetworkHostLost, NetworkHostResolved};
-    use crate::volume_broadcast::VolumesChanged;
-
-    for name in [
-        NetworkHostFound::NAME,
-        NetworkHostLost::NAME,
-        NetworkHostResolved::NAME,
-        VolumesChanged::NAME,
-    ] {
-        app.listen_any(name, |_| request());
+    /// Asks the Servers list to re-list once its inputs go quiet. Any thread. What asks on
+    /// every change of an input: `crate::events::network_mapping::relist_servers_on_changes`.
+    pub(crate) fn request(&self) {
+        if let Some(wait) = self.relist.request() {
+            self.host.runtime().spawn(wait);
+        }
     }
 }
 

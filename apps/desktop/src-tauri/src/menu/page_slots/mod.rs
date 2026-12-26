@@ -2,7 +2,7 @@
 //! reads for them before the menu goes up, how it draws them, and what a pick needs kept.
 //!
 //! Only Windows draws its menus in the page, and of the slots it fills only "Open with", from the
-//! Shell's handlers (`file_system/DETAILS.md` § "Open with on Windows"). macOS and Linux keep
+//! Shell's handlers (`crates/cmdr-file-tools/DETAILS.md` § "Open with on Windows"). macOS and Linux keep
 //! native popups, so their arms fill nothing. `menu/DETAILS.md` § "Right-click menus a page
 //! draws".
 

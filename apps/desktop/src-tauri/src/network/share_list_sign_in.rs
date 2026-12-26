@@ -17,7 +17,10 @@
 //! pane listing and a person's mount reach it: every non-pane reader stays on the share
 //! cache (memory only).
 
+use cmdr_secrets::SecretStore;
 use std::future::Future;
+use std::path::Path;
+use std::sync::Arc;
 
 use cmdr_smb::{ShareListError, ShareListResult};
 
@@ -225,9 +228,9 @@ const STORE_READ_LIMIT: std::time::Duration = std::time::Duration::from_secs(60)
 
 /// [`crate::network::keychain::read_server_credentials_once`] on a blocking task, under
 /// the name the frontend files a server's password by (its discovery `name`).
-async fn stored_once(server: String) -> Option<SmbCredentials> {
+async fn stored_once(secrets: Arc<dyn SecretStore>, server: String) -> Option<SmbCredentials> {
     cmdr_fs::deadline::blocking_with_timeout(STORE_READ_LIMIT, None, move || {
-        crate::network::keychain::read_server_credentials_once(&server)
+        crate::network::keychain::read_server_credentials_once(&*secrets, &server)
     })
     .await
 }
@@ -324,7 +327,11 @@ fn dial_target(hostname: String, ip: Option<String>, found: Option<String>) -> (
 /// store, the session memo, and `smb_client::list_shares` (its cache, and the person's
 /// `network.timeout` and `network.shareCacheDuration`), with a refused account logged for the
 /// sign-in diagnostics.
-pub(crate) async fn list_for_pane(app: &tauri::AppHandle, host: &crate::network::NetworkHost) -> Listed {
+pub(crate) async fn list_for_pane(
+    secrets: &Arc<dyn SecretStore>,
+    data_dir: Option<&Path>,
+    host: &crate::network::NetworkHost,
+) -> Listed {
     use crate::network::smb_sign_in_diagnostics::{CredentialSource, log_sign_in_refusal};
 
     let hostname = host
@@ -334,12 +341,12 @@ pub(crate) async fn list_for_pane(app: &tauri::AppHandle, host: &crate::network:
     let ip = host.ip_address.as_deref();
     let names = session_names(&host.name, std::iter::once(hostname.as_str()).chain(ip), host.port);
     let typed_username = crate::network::smb_account_ladder::typed_account(&hostname, ip, host.port, |server| {
-        crate::network::manual_servers::typed_username(app, server)
+        crate::network::manual_servers::typed_username(data_dir, server)
     });
     let ladder = Ladder {
         typed_username,
         known: || known_under(&names),
-        stored_once: || stored_once(host.name.clone()),
+        stored_once: || stored_once(Arc::clone(secrets), host.name.clone()),
     };
     let (dial_host, dial_ip) = dial_address(host).await;
     sign_in_and_list(ladder, |credentials, guest| {
@@ -372,7 +379,7 @@ pub(crate) async fn list_for_pane(app: &tauri::AppHandle, host: &crate::network:
 /// server's session credential, where a sheet's answer goes, so the re-list and the mounts
 /// after it sign in with it; one the server turned down stops being offered.
 pub(crate) async fn list_with_system_saved_password(
-    app: &tauri::AppHandle,
+    data_dir: Option<&Path>,
     asked: &crate::network::system_saved_password::commands::PersonAsked,
     host: &crate::network::NetworkHost,
 ) -> Result<Option<ShareListResult>, ShareListError> {
@@ -385,7 +392,7 @@ pub(crate) async fn list_with_system_saved_password(
         .unwrap_or_else(|| crate::network::service_name_to_hostname(&host.name));
     let ip = host.ip_address.as_deref();
     let typed_username = crate::network::smb_account_ladder::typed_account(&hostname, ip, host.port, |server| {
-        crate::network::manual_servers::typed_username(app, server)
+        crate::network::manual_servers::typed_username(data_dir, server)
     });
     // Asked up front only for a typed account, so its check costs no await inside `list_with`.
     let saved_account = match typed_username {
@@ -393,7 +400,7 @@ pub(crate) async fn list_with_system_saved_password(
         None => None,
     };
     let names = names_for_sheet_answer(
-        &crate::network::share_list_volume::app_known_hosts(app),
+        &crate::network::share_list_volume::app_known_hosts(data_dir),
         &host.id,
         &hostname,
         ip,
@@ -441,7 +448,8 @@ pub(crate) async fn list_with_system_saved_password(
 /// Mounts `share` on `server` for a person who sent no credentials (see the module
 /// docs), under the server's discovery name `host_name` (else `server`), on `port`.
 pub(crate) async fn mount_with_session<T, M, MF>(
-    app: &tauri::AppHandle,
+    secrets: &Arc<dyn SecretStore>,
+    data_dir: Option<&Path>,
     server: &str,
     host_name: Option<&str>,
     port: u16,
@@ -455,7 +463,7 @@ where
 
     let name = host_name.unwrap_or(server).to_string();
     let names = mount_session_names(server, host_name, port);
-    let typed_username = |identity: &SmbServer| crate::network::manual_servers::typed_username(app, identity);
+    let typed_username = |identity: &SmbServer| crate::network::manual_servers::typed_username(data_dir, identity);
     // `server` is where the mount dials (a hostname or an IP); the discovery name
     // spells its port off 445.
     let typed_account = crate::network::smb_account_ladder::typed_account(server, None, port, typed_username).is_some()
@@ -463,7 +471,7 @@ where
     mount_signed_in(
         typed_account,
         || known_under(&names),
-        || stored_once(name.clone()),
+        || stored_once(Arc::clone(secrets), name.clone()),
         mount,
     )
     .await

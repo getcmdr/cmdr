@@ -7,6 +7,8 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
+pub use super::test_routes::test_registry;
+
 /// `text` as an app path, a Windows drive or UNC root included on every host.
 pub fn root_on_any_host(text: &str) -> AppPathBuf {
     if text.starts_with("//") || text.as_bytes().get(1) == Some(&b':') {

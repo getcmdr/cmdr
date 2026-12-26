@@ -14,11 +14,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::{AcceptedEdit, ConnectedPlace, PlaceEdit, check};
-use crate::volume_broadcast::{self, RootChangeKind, VolumeRootChanged};
-use crate::volume_registry::VolumeManager;
+use crate::network::from_app::FromApp;
+use crate::network::live_volumes::EditedRoot;
+use crate::network::testing::{OwnNetwork, Said};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError};
 use cmdr_saved_servers::server_fields::SavedServerOutcome;
+use cmdr_volumes::VolumeManager;
 
 const PREFIX: &str = "sftp://test_user_1@testnas.local:22";
 
@@ -145,10 +147,23 @@ fn place(id: &str, live: &Arc<dyn Volume>, saved_start_folder: Option<&str>) -> 
     }
 }
 
-fn registered(id: &str, live: &Arc<dyn Volume>) -> VolumeManager {
-    let manager = crate::volume_registry::test_support::own_registry();
-    manager.register(&cmdr_fs::testing::test_volume_id(id), Arc::clone(live));
-    manager
+fn registered(own: &FromApp, id: &str, live: &Arc<dyn Volume>) -> &'static VolumeManager {
+    own.live
+        .registry
+        .register(&cmdr_fs::testing::test_volume_id(id), Arc::clone(live));
+    own.live.registry
+}
+
+/// Every root or landing the panes were told moved.
+fn roots_edited(own: &OwnNetwork) -> Vec<EditedRoot> {
+    own.news
+        .said()
+        .into_iter()
+        .filter_map(|said| match said {
+            Said::RootEdited(edited) => Some(edited),
+            _ => None,
+        })
+        .collect()
 }
 
 fn refusal(outcome: Result<AcceptedEdit, SavedServerOutcome>) -> Option<SavedServerOutcome> {
@@ -164,7 +179,8 @@ fn refusal(outcome: Result<AcceptedEdit, SavedServerOutcome>) -> Option<SavedSer
 async fn a_wider_root_the_server_has_is_installed_and_announced() {
     let id = "live-edit-wider-root";
     let live = server_at("test_user_1@testnas.local", "/srv/data/tmp");
-    let manager = registered(id, &live);
+    let own = OwnNetwork::new();
+    let manager = registered(&own, id, &live);
     let edit = PlaceEdit {
         label: "test_user_1@testnas.local",
         remote_root: "/srv/data",
@@ -174,25 +190,22 @@ async fn a_wider_root_the_server_has_is_installed_and_announced() {
     let accepted = check(&place(id, &live, None), &edit, over_the_same_server, BUDGET)
         .await
         .unwrap_or_else(|refusal| panic!("the server has /srv/data, refused with {refusal:?}"));
-    let _recorders = volume_broadcast::recorder_test_lock();
-    let asked_before = volume_broadcast::volumes_changed_requests();
-    accepted.install(&manager);
+    accepted.install(&own.live);
 
     let installed = manager.get(id).expect("still registered");
     assert_eq!(installed.root(), canonical(&app("/srv/data")));
     assert!(
-        volume_broadcast::volumes_changed_requests() > asked_before,
+        own.news.said().contains(&Said::VolumesChanged),
         "the switcher hears about the new root"
     );
     assert_eq!(
-        volume_broadcast::volume_root_changes(id),
-        vec![VolumeRootChanged {
+        roots_edited(&own),
+        vec![EditedRoot {
             volume_id: id.to_string(),
             old_root: app("/srv/data/tmp"),
             new_root: app("/srv/data"),
             old_landing: app("/srv/data/tmp"),
             new_landing: app("/srv/data"),
-            kind: RootChangeKind::Edited,
         }]
     );
 }
@@ -203,7 +216,8 @@ async fn a_wider_root_the_server_has_is_installed_and_announced() {
 async fn a_rename_alone_swaps_the_instance_without_asking_the_server() {
     let id = "live-edit-rename";
     let live = dead_session("test_user_1@testnas.local", "/srv/data", true);
-    let manager = registered(id, &live);
+    let own = OwnNetwork::new();
+    let manager = registered(&own, id, &live);
     let edit = PlaceEdit {
         label: "Testnas",
         remote_root: "/srv/data",
@@ -218,15 +232,12 @@ async fn a_rename_alone_swaps_the_instance_without_asking_the_server() {
     )
     .await
     .unwrap_or_else(|refusal| panic!("a rename needs no folder confirmed, refused with {refusal:?}"));
-    accepted.install(&manager);
+    accepted.install(&own.live);
 
     let installed = manager.get(id).expect("still registered");
     assert_eq!(installed.name(), "Testnas");
     assert_eq!(installed.root(), canonical(&app("/srv/data")));
-    assert!(
-        volume_broadcast::volume_root_changes(id).is_empty(),
-        "neither the root nor the landing moved"
-    );
+    assert!(roots_edited(&own).is_empty(), "neither the root nor the landing moved");
 }
 
 /// ❗ An edit that moves neither the root nor the landing asks the server
@@ -237,7 +248,8 @@ async fn a_rename_alone_swaps_the_instance_without_asking_the_server() {
 async fn an_edit_that_moves_no_folder_asks_the_server_nothing() {
     let id = "live-edit-switch-only";
     let live = dead_session("test_user_1@testnas.local", "/srv/data", true);
-    let manager = registered(id, &live);
+    let own = OwnNetwork::new();
+    let manager = registered(&own, id, &live);
     let edit = PlaceEdit {
         label: "test_user_1@testnas.local",
         remote_root: "/srv/data",
@@ -252,10 +264,10 @@ async fn an_edit_that_moves_no_folder_asks_the_server_nothing() {
     )
     .await
     .unwrap_or_else(|refusal| panic!("nothing needed confirming, refused with {refusal:?}"));
-    accepted.install(&manager);
+    accepted.install(&own.live);
 
     assert!(Arc::ptr_eq(&manager.get(id).expect("still registered"), &live));
-    assert!(volume_broadcast::volume_root_changes(id).is_empty());
+    assert!(roots_edited(&own).is_empty());
 }
 
 /// A new start folder moves the landing and keeps the instance: the root is
@@ -264,7 +276,8 @@ async fn an_edit_that_moves_no_folder_asks_the_server_nothing() {
 async fn a_start_folder_alone_moves_the_landing_and_keeps_the_instance() {
     let id = "live-edit-start-folder";
     let live = server_at("test_user_1@testnas.local", "/srv/data");
-    let manager = registered(id, &live);
+    let own = OwnNetwork::new();
+    let manager = registered(&own, id, &live);
     let edit = PlaceEdit {
         label: "test_user_1@testnas.local",
         remote_root: "/srv/data",
@@ -274,18 +287,17 @@ async fn a_start_folder_alone_moves_the_landing_and_keeps_the_instance() {
     let accepted = check(&place(id, &live, None), &edit, over_the_same_server, BUDGET)
         .await
         .unwrap_or_else(|refusal| panic!("the server has photos/, refused with {refusal:?}"));
-    accepted.install(&manager);
+    accepted.install(&own.live);
 
     assert!(Arc::ptr_eq(&manager.get(id).expect("still registered"), &live));
     assert_eq!(
-        volume_broadcast::volume_root_changes(id),
-        vec![VolumeRootChanged {
+        roots_edited(&own),
+        vec![EditedRoot {
             volume_id: id.to_string(),
             old_root: app("/srv/data"),
             new_root: app("/srv/data"),
             old_landing: app("/srv/data"),
             new_landing: app("/srv/data/photos"),
-            kind: RootChangeKind::Edited,
         }]
     );
 }
@@ -320,7 +332,8 @@ async fn with_a_home_folder_no_start_folder_lands_there() {
 async fn clearing_the_start_folder_lands_on_the_root() {
     let id = "live-edit-clear-start-folder";
     let live = server_at("test_user_1@testnas.local", "/srv/data");
-    let manager = registered(id, &live);
+    let own = OwnNetwork::new();
+    registered(&own, id, &live);
     let edit = PlaceEdit {
         label: "test_user_1@testnas.local",
         remote_root: "/srv/data",
@@ -335,9 +348,9 @@ async fn clearing_the_start_folder_lands_on_the_root() {
     )
     .await
     .unwrap_or_else(|refusal| panic!("clearing asks nothing of the server, refused with {refusal:?}"));
-    accepted.install(&manager);
+    accepted.install(&own.live);
 
-    let changes = volume_broadcast::volume_root_changes(id);
+    let changes = roots_edited(&own);
     assert_eq!(changes.len(), 1);
     assert_eq!(changes[0].old_landing, app("/srv/data/photos"));
     assert_eq!(changes[0].new_landing, app("/srv/data"));
@@ -350,7 +363,8 @@ async fn clearing_the_start_folder_lands_on_the_root() {
 async fn a_saved_start_folder_outside_the_live_root_isnt_the_old_landing() {
     let id = "live-edit-drifted-start-folder";
     let live = server_at("test_user_1@testnas.local", "/srv/data/tmp");
-    let manager = registered(id, &live);
+    let own = OwnNetwork::new();
+    registered(&own, id, &live);
     let edit = PlaceEdit {
         label: "test_user_1@testnas.local",
         remote_root: "/srv/data",
@@ -365,9 +379,9 @@ async fn a_saved_start_folder_outside_the_live_root_isnt_the_old_landing() {
     )
     .await
     .unwrap_or_else(|refusal| panic!("the server has /srv/data, refused with {refusal:?}"));
-    accepted.install(&manager);
+    accepted.install(&own.live);
 
-    let changes = volume_broadcast::volume_root_changes(id);
+    let changes = roots_edited(&own);
     assert_eq!(changes.len(), 1);
     assert_eq!(changes[0].old_landing, app("/srv/data/tmp"));
 }
@@ -378,7 +392,8 @@ async fn a_saved_start_folder_outside_the_live_root_isnt_the_old_landing() {
 async fn a_place_that_disconnected_before_the_install_announces_nothing() {
     let id = "live-edit-gone-before-install";
     let live = server_at("test_user_1@testnas.local", "/srv/data/tmp");
-    let manager = registered(id, &live);
+    let own = OwnNetwork::new();
+    let manager = registered(&own, id, &live);
     let edit = PlaceEdit {
         label: "test_user_1@testnas.local",
         remote_root: "/srv/data",
@@ -389,10 +404,10 @@ async fn a_place_that_disconnected_before_the_install_announces_nothing() {
         .await
         .unwrap_or_else(|refusal| panic!("the server has /srv/data, refused with {refusal:?}"));
     manager.unregister(id);
-    accepted.install(&manager);
+    accepted.install(&own.live);
 
     assert!(manager.get(id).is_none(), "an install never registers a place");
-    assert!(volume_broadcast::volume_root_changes(id).is_empty());
+    assert!(roots_edited(&own).is_empty());
 }
 
 /// ❗ A place that disconnected and reconnected while the check ran is served by
@@ -404,7 +419,8 @@ async fn a_place_that_disconnected_before_the_install_announces_nothing() {
 async fn a_place_that_reconnected_before_the_install_keeps_its_fresh_connection() {
     let id = "live-edit-reconnected-before-install";
     let live = server_at("test_user_1@testnas.local", "/srv/data/tmp");
-    let manager = registered(id, &live);
+    let own = OwnNetwork::new();
+    let manager = registered(&own, id, &live);
     let edit = PlaceEdit {
         label: "test_user_1@testnas.local",
         remote_root: "/srv/data",
@@ -416,13 +432,13 @@ async fn a_place_that_reconnected_before_the_install_keeps_its_fresh_connection(
         .unwrap_or_else(|refusal| panic!("the server has /srv/data, refused with {refusal:?}"));
     let fresh = server_at("test_user_1@testnas.local", "/srv/data/tmp");
     manager.register(&cmdr_fs::testing::test_volume_id(id), Arc::clone(&fresh));
-    accepted.install(&manager);
+    accepted.install(&own.live);
 
     assert!(
         Arc::ptr_eq(&manager.get(id).expect("still registered"), &fresh),
         "the reconnected instance keeps serving the place"
     );
-    assert!(volume_broadcast::volume_root_changes(id).is_empty());
+    assert!(roots_edited(&own).is_empty());
 }
 
 // ── Refused, and nothing moves ───────────────────────────────────────
@@ -433,7 +449,8 @@ async fn a_place_that_reconnected_before_the_install_keeps_its_fresh_connection(
 async fn a_root_the_server_doesnt_have_is_refused_and_nothing_moves() {
     let id = "live-edit-missing-root";
     let live = server_at("test_user_1@testnas.local", "/srv/data/tmp");
-    let manager = registered(id, &live);
+    let own = OwnNetwork::new();
+    let manager = registered(&own, id, &live);
     let edit = PlaceEdit {
         label: "test_user_1@testnas.local",
         remote_root: "/srv/elsewhere",
@@ -444,7 +461,7 @@ async fn a_root_the_server_doesnt_have_is_refused_and_nothing_moves() {
 
     assert_eq!(refusal(outcome), Some(SavedServerOutcome::RootNotFound));
     assert!(Arc::ptr_eq(&manager.get(id).expect("still registered"), &live));
-    assert!(volume_broadcast::volume_root_changes(id).is_empty());
+    assert!(roots_edited(&own).is_empty());
 }
 
 /// A root that names a file is no root.

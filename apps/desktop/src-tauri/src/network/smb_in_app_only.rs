@@ -15,9 +15,12 @@
 //! With direct connections switched off, for every share or for this one, a share under this
 //! mode has no way in, and says so ([`WayIn::SwitchedOff`]).
 
+use crate::network::from_app::FromApp;
+use crate::network::live_volumes::LiveVolumes;
 use crate::network::server_identity::SmbServer;
 use crate::network::smb_direct_off::{AskedBy, DirectOffScope, switched_off};
 use cmdr_fs::volume::VolumeId;
+use cmdr_volumes::VolumeManager;
 
 /// The scheme every in-app-only root carries. Distinct from `smb://`, which
 /// is the Servers list's own root (`share_list_volume`): a pane standing on
@@ -117,10 +120,10 @@ pub(crate) fn way_in(servers: &[&str], share: &str, port: u16) -> WayIn {
 /// ❗ The `VolumeUnmounted` event is the caller's (`disconnect_place_inner`):
 /// this only unregisters and broadcasts the volume list, like the other
 /// wirings' `disconnect`.
-pub(crate) async fn disconnect_volume(volume_id: &str) -> bool {
+pub(crate) async fn disconnect_volume(live: &LiveVolumes, volume_id: &str) -> bool {
     use cmdr_fs::volume::BackendKind;
 
-    let manager = crate::volume_registry::get_volume_manager();
+    let manager = live.registry;
     let Some(volume) = manager.get(volume_id) else {
         return false;
     };
@@ -130,7 +133,7 @@ pub(crate) async fn disconnect_volume(volume_id: &str) -> bool {
     let volume = std::sync::Arc::clone(&volume);
     let _ = tokio::task::spawn_blocking(move || volume.on_unmount()).await;
     manager.unregister(volume_id);
-    crate::volume_broadcast::emit_volumes_changed();
+    live.news.volumes_changed();
     log::info!(target: "volume", "disconnected in-app-only SMB volume {volume_id}");
     true
 }
@@ -140,10 +143,9 @@ pub(crate) async fn disconnect_volume(volume_id: &str) -> bool {
 /// for `unmount_host_shares` to take). A synthetic volume's saved
 /// row names its server; matching goes through it by identity, never by the
 /// id's shape.
-pub(crate) fn in_app_volume_ids_of(targets: &[SmbServer]) -> Vec<VolumeId> {
-    let manager = crate::volume_registry::get_volume_manager();
+pub(crate) fn in_app_volume_ids_of(volumes: &VolumeManager, targets: &[SmbServer]) -> Vec<VolumeId> {
     let hosts = crate::network::fresh_discovered_hosts();
-    manager
+    volumes
         .list_volumes_with_handles()
         .into_iter()
         .filter(|(_, volume)| {
@@ -176,6 +178,7 @@ pub(crate) fn in_app_volume_ids_of(targets: &[SmbServer]) -> Vec<VolumeId> {
 /// minted below, the connection params, and the id all carry that one
 /// spelling by construction.
 pub(crate) async fn register_smb_volume_in_app_only(
+    app: &FromApp,
     server: &str,
     share: &str,
     username: Option<&str>,
@@ -214,8 +217,8 @@ pub(crate) async fn register_smb_volume_in_app_only(
     if let Some(scope) = switched_off(&servers, share) {
         return Err(switched_off_now(scope));
     }
-    if crate::network::smb_upgrade::is_already_direct(volume_id.as_str())
-        && let Some(existing) = crate::volume_registry::get_volume_manager().get(&volume_id)
+    if crate::network::smb_upgrade::is_already_direct(app.live.registry, volume_id.as_str())
+        && let Some(existing) = app.live.registry.get(&volume_id)
     {
         return Ok((volume_id, existing.root().wire().into_owned()));
     }
@@ -233,7 +236,7 @@ pub(crate) async fn register_smb_volume_in_app_only(
             cmdr_smb::volume::MountAnchor::at_share_root(root.clone()),
             &volume_id,
             params.clone(),
-            crate::volume_host::host(),
+            app.host.clone(),
         )
     })
     .await
@@ -242,6 +245,7 @@ pub(crate) async fn register_smb_volume_in_app_only(
             crate::network::smb_server_guid::record_session_guid(&volume, volume_id.as_str(), share, username).await;
             let served_root = volume.root().wire().into_owned();
             crate::network::smb_upgrade::register_session_unless_switched_off(
+                &app.live,
                 &volume_id,
                 volume,
                 AskedBy::Cmdr,
@@ -257,11 +261,13 @@ pub(crate) async fn register_smb_volume_in_app_only(
                 LogPrivate::dir_path(&served_root),
             );
             crate::network::os_mount_notice::clear_os_mount_notice(server);
-            crate::index_host::index().resume_after_reconnect(volume_id.clone());
+            app.host.indexing().resume_after_reconnect(&volume_id);
             // The root the registry serves may be an incumbent's (an OS mount
             // that won the seat in the race): answer that one, so the pane
             // lands where listing actually happens.
-            let served = crate::volume_registry::get_volume_manager()
+            let served = app
+                .live
+                .registry
                 .get(&volume_id)
                 .map(|v| v.root().wire().into_owned())
                 .unwrap_or(served_root);

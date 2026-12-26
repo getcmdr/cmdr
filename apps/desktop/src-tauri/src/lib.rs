@@ -48,8 +48,6 @@ mod background;
 /// code references (Tauri reads them at build time).
 #[cfg(test)]
 mod capabilities;
-#[cfg(target_os = "macos")]
-mod cf_plist;
 mod child_window_lifecycle;
 mod child_window_state;
 // The `cmdr` terminal command: the URL its script sends and the app menu's install link.
@@ -110,8 +108,6 @@ mod linux_icons;
 mod listing_host;
 mod listing_index_sizes;
 mod location;
-#[cfg(target_os = "macos")]
-mod macos_icons;
 mod main_window_show;
 mod main_window_visibility;
 // What an organization's MDM profile restricts (telemetry, updates, AI).
@@ -129,9 +125,10 @@ mod native_picker;
 mod native_text;
 mod net;
 mod network;
+mod network_host;
 mod notifications;
 #[cfg(feature = "playwright-e2e")]
-mod open_mock;
+use cmdr_file_tools::open_mock;
 mod operation_log_host;
 mod operations_host;
 mod permissions;
@@ -188,7 +185,6 @@ mod space_poller;
 /// coupled to nothing: see the module's own docs.
 mod spotlight;
 mod state_recovery;
-mod subprocess;
 mod suggested_ops;
 // Synchronize folders (⌘S): the dialog's sessions and the presets file.
 mod sync;
@@ -279,6 +275,8 @@ pub fn run() {
     // Before anything can use the volume registry: a use earlier than this ends the app
     // (`volume_registry.rs`). It keeps nothing, so it needs no running app.
     host_wiring::volume_routes::install();
+    // The same for what the file tools ask of the app: it looks every answer up when it's asked.
+    host_wiring::file_tools::connect();
 
     // Before anything reads a state file: one set aside earlier would miss the security log.
     state_recovery::install();
@@ -334,6 +332,8 @@ pub fn run() {
             // Must run before any volume is constructed. Mirror of
             // `cmdr_fs::volume::host`, which declares the other side of each seam.
             host_wiring::volumes::install(app.handle());
+            // What every connect, probe, and saved-server list needs, right after what it's built on.
+            host_wiring::network::install(app.handle());
 
             // The operation log, detached until `operation_log_host::start` opens it
             // below: anything that journals or rolls back reaches this one handle.
@@ -536,13 +536,13 @@ pub fn run() {
             // Initialize the volume manager with the root volume
             file_system::init_volume_manager();
 
-            // Stash the AppHandle so a share that stays on the slow kernel mount can say so.
-            // Session-state transitions need none: they go through the volume host's event seam.
-            network::os_mount_notice::set_app_handle(app.handle().clone());
-
             // The `network` volume: the Servers list and each server's share list. It lists
             // nothing until a pane opens a share list, so registering it dials nothing.
-            network::share_list_volume::register(app.handle());
+            let servers_relist = network::servers_relist::ServersRelist::new(network_host::network().live.registry, network_host::network().host.clone());
+            let account_changed = servers_relist.clone();
+            network::share_list_volume::register(network_host::network(), std::sync::Arc::new(move || account_changed.request()));
+            // The Servers list re-lists whenever an input of its rows changes; nothing until a pane shows it.
+            events::network_mapping::relist_servers_on_changes(app.handle(), move || servers_relist.request());
 
             // Network discovery (mDNS) startup is deferred. See the post-`load_settings`
             // block below. Starting mDNS here would trigger macOS's "Cmdr wants to find devices
@@ -682,20 +682,26 @@ pub fn run() {
             volume_broadcast::emit_volumes_changed_now();
 
             // Load known network shares from disk
-            network::known_shares::load_known_shares(app.handle());
+            if let Some(data_dir) = &data_dir {
+                network::known_shares::load_known_shares(data_dir);
+            }
 
             // And the two SFTP stores: the approved host keys and the saved
             // servers. Before any volume is built, so the first dial of a session
             // recognizes a server the user already trusted instead of asking again.
-            network::load_smb_link_consents(app.handle());
+            if let Some(data_dir) = &data_dir {
+                network::load_smb_link_consents(data_dir);
+            }
             // "Always require SMB encryption", for the same reason: the first session a
             // launch builds (a saved share's upgrade) must already honor it.
-            network::smb_encryption::init(saved_settings.require_smb_encryption);
-            network::load_sftp_stores(app.handle());
-            // And the WebDAV server list, for the same picker.
-            network::load_webdav_stores(app.handle());
-            network::load_s3_stores(app.handle());
-            network::load_nfs_stores(app.handle());
+            network::smb_encryption::init(saved_settings.require_smb_encryption, &network_host::network().host, &network_host::network().live);
+            if let Some(data_dir) = &data_dir {
+                network::load_sftp_stores(data_dir);
+                // And the WebDAV server list, for the same picker.
+                network::load_webdav_stores(data_dir);
+                network::load_s3_stores(data_dir);
+                network::load_nfs_stores(data_dir);
+            }
 
             // The tools' location resolver remembers every root a volume held, seeded
             // with each saved share's last mount path, so a path a model got before a
@@ -703,7 +709,7 @@ pub fn run() {
             location::facts::start_root_history();
             // Saved shares recorded before Cmdr kept server GUIDs get one from a
             // credential-free probe, in the background once startup settles.
-            network::smb_server_guid::schedule_startup_probe();
+            network::smb_server_guid::schedule_startup_probe(&volume_host::host().runtime());
 
             // Load persisted recent search history into the in-memory cache.
             search::history::RECENT_SEARCHES.load(app.handle());
@@ -718,10 +724,10 @@ pub fn run() {
             sync::last_settings::LAST_SETTINGS.load(app.handle());
             // Cmdr's own open rules (`open-with-rules.json`): pointed at their file, read on
             // first use.
-            file_system::open_rules::OPEN_RULES.attach(app.handle());
+            file_system::tool_wiring::open_rules::attach(app.handle());
             // "Open with"'s remembered "Send to" apps (`send-to-apps.json`): the same, read on
             // first use.
-            file_system::send_to::SEND_TO.attach(app.handle());
+            file_system::tool_wiring::send_to::attach(app.handle());
 
             // Same for recent paths (Go to path dialog history).
             go_to_path::history::RECENT_PATHS.load(app.handle());
@@ -729,7 +735,7 @@ pub fn run() {
             shell_open::refresh_jump_list();
 
             // Load manually-added servers and inject into discovery state
-            network::manual_servers::load_manual_servers(app.handle());
+            network::manual_servers::load_manual_servers(data_dir.as_deref(), &*network_host::network().events);
 
             // Drag image detection swizzle is installed in RunEvent::Ready (not here)
             // because wry 0.54+ registers the WryWebView ObjC class lazily. It doesn't
@@ -757,16 +763,16 @@ pub fn run() {
             // get a short warm-up browse, so the Servers view opens on known servers. Fresh
             // installs stay quiet: the first network action is what asks. E2E builds always
             // warm up so virtual hosts are populated before tests run.
-            network::mdns_discovery::install(app.handle());
+            network::mdns_discovery::install(std::sync::Arc::clone(&network_host::network().events), volume_host::host().runtime());
 
             let should_warm_network_at_launch = saved_settings.network_enabled.unwrap_or(true)
                 && (saved_settings.network_first_trigger_done.unwrap_or(false) || cfg!(feature = "smb-e2e"));
 
             if should_warm_network_at_launch {
-                network::discovery_gate::hold_for(network::discovery_gate::LAUNCH_WARM_UP);
+                network::discovery_gate::hold_for(network::discovery_gate::LAUNCH_WARM_UP, &volume_host::host().runtime());
 
                 #[cfg(feature = "smb-e2e")]
-                network::virtual_smb_hosts::setup_virtual_smb_hosts(app.handle());
+                network::virtual_smb_hosts::setup_virtual_smb_hosts(&*network_host::network().events);
             }
 
             // Apply direct SMB connection setting (default: true)
@@ -818,19 +824,19 @@ pub fn run() {
             // The macOS Local Network prompt fires once per app and only when an SMB mount is
             // present at launch.
             #[cfg(any(target_os = "macos", target_os = "linux"))]
-            network::smb_launch_upgrade::upgrade_existing_smb_mounts(volume_lifecycle::let_go_if_unmounted);
+            network::smb_launch_upgrade::upgrade_existing_smb_mounts(network_host::network(), volume_lifecycle::let_go_if_unmounted);
 
             // Every server a share is mounted from joins the Servers list and stays there:
             // the mount table and the stores only, no network. An E2E run leaves the
             // developer's own mounts alone (`may_adopt_preexisting_network_mounts`).
             if test_mode::may_adopt_preexisting_network_mounts() {
-                tauri::async_runtime::spawn_blocking(network::manual_servers::remember_mounted_servers);
+                tauri::async_runtime::spawn_blocking(|| network::manual_servers::remember_mounted_servers(network_host::network().data_dir.as_deref(), &*network_host::network().live.news));
             }
             // Linux learns of GVFS's shares after this point, so both look again then.
             volume_lifecycle::once_late_shares_are_known(|| {
-                network::smb_launch_upgrade::upgrade_existing_smb_mounts(volume_lifecycle::let_go_if_unmounted);
+                network::smb_launch_upgrade::upgrade_existing_smb_mounts(network_host::network(), volume_lifecycle::let_go_if_unmounted);
                 if test_mode::may_adopt_preexisting_network_mounts() {
-                    std::thread::spawn(network::manual_servers::remember_mounted_servers);
+                    std::thread::spawn(|| network::manual_servers::remember_mounted_servers(network_host::network().data_dir.as_deref(), &*network_host::network().live.news));
                 }
             });
 

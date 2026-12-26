@@ -1,8 +1,8 @@
 # Sync-status rework: before and after (2026-07-31)
 
-The M4 numbers for `apps/desktop/src-tauri/src/file_system/sync_status/`, taken on the folder from the transfer-wedge
-incident. Keep this until the next time someone asks "how many threads should the badge cost?"; the per-path latencies
-below are the input to that answer.
+The M4 numbers for `crates/cmdr-file-tools/src/sync_status/`, taken on the folder from the transfer-wedge incident. Keep
+this until the next time someone asks "how many threads should the badge cost?"; the per-path latencies below are the
+input to that answer.
 
 ## Method
 
@@ -92,6 +92,5 @@ by `bench.rs::bench_outside_a_domain` (release, macOS 26.6, this machine): **13.
 
 The bigger half isn't the microseconds: a structural negative is a permanent fact where a probe's negative wasn't, which
 is what let the cached "not a cloud file" answer go from 60 seconds to 30 minutes and take an idle app's 43 sync-status
-batches a minute with it. The reasoning lives with the code:
-`apps/desktop/src-tauri/src/file_system/sync_status/DETAILS.md`. As predicted here, the probe moved to `cmdr-fs` as
-shared vocabulary rather than being duplicated app-side.
+batches a minute with it. The reasoning lives with the code: `crates/cmdr-file-tools/src/sync_status/DETAILS.md`. As
+predicted here, the probe moved to `cmdr-fs` as shared vocabulary rather than being duplicated app-side.

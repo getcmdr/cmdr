@@ -1,6 +1,6 @@
 // Cmdr's own rules for which apps open, view, and edit a file type (macOS;
 // `hasCapability('openWithRules')` gates every surface). The list rules, the file, and the Mac's
-// answers are the backend's (`src-tauri/src/file_system/open_rules/`); these are pass-throughs.
+// answers are the backend's (`crates/cmdr-file-tools/src/open_rules/`); these are pass-throughs.
 // Every change answers the list after, and `open-rules-changed` tells every window.
 
 import {

@@ -682,7 +682,10 @@ pub(crate) fn handle_menu_pick(app: &AppHandle<tauri::Wry>, id: &str, source: Pi
             let listing_id = ctx.listing_id.clone();
             drop(ctx);
             if !paths.is_empty() {
-                crate::file_system::tags_io::toggle_from_menu(app.clone(), listing_id, paths, color);
+                let app = app.clone();
+                crate::file_system::tags_io::toggle_from_menu(listing_id, paths, color, move |skipped| {
+                    crate::file_system::tool_wiring::tags::report_skips(&app, skipped);
+                });
             }
         }
         return;

@@ -10,6 +10,9 @@
 //! lives here, because a connect is three things happening in one order: dial,
 //! register (retiring any predecessor), and remember the server for next time.
 
+use crate::network::from_app::FromApp;
+use crate::network::live_volumes::LiveVolumes;
+use cmdr_volumes::VolumeManager;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -114,6 +117,7 @@ pub fn cancel_dials_to(place: &VolumeId) -> usize {
 /// (`server_fields::server_label`), so an unnamed server's tab and switcher
 /// row both read `username@host`.
 pub async fn connect_and_register(
+    app: &FromApp,
     display_name: &str,
     start_folder: Option<String>,
     params: WebdavConnectionParams,
@@ -124,7 +128,7 @@ pub async fn connect_and_register(
         set_out: connect_wiring::DialTicket::now(),
         https_first: true,
     };
-    connect_and_register_with(dial, display_name, start_folder, params, attempt_id, secret).await
+    connect_and_register_with(app, dial, display_name, start_folder, params, attempt_id, secret).await
 }
 
 /// [`connect_and_register`] for a dial whose target was read from the store
@@ -133,6 +137,7 @@ pub async fn connect_and_register(
 /// ❗ Dials the saved address exactly: ❌ never `https`-first, since the saved
 /// URL is the server's identity (its volume id, its secret's key).
 pub async fn connect_and_register_since(
+    app: &FromApp,
     set_out: connect_wiring::DialTicket,
     display_name: &str,
     start_folder: Option<String>,
@@ -144,7 +149,7 @@ pub async fn connect_and_register_since(
         set_out,
         https_first: false,
     };
-    connect_and_register_with(dial, display_name, start_folder, params, attempt_id, secret).await
+    connect_and_register_with(app, dial, display_name, start_folder, params, attempt_id, secret).await
 }
 
 /// How one dial sets out.
@@ -157,6 +162,7 @@ struct Dial {
 }
 
 async fn connect_and_register_with(
+    app: &FromApp,
     dial: Dial,
     display_name: &str,
     start_folder: Option<String>,
@@ -179,7 +185,7 @@ async fn connect_and_register_with(
         async move {
             let volume_id = place_of(&params);
             let (host, offer) =
-                one_shot_credentials::host_for_dial(&params.credential_service(), &params.username, secret).await;
+                one_shot_credentials::host_for_dial(app, &params.credential_service(), &params.username, secret).await;
             let label = server_fields::server_label(display_name, &params.username, params.host());
             let volume = cmdr_webdav::connect_webdav_volume(&label, &volume_id, params.clone(), host, cancel).await?;
             Ok((params, volume_id, volume, offer))
@@ -204,7 +210,7 @@ async fn connect_and_register_with(
     // Only now: a secret filed before the dial outlived a cancelled or refused one.
     offer.went_through().await;
 
-    connect_wiring::install_retiring_incumbent(&volume_id, Arc::new(volume)).await;
+    connect_wiring::install_retiring_incumbent(&app.live, &volume_id, Arc::new(volume)).await;
     webdav_known_servers::remember(KnownWebdavServer {
         url: params.base_url.to_string(),
         username: params.username.clone(),
@@ -251,38 +257,38 @@ fn failed(error: WebdavConnectError) -> WebdavConnection {
 /// and the root the next unattended re-probe asks for. The live client confirms
 /// a moved root or start folder first, and ❗ a refusal moves NOTHING, the store
 /// included. The order and the refusals: `live_server_edit.rs`.
-pub async fn save_without_connecting(server: KnownWebdavServer) -> SavedServerOutcome {
+pub async fn save_without_connecting(live: &LiveVolumes, server: KnownWebdavServer) -> SavedServerOutcome {
     let Ok(start_folder) = server_fields::start_folder_under_root(&server.remote_root, server.start_folder.as_deref())
     else {
         return SavedServerOutcome::StartFolderOutsideRoot;
     };
     let server = KnownWebdavServer { start_folder, ..server };
-    let manager = crate::volume_registry::get_volume_manager();
     // A URL no dial could open has no volume id, so nothing is connected under it.
     // Typed rather than a guess at the id's shape, the same way `disconnect` asks.
     let connected = server.endpoint().and_then(|(host, port)| {
         let volume_id = cmdr_fs::volume::webdav_volume_id(&host, port, &server.username);
-        let live = manager
+        let connected = live
+            .registry
             .get(&volume_id)
             .filter(|volume| volume.as_any().is::<WebdavVolume>())?;
         Some((
             volume_id,
             cmdr_fs::volume::webdav_app_root(&host, port, &server.username),
-            live,
+            connected,
         ))
     });
-    let Some((volume_id, app_prefix, live)) = connected else {
+    let Some((volume_id, app_prefix, connected)) = connected else {
         // Not connected: the store is the only copy, and the next connect dials it.
         webdav_known_servers::remember(server);
         return SavedServerOutcome::Saved;
     };
-    let webdav = live
+    let webdav = connected
         .as_any()
         .downcast_ref::<WebdavVolume>()
         .expect("filtered to a WebdavVolume above");
     let place = ConnectedPlace {
         volume_id,
-        live: Arc::clone(&live),
+        live: Arc::clone(&connected),
         app_prefix,
         saved_start_folder: webdav_known_servers::find(&server.url, &server.username)
             .and_then(|saved| saved.start_folder),
@@ -308,7 +314,7 @@ pub async fn save_without_connecting(server: KnownWebdavServer) -> SavedServerOu
     webdav.set_auto_reconnect(server.auto_reconnect);
     webdav.set_redial_root(Path::new(&server.remote_root));
     webdav_known_servers::remember(server);
-    accepted.install(manager);
+    accepted.install(live);
     SavedServerOutcome::Saved
 }
 
@@ -319,7 +325,7 @@ pub async fn save_without_connecting(server: KnownWebdavServer) -> SavedServerOu
 /// ❗ The row menu's narrow twin of [`save_without_connecting`], which moves the
 /// same two copies as part of a whole edit. Store first: with no saved entry
 /// there's nothing to switch.
-pub fn apply_auto_reconnect(url: &str, username: &str, on: bool) -> bool {
+pub fn apply_auto_reconnect(volumes: &VolumeManager, url: &str, username: &str, on: bool) -> bool {
     if !webdav_known_servers::set_auto_reconnect(url, username, on) {
         return false;
     }
@@ -331,8 +337,7 @@ pub fn apply_auto_reconnect(url: &str, username: &str, on: bool) -> bool {
         return true;
     };
     let volume_id = cmdr_fs::volume::webdav_volume_id(&host, port, username);
-    let manager = crate::volume_registry::get_volume_manager();
-    if let Some(live) = manager.get(&volume_id)
+    if let Some(live) = volumes.get(&volume_id)
         && let Some(webdav) = live.as_any().downcast_ref::<WebdavVolume>()
     {
         webdav.set_auto_reconnect(on);
@@ -355,9 +360,8 @@ pub fn credential_service(url: &str) -> Option<String> {
 /// `None` when nothing WebDAV is registered under that id, which is the honest
 /// answer: the precondition is a fact about a live session, and there is no
 /// session to have one.
-pub async fn unattended_reconnect(volume_id: &str) -> Option<UnattendedReconnect> {
-    let manager = crate::volume_registry::get_volume_manager();
-    let volume = manager.get(volume_id)?;
+pub async fn unattended_reconnect(volumes: &VolumeManager, volume_id: &str) -> Option<UnattendedReconnect> {
+    let volume = volumes.get(volume_id)?;
     let webdav = volume.as_any().downcast_ref::<WebdavVolume>()?;
     Some(webdav.unattended_reconnect().await)
 }
@@ -367,9 +371,8 @@ pub async fn unattended_reconnect(volume_id: &str) -> Option<UnattendedReconnect
 /// Answers whether there was one to disconnect. HTTP has no session to close:
 /// `WebdavVolume::disconnect` drops the client, and its pooled connections go
 /// with it.
-pub async fn disconnect(volume_id: &str) -> bool {
-    let manager = crate::volume_registry::get_volume_manager();
-    let Some(volume) = manager.get(volume_id) else {
+pub async fn disconnect(live: &LiveVolumes, volume_id: &str) -> bool {
+    let Some(volume) = live.registry.get(volume_id) else {
         return false;
     };
     // Typed rather than a guess at the id's shape: only a `WebdavVolume` has a
@@ -379,8 +382,8 @@ pub async fn disconnect(volume_id: &str) -> bool {
         return false;
     };
     webdav.disconnect().await;
-    manager.unregister(volume_id);
-    crate::volume_broadcast::emit_volumes_changed();
+    live.registry.unregister(volume_id);
+    live.news.volumes_changed();
     log::info!(target: "volume", "disconnected WebDAV volume {volume_id}");
     true
 }

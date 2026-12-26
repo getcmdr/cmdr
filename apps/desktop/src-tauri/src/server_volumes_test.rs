@@ -298,7 +298,9 @@ fn a_connected_sftp_server_lands_in_its_home_folder() {
         };
         sftp_known_servers::remember(saved.clone());
         let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1");
-        let landing_now = || crate::network::server_places::landing_of(volume_id.as_str());
+        let landing_now = || {
+            crate::network::server_places::landing_of(crate::network_host::network().live.registry, volume_id.as_str())
+        };
         let app = |folder: &str| format!("sftp://test_user_1@{host}:2222{folder}");
         let unconnected = start.filter(|folder| *folder != root).map(app);
         assert_eq!(landing_now(), unconnected, "{host}: nobody asked the server yet");

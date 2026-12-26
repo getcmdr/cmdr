@@ -68,7 +68,9 @@ pub(crate) async fn connect(target: ServerTarget, attempt_id: &str) -> ServerCon
     let Some((place, server_name)) = nfs_place(target) else {
         return ServerConnectOutcome::Unreachable;
     };
-    outcome_from_nfs(nfs_volume_wiring::connect_and_register(&server_name, place, attempt_id).await)
+    outcome_from_nfs(
+        nfs_volume_wiring::connect_and_register(crate::network_host::network(), &server_name, place, attempt_id).await,
+    )
 }
 
 #[cfg(test)]

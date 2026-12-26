@@ -20,7 +20,7 @@ here:
   work spawns onto. The seam set and what each one replaces: `crates/cmdr-fs/src/volume/host/DETAILS.md`.
 - **The `smb-fell-back-to-os-mount` notice is app-side, both halves.** `network/os_mount_notice.rs` decides whether to
   speak (once per server per run, and only for a caller whose `FallbackNotice` says someone is watching) and emits the event, holding the only `AppHandle` this corner of the app needs. The
-  typed `tauri_specta::Event` structs and the wire `VolumeConnection` enum stay in the always-compiled `network/events.rs`,
+  typed `tauri_specta::Event` structs and the wire `VolumeConnection` enum stay in the always-compiled `events/network_mapping.rs`,
   so `collect_events!` in `ipc.rs` can reference them on EVERY platform; the `smb` module is `#[cfg]`-gated to macOS
   and Linux (as is `mtp/`), and moving a struct in there breaks the Windows build of the event collector.
 - **`volume-connection-changed` is backend-neutral, and SMB is only its first emitter.** Any backend that holds a
@@ -76,7 +76,7 @@ before the wait is stale by the time it's used. Two rules keep that from turning
   which also picks up shares mounted during the wait. Both read the mount table, so neither depends on how far the
   registry sweep has got; a share the sweep hasn't reached yet is upgraded anyway, and the sweep's `register_if_absent`
   then leaves the `SmbVolume` in place. Two mounts of one share (a DFS referral) get one attempt
-  (`smb_upgrade::shares_to_adopt`).
+  (`smb_launch_upgrade::shares_to_adopt`).
 - **Every connect site re-checks first.** `register_smb_volume` and `try_smb_upgrade` both bail via
   `smb_upgrade::is_already_direct` when the id already resolves to a healthy direct volume. `Disconnected` deliberately
   does not count: that's the manual "Connect directly" recovery path, and short-circuiting it would dead-end the user.
@@ -107,7 +107,7 @@ where it's a diagnostic. Before this, `try_smb_upgrade` built an English sentenc
 "Direct connection failed: " (the style guide forbids "failed" outright), and the two catch-block call sites pasted a
 raw `String(e)` in the same slot.
 
-**Each share gets ONE try from the pass per app run** (`smb_upgrade::AdopterTries`, keyed by volume id). The pass
+**Each share gets ONE try from the pass per app run** (`smb_launch_upgrade::AdopterTries`, keyed by volume id). The pass
 runs on every networking intent, every Servers visit included, and re-dialing each share whose try failed re-read its
 Keychain entry every time: 24 rounds, 123 guest refusals, and 276 Keychain lookups in one QA session. The pre-gate asks
 `untried` (spending nothing, so a pass that returns before its scan keeps the try); the act-time scan `claim`s. Retries
@@ -115,7 +115,7 @@ come from paths where someone is looking at the share: the pane-open upgrade (it
 remount, "Connect directly", and the per-share switch. A share mounted later in the run is new to the pass and gets its
 try.
 
-**Only one pass runs at a time** (`smb_upgrade::UpgradePass`, an RAII guard over a process-global flag).
+**Only one pass runs at a time** (`smb_launch_upgrade::UpgradePass`, an RAII guard over a process-global flag).
 `note_network_action` calls `upgrade_existing_smb_mounts` on every user networking action, so without the
 guard N actions stack N passes that each sleep 15 s and then fire. Dropping the extra triggers is safe precisely
 because the running pass re-scans at act time.

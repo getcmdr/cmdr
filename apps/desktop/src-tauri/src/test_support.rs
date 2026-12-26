@@ -34,17 +34,14 @@
 //! 0 for everything and every memory guard passes while measuring nothing. That's why
 //! `crates/cmdr-search/src/ranking/memory_tests.rs` asserts a non-zero measurement before it asserts a budget.
 
-use cmdr_fs::app_path::AppPath;
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
-use std::pin::Pin;
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicI64, AtomicU64, AtomicUsize, Ordering};
 
-pub(crate) use cmdr_fs::testing::{AppTestDir, SlowVolume, TestDir, WedgedVolume, wait_until, wait_until_async};
-
-use crate::file_system::volume::{ListingProgress, Volume, VolumeError};
-use cmdr_fs::entry::FileEntry;
+pub(crate) use cmdr_fs::testing::{
+    AppTestDir, CapabilityStub, SlowVolume, TestDir, WedgedVolume, wait_until, wait_until_async,
+};
 
 /// A fixture's native path (a scratch dir's, a POSIX constant on a Unix-only cell) as the
 /// app path a pane would hand a volume or the route: crossed once through
@@ -259,78 +256,6 @@ pub(crate) fn capture_logs<R>(f: impl FnOnce() -> R) -> (R, Vec<CapturedLog>) {
         .with(|captured| captured.borrow_mut().take())
         .unwrap_or_default();
     (result, records)
-}
-
-/// A volume that answers the two capability questions and nothing else.
-///
-/// The fixture for a seam that decides from flags alone: the favorites add gate
-/// (`favorite_gate.rs`), the drag-locality seam (`commands/file_system/drag/platform/macos.rs`). Every I/O
-/// method is `unreachable!`, which is the point: a stub that could be listed would invite a test
-/// asserting something the seam under test doesn't own, and a seam that starts reading the disk
-/// fails loudly here instead of quietly passing.
-pub(crate) struct CapabilityStub {
-    pub(crate) supports_local_fs_access: bool,
-    pub(crate) paths_are_os_visible: bool,
-}
-
-/// Every stubbed method body: this seam doesn't get to ask.
-macro_rules! never_asked {
-    () => {
-        unreachable!("a capability stub answers flags, never I/O")
-    };
-}
-
-impl Volume for CapabilityStub {
-    cmdr_fs::plain_volume_answers!(plain =>
-        delete_directory, resolved_path, backend_kind, links_land_last, listings_end_early, node_identity,
-        reached_node, tells_links_apart, undecided_folder, unlisted_files, create_directory_errors_on_existing_dir,
-        flush_writes, unknown_length_files,
-    );
-    fn name(&self) -> &str {
-        "stub"
-    }
-
-    fn root(&self) -> &AppPath {
-        AppPath::from_normalized("/Volumes/stub").expect("a canonical literal")
-    }
-
-    fn as_any(&self) -> &dyn std::any::Any {
-        self
-    }
-
-    fn list_directory<'a>(
-        &'a self,
-        _path: &'a AppPath,
-        _on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
-    ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
-        never_asked!()
-    }
-
-    fn get_metadata<'a>(
-        &'a self,
-        _path: &'a AppPath,
-    ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
-        never_asked!()
-    }
-
-    fn exists<'a>(&'a self, _path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
-        never_asked!()
-    }
-
-    fn is_directory<'a>(
-        &'a self,
-        _path: &'a AppPath,
-    ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
-        never_asked!()
-    }
-
-    fn supports_local_fs_access(&self) -> bool {
-        self.supports_local_fs_access
-    }
-
-    fn paths_are_os_visible(&self) -> bool {
-        self.paths_are_os_visible
-    }
 }
 
 /// Live heap bytes across the whole process, accounted only while a [`heap_bytes_held`]

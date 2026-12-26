@@ -203,11 +203,11 @@ fn an_adopted_guid_is_proven_only_for_the_rows_own_account() {
     };
 
     LIVE.lock_ignore_poison().insert(place.clone(), live("test_user_7"));
-    adopt_live_guid(&place);
+    adopt_live_guid(&place, &crate::volume_host::host().runtime());
     assert_eq!(proof_of(&place), GuidProof::Unauthenticated);
 
     LIVE.lock_ignore_poison().insert(place.clone(), live("Test_user_3"));
-    adopt_live_guid(&place);
+    adopt_live_guid(&place, &crate::volume_host::host().runtime());
     assert_eq!(proof_of(&place), GuidProof::Authenticated, "the same account, folded");
 }
 

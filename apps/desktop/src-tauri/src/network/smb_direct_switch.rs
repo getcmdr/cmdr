@@ -13,18 +13,21 @@
 //! outlives any one mount's volume id), and the auto upgrade reads it in
 //! `smb_upgrade::register_smb_volume`.
 
+use crate::network::from_app::FromApp;
 use crate::network::known_shares;
+use crate::network::live_volumes::LiveVolumes;
 use crate::network::os_mount_notice::withdraw_os_mount_notice;
 use crate::network::smb_direct_off;
 use crate::network::smb_in_app_only::is_in_app_root;
 use crate::network::smb_upgrade::{
     MOUNT_READ_LIMIT, lock_volume_upgrade, os_mount_at, register_replacing_predecessor, tried_volume_ids,
 };
-use crate::volume_registry::get_volume_manager;
 use crate::volumes::{SmbMountInfo, get_smb_mount_info};
 use cmdr_fs::deadline::blocking_with_timeout;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::ConnectionState;
+use cmdr_fs::volume::host::indexing::WatchGap;
+use cmdr_volumes::VolumeManager;
 use std::collections::BTreeSet;
 use std::time::Duration;
 
@@ -65,11 +68,12 @@ pub(crate) enum ShareRead {
 /// way the auto upgrade will see them. A share Cmdr keeps to itself has no mount, connected
 /// or not, so its saved row answers.
 pub(crate) async fn read_share_within(
+    volumes: &VolumeManager,
     volume_id: &str,
     limit: Duration,
     read: impl FnOnce(&str) -> Option<SmbMountInfo> + Send + 'static,
 ) -> ShareRead {
-    let volume = get_volume_manager().get(volume_id);
+    let volume = volumes.get(volume_id);
     if volume
         .as_ref()
         .is_none_or(|volume| is_in_app_root(&volume.root().wire()))
@@ -106,16 +110,17 @@ fn share_kept_in_app(volume_id: &str) -> Option<SmbMountInfo> {
 
 /// Whether the share behind `volume_id` may use Cmdr's direct connection, or `None`
 /// when there's no SMB share behind it to ask about (or its mount didn't answer).
-pub(crate) async fn direct_connection_enabled_for(volume_id: &str) -> Option<bool> {
-    direct_connection_enabled_within(volume_id, MOUNT_READ_LIMIT, get_smb_mount_info).await
+pub(crate) async fn direct_connection_enabled_for(volumes: &VolumeManager, volume_id: &str) -> Option<bool> {
+    direct_connection_enabled_within(volumes, volume_id, MOUNT_READ_LIMIT, get_smb_mount_info).await
 }
 
 async fn direct_connection_enabled_within(
+    volumes: &VolumeManager,
     volume_id: &str,
     limit: Duration,
     read: impl FnOnce(&str) -> Option<SmbMountInfo> + Send + 'static,
 ) -> Option<bool> {
-    match read_share_within(volume_id, limit, read).await {
+    match read_share_within(volumes, volume_id, limit, read).await {
         ShareRead::Smb(info) => Some(known_shares::direct_connection_enabled(&[&info.server], &info.share)),
         ShareRead::NotSmb => None,
         ShareRead::NotResponding => smb_direct_off::share_of_open_session(volume_id)
@@ -133,17 +138,18 @@ async fn direct_connection_enabled_within(
 ///
 /// Switching ON only saves: the caller runs "Connect directly" for a share on the OS
 /// mount, which owns the credentials, the sign-in sheet, and the toasts.
-pub(crate) async fn set_direct_connection_for(volume_id: &str, enabled: bool) -> DirectConnectionSwitch {
-    set_direct_connection_within(volume_id, enabled, MOUNT_READ_LIMIT, get_smb_mount_info).await
+pub(crate) async fn set_direct_connection_for(app: &FromApp, volume_id: &str, enabled: bool) -> DirectConnectionSwitch {
+    set_direct_connection_within(app, volume_id, enabled, MOUNT_READ_LIMIT, get_smb_mount_info).await
 }
 
 async fn set_direct_connection_within(
+    app: &FromApp,
     volume_id: &str,
     enabled: bool,
     limit: Duration,
     read: impl FnOnce(&str) -> Option<SmbMountInfo> + Send + 'static,
 ) -> DirectConnectionSwitch {
-    let (server, share) = match read_share_within(volume_id, limit, read).await {
+    let (server, share) = match read_share_within(app.live.registry, volume_id, limit, read).await {
         ShareRead::Smb(info) => (info.server, info.share),
         ShareRead::NotSmb => return DirectConnectionSwitch::NotAnSmbShare,
         // ❗ A mount that hangs says nothing about the direct connection beside it, which may
@@ -161,12 +167,12 @@ async fn set_direct_connection_within(
     // Off retires the share's slow-connection notice, whatever route flipped it:
     // its button would do exactly what the user just opted out of. On leaves it,
     // since the connect the caller starts next may still fail.
-    withdraw_os_mount_notice(volume_id);
+    withdraw_os_mount_notice(volume_id, &*app.events);
     let mut volume_ids = smb_direct_off::close_sessions_of_switched_off_shares().await;
     volume_ids.remove(volume_id);
-    let others = volume_ids.iter().map(|id| serve_without_direct_connection(id));
+    let others = volume_ids.iter().map(|id| serve_without_direct_connection(app, id));
     let (served, _) = futures_util::future::join(
-        serve_without_direct_connection(volume_id),
+        serve_without_direct_connection(app, volume_id),
         futures_util::future::join_all(others),
     )
     .await;
@@ -190,24 +196,25 @@ pub(crate) fn allow_direct_connection(server: &str, share: &str) {
 /// After it, a direct session under a switched-off setting is one a person clicked for
 /// ("Connect directly now"), so reconnecting it is theirs too. ❗ That's why only the flip
 /// closes anything: the frontend may push "off" again.
-pub(crate) fn set_direct_connections_enabled(enabled: bool) {
+pub(crate) fn set_direct_connections_enabled(app: &FromApp, enabled: bool) {
     // ❗ Stored BEFORE the sessions are collected: a dial that lands after that reads the
     // setting off, and one that landed earlier is on the list.
     let was_enabled = crate::network::smb_switches::replace_direct_smb_enabled(enabled);
     if was_enabled && !enabled {
-        tauri::async_runtime::spawn(serve_everything_without_direct_connections(
-            smb_direct_off::close_every_session(),
-        ));
+        let (app, closing) = (app.clone(), smb_direct_off::close_every_session());
+        app.host
+            .runtime()
+            .spawn(async move { serve_everything_without_direct_connections(&app, closing).await });
     }
 }
 
 /// The flip of [`set_direct_connections_enabled`]. `closing` first, all of the sessions, since
 /// what serves each share next waits for a dial in flight on it.
-async fn serve_everything_without_direct_connections(closing: impl Future<Output = BTreeSet<String>>) {
+async fn serve_everything_without_direct_connections(app: &FromApp, closing: impl Future<Output = BTreeSet<String>>) {
     closing.await;
     let shares = tried_volume_ids().into_iter().map(|volume_id| async move {
-        withdraw_os_mount_notice(&volume_id);
-        serve_without_direct_connection(&volume_id).await;
+        withdraw_os_mount_notice(&volume_id, &*app.events);
+        serve_without_direct_connection(app, &volume_id).await;
     });
     futures_util::future::join_all(shares).await;
 }
@@ -230,33 +237,30 @@ pub(crate) enum ServedBy {
 /// the switch as it lands and closes its own session (`register_session_unless_switched_off`).
 /// ❗ So a session that's live by now is a newer choice of the person's, a click or the switch
 /// back on, and it stays. One that was closed goes either way: nothing can bring it back.
-pub(crate) async fn serve_without_direct_connection(volume_id: &str) -> ServedBy {
+pub(crate) async fn serve_without_direct_connection(app: &FromApp, volume_id: &str) -> ServedBy {
     let _upgrade_guard = lock_volume_upgrade(volume_id).await;
-    let Some((registered_id, current)) = get_volume_manager().registered(volume_id) else {
+    let Some((registered_id, current)) = app.live.registry.registered(volume_id) else {
         return ServedBy::AsBefore;
     };
     if current.connection_state() != Some(ConnectionState::SwitchedOff) {
         return ServedBy::AsBefore;
     }
-    let mounted_at = os_mount_root_of(volume_id, current.as_ref());
-    let Some(os_mount) = mounted_at.and_then(|root| os_mount_at(current.name(), &root)) else {
-        disconnect(volume_id, &current).await;
+    let mounted_at = os_mount_root_of(app.live.registry, volume_id, current.as_ref());
+    let Some(os_mount) = mounted_at.and_then(|root| os_mount_at(current.name(), &root, &app.host, &app.live)) else {
+        disconnect(&app.live, volume_id, &current).await;
         return ServedBy::Nothing;
     };
     if os_mount.root() != current.root() {
         // A share kept inside Cmdr, which something else mounted beside it: the panes on
         // the session's own root have nowhere to stay, and the registry keeps the first
         // root it was given until the id is free.
-        disconnect(volume_id, &current).await;
+        disconnect(&app.live, volume_id, &current).await;
     }
     // The session's volume is superseded, ❌ never unmounted: the share itself went nowhere.
-    register_replacing_predecessor(&registered_id, os_mount).await;
+    register_replacing_predecessor(&app.live, &registered_id, os_mount).await;
     // The session's watcher stopped with it, and nothing on the OS mount sees another
     // machine's changes, so an index of this share can't go on reading as fresh.
-    crate::index_host::index().on_watch_gap(
-        cmdr_index::WatchScope::Volume(&registered_id),
-        cmdr_index::WatchGap::WatcherStopped,
-    );
+    app.host.indexing().watch_gap(&registered_id, WatchGap::WatcherStopped);
     log::info!(
         "Handed {volume_id} back to the macOS mount at {}",
         LogPrivate::dir_path(current.root().wire().as_ref())
@@ -266,7 +270,11 @@ pub(crate) async fn serve_without_direct_connection(volume_id: &str) -> ServedBy
 
 /// Where the system has this share mounted, if it does: the root the session sits at, or, for
 /// a share Cmdr keeps to itself, one the registry saw mounted beside it.
-fn os_mount_root_of(volume_id: &str, current: &dyn cmdr_fs::volume::Volume) -> Option<cmdr_fs::app_path::AppPathBuf> {
+fn os_mount_root_of(
+    volumes: &VolumeManager,
+    volume_id: &str,
+    current: &dyn cmdr_fs::volume::Volume,
+) -> Option<cmdr_fs::app_path::AppPathBuf> {
     if current.paths_are_os_visible() {
         return Some(current.root().to_owned());
     }
@@ -274,7 +282,7 @@ fn os_mount_root_of(volume_id: &str, current: &dyn cmdr_fs::volume::Volume) -> O
         // The mount it sat on went away.
         return None;
     }
-    get_volume_manager()
+    volumes
         .known_roots(volume_id)
         .into_iter()
         .find(|root| !is_in_app_root(&root.wire()))
@@ -282,17 +290,17 @@ fn os_mount_root_of(volume_id: &str, current: &dyn cmdr_fs::volume::Volume) -> O
 
 /// Takes a share only its direct session served out of the registry, and sends the panes on
 /// it home, as Disconnect does. Its saved row stays, so it's still in the Servers list.
-async fn disconnect(volume_id: &str, volume: &std::sync::Arc<dyn cmdr_fs::volume::Volume>) {
-    if crate::network::server_places::disconnect_place_inner(volume_id).await {
+async fn disconnect(live: &LiveVolumes, volume_id: &str, volume: &std::sync::Arc<dyn cmdr_fs::volume::Volume>) {
+    if crate::network::server_places::disconnect_place_inner(live, volume_id).await {
         return;
     }
     // Its mount went away under it, so it isn't one Disconnect knows as Cmdr's own.
     let root = volume.root().wire().into_owned();
     let leaving = std::sync::Arc::clone(volume);
     let _ = tokio::task::spawn_blocking(move || leaving.on_unmount()).await;
-    get_volume_manager().unregister(volume_id);
-    crate::volume_broadcast::emit_volumes_changed();
-    crate::volume_broadcast::emit_volume_gone(volume_id, &root);
+    live.registry.unregister(volume_id);
+    live.news.volumes_changed();
+    live.news.volume_gone(volume_id, &root);
     log::info!("Disconnected {volume_id}: its direct connection is switched off, and no system mount serves it");
 }
 

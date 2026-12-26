@@ -468,10 +468,10 @@ call, so an async variant would only wrap a blocking call in a future.
 
 Three things the adapters found that aren't trait shape, and matter to whoever wires a backend up:
 
-- **The connection event is backend-neutral.** `network::VolumeConnectionChanged` / `volume-connection-changed` is what
-  the frontend's reconnect manager subscribes to, and every backend's transitions ride it. A second connecting backend
-  reuses the channel and inherits the banner, the backoff, and the sign-in prompt; ❌ don't add a parallel backend-named
-  event.
+- **The connection event is backend-neutral.** `events::network_mapping::VolumeConnectionChanged` /
+  `volume-connection-changed` is what the frontend's reconnect manager subscribes to, and every backend's transitions
+  ride it. A second connecting backend reuses the channel and inherits the banner, the backoff, and the sign-in prompt;
+  ❌ don't add a parallel backend-named event.
 - **`AppBackendSettings` resolves through a table keyed by the namespace**, never a `match` on it. Two rows today, and a
   row says where a backend's number COMES FROM rather than promising a user can change it: `"smb"` ⇒ the
   `network.smbConcurrency` setting, which is SMB's alone (label, help text, and table row all say so), and `"sftp"` ⇒ a

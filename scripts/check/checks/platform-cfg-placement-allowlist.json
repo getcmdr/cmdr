@@ -86,33 +86,8 @@
     "apps/desktop/src-tauri/src/favorites/store.rs": {
       "outsideSeam": 1
     },
-    "apps/desktop/src-tauri/src/file_system/cloud_actions.rs": {
-      "negated": 2,
-      "outsideSeam": 5
-    },
-    "apps/desktop/src-tauri/src/file_system/default_app.rs": {
-      "outsideSeam": 5
-    },
-    "apps/desktop/src-tauri/src/file_system/get_info.rs": {
-      "outsideSeam": 3
-    },
-    "apps/desktop/src-tauri/src/file_system/google_drive/mod.rs": {
-      "negated": 1,
-      "outsideSeam": 3
-    },
     "apps/desktop/src-tauri/src/file_system/mod.rs": {
-      "negated": 1,
-      "outsideSeam": 10
-    },
-    "apps/desktop/src-tauri/src/file_system/open_with.rs": {
-      "negated": 1,
-      "outsideSeam": 6
-    },
-    "apps/desktop/src-tauri/src/file_system/sync_status/mod.rs": {
       "outsideSeam": 2
-    },
-    "apps/desktop/src-tauri/src/file_system/tags.rs": {
-      "outsideSeam": 14
     },
     "apps/desktop/src-tauri/src/file_system/watcher.rs": {
       "negated": 2,
@@ -141,7 +116,7 @@
       "outsideSeam": 1
     },
     "apps/desktop/src-tauri/src/icons/mod.rs": {
-      "outsideSeam": 2
+      "outsideSeam": 1
     },
     "apps/desktop/src-tauri/src/intl/format_locale.rs": {
       "outsideSeam": 6
@@ -151,7 +126,7 @@
     },
     "apps/desktop/src-tauri/src/lib.rs": {
       "negated": 1,
-      "outsideSeam": 15
+      "outsideSeam": 13
     },
     "apps/desktop/src-tauri/src/licensing/device_id.rs": {
       "outsideSeam": 2
@@ -235,12 +210,9 @@
       "negated": 1,
       "outsideSeam": 5
     },
-    "apps/desktop/src-tauri/src/subprocess.rs": {
-      "outsideSeam": 1
-    },
     "apps/desktop/src-tauri/src/system_strings.rs": {
       "negated": 2,
-      "outsideSeam": 14
+      "outsideSeam": 13
     },
     "apps/desktop/src-tauri/src/tauri_builder.rs": {
       "negated": 1,
@@ -279,6 +251,34 @@
     },
     "apps/desktop/src-tauri/src/volume_listing.rs": {
       "outsideSeam": 3
+    },
+    "crates/cmdr-file-tools/src/cloud_actions.rs": {
+      "negated": 2,
+      "outsideSeam": 5
+    },
+    "crates/cmdr-file-tools/src/default_app.rs": {
+      "outsideSeam": 5
+    },
+    "crates/cmdr-file-tools/src/get_info.rs": {
+      "outsideSeam": 3
+    },
+    "crates/cmdr-file-tools/src/google_drive/mod.rs": {
+      "negated": 1,
+      "outsideSeam": 3
+    },
+    "crates/cmdr-file-tools/src/lib.rs": {
+      "negated": 1,
+      "outsideSeam": 8
+    },
+    "crates/cmdr-file-tools/src/open_with.rs": {
+      "negated": 1,
+      "outsideSeam": 6
+    },
+    "crates/cmdr-file-tools/src/sync_status/mod.rs": {
+      "outsideSeam": 2
+    },
+    "crates/cmdr-file-tools/src/tags.rs": {
+      "outsideSeam": 9
     },
     "crates/cmdr-fs/src/apple_double.rs": {
       "outsideSeam": 3

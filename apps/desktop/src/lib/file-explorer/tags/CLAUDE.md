@@ -1,7 +1,7 @@
 # Tag editor and tag filter
 
 The ⌃T popover at the cursor row (also "Tags…" under the right-click menu's color circles) and its rename dialog (⌘R).
-Backend: `apps/desktop/src-tauri/src/file_system/DETAILS.md` § "Named tags: the tag editor".
+Backend: `crates/cmdr-file-tools/DETAILS.md` § "Named tags: the tag editor".
 
 ## Module map
 

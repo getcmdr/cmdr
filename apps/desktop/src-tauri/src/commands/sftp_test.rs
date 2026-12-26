@@ -61,19 +61,22 @@ async fn the_credential_trio_agrees_on_where_a_secret_lives() {
 #[tokio::test]
 async fn the_known_servers_trio_round_trips() {
     let host = "known-servers-trio.sftp.test";
-    let saved = sftp_volume_wiring::save_without_connecting(KnownSftpServer {
-        host: host.to_string(),
-        port: 22,
-        username: "test_user_1".to_string(),
-        display_name: "Trio".to_string(),
-        remote_root: "/srv/data".to_string(),
-        start_folder: None,
-        key_file: None,
-        use_agent: true,
-        auto_reconnect: false,
-        pinned: true,
-        last_connected_at: crate::timestamps::now_rfc3339(),
-    })
+    let saved = sftp_volume_wiring::save_without_connecting(
+        &crate::network_host::network().live,
+        KnownSftpServer {
+            host: host.to_string(),
+            port: 22,
+            username: "test_user_1".to_string(),
+            display_name: "Trio".to_string(),
+            remote_root: "/srv/data".to_string(),
+            start_folder: None,
+            key_file: None,
+            use_agent: true,
+            auto_reconnect: false,
+            pinned: true,
+            last_connected_at: crate::timestamps::now_rfc3339(),
+        },
+    )
     .await;
     assert_eq!(saved, SavedServerOutcome::Saved);
 

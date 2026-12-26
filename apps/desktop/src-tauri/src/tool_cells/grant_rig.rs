@@ -204,6 +204,7 @@ fn rig_reading(
     index: Arc<dyn IndexReads>,
 ) -> Rig {
     crate::test_support::ensure_scratch_root_volume();
+    crate::host_wiring::file_tools::connect();
     let dir = TestDir::new(&format!("granted-{label}"));
     let root = dir.canonicalize().expect("a real path");
     let home = root.join("home");

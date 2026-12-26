@@ -5,10 +5,12 @@ use super::super::{
     CredentialsNeededReason, HOSTNAME_WAIT, MountedShare, UpgradeResult, claim_mounted_share, credentials_needed,
     find_mounted_share_within, read_mount,
 };
+use crate::network::from_app::FromApp;
 use crate::network::keychain;
 use crate::network::smb_connect_failure::UpgradeError;
 use crate::network::smb_server_address::{discover_server, friendly_server_name};
 use crate::network::smb_upgrade::{MOUNT_READ_LIMIT, try_smb_upgrade};
+use cmdr_volumes::VolumeManager;
 
 /// Finds the OS-mounted SMB share behind `volume_id`, or the answer to give
 /// without dialing anything: `Success` for a volume that's already direct,
@@ -17,8 +19,8 @@ use crate::network::smb_upgrade::{MOUNT_READ_LIMIT, try_smb_upgrade};
 ///
 /// Only the saved-password probe reads without asking (macOS alone has one); every
 /// door that asks goes through [`claim_mounted_share`].
-async fn find_mounted_share(volume_id: &str) -> Result<MountedShare, UpgradeResult> {
-    find_mounted_share_within(volume_id, MOUNT_READ_LIMIT, read_mount).await
+async fn find_mounted_share(volumes: &VolumeManager, volume_id: &str) -> Result<MountedShare, UpgradeResult> {
+    find_mounted_share_within(volumes, volume_id, MOUNT_READ_LIMIT, read_mount).await
 }
 
 /// Upgrades `volume_id` with the password Finder saved in the login keychain, so
@@ -29,7 +31,7 @@ async fn find_mounted_share(volume_id: &str) -> Result<MountedShare, UpgradeResu
 /// the dialog's own text can't be customized), so this is user-initiated only: ❌
 /// never call it at startup. Nothing readable, or access denied, answers
 /// `CredentialsNeeded`, which falls back to the sign-in sheet.
-pub(crate) async fn connect_directly_with_system_saved_password(volume_id: &str) -> UpgradeResult {
+pub(crate) async fn connect_directly_with_system_saved_password(app: &FromApp, volume_id: &str) -> UpgradeResult {
     use crate::network::smb_server_address::system_keychain_aliases;
     use cmdr_secrets::system_keychain_smb::{self, SavedPassword};
 
@@ -38,7 +40,7 @@ pub(crate) async fn connect_directly_with_system_saved_password(volume_id: &str)
         mount_path,
         info,
         asked_by,
-    } = match claim_mounted_share(volume_id).await {
+    } = match claim_mounted_share(app.live.registry, volume_id).await {
         Ok(share) => share,
         Err(answer) => return answer,
     };
@@ -54,6 +56,10 @@ pub(crate) async fn connect_directly_with_system_saved_password(volume_id: &str)
 
     // The read raises the consent dialog and blocks on the user: keep it off the
     // async worker pool.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the person pressed \"Use saved password\" (`upgrade_to_smb_volume_using_saved_password`)"
+    )]
     let saved = tokio::task::spawn_blocking(move || system_keychain_smb::read_password(&candidates)).await;
     // A no and a miss both lead to the sign-in sheet, which asks for the password itself.
     let Ok(SavedPassword::Found(creds)) = saved else {
@@ -62,6 +68,7 @@ pub(crate) async fn connect_directly_with_system_saved_password(volume_id: &str)
     };
 
     let upgraded = try_smb_upgrade(
+        app,
         &info,
         asked_by,
         &mount_path,
@@ -74,8 +81,13 @@ pub(crate) async fn connect_directly_with_system_saved_password(volume_id: &str)
         Ok(()) => {
             // Keyed by hostname when known, else the server, like a typed password.
             let server_key = &crate::network::server_identity::smb_server(hostname.unwrap_or(&info.server), info.port);
-            if let Err(e) = keychain::save_credentials(server_key, Some(&info.share), &creds.username, &creds.password)
-            {
+            if let Err(e) = keychain::save_credentials(
+                &*app.secrets,
+                server_key,
+                Some(&info.share),
+                &creds.username,
+                &creds.password,
+            ) {
                 log::warn!("Couldn't copy borrowed credentials into Cmdr's store: {}", e);
             }
             UpgradeResult::Success
@@ -94,11 +106,11 @@ pub(crate) async fn connect_directly_with_system_saved_password(volume_id: &str)
 /// An attributes-only read that ❌ never raises the consent dialog. `false` for
 /// anything short of an OS-mounted share that answered, a mount that isn't
 /// responding included: the offer just doesn't appear.
-pub(crate) async fn system_has_saved_password(volume_id: &str) -> bool {
+pub(crate) async fn system_has_saved_password(volumes: &VolumeManager, volume_id: &str) -> bool {
     use crate::network::smb_server_address::system_keychain_aliases;
     use cmdr_secrets::system_keychain_smb;
 
-    let Ok(MountedShare { info, .. }) = find_mounted_share(volume_id).await else {
+    let Ok(MountedShare { info, .. }) = find_mounted_share(volumes, volume_id).await else {
         return false;
     };
     // Whatever the discovery state already knows: this doesn't warm mDNS just to probe.

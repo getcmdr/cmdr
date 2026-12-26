@@ -1,11 +1,8 @@
 //! The Windows arm of the platform-identity seam.
 
-pub(crate) mod apartment;
 pub(crate) mod app_identity;
-pub(crate) mod files;
 mod keymenu;
 pub(crate) mod registry;
-pub(crate) mod shell;
 mod stack;
 mod version;
 mod webview;
@@ -30,9 +27,9 @@ pub(crate) fn capabilities() -> PlatformCapabilities {
         quick_look: false,
         get_info: false,
         ask_finder_to_trash: false,
-        // Windows Terminal, PowerShell, and Command Prompt (`file_system/terminal/`).
+        // Windows Terminal, PowerShell, and Command Prompt (`crates/cmdr-file-tools/src/terminal/`).
         open_terminal_here: true,
-        // The Shell's plain-text handlers, F4 through `IAssocHandler` (`file_system/text_editor/platform/windows.rs`).
+        // The Shell's plain-text handlers, F4 through `IAssocHandler` (`crates/cmdr-file-tools/src/text_editor/platform/windows.rs`).
         text_editor_choice: true,
         // TODO(#729, O4): the Shell's handlers can name a rule's app; until then no rules.
         open_with_rules: false,

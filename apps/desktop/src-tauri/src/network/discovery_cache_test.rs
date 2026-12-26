@@ -1,5 +1,6 @@
 use super::*;
 use crate::network::server_identity::SmbServer;
+use crate::network::testing::{Heard, RecordedEvents};
 
 fn nas(ip: Option<&str>) -> NetworkHost {
     NetworkHost {
@@ -196,5 +197,25 @@ fn a_second_resolution_in_one_browse_keeps_what_the_first_one_gave() {
     assert_eq!(
         fresh.first().and_then(|h| h.ip_address.as_deref()),
         Some("192.168.1.10")
+    );
+}
+
+/// What a manual server's add and Forget tell the Servers list: found when it joins, lost once
+/// when it leaves, and nothing for a host that wasn't there.
+#[test]
+fn a_host_from_config_is_reported_when_it_joins_and_once_when_it_leaves() {
+    let events = RecordedEvents::default();
+    // An id no other test uses: the list is process-wide.
+    let host = crate::network::manual_servers::create_network_host("reported-host.invalid", 11499);
+    let id = host.id.clone();
+
+    on_host_found(host, &events);
+    on_host_lost(&id, &events);
+    on_host_lost(&id, &events);
+
+    let heard = events.heard();
+    assert!(
+        matches!(&heard[..], [Heard::HostFound(found), Heard::HostLost(lost)] if *found == id && *lost == id),
+        "{heard:?}"
     );
 }

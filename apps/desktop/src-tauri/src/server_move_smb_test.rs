@@ -64,9 +64,16 @@ async fn moving_an_smb_host_takes_its_shares_and_passwords_and_keeps_their_ids()
     let id = "smb-198-18-0-10-move-test";
     let host = saved_host(mounted_row(old, 11480, "move-test", id));
     let (from_name, to_name) = (smb_server(old, 11480), smb_server(new, 11480));
-    keychain::save_credentials(&from_name, None, "test_user_1", "pa55").expect("the test store accepts");
-    keychain::save_credentials(&from_name, Some("move-test"), "test_user_1", "share-pa55")
+    keychain::save_credentials(crate::secrets::store(), &from_name, None, "test_user_1", "pa55")
         .expect("the test store accepts");
+    keychain::save_credentials(
+        crate::secrets::store(),
+        &from_name,
+        Some("move-test"),
+        "test_user_1",
+        "share-pa55",
+    )
+    .expect("the test store accepts");
 
     let outcome = move_host(host, SmbServer::new(new, 11480), &[], no_manual_entry).await;
 
@@ -75,14 +82,14 @@ async fn moving_an_smb_host_takes_its_shares_and_passwords_and_keeps_their_ids()
     assert_eq!(row.address.as_deref(), Some(new));
     assert_eq!(row.server_name, to_name);
     assert_eq!(
-        keychain::get_credentials(&to_name, None)
+        keychain::get_credentials(crate::secrets::store(), &to_name, None)
             .map(|c| c.password)
             .ok()
             .as_deref(),
         Some("pa55")
     );
     assert_eq!(
-        keychain::get_credentials(&to_name, Some("move-test"))
+        keychain::get_credentials(crate::secrets::store(), &to_name, Some("move-test"))
             .map(|c| c.password)
             .ok()
             .as_deref(),
@@ -90,7 +97,7 @@ async fn moving_an_smb_host_takes_its_shares_and_passwords_and_keeps_their_ids()
     );
     assert!(
         matches!(
-            keychain::get_credentials(&from_name, None),
+            keychain::get_credentials(crate::secrets::store(), &from_name, None),
             Err(KeychainError::NotFound(_))
         ),
         "nothing left under the old address"
@@ -117,14 +124,17 @@ async fn the_first_mount_at_the_new_address_re_keys_favorites_and_panes() {
         },
     );
 
-    complete(CompletedMove {
-        old_volume_id: old_id.to_string(),
-        old_mount_path: Some("/Volumes/complete-test".to_string()),
-        new_volume_id: new_id.to_string(),
-        new_mount_path: "/Volumes/complete-test-1".to_string(),
-        share_name: "complete-test".to_string(),
-        server_name: "198.18.0.21".to_string(),
-    })
+    complete(
+        CompletedMove {
+            old_volume_id: old_id.to_string(),
+            old_mount_path: Some("/Volumes/complete-test".to_string()),
+            new_volume_id: new_id.to_string(),
+            new_mount_path: "/Volumes/complete-test-1".to_string(),
+            share_name: "complete-test".to_string(),
+            server_name: "198.18.0.21".to_string(),
+        },
+        &crate::network_host::network().live,
+    )
     .await;
 
     let favorite = favorites::list()
@@ -230,7 +240,7 @@ async fn a_share_list_mount_of_the_old_address_that_lands_after_the_move_is_not_
         username: None,
         mount_path: "/nonexistent/listed-test",
     };
-    remember_mount_since(mounted("other-share"), set_out).await;
+    remember_mount_since(crate::network_host::network(), mounted("other-share"), set_out).await;
     let saved_at_old = |share: &str| {
         known_shares::saved_shares()
             .into_iter()
@@ -239,7 +249,12 @@ async fn a_share_list_mount_of_the_old_address_that_lands_after_the_move_is_not_
     assert!(!saved_at_old("other-share"), "the old address isn't saved again");
 
     // A mount the person starts AFTER the move is their own request, and saves.
-    remember_mount_since(mounted("after-share"), DialTicket::now()).await;
+    remember_mount_since(
+        crate::network_host::network(),
+        mounted("after-share"),
+        DialTicket::now(),
+    )
+    .await;
     assert!(saved_at_old("after-share"));
 }
 
@@ -254,13 +269,20 @@ async fn a_move_between_two_spellings_of_one_key_keeps_the_password() {
         "respell-test",
         "smb-respell-test",
     ));
-    keychain::save_credentials("respell-test.local", None, "test_user_1", "pa55").expect("the test store accepts");
+    keychain::save_credentials(
+        crate::secrets::store(),
+        "respell-test.local",
+        None,
+        "test_user_1",
+        "pa55",
+    )
+    .expect("the test store accepts");
 
     let outcome = move_host(host, SmbServer::new("respell-test", 445), &[], no_manual_entry).await;
 
     assert_eq!(outcome, SavedServerOutcome::Saved);
     assert!(
-        keychain::get_credentials("respell-test", None).is_ok(),
+        keychain::get_credentials(crate::secrets::store(), "respell-test", None).is_ok(),
         "the password stays"
     );
 }

@@ -30,7 +30,7 @@ pub(crate) enum Unregistered {
 /// lookup came back empty: it doesn't consult the registry itself.
 pub(crate) async fn why_unregistered(volume_id: &str) -> Unregistered {
     let listed = crate::device_volumes::provider_for_volume_id(volume_id).await.is_some()
-        || crate::network::server_places::place_root(volume_id).is_some()
+        || crate::network::server_places::place_root(crate::network_host::network().live.registry, volume_id).is_some()
         || crate::network::known_shares::share_by_volume_id(volume_id).is_some();
     if listed {
         Unregistered::NotConnected

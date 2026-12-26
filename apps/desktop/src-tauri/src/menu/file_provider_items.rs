@@ -2,7 +2,7 @@
 //! right-clicked rows' provider offers, below Cmdr's own cloud items.
 //!
 //! The offer itself (which actions apply, their labels, and the click) lives in
-//! `file_system/file_provider_actions/`. This file only draws it and names the IDs. The
+//! `crates/cmdr-file-tools/src/file_provider_actions/`. This file only draws it and names the IDs. The
 //! provider's logo lands on each line later, in `context_menu_icons.rs`.
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};

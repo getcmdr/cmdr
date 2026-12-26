@@ -2615,8 +2615,8 @@ How it decides:
   comment is the claim and the reason is what makes it checkable by a human, so name the gate in it. An opt-out that
   excuses no call is reported as an orphan (same `directiveTracker` every other opt-out uses), which is what stops a
   stale one rotting in place after the call moves. Two calls carry it today, both degrading a feature rather than faking
-  it: `URLsForApplicationsToOpenURL` (macOS 12) in `file_system/open_with.rs` drops to the single default app from
-  `URLForApplicationToOpenURL`, and `imageWithSystemSymbolName_accessibilityDescription` (macOS 11) in
+  it: `URLsForApplicationsToOpenURL` (macOS 12) in `crates/cmdr-file-tools/src/open_with.rs` drops to the single default
+  app from `URLForApplicationToOpenURL`, and `imageWithSystemSymbolName_accessibilityDescription` (macOS 11) in
   `menu/macos_appkit.rs` leaves menu items iconless.
 
 ## macOS framework floor

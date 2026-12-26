@@ -12,7 +12,7 @@ use crate::network::smb_connect_directly::{self, UpgradeResult};
 use crate::network::smb_direct_switch::{self, DirectConnectionSwitch};
 use crate::network::smb_in_app_only::WayIn;
 use crate::network::smb_share_parent::{self, ShareParent};
-use crate::network::smb_upgrade::register_smb_volume;
+use crate::network::smb_upgrade::{MountToUpgrade, register_smb_volume};
 
 /// Gets every host discovery knows, including ones a stopped browse found: the
 /// Servers view shows them straight away while a fresh browse runs.
@@ -144,10 +144,10 @@ pub fn update_known_share(
 /// history by its name.
 #[tauri::command]
 #[specta::specta]
-pub fn get_username_hint(host: NetworkHost, app_handle: tauri::AppHandle) -> Option<String> {
+pub fn get_username_hint(host: NetworkHost) -> Option<String> {
     manual_servers::dialable_server_of(&host)
         .or_else(|| manual_servers::dialable_name(&host.name))
-        .and_then(|server| manual_servers::typed_username(&app_handle, &server))
+        .and_then(|server| manual_servers::typed_username(crate::network_host::network().data_dir.as_deref(), &server))
         .or_else(|| known_shares::get_username_hint(&host.name))
 }
 
@@ -165,7 +165,7 @@ pub fn save_smb_credentials(
     username: String,
     password: String,
 ) -> Result<(), KeychainError> {
-    keychain::save_credentials(&server, share.as_deref(), &username, &password)
+    keychain::save_credentials(crate::secrets::store(), &server, share.as_deref(), &username, &password)
 }
 
 /// Whether a server-level password was already read this session, from the
@@ -181,7 +181,7 @@ pub fn has_cached_smb_credentials(server: String) -> bool {
 #[tauri::command]
 #[specta::specta]
 pub fn delete_smb_credentials(server: String, share: Option<String>) -> Result<(), KeychainError> {
-    keychain::delete_credentials(&server, share.as_deref())
+    keychain::delete_credentials(crate::secrets::store(), &server, share.as_deref())
 }
 
 /// Returns whether credential storage is using an encrypted file fallback
@@ -223,8 +223,8 @@ pub async fn list_shares_with_credentials(
     credential_source: CredentialSource,
     timeout_ms: Option<u64>,
     cache_ttl_ms: Option<u64>,
-    app_handle: tauri::AppHandle,
 ) -> Result<ShareListResult, ShareListError> {
+    let data_dir = crate::network_host::network().data_dir.as_deref();
     let credentials = match (username, password) {
         (Some(u), Some(p)) => Some((u, p)),
         _ => None,
@@ -241,7 +241,7 @@ pub async fn list_shares_with_credentials(
         dial_ip.as_deref(),
         port,
         credentials,
-        smb_account_ladder::guest_attempt_for(&app_handle, &hostname, ip_address.as_deref(), port),
+        smb_account_ladder::guest_attempt_for(data_dir, &hostname, ip_address.as_deref(), port),
         timeout_ms,
         cache_ttl_ms,
     )
@@ -254,7 +254,7 @@ pub async fn list_shares_with_credentials(
             username: username.to_string(),
             password: password.to_string(),
         };
-        let hosts = crate::network::share_list_volume::app_known_hosts(&app_handle);
+        let hosts = crate::network::share_list_volume::app_known_hosts(data_dir);
         let names = crate::network::share_list_sign_in::names_for_sheet_answer(
             &hosts,
             &host_id,
@@ -330,8 +330,8 @@ pub async fn mount_network_share(
     timeout_ms: Option<u64>,
     host_name: Option<String>,
     attempt_id: Option<String>,
-    app_handle: tauri::AppHandle,
 ) -> Result<MountResult, MountError> {
+    let data_dir = crate::network_host::network().data_dir.as_deref();
     let actual_port = port.unwrap_or(445);
     // ❗ Before the mount: a move of this server landing while the mount is out must
     // keep it from saving the old address again (`remember_mount_since`).
@@ -357,6 +357,7 @@ pub async fn mount_network_share(
         Box::pin(async move {
             if in_app_only {
                 crate::network::smb_in_app_only::register_smb_volume_in_app_only(
+                    crate::network_host::network(),
                     &server,
                     &share,
                     username.as_deref(),
@@ -389,7 +390,8 @@ pub async fn mount_network_share(
         }
         _ => {
             let (result, used) = crate::network::share_list_sign_in::mount_with_session(
-                &app_handle,
+                &crate::network_host::network().secrets,
+                data_dir,
                 &server,
                 host_name.as_deref(),
                 actual_port,
@@ -412,18 +414,22 @@ pub async fn mount_network_share(
     if !in_app_only {
         // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
         Box::pin(register_smb_volume(
-            &server,
-            &share,
-            &result.mount_path,
-            username.as_deref(),
-            password.as_deref(),
-            actual_port,
+            crate::network_host::network(),
+            MountToUpgrade {
+                server: &server,
+                share: &share,
+                mount_path: &result.mount_path,
+                port: actual_port,
+                username: username.as_deref(),
+                password: password.as_deref(),
+            },
             FallbackNotice::Announce,
         ))
         .await;
     }
 
     crate::network::smb_saved_shares::remember_mount_since(
+        crate::network_host::network(),
         crate::network::smb_saved_shares::MountedShare {
             host_name: host_name.as_deref().unwrap_or(&server),
             address: &server,
@@ -449,7 +455,11 @@ pub async fn mount_network_share(
 #[specta::specta]
 pub async fn upgrade_to_smb_volume(volume_id: String) -> UpgradeResult {
     // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
-    Box::pin(smb_connect_directly::connect_directly(&volume_id)).await
+    Box::pin(smb_connect_directly::connect_directly(
+        crate::network_host::network(),
+        &volume_id,
+    ))
+    .await
 }
 
 /// Whether the SMB share behind `volume_id` may use Cmdr's fast direct connection
@@ -458,7 +468,7 @@ pub async fn upgrade_to_smb_volume(volume_id: String) -> UpgradeResult {
 #[tauri::command]
 #[specta::specta]
 pub async fn get_smb_direct_connection_enabled(volume_id: String) -> Option<bool> {
-    smb_direct_switch::direct_connection_enabled_for(&volume_id).await
+    smb_direct_switch::direct_connection_enabled_for(crate::network_host::network().live.registry, &volume_id).await
 }
 
 /// Switches the SMB share behind `volume_id` onto or off Cmdr's fast direct
@@ -467,7 +477,7 @@ pub async fn get_smb_direct_connection_enabled(volume_id: String) -> Option<bool
 #[tauri::command]
 #[specta::specta]
 pub async fn set_smb_direct_connection_enabled(volume_id: String, enabled: bool) -> DirectConnectionSwitch {
-    smb_direct_switch::set_direct_connection_for(&volume_id, enabled).await
+    smb_direct_switch::set_direct_connection_for(crate::network_host::network(), &volume_id, enabled).await
 }
 
 /// Lets a share connect directly again, by the names its refusal carried
@@ -486,7 +496,7 @@ pub async fn allow_smb_direct_connection(server: String, share: String) {
 #[tauri::command]
 #[specta::specta]
 pub async fn get_smb_share_parent(volume_id: String) -> Option<ShareParent> {
-    smb_share_parent::share_parent_of(&volume_id)
+    smb_share_parent::share_parent_of(crate::network_host::network().live.registry, &volume_id)
 }
 
 /// Saves the "Show “..”" choice for the SMB share behind `volume_id`, measured against
@@ -496,7 +506,12 @@ pub async fn get_smb_share_parent(volume_id: String) -> Option<ShareParent> {
 #[tauri::command]
 #[specta::specta]
 pub async fn set_smb_share_parent_row(volume_id: String, show: bool, default_show: bool) -> bool {
-    smb_share_parent::set_parent_row_of(&volume_id, show, default_show)
+    smb_share_parent::set_parent_row_of(
+        crate::network_host::network().live.registry,
+        &volume_id,
+        show,
+        default_show,
+    )
 }
 
 // Per-drive indexing enable/disable/rescan lives in `commands/indexing.rs` as a
@@ -519,6 +534,7 @@ pub async fn upgrade_to_smb_volume_with_credentials(
 ) -> UpgradeResult {
     // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
     Box::pin(smb_connect_directly::connect_directly_with_credentials(
+        crate::network_host::network(),
         &volume_id,
         username,
         password,
@@ -534,7 +550,7 @@ pub async fn upgrade_to_smb_volume_with_credentials(
 #[tauri::command]
 #[specta::specta]
 pub async fn system_has_saved_smb_password(volume_id: String) -> Result<bool, String> {
-    Ok(smb_connect_directly::system_has_saved_password(&volume_id).await)
+    Ok(smb_connect_directly::system_has_saved_password(crate::network_host::network().live.registry, &volume_id).await)
 }
 
 /// Upgrades an OS-mounted SMB volume to a direct smb2 connection using the password
@@ -546,6 +562,7 @@ pub async fn system_has_saved_smb_password(volume_id: String) -> Result<bool, St
 pub async fn upgrade_to_smb_volume_using_saved_password(volume_id: String) -> UpgradeResult {
     // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
     Box::pin(smb_connect_directly::connect_directly_with_system_saved_password(
+        crate::network_host::network(),
         &volume_id,
     ))
     .await
@@ -570,12 +587,14 @@ pub async fn disconnect_network_host(host: NetworkHost) -> crate::volume_lifecyc
     smb_client::invalidate_cache(&host.id);
 
     let targets = crate::network::server_identity::smb_servers_of(&host);
-    let in_app_ids = crate::network::smb_in_app_only::in_app_volume_ids_of(&targets);
+    let in_app_ids =
+        crate::network::smb_in_app_only::in_app_volume_ids_of(crate::network_host::network().live.registry, &targets);
     let disconnected = crate::volume_lifecycle::eject::unmount_host_shares(targets).await;
     // In-app-only shares of this host have no mount to unmount: their
     // sessions are dropped the remote-place way.
     for volume_id in &in_app_ids {
-        crate::network::smb_in_app_only::disconnect_volume(volume_id.as_str()).await;
+        crate::network::smb_in_app_only::disconnect_volume(&crate::network_host::network().live, volume_id.as_str())
+            .await;
     }
     disconnected
 }
@@ -595,7 +614,9 @@ pub async fn smb_host_has_mounts(host: NetworkHost) -> bool {
     let targets = crate::network::server_identity::smb_servers_of(&host);
     // An in-app-only share counts as connected too: the row's Disconnect
     // must not vanish for a host whose shares were never system-mounted.
-    let in_app_connected = !crate::network::smb_in_app_only::in_app_volume_ids_of(&targets).is_empty();
+    let in_app_connected =
+        !crate::network::smb_in_app_only::in_app_volume_ids_of(crate::network_host::network().live.registry, &targets)
+            .is_empty();
     blocking_with_timeout(Duration::from_secs(2), in_app_connected, move || {
         in_app_connected || !os_mount::smb_mounts_from_host(&targets).is_empty()
     })
@@ -636,8 +657,8 @@ pub async fn connect_to_server(
     name: Option<String>,
     username: Option<String>,
     check_reachability: bool,
-    app_handle: tauri::AppHandle,
 ) -> Result<ManualConnectResult, manual_servers::AddServerError> {
+    let data_dir = crate::network_host::network().data_dir.as_deref();
     let details = manual_servers::HostEdit {
         name: name.unwrap_or_default(),
         username,
@@ -647,7 +668,15 @@ pub async fn connect_to_server(
     } else {
         manual_servers::Reachability::Skip
     };
-    manual_servers::add_manual_server(&address, &details, reachability, &app_handle).await
+    manual_servers::add_manual_server(
+        &address,
+        &details,
+        reachability,
+        data_dir,
+        &*crate::network_host::network().events,
+        &*crate::network_host::network().live.news,
+    )
+    .await
 }
 
 /// Sets the account the SMB server `host` is used with: "Sign in as…" in its share
@@ -659,7 +688,7 @@ pub async fn connect_to_server(
 /// name (`SMB Test (Auth)`), which no dial can reach. An unresolved host saves nothing.
 #[tauri::command]
 #[specta::specta]
-pub fn set_smb_account_preference(host: NetworkHost, username: Option<String>, app_handle: tauri::AppHandle) -> bool {
+pub fn set_smb_account_preference(host: NetworkHost, username: Option<String>) -> bool {
     let Some(server) = manual_servers::dialable_server_of(&host) else {
         log::warn!(
             target: "network::manual_servers",
@@ -668,7 +697,12 @@ pub fn set_smb_account_preference(host: NetworkHost, username: Option<String>, a
         );
         return false;
     };
-    let set = manual_servers::set_account(&server, username.as_deref(), &app_handle);
+    let set = manual_servers::set_account(
+        &server,
+        username.as_deref(),
+        crate::network_host::network().data_dir.as_deref(),
+        &*crate::network_host::network().events,
+    );
     if set {
         crate::volume_broadcast::emit_volumes_changed();
     }
@@ -685,12 +719,18 @@ pub fn set_smb_account_preference(host: NetworkHost, username: Option<String>, a
 /// (`set_servers_view_shown`), and the upgrade pass holds one while it resolves.
 #[tauri::command]
 #[specta::specta]
-pub fn note_network_action(app_handle: tauri::AppHandle) {
-    manual_servers::load_manual_servers(&app_handle);
-    crate::network::smb_launch_upgrade::upgrade_existing_smb_mounts(crate::volume_lifecycle::let_go_if_unmounted);
+pub fn note_network_action() {
+    manual_servers::load_manual_servers(
+        crate::network_host::network().data_dir.as_deref(),
+        &*crate::network_host::network().events,
+    );
+    crate::network::smb_launch_upgrade::upgrade_existing_smb_mounts(
+        crate::network_host::network(),
+        crate::volume_lifecycle::let_go_if_unmounted,
+    );
 
     #[cfg(feature = "smb-e2e")]
-    crate::network::virtual_smb_hosts::setup_virtual_smb_hosts(&app_handle);
+    crate::network::virtual_smb_hosts::setup_virtual_smb_hosts(&*crate::network_host::network().events);
 }
 
 /// The Servers view (a pane on the network volume) is on screen, or no longer is.
@@ -720,9 +760,9 @@ pub fn set_servers_view_shown(shown: bool) {
 /// browse resumes if the Servers view is holding it.
 #[tauri::command]
 #[specta::specta]
-pub fn set_network_enabled(enabled: bool, app_handle: tauri::AppHandle) {
+pub fn set_network_enabled(enabled: bool) {
     crate::network::set_network_enabled_flag(enabled);
     if !enabled {
-        crate::network::clear_discovered_hosts(&app_handle);
+        crate::network::clear_discovered_hosts(&*crate::network_host::network().events);
     }
 }

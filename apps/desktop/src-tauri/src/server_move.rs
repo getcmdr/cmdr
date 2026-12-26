@@ -73,7 +73,7 @@ pub async fn edit_sftp(saved: KnownSftpServer, edit: KnownSftpServer) -> SavedSe
     let old_id = cmdr_fs::volume::sftp_volume_id(&saved.host, saved.port, &saved.username);
     let new_id = cmdr_fs::volume::sftp_volume_id(&edit.host, edit.port, &edit.username);
     if old_id == new_id {
-        return sftp_volume_wiring::save_without_connecting(edit).await;
+        return sftp_volume_wiring::save_without_connecting(&crate::network_host::network().live, edit).await;
     }
     let Ok(start_folder) = server_fields::sftp_start_folder_under_root(&edit.remote_root, edit.start_folder.as_deref())
     else {
@@ -131,7 +131,7 @@ pub async fn edit_webdav(saved: KnownWebdavServer, edit: KnownWebdavServer) -> S
         return SavedServerOutcome::AccountChanged;
     }
     if webdav_known_servers::normalize_url(&edit.url) == webdav_known_servers::normalize_url(&saved.url) {
-        return webdav_volume_wiring::save_without_connecting(edit).await;
+        return webdav_volume_wiring::save_without_connecting(&crate::network_host::network().live, edit).await;
     }
     let (Some((old_host, old_port)), Some((new_host, new_port))) = (saved.endpoint(), edit.endpoint()) else {
         // A stored URL that no longer parses names no session, and a typed one
@@ -395,7 +395,7 @@ struct Move {
 /// `disconnect`, ❌ never `disconnect_place_inner`: its `VolumeUnmounted` sends a
 /// pane home, and this pane is following the place instead.
 async fn follow(moved: Move) {
-    let places = crate::network::server_places::server_places();
+    let places = crate::network::server_places::server_places(crate::network_host::network().live.registry);
     let mut announced = Vec::new();
     let mut favorites = Vec::new();
     for (old_id, new_id) in &moved.places {
@@ -431,10 +431,10 @@ async fn follow(moved: Move) {
     }
 
     for (old_id, _) in &moved.places {
-        let dropped = sftp_volume_wiring::disconnect(old_id.as_str()).await
-            || webdav_volume_wiring::disconnect(old_id.as_str()).await
-            || s3_volume_wiring::disconnect(old_id.as_str()).await
-            || nfs_volume_wiring::disconnect(old_id.as_str()).await;
+        let dropped = sftp_volume_wiring::disconnect(&crate::network_host::network().live, old_id.as_str()).await
+            || webdav_volume_wiring::disconnect(&crate::network_host::network().live, old_id.as_str()).await
+            || s3_volume_wiring::disconnect(&crate::network_host::network().live, old_id.as_str()).await
+            || nfs_volume_wiring::disconnect(&crate::network_host::network().live, old_id.as_str()).await;
         if dropped {
             log::info!(target: "volume", "dropped {old_id}'s session at its old address");
         }
@@ -477,8 +477,16 @@ async fn copy_secret(from: &SecretKey, to: &SecretKey) -> Result<SecretCopy, ()>
         Err(KeychainError::Other("the secret store didn't answer".to_string())),
         move || {
             copy_secret_with(
-                || keychain::get_credentials(&from.service, Some(&from.scope)),
-                |creds| keychain::save_credentials(&to.service, Some(&to.scope), &creds.username, &creds.password),
+                || keychain::get_credentials(crate::secrets::store(), &from.service, Some(&from.scope)),
+                |creds| {
+                    keychain::save_credentials(
+                        crate::secrets::store(),
+                        &to.service,
+                        Some(&to.scope),
+                        &creds.username,
+                        &creds.password,
+                    )
+                },
             )
         },
     )
@@ -509,7 +517,7 @@ async fn delete_secret(key: SecretKey) {
     let deleted = cmdr_fs::deadline::blocking_with_timeout(
         SECRET_STORE_BUDGET,
         Err(KeychainError::Other("the secret store didn't answer".to_string())),
-        move || keychain::delete_credentials(&key.service, Some(&key.scope)),
+        move || keychain::delete_credentials(crate::secrets::store(), &key.service, Some(&key.scope)),
     )
     .await;
     if let Err(e) = deleted {

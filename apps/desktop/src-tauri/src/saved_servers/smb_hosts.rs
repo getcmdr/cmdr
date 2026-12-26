@@ -15,16 +15,20 @@ pub(crate) use crate::network::saved_listing::smb_hosts::{
 ///
 /// ❗ An address that doesn't parse answers `Unreachable`, the save nobody could
 /// confirm: the sheet refuses one before it gets here.
-pub(crate) async fn edit_host(
-    id: &str,
-    edit: manual_servers::HostEdit,
-    address: Option<&str>,
-    app: &tauri::AppHandle,
-) -> SavedServerOutcome {
-    match plan_edit(id, &edit, address, app) {
+pub(crate) async fn edit_host(id: &str, edit: manual_servers::HostEdit, address: Option<&str>) -> SavedServerOutcome {
+    match plan_edit(id, &edit, address) {
         EditPlan::Answered(outcome) => outcome,
         EditPlan::Move { host, to, others } => {
-            let relocate = || manual_servers::relocate_manual_server(id, &to, &edit, app).map(|_| ());
+            let relocate = || {
+                manual_servers::relocate_manual_server(
+                    id,
+                    &to,
+                    &edit,
+                    crate::network_host::network().data_dir.as_deref(),
+                    &*crate::network_host::network().events,
+                )
+                .map(|_| ())
+            };
             crate::server_move::smb::move_host(host, to.clone(), &others, relocate).await
         }
     }
@@ -38,14 +42,22 @@ pub(crate) async fn eject_and_edit_host(
     edit: manual_servers::HostEdit,
     address: Option<&str>,
     cancel: &tokio_util::sync::CancellationToken,
-    app: &tauri::AppHandle,
 ) -> crate::server_move::smb::EjectAndSaveOutcome {
     use crate::server_move::smb::{EjectAndSaveOutcome, eject_and_move};
 
-    match plan_edit(id, &edit, address, app) {
+    match plan_edit(id, &edit, address) {
         EditPlan::Answered(answer) => EjectAndSaveOutcome::Settled { answer },
         EditPlan::Move { host, to, others } => {
-            let relocate = || manual_servers::relocate_manual_server(id, &to, &edit, app).map(|_| ());
+            let relocate = || {
+                manual_servers::relocate_manual_server(
+                    id,
+                    &to,
+                    &edit,
+                    crate::network_host::network().data_dir.as_deref(),
+                    &*crate::network_host::network().events,
+                )
+                .map(|_| ())
+            };
             eject_and_move(host, to.clone(), &others, relocate, cancel).await
         }
     }
@@ -67,11 +79,13 @@ enum EditPlan {
 /// Reads the edit against the listing: a host that went away and an address that
 /// doesn't parse are refusals, the same address saves the name and account in place,
 /// and anything else is a move.
-fn plan_edit(id: &str, edit: &manual_servers::HostEdit, address: Option<&str>, app: &tauri::AppHandle) -> EditPlan {
+fn plan_edit(id: &str, edit: &manual_servers::HostEdit, address: Option<&str>) -> EditPlan {
     use crate::network::server_identity::SmbServer;
 
-    let manual = manual_servers::all(app);
+    let data_dir = crate::network_host::network().data_dir.as_deref();
+    let manual = manual_servers::all(data_dir);
     let groups = smb_host_groups(
+        crate::network_host::network().live.registry,
         manual,
         crate::network::known_shares::get_all_known_shares(),
         &crate::network::fresh_discovered_hosts(),
@@ -87,7 +101,14 @@ fn plan_edit(id: &str, edit: &manual_servers::HostEdit, address: Option<&str>, a
     let group = &groups[at];
     let Some(to) = to.filter(|to| !(to.host().eq_ignore_ascii_case(&group.host) && to.port() == group.port)) else {
         return EditPlan::Answered(
-            if manual_servers::name_manual_server(id, &group.host, group.port, edit, app) {
+            if manual_servers::name_manual_server(
+                id,
+                &group.host,
+                group.port,
+                edit,
+                data_dir,
+                &*crate::network_host::network().events,
+            ) {
                 SavedServerOutcome::Saved
             } else {
                 SavedServerOutcome::Unreachable

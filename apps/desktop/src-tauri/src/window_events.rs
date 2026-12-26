@@ -263,3 +263,26 @@ pub struct PersistRestrictedSetting {
     pub id: String,
     pub value: bool,
 }
+
+/// `open-with-not-on-this-mac`: an "Open with" click on a file whose volume hands
+/// out paths no other app can open right now, so no app was launched. The main
+/// window says so in a toast; without it, the app would open on a file that isn't
+/// there, or the click would do nothing.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenWithNotOnThisMac {
+    /// The chosen app's display name (its bundle name without `.app`, the name Windows lists
+    /// it under). `None` for Windows' "Choose another app", which hadn't picked one yet.
+    pub app_name: Option<String>,
+}
+
+/// `open-with-no-plain-path`, Windows: an "Open with" click on a file whose path has no plain
+/// spelling another app reads as this same file (past 259 characters, a name ending in a dot or
+/// space, a device name like `CON`), so nothing launched. The toast is Enter's own for the same
+/// refusal (`fileExplorer.open.noPlainPath`).
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenWithNoPlainPath {
+    /// The first row's own name.
+    pub file_name: String,
+}
