@@ -10,7 +10,7 @@
 use super::move_same::move_within_same_volume_with_progress;
 use super::rename_merge_test_support::{exists, make_state, mkdir, write_file};
 use crate::Operations;
-use crate::event_sinks::CollectorEventSink;
+use crate::event_sinks::{CollectorEventSink, OperationEventSink};
 use crate::journal;
 use crate::testing::{TestOperationLog, TestOperations};
 use cmdr_fs::app_path::AppPath;
@@ -19,6 +19,7 @@ use cmdr_operation_log::types::{Initiator, NotRollbackableReason, OpKind, Operat
 
 use crate::types::{ConflictResolution, VolumeCopyConfig, WriteOperationError};
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{Volume, VolumeError};
 use cmdr_local::LocalVolume;
 use std::future::Future;
@@ -126,10 +127,11 @@ async fn merge_cancelled_after_one_child(
         progress_interval_ms: 0,
         ..VolumeCopyConfig::default()
     };
+    let events = Arc::new(CollectorEventSink::new());
     let scope = op.state().scope();
     journal::open_volume_op(scope, op.id(), OpKind::Move, Initiator::User, "v", Some("v"), 1);
     let result = move_within_same_volume_with_progress(
-        Arc::new(CollectorEventSink::new()),
+        Arc::clone(&events) as Arc<dyn OperationEventSink>,
         op.id().as_str(),
         op.state(),
         volume,
@@ -139,7 +141,14 @@ async fn merge_cancelled_after_one_child(
     )
     .await;
     let status = journal::execution_status_from_error(result.as_ref().err());
-    journal::finalize_op(scope, OpKind::Move, status);
+    journal::finalize_op_recorded(scope, OpKind::Move, status, &op.state().endings);
+    let cancelled = events.cancelled.lock_ignore_poison();
+    assert_eq!(cancelled.len(), 1, "one ending");
+    assert_eq!(
+        cancelled[0].files_processed, 1,
+        "the message counts the child that moved"
+    );
+    drop(cancelled);
     result
 }
 
@@ -209,6 +218,7 @@ async fn a_merge_cancelled_after_its_first_child_says_it_cannot_be_undone() {
     let row = read_operation(&conn, "rename-merge-cancel-history")
         .expect("read op")
         .expect("op row");
+    assert_eq!(row.items_done, 1, "the history counts it too");
     assert_eq!(
         (row.rollback_state, row.not_rollbackable_reason),
         (

@@ -349,6 +349,13 @@ impl Endings {
         self.0.lock_ignore_poison().originals_stayed += items;
     }
 
+    /// A folder that was merging when the operation stopped: `items` of it had landed. It was
+    /// planned as the one item it is, and turned out to be these at least.
+    pub(crate) fn merge_broke_off(&self, items: usize) {
+        self.plan_more(items.saturating_sub(1), 0);
+        self.record(ItemEnding::landed(0), items);
+    }
+
     /// `items` that had landed were taken back by the operation's own rollback.
     pub(crate) fn taken_back(&self, items: usize) {
         let mut totals = self.0.lock_ignore_poison();
@@ -358,6 +365,12 @@ impl Endings {
     /// How many items landed so far.
     pub(crate) fn landed(&self) -> usize {
         self.0.lock_ignore_poison().landed
+    }
+
+    /// How many items landed whose originals went with them.
+    pub(crate) fn moved(&self) -> usize {
+        let totals = self.0.lock_ignore_poison();
+        totals.landed.saturating_sub(totals.originals_stayed)
     }
 
     /// Nothing at all landed for these of the items the person picked.

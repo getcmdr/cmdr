@@ -289,7 +289,7 @@ fn copy_stopped_after_one(engine: &TestOperations, work: &Path) -> (bool, Vec<St
     };
     let result = copy_files_with_progress_inner(&sink, "op", &st, &sources, &dst, &WriteOperationConfig::default());
     let cancelled = matches!(result, Err(WriteOperationError::Cancelled { .. }));
-    journal::finalize_op(st.scope(), OpKind::Copy, ExecutionStatus::Canceled);
+    journal::finalize_op_recorded(st.scope(), OpKind::Copy, ExecutionStatus::Canceled, &st.endings);
     let mut names: Vec<String> = cmdr_fs::dir_read::read_dir(&dst)
         .expect("list dst")
         .map(|entry| entry.expect("entry").file_name().to_string_lossy().into_owned())

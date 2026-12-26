@@ -127,7 +127,7 @@ fn local_copy(engine: &TestOperations, op_id: &str, source: &Path, dest: &Path, 
         config,
     )
     .expect("copy");
-    journal::finalize_op(st.scope(), OpKind::Copy, ExecutionStatus::Done);
+    journal::finalize_op_recorded(st.scope(), OpKind::Copy, ExecutionStatus::Done, &st.endings);
 }
 
 fn local_move(engine: &TestOperations, op_id: &str, source: &Path, dest: &Path) {
@@ -149,7 +149,7 @@ fn local_move(engine: &TestOperations, op_id: &str, source: &Path, dest: &Path) 
         &WriteOperationConfig::default(),
     )
     .expect("move");
-    journal::finalize_op(st.scope(), OpKind::Move, ExecutionStatus::Done);
+    journal::finalize_op_recorded(st.scope(), OpKind::Move, ExecutionStatus::Done, &st.endings);
 }
 
 // ── The local copy ───────────────────────────────────────────────────────────
@@ -261,7 +261,7 @@ fn a_copy_onto_a_filesystem_with_no_lasting_identity_records_none() {
         &WriteOperationConfig::default(),
     )
     .expect("copy");
-    journal::finalize_op(st.scope(), OpKind::Copy, ExecutionStatus::Done);
+    journal::finalize_op_recorded(st.scope(), OpKind::Copy, ExecutionStatus::Done, &st.endings);
 
     assert_eq!(std::fs::read(dst.join("a.txt")).expect("read"), b"aaa");
     let units = units(&log, "op");
@@ -431,7 +431,7 @@ async fn volume_transfer_with(
         .await
         .expect("volume copy");
     }
-    journal::finalize_op(state.scope(), kind, ExecutionStatus::Done);
+    journal::finalize_op_recorded(state.scope(), kind, ExecutionStatus::Done, &state.endings);
 }
 
 /// A file source and a folder source, copied off a share onto a local disk: each

@@ -180,6 +180,7 @@ pub(crate) fn transfer_stop_event(
     WriteErrorEvent::new(operation_id.to_string(), operation_type, error).with_progress_at_stop(progress_at_stop(
         state,
         operation_id,
+        operation_type,
         sources,
     ))
 }
@@ -243,10 +244,12 @@ fn failing_path(error: &WriteOperationError) -> Option<&str> {
 fn progress_at_stop(
     state: &WriteOperationState,
     operation_id: &str,
+    operation_type: WriteOperationType,
     sources: Option<MoveSourceCounts>,
 ) -> Option<ProgressAtStop> {
     let status = state.scope().status().snapshot(operation_id, None);
-    if status.is_none() && sources.is_none() {
+    let items_moved = (operation_type == WriteOperationType::Move).then(|| state.endings.moved() as u32);
+    if status.is_none() && sources.is_none() && items_moved.unwrap_or(0) == 0 {
         return None;
     }
     let status = status.as_ref();
@@ -257,6 +260,7 @@ fn progress_at_stop(
         bytes_total: status.map_or(0, |s| s.bytes_total),
         sources_removed: sources.map(|counts| counts.removed),
         sources_left: sources.map(|counts| counts.left),
+        items_moved,
     })
 }
 

@@ -411,7 +411,7 @@ fn delete_journals_search_leaves_and_stays_not_rollbackable() {
     let events = CollectorEventSink::new();
     let cfg = WriteOperationConfig::default();
     delete_files_with_progress_inner(&events, op_id, &st, &[a.clone(), b.clone()], &cfg).expect("delete");
-    journal::finalize_op(st.scope(), OpKind::Delete, ExecutionStatus::Done);
+    journal::finalize_op_recorded(st.scope(), OpKind::Delete, ExecutionStatus::Done, &st.endings);
 
     let conn = open_read_connection(jdb).expect("read conn");
     let row = read_operation(&conn, op_id).expect("read op").expect("op row");
@@ -480,7 +480,7 @@ fn trash(engine: &TestOperations, op_id: &str, sources: &[std::path::PathBuf]) -
         None,
         crate::delete::trash::FinderFallback::Off,
     );
-    journal::finalize_op(st.scope(), OpKind::Trash, ExecutionStatus::Done);
+    journal::finalize_op_recorded(st.scope(), OpKind::Trash, ExecutionStatus::Done, &st.endings);
     super::journal_search::test_hook::clear();
     cleanup
 }
@@ -618,7 +618,7 @@ fn time_delete(engine: &TestOperations, op_id: &str, paths: &[std::path::PathBuf
     let t = std::time::Instant::now();
     delete_files_with_progress_inner(&events, op_id, &st, paths, &WriteOperationConfig::default()).expect("delete");
     let elapsed = t.elapsed();
-    journal::finalize_op(st.scope(), OpKind::Delete, ExecutionStatus::Done);
+    journal::finalize_op_recorded(st.scope(), OpKind::Delete, ExecutionStatus::Done, &st.endings);
     elapsed
 }
 

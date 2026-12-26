@@ -21,7 +21,7 @@ use cmdr_operation_log::types::{
 };
 use cmdr_operation_log::writer::{JournalItem, OpenOperation};
 
-use super::endings::{Endings, HeaderCounts};
+use super::endings::{Endings, HeaderCounts, ItemEnding};
 use super::scope::OpScope;
 use super::trash_landing::TrashLanding;
 use super::types::{WriteOperationError, WriteOperationType};
@@ -520,9 +520,9 @@ pub(super) fn journal_instant_create(
                 false,
                 ItemOutcome::Done,
             );
-            finalize_op(scope, kind, ExecutionStatus::Done);
+            finalize_one_item(scope, kind, Some(ItemEnding::landed(0)));
         }
-        None => finalize_op(scope, kind, ExecutionStatus::Failed),
+        None => finalize_one_item(scope, kind, None),
     }
 }
 
@@ -585,40 +585,8 @@ pub(super) fn retract_sources(scope: &OpScope, unlanded: &[Unlanded<'_>], final_
     all_gone
 }
 
-/// The op's terminal header aggregates — planned total, completed items, and
-/// total bytes — read from the live status cache the queue UI drives. Returned as
-/// `(item_count, items_done, bytes_total)`; `item_count` is `None` when no real
-/// scanned total is available (an instant op, or a direct-call test that never
-/// registered a status row), so finalize keeps the provisional open-time value.
-///
-/// `completed` is what the op's terminal event said it finished: the status cache
-/// moves only on a throttled progress frame, so a delete or trash that finishes inside
-/// the first frame still reads `0` done there (#1433). It raises `items_done`, capped
-/// at the planned total.
-fn header_totals_from_status(scope: &OpScope, completed: usize) -> (Option<u64>, u64, u64) {
-    let totals = scope
-        .journal()
-        .and_then(|journal| scope.status().header_totals(journal.op_id().as_str()));
-    match totals {
-        Some(totals) if totals.files_total > 0 => (
-            Some(totals.files_total as u64),
-            totals.files_done.max(completed.min(totals.files_total)) as u64,
-            totals.bytes_total,
-        ),
-        _ => (None, completed as u64, 0),
-    }
-}
-
-/// Finalize a local-FS op with a non-archive terminal state. Archive ops
-/// (compress) finalize through [`finalize_archive_op`] with the driver's subkind.
-/// The header aggregates are refined from the status cache (the header-aggregate rider) so the alpha
-/// dialog renders a real "Copy N items" instead of zero.
-pub(super) fn finalize_op(scope: &OpScope, kind: OpKind, execution_status: ExecutionStatus) {
-    finalize_op_reporting(scope, kind, execution_status, 0);
-}
-
-/// [`finalize_op`] for an op whose engine records how each item ended: the header is that
-/// record's alone (`endings.rs`).
+/// Finalize a non-archive op: the header's totals are its record's alone (`endings.rs`).
+/// Archive ops finalize through [`finalize_archive_op`] with the driver's subkind.
 pub(super) fn finalize_op_recorded(
     scope: &OpScope,
     kind: OpKind,
@@ -629,21 +597,19 @@ pub(super) fn finalize_op_recorded(
     finalize_op_with_counts(scope, kind, execution_status, counts);
 }
 
-/// [`finalize_op`] for an op whose terminal event reported `completed` items done
-/// (`header_totals_from_status` says why the status cache alone can miss them).
-pub(super) fn finalize_op_reporting(
-    scope: &OpScope,
-    kind: OpKind,
-    execution_status: ExecutionStatus,
-    completed: usize,
-) {
-    let (item_count, items_done, bytes_total) = header_totals_from_status(scope, completed);
-    let counts = HeaderCounts {
-        item_count,
-        items_done,
-        bytes_total,
+/// [`finalize_op_recorded`] for an op of one item that no engine state follows (a rename, a new
+/// file or folder, a single trash): how its item ended, or `None` when it was refused.
+pub(super) fn finalize_one_item(scope: &OpScope, kind: OpKind, ending: Option<ItemEnding>) {
+    let endings = Endings::default();
+    endings.plan(1, 0);
+    let execution_status = match ending {
+        Some(ending) => {
+            endings.record(ending, 1);
+            ExecutionStatus::Done
+        }
+        None => ExecutionStatus::Failed,
     };
-    finalize_op_with_counts(scope, kind, execution_status, counts);
+    finalize_op_recorded(scope, kind, execution_status, &endings);
 }
 
 fn finalize_op_with_counts(scope: &OpScope, kind: OpKind, execution_status: ExecutionStatus, counts: HeaderCounts) {

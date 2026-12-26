@@ -288,6 +288,7 @@ pub(super) fn move_with_rename(
                 // say that it can't bring them back. One that moved nothing has nothing to say.
                 if merged.is_err() && move_tx.steps.len() > steps_before {
                     journal::note_not_rollbackable(state.scope(), NotRollbackableReason::DirectoryMerge);
+                    state.endings.merge_broke_off(move_tx.renamed_since(steps_before));
                 }
                 merged?;
                 let out_of_reach = state.out_of_reach_count() > out_of_reach_before;
@@ -487,6 +488,8 @@ pub(super) fn move_with_rename(
     // The outer start_write_operation wrapper treats Cancelled as "already handled",
     // so we must emit the event here.
     if let Err(WriteOperationError::Cancelled { .. }) = &result {
+        // Before a rollback takes any of them back: `rollback` says what became of those.
+        let files_processed = state.endings.landed();
         let rollback = match state.intent().load() {
             OperationIntent::RollingBack => put_back(&mut move_tx, files_done),
             _ => CancelRollback::none(),
@@ -495,7 +498,7 @@ pub(super) fn move_with_rename(
         events.emit_cancelled(WriteCancelledEvent {
             operation_id: operation_id.to_string(),
             operation_type: WriteOperationType::Move,
-            files_processed: files_done,
+            files_processed,
             rollback,
         });
         return result;
@@ -518,11 +521,12 @@ pub(super) fn move_with_rename(
             operation_id,
             move_tx.renamed_items().count()
         );
+        let files_processed = state.endings.landed();
         let rollback = put_back(&mut move_tx, files_done);
         events.emit_cancelled(WriteCancelledEvent {
             operation_id: operation_id.to_string(),
             operation_type: WriteOperationType::Move,
-            files_processed: files_done,
+            files_processed,
             rollback,
         });
         // Cancelled, like the in-loop arm above: the wrapper reads it as

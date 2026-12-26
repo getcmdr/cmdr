@@ -200,7 +200,7 @@ impl Rig {
         let id = OperationId::from_wire("op");
         journal::open_local_op(state.scope(), &id, kind, Initiator::User, 1, Some("root"));
         run(&state);
-        journal::finalize_op(state.scope(), kind, ExecutionStatus::Done);
+        journal::finalize_op_recorded(state.scope(), kind, ExecutionStatus::Done, &state.endings);
         let writer = self.log.writer();
         let plan = rollback_operation(&volumes, writer, &id, |_plan| Ok(())).expect("it can be undone");
         let reversal = Reversal::on(&self.engine, "links-left-out");
@@ -447,7 +447,7 @@ async fn a_move_stopped_anywhere_loses_nothing(rig: &Rig) {
         let ended = move_with_staging(&*events, &op_id, &state, &sources, &rig.drive, &config, 0);
         let stopped = matches!(ended, Err(WriteOperationError::Cancelled { .. }));
         assert!(stopped || ended.is_ok(), "stop {stop_at}: {ended:?}");
-        journal::finalize_op(
+        journal::finalize_op_recorded(
             state.scope(),
             OpKind::Move,
             if stopped {
@@ -455,6 +455,7 @@ async fn a_move_stopped_anywhere_loses_nothing(rig: &Rig) {
             } else {
                 ExecutionStatus::Done
             },
+            &state.endings,
         );
         no_staging_folder_stays(&rig.drive, &format!("stop {stop_at} (stopped: {stopped})"));
 

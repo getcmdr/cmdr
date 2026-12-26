@@ -86,7 +86,7 @@ impl super::super::Operations {
         source: &Path,
         initiator: cmdr_operation_log::types::Initiator,
     ) -> Result<Option<MayBeDeletedItems>, MutationError> {
-        use cmdr_operation_log::types::{EntryType, ExecutionStatus, OpKind};
+        use cmdr_operation_log::types::{EntryType, OpKind};
         let scope = self.op_scope();
         // `x/link/` names the link, ❌ never its target (`wire_paths.rs`): the `lstat`
         // below would follow it, and journal the target's subtree as the trashed item's.
@@ -146,12 +146,12 @@ impl super::super::Operations {
                         buffered,
                     );
                 }
-                // Its one item is done: no status row counts it (#1433).
-                super::super::journal::finalize_op_reporting(&scope, OpKind::Trash, ExecutionStatus::Done, 1);
+                let gone = ItemEnding::Removed { bytes: 0 };
+                super::super::journal::finalize_one_item(&scope, OpKind::Trash, Some(gone));
                 Ok(MayBeDeletedItems::one(source, &landing))
             }
             Err(e) => {
-                super::super::journal::finalize_op(&scope, OpKind::Trash, ExecutionStatus::Failed);
+                super::super::journal::finalize_one_item(&scope, OpKind::Trash, None);
                 Err(e)
             }
         }

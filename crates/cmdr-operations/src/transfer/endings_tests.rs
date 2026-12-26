@@ -280,6 +280,54 @@ impl SinkDecorator for StopsAtTheSecondClash {
     }
 }
 
+/// A folder that was merging when the move stopped counts what of it had moved, in the message and in the
+/// history alike. It said 0: only a finished merge counted, as the one folder it is.
+#[test]
+fn a_merge_that_breaks_off_counts_what_it_had_moved() {
+    for stop_at in [0, 1, 3] {
+        let rig = Rig::new("endings-broken-merge");
+        let sources = [rig.write("first.txt"), rig.src.join("album")];
+        for name in ["a", "b", "c", "d", "e"] {
+            rig.write(&format!("album/{name}.txt"));
+            write(&rig.dst, &format!("album/{name}.txt"));
+        }
+        let state = rig.state();
+        let events = StopsAtTheSecondClash {
+            answers: ConflictResponderSink::new(&state, ConflictResolution::Overwrite, false),
+            state: Arc::clone(&state),
+            // It stops at its second clash, so this puts that one `stop_at` clashes in.
+            seen: AtomicUsize::new(1usize.wrapping_sub(stop_at)),
+            rollback: false,
+        };
+        let config = WriteOperationConfig {
+            conflict_resolution: ConflictResolution::Stop,
+            ..WriteOperationConfig::default()
+        };
+
+        let ended = run_local_move_engine(false, &events, "op", &state, &sources, &rig.dst, &config);
+
+        assert!(ended.is_err(), "{stop_at}");
+        // The clash it stopped at is answered by then, and may still land.
+        let stayed = std::fs::read_dir(rig.src.join("album"))
+            .expect("the folder stays")
+            .count();
+        let moved = 5 - stayed;
+        assert!(moved > 0 && stayed > 0, "it broke off partway: {moved}");
+        let said = events.answers.inner.cancelled.lock_ignore_poison()[0].files_processed;
+        assert_eq!(said, 1 + moved, "the message, {moved} into the folder");
+        let header = state.endings.header(ExecutionStatus::Canceled);
+        assert_eq!(
+            header.items_done,
+            1 + moved as u64,
+            "the history, {moved} into the folder"
+        );
+        assert!(
+            header.item_count >= Some(header.items_done),
+            "never more done than there were"
+        );
+    }
+}
+
 /// Locked items the move leaves: a file, and a folder whose files count one by one where the engine
 /// copies them, and as the one item it renames where it doesn't.
 #[cfg(target_os = "macos")] // The seam that calls an item system-locked.

@@ -501,7 +501,8 @@ async fn rename_managed_inner(
         // subtree moves by one rename). Rollbackable iff unchanged (rechecked at
         // rollback time) and nothing was replaced (`Landing::MayReplace`).
         if let Some((from_path, to_path, meta, volume_snapshot)) = journal_snapshot {
-            use cmdr_operation_log::types::{EntryType, ExecutionStatus, ItemOutcome, NotRollbackableReason, OpKind};
+            use super::endings::ItemEnding;
+            use cmdr_operation_log::types::{EntryType, ItemOutcome, NotRollbackableReason, OpKind};
             match &result {
                 Ok(()) => {
                     let (is_dir, size, mtime) = match (&meta, &volume_snapshot) {
@@ -527,9 +528,9 @@ async fn rename_managed_inner(
                     if landing == Landing::MayReplace {
                         super::journal::note_not_rollbackable(&scope, NotRollbackableReason::Overwrote);
                     }
-                    super::journal::finalize_op(&scope, OpKind::Rename, ExecutionStatus::Done);
+                    super::journal::finalize_one_item(&scope, OpKind::Rename, Some(ItemEnding::landed(0)));
                 }
-                Err(_) => super::journal::finalize_op(&scope, OpKind::Rename, ExecutionStatus::Failed),
+                Err(_) => super::journal::finalize_one_item(&scope, OpKind::Rename, None),
             }
         }
         result

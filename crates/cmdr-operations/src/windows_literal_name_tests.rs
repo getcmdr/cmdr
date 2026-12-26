@@ -376,7 +376,7 @@ async fn an_undo_reverses_the_named_file_and_leaves_its_neighbor() {
             copy_files_with_progress_inner(&sink, "op", &state, &sources, &f.dst, &config)
         }
         .expect("the operation");
-        journal::finalize_op(state.scope(), kind, ExecutionStatus::Done);
+        journal::finalize_op_recorded(state.scope(), kind, ExecutionStatus::Done, &state.endings);
         assert!(!gone(&f.dst, "notes."), "{kind:?} landed it");
 
         let volumes = FakeVolumes::default();

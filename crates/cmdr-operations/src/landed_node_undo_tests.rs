@@ -78,7 +78,7 @@ impl UndoRig {
         } else {
             copy_files_with_progress_inner(&sink, "op", &state, &sources, dest, &config)
         };
-        journal::finalize_op(state.scope(), kind, ExecutionStatus::Done);
+        journal::finalize_op_recorded(state.scope(), kind, ExecutionStatus::Done, &state.endings);
         result.expect("the operation ran");
         let conn = open_read_connection(self.log.db()).expect("read conn");
         let units = read_typed_rollback_units(&conn, "op", i64::MAX, 100).expect("units");
