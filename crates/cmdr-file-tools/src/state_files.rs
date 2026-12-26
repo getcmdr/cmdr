@@ -3,12 +3,15 @@
 
 use std::path::Path;
 
+/// Takes a file's bytes, or answers why they don't read.
+type Parser<'a> = &'a mut dyn FnMut(&[u8]) -> Result<(), String>;
+
 /// Reads and writes one kind of list file.
 #[derive(Clone, Copy)]
 pub struct StateFiles {
     /// Hands the file's bytes to the parser, which answers why they don't read. A file that won't
     /// read or parse is kept aside, and the person told once.
-    pub read: fn(&Path, &mut dyn FnMut(&[u8]) -> Result<(), String>) -> Found,
+    pub read: fn(&Path, Parser<'_>) -> Found,
     /// Writes the JSON durably (temp and rename), or refuses.
     pub write: fn(&Path, &str) -> Result<(), WriteRefusal>,
 }
@@ -32,6 +35,21 @@ pub enum WriteRefusal {
     /// The disk refused.
     #[error("{0}")]
     Io(#[from] std::io::Error),
+}
+
+impl StateFiles {
+    /// The list `parse` reads from the file at `path`, `None` with no file or one that won't read.
+    pub(crate) fn load<T>(self, path: &Path, parse: impl Fn(&[u8]) -> Result<T, String>) -> Option<T> {
+        let mut list = None;
+        let found = (self.read)(path, &mut |bytes| {
+            list = Some(parse(bytes)?);
+            Ok(())
+        });
+        match found {
+            Found::Read => list,
+            Found::Nothing => None,
+        }
+    }
 }
 
 /// Plain files for the lists' own tests: one that won't parse is kept beside it, as the app does.
@@ -64,20 +82,5 @@ pub(crate) mod testing {
     /// The bytes of the file at `path` that was kept aside, `None` with none.
     pub(crate) fn kept(path: &Path) -> Option<Vec<u8>> {
         std::fs::read(kept_place(path)).ok()
-    }
-}
-
-impl StateFiles {
-    /// The list `parse` reads from the file at `path`, `None` with no file or one that won't read.
-    pub(crate) fn load<T>(self, path: &Path, parse: impl Fn(&[u8]) -> Result<T, String>) -> Option<T> {
-        let mut list = None;
-        let found = (self.read)(path, &mut |bytes| {
-            list = Some(parse(bytes)?);
-            Ok(())
-        });
-        match found {
-            Found::Read => list,
-            Found::Nothing => None,
-        }
     }
 }

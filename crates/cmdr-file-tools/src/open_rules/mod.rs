@@ -1,5 +1,5 @@
 //! Cmdr's own "open with this app" rules (#729): a list of extension → apps rules, each with an
-//! optional app for Open, View, and Edit ([`RuleRole`](crate::open_rules::RuleRole)).
+//! optional app for Open, View, and Edit ([`RuleRole`]).
 //! Enter, double-click, and MCP's `open_under_cursor` follow the Open app before asking
 //! LaunchServices, "View in app" the View app, and F4 the Edit app, whatever the system's own
 //! default is. Total Commander's "internal associations", and Finder's "Change All…" without

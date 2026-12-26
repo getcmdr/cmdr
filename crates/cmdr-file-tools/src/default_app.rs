@@ -25,7 +25,7 @@
 //! names an Open app for opens with that app (`open -a`), and when that app is gone nothing opens and
 //! the answer says so (`RuleAppMissing`), never the default app in its place. The toast's "Open
 //! with default app" comes back through
-//! [`open_with_default_app_ignoring_rules`](crate::default_app::open_with_default_app_ignoring_rules).
+//! [`open_with_default_app_ignoring_rules`].
 //!
 //! The `playwright-e2e` build asks the same volume question (and the same rule question), then
 //! records the path in `crate::open_mock` instead of launching, so a suite run piles up no
