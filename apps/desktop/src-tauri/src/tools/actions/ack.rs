@@ -58,6 +58,7 @@
 //! Extracting now would be premature abstraction. Revisit if we add a third polling
 //! site or if the `await` tool grows AckSignal-shaped conditions.
 
+use crate::tools::from_app::from_app;
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager, Runtime};
@@ -152,7 +153,7 @@ pub async fn wait_for_ack<R: Runtime>(
 ) -> Result<(), ToolError> {
     // With no window, the action went to nobody: say so now rather than wait out the budget
     // and call it unknown.
-    if crate::main_window_visibility::is_windowless() {
+    if (from_app().window.is_gone)() {
         return Err(crate::tools::ask::no_window());
     }
     let start = tokio::time::Instant::now();

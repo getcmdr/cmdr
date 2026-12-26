@@ -6,6 +6,7 @@
 //! an automated run or when `CMDR_MCP_DIRECT_MODE=1` asks. A release build is never in it, and the
 //! agent never gets it. `DETAILS.md` § Direct mode.
 
+use crate::tools::from_app::from_app;
 #[cfg(test)]
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -15,8 +16,8 @@ use cmdr_operation_log::types::Initiator;
 use super::actions::ToolError;
 use super::refusal_tokens::{self, RefusalToken};
 use super::registry::{Access, Reach};
-use crate::security_log::{ContentTool, SecurityEvent};
 use crate::test_mode::{self, AutomatedRun};
+use cmdr_agent_tools::ContentTool;
 use cmdr_main_db::types::TurnOrigin;
 
 mod tool_ctx;
@@ -393,7 +394,7 @@ pub(super) fn note_content_read(caller: Caller, name: &str, access: Access) {
         return;
     }
     if let Some(tool) = content_tool(name) {
-        crate::security_log::record(SecurityEvent::McpContentRead { tool });
+        (from_app().logs.note_content_read)(tool);
     }
 }
 
@@ -737,7 +738,7 @@ mod tests {
         note_content_read(DIRECT, "inspect_file", Access::ReadContents);
         assert_eq!(
             capture.events(),
-            vec![SecurityEvent::McpContentRead {
+            vec![crate::security_log::SecurityEvent::McpContentRead {
                 tool: ContentTool::InspectFile
             }]
         );

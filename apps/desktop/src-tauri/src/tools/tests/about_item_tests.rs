@@ -12,10 +12,10 @@ use cmdr_fs::volume::{BackendKind, Volume, VolumeError};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
-use crate::security_log::{ContentTool, SecurityEvent};
 use crate::test_support::TestDir;
 use crate::tools::{Caller, ToolCtx, execute_tool};
 use crate::volume_registry::get_volume_manager;
+use cmdr_agent_tools::ContentTool;
 use cmdr_main_db::types::TurnOrigin;
 
 fn ctx(caller: Caller) -> ToolCtx {
@@ -100,7 +100,7 @@ async fn a_direct_client_gets_it_and_the_read_is_logged_by_tool() {
 
     assert_eq!(
         capture.events(),
-        vec![SecurityEvent::McpContentRead {
+        vec![crate::security_log::SecurityEvent::McpContentRead {
             tool: ContentTool::AboutItem
         }]
     );

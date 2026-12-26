@@ -29,13 +29,13 @@ use tauri::{AppHandle, Manager, Runtime};
 
 use super::{ToolError, ToolResult, fit_to_result_budget, flush_pane_state, pane_target_paths, target_pane_state};
 use crate::multi_rename::app_host::app_multi_rename;
-use crate::security_log::ContentTool;
 use crate::tools::policy::{CallFacts, Caller, Refusal, ToolCtx, Verdict, admit, note_content_read};
 use crate::tools::read::inspect::Held;
 use crate::tools::refusal_tokens;
 use crate::tools::registry::Access;
 use crate::tools::resources::granted::GrantedViews;
 use crate::tools::sensitive::{GateStop, Protected, classify, note_refusal, path_gate_within, refuse_private_key_text};
+use cmdr_agent_tools::ContentTool;
 use cmdr_fs::app_path::app_text::read_on_volume;
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::FileEntry;

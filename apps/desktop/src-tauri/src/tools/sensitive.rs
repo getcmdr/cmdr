@@ -24,7 +24,7 @@ use cmdr_operations::host::Grounds;
 use regex::Regex;
 use serde::Serialize;
 
-use crate::security_log::{self, ContentTool, ProtectedContent};
+use cmdr_agent_tools::{ContentTool, ProtectedContent};
 
 mod never;
 mod physical;
@@ -87,7 +87,7 @@ impl Protected {
 
 /// The security log's line for one refusal: the tool and the reason, never the path.
 pub(crate) fn note_refusal(tool: ContentTool, reason: Protected) {
-    security_log::note_content_refusal(tool, reason.log_reason());
+    (from_app().logs.note_content_refusal)(tool, reason.log_reason());
 }
 
 /// Why [`path_gate`] or [`path_gate_within`] said no.

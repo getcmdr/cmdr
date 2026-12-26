@@ -1,7 +1,7 @@
 # AI tools (`tools/`)
 
-Every AI-callable tool, for both callers. `../mcp/` is the transport for outside clients; `../agent/` runs them in
-process, gated by `../agent/tool_gate.rs`.
+Every AI-callable tool, for both callers. `../mcp/` is the transport for outside clients; `../agent/` runs them
+in-process (`../agent/tool_gate.rs`).
 
 ## Module map
 
@@ -35,7 +35,7 @@ process, gated by `../agent/tool_gate.rs`.
   environment-only, debug and `playwright-e2e` builds; ❌ never in release. `DETAILS.md` § Direct mode.
 - **A call is checked against its declared schema before a handler sees it** (`params.rs`). Every schema, nested
   ones too, sets `additionalProperties: false`. Params are camelCase, tool names snake_case.
-- **Whatever a user can reach, an agent must reach, answer, and OBSERVE**.
+- **What a user can reach, an agent must reach, answer, and OBSERVE**.
 - **What a tool needs of the running app goes through `from_app.rs`**, ❌ never a new `crate::` path out of `tools/`.
 - **A handler calls a deterministic core** and only SHAPES the result.
 - **A place is `path` + optional `volumeId` in, `location` out, via `crate::location`'s resolver**, a miss a typed `Ok`.

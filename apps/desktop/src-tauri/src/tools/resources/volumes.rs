@@ -110,10 +110,10 @@ fn kind_for_location(fs_type: Option<&str>, has_session: bool) -> VolumeKind {
         Some("s3") => VolumeKind::S3,
         Some("adb") => VolumeKind::Adb,
         Some("mtp") => VolumeKind::Mtp,
-        other if crate::volumes::is_smb_fs_type(other) => VolumeKind::Smb,
+        other if (from_app().volumes.is_smb_fs_type)(other) => VolumeKind::Smb,
         _ if has_session => VolumeKind::Smb,
         // After the arms above, so SMB and WebDAV keep their own kinds.
-        other if crate::volumes::is_network_fs_type(other) => VolumeKind::Network,
+        other if (from_app().volumes.is_network_fs_type)(other) => VolumeKind::Network,
         _ => VolumeKind::Local,
     }
 }
@@ -217,7 +217,7 @@ pub(crate) async fn snapshot_volumes() -> Vec<VolumeSummary> {
 /// handler (a dying mount once made `cmdr://state` reads take a flat 30 s). See
 /// `volumes/DETAILS.md` § "Hung mounts".
 pub(crate) async fn current_listing() -> (Vec<cmdr_fs::volume::LocationInfo>, bool) {
-    crate::volume_listing::list_with_timeout(Duration::from_secs(2)).await
+    (from_app().volumes.list_within)(Duration::from_secs(2)).await
 }
 
 /// How long one snapshot waits for all of its rows' index statuses together.
@@ -345,7 +345,7 @@ pub(crate) async fn snapshot_volumes_from(locations: &[cmdr_fs::volume::Location
     // The `Servers` row is a synthetic navigation target, not a device: no
     // filesystem, ejectability, or index.
     out.push(VolumeSummary {
-        name: crate::volume_listing::SERVERS_VOLUME_NAME.to_string(),
+        name: cmdr_fs::volume::SERVERS_VOLUME_NAME.to_string(),
         id: cmdr_fs::volume::network_volume_id().into_unswept(),
         kind: VolumeKind::Virtual,
         filesystem: None,

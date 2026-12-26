@@ -4,24 +4,33 @@
 //!
 //! ❌ No trait here, and nothing a tool decides: a function reports a fact or does one thing the app owns.
 
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
+use cmdr_agent_memory::MemoryStore;
 use cmdr_agent_tools::place::VolumeFacts;
-use cmdr_agent_tools::{DiskAccess, LiveSearch};
+use cmdr_agent_tools::{ContentTool, DiskAccess, LiveSearch, ProtectedContent};
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::deadline::DeadlineError;
 use cmdr_fs::entry::TagRef;
 use cmdr_fs::finder_tags::TagEdit;
 use cmdr_fs::volume::host::VolumeHost;
-use cmdr_fs::volume::{ResolvedVolume, SpaceInfo, UnlockError, UnlockOutcome, Volume, VolumeId, VolumeReadStream};
+use cmdr_fs::volume::{
+    FavoriteVolume, LocationInfo, ResolvedVolume, SpaceInfo, UnlockError, UnlockOutcome, Volume, VolumeId,
+    VolumeReadStream,
+};
 use cmdr_index::Index;
 use cmdr_listing::Listings;
+use cmdr_main_db::types::ProposalVerb;
 use cmdr_operation_log::types::{Initiator, OperationId};
 use cmdr_operations::host::NameOrder;
 use cmdr_operations::{Operations, TagRenameConfig, WriteOperationError};
 use cmdr_search::{SearchQuery, SearchResult};
+use cmdr_suggested_ops::DriveIndex;
+use cmdr_suggested_ops::facts::RunsAs;
 use cmdr_viewer::ViewerError;
 use cmdr_viewer::preview_temp::{MaterializedFile, StreamedMember};
 use futures_util::future::{BoxFuture, FutureExt};
@@ -48,6 +57,23 @@ pub(crate) struct FromApp {
     pub(crate) tags: Tags,
     /// The apps files open in, by the names a person knows.
     pub(crate) apps: Apps,
+    /// The main window, and how Cmdr runs without one.
+    pub(crate) window: Window,
+    /// Cmdr's own logs, and what the security log hears of a tool.
+    pub(crate) logs: Logs,
+    /// What a proposal is checked against.
+    pub(crate) suggestions: Suggestions,
+    /// The folders a person keeps at hand.
+    pub(crate) favorites: Favorites,
+    /// The newest eligible download.
+    pub(crate) latest_download: fn() -> BoxFuture<'static, Result<Download, NoDownload>>,
+    /// The agent's notes, `None` while the data folder can't be resolved.
+    pub(crate) memory: Box<dyn Fn() -> Option<MemoryStore> + Send + Sync>,
+    /// Whether the organization's policy refuses a setting this value.
+    pub(crate) policy_refuses_setting: fn(&str, &serde_json::Value) -> bool,
+    /// Where Cmdr's memory goes, with so many region sizes per kind. An error in words where nothing measures it.
+    #[allow(dead_code, reason = "`memory_diagnostics` is macOS's")]
+    pub(crate) memory_diagnostics: fn(u32) -> BoxFuture<'static, Result<serde_json::Value, String>>,
     /// Whether macOS privacy stands between Cmdr and a place.
     pub(crate) disk_access: fn() -> Option<Arc<dyn DiskAccess>>,
 }
@@ -86,6 +112,15 @@ pub(crate) struct Volumes {
     pub(crate) cached_space: fn(&str) -> Option<SpaceInfo>,
     /// The app path sent text names, `None` for text that names none. A `..` in it is logged as the sender's bug.
     pub(crate) sent_path: fn(&str) -> Option<AppPathBuf>,
+    /// Every volume and favorite, as the switcher lists them.
+    #[allow(dead_code, reason = "only macOS's `select_volume` picks by name")]
+    pub(crate) list: fn() -> BoxFuture<'static, Vec<LocationInfo>>,
+    /// The same, giving up on discovery after a while; `true` when it did.
+    pub(crate) list_within: fn(Duration) -> BoxFuture<'static, (Vec<LocationInfo>, bool)>,
+    /// Whether a mount's filesystem type is an SMB share on this OS.
+    pub(crate) is_smb_fs_type: fn(Option<&str>) -> bool,
+    /// Whether a mount's filesystem type is any network share on this OS.
+    pub(crate) is_network_fs_type: fn(Option<&str>) -> bool,
     /// Whether a path is in a repo's virtual `.git` portal, by its text.
     pub(crate) in_git_portal: fn(&AppPath) -> bool,
     /// Whether a path is in a confirmed restic repo's snapshots, from memory.
@@ -216,6 +251,91 @@ pub(crate) struct Apps {
     pub(crate) system_default_choice: &'static str,
 }
 
+/// The folders a person keeps at hand. The edits tell every window.
+#[derive(Clone, Copy)]
+pub(crate) struct Favorites {
+    /// All of them, in their order.
+    pub(crate) list: fn() -> Vec<FavoriteRow>,
+    pub(crate) add: fn(String, Option<String>) -> BoxFuture<'static, Result<(), CantAddFavorite>>,
+    pub(crate) rename: fn(String, String) -> BoxFuture<'static, Result<(), DeadlineError>>,
+    pub(crate) remove: fn(String) -> BoxFuture<'static, Result<(), DeadlineError>>,
+    pub(crate) reorder: fn(Vec<String>) -> BoxFuture<'static, Result<(), DeadlineError>>,
+}
+
+/// One favorite, as stored.
+pub(crate) struct FavoriteRow {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) path: String,
+    pub(crate) volume: Option<FavoriteVolume>,
+}
+
+/// Why an add didn't happen.
+pub(crate) enum CantAddFavorite {
+    /// Not a folder a favorite can point at.
+    NotAPlace,
+    /// On a saved place that isn't connected right now.
+    PlaceNotConnected,
+    /// Anything else, in words.
+    Other(String),
+}
+
+/// A finished download.
+pub(crate) struct Download {
+    pub(crate) path: String,
+    pub(crate) parent_dir: String,
+    pub(crate) file_name: String,
+}
+
+/// Why there's no newest download.
+pub(crate) enum NoDownload {
+    /// Nothing watches the Downloads folder.
+    NotWatching,
+    /// No eligible download there.
+    Empty,
+    /// The Downloads folder can't be resolved.
+    NoFolder,
+}
+
+/// The main window, and how Cmdr runs without one.
+#[derive(Clone, Copy)]
+pub(crate) struct Window {
+    /// Nothing on screen can act: no window, or a rebuilt one that isn't ready.
+    pub(crate) is_gone: fn() -> bool,
+    pub(crate) background: fn() -> BackgroundStatus,
+    /// What this system calls the settings window, in English.
+    pub(crate) settings_name: fn() -> &'static str,
+}
+
+/// Background mode, as `cmdr://state` says it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct BackgroundStatus {
+    pub(crate) enabled: bool,
+    pub(crate) window_open: bool,
+}
+
+/// Cmdr's own logs, and what the security log hears of a tool.
+#[derive(Clone, Copy)]
+pub(crate) struct Logs {
+    /// The folder the log files are in, once logging started.
+    pub(crate) dir: fn() -> Option<&'static Path>,
+    /// A line with what names a person or a place taken out.
+    pub(crate) redact_line: fn(&str) -> Cow<'_, str>,
+    /// An outside client read file contents with this tool.
+    pub(crate) note_content_read: fn(ContentTool),
+    /// This tool was refused file contents.
+    pub(crate) note_content_refusal: fn(ContentTool, ProtectedContent),
+}
+
+/// What a proposal is checked against.
+#[derive(Clone, Copy)]
+pub(crate) struct Suggestions {
+    /// The drive index a selector resolves over.
+    pub(crate) drive_index: fn() -> DriveIndex<'static>,
+    /// What a stored group would run as, on the volume it's from.
+    pub(crate) source_runs_as: fn(ProposalVerb, &str) -> Option<RunsAs>,
+}
+
 /// Filename search.
 #[derive(Clone, Copy)]
 pub(crate) struct Search {
@@ -335,6 +455,10 @@ fn unconnected() -> &'static FromApp {
             resolve_to_list: nowhere,
             cached_space: |_| None,
             sent_path: |_| None,
+            list: || async { Vec::new() }.boxed(),
+            list_within: |_| async { (Vec::new(), true) }.boxed(),
+            is_smb_fs_type: |_| false,
+            is_network_fs_type: |_| false,
             in_git_portal: |_| false,
             in_restic_view: |_, _| false,
             unlock: |ask| {
@@ -369,6 +493,39 @@ fn unconnected() -> &'static FromApp {
             display_name: |_| None,
             system_default_choice: "system",
         },
+        window: Window {
+            is_gone: || true,
+            background: || BackgroundStatus {
+                enabled: false,
+                window_open: false,
+            },
+            settings_name: || "Settings",
+        },
+        logs: Logs {
+            dir: || None,
+            // Nothing here can tell what's private, so nothing of the line is told.
+            redact_line: |_| Cow::Borrowed(""),
+            note_content_read: |_| (),
+            note_content_refusal: |_, _| (),
+        },
+        suggestions: Suggestions {
+            drive_index: || DriveIndex {
+                index: index(),
+                mount_root: |_| None,
+            },
+            source_runs_as: |_, _| None,
+        },
+        favorites: Favorites {
+            list: Vec::new,
+            add: |_, _| async { Err(CantAddFavorite::Other("nothing keeps favorites yet".to_string())) }.boxed(),
+            rename: |_, _| async { Err(DeadlineError::TimedOut) }.boxed(),
+            remove: |_| async { Err(DeadlineError::TimedOut) }.boxed(),
+            reorder: |_| async { Err(DeadlineError::TimedOut) }.boxed(),
+        },
+        latest_download: || async { Err(NoDownload::NotWatching) }.boxed(),
+        memory: Box::new(|| None),
+        policy_refuses_setting: |_, _| true,
+        memory_diagnostics: |_| async { Err("nothing measures it yet".to_string()) }.boxed(),
         disk_access: || None,
     })
 }

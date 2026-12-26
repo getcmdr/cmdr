@@ -272,7 +272,7 @@ async fn resource_round_trip<R: Runtime>(
     mut payload: Value,
 ) -> Result<String, String> {
     // With no window there's no frontend to build the answer.
-    if crate::main_window_visibility::is_windowless() {
+    if (from_app().window.is_gone)() {
         return Err("Cmdr has no window open".to_string());
     }
     let request_id = uuid::Uuid::new_v4().to_string();
@@ -418,7 +418,7 @@ pub async fn read_resource_as<R: Runtime>(
 /// Whether a window is open and whether Cmdr keeps running without one, so an agent knows up
 /// front that the panes below are the last ones shown and that window tools refuse with
 /// `noWindow` (`crate::background`).
-fn background_yaml(status: crate::background::BackgroundStatus) -> String {
+fn background_yaml(status: crate::tools::from_app::BackgroundStatus) -> String {
     let window = if status.window_open {
         "open"
     } else {
@@ -444,7 +444,7 @@ async fn build_state_yaml<R: Runtime>(app: &tauri::AppHandle<R>, opts: &StateOpt
     yaml.push_str(&format!("generation: {}\n", generation));
     yaml.push_str(&format!("focused: {}\n", focused));
     yaml.push_str(&format!("showHidden: {}\n", left.show_hidden));
-    yaml.push_str(&background_yaml(crate::background::status()));
+    yaml.push_str(&background_yaml((from_app().window.background)()));
 
     if opts.includes("panes") {
         yaml.push_str("left:\n");
@@ -578,9 +578,9 @@ pub(crate) fn build_recent_errors_yaml(errors: &[cmdr_ui_state::listing_errors::
     for error in errors {
         // `path` / `message` come from failed directory listings and can carry SMB URIs or
         // home paths the user never saw rendered. Unsalted: bare tokens, no report-local key.
-        let path = crate::redact::redact_line(&error.path);
+        let path = (from_app().logs.redact_line)(&error.path);
         let path = logs::without_folders(&path);
-        let message = crate::redact::redact_line(&error.message);
+        let message = (from_app().logs.redact_line)(&error.message);
         let message = logs::without_folders(&message);
         yaml.push_str(&format!(
             "  - atUnixMs: {}\n    listingId: {}\n    volumeId: {}\n    path: {:?}\n    message: {:?}\n",
@@ -593,7 +593,7 @@ pub(crate) fn build_recent_errors_yaml(errors: &[cmdr_ui_state::listing_errors::
 #[cfg(test)]
 mod background_yaml_tests {
     use super::background_yaml;
-    use crate::background::BackgroundStatus;
+    use crate::tools::from_app::BackgroundStatus;
 
     #[test]
     fn an_open_window_says_so_in_two_short_lines() {

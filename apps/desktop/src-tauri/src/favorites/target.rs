@@ -10,16 +10,16 @@
 //!    [`FavoriteTarget`] from the store ([`FavoriteTarget::discovered`]).
 //! 2. **The reach pass** (`super::reach`) runs inside `volume_listing::complete`, sees every row
 //!    (mounts, saved shares, server places, device storages) with its final connection state, and
-//!    must never touch a disk. It decides the [`FavoriteReach`].
+//!    must never touch a disk. It decides the [`FavoriteReach`](cmdr_fs::volume::FavoriteReach).
 //!
 //! ❌ **Not `connection_state` on the favorite row.** A favorite is not a volume, and
 //! `connection_state` is read by volume-shaped consumers (the switcher dot, the reconnect banner,
 //! "answers now"). A favorite carrying `saved` would make each of them a question about a volume
-//! that doesn't exist. The favorite's own vocabulary is [`FavoriteReach`].
+//! that doesn't exist. The favorite's own vocabulary is [`FavoriteReach`](cmdr_fs::volume::FavoriteReach).
 
 use std::path::Path;
 
-pub use cmdr_fs::volume::{FavoriteReach, FavoriteTarget, OnDisk};
+pub use cmdr_fs::volume::{FavoriteTarget, OnDisk};
 
 /// Whether discovery may stat a favorite's folder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -413,7 +413,8 @@ mod tests {
     // -- favorites discovery --
 
     use crate::favorites::store::{Favorite, FavoriteVolume};
-    use crate::favorites::target::{FavoriteReach, OnDisk};
+    use crate::favorites::target::OnDisk;
+    use cmdr_fs::volume::FavoriteReach;
 
     fn favorite(path: &str) -> Favorite {
         Favorite {

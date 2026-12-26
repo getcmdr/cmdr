@@ -1,5 +1,6 @@
 //! Navigation tool handlers.
 
+use crate::tools::from_app::from_app;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
@@ -136,7 +137,7 @@ pub(super) fn resolve_volume_selector(
 ) -> Result<SelectableVolume, ToolError> {
     let servers = SelectableVolume {
         id: cmdr_fs::volume::network_volume_id().into_unswept(),
-        name: crate::volume_listing::SERVERS_VOLUME_NAME.to_string(),
+        name: cmdr_fs::volume::SERVERS_VOLUME_NAME.to_string(),
         is_favorite: false,
     };
     let available = || {
@@ -555,7 +556,7 @@ pub async fn execute_nav_command_with_params<R: Runtime>(
             // folds in every device provider, so ADB and MTP keep their own stable ids.
             #[cfg(target_os = "macos")]
             let selected = {
-                let locations = crate::volume_listing::complete(crate::volumes::list_locations()).await;
+                let locations = (from_app().volumes.list)().await;
                 let rows: Vec<SelectableVolume> = locations
                     .into_iter()
                     .map(|location| SelectableVolume {

@@ -17,9 +17,9 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Runtime};
 
 use super::{ToolError, ToolResult, expand_user_path};
-use crate::favorite_gate::AddFavoriteError;
 use crate::tools::ToolCtx;
 use crate::tools::agent_path::scoped::outside_grant;
+use crate::tools::from_app::{CantAddFavorite, from_app};
 use crate::tools::resources::granted::GrantedViews;
 
 pub async fn execute_favorites<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
@@ -28,7 +28,7 @@ pub async fn execute_favorites<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, pa
     };
     let views = GrantedViews::open(app, ctx, scope).await?;
     let (mut all, mut own) = (Vec::new(), Vec::new());
-    for favorite in crate::favorites::store::list() {
+    for favorite in (from_app().favorites.list)() {
         if views.holds(&favorite.path).await {
             own.push(favorite.id.clone());
         }
@@ -97,20 +97,20 @@ async fn edit(params: &Value) -> ToolResult {
                 .map(expand_user_path)
                 .ok_or_else(|| ToolError::invalid_params("add requires a 'path' parameter"))?;
             let name = params.get("name").and_then(|v| v.as_str()).map(str::to_string);
-            crate::favorite_gate::add_favorite(path.clone(), name)
+            (from_app().favorites.add)(path.clone(), name)
                 .await
                 .map_err(|e| match e {
                     // Refusals, ❌ not faults: say so where the caller can act on them rather than
                     // reporting an internal problem.
-                    AddFavoriteError::NotAPlace => ToolError::invalid_params(format!(
+                    CantAddFavorite::NotAPlace => ToolError::invalid_params(format!(
                         "Can't favorite {path}: favorites point at folders on disks, shares, servers, \
                          and phones, and this path isn't one of those."
                     )),
-                    AddFavoriteError::PlaceNotConnected => ToolError::invalid_params(format!(
+                    CantAddFavorite::PlaceNotConnected => ToolError::invalid_params(format!(
                         "Can't favorite {path} yet: the place it's on isn't connected. Connect to it \
                          first, then add the favorite."
                     )),
-                    other => ToolError::internal(format!("Couldn't add favorite: {other}")),
+                    CantAddFavorite::Other(why) => ToolError::internal(format!("Couldn't add favorite: {why}")),
                 })?;
             Ok(json!(format!("OK: Added favorite for {path}.")))
         }
@@ -120,20 +120,20 @@ async fn edit(params: &Value) -> ToolResult {
                 .get("name")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| ToolError::invalid_params("rename requires a 'name' parameter"))?;
-            crate::favorite_gate::rename_favorite(id.clone(), name.to_string())
+            (from_app().favorites.rename)(id.clone(), name.to_string())
                 .await
                 .map_err(|e| ToolError::internal(format!("Couldn't rename favorite: {}", e)))?;
             Ok(json!(format!("OK: Renamed favorite {id} to {name}.")))
         }
         "remove" => {
             let id = require_id(params)?;
-            crate::favorite_gate::remove_favorite(id.clone())
+            (from_app().favorites.remove)(id.clone())
                 .await
                 .map_err(|e| ToolError::internal(format!("Couldn't remove favorite: {}", e)))?;
             Ok(json!(format!("OK: Removed favorite {id}.")))
         }
         "reorder" => {
-            crate::favorite_gate::reorder_favorites(ordered_ids(params)?)
+            (from_app().favorites.reorder)(ordered_ids(params)?)
                 .await
                 .map_err(|e| ToolError::internal(format!("Couldn't reorder favorites: {}", e)))?;
             Ok(json!("OK: Reordered favorites."))

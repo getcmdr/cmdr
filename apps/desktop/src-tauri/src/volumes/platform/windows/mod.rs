@@ -578,7 +578,7 @@ mod tests {
         assert_eq!(row.path, "D:/test_redir/Desktop");
         assert_eq!(row.category, LocationCategory::Favorite);
         let target = row.favorite_target.expect("a favorite row carries its target");
-        assert_eq!(target.reach, crate::favorites::target::FavoriteReach::Ready);
+        assert_eq!(target.reach, cmdr_fs::volume::FavoriteReach::Ready);
     }
 
     #[test]
@@ -602,7 +602,7 @@ mod tests {
         let drives = [drive(DEFAULT_VOLUME_ID, "C:/", WindowsDriveKind::Fixed)];
         let row = favorite_location(favorite("f3", "Old", "C:/test_gone"), &drives, |_| false);
         let target = row.favorite_target.expect("a favorite row carries its target");
-        assert_eq!(target.reach, crate::favorites::target::FavoriteReach::NotFound);
+        assert_eq!(target.reach, cmdr_fs::volume::FavoriteReach::NotFound);
     }
 
     #[test]

@@ -32,8 +32,9 @@ pub async fn execute_memory_diagnostics(params: &Value) -> ToolResult {
             .ok_or_else(|| ToolError::invalid_params("'sizesPerTag' must be a whole number of 0 or more"))?,
     };
 
-    let snapshot = crate::system_memory::platform::diagnostics::get_memory_diagnostics(sizes_per_tag).await;
-    serde_json::to_value(snapshot).map_err(|e| ToolError::internal(format!("Couldn't serialize the snapshot: {e}")))
+    (crate::tools::from_app::from_app().memory_diagnostics)(sizes_per_tag)
+        .await
+        .map_err(|e| ToolError::internal(format!("Couldn't serialize the snapshot: {e}")))
 }
 
 /// Everywhere else the Mach queries behind the snapshot don't exist, so the honest answer

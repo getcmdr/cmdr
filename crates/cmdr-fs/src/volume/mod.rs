@@ -3105,7 +3105,7 @@ pub use supported_dates::SupportedDates;
 // so callers keep `volume::sftp_app_root` and friends.
 pub use in_memory::{AttributeWriteLie, HeldAt, InMemoryContent, InMemoryVolume, RandomReaderLog, SubtreeTotals};
 pub use listing_tally::{ListingPhase, ListingProgress};
-pub use location::{LocationCategory, LocationInfo};
+pub use location::{LocationCategory, LocationInfo, SERVERS_VOLUME_NAME};
 pub use locked_container::LockedContainer;
 pub use mkdir_all::{LeadsTo, MadeDirectories, MakesDirectories};
 pub use node_identity::NodeIdentity;

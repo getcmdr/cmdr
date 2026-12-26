@@ -922,7 +922,7 @@ mcp_tools! {
         access: Access::Memory,
         reach: Reach::Nothing,
         load: Load::Core,
-        run: app_params crate::tools::memory::execute_memory_write
+        run: params_only crate::tools::memory::execute_memory_write
     },
     "memory_edit" => {
         id: MemoryEdit,
@@ -933,7 +933,7 @@ mcp_tools! {
         access: Access::Memory,
         reach: Reach::Nothing,
         load: Load::Core,
-        run: app_params crate::tools::memory::execute_memory_edit
+        run: params_only crate::tools::memory::execute_memory_edit
     },
     "list_volumes" => {
         id: ListVolumes,
