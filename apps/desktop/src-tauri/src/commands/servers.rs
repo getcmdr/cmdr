@@ -475,14 +475,19 @@ async fn smb_secret(
     .await
 }
 
-/// Forgets the SMB entries under `names` and `shares`, answering whether one was there.
-fn forget_smb_entries(names: &[String], shares: &[String]) -> bool {
-    // A share waiting to be opened again would still sign in with it.
+/// A share that dropped, or drops later, isn't opened again with a password the person had Cmdr
+/// forget: the lost session still knows it.
+pub(super) fn let_go_of_shares_on(names: &[String]) {
     let servers: Vec<_> = names
         .iter()
         .map(|name| crate::network::server_identity::SmbServer::from_name(name))
         .collect();
     crate::network::smb_share_back::let_go(&servers);
+}
+
+/// Forgets the SMB entries under `names` and `shares`, answering whether one was there.
+fn forget_smb_entries(names: &[String], shares: &[String]) -> bool {
+    let_go_of_shares_on(names);
     crate::network::keychain::forget_server_credentials(names, shares).is_ok_and(|gone| gone > 0)
 }
 
@@ -677,6 +682,7 @@ pub fn forget_saved_smb_host(id: String, app: tauri::AppHandle) -> bool {
     let hosts = crate::network::fresh_discovered_hosts();
     if let Some(scope) = smb_hosts::smb_secret_scope(&id, manual_servers::all(&app), &hosts) {
         crate::network::keychain::forget_session_credentials(&scope.names);
+        let_go_of_shares_on(&scope.names);
     }
     // And the share lists that credential bought, and who they signed in as, under EVERY
     // host the row stands for (a server saved by name lists under the discovered host's
@@ -732,6 +738,7 @@ pub fn forget_saved_smb_host_password(
     let Some(scope) = smb_hosts::smb_secret_scope(&id, manual_servers::all(&app), &hosts) else {
         return Ok(false);
     };
+    let_go_of_shares_on(&scope.names);
     let gone = crate::network::keychain::forget_server_credentials(&scope.names, &scope.shares)?;
     Ok(gone > 0)
 }

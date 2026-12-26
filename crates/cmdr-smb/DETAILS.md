@@ -174,6 +174,12 @@ sit outside all three numbers — which is what keeps the app's SMB suites from 
 means nothing measures the fixture module's own growth. Keep it a fixture module by reading § "Which side a test lives
 on", not by watching a number.
 
+**`try_open_share` answers the first rows of the share's top folder**, for the caller that has to tell a share that came
+back from another under the same name (`apps/desktop/src-tauri/src/network/smb_top_folder.rs`): a Samba server's GUID
+can't. Folded in rather than an item of its own: it's one more query on a session that's up, and the kernel-mount
+diagnosis drops the rows. The live side of that comparison needs nothing here, since `list_directory` and `reached_node`
+answer it.
+
 `SmbVolume::lost_sign_in` is one item for two answers, whether the connection is lost and who it was signed in as, so
 the app can't take a share's password while its session is up. It's for the one caller that opens a dropped share again
 (`apps/desktop/src-tauri/src/network/DETAILS.md` § "Opening a dropped share again").

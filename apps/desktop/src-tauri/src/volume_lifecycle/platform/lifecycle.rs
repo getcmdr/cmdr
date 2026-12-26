@@ -214,6 +214,7 @@ pub(super) fn handle_volume_left(volume_path: &str, share: Option<&VolumeId>) {
 pub(crate) fn handle_volume_will_unmount(volume_path: &str) {
     debug!(target: LOG_TARGET, "Volume will unmount: {}", LogPrivate::dir_path(volume_path));
     crate::volume_broadcast::departures::system_asked(volume_path);
+    crate::network::smb_share_back::let_go_of(volume_path);
     // The volume is still mounted here, so look it up by root the same way the
     // post-unmount path does (robust to SMB/case-folded ids). `find_by_root`
     // also matches a FALLBACK root, and a volume losing one of its spare mounts

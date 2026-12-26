@@ -13,7 +13,7 @@ use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::{Volume, VolumeId};
 use cmdr_operation_log::types::{Initiator, OperationId};
 use cmdr_operations::testing::{CollectorEventSink, app_path_of, copy_between_volumes};
-use cmdr_operations::{OperationEventSink, VolumeCopyConfig};
+use cmdr_operations::{ConflictResolution, OperationEventSink, VolumeCopyConfig};
 use tokio_util::sync::CancellationToken;
 
 use super::super::lifecycle::handle_volume_unmounted;
@@ -79,6 +79,8 @@ impl MountedShare {
         let (volume_id, volume) = get_volume_manager()
             .find_by_root(crate::volumes::os_mount_path(&path))
             .expect("the direct session is registered");
+        // The registration does this on a task of its own.
+        smb_share_back::learn_top_folder(volume_id.clone()).await;
         Self {
             proxy,
             path,
@@ -143,9 +145,16 @@ fn force_unmount(path: &str) {
     unsafe { libc::unmount(path.as_ptr(), libc::MNT_FORCE) };
 }
 
-/// The whole promise: a copy onto a share whose server goes away, and whose mount macOS drops with
-/// it, finishes by itself once the server answers again, on the same path and whole.
-async fn a_copy_carries_on(fixture: u16, share_name: &str, account: Option<(&str, &str)>) {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Work {
+    Copy,
+    /// A move over files that are there already: it deletes its originals, and theirs go too.
+    MoveOver,
+}
+
+/// The whole promise: a transfer onto a share whose server goes away, and whose mount macOS drops
+/// with it, finishes by itself once the server answers again, on the same path and whole.
+async fn it_carries_on(work: Work, fixture: u16, share_name: &str, account: Option<(&str, &str)>) {
     super::unmount_approver::install_for_app();
     let share = MountedShare::new(fixture, share_name, account).await;
     let source = TestDir::new("share_back_source");
@@ -162,20 +171,44 @@ async fn a_copy_carries_on(fixture: u16, share_name: &str, account: Option<(&str
     ));
     let engine = crate::operations_host::test_engine();
     let events = Arc::new(CollectorEventSink::new());
-    let started = copy_between_volumes(
-        &engine,
-        Arc::clone(&events) as Arc<dyn OperationEventSink>,
-        test_volume_id("share-back-source"),
-        local,
-        vec![app_path_of(&source.join(&folder))],
-        share.volume_id.clone(),
-        Arc::clone(&share.volume),
-        share.volume.root().to_owned(),
-        VolumeCopyConfig::default(),
-        Initiator::User,
-        None,
-    )
-    .await
+    let sink = Arc::clone(&events) as Arc<dyn OperationEventSink>;
+    let source_id = test_volume_id("share-back-source");
+    let picked = vec![app_path_of(&source.join(&folder))];
+    let mounted = crate::volumes::os_mount_path(&share.path).join(&folder);
+    let started = match work {
+        Work::Copy => {
+            copy_between_volumes(
+                &engine,
+                sink,
+                source_id,
+                local,
+                picked,
+                share.volume_id.clone(),
+                Arc::clone(&share.volume),
+                share.volume.root().to_owned(),
+                VolumeCopyConfig::default(),
+                Initiator::User,
+                None,
+            )
+            .await
+        }
+        Work::MoveOver => {
+            std::fs::create_dir(&mounted).expect("the folder on the share");
+            for file in 0..FILES {
+                std::fs::write(mounted.join(format!("{file}.bin")), b"the old one").expect("an old file");
+            }
+            get_volume_manager().register(&source_id, local);
+            let config = VolumeCopyConfig {
+                conflict_resolution: ConflictResolution::Overwrite,
+                ..VolumeCopyConfig::default()
+            };
+            let destination = share.volume.root().wire().into_owned();
+            let to = share.volume_id.clone();
+            engine
+                .start_volume_move(sink, source_id, picked, to, destination, config, Initiator::User, None)
+                .await
+        }
+    }
     .expect("it starts");
 
     wait_until_async(WAIT, "the copy to be under way", || {
@@ -198,6 +231,11 @@ async fn a_copy_carries_on(fixture: u16, share_name: &str, account: Option<(&str
             .is_some_and(|activity| activity.reconnecting_volume.is_some() && !activity.reopen_by_hand)
     })
     .await;
+    if work == Work::MoveOver {
+        // Whatever hasn't landed whole is still where it came from.
+        let last = source.join(&folder).join(format!("{}.bin", FILES - 1));
+        assert!(std::fs::read(last).expect("an original") == bytes(FILES - 1));
+    }
 
     share.proxy.restore();
     wait_until_async(WAIT, "the copy to end", || {
@@ -215,11 +253,24 @@ async fn a_copy_carries_on(fixture: u16, share_name: &str, account: Option<(&str
         std::slice::from_ref(&share.path),
         "once, and where it was"
     );
-    let landed = crate::volumes::os_mount_path(&share.path).join(&folder);
+    let landed = mounted;
     for file in 0..FILES {
         let there = std::fs::read(landed.join(format!("{file}.bin"))).expect("the copied file");
         assert!(there == bytes(file), "{file}.bin differs");
     }
+    // Nothing half-written stays, under its own name or a staging one.
+    // (`._` files are the Mac's own, from the old files this test wrote through the mount.)
+    let names: Vec<_> = cmdr_fs::dir_read::read_dir(&landed)
+        .expect("the folder on the share")
+        .map(|row| row.expect("a row").file_name().to_string_lossy().into_owned())
+        .filter(|name| !name.starts_with("._"))
+        .collect();
+    assert_eq!(names.len(), FILES, "{names:?}");
+    assert_eq!(
+        source.join(&folder).exists(),
+        work == Work::Copy,
+        "a move's originals go, a copy's stay"
+    );
     cmdr_fs::dir_read::remove_dir_all(&landed).expect("the test's own folder goes");
 }
 
@@ -227,14 +278,24 @@ async fn a_copy_carries_on(fixture: u16, share_name: &str, account: Option<(&str
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
 async fn smb_integration_share_back_a_copy_as_a_guest_carries_on() {
     let _netfs = NetfsFixtureLock::acquire();
-    a_copy_carries_on(fixture_port("SMB_CONSUMER_GUEST_PORT", 10480), "public", None).await;
+    let fixture = fixture_port("SMB_CONSUMER_GUEST_PORT", 10480);
+    it_carries_on(Work::Copy, fixture, "public", None).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
+async fn smb_integration_share_back_a_move_over_older_files_carries_on() {
+    let _netfs = NetfsFixtureLock::acquire();
+    let fixture = fixture_port("SMB_CONSUMER_GUEST_PORT", 10480);
+    it_carries_on(Work::MoveOver, fixture, "public", None).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
 async fn smb_integration_share_back_a_copy_as_an_account_carries_on() {
     let _netfs = NetfsFixtureLock::acquire();
-    a_copy_carries_on(
+    it_carries_on(
+        Work::Copy,
         fixture_port("SMB_CONSUMER_AUTH_PORT", 10481),
         "private",
         Some(("testuser", "testpass")),
@@ -260,6 +321,32 @@ async fn smb_integration_share_back_an_ejected_share_stays_away() {
     // Even where the server went away too, which alone would read as a drop.
     share.proxy.cut();
     share.hears_of_the_unmount().await;
+    share.proxy.restore();
+
+    assert!(smb_share_back::reopen(&share.volume).await, "the person's to open");
+    assert_eq!(share.mounts(), Vec::<String>::new());
+}
+
+/// Somebody ejects the share while a file on it is open, so macOS refuses, and the server goes
+/// away after that: they wanted it gone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
+async fn smb_integration_share_back_a_share_whose_eject_was_refused_stays_away() {
+    let _netfs = NetfsFixtureLock::acquire();
+    super::unmount_approver::install_for_app();
+    let share = MountedShare::new(fixture_port("SMB_CONSUMER_GUEST_PORT", 10480), "public", None).await;
+    let held = crate::volumes::os_mount_path(&share.path).join(format!("cmdr-share-back-{}.held", share.proxy.port()));
+    let open = std::fs::File::create(&held).expect("a file on the share");
+    let ejected = tokio::process::Command::new("diskutil")
+        .args(["unmount", &share.path])
+        .output()
+        .await
+        .expect("diskutil runs");
+    drop(open);
+    std::fs::remove_file(&held).expect("the test's own file goes");
+    assert!(!ejected.status.success(), "a file was open: {ejected:?}");
+    wait_until_async(WAIT, "the refused ask to be called off", || !share.somebody_asked()).await;
+    share.drops().await;
     share.proxy.restore();
 
     assert!(smb_share_back::reopen(&share.volume).await, "the person's to open");

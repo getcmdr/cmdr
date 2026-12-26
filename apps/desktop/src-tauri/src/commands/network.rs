@@ -181,6 +181,7 @@ pub fn has_cached_smb_credentials(server: String) -> bool {
 #[tauri::command]
 #[specta::specta]
 pub fn delete_smb_credentials(server: String, share: Option<String>) -> Result<(), KeychainError> {
+    super::servers::let_go_of_shares_on(std::slice::from_ref(&server));
     keychain::delete_credentials(&server, share.as_deref())
 }
 
@@ -570,7 +571,8 @@ pub async fn disconnect_network_host(host: NetworkHost) -> crate::volume_lifecyc
     smb_client::invalidate_cache(&host.id);
 
     let targets = crate::network::server_identity::smb_servers_of(&host);
-    // Also the shares that dropped a while ago, which have no mount left to take away.
+    // Also the shares that dropped a while ago, which have no mount left to take away, and one
+    // whose unmount doesn't go through on a dead server.
     crate::network::smb_share_back::let_go(&targets);
     let in_app_ids = crate::network::smb_in_app_only::in_app_volume_ids_of(&targets);
     let disconnected = crate::volume_lifecycle::eject::unmount_host_shares(targets).await;

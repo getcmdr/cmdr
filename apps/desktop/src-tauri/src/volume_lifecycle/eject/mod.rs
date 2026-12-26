@@ -232,6 +232,8 @@ async fn eject_now(
         // A device provider tears its index down through its own disconnect hook,
         // so it isn't stopped here.
         EjectAction::DiskutilUnmount => {
+            // ❗ Even if this unmount is refused, as a dead server's can be, and macOS drops it later.
+            crate::network::smb_share_back::let_go_of(volume_id);
             eject_one_volume(volume_id, &mount_path, UnmountVerb::Unmount).await?;
             Ok(EjectOutcome::Unmounted)
         }
@@ -721,6 +723,7 @@ pub async fn disconnect_smb(volume_id: &str) -> Result<(), EjectError> {
         let mount_path = mount_path.ok_or_else(|| nothing_registered_under(volume_id))?;
         // No eject flight to say it: the person asked.
         crate::volume_broadcast::departures::system_asked(volume_id);
+        crate::network::smb_share_back::let_go_of(volume_id);
         let gone = run_teardown(volume_id, Teardown::volume_tool(UnmountVerb::Unmount, &mount_path)).await;
         // ❗ One that didn't answer in time may still land, so what it asked for stands.
         if matches!(&gone, Err(error) if !matches!(error, EjectError::TimedOut)) {

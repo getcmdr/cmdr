@@ -1052,22 +1052,43 @@ line then tells. Nothing else calls it: with no operation waiting, a dropped sha
   raw `umount`, which raises no ask: with the server fine, somebody did it. ❗ The connection is read off the socket
   (`SmbVolume::lost_sign_in`), ❌ not `connection_state`: macOS can drop the mount within 20 ms of the server
   hanging up, before any call has failed. Residual: a raw `umount` during an outage reads as a drop.
-- **What takes an entry out**: disconnecting the server, forgetting the share or its password, and a refused attempt.
-- **Settings are read twice**, before the server is asked and before the mount: networking, both direct-connection
-  switches, and "Keep SMB shares inside Cmdr only", which promises no system mount.
+- **What the person said stands, before the drop and after it.** Disconnecting the server, forgetting it, the share, or a
+  password, and every ask to unmount (`let_go`, `let_go_of`) take out the entry AND the mount's own record (`MOUNTED`),
+  so a later drop files nothing. ❗ Both: a dead server's mount can refuse the unmount and drop minutes later, and the
+  lost session still knows a password the person had Cmdr forget. An eject Cmdr refused as busy says nothing. The
+  record comes back with the share's next direct session.
+- **Settings are read before each step and once more when the mount is there** (`is_still_wanted`): networking, both
+  direct-connection switches, and "Keep SMB shares inside Cmdr only", which promises no system mount. NetFS takes a
+  second or more, so a switch can flip under it.
 - **As whom**: the lost connection's own account and password (`SmbVolume::lost_sign_in`), and only where the mount
   was signed in as the same one. ❌ No Keychain read, so nothing can prompt; NetFS gets `NoUI` as always.
 - **The server first, over smb2.** A NEGOTIATE has to answer with the GUID the lost session saw (`smb_server_guid`), or
   no sign-in goes out: a DHCP lease can hand the address to another machine. A server without a GUID counts as another.
-  ❗ For Samba that GUID is only the server's name (§ "Which server a share is on"). Then one sign-in with
-  `try_open_share`: any status at session setup, or access denied at the share, ends it for good, before NetFS ever sees
-  the password. **Decision/Why**: a second try is a step toward a locked account, and NetFS can't say as exactly what
-  went wrong. "No such share" is retried, since a NAS answers before its disks are up.
+  Then one sign-in with `try_open_share`: any status at session setup, or access denied at the share, ends it for good
+  and for every dropped share of that server, before NetFS ever sees the password. Sign-ins at one server take turns, so
+  its other shares hear of the refusal first. **Decision/Why**: a second try is a step toward a locked account, and NetFS
+  can't say as exactly what went wrong. "No such share" is retried, since a NAS answers before its disks are up. Where
+  the mount names the server differently than the session dialed it, both addresses are asked: NetFS mounts by the
+  first, and the operation carries on over the second.
+- **The same things on it** (`is_the_same_share`). ❗ For Samba the GUID is only the server's name (§ "Which server a
+  share is on"), and an operation that resumes overwrites files and deletes a move's originals. So the direct session
+  lists the share's top folder once when it comes up (`learn_top_folder`), and the share has to have it still: the
+  folder's own file number, and the old numbers behind most of the names that are there both times (`smb_top_folder.rs`).
+  That tells another box under the same name, and a NAS whose disks aren't mounted yet, which serves the empty folder
+  underneath. It's no refusal: the line asks for the person, and the next tick looks again. An empty top folder with a
+  number every file system gives (2, 256) proves nothing, so there only a minted GUID counts. Residual: two servers
+  cloned from one image, down to the file numbers.
 - **Where**: NetFS picks the path, and only `/Volumes/<share>` (or a `-1` it chose before) can come back, so anything
-  else, a folder mounted inside a share, or something in the way isn't tried. `os_mount::mount_share_if` then judges the
+  else, a folder mounted inside a share, or something in the way isn't tried. What's in the way is looked at again on
+  each tick, because the old mount's own folder can outlast it for a moment. `os_mount::mount_share_if` then judges the
   mount on NetFS's own thread: the volume id and path have to be the old ones and somebody still waiting, or it's
   unmounted again. ❗ On that thread, because a NetFS call can't be called back: one that lands after a cancel or the
   timeout would otherwise stay.
+- **Mounted, and no direct session yet** is no answer for the person, whose share is open: the next tick finds the mount
+  and dials again.
+- **An unmount nobody hears of** (none seen: five forced unmounts of a dead mount each raised
+  `NSWorkspaceDidUnmountNotification`, macOS 27.2.0, Docker Samba behind a proxy, 2026-12-26) leaves the volume
+  registered, and the operation carries on over its own direct session, which needs no mount.
 - **One attempt per share** (`DialFlights`), however many files of however many operations wait. Dropping the last
   waiter calls it off.
 - **Linux and Windows always leave it to the person** (`os_mount::TELLS_WHO_UNMOUNTED`). GVFS and the mount table don't
