@@ -80,7 +80,10 @@ pub async fn enrich_packages(listing_id: String, paths: Vec<String>) -> TimedOut
 #[tauri::command]
 #[specta::specta]
 pub async fn toggle_tags(app: tauri::AppHandle, listing_id: String, paths: Vec<String>, color: u8) -> TimedOut<()> {
-    crate::file_system::tags_io::toggle_for_command(app, ListingId::from_wire(listing_id), paths, color).await
+    crate::file_system::tags_io::toggle_for_command(ListingId::from_wire(listing_id), paths, color, move |skipped| {
+        crate::file_system::tool_wiring::tags::report_skips(&app, skipped);
+    })
+    .await
 }
 
 // ============================================================================

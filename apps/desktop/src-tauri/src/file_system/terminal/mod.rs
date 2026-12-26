@@ -32,6 +32,9 @@ mod platform;
 use std::path::PathBuf;
 
 use cmdr_fs::app_path::AppPath;
+use cmdr_volumes::VolumeManager;
+
+use super::from_app::from_app;
 
 /// One terminal app Cmdr knows how to launch a folder in, with `R`, the OS's own
 /// description of how that app takes the folder.
@@ -201,7 +204,7 @@ pub fn open_terminal_here(
     dir: &AppPath,
     setting: &str,
 ) -> Result<OpenTerminalOutcome, OpenTerminalError> {
-    if !volume_paths_are_os_visible(volume_id) {
+    if !volume_paths_are_os_visible((from_app().volumes)(), volume_id) {
         return Ok(OpenTerminalOutcome::NotALocalPath);
     }
     platform::open_in_terminal(dir, setting)
@@ -215,8 +218,8 @@ pub fn open_terminal_here(
 /// that asks whether Cmdr reads through `std::fs`, and direct SMB answers
 /// `false` while its `/Volumes/…` paths are exactly what a shell can `cd`
 /// into. Same reading Quick Look and the drag commands take.
-fn volume_paths_are_os_visible(volume_id: &str) -> bool {
-    match crate::volume_registry::get_volume_manager().get(volume_id) {
+fn volume_paths_are_os_visible(volumes: &VolumeManager, volume_id: &str) -> bool {
+    match volumes.get(volume_id) {
         Some(volume) => volume.paths_are_os_visible(),
         None => {
             // An id the registry doesn't know is an unmount race, not a

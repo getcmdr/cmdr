@@ -367,7 +367,7 @@ impl Shared {
     /// Probes one path and caches the answer.
     fn probe_and_cache(&self, path: &str) -> SyncKnowledge {
         // A row with no native file (a phone, a server) is no provider's: nothing to ask.
-        let Some(native) = crate::app_text::native(path) else {
+        let Some(native) = cmdr_fs::app_path::app_text::native(path) else {
             return SyncKnowledge::NotCloudManaged;
         };
         let knowledge = (self.probe)(&native);
@@ -377,7 +377,7 @@ impl Shared {
 
     /// The cached answer for the row `path`, read off its native file.
     fn cached(&self, path: &str) -> Option<SyncKnowledge> {
-        self.cache.get(&crate::app_text::native(path)?)
+        self.cache.get(&cmdr_fs::app_path::app_text::native(path)?)
     }
 }
 

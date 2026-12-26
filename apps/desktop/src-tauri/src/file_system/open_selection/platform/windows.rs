@@ -8,23 +8,31 @@ use std::path::{Path, PathBuf};
 use super::super::plan::{AtPath, DefaultApp, Desktop};
 use super::windows_programs::runs_on_windows;
 use crate::file_system::default_app::OpenPathError;
+use crate::file_system::from_app::SentPaths;
 use crate::file_system::open_rules::RuleOpen;
 use crate::file_system::open_with::shell_handlers_windows::{TypeDefault, type_default};
 
-// DEFAULT-OK: an empty cache of answers asked for so far, which claims nothing.
-#[derive(Default)]
 struct Shell {
+    sent: SentPaths,
     /// Per lowercased extension: a type has one default.
     by_extension: RefCell<HashMap<String, DefaultApp>>,
 }
 
-pub(super) fn with_desktop<T: Send + 'static>(ask: impl FnOnce(&dyn Desktop) -> T + Send + 'static) -> Option<T> {
-    cmdr_os_shell::platform::windows::shell::blocking_on_shell_thread("open-selection", || ask(&Shell::default()))
+pub(super) fn with_desktop<T: Send + 'static>(
+    sent: SentPaths,
+    ask: impl FnOnce(&dyn Desktop) -> T + Send + 'static,
+) -> Option<T> {
+    cmdr_os_shell::platform::windows::shell::blocking_on_shell_thread("open-selection", move || {
+        ask(&Shell {
+            sent,
+            by_extension: RefCell::default(),
+        })
+    })
 }
 
 impl Desktop for Shell {
     fn at(&self, path_text: &str, path: &Path) -> AtPath {
-        if matches!(shell_paths_of(path_text), Err(OpenPathError::NoPlainPath)) {
+        if matches!(shell_paths_of(path_text, self.sent), Err(OpenPathError::NoPlainPath)) {
             return AtPath::NoPlainPath;
         }
         super::stat(path)
@@ -68,7 +76,7 @@ impl Desktop for Shell {
 /// Hands `files` to the handler whose id is `app`. How many one start takes is the app's own
 /// registration: one that takes a file at a time is started once per file, as in File Explorer.
 #[cfg(not(feature = "playwright-e2e"))]
-pub(super) async fn launch_together(app: String, files: Vec<String>) -> Result<(), OpenPathError> {
+pub(super) async fn launch_together(app: String, files: Vec<String>, sent: SentPaths) -> Result<(), OpenPathError> {
     use crate::file_system::default_app::OPEN_TIMEOUT;
     use cmdr_os_shell::platform::windows::shell::{self, HANDOFF_LINGER};
 
@@ -78,7 +86,7 @@ pub(super) async fn launch_together(app: String, files: Vec<String>) -> Result<(
         .ok_or(OpenPathError::NotOpened { exit_code: None })?;
     let items = files
         .iter()
-        .map(|file| shell_paths_of(file).map(|paths| paths.item))
+        .map(|file| shell_paths_of(file, sent).map(|paths| paths.item))
         .collect::<Result<Vec<_>, _>>()?;
     let wait = shell::on_shell_thread_lingering("open-selection", OPEN_TIMEOUT, HANDOFF_LINGER, move || {
         crate::file_system::open_with::shell_handlers_windows::invoke(&extension, &app, &items)
@@ -122,13 +130,11 @@ pub(in crate::file_system) fn open_answer(
 /// that names no Windows file at all (a scheme path).
 pub(in crate::file_system) fn shell_paths_of(
     path: &str,
+    sent: SentPaths,
 ) -> Result<cmdr_os_shell::platform::windows_shell_path::ShellLaunchPaths, OpenPathError> {
     use cmdr_fs::app_path::NativeRefusal;
 
-    let app_path = crate::wire_path::app_path(path)
-        .ok()
-        .flatten()
-        .ok_or(OpenPathError::NotOnThisMac)?;
+    let app_path = (sent.app_path)(path).ok_or(OpenPathError::NotOnThisMac)?;
     cmdr_os_shell::platform::windows_shell_path::shell_launch_paths(&app_path).map_err(|why| match why {
         NativeRefusal::NotPlainSafe(_) => OpenPathError::NoPlainPath,
         _ => OpenPathError::NotOnThisMac,

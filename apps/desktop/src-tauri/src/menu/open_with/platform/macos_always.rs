@@ -12,7 +12,8 @@ use tauri_specta::Event as _;
 use super::super::launch_with;
 use super::OpenWithTarget;
 use crate::file_system::open_rules::platform::always::{AlwaysPick, parse_pick, shared_extension_of_rows};
-use crate::file_system::open_rules::{OpenRuleSetByMenu, RuleRole, host, platform as rules_platform, rules};
+use crate::file_system::open_rules::{RuleRole, platform as rules_platform, rules};
+use crate::file_system::tool_wiring::open_rules::{OpenRuleSetByMenu, change};
 
 const LOG_TARGET: &str = "open_rules";
 
@@ -122,7 +123,7 @@ fn save(app: &AppHandle<tauri::Wry>, extension: String, app_path: Option<PathBuf
         };
         let app_name = rule_app.as_ref().map(|rule_app| rule_app.display_name.clone());
         let key = extension.clone();
-        let changed = host::change(&app, "the menu's always open with", move |list| {
+        let changed = change(&app, "the menu's always open with", move |list| {
             rules::set_for_extension(list, &key, rule_app)
         })
         .await;

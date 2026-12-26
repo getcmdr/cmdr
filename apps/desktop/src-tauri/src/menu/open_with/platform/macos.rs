@@ -14,7 +14,8 @@ use crate::file_system::open_rules::platform::always::{
     self, ALWAYS_CURRENT_ID, ALWAYS_ID_PREFIX, ALWAYS_OTHER_ID, ALWAYS_STOP_ID, ALWAYS_SUBMENU_ID, AlwaysOpenOffer,
     AlwaysRow, ListedApp,
 };
-use crate::file_system::open_with::{AppCandidate, OpenPanelFor, OpenWithLaunchError, OpenWithMenu};
+use crate::file_system::open_with::{AppCandidate, OpenWithLaunchError, OpenWithMenu};
+use crate::file_system::tool_wiring::app_picker::{OpenPanelFor, pick_app_via_open_panel};
 use crate::intl::{menu_t, menu_t_with};
 use crate::menu::MenuContext;
 use crate::menu::context_menu_slots::Placeheld;
@@ -86,7 +87,7 @@ pub(crate) fn other_target(app: &AppHandle<tauri::Wry>) -> Option<OpenWithTarget
     } else {
         OpenPanelFor::Files
     };
-    crate::file_system::open_with::pick_app_via_open_panel(purpose).map(OpenWithTarget::app)
+    pick_app_via_open_panel(purpose).map(OpenWithTarget::app)
 }
 
 /// Builds the "Open with" submenu and returns it alongside what its clicks resolve through,

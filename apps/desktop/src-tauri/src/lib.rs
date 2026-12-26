@@ -275,6 +275,8 @@ pub fn run() {
     // Before anything can use the volume registry: a use earlier than this ends the app
     // (`volume_registry.rs`). It keeps nothing, so it needs no running app.
     host_wiring::volume_routes::install();
+    // The same for what the file tools ask of the app: it looks every answer up when it's asked.
+    host_wiring::file_tools::connect();
 
     // Before anything reads a state file: one set aside earlier would miss the security log.
     state_recovery::install();
@@ -722,10 +724,10 @@ pub fn run() {
             sync::last_settings::LAST_SETTINGS.load(app.handle());
             // Cmdr's own open rules (`open-with-rules.json`): pointed at their file, read on
             // first use.
-            file_system::open_rules::OPEN_RULES.attach(app.handle());
+            file_system::tool_wiring::open_rules::attach(app.handle());
             // "Open with"'s remembered "Send to" apps (`send-to-apps.json`): the same, read on
             // first use.
-            file_system::send_to::SEND_TO.attach(app.handle());
+            file_system::tool_wiring::send_to::attach(app.handle());
 
             // Same for recent paths (Go to path dialog history).
             go_to_path::history::RECENT_PATHS.load(app.handle());

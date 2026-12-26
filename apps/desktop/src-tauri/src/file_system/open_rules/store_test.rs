@@ -1,18 +1,18 @@
 //! The rules file: rules survive a restart, a no-op or refused edit writes nothing, a damaged
-//! or newer-version file is set aside (and the person told), a version 1 file keeps every rule, and
-//! a hand-edited file is tidied.
+//! or newer-version file is handed back to be set aside, a version 1 file keeps every rule, and a
+//! hand-edited file is tidied. That the app keeps the copy and tells the person is its
+//! `tool_wiring/state_files_test.rs`'.
 
 use super::rules::{save_rule, set_for_extension};
 use super::store::{FILENAME, RuleStore};
 use super::test_rules::{app, roles, rule};
 use super::{OpenRuleRefusal, RuleRole};
-use crate::state_recovery::StateFile;
-use crate::state_recovery::testing;
+use crate::file_system::state_files::testing::{PLAIN_FILES, kept};
 use crate::test_support::TestDir;
 
 fn attached(dir: &TestDir) -> RuleStore {
     let store = RuleStore::new();
-    store.attach_at(dir.join(FILENAME));
+    store.attach_at(dir.join(FILENAME), PLAIN_FILES);
     store
 }
 
@@ -69,7 +69,6 @@ fn the_file_carries_a_version() {
 /// changes nothing on disk, and the next change writes version 2.
 #[test]
 fn a_version_1_file_keeps_every_rule() {
-    let notices = testing::capture_recoveries();
     let dir = TestDir::new("open_rules_v1");
     let file = br#"{
   "version": 1,
@@ -91,8 +90,7 @@ fn a_version_1_file_keeps_every_rule() {
 
     let store = attached(&dir);
     assert_eq!(store.rules(), all);
-    assert!(notices.recoveries().is_empty(), "an older file is no recovery");
-    assert!(testing::kept_copies(&dir.join(FILENAME)).is_empty());
+    assert_eq!(kept(&dir.join(FILENAME)), None, "an older file is no recovery");
     assert_eq!(
         std::fs::read(dir.join(FILENAME)).expect("still there"),
         file,
@@ -127,15 +125,11 @@ fn a_refused_or_unchanged_edit_writes_nothing() {
 
 #[test]
 fn a_damaged_file_is_set_aside_and_the_list_starts_empty() {
-    let notices = testing::capture_recoveries();
     let dir = TestDir::new("open_rules_damaged");
     std::fs::write(dir.join(FILENAME), b"{ not json").expect("write");
     let store = attached(&dir);
     assert!(store.rules().is_empty());
-    assert_eq!(testing::kept_copies(&dir.join(FILENAME)).len(), 1);
-    let recoveries = notices.recoveries();
-    assert_eq!(recoveries.len(), 1);
-    assert_eq!(recoveries[0].file, StateFile::OpenWithRules);
+    assert_eq!(kept(&dir.join(FILENAME)).as_deref(), Some(b"{ not json".as_slice()));
 
     store
         .edit("a save", |rules| save_rule(rules, None, rule(&["flac"], "player")))
@@ -144,7 +138,7 @@ fn a_damaged_file_is_set_aside_and_the_list_starts_empty() {
 }
 
 /// A write that stopped halfway, or one broken rule, in either version: the bytes are kept as they
-/// were, so no rule is lost for good, and the person is told once.
+/// were, so no rule is lost for good.
 #[test]
 fn a_half_written_file_of_either_version_is_kept_whole() {
     let whole_v1 = r#"{"version": 1, "rules": [{"extensions": ["flac"], "app": {"bundleId": null, "path": "/Applications/player.app", "displayName": "player"}}]}"#;
@@ -160,14 +154,10 @@ fn a_half_written_file_of_either_version_is_kept_whole() {
         "",
     ];
     for file in broken {
-        let notices = testing::capture_recoveries();
         let dir = TestDir::new("open_rules_half_written");
         std::fs::write(dir.join(FILENAME), file).expect("write");
         assert!(attached(&dir).rules().is_empty(), "{file}");
-        let kept = testing::kept_copies(&dir.join(FILENAME));
-        assert_eq!(kept.len(), 1, "{file}");
-        assert_eq!(std::fs::read(&kept[0]).expect("kept"), file.as_bytes());
-        assert_eq!(notices.recoveries().len(), 1, "{file}");
+        assert_eq!(kept(&dir.join(FILENAME)).as_deref(), Some(file.as_bytes()), "{file}");
     }
 }
 
@@ -175,18 +165,16 @@ fn a_half_written_file_of_either_version_is_kept_whole() {
 /// overwritten.
 #[test]
 fn a_newer_version_is_set_aside() {
-    let _notices = testing::capture_recoveries();
     let dir = TestDir::new("open_rules_version");
     std::fs::write(dir.join(FILENAME), br#"{"version": 3, "rules": []}"#).expect("write");
     assert!(attached(&dir).rules().is_empty());
-    assert_eq!(testing::kept_copies(&dir.join(FILENAME)).len(), 1);
+    assert!(kept(&dir.join(FILENAME)).is_some());
 }
 
 /// A hand-edited file that breaks the invariant reads tidied, not set aside: a single bad value
 /// isn't a recovery.
 #[test]
 fn a_hand_edited_file_is_tidied_on_read() {
-    let notices = testing::capture_recoveries();
     let dir = TestDir::new("open_rules_tidy");
     let file = serde_json::json!({
         "version": 2,
@@ -202,7 +190,7 @@ fn a_hand_edited_file_is_tidied_on_read() {
         attached(&dir).rules(),
         vec![rule(&["flac", "mp3"], "player"), roles(&["pdf"], "", "", "reader")]
     );
-    assert!(notices.recoveries().is_empty());
+    assert_eq!(kept(&dir.join(FILENAME)), None);
 }
 
 #[test]

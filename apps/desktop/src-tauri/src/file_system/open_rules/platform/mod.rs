@@ -39,7 +39,6 @@ fn _signatures() {
     let _: fn(&Path) -> Option<String> = app_icon;
     let _: fn() -> u64 = apps_generation;
     let _: fn(&[String]) -> Vec<OpenRuleAppChoice> = app_choices;
-    let _: fn(&tauri::AppHandle) -> Option<RuleApp> = pick_app;
 }
 
 /// Where the rule's app is now, or `None` when it's gone (or this OS offers no rules). Blocking:
@@ -61,7 +60,3 @@ pub(crate) use imp::app_choices;
 /// bundle's `Info.plist`. macOS only: the one "Cmdr rule for .ext files" menu is its caller.
 #[cfg(target_os = "macos")]
 pub(crate) use imp::rule_app_at;
-
-/// Shows the "Choose an app" open panel and answers the pick, or `None` for a cancel. Blocking
-/// until the person chooses: call it off the main thread, since the panel runs on it.
-pub(crate) use imp::pick_app;

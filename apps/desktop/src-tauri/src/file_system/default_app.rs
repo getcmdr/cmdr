@@ -31,6 +31,9 @@
 //! records the path in `crate::open_mock` instead of launching, so a suite run piles up no
 //! windows.
 
+use cmdr_volumes::VolumeManager;
+
+use crate::file_system::from_app::{FromApp, SentPaths, from_app};
 use crate::file_system::open_rules::{RuleOpen, RuleRole, host::rule_open_for};
 
 /// How long `open` gets to say whether LaunchServices took the file. A normal open
@@ -100,7 +103,7 @@ enum Rules {
 ///
 /// A file one of Cmdr's open rules names an Open app for opens with that app instead (macOS).
 pub async fn open_with_default_app(path: String, volume_id: Option<String>) -> Result<(), OpenPathError> {
-    open(path, volume_id, Rules::Follow).await
+    open(from_app(), path, volume_id, Rules::Follow).await
 }
 
 /// [`open_with_default_app`] past Cmdr's open rules: the default app, whatever a rule says. For
@@ -109,12 +112,12 @@ pub async fn open_with_default_app_ignoring_rules(
     path: String,
     volume_id: Option<String>,
 ) -> Result<(), OpenPathError> {
-    open(path, volume_id, Rules::Ignore).await
+    open(from_app(), path, volume_id, Rules::Ignore).await
 }
 
-async fn open(path: String, volume_id: Option<String>, rules: Rules) -> Result<(), OpenPathError> {
+async fn open(app: &FromApp, path: String, volume_id: Option<String>, rules: Rules) -> Result<(), OpenPathError> {
     if let Some(id) = volume_id.as_deref()
-        && !paths_reach_other_apps(id)
+        && !paths_reach_other_apps((app.volumes)(), id)
     {
         log::info!(
             target: "file_actions",
@@ -123,11 +126,11 @@ async fn open(path: String, volume_id: Option<String>, rules: Rules) -> Result<(
         );
         return Err(OpenPathError::NotOnThisMac);
     }
-    let app = match rules {
+    let rule_app = match rules {
         Rules::Follow => rule_app(rule_for(&path, RuleRole::Open).await?, &path)?,
         Rules::Ignore => None,
     };
-    launch(path, app).await
+    launch(path, rule_app, app.sent_paths).await
 }
 
 /// What the open rules say about `path` for `role` (`open_rules::host::rule_open_for`), under
@@ -161,10 +164,8 @@ pub(super) fn rule_app(rule: RuleOpen, path: &str) -> Result<Option<std::path::P
 
 /// Whether the volume registered under `id` hands out paths other apps can open.
 /// An unregistered id answers `true`: there's no volume to ask.
-pub(super) fn paths_reach_other_apps(id: &str) -> bool {
-    crate::volume_registry::get_volume_manager()
-        .get(id)
-        .is_none_or(|volume| volume.paths_are_os_visible())
+pub(super) fn paths_reach_other_apps(volumes: &VolumeManager, id: &str) -> bool {
+    volumes.get(id).is_none_or(|volume| volume.paths_are_os_visible())
 }
 
 /// [`paths_reach_other_apps`] for the volume a listing reads through, the question
@@ -173,38 +174,20 @@ pub(super) fn paths_reach_other_apps(id: &str) -> bool {
 /// `true`, leaving the launch to go ahead as it always did. macOS and Windows, like "Open with".
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) fn listing_paths_reach_other_apps(listing_id: Option<&cmdr_listing::ListingId>) -> bool {
+    let app = from_app();
     listing_id
-        .and_then(|id| crate::listing_host::listings().location(id))
-        .is_none_or(|(volume_id, _)| paths_reach_other_apps(volume_id.as_str()))
-}
-
-/// `open-with-not-on-this-mac`: an "Open with" click on a file whose volume hands
-/// out paths no other app can open right now, so no app was launched. The main
-/// window says so in a toast; without it, the app would open on a file that isn't
-/// there, or the click would do nothing.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type, tauri_specta::Event)]
-#[serde(rename_all = "camelCase")]
-pub struct OpenWithNotOnThisMac {
-    /// The chosen app's display name (its bundle name without `.app`, the name Windows lists
-    /// it under). `None` for Windows' "Choose another app", which hadn't picked one yet.
-    pub app_name: Option<String>,
-}
-
-/// `open-with-no-plain-path`, Windows: an "Open with" click on a file whose path has no plain
-/// spelling another app reads as this same file (past 259 characters, a name ending in a dot or
-/// space, a device name like `CON`), so nothing launched. The toast is Enter's own for the same
-/// refusal (`fileExplorer.open.noPlainPath`).
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type, tauri_specta::Event)]
-#[serde(rename_all = "camelCase")]
-pub struct OpenWithNoPlainPath {
-    /// The first row's own name.
-    pub file_name: String,
+        .and_then(|id| (app.listings)().location(id))
+        .is_none_or(|(volume_id, _)| paths_reach_other_apps((app.volumes)(), volume_id.as_str()))
 }
 
 /// `open <file>`, or with an open rule's `app`, `open -a <app> <file>`: the file goes to that app
 /// whatever LaunchServices' default is, with the same exit-code answers and deadline.
 #[cfg(all(target_os = "macos", not(feature = "playwright-e2e")))]
-pub(super) async fn launch(path: String, app: Option<std::path::PathBuf>) -> Result<(), OpenPathError> {
+pub(super) async fn launch(
+    path: String,
+    app: Option<std::path::PathBuf>,
+    _sent: SentPaths,
+) -> Result<(), OpenPathError> {
     let mut args: Vec<std::ffi::OsString> = Vec::new();
     if let Some(app) = app {
         args.push("-a".into());
@@ -215,7 +198,11 @@ pub(super) async fn launch(path: String, app: Option<std::path::PathBuf>) -> Res
 
 /// No open rules on Linux (`open_rules`' seam answers none), so `_app` is always `None`.
 #[cfg(all(target_os = "linux", not(feature = "playwright-e2e")))]
-pub(super) async fn launch(path: String, _app: Option<std::path::PathBuf>) -> Result<(), OpenPathError> {
+pub(super) async fn launch(
+    path: String,
+    _app: Option<std::path::PathBuf>,
+    _sent: SentPaths,
+) -> Result<(), OpenPathError> {
     run_opener("xdg-open", Vec::new(), &[path]).await
 }
 
@@ -225,11 +212,15 @@ pub(super) async fn launch(path: String, _app: Option<std::path::PathBuf>) -> Re
 /// picker is [`OpenPathError::Cancelled`]. No open rules on Windows yet, so `_app` is always `None`
 /// (#729's O4 launches it through the rule app's Shell handler).
 #[cfg(all(target_os = "windows", not(feature = "playwright-e2e")))]
-pub(super) async fn launch(path: String, _app: Option<std::path::PathBuf>) -> Result<(), OpenPathError> {
+pub(super) async fn launch(
+    path: String,
+    _app: Option<std::path::PathBuf>,
+    sent: SentPaths,
+) -> Result<(), OpenPathError> {
     use crate::file_system::open_selection::platform::{open_answer, shell_paths_of};
     use cmdr_os_shell::platform::windows::shell::{self, ShellWait, on_shell_thread};
 
-    let paths = shell_paths_of(&path)?;
+    let paths = shell_paths_of(&path, sent)?;
     let wait = on_shell_thread("open-default-app", OPEN_TIMEOUT, move || {
         shell::open_with_default_app(&paths)
     })
@@ -248,7 +239,11 @@ pub(super) async fn launch(path: String, _app: Option<std::path::PathBuf>) -> Re
 /// never floods the desktop with orphan TextEdit/Preview windows. A rule's app, resolved the
 /// same way as a real open, isn't recorded: every recorder keeps the file alone.
 #[cfg(feature = "playwright-e2e")]
-pub(super) async fn launch(path: String, _app: Option<std::path::PathBuf>) -> Result<(), OpenPathError> {
+pub(super) async fn launch(
+    path: String,
+    _app: Option<std::path::PathBuf>,
+    _sent: SentPaths,
+) -> Result<(), OpenPathError> {
     crate::open_mock::record(path);
     Ok(())
 }
@@ -259,8 +254,8 @@ pub(super) async fn launch(path: String, _app: Option<std::path::PathBuf>) -> Re
     feature = "playwright-e2e",
     allow(dead_code, reason = "the E2E build records a selection's files itself")
 )]
-pub(super) async fn launch_alone(path: String) -> Result<(), OpenPathError> {
-    launch(path, None).await
+pub(super) async fn launch_alone(path: String, sent: SentPaths) -> Result<(), OpenPathError> {
+    launch(path, None, sent).await
 }
 
 /// Runs `program args… paths…` to its exit, under [`OPEN_TIMEOUT`].

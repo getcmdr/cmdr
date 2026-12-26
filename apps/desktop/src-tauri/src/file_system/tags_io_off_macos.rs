@@ -31,10 +31,10 @@ pub fn refresh_rows(_volume_id: &VolumeId, _parent: &AppPath, _paths: Vec<AppPat
 
 /// The `toggle_tags` command. No tags to toggle.
 pub async fn toggle_for_command(
-    _app: tauri::AppHandle,
     _listing_id: ListingId,
     _paths: Vec<String>,
     _color: u8,
+    _report_skips: impl FnOnce(&[super::tags::TagSkip]) + Send + 'static,
 ) -> TimedOut<()> {
     NOTHING_TO_DO
 }

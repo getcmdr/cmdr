@@ -10,7 +10,7 @@
 //!
 //! Two sources feed it: `rfd`'s flag (`vendor/rfd/CMDR-PATCH.md` Change 3), which covers every
 //! `tauri-plugin-dialog` picker, and [`note_panel_refused`], which Cmdr's own panel
-//! (`file_system/open_with.rs::pick_app_via_open_panel`) calls. Each read clears both, so a
+//! (`file_system/tool_wiring/app_picker`) calls. Each read clears both, so a
 //! refusal is told once. A flag, not a typed return, because `rfd`'s answer is an `Option`
 //! that `tauri-plugin-dialog` hands the webview as `null`.
 

@@ -12,6 +12,7 @@ use std::path::PathBuf;
 use cmdr_fs::app_path::is_scheme_url;
 
 use crate::file_system::default_app::{OpenPathError, launch, paths_reach_other_apps, rule_app, rule_for};
+use crate::file_system::from_app::from_app;
 use crate::file_system::open_rules::{RuleOpen, RuleRole};
 
 /// What "View in app" (⌥F3) did with the file.
@@ -71,12 +72,15 @@ pub async fn view_in_app(
     needs_copy: bool,
     launch_copy: impl FnOnce(&str, PathBuf) -> bool,
 ) -> Result<ViewInAppOutcome, OpenPathError> {
+    let host = from_app();
     let rule = rule_for(&path, RuleRole::View).await?;
-    let reaches = volume_id.as_deref().is_none_or(paths_reach_other_apps);
+    let reaches = volume_id
+        .as_deref()
+        .is_none_or(|id| paths_reach_other_apps((host.volumes)(), id));
     let opened = match view_launch(rule, &path, needs_copy, reaches)? {
         None => false,
         Some(ViewLaunch::File(app)) => {
-            launch(path, Some(app)).await?;
+            launch(path, Some(app), host.sent_paths).await?;
             true
         }
         Some(ViewLaunch::Copy(app)) => launch_copy(&path, app),

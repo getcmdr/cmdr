@@ -1,13 +1,13 @@
 //! The list's file: apps survive a restart in their order, a refused or no-op edit writes
-//! nothing, a damaged or other-version file is set aside (and the person told), and a
-//! hand-edited one is tidied.
+//! nothing, a damaged or other-version file is handed back to be set aside, and a hand-edited one
+//! is tidied. That the app keeps the copy and tells the person is its
+//! `tool_wiring/state_files_test.rs`'.
 
 use super::list::{note_used, remove};
 use super::store::{FILENAME, SendToStore};
 use super::{SendToEntry, SendToRefusal};
 use crate::file_system::open_rules::RuleApp;
-use crate::state_recovery::StateFile;
-use crate::state_recovery::testing;
+use crate::file_system::state_files::testing::{PLAIN_FILES, kept};
 use crate::test_support::TestDir;
 
 fn app(id: &str) -> RuleApp {
@@ -20,7 +20,7 @@ fn app(id: &str) -> RuleApp {
 
 fn attached(dir: &TestDir) -> SendToStore {
     let store = SendToStore::new();
-    store.attach_at(dir.join(FILENAME));
+    store.attach_at(dir.join(FILENAME), PLAIN_FILES);
     store
 }
 
@@ -74,33 +74,27 @@ fn a_refused_or_unchanged_edit_writes_nothing() {
 
 #[test]
 fn a_damaged_file_is_set_aside_and_the_list_starts_empty() {
-    let notices = testing::capture_recoveries();
     let dir = TestDir::new("send_to_damaged");
     std::fs::write(dir.join(FILENAME), b"{ not json").expect("write");
     let store = attached(&dir);
     assert!(store.snapshot().1.is_empty());
-    assert_eq!(testing::kept_copies(&dir.join(FILENAME)).len(), 1);
-    let recoveries = notices.recoveries();
-    assert_eq!(recoveries.len(), 1);
-    assert_eq!(recoveries[0].file, StateFile::SendToApps);
+    assert_eq!(kept(&dir.join(FILENAME)).as_deref(), Some(b"{ not json".as_slice()));
 }
 
 /// A file from a newer Cmdr could mean something this one can't read, so it's kept, not
 /// overwritten.
 #[test]
 fn another_version_is_set_aside() {
-    let _notices = testing::capture_recoveries();
     let dir = TestDir::new("send_to_version");
     std::fs::write(dir.join(FILENAME), br#"{"version": 2, "apps": []}"#).expect("write");
     assert!(attached(&dir).snapshot().1.is_empty());
-    assert_eq!(testing::kept_copies(&dir.join(FILENAME)).len(), 1);
+    assert!(kept(&dir.join(FILENAME)).is_some());
 }
 
 /// A hand edit that repeats an app reads tidied, not set aside: a value out of shape isn't a
 /// recovery.
 #[test]
 fn a_hand_edited_file_is_tidied_on_read() {
-    let notices = testing::capture_recoveries();
     let dir = TestDir::new("send_to_tidy");
     let file = serde_json::json!({
         "version": 1,
@@ -112,7 +106,7 @@ fn a_hand_edited_file_is_tidied_on_read() {
     });
     std::fs::write(dir.join(FILENAME), file.to_string()).expect("write");
     assert_eq!(names(&attached(&dir).snapshot().1), vec!["terminal", "editor"]);
-    assert!(notices.recoveries().is_empty());
+    assert_eq!(kept(&dir.join(FILENAME)), None);
 }
 
 /// Every change gets the next revision, read together with the list; a no-op or a refusal

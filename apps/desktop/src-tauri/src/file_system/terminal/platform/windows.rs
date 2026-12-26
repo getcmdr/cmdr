@@ -70,14 +70,16 @@ fn choice_program(choice: &WindowsChoice) -> Option<PathBuf> {
 
 /// The dropdown entries for installed executables, `(id, name, program)` each. The icons are
 /// the Shell's own for the files, as File Explorer shows them, asked together on the icon threads
-/// (`icons::platform::native_icons`), never on this pool thread.
+/// (`Icons::of_programs`), never on this pool thread.
 ///
 /// `is_running` is always `false`: the first-use picker adopts a terminal when exactly
 /// one is running, and on Windows that reads nothing real. `cmd.exe` and
 /// `powershell.exe` run hidden under build tools, installers, and scheduled tasks, and
 /// Windows Terminal runs as `WindowsTerminal.exe`, not the `wt.exe` the table launches.
 fn app_entries(found: Vec<(String, String, PathBuf)>) -> Vec<TerminalApp> {
-    let icons = crate::icons::platform::native_icons(found.iter().map(|(_, _, program)| program.clone()).collect());
+    let icons = (crate::file_system::from_app::from_app().icons.of_programs)(
+        found.iter().map(|(_, _, program)| program.clone()).collect(),
+    );
     found
         .into_iter()
         .zip(icons)

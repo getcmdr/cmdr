@@ -138,8 +138,9 @@ fn merged(known: Vec<TagRef>, finder: Vec<TagRef>) -> Vec<TagRef> {
     list.tags
 }
 
+/// Where the list survives. The one place of the file tools' own state that asks the app.
 fn saved_path() -> Option<PathBuf> {
-    crate::config::standalone_app_data_dir().map(|dir| dir.join(FILE_NAME))
+    (crate::file_system::from_app::from_app().data_dir)().map(|dir| dir.join(FILE_NAME))
 }
 
 /// The saved list, or none: a missing or unreadable file starts an empty one.
@@ -166,7 +167,7 @@ fn schedule_save() {
     if SAVE_PENDING.swap(true, std::sync::atomic::Ordering::AcqRel) {
         return;
     }
-    tauri::async_runtime::spawn_blocking(|| {
+    tokio::task::spawn_blocking(|| {
         SAVE_PENDING.store(false, std::sync::atomic::Ordering::Release);
         let Some(path) = saved_path() else {
             return;

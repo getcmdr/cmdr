@@ -49,7 +49,7 @@ impl TagWrite {
     fn row(&self) -> JournalItem {
         use cmdr_fs::app_path::PathArithmetic;
         // The row's folder and name as the journal keeps an app path.
-        let path = crate::app_text::parse_on_volume(&self.path).ok();
+        let path = cmdr_fs::app_path::app_text::parse_on_volume(&self.path).ok();
         let path = path.as_deref();
         JournalItem {
             seq: 0,
@@ -114,7 +114,7 @@ impl IntendedTags {
 impl TagWrites {
     /// An action by `initiator`, journaled on the app's log.
     pub(crate) fn by(initiator: Initiator) -> Self {
-        Self::on(crate::operation_log_host::operation_log(), initiator)
+        Self::on((super::from_app::from_app().operation_log)(), initiator)
     }
 
     /// An action by `initiator`, journaled on `log`.
@@ -144,7 +144,7 @@ impl TagWrites {
         let operation = self.operation.clone();
         let (log, initiator) = (self.log.clone(), self.initiator);
         let rows: Vec<JournalItem> = files.iter().map(TagWrite::row).collect();
-        let recorded = tauri::async_runtime::spawn_blocking(move || {
+        let recorded = tokio::task::spawn_blocking(move || {
             let operation = operation.unwrap_or_else(|| open(&log, initiator, &rows, planned));
             let rows = operation.intend(rows);
             (operation, rows)
@@ -207,7 +207,7 @@ impl TagWrites {
     /// [`Self::finish`] off the async worker (the finalize waits on the writer thread's reply).
     pub(crate) async fn finish_off_thread(self, finished: bool) -> Option<OperationId> {
         self.operation.as_ref()?;
-        match tauri::async_runtime::spawn_blocking(move || self.finish(finished)).await {
+        match tokio::task::spawn_blocking(move || self.finish(finished)).await {
             Ok(op_id) => op_id,
             Err(e) => {
                 log::warn!(target: "tags", "couldn't end a tag write's operation: {e}");

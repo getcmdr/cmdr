@@ -20,6 +20,9 @@ pub mod xdg_user_dirs;
 pub mod windows;
 
 #[cfg(target_os = "macos")]
+pub mod macos_version;
+
+#[cfg(target_os = "macos")]
 mod apple_languages;
 #[cfg(target_os = "macos")]
 pub use apple_languages::apple_languages;

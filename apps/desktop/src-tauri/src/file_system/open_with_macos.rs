@@ -1,14 +1,14 @@
 //! macOS: "Open with" through LaunchServices and AppKit (`open_with.rs` has the shared half and
 //! the story). Asks about each row at its own path, a folder included, and caches the answers per
-//! [`CacheKey`]; draws app names and icons the way Finder does; launches with one multi-URL
-//! `openURLs:`; and runs "Other…"'s `NSOpenPanel`. [`OpenWithMenu`] is what the context menu
-//! draws: the candidates, plus the remembered "Send to" apps (`send_to/`) above them.
+//! [`CacheKey`]; draws app names and icons the way Finder does; and launches with one multi-URL
+//! `openURLs:`. [`OpenWithMenu`] is what the context menu draws: the candidates, plus the
+//! remembered "Send to" apps (`send_to/`) above them.
 
 use super::{
     AppCandidate, AppIcon, OpenWithChoices, OpenWithLaunchError, extension_cache_key, intersect_candidate_lists,
 };
 use crate::ignore_poison::IgnorePoison;
-use crate::platform::macos_at_least;
+use cmdr_os_shell::platform::macos_version::macos_at_least;
 use objc2::rc::{Retained, autoreleasepool};
 use objc2_app_kit::{NSWorkspace, NSWorkspaceOpenConfiguration};
 use objc2_foundation::{NSArray, NSBundle, NSString, NSURL, NSURLBookmarkResolutionOptions};
@@ -20,6 +20,7 @@ use std::time::{Duration, Instant};
 
 use cmdr_fs::file_extension::NameKind;
 
+use crate::file_system::from_app::from_app;
 use crate::file_system::open_rules::RuleApp;
 use crate::file_system::open_rules::platform::resolve::{AppLocator, resolve_app};
 use crate::file_system::send_to::SEND_TO;
@@ -61,15 +62,6 @@ fn cache_key(path: &Path, kind: NameKind) -> Option<CacheKey> {
         NameKind::Folder => Some(CacheKey::Folder),
         NameKind::File | NameKind::Package => extension_cache_key(path).map(CacheKey::Ext),
     }
-}
-
-/// What the "Other…" panel says it picks an app for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum OpenPanelFor {
-    /// "…the selected files".
-    Files,
-    /// "…the selected items": a folder is among them.
-    Items,
 }
 
 /// What macOS's "Open with" submenu draws for a right-click.
@@ -265,6 +257,7 @@ pub async fn default_app_name(path: String, ignore_rules: bool) -> Option<String
 
     use crate::file_system::open_rules::{RuleOpen, RuleRole, host::rule_open_for};
 
+    let read_native = from_app().sent_paths.native;
     blocking_with_timeout_flag(DEFAULT_APP_NAME_TIMEOUT, None, move || {
         let rule = if ignore_rules {
             RuleOpen::NoRule
@@ -275,7 +268,7 @@ pub async fn default_app_name(path: String, ignore_rules: bool) -> Option<String
             RuleOpen::App(app_path) => app_path,
             RuleOpen::Missing { .. } => return None,
             RuleOpen::NoRule => {
-                let native = crate::wire_path::native(&path).ok()?;
+                let native = read_native(&path)?;
                 let ext = native.extension()?.to_str()?.to_owned();
                 cmdr_os_shell::platform::macos_icons::default_app_path_for_extension(&ext)?
             }
@@ -459,7 +452,8 @@ pub fn find_rule_app(app: &RuleApp) -> Option<PathBuf> {
 /// needs no TCC permission and can't descend into a FileProvider XPC chain deep
 /// enough to blow a pool thread's stack.
 pub fn app_icon_data_url(app_path: &Path) -> Option<String> {
-    load_app_icon(app_path).and_then(|icon| crate::icons::rgba_to_data_url(&icon.rgba, icon.width, icon.height))
+    let icon = load_app_icon(app_path)?;
+    (from_app().icons.data_url)(&icon.rgba, icon.width, icon.height)
 }
 
 /// Reads `CFBundleIdentifier` from Info.plist. Used as a stable menu-item ID.
@@ -626,66 +620,6 @@ pub fn open_paths_with(paths: &[PathBuf], app_path: &Path) -> Result<(), OpenWit
         // post-launch errors yet.
         workspace.openURLs_withApplicationAtURL_configuration_completionHandler(&urls_array, &app_url, &config, None);
         Ok(())
-    })
-}
-
-/// Shows a native `NSOpenPanel` filtered to `.app` bundles, returning the chosen
-/// app's path or `None` if the user cancelled or macOS wouldn't make a panel (the second
-/// recorded for `native_picker::take_reason`). `purpose` picks its message ("the selected
-/// files" or "the selected items"). Must be called on the main thread.
-pub fn pick_app_via_open_panel(purpose: OpenPanelFor) -> Option<PathBuf> {
-    use objc2::{ClassType, msg_send};
-    use objc2_app_kit::{NSModalResponse, NSModalResponseOK, NSOpenPanel};
-    autoreleasepool(|_| {
-        // Asserts the main thread, which `+openPanel` needs; the typed binding took it as a
-        // parameter, and the raw send below doesn't.
-        let _mtm = objc2::MainThreadMarker::new().expect("pick_app_via_open_panel must be called from the main thread");
-        // ❌ Not `NSOpenPanel::openPanel(mtm)`: that binding panics when AppKit returns nil,
-        // and it did in the wild (CRASH-6AUVK, 0.62.0 on macOS 27.0.1, after an update had
-        // replaced the app bundle on disk under the running process). Nil reads as a cancel,
-        // recorded so the caller can say a restart fixes it (`native_picker.rs`).
-        // SAFETY: `+[NSOpenPanel openPanel]` takes no arguments and returns an autoreleased
-        // `NSOpenPanel` or nil, which `Option<Retained<NSOpenPanel>>` models; we're on the
-        // main thread (asserted above), as AppKit requires.
-        let panel: Option<Retained<NSOpenPanel>> = unsafe { msg_send![NSOpenPanel::class(), openPanel] };
-        let Some(panel) = panel else {
-            log::warn!(target: "open_with", "macOS returned no open panel for \"Other…\", so nothing opens");
-            crate::native_picker::note_panel_refused();
-            return None;
-        };
-        let message_key = match purpose {
-            OpenPanelFor::Files => "menu.context.openWithPanelMessageFiles",
-            OpenPanelFor::Items => "menu.context.openWithPanelMessageItems",
-        };
-        panel.setTitle(Some(&NSString::from_str(&crate::intl::menu_t(
-            "menu.context.openWithPanelTitle",
-        ))));
-        panel.setMessage(Some(&NSString::from_str(&crate::intl::menu_t(message_key))));
-        panel.setCanChooseFiles(true);
-        panel.setCanChooseDirectories(false);
-        panel.setAllowsMultipleSelection(false);
-        panel.setResolvesAliases(true);
-        // Filter to app bundles. `setAllowedContentTypes:` is the modern
-        // macOS 11+ API but adding it would pull in `objc2-uniform-type-identifiers`.
-        // The legacy extension-based filter still works and avoids an extra crate.
-        let exts = NSArray::from_retained_slice(&[NSString::from_str("app")]);
-        #[allow(
-            deprecated,
-            reason = "setAllowedContentTypes needs objc2-uniform-type-identifiers; \
-                      the legacy extension filter still works and avoids the extra crate"
-        )]
-        panel.setAllowedFileTypes(Some(&exts));
-        // Default location: /Applications, like Finder's "Other..." picker.
-        let apps_url = NSURL::fileURLWithPath(&NSString::from_str("/Applications"));
-        panel.setDirectoryURL(Some(&apps_url));
-
-        let response: NSModalResponse = panel.runModal();
-        if response != NSModalResponseOK {
-            return None;
-        }
-        let url = panel.URL()?;
-        let path = url.path()?;
-        Some(PathBuf::from(path.to_string()))
     })
 }
 

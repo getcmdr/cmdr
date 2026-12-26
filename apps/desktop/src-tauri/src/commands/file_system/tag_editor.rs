@@ -108,7 +108,10 @@ pub async fn edit_tags(
     paths: Vec<String>,
     edits: Vec<TagEditRequest>,
 ) -> Result<TimedOut<TagEditReply>, TagEditRefusal> {
-    crate::file_system::tag_editor::edit_for_command(app, ListingId::from_wire(listing_id), paths, edits).await
+    crate::file_system::tag_editor::edit_for_command(ListingId::from_wire(listing_id), paths, edits, move |skipped| {
+        crate::file_system::tool_wiring::tags::report_skips(&app, skipped);
+    })
+    .await
 }
 
 /// The names the popover suggests: tags Cmdr has shown or written, Finder's own list

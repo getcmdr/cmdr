@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use super::super::plan::{AtPath, DefaultApp, Desktop};
 use super::super::programs;
+use crate::file_system::from_app::SentPaths;
 use crate::file_system::open_rules::RuleOpen;
 use crate::file_system::open_with::{alias_target, default_app_for_file, read_bundle_identifier};
 
@@ -20,7 +21,10 @@ struct LaunchServices {
     runners: RefCell<HashMap<String, bool>>,
 }
 
-pub(super) fn with_desktop<T: Send + 'static>(ask: impl FnOnce(&dyn Desktop) -> T + Send + 'static) -> Option<T> {
+pub(super) fn with_desktop<T: Send + 'static>(
+    _sent: SentPaths,
+    ask: impl FnOnce(&dyn Desktop) -> T + Send + 'static,
+) -> Option<T> {
     std::thread::Builder::new()
         .name("open-selection".into())
         .stack_size(THREAD_STACK_SIZE)
@@ -77,6 +81,7 @@ const MAX_PATH_BYTES: usize = 512 * 1024;
 pub(super) async fn launch_together(
     app: String,
     files: Vec<String>,
+    _sent: SentPaths,
 ) -> Result<(), crate::file_system::default_app::OpenPathError> {
     let mut rest = files.as_slice();
     while !rest.is_empty() {
