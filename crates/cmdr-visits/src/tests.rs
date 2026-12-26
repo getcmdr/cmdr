@@ -58,7 +58,7 @@ fn shape_of(db: &Path) -> (Vec<String>, String) {
 }
 
 fn names_in(dir: &Path) -> Vec<String> {
-    let mut names: Vec<String> = std::fs::read_dir(dir)
+    let mut names: Vec<String> = cmdr_fs::dir_read::read_dir(dir)
         .expect("dir")
         .map(|entry| entry.expect("entry").file_name().into_string().expect("name"))
         .collect();

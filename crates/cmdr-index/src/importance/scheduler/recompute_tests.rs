@@ -399,7 +399,7 @@ fn a_pass_scores_the_visit_counts_it_is_handed() {
     use std::sync::Mutex as Log;
 
     struct Handed(HashMap<String, u32>, Log<Vec<&'static str>>);
-    impl crate::importance::visits::VisitCounts for Handed {
+    impl VisitCounts for Handed {
         fn counts(&self, _volume_id: &VolumeId) -> HashMap<String, u32> {
             self.1.lock_ignore_poison().push("counts");
             self.0.clone()
