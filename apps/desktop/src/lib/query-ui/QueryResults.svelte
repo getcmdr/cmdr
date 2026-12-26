@@ -221,6 +221,8 @@
             // bar stays empty (same content-is-source-of-truth rule as the spinner states).
             if (showingCount) return ''
             if (!hasSearched || (!query.trim() && sizeFilter === 'any' && dateFilter === 'any')) {
+                // Zero means "no count on hand" (an arena nothing has loaded), ❌ never an empty index.
+                if (indexEntryCount === 0) return ''
                 return tString('queryUi.results.indexReadyStatus', {
                     countText: formatEntryCount(indexEntryCount),
                     count: indexEntryCount,

@@ -62,6 +62,14 @@ function mountWith(props: Partial<typeof baseProps>): HTMLDivElement {
 }
 
 describe('SearchResults round 2 states', () => {
+  it('says how many entries the index holds, and stays empty rather than claiming zero', async () => {
+    const known = mountWith({ query: 'photos', indexEntryCount: 1000 })
+    const unknown = mountWith({ query: 'photos', indexEntryCount: 0 })
+    await tick()
+    expect(known.textContent).toContain('Index ready')
+    expect(unknown.textContent).not.toContain('Index ready')
+  })
+
   it('D1: searching state renders the project spinner, not the glowing dot', async () => {
     const target = mountWith({ isSearching: true, hasSearched: true, query: '*.jpg' })
     await tick()
