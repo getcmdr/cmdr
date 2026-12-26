@@ -6,7 +6,7 @@
     import { formatNumber } from '#lib/file-explorer/selection/selection-info-utils.js'
     import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
     import { t, tString } from '#lib/intl/messages.svelte.js'
-    import type { TransferWaitLine } from './transfer-stall'
+    import { type TransferWaitLine, waitingForVolumeKey } from './transfer-stall'
 
     interface Props {
         /** `comfortable` is the progress dialog's centred block; `compact` is
@@ -67,7 +67,7 @@
 
     /** The volume the operation waits on to come back, when it does. The
      *  spinner goes with it, like a pause's: nothing is being counted. */
-    const reconnectingTo = $derived(waitLine?.kind === 'reconnecting' ? waitLine.volumeName : null)
+    const reconnectingTo = $derived(waitLine?.kind === 'reconnecting' ? waitLine : null)
 </script>
 
 <!-- Source path -->
@@ -116,7 +116,7 @@
 
 {#if reconnectingTo !== null}
     <div class="scan-waiting type-small-note" role="status">
-        {tString('fileOperations.transferProgress.waitingForVolume', { volume: reconnectingTo })}
+        {tString(waitingForVolumeKey(reconnectingTo.openByHand), { volume: reconnectingTo.volumeName })}
     </div>
 {/if}
 

@@ -490,12 +490,12 @@ pub(crate) fn heap_bytes_held<R>(body: impl FnOnce() -> R) -> (R, i64) {
 /// worktrees, which share the one stack and the one kernel SMB client. ❌ Don't drop it
 /// from a test because that test "only gets refused": a refused mount still opens the
 /// session another test can ride.
-#[cfg(target_os = "macos")]
+#[allow(dead_code, reason = "only macOS mounts through NetFS")]
 pub(crate) struct NetfsFixtureLock {
     _lock: std::fs::File,
 }
 
-#[cfg(target_os = "macos")]
+#[allow(dead_code, reason = "only macOS mounts through NetFS")]
 impl NetfsFixtureLock {
     pub(crate) fn acquire() -> Self {
         // allowed-fixed-temp-dir: the lock must be shared by every process and sibling worktree on the machine, see above

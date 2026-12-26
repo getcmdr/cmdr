@@ -132,6 +132,7 @@ function activity(over: Partial<TransferActivity> = {}): TransferActivity {
     openingSource: false,
     sourceInboundBytesPerSecond: null,
     reconnectingVolume: null,
+    reopenByHand: false,
     itemsInUse: null,
     ...over,
   }
@@ -680,7 +681,7 @@ describe('derived read state', () => {
       sourceInboundBytesPerSecond: null,
       itemsInUse: null,
     }
-    const away = { ...activity, waitingOn: 'reconnecting' as const, reconnectingVolume: 'trips' }
+    const away = { ...activity, waitingOn: 'reconnecting' as const, reconnectingVolume: 'trips', reopenByHand: false }
     const scanned = (files: number, more: Partial<WriteProgressEvent> = {}) => {
       fanout._testEmit({
         kind: 'progress',
@@ -790,6 +791,7 @@ describe('derived read state', () => {
         openingSource: false,
         sourceInboundBytesPerSecond: null,
         reconnectingVolume: null,
+        reopenByHand: false,
         itemsInUse,
       }
 

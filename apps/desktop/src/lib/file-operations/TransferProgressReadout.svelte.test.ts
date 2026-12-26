@@ -257,9 +257,18 @@ describe('TransferProgressReadout', () => {
   // #398: the share dropped off the network, and the copy waits for it rather
   // than failing. The line names it, and reads as the row's news.
   it('says which volume the transfer is waiting on to come back', () => {
-    render({ ...halfway, waitLine: { kind: 'reconnecting', volumeName: 'Testnas' } })
+    render({ ...halfway, waitLine: { kind: 'reconnecting', volumeName: 'Testnas', openByHand: false } })
     expect(texts('.time')).toEqual(['Waiting for Testnas to come back…'])
     expect(target.querySelector('.time')?.classList.contains('stalled')).toBe(true)
+  })
+
+  // #2413: two sentences don't fit the time column.
+  it('gives the whole line to a share the person has to open again', () => {
+    render({ ...halfway, waitLine: { kind: 'reconnecting', volumeName: 'Testnas', openByHand: true } })
+    expect(texts('.open-share')).toEqual([
+      'Waiting for Testnas to come back. If the server is on, open the share again.',
+    ])
+    expect(texts('.left, .time')).toEqual([])
   })
 
   it('gives the whole line to the file an undo waits for, then to how many there are', () => {

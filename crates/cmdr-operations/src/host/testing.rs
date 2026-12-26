@@ -39,8 +39,8 @@ use super::super::types::{
     WriteConflictComparedEvent, WriteProgressEvent,
 };
 use super::{
-    EngineEvents, InstantMutationFact, OperationErrorReport, OperationVolumes, OwnWrites, Pacing, ShareReopening,
-    UnregisteredVolume, VolumeAnswer,
+    EngineEvents, InstantMutationFact, OperationErrorReport, OperationVolumes, OwnWrites, Pacing, UnregisteredVolume,
+    VolumeAnswer,
 };
 use cmdr_operation_log::rollback::RollbackReport;
 use cmdr_operation_log::types::Initiator;
@@ -146,8 +146,8 @@ pub struct FakeVolumes {
     reopening: Mutex<Option<Reopening>>,
 }
 
-/// What [`FakeVolumes`] answers when a share is to be opened again.
-type Reopening = Arc<dyn Fn() -> VolumeAnswer<'static, ShareReopening> + Send + Sync>;
+/// What [`FakeVolumes`] answers when a share is to be opened again: whether that's up to the person.
+type Reopening = Arc<dyn Fn() -> VolumeAnswer<'static, bool> + Send + Sync>;
 
 /// A mounted share [`FakeVolumes`] knows, and what asking for its direct connection answers.
 struct FakeShare {
@@ -170,7 +170,7 @@ struct FakeRoute {
 
 impl FakeVolumes {
     /// From now on, asking for a share to be opened again runs `answer`.
-    pub fn play_reopening(&self, answer: impl Fn() -> VolumeAnswer<'static, ShareReopening> + Send + Sync + 'static) {
+    pub fn play_reopening(&self, answer: impl Fn() -> VolumeAnswer<'static, bool> + Send + Sync + 'static) {
         *self.reopening.lock_ignore_poison() = Some(Arc::new(answer));
     }
 
@@ -418,11 +418,11 @@ impl OperationVolumes for FakeVolumes {
         Box::pin(async {})
     }
 
-    fn reopen_share<'a>(&'a self, _volume: &'a Arc<dyn Volume>) -> VolumeAnswer<'a, ShareReopening> {
+    fn reopen_share<'a>(&'a self, _volume: &'a Arc<dyn Volume>) -> VolumeAnswer<'a, bool> {
         let play = self.reopening.lock_ignore_poison().clone();
         match play {
             Some(answer) => answer(),
-            None => Box::pin(async { ShareReopening::StillOut }),
+            None => Box::pin(async { false }),
         }
     }
 

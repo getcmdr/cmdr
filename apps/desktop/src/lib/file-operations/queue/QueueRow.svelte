@@ -14,7 +14,7 @@
     import RollbackConfirmDialog from '../RollbackConfirmDialog.svelte'
     import ScanPhaseBody from '../transfer/ScanPhaseBody.svelte'
     import { checkingFilesText, scanFileTotal } from '../scan-progress'
-    import { stallIncidentFor, stallNoticeFor, waitLineFor } from '../transfer/transfer-stall'
+    import { stallIncidentFor, stallNoticeFor, waitLineFor, waitingForVolumeKey } from '../transfer/transfer-stall'
     import { bindOperationSession } from '../operation-session/bind-operation-session.svelte'
     import {
         inFlightRollbackTooltipKey,
@@ -292,7 +292,7 @@
      *  progress events are the backend's word that the wait started and ended
      *  (`crates/cmdr-operations/src/instant_outage.rs`). */
     const instantWaitingFor = $derived(
-        isInstantOperation(snapshot.operationType) && waitLine?.kind === 'reconnecting' ? waitLine.volumeName : null,
+        isInstantOperation(snapshot.operationType) && waitLine?.kind === 'reconnecting' ? waitLine : null,
     )
 
     /** Speed and ETA come from the session, which drops the two RATES while a
@@ -716,7 +716,7 @@
     {#if instantWaitingFor !== null && (isRunning || isPaused)}
         <div class="readout-cell" role="gridcell">
             <p class="instant-wait type-small-note" role="status">
-                {tString('fileOperations.transferProgress.waitingForVolume', { volume: instantWaitingFor })}
+                {tString(waitingForVolumeKey(instantWaitingFor.openByHand), { volume: instantWaitingFor.volumeName })}
             </p>
         </div>
     {/if}

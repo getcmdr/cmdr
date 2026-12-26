@@ -174,6 +174,10 @@ sit outside all three numbers — which is what keeps the app's SMB suites from 
 means nothing measures the fixture module's own growth. Keep it a fixture module by reading § "Which side a test lives
 on", not by watching a number.
 
+`SmbVolume::lost_sign_in` is one item for two answers, whether the connection is lost and who it was signed in as, so
+the app can't take a share's password while its session is up. It's for the one caller that opens a dropped share again
+(`apps/desktop/src-tauri/src/network/DETAILS.md` § "Opening a dropped share again").
+
 ## Layout
 
 - **`volume/volume_impl.rs` holds the ENTIRE `impl Volume for SmbVolume`** because a trait impl can't be split across
@@ -407,8 +411,8 @@ hooks close that, both funneling through the ONE reconnect path (`do_attempt_rec
 
 `on_unmount` stops this instance for good: `unmounted` makes every reconnect bail, and the transfer session is closed.
 Right for a share that left, wrong for one a long outage only knocked off its mount: macOS drops a dead SMB mount, the
-registry lets the instance go (and retires it), and once the share answers again macOS mounts it back and a NEW instance
-takes the id, while a transfer waiting out the outage still holds the old one.
+registry lets the instance go (and retires it), and once the share is mounted again a NEW instance takes the id, while a
+transfer waiting out the outage still holds the old one.
 
 `SmbVolume::rejoin_as_superseded(successor)` is how that holder carries on (asked by the transfer's outage wait:
 `crates/cmdr-operations/src/transfer/DETAILS.md` § "Waiting out a volume that went away"). It says yes only when this

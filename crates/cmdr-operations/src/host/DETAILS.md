@@ -15,8 +15,9 @@ Each line: the question the seam asks, its trait file, who answers it in Cmdr, a
   a runtime torn down later).
 - **Which volume serves an id or a path**: `OperationVolumes` (`volumes.rs`), with the rollback planner's `VolumeLookup`
   as its supertrait. It also says which network share a path is on (`share_at`) and puts one on its direct connection
-  (`connect_share`), or why not; the defaults know no shares. App: `host_wiring/operations/volumes.rs` over the
-  `VolumeManager` and `unregistered_volumes`. Required.
+  (`connect_share`), or why not, and opens one again whose mount went away under a waiting operation (`reopen_share`);
+  the defaults know no shares. App: `host_wiring/operations/volumes.rs` over the `VolumeManager` and
+  `unregistered_volumes`. Required.
 - **Engine-wide facts**: `EngineEvents` (`events.rs`), its error reports as `OperationErrorReport` (`error_report.rs`).
   App: `host_wiring/operations/events.rs` (Tauri emits through `operations_host/wire.rs`, `priority::transfers`,
   PostHog, `log_error!`). Required.

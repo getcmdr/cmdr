@@ -17,6 +17,7 @@
  * trivial to tune and to test.
  */
 
+import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type { TransferActivity, TransferWaitReason } from '#lib/tauri-commands/index.js'
 import type { WriteOperationType } from '#lib/ipc/bindings.js'
 import type { SlowIncident } from '#lib/error-reporter/report-incident.js'
@@ -103,7 +104,8 @@ export function stallNoticeFor(activity: TransferActivity | null | undefined): S
  *   backend is reconnecting it on its own for a bounded time
  *   (`src-tauri/…/transfer/volume_outage.rs`). Shown straight away and for as
  *   long as it lasts; it outranks the other two, since nothing arrives from a
- *   volume that's gone.
+ *   volume that's gone. `openByHand`: the share isn't mounted any more, and Cmdr
+ *   doesn't open it by itself, so the line says that the person can.
  * - `inUse`: an undo waits for `name`, or for `count` items once there was more
  *   than one (`crates/cmdr-operation-log/src/rollback/wait_notice.rs`). Seconds
  *   at most, and only past the first half second of waiting.
@@ -116,7 +118,7 @@ export function stallNoticeFor(activity: TransferActivity | null | undefined): S
  *   arriving either, the stall notice takes over and names the source.
  */
 export type TransferWaitLine =
-  | { kind: 'reconnecting'; volumeName: string }
+  | { kind: 'reconnecting'; volumeName: string; openByHand: boolean }
   | { kind: 'inUse'; name: string | null; count: number }
   | { kind: 'receiving'; bytesPerSecond: number }
   | { kind: 'opening'; forSeconds: number }
@@ -130,7 +132,7 @@ export function waitLineFor(activity: TransferActivity | null | undefined): Tran
   if (activity.waitingOn === 'reconnecting') {
     // The backend names the volume with the reason, always; an unnamed one
     // would be a backend bug, and the bare reason still beats a countdown.
-    return { kind: 'reconnecting', volumeName: activity.reconnectingVolume ?? '' }
+    return { kind: 'reconnecting', volumeName: activity.reconnectingVolume ?? '', openByHand: activity.reopenByHand }
   }
   if (activity.waitingOn === 'inUse') {
     // Like the volume's name, always there with the reason.
@@ -143,6 +145,13 @@ export function waitLineFor(activity: TransferActivity | null | undefined): Tran
     return { kind: 'opening', forSeconds: activity.stillForSeconds }
   }
   return null
+}
+
+/** The words for a `reconnecting` wait, the same ones on every surface. */
+export function waitingForVolumeKey(openByHand: boolean): MessageKey {
+  return openByHand
+    ? 'fileOperations.transferProgress.openShareAgain'
+    : 'fileOperations.transferProgress.waitingForVolume'
 }
 
 function isReceiving(activity: TransferActivity): boolean {

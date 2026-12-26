@@ -188,6 +188,10 @@
   "@fileOperations.newEntry.waitingForVolume": {
     "sourceHash": "7df5200"
   },
+  "fileOperations.newEntry.openShareAgain": "En attente du retour de {volume}. Si le serveur est allumé, ouvrez à nouveau le partage. Cmdr créera alors « {name} ». Cliquez sur « Annuler » pour arrêter d’attendre.",
+  "@fileOperations.newEntry.openShareAgain": {
+    "sourceHash": "d6a4090"
+  },
   "fileOperations.mkfile.title": "Nouveau fichier",
   "@fileOperations.mkfile.title": {
     "sourceHash": "44dedd0"
@@ -775,6 +779,10 @@
   "fileOperations.transferProgress.waitingForVolume": "En attente du retour de {volume}…",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.openShareAgain": "En attente du retour de {volume}. Si le serveur est allumé, ouvrez à nouveau le partage.",
+  "@fileOperations.transferProgress.openShareAgain": {
+    "sourceHash": "12c7728"
   },
   "fileOperations.transferProgress.waitingForItemInUse": "En attente : quelque chose utilise {name}…",
   "@fileOperations.transferProgress.waitingForItemInUse": {

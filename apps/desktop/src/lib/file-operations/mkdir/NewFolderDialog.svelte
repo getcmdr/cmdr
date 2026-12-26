@@ -214,6 +214,7 @@
                 kind="folder"
                 since={submission.submittedAt}
                 waitingFor={outageWait.waitingFor}
+                openByHand={outageWait.openByHand}
             />
         {/if}
 

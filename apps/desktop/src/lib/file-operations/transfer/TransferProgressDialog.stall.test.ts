@@ -178,6 +178,7 @@ describe('TransferProgressDialog stall notice', () => {
         openingSource: false,
         sourceInboundBytesPerSecond: null,
         reconnectingVolume: null,
+        reopenByHand: false,
         itemsInUse: null,
       }),
     )
@@ -203,6 +204,7 @@ describe('TransferProgressDialog stall notice', () => {
         openingSource: false,
         sourceInboundBytesPerSecond: null,
         reconnectingVolume: null,
+        reopenByHand: false,
         itemsInUse: null,
       }),
     )
@@ -232,6 +234,7 @@ describe('TransferProgressDialog stall notice', () => {
         openingSource: false,
         sourceInboundBytesPerSecond: null,
         reconnectingVolume: null,
+        reopenByHand: false,
         itemsInUse: null,
       }),
     )
@@ -264,6 +267,7 @@ describe('TransferProgressDialog stall notice', () => {
         openingSource: false,
         sourceInboundBytesPerSecond: null,
         reconnectingVolume: null,
+        reopenByHand: false,
         itemsInUse: null,
       }),
     )
@@ -286,6 +290,7 @@ describe('TransferProgressDialog stall notice', () => {
         openingSource: true,
         sourceInboundBytesPerSecond: null,
         reconnectingVolume: null,
+        reopenByHand: false,
         itemsInUse: null,
       }),
     )
@@ -308,6 +313,7 @@ describe('TransferProgressDialog stall notice', () => {
         openingSource: true,
         sourceInboundBytesPerSecond: 19_000,
         reconnectingVolume: null,
+        reopenByHand: false,
         itemsInUse: null,
       }),
     )
@@ -330,6 +336,7 @@ describe('TransferProgressDialog stall notice', () => {
         openingSource: false,
         sourceInboundBytesPerSecond: null,
         reconnectingVolume: null,
+        reopenByHand: false,
         itemsInUse: null,
       }),
     )

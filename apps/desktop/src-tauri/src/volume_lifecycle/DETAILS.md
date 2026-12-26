@@ -168,6 +168,13 @@ DiskArbitration-535.0.10, 2026-09-14).
    registry key and no ticket isn't seen. A volume that HAD work and is still letting go keeps the dissent, since
    unmounting under a live FSEvents watcher can wedge FSKit (§ "Eject").
 
+**A share's ask** (`on_network_unmount_ask`). DA lists a network volume as a disk with no BSD node, so steps 1–7 don't
+apply: there's no index and no disk group to let go of, and it's always approved. The ask is only noted
+(`volume_broadcast::departures`), because a drop raises none: that's how a share somebody ejected in Finder is told from
+one macOS dropped, which an operation waiting for it may have opened again (`network/DETAILS.md` § "Opening a dropped
+share again"). A share still mounted at the next idle was refused, and the note is called off. Live:
+`share_back_live_test.rs`.
+
 **The shared deadline** (`ask.rs`). DA times each callback from when it QUEUED it (10 s, `DAQueue.c:178-180`), not from
 when the client runs it, and a session runs its callbacks one at a time. So an ask starting while an earlier ask's
 window is still open may have been queued inside it, and joins that chain: its deadline is `chain_start +

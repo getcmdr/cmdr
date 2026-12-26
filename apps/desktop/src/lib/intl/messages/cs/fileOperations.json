@@ -188,6 +188,10 @@
   "@fileOperations.newEntry.waitingForVolume": {
     "sourceHash": "7df5200"
   },
+  "fileOperations.newEntry.openShareAgain": "Čeká se, až se {volume} vrátí. Pokud je server zapnutý, otevřete sdílenou složku znovu. Cmdr pak vytvoří „{name}“. Čekání zastavíte tlačítkem „Zrušit“.",
+  "@fileOperations.newEntry.openShareAgain": {
+    "sourceHash": "d6a4090"
+  },
   "fileOperations.mkfile.title": "Nový soubor",
   "@fileOperations.mkfile.title": {
     "sourceHash": "44dedd0"
@@ -772,6 +776,10 @@
   "fileOperations.transferProgress.waitingForVolume": "Čeká se, až se {volume} vrátí…",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.openShareAgain": "Čeká se, až se {volume} vrátí. Pokud je server zapnutý, otevřete sdílenou složku znovu.",
+  "@fileOperations.transferProgress.openShareAgain": {
+    "sourceHash": "12c7728"
   },
   "fileOperations.transferProgress.waitingForItemInUse": "Čeká se: „{name}“ se právě používá…",
   "@fileOperations.transferProgress.waitingForItemInUse": {

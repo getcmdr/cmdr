@@ -187,6 +187,10 @@
   "@fileOperations.newEntry.waitingForVolume": {
     "sourceHash": "7df5200"
   },
+  "fileOperations.newEntry.openShareAgain": "Esperando a que {volume} vuelva. Si el servidor está encendido, vuelve a abrir el recurso compartido. Cmdr creará entonces “{name}”. Haz clic en “Cancelar” para dejar de esperar.",
+  "@fileOperations.newEntry.openShareAgain": {
+    "sourceHash": "d6a4090"
+  },
   "fileOperations.mkfile.title": "Nuevo archivo",
   "@fileOperations.mkfile.title": {
     "sourceHash": "44dedd0"
@@ -771,6 +775,10 @@
   "fileOperations.transferProgress.waitingForVolume": "Esperando a que {volume} vuelva…",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.openShareAgain": "Esperando a que {volume} vuelva. Si el servidor está encendido, vuelve a abrir el recurso compartido.",
+  "@fileOperations.transferProgress.openShareAgain": {
+    "sourceHash": "12c7728"
   },
   "fileOperations.transferProgress.waitingForItemInUse": "Esperando a {name}, que está en uso…",
   "@fileOperations.transferProgress.waitingForItemInUse": {

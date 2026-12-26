@@ -31204,6 +31204,12 @@ export type TransferActivity = {
    */
   reconnectingVolume: string | null
   /**
+   *  While [`reconnecting_volume`](Self::reconnecting_volume) is named: its share isn't mounted
+   *  any more and Cmdr doesn't open it again by itself, so the view says that the person can.
+   *  The wait goes on either way, and carries on once the share is open.
+   */
+  reopenByHand: boolean
+  /**
    *  What an undo is giving a moment, while [`waiting_on`](Self::waiting_on)
    *  is [`InUse`](TransferWaitReason::InUse), and `None` otherwise.
    */

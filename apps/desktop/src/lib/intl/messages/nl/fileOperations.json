@@ -188,6 +188,10 @@
   "@fileOperations.newEntry.waitingForVolume": {
     "sourceHash": "7df5200"
   },
+  "fileOperations.newEntry.openShareAgain": "Wachten tot {volume} terug is. Open de gedeelde map opnieuw als de server aanstaat. Cmdr maakt ‘{name}’ dan aan. Klik op ‘Annuleer’ om te stoppen met wachten.",
+  "@fileOperations.newEntry.openShareAgain": {
+    "sourceHash": "d6a4090"
+  },
   "fileOperations.mkfile.title": "Nieuw bestand",
   "@fileOperations.mkfile.title": {
     "sourceHash": "44dedd0"
@@ -772,6 +776,10 @@
   "fileOperations.transferProgress.waitingForVolume": "Wachten tot {volume} terug is…",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.openShareAgain": "Wachten tot {volume} terug is. Open de gedeelde map opnieuw als de server aanstaat.",
+  "@fileOperations.transferProgress.openShareAgain": {
+    "sourceHash": "12c7728"
   },
   "fileOperations.transferProgress.waitingForItemInUse": "Wachten op {name} (in gebruik)…",
   "@fileOperations.transferProgress.waitingForItemInUse": {

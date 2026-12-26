@@ -70,7 +70,10 @@ impl Fixture {
         mounts: &AtomicUsize,
         answer: ShareReopening,
     ) -> ShareReopening {
-        open(self.volume_id.clone(), account, CancellationToken::new(), |_| async {
+        if let Some(share) = DROPPED.lock_ignore_poison().get_mut(&self.volume_id) {
+            share.account = account;
+        }
+        open(self.volume_id.clone(), CancellationToken::new(), |_| async {
             mounts.fetch_add(1, Ordering::SeqCst);
             answer
         })
@@ -116,12 +119,15 @@ async fn a_share_that_was_taken_away_or_might_have_been_stays_away() {
     let share = Fixture::start().await;
     // A raw `umount` of a share that was fine: nobody can say who did it.
     note_left(&share.volume_id, share.volume.as_ref(), PATH, false);
-    assert_eq!(dropped(&share.volume_id), None, "the session was still up");
+    assert!(dropped(&share.volume_id).is_none(), "the session was still up");
     share.end_the_session().await;
     note_left(&share.volume_id, share.volume.as_ref(), PATH, true);
-    assert_eq!(dropped(&share.volume_id), None, "somebody asked for it");
+    assert!(dropped(&share.volume_id).is_none(), "somebody asked for it");
     note_left(&share.volume_id, share.volume.as_ref(), "/Volumes/docs-1", false);
-    assert_eq!(dropped(&share.volume_id), None, "another mount than the one we know");
+    assert!(
+        dropped(&share.volume_id).is_none(),
+        "another mount than the one we know"
+    );
 
     let dials = share.server.connections_opened();
     let mounts = AtomicUsize::new(0);
@@ -140,10 +146,10 @@ async fn a_disconnect_or_a_forgotten_password_after_the_drop_keeps_it_away() {
     let_go(&[SmbServer::new("testnas.local", share.server.port())]);
     assert!(dropped(&share.volume_id).is_some(), "another server's");
     let_go(&[SmbServer::new(HOST, share.server.port())]);
-    assert_eq!(dropped(&share.volume_id), None);
+    assert!(dropped(&share.volume_id).is_none());
     share.drops().await;
     let_go_of(share.volume_id.as_str());
-    assert_eq!(dropped(&share.volume_id), None);
+    assert!(dropped(&share.volume_id).is_none());
 }
 
 /// ❗ Every further try is one step closer to a locked account.
@@ -230,7 +236,7 @@ async fn an_attempt_nobody_waits_for_mounts_nothing() {
     share.drops().await;
     let call_off = CancellationToken::new();
     call_off.cancel();
-    let answer = open(share.volume_id.clone(), share.guest(), call_off, |_| async {
+    let answer = open(share.volume_id.clone(), call_off, |_| async {
         panic!("nothing may be mounted")
     })
     .await;
@@ -242,7 +248,7 @@ async fn an_attempt_nobody_waits_for_mounts_nothing() {
 async fn what_the_person_switched_off_stays_off() {
     let share = Fixture::start().await;
     share.drops().await;
-    let mount = dropped(&share.volume_id).expect("it dropped");
+    let mount = dropped(&share.volume_id).expect("it dropped").mount;
     assert!(may_open(&mount, &share.guest()));
 
     crate::network::set_network_enabled_flag(false);
@@ -312,7 +318,12 @@ async fn smb_integration_share_back_a_mount_that_lands_elsewhere_goes_away_again
         },
     };
     let volume_id = cmdr_fs::volume::smb_volume_id(HOST, port, "public");
-    DROPPED.lock_ignore_poison().insert(volume_id.clone(), mount.clone());
+    let account = SmbConnectionParams::new(HOST, "public", port, None, None);
+    let share = DroppedShare {
+        mount: mount.clone(),
+        account: account.clone(),
+    };
+    DROPPED.lock_ignore_poison().insert(volume_id.clone(), share);
     let mut answer = ShareReopening::StillOut;
     // A NetFS call right after another test's dead mount can find the kernel still busy with it.
     // The next tick asks again, and so does this.
@@ -320,7 +331,7 @@ async fn smb_integration_share_back_a_mount_that_lands_elsewhere_goes_away_again
         answer = mount_and_serve(MountOrder {
             volume_id: volume_id.clone(),
             mount: mount.clone(),
-            account: SmbConnectionParams::new(HOST, "public", port, None, None),
+            account: account.clone(),
             call_off: CancellationToken::new(),
         })
         .await;

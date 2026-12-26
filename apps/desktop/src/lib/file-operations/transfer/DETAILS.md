@@ -29,6 +29,10 @@ ETA:
   news on the row. It's also the one line `ScanPhaseBody` renders: a Retry while the NAS is still down waits before its
   first step, while it's still counting.
 
+  With `reopenByHand`, the share isn't mounted any more and Cmdr doesn't open it by itself, so the line reads "Waiting
+  for Testnas to come back. If the server is on, open the share again." (`waitingForVolumeKey`, the one place that picks
+  the words). Two sentences don't fit the time column, so the readout gives them its whole width and lets them wrap.
+
 - `waitingOn: 'inUse'`: "Waiting for photo-005.bin, which is in use…", or how many items once there was more than one
   (`itemsInUse`). An undo gives such a file a moment, seconds at most, and the bar stands still meanwhile. The backend
   waits out the first half second before it says so. The line takes the readout's whole width (the "files left" side

@@ -544,7 +544,7 @@ The guard sees only sessions that have a MOUNT. One whose mount is still in flig
 invisible to it and still gets ridden: the tree-connect lands on the wrong server, which answers "no such share", and
 NetFS returns `ENOENT` after a failed DFS-referral retry (`ShareNotFound`). For a user that takes two servers behind one
 hostname on different ports, mounted at the same moment. The fixture tests hit it on every parallel lane (every fixture
-is `localhost`), so they take a machine-wide lock: `mount_test.rs::NetfsFixtureLock`.
+is `localhost`), so they take a machine-wide lock: `test_support::NetfsFixtureLock`.
 
 ## A reported mount counts once it's there
 
@@ -1039,6 +1039,42 @@ What the code has to defend:
   account's password at a time even though each share row remembers its own account. A share whose next mount lands on
   another mount path is re-read at the new path; one whose server spelling changed (by IP, then by Bonjour name) gets a
   new volume id, and a pane standing on the old id lands home.
+
+## Opening a dropped share again
+
+`smb_share_back.rs`. While an operation waits for a share whose mount macOS dropped, the write engine asks on every
+reconnect tick (`OperationVolumes::reopen_share`), and this opens the share or leaves it to the person, whom the wait's
+line then tells. Nothing else calls it: with no operation waiting, a dropped share stays closed.
+
+- **Only a share that left by itself** has an entry in `DROPPED`. `volume_lifecycle`'s unmount handler files it
+  (`note_left`) when nobody asked for the unmount (`departures::somebody_asked`: Cmdr's own eject and Disconnect, and
+  DiskArbitration's ask for Finder's and any other app's) AND the connection was lost by then. The second half is for a
+  raw `umount`, which raises no ask: with the server fine, somebody did it. ❗ The connection is read off the socket
+  (`SmbVolume::lost_sign_in`), ❌ not `connection_state`: macOS can drop the mount within 20 ms of the server
+  hanging up, before any call has failed. Residual: a raw `umount` during an outage reads as a drop.
+- **What takes an entry out**: disconnecting the server, forgetting the share or its password, and a refused attempt.
+- **Settings are read twice**, before the server is asked and before the mount: networking, both direct-connection
+  switches, and "Keep SMB shares inside Cmdr only", which promises no system mount.
+- **As whom**: the lost connection's own account and password (`SmbVolume::lost_sign_in`), and only where the mount
+  was signed in as the same one. ❌ No Keychain read, so nothing can prompt; NetFS gets `NoUI` as always.
+- **The server first, over smb2.** A NEGOTIATE has to answer with the GUID the lost session saw (`smb_server_guid`), or
+  no sign-in goes out: a DHCP lease can hand the address to another machine. A server without a GUID counts as another.
+  ❗ For Samba that GUID is only the server's name (§ "Which server a share is on"). Then one sign-in with
+  `try_open_share`: any status at session setup, or access denied at the share, ends it for good, before NetFS ever sees
+  the password. **Decision/Why**: a second try is a step toward a locked account, and NetFS can't say as exactly what
+  went wrong. "No such share" is retried, since a NAS answers before its disks are up.
+- **Where**: NetFS picks the path, and only `/Volumes/<share>` (or a `-1` it chose before) can come back, so anything
+  else, a folder mounted inside a share, or something in the way isn't tried. `os_mount::mount_share_if` then judges the
+  mount on NetFS's own thread: the volume id and path have to be the old ones and somebody still waiting, or it's
+  unmounted again. ❗ On that thread, because a NetFS call can't be called back: one that lands after a cancel or the
+  timeout would otherwise stay.
+- **One attempt per share** (`DialFlights`), however many files of however many operations wait. Dropping the last
+  waiter calls it off.
+- **Linux and Windows always leave it to the person** (`os_mount::TELLS_WHO_UNMOUNTED`). GVFS and the mount table don't
+  say who took a share away. On Windows a mapped drive stays mapped while its server is away, and the session reconnects
+  in place, so one that left was taken away.
+
+Rules: `smb_share_back_test.rs`. Real mounts, a copy included: `volume_lifecycle/platform/macos/share_back_live_test.rs`.
 
 ## Which server a share is on
 

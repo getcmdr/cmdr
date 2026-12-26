@@ -22,9 +22,11 @@
         since: number
         /** The volume the create is waiting to come back, or `null` while it's only slow. */
         waitingFor: string | null
+        /** Its share is back only once the person opens it again. */
+        openByHand?: boolean
     }
 
-    const { name, kind, since, waitingFor }: Props = $props()
+    const { name, kind, since, waitingFor, openByHand = false }: Props = $props()
 </script>
 
 <div class="still-creating type-caption">
@@ -32,7 +34,10 @@
     <div class="text">
         {#if waitingFor !== null}
             <p class="message" role="status">
-                {tString('fileOperations.newEntry.waitingForVolume', { volume: waitingFor, name })}
+                {tString(
+                    openByHand ? 'fileOperations.newEntry.openShareAgain' : 'fileOperations.newEntry.waitingForVolume',
+                    { volume: waitingFor, name },
+                )}
             </p>
         {:else}
             <p class="message" role="status">{tString('fileOperations.newEntry.stillCreating', { name })}</p>
