@@ -15,6 +15,7 @@ pub fn supports_trash_for_mount(source: Option<&str>, fs_type: Option<&str>) -> 
     cmdr_fs::filesystem_kind::mount_has_trash(source, fs_type)
 }
 
+/// Whether a row's `fs_type` names an SMB share.
 pub fn is_smb_fs_type(fs_type: Option<&str>) -> bool {
     matches!(fs_type, Some("smbfs" | "cifs"))
 }

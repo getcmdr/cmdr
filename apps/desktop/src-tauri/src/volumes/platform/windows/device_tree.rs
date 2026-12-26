@@ -44,7 +44,12 @@ pub(crate) enum UnitKey {
     /// The removable device node `CM_Request_Device_EjectW` is aimed at.
     Device(u32),
     /// One disk: a disc's media, or a mounted image.
-    Disk { device_type: u32, number: u32 },
+    Disk {
+        /// The kind of device (`FILE_DEVICE_*`).
+        device_type: u32,
+        /// Its number among that kind.
+        number: u32,
+    },
 }
 
 impl UnitKey {

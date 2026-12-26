@@ -121,6 +121,7 @@ pub(crate) fn cloud_drive_folders() -> Vec<CloudDriveFolder> {
     Vec::new()
 }
 
+/// No one folder holds them here either.
 pub(crate) fn cloud_storage_folder() -> Option<PathBuf> {
     None
 }
@@ -375,6 +376,7 @@ fn unit_members(
     unit
 }
 
+/// None: a mapped share is a drive of its own, which its row already names.
 pub(crate) fn network_mount_under(_path: &Path, _share_label: SmbShareLabel) -> Option<NetworkMount> {
     None
 }
@@ -398,10 +400,12 @@ pub(crate) fn get_smb_mount_info(_mount_path: &str) -> Option<SmbMountInfo> {
     None
 }
 
+/// Nothing, as [`get_smb_mount_info`].
 pub(crate) fn smb_mount_info_at(_mount_point: &str) -> Option<SmbMountInfo> {
     None
 }
 
+/// No SMB mounts to upgrade, as [`get_smb_mount_info`].
 pub(crate) fn smb_mounts() -> Option<Vec<(String, SmbMountInfo)>> {
     Some(Vec::new())
 }
@@ -465,14 +469,17 @@ pub(crate) fn local_volume_id_for_path(path: &str) -> VolumeId {
     volume_id_for_mount(path)
 }
 
+/// None: a drive is known by its volume ID here.
 pub(crate) fn mount_identity_at(_path: &str) -> Option<u64> {
     None
 }
 
+/// None: a drive is known by its volume ID here.
 pub(crate) fn has_mount_identity(_identity: u64) -> Option<bool> {
     None
 }
 
+/// The `(fs type, source)` of the drive or share holding `path`, from the drive table.
 pub(crate) fn mount_type_and_source_for(path: &Path) -> Option<(String, String)> {
     drive_for(&path.to_string_lossy()).map(|drive| (fs_type_of(&drive), source_of(&drive)))
 }

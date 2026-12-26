@@ -122,7 +122,9 @@ pub(super) fn parse_smb_mount_source(source: &str) -> Option<SmbMountInfo> {
 /// What a GVFS SMB share folder's name says about the share.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct GvfsSmbShare {
+    /// The server, as the folder name spells it, decoded.
     pub server: String,
+    /// The share's name, decoded.
     pub share: String,
     /// 445 unless the name carries `port=`.
     pub port: u16,
