@@ -91,6 +91,7 @@ fn machine_key(path: &Path) -> Result<Vec<u8>, SecretStoreError> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(FALLBACK_PASSWORD.to_vec()),
         Err(e) => {
             warn!(
+                target: "cmdr_lib::secrets::encrypted_file",
                 "Couldn't read the machine id at {}: {e}",
                 cmdr_fs::log_private::LogPrivate::file_path(path)
             );
@@ -131,6 +132,7 @@ fn read_store(path: &PathBuf, password: &[u8]) -> Result<StoreContents, ReadFail
     let cocoon = Cocoon::new(password);
     let decrypted = cocoon.unwrap(&encrypted).map_err(|e| {
         warn!(
+            target: "cmdr_lib::secrets::encrypted_file",
             "Couldn't decrypt credential file at {}: {:?}",
             cmdr_fs::log_private::LogPrivate::file_path(path),
             e
@@ -146,6 +148,7 @@ fn read_store(path: &PathBuf, password: &[u8]) -> Result<StoreContents, ReadFail
     // sets the file aside (`read_for_write`) rather than overwriting it.
     serde_json::from_slice(&decrypted).map_err(|e| {
         warn!(
+            target: "cmdr_lib::secrets::encrypted_file",
             "Credential file at {} couldn't be parsed: {}",
             cmdr_fs::log_private::LogPrivate::file_path(path),
             e

@@ -3,20 +3,21 @@
 
 mod keyring;
 
-use crate::secrets::{SystemStore, encrypted_file, secret_store_dir};
+use crate::secrets::engine::{OpenedStore, encrypted_file};
 use log::info;
+use std::path::PathBuf;
 
-pub(crate) fn system_store() -> SystemStore {
+pub(crate) fn system_store(dir: fn() -> PathBuf) -> OpenedStore {
     if keyring::KeyringStore::is_available() {
-        info!("Secret store: KeyringStore (Linux Secret Service)");
-        return SystemStore {
+        info!(target: "cmdr_lib::secrets::platform::imp", "Secret store: KeyringStore (Linux Secret Service)");
+        return OpenedStore {
             store: Box::new(keyring::KeyringStore),
             fell_back_to_file: false,
         };
     }
-    let dir = secret_store_dir();
-    info!("Secret store: EncryptedFileStore (Linux fallback, no secret service)");
-    SystemStore {
+    let dir = dir();
+    info!(target: "cmdr_lib::secrets::platform::imp", "Secret store: EncryptedFileStore (Linux fallback, no secret service)");
+    OpenedStore {
         store: Box::new(encrypted_file::EncryptedFileStore::new(dir)),
         fell_back_to_file: true,
     }

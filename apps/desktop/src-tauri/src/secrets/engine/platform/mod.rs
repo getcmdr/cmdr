@@ -1,7 +1,9 @@
 //! Each OS's own secret store. A platform seam (`docs/guides/platform-seams.md`): `mod.rs` above
 //! decides the dev and test overrides, and asks here only for the system store.
 
-use super::SystemStore;
+use std::path::PathBuf;
+
+use super::OpenedStore;
 
 #[cfg_attr(target_os = "macos", path = "macos/mod.rs")]
 #[cfg_attr(target_os = "linux", path = "linux/mod.rs")]
@@ -15,12 +17,13 @@ mod service_name;
 
 /// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
 fn _signatures() {
-    let _: fn() -> SystemStore = system_store;
+    let _: fn(fn() -> PathBuf) -> OpenedStore = system_store;
     let _: fn() -> String = item_name;
 }
 
 /// This OS's system store, chosen once at first access. ❌ Never a plaintext file: an OS whose
-/// system store is out of reach falls back to an encrypted one (Linux) or to none at all.
+/// system store is out of reach falls back to an encrypted one (Linux, in the folder it's handed) or to
+/// none at all.
 pub(super) use imp::system_store;
 
 /// What the person sees the store's items under, for pointing at leftovers in plain words: the

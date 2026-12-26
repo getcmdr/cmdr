@@ -43,6 +43,7 @@ fn read_store(path: &PathBuf) -> Result<StoreContents, SecretStoreError> {
     // leave the file in place for forensic inspection.
     serde_json::from_slice(&data).map_err(|e| {
         warn!(
+            target: "cmdr_lib::secrets::plain_file",
             "Secret file at {} couldn't be parsed: {}; leaving in place",
             cmdr_fs::log_private::LogPrivate::file_path(path),
             e
@@ -113,7 +114,7 @@ impl SecretStore for PlainFileStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::TestDir;
+    use cmdr_fs::testing::TestDir;
 
     #[test]
     fn test_store_contents_serde_roundtrip() {

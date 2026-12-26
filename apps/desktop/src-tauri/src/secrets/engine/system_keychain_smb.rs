@@ -25,7 +25,7 @@
 //! The same NAS is keyed by whatever name the saving app used, which is rarely the form
 //! Cmdr mounts by (we prefer the IP). [`server_query_candidates`] builds the ordered set
 //! of names to try (mount server, resolved hostname, discovery aliases); the first item
-//! with a *real* account wins ([`is_real_account`] skips macOS's "No user account" guest
+//! with a *real* account wins (`is_real_account` skips macOS's "No user account" guest
 //! sentinel). macOS-only.
 
 use core_foundation::array::{CFArrayGetCount, CFArrayGetValueAtIndex, CFArrayRef};
@@ -100,7 +100,7 @@ pub fn server_query_candidates(mount_server: &str, hostname: Option<&str>, alias
 
 /// `"No user account"` is macOS's sentinel for a guest / account-less internet-password
 /// item — not a usable login. Empty accounts are likewise unusable.
-pub fn is_real_account(account: &str) -> bool {
+fn is_real_account(account: &str) -> bool {
     let a = account.trim();
     !a.is_empty() && a != "No user account"
 }
