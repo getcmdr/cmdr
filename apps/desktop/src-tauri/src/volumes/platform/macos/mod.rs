@@ -24,10 +24,11 @@ pub(crate) mod shared_disks;
 mod smb;
 
 /// The whole filesystem at `/`, named as this OS names its startup disk.
-pub(crate) fn root_volume() -> std::sync::Arc<dyn cmdr_fs::volume::Volume> {
-    super::unix::root_volume_named("Macintosh HD")
+pub(crate) fn root_volume(host: VolumeHost) -> std::sync::Arc<dyn cmdr_fs::volume::Volume> {
+    super::unix::root_volume_named("Macintosh HD", host)
 }
 
+use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::published_locations::dedupe_locations;
 use cmdr_fs::volume::{Favorite, VolumeId, root_volume_id};
 use std::path::Path;

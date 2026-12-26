@@ -29,15 +29,14 @@ const DEBOUNCE: Duration = Duration::from_millis(300);
 /// Access question is answered. Called whenever that may have become possible: at launch, once the
 /// question is answered, and when the main window gains focus, which is how the folder of a first
 /// provider ever is found. Returns at once: arming and reading happen on a thread of their own.
-pub(crate) fn keep_watching() {
+/// `on_change` is told whenever the set of drives changed; the first call's is the one kept.
+pub(crate) fn keep_watching(fda_pending: bool, on_change: fn()) {
     static WATCH: OnceLock<Arc<CloudWatch>> = OnceLock::new();
-    if crate::fda_gate::is_fda_pending_runtime() {
+    if fda_pending {
         return;
     }
     if let Some(storage) = super::cloud_storage_folder() {
-        WATCH
-            .get_or_init(|| CloudWatch::new(storage, crate::volume_broadcast::emit_volumes_changed))
-            .keep_armed();
+        WATCH.get_or_init(|| CloudWatch::new(storage, on_change)).keep_armed();
     }
 }
 
@@ -170,7 +169,7 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::*;
-    use crate::test_support::TestDir;
+    use cmdr_fs::testing::TestDir;
 
     /// A `CloudStorage` folder that isn't there yet, and how often its watch reported a change.
     fn unwatched(label: &str) -> (TestDir, Arc<CloudWatch>, Arc<AtomicUsize>) {

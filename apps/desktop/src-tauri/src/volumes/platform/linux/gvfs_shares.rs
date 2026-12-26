@@ -14,6 +14,9 @@ use cmdr_fs::log_private::LogPrivate;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 
+/// The target these lines have always had: filters and past reports know it.
+const LOG_TARGET: &str = "cmdr_lib::volumes::platform::imp::gvfs_shares";
+
 /// How long a read gets before its caller hears "couldn't tell". The names come from
 /// `gvfsd-fuse`'s own memory (under a millisecond), so only a frozen daemon reaches it.
 const READ_LIMIT: Duration = Duration::from_secs(1);
@@ -43,7 +46,7 @@ pub(crate) fn read(dir: &str) -> Option<BTreeSet<String>> {
                 .collect(),
         ),
         Err(e) => {
-            log::debug!("Can't read {}: {e}", LogPrivate::dir_path(dir));
+            log::debug!(target: LOG_TARGET, "Can't read {}: {e}", LogPrivate::dir_path(dir));
             None
         }
     }
@@ -124,13 +127,13 @@ impl BoundedReads {
                 let _ = answer.send(read());
             });
         if let Err(e) = spawned {
-            log::warn!("No thread was free to read the GVFS shares: {e}");
+            log::warn!(target: LOG_TARGET, "No thread was free to read the GVFS shares: {e}");
             return None;
         }
         match answered.recv_timeout(limit) {
             Ok(value) => Some(value),
             Err(_) => {
-                log::warn!("GVFS didn't list its shares within {limit:?}, so whether one is mounted stays unknown");
+                log::warn!(target: LOG_TARGET, "GVFS didn't list its shares within {limit:?}, so whether one is mounted stays unknown");
                 *self.stuck.lock_ignore_poison() = watched;
                 None
             }

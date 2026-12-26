@@ -46,7 +46,7 @@ pub(crate) use platform::*;
 
 #[cfg(test)]
 mod space_tests {
-    use crate::test_support::AppTestDir;
+    use cmdr_fs::testing::AppTestDir;
 
     /// #1392 reopened: on Windows both reads answered nothing for any folder, so below a folder
     /// mount (a disk only these two read: no `Volume` answers for it) the pane showed no figure.

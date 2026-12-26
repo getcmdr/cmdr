@@ -91,7 +91,7 @@ pub fn is_disk_image_mount(path: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::TestDir;
+    use cmdr_fs::testing::TestDir;
 
     #[test]
     fn classifies_disk_image_device_model() {

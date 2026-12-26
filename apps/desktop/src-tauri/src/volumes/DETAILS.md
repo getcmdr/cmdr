@@ -16,14 +16,16 @@ twin. `model.rs` holds it, except the row itself (`LocationInfo`, `LocationCateg
 carries. **Why**: `favorites` decides each favorite's reach from the rows beside it, while discovery reads `favorites`.
 With the row in the app, one of the two would use the other in a circle.
 
-**Decision**: `model.rs` is a leaf. **Why**: `cloud_watch` announces through `volume_broadcast`, which lists through
-`volume_listing`, which reads the model and the arm root. A model in `mod.rs` beside the seam's re-exports closes that
-into a module cycle (`desktop-rust-module-cycles`).
+**Decision**: `model.rs` is a leaf. **Why**: every arm, the listing, and the broadcast read it, so it can name none of
+them.
 
 **Decision**: what discovery can't find out itself is handed in, in one struct (`DiscoverySources`): the stored
 favorites as a list, and per row (`RowSources`) whether the Full Disk Access question is open, what to call a share, and
 the icon lookup. The app fills it in `volume_discovery/`. **Why**: discovery names no favorites store, no gate, no
-`network`, and no icon cache, so it can be tested with answers of a test's own and live outside the app. Resolving one
+`network`, and no icon cache, so it can be tested with answers of a test's own and live outside the app. The registry and
+the volume host come in as arguments for the same reason (`CloudDrives`, `enrich_from_volume_registry`, `root_volume`,
+`local_volume_on_mount`), and the cloud watch gets what to tell (`volume_broadcast::keep_watching_cloud_drives`).
+Resolving one
 path takes `RowSources` alone, so it never reads the favorites. Only macOS asks for a share's name: Linux and Windows go
 by its folder or drive.
 
@@ -715,4 +717,4 @@ objects accumulate in a default pool that's never drained, leaking memory over h
 ## Dependencies
 
 - External: `dirs`, `objc2`, `objc2_foundation`, `objc2_app_kit` (`NSWorkspace`).
-- Internal: `crate::volume_registry::get_volume_manager`, `cmdr_local::LocalVolume`.
+- Internal: `VolumeManager` (`crates/cmdr-volumes/src/registry/`), `cmdr_local::LocalVolume`.

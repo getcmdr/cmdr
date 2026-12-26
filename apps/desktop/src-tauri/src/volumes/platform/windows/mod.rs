@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::volume_registry::VolumeManager;
 use crate::volumes::cloud_drives::CloudDriveFolder;
 use crate::volumes::{
     DEFAULT_VOLUME_ID, DiscoverySources, LocationCategory, LocationInfo, NetworkMount, RowSources, SmbMountInfo,
@@ -27,6 +28,7 @@ use crate::volumes::{
 };
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::path_grammar::{self, PathFlavor, PathKind, app_spelling};
 use cmdr_fs::volume::windows_eject::{LetterCheck, check_letter};
 use cmdr_fs::volume::windows_volume_ids::{
@@ -163,10 +165,10 @@ pub(crate) fn list_locations(sources: DiscoverySources) -> Vec<LocationInfo> {
 }
 
 /// The host's local volume at the system drive, under `root`.
-pub(crate) fn root_volume() -> Arc<dyn Volume> {
+pub(crate) fn root_volume(host: VolumeHost) -> Arc<dyn Volume> {
     let root = system_drive_root();
     let name = root.trim_end_matches('/').to_string();
-    Arc::new(LocalVolume::local_folder(name, root, crate::volume_host::host()))
+    Arc::new(LocalVolume::local_folder(name, root, host))
 }
 
 /// A switcher row for one drive, folder mount, or share.
@@ -381,10 +383,9 @@ pub(crate) fn network_mount_under(_path: &Path, _share_label: SmbShareLabel) -> 
 /// The drives and the server and device rows (appended before this, `volume_listing::complete`)
 /// are all served by a registered backend; a no-op here shipped every one with
 /// `capabilities: None`, so the pane guessed from the kind.
-pub(crate) fn enrich_from_volume_registry(volumes: &mut [LocationInfo]) {
-    let manager = crate::volume_registry::get_volume_manager();
+pub(crate) fn enrich_from_volume_registry(registry: &VolumeManager, volumes: &mut [LocationInfo]) {
     for vol in volumes.iter_mut() {
-        if let Some(registered) = manager.get(&vol.id) {
+        if let Some(registered) = registry.get(&vol.id) {
             vol.capabilities = Some(registered.capabilities());
             vol.connection_state = registered.connection_state();
         }
@@ -656,7 +657,7 @@ mod tests {
 
     #[test]
     fn the_root_volume_lists_the_system_drive() {
-        let root = root_volume();
+        let root = root_volume(VolumeHost::detached());
         assert_eq!(root.root().wire(), system_drive_root());
         assert!(crate::volumes::is_local_volume(root.as_ref()));
     }

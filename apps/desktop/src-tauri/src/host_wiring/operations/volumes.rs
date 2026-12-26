@@ -105,7 +105,7 @@ impl OperationVolumes for AppOperationVolumes {
 
     /// A cloud drive's folder that appeared since launch (`volumes/cloud_drives.rs`).
     fn adopt_unregistered<'a>(&'a self, volume_id: &'a VolumeId) -> VolumeAnswer<'a, ()> {
-        Box::pin(crate::volumes::cloud_drives::adopt_in_time(volume_id.as_str()))
+        Box::pin(crate::volume_discovery::cloud_drives().adopt_in_time(volume_id.as_str()))
     }
 
     /// A share by its own id, or by the registered share whose root holds the path (a mount
@@ -195,7 +195,7 @@ mod tests {
     async fn a_new_folder_lands_on_a_cloud_drive_nobody_registered() {
         let folder = crate::test_support::TestDir::new("operations_cloud_drive");
         let id = format!("cloud-{}", cmdr_fs::testing::unique_test_id("operations"));
-        let _played = crate::volumes::cloud_drives::play_folder(&id, &folder);
+        let _played = crate::volumes::cloud_drives::play_folder(get_volume_manager(), &id, &folder);
         let engine = cmdr_operations::Operations::builder(
             Arc::new(AppOperationVolumes),
             Arc::new(cmdr_operations::host::testing::RecordingEngineEvents::default()),
