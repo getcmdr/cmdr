@@ -71,6 +71,16 @@ pub(crate) enum CarriedSource {
     Folder(SourceLedger),
 }
 
+impl CarriedSource {
+    /// How many files that is.
+    pub(crate) fn file_count(&self) -> usize {
+        match self {
+            Self::File(_) => 1,
+            Self::Folder(ledger) => ledger.files.len(),
+        }
+    }
+}
+
 /// Stamps one top-level source BEFORE a move reads it, for a caller whose copy
 /// doesn't run through the merge walk (which records its own ledger as it
 /// lists): an into-zip move reads its sources straight off the disk or through a

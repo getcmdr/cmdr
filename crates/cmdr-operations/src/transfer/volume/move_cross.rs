@@ -31,8 +31,8 @@ use super::super::super::share_links::{WayIn, refuse_picked_links, way_into};
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::TreeLanding;
 use super::super::super::types::{
-    CancelRollback, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent, WriteOperationError,
-    WriteOperationPhase, WriteOperationType,
+    CancelRollback, OriginalsStillInPlace, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent,
+    WriteOperationError, WriteOperationPhase, WriteOperationType,
 };
 use super::super::left_in_source::LeftInSource;
 use super::super::transfer_driver::{
@@ -717,6 +717,7 @@ pub async fn move_volumes_with_progress(
                         bytes,
                         source_modified: created.source_modified(),
                         overwrote: source_overwrote,
+                        files_gone: 0,
                     });
                     // One barrier per interval, covering every source held since
                     // the last one, ❌ never one per source (#1148). The last source
@@ -773,8 +774,13 @@ pub async fn move_volumes_with_progress(
     }
 
     // Of what landed, the originals the sweeps kept: saved over since, or not theirs to take.
-    let originals_kept = left_in_source.lock_ignore_poison().originals_kept();
-    state.endings.originals_stayed(originals_kept);
+    // One that stopped keeps every one it hadn't swept too.
+    if matches!(outcome.intent, PostLoopIntent::Completed) {
+        let originals_kept = left_in_source.lock_ignore_poison().originals_kept();
+        state.endings.originals_stayed(originals_kept);
+    } else {
+        state.endings.only_went(held_sweeps.gone_files());
+    }
 
     // Remove any staged `.cmdr-tmp-*` partial whose write didn't finish. The
     // serial driver's own error path usually cleans up as it goes; this covers
@@ -831,12 +837,16 @@ pub async fn move_volumes_with_progress(
                 .with_staged_leftovers(staged_leftovers)
                 .with_recovered(recovered);
             if let Some(still_in_place) = held_sweeps.still_in_place(source_paths.len()) {
-                rollback = rollback.with_originals_still_in_place(u32::try_from(still_in_place).unwrap_or(u32::MAX));
+                rollback = rollback.with_originals_still_in_place(OriginalsStillInPlace::counted(
+                    still_in_place,
+                    state.endings.moved(),
+                    state.endings.files_still_in_place(),
+                ));
             }
             events.emit_cancelled(WriteCancelledEvent {
                 operation_id: operation_id.to_string(),
                 operation_type: WriteOperationType::Move,
-                files_processed: state.endings.landed(),
+                files_processed: state.endings.moved(),
                 rollback,
             });
             Err(WriteFailure::synthetic(WriteOperationError::Cancelled {

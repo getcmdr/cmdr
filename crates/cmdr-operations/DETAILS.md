@@ -2282,10 +2282,16 @@ a staged move files that never arrive.
   it still stands, for a reason of its own (a link the destination can't hold, a Locked file). A clash doesn't count:
   "skipped N" says it.
 - **A stopped operation's history counts what landed**, less what its own rollback took back (`taken_back`), ❌ never
-  what it skipped or found in place already (`ItemEnding::InPlace`). A finished one counts what it did, the number its
-  message says, with what it left out apart (`HeaderCounts::items_skipped`), and 0 when it changed nothing (all left
-  out, or as asked already), since the history says that beside the count. A rollback that comes after the last item
-  ends as canceled too, on every engine.
+  what it skipped or found in place already (`ItemEnding::InPlace`). For a move that copies first, ❌ nor what landed
+  and still stands in its old place (`Endings::only_went`, `moved`): "Moved 300 items, then canceled" stood over a move
+  that had taken 30 (#2570). Its message, its history, and an agent's `filesDone` say that one number. `took_effect`
+  keeps counting every landed copy, since those are there. **The undo reads the journal's rows, ❌ never these counts**,
+  and a move between two local disks has a row for every file that landed: stopped partway, History's button counts more
+  than it moved, and the undo leaves alone each file whose original still stands. Between volumes only what went has a
+  row (`transfer/volume/held_sweeps.rs::journal_what_went`). A finished one counts what it did, the number its message
+  says, with what it left out apart (`HeaderCounts::items_skipped`), and 0 when it changed nothing (all left out, or as
+  asked already), since the history says that beside the count. A rollback that comes after the last item ends as
+  canceled too, on every engine.
 - **A delete counts files.** One that only took empty folders counts those (`folders_removed`), or it would say 0.
 - **Whether History offers an undo comes from here too**: `Endings::took_effect` goes to the journal beside the header's
   counts, which holds it against the rows (`crates/cmdr-operation-log/DETAILS.md` § "The decisions the capture layer

@@ -727,14 +727,15 @@ The readers are a setting (`SidecarReaders`), so tests run on any system.
   `fuzzing/judge_tests.rs::a_move_into_a_zip_whose_source_stays_says_so`.
 - **A Cancel once the zip is written stops the removal of the originals** (#2277; "Cancel is not Rollback": nothing more
   goes, nothing comes back, and the zip keeps everything). `delete_originals` ends as `OriginalsAfter::StillInPlace`,
-  which becomes ONE `write-cancelled` with `originals_still_in_place` and a `Canceled` history row. The count is of
-  top-level items, one emptied halfway, or kept for a changed file or for something the zip doesn't hold, included. The
-  sweep asks before every request that removes a file, inside a folder too, and once more after asking a server what the
-  files wear (`../transfer/volume/DETAILS.md` § "A Cancel stops the sweep at its next request that removes a file"), and
-  a Pause holds it there. The removal is a stage of its own on the bar (`../transfer/DETAILS.md` § "The source sweep
-  reports itself"). A cancel that lands after the last original went leaves the move done. The history offers no undo,
-  as for every zip edit (`ZipEditUnsupported`). ❗ So no text about an archive edit may say that Cancel always leaves
-  the archive as it was. Pinned by `move_into_stop_tests.rs`.
+  which becomes ONE `write-cancelled` with `originals_still_in_place` and a `Canceled` history row. Its files are
+  counted by the ledger the move stamped, and its `count` is of top-level items, one emptied halfway, or kept for a
+  changed file or for something the zip doesn't hold, included. The sweep asks before every request that removes a file,
+  inside a folder too, and once more after asking a server what the files wear (`../transfer/volume/DETAILS.md` § "A
+  Cancel stops the sweep at its next request that removes a file"), and a Pause holds it there. The removal is a stage
+  of its own on the bar (`../transfer/DETAILS.md` § "The source sweep reports itself"). A cancel that lands after the
+  last original went leaves the move done. The history offers no undo, as for every zip edit (`ZipEditUnsupported`). ❗
+  So no text about an archive edit may say that Cancel always leaves the archive as it was. Pinned by
+  `move_into_stop_tests.rs`.
 - **Move OUT of a zip is a compound op** (`route_archive_move_out`), NOT a per-file `Volume::delete` (the
   `ArchiveVolume` is read-only). It takes its caller's `Initiator` and journals one `archive_edit` row (subkind `Edit`,
   `not_rollbackable`) under it, finalized at the op's terminal with the extract's file and byte totals: the row is the

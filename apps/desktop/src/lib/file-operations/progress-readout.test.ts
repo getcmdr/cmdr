@@ -20,12 +20,9 @@ describe('progressCountKind', () => {
     expect(progressCountKind('trash', 'trashing')).toBe('items')
   })
 
-  it("counts items through a move's source sweep, whose bar runs over the selection", () => {
-    // The cross-disk move's closing stage removes one TOP-LEVEL source per step
-    // (`remove_dir_all` takes a whole subtree in one call), so its denominator
-    // is the selection rather than the leaf count the copy stage counted.
-    expect(progressCountKind('move', 'deleting')).toBe('items')
-    expect(progressCountKind('archiveEdit', 'deleting')).toBe('items')
+  it("counts files through a move's source sweep, as the copy before it did", () => {
+    expect(progressCountKind('move', 'deleting')).toBe('files')
+    expect(progressCountKind('archiveEdit', 'deleting')).toBe('files')
   })
 
   it('counts items through a Change attributes run, whose bar counts folders too', () => {

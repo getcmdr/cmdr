@@ -1,14 +1,17 @@
 //! What a move that copies first says while it removes the originals: its own stage, "Removing the
-//! originals…", counting the items the person picked.
+//! originals…", counting files.
 //!
 //! All three such moves tick through here: between two local disks (`move_op/source_sweep.rs`),
 //! between two volumes (`volume/held_sweeps.rs`), and into a zip (`../archive_edit/copy_into.rs`).
 //! Without it the last thing a person sees is the copy's full bar, with the whole removal still
-//! ahead. Why the bar counts picked items, and no bytes: `DETAILS.md` § "The source sweep reports
+//! ahead. Why the bar counts files, and no bytes: `DETAILS.md` § "The source sweep reports
 //! itself".
 
 use cmdr_operation_log::types::OperationId;
-use std::sync::Arc;
+use std::cell::Cell;
+use std::sync::{Arc, Mutex};
+
+use cmdr_fs::ignore_poison::IgnorePoison;
 
 use crate::event_sinks::OperationEventSink;
 use crate::rt::Instant;
@@ -22,7 +25,8 @@ pub(crate) struct OriginalsProgress<'a> {
     /// What the operation reports itself as: a move into a zip is an archive edit.
     operation_type: WriteOperationType,
     total: usize,
-    last_tick: Instant,
+    /// When the last tick was, and what it said. Behind a lock, so a sweep can tick from inside a folder.
+    last_tick: Mutex<(Instant, usize)>,
 }
 
 impl<'a> OriginalsProgress<'a> {
@@ -41,17 +45,19 @@ impl<'a> OriginalsProgress<'a> {
             operation_id,
             operation_type,
             total,
-            last_tick: crate::rt::now(),
+            last_tick: Mutex::new((crate::rt::now(), done)),
         };
         progress.emit(None, done);
         progress
     }
 
-    /// `done` originals are dealt with, the last of them called `name`. Throttled.
-    pub(crate) fn tick(&mut self, done: usize, name: impl FnOnce() -> Option<String>) {
-        if crate::rt::since(self.last_tick) >= self.state.progress_interval {
+    /// `done` originals are dealt with, the last of them called `name`. Throttled, and silent when nothing new is.
+    pub(crate) fn tick(&self, done: usize, name: impl FnOnce() -> Option<String>) {
+        let mut last_tick = self.last_tick.lock_ignore_poison();
+        let (at, said) = *last_tick;
+        if done != said && crate::rt::since(at) >= self.state.progress_interval {
             self.emit(name(), done);
-            self.last_tick = crate::rt::now();
+            *last_tick = (crate::rt::now(), done);
         }
     }
 
@@ -84,5 +90,20 @@ impl<'a> OriginalsProgress<'a> {
             0,
             0,
         );
+    }
+}
+
+/// The landed files a local sweep is through with, and those of them that are gone.
+// DEFAULT-OK: zero is a sweep that hasn't looked at a file yet.
+#[derive(Default)]
+pub(crate) struct SweptFiles {
+    pub(crate) dealt: Cell<usize>,
+    pub(crate) gone: Cell<usize>,
+}
+
+impl SweptFiles {
+    pub(crate) fn note(&self, went: bool) {
+        self.dealt.set(self.dealt.get() + 1);
+        self.gone.set(self.gone.get() + usize::from(went));
     }
 }

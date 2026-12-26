@@ -3587,6 +3587,7 @@ export type MessageKey =
   | 'fileOperations.cancelRollback.doneMovingBack'
   | 'fileOperations.cancelRollback.leftBehind'
   | 'fileOperations.cancelRollback.moveAlreadyLanded'
+  | 'fileOperations.cancelRollback.moveStopped'
   | 'fileOperations.cancelRollback.reason.drift.counted'
   | 'fileOperations.cancelRollback.reason.drift.named'
   | 'fileOperations.cancelRollback.reason.failed.counted'

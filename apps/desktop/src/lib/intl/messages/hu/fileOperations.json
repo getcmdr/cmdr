@@ -1466,6 +1466,10 @@
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
     "sourceHash": "fb35f64"
   },
+  "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {A Cmdr leállt, mielőtt bármelyik fájl elkerült volna a régi helyéről.} one {A Cmdr áthelyezett {movedText} fájlt, aztán leállt.} other {A Cmdr áthelyezett {movedText} fájlt, aztán leállt.}} {staying, plural, one {{stayingText} fájl még a régi helyén van.} other {{stayingText} fájl még a régi helyén van.}} A célhelyre már megérkezett másolatok ott maradnak.",
+  "@fileOperations.cancelRollback.moveStopped": {
+    "sourceHash": "4d58773"
+  },
   "fileOperations.cancelRollback.leftBehind": "Amiben a Cmdr nem biztos, azt kihagyja, ezért ezek a helyükön maradtak:",
   "@fileOperations.cancelRollback.leftBehind": {
     "sourceHash": "bab6eb4"

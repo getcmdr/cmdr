@@ -1470,6 +1470,10 @@
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
     "sourceHash": "fb35f64"
   },
+  "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {Cmdr hat gestoppt, bevor eine Datei ihren alten Ort verlassen hat.} one {Cmdr hat {movedText} Datei bewegt und dann gestoppt.} other {Cmdr hat {movedText} Dateien bewegt und dann gestoppt.}} {staying, plural, one {{stayingText} Datei liegt noch am alten Ort.} other {{stayingText} Dateien liegen noch am alten Ort.}} Kopien, die schon am Ziel angekommen sind, bleiben dort.",
+  "@fileOperations.cancelRollback.moveStopped": {
+    "sourceHash": "4d58773"
+  },
   "fileOperations.cancelRollback.leftBehind": "Cmdr überspringt alles, bei dem es sich nicht sicher ist. Das hier ist deshalb geblieben, wo es ist:",
   "@fileOperations.cancelRollback.leftBehind": {
     "sourceHash": "bab6eb4"

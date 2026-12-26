@@ -566,11 +566,11 @@ describe('createTransferProgressState: cancel + settle close-out', () => {
     void state.handleCancel(false)
     await settle()
     if (!listeners.cancelled || !listeners.settled) throw new Error('cancel/settle subscribers never registered')
-    listeners.cancelled(cancelledEvent(3_000, { originalsStillInPlace: { count: 12 } }))
+    listeners.cancelled(cancelledEvent(3_000, { originalsStillInPlace: { count: 12, files: null } }))
     listeners.settled({ operationId: 'op-1', operationType: 'copy' })
     flushSync()
     vi.advanceTimersByTime(450)
-    expect(state.cancelAcknowledgement?.originalsStillInPlace).toEqual({ count: 12 })
+    expect(state.cancelAcknowledgement?.originalsStillInPlace).toEqual({ count: 12, files: null })
 
     state.acknowledgeCancel()
     expect(vi.mocked(addToast)).not.toHaveBeenCalled()

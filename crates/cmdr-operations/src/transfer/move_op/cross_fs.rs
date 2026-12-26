@@ -754,6 +754,7 @@ pub(in crate::transfer) fn move_with_staging(
             operation_id, failure = LogError(&failure)
         );
         retire_staging_folder(state, operation_id, staging);
+        state.endings.only_went(0);
         // Typed, so the user reads "Cmdr kept your originals" rather than a
         // generic failure: the errno and the path come straight from the flush,
         // and the destination's name from the sides captured at start.
@@ -783,6 +784,7 @@ pub(in crate::transfer) fn move_with_staging(
             LogPrivate::volume(&sides.destination.volume_name)
         );
         retire_staging_folder(state, operation_id, staging);
+        state.endings.only_went(0);
         let e = WriteOperationError::DeviceDisconnected {
             path: crate::wire_paths::engine_text(&sides.destination.root),
             side: None,

@@ -513,7 +513,7 @@ describe('readCancelRollback', () => {
     // What it moved is at the destination and durable, so there is no undo to run and none to report. Staying silent
     // would leave a user who pressed Rollback thinking nothing had happened,
     // while some of their originals were already gone for good.
-    const landed = { count: 200 }
+    const landed = { count: 200, files: null }
 
     it('says what stopped, where the files are, and how many originals stayed', () => {
       const readout = readCancelRollback(rollback({ originalsStillInPlace: landed }), 'move')
@@ -530,7 +530,7 @@ describe('readCancelRollback', () => {
     })
 
     it('speaks of a single original in the singular, with no number', () => {
-      const readout = readCancelRollback(rollback({ originalsStillInPlace: { count: 1 } }), 'move')
+      const readout = readCancelRollback(rollback({ originalsStillInPlace: { count: 1, files: null } }), 'move')
       expect(readout?.headline).toBe(
         'Cmdr stopped before all the originals were gone. Everything it moved is at the destination ' +
           'and stays there. One original is still in place, in whole or in part.',
@@ -554,7 +554,7 @@ describe('readCancelRollback', () => {
     })
 
     it('groups the thousands, like every other count the toast prints', () => {
-      const readout = readCancelRollback(rollback({ originalsStillInPlace: { count: 1240 } }), 'move')
+      const readout = readCancelRollback(rollback({ originalsStillInPlace: { count: 1240, files: null } }), 'move')
       expect(readout?.headline).toContain('1,240 originals')
     })
 

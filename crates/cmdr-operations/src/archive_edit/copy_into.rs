@@ -5,8 +5,7 @@
 //! working copy for a REMOTE one.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathFlavor};
-use cmdr_operation_log::types::OperationId;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -15,16 +14,13 @@ use std::time::Duration;
 
 use super::super::OperationEventSink;
 use super::super::endings::NotLanded;
-use super::super::held_by_archive::{HeldByArchive, PackedSource};
 use super::super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
 use super::super::out_of_reach::note_unreached_paths;
 use super::super::scratch_dir::ScratchDir;
 use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::transfer::left_in_source::LeftInSource;
-use super::super::transfer::originals_progress::OriginalsProgress;
 use super::super::transfer::volume::{
-    CarriedSource, LeftInside, Pulled, Removals, Sparing, Swept, failed_path_text, label_of, leftover_folder_name,
-    pull_path_to_local, source_not_removed, stamp_source, sweep_carried_source,
+    CarriedSource, LeftInside, Pulled, failed_path_text, label_of, pull_path_to_local, stamp_source,
 };
 use super::super::types::ReadOnlySide;
 use super::super::types::{
@@ -38,10 +34,12 @@ use super::opened_zip::{apply_edit, open_for_edit, still_the_same};
 use super::routing::{archive_and_inner, ensure_archive_writable, normalize_inner_path, read_only_error};
 use super::sources_left::{Edit, sources_left};
 use cmdr_archive::mutator::AttributesPrint;
-use cmdr_fs::log_error::LogError;
-use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{LaneKey, Volume, VolumeError, VolumeId, root_volume_id};
 use cmdr_operation_log::types::{ArchiveSubkind, ExecutionStatus, SkipReason};
+
+#[path = "copy_into_originals.rs"]
+mod originals;
+use originals::OriginalsAfter;
 
 impl crate::Operations {
     /// Routes a copy/move INTO a zip (a source dropped onto an archive destination)
@@ -209,107 +207,6 @@ struct MaterializedSources {
     in_the_zip: InTheZip,
     /// Keeps the pulled copies alive for the op; `None` for a local source.
     _scratch: Option<ScratchDir>,
-}
-
-/// How removing the originals ended, once the zip held them all.
-enum OriginalsAfter {
-    /// It went through every one (none, for a copy): what had to stay in the source.
-    Removed(LeftInSource),
-    /// A Cancel stopped it: how many originals still stand, whole or in part. The
-    /// zip keeps everything.
-    StillInPlace(u32),
-}
-
-impl MaterializedSources {
-    /// Removes the ORIGINAL sources after an into-archive MOVE's rewrite durably
-    /// commits (the move invariant: never delete a source before its bytes are
-    /// safe). Removes exactly what the move carried, from the ledger stamped
-    /// before the read, ❌ never the tree as it stands now: a file saved over or
-    /// added in the source meanwhile exists only there, so it stays and the
-    /// answer counts it. So does an original that wears something the archive
-    /// doesn't hold, by what it wears right before it would go (#2311).
-    ///
-    /// A source that refuses to go (after the sweep waited out a dropped share)
-    /// stops the sweep with `SourceNotRemoved`, exactly as a plain cross-volume
-    /// move's does (`transfer/volume/held_sweeps.rs`): the edit committed, so
-    /// the item is in both places, nothing is lost, and the person hears that
-    /// rather than "moved" (#1695). The sources after it stay too.
-    ///
-    /// A Cancel stops it at the next delete, inside a folder too (#2277): "Cancel is
-    /// not Rollback", so nothing goes after it and nothing comes back out of the
-    /// zip. A Pause holds it at the same places.
-    /// `landed_in` is the archive the copies went into.
-    async fn delete_originals(
-        &self,
-        events: &dyn OperationEventSink,
-        operation: (&OperationId, WriteOperationType),
-        state: &Arc<WriteOperationState>,
-        landed_in: &AppPath,
-    ) -> Result<OriginalsAfter, WriteOperationError> {
-        let mut left = LeftInSource::default();
-        // Nothing was left out, so the two lists pair up.
-        let sources = self.carried.iter().zip(&self.absolute);
-        let held = HeldByArchive::new(
-            state,
-            &self.in_the_zip,
-            sources.map(|((original, carried), read_at)| PackedSource {
-                original: original.clone(),
-                read_at: read_at.clone(),
-                is_folder: matches!(carried, CarriedSource::Folder(_)),
-            }),
-        );
-        let nothing_skipped = HashSet::new();
-        // The originals already gone through that still stand, for something in them had to stay.
-        let mut spared = 0;
-        // A stage of its own: the rewrite left the bar full, and all of this is still ahead.
-        let mut progress = OriginalsProgress::open(events, state, operation, 0, self.carried.len());
-        for (done, (path, carried)) in self.carried.iter().enumerate() {
-            let swept = sweep_carried_source(
-                state,
-                &self.source_volume,
-                path,
-                carried,
-                Sparing {
-                    held: Some(&held),
-                    skipped: &nothing_skipped,
-                    locked: &crate::locked_sources::LockedPlan::none(),
-                },
-                // A zip edit has no undo, so nothing asks which files went.
-                &Removals::default(),
-            )
-            .await
-            .map_err(|e| {
-                // `e.path` is the item that actually refused (a leaf inside
-                // `path` when the source is a tree), the one the report names.
-                log::warn!(
-                    target: "archive_edit",
-                    "couldn't remove {} of moved source {}: {}",
-                    LogPrivate::path(&e.path),
-                    LogPrivate::path(path),
-                    LogError(&e.error)
-                );
-                source_not_removed(&e.path, landed_in, e.error)
-            })?;
-            let Swept::Through(kept) = swept else {
-                let still_in_place = spared + (self.carried.len() - done);
-                return Ok(OriginalsAfter::StillInPlace(
-                    u32::try_from(still_in_place).unwrap_or(u32::MAX),
-                ));
-            };
-            spared += usize::from(kept.appeared + kept.changed + kept.unproven + kept.unreached + kept.not_held > 0);
-            left.note_packed(
-                leftover_folder_name(path, matches!(carried, CarriedSource::Folder(_))),
-                kept.appeared,
-                kept.changed,
-                kept.unproven,
-                kept.not_held,
-            );
-            progress.tick(done + 1, || label_of(path));
-        }
-        progress.close(self.carried.len());
-        state.endings.originals_stayed(left.originals_kept());
-        Ok(OriginalsAfter::Removed(left))
-    }
 }
 
 /// Makes the copy's sources available as LOCAL paths. A local source volume needs

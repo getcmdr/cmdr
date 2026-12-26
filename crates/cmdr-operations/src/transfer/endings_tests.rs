@@ -250,8 +250,10 @@ fn a_stopped_move_does_not_count_an_item_that_was_already_in_place() {
             let ended = run_local_move_engine(false, &events, "op", &state, &sources, &rig.dst, &config);
 
             assert!(ended.is_err(), "{engine:?}");
-            // The staged move can still land the item after the question, before it looks up.
-            let moved = u64::from(rig.dst.join("c-never.txt").exists());
+            // The staged move can still land the item after the question, before it looks up, and
+            // that one still stands in its old place too.
+            let landed = rig.dst.join("c-never.txt").exists();
+            let moved = u64::from(landed && !rig.src.join("c-never.txt").exists());
             let header = state.endings.header(ExecutionStatus::Canceled);
             assert_eq!(
                 (header.item_count, header.items_done),

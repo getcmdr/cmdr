@@ -206,7 +206,7 @@ struct Sweep<'s> {
     state: &'s WriteOperationState,
     volume: &'s Arc<dyn Volume>,
     held: Option<&'s HeldByArchive<'s>>,
-    removals: &'s Removals,
+    removals: &'s Removals<'s>,
     skipped: &'s HashSet<AppPathBuf>,
     locked: &'s LockedPlan,
 }
@@ -251,15 +251,18 @@ impl Sweep<'_> {
         for (file, answer) in files.iter().zip(&answers) {
             self.removals.answered(file, answer);
         }
+        self.removals.tell(files);
         answers
     }
 
     /// [`Self::remove_files`] for one entry, by its own delete (a link goes as the
     /// link, a picked file as itself).
     async fn remove_entry(&self, path: &AppPath) -> Result<(), VolumeError> {
-        self.removals.asked_for(std::slice::from_ref(&path.to_owned()));
+        let entry = [path.to_owned()];
+        self.removals.asked_for(&entry);
         let answer = self.volume.delete(path).await;
         self.removals.answered(path, &answer);
+        self.removals.tell(&entry);
         answer
     }
 
@@ -627,7 +630,7 @@ pub(crate) async fn sweep_carried_source(
     source: &AppPath,
     carried: &CarriedSource,
     sparing: Sparing<'_>,
-    removals: &Removals,
+    removals: &Removals<'_>,
 ) -> Result<Swept, PathedVolumeError> {
     let Sparing { held, skipped, locked } = sparing;
     let sweep = Sweep {

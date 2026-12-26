@@ -1465,6 +1465,10 @@
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
     "sourceHash": "fb35f64"
   },
+  "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {Cmdr đã dừng trước khi có tệp nào rời khỏi chỗ cũ.} other {Cmdr đã di chuyển {movedText} tệp rồi dừng.}} {staying, plural, other {{stayingText} tệp vẫn nằm ở chỗ cũ.}} Các bản sao đã đến đích sẽ ở lại đó.",
+  "@fileOperations.cancelRollback.moveStopped": {
+    "sourceHash": "4d58773"
+  },
   "fileOperations.cancelRollback.leftBehind": "Cmdr bỏ qua những gì nó không chắc chắn, nên những mục sau vẫn ở nguyên chỗ:",
   "@fileOperations.cancelRollback.leftBehind": {
     "sourceHash": "bab6eb4"

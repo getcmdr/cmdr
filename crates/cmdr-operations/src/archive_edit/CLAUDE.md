@@ -9,12 +9,12 @@ are temp+rename rewrites. Up: `../../CLAUDE.md`; mutation: `crates/cmdr-archive/
 - `driver.rs`: managed lifecycle and delete routing. `engine.rs`: dispatch; `remote.rs`: pull, apply, upload, swap;
   `remote_tail.rs`: an add's tail-only upload; `outage_wait.rs`: their outage wait. `edit_error.rs`: shared error leaf;
   `opened_zip.rs`: the zip an edit lands on. `conflicts.rs`: archive-index resolution.
-- Per-shape routes: `sources_left.rs`, `copy_into.rs` (routing, plus the remote-source pull), `move_out.rs`,
-  `own_archive.rs` (out onto its own archive: refused), and `compress.rs`. Fresh creation: `fresh_plan.rs`
-  (sources/identity, `left_out.rs`, `fresh_listing.rs`), `fresh_compress.rs` (driver), `fresh_zip.rs` / `fresh_7z.rs`
-  (producers), `fresh_pipeline.rs` (run, join), `fresh_publish.rs` (publish, settle), `fresh_rows.rs` (tree rows),
-  `fresh_validate.rs` (checks), `fresh_openable.rs` (too big), `fresh_growth.rs`, `fresh_sidecar*.rs`, `off_thread.rs`,
-  `fresh_spool.rs`. Create, rename: `../create.rs`, `../rename.rs`.
+- Per-shape routes: `sources_left.rs`, `copy_into.rs` (routing, remote-source pull) + `copy_into_originals.rs`,
+  `move_out.rs`, `own_archive.rs` (out onto its own archive: refused), and `compress.rs`. Fresh creation:
+  `fresh_plan.rs` (sources/identity, `left_out.rs`, `fresh_listing.rs`), `fresh_compress.rs` (driver), `fresh_zip.rs` /
+  `fresh_7z.rs` (producers), `fresh_pipeline.rs` (run, join), `fresh_publish.rs` (publish, settle), `fresh_rows.rs`
+  (tree rows), `fresh_validate.rs` (checks), `fresh_openable.rs` (too big), `fresh_growth.rs`, `fresh_sidecar*.rs`,
+  `off_thread.rs`, `fresh_spool.rs`. Create, rename: `../create.rs`, `../rename.rs`.
 
 ## Must-knows
 

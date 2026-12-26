@@ -535,5 +535,7 @@ async fn one_folder_slower_than_the_interval_still_gets_its_closing_stage() {
         .filter(|event| event.phase == WriteOperationPhase::Deleting)
         .map(|event| (event.files_done, event.files_total))
         .collect();
-    assert_eq!(told, [(0, 1), (1, 1), (1, 1)]);
+    assert_eq!(told.first(), Some(&(0, 2)), "it counts files, {told:?}");
+    assert!(told.contains(&(1, 2)), "and gets on inside the folder, {told:?}");
+    assert_eq!(told.last(), Some(&(2, 2)), "{told:?}");
 }

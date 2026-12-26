@@ -65,7 +65,7 @@ export function opKindForTransferType(type: TransferOperationType): OpKind {
 
 /**
  * Whether an operation is on the last stage of a move that copies first: every file has landed, and
- * the originals are going, one picked item at a time. A move into a zip is an archive edit, and the
+ * the originals are going. A move into a zip is an archive edit, and the
  * only one that ever deletes; a delete and an undo wear the same phase under other kinds.
  */
 export function isRemovingOriginals(kind: OpKind, phase: WriteOperationPhase | null): boolean {

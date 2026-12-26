@@ -25,6 +25,7 @@ import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type { NonErrorToastLevel } from '#lib/ui/toast/index.js'
 import type {
   CancelRollback,
+  OriginalsStillInPlace,
   SkipBreakdown,
   SkipReason,
   StagedLeftoverFate,
@@ -282,11 +283,17 @@ function partialHeadline(operationType: WriteOperationType, reversed: number): s
  * still sitting in the folder the move started from — the ones already deleted
  * are gone, and this line must never suggest otherwise.
  */
-export function landedMoveHeadline(originalsLeft: number): string {
-  return tString('fileOperations.cancelRollback.moveAlreadyLanded', {
-    countText: formatNumber(originalsLeft),
-    count: originalsLeft,
-  })
+export function landedMoveHeadline({ count, files }: OriginalsStillInPlace): string {
+  // In files wherever the backend counted them: one picked folder with 270 of its 300 files left isn't "one original".
+  if (files !== null) {
+    return tString('fileOperations.cancelRollback.moveStopped', {
+      moved: files.moved,
+      movedText: formatNumber(files.moved),
+      staying: files.left,
+      stayingText: formatNumber(files.left),
+    })
+  }
+  return tString('fileOperations.cancelRollback.moveAlreadyLanded', { countText: formatNumber(count), count })
 }
 
 /** The line for a reversal the user stopped partway, which says so rather than
@@ -340,7 +347,7 @@ function readNothingReversed(
   staged: string[],
   recovered: string[],
 ): CancelRollbackReadout | null {
-  const landed = originalsStillInPlace === null ? null : landedMoveHeadline(originalsStillInPlace.count)
+  const landed = originalsStillInPlace === null ? null : landedMoveHeadline(originalsStillInPlace)
   if (landed === null && staged.length === 0 && recovered.length === 0) return null
   return {
     headline: landed,

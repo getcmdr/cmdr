@@ -45,13 +45,13 @@ use crate::state::WriteOperationState;
 use crate::transfer::left_in_source::junk_delete_refused;
 use crate::transfer_sides::{MoveSourceCounts, TransferSide};
 use crate::types::{
-    CancelRollback, SourceItemOutcome, WriteCancelledEvent, WriteOperationError, WriteOperationType,
-    WriteSourceItemDoneEvent,
+    CancelRollback, OriginalsStillInPlace, SourceItemOutcome, WriteCancelledEvent, WriteOperationError,
+    WriteOperationType, WriteSourceItemDoneEvent,
 };
 use crate::validation::is_real_directory;
 
 use super::super::left_in_source::LeftInSource;
-use super::super::originals_progress::OriginalsProgress;
+use super::super::originals_progress::{OriginalsProgress, SweptFiles};
 use cmdr_fs::file_identity::device_of;
 
 /// How the entry at `path` looks right before its copy reads it, a link as itself. `None` when the
@@ -296,8 +296,8 @@ fn stop(error: WriteOperationError, originals_removed: usize, sources_total: usi
 /// user parked it here) with the whole sweep still ahead — the exact "looks
 /// finished when it isn't" the honest-progress principle forbids.
 ///
-/// The denominator is the TOP-LEVEL sources, because that's what the loop
-/// iterates. Bytes stay zero throughout — nothing is transferred — which is how
+/// It counts the files it may remove, from inside a folder too: one picked folder
+/// of 300 files would sit at "0 / 1" all along. Bytes stay zero throughout — nothing is transferred — which is how
 /// the readout knows to drop its size bar rather than freeze it at whatever the
 /// copy left.
 ///
@@ -311,7 +311,7 @@ fn stop(error: WriteOperationError, originals_removed: usize, sources_total: usi
 /// `originals_still_in_place`: the sources the sweep never reached, plus the ones
 /// it went past that still stand (a Skip, or one that keeps something: a changed
 /// file, a newcomer, an original that would lose its streams), all of which the
-/// user still has in the source folder. Counted in the same top-level items as the bar above.
+/// user still has in the source folder, and how many files those are.
 pub(super) fn delete_sources_after_move(
     events: &dyn OperationEventSink,
     operation_id: &OperationId,
@@ -333,11 +333,13 @@ pub(super) fn delete_sources_after_move(
     // still sitting in the user's source folder.
     let mut originals_spared = 0usize;
     let mut leftovers = LeftInSource::default();
+    let files = SweptFiles::default();
     let cancelled = |still_in_place: usize| {
+        state.endings.only_went(files.gone.get());
         events.emit_cancelled(WriteCancelledEvent {
             operation_id: operation_id.to_string(),
             operation_type: WriteOperationType::Move,
-            files_processed: state.endings.landed(),
+            files_processed: state.endings.moved(),
             // No reversal, and none is possible: the copy is already across
             // a filesystem boundary. What the report CAN say is where the
             // user's files are — the whole copy landed and was flushed
@@ -345,7 +347,11 @@ pub(super) fn delete_sources_after_move(
             // their old place. ❌ Never emit a bare `none()` here: the
             // readout renders that as SILENCE, and every original the sweep
             // already reached is gone for good.
-            rollback: CancelRollback::none().with_originals_still_in_place(still_in_place as u32),
+            rollback: CancelRollback::none().with_originals_still_in_place(OriginalsStillInPlace::counted(
+                still_in_place,
+                state.endings.moved(),
+                state.endings.files_still_in_place(),
+            )),
         });
         SweepStopped {
             error: Box::new(WriteOperationError::Cancelled {
@@ -354,13 +360,12 @@ pub(super) fn delete_sources_after_move(
             counts: None,
         }
     };
-    let mut progress = OriginalsProgress::open(
-        events,
-        state,
-        (operation_id, WriteOperationType::Move),
-        0,
-        sources_total,
-    );
+    let stop = |error, originals_removed| {
+        state.endings.only_went(files.gone.get());
+        stop(error, originals_removed, sources_total)
+    };
+    let files_total: usize = sweep.per_source.iter().map(|source| source.landed_files.len()).sum();
+    let progress = OriginalsProgress::open(events, state, (operation_id, WriteOperationType::Move), 0, files_total);
 
     for (index, source) in sources.iter().enumerate() {
         // The cooperative boundary, like every other loop in the engine. The
@@ -397,12 +402,16 @@ pub(super) fn delete_sources_after_move(
         // kind, so the drive is asked before that reading is acted on.
         let source_present = fs::symlink_metadata(source).is_ok();
         if !source_present && let Some(error) = drive.left(source) {
-            return Err(stop(error, originals_removed, sources_total));
+            return Err(stop(error, originals_removed));
         }
         if source_present {
             let landed = &sweep.per_source[index];
             let stops = || state.stop_or_park_sync();
             let spares = |original: &Path| sweep.spares(state, original);
+            let dealt_with = |original: &Path, went: bool| {
+                files.note(went);
+                progress.tick(files.dealt.get(), || name_of(original));
+            };
             let kept = match remove_landed(
                 landed,
                 &drive,
@@ -410,12 +419,13 @@ pub(super) fn delete_sources_after_move(
                 state.os_junk,
                 &stops,
                 &spares,
+                &dealt_with,
                 &state.mounted_dates,
             ) {
                 Ok(Emptied::Through(kept)) => kept,
                 // Halfway through it, so it still counts.
                 Ok(Emptied::Stopped) => return Err(cancelled(sources_total - sources_done + originals_spared)),
-                Err(error) => return Err(stop(error, originals_removed, sources_total)),
+                Err(error) => return Err(stop(error, originals_removed)),
             };
 
             // Whatever is still standing here was never carried to the
@@ -423,7 +433,7 @@ pub(super) fn delete_sources_after_move(
             // reports what the disk says rather than what the move intended.
             let source_removed = fs::symlink_metadata(source).is_err();
             if source_removed && let Some(error) = drive.left(source) {
-                return Err(stop(error, originals_removed, sources_total));
+                return Err(stop(error, originals_removed));
             }
             if source_removed {
                 originals_removed += 1;
@@ -459,16 +469,23 @@ pub(super) fn delete_sources_after_move(
                 },
                 skip_reason,
             });
+        } else {
+            // Somebody took all of it, and the destination has it.
+            for _ in &sweep.per_source[index].landed_files {
+                files.note(true);
+            }
         }
 
         sources_done += 1;
-        progress.tick(sources_done, || {
-            source.file_name().map(|name| name.to_string_lossy().into_owned())
-        });
+        progress.tick(files.dealt.get(), || name_of(source));
     }
-    progress.close(sources_done);
+    progress.close(files.dealt.get());
 
     Ok(leftovers)
+}
+
+fn name_of(path: &Path) -> Option<String> {
+    path.file_name().map(|name| name.to_string_lossy().into_owned())
 }
 
 /// How removing one top-level source's landed files ended.
@@ -494,10 +511,16 @@ enum Emptied {
 /// it goes. A folder is asked about itself, and only counts when nothing in it
 /// stays anyway.
 ///
+/// `dealt_with` hears of each file once the sweep is through with it, and whether it went.
+///
 /// What the person agreed to unlock (`locked`) is unlocked right before it goes:
 /// a Locked folder first, so its children can leave it (and locked again if it
 /// stays), a Locked file right before its unlink. Its copy already landed
 /// Locked, so nothing goes back on at the destination.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one caller, which hands over the questions the loop asks about each file"
+)]
 fn remove_landed(
     swept: &SweptSource,
     drive: &SourceDrive<'_>,
@@ -505,6 +528,7 @@ fn remove_landed(
     os_junk: OsJunkFiles,
     stops: &dyn Fn() -> bool,
     spares: &dyn Fn(&Path) -> bool,
+    dealt_with: &dyn Fn(&Path, bool),
     dates: &MountedDates,
 ) -> Result<Emptied, WriteOperationError> {
     let opened: Vec<_> = swept
@@ -522,20 +546,24 @@ fn remove_landed(
             StillThe::Same => {}
             StillThe::Changed => {
                 kept.changed += 1;
+                dealt_with(&original.path, false);
                 continue;
             }
             StillThe::CantTell => {
                 kept.unproven += 1;
+                dealt_with(&original.path, false);
                 continue;
             }
         }
         if spares(&original.path) {
             kept.for_streams += 1;
+            dealt_with(&original.path, false);
             continue;
         }
         let unlocked = locked.unlock(&original.path);
         remove_landed_file(&original.path, drive)?;
         unlocked.gone();
+        dealt_with(&original.path, true);
     }
     for dir in &swept.scanned_dirs {
         if spares(dir) {

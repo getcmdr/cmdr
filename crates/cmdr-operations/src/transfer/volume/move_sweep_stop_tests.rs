@@ -14,7 +14,7 @@ use crate::outage_slot::OutagePolicy;
 use crate::rollback::Reversal;
 use crate::testing::{TestOperationLog, TestOperations, app_path_buf, app_path_bufs};
 use crate::transfer::volume::watched_source::{Moment, WatchedSource};
-use crate::types::ConflictResolution;
+use crate::types::{ConflictResolution, StoppedMoveFiles};
 use crate::{OperationIntent, journal};
 use cmdr_fs::app_path::PathArithmetic;
 use cmdr_fs::volume::InMemoryVolume;
@@ -272,10 +272,17 @@ async fn a_cancel_anywhere_in_the_sweep_stops_there_and_undoes(part: usize) {
                 assert_eq!(cancelled.len(), 1, "{what}");
                 // The picked folder is one item, however little of it is left.
                 assert_eq!(
-                    cancelled[0].rollback.originals_still_in_place.map(|kept| kept.count),
-                    Some(picked_left),
+                    cancelled[0].rollback.originals_still_in_place,
+                    Some(OriginalsStillInPlace {
+                        count: picked_left,
+                        files: (!left.is_empty()).then_some(StoppedMoveFiles {
+                            moved: expected.len() as u32,
+                            left: left.len() as u32,
+                        }),
+                    }),
                     "{what}"
                 );
+                assert_eq!(cancelled[0].files_processed, expected.len(), "{what}");
             }
             {
                 let conn = open_read_connection(run.log.db()).expect("read conn");
@@ -283,6 +290,7 @@ async fn a_cancel_anywhere_in_the_sweep_stops_there_and_undoes(part: usize) {
                     .expect("read")
                     .expect("the row");
                 assert_eq!(row.execution_status, ExecutionStatus::Canceled, "{what}");
+                assert_eq!(row.items_done, expected.len() as u64, "{what}: as many as it lists");
                 assert_eq!(row.rollback_state, RollbackState::Rollbackable, "{what}");
                 assert!(
                     read_operation_items(&conn, &OperationId::from_wire(OP), 1_000)

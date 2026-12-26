@@ -1463,6 +1463,10 @@
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
     "sourceHash": "fb35f64"
   },
+  "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {Cmdr 在任何文件离开原处之前就停下了。} other {Cmdr 移动了 {movedText} 个文件，然后停下了。}}{staying, plural, other {还有 {stayingText} 个文件留在原处。}}已经到达目标位置的副本会留在那里。",
+  "@fileOperations.cancelRollback.moveStopped": {
+    "sourceHash": "4d58773"
+  },
   "fileOperations.cancelRollback.leftBehind": "Cmdr 会跳过没有把握的部分，所以这些都保持了原样：",
   "@fileOperations.cancelRollback.leftBehind": {
     "sourceHash": "bab6eb4"

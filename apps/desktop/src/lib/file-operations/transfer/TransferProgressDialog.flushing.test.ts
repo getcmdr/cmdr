@@ -302,7 +302,7 @@ describe("TransferProgressDialog: a cross-disk move's source sweep", () => {
     progressCb(sourceSweepEvent('archive_edit'))
     await tick()
     expect(target.textContent).toContain('Removing the originals…')
-    expect(target.textContent).toContain('items')
+    expect(target.textContent).toContain('files left')
     void unmount(component)
   })
 
@@ -324,7 +324,7 @@ describe("TransferProgressDialog: a cross-disk move's source sweep", () => {
     void unmount(component)
   })
 
-  it('counts ITEMS, because the sweep takes a whole folder in one step', async () => {
+  it('counts files, so one picked folder doesn’t sit at 0 of 1', async () => {
     const { component, target } = await mountDialog('move')
     if (!progressCb) throw new Error('subscriber never registered')
 
@@ -332,7 +332,7 @@ describe("TransferProgressDialog: a cross-disk move's source sweep", () => {
     await tick()
 
     const labels = [...target.querySelectorAll('.bar-label')].map((el) => el.textContent.trim())
-    expect(labels).toEqual(['Items'])
+    expect(labels).toEqual(['Files'])
     void unmount(component)
   })
 

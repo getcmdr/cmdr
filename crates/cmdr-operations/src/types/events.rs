@@ -612,6 +612,35 @@ pub struct OriginalsStillInPlace {
     /// asks about a stop right before a file goes, so a stop always leaves at
     /// least the item it was about to take.
     pub count: u32,
+    /// The same in files, which is what the message says. `None` where nobody counted them (a move
+    /// out of a zip) or none is left (empty folders).
+    pub files: Option<StoppedMoveFiles>,
+}
+
+/// Where the files of a move that stopped are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct StoppedMoveFiles {
+    /// Out of their old place, and at the destination: the number the history says.
+    pub moved: u32,
+    /// Still in their old place, a copy of some at the destination too. The ones the move left out or
+    /// never got to count. Never zero.
+    pub left: u32,
+}
+
+impl OriginalsStillInPlace {
+    /// `items` picked items, `moved` files gone from their old place, and `left` still in it, where
+    /// that's known.
+    pub(crate) fn counted(items: usize, moved: usize, left: Option<usize>) -> Self {
+        let wire = |count: usize| u32::try_from(count).unwrap_or(u32::MAX);
+        Self {
+            count: wire(items),
+            files: left.filter(|left| *left > 0).map(|left| StoppedMoveFiles {
+                moved: wire(moved),
+                left: wire(left),
+            }),
+        }
+    }
 }
 
 /// What the reversal after a cancel managed to undo, and what it left alone.
@@ -675,8 +704,8 @@ impl CancelRollback {
     /// Account for the originals a landed cross-FS move hadn't cleared yet, so
     /// the summary the user reads says where their files actually are.
     #[must_use]
-    pub const fn with_originals_still_in_place(mut self, count: u32) -> Self {
-        self.originals_still_in_place = Some(OriginalsStillInPlace { count });
+    pub const fn with_originals_still_in_place(mut self, originals: OriginalsStillInPlace) -> Self {
+        self.originals_still_in_place = Some(originals);
         self
     }
 
