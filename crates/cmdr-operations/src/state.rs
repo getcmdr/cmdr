@@ -283,6 +283,8 @@ pub struct WriteOperationState {
     pub(crate) budget: Option<super::types::ByteBudget>,
     /// What its walks leave out as protected (`state/answers.rs`).
     pub(crate) protected: Option<Arc<dyn super::host::ProtectedEntries>>,
+    /// The folder whose own links it leaves where they are (`state/links_that_stay.rs`).
+    links_stay_in: std::sync::OnceLock<cmdr_fs::app_path::AppPathBuf>,
     /// Which items it left out, and why ([`super::skip_list`]), shared with the settle guard.
     pub(crate) skips: Arc<super::skip_list::SkipList>,
     /// How each of its items ended, which its completion and its history header read
@@ -457,6 +459,7 @@ impl WriteOperationState {
             answers: None,
             budget: None,
             protected: None,
+            links_stay_in: std::sync::OnceLock::new(),
             skips: Arc::default(),
             endings: super::endings::Endings::default(),
             in_flight_temps: std::sync::Mutex::new(Vec::new()),
@@ -958,6 +961,7 @@ impl cmdr_fs::volume::ScanStopSignal for WriteOperationState {
 mod activity;
 mod answers;
 mod controls;
+mod links_that_stay;
 // The registry every by-id lookup goes through, and its walks over all of them.
 mod registry;
 // The RAII guard behind every op's one `write-settled`.

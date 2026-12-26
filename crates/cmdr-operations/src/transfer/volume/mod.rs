@@ -29,6 +29,7 @@ mod extract_quarantine;
 // scope, so the child's links to its own items break.
 mod folder_metadata;
 mod folders_that_stay;
+mod free_folder_name;
 mod held_file;
 mod held_sweeps;
 mod item_identity;
@@ -68,6 +69,7 @@ mod server_side_copy;
 mod source_ledger;
 mod source_reads;
 mod source_sweep;
+mod sources_at_turn;
 mod stoppable_extract;
 mod strategy;
 mod stream_pipe;
@@ -85,6 +87,8 @@ pub(crate) use copy::space_at;
 pub(crate) use cleanup::remove_replaced_tree;
 pub(crate) use cut_off_rename::rename_settled;
 pub(crate) use displaced_destination::{DisplacedDestination, displace_destination, displace_destination_as};
+/// What an extract lands an archive in, and the wait before it reads one.
+pub(crate) use free_folder_name::free_folder_name;
 /// The cross-volume copy body, reused as the extract phase of an out-of-zip
 /// move (`archive_edit`).
 pub(crate) use item_identity::{is_the_same_volume_path, same_item_key};
@@ -96,6 +100,7 @@ pub(crate) use merge_ctx::LeftInside;
 /// Move ONE file across two volumes, staged and mid-file cancelable, with no
 /// driver above it (the operation-log rollback's cross-volume restore).
 pub(crate) use move_file::{MoveFileRefusal, land_file, move_file_across_volumes, prove_durable, remove_landed_source};
+pub(crate) use preflight::wait_for_gone_volumes;
 /// Which originals a sweep took, which every caller of one hands in.
 pub(crate) use removals::Removals;
 /// A move's source sweep, for an into-zip move: stamp what it carries before
@@ -103,6 +108,7 @@ pub(crate) use removals::Removals;
 pub(crate) use replaced_by_link::share_one_namespace;
 pub(crate) use source_ledger::{CarriedSource, stamp_source};
 pub(crate) use source_sweep::{Sparing, Swept, leftover_folder_name, sweep_carried_source};
+pub(crate) use sources_at_turn::{Planned, PlansAtTurn, SourcesAtTurn, Turn};
 /// Pull a remote path down to a local scratch copy (remote zip edits).
 pub(crate) use strategy::{Pulled, pull_path_to_local};
 /// The refusal for a volume id the registry had nothing for, shared by the

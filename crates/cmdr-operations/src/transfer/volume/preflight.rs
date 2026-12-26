@@ -654,7 +654,7 @@ pub(super) async fn entry_kind_through_outages(
 /// Only a cancel stops the transfer here. Whatever else the wait ends in, the
 /// transfer carries on, and a volume still gone fails its first step exactly as
 /// it did before the gate existed.
-pub(super) async fn wait_for_gone_volumes(
+pub(crate) async fn wait_for_gone_volumes(
     events: &dyn OperationEventSink,
     operation_id: &OperationId,
     operation_type: WriteOperationType,

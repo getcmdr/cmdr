@@ -323,10 +323,10 @@ and the journal call it a copy, so undo and `operation_status` read it as one).
 
 - **`list` builds the copy**: it places the archive and routes through a probe path one name below it (the archive's own
   path reads as a file to the engine's lexical gate), requires an archive route (`notAnArchive` otherwise: a folder
-  named `x.zip` is one), opens the archive's index, and names each top-level entry as a source through the engine's own
-  source listing (`list_directory_as_source`). `plan_extract` (the host's ask) and the tool's run share it, so the
-  person's question shows the same entries the extract runs. A start after a yes runs the agreed intent, never a
-  re-listing.
+  named `x.zip` is one), opens the archive's index, and names each top-level entry as a source through
+  `ArchiveVolume::top_level`, which the window's extract reads too (`crates/cmdr-operations/DETAILS.md` § "Extracting a
+  whole archive"). `plan_extract` (the host's ask) and the tool's run share it, so the person's question shows the same
+  entries the extract runs. A start after a yes runs the agreed intent, never a re-listing.
 - **The gate runs first**: `write_source` on the archive's own path and `write_target` on the destination run BEFORE the
   archive is routed, opened, or listed, so no answer (`notAFolder`, `gone`, `encrypted`, a size) says anything about an
   archive in protected ground: every one is `protected` / `side: source`.

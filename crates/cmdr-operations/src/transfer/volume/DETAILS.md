@@ -77,6 +77,10 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   land last"). `links_last_tests.rs` pins what a person sees, `links_last_attack_tests.rs` the safety rules,
   `links_last_undo_tests.rs` the undo and two extracts at once, on `links_last_test_support.rs`'s real disk and a
   folding one.
+- **`sources_at_turn.rs` settles what a cross-volume copy copies once it's admitted**: its own sources, held to their
+  binding, or what a planner aboard says (`PlansAtTurn`, an extract's: `../../../DETAILS.md` § "Extracting a whole
+  archive"). A trait object, since the planner's module starts copies itself and naming it here would close a cycle.
+  `free_folder_name.rs` picks the name of a folder that must be a new one.
 - **`replaced_by_link.rs` asks every Overwrite whether the incoming link leads to what it would replace**, called from
   `conflict.rs::enact`. The rule and what each kind of server can answer: `../DETAILS.md` § "A link never replaces what
   it leads to".
@@ -2821,18 +2825,19 @@ after the operation's last file and folder, and nothing the operation does after
 **Who makes the link, and when**, for every format (zip, tar, 7z, RAR, LZH; a cabinet and a single compressed file hold
 none):
 
-| Route                                                | The walk                                         | The link                                                    |
-| ---------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------- |
-| One selected link                                    | set aside before the driver runs                 | the pass, last of all                                       |
-| A folder, zip, plain tar, LZH                        | `merge.rs` notes it (`CreatedPaths::wait_with`)  | the pass                                                    |
-| A folder, one-pass extract (compressed tar, 7z, RAR) | the plan pass notes it, the decode never sees it | the pass                                                    |
-| Several selected files of a sequential archive       | a link is never batched                          | the pass                                                    |
-| Move out of a zip                                    | the same copy                                    | the pass; the zip loses a source only once its links landed |
-| Synchronize from an archive                          | one copy per destination folder                  | each copy's own pass                                        |
-| Drag out to another app, macOS                       | `native_drag/fulfillment.rs` walks by itself     | its own last step, for each dragged item                    |
-| Drag out to another app, Windows                     | left out of the offer, named in the toast        | none: a file descriptor carries files and folders only      |
-| Copy from an archive into another zip                | a counted skip: our zips hold no links           | none                                                        |
-| An agent's copy, or its move out of a zip            | left out, counted `link`; a move keeps it        | none (`WriteOperationState::is_an_agents`)                  |
+| Route                                                | The walk                                          | The link                                                    |
+| ---------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------- |
+| One selected link                                    | set aside before the driver runs                  | the pass, last of all                                       |
+| A folder, zip, plain tar, LZH                        | `merge.rs` notes it (`CreatedPaths::wait_with`)   | the pass                                                    |
+| A folder, one-pass extract (compressed tar, 7z, RAR) | the plan pass notes it, the decode never sees it  | the pass                                                    |
+| Several selected files of a sequential archive       | a link is never batched                           | the pass                                                    |
+| Move out of a zip                                    | the same copy                                     | the pass; the zip loses a source only once its links landed |
+| Synchronize from an archive                          | one copy per destination folder                   | each copy's own pass                                        |
+| Drag out to another app, macOS                       | `native_drag/fulfillment.rs` walks by itself      | its own last step, for each dragged item                    |
+| Drag out to another app, Windows                     | left out of the offer, named in the toast         | none: a file descriptor carries files and folders only      |
+| Copy from an archive into another zip                | a counted skip: our zips hold no links            | none                                                        |
+| Top level of an archive extracted whole              | a counted skip (`../../state/links_that_stay.rs`) | none: it stays in the archive                               |
+| An agent's copy, or its move out of a zip            | left out, counted `link`; a move keeps it         | none (`WriteOperationState::is_an_agents`)                  |
 
 **What keeps anything from being written, dated, marked, or deleted through one:**
 

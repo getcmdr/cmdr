@@ -730,7 +730,8 @@ impl<'a> Walk<'a, '_> {
                         child_row,
                         LeftByAgent::Link,
                     );
-                } else if merge.is_some_and(|ctx| ctx.links.is_some())
+                } else if !state.links_stay_right_in(source_path)
+                    && merge.is_some_and(|ctx| ctx.links.is_some())
                     && let Ok(dest) = name.under(join_dir)
                 {
                     created.wait_with(WaitingLink {
@@ -741,7 +742,8 @@ impl<'a> Walk<'a, '_> {
                         name_refused: false,
                     });
                 } else {
-                    // A route that makes no links (into another archive): one counted skip.
+                    // A route that makes no links (into another archive), or a link at the top of
+                    // an archive extracted whole: one counted skip.
                     let why = NotLanded::because(SkipReason::NoContent);
                     created.record_skip(child_source, why);
                     progress.skip_leaf(listed_size, child_row, why);
