@@ -9,7 +9,7 @@ use cmdr_archive::test_fixtures::{LinkItem, LinksFormat, links_archive};
 use cmdr_fs::app_path::{AppPath, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::testing::wait_until_async;
+use cmdr_fs::testing::{test_volume_id, wait_until_async};
 use cmdr_fs::volume::{EntryKind, InMemoryVolume, SpaceInfo, Volume, VolumeError};
 
 use super::test_support::{Scene, WITHIN, refusal, settled};
@@ -116,7 +116,10 @@ fn meddle(scene: &Scene, when: When, what: impl FnOnce() + Send + 'static) {
         refuses: None,
         makes: Makes::TheFolder,
     };
-    scene.engine.volumes().register("meddled", Arc::new(disk));
+    scene
+        .engine
+        .volumes()
+        .register(&test_volume_id("meddled"), Arc::new(disk));
 }
 
 /// What the person has at the extract's name by then: a folder with a file the archive has too.
@@ -242,7 +245,10 @@ async fn an_own_folder_the_destination_refuses_takes_the_archives_name() {
                 makes: Makes::TheFolder,
             })
         };
-        scene.engine.volumes().register("share", Arc::clone(&share));
+        scene
+            .engine
+            .volumes()
+            .register(&test_volume_id("share"), Arc::clone(&share));
         scene.archive("trip.zip", &links_archive(LinksFormat::Zip, REFUSED));
         let events = Arc::new(CollectorEventSink::new());
         let config = VolumeCopyConfig::default();
@@ -272,7 +278,10 @@ async fn an_archives_name_the_destination_refuses_too_is_asked_about() {
         refuses: Some(':'),
         makes: Makes::TheFolder,
     });
-    scene.engine.volumes().register("share", Arc::clone(&share));
+    scene
+        .engine
+        .volumes()
+        .register(&test_volume_id("share"), Arc::clone(&share));
     scene.archive("a: trip.zip", &links_archive(LinksFormat::Zip, REFUSED));
     let events = Arc::new(CollectorEventSink::new());
     let config = VolumeCopyConfig::default();
@@ -306,7 +315,10 @@ async fn a_disk_that_takes_no_new_folder_ends_the_extract() {
             refuses: None,
             makes,
         });
-        scene.engine.volumes().register("share", Arc::clone(&share));
+        scene
+            .engine
+            .volumes()
+            .register(&test_volume_id("share"), Arc::clone(&share));
         scene.archive(
             "photos.zip",
             &links_archive(LinksFormat::Zip, &[LinkItem::File("a.txt", b"a")]),

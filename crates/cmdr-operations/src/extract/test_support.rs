@@ -8,7 +8,7 @@ use std::time::Duration;
 use cmdr_archive::{ArchiveFormat, ArchiveVolume, format_for_name};
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::testing::{TestDir, wait_until_async};
+use cmdr_fs::testing::{TestDir, test_volume_id, wait_until_async};
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{RoutedKind, Volume};
 use cmdr_local::LocalPosixVolume;
@@ -53,7 +53,7 @@ impl Scene {
             dir.to_path_buf(),
             crate::host::testing::pane_order_host(),
         ));
-        engine.volumes().register(DISK, Arc::clone(&disk));
+        engine.volumes().register(&test_volume_id(DISK), Arc::clone(&disk));
         Self { dir, engine, disk }
     }
 
@@ -159,9 +159,9 @@ impl Scene {
                     engine: self.engine.clone(),
                     inner: Arc::clone(events),
                 }),
-                DISK.to_string(),
+                test_volume_id(DISK),
                 self.path(archive),
-                drive.to_string(),
+                test_volume_id(drive),
                 folder,
                 landing,
                 config,
@@ -182,7 +182,9 @@ impl Scene {
     }
 
     pub(super) async fn examine(&self, archive: &str) -> ArchiveExamination {
-        self.engine.examine_archive(DISK, self.path(archive)).await
+        self.engine
+            .examine_archive(&test_volume_id(DISK), self.path(archive))
+            .await
     }
 
     /// Undoes `operation`, and answers how many items it left.
