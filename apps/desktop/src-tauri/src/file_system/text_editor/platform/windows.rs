@@ -17,6 +17,7 @@ use super::super::{
     EditorOpenOutcome, EditorOpenReport, OpenInEditorError, SYSTEM_DEFAULT_CHOICE, TextEditorApp, TextEditorList,
 };
 use super::windows_rules::{DefaultEditor, WindowsEditor, chosen_id, default_editor, notepad_plan, resolve};
+use crate::file_system::from_app::{Icons, from_app};
 use crate::file_system::open_with::shell_handlers_windows::{self, AssocApp};
 
 /// The type whose handlers F4 offers.
@@ -78,25 +79,26 @@ fn program_name(stored: &str) -> String {
         .map_or_else(|| stored.to_string(), |stem| stem.to_string_lossy().into_owned())
 }
 
-fn icon_url(app: &AssocApp) -> Option<String> {
+fn icon_url(app: &AssocApp, icons: Icons) -> Option<String> {
     app.icon
         .as_ref()
-        .and_then(|icon| crate::icons::rgba_to_data_url(icon.as_raw(), icon.width(), icon.height()))
+        .and_then(|icon| (icons.data_url)(icon.as_raw(), icon.width(), icon.height()))
 }
 
-fn row(app: &AssocApp) -> TextEditorApp {
+fn row(app: &AssocApp, icons: Icons) -> TextEditorApp {
     TextEditorApp {
         id: app.id.clone(),
         display_name: app.name.clone(),
-        icon: icon_url(app),
+        icon: icon_url(app, icons),
     }
 }
 
 /// The plain-text editors Windows offers, the system default, and which one `setting` names.
 /// Blocks on a Shell thread; the command bounds it.
 pub fn list_text_editors(setting: &str) -> TextEditorList {
-    let asked = cmdr_os_shell::platform::windows::shell::blocking_on_shell_thread("text-editors", || {
-        shell_handlers_windows::apps_for(PLAIN_TEXT, Some(ICON_SIZE))
+    let icons = from_app().icons;
+    let asked = cmdr_os_shell::platform::windows::shell::blocking_on_shell_thread("text-editors", move || {
+        shell_handlers_windows::apps_for(PLAIN_TEXT, Some((icons.at_location, ICON_SIZE)))
     });
     // No answer is no claim about which editors exist: an empty list with nothing chosen, which
     // the row shows as the default without writing anything.
@@ -106,26 +108,28 @@ pub fn list_text_editors(setting: &str) -> TextEditorList {
     };
     let default = apps.iter().find(|app| app.is_default);
     let chosen = chosen_id(setting, &ids(&apps), is_program);
-    let mut rows: Vec<TextEditorApp> = apps.iter().filter(|app| !app.is_default).map(row).collect();
+    let mut rows: Vec<TextEditorApp> = apps
+        .iter()
+        .filter(|app| !app.is_default)
+        .map(|app| row(app, icons))
+        .collect();
     if let Some(id) = &chosen {
         let listed = id == SYSTEM_DEFAULT_CHOICE || rows.iter().any(|app| &app.id == id);
         if !listed {
             // The default pinned by id gets a row of its own, as on macOS; so does a picked program.
             rows.push(match default.filter(|app| &app.id == id) {
-                Some(app) => row(app),
+                Some(app) => row(app, icons),
                 None => TextEditorApp {
                     id: id.clone(),
                     display_name: program_name(id),
-                    icon: crate::icons::platform::native_icons(vec![program_path(id)])
-                        .pop()
-                        .flatten(),
+                    icon: (icons.of_programs)(vec![program_path(id)]).pop().flatten(),
                 },
             });
         }
     }
     TextEditorList {
         default_app_name: default.map(|app| app.name.clone()),
-        default_app_icon: default.and_then(icon_url),
+        default_app_icon: default.and_then(|app| icon_url(app, icons)),
         apps: rows,
         chosen_id: chosen,
     }
@@ -158,10 +162,7 @@ pub async fn open_in_editor(
     use cmdr_fs::app_path::NativeRefusal;
     use cmdr_os_shell::platform::windows::shell::{HANDOFF_LINGER, ShellWait, on_shell_thread_lingering};
 
-    let app_path = crate::wire_path::app_path(&path)
-        .ok()
-        .flatten()
-        .ok_or(OpenInEditorError::LaunchRefused { errno: None })?;
+    let app_path = (from_app().sent_paths.app_path)(&path).ok_or(OpenInEditorError::LaunchRefused { errno: None })?;
     let paths =
         cmdr_os_shell::platform::windows_shell_path::shell_launch_paths(&app_path).map_err(|why| match why {
             NativeRefusal::NotPlainSafe(_) => OpenInEditorError::NoPlainPath,

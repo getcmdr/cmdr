@@ -7,10 +7,10 @@
 //!
 //! - `rules.rs`: the pure list rules (normalizing extensions, save, remove, "always open .ext
 //!   with", the one lookup per role), tested on every OS.
-//! - `store.rs`: `open-with-rules.json` in the app data dir, read lazily through
-//!   `crate::state_recovery`, an older version read up in memory, cached, written temp+rename.
-//! - `host.rs`: what the app asks: the rule for a file, the views Settings shows, a change and
-//!   its `open-rules-changed` broadcast, the app chooser, and the open panel.
+//! - `store.rs`: `open-with-rules.json` in the app data dir, read lazily through the app's
+//!   `state_files`, an older version read up in memory, cached, written temp+rename.
+//! - `host.rs`: what the app asks: the rule for a file, the views Settings shows, a change (the app
+//!   hands in whom to tell), and the app chooser.
 //! - `platform/`: each OS's answers. macOS finds a rule's app (bundle id, else saved path,
 //!   `platform/resolve.rs`) through LaunchServices; Linux offers no rules, and Windows is #729's
 //!   O4, so both find no app and list none (`openWithRules` is off there).
@@ -148,26 +148,6 @@ pub enum OpenRuleRefusal {
     IndexOutOfRange,
     /// The rule names no app for Open, View, or Edit.
     NoApp,
-}
-
-/// `open-rules-changed`: the rules changed (Settings, the "Cmdr rule for .ext files" menu), so every
-/// window showing them reads this list.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
-#[serde(rename_all = "camelCase")]
-pub struct OpenRulesChanged {
-    /// Every rule, in list order, as `open_rules_list` answers it.
-    pub rules: Vec<OpenRuleView>,
-}
-
-/// `open-rule-set-by-menu`: the context menu's "Cmdr rule for .ext files" (or its "Stop") just
-/// changed a rule, so the main window says so in a toast with a way to Settings.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
-#[serde(rename_all = "camelCase")]
-pub struct OpenRuleSetByMenu {
-    /// Lowercase, no dot.
-    pub extension: String,
-    /// The app now always opening it, or `None` when the rule's Open app was removed.
-    pub app_name: Option<String>,
 }
 
 /// What the rules say about one file for one [`RuleRole`].

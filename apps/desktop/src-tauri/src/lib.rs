@@ -274,6 +274,8 @@ pub fn run() {
     // Before anything can ask which volume serves a path: a route asked earlier ends the app
     // (`crates/cmdr-volumes/src/registry/route_sources.rs`). It keeps nothing, so it needs no running app.
     host_wiring::volume_routes::install();
+    // The same for what the file tools ask of the app: it looks every answer up when it's asked.
+    host_wiring::file_tools::connect();
 
     // Before anything opens a file: a Dock-launched macOS app's soft open-file limit is
     // usually 256, which SQLite, watchers, sessions, and walks together outgrow. Logged once
@@ -711,10 +713,10 @@ pub fn run() {
             sync::last_settings::LAST_SETTINGS.load(app.handle());
             // Cmdr's own open rules (`open-with-rules.json`): pointed at their file, read on
             // first use.
-            file_system::open_rules::OPEN_RULES.attach(app.handle());
+            file_system::tool_wiring::open_rules::attach(app.handle());
             // "Open with"'s remembered "Send to" apps (`send-to-apps.json`): the same, read on
             // first use.
-            file_system::send_to::SEND_TO.attach(app.handle());
+            file_system::tool_wiring::send_to::attach(app.handle());
 
             // Same for recent paths (Go to path dialog history).
             go_to_path::history::RECENT_PATHS.load(app.handle());

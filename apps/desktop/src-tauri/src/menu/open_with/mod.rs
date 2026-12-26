@@ -291,7 +291,7 @@ fn announce_launched_copy<R: Runtime>(
 /// Tells the main window an "Open with" launch didn't happen because the file has no
 /// path another app can open. `app_name` is `None` for Windows' "Choose another app".
 fn announce_not_on_this_mac<R: Runtime>(app: &AppHandle<R>, app_name: Option<String>) {
-    use crate::file_system::default_app::OpenWithNotOnThisMac;
+    use crate::window_events::OpenWithNotOnThisMac;
     use tauri_specta::Event;
 
     if let Err(e) = (OpenWithNotOnThisMac { app_name }).emit(app) {
@@ -306,8 +306,8 @@ fn announce_launch_refused<R: Runtime>(
     why: crate::file_system::open_with::OpenWithLaunchError,
     paths: &[PathBuf],
 ) {
-    use crate::file_system::default_app::OpenWithNoPlainPath;
     use crate::file_system::open_with::OpenWithLaunchError;
+    use crate::window_events::OpenWithNoPlainPath;
     use tauri_specta::Event;
 
     if why != OpenWithLaunchError::NoPlainPath {

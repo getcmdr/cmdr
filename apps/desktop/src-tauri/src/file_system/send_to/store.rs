@@ -1,7 +1,7 @@
 //! The list's file: `send-to-apps.json` in the app data dir, `{ "version": 1, "apps": [...] }`.
 //!
 //! Read on first use (the first right-click that offers "Open with", or Settings), cached, and
-//! every change is one locked step that writes temp+rename through `crate::state_recovery`: a
+//! every change is one locked step that writes temp+rename through the app's `state_files`: a
 //! file that won't read is set aside and the person told once, never saved over. The shape and
 //! the reasons are the open rules' (`open_rules/store.rs`), for a list a fifth the size.
 
@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 
 use super::list::tidy_loaded;
 use super::{SendToEntry, SendToRefusal};
+use crate::file_system::state_files::{StateFiles, WriteRefusal};
 use crate::ignore_poison::IgnorePoison;
-use crate::state_recovery::{StateFile, StateRead};
 
 pub const FILENAME: &str = "send-to-apps.json";
 const LOG_TARGET: &str = "send_to";
@@ -29,7 +29,7 @@ struct OnDisk<L> {
     apps: L,
 }
 
-/// The remembered apps. Pointed at their file at startup (`attach`), read on first use.
+/// The remembered apps. Pointed at their file at startup (`attach_at`), read on first use.
 pub static SEND_TO: SendToStore = SendToStore::new();
 
 /// What an edit did: the list after, its revision, and whether it changed (and so was written).
@@ -46,9 +46,9 @@ pub struct SendToStore {
 }
 
 struct Inner {
-    /// `None` before startup attached the file (and in tests that don't): the list then lives in
-    /// memory only, starting empty.
-    file: Option<PathBuf>,
+    /// The file, and how it's read and written. `None` before startup attached it (and in tests that
+    /// don't): the list then lives in memory only, starting empty.
+    file: Option<(PathBuf, StateFiles)>,
     /// `None` until the first read.
     apps: Option<Vec<SendToEntry>>,
     /// Bumped by every edit that changes the list (`SendToList::revision`).
@@ -57,8 +57,9 @@ struct Inner {
 
 impl Inner {
     fn loaded(&mut self) -> &mut Vec<SendToEntry> {
-        let file = self.file.as_deref();
-        self.apps.get_or_insert_with(|| file.map(read).unwrap_or_default())
+        let file = self.file.as_ref();
+        self.apps
+            .get_or_insert_with(|| file.map(|(path, files)| read(path, *files)).unwrap_or_default())
     }
 }
 
@@ -79,21 +80,11 @@ impl SendToStore {
         }
     }
 
-    /// Points the store at its file. The next use reads it.
-    pub fn attach_at(&self, file: PathBuf) {
+    /// Points the store at its file, and at how the app reads and writes it. The next use reads it.
+    pub fn attach_at(&self, file: PathBuf, files: StateFiles) {
         let mut inner = self.inner.lock_ignore_poison();
-        inner.file = Some(file);
+        inner.file = Some((file, files));
         inner.apps = None;
-    }
-
-    /// [`Self::attach_at`] the app data dir's file. Call once at startup; reads nothing.
-    pub fn attach<R: tauri::Runtime>(&self, app: &tauri::AppHandle<R>) {
-        match crate::config::resolved_app_data_dir(app) {
-            Ok(dir) => self.attach_at(dir.join(FILENAME)),
-            Err(e) => {
-                log::warn!(target: LOG_TARGET, "No app data dir for the Send to apps, so they live in memory: {e}")
-            }
-        }
     }
 
     /// Every entry, most recently used first, and the revision they are, read together.
@@ -115,8 +106,8 @@ impl SendToStore {
         change(&mut next)?;
         let changed = next != *inner.loaded();
         if changed {
-            if let Some(file) = inner.file.as_deref()
-                && let Err(e) = write(file, &next)
+            if let Some((file, files)) = inner.file.as_ref()
+                && let Err(e) = write(file, *files, &next)
             {
                 log::warn!(target: LOG_TARGET, "Couldn't write the Send to apps after {op}: {e}");
             }
@@ -134,20 +125,20 @@ impl SendToStore {
 /// Reads the list at `file`. No file is no apps. One that won't read or parse, or carries another
 /// version, is set aside and the list starts empty. An entry list out of shape (a hand edit) is
 /// tidied here, with a log line.
-fn read(file: &Path) -> Vec<SendToEntry> {
+fn read(file: &Path, files: StateFiles) -> Vec<SendToEntry> {
     // A killed write's leftover, so it can't shadow a later one.
     let leftover = file.with_extension("json.tmp");
     if leftover.exists() {
         let _ = std::fs::remove_file(&leftover);
     }
-    let parsed = crate::state_recovery::read_state_file(file, StateFile::SendToApps, |bytes| {
+    let parsed = files.load(file, |bytes| {
         let on_disk: OnDisk<Vec<SendToEntry>> = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
         if on_disk.version != VERSION {
             return Err(format!("version {}, expected {VERSION}", on_disk.version));
         }
         Ok(on_disk.apps)
     });
-    let StateRead::Read(apps) = parsed else {
+    let Some(apps) = parsed else {
         return Vec::new();
     };
     let (apps, dropped) = tidy_loaded(apps);
@@ -157,8 +148,8 @@ fn read(file: &Path) -> Vec<SendToEntry> {
     apps
 }
 
-fn write(file: &Path, apps: &[SendToEntry]) -> Result<(), crate::state_recovery::StateWriteError> {
+fn write(file: &Path, files: StateFiles, apps: &[SendToEntry]) -> Result<(), WriteRefusal> {
     let on_disk = OnDisk { version: VERSION, apps };
     let json = serde_json::to_string_pretty(&on_disk).map_err(std::io::Error::other)?;
-    crate::state_recovery::write_state_file(file, &json)
+    (files.write)(file, &json)
 }

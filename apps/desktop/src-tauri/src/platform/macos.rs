@@ -63,19 +63,7 @@ pub(crate) fn os_version() -> String {
     "macOS (unknown version)".to_string()
 }
 
-/// Reads `NSProcessInfo.operatingSystemVersion` (macOS 10.10), cached: the answer can't change
-/// while the process runs, and callers sit on menu-build paths.
-pub(crate) fn macos_at_least(major: i64, minor: i64) -> bool {
-    use objc2_foundation::NSProcessInfo;
-    use std::sync::OnceLock;
-
-    static RUNNING: OnceLock<(i64, i64)> = OnceLock::new();
-    let (running_major, running_minor) = *RUNNING.get_or_init(|| {
-        let version = NSProcessInfo::processInfo().operatingSystemVersion();
-        (version.majorVersion as i64, version.minorVersion as i64)
-    });
-    (running_major, running_minor) >= (major, minor)
-}
+pub(crate) use cmdr_os_shell::platform::macos_version::macos_at_least;
 
 /// Nothing to set: a bare WKWebView has no browser keys of its own (reload, find, and print are a
 /// host app's menu items, and Cmdr's menus bind what it wants).
@@ -87,18 +75,4 @@ pub(crate) fn claim_app_identity(_identifier: &str) {}
 /// Not read: macOS gives the main thread 8 MB, eight times what Windows does.
 pub(crate) fn stack_use() -> Option<StackUse> {
     None
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn macos_at_least_brackets_the_running_version() {
-        // Every Mac that can build this is past the bundle's floor, and none is
-        // running macOS 99. Anything else would mean the probe read garbage.
-        assert!(macos_at_least(10, 15));
-        assert!(macos_at_least(11, 0));
-        assert!(!macos_at_least(99, 0));
-    }
 }

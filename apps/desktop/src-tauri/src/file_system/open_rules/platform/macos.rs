@@ -1,6 +1,5 @@
 //! macOS: a rule's app through LaunchServices (bundle id) or the saved path, icons from the
-//! bundle's `.icns`, the apps LaunchServices lists for each extension's type, and AppKit's open
-//! panel.
+//! bundle's `.icns`, and the apps LaunchServices lists for each extension's type.
 
 use std::path::{Path, PathBuf};
 
@@ -14,8 +13,6 @@ use super::super::{OpenRuleAppChoice, RuleApp};
 use crate::file_system::open_with::{
     app_icon_data_url, find_rule_app, installed_app_on_this_disk, read_app_display_name, read_bundle_identifier,
 };
-
-const LOG_TARGET: &str = "open_rules";
 
 pub(crate) fn find_app(app: &RuleApp) -> Option<PathBuf> {
     find_rule_app(app)
@@ -35,21 +32,6 @@ pub(crate) fn rule_app_at(app_path: &Path) -> RuleApp {
         path: app_path.to_path_buf(),
         display_name: read_app_display_name(app_path),
     }
-}
-
-/// `NSOpenPanel` is AppKit's, so it runs on the main thread, and this waits for it here.
-pub(crate) fn pick_app(app: &tauri::AppHandle) -> Option<RuleApp> {
-    let (tx, rx) = std::sync::mpsc::channel();
-    if let Err(e) = app.run_on_main_thread(move || {
-        // Settings' rule editor picks an app for files of a type.
-        let _ = tx.send(crate::file_system::open_with::pick_app_via_open_panel(
-            crate::file_system::open_with::OpenPanelFor::Files,
-        ));
-    }) {
-        log::warn!(target: LOG_TARGET, "Couldn't reach the main thread for the open panel: {e}");
-        return None;
-    }
-    rx.recv().ok().flatten().map(|picked| rule_app_at(&picked))
 }
 
 pub(crate) fn app_choices(extensions: &[String]) -> Vec<OpenRuleAppChoice> {

@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 mod platform;
 
+use super::from_app::from_app;
 pub(crate) use platform::{
     SpotlightRefusal, edit_for_command, merge_color, suggestions_for_command, summarize_for_command, system_color_names,
 };
@@ -220,12 +221,12 @@ pub(crate) async fn engine_reach(
     request: &TagRenameRequest,
     cancel: &tokio_util::sync::CancellationToken,
 ) -> Result<TagRenameReach, ReachRefusal> {
-    let folder = crate::app_text::parse_on_volume(&request.folder).map_err(|_| ReachRefusal::NotAFolder)?;
+    let folder = cmdr_fs::app_path::app_text::parse_on_volume(&request.folder).map_err(|_| ReachRefusal::NotAFolder)?;
     Ok(match request.scope {
         TagRenameScope::ThisFolder => TagRenameReach::Folder(folder),
         TagRenameScope::FolderAndInside => TagRenameReach::FolderAndInside(folder),
         TagRenameScope::Spotlight => TagRenameReach::Items(
-            platform::spotlight_items(volume_id, &request.from, cancel)
+            platform::spotlight_items((from_app().volumes)(), volume_id, &request.from, cancel)
                 .await
                 .map_err(ReachRefusal::Spotlight)?,
         ),

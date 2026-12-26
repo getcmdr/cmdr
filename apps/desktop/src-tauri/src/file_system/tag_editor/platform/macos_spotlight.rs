@@ -15,6 +15,7 @@ use std::time::Duration;
 
 use cmdr_fs::app_path::{AppPathBuf, PathArithmetic};
 use cmdr_fs::volume::BackendKind;
+use cmdr_volumes::VolumeManager;
 use tokio_util::sync::CancellationToken;
 
 use super::super::super::TagRenameCountRefusal;
@@ -54,11 +55,11 @@ const SPOTLIGHT_DEADLINE: Duration = Duration::from_secs(30);
 /// [`SpotlightRefusal`]: not a local disk, `mdfind` didn't run or failed, it outlasted the
 /// deadline, or `cancel` fired. The last two kill the process.
 pub(crate) async fn spotlight_items(
+    manager: &VolumeManager,
     volume_id: &str,
     name: &str,
     cancel: &CancellationToken,
 ) -> Result<Vec<AppPathBuf>, SpotlightRefusal> {
-    let manager = crate::volume_registry::get_volume_manager();
     let volume = manager.get(volume_id).ok_or(SpotlightRefusal::NotHere)?;
     if volume.backend_kind() != BackendKind::Local {
         return Err(SpotlightRefusal::NotHere);

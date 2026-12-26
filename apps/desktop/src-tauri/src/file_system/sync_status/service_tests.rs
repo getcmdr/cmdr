@@ -97,7 +97,7 @@ fn row(rel: &str) -> String {
 
 /// The native file a [`row`] names, as the probe and the cache key it.
 fn native_of(rel: &str) -> PathBuf {
-    crate::app_text::native(&row(rel)).expect("a test row names a native file")
+    cmdr_fs::app_path::app_text::native(&row(rel)).expect("a test row names a native file")
 }
 
 fn paths(dir: &str, count: usize) -> Vec<String> {

@@ -52,7 +52,7 @@ objc2-core-foundation = { version = "0.3.2", features = [
   "CFPropertyList",
   "CFString",
 ] }
-objc2-foundation = { version = "0.3", features = ["NSArray", "NSString", "NSUserDefaults"] }
+objc2-foundation = { version = "0.3", features = ["NSArray", "NSProcessInfo", "NSString", "NSUserDefaults"] }
 # An app bundle's `Info.plist`, and the plain shape of a preferences value.
 plist = "1.10.5"
 # An app's URL as Launch Services spells it.

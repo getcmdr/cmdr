@@ -15,8 +15,8 @@ use tauri::AppHandle;
 use super::super::{Launch, launch_with};
 use super::{OPEN_WITH_SEND_TO_ID_PREFIX, OpenWithTarget, PickedFrom};
 use crate::file_system::open_rules::platform as rules_platform;
-use crate::file_system::send_to::host;
 use crate::file_system::send_to::remember::should_remember;
+use crate::file_system::tool_wiring::send_to::note_used_blocking;
 
 const LOG_TARGET: &str = "send_to";
 
@@ -103,7 +103,7 @@ static QUEUE: LazyLock<Option<Sender<Remembering>>> = LazyLock::new(|| {
         .stack_size(8 * 1024 * 1024)
         .spawn(move || {
             for Remembering { app, app_path, now } in rx {
-                host::note_used_blocking(&app, rules_platform::rule_app_at(&app_path), now);
+                note_used_blocking(&app, rules_platform::rule_app_at(&app_path), now);
             }
         });
     match spawned {

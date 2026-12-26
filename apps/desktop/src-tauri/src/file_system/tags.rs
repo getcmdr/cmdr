@@ -33,8 +33,8 @@ pub fn parse_tags_plist(bytes: &[u8]) -> Vec<TagRef> {
 /// Why the write path couldn't learn a file's current tags. A file in either state is
 /// skipped and reported, never written: treating it as untagged would replace every
 /// tag it carries with the one being toggled.
-#[cfg(target_os = "macos")]
 #[derive(Debug)]
+#[allow(dead_code, reason = "only macOS writes tags")]
 pub enum TagReadError {
     /// The store refused the read: no read permission, an ACL, a dead mount, or nothing
     /// here stores tags (`VolumeError::NotSupported`).
@@ -43,7 +43,6 @@ pub enum TagReadError {
     Undecodable,
 }
 
-#[cfg(target_os = "macos")]
 impl std::fmt::Display for TagReadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -130,30 +129,6 @@ pub(super) fn toggled_tags(tags: &[TagRef], color: u8, color_name: &str, add: bo
     new_tags
 }
 
-/// Tells the person a toggle left some files alone (`tags-skipped`, a warning toast in
-/// the main window) and logs each one with its reason. The keyboard command and the
-/// context-menu circles both call this; the MCP `tag` tool reports skips in its result.
-#[cfg(target_os = "macos")]
-pub fn report_skips<R: tauri::Runtime>(app: &tauri::AppHandle<R>, skipped: &[TagSkip]) {
-    if skipped.is_empty() {
-        return;
-    }
-    for skip in skipped {
-        log::warn!(
-            target: "tags",
-            "left the tags on {path:?} unchanged: {}",
-            // allowed-log-private: a `TagReadError`, whose `Display` writes its volume error through `LogError`
-            skip.reason,
-            path = cmdr_fs::log_private::LogPrivate::path(&skip.path)
-        );
-    }
-    use tauri_specta::Event as _;
-    let count = u32::try_from(skipped.len()).unwrap_or(u32::MAX);
-    if let Err(e) = (crate::window_events::TagsSkipped { count }).emit_to(app, "main") {
-        log::warn!(target: "tags", "couldn't tell the main window about {count} skipped files: {e}");
-    }
-}
-
 /// What a tag write did: the resulting tag set per written-or-unchanged path (for the
 /// listing cache), and the paths left alone because their tags couldn't be read.
 // DEFAULT-OK: empty lists claim nothing about the disk: no file written, none skipped
@@ -166,36 +141,10 @@ pub struct TagToggleOutcome {
 }
 
 /// One file a tag write left alone, and why.
-#[cfg(target_os = "macos")]
 #[derive(Debug)]
 pub struct TagSkip {
     pub path: String,
     pub reason: TagReadError,
-}
-
-/// Reports one tag toggle, PII-free. Called from `tags_io::toggle_colors`'s single exit, so
-/// it covers all three triggers (the keyboard commands, the context-menu circles,
-/// and the MCP `tag` tool) without any of them having to remember.
-///
-/// `color` is the Finder palette index's canonical name, a closed set of seven —
-/// never a tag's own text, which is user-authored content and stays inside the
-/// process. `applied` distinguishes the two halves of a toggle; without it, an
-/// undo-happy user and an enthusiastic tagger produce the same number.
-///
-/// The `succeeded` bool covers the partial-write case, where an earlier file kept
-/// its new tags and a later one didn't, and the skipped-unreadable case: a tagging feature that keeps bouncing off
-/// permissions reads as "unused" otherwise.
-#[cfg(target_os = "macos")]
-pub(super) fn emit_tag_analytics(applied: bool, color: &str, item_count: usize, succeeded: bool) {
-    crate::analytics::events::capture(
-        "tag_toggled",
-        serde_json::json!({
-            "action": if applied { "applied" } else { "removed" },
-            "color": color.to_ascii_lowercase(),
-            "item_count": crate::analytics::item_count_bucket(item_count),
-            "succeeded": succeeded,
-        }),
-    );
 }
 
 // macOS-only: the tags feature is, so all coverage runs on macOS (matching `write_tests`

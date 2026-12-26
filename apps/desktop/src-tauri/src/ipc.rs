@@ -1291,20 +1291,20 @@ pub fn builder() -> Builder<tauri::Wry> {
             OpenWithCopyLaunched,
             // An "Open with" click on a file whose volume has no macOS mount behind
             // its paths, so no app launched (file_system/default_app.rs).
-            crate::file_system::default_app::OpenWithNotOnThisMac,
-            crate::file_system::default_app::OpenWithNoPlainPath,
+            crate::window_events::OpenWithNotOnThisMac,
+            crate::window_events::OpenWithNoPlainPath,
             // "Open with > Other…"'s picker never appeared: macOS refused its panel
             // (native_picker.rs).
             crate::native_picker::NativePickerRefused,
             // Cmdr's own open rules changed: Settings and the menu read the new list
             // (file_system/open_rules/).
-            crate::file_system::open_rules::OpenRulesChanged,
+            crate::file_system::tool_wiring::open_rules::OpenRulesChanged,
             // The context menu's "Cmdr rule for .ext files" set or stopped a rule: a toast
             // (file_system/open_rules/platform/always.rs).
-            crate::file_system::open_rules::OpenRuleSetByMenu,
+            crate::file_system::tool_wiring::open_rules::OpenRuleSetByMenu,
             // "Open with"'s remembered "Send to" apps changed: Settings reads the new list
             // (file_system/send_to/).
-            crate::file_system::send_to::SendToChanged,
+            crate::file_system::tool_wiring::send_to::SendToChanged,
             // A question for a person, and its withdrawal (crates/cmdr-tools/src/ask.rs).
             cmdr_tools::ask::ToolAskRequested,
             cmdr_tools::ask::ToolAskDismissed,
