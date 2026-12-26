@@ -289,6 +289,60 @@ async fn a_cancel_anywhere_in_the_sweep_stops_there_and_undoes() {
     }
 }
 
+/// Stopped while the source is asked about an original, for each such ask in turn: the answer
+/// comes, and the file it cleared stays all the same.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cancel_while_the_sweep_looks_takes_nothing_more() {
+    for batch in [None, Some(1_000)] {
+        for nth in 1.. {
+            let what = format!("batches of {batch:?}, stopped at look {nth}");
+            let run = MoveRun::of(batch).await;
+            // The looks from the first removal on are the sweep's.
+            let looks = Arc::new(std::sync::Mutex::new(0));
+            let gone_by_then = Arc::new(std::sync::Mutex::new(None::<usize>));
+            let (counted, noted, source) = (
+                Arc::clone(&looks),
+                Arc::clone(&gone_by_then),
+                Arc::downgrade(&run.source),
+            );
+
+            let ended = run
+                .watched(ConflictResolution::Stop, move |state, moment| {
+                    let Some(source) = source.upgrade().filter(|source| source.requests() > 0) else {
+                        return;
+                    };
+                    let mut looks = counted.lock_ignore_poison();
+                    *looks += usize::from(moment == Moment::Looks);
+                    if moment == Moment::Looks && *looks == nth {
+                        *noted.lock_ignore_poison() = Some(source.requests());
+                        state.intent().set_for_test(OperationIntent::Stopped);
+                    }
+                })
+                .await;
+
+            let Some(gone_by_then) = *gone_by_then.lock_ignore_poison() else {
+                assert!(
+                    nth > 3 && ended.is_ok(),
+                    "{what}: the sweep did look, and then it ended"
+                );
+                break;
+            };
+            assert_eq!(
+                run.source.files_removed_after(gone_by_then),
+                Vec::<String>::new(),
+                "{what}: no file goes after the cancel"
+            );
+            let left = MoveRun::files_on(&run.memory).await;
+            let went: Vec<(String, String)> = everything()
+                .into_keys()
+                .filter(|path| !left.contains_key(path))
+                .map(|path| (path.clone(), path))
+                .collect();
+            assert_eq!(run.journaled_files(), went, "{what}: the history lists what moved");
+        }
+    }
+}
+
 /// A file the merge landed beside a taken name (`one (1).txt`) goes home under its OWN name.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_renamed_landing_comes_home_under_its_own_name() {

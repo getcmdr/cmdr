@@ -175,6 +175,41 @@ async fn a_folder_sweep_waits_out_a_dropped_share_and_keeps_what_changed_meanwhi
     );
 }
 
+/// The share drops as the sweep asks about a file once more, and someone saves over that file
+/// while it's out. No answer isn't a yes: the sweep waits, lists again, and the save stays.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_drop_at_the_last_look_is_waited_out_and_the_save_stays() {
+    let engine = TestOperations::new();
+    let (inner, share) = source_share("outage-sweep-last-look").await;
+    share.drop_at_stat_of(Path::new("/batch/f1.txt"));
+    let dest = local();
+    let state = outage_state(&engine);
+    let (saved_over, landed) = (Arc::clone(&inner), Arc::clone(&dest));
+    come_back_when_waited_for(&state, &share, move || async move {
+        assert!(
+            landed.exists(app_path!("/batch/f3.txt")).await && !saved_over.exists(app_path!("/batch/f0.txt")).await,
+            "precondition: every copy landed, and the sweep was past f0"
+        );
+        save_over(&saved_over, "/batch/f1.txt").await;
+    });
+
+    move_from(
+        &engine,
+        "outage-sweep-last-look",
+        &state,
+        Arc::clone(&share) as Arc<dyn Volume>,
+        "/batch",
+        &dest,
+    )
+    .await
+    .expect("a source share that comes back within the budget must not fail the move");
+
+    assert!(share.reconnect_attempts() >= 1, "the share really dropped at the look");
+    let left = inner.list_directory(app_path!("/batch"), None).await.expect("it stays");
+    let left: Vec<(&str, Option<u64>)> = left.iter().map(|row| (row.name.as_str(), row.size)).collect();
+    assert_eq!(left, [("f1.txt", Some(b"saved while the share was out".len() as u64))]);
+}
+
 /// The server deleted the moved file, and the drop swallowed its answer. After
 /// the wait the file is gone, which is the delete having happened: the move is
 /// done, not "couldn't remove the original".
