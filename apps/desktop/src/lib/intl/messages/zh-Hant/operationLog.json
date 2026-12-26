@@ -503,6 +503,10 @@
   "@operationLog.rollback.refusalAlreadyRolledBack": {
     "sourceHash": "36844e7"
   },
+  "operationLog.rollback.stoppedEarly": "還原提前停止了。你可以在操作記錄中完成它。",
+  "@operationLog.rollback.stoppedEarly": {
+    "sourceHash": "5e4a331"
+  },
   "operationLog.rollback.refusalIsARollback": "這項操作本身就是在復原另一項操作，而復原不能再被復原。被它復原的那項操作仍然在「操作記錄」裡。",
   "@operationLog.rollback.refusalIsARollback": {
     "sourceHash": "37738da"

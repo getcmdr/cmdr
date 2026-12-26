@@ -504,6 +504,10 @@
   "@operationLog.rollback.refusalAlreadyRolledBack": {
     "sourceHash": "36844e7"
   },
+  "operationLog.rollback.stoppedEarly": "Відкочування зупинилося завчасно. Завершити його можна з журналу операцій.",
+  "@operationLog.rollback.stoppedEarly": {
+    "sourceHash": "5e4a331"
+  },
   "operationLog.rollback.refusalIsARollback": "Ця операція відмінила іншу, а відміну вже не відмінити. Операція, яку вона відмінила, досі є в журналі.",
   "@operationLog.rollback.refusalIsARollback": {
     "sourceHash": "37738da"

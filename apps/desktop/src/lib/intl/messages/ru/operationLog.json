@@ -504,6 +504,10 @@
   "@operationLog.rollback.refusalAlreadyRolledBack": {
     "sourceHash": "36844e7"
   },
+  "operationLog.rollback.stoppedEarly": "Откат остановился раньше времени. Завершить его можно из журнала операций.",
+  "@operationLog.rollback.stoppedEarly": {
+    "sourceHash": "5e4a331"
+  },
   "operationLog.rollback.refusalIsARollback": "Эта операция сама откатила другую, а откат откатить нельзя. Исходная операция по-прежнему есть в журнале.",
   "@operationLog.rollback.refusalIsARollback": {
     "sourceHash": "37738da"

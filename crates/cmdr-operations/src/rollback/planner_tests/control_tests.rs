@@ -231,6 +231,10 @@ async fn a_reversal_stopped_after_it_removed_something_lands_partly_rolled_back(
     });
 
     assert!(report.canceled, "the stop must be observed");
+    assert!(
+        report.stopped_early,
+        "so its message can say that the counts leave some out"
+    );
     assert!(report.reversed >= 1, "it removed something before it was stopped");
     assert!(report.reversed < count as u64, "and it stopped before the last item");
     assert_eq!(report.final_state, RollbackState::PartiallyRolledBack);

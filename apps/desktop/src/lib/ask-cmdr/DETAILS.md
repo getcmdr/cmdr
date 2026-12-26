@@ -892,10 +892,10 @@ the file unrestored. Apply order is also what breaks a same-second tie in the jo
 
 The call resolves only when the reversal has actually finished, so the line reports what came back rather than claiming
 success on dispatch. `rename-undo.ts` maps the report to a display state, and anything left behind outranks what
-succeeded: a skipped file or a refused batch renders `partial`, never `undone`. A refused batch is counted apart from
-skipped files because it carries no per-file numbers. Every line a job undo covered goes `unavailable`, so no line
-offers an Undo the backend would now refuse. Live-stream only: undo needs the operation id, and a reopened thread could
-otherwise offer an Undo for a batch reversed from the operation log meanwhile.
+succeeded: a skipped file, a refused batch, or an undo that stopped early renders `partial`, never `undone`. A refused
+batch is counted apart from skipped files because it carries no per-file numbers. Every line a job undo covered goes
+`unavailable`, so no line offers an Undo the backend would now refuse. Live-stream only: undo needs the operation id,
+and a reopened thread could otherwise offer an Undo for a batch reversed from the operation log meanwhile.
 
 **Each reason gets its own line, naming the file when it applies to just one** ("Left `invoice-2026.pdf` alone: it
 changed since the rename."). The backend carries a per-reason breakdown (`SkipBreakdown { reason, count, exampleName }`,

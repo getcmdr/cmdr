@@ -177,6 +177,8 @@ export type RenameUndoState =
        * reasons, and then the line falls back to naming the class — the count is
        * reported either way. */
       skips: SkipBreakdown[]
+      /** The undo ended before it got to every file, and no count here has the rest. */
+      stoppedEarly: boolean
     }
   /** Nothing was reversed: the batch was already undone, or a volume it needs is
    * disconnected. */

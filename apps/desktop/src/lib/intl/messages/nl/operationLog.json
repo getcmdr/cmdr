@@ -507,6 +507,10 @@
   "@operationLog.rollback.refusalAlreadyRolledBack": {
     "sourceHash": "36844e7"
   },
+  "operationLog.rollback.stoppedEarly": "Het ongedaan maken is voortijdig gestopt. Je kunt het afmaken vanuit het bewerkingenlogboek.",
+  "@operationLog.rollback.stoppedEarly": {
+    "sourceHash": "5e4a331"
+  },
   "operationLog.rollback.refusalIsARollback": "Deze bewerking heeft een andere bewerking ongedaan gemaakt, en zoiets maakt Cmdr niet op zijn beurt ongedaan. De bewerking die ongedaan is gemaakt, staat nog in het bewerkingenlogboek.",
   "@operationLog.rollback.refusalIsARollback": {
     "sourceHash": "37738da"

@@ -504,6 +504,10 @@
   "@operationLog.rollback.refusalAlreadyRolledBack": {
     "sourceHash": "36844e7"
   },
+  "operationLog.rollback.stoppedEarly": "La operación de deshacer se detuvo antes de terminar. Puedes completarla desde el registro de operaciones.",
+  "@operationLog.rollback.stoppedEarly": {
+    "sourceHash": "5e4a331"
+  },
   "operationLog.rollback.refusalIsARollback": "Esta operación deshizo otra, y lo que deshace una operación no se puede deshacer a su vez. La operación original sigue en el registro de operaciones.",
   "@operationLog.rollback.refusalIsARollback": {
     "sourceHash": "37738da"

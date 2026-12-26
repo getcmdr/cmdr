@@ -121,6 +121,7 @@ describe('the result', () => {
     const target = render(
       line({
         status: 'partial',
+        stoppedEarly: false,
         restored: 19,
         skipped: 1,
         refusedBatches: 0,
@@ -139,6 +140,7 @@ describe('the result', () => {
     const target = render(
       line({
         status: 'partial',
+        stoppedEarly: false,
         restored: 19,
         skipped: 4,
         refusedBatches: 0,
@@ -156,19 +158,35 @@ describe('the result', () => {
   it('falls back to naming the reason class when no reason was recorded', () => {
     // A batch undone before the reason column existed: the count is still reported, so a
     // missing reason can never hide that files stayed behind.
-    const target = render(line({ status: 'partial', restored: 19, skipped: 4, refusedBatches: 0, skips: [] }))
+    const target = render(
+      line({ status: 'partial', restored: 19, skipped: 4, refusedBatches: 0, skips: [], stoppedEarly: false }),
+    )
 
     expect(target.textContent).toContain('Left 4 files alone')
     expect(target.textContent).toContain('changed since the rename, or the old name is taken again')
   })
 
   it('names refused batches separately, since they carry no per-file numbers', () => {
-    const target = render(line({ status: 'partial', restored: 12, skipped: 0, refusedBatches: 2, skips: [] }))
+    const target = render(
+      line({ status: 'partial', restored: 12, skipped: 0, refusedBatches: 2, skips: [], stoppedEarly: false }),
+    )
 
     expect(target.textContent).toContain('Put the old names back on 12 files.')
     expect(target.textContent).toContain('Cmdr couldn’t undo 2 batches.')
     // Nothing was skipped per file, so that line stays away.
     expect(target.textContent).not.toContain('alone')
+  })
+
+  it('says an undo stopped early, without a line about zero files', () => {
+    const partial = { status: 'partial', skipped: 0, refusedBatches: 0, skips: [], stoppedEarly: true } as const
+    const stopped = 'The undo stopped early. You can finish it from the operation log.'
+
+    const some = render(line({ ...partial, restored: 12 })).textContent
+    expect(some).toContain('Put the old names back on 12 files.')
+    expect(some).toContain(stopped)
+    const none = render(line({ ...partial, restored: 0 })).textContent
+    expect(none).toContain(stopped)
+    expect(none).not.toContain('0 files')
   })
 
   it('says nothing happened rather than reporting an undo of zero files', () => {
@@ -191,6 +209,7 @@ describe('a11y', () => {
     const target = render(
       line({
         status: 'partial',
+        stoppedEarly: false,
         restored: 19,
         skipped: 4,
         refusedBatches: 1,

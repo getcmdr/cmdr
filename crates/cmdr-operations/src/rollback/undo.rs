@@ -33,6 +33,9 @@ pub struct OperationUndoOutcome {
     /// specific file instead of naming a reason class for the whole batch. Empty on a
     /// refusal (nothing was examined) and on a clean undo.
     pub skips: Vec<SkipBreakdown>,
+    /// The undo ended before it got to every item (someone stopped it), so the counts leave
+    /// some out. Another one takes up what's left.
+    pub stopped_early: bool,
     /// The state the operation resolves to, absent on a refusal.
     pub final_state: Option<RollbackState>,
     pub refusal: Option<RollbackRefusal>,
@@ -127,6 +130,7 @@ impl crate::Operations {
                             restored: run.reversed,
                             skipped: run.skipped,
                             skips: run.skips,
+                            stopped_early: run.stopped_early,
                             final_state: Some(run.final_state),
                             refusal: None,
                         },
@@ -154,6 +158,7 @@ fn refused(op_id: &str, refusal: RollbackRefusal) -> OperationUndoOutcome {
         // A refused operation examined no items, so it has no per-file reasons — the
         // typed `refusal` is the whole story.
         skips: Vec::new(),
+        stopped_early: false,
         final_state: None,
         refusal: Some(refusal),
     }

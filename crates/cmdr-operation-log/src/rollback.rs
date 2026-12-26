@@ -153,6 +153,9 @@ pub struct RollbackReport {
     pub skips: Vec<SkipBreakdown>,
     /// The run stopped early because it was canceled.
     pub canceled: bool,
+    /// It ended before it got to every item: canceled, or the journal couldn't hand over its
+    /// rows. What it didn't get to is in no count here, and another rollback takes it up.
+    pub stopped_early: bool,
     /// The state the original op resolves to.
     pub final_state: RollbackState,
 }
@@ -717,7 +720,7 @@ pub async fn execute_rollback_with_selection(
         log::warn!(target: "operation_log", "rollback: resolve original state failed: {e}");
     }
 
-    acc.into_report(canceled, final_state)
+    acc.into_report(inv_status, final_state)
 }
 
 pub(crate) mod action_table;

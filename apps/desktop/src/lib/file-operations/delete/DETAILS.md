@@ -311,7 +311,9 @@ The honesty rule in `trashUndoOutcome` mirrors Ask Cmdr's rename undo: anything 
 refusal is counted apart from `skipped` because it carries no per-item numbers at all (`RollbackRefusal` is a typed
 union: unknown op, already rolling back, already rolled back, not rollbackable, volume unavailable). Per-item skips are
 the likelier outcome and are not refusals: drift, an occupied restore target, or an unverifiable precondition all leave
-an item in the trash on purpose, because a rollback never overwrites.
+an item in the trash on purpose, because a rollback never overwrites. An undo that ended before it got to every item
+(`stoppedEarly`: someone canceled it in the queue) is in no count at all, so its toast adds a sentence and is never a
+success.
 
 **Go-to-trash mechanics** (`go-to-trash.ts`). Two entries, differing in what they know:
 

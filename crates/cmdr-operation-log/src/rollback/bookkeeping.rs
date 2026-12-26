@@ -36,7 +36,7 @@ pub(super) fn abandon_run(
     );
     let final_state = untouched_state(original.rollback_state);
     let _ = writer.set_rollback_state(&original.operation_id(), final_state, None);
-    RunAcc::default().into_report(false, final_state)
+    RunAcc::default().into_report(ExecutionStatus::Failed, final_state)
 }
 
 /// Accumulates a rollback run's tally + the two journal side-effects (the inverse
@@ -80,14 +80,15 @@ impl RunAcc {
         }
     }
 
-    /// What the caller hears of the run.
-    pub(super) fn into_report(self, canceled: bool, final_state: RollbackState) -> RollbackReport {
+    /// What the caller hears of a run whose inverse operation ended as `ended`.
+    pub(super) fn into_report(self, ended: ExecutionStatus, final_state: RollbackState) -> RollbackReport {
         RollbackReport {
             reversed: self.reversed,
             skipped: self.skipped,
             left_out: self.left_out,
             skips: self.skips.into_breakdowns(),
-            canceled,
+            canceled: ended == ExecutionStatus::Canceled,
+            stopped_early: ended != ExecutionStatus::Done,
             final_state,
         }
     }

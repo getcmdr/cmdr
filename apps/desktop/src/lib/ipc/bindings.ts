@@ -22153,6 +22153,11 @@ export type OperationUndoOutcome = {
    *  refusal (nothing was examined) and on a clean undo.
    */
   skips: SkipBreakdown[]
+  /**
+   *  The undo ended before it got to every item (someone stopped it), so the counts leave
+   *  some out. Another one takes up what's left.
+   */
+  stoppedEarly: boolean
   // The state the operation resolves to, absent on a refusal.
   finalState: RollbackState | null
   refusal: RollbackRefusal | null

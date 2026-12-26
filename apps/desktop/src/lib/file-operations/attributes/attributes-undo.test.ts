@@ -29,6 +29,7 @@ function report(restored: number, skipped: number, refused = false): UndoReport 
         restored,
         skipped,
         skips: [],
+        stoppedEarly: false,
         finalState: null,
         refusal: refused ? { type: 'alreadyRolledBack' } : null,
       },
@@ -47,6 +48,23 @@ describe('attributesUndoMessage', () => {
   it('says which stayed because they changed since, never as a clean success', () => {
     expect(attributesUndoMessage(report(2, 1))).toEqual({
       message: 'Put back the attributes of 2 items. 1 item changed since, so Cmdr left it as it is.',
+      level: 'info',
+    })
+  })
+
+  // #2528: it read as a success, with more items still changed.
+  it('says an undo stopped before the last item, and is never a clean success', () => {
+    const stopped = (restored: number) => {
+      const undone = report(restored, 0)
+      undone.operations[0].stoppedEarly = true
+      return attributesUndoMessage(undone)
+    }
+    expect(stopped(2)).toEqual({
+      message: 'Put back the attributes of 2 items. The undo stopped early. You can finish it from the operation log.',
+      level: 'info',
+    })
+    expect(stopped(0)).toEqual({
+      message: 'The undo stopped early. You can finish it from the operation log.',
       level: 'info',
     })
   })

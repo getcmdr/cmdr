@@ -254,7 +254,9 @@
             <!-- Loud about what stayed behind: undo never overwrites, so a file that
                  changed since keeps its new name and this says so. -->
             <div class="rename-lines">
-                <span>{tString('askCmdr.renameUndo.partial', undoCounts(message.undo.restored))}</span>
+                {#if message.undo.restored > 0 || !message.undo.stoppedEarly}
+                    <span>{tString('askCmdr.renameUndo.partial', undoCounts(message.undo.restored))}</span>
+                {/if}
                 <!-- One line per REASON, naming the file when a reason applies to just one.
                      `skipReasonLines` is empty when nothing was skipped, and falls back to
                      the reason-class line when the backend recorded no reason (a batch
@@ -266,6 +268,9 @@
                     <span class="rename-note">
                         {tString('askCmdr.renameUndo.refusedBatches', undoCounts(message.undo.refusedBatches))}
                     </span>
+                {/if}
+                {#if message.undo.stoppedEarly}
+                    <span class="rename-note">{tString('operationLog.rollback.stoppedEarly')}</span>
                 {/if}
             </div>
         {:else if message.undo.status === 'unavailable'}

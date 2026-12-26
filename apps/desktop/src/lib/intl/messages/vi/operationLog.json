@@ -504,6 +504,10 @@
   "@operationLog.rollback.refusalAlreadyRolledBack": {
     "sourceHash": "36844e7"
   },
+  "operationLog.rollback.stoppedEarly": "Việc hoàn tác đã dừng sớm. Bạn có thể hoàn tất từ nhật ký thao tác.",
+  "@operationLog.rollback.stoppedEarly": {
+    "sourceHash": "5e4a331"
+  },
   "operationLog.rollback.refusalIsARollback": "Thao tác này đã hoàn tác một thao tác khác, và một lần hoàn tác thì không được hoàn tác tiếp. Thao tác ban đầu vẫn còn trong nhật ký.",
   "@operationLog.rollback.refusalIsARollback": {
     "sourceHash": "37738da"

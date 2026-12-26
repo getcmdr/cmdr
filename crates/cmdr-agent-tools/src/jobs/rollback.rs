@@ -236,6 +236,8 @@ pub(crate) struct Tally {
     restored: u64,
     skipped: u64,
     skips: Vec<SkipView>,
+    /// It ended before it got to every item.
+    stopped_early: bool,
     final_state: Option<RollbackState>,
 }
 
@@ -546,6 +548,7 @@ impl Tool for RollbackOperation {
                             example: group.example_name,
                         })
                         .collect(),
+                    stopped_early: outcome.stopped_early,
                     final_state: outcome.final_state,
                 },
             }),
@@ -612,6 +615,21 @@ fn plan_view(plan: &RollbackPlan) -> Value {
     })
 }
 
+/// Why not everything came back: the undo stopped, or it left items alone. The skips say which.
+fn note_on(ending: Ending, tally: &Tally) -> Option<&'static str> {
+    if tally.stopped_early {
+        Some(
+            "The rollback stopped before it got to every item, so the rest are as they were. Rolling back again takes them up.",
+        )
+    } else if ending != Ending::Whole {
+        Some(
+            "Items that changed since, or whose old place is taken, were left as they are, and nothing was overwritten. Rolling back again retries them.",
+        )
+    } else {
+        None
+    }
+}
+
 fn done_view(plan: &RollbackPlan, tally: &Tally) -> Value {
     let ending = ending_of(tally);
     let mut view = json!({
@@ -624,10 +642,11 @@ fn done_view(plan: &RollbackPlan, tally: &Tally) -> Value {
     if !tally.skips.is_empty() {
         view["skips"] = wire(&tally.skips);
     }
-    if ending != Ending::Whole {
-        view["note"] = json!(
-            "Items that changed since, or whose old place is taken, were left as they are, and nothing was overwritten. Rolling back again retries them."
-        );
+    if tally.stopped_early {
+        view["stoppedEarly"] = json!(true);
+    }
+    if let Some(note) = note_on(ending, tally) {
+        view["note"] = json!(note);
     }
     view
 }
@@ -659,4 +678,30 @@ pub async fn plan_rollback(
     plan_for(host, &request.operation_id, cancel)
         .await
         .map_err(|failure| failure_for::<RollbackRequest, _>(failure, params))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A stop is no reason to blame the items: "changed since" about ones nobody looked at is
+    /// untrue.
+    #[test]
+    fn the_note_says_whether_the_rollback_stopped_or_left_items_alone() {
+        let note = |ending, stopped_early| {
+            let tally = Tally {
+                restored: 3,
+                skipped: 0,
+                skips: Vec::new(),
+                stopped_early,
+                final_state: None,
+            };
+            note_on(ending, &tally)
+        };
+        assert_eq!(note(Ending::Whole, false), None);
+        assert!(note(Ending::Partly, false).is_some_and(|said| said.contains("changed since")));
+        for ending in [Ending::Partly, Ending::Nothing] {
+            assert!(note(ending, true).is_some_and(|said| said.contains("stopped before")));
+        }
+    }
 }

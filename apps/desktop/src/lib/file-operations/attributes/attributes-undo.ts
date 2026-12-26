@@ -28,7 +28,9 @@ export function attributesCompleteToastId(operationId: string): string {
 
 /** What a finished undo says, and how it colours itself: only a full restore is a success. */
 export function attributesUndoMessage(report: UndoReport): { message: string; level: NonErrorToastLevel } {
+  const stoppedEarly = report.operations.some((operation) => operation.stoppedEarly)
   if (report.restored === 0 && report.skipped === 0) {
+    if (stoppedEarly) return { message: tString('operationLog.rollback.stoppedEarly'), level: 'info' }
     return { message: tString('fileOperations.attributes.undoUnavailable'), level: 'info' }
   }
   const sentences = [
@@ -45,8 +47,12 @@ export function attributesUndoMessage(report: UndoReport): { message: string; le
       }),
     )
   }
+  if (stoppedEarly) sentences.push(tString('operationLog.rollback.stoppedEarly'))
   const refused = report.operations.some((operation) => operation.refusal !== null)
-  return { message: joinSentences(sentences), level: report.skipped > 0 || refused ? 'info' : 'success' }
+  return {
+    message: joinSentences(sentences),
+    level: report.skipped > 0 || refused || stoppedEarly ? 'info' : 'success',
+  }
 }
 
 /**

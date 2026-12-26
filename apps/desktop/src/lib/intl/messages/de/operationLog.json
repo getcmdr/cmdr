@@ -508,6 +508,10 @@
   "@operationLog.rollback.refusalAlreadyRolledBack": {
     "sourceHash": "36844e7"
   },
+  "operationLog.rollback.stoppedEarly": "Das Rückgängigmachen wurde vorzeitig beendet. Im Vorgangsprotokoll kannst du es abschließen.",
+  "@operationLog.rollback.stoppedEarly": {
+    "sourceHash": "5e4a331"
+  },
   "operationLog.rollback.refusalIsARollback": "Dieser Vorgang war selbst ein Rollback, und ein Rollback lässt sich nicht rückgängig machen. Der ursprüngliche Vorgang steht noch im Vorgangsprotokoll.",
   "@operationLog.rollback.refusalIsARollback": {
     "sourceHash": "37738da"

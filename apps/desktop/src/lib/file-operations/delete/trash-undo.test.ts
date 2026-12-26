@@ -51,6 +51,7 @@ function operation(overrides: Partial<OperationUndoOutcome> = {}): OperationUndo
     restored: 0,
     skipped: 0,
     skips: [],
+    stoppedEarly: false,
     finalState: 'rolledBack',
     refusal: null,
     ...overrides,
@@ -60,6 +61,26 @@ function operation(overrides: Partial<OperationUndoOutcome> = {}): OperationUndo
 function report(overrides: Partial<UndoReport> = {}): UndoReport {
   return { operations: [operation()], restored: 0, skipped: 0, ...overrides }
 }
+
+describe('a trash undo that stopped before the last item', () => {
+  const stopped = (restored: number, skipped: number) =>
+    trashUndoOutcome(report({ restored, skipped, operations: [operation({ stoppedEarly: true })] }))
+
+  // #2528: it read as "Put back 3 items." in success green, with seven more still in the trash.
+  it('says so, and is never a clean success', () => {
+    expect(trashUndoMessage(stopped(3, 0))).toBe(
+      'Put back 3 items. The undo stopped early. You can finish it from the operation log.',
+    )
+    expect(trashUndoLevel(stopped(3, 0))).toBe('info')
+    expect(trashUndoMessage(stopped(3, 1))).toBe(
+      'Put back 3 items; 1 item stayed in the trash. The undo stopped early. You can finish it from the operation log.',
+    )
+  })
+
+  it('says only that when nothing came back yet', () => {
+    expect(trashUndoMessage(stopped(0, 0))).toBe('The undo stopped early. You can finish it from the operation log.')
+  })
+})
 
 describe('trashUndoOutcome', () => {
   it('reads a complete restore as restored', () => {
@@ -72,6 +93,7 @@ describe('trashUndoOutcome', () => {
       restored: 2,
       skipped: 1,
       gone: 0,
+      stoppedEarly: false,
     })
   })
 
@@ -82,7 +104,7 @@ describe('trashUndoOutcome', () => {
     const outcome = trashUndoOutcome(
       report({ restored: 2, skipped: 0, operations: [operation({ restored: 2, refusal })] }),
     )
-    expect(outcome).toEqual({ status: 'partial', restored: 2, skipped: 0, gone: 0 })
+    expect(outcome).toEqual({ status: 'partial', restored: 2, skipped: 0, gone: 0, stoppedEarly: false })
   })
 
   it('reads nothing-reversed-and-nothing-attempted as unavailable', () => {
@@ -109,7 +131,7 @@ describe('trashUndoOutcome', () => {
     const outcome = trashUndoOutcome(
       report({ restored: 4, skipped: 3, operations: [operation({ restored: 4, skipped: 3, skips })] }),
     )
-    expect(outcome).toEqual({ status: 'partial', restored: 4, skipped: 2, gone: 1 })
+    expect(outcome).toEqual({ status: 'partial', restored: 4, skipped: 2, gone: 1, stoppedEarly: false })
   })
 })
 
@@ -123,7 +145,7 @@ describe('trashUndoMessage (en)', () => {
   })
 
   it('names both halves of a partial result', () => {
-    expect(trashUndoMessage({ status: 'partial', restored: 2, skipped: 1, gone: 0 })).toBe(
+    expect(trashUndoMessage({ status: 'partial', restored: 2, skipped: 1, gone: 0, stoppedEarly: false })).toBe(
       'Put back 2 items; 1 item stayed in the trash.',
     )
   })
@@ -132,7 +154,7 @@ describe('trashUndoMessage (en)', () => {
     // Both clauses carry a plural driver on purpose: a bare preformatted number
     // gives a translator nothing to agree with, which is what sent three
     // languages hunting for a workaround (`docs/i18n/*/style.md` § Plurals).
-    expect(trashUndoMessage({ status: 'partial', restored: 1, skipped: 3, gone: 0 })).toBe(
+    expect(trashUndoMessage({ status: 'partial', restored: 1, skipped: 3, gone: 0, stoppedEarly: false })).toBe(
       'Put back 1 item; 3 items stayed in the trash.',
     )
   })
@@ -147,10 +169,10 @@ describe('trashUndoMessage (en)', () => {
   })
 
   it('adds what was gone to a partial result', () => {
-    expect(trashUndoMessage({ status: 'partial', restored: 2, skipped: 0, gone: 1 })).toBe(
+    expect(trashUndoMessage({ status: 'partial', restored: 2, skipped: 0, gone: 1, stoppedEarly: false })).toBe(
       'Put back 2 items. 1 item was no longer in the trash.',
     )
-    expect(trashUndoMessage({ status: 'partial', restored: 2, skipped: 1, gone: 3 })).toBe(
+    expect(trashUndoMessage({ status: 'partial', restored: 2, skipped: 1, gone: 3, stoppedEarly: false })).toBe(
       'Put back 2 items; 1 item stayed in the trash. 3 items were no longer in the trash.',
     )
   })
@@ -165,7 +187,7 @@ describe('trashUndoMessage (en)', () => {
 describe('trashUndoLevel', () => {
   it('only a complete restore reads as a success', () => {
     expect(trashUndoLevel({ status: 'restored', restored: 1 })).toBe('success')
-    expect(trashUndoLevel({ status: 'partial', restored: 1, skipped: 1, gone: 0 })).toBe('info')
+    expect(trashUndoLevel({ status: 'partial', restored: 1, skipped: 1, gone: 0, stoppedEarly: false })).toBe('info')
     expect(trashUndoLevel({ status: 'unavailable' })).toBe('info')
   })
 })

@@ -61,6 +61,7 @@ function operation(operationId: string, restored: number, skipped = 0): UndoRepo
     skipped,
     // The engine records a reason for every skip, so a skipping operation carries one.
     skips: skipped > 0 ? [{ reason: 'drift', count: skipped, exampleName: 'invoice-2026.pdf' }] : [],
+    stoppedEarly: false,
     finalState: skipped > 0 ? 'partiallyRolledBack' : 'rolledBack',
     refusal: null,
   }
@@ -203,6 +204,7 @@ describe('reporting the result', () => {
 
     expect(lines()[0].undo).toEqual({
       status: 'partial',
+      stoppedEarly: false,
       restored: 19,
       skipped: 4,
       refusedBatches: 0,

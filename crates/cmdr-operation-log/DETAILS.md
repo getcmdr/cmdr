@@ -1770,6 +1770,9 @@ and waits for its tally). It exists for the Ask Cmdr rename rail, where one run 
   item (`removal_target`), which is the name the file carries right now — the one the user is looking at; the frontend
   does no path arithmetic. The UI merges groups across a job's batches and names the file when a group has one member —
   see `apps/desktop/src/lib/ask-cmdr/DETAILS.md` § Undo after a batch lands.
+- **An undo that ended early says so** (`RollbackReport::stopped_early`, on each `OperationUndoOutcome` too): canceled,
+  or a journal page that didn't read. The items it didn't get to are in no count, so ❌ a message made of the counts
+  alone read "Put back 3 items." as a success, with seven more in the trash.
 - **Reading pre-v2 history.** A rollback run before v2 left its items `skipped` with `rollback_skip_reason` NULL, and
   every read surfaces that as `None` / `null` (`OperationItemRow`, `OperationItemView`, so MCP `operations_get` too) —
   "reason not recorded", never a stand-in. The frontend falls back to naming the reason class for exactly this case, and

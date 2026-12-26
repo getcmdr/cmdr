@@ -850,6 +850,10 @@
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string belongs to one of its other states (loading, empty, or a load error), which render in this same dialog in place of the list."
   },
+  "operationLog.rollback.stoppedEarly": "The undo stopped early. You can finish it from the operation log.",
+  "@operationLog.rollback.stoppedEarly": {
+    "description": "Added after a sentence that says how many items an undo put back (“Put back 3 items.”), or shown alone when there were none yet: the undo ended before it got to every item, mostly because the person canceled it in the queue. It shows in a corner message after undoing a move to the trash or a change of attributes, and in the Ask Cmdr chat after undoing a rename. “The operation log” is the window that lists past operations, where the rest can be rolled back."
+  },
   "operationLog.rollback.refusalIsARollback": "This one undid another operation, and an undo doesn’t get undone in turn. The operation it undid is still in the log.",
   "@operationLog.rollback.refusalIsARollback": {
     "description": "Shown in the Operation log when a Roll back request reaches an operation that was itself the rollback (undo) of an earlier operation. Cmdr never rolls back a rollback (there is no redo), so nothing happened. \"The log\" is the Operation log dialog this appears in, which still lists the original operation.",

@@ -68,6 +68,10 @@ async fn a_page_that_fails_to_read_ends_the_run_partial_never_rolled_back() {
 
     assert_eq!(report.reversed, 511, "the first page's files came back: {report:?}");
     assert_eq!(report.final_state, RollbackState::PartiallyRolledBack);
+    assert!(
+        report.stopped_early && !report.canceled,
+        "it never got to the rest: {report:?}"
+    );
     assert_eq!(rig.read_op("op").rollback_state, RollbackState::PartiallyRolledBack);
     assert_eq!(inverse_status(&rig), ExecutionStatus::Failed);
     assert!(!exists(&dst, &format!("/f{}.bin", FILES - 1)).await);

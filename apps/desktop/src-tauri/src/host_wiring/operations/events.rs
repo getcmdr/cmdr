@@ -308,6 +308,7 @@ mod tests {
             left_out: 0,
             skips: Vec::new(),
             canceled,
+            stopped_early: canceled,
             final_state,
         }
     }

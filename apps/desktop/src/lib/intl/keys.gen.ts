@@ -5051,6 +5051,7 @@ export type MessageKey =
   | 'operationLog.rollback.rollbackableNoticeTagsBack'
   | 'operationLog.rollback.rolledBack'
   | 'operationLog.rollback.rollingBack'
+  | 'operationLog.rollback.stoppedEarly'
   | 'operationLog.route.from'
   | 'operationLog.route.fromTo'
   | 'operationLog.route.fromToTrash'

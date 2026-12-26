@@ -503,6 +503,10 @@
   "@operationLog.rollback.refusalAlreadyRolledBack": {
     "sourceHash": "36844e7"
   },
+  "operationLog.rollback.stoppedEarly": "撤销提前停止了。你可以在操作日志中完成它。",
+  "@operationLog.rollback.stoppedEarly": {
+    "sourceHash": "5e4a331"
+  },
   "operationLog.rollback.refusalIsARollback": "这项操作撤销了另一项操作，而撤销本身不能再被撤销。被撤销的那项操作还在日志里。",
   "@operationLog.rollback.refusalIsARollback": {
     "sourceHash": "37738da"

@@ -21,16 +21,18 @@ import type { SkipBreakdown, UndoReport } from '#lib/tauri-commands/index.js'
  */
 export function undoStateFromReport(report: UndoReport): RenameUndoState {
   const refusedBatches = report.operations.filter((operation) => operation.refusal !== null).length
+  const stoppedEarly = report.operations.some((operation) => operation.stoppedEarly)
   // Nothing moved and nothing was even attempted: say so, rather than reporting an
   // undo of zero files as a success.
-  if (report.restored === 0 && report.skipped === 0) return { status: 'unavailable' }
-  if (report.skipped > 0 || refusedBatches > 0) {
+  if (report.restored === 0 && report.skipped === 0 && !stoppedEarly) return { status: 'unavailable' }
+  if (report.skipped > 0 || refusedBatches > 0 || stoppedEarly) {
     return {
       status: 'partial',
       restored: report.restored,
       skipped: report.skipped,
       refusedBatches,
       skips: mergeSkips(report),
+      stoppedEarly,
     }
   }
   return { status: 'undone', restored: report.restored }

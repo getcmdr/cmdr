@@ -414,7 +414,8 @@ it may still hold its place in the queue. One that's really running, queued, or 
   skipped on drift, an occupied restore target, a non-empty folder, or a copy whose original is gone or changed (never
   delete the only copy). The answer says `rolledBack` only when the journal's final state is `rolledBack`; otherwise
   `partiallyRolledBack` (some came back) or `nothingRolledBack`, with `skips` (reason, count, the first item's name) and
-  a note that nothing was overwritten and a second rollback retries the rest. ❌ Never "rolled back" for a partial.
+  a note that nothing was overwritten and a second rollback retries the rest. One that ended before it got to every item
+  says `stoppedEarly`, and its note blames no item. ❌ Never "rolled back" for a partial.
 - **A running operation refuses.** `queue` cancel stops it and keeps what it wrote; it can be rolled back once it
   settles. The window's own rollback dialog (history, queue row, progress) stays the window's.
 - **The wait is bounded** (50 s): the undo runs on the host's runtime as the managed operation it is, and the call

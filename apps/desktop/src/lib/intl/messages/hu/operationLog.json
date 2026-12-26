@@ -504,6 +504,10 @@
   "@operationLog.rollback.refusalAlreadyRolledBack": {
     "sourceHash": "36844e7"
   },
+  "operationLog.rollback.stoppedEarly": "A visszavonás idő előtt leállt. A műveletnaplóból befejezheted.",
+  "@operationLog.rollback.stoppedEarly": {
+    "sourceHash": "5e4a331"
+  },
   "operationLog.rollback.refusalIsARollback": "Ez a művelet egy másikat vont vissza, egy visszavonást pedig nem lehet visszavonni. A visszavont művelet továbbra is ott van a Műveletnaplóban.",
   "@operationLog.rollback.refusalIsARollback": {
     "sourceHash": "37738da"

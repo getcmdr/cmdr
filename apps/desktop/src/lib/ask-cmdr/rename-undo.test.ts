@@ -18,6 +18,7 @@ function outcome(overrides: Partial<OperationUndoOutcome> = {}): OperationUndoOu
     restored: 0,
     skipped: 0,
     skips: [],
+    stoppedEarly: false,
     finalState: 'rolledBack',
     refusal: null,
     ...overrides,
@@ -45,7 +46,29 @@ describe('undoStateFromReport', () => {
       report({ restored: 19, skipped: 4, operations: [outcome({ restored: 19, skipped: 4 })] }),
     )
 
-    expect(state).toEqual({ status: 'partial', restored: 19, skipped: 4, refusedBatches: 0, skips: [] })
+    expect(state).toEqual({
+      status: 'partial',
+      restored: 19,
+      skipped: 4,
+      refusedBatches: 0,
+      skips: [],
+      stoppedEarly: false,
+    })
+  })
+
+  // #2528: it read as "undone", with more files still under their new names.
+  it('reports an undo that stopped before the last file as partial, even with nothing back yet', () => {
+    for (const restored of [0, 12]) {
+      const state = undoStateFromReport(report({ restored, operations: [outcome({ restored, stoppedEarly: true })] }))
+      expect(state).toEqual({
+        status: 'partial',
+        restored,
+        skipped: 0,
+        refusedBatches: 0,
+        skips: [],
+        stoppedEarly: true,
+      })
+    }
   })
 
   it('counts a refused batch separately, since it reports no per-file numbers', () => {
@@ -60,7 +83,14 @@ describe('undoStateFromReport', () => {
     )
 
     // Restored 12, yet a whole batch was missed: partial, not undone.
-    expect(state).toEqual({ status: 'partial', restored: 12, skipped: 0, refusedBatches: 1, skips: [] })
+    expect(state).toEqual({
+      status: 'partial',
+      restored: 12,
+      skipped: 0,
+      refusedBatches: 1,
+      skips: [],
+      stoppedEarly: false,
+    })
   })
 
   it('reports nothing-happened as unavailable rather than as an undo of zero files', () => {
@@ -91,6 +121,7 @@ describe('undoStateFromReport', () => {
 
     expect(state).toEqual({
       status: 'partial',
+      stoppedEarly: false,
       restored: 5,
       skipped: 2,
       refusedBatches: 0,
@@ -129,6 +160,7 @@ describe('undoStateFromReport', () => {
 
     expect(state).toEqual({
       status: 'partial',
+      stoppedEarly: false,
       restored: 0,
       skipped: 5,
       refusedBatches: 0,

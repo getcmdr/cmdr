@@ -134,9 +134,10 @@ export type TrashUndoOutcome =
   | { status: 'restored'; restored: number }
   /**
    * Not everything came back: `skipped` stayed in the trash (Cmdr never overwrites while
-   * undoing), and `gone` were no longer there to put back.
+   * undoing), and `gone` were no longer there to put back. `stoppedEarly`: it ended before it
+   * got to every item, and no count has the rest.
    */
-  | { status: 'partial'; restored: number; skipped: number; gone: number }
+  | { status: 'partial'; restored: number; skipped: number; gone: number; stoppedEarly: boolean }
   /** Nothing came back because the trash no longer holds any of it (emptied, or deleted since). */
   | { status: 'gone'; gone: number }
   /** Nothing was reversed and nothing was even attempted. */
@@ -156,15 +157,16 @@ export type TrashUndoOutcome =
  */
 export function trashUndoOutcome(report: UndoReport): TrashUndoOutcome {
   const refused = report.operations.some((operation) => operation.refusal !== null)
-  if (report.restored === 0 && report.skipped === 0) return { status: 'unavailable' }
+  const stoppedEarly = report.operations.some((operation) => operation.stoppedEarly)
+  if (report.restored === 0 && report.skipped === 0 && !stoppedEarly) return { status: 'unavailable' }
   const gone = report.operations
     .flatMap((operation) => operation.skips)
     .filter((group) => group.reason === 'vanished')
     .reduce((sum, group) => sum + group.count, 0)
   const skipped = report.skipped - gone
-  if (report.restored === 0 && skipped === 0 && !refused) return { status: 'gone', gone }
-  if (report.skipped > 0 || refused) {
-    return { status: 'partial', restored: report.restored, skipped, gone }
+  if (report.restored === 0 && skipped === 0 && !refused && !stoppedEarly) return { status: 'gone', gone }
+  if (report.skipped > 0 || refused || stoppedEarly) {
+    return { status: 'partial', restored: report.restored, skipped, gone, stoppedEarly }
   }
   return { status: 'restored', restored: report.restored }
 }
@@ -178,9 +180,11 @@ export function trashUndoMessage(outcome: TrashUndoOutcome): string {
         count: outcome.restored,
       })
     case 'partial': {
+      const stopped = outcome.stoppedEarly ? tString('operationLog.rollback.stoppedEarly') : null
+      if (stopped !== null && outcome.restored + outcome.skipped + outcome.gone === 0) return stopped
       // Lead with what came back; "0 items stayed in the trash" would be noise.
       const head =
-        outcome.skipped > 0 || outcome.gone === 0
+        outcome.skipped > 0 || (outcome.gone === 0 && stopped === null)
           ? tString('fileOperations.trash.undonePartial', {
               restoredText: formatNumber(outcome.restored),
               restored: outcome.restored,
@@ -191,12 +195,17 @@ export function trashUndoMessage(outcome: TrashUndoOutcome): string {
               countText: formatNumber(outcome.restored),
               count: outcome.restored,
             })
-      if (outcome.gone === 0) return head
-      const goneLine = tString('fileOperations.trash.undoPartlyGone', {
-        countText: formatNumber(outcome.gone),
-        count: outcome.gone,
-      })
-      return joinSentences([head, goneLine])
+      const sentences = [head]
+      if (outcome.gone > 0) {
+        sentences.push(
+          tString('fileOperations.trash.undoPartlyGone', {
+            countText: formatNumber(outcome.gone),
+            count: outcome.gone,
+          }),
+        )
+      }
+      if (stopped !== null) sentences.push(stopped)
+      return joinSentences(sentences)
     }
     case 'gone':
       return tString('fileOperations.trash.undoGone', { count: outcome.gone })
