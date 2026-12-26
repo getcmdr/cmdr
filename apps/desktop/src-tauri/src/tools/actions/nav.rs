@@ -1,6 +1,5 @@
 //! Navigation tool handlers.
 
-use crate::tools::from_app::from_app;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
@@ -556,7 +555,7 @@ pub async fn execute_nav_command_with_params<R: Runtime>(
             // folds in every device provider, so ADB and MTP keep their own stable ids.
             #[cfg(target_os = "macos")]
             let selected = {
-                let locations = (from_app().volumes.list)().await;
+                let locations = (crate::tools::from_app::from_app().volumes.list)().await;
                 let rows: Vec<SelectableVolume> = locations
                     .into_iter()
                     .map(|location| SelectableVolume {

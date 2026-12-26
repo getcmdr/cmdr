@@ -158,6 +158,7 @@ pub(crate) struct Tags {
 }
 
 /// One tag write.
+#[allow(dead_code, reason = "off macOS nothing reads one")]
 pub(crate) struct TagWriteAsk {
     /// The volume the paths are on, `None` for the main drive.
     pub(crate) volume_id: Option<String>,
@@ -181,6 +182,7 @@ pub(crate) enum TagEdits {
 }
 
 /// What a tag write came to.
+#[allow(dead_code, reason = "off macOS nothing reads one")]
 pub(crate) struct TagsWritten {
     /// What landed, or why it stopped.
     pub(crate) applied: Result<TagsApplied, String>,
@@ -199,6 +201,7 @@ impl TagsWritten {
 }
 
 /// The files a tag write covered.
+#[allow(dead_code, reason = "off macOS nothing reads one")]
 pub(crate) struct TagsApplied {
     /// Each file's tags now, by path.
     pub(crate) updates: Vec<(String, Vec<TagRef>)>,
@@ -206,12 +209,14 @@ pub(crate) struct TagsApplied {
 }
 
 /// A file whose own tags couldn't be read, so they weren't replaced.
+#[allow(dead_code, reason = "off macOS nothing reads one")]
 pub(crate) struct TagsLeftAlone {
     pub(crate) path: String,
     pub(crate) why: String,
 }
 
 /// A tag renamed across a folder.
+#[allow(dead_code, reason = "off macOS nothing reads one")]
 pub(crate) struct TagRenameAsk {
     pub(crate) volume_id: String,
     pub(crate) from: String,
@@ -357,7 +362,7 @@ pub(crate) struct Previews {
     /// A file only a route serves (an archive's member), `None` for any other.
     pub(crate) pull_routed: Pull,
     /// A member of the archive a volume of the caller's own serves.
-    pub(crate) pull_member: fn(Arc<dyn Volume>, AppPathBuf, &AtomicBool) -> Result<MaterializedFile, ViewerError>,
+    pub(crate) pull_member: PullMember,
     /// An open file, under this name.
     pub(crate) copy_open: fn(std::fs::File, &str) -> Result<MaterializedFile, ViewerError>,
     /// One member's bytes off a decode that's under way.
@@ -366,6 +371,9 @@ pub(crate) struct Previews {
 
 /// Pulls a path on a volume into a temp, stopped when the flag flips.
 pub(crate) type Pull = fn(&AppPath, &str, &AtomicBool) -> Result<Option<MaterializedFile>, ViewerError>;
+
+/// Pulls the member at a path of an archive volume into a temp, stopped when the flag flips.
+pub(crate) type PullMember = fn(Arc<dyn Volume>, AppPathBuf, &AtomicBool) -> Result<MaterializedFile, ViewerError>;
 
 /// Writes a member's stream into a folder, at most so many bytes, stopped when the flag flips.
 pub(crate) type WriteMember = for<'a> fn(

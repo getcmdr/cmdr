@@ -93,6 +93,6 @@ fn a_native_answer_reads_back_as_its_app_path_in_either_flavor() {
 fn a_real_folders_realpath_is_app_text() {
     let dir = crate::testing::AppTestDir::new("app-text-realpath");
     let real = super::realpath(&dir.app_path().wire()).expect("an existing folder resolves");
-    assert!(super::parse(&real).is_ok(), "{real} reads as an app path");
+    assert!(parse(&real).is_ok(), "{real} reads as an app path");
     assert!(!real.starts_with(r"\\?\"), "{real}");
 }
