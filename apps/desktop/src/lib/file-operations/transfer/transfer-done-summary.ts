@@ -69,13 +69,21 @@ const COUNTED_CANCEL_KEYS: Partial<Record<CancelAcknowledgement['operationType']
   delete: 'fileOperations.transferProgress.canceledDeleteMessage',
 }
 
+/** The title of the alert after a cancel. `extracted`: a copy that was extracting an archive, which only
+ *  the dialog that started it knows. */
+export function canceledTitle(event: CancelAcknowledgement, { extracted = false } = {}): string {
+  return extracted
+    ? tString('fileOperations.extract.canceledTitle')
+    : tString('fileOperations.transferProgress.canceledAlertTitle', { type: event.operationType })
+}
+
 /** What the alert after a cancel says became of the items. What a copy, a move, a trash, or a delete did
  *  stays done, so each says how many: the number the operation log has too.
  *  ❗ A move that copies first and stopped while clearing its originals has items in BOTH places, so
  *  "the rest are where they were" would hide them: it says how many originals are left instead. */
-export function canceledMessage(event: CancelAcknowledgement): string {
+export function canceledMessage(event: CancelAcknowledgement, { extracted = false } = {}): string {
   if (event.originalsStillInPlace) return landedMoveHeadline(event.originalsStillInPlace)
-  const counted = COUNTED_CANCEL_KEYS[event.operationType]
+  const counted = extracted ? 'fileOperations.extract.canceledMessage' : COUNTED_CANCEL_KEYS[event.operationType]
   if (counted !== undefined) {
     return tString(counted, { count: event.filesProcessed, countText: formatInteger(event.filesProcessed) })
   }

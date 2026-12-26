@@ -20,7 +20,7 @@
     import { isOperationLogRecording } from '#lib/operation-log/recording.js'
     import type { ExtractStart } from './extract-types'
     import { createDoneUndo } from './transfer-done-undo.svelte'
-    import { canceledMessage, doneTitle } from './transfer-done-summary'
+    import { canceledMessage, canceledTitle, doneTitle } from './transfer-done-summary'
     import TransferDoneSummary from './TransferDoneSummary.svelte'
     import { getVolumes } from '#lib/stores/volume-store.svelte.js'
     import DirectionIndicator from './DirectionIndicator.svelte'
@@ -745,6 +745,8 @@
         {:else if operationType === 'archive_edit'}
             <!-- The queue row's own words: `titleActive` knows no archive edit, and its fallback says "Moving to trash". -->
             {tString('queue.row.label', { type: 'archive_edit' })}
+        {:else if extract !== undefined}
+            {tString('fileOperations.extract.titleActive')}
         {:else}
             {tString('fileOperations.transferProgress.titleActive', { gerund: gerundKind })}
         {/if}
@@ -967,10 +969,8 @@
      closes both (`progress.acknowledgeCancel`). Same stacking as the question above. -->
 {#if progress.cancelAcknowledgement !== null}
     <AlertDialog
-        title={tString('fileOperations.transferProgress.canceledAlertTitle', {
-            type: progress.cancelAcknowledgement.operationType,
-        })}
-        message={canceledMessage(progress.cancelAcknowledgement)}
+        title={canceledTitle(progress.cancelAcknowledgement, { extracted: extract !== undefined })}
+        message={canceledMessage(progress.cancelAcknowledgement, { extracted: extract !== undefined })}
         onClose={progress.acknowledgeCancel}
     />
 {/if}

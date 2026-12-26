@@ -3466,6 +3466,22 @@
       "count": "the same number, used only to pick the plural form"
     }
   },
+  "fileOperations.extract.titleActive": "Extracting…",
+  "@fileOperations.extract.titleActive": {
+    "description": "Title of the progress dialog while an archive is being extracted, in the -ing form of the verb. Keep the trailing ellipsis. Same style as fileOperations.transferProgress.titleActive (“Copying…”), and the same verb as fileOperations.extract.toggle."
+  },
+  "fileOperations.extract.canceledTitle": "Extract canceled",
+  "@fileOperations.extract.canceledTitle": {
+    "description": "Title of the small alert that appears over the progress dialog once an extract the user canceled has fully stopped. It has one OK button, which closes both. Same style as fileOperations.transferProgress.canceledAlertTitle (“Copy canceled”)."
+  },
+  "fileOperations.extract.canceledMessage": "{count, plural, =0 {You’ve canceled this extract. No files were extracted.} one {You’ve canceled this extract. {countText} file is already extracted and stays where it is.} other {You’ve canceled this extract. {countText} files are already extracted and stay where they are.}}",
+  "@fileOperations.extract.canceledMessage": {
+    "description": "Body of the alert that appears over the progress dialog once an extract the user canceled has fully stopped. Says how many files had come out of the archive by then, since those stay at the destination. Same style as fileOperations.transferProgress.canceledCopyMessage.",
+    "placeholders": {
+      "count": "how many files were already extracted, used only to pick the plural form",
+      "countText": "the same number, already formatted for display (e.g. 1,234)"
+    }
+  },
   "fileOperations.extract.ownFolder": "{count, plural, one {Put it in its own folder} other {Put each archive in its own folder}}",
   "@fileOperations.extract.ownFolder": {
     "description": "Checkbox in the transfer dialog's Extract mode, ticked by default. Ticked: what each archive holds lands together in one folder, so nothing at the destination gets mixed up or replaced. Unticked: it all goes straight into the destination folder. With one archive, “it” is that archive. The number is never shown.",

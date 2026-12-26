@@ -23,6 +23,7 @@ import {
   destroyOperationSessions,
   initOperationSessions,
 } from '#lib/file-operations/operation-session/window-operation-sessions.svelte.js'
+import type { ExtractStart } from './extract-types'
 import TransferProgressDialogStatic from './TransferProgressDialog.svelte'
 
 let progressCb: ((e: WriteProgressEvent) => void) | null = null
@@ -31,6 +32,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   notifyDialogOpened: vi.fn(() => Promise.resolve()),
   notifyDialogClosed: vi.fn(() => Promise.resolve()),
   copyBetweenVolumes: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
+  extractArchive: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
   moveBetweenVolumes: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
   compressFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1', operationType: 'compress' })),
   deleteFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
@@ -156,7 +158,10 @@ afterEach(() => {
   destroyOperationSessions()
 })
 
-async function mountDialog(operationType: DialogOperationType): Promise<{
+async function mountDialog(
+  operationType: DialogOperationType,
+  extract?: ExtractStart,
+): Promise<{
   component: ReturnType<typeof mount>
   target: HTMLDivElement
 }> {
@@ -166,6 +171,7 @@ async function mountDialog(operationType: DialogOperationType): Promise<{
     target,
     props: {
       operationType,
+      extract,
       sourcePaths: ['/Users/test/file.txt'],
       sourceFolderPath: '/Users/test',
       destinationPath: '/Users/test/dest',
@@ -191,6 +197,18 @@ describe('TransferProgressDialog flushing phase', () => {
     await tick()
 
     expect(target.textContent).toContain('Writing the last piece…')
+    void unmount(component)
+  })
+
+  it('says "Extracting…" while an extract runs, though the backend reports a copy', async () => {
+    const { component, target } = await mountDialog('copy', { archivePath: '/Users/test/a.zip', landing: 'ownFolder' })
+    if (!progressCb) throw new Error('subscriber never registered')
+
+    progressCb({ ...flushingEvent('copy'), phase: 'copying', filesDone: 1 })
+    await tick()
+
+    expect(target.textContent).toContain('Extracting…')
+    expect(target.textContent).not.toContain('Copying…')
     void unmount(component)
   })
 

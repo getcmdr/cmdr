@@ -880,10 +880,12 @@ and the policy radios show. **No conflict check runs** either way: what's inside
 so a clash is met by the policy, mid-run.
 
 **It ends as an extract, not a copy** (`extract-complete-toast.ts`, off `extractedArchive`): the toast counts what came
-out of the archive by its name, and a kept-open dialog says "Extracted 3 files". One that landed nothing is `info`, and
-speaks from the background too, where other completions stay quiet. ❗ With no files it says "There were no files to
-extract", ❌ never that the archive was empty: the completion counts files alone, so an archive of empty folders, which
-did land, looks the same. A dialog the queue's Show opened has no birth props, so its toast still counts a copy.
+out of the archive by its name, and the dialog says "Extracting…", "Extract canceled", and, kept open, "Extracted 3
+files" (`extract` on its birth props). The queue row and the operation log still call it a copy. One that landed nothing
+is `info`, and speaks from the background too, where other completions stay quiet. ❗ With no files it says "There were
+no files to extract", ❌ never that the archive was empty: the completion counts files alone, so an archive of empty
+folders, which did land, looks the same. A dialog the queue's Show opened has no birth props, so its toast still counts
+a copy.
 
 **The box always names a folder**, for one archive too, so switching between a single item's Copy and Extract rewrites
 it (`readBoxAlike`). What describes the picked rows as they lie on disk is off here, since it would be about the archive

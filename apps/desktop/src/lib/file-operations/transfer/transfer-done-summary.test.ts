@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { SkipReasonCount, WriteCompleteEvent } from '#lib/ipc/bindings.js'
-import { canceledMessage, doneFigures, doneSkippedLines, doneTitle } from './transfer-done-summary'
+import { canceledMessage, canceledTitle, doneFigures, doneSkippedLines, doneTitle } from './transfer-done-summary'
 
 function event(over: Partial<WriteCompleteEvent> = {}): WriteCompleteEvent {
   return {
@@ -80,6 +80,16 @@ describe('canceledMessage', () => {
     expect(said(0)).toBe('You’ve canceled this copy. No files were copied.')
     expect(said(1)).toBe('You’ve canceled this copy. 1 file is already copied and stays where it is.')
     expect(said(1_234)).toBe('You’ve canceled this copy. 1,234 files are already copied and stay where they are.')
+  })
+
+  it('calls a stopped extract an extract, though the backend ran it as a copy', () => {
+    const stopped = (filesProcessed: number) => ({ operationType: 'copy' as const, filesProcessed })
+    expect(canceledTitle(stopped(1), { extracted: true })).toBe('Extract canceled')
+    expect(canceledTitle(stopped(1))).toBe('Copy canceled')
+    const said = (filesProcessed: number) => canceledMessage(stopped(filesProcessed), { extracted: true })
+    expect(said(0)).toBe('You’ve canceled this extract. No files were extracted.')
+    expect(said(1)).toBe('You’ve canceled this extract. 1 file is already extracted and stays where it is.')
+    expect(said(1_234)).toBe('You’ve canceled this extract. 1,234 files are already extracted and stay where they are.')
   })
 
   it('says how many items a stopped trash took', () => {
