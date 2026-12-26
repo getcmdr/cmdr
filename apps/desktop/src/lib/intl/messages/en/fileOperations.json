@@ -3487,9 +3487,9 @@
       "folder": "the name of the folder that gets made, for example “photos”"
     }
   },
-  "fileOperations.extract.outlook.folderTaken": "“{folder}” is already there, so it goes into the next free name",
+  "fileOperations.extract.outlook.folderTaken": "“{folder}” is already there, so the folder gets the next free name",
   "@fileOperations.extract.outlook.folderTaken": {
-    "description": "Line under an archive's name in the transfer dialog's Extract mode. The destination already has something with the folder's name, so Cmdr makes a folder with a number added instead, like “photos (1)”, and touches nothing that’s there. “It” is the archive.",
+    "description": "Line under an archive's name in the transfer dialog's Extract mode. The destination already has something with the folder's name, so Cmdr makes a folder with a number added instead, like “photos (1)”, and touches nothing that’s there.",
     "placeholders": {
       "folder": "the folder name that’s already in use, for example “photos”"
     }
@@ -3502,9 +3502,9 @@
   "@fileOperations.extract.outlook.notChecked": {
     "description": "Line under an archive's name in the transfer dialog's Extract mode, while Cmdr hasn’t looked inside that archive yet. It replaces itself with what will happen once Cmdr has looked. Short."
   },
-  "fileOperations.extract.outlook.locked": "Locked. Cmdr asks for the password when it starts.",
+  "fileOperations.extract.outlook.locked": "Locked. Cmdr asks for the password when extracting starts.",
   "@fileOperations.extract.outlook.locked": {
-    "description": "Line under an archive's name in the transfer dialog's Extract mode. The archive is encrypted, and even the names inside can’t be read without its password. Nothing to do now: a password prompt comes once the extraction starts. “It” is the extraction."
+    "description": "Line under an archive's name in the transfer dialog's Extract mode. The archive is encrypted, and even the names inside can’t be read without its password. Nothing to do now: a password prompt comes once the extraction starts."
   },
   "fileOperations.extract.outlook.unreadable": "Cmdr couldn’t read it. It may be damaged, but you can still try.",
   "@fileOperations.extract.outlook.unreadable": {
@@ -3518,9 +3518,9 @@
   "@fileOperations.extract.outlook.notAnArchive": {
     "description": "Line under a file's name in the transfer dialog's Extract mode. The file is named like an archive (say, .zip), but what it holds isn’t one, so there’s nothing to extract and Cmdr leaves it out."
   },
-  "fileOperations.extract.outlook.unknown": "Decided when it starts",
+  "fileOperations.extract.outlook.unknown": "Decided when extracting starts",
   "@fileOperations.extract.outlook.unknown": {
-    "description": "Line under an archive's name in the transfer dialog's Extract mode. Cmdr can’t tell cheaply what the archive holds (say, a big one on a network server), so where its contents land is worked out once the extraction starts. “It” is the extraction."
+    "description": "Line under an archive's name in the transfer dialog's Extract mode. Cmdr can’t tell cheaply what the archive holds (say, a big one on a network server), so where its contents land is worked out once the extraction starts."
   },
   "fileOperations.extract.outlook.leftOut": "{count, plural, one {{countText} item in it can’t be extracted, so it stays in the archive} other {{countText} items in it can’t be extracted, so they stay in the archive}}",
   "@fileOperations.extract.outlook.leftOut": {

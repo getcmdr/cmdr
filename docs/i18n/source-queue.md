@@ -336,10 +336,6 @@ Process feedback (a translator's homemade scripts and workarounds) goes under it
   (nl, sv). Say in the description which one wins.
 - `settings.openRules.editor.noRule.edit` only quotes the label "Edit files in"; a key-scoped `notMatch` on `file` would
   spare a locale whose label has no such word its exception. (hu)
-- Extract batch (#728), English side: `fileOperations.extract.outlook.folderTaken` has an archive going "into the next
-  free name"; "“{folder}” is already there, so the folder gets the next free name" says what most locales wrote (all).
-  "It" is the archive in `outlook.empty` and `.folderTaken`, but the extraction in `.locked` and `.unknown`; "when
-  extracting starts" would settle it (es, fr, pt, zh, zh-Hant).
 - `commands.fileExtract.description`: "the selected archives into the other pane" calques as archives selected in the
   other pane; say in the description that "into the other pane" goes with the verb. (es, fr, pt)
 - `fileOperations.backgroundStart.startedToast` ships in cs as "started in the background", where English says "sent";

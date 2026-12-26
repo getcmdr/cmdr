@@ -2195,7 +2195,7 @@
   },
   "fileOperations.extract.outlook.folderTaken": "Назва «{folder}» уже зайнята, тож папка отримає наступну вільну назву",
   "@fileOperations.extract.outlook.folderTaken": {
-    "sourceHash": "50f394d"
+    "sourceHash": "2f06183"
   },
   "fileOperations.extract.outlook.loose": "Вміст потрапить просто в папку призначення",
   "@fileOperations.extract.outlook.loose": {
@@ -2207,7 +2207,7 @@
   },
   "fileOperations.extract.outlook.locked": "Захищено паролем. Cmdr запитає його, коли почнеться розпакування.",
   "@fileOperations.extract.outlook.locked": {
-    "sourceHash": "a080b20"
+    "sourceHash": "e5be447"
   },
   "fileOperations.extract.outlook.unreadable": "Cmdr не вдалося прочитати архів. Можливо, його пошкоджено, але спробувати все одно можна.",
   "@fileOperations.extract.outlook.unreadable": {
@@ -2223,7 +2223,7 @@
   },
   "fileOperations.extract.outlook.unknown": "Стане відомо, коли почнеться розпакування",
   "@fileOperations.extract.outlook.unknown": {
-    "sourceHash": "5ac6928"
+    "sourceHash": "74d66d4"
   },
   "fileOperations.extract.outlook.leftOut": "{count, plural, one {{countText} елемент неможливо розпакувати, тож він залишиться в архіві} few {{countText} елементи неможливо розпакувати, тож вони залишаться в архіві} many {{countText} елементів неможливо розпакувати, тож вони залишаться в архіві} other {{countText} елемента неможливо розпакувати, тож вони залишаться в архіві}}",
   "@fileOperations.extract.outlook.leftOut": {

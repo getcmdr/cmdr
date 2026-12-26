@@ -2196,7 +2196,7 @@
   },
   "fileOperations.extract.outlook.folderTaken": "„{folder}“ už v cíli je, takže složka dostane další volný název",
   "@fileOperations.extract.outlook.folderTaken": {
-    "sourceHash": "50f394d"
+    "sourceHash": "2f06183"
   },
   "fileOperations.extract.outlook.loose": "Uloží se přímo do cílové složky",
   "@fileOperations.extract.outlook.loose": {
@@ -2208,7 +2208,7 @@
   },
   "fileOperations.extract.outlook.locked": "Uzamčeno. Až extrahování začne, Cmdr se zeptá na heslo.",
   "@fileOperations.extract.outlook.locked": {
-    "sourceHash": "a080b20"
+    "sourceHash": "e5be447"
   },
   "fileOperations.extract.outlook.unreadable": "Cmdr archiv nedokázal přečíst. Možná je poškozený, ale i tak to můžete zkusit.",
   "@fileOperations.extract.outlook.unreadable": {
@@ -2224,7 +2224,7 @@
   },
   "fileOperations.extract.outlook.unknown": "Určí se, až extrahování začne",
   "@fileOperations.extract.outlook.unknown": {
-    "sourceHash": "5ac6928"
+    "sourceHash": "74d66d4"
   },
   "fileOperations.extract.outlook.leftOut": "{count, plural, one {{countText} položku uvnitř nelze extrahovat, takže zůstane v archivu} few {{countText} položky uvnitř nelze extrahovat, takže zůstanou v archivu} many {{countText} položky uvnitř nelze extrahovat, takže zůstanou v archivu} other {{countText} položek uvnitř nelze extrahovat, takže zůstanou v archivu}}",
   "@fileOperations.extract.outlook.leftOut": {

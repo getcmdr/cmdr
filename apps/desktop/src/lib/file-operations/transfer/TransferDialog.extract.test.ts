@@ -258,12 +258,12 @@ describe('looking inside', () => {
     expect(says(target)).toEqual([
       'Goes into “photos”',
       '1 item in it can’t be extracted, so it stays in the archive',
-      'Locked. Cmdr asks for the password when it starts.',
+      'Locked. Cmdr asks for the password when extracting starts.',
       'Cmdr couldn’t read it. It may be damaged, but you can still try.',
       'Empty, so Cmdr skips it',
       'Not an archive inside, so Cmdr skips it',
-      'Decided when it starts',
-      'Decided when it starts',
+      'Decided when extracting starts',
+      'Decided when extracting starts',
     ])
   })
 
@@ -287,7 +287,7 @@ describe('a folder name that’s taken', () => {
     await type(target, '/Users/test/oth')
     await type(target, '/Users/test/other')
     await vi.waitFor(() => {
-      expect(says(target)).toEqual(['“photos” is already there, so it goes into the next free name'])
+      expect(says(target)).toEqual(['“photos” is already there, so the folder gets the next free name'])
     })
     const asked = destinationExistsMock.mock.calls.map(([{ path }]) => path)
     expect(asked.filter((path) => path.endsWith('/photos'))).toEqual(['/Users/test/other/photos'])
@@ -297,7 +297,7 @@ describe('a folder name that’s taken', () => {
     const target = await open(TWO)
     expect(says(target)).toEqual([
       'Goes into “photos”',
-      '“photos” is already there, so it goes into the next free name',
+      '“photos” is already there, so the folder gets the next free name',
     ])
   })
 })

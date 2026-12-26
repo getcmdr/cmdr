@@ -2192,9 +2192,9 @@
   "@fileOperations.extract.outlook.folder": {
     "sourceHash": "7db5243"
   },
-  "fileOperations.extract.outlook.folderTaken": "“{folder}” đã có sẵn, nên Cmdr dùng tên còn trống tiếp theo",
+  "fileOperations.extract.outlook.folderTaken": "“{folder}” đã có sẵn, nên thư mục sẽ dùng tên còn trống tiếp theo",
   "@fileOperations.extract.outlook.folderTaken": {
-    "sourceHash": "50f394d"
+    "sourceHash": "2f06183"
   },
   "fileOperations.extract.outlook.loose": "Đặt thẳng vào thư mục đích",
   "@fileOperations.extract.outlook.loose": {
@@ -2206,7 +2206,7 @@
   },
   "fileOperations.extract.outlook.locked": "Bị khóa bằng mật khẩu. Cmdr sẽ hỏi mật khẩu khi bắt đầu giải nén.",
   "@fileOperations.extract.outlook.locked": {
-    "sourceHash": "a080b20"
+    "sourceHash": "e5be447"
   },
   "fileOperations.extract.outlook.unreadable": "Cmdr không đọc được tệp nén này. Có thể tệp bị hỏng, nhưng bạn vẫn có thể thử.",
   "@fileOperations.extract.outlook.unreadable": {
@@ -2222,7 +2222,7 @@
   },
   "fileOperations.extract.outlook.unknown": "Sẽ quyết định khi bắt đầu giải nén",
   "@fileOperations.extract.outlook.unknown": {
-    "sourceHash": "5ac6928"
+    "sourceHash": "74d66d4"
   },
   "fileOperations.extract.outlook.leftOut": "{count, plural, other {{countText} mục bên trong không giải nén được, nên vẫn ở lại trong tệp nén}}",
   "@fileOperations.extract.outlook.leftOut": {

@@ -2192,7 +2192,7 @@
   },
   "fileOperations.extract.outlook.folderTaken": "已經有「{folder}」了，所以會放進名稱加了編號的新資料夾",
   "@fileOperations.extract.outlook.folderTaken": {
-    "sourceHash": "50f394d"
+    "sourceHash": "2f06183"
   },
   "fileOperations.extract.outlook.loose": "會直接放進目標資料夾",
   "@fileOperations.extract.outlook.loose": {
@@ -2204,7 +2204,7 @@
   },
   "fileOperations.extract.outlook.locked": "已鎖定。開始解壓縮時，Cmdr 會問你密碼。",
   "@fileOperations.extract.outlook.locked": {
-    "sourceHash": "a080b20"
+    "sourceHash": "e5be447"
   },
   "fileOperations.extract.outlook.unreadable": "Cmdr 沒能讀取它。它可能已損壞，不過你還是可以試試看。",
   "@fileOperations.extract.outlook.unreadable": {
@@ -2218,9 +2218,9 @@
   "@fileOperations.extract.outlook.notAnArchive": {
     "sourceHash": "6ddfb2b"
   },
-  "fileOperations.extract.outlook.unknown": "開始時再決定",
+  "fileOperations.extract.outlook.unknown": "開始解壓縮時再決定",
   "@fileOperations.extract.outlook.unknown": {
-    "sourceHash": "5ac6928"
+    "sourceHash": "74d66d4"
   },
   "fileOperations.extract.outlook.leftOut": "{count, plural, other {其中有 {countText} 個項目無法解壓縮，所以會留在封存檔裡}}",
   "@fileOperations.extract.outlook.leftOut": {

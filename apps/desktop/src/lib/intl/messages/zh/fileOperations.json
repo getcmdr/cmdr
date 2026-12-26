@@ -2192,7 +2192,7 @@
   },
   "fileOperations.extract.outlook.folderTaken": "已经有“{folder}”了，所以会放进名称带编号的新文件夹",
   "@fileOperations.extract.outlook.folderTaken": {
-    "sourceHash": "50f394d"
+    "sourceHash": "2f06183"
   },
   "fileOperations.extract.outlook.loose": "会直接放进目标文件夹",
   "@fileOperations.extract.outlook.loose": {
@@ -2204,7 +2204,7 @@
   },
   "fileOperations.extract.outlook.locked": "已锁定。开始解压时，Cmdr 会问你要密码。",
   "@fileOperations.extract.outlook.locked": {
-    "sourceHash": "a080b20"
+    "sourceHash": "e5be447"
   },
   "fileOperations.extract.outlook.unreadable": "Cmdr 没能读取它。它可能已损坏，不过你还是可以试试。",
   "@fileOperations.extract.outlook.unreadable": {
@@ -2218,9 +2218,9 @@
   "@fileOperations.extract.outlook.notAnArchive": {
     "sourceHash": "6ddfb2b"
   },
-  "fileOperations.extract.outlook.unknown": "开始时再决定",
+  "fileOperations.extract.outlook.unknown": "开始解压时再决定",
   "@fileOperations.extract.outlook.unknown": {
-    "sourceHash": "5ac6928"
+    "sourceHash": "74d66d4"
   },
   "fileOperations.extract.outlook.leftOut": "{count, plural, other {其中有 {countText} 个项目无法解压，所以会留在压缩文件里}}",
   "@fileOperations.extract.outlook.leftOut": {

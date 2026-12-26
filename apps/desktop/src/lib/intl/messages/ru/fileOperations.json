@@ -2194,7 +2194,7 @@
   },
   "fileOperations.extract.outlook.folderTaken": "Имя «{folder}» уже занято, поэтому папка получит следующее свободное имя",
   "@fileOperations.extract.outlook.folderTaken": {
-    "sourceHash": "50f394d"
+    "sourceHash": "2f06183"
   },
   "fileOperations.extract.outlook.loose": "Распакуется прямо в папку назначения",
   "@fileOperations.extract.outlook.loose": {
@@ -2206,7 +2206,7 @@
   },
   "fileOperations.extract.outlook.locked": "Защищен паролем. Cmdr запросит его, когда начнется распаковка.",
   "@fileOperations.extract.outlook.locked": {
-    "sourceHash": "a080b20"
+    "sourceHash": "e5be447"
   },
   "fileOperations.extract.outlook.unreadable": "Cmdr не удалось прочитать архив. Возможно, он поврежден, но попробовать все равно можно.",
   "@fileOperations.extract.outlook.unreadable": {
@@ -2222,7 +2222,7 @@
   },
   "fileOperations.extract.outlook.unknown": "Станет ясно, когда начнется распаковка",
   "@fileOperations.extract.outlook.unknown": {
-    "sourceHash": "5ac6928"
+    "sourceHash": "74d66d4"
   },
   "fileOperations.extract.outlook.leftOut": "{count, plural, one {{countText} объект нельзя распаковать, поэтому он останется в архиве} few {{countText} объекта нельзя распаковать, поэтому они останутся в архиве} many {{countText} объектов нельзя распаковать, поэтому они останутся в архиве} other {{countText} объекта нельзя распаковать, поэтому они останутся в архиве}}",
   "@fileOperations.extract.outlook.leftOut": {

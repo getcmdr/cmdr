@@ -2198,7 +2198,7 @@
   },
   "fileOperations.extract.outlook.folderTaken": "”{folder}” finns redan där, så mappen får nästa lediga namn",
   "@fileOperations.extract.outlook.folderTaken": {
-    "sourceHash": "50f394d"
+    "sourceHash": "2f06183"
   },
   "fileOperations.extract.outlook.loose": "Läggs direkt i målmappen",
   "@fileOperations.extract.outlook.loose": {
@@ -2210,7 +2210,7 @@
   },
   "fileOperations.extract.outlook.locked": "Låst. Cmdr frågar efter lösenordet när extraheringen börjar.",
   "@fileOperations.extract.outlook.locked": {
-    "sourceHash": "a080b20"
+    "sourceHash": "e5be447"
   },
   "fileOperations.extract.outlook.unreadable": "Cmdr kunde inte läsa arkivet. Det kan vara skadat, men du kan försöka ändå.",
   "@fileOperations.extract.outlook.unreadable": {
@@ -2226,7 +2226,7 @@
   },
   "fileOperations.extract.outlook.unknown": "Avgörs när extraheringen börjar",
   "@fileOperations.extract.outlook.unknown": {
-    "sourceHash": "5ac6928"
+    "sourceHash": "74d66d4"
   },
   "fileOperations.extract.outlook.leftOut": "{count, plural, one {{countText} objekt kan inte extraheras, så det ligger kvar i arkivet} other {{countText} objekt kan inte extraheras, så de ligger kvar i arkivet}}",
   "@fileOperations.extract.outlook.leftOut": {

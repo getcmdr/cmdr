@@ -2194,9 +2194,9 @@
   "@fileOperations.extract.outlook.folder": {
     "sourceHash": "7db5243"
   },
-  "fileOperations.extract.outlook.folderTaken": "„{folder}” már létezik, ezért a Cmdr a következő szabad nevet használja",
+  "fileOperations.extract.outlook.folderTaken": "„{folder}” már létezik, ezért a mappa a következő szabad nevet kapja",
   "@fileOperations.extract.outlook.folderTaken": {
-    "sourceHash": "50f394d"
+    "sourceHash": "2f06183"
   },
   "fileOperations.extract.outlook.loose": "Közvetlenül a célmappába kerül",
   "@fileOperations.extract.outlook.loose": {
@@ -2208,7 +2208,7 @@
   },
   "fileOperations.extract.outlook.locked": "Jelszóval védett. A Cmdr a kicsomagolás indulásakor elkéri a jelszót.",
   "@fileOperations.extract.outlook.locked": {
-    "sourceHash": "a080b20"
+    "sourceHash": "e5be447"
   },
   "fileOperations.extract.outlook.unreadable": "A Cmdr nem tudta beolvasni. Lehet, hogy sérült, de azért megpróbálhatod.",
   "@fileOperations.extract.outlook.unreadable": {
@@ -2224,7 +2224,7 @@
   },
   "fileOperations.extract.outlook.unknown": "A kicsomagolás indulásakor dől el",
   "@fileOperations.extract.outlook.unknown": {
-    "sourceHash": "5ac6928"
+    "sourceHash": "74d66d4"
   },
   "fileOperations.extract.outlook.leftOut": "{count, plural, one {{countText} elem nem csomagolható ki belőle, ezért az archívumban marad} other {{countText} elem nem csomagolható ki belőle, ezért az archívumban marad}}",
   "@fileOperations.extract.outlook.leftOut": {
