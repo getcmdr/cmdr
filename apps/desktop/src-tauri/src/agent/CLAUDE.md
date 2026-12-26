@@ -26,9 +26,9 @@ the surface, so every later slice grows here too.
 - **The agent can start anything. A person finishes anything sensitive** (invariant 7). `tools::policy::admit` alone
   decides, from `TurnParams::origin`, ❌ never the opener's shape: `../tools/DETAILS.md` § The rule. The one
   exception is `LightWrite`. `Propose` doesn't touch consent (proposals flow agent → user), so don't re-litigate that.
-- **`Access::Memory` writes only the memory folder**, held by `../agent_memory/`'s jail plus a hand-authored allowlist: ❌ never tag
+- **`Access::Memory` writes only the memory folder**, held by `crates/cmdr-agent-memory/`'s jail plus a hand-authored allowlist: ❌ never tag
   a tool `Memory` without adding its name there. Memory reaches every thread (in a user turn, never the cached prefix), so
-  it is an injection surface: `../agent_memory/DETAILS.md`.
+  it is an injection surface: `crates/cmdr-agent-memory/DETAILS.md`.
 - **The egress line is structural, and the cloud AI disclosure names every item on it.** Names, paths, and metadata
   reach the provider on every turn; contents only through `search_photos` / `image_facts` (image-derived text) and
   `inspect_file` (text windows, `find` lines, PDF pages plus title and author, spreadsheet rows, archive entry names, EXIF incl. GPS;

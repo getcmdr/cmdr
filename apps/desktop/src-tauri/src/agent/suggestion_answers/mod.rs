@@ -19,8 +19,8 @@ mod tests;
 use rusqlite::Connection;
 
 use super::outcomes::{self, ReasonLeftOut, RejectSource, RejectedCard};
-use crate::agent_memory::MemoryStore;
 use crate::suggested_ops::{SuggestionChange, analytics, announce};
+use cmdr_agent_memory::MemoryStore;
 use cmdr_main_db::AgentStoreError;
 use cmdr_main_db::proposals::{
     ClaimOutcome, ClaimedGroup, ProposalGroup, RejectOutcome, Retirement, claim_group_for_execution, count_ops,

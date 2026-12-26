@@ -120,7 +120,7 @@ by `../outcomes.rs` on two channels. Why two, and why here:
 **Why**: `store/events.rs` is explicit that events never enter the LLM transcript. An outcome recorded only there
 teaches nothing, and since only rejections earn a follow-up turn, approvals would produce zero learning while
 rejections produced all of it. The agent would over-correct toward proposing nothing. So the lesson goes into the
-memory ring (`../../agent_memory/outcomes.rs`) on the ALWAYS-path, with no model call, and the event is for the user's eyes.
+memory ring (`crates/cmdr-agent-memory/src/outcomes.rs`) on the ALWAYS-path, with no model call, and the event is for the user's eyes.
 
 ### A server's lesson
 

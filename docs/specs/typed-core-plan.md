@@ -123,8 +123,8 @@ nothing built. Builds on `docs/specs/agent-access-plan.md` (umbrella
   the model the schema) reads "`INVALID_PARAMS` with no `data`", so a typed token on a params refusal would silently
   stop the schema hand-off. Not refusals: the sentence `reason` in answer rows that already carry the token in `refusal`
   (`meta.rs`'s `unavailable`, tool_gate's refused-tool row), memory's `Ok { saved: false, refused }` (an answer the rail
-  stores and reads back by token, `agent_memory/refusal.rs`), and `dialog_confirm`'s frontend reply `reason` (internal
-  IPC that becomes the message).
+  stores and reads back by token, `crates/cmdr-agent-memory/src/refusal.rs`), and `dialog_confirm`'s frontend reply
+  `reason` (internal IPC that becomes the message).
 - **Streams.** Jobs: the window gets every event through `TauriEventSink`
   (`apps/desktop/src-tauri/src/operations_host/sinks.rs`); agents get the engine's snapshot plus `SettledOps`' watch,
   fed beside it (`operations_host/terminal_effects.rs`). Listing: a pane's listing is a session

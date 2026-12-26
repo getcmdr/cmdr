@@ -338,7 +338,7 @@ impl ChatRuntime {
 /// user turn, never the prefix (`context::memory_notes_for_turn`).
 struct PrefixParts {
     cmdr_md: Option<String>,
-    memory: Vec<crate::agent_memory::MemoryNote>,
+    memory: Vec<cmdr_agent_memory::MemoryNote>,
     tools: Vec<crate::tools::ToolDeclaration>,
 }
 

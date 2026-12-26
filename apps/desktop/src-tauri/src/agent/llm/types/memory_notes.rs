@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::agent_memory::MemoryNote;
+use cmdr_agent_memory::MemoryNote;
 
 /// The agent's memory as one user turn carries it: each file whose text differs from the
 /// thread's newest earlier copy, as it stands now.

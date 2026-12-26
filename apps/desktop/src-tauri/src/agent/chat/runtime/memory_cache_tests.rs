@@ -8,7 +8,7 @@
 
 use super::test_support::*;
 use super::*;
-use crate::agent_memory::MemoryNote;
+use cmdr_agent_memory::MemoryNote;
 
 fn answer(text: &str) -> Program {
     Program::Answer {

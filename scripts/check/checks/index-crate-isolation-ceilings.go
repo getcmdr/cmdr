@@ -1113,6 +1113,21 @@ var surfaceGuardedCrates = []struct {
 		// Measured 2026-12-26, at the extraction (#2051), and set to exactly what the crate
 		// exposes, with no headroom.
 		//
+		// The store with its landed write, the typed refusal and its token, the decision ring's name
+		// and size, a lesson's weight, the note a turn carries, where the folder sits, and the
+		// lexical half of the jail for display. No public module. A new item is argued in
+		// `crates/cmdr-agent-memory/DETAILS.md` first.
+		Name: "cmdr-agent-memory",
+		Ceilings: surfaceCeilings{
+			RootPromises:   10,
+			PublicModules:  0,
+			SubsystemItems: 0,
+		},
+	},
+	{
+		// Measured 2026-12-26, at the extraction (#2051), and set to exactly what the crate
+		// exposes, with no headroom.
+		//
 		// The root holds the file's lifecycle (`AgentStore`, `AgentDb`, the connections, the
 		// typed error) and the consent records. Two public modules: `proposals`, the spine that
 		// `tools` writes and `agent` answers, whose items are its shapes and the one function per

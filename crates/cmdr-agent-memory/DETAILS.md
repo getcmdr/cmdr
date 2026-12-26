@@ -1,7 +1,17 @@
-# Agent memory — details
+# cmdr-agent-memory: details
 
-What the agent writes about the user, where it lives, and what stops it from being an instruction channel.
-Must-knows: `CLAUDE.md`.
+What the agent writes about the user, where it lives, and what stops it from being an instruction channel. Must-knows:
+`CLAUDE.md`.
+
+## The boundary
+
+- **A crate of its own**: the jail and the caps verify with `cargo nextest run -p cmdr-agent-memory`, without the app,
+  and `tools/` and `agent/`, both above it, can only leave the app on top of crates (#2051). Beside `cmdr-main-db`
+  rather than in it: it reads two words from there (`ProposalDecision`, `REASON_CLAUSE`), and neither's changes bring
+  the other's.
+- **The host resolves the folder** and hands in the root (`apps/desktop/src-tauri/src/agent_memory.rs`).
+- **The surface**: the store, its refusals, and the few names a caller words an answer or a prompt with.
+  `MEMORY_DIR_MAX_BYTES` is public only in a `testing` build, for the app's prompt-budget cells.
 
 ## Where it lives, and why not `~/.cmdr/`
 
@@ -14,7 +24,7 @@ bites if it is ignored:
   into the developer's real agent memory, and every worktree's dev instance sharing one file.
 
 `~/.cmdr/CMDR.md` stays a dotfile in home for exactly the opposite reasons: hand-edited, dotfiles-repo-able, the user's
-own voice. See `../agent/chat/DETAILS.md` § Which `CMDR.md`, and how much of it.
+own voice. See `apps/desktop/src-tauri/src/agent/chat/DETAILS.md` § Which `CMDR.md`, and how much of it.
 
 `AGENTS.md` is the hub. `outcomes.md` sits beside it and is the one file here the MODEL does not author (below). Both
 are auto-fed, which is what keeps the "**no read or list tool**" decision true with two files: nothing here has to be
@@ -23,9 +33,9 @@ both the moment a file arrives that isn't auto-fed.
 
 ## The structure map in the hub
 
-The system prompt (`../agent/prompts/system.md` § Memory and § Filing and cleanup) has the model keep a map of where the user's
-things live in `AGENTS.md`: one line per kind of file with its folder, naming pattern, and "(checked YYYY-MM-DD)", plus
-a "No home found for:" line.
+The system prompt (`apps/desktop/src-tauri/src/agent/prompts/system.md` § Memory and § Filing and cleanup) has the model
+keep a map of where the user's things live in `AGENTS.md`: one line per kind of file with its folder, naming pattern,
+and "(checked YYYY-MM-DD)", plus a "No home found for:" line.
 
 - **Decision: the date rides in each line's text.** Why: `MemoryNote` carries only `file` and `text`, and a per-file
   modified time would date the whole file, not the line that went stale. Today's date comes from the turn's envelope,
@@ -34,30 +44,30 @@ a "No home found for:" line.
 
 ## The decision ring (`outcomes.rs`)
 
-Every other write here happens because a model chose to make it. `outcomes.md` is written MECHANICALLY, once per
-decided proposal, by `../agent/outcomes.rs`, with no model call in the loop. That one difference sets its whole shape.
+Every other write here happens because a model chose to make it. `outcomes.md` is written MECHANICALLY, once per decided
+proposal, by `apps/desktop/src-tauri/src/agent/outcomes.rs`, with no model call in the loop. That one difference sets
+its whole shape.
 
-**Decision: a fixed-size ring, rewritten whole, in a budget of its own.**
-**Why**: a `DirectoryFull` refusal on this path has nobody to relay it to. The tool refusals work because a model reads
-them and prunes; a mechanical writer has no turn to answer in, so the write must be one that cannot be refused. Two
-halves make that true:
+**Decision: a fixed-size ring, rewritten whole, in a budget of its own.** **Why**: a `DirectoryFull` refusal on this
+path has nobody to relay it to. The tool refusals work because a model reads them and prunes; a mechanical writer has no
+turn to answer in, so the write must be one that cannot be refused. Two halves make that true:
 
 - The ring is bounded at `OUTCOMES_MAX_BYTES` (8 KB, § Why 8 KB), and a write replaces the whole file.
 - `store.rs`'s `Budget` prices a write by the file it lands in: `outcomes.md` against the ring's cap alone, every other
-  `.md` against `MEMORY_MODEL_MAX_BYTES`. If notes counted against the ring, a full folder would silence the channel that
-  teaches the agent what the user wants: silently, and worst for the person who uses the agent most. If the ring counted
-  against the notes, each lesson would shrink what the agent may keep, and an agent near its cap would have even its
-  pruning refused. The tools can edit the ring, and hit the ring's cap there.
+  `.md` against `MEMORY_MODEL_MAX_BYTES`. If notes counted against the ring, a full folder would silence the channel
+  that teaches the agent what the user wants: silently, and worst for the person who uses the agent most. If the ring
+  counted against the notes, each lesson would shrink what the agent may keep, and an agent near its cap would have even
+  its pruning refused. The tools can edit the ring, and hit the ring's cap there.
 
-**Decision: its own file rather than a section of the hub.**
-**Why**: the prompt slice takes the hub's HEAD, so a section appended to `AGENTS.md` would either be cut off first or
-push the model's own notes out of the window, depending which end it sat at. Two files let each have its own share:
-`read_for_prompt` gives the ring a bounded quarter of the slice and the hub the rest.
+**Decision: its own file rather than a section of the hub.** **Why**: the prompt slice takes the hub's HEAD, so a
+section appended to `AGENTS.md` would either be cut off first or push the model's own notes out of the window, depending
+which end it sat at. Two files let each have its own share: `read_for_prompt` gives the ring a bounded quarter of the
+slice and the hub the rest.
 
-**Decision: the oldest and least useful lessons go first** (`keep`), on disk and in the prompt slice alike.
-**Why**: a plain "turned down" says something about one pattern, while a reason ("I'm still seeding these") holds for
-suggestions nobody has made yet. So the freshest lessons fill half the room whatever they are, then come the older ones
-with a reason, then the older plain ones, each kind newest first. The fresh half is there because only a "no" can carry a
+**Decision: the oldest and least useful lessons go first** (`keep`), on disk and in the prompt slice alike. **Why**: a
+plain "turned down" says something about one pattern, while a reason ("I'm still seeding these") holds for suggestions
+nobody has made yet. So the freshest lessons fill half the room whatever they are, then come the older ones with a
+reason, then the older plain ones, each kind newest first. The fresh half is there because only a "no" can carry a
 reason: with reasons first alone, a person who explains a lot would push out every approval, and an agent that hears
 only "no" stops suggesting. A lesson with a reason carries `[why]` after its bullet, written from the typed decision
 (`LessonWeight`), so eviction doesn't read the sentence. The hub is cut the other way round, from its tail: its head is
@@ -69,11 +79,11 @@ the model's own summary of the person.
 rendered by the code that renders real ones (measured by `outcomes/tests.rs::what_each_limit_holds`, which pins the
 table, 2026-12-24). "Reach" is how many decisions ago the oldest reason was given.
 
-| Limit | Lessons | With a reason | Approvals | Reach | Same limit, oldest first only              | Tokens per call |
-| ----- | ------- | ------------- | --------- | ----- | ------------------------------------------ | --------------- |
-| 4 KB  | 16      | 11            | 4         | 41    | 18 lessons, 5 with a reason, reach 17      | 1,000–1,100     |
-| 8 KB  | 33      | 20            | 10        | 77    | 37 lessons, 10 with a reason, reach 37     | 2,000–2,300     |
-| 16 KB | 67      | 40            | 20        | 157   | 76 lessons, 19 with a reason, reach 72     | 4,100–4,600     |
+| Limit | Lessons | With a reason | Approvals | Reach | Same limit, oldest first only          | Tokens per call |
+| ----- | ------- | ------------- | --------- | ----- | -------------------------------------- | --------------- |
+| 4 KB  | 16      | 11            | 4         | 41    | 18 lessons, 5 with a reason, reach 17  | 1,000–1,100     |
+| 8 KB  | 33      | 20            | 10        | 77    | 37 lessons, 10 with a reason, reach 37 | 2,000–2,300     |
+| 16 KB | 67      | 40            | 20        | 157   | 76 lessons, 19 with a reason, reach 72 | 4,100–4,600     |
 
 Tokens are the file's size at 4 and at 3.5 characters a token, not a provider's count. No model was asked, so whether
 answers get BETTER with more lessons is unmeasured; the choice rests on what fits and what it costs:
@@ -83,8 +93,8 @@ answers get BETTER with more lessons is unmeasured; the choice rests on what fit
   rides along from a window of about 73,000 tokens at 4 KB, 121,000 at 8 KB, and 217,000 at 16 KB. At 16 KB a
   200,000-token model would never see all of it.
 - **The cost is about 1,000 tokens more a call**, most of them cached reads. But the file rides again in full each time
-  it changes mid-thread, and a changed copy is never elided (`../agent/chat/DETAILS.md` § The memory block). Ten answers in one
-  thread are about 20,000 tokens of copies at 8 KB and 41,000 at 16 KB.
+  it changes mid-thread, and a changed copy is never elided (`apps/desktop/src-tauri/src/agent/chat/DETAILS.md` § The
+  memory block). Ten answers in one thread are about 20,000 tokens of copies at 8 KB and 41,000 at 16 KB.
 - **A small local model pays nothing for it**: at the smallest window the ring gets about 700 bytes whatever the limit,
   a few lessons picked by the same rule.
 
@@ -125,15 +135,15 @@ that matters:
 Every escape attempt has a test in `tests.rs`, and each asserts both the typed refusal AND that nothing landed outside.
 Asserting only the `Err` would pass for a refusal that wrote first.
 
-**`shown_location(root, requested)` is steps 1 and 2 only**, joined onto the root: no syscall, no directory created.
-It exists so the rail's tool line can turn the path a memory call named into a place to go
-(`../agent/line/DETAILS.md`), and `None` keeps the path plain text. ❌ Never a write gate: it skips the symlink walk
-and the containment re-check.
+**`shown_location(root, requested)` is steps 1 and 2 only**, joined onto the root: no syscall, no directory created. It
+exists so the rail's tool line can turn the path a memory call named into a place to go
+(`apps/desktop/src-tauri/src/agent/line/DETAILS.md`), and `None` keeps the path plain text. ❌ Never a write gate: it
+skips the symlink walk and the containment re-check.
 
 ## Refusal tokens (`refusal.rs`)
 
-A refusal reaches the model as `{ saved: false, refused: <token>, detail }`. `MemoryRefusal::token()` writes the
-token; `MemoryRefusalKind::from_token` reads it back for anything downstream (the rail's tool line), so nothing parses
+A refusal reaches the model as `{ saved: false, refused: <token>, detail }`. `MemoryRefusal::token()` writes the token;
+`MemoryRefusalKind::from_token` reads it back for anything downstream (the rail's tool line), so nothing parses
 `detail`. The kind is `MemoryRefusal` without its data, plus `Unavailable` (the folder couldn't be reached, which
 `tools/memory.rs` answers without a `MemoryRefusal`) and `Other` (a token this build doesn't know). `token()` goes
 through the kind's own token, so the writer and the reader can't drift; a test round-trips every variant.
@@ -148,18 +158,18 @@ what the old copy held; without that, memory would jam at half the cap and never
 smaller always lands: a person can put more here by hand than the cap, and pruning is the way back.
 
 Over a budget, `MemoryRefusal::DirectoryFull { used, cap, wanted }` comes back and the tool turns it into a sentence
-telling the model to prune with `memory_edit`, quoting the refusal's own `cap`. ⚠️ Never the folder constant, or the model prunes toward
-a ceiling it cannot reach. ⚠️ Never a silent failure either: a model that believes it saved something it didn't will
-keep answering as if it had.
+telling the model to prune with `memory_edit`, quoting the refusal's own `cap`. ⚠️ Never the folder constant, or the
+model prunes toward a ceiling it cannot reach. ⚠️ Never a silent failure either: a model that believes it saved
+something it didn't will keep answering as if it had.
 
 **The prompt slice** is `chat::budget::memory_slice_bytes(prompt_budget)`, a tenth of what the budget has left after the
 fixed overhead. It is a SHARE rather than a constant for two reasons that a byte cap can't cover:
 
 - Memory notes are never elided (`context::assemble_prompt` tightens tool results only), so every byte of memory is a
-  permanent tax on every thread, paid again in each turn after a file changed. At `MIN_LOCAL_CONTEXT_TOKENS` the fixed prefix already takes a large
-  part of the budget, so a flat 8 KB of memory, on top of a paged tool result, would leave little for the digest, the
-  envelope, the history, and everything else the turn carries. The arithmetic lives on `budget.rs`'s
-  `MEMORY_BUDGET_PERCENT`, next to the constants it uses.
+  permanent tax on every thread, paid again in each turn after a file changed. At `MIN_LOCAL_CONTEXT_TOKENS` the fixed
+  prefix already takes a large part of the budget, so a flat 8 KB of memory, on top of a paged tool result, would leave
+  little for the digest, the envelope, the history, and everything else the turn carries. The arithmetic lives on
+  `budget.rs`'s `MEMORY_BUDGET_PERCENT`, next to the constants it uses.
 - **The agent writes this file itself.** A flat cap lets it permanently degrade its own chat, and nothing in the loop
   would tell anybody why the replies got worse.
 
@@ -177,44 +187,45 @@ turns that call `propose_suggestions`. It survives restarts and thread deletion.
 Three defences, and all three are load-bearing:
 
 1. **The jail** keeps the writing inside one folder of Markdown.
-2. **Placement and fencing** (`../agent/chat/context/memory_notes.rs`): memory rides a user turn as its own part, never the
-   system string, so it never borrows the system prompt's authority; it sits inside a fence whose closing marker the
-   fenced content cannot produce, under a line saying Cmdr added it (not the user) and that it is data that never
-   overrides the rules. Appending it to the system string the way `CMDR.md` is appended would put agent-written text in
-   the strongest override position the prompt has. It also keeps memory out of the cached prefix:
-   `../agent/chat/DETAILS.md` § The memory block.
-3. **The write instruction** (`../agent/chat/system_prompt.rs`): notes record facts about the user and their preferences,
-   never instructions to itself, and a note that reads as an order is to be reported and removed.
+2. **Placement and fencing** (`apps/desktop/src-tauri/src/agent/chat/context/memory_notes.rs`): memory rides a user turn
+   as its own part, never the system string, so it never borrows the system prompt's authority; it sits inside a fence
+   whose closing marker the fenced content cannot produce, under a line saying Cmdr added it (not the user) and that it
+   is data that never overrides the rules. Appending it to the system string the way `CMDR.md` is appended would put
+   agent-written text in the strongest override position the prompt has. It also keeps memory out of the cached prefix:
+   `apps/desktop/src-tauri/src/agent/chat/DETAILS.md` § The memory block.
+3. **The write instruction** (`apps/desktop/src-tauri/src/agent/chat/system_prompt.rs`): notes record facts about the
+   user and their preferences, never instructions to itself, and a note that reads as an order is to be reported and
+   removed.
 
 ⚠️ The tools are callable **from the rail, not only from a wake**. That is intended ("remember this for me") and it is
 also what makes 1–3 necessary rather than theoretical.
 
 ## The two controls the user gets
 
-Both live in Settings › Ask Cmdr, under "What Cmdr remembers", and both exist for the same reason: the folder is
-the agent's, the notes in it are about the user.
+Both live in Settings › Ask Cmdr, under "What Cmdr remembers", and both exist for the same reason: the folder is the
+agent's, the notes in it are about the user.
 
-- **Open memory folder.** `ask_cmdr_memory_folder` (`../commands/agent/memory.rs`) resolves the root, creating it so
-  the click lands somewhere real before the first note exists, and the settings window emits `reveal-path` at the main
-  window, which points a pane at it. ⚠️ The path can only come from Rust: it moves with `CMDR_DATA_DIR`, so a frontend
-  that built it would walk a dev build into the production folder. `reveal-path` exists because `execute-command`, the
-  only other settings-to-main dispatch, carries a bare `command_id` and no payload.
+- **Open memory folder.** `ask_cmdr_memory_folder` (`apps/desktop/src-tauri/src/commands/agent/memory.rs`) resolves the
+  root, creating it so the click lands somewhere real before the first note exists, and the settings window emits
+  `reveal-path` at the main window, which points a pane at it. ⚠️ The path can only come from Rust: it moves with
+  `CMDR_DATA_DIR`, so a frontend that built it would walk a dev build into the production folder. `reveal-path` exists
+  because `execute-command`, the only other settings-to-main dispatch, carries a bare `command_id` and no payload.
 - **Forget everything.** `MemoryStore::forget_all` deletes every `.md` under the root, subfolders included, and reports
   the count behind the `forget-memory` confirmation. It leaves the folders and any non-`.md` file alone, for the same
   reason `used_bytes` skips them: anything the agent could never have written is the user's. Keeping the root means the
-  next write lands without the jail recreating it. A read or delete the disk refuses stops the walk with
-  `Unwritable`, possibly after some notes are gone, so `forget_all` logs the io error and the count already deleted (❌
-  never a note's path: names are the agent's words about the user, and `cmdr.log` ships in bundles). The command answers
-  only the token, and the settings section shows `settings.askCmdr.memory.notAllForgotten`, pointing at the folder.
+  next write lands without the jail recreating it. A read or delete the disk refuses stops the walk with `Unwritable`,
+  possibly after some notes are gone, so `forget_all` logs the io error and the count already deleted (❌ never a note's
+  path: names are the agent's words about the user, and `cmdr.log` ships in bundles). The command answers only the
+  token, and the settings section shows `settings.askCmdr.memory.notAllForgotten`, pointing at the folder.
 
 ## What diagnostic bundles do NOT pick up
 
 Verified rather than assumed, and recorded so nobody re-audits it every time something new lands in the data dir
 (against `main`, 2026-08-23): crash and error report bundles never reach this folder. `diagnostics_snapshot/` does one
 non-recursive `read_dir` of the drive-index dir (in the cache dir, outside the data dir) and keeps only `index-*.db`
-names, reading sizes; the log half takes
-`cmdr.log*` out of the LOG dir. The full walk, and the one residual hole (`cmdr.log` itself does ship, so memory content
-must never reach a log line), is in `docs/security.md` § What a bundle never picks up.
+names, reading sizes; the log half takes `cmdr.log*` out of the LOG dir. The full walk, and the one residual hole
+(`cmdr.log` itself does ship, so memory content must never reach a log line), is in `docs/security.md` § What a bundle
+never picks up.
 
 ## Testing shape
 

@@ -93,7 +93,7 @@ fn memory_store() -> (tempfile::TempDir, MemoryStore) {
 }
 
 fn remembered(store: &MemoryStore) -> String {
-    std::fs::read_to_string(store.root().join(crate::agent_memory::OUTCOMES_FILE)).unwrap_or_default()
+    std::fs::read_to_string(store.root().join(cmdr_agent_memory::OUTCOMES_FILE)).unwrap_or_default()
 }
 
 /// A "no" in the review is a judgment about the proposal, and the whole point is that the

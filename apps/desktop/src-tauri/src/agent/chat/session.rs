@@ -20,11 +20,11 @@ use crate::agent::llm::AgentLlm;
 use crate::agent::llm::fake::FakeAgentLlm;
 use crate::agent::llm::genai_impl::GenaiAgentLlm;
 use crate::agent::llm::types::{CallSettings, ProviderTag};
-use crate::agent_memory::MemoryNote;
 use crate::ai::client::AiBackend;
 use crate::ai::llm_log::LlmLogContext;
 use crate::tools::resources::volumes::{VolumeSummary, snapshot_volumes};
 use crate::ui_state::PaneStateStore;
+use cmdr_agent_memory::MemoryNote;
 
 const LOG_TARGET: &str = "agent::chat";
 

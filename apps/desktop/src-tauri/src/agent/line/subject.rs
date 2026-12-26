@@ -138,7 +138,7 @@ fn memory_file(path: &str, memory_root: Option<&Path>) -> ToolSubject {
     ToolSubject::MemoryFile {
         path: bounded(path),
         absolute: memory_root
-            .and_then(|root| crate::agent_memory::shown_location(root, path))
+            .and_then(|root| cmdr_agent_memory::shown_location(root, path))
             // The memory folder is a native path; its app spelling is the place a pane goes to
             // (on Windows the native text's `\` made no memory file a link).
             .and_then(|absolute| cmdr_fs::app_path::AppPathBuf::from_native(&absolute).ok())

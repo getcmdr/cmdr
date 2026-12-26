@@ -5,12 +5,12 @@ use serde_json::{Value, json};
 use super::fixtures;
 use super::result;
 use crate::agent::line::{IndexUnavailableReason, RefusalReason, ToolOutcome, outcome_of};
-use crate::agent_memory::MemoryRefusalKind;
 use crate::location::miss::MissToken;
 use crate::tools::SubjectSpec;
 use crate::tools::connect::ConnectOutcome;
 use crate::tools::read::pane_listing::PaneListingScope;
 use crate::tools::{AgentToolResult, ToolId};
+use cmdr_agent_memory::MemoryRefusalKind;
 
 fn outcome(tool: ToolId, content: Value) -> ToolOutcome {
     outcome_of(&tool, &result(content))

@@ -72,6 +72,9 @@ cmdr-fs = { path = "../../../crates/cmdr-fs" }
 # rules, and the gathering engine. No `tauri` in its tree; `about/` gathers the
 # raw inputs (xattrs, a file's first bytes, Spotlight, the code signature).
 cmdr-about = { path = "../../../crates/cmdr-about" }
+# What the agent remembers between threads: the jailed, capped Markdown folder and its
+# decision ring. No `tauri` in its tree; `agent_memory.rs` resolves the folder.
+cmdr-agent-memory = { path = "../../../crates/cmdr-agent-memory" }
 # The path-addressed agent tools: their handlers and schemas, Tauri-free, so a
 # core-only binary can host the same tools. The table entries, `admit`, and the
 # gates stay in `tools/`; `tools/hosted/` builds the crate's `Host`.
@@ -707,6 +710,8 @@ tempfile = "3"
 cmdr-fs = { path = "../../../crates/cmdr-fs", features = ["testing"] }
 # `cmdr_index::testing` scaffolding.
 cmdr-index = { path = "../../../crates/cmdr-index", features = ["testing"] }
+# `MEMORY_DIR_MAX_BYTES`, which the prompt budget's cells compare a turn's share against.
+cmdr-agent-memory = { path = "../../../crates/cmdr-agent-memory", features = ["testing"] }
 # `cmdr_archive::test_fixtures`.
 cmdr-archive = { path = "../../../crates/cmdr-archive", features = ["testing"] }
 cmdr-listing = { path = "../../../crates/cmdr-listing", features = ["testing"] }

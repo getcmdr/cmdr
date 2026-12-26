@@ -5,16 +5,16 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::agent_memory::MemoryNote;
-use crate::agent_memory::jail;
-use crate::agent_memory::refusal::MemoryRefusal;
+use crate::MemoryNote;
+use crate::jail;
+use crate::refusal::MemoryRefusal;
 
 const LOG_TARGET: &str = "agent::memory";
 
 /// The hub file. It is auto-fed into every thread, and for now it is the only file the
 /// agent has any reason to write, which is why there is no read or list tool: every schema
 /// rides in the cached prefix of every turn, the rail's included.
-pub const HUB_FILE: &str = "AGENTS.md";
+pub(crate) const HUB_FILE: &str = "AGENTS.md";
 
 /// The most the whole memory folder may hold, across every `.md` in it: the notes' cap plus the
 /// decision ring's. A sum of two caps that never look at each other ([`Budget`]), ❌ never a third
@@ -25,11 +25,11 @@ pub const HUB_FILE: &str = "AGENTS.md";
 /// a slice sized as a share of the resolved prompt budget (`agent::chat::budget::memory_slice_bytes`),
 /// which is a different number for a different reason. Conflating them is how a byte cap ends
 /// up sized for a 16k window and starving a 60k one, or the other way round.
-#[cfg(test)] // the two caps are what a write checks; the sum is what the tests hold the budget to
+#[cfg(any(test, feature = "testing"))] // the two caps are what a write checks; the sum is what the tests hold the budget to
 pub const MEMORY_DIR_MAX_BYTES: u64 = MEMORY_MODEL_MAX_BYTES + super::outcomes::OUTCOMES_MAX_BYTES as u64;
 
 /// The most the agent's own notes may hold: every `.md` but the decision ring.
-pub const MEMORY_MODEL_MAX_BYTES: u64 = 60 * 1024;
+pub(crate) const MEMORY_MODEL_MAX_BYTES: u64 = 60 * 1024;
 
 /// How much of a turn's memory slice the decision ring may claim, as a divisor. The rest is the
 /// hub's: what the agent worked out about the person outranks the raw log of what they clicked.
@@ -84,6 +84,7 @@ pub struct MemoryStore {
 }
 
 impl MemoryStore {
+    /// The store over the folder at `root`, which needn't exist yet.
     pub fn new(root: impl Into<PathBuf>) -> Self {
         Self { root: root.into() }
     }

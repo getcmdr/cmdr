@@ -192,7 +192,7 @@ pub fn wake_digest_budget(prompt_tokens: usize) -> usize {
 const MEMORY_BUDGET_PERCENT: usize = 10;
 
 /// How many BYTES of memory this turn carries, out of its resolved prompt budget. Bytes rather
-/// than tokens because the reader is slicing a file (`agent_memory`), and it says in the
+/// than tokens because the reader is slicing a file (`cmdr-agent-memory`), and it says in the
 /// prompt when it had to cut.
 ///
 /// No cap of its own on a large window: from a budget of about 185,000 up, the slice exceeds
