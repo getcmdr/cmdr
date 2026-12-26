@@ -47,22 +47,21 @@ static APP: OnceLock<AppHandle> = OnceLock::new();
 pub fn install() {
     cmdr_state_recovery::install(RecoveryHost {
         file_recovered: |file| security_log::record(SecurityEvent::StateFileRecovered { file }),
-        recovery_queued: || {
-            if let Some(app) = APP.get()
-                && let Err(e) = StateRecoveryQueued.emit(app)
-            {
-                log::warn!(target: LOG_TARGET, "A recovery notice didn't reach the windows: {e}");
-            }
-        },
-        unsaved_lists_changed: || {
-            if let Some(app) = APP.get()
-                && let Err(e) = UnsavedListsChanged.emit(app)
-            {
-                log::warn!(target: LOG_TARGET, "An unsaved-list notice didn't reach the windows: {e}");
-            }
-        },
+        recovery_queued: || nudge(StateRecoveryQueued, "A recovery notice"),
+        unsaved_lists_changed: || nudge(UnsavedListsChanged, "An unsaved-list notice"),
         report_bug: |message| crate::log_error!(target: LOG_TARGET, "{message}"),
     });
+}
+
+/// Sends `event` to the windows, once there's an app to send it through.
+fn nudge<E: Event + Serialize + Clone>(event: E, what: &str) {
+    #[cfg(test)]
+    crate::test_support::note_effect(E::NAME);
+    if let Some(app) = APP.get()
+        && let Err(e) = event.emit(app)
+    {
+        log::warn!(target: LOG_TARGET, "{what} didn't reach the windows: {e}");
+    }
 }
 
 /// [`sweep_leftover_temps`] on the app data dir, at launch.
@@ -80,7 +79,91 @@ pub fn init(app: &AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use crate::test_support::place_in_lib_rs;
+    use serde::Serializer;
+
+    use super::person_list::{PersonEntry, PersonList};
+    use super::unsaved::{SavedList, save_list};
+    use super::*;
+    use crate::test_support::{CapturedLog, EFFECT, TestDir, capture_logs, place_in_lib_rs};
+
+    /// A list of one entry, or one no serializer takes.
+    enum List {
+        Good,
+        Unserializable,
+    }
+
+    impl Serialize for List {
+        fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            match self {
+                Self::Good => serializer.serialize_str("test_entry_1"),
+                Self::Unserializable => Err(serde::ser::Error::custom("no such luck")),
+            }
+        }
+    }
+
+    impl<'de> serde::Deserialize<'de> for List {
+        fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            String::deserialize(deserializer).map(|_| Self::Good)
+        }
+    }
+
+    impl PersonList for List {
+        const ORDERED: bool = true;
+
+        fn person_entries(&self) -> Vec<PersonEntry> {
+            vec![PersonEntry {
+                id: "test_entry_1".to_string(),
+                label: None,
+                set: serde_json::Value::Null,
+            }]
+        }
+    }
+
+    /// The names of the events sent, in order.
+    fn nudges(logs: &[CapturedLog]) -> Vec<&str> {
+        let sent = logs.iter().filter(|line| line.target == EFFECT);
+        sent.map(|line| line.message.as_str()).collect()
+    }
+
+    /// ❗ Each of these can go missing, or go to the other's listener, with nothing else noticing: the
+    /// window would only hear at its next start.
+    #[test]
+    fn each_piece_of_news_reaches_its_own_listener() {
+        install();
+        let events = security_log::testing::capture_events();
+        let dir = TestDir::new("state_recovery_hooks");
+        let broken = dir.join("favorites.json");
+        std::fs::write(&broken, b"garbage").expect("write");
+
+        let (_, logs) = capture_logs(|| set_aside(&broken, StateFile::Favorites));
+        assert_eq!(nudges(&logs), ["state-recovery-queued"]);
+        let file = StateFile::Favorites;
+        assert_eq!(events.events(), [SecurityEvent::StateFileRecovered { file }]);
+        assert_eq!(take_queued().len(), 1);
+
+        // A folder where the temp file goes keeps the save from landing.
+        let list = dir.join("list.json");
+        std::fs::create_dir(list.with_extension("json.tmp")).expect("block the save");
+        let (saved, logs) = capture_logs(|| save_list(&list, SavedList::Favorites, &List::Good));
+        saved.expect_err("blocked");
+        assert_eq!(nudges(&logs), ["unsaved-lists-changed"]);
+        assert_eq!(events.events().len(), 1, "an unsaved list is no recovery");
+    }
+
+    #[test]
+    fn a_list_that_wont_serialize_is_logged_as_an_error() {
+        install();
+        let dir = TestDir::new("state_recovery_bug");
+        let list = dir.join("list.json");
+        let (saved, logs) = capture_logs(|| save_list(&list, SavedList::Favorites, &List::Unserializable));
+        saved.expect_err("not serializable");
+        let logged = logs
+            .iter()
+            .find(|line| line.level == log::Level::Error)
+            .expect("an error line");
+        assert_eq!(logged.target, LOG_TARGET);
+        assert_eq!(logged.message, "Couldn't serialize the Favorites list: no such luck");
+    }
 
     /// A state file set aside before this misses the security log, so `lib.rs` connects it ahead of
     /// anything that reads one.
