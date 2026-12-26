@@ -2,7 +2,9 @@ use super::*;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
+use crate::ai::cloud_consent::withdraw_for_test;
 use crate::ai::custom_headers::CloudCredentials;
+use crate::ai::translate_test::{STUCK, World};
 
 fn key(api_key: &str) -> CloudCredentials {
     CloudCredentials::key_only(api_key)
@@ -688,4 +690,24 @@ async fn a_reflected_header_value_is_scrubbed_from_the_problem_detail() {
         panic!("expected ProviderRefused, got {:?}", result.problem);
     };
     assert!(!detail.contains("GATEWAY-SECRET"), "{detail}");
+}
+
+/// A check that's out ends with cloud AI, and its answer is the one the settings take without a word.
+#[tokio::test]
+async fn turning_cloud_ai_off_ends_a_check_that_is_out() {
+    let world = World::new().await;
+    let reached = world.silent_provider().await;
+    let base_url = format!("{}/v1", world.server.uri());
+
+    let checked = tokio::time::timeout(STUCK, async {
+        tokio::join!(check_connection(world.app.handle(), &base_url, "custom"), async {
+            reached.notified().await;
+            withdraw_for_test(world.app.handle()).await.expect("withdraw");
+        })
+    });
+
+    let (answer, ()) = checked.await.expect("the check must end");
+    assert!(answer.cloud_consent_missing);
+    assert!(answer.problem.is_none() && answer.managed.is_none() && answer.models.is_empty());
+    assert_eq!(world.requests().await, 1);
 }

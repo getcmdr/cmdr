@@ -9973,11 +9973,11 @@ export type AiConnectionCheckResult = {
   models: string[]
   // What went wrong, typed so the UI renders its own translated copy.
   problem: AiConnectionProblem | null
-  // The user hasn't allowed cloud AI, so nothing was sent. The other fields are empty.
+  // Cloud AI isn't allowed: nothing was sent, or the check was dropped when it went off. The other fields are empty.
   cloudConsentMissing: boolean
   /**
-   *  The organization's policy refuses this endpoint, so nothing was sent. The other fields are
-   *  empty. Decided before consent.
+   *  The organization's policy refuses this endpoint: nothing was sent, or the check was dropped
+   *  when it did. The other fields are empty. Decided before consent.
    */
   managed: ManagedAiRefusal | null
 }

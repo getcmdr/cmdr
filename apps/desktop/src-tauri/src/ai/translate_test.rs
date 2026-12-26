@@ -26,18 +26,18 @@ use crate::managed_policy::testing::{DISABLE_CLOUD_AI, forcing, override_for_tes
 use crate::test_support::{TestDir, isolate_secrets};
 
 /// Far longer than any of these takes: only a translation that isn't stopped gets here.
-pub(super) const STUCK: Duration = Duration::from_secs(5);
+pub(crate) const STUCK: Duration = Duration::from_secs(5);
 
 /// An app with cloud AI set up, allowed, and pointed at a mock provider.
-pub(super) struct World {
-    pub(super) app: tauri::App<MockRuntime>,
+pub(crate) struct World {
+    pub(crate) app: tauri::App<MockRuntime>,
     pub(super) server: MockServer,
     data: TestDir,
     main_db: PathBuf,
 }
 
 impl World {
-    pub(super) async fn new() -> Self {
+    pub(crate) async fn new() -> Self {
         let data = isolate_secrets();
         let app = tauri::test::mock_app();
         tauri_specta::Builder::<MockRuntime>::new()
@@ -78,7 +78,7 @@ impl World {
     }
 
     /// A provider that takes the request and never answers. The `Notify` says it has one.
-    pub(super) async fn silent_provider(&self) -> Arc<Notify> {
+    pub(crate) async fn silent_provider(&self) -> Arc<Notify> {
         let reached = Arc::new(Notify::new());
         let says = Arc::clone(&reached);
         self.provider(move |_| {
@@ -96,7 +96,7 @@ impl World {
             .expect("the translation must end")
     }
 
-    pub(super) async fn requests(&self) -> usize {
+    pub(crate) async fn requests(&self) -> usize {
         self.server
             .received_requests()
             .await

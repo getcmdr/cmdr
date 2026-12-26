@@ -1,6 +1,6 @@
 //! Cancellation tokens for AI calls that live inside `ai`: `stream_folder_suggestions`, which the
 //! frontend also stops by its request id, and the calls nobody names (a search or selection
-//! translation, a model-list refresh), which take a [`CallRegistration`].
+//! translation, a model-list refresh, a connection check), which take a [`CallRegistration`].
 //!
 //! Turning cloud AI off trips all of them ([`cancel_all`]). ❗ Register BEFORE the call's consent
 //! check: a "no" after the check then always finds the entry.

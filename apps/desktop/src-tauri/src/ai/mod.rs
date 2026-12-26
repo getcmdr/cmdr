@@ -67,7 +67,7 @@ mod suggestions_streaming_test;
 pub mod translate;
 pub mod translate_error;
 #[cfg(test)]
-mod translate_test;
+pub(crate) mod translate_test;
 
 pub use translate_error::{AiTranslateError, AiTranslateErrorKind};
 

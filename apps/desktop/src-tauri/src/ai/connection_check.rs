@@ -10,9 +10,11 @@
 //! ever probes is a cloud endpoint being set up.
 
 use regex::Regex;
+use tauri::{AppHandle, Runtime};
 
 use super::custom_headers::CloudCredentials;
 use super::endpoint_answer::{self, NonApiAnswer};
+use super::stream_registry::CallRegistration;
 use crate::managed_policy::{ManagedAiRefusal, ManagedPolicy};
 use std::borrow::Cow;
 use std::sync::OnceLock;
@@ -25,10 +27,10 @@ pub struct AiConnectionCheckResult {
     pub models: Vec<String>,
     /// What went wrong, typed so the UI renders its own translated copy.
     pub problem: Option<AiConnectionProblem>,
-    /// The user hasn't allowed cloud AI, so nothing was sent. The other fields are empty.
+    /// Cloud AI isn't allowed: nothing was sent, or the check was dropped when it went off. The other fields are empty.
     pub cloud_consent_missing: bool,
-    /// The organization's policy refuses this endpoint, so nothing was sent. The other fields are
-    /// empty. Decided before consent.
+    /// The organization's policy refuses this endpoint: nothing was sent, or the check was dropped
+    /// when it did. The other fields are empty. Decided before consent.
     pub managed: Option<ManagedAiRefusal>,
 }
 
@@ -85,23 +87,39 @@ const PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 /// that can't be read probes unauthenticated, which surfaces as the auth error it effectively is.
 #[tauri::command]
 #[specta::specta]
-pub async fn check_ai_connection(
-    app: tauri::AppHandle,
-    base_url: String,
-    provider_id: String,
+pub async fn check_ai_connection(app: AppHandle, base_url: String, provider_id: String) -> AiConnectionCheckResult {
+    // Boxed: a dispatch copies the command's whole future on the main thread's stack.
+    Box::pin(check_connection(&app, &base_url, &provider_id)).await
+}
+
+/// [`check_ai_connection`] for any runtime. Registered ahead of its gates, so cloud AI going off while
+/// it's out drops it. A stopped check answers as one that was never allowed, naming the organization's
+/// rule where that's what refuses it now.
+async fn check_connection<R: Runtime>(
+    app: &AppHandle<R>,
+    base_url: &str,
+    provider_id: &str,
 ) -> AiConnectionCheckResult {
-    if let Some(refused) = refuse_by_policy(&*crate::managed_policy::for_egress().await, &base_url) {
+    let call = CallRegistration::new();
+    if let Some(answer) = call.unless_stopped(ask_provider(app, base_url, provider_id)).await {
+        return answer;
+    }
+    refuse_by_policy(&*crate::managed_policy::for_egress().await, base_url).unwrap_or_else(cloud_ai_not_allowed)
+}
+
+async fn ask_provider<R: Runtime>(app: &AppHandle<R>, base_url: &str, provider_id: &str) -> AiConnectionCheckResult {
+    if let Some(refused) = refuse_by_policy(&*crate::managed_policy::for_egress().await, base_url) {
         return refused;
     }
-    if let Some(refused) = refuse_without_consent(super::cloud_consent::cloud_consent_from_app(&app)) {
+    if let Some(refused) = refuse_without_consent(super::cloud_consent::cloud_consent_from_app(app)) {
         return refused;
     }
-    let (credentials, _) = super::custom_headers::read_credentials_for_backend(&provider_id);
-    match list_models(&base_url, &credentials, ModelListProtocol::for_provider(&provider_id)).await {
+    let (credentials, _) = super::custom_headers::read_credentials_for_backend(provider_id);
+    match list_models(base_url, &credentials, ModelListProtocol::for_provider(provider_id)).await {
         Ok(listed) => {
             // The same answer carries each model's window, so a check doubles as a capability
             // refresh at no extra request (`model_capabilities`).
-            super::model_capabilities::store(&app, &provider_id, &base_url, listed.capabilities);
+            super::model_capabilities::store(app, provider_id, base_url, listed.capabilities);
             AiConnectionCheckResult::models(listed.ids)
         }
         Err(problem) => AiConnectionCheckResult::problem(problem),
@@ -193,12 +211,16 @@ pub(super) fn refuse_by_policy(policy: &ManagedPolicy, base_url: &str) -> Option
 /// The consent half of [`check_ai_connection`], pure so it's testable: `Some` answer when cloud
 /// AI isn't allowed, `None` to go ahead and probe.
 fn refuse_without_consent(cloud_consent: bool) -> Option<AiConnectionCheckResult> {
-    (!cloud_consent).then(|| AiConnectionCheckResult {
+    (!cloud_consent).then(cloud_ai_not_allowed)
+}
+
+fn cloud_ai_not_allowed() -> AiConnectionCheckResult {
+    AiConnectionCheckResult {
         models: vec![],
         problem: None,
         cloud_consent_missing: true,
         managed: None,
-    })
+    }
 }
 
 /// Asks the provider, the way `protocol` says, whether the key works and which models it serves:

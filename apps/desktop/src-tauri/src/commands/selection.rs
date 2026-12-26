@@ -34,12 +34,23 @@ pub async fn translate_selection_query(
     sample_names: Vec<String>,
     current_type: Option<bool>,
 ) -> Result<SelectionTranslateResult, AiTranslateError> {
-    let system_prompt = ai::build_classification_prompt(&sample_names, current_type);
+    // Boxed: a dispatch copies the command's whole future on the main thread's stack.
+    Box::pin(translate_selection(&app, &prompt, &sample_names, current_type)).await
+}
+
+/// [`translate_selection_query`] for any runtime.
+async fn translate_selection<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    prompt: &str,
+    sample_names: &[String],
+    current_type: Option<bool>,
+) -> Result<SelectionTranslateResult, AiTranslateError> {
+    let system_prompt = ai::build_classification_prompt(sample_names, current_type);
 
     log::debug!(
         target: "selection::ai",
         "{}",
-        selection_request_for_log(&prompt, sample_names.len(), system_prompt.len())
+        selection_request_for_log(prompt, sample_names.len(), system_prompt.len())
     );
 
     let options = ChatOptions::default()
@@ -47,15 +58,7 @@ pub async fn translate_selection_query(
         .with_max_tokens(300)
         .with_top_p(0.9);
 
-    // Boxed: a dispatch copies the command's whole future on the main thread's stack.
-    let response = Box::pin(translate_once(
-        &app,
-        Translation::Selection,
-        &system_prompt,
-        &prompt,
-        &options,
-    ))
-    .await?;
+    let response = translate_once(app, Translation::Selection, &system_prompt, prompt, &options).await?;
 
     let parsed = ai::parse_selection_response(&response);
     Ok(query_builder::build_selection_translate_result(&parsed))
@@ -124,6 +127,31 @@ pub fn apply_recent_selections_max_count(app: tauri::AppHandle, max_count: u32) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai::AiTranslateErrorKind;
+    use crate::ai::cloud_consent::withdraw_for_test;
+    use crate::ai::translate_test::{STUCK, World};
+
+    /// The request carries the person's words and file names from the folder, so it ends with cloud AI.
+    #[tokio::test]
+    async fn turning_cloud_ai_off_ends_a_selection_request_that_is_out() {
+        let world = World::new().await;
+        let reached = world.silent_provider().await;
+        let names = ["test-file.txt".to_string()];
+
+        let asked = tokio::time::timeout(STUCK, async {
+            tokio::join!(
+                translate_selection(world.app.handle(), "test documents", &names, None),
+                async {
+                    reached.notified().await;
+                    withdraw_for_test(world.app.handle()).await.expect("withdraw");
+                }
+            )
+        });
+
+        let (answer, ()) = asked.await.expect("the request must end");
+        assert_eq!(answer.expect_err("it was stopped").kind, AiTranslateErrorKind::Stopped);
+        assert_eq!(world.requests().await, 1);
+    }
 
     /// The request is the user's own words, and the debug log reaches error reports: the line
     /// carries its length only.
