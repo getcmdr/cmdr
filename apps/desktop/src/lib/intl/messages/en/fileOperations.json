@@ -3530,7 +3530,7 @@
   "@fileOperations.extract.outlook.empty": {
     "description": "Line under an archive's name in the transfer dialog's Extract mode. The archive holds nothing, so there’s nothing to extract and Cmdr leaves it out."
   },
-  "fileOperations.extract.outlook.notAnArchive": "Not an archive inside, so Cmdr skips it",
+  "fileOperations.extract.outlook.notAnArchive": "What’s inside isn’t an archive, so Cmdr skips it",
   "@fileOperations.extract.outlook.notAnArchive": {
     "description": "Line under a file's name in the transfer dialog's Extract mode. The file is named like an archive (say, .zip), but what it holds isn’t one, so there’s nothing to extract and Cmdr leaves it out."
   },

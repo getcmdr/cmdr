@@ -261,7 +261,7 @@ describe('looking inside', () => {
       'Locked. Cmdr asks for the password when extracting starts.',
       'Cmdr couldn’t read it. It may be damaged, but you can still try.',
       'Empty, so Cmdr skips it',
-      'Not an archive inside, so Cmdr skips it',
+      'What’s inside isn’t an archive, so Cmdr skips it',
       'Decided when extracting starts',
       'Decided when extracting starts',
     ])
