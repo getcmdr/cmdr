@@ -20,8 +20,8 @@ use super::super::data_object::{dropped_files, is_cmdr_drag, mark_as_cmdr_drag};
 use super::object::{VirtualDataObject, contents_format, descriptor_format};
 use super::{Report, Session, marshaled_object};
 use crate::file_system::volume::{InMemoryVolume, Volume};
-use crate::platform::apartment::in_apartment;
 use crate::system_events::SessionCompleteEvent;
+use cmdr_os_shell::platform::windows::apartment::in_apartment;
 
 fn app(path: &str) -> AppPathBuf {
     AppPath::from_normalized(path).expect("a canonical app path").to_owned()

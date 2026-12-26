@@ -22,7 +22,7 @@ use super::super::{OpenTerminalError, OpenTerminalOutcome, TerminalApp, Terminal
 use super::windows_table::{
     self, ExeHome, KNOWN_TERMINALS, LaunchPlan, Stored, WindowsChoice, WindowsTerminal, launch_plan,
 };
-use crate::platform::files::{is_file_or_alias, system_dir};
+use cmdr_os_shell::platform::windows::files::{is_file_or_alias, system_dir};
 
 /// The probe's answer for one known terminal: where its executable is, if anywhere.
 fn locate(terminal: &WindowsTerminal) -> Option<PathBuf> {

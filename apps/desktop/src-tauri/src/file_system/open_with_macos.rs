@@ -277,7 +277,7 @@ pub async fn default_app_name(path: String, ignore_rules: bool) -> Option<String
             RuleOpen::NoRule => {
                 let native = crate::wire_path::native(&path).ok()?;
                 let ext = native.extension()?.to_str()?.to_owned();
-                crate::macos_icons::default_app_path_for_extension(&ext)?
+                cmdr_os_shell::platform::macos_icons::default_app_path_for_extension(&ext)?
             }
         };
         Some(read_app_display_name(&app_path))

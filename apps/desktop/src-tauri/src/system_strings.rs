@@ -248,7 +248,7 @@ const CATALOG: StringCatalog = StringCatalog {
 
 #[cfg(target_os = "macos")]
 fn build_snapshot() -> LocalizedSystemStrings {
-    let langs = apple_languages();
+    let langs = cmdr_os_shell::platform::apple_languages();
     let defaults = LocalizedSystemStrings::english_defaults();
 
     // Parse each loctable once even when several fields share one file.
@@ -370,28 +370,14 @@ fn candidate_lang_codes(preferred: &[String]) -> Vec<String> {
 /// `None` off macOS or when the OS reports no languages. Coarse locale only; carries no PII.
 #[cfg(target_os = "macos")]
 pub(crate) fn preferred_language() -> Option<String> {
-    apple_languages().into_iter().find(|s| !s.is_empty())
+    cmdr_os_shell::platform::apple_languages()
+        .into_iter()
+        .find(|s| !s.is_empty())
 }
 
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn preferred_language() -> Option<String> {
     None
-}
-
-/// The user's UI languages, most-preferred first, straight from
-/// `NSUserDefaults.AppleLanguages`. The ORDER is the user's own fallback plan,
-/// so keep it: [`crate::intl::resolve_ui_locale`] walks it to find the first
-/// language we ship.
-#[cfg(target_os = "macos")]
-pub(crate) fn apple_languages() -> Vec<String> {
-    use objc2_foundation::{NSString, NSUserDefaults};
-
-    let defaults = NSUserDefaults::standardUserDefaults();
-    let key = NSString::from_str("AppleLanguages");
-    let Some(array) = defaults.stringArrayForKey(&key) else {
-        return vec!["en".to_string()];
-    };
-    array.iter().map(|s| s.to_string()).collect()
 }
 
 // Every test here is macOS-only (they assert macOS system-string resolution), so
@@ -502,21 +488,11 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    fn apple_languages_returns_at_least_one_entry() {
-        // On any macOS host, `AppleLanguages` always has a value (the OS seeds
-        // it at first login). Empty here would mean our `NSUserDefaults` read
-        // misfired and we'd silently always pick the English fallback.
-        let langs = apple_languages();
-        assert!(!langs.is_empty(), "AppleLanguages should never be empty on macOS");
-    }
-
-    #[cfg(target_os = "macos")]
-    #[test]
     fn apple_languages_preserves_the_users_order() {
         // The whole auto-language feature rests on this list being the user's
         // ordered fallback plan: sorting or deduping it would quietly turn
         // "Hungarian, then Swedish" into "whatever comes first alphabetically".
-        let langs = apple_languages();
+        let langs = cmdr_os_shell::platform::apple_languages();
         assert_eq!(langs.first().cloned(), preferred_language());
     }
 }

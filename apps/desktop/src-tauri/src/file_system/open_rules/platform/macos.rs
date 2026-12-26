@@ -65,7 +65,7 @@ pub(crate) fn app_choices(extensions: &[String]) -> Vec<OpenRuleAppChoice> {
     let lists: Vec<Vec<String>> = keys.iter().map(|key| handler_ids(key)).collect();
     let defaults: Vec<Option<String>> = keys
         .iter()
-        .map(|key| crate::macos_icons::default_app_bundle_id_for_extension(key))
+        .map(|key| cmdr_os_shell::platform::macos_icons::default_app_bundle_id_for_extension(key))
         .collect();
     let mut choices: Vec<OpenRuleAppChoice> = intersect_ids(&lists)
         .into_iter()
@@ -116,7 +116,7 @@ fn intersect_ids(lists: &[Vec<String>]) -> Vec<String> {
 /// Deprecated since macOS 12 and still in the SDK; C functions from macOS 10.3–10.4, so the 10.15
 /// floor needs no gate.
 fn handler_ids(extension: &str) -> Vec<String> {
-    let Some(uti) = crate::macos_icons::get_uti_for_extension(extension) else {
+    let Some(uti) = cmdr_os_shell::platform::macos_icons::get_uti_for_extension(extension) else {
         return Vec::new();
     };
     // SAFETY: `uti` is a live CFString for the whole call, passed by its concrete ref, and

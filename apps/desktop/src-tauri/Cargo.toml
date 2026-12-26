@@ -221,6 +221,9 @@ cmdr-state-recovery = { path = "../../../crates/cmdr-state-recovery" }
 # Passwords, API keys, and the license key, in each OS's own secret store. No `tauri` in its tree;
 # `src/secrets.rs` holds the one store.
 cmdr-secrets = { path = "../../../crates/cmdr-secrets" }
+# How the system is asked about other apps: the Windows Shell and its COM apartments, the
+# freedesktop MIME database and folders, and Launch Services. Also a child process with a deadline.
+cmdr-os-shell = { path = "../../../crates/cmdr-os-shell" }
 tauri = { version = "2.13.1", features = ["macos-private-api", "tray-icon"] }
 tauri-plugin-opener = "2"
 tauri-plugin-mcp-bridge = "0.13"
@@ -777,6 +780,8 @@ cmdr-volumes = { path = "../../../crates/cmdr-volumes", features = ["testing"] }
 cmdr-state-recovery = { path = "../../../crates/cmdr-state-recovery", features = ["testing"] }
 # Same for secrets: the file store every test keeps its own secrets in.
 cmdr-secrets = { path = "../../../crates/cmdr-secrets", features = ["testing"] }
+# A preferences domain that belongs to nobody, for the Dock and managed-policy cells.
+cmdr-os-shell = { path = "../../../crates/cmdr-os-shell", features = ["testing"] }
 # SMB integration tests hash source and destination bytes to catch pipeline
 # corruption (dropped/duplicated chunks, concurrency bleed) that a simple
 # size-check or `Vec<u8>` equality would either miss or report uselessly

@@ -18,19 +18,28 @@ use std::path::{Path, PathBuf};
 
 /// The standard folders `user-dirs.dirs` names, in XDG's order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum UserDir {
+pub enum UserDir {
+    /// What the desktop shows.
     Desktop,
+    /// Documents.
     Documents,
+    /// What a browser saves.
     Downloads,
+    /// Music.
     Music,
+    /// Pictures.
     Pictures,
+    /// What the person shares on the network.
     Public,
+    /// What a new file starts from.
     Templates,
+    /// Videos.
     Videos,
 }
 
 impl UserDir {
-    pub(crate) const ALL: [UserDir; 8] = [
+    /// Every one, in declaration order.
+    pub const ALL: [UserDir; 8] = [
         UserDir::Desktop,
         UserDir::Documents,
         UserDir::Downloads,
@@ -76,13 +85,13 @@ impl UserDir {
 
 /// Where each standard folder is. `None`: the file turns it off (points it at the home folder).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct UserDirs {
+pub struct UserDirs {
     dirs: [Option<PathBuf>; 8],
 }
 
 impl UserDirs {
     /// XDG's English defaults in `home`: what a desktop with no `user-dirs.dirs` uses.
-    pub(crate) fn english(home: &Path) -> UserDirs {
+    pub fn english(home: &Path) -> UserDirs {
         UserDirs {
             dirs: UserDir::ALL.map(|dir| Some(home.join(dir.english_name()))),
         }
@@ -90,7 +99,7 @@ impl UserDirs {
 
     /// From a `user-dirs.dirs` file's bytes, `$HOME` being `home`. A key the file doesn't
     /// set keeps its English default.
-    pub(crate) fn parse(contents: &[u8], home: &Path) -> UserDirs {
+    pub fn parse(contents: &[u8], home: &Path) -> UserDirs {
         let mut dirs = UserDirs::english(home);
         for line in contents.split(|&byte| byte == b'\n') {
             let Some((key, value)) = parse_line(line) else {
@@ -109,7 +118,7 @@ impl UserDirs {
     }
 
     /// Reads `file` (a missing or unreadable one reads as no file: the English defaults).
-    pub(crate) fn read(file: &Path, home: &Path) -> UserDirs {
+    pub fn read(file: &Path, home: &Path) -> UserDirs {
         match std::fs::read(file) {
             Ok(contents) => UserDirs::parse(&contents, home),
             Err(_) => UserDirs::english(home),
@@ -117,13 +126,14 @@ impl UserDirs {
     }
 
     /// Where `dir` is, or `None` when the file turns it off.
-    pub(crate) fn get(&self, dir: UserDir) -> Option<&Path> {
+    pub fn get(&self, dir: UserDir) -> Option<&Path> {
         self.dirs[dir.index()].as_deref()
     }
 }
 
 /// The file's path: `$XDG_CONFIG_HOME/user-dirs.dirs`, with `XdgEnv`'s base-directory rules
 /// (an unset, empty, or relative `XDG_CONFIG_HOME` is `~/.config`).
+#[cfg(any(target_os = "linux", test))]
 pub(crate) fn user_dirs_file(config_home: &Path) -> PathBuf {
     config_home.join("user-dirs.dirs")
 }
@@ -132,7 +142,7 @@ pub(crate) fn user_dirs_file(config_home: &Path) -> PathBuf {
 /// home), read once and re-read only when the file's mtime moves (one `stat` per ask). Blocking:
 /// call it off the main thread.
 #[cfg(target_os = "linux")]
-pub(crate) fn of_this_user(home: &Path) -> std::sync::Arc<UserDirs> {
+pub fn of_this_user(home: &Path) -> std::sync::Arc<UserDirs> {
     match super::xdg_mime::XdgEnv::of_this_process().config_home {
         Some(config_home) => CACHE.get(&user_dirs_file(&config_home), home),
         // No home to find `~/.config` in: XDG's defaults.
@@ -144,10 +154,12 @@ pub(crate) fn of_this_user(home: &Path) -> std::sync::Arc<UserDirs> {
 static CACHE: UserDirsCache = UserDirsCache::new();
 
 /// The last read, keyed by the file, the home folder, and the file's mtime (`None`: no file).
+#[cfg(any(target_os = "linux", test))]
 pub(crate) struct UserDirsCache {
     last: std::sync::Mutex<Option<CachedRead>>,
 }
 
+#[cfg(any(target_os = "linux", test))]
 struct CachedRead {
     file: PathBuf,
     home: PathBuf,
@@ -155,6 +167,7 @@ struct CachedRead {
     dirs: std::sync::Arc<UserDirs>,
 }
 
+#[cfg(any(target_os = "linux", test))]
 impl UserDirsCache {
     pub(crate) const fn new() -> UserDirsCache {
         UserDirsCache {
@@ -164,7 +177,7 @@ impl UserDirsCache {
 
     /// `file`'s folders, read again only when it, `home`, or its mtime changed.
     pub(crate) fn get(&self, file: &Path, home: &Path) -> std::sync::Arc<UserDirs> {
-        use crate::IgnorePoison;
+        use cmdr_fs::ignore_poison::IgnorePoison;
         let modified = std::fs::metadata(file).and_then(|metadata| metadata.modified()).ok();
         let mut last = self.last.lock_ignore_poison();
         if let Some(cached) = last.as_ref()
@@ -298,7 +311,7 @@ XDG_VIDEOS_DIR="$HOME/Videos"
         assert_eq!(at(&dirs, UserDir::Videos), Some(format!("{HOME}/Videók")));
         assert_eq!(at(&dirs, UserDir::Templates), Some(format!("{HOME}/Templates")));
         assert_eq!(parsed(""), UserDirs::english(Path::new(HOME)));
-        let empty = crate::test_support::TestDir::new("user-dirs-missing");
+        let empty = cmdr_fs::testing::TestDir::new("user-dirs-missing");
         assert_eq!(
             UserDirs::read(&user_dirs_file(&empty), Path::new(HOME)),
             UserDirs::english(Path::new(HOME))
@@ -346,7 +359,7 @@ XDG_VIDEOS_DIR="$HOME/Videos"
 
     #[test]
     fn the_cache_reads_again_only_when_the_file_changes() {
-        let folder = crate::test_support::TestDir::new("user-dirs-cache");
+        let folder = cmdr_fs::testing::TestDir::new("user-dirs-cache");
         let file = user_dirs_file(&folder);
         let home = Path::new(HOME);
         let cache = UserDirsCache::new();

@@ -346,11 +346,11 @@ already provider-agnostic: a streamed Drive file carries `SF_DATALESS` like any 
   ❌ Never treat that `app_path` as a file.
 - **The default is marked only when Windows says which it is**: `AssocQueryStringW`'s `ASSOCSTR_EXECUTABLE` matched
   against a classic handler's id, else `ASSOCSTR_FRIENDLYAPPNAME` against the names (a packaged app's id is no path).
-  The rule is `../platform/windows_assoc_rules.rs`, pure, tested on every OS. No match marks nothing, rather than
+  The rule is `crates/cmdr-os-shell/src/platform/windows_assoc_rules.rs`, pure, tested on every OS. No match marks nothing, rather than
   calling the Shell's first entry the default.
 - **The launch is `IAssocHandler::Invoke` on one data object** over the items' pinned ID lists
   (`SHCreateShellItemArrayFromIDLists`, then `BHID_DataObject`), as File Explorer hands them over: ❌ no command line
-  is built from a path. The paths cross through the plain-spelling rules first (`../platform/windows_shell_path.rs`);
+  is built from a path. The paths cross through the plain-spelling rules first (`crates/cmdr-os-shell/src/platform/windows_shell_path.rs`);
   a refusal launches nothing and the main window toasts Enter's own words (`OpenWithNoPlainPath`).
 - **"Other…" is Windows' "Choose another app"**: `SHOpenWithDialog` with `OAIF_EXEC | OAIF_ALLOW_REGISTRATION |
   OAIF_REGISTER_EXT`, over the main window, on its own Shell thread, which opens the file itself. It takes one file,
@@ -358,7 +358,7 @@ already provider-agnostic: a streamed Drive file carries `SF_DATALESS` like any 
   needs the file itself, and a refused copy would have no app to name.
 - **A per-extension cache, two minutes**, icons included: the Shell has no "the set of apps changed" signal to subscribe
   to, and the in-page menu waits for the list (at most 1.5 s, `commands/menu_in_page.rs`).
-- Both the list and the launch run on their own 8 MB threads in an apartment (`../platform/windows/apartment.rs`); the
+- Both the list and the launch run on their own 8 MB threads in an apartment (`crates/cmdr-os-shell/src/platform/windows/apartment.rs`); the
   launch is fire-and-forget and logs its answer, a dismissed dialog quietly. After `Invoke` or the dialog the thread
   serves its apartment's messages for `shell::HANDOFF_LINGER` (3 s) before leaving: neither has a `SEE_MASK_NOASYNC`,
   and a DDE or asynchronous handler takes the files through those messages.
@@ -434,13 +434,13 @@ macOS's menu remembers, and Settings' card hides behind `openWithRules`.
   their `/Volumes/…` paths, and nothing lives there. The frontend can't see it (a stranded volume has no switcher row,
   so it classifies as `local`), which is why the check is here. An unregistered id (the search-results snapshot, a
   favorite) skips it.
-- Then it runs `open` (`xdg-open` on Linux) to its exit under `crate::subprocess::output_within` (15 s), off the IPC
+- Then it runs `open` (`xdg-open` on Linux) to its exit under `cmdr_os_shell::subprocess::output_within` (15 s), off the IPC
   thread. A non-zero exit is `NotOpened { exit_code }`: `open` exits 1 for a missing file and for one no app takes
   alike (verified on macOS 27.0, `open /nonexistent…` in `default_app_test.rs`, 2026-11-03). ❌ Never read its stderr
   to tell them apart: the wording is the OS's. A spawn failure is `LaunchRefused { errno }`, the deadline `TimedOut`.
 - Why it waits: a spawned-and-forgotten `open` hides every refusal, and Enter on a stranded share did nothing at all
   (ERR-NHM5T).
-- Windows has no opener program: `ShellExecuteExW`'s default verb (`../platform/windows/shell.rs::open_with_default_app`,
+- Windows has no opener program: `ShellExecuteExW`'s default verb (`crates/cmdr-os-shell/src/platform/windows/shell.rs::open_with_default_app`,
   called by the Windows `launch` in `default_app.rs`) runs on its own 8 MB thread in a COM apartment (`on_shell_thread`,
   which logs an answer that lands after the deadline), under the same 15 s deadline, with `SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI`. The item is pinned ONCE as an ID list
   (`SHParseDisplayName`, then `SEE_MASK_INVOKEIDLIST`): a path handed on as text gets searched, so an extensionless
@@ -449,7 +449,7 @@ macOS's menu remembers, and Settings' card hides behind `openWithRules`.
   `NotOpened.exit_code`; `ERROR_CANCELLED` (a cancelled UAC prompt, a dismissed picker) is `Cancelled`, which the
   frontend leaves quiet. A file no app is set to open (`ERROR_NO_ASSOCIATION`) gets the `openas` verb on the same ID
   list, so Windows' "How do you want to open this file?" picker appears, as in File Explorer. The path goes over in its PLAIN
-  spelling (`../platform/windows_shell_path.rs`): an app handed the file reads it the Win32 way, so a path with no faithful
+  spelling (`crates/cmdr-os-shell/src/platform/windows_shell_path.rs`): an app handed the file reads it the Win32 way, so a path with no faithful
   plain form (past 259 units, a name ending in a dot or space, a device name like `CON`) is refused as `NoPlainPath`
   before anything launches, ❌ never sent verbatim or with `\\?\` stripped. The same check backs "Show in File
   Explorer" (`../commands/file_actions/platform/windows.rs`).
@@ -496,7 +496,7 @@ macOS's menu remembers, and Settings' card hides behind `openWithRules`.
   is reported: the "How do you want to open this file?" picker, which Enter shows for one file, would come up once per
   file. A path with no plain spelling is found while planning, or it would hold back its whole group.
 - **Linux**: `xdg-open` takes one file, so the app's own desktop entry is started
-  (`apps/desktop/src-tauri/src/platform/xdg_mime/exec_line.rs`): once with every file for `%F` or `%U`, once per file for
+  (`crates/cmdr-os-shell/src/platform/xdg_mime/exec_line.rs`): once with every file for `%F` or `%U`, once per file for
   `%f` or `%u`, as the Desktop Entry spec has it. The default app is remembered per MIME type, ❌ never per extension:
   `a.tar.gz` and `a.gz` are two types. What no command here can start (`Terminal=true`, D-Bus only, no app the globs
   know, a `%f` inside a quoted argument, where `sh -c` would read a file's name as code) goes to `xdg-open` file by

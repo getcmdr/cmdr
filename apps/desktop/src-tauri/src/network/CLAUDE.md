@@ -43,7 +43,7 @@ Servers rows: `servers_listing.rs` over `saved_listing/`, `servers_relist.rs`. `
 - **A mount's volume ID and anchor come off ONE `statfs` row** (`identity_from_statfs`), ❌ never derived apart. Every
   mount read on an async path is bounded (`MOUNT_READ_LIMIT`).
 - **Take what you use as an argument, ❌ never `network_host::network()`** (`from_app.rs`).
-- **Every SMB subprocess takes a deadline** via `crate::subprocess::output_within`, ❌ not a `timeout` around
+- **Every SMB subprocess takes a deadline** via `cmdr_os_shell::subprocess::output_within`, ❌ not a `timeout` around
   `spawn_blocking`.
 - **Read a refusal by status AND step (`RefusedAt::of`), ❌ never off `is_auth_error` alone**: access denied at
   TreeConnect is the share turning an account away, not a wrong password.

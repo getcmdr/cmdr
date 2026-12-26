@@ -184,7 +184,7 @@ pub(crate) fn refresh_jump_list() {
         if turn.cleared {
             return;
         }
-        match crate::platform::apartment::in_apartment(|| taskbar::apply(&list)) {
+        match cmdr_os_shell::platform::windows::apartment::in_apartment(|| taskbar::apply(&list)) {
             Ok(Ok(())) => log::debug!(target: "shell_open", "Jump list drawn: {} recent path(s)", list.recent.len()),
             Ok(Err(err)) => log::warn!(target: "shell_open", "Couldn't draw the jump list: {err}"),
             Err(hresult) => log::warn!(target: "shell_open", "No COM apartment for the jump list: {hresult:#010x}"),
@@ -205,7 +205,7 @@ pub(crate) fn clear_jump_list() {
         .spawn(move || {
             let mut turn = JUMP_LIST_TURN.lock_ignore_poison();
             turn.cleared = true;
-            match crate::platform::apartment::in_apartment(taskbar::clear) {
+            match cmdr_os_shell::platform::windows::apartment::in_apartment(taskbar::clear) {
                 Ok(Ok(())) => log::info!(target: "shell_open", "Jump list cleared"),
                 Ok(Err(err)) => log::warn!(target: "shell_open", "Couldn't clear the jump list: {err}"),
                 Err(hresult) => {

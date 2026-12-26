@@ -125,7 +125,7 @@ const SMBUTIL_VIEW_LIMIT: std::time::Duration = std::time::Duration::from_secs(2
 async fn run_smbutil_view(url: &str, use_guest: bool) -> Result<Vec<ShareInfo>, ShareListError> {
     // C locale so `classify_smbutil_stderr` keeps matching English strings,
     // whatever the user's system locale is.
-    let mut cmd = crate::subprocess::command_in_c_locale("smbutil");
+    let mut cmd = cmdr_os_shell::subprocess::command_in_c_locale("smbutil");
     cmd.arg("view").arg("-N");
     if use_guest {
         cmd.arg("-G");
@@ -137,7 +137,7 @@ async fn run_smbutil_view(url: &str, use_guest: bool) -> Result<Vec<ShareInfo>, 
     // Keychain-backed listings both pass `-N` with no password. So nothing secret rides argv.
     cmd.arg(url);
 
-    let output = crate::subprocess::output_within("smbutil view", SMBUTIL_VIEW_LIMIT, &mut cmd)
+    let output = cmdr_os_shell::subprocess::output_within("smbutil view", SMBUTIL_VIEW_LIMIT, &mut cmd)
         .await
         .map_err(|e| ShareListError::ProtocolError {
             message: format!("smbutil view didn't answer: {}", e),

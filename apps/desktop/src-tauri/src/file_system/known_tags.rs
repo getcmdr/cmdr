@@ -203,7 +203,7 @@ fn read_pref(domain: &str, key: &str) -> Option<plist::Value> {
     let key = CFString::from_str(key);
     let domain = CFString::from_str(domain);
     let value = CFPreferencesCopyAppValue(&key, &domain)?;
-    crate::cf_plist::to_plist(&value)
+    cmdr_os_shell::platform::cf_plist::to_plist(&value)
 }
 
 /// The names in Finder's two lists, with the colors the synced one gives. Pure, for tests.

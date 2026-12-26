@@ -136,7 +136,7 @@ pub(crate) fn app_with_id(id: &str) -> Option<KnownApp> {
 
 /// The package ids of the receipts that list `path`.
 pub(crate) fn receipts(path: &str) -> Result<Vec<String>, UnknownWhy> {
-    let output = tauri::async_runtime::block_on(crate::subprocess::output_within(
+    let output = tauri::async_runtime::block_on(cmdr_os_shell::subprocess::output_within(
         "pkgutil --file-info",
         RECEIPT_BUDGET,
         &mut receipts_command(path),
@@ -146,7 +146,7 @@ pub(crate) fn receipts(path: &str) -> Result<Vec<String>, UnknownWhy> {
 
 /// `pkgutil --file-info <path>`, in the C locale.
 fn receipts_command(path: &str) -> tokio::process::Command {
-    let mut command = crate::subprocess::command_in_c_locale("pkgutil");
+    let mut command = cmdr_os_shell::subprocess::command_in_c_locale("pkgutil");
     // `pkgutil` has no `--`; the path is absolute, so it can't read as a flag.
     command.arg("--file-info").arg(path);
     command
@@ -156,13 +156,13 @@ fn receipts_command(path: &str) -> tokio::process::Command {
 /// the run so the tests can hand it a real report without the deadline (a loaded machine runs
 /// `pkgutil` past it) and a timed-out run without waiting for one.
 fn receipts_from(
-    output: Result<std::process::Output, crate::subprocess::SubprocessError>,
+    output: Result<std::process::Output, cmdr_os_shell::subprocess::SubprocessError>,
 ) -> Result<Vec<String>, UnknownWhy> {
     match output {
         Ok(output) if output.status.success() => Ok(package_ids(&String::from_utf8_lossy(&output.stdout))),
         Ok(_) => Err(UnknownWhy::Unparseable),
-        Err(crate::subprocess::SubprocessError::TimedOut { .. }) => Err(UnknownWhy::TimedOut),
-        Err(crate::subprocess::SubprocessError::Spawn(_)) => Err(UnknownWhy::Unparseable),
+        Err(cmdr_os_shell::subprocess::SubprocessError::TimedOut { .. }) => Err(UnknownWhy::TimedOut),
+        Err(cmdr_os_shell::subprocess::SubprocessError::Spawn(_)) => Err(UnknownWhy::Unparseable),
     }
 }
 
@@ -197,7 +197,7 @@ mod tests {
     fn real_receipts(path: &str) -> Result<Vec<String>, UnknownWhy> {
         // Spawned inside the runtime, as `output_within` is: tokio's child needs its reactor.
         let output = tauri::async_runtime::block_on(async { receipts_command(path).output().await });
-        receipts_from(output.map_err(crate::subprocess::SubprocessError::Spawn))
+        receipts_from(output.map_err(cmdr_os_shell::subprocess::SubprocessError::Spawn))
     }
 
     #[test]
@@ -216,7 +216,7 @@ mod tests {
     #[test]
     fn a_run_past_the_deadline_is_timed_out_and_a_refusal_is_unparseable() {
         use std::os::unix::process::ExitStatusExt;
-        let timed_out = crate::subprocess::SubprocessError::TimedOut { limit: RECEIPT_BUDGET };
+        let timed_out = cmdr_os_shell::subprocess::SubprocessError::TimedOut { limit: RECEIPT_BUDGET };
         assert_eq!(receipts_from(Err(timed_out)), Err(UnknownWhy::TimedOut));
         let refused = std::process::Output {
             status: std::process::ExitStatus::from_raw(1 << 8),

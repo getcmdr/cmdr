@@ -40,9 +40,10 @@ fn ids(apps: &[AssocApp]) -> Vec<&str> {
 ///
 /// `LaunchRefused` when the system folder has no Notepad or it won't start.
 fn open_in_notepad(file: &Path) -> Result<(), OpenInEditorError> {
-    let system = crate::platform::files::system_dir().ok_or(OpenInEditorError::LaunchRefused { errno: None })?;
+    let system = cmdr_os_shell::platform::windows::files::system_dir()
+        .ok_or(OpenInEditorError::LaunchRefused { errno: None })?;
     let (program, args) = notepad_plan(&system, file);
-    if !crate::platform::files::is_file_or_alias(&program) {
+    if !cmdr_os_shell::platform::windows::files::is_file_or_alias(&program) {
         return Err(OpenInEditorError::LaunchRefused { errno: None });
     }
     let mut command = std::process::Command::new(program);
@@ -67,7 +68,7 @@ fn program_path(stored: &str) -> PathBuf {
 /// A picked editor that starts: a file, or an app execution alias (a packaged editor picked from
 /// `%LOCALAPPDATA%\Microsoft\WindowsApps`), which `is_file` reads as gone.
 fn is_program(stored: &str) -> bool {
-    crate::platform::files::is_file_or_alias(&program_path(stored))
+    cmdr_os_shell::platform::windows::files::is_file_or_alias(&program_path(stored))
 }
 
 /// A program's name for a row: its file name without `.exe`.
@@ -94,7 +95,7 @@ fn row(app: &AssocApp) -> TextEditorApp {
 /// The plain-text editors Windows offers, the system default, and which one `setting` names.
 /// Blocks on a Shell thread; the command bounds it.
 pub fn list_text_editors(setting: &str) -> TextEditorList {
-    let asked = crate::platform::shell::blocking_on_shell_thread("text-editors", || {
+    let asked = cmdr_os_shell::platform::windows::shell::blocking_on_shell_thread("text-editors", || {
         shell_handlers_windows::apps_for(PLAIN_TEXT, Some(ICON_SIZE))
     });
     // No answer is no claim about which editors exist: an empty list with nothing chosen, which
@@ -154,17 +155,18 @@ pub async fn open_in_editor(
     setting: String,
     ask_about_other_editors: bool,
 ) -> Result<EditorOpenReport, OpenInEditorError> {
-    use crate::platform::shell::{HANDOFF_LINGER, ShellWait, on_shell_thread_lingering};
     use cmdr_fs::app_path::NativeRefusal;
+    use cmdr_os_shell::platform::windows::shell::{HANDOFF_LINGER, ShellWait, on_shell_thread_lingering};
 
     let app_path = crate::wire_path::app_path(&path)
         .ok()
         .flatten()
         .ok_or(OpenInEditorError::LaunchRefused { errno: None })?;
-    let paths = crate::platform::windows_shell_path::shell_launch_paths(&app_path).map_err(|why| match why {
-        NativeRefusal::NotPlainSafe(_) => OpenInEditorError::NoPlainPath,
-        _ => OpenInEditorError::LaunchRefused { errno: None },
-    })?;
+    let paths =
+        cmdr_os_shell::platform::windows_shell_path::shell_launch_paths(&app_path).map_err(|why| match why {
+            NativeRefusal::NotPlainSafe(_) => OpenInEditorError::NoPlainPath,
+            _ => OpenInEditorError::LaunchRefused { errno: None },
+        })?;
     let native = app_path
         .to_native_plain()
         .map_err(|_| OpenInEditorError::LaunchRefused { errno: None })?;
@@ -196,7 +198,7 @@ pub async fn open_in_editor(
 
 /// Lists the handlers, resolves `setting`, and hands the file over. Runs in an apartment.
 fn launch(
-    paths: &crate::platform::windows_shell_path::ShellLaunchPaths,
+    paths: &cmdr_os_shell::platform::windows_shell_path::ShellLaunchPaths,
     native: &Path,
     setting: &str,
 ) -> Result<Launched, OpenInEditorError> {
@@ -212,11 +214,11 @@ fn launch(
     let listed: Option<&[&str]> = lookup_ok.then_some(listed_ids.as_slice());
     let (editor, outcome) = resolve(setting, listed, is_program);
     let other_editors = apps.iter().any(|app| !app.is_default);
-    let refused = |refusal: crate::platform::shell::ShellRefusal| {
+    let refused = |refusal: cmdr_os_shell::platform::windows::shell::ShellRefusal| {
         log::info!(target: "text_editor", "The Shell didn't open the file: {refusal:?}");
         OpenInEditorError::LaunchRefused {
             errno: match refusal {
-                crate::platform::shell::ShellRefusal::Win32(code) => i32::try_from(code).ok(),
+                cmdr_os_shell::platform::windows::shell::ShellRefusal::Win32(code) => i32::try_from(code).ok(),
                 _ => None,
             },
         }

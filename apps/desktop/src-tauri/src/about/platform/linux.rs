@@ -1,6 +1,6 @@
 //! Linux: the download record from the `user.xdg.*` xattrs Chromium writes, the
 //! installed apps from the desktop entries, the default app from the freedesktop
-//! MIME database (`crate::platform::xdg_mime`), and nothing that needs Spotlight,
+//! MIME database (`cmdr_os_shell::platform::xdg_mime`), and nothing that needs Spotlight,
 //! code signing, or receipts (the plan leaves those rows out here, so those answers
 //! are never asked).
 
@@ -19,10 +19,10 @@ use cmdr_about::payload::{AppRef, Signature, Usage};
 use cmdr_about::provenance::{Download, MAX_XATTR_BYTES, xdg_download_fact};
 use cmdr_about::text::ItemText;
 
-use crate::platform::xdg_mime::{
+use cmdr_os_shell::platform::xdg_mime::{
     DesktopLocale, MAX_DESKTOP_ENTRY_BYTES, XdgEnv, default_handler, desktop_entry_name, looks_like_text,
 };
-use crate::platform::xdg_user_dirs::UserDir;
+use cmdr_os_shell::platform::xdg_user_dirs::UserDir;
 
 use super::StatExtras;
 use super::unix::{XattrSyscalls, download_with, errno, executable, hard_links, mode, physical_size};
@@ -30,7 +30,7 @@ use super::unix::{XattrSyscalls, download_with, errno, executable, hard_links, m
 /// Where `home`'s standard folders are: where `user-dirs.dirs` puts them, under the
 /// desktop's own names (`~/Videók`), each named on the card as it is on disk.
 pub(crate) fn home_folders(home: &str) -> HomeFolders {
-    let dirs = crate::platform::xdg_user_dirs::of_this_user(Path::new(home));
+    let dirs = cmdr_os_shell::platform::xdg_user_dirs::of_this_user(Path::new(home));
     HomeFolders::linux(
         home,
         UserDir::ALL.into_iter().filter_map(|dir| {

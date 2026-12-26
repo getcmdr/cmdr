@@ -507,7 +507,6 @@ All under `apps/desktop/src-tauri/src/`.
   themes folder and its safe reads, the last good theme (persisted), the theme list and starter file, the commands, the
   `cmdr-theme-changed` event, the native window fills, and the watcher that follows a theme file's saves. See
   `apps/desktop/src-tauri/src/themes/CLAUDE.md`
-- `cf_plist.rs`: macOS-only. Core Foundation property lists as `plist::Value`, shared by every CFPreferences reader
 - `redact/`: Shared PII redactor (path-shape preserving). Used by both crash and error reporters
 - `logging/`: Log directory resolver, `KeepSome(N)` post-rotation pruner, `list_recent_log_files`, `log_error!` and its
   one listener
@@ -523,7 +522,7 @@ All under `crates/`, alongside the four apps. `cmdr-fs`, `cmdr-index`, `cmdr-arc
 `cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-media-meta`, `cmdr-menu`,
 `cmdr-operation-log`, `cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-scope`, `cmdr-viewer`,
 `cmdr-multi-rename`, `cmdr-sync`, `cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`,
-`cmdr-main-db`, `cmdr-visits`, `cmdr-volumes`, `cmdr-state-recovery`, `cmdr-secrets`, `cmdr-cli`,
+`cmdr-main-db`, `cmdr-visits`, `cmdr-volumes`, `cmdr-state-recovery`, `cmdr-secrets`, `cmdr-os-shell`, `cmdr-cli`,
 `cmdr-explorer-command`, `cmdr-update-trust`, and `cmdr-update-manifest` carry no `tauri` dependency and no reach into
 the app, and neither do `cmdr-demo` and the two dev CLIs; `index-crate-isolation` enforces that against the
 `cargo metadata` graph, and caps the public surface of `cmdr-index`, `cmdr-archive`, `cmdr-smb`, `cmdr-sftp`,
@@ -532,8 +531,8 @@ the app, and neither do `cmdr-demo` and the two dev CLIs; `index-crate-isolation
 `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-scope`, `cmdr-multi-rename`, `cmdr-sync`, `cmdr-platform-cfg`,
 `cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`, `cmdr-agent-memory`, `cmdr-main-db`,
 `cmdr-suggested-ops`, `cmdr-saved-servers`, `cmdr-ui-state`, `cmdr-visits`, `cmdr-volumes`, `cmdr-state-recovery`,
-`cmdr-secrets`, `cmdr-tools`, `cmdr-agent`, `cmdr-cli`, `cmdr-explorer-command`, and `cmdr-update-manifest` at the
-numbers their audits landed on. The vendored fork is an ordinary member.
+`cmdr-secrets`, `cmdr-os-shell`, `cmdr-tools`, `cmdr-agent`, `cmdr-cli`, `cmdr-explorer-command`, and
+`cmdr-update-manifest` at the numbers their audits landed on. The vendored fork is an ordinary member.
 
 - `crates/cmdr-cli/`: the `cmdr` command (shipped as `Cmdr.app/Contents/Helpers/cmdr`): `cmdr mcp` forwards an agent's
   stdio to the agent socket, starting Cmdr with no window when nothing listens; everything else goes to the bundled
@@ -658,6 +657,9 @@ numbers their audits landed on. The vendored fork is an ordinary member.
   `crates/cmdr-state-recovery/CLAUDE.md`
 - `crates/cmdr-secrets/`: server passwords, AI keys, and the license key, in the Keychain (macOS), Credential Manager
   (Windows), or the Secret Service (Linux, else an encrypted file). See `crates/cmdr-secrets/CLAUDE.md`
+- `crates/cmdr-os-shell/`: how the system is asked about other apps, below the file tools, icons, drag, and eject: the
+  Windows Shell and its COM apartments, the freedesktop MIME database and standard folders, Launch Services, Core
+  Foundation property lists, and a child process with a deadline. See `crates/cmdr-os-shell/CLAUDE.md`
 - `crates/cmdr-main-db/`: `main.db`, the durable database `cmdr-agent`, `cmdr-tools`, and the app's `ai/` share, below
   all three: the migration ladder, the connections, the consent records, and in `src/proposals/` the proposal spine
   (sweeps, reviewable groups, ops, and the claim transaction that binds an approval to what the user saw). See

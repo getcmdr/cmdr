@@ -154,7 +154,7 @@ impl Drop for Marshaled {
 ///
 /// The `HRESULT` when the apartment can't be joined or the object can't be marshaled.
 pub(super) fn marshaled_object(session: Session) -> windows::core::Result<Marshaled> {
-    let marshaled = crate::platform::apartment::in_multithreaded_apartment(move || {
+    let marshaled = cmdr_os_shell::platform::windows::apartment::in_multithreaded_apartment(move || {
         let object: IDataObject = VirtualDataObject::new(Arc::new(session)).into();
         // SAFETY: `object` is a live interface of this apartment, and the IID is its own; the
         // stream holds a reference until it's unmarshaled or released.

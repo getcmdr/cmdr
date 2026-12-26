@@ -393,9 +393,9 @@ impl Volume for UnverifiedSmbMount {
 #[cfg(target_os = "macos")]
 async fn probe(root: PathBuf) -> MountEncryption {
     // C locale, so the attribute table stays the one `parse_statshares` reads.
-    let mut cmd = crate::subprocess::command_in_c_locale("smbutil");
+    let mut cmd = cmdr_os_shell::subprocess::command_in_c_locale("smbutil");
     cmd.arg("statshares").arg("-m").arg(&root);
-    match crate::subprocess::output_within("smbutil statshares", STATSHARES_LIMIT, &mut cmd).await {
+    match cmdr_os_shell::subprocess::output_within("smbutil statshares", STATSHARES_LIMIT, &mut cmd).await {
         Ok(output) if output.status.success() => parse_statshares(&String::from_utf8_lossy(&output.stdout)),
         Ok(output) => {
             log::debug!(

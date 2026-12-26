@@ -151,7 +151,7 @@
     },
     "apps/desktop/src-tauri/src/lib.rs": {
       "negated": 1,
-      "outsideSeam": 15
+      "outsideSeam": 13
     },
     "apps/desktop/src-tauri/src/licensing/device_id.rs": {
       "outsideSeam": 2
@@ -235,12 +235,9 @@
       "negated": 1,
       "outsideSeam": 5
     },
-    "apps/desktop/src-tauri/src/subprocess.rs": {
-      "outsideSeam": 1
-    },
     "apps/desktop/src-tauri/src/system_strings.rs": {
       "negated": 2,
-      "outsideSeam": 14
+      "outsideSeam": 13
     },
     "apps/desktop/src-tauri/src/tauri_builder.rs": {
       "negated": 1,

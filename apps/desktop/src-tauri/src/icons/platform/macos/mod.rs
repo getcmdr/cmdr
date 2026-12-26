@@ -1,5 +1,5 @@
 //! macOS: `NSWorkspace` renders a path's icon (`workspace.rs`), the default app's bundle answers
-//! an extension past Launch Services' cache (`crate::macos_icons`), and every call drains its
+//! an extension past Launch Services' cache (`cmdr_os_shell::platform::macos_icons`), and every call drains its
 //! autoreleased objects.
 
 mod workspace;
@@ -63,7 +63,7 @@ pub(crate) fn icon_for_id(icon_id: &str, use_app_icons_for_documents: bool) -> O
 /// (verified on macOS 27.2, 2026-12-02). Every answer must also show a pixel, so the next
 /// placeholder falls through to the document icon.
 pub(crate) fn fresh_extension_icon(ext: &str, use_app_icons_for_documents: bool) -> Option<DynamicImage> {
-    use crate::macos_icons::{default_app_icons_for_extension, has_visible_pixels, load_icns_icon};
+    use cmdr_os_shell::platform::macos_icons::{default_app_icons_for_extension, has_visible_pixels, load_icns_icon};
     let icons = default_app_icons_for_extension(ext)?;
     let document = icons
         .document_icns
@@ -134,11 +134,11 @@ mod tests {
     #[test]
     fn a_txt_file_gets_a_visible_icon_with_app_icons_on() {
         let icon = fresh_extension_icon("txt", true).expect("the .txt app has an icon");
-        assert!(crate::macos_icons::has_visible_pixels(&icon));
+        assert!(cmdr_os_shell::platform::macos_icons::has_visible_pixels(&icon));
     }
 
     fn epubs_open_in_books() -> bool {
-        crate::macos_icons::default_app_path_for_extension("epub")
+        cmdr_os_shell::platform::macos_icons::default_app_path_for_extension("epub")
             .is_some_and(|app| app.file_name().is_some_and(|name| name == "Books.app"))
     }
 }

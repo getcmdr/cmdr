@@ -19,7 +19,7 @@ struct Shell {
 }
 
 pub(super) fn with_desktop<T: Send + 'static>(ask: impl FnOnce(&dyn Desktop) -> T + Send + 'static) -> Option<T> {
-    crate::platform::shell::blocking_on_shell_thread("open-selection", || ask(&Shell::default()))
+    cmdr_os_shell::platform::windows::shell::blocking_on_shell_thread("open-selection", || ask(&Shell::default()))
 }
 
 impl Desktop for Shell {
@@ -70,7 +70,7 @@ impl Desktop for Shell {
 #[cfg(not(feature = "playwright-e2e"))]
 pub(super) async fn launch_together(app: String, files: Vec<String>) -> Result<(), OpenPathError> {
     use crate::file_system::default_app::OPEN_TIMEOUT;
-    use crate::platform::shell::{self, HANDOFF_LINGER};
+    use cmdr_os_shell::platform::windows::shell::{self, HANDOFF_LINGER};
 
     let extension = files
         .first()
@@ -95,9 +95,11 @@ pub(super) async fn launch_together(app: String, files: Vec<String>) -> Result<(
 /// [`OpenPathError::Cancelled`].
 #[cfg(not(feature = "playwright-e2e"))]
 pub(in crate::file_system) fn open_answer(
-    wait: crate::platform::shell::ShellWait<Result<(), crate::platform::shell::ShellRefusal>>,
+    wait: cmdr_os_shell::platform::windows::shell::ShellWait<
+        Result<(), cmdr_os_shell::platform::windows::shell::ShellRefusal>,
+    >,
 ) -> Result<(), OpenPathError> {
-    use crate::platform::shell::{ShellRefusal, ShellWait};
+    use cmdr_os_shell::platform::windows::shell::{ShellRefusal, ShellWait};
     use windows_sys::Win32::Foundation::ERROR_CANCELLED;
 
     match wait {
@@ -120,14 +122,14 @@ pub(in crate::file_system) fn open_answer(
 /// that names no Windows file at all (a scheme path).
 pub(in crate::file_system) fn shell_paths_of(
     path: &str,
-) -> Result<crate::platform::windows_shell_path::ShellLaunchPaths, OpenPathError> {
+) -> Result<cmdr_os_shell::platform::windows_shell_path::ShellLaunchPaths, OpenPathError> {
     use cmdr_fs::app_path::NativeRefusal;
 
     let app_path = crate::wire_path::app_path(path)
         .ok()
         .flatten()
         .ok_or(OpenPathError::NotOnThisMac)?;
-    crate::platform::windows_shell_path::shell_launch_paths(&app_path).map_err(|why| match why {
+    cmdr_os_shell::platform::windows_shell_path::shell_launch_paths(&app_path).map_err(|why| match why {
         NativeRefusal::NotPlainSafe(_) => OpenPathError::NoPlainPath,
         _ => OpenPathError::NotOnThisMac,
     })
