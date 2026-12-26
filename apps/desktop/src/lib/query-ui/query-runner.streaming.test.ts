@@ -288,6 +288,8 @@ describe('the live view the dialog renders', () => {
 
     expect(String(getToasts()[0].content)).toContain('Query too broad')
     expect(h.config.state.getIsSearching()).toBe(false)
+    // No answer came, so the empty list mustn't read as "No files match".
+    expect(h.runner.hasSearched).toBe(false)
     expect(h.runner.live).toBeNull()
   })
 

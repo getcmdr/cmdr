@@ -260,6 +260,8 @@ describe('executeQuery', () => {
     const messages = getToasts().map((t) => String(t.content))
     expect(messages.join(' ')).toContain('Query too broad')
     expect(config.state.getIsSearching()).toBe(false)
+    // No answer came, so the empty list mustn't read as "No files match".
+    expect(runner.hasSearched).toBe(false)
   })
 
   it('falls back to a generic reason when the rejection carries no message', async () => {
@@ -420,6 +422,21 @@ describe('runAiSearch', () => {
     expect(config.state.getResults()).toHaveLength(2)
   })
 
+  // An earlier search that matched nothing leaves an empty list too, and it answered another question.
+  it('claims no answer to a refused prompt after an earlier search found nothing', async () => {
+    let translate: () => Promise<AiTranslateResult> = () => Promise.resolve(translated)
+    const { runner } = makeRunner({
+      query: 'big photos',
+      runQueryResult: { entries: [], totalCount: 0 },
+      translateAi: () => translate(),
+    })
+    await runner.runAiSearch('big photos')
+    expect(runner.hasSearched).toBe(true)
+    translate = () => Promise.reject(new Error('boom'))
+    await runner.runAiSearch('bigger photos')
+    expect(runner.hasSearched).toBe(false)
+  })
+
   it('marks the agent trail ready only once this prompt’s answer lands (#762)', async () => {
     let answer: (r: AiTranslateResult) => void = () => {}
     const { runner, config } = makeRunner({
@@ -478,6 +495,7 @@ describe('runAiSearch', () => {
     expect(getToasts()).toHaveLength(0)
     expect(config.state.getIsSearching()).toBe(false)
     expect(calls.runQuery).toBe(0)
+    expect(runner.hasSearched).toBe(false)
   })
 })
 

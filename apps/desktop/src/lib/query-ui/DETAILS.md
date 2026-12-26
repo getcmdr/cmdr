@@ -364,6 +364,13 @@ The column header renders only when result rows do (the `showingRows` derived). 
 list, the empty state, or a bare total describe a table that isn't there, and they're the loudest thing in an otherwise
 quiet area. The seam is the chip strip's own bottom hairline plus the zone-2 → zone-3 surface flip.
 
+### No answer is not "no matches"
+
+A run or an AI translation that ends without an answer (refused, stopped, empty) sets `hasSearched` to whether rows are
+still on screen (`noteNoAnswer` in `query-runner.svelte.ts`). ❌ Never leave it true over an empty list: that reads "No
+files match these criteria" about a question nobody answered. ❌ Nor ask `getLastRunQuery()`: an earlier run that found
+nothing leaves an empty list too, and the criteria shown under it are the new question's.
+
 ### Nothing to run is not a run
 
 `hasRunnableQuery()` is the single predicate for "is there anything to ask?": a non-empty trimmed query, OR size ≠

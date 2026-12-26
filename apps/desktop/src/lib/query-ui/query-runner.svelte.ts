@@ -318,9 +318,18 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
     setResultsHoldingCursor(config.state, source.rankOnCompletion(config.state.getResults()))
   }
 
+  /**
+   * A run or a translation ended without an answer, so an empty list mustn't read as "No files match".
+   * Rows that are still on screen stay there.
+   */
+  function noteNoAnswer(config: QueryDialogConfig<E>): void {
+    hasSearched = config.state.getResults().length > 0
+  }
+
   function failLiveRun(config: QueryDialogConfig<E>, message: string): void {
     dropLiveSubscription()
     live = null
+    noteNoAnswer(config)
     config.state.setIsSearching(false)
     toastRunFailure(message)
   }
@@ -525,7 +534,10 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
       // swallowing it left the user staring at an empty list that reads as "nothing
       // matched". No typed variant crosses this IPC boundary, so we pass the message
       // through verbatim instead of classifying it by its text.
-      if (generation === runGeneration) toastRunFailure(describeRunFailure(err))
+      if (generation === runGeneration) {
+        noteNoAnswer(config)
+        toastRunFailure(describeRunFailure(err))
+      }
     } finally {
       // Only the current run owns the spinner: clearing it for a superseded one would
       // take it off a live walk that's still going.
@@ -619,8 +631,7 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
       // throw; we map its `kind` to copy. A non-translation error (shouldn't happen) falls
       // through to a generic toast.
       config.state.setIsSearching(false)
-      // Nothing was searched, so no "nothing matched" unless an earlier run is what the list shows.
-      hasSearched = config.state.getLastRunQuery() !== null
+      noteNoAnswer(config)
       if (isAiTranslateStopped(err)) {
         // The person turned cloud AI off, so the box goes back to before this question: no toast, and
         // no strip for it.
@@ -638,6 +649,7 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
     if (seq !== aiRunSeq) return
     if (!result) {
       config.state.setIsSearching(false)
+      noteNoAnswer(config)
       return
     }
 
