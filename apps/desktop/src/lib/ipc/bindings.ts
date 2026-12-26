@@ -5178,7 +5178,7 @@ export const commands = {
   acceptCloudAiConsent: () => typedError<null, CloudAiConsentWriteError>(__TAURI_INVOKE('accept_cloud_ai_consent')),
   /**
    *  Turn cloud AI off: clear the record, then stop every in-flight cloud call (running Ask Cmdr
-   *  turns, rail and wake alike, and folder-suggestion streams). The cancel runs whether or not
+   *  turns, rail and wake alike, folder suggestions, and translations). The cancel runs whether or not
    *  the store took the clear: the user said "stop", and a refused write is held as a "no" by the
    *  frontend, which closes every gate on the next check anyway. `ai.provider` stays as it is.
    */
@@ -10186,6 +10186,11 @@ export type AiTranslateErrorKind =
    *  says which rule.
    */
   | 'managed'
+  /**
+   *  Cloud AI was turned off (or the policy narrowed) while the translation was out, so it was
+   *  dropped. The person did that themselves: the dialogs go back to normal and say nothing.
+   */
+  | 'stopped'
 
 export type AiVerifying = null
 

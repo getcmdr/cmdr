@@ -36,7 +36,7 @@ fn a_stop_ends_turns_then_streams_then_verdicts() {
         "with whether the suggestion stream had already stopped"
     );
     assert_eq!((stopped.turns, stopped.verdicts), (2, 1));
-    assert!(stopped.streams >= 1);
+    assert!(stopped.requests >= 1);
 }
 
 /// A stop nobody listens to still ends what this module owns, and leaves an error behind.

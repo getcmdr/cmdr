@@ -16,8 +16,8 @@ here.
   the camelCase IPC result. Defaults `kind` to `"glob"` when `pattern` is present and `kind` missing; clears `kind` when
   `pattern` drops. Maps `item_type` → `is_directory` (`folder → true`, `file → false`, absent → `None`).
 
-The IPC entry point `translate_selection_query` (in `crate::commands::selection`) gates on `provider == cloud`, calls
-`build_classification_prompt`, runs `chat_completion` from `crate::ai::client` with `temperature: 0.2`,
+The IPC entry point `translate_selection_query` (in `crate::commands::selection`) calls `build_classification_prompt`,
+runs `crate::ai::translate::translate_once` (which gates on `provider == cloud`) with `temperature: 0.2`,
 `max_tokens: 300`, `top_p: 0.9`, then parses and builds the result.
 
 ## Conventions

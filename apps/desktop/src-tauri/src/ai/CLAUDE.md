@@ -37,7 +37,7 @@ and the test-only `smoke_providers.rs` sit beside it.
 - **Don't relax the `http://` base-URL gate.** `validate_ai_base_url` rejects plaintext `http://` to a non-loopback
   host when a key or custom header is set (exfil to a "free proxy"). Loopback keeps `http://`.
 - **A model id lives in `smoke_providers.rs` only**; refresh pins there (recipe in its header).
-- **A red `gemini-smoke` means the model is gone; a WARN means Google flaked.** ❌ Never quiet a warn by loosening it.
+- **A red `gemini-smoke` means the model is gone; a WARN means Google flaked.** ❌ Never loosen it.
 - **Classify a provider failure by status and headers, never its sentence.** `map_genai_error` must cover BOTH
   `genai` shapes: `Web{Adapter,Model}Call` AND the `WebStream` boxing an `HttpError`. Miss the stream one and
   every streaming failure is a `ServerError`.
@@ -46,12 +46,12 @@ and the test-only `smoke_providers.rs` sit beside it.
   orphans llama-servers. Keep `wait_for_server_health`'s stops.
 - **Every local request holds a `LocalLease`** (`on_demand`) to its end, a stream's too, or an idle unload cuts it
   short. Internal stops use `server::stop_server`: the `stop_ai_server` command is the sticky Stop. DETAILS.md § Idle unload.
-- **Two install flags both required** (`installed` AND size-verified `model_download_complete`), so a truncated
-  download never launches llama-server.
+- **Two install flags both required** (`installed` AND size-verified `model_download_complete`).
 - **`configure_ai` must NOT block** (it freezes startup). It and `start_ai_server` use `tauri::async_runtime::spawn`,
   not `tokio::spawn`: both may run before tokio is ready.
 - **Cancellation needs the explicit `cancel_folder_suggestions` command** + `CancellationToken`, never `Channel::send`
-  failure: `send` succeeds silently after the JS handler is GC'd, so the backend streams on past dialog close.
+  failure: `send` succeeds after the JS handler is GC'd.
+- **A provider call registers BEFORE its gates** (`CallRegistration`), so turning cloud AI off ends it.
 - **A failed suggestion stream ends in `Failed`**, never `Err`.
 
 Depth: `DETAILS.md`. Read it before any non-trivial work here.

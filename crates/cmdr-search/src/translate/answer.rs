@@ -49,6 +49,9 @@ pub enum AiTranslateErrorKind {
     /// The organization's managed policy refuses this AI request. [`AiTranslateError::managed`]
     /// says which rule.
     Managed,
+    /// Cloud AI was turned off (or the policy narrowed) while the translation was out, so it was
+    /// dropped. The person did that themselves: the dialogs go back to normal and say nothing.
+    Stopped,
 }
 
 /// Typed error returned by `translate_search_query` / `translate_selection_query`.

@@ -110,6 +110,11 @@ fn translate_refusal(e: &AiTranslateError) -> ToolError {
             managed_ai_token(e.managed),
             "Your organization's policy doesn't allow this AI request.",
         ),
+        // Nobody waiting here switched it off, so the client hears why there's no answer.
+        K::Stopped => ToolError::refused(
+            refusal_tokens::CANCELLED,
+            "Cloud AI was turned off or restricted while this search was being translated, so nothing was searched.",
+        ),
         _ => ToolError::internal(format!("AI search couldn't run: {}", e.message)),
     }
 }
@@ -309,6 +314,14 @@ mod tests {
         let err = translate_refusal(&AiTranslateError::new(AiTranslateErrorKind::NoCloudConsent, "detail"));
         assert_eq!(err.code, ToolError::invalid_params("").code);
         assert_eq!(err.data, Some(json!({ "refusal": "cloudAiNotAllowed" })));
+    }
+
+    /// A client's `ai_search` that cloud AI went off under ends as a typed stop, never as a fault.
+    #[test]
+    fn a_translation_stopped_midway_is_a_typed_refusal_for_the_client() {
+        use cmdr_search::translate::AiTranslateErrorKind;
+        let err = translate_refusal(&AiTranslateError::new(AiTranslateErrorKind::Stopped, "detail"));
+        assert_eq!(err.data, Some(json!({ "refusal": "cancelled" })));
     }
 
     /// The organization's policy reaches an MCP client as the refusal's own name, so a client can

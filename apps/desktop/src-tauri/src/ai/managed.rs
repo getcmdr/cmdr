@@ -15,7 +15,7 @@ pub(super) fn local_ai_allowed(policy: &ManagedPolicy) -> Result<(), ManagedAiRe
 /// this is for the work already running.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct Stops {
-    /// Cancel every in-flight Ask Cmdr turn and suggestion stream.
+    /// Cancel every in-flight AI call (`cloud_consent::stop_in_flight_calls`).
     in_flight_calls: bool,
     /// Stop `llama-server` and cancel a local model download.
     local_model: bool,

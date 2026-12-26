@@ -19,7 +19,7 @@
 
 use genai::chat::ChatOptions;
 
-use super::client::{AiBackend, chat_completion_with_empty_retry};
+use super::client::{AiBackend, AiError, chat_completion_with_empty_retry};
 use super::smoke_providers::{GROQ, api_key, expect_ok};
 
 #[tokio::test]
@@ -43,7 +43,7 @@ async fn smoke_groq_translate_shaped_completion() {
     let response = expect_ok(
         &GROQ,
         GROQ.model,
-        chat_completion_with_empty_retry(&backend, system, user, &options).await,
+        chat_completion_with_empty_retry(&backend, system, user, &options, || Ok::<_, AiError>(&backend)).await,
     );
 
     assert!(

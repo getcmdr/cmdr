@@ -739,8 +739,8 @@ file (persistence to `{app_data_dir}/search-history.json`, quarantine, locking) 
 ## AI backend resolution
 
 `ai/` builds the prompt and parses the reply, but it never picks a provider. `crate::ai::search_translation`, which
-the `translate_search_query` command and the `ai_search` tool both run, resolves one through `crate::ai::manager::resolve_translate_backend`, then runs
-`crate::ai::translate::translate_once`. Backend choice, keys, and settings therefore stay in `crate::ai`, and `search/`
+the `translate_search_query` command and the `ai_search` tool both run, hands both to
+`crate::ai::translate::translate_once`, which resolves the backend and stops with cloud AI. Backend choice, keys, and settings therefore stay in `crate::ai`, and `search/`
 takes no dependency on them.
 
 ## Image-OCR search boundary (`media_index`)

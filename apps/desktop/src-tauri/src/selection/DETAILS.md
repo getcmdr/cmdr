@@ -19,13 +19,12 @@ decision rationale.
 
 `translate_selection_query(prompt, sample_names, current_type)`:
 
-1. Verifies the AI provider is `cloud`; hard-errors otherwise.
-2. `ai::build_classification_prompt(&sample_names, current_type)` assembles the system prompt with today's date, the
+1. `ai::build_classification_prompt(&sample_names, current_type)` assembles the system prompt with today's date, the
    folder sample, and the type context (`Some(true)` folders / `Some(false)` files / `None` both). An omitted `type`
    from the model keeps the user's choice.
-3. `chat_completion` via `crate::ai::client` with `temperature: 0.2`, `max_tokens: 300`, `top_p: 0.9`.
-4. `ai::parse_selection_response` → `ParsedSelectionLlmResponse`.
-5. `ai::build_selection_translate_result` → the wire result.
+2. `crate::ai::translate::translate_once` verifies the AI provider is `cloud` (a hard error otherwise) and calls the model with `temperature: 0.2`, `max_tokens: 300`, `top_p: 0.9`.
+3. `ai::parse_selection_response` → `ParsedSelectionLlmResponse`.
+4. `ai::build_selection_translate_result` → the wire result.
 
 See `ai/CLAUDE.md` for prompt design, parser tolerances, caveat/kind defaulting, and the real-LLM eval.
 

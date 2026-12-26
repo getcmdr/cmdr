@@ -427,9 +427,10 @@ this" (its card's facts, below), and Ask Cmdr (detailed below). Local AI sends n
   `ai::cloud_consent::has_current_cloud_consent` for Cloud before the key or endpoint, and `AiBackend::remote` is
   private to `ai/`, so no code path builds a cloud backend around the check. An absent, stale, or unreadable record, or
   a held "no", refuses. The connection check (`GET /models`) is gated too. Turning it off cancels in-flight Ask Cmdr
-  turns, suggestion streams, and the card's AI take at once. The disclosure (`ai.cloudConsent.*`) enumerates exactly
-  what egresses and what the agent can do; bump `CLOUD_AI_CONSENT_VERSION` when that set changes so users re-accept. MCP
-  can't flip it. Depth: `apps/desktop/src-tauri/src/ai/DETAILS.md` § Cloud AI consent.
+  turns, suggestion streams, search and selection translations, and the card's AI take at once. The disclosure
+  (`ai.cloudConsent.*`) enumerates exactly what egresses and what the agent can do; bump `CLOUD_AI_CONSENT_VERSION` when
+  that set changes so users re-accept. MCP can't flip it. Depth: `apps/desktop/src-tauri/src/ai/DETAILS.md` § Cloud AI
+  consent.
 - **An organization's policy comes before consent.** `resolve_backend` asks the managed policy first (AI off, on-device
   only, or a cloud host list), the LLM client re-asks before every request and at every redirect hop, and no consent the
   user gives can override it. Canonical: `apps/desktop/src-tauri/src/managed_policy/DETAILS.md`.

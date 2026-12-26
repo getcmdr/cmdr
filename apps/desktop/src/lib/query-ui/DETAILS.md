@@ -127,6 +127,9 @@ rejected, timed out, empty answer, …). Both Search and Selection get the same 
 a per-consumer `catch` that returns `null` silently. A consumer's `translateAi` returning `null` still means a benign
 empty translation (nothing to apply, no toast) — distinct from a throw.
 
+One kind is no failure: `stopped` means the person turned cloud AI off while the translation was out. `runAiSearch` puts
+the box back to before that question (prompt in the bar, no strip, no toast, any earlier results still listed).
+
 ### Chrome: it's a `ModalDialog`
 
 Every bit of dialog chrome comes from `#lib/ui/ModalDialog`: the 22 px `--radius-dialog` corner, the two-hairline macOS

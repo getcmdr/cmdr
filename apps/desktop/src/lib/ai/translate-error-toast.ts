@@ -33,6 +33,7 @@ const ALL_KINDS: ReadonlySet<string> = new Set<AiTranslateErrorKind>([
   'parseError',
   'unknownProvider',
   'managed',
+  'stopped',
 ])
 
 /**
@@ -48,6 +49,14 @@ export function isAiTranslateError(e: unknown): e is AiTranslateThrown {
   )
 }
 
+/**
+ * True when cloud AI was turned off while the translation was out. The person did that themselves, so
+ * there's nothing to tell them: the caller puts its box back as it was.
+ */
+export function isAiTranslateStopped(e: unknown): boolean {
+  return isAiTranslateError(e) && e.kind === 'stopped'
+}
+
 export interface AiTranslateToastCopy {
   title: string
   /** Second line: the suggested next step. */
@@ -59,10 +68,11 @@ export interface AiTranslateToastCopy {
  * Friendly, actionable copy for each failure kind. Pure, so it's unit-tested directly.
  * Follows the style guide: no "error"/"failed" in the user-facing strings, active voice,
  * sentence case, one concrete next step. `managed` is the rule a `managed` failure carries
- * (`err.managed`); the body names it, and stays generic when it's absent.
+ * (`err.managed`); the body names it, and stays generic when it's absent. `stopped` has no copy:
+ * nobody hears about it.
  */
 export function aiTranslateErrorToast(
-  kind: AiTranslateErrorKind,
+  kind: Exclude<AiTranslateErrorKind, 'stopped'>,
   managed?: ManagedAiRefusal | null,
 ): AiTranslateToastCopy {
   switch (kind) {
@@ -147,11 +157,12 @@ const AI_TRANSLATE_TOAST_ID = 'ai-translate-error'
 /**
  * Surfaces an AI-translation failure as a toast. Returns `true` when `err` was a typed
  * translation failure we recognized and toasted; `false` otherwise (the caller decides
- * whether to show a generic fallback). Lives here, not inline in QueryDialog, so the mapping
+ * whether to show a generic fallback). A `stopped` one counts as handled and shows nothing. Lives here, not inline in QueryDialog, so the mapping
  * stays pure and unit-tested while only this thin wrapper touches `addToast`.
  */
 export function showAiTranslateErrorToast(err: unknown): boolean {
   if (!isAiTranslateError(err)) return false
+  if (err.kind === 'stopped') return true
   const copy = aiTranslateErrorToast(err.kind, err.managed)
   // "Cloud AI is off" carries a button into the switch (same copy, rendered by the component),
   // since the fix is one click away and a sentence alone would send the user hunting.

@@ -14,7 +14,7 @@
 
 import { tick } from 'svelte'
 import { SvelteSet } from 'svelte/reactivity'
-import { showAiTranslateErrorToast } from '#lib/ai/translate-error-toast.js'
+import { isAiTranslateStopped, showAiTranslateErrorToast } from '#lib/ai/translate-error-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import type { SearchResultEntry } from '#lib/tauri-commands/index.js'
 import { addToast } from '#lib/ui/toast/toast-store.svelte.js'
@@ -619,6 +619,13 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
       // throw; we map its `kind` to copy. A non-translation error (shouldn't happen) falls
       // through to a generic toast.
       config.state.setIsSearching(false)
+      if (isAiTranslateStopped(err)) {
+        // The person turned cloud AI off, so the box goes back to before this question: no toast, no
+        // strip for it, and no "nothing matched" unless an earlier run is what the list shows.
+        config.state.setLastAiPrompt(null)
+        hasSearched = config.state.getLastRunQuery() !== null
+        return
+      }
       if (!showAiTranslateErrorToast(err)) {
         addToast(tString('queryUi.dialog.aiTranslateFailedToast'), { level: 'warn', dismissal: 'transient' })
       }

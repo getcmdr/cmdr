@@ -9,7 +9,7 @@
 //! - model download / uninstall → [`super::install`]
 //! - llama-server process lifecycle → [`super::server`]
 //! - cloud-endpoint probing + URL safety → [`super::connection_check`]
-//! - streaming-cancellation registry → [`super::stream_registry`]
+//! - cancellation registry → [`super::stream_registry`]
 //!
 //! Each concern module's Tauri commands are registered directly from there (`ipc.rs`):
 //! the `#[tauri::command]` macro's generated helper items don't survive a `pub use`, so

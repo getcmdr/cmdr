@@ -388,6 +388,36 @@ describe('runAiSearch', () => {
     expect(config.state.getLastAiPrompt()).toBe('big photos')
   })
 
+  // Turning "Allow cloud AI" off drops a translation that's out. The person did it, so nothing is said,
+  // and an empty list mustn't read as "no matches" for a question nobody answered.
+  it('goes back to normal, without a word, when cloud AI is turned off mid-translation', async () => {
+    const { runner, config, calls } = makeRunner({
+      query: 'big photos',
+      translateAi: () => Promise.reject(Object.assign(new Error('stopped'), { kind: 'stopped' })),
+    })
+    await runner.runAiSearch('big photos')
+    expect(getToasts()).toHaveLength(0)
+    expect(config.state.getIsSearching()).toBe(false)
+    expect(config.state.getLastAiPrompt()).toBeNull()
+    expect(runner.hasSearched).toBe(false)
+    expect(config.state.getQuery()).toBe('big photos')
+    expect(calls.runQuery).toBe(0)
+  })
+
+  it('keeps the earlier results on show when a later translation is stopped', async () => {
+    let translate: () => Promise<AiTranslateResult> = () => Promise.resolve(translated)
+    const { runner, config } = makeRunner({
+      query: 'big photos',
+      runQueryResult: { entries: sampleEntries(2), totalCount: 2 },
+      translateAi: () => translate(),
+    })
+    await runner.runAiSearch('big photos')
+    translate = () => Promise.reject(Object.assign(new Error('stopped'), { kind: 'stopped' }))
+    await runner.runAiSearch('bigger photos')
+    expect(runner.hasSearched).toBe(true)
+    expect(config.state.getResults()).toHaveLength(2)
+  })
+
   it('marks the agent trail ready only once this prompt’s answer lands (#762)', async () => {
     let answer: (r: AiTranslateResult) => void = () => {}
     const { runner, config } = makeRunner({

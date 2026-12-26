@@ -98,7 +98,7 @@ fn withdraw_and_watch(app: &tauri::App<MockRuntime>) -> (Result<(), CloudAiConse
 
 /// The order a withdrawal promises, whatever the store said.
 const STOPS_FIRST: [&str; 4] = [
-    "cloud AI turned off: stopped 3 Ask Cmdr turn(s), 1 suggestion stream(s), and 1 card verdict(s)",
+    "cloud AI turned off: stopped 3 Ask Cmdr turn(s), 1 other request(s), and 1 card verdict(s)",
     "readiness moved to Off",
     "windows told, all stopped: true",
     "answered, all stopped: true",

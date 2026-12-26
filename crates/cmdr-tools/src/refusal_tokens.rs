@@ -151,7 +151,7 @@ pub(crate) const BAD_DATE: RefusalToken = RefusalToken("badDate");
 /// `badSize`: A `search` size param isn't a size like `1 MB` or `500 KiB` (`field` and `got` say which).
 pub(crate) const BAD_SIZE: RefusalToken = RefusalToken("badSize");
 
-/// `cancelled`: Stop took the question or the call down before a person answered.
+/// `cancelled`: Stop took the question or the call down before a person answered, or cloud AI went off while `ai_search` was out.
 pub const CANCELLED: RefusalToken = RefusalToken("cancelled");
 
 /// `changedWhileAsking`: What a person said yes to no longer describes what's there, or nobody was asked about what's there now (an end only just came online), so nothing ran.

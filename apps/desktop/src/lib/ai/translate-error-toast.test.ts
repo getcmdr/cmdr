@@ -2,7 +2,7 @@
  * Tests for the AI-translation error → toast mapping.
  *
  * Pins:
- *   - Every `AiTranslateErrorKind` maps to non-empty, style-guide-clean copy.
+ *   - Every `AiTranslateErrorKind` but `stopped` maps to non-empty, style-guide-clean copy.
  *   - `isAiTranslateError` accepts thrown errors carrying a known `kind`, rejects everything else.
  *   - `showAiTranslateErrorToast` toasts a recognized error and returns whether it handled it.
  */
@@ -26,7 +26,7 @@ import {
   type AiTranslateThrown,
 } from './translate-error-toast'
 
-const ALL_KINDS: AiTranslateErrorKind[] = [
+const KINDS_WITH_COPY: Exclude<AiTranslateErrorKind, 'stopped'>[] = [
   'off',
   'noCloudConsent',
   'notConfigured',
@@ -47,7 +47,7 @@ function makeThrown(kind: AiTranslateErrorKind): AiTranslateThrown {
 
 describe('aiTranslateErrorToast', () => {
   it('returns non-empty, actionable copy for every kind', () => {
-    for (const kind of ALL_KINDS) {
+    for (const kind of KINDS_WITH_COPY) {
       const copy = aiTranslateErrorToast(kind)
       expect(copy.title.length, kind).toBeGreaterThan(0)
       expect(copy.body.length, kind).toBeGreaterThan(0)
@@ -56,7 +56,7 @@ describe('aiTranslateErrorToast', () => {
   })
 
   it('never uses the words "error" or "failed" in user-facing copy (style guide)', () => {
-    for (const kind of ALL_KINDS) {
+    for (const kind of KINDS_WITH_COPY) {
       const copy = aiTranslateErrorToast(kind)
       const text = `${copy.title} ${copy.body}`.toLowerCase()
       expect(text, kind).not.toContain('error')
@@ -137,6 +137,11 @@ describe('showAiTranslateErrorToast', () => {
     expect(content).toBe(CloudAiOffToastContent)
     expect(options.level).toBe('warn')
     expect(options.id).toBe('ai-translate-error')
+  })
+
+  it('says nothing about a translation the person stopped by turning cloud AI off', () => {
+    expect(showAiTranslateErrorToast(makeThrown('stopped'))).toBe(true)
+    expect(addToastMock).not.toHaveBeenCalled()
   })
 
   it('returns false and does not toast for an unrelated error', () => {

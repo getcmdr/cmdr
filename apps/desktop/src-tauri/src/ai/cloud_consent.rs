@@ -249,7 +249,7 @@ pub async fn accept_cloud_ai_consent(app: AppHandle) -> Result<(), CloudAiConsen
 }
 
 /// Turn cloud AI off: clear the record, then stop every in-flight cloud call (running Ask Cmdr
-/// turns, rail and wake alike, and folder-suggestion streams). The cancel runs whether or not
+/// turns, rail and wake alike, folder suggestions, and translations). The cancel runs whether or not
 /// the store took the clear: the user said "stop", and a refused write is held as a "no" by the
 /// frontend, which closes every gate on the next check anyway. `ai.provider` stays as it is.
 #[tauri::command]
@@ -302,26 +302,36 @@ fn revoke_on(conn: &Connection) -> Result<(), AgentStoreError> {
 #[tauri::command]
 #[specta::specta]
 pub async fn cloud_ai_consent_revoke_pending_changed(app: AppHandle) {
-    if RevokePending::load(&app) == RevokePending::Yes {
-        stop_in_flight_calls("cloud AI turned off");
-    }
-    announce_change(&app);
+    held_no_changed(&app);
 }
 
-/// Cancel every in-flight AI call: running Ask Cmdr turns, suggestion streams, and the "Tell me
-/// about this" verdict. The first and the last are the app's own (`super::effects`). `reason` labels
-/// the log line. Translate calls are one-shot requests of a few seconds and aren't tracked: they
-/// finish, and the next one refuses. Also what a narrowing managed policy runs (`super::managed`).
+fn held_no_changed<R: Runtime>(app: &AppHandle<R>) {
+    if RevokePending::load(app) == RevokePending::Yes {
+        stop_in_flight_calls("cloud AI turned off");
+    }
+    announce_change(app);
+}
+
+/// A held "no" moving as the app hears about it, over a mock app whose effects the test connected.
+#[cfg(test)]
+pub(crate) fn held_no_changed_for_test<R: Runtime>(app: &AppHandle<R>) {
+    held_no_changed(app);
+}
+
+/// Cancel every in-flight AI call: running Ask Cmdr turns, `ai`'s own requests (`stream_registry`:
+/// suggestions, translations, model-list refreshes), and the "Tell me about this" verdict. The first
+/// and the last are the app's own (`super::effects`). `reason` labels the log line. Also what a
+/// narrowing managed policy runs (`super::managed`).
 pub(super) fn stop_in_flight_calls(reason: &str) {
     let super::effects::Stopped {
         turns,
-        streams,
+        requests,
         verdicts,
     } = super::effects::stop_calls();
-    if turns + streams + verdicts > 0 {
+    if turns + requests + verdicts > 0 {
         log::info!(
             target: LOG_TARGET,
-            "{reason}: stopped {turns} Ask Cmdr turn(s), {streams} suggestion stream(s), and {verdicts} card verdict(s)"
+            "{reason}: stopped {turns} Ask Cmdr turn(s), {requests} other request(s), and {verdicts} card verdict(s)"
         );
     }
 }

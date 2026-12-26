@@ -5,20 +5,17 @@
 use cmdr_search::translate::{self, TranslateResult};
 use genai::chat::ChatOptions;
 
-use super::llm_log::LlmLogContext;
-use super::manager;
-use super::translate::translate_once;
+use super::translate::{Translation, translate_once};
 use super::translate_error::AiTranslateError;
 use crate::search::ai;
 
 /// `commands::search::translate_search_query` for any runtime: the MCP `ai_search` tool drives the same cloud
-/// call, so it resolves the backend (and so the cloud consent gate) the same way.
+/// call, so it passes the same gates and stops with cloud AI the same way (`super::translate`).
 pub async fn translate_search_query_with<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
     natural_query: String,
     current_type: Option<bool>,
 ) -> Result<TranslateResult, AiTranslateError> {
-    let backend = manager::resolve_translate_backend(app, false)?.with_log_context(LlmLogContext::translate_search());
     let system_prompt = ai::classification_prompt(current_type);
 
     // The query's length only, never its text: this log line can reach an error report, and a
@@ -38,7 +35,7 @@ pub async fn translate_search_query_with<R: tauri::Runtime>(
         .with_max_tokens(300)
         .with_top_p(0.9);
 
-    let response = translate_once(&backend, &system_prompt, &natural_query, &options, "AI search").await?;
+    let response = translate_once(app, Translation::Search, &system_prompt, &natural_query, &options).await?;
 
     // Parse key-value response
     let parsed = translate::parse_llm_response(&response);

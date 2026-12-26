@@ -19,7 +19,7 @@
 use futures_util::StreamExt;
 use genai::chat::ChatOptions;
 
-use super::client::{AiBackend, chat_completion_stream, chat_completion_with_empty_retry};
+use super::client::{AiBackend, AiError, chat_completion_stream, chat_completion_with_empty_retry};
 use super::smoke_providers::{FIREWORKS, api_key, expect_ok};
 
 fn backend() -> AiBackend {
@@ -49,6 +49,7 @@ async fn smoke_fireworks_account_path_model_completion() {
             "You answer in exactly one short sentence.",
             "Say the word 'pong'.",
             &opts(),
+            || Ok::<_, AiError>(backend()),
         )
         .await,
     );

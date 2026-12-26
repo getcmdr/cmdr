@@ -10,7 +10,7 @@
 use genai::chat::ChatOptions;
 
 use crate::ai::AiTranslateError;
-
+use crate::ai::translate::{Translation, translate_once};
 use crate::selection::ai::{self, SelectionTranslateResult, query_builder};
 use crate::selection::history::{DEFAULT_MAX_COUNT, RECENT_SELECTIONS, SelectionHistoryEntry};
 
@@ -34,8 +34,6 @@ pub async fn translate_selection_query(
     sample_names: Vec<String>,
     current_type: Option<bool>,
 ) -> Result<SelectionTranslateResult, AiTranslateError> {
-    let backend = crate::ai::manager::resolve_translate_backend(&app, true)?
-        .with_log_context(crate::ai::llm_log::LlmLogContext::translate_selection());
     let system_prompt = ai::build_classification_prompt(&sample_names, current_type);
 
     log::debug!(
@@ -49,8 +47,7 @@ pub async fn translate_selection_query(
         .with_max_tokens(300)
         .with_top_p(0.9);
 
-    let response =
-        crate::ai::translate::translate_once(&backend, &system_prompt, &prompt, &options, "AI selection").await?;
+    let response = translate_once(&app, Translation::Selection, &system_prompt, &prompt, &options).await?;
 
     let parsed = ai::parse_selection_response(&response);
     Ok(query_builder::build_selection_translate_result(&parsed))
