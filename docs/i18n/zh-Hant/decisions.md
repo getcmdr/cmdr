@@ -272,3 +272,8 @@ Notarization ticket `公證票證` (tentative).
 
 標題用 `沒有開啟` 而非 `無法開啟`：有些檔案是 Cmdr 刻意不開（程式、指令碼），有些之後仍可能開啟。`reason.*`
 省略受詞，下面列一個或多個檔名都通順。
+
+## Extract (`fileOperations.extract.*`, `transfer.extract.*`)
+
+A folder of its own is `解壓縮到…資料夾`, never `把封存檔放進…` (reads as moving the archive). “Next free name” names
+the result, `名稱加了編號的新資料夾`.

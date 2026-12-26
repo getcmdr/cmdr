@@ -1471,7 +1471,8 @@
     "chosen": "解壓縮",
     "confidence": "high",
     "sources": "MS, TC, DC",
-    "note": "Aria pair: `ui.loadingIcon.unpackingArchiveAria` (正在解壓縮封存檔) is the text of `ui.loadingIcon.unpackingArchive` before its colon; reword both together."
+    "note": "Aria pair: `ui.loadingIcon.unpackingArchiveAria` (正在解壓縮封存檔) is the text of `ui.loadingIcon.unpackingArchive` before its colon; reword both together.",
+    "forms": "files that came OUT of an archive → 解壓縮出 … (so the count reads as files, not archives); the archive itself → 解壓縮"
   },
   "failed": {
     "accept": ["未完成", "沒有通過", "不行", "連不成"],

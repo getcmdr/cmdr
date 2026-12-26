@@ -336,6 +336,14 @@ Process feedback (a translator's homemade scripts and workarounds) goes under it
   (nl, sv). Say in the description which one wins.
 - `settings.openRules.editor.noRule.edit` only quotes the label "Edit files in"; a key-scoped `notMatch` on `file` would
   spare a locale whose label has no such word its exception. (hu)
+- Extract batch (#728), English side: `fileOperations.extract.outlook.folderTaken` has an archive going "into the next
+  free name"; "“{folder}” is already there, so the folder gets the next free name" says what most locales wrote (all).
+  "It" is the archive in `outlook.empty` and `.folderTaken`, but the extraction in `.locked` and `.unknown`; "when
+  extracting starts" would settle it (es, fr, pt, zh, zh-Hant).
+- `commands.fileExtract.description`: "the selected archives into the other pane" calques as archives selected in the
+  other pane; say in the description that "into the other pane" goes with the verb. (es, fr, pt)
+- `fileOperations.backgroundStart.startedToast` ships in cs as "started in the background", where English says "sent";
+  the new `fileOperations.extract.startedToast` says "sent", so the two differ. (cs)
 
 ## For the next translator pass
 
@@ -657,3 +665,7 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
   can't end all ✓ outside a worktree, since its `citations` step refuses without `-m`; a read-only mode would let a
   translator finish. `i18n:values --keys` refuses the whole call when one pattern matches nothing. No reference pile
   there, so "View in app" follows each language's shipped "Open in app" and is `tentative`. (all)
+- Extract batch (#728, five parallel translators, 13 locales, cloud container): no reference pile there, so the wording
+  rests on the shipped `extract` rulings. `i18n-check-coverage` warns on de `fileOperations.extract.listLabel`, whose
+  plural "Archive" is the English singular: its plural-branch signal ignores `sameAsSourceJustification`. Two wishes:
+  `i18n:apply` filling `many` from `other`, and `i18n:values --grep <English regex>`. (all, de)

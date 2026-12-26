@@ -1044,6 +1044,14 @@
   "@commands.fileCompress.label": {
     "sourceHash": "033fc04"
   },
+  "commands.fileExtract.label": "Распаковать",
+  "@commands.fileExtract.label": {
+    "sourceHash": "c15301c"
+  },
+  "commands.fileExtract.description": "Распаковать выделенные архивы в другую панель",
+  "@commands.fileExtract.description": {
+    "sourceHash": "8bc5df1"
+  },
   "commands.editCopy.label": "Скопировать в буфер обмена",
   "@commands.editCopy.label": {
     "sourceHash": "b749e20"

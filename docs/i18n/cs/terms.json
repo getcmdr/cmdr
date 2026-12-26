@@ -628,7 +628,7 @@
     "chosen": "extrahovat",
     "accept": ["extrah"],
     "proseAccept": ["rozbal"],
-    "forms": "command → Extrahovat; progress → Extrahování…; in running prose rozbalit reads fine",
+    "forms": "command → Extrahovat; progress → Extrahování…; in running prose rozbalit reads fine; into its own folder → do samostatné složky (vlastní also reads as custom)",
     "confidence": "high",
     "sources": "Total Commander (Unpack → Extrahovat… Alt+F9); MS (extract → extrahovat); Double Commander and Nautilus say Rozbalit",
     "decision": "Extract: extrahovat",
