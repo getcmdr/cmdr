@@ -213,6 +213,18 @@ describe('a completed trash', () => {
     )
   })
 
+  // #2528: the operation log offers no undo for one that did nothing, so neither does its toast.
+  it.each(['trash', 'attributes'] as const)('offers no undo for a %s that left every item out', (operationType) => {
+    const dialogs = makeState()
+    dialogs.startTransferProgress(props(operationType))
+    setForegroundOperationId('op-1')
+
+    dialogs.handleTransferComplete({ ...ONE_FILE, filesSkipped: 1 })
+
+    expect(raisedToast().options.props).toMatchObject({ operationId: 'op-1', undoable: false })
+    expect(rememberTrashForUndo).not.toHaveBeenCalled()
+  })
+
   it('gives the user longer to reach the buttons than a plain toast gets', () => {
     const dialogs = makeState()
     dialogs.startTransferProgress(props('trash'))

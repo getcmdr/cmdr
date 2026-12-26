@@ -314,9 +314,9 @@ export function createDialogState(deps: DialogStateDeps) {
   ): void {
     if (op === 'trash' && settledOperationId) {
       // With the operation log off, the trash was never journaled: no Undo, and nothing for Edit > Undo trash.
-      const undoable = isOperationLogRecording() && trashed.canBePutBack
-      // A trash that found every item already gone moved nothing: no Undo to remember.
-      if (undoable && trashed.itemCount > 0) rememberTrashForUndo(settledOperationId, trashed)
+      // Nor one that found every item already gone: it moved nothing.
+      const undoable = isOperationLogRecording() && trashed.canBePutBack && trashed.itemCount > 0
+      if (undoable) rememberTrashForUndo(settledOperationId, trashed)
       if (message !== null) {
         addToast(TrashCompleteToastContent, {
           id: trashCompleteToastId(settledOperationId),
@@ -341,7 +341,11 @@ export function createDialogState(deps: DialogStateDeps) {
         id: attributesCompleteToastId(settledOperationId),
         level,
         timeoutMs: 10000,
-        props: { message, operationId: settledOperationId, undoable: isOperationLogRecording() },
+        props: {
+          message,
+          operationId: settledOperationId,
+          undoable: isOperationLogRecording() && trashed.itemCount > 0,
+        },
       })
     } else if (message !== null) {
       addToast(message, { level, timeoutMs: 7000 })
