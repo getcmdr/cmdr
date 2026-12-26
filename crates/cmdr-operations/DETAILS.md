@@ -2194,10 +2194,10 @@ Pinned by `start_answers_tests.rs` (both engines, end to end), `reversibility_te
 ### One ending per item
 
 Every engine is to say how each item ended once, and nobody counts beside it (#2528). `endings.rs` holds both halves:
-`ItemEnding` (landed, and whether its original stayed; left out, and why; out of reach; removed) and `Endings`, the
-record on `WriteOperationState` that sums them. `Endings::completion` makes the completion event's counts, reasons, and
-top-level tally, and `Endings::header` the history's three totals. ❌ Never from the progress status: it moves on
-throttled frames, and shows a staged move files that never arrive.
+`ItemEnding` (landed, and whether its original stayed; in place already; left out, and why; out of reach; removed) and
+`Endings`, the record on `WriteOperationState` that sums them. `Endings::completion` makes the completion event's
+counts, reasons, and top-level tally, and `Endings::header` the history's three totals. ❌ Never from the progress
+status: it moves on throttled frames, and shows a staged move files that never arrive.
 
 - **A skip has to name its reason to compile.** `LeftOut::AlreadyThere` is the clash, the one reason the event leaves
   out of `skip_reasons` (the frontend words the rest of `files_skipped` as "already existed"); anything else is
@@ -2207,7 +2207,8 @@ throttled frames, and shows a staged move files that never arrive.
 - **Units are the engine's own**: files for a copy and a staged move, picked items (plus one per skip inside a merge)
   for a rename move. `Endings::plan` says how many there are, in the same unit.
 - **A stopped operation's history counts what landed**, less what its own rollback took back (`taken_back`), ❌ never
-  what it skipped. A finished one counts every item it settled, up to its plan.
+  what it skipped or found in place already (`ItemEnding::InPlace`). A finished one counts every item it settled, up to
+  its plan.
 - **A staged move settles after Phase 3**, when each file is where it stays. Before that, a stop landed nothing.
 
 Every engine but delete and trash reports through it. A driver that runs as one step of a compound operation speaks for
@@ -3379,9 +3380,12 @@ parts, today's eligibility rules hold untouched: new copies (`Copy`), trashes (`
 undoable; permanent deletes (`Delete`) aren't; and an overwrite makes only its own part un-undoable, because overwriting
 copies are a part of their own (`PartKind::Copy { overwrite }`). Up to one part per kind and side. `start_sync` returns
 every part's id in apply order (`SyncStarted::part_operation_ids`), minted before admission so the caller holds them at
-once, for `undo_operations` (which reverses newest first). A part's row opens when it first acts, so a part whose every
-item was skipped journals nothing, and an undo reports its id as unknown. The run's own id is its queue row's; it has no
-`OpKind`, and `journal::op_kind_of(Sync)` is `None`.
+once, for `undo_operations` (which reverses newest first). ❗ Every part's row says when the run's FIRST part opened, so
+the start times tie and both that undo and History's list fall back to the reverse of the apply order: a plain copy
+opens the copy part before a replacement's old entry goes aside, and undone by its own later start, that entry met the
+replacing copy still at its name (`synchronize/undo_tests.rs`). A part's row opens when it first acts, so a part whose
+every item was skipped journals nothing, and an undo reports its id as unknown. The run's own id is its queue row's; it
+has no `OpKind`, and `journal::op_kind_of(Sync)` is `None`.
 
 **One progress stream.** A part's driver counts from zero; `part_sink.rs::PartSink` carries each frame onto the run's
 counters (`Rebase`: what finished parts counted, plus one item and its size hint per step not yet reached) and emits it
@@ -3632,9 +3636,9 @@ synchronize run's `Drift`, `TargetChanged`, `UnverifiablePrecondition`, or `DirN
 and move's `NameRefused`, `NoContent` (`VolumeError::NoContent`: a link or a special file with no contents to copy), and
 `BrokenLink` (the same error for a link whose target is gone, told apart by `FailureCause::LeadsNowhere`), which a
 synchronize run passes on. `LinkNotHeld` comes from every engine (a link on its way to a drive that can't hold one). The
-local copy and move say every reason they have (`endings.rs`), and a folder's is the one all it left out shares, or
-none. `None` for a clash, and for every skip an engine has no reason for; `write-settled`'s skip list names the item
-either way.
+local copy and move say every reason they have (`endings.rs`), and a folder's is the one all it left out shares, or none
+(always none for one a rename merged, whose children say theirs). `None` for a clash, and for every skip an engine has
+no reason for; `write-settled`'s skip list names the item either way.
 
 A folder is `Skipped` when no file of it landed and something was left out (`CreatedPaths::left_anything_out`: a skipped
 child, or a refused folder, even an empty one). Its reason is the one every skip in it shares, or none

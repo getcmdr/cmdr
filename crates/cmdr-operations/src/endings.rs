@@ -22,8 +22,11 @@ use super::types::{
 /// How items ended. `bytes` is all the items' together, as the operation's own total counts them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ItemEnding {
-    /// At its destination: brought there, or there already because that's where it lives.
+    /// Brought to its destination.
     Landed { bytes: u64, stayed: Stayed },
+    /// Asked to move to where it lives already. A finished move counts it as done; one that stopped
+    /// doesn't, ❌ or "Moved 1 item, then canceled" stands over a move that moved nothing.
+    InPlace,
     /// Left where it was, for a reason.
     LeftOut { why: LeftOut, bytes: u64 },
     /// No path on this computer reaches it, or its name's place (`out_of_reach.rs`).
@@ -207,6 +210,7 @@ struct Totals {
     /// Items and bytes, once the operation knows them.
     planned: Option<(usize, u64)>,
     landed: usize,
+    in_place: usize,
     removed: usize,
     out_of_reach: usize,
     originals_stayed: usize,
@@ -225,7 +229,7 @@ impl Totals {
 
     /// Every item the operation settled: `files_processed`.
     fn settled(&self) -> usize {
-        self.landed + self.removed + self.skipped()
+        self.landed + self.in_place + self.removed + self.skipped()
     }
 }
 
@@ -275,6 +279,10 @@ impl Endings {
                 totals.landed += items;
                 totals.originals_stayed += if stayed == Stayed::Original { items } else { 0 };
                 bytes
+            }
+            ItemEnding::InPlace => {
+                totals.in_place += items;
+                0
             }
             ItemEnding::LeftOut { why, bytes } => {
                 totals.left_out.add(why, items);
@@ -355,10 +363,11 @@ impl Endings {
     pub(crate) fn completion(&self, operation_id: &str, operation_type: WriteOperationType) -> WriteCompleteEvent {
         let totals = self.0.lock_ignore_poison();
         log::info!(
-            "{operation_type:?} op={operation_id} completed: landed={} (originals kept={}), left out={:?}, out of \
+            "{operation_type:?} op={operation_id} completed: landed={} (originals kept={}), in place={}, left out={:?}, out of \
              reach={}, removed={}, bytes={}",
             totals.landed,
             totals.originals_stayed,
+            totals.in_place,
             totals.left_out.0,
             totals.out_of_reach,
             totals.removed,
@@ -382,8 +391,8 @@ impl Endings {
     }
 
     /// The history's header. A finished operation settled every item it planned; one that stopped
-    /// says how many it carried out, ❌ never the ones it left out as well ("Copied 30 items, then
-    /// canceled").
+    /// says how many it carried out, ❌ never the ones it left out or found in place as well ("Copied 30
+    /// items, then canceled").
     pub(crate) fn header(&self, execution_status: ExecutionStatus) -> HeaderCounts {
         let totals = self.0.lock_ignore_poison();
         let done = match execution_status {
@@ -488,6 +497,7 @@ mod tests {
         endings.record(landed(10), 2);
         endings.record(NotLanded::ALREADY_THERE.ending(20), 2);
         endings.record(NotLanded::because(SkipReason::LinkLoop).ending(0), 1);
+        endings.record(ItemEnding::InPlace, 1);
         let header = |items_done| HeaderCounts {
             item_count: Some(4),
             items_done,

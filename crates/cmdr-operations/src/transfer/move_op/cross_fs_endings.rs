@@ -21,7 +21,7 @@ pub(super) const LOCKED: NotLanded = NotLanded::because(SkipReason::Locked);
 /// asked to go.
 pub(super) fn plan_endings(state: &WriteOperationState, scan: &ScanResult, already_in_place: usize) {
     state.endings.plan(scan.file_count + already_in_place, scan.total_bytes);
-    landed(state, 0, already_in_place);
+    state.settle(ItemEnding::InPlace, already_in_place);
 }
 
 /// Records how each item ended, after Phase 3: what `skipped` names stayed, with what's under it,

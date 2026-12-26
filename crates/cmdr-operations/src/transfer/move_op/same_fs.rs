@@ -118,8 +118,7 @@ pub(super) fn move_with_rename(
     // row shows no progress.
     let total_items = moving.len() + already_in_place;
     state.endings.plan(total_items, 0);
-    // Where they were asked to go already.
-    landed(already_in_place);
+    state.settle(ItemEnding::InPlace, already_in_place);
     let sources: Vec<PathBuf> = moving.iter().map(|source| source.entry.path.clone()).collect();
     // The tree is the items themselves, the same unit the status counts: a
     // rename takes a folder whole and walks nothing (`from_sources`). Each item's

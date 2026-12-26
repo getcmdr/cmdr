@@ -200,6 +200,62 @@ fn the_history_of_a_stopped_run_counts_what_landed_and_is_still_there() {
     }
 }
 
+/// A stopped move never claims an item that was where it was asked to go already: "Moved 1 item, then
+/// canceled" over a move that moved nothing. A finished one counts it.
+#[test]
+fn a_stopped_move_does_not_count_an_item_that_was_already_in_place() {
+    for engine in [Engine::Rename, Engine::Staged] {
+        for intent in [OperationIntent::Stopped, OperationIntent::RollingBack] {
+            let mut rig = Rig::new("endings-in-place");
+            if engine == Engine::Staged {
+                // Through the dispatch, which is what drops the item: `run_local_move_engine`'s own
+                // staged route skips it.
+                rig.engine = TestOperations::with(|builder| builder.items_on_another_disk(|_| true));
+            }
+            let here = write(&rig.dst, "here.txt");
+            let sources = [
+                here.clone(),
+                rig.write("a-clash.txt"),
+                rig.write("b-asked.txt"),
+                rig.write("c-never.txt"),
+            ];
+            write(&rig.dst, "a-clash.txt");
+            write(&rig.dst, "b-asked.txt");
+            let state = rig.state();
+            let events = StopsAtTheSecondClash {
+                answers: ConflictResponderSink::new(&state, ConflictResolution::Skip, false),
+                state: Arc::clone(&state),
+                seen: AtomicUsize::new(0),
+                rollback: intent == OperationIntent::RollingBack,
+            };
+            let config = WriteOperationConfig {
+                conflict_resolution: ConflictResolution::Stop,
+                ..WriteOperationConfig::default()
+            };
+            let ended = run_local_move_engine(false, &events, "op", &state, &sources, &rig.dst, &config);
+
+            assert!(ended.is_err(), "{engine:?}");
+            // The staged move can still land the item after the question, before it looks up.
+            let moved = u64::from(rig.dst.join("c-never.txt").exists());
+            let header = state.endings.header(ExecutionStatus::Canceled);
+            assert_eq!(
+                (header.item_count, header.items_done),
+                (Some(4), moved),
+                "{engine:?}, {intent:?}"
+            );
+
+            let finished = rig.state();
+            let complete = completed(&rig.run(Engine::Rename, &finished, &[here, rig.write("fine.txt")]));
+            assert_eq!((complete.files_processed, complete.files_skipped), (2, 0), "{engine:?}");
+            assert_eq!(
+                finished.endings.header(ExecutionStatus::Done).items_done,
+                2,
+                "{engine:?}"
+            );
+        }
+    }
+}
+
 struct StopsAtTheSecondClash {
     answers: ConflictResponderSink,
     state: Arc<WriteOperationState>,

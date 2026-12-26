@@ -451,7 +451,7 @@ pub async fn move_within_same_volume_with_progress(
     }
     let already_in_place = already_in_place.len();
     state.endings.plan_more(already_in_place, 0);
-    landed(state, already_in_place);
+    state.settle(ItemEnding::InPlace, already_in_place);
     let source_paths = &remaining[..];
 
     // ❗ An entry whose rename isn't one call here (an object store's folder or

@@ -342,6 +342,11 @@ async fn an_item_already_in_place_counts_on_a_volume_that_renames_by_copy() {
     assert_eq!((complete.files_processed, complete.files_skipped), (2, 0));
     let header = state.endings.header(ExecutionStatus::Done);
     assert_eq!((header.item_count, header.items_done), (Some(2), 2));
+    assert_eq!(
+        state.endings.header(ExecutionStatus::Canceled).items_done,
+        1,
+        "stopped, it says what it moved"
+    );
 }
 
 /// What a started copy or move writes into the history's header: `(item_count, items_done)`.
