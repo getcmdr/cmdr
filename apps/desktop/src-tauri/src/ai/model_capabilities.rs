@@ -30,6 +30,7 @@ use tauri::{AppHandle, Runtime};
 use tauri_specta::Event;
 
 use super::connection_check::ModelListProtocol;
+use super::stream_registry::CallRegistration;
 use crate::ignore_poison::IgnorePoison;
 
 /// How long a fetched catalog stays fresh. Windows change with a model release, not hourly.
@@ -285,8 +286,16 @@ pub fn refresh<R: Runtime>(app: &AppHandle<R>, provider_id: &str, base_url: &str
 
 /// One gated fetch: the policy and consent first (the same two gates the connection check
 /// asks), then the key and custom headers from the secret store, then the list. `None` on any
-/// refusal or failure, which the caller records so the retry waits.
+/// refusal or failure, which the caller records so the retry waits. Registered ahead of those gates,
+/// so cloud AI going off while it's out drops it.
 async fn fetch_catalog<R: Runtime>(app: &AppHandle<R>, key: &CatalogKey) -> Option<ModelCatalog> {
+    CallRegistration::new()
+        .unless_stopped(ask_for_catalog(app, key))
+        .await
+        .flatten()
+}
+
+async fn ask_for_catalog<R: Runtime>(app: &AppHandle<R>, key: &CatalogKey) -> Option<ModelCatalog> {
     if super::connection_check::refuse_by_policy(&*crate::managed_policy::for_egress().await, &key.base_url).is_some() {
         return None;
     }

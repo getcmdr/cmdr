@@ -2,6 +2,8 @@
 //! trimmed from live `GET …/models` responses on 2026-10-27 to a few representative models).
 
 use super::*;
+use crate::ai::cloud_consent::withdraw_for_test;
+use crate::ai::translate_test::{STUCK, World};
 
 fn parsed(protocol: ModelListProtocol, fixture: &str) -> ModelCatalog {
     parse_catalog(protocol, fixture)
@@ -252,4 +254,23 @@ fn storing_a_catalog_evicts_every_endpoint_but_it_and_the_configured_one() {
         !catalogs.trusted.contains(&tried),
         "an evicted endpoint is no longer trusted either"
     );
+}
+
+/// The refresh Cmdr starts by itself ends with cloud AI, like every other call to a provider.
+#[tokio::test]
+async fn turning_cloud_ai_off_ends_a_refresh_that_is_out() {
+    let world = World::new().await;
+    let reached = world.silent_provider().await;
+    let key = CatalogKey::new("custom", &format!("{}/v1", world.server.uri()));
+
+    let refreshed = tokio::time::timeout(STUCK, async {
+        tokio::join!(fetch_catalog(world.app.handle(), &key), async {
+            reached.notified().await;
+            withdraw_for_test(world.app.handle()).await.expect("withdraw");
+        })
+    });
+
+    let (catalog, ()) = refreshed.await.expect("the refresh must end");
+    assert!(catalog.is_none());
+    assert_eq!(world.requests().await, 1);
 }
