@@ -505,7 +505,7 @@
   "@operationLog.rollback.refusalAlreadyRolledBack": {
     "sourceHash": "36844e7"
   },
-  "operationLog.rollback.stoppedEarly": "Vracení změn skončilo předčasně. Dokončit ho můžete v historii operací.",
+  "operationLog.rollback.stoppedEarly": "Odvolání bylo zastaveno předčasně. Dokončit ho můžete v historii operací.",
   "@operationLog.rollback.stoppedEarly": {
     "sourceHash": "5e4a331"
   },

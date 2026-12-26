@@ -505,7 +505,7 @@
   "@operationLog.rollback.refusalAlreadyRolledBack": {
     "sourceHash": "36844e7"
   },
-  "operationLog.rollback.stoppedEarly": "Le retour en arrière s’est arrêté avant la fin. Vous pouvez le terminer depuis l’historique des opérations.",
+  "operationLog.rollback.stoppedEarly": "L’annulation s’est arrêtée avant la fin. Vous pouvez la terminer depuis l’historique des opérations.",
   "@operationLog.rollback.stoppedEarly": {
     "sourceHash": "5e4a331"
   },

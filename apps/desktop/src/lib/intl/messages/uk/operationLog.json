@@ -504,7 +504,7 @@
   "@operationLog.rollback.refusalAlreadyRolledBack": {
     "sourceHash": "36844e7"
   },
-  "operationLog.rollback.stoppedEarly": "Відкочування зупинилося завчасно. Завершити його можна з журналу операцій.",
+  "operationLog.rollback.stoppedEarly": "Відмінювання зупинилося завчасно. Завершити його можна з журналу операцій.",
   "@operationLog.rollback.stoppedEarly": {
     "sourceHash": "5e4a331"
   },

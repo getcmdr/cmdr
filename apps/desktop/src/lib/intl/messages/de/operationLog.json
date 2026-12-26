@@ -508,7 +508,7 @@
   "@operationLog.rollback.refusalAlreadyRolledBack": {
     "sourceHash": "36844e7"
   },
-  "operationLog.rollback.stoppedEarly": "Das Rückgängigmachen wurde vorzeitig beendet. Im Vorgangsprotokoll kannst du es abschließen.",
+  "operationLog.rollback.stoppedEarly": "Das Rückgängigmachen wurde vorzeitig gestoppt. Im Vorgangsprotokoll kannst du es abschließen.",
   "@operationLog.rollback.stoppedEarly": {
     "sourceHash": "5e4a331"
   },

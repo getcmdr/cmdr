@@ -178,7 +178,7 @@ describe('the result', () => {
   })
 
   it('says an undo stopped early, without a line about zero files', () => {
-    const partial = { status: 'partial', skipped: 0, refusedBatches: 0, skips: [], stoppedEarly: true } as const
+    const partial = { status: 'partial' as const, skipped: 0, refusedBatches: 0, skips: [], stoppedEarly: true }
     const stopped = 'The undo stopped early. You can finish it from the operation log.'
 
     const some = render(line({ ...partial, restored: 12 })).textContent

@@ -506,7 +506,7 @@
   "@operationLog.rollback.refusalAlreadyRolledBack": {
     "sourceHash": "36844e7"
   },
-  "operationLog.rollback.stoppedEarly": "Ångringen avbröts i förtid. Du kan slutföra den från åtgärdsloggen.",
+  "operationLog.rollback.stoppedEarly": "Ångringen stoppades i förtid. Du kan slutföra den från åtgärdsloggen.",
   "@operationLog.rollback.stoppedEarly": {
     "sourceHash": "5e4a331"
   },
