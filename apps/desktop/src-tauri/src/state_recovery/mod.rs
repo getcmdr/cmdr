@@ -1,8 +1,7 @@
-//! State recovery in this app: the crate-shaped part (`engine`), whole, plus what only the app has: who
+//! State recovery in this app: `cmdr-state-recovery`, whole, plus what only the app has: who
 //! hears about a recovery ([`install`]), the two events that nudge the windows, and the plugin
 //! stores' check before anything loads them ([`recover_plugin_stores`]).
 
-mod engine;
 mod plugin_stores;
 
 use std::sync::OnceLock;
@@ -14,11 +13,11 @@ use tauri_specta::Event;
 use crate::security_log::{self, SecurityEvent};
 
 #[cfg(test)]
-pub use engine::testing;
+pub use cmdr_state_recovery::testing;
 #[cfg(doc)] // For a doc link below whose text reaches `bindings.ts`.
-use engine::unsaved::unsaved_lists;
-use engine::{RecoveryHost, sweep_leftover_temps};
-pub use engine::{
+use cmdr_state_recovery::unsaved::unsaved_lists;
+use cmdr_state_recovery::{RecoveryHost, sweep_leftover_temps};
+pub use cmdr_state_recovery::{
     StateFile, StateRead, StateRecovery, StateWriteError, lenient_entries, person_list, read_state_file, set_aside,
     take_queued, unsaved, write_state_file,
 };
@@ -46,7 +45,7 @@ static APP: OnceLock<AppHandle> = OnceLock::new();
 /// Connects recoveries to the security log and the windows. Needs no running app, so `lib.rs` calls
 /// it as `run()` starts: a recovery before it would miss the log.
 pub fn install() {
-    engine::install(RecoveryHost {
+    cmdr_state_recovery::install(RecoveryHost {
         file_recovered: |file| security_log::record(SecurityEvent::StateFileRecovered { file }),
         recovery_queued: || {
             if let Some(app) = APP.get()

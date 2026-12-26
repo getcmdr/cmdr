@@ -29,6 +29,7 @@ pub struct PersonEntry {
 /// What a save that didn't land would have changed, in the words the notice has.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[expect(missing_docs, reason = "each name says it, and a doc line would reach `bindings.ts`")]
 pub enum UnsavedChange {
     Added {
         name: String,

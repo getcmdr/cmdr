@@ -49,6 +49,7 @@ pub enum StateWriteError {
     /// only in memory.
     #[error("the file didn't load this session, so it isn't written over")]
     NotLoaded,
+    /// The write itself was refused.
     #[error("{0}")]
     Io(#[from] std::io::Error),
 }
