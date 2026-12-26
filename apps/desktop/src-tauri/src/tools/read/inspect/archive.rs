@@ -137,9 +137,7 @@ impl ArchiveRoute {
 pub(super) fn resolve_archive(path: &str, volume_id: &str) -> Option<ArchiveRoute> {
     // The dispatch's path door already answered every `..` (`tools/agent_path.rs`), so the
     // text reads as the app path it is; text that isn't one has no archive to route through.
-    let Some(app_path) = (from_app().volumes.sent_path)(path) else {
-        return None;
-    };
+    let app_path = (from_app().volumes.sent_path)(path)?;
     // The one inner-path parser (`archive_format.rs`): the archive file, and the path inside
     // it (empty for the archive itself), which is also the index key.
     archive_boundary_candidate_at(&app_path)?;

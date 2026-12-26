@@ -48,7 +48,7 @@ pub struct KnownS3Account {
 }
 
 impl KnownS3Account {
-    /// The id the account is listed under ([`account_id`]), or `None` for a
+    /// The id the account is listed under ([`s3_account_id`]), or `None` for a
     /// provider no dial could reach.
     fn id(&self) -> Option<VolumeId> {
         let params = S3ConnectionParams::new(self.provider.to_provider().ok()?, &self.access_key_id, None).ok()?;
