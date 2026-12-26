@@ -507,6 +507,10 @@
   "@fileOperations.extract.titleDone": {
     "sourceHash": "c5f03fa"
   },
+  "fileOperations.extract.canceledMessage": "{count, plural, =0 {Cancelaste esta extracción. No se extrajo ningún archivo.} one {Cancelaste esta extracción. {countText} archivo ya está extraído y se queda donde está.} many {Cancelaste esta extracción. {countText} archivos ya están extraídos y se quedan donde están.} other {Cancelaste esta extracción. {countText} archivos ya están extraídos y se quedan donde están.}}",
+  "@fileOperations.extract.canceledMessage": {
+    "sourceHash": "f8b0b13"
+  },
   "fileOperations.extract.outlook.unreadable": "Cmdr no pudo leerlo. Puede que esté dañado, pero puedes intentarlo de todos modos.",
   "@fileOperations.extract.outlook.unreadable": {
     "sourceHash": "c432463"

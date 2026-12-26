@@ -2181,6 +2181,18 @@
   "@fileOperations.extract.titleDone": {
     "sourceHash": "a505c6b"
   },
+  "fileOperations.extract.titleActive": "Розпакування…",
+  "@fileOperations.extract.titleActive": {
+    "sourceHash": "b5c67a5"
+  },
+  "fileOperations.extract.canceledTitle": "Розпакування скасовано",
+  "@fileOperations.extract.canceledTitle": {
+    "sourceHash": "28ae70a"
+  },
+  "fileOperations.extract.canceledMessage": "{count, plural, =0 {Ви скасували це розпакування. Жодного файлу не розпаковано.} one {Ви скасували це розпакування. {countText} файл уже розпаковано, і він лишається там, де є.} few {Ви скасували це розпакування. {countText} файли вже розпаковано, і вони лишаються там, де є.} many {Ви скасували це розпакування. {countText} файлів уже розпаковано, і вони лишаються там, де є.} other {Ви скасували це розпакування. {countText} файлу вже розпаковано, і вони лишаються там, де є.}}",
+  "@fileOperations.extract.canceledMessage": {
+    "sourceHash": "42e1a1e"
+  },
   "fileOperations.extract.ownFolder": "{count, plural, =1 {Розпакувати в окрему папку} one {Розпакувати кожен архів в окрему папку} few {Розпакувати кожен архів в окрему папку} many {Розпакувати кожен архів в окрему папку} other {Розпакувати кожен архів в окрему папку}}",
   "@fileOperations.extract.ownFolder": {
     "sourceHash": "45eae1a"
@@ -2219,7 +2231,7 @@
   },
   "fileOperations.extract.outlook.notAnArchive": "Насправді це не архів, тож Cmdr його пропустить",
   "@fileOperations.extract.outlook.notAnArchive": {
-    "sourceHash": "6ddfb2b"
+    "sourceHash": "740f8d1"
   },
   "fileOperations.extract.outlook.unknown": "Стане відомо, коли почнеться розпакування",
   "@fileOperations.extract.outlook.unknown": {

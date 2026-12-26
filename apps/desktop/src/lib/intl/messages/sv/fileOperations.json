@@ -2184,6 +2184,18 @@
   "@fileOperations.extract.titleDone": {
     "sourceHash": "a505c6b"
   },
+  "fileOperations.extract.titleActive": "Extraherar…",
+  "@fileOperations.extract.titleActive": {
+    "sourceHash": "b5c67a5"
+  },
+  "fileOperations.extract.canceledTitle": "Extrahering avbruten",
+  "@fileOperations.extract.canceledTitle": {
+    "sourceHash": "28ae70a"
+  },
+  "fileOperations.extract.canceledMessage": "{count, plural, =0 {Du har avbrutit den här extraheringen. Inga filer extraherades.} one {Du har avbrutit den här extraheringen. {countText} fil är redan extraherad och ligger kvar där den är.} other {Du har avbrutit den här extraheringen. {countText} filer är redan extraherade och ligger kvar där de är.}}",
+  "@fileOperations.extract.canceledMessage": {
+    "sourceHash": "42e1a1e"
+  },
   "fileOperations.extract.ownFolder": "{count, plural, one {Extrahera till en egen mapp} other {Extrahera varje arkiv till en egen mapp}}",
   "@fileOperations.extract.ownFolder": {
     "sourceHash": "45eae1a"
@@ -2222,7 +2234,7 @@
   },
   "fileOperations.extract.outlook.notAnArchive": "Innehållet är inget arkiv, så Cmdr hoppar över filen",
   "@fileOperations.extract.outlook.notAnArchive": {
-    "sourceHash": "6ddfb2b"
+    "sourceHash": "740f8d1"
   },
   "fileOperations.extract.outlook.unknown": "Avgörs när extraheringen börjar",
   "@fileOperations.extract.outlook.unknown": {

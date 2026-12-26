@@ -2180,6 +2180,18 @@
   "@fileOperations.extract.titleDone": {
     "sourceHash": "a505c6b"
   },
+  "fileOperations.extract.titleActive": "Распаковка…",
+  "@fileOperations.extract.titleActive": {
+    "sourceHash": "b5c67a5"
+  },
+  "fileOperations.extract.canceledTitle": "Распаковка отменена",
+  "@fileOperations.extract.canceledTitle": {
+    "sourceHash": "28ae70a"
+  },
+  "fileOperations.extract.canceledMessage": "{count, plural, =0 {Вы отменили эту распаковку. Ни один файл не распакован.} one {Вы отменили эту распаковку. {countText} файл уже распакован и остается на своем месте.} few {Вы отменили эту распаковку. {countText} файла уже распакованы и остаются на своих местах.} many {Вы отменили эту распаковку. {countText} файлов уже распаковано, и они остаются на своих местах.} other {Вы отменили эту распаковку. {countText} файла уже распаковано, и они остаются на своих местах.}}",
+  "@fileOperations.extract.canceledMessage": {
+    "sourceHash": "42e1a1e"
+  },
   "fileOperations.extract.ownFolder": "{count, plural, =1 {Распаковать в отдельную папку} one {Распаковать каждый архив в отдельную папку} few {Распаковать каждый архив в отдельную папку} many {Распаковать каждый архив в отдельную папку} other {Распаковать каждый архив в отдельную папку}}",
   "@fileOperations.extract.ownFolder": {
     "sourceHash": "45eae1a"
@@ -2218,7 +2230,7 @@
   },
   "fileOperations.extract.outlook.notAnArchive": "На самом деле это не архив, поэтому Cmdr его пропустит",
   "@fileOperations.extract.outlook.notAnArchive": {
-    "sourceHash": "6ddfb2b"
+    "sourceHash": "740f8d1"
   },
   "fileOperations.extract.outlook.unknown": "Станет ясно, когда начнется распаковка",
   "@fileOperations.extract.outlook.unknown": {

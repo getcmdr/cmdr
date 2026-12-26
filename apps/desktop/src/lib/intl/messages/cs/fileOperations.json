@@ -2182,6 +2182,18 @@
   "@fileOperations.extract.titleDone": {
     "sourceHash": "a505c6b"
   },
+  "fileOperations.extract.titleActive": "Extrahování…",
+  "@fileOperations.extract.titleActive": {
+    "sourceHash": "b5c67a5"
+  },
+  "fileOperations.extract.canceledTitle": "Extrahování zrušeno",
+  "@fileOperations.extract.canceledTitle": {
+    "sourceHash": "28ae70a"
+  },
+  "fileOperations.extract.canceledMessage": "{count, plural, =0 {Extrahování je zrušené. Žádný soubor se neextrahoval.} one {Extrahování je zrušené. {countText} soubor je už extrahovaný a zůstává, kde je.} few {Extrahování je zrušené. {countText} soubory jsou už extrahované a zůstávají, kde jsou.} many {Extrahování je zrušené. {countText} souboru je už extrahováno a zůstává, kde je.} other {Extrahování je zrušené. {countText} souborů je už extrahováno a zůstává, kde je.}}",
+  "@fileOperations.extract.canceledMessage": {
+    "sourceHash": "42e1a1e"
+  },
   "fileOperations.extract.ownFolder": "{count, plural, one {Extrahovat do samostatné složky} few {Extrahovat každý archiv do samostatné složky} many {Extrahovat každý archiv do samostatné složky} other {Extrahovat každý archiv do samostatné složky}}",
   "@fileOperations.extract.ownFolder": {
     "sourceHash": "45eae1a"
@@ -2220,7 +2232,7 @@
   },
   "fileOperations.extract.outlook.notAnArchive": "Uvnitř není archiv, takže Cmdr tento soubor přeskočí",
   "@fileOperations.extract.outlook.notAnArchive": {
-    "sourceHash": "6ddfb2b"
+    "sourceHash": "740f8d1"
   },
   "fileOperations.extract.outlook.unknown": "Určí se, až extrahování začne",
   "@fileOperations.extract.outlook.unknown": {

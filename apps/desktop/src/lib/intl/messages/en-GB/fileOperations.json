@@ -138,5 +138,13 @@
   "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Once the archive is written and checked, the originals go to the Recycle Bin.} other {Once the archive is written and checked, the originals go to the Bin.}}",
   "@fileOperations.transferDialog.compressMove.captionTrash": {
     "sourceHash": "29cfe11"
+  },
+  "fileOperations.extract.canceledTitle": "Extract cancelled",
+  "@fileOperations.extract.canceledTitle": {
+    "sourceHash": "28ae70a"
+  },
+  "fileOperations.extract.canceledMessage": "{count, plural, =0 {You’ve cancelled this extract. No files were extracted.} one {You’ve cancelled this extract. {countText} file is already extracted and stays where it is.} other {You’ve cancelled this extract. {countText} files are already extracted and stay where they are.}}",
+  "@fileOperations.extract.canceledMessage": {
+    "sourceHash": "42e1a1e"
   }
 }

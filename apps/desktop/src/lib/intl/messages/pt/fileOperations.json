@@ -2184,6 +2184,18 @@
   "@fileOperations.extract.titleDone": {
     "sourceHash": "a505c6b"
   },
+  "fileOperations.extract.titleActive": "Extraindo…",
+  "@fileOperations.extract.titleActive": {
+    "sourceHash": "b5c67a5"
+  },
+  "fileOperations.extract.canceledTitle": "Extração cancelada",
+  "@fileOperations.extract.canceledTitle": {
+    "sourceHash": "28ae70a"
+  },
+  "fileOperations.extract.canceledMessage": "{count, plural, =0 {Você cancelou esta extração. Nenhum arquivo foi extraído.} one {Você cancelou esta extração. {countText} arquivo já foi extraído e fica onde está.} many {Você cancelou esta extração. {countText} arquivos já foram extraídos e ficam onde estão.} other {Você cancelou esta extração. {countText} arquivos já foram extraídos e ficam onde estão.}}",
+  "@fileOperations.extract.canceledMessage": {
+    "sourceHash": "42e1a1e"
+  },
   "fileOperations.extract.ownFolder": "{count, plural, one {Extrair para uma pasta própria} many {Extrair cada arquivo compactado para uma pasta própria} other {Extrair cada arquivo compactado para uma pasta própria}}",
   "@fileOperations.extract.ownFolder": {
     "sourceHash": "45eae1a"
@@ -2222,7 +2234,7 @@
   },
   "fileOperations.extract.outlook.notAnArchive": "Por dentro, não é um arquivo compactado, então o Cmdr vai ignorá-lo",
   "@fileOperations.extract.outlook.notAnArchive": {
-    "sourceHash": "6ddfb2b"
+    "sourceHash": "740f8d1"
   },
   "fileOperations.extract.outlook.unknown": "Será definido quando a extração começar",
   "@fileOperations.extract.outlook.unknown": {

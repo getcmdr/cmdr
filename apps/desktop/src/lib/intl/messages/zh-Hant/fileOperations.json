@@ -2178,6 +2178,18 @@
   "@fileOperations.extract.titleDone": {
     "sourceHash": "a505c6b"
   },
+  "fileOperations.extract.titleActive": "正在解壓縮⋯",
+  "@fileOperations.extract.titleActive": {
+    "sourceHash": "b5c67a5"
+  },
+  "fileOperations.extract.canceledTitle": "已取消解壓縮",
+  "@fileOperations.extract.canceledTitle": {
+    "sourceHash": "28ae70a"
+  },
+  "fileOperations.extract.canceledMessage": "{count, plural, =0 {你已取消這次解壓縮。沒有解壓縮出任何檔案。} other {你已取消這次解壓縮。{countText} 個檔案已經解壓縮出來，會留在新位置。}}",
+  "@fileOperations.extract.canceledMessage": {
+    "sourceHash": "42e1a1e"
+  },
   "fileOperations.extract.ownFolder": "{count, plural, =1 {解壓縮到獨立的資料夾} other {把每個封存檔解壓縮到各自的資料夾}}",
   "@fileOperations.extract.ownFolder": {
     "sourceHash": "45eae1a"
@@ -2216,7 +2228,7 @@
   },
   "fileOperations.extract.outlook.notAnArchive": "其實不是封存檔，所以 Cmdr 會略過它",
   "@fileOperations.extract.outlook.notAnArchive": {
-    "sourceHash": "6ddfb2b"
+    "sourceHash": "740f8d1"
   },
   "fileOperations.extract.outlook.unknown": "開始解壓縮時再決定",
   "@fileOperations.extract.outlook.unknown": {

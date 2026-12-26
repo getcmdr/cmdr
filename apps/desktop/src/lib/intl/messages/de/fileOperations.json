@@ -2188,6 +2188,18 @@
   "@fileOperations.extract.titleDone": {
     "sourceHash": "a505c6b"
   },
+  "fileOperations.extract.titleActive": "Wird entpackt …",
+  "@fileOperations.extract.titleActive": {
+    "sourceHash": "b5c67a5"
+  },
+  "fileOperations.extract.canceledTitle": "Entpacken abgebrochen",
+  "@fileOperations.extract.canceledTitle": {
+    "sourceHash": "28ae70a"
+  },
+  "fileOperations.extract.canceledMessage": "{count, plural, =0 {Du hast das Entpacken abgebrochen. Es wurden keine Dateien entpackt.} one {Du hast das Entpacken abgebrochen. {countText} Datei ist schon entpackt und bleibt, wo sie ist.} other {Du hast das Entpacken abgebrochen. {countText} Dateien sind schon entpackt und bleiben, wo sie sind.}}",
+  "@fileOperations.extract.canceledMessage": {
+    "sourceHash": "42e1a1e"
+  },
   "fileOperations.extract.ownFolder": "{count, plural, one {In einen eigenen Ordner entpacken} other {Jedes Archiv in einen eigenen Ordner entpacken}}",
   "@fileOperations.extract.ownFolder": {
     "sourceHash": "45eae1a"
@@ -2227,7 +2239,7 @@
   },
   "fileOperations.extract.outlook.notAnArchive": "Der Inhalt ist kein Archiv, deshalb überspringt Cmdr die Datei",
   "@fileOperations.extract.outlook.notAnArchive": {
-    "sourceHash": "6ddfb2b"
+    "sourceHash": "740f8d1"
   },
   "fileOperations.extract.outlook.unknown": "Entscheidet sich beim Entpacken",
   "@fileOperations.extract.outlook.unknown": {

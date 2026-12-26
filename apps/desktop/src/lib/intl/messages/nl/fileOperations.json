@@ -2183,6 +2183,18 @@
   "@fileOperations.extract.titleDone": {
     "sourceHash": "a505c6b"
   },
+  "fileOperations.extract.titleActive": "Bezig met uitpakken…",
+  "@fileOperations.extract.titleActive": {
+    "sourceHash": "b5c67a5"
+  },
+  "fileOperations.extract.canceledTitle": "Uitpakken geannuleerd",
+  "@fileOperations.extract.canceledTitle": {
+    "sourceHash": "28ae70a"
+  },
+  "fileOperations.extract.canceledMessage": "{count, plural, =0 {Je hebt het uitpakken geannuleerd. Er zijn geen bestanden uitgepakt.} one {Je hebt het uitpakken geannuleerd. {countText} bestand is al uitgepakt en blijft waar het is.} other {Je hebt het uitpakken geannuleerd. {countText} bestanden zijn al uitgepakt en blijven waar ze zijn.}}",
+  "@fileOperations.extract.canceledMessage": {
+    "sourceHash": "42e1a1e"
+  },
   "fileOperations.extract.ownFolder": "{count, plural, one {In een eigen map uitpakken} other {Elk archief in een eigen map uitpakken}}",
   "@fileOperations.extract.ownFolder": {
     "sourceHash": "45eae1a"
@@ -2221,7 +2233,7 @@
   },
   "fileOperations.extract.outlook.notAnArchive": "De inhoud is geen archief, dus Cmdr slaat het bestand over",
   "@fileOperations.extract.outlook.notAnArchive": {
-    "sourceHash": "6ddfb2b"
+    "sourceHash": "740f8d1"
   },
   "fileOperations.extract.outlook.unknown": "Wordt bepaald zodra het uitpakken begint",
   "@fileOperations.extract.outlook.unknown": {

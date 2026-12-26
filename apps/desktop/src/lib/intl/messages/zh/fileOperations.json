@@ -2178,6 +2178,18 @@
   "@fileOperations.extract.titleDone": {
     "sourceHash": "a505c6b"
   },
+  "fileOperations.extract.titleActive": "正在解压…",
+  "@fileOperations.extract.titleActive": {
+    "sourceHash": "b5c67a5"
+  },
+  "fileOperations.extract.canceledTitle": "已取消解压",
+  "@fileOperations.extract.canceledTitle": {
+    "sourceHash": "28ae70a"
+  },
+  "fileOperations.extract.canceledMessage": "{count, plural, =0 {你已取消这次解压。没有解压出任何文件。} other {你已取消这次解压。{countText} 个文件已经解压出来，会留在新位置。}}",
+  "@fileOperations.extract.canceledMessage": {
+    "sourceHash": "42e1a1e"
+  },
   "fileOperations.extract.ownFolder": "{count, plural, =1 {解压到单独的文件夹} other {把每个压缩文件解压到各自的文件夹}}",
   "@fileOperations.extract.ownFolder": {
     "sourceHash": "45eae1a"
@@ -2216,7 +2228,7 @@
   },
   "fileOperations.extract.outlook.notAnArchive": "其实不是压缩文件，所以 Cmdr 会跳过它",
   "@fileOperations.extract.outlook.notAnArchive": {
-    "sourceHash": "6ddfb2b"
+    "sourceHash": "740f8d1"
   },
   "fileOperations.extract.outlook.unknown": "开始解压时再决定",
   "@fileOperations.extract.outlook.unknown": {

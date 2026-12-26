@@ -2180,6 +2180,18 @@
   "@fileOperations.extract.titleDone": {
     "sourceHash": "a505c6b"
   },
+  "fileOperations.extract.titleActive": "Đang giải nén…",
+  "@fileOperations.extract.titleActive": {
+    "sourceHash": "b5c67a5"
+  },
+  "fileOperations.extract.canceledTitle": "Đã hủy giải nén",
+  "@fileOperations.extract.canceledTitle": {
+    "sourceHash": "28ae70a"
+  },
+  "fileOperations.extract.canceledMessage": "{count, plural, =0 {Bạn đã hủy thao tác giải nén này. Chưa có tệp nào được giải nén.} other {Bạn đã hủy thao tác giải nén này. {countText} tệp đã được giải nén và vẫn nằm nguyên tại chỗ.}}",
+  "@fileOperations.extract.canceledMessage": {
+    "sourceHash": "42e1a1e"
+  },
   "fileOperations.extract.ownFolder": "{count, plural, =1 {Đặt vào một thư mục riêng} other {Đặt mỗi tệp nén vào một thư mục riêng}}",
   "@fileOperations.extract.ownFolder": {
     "sourceHash": "45eae1a"
@@ -2218,7 +2230,7 @@
   },
   "fileOperations.extract.outlook.notAnArchive": "Thực chất không phải là tệp nén, nên Cmdr bỏ qua",
   "@fileOperations.extract.outlook.notAnArchive": {
-    "sourceHash": "6ddfb2b"
+    "sourceHash": "740f8d1"
   },
   "fileOperations.extract.outlook.unknown": "Sẽ quyết định khi bắt đầu giải nén",
   "@fileOperations.extract.outlook.unknown": {
