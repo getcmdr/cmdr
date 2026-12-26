@@ -1,6 +1,6 @@
 # Volume lifecycle details
 
-Pull-tier docs for `volume_lifecycle/`. Must-knows live in `CLAUDE.md`. Which volumes there are: `volumes/DETAILS.md`; the
+Pull-tier docs for `volume_lifecycle/`. Must-knows live in `CLAUDE.md`. Which volumes there are: `crates/cmdr-volumes/src/discovery/DETAILS.md`; the
 trait and mount registration: `file_system/volume/DETAILS.md`; the registry and its mount roots:
 `crates/cmdr-volumes/src/registry/DETAILS.md`.
 
@@ -80,7 +80,7 @@ attached volumes for that call, and the lookups (`get_mount_point`, `volume_uuid
 `gvfs_watcher.rs` subscribes on the session bus to `Mounted` and `Unmounted` from GVFS's mount tracker
 (`org.gtk.vfs.Daemon`, `/org/gtk/vfs/mounttracker`, `org.gtk.vfs.MountTracker`). A signal only means "look again": the
 folder names under `/run/user/<uid>/gvfs/` stay the one source of what's mounted, diffed against the last read. That
-covers a share anyone mounts or unmounts, Cmdr included. `volumes/platform/linux/gvfs_tracker.rs` holds that address, and asks the same tracker
+covers a share anyone mounts or unmounts, Cmdr included. `crates/cmdr-volumes/src/discovery/platform/linux/gvfs_tracker.rs` holds that address, and asks the same tracker
 which process serves a share, for the look at who has files open there (§ "Eject").
 
 - **❌ Don't go back to inotify on that folder.** The share folders come and go inside `gvfsd-fuse`, not through the
@@ -231,7 +231,7 @@ of both partitions, a dissent refuses a non-force unmount, a forced detach ignor
 enable issued during an ask never lands an index on the drive that's leaving. A repo open on the drive with its pack
 mapped lets go during the ask, so a plain `diskutil unmount` goes through (Darwin 27.0.0, 2026-10-19); the test host
 releases through a real `GitPortal` set on `FakeHost::git`. ❗ A running Cmdr is asked about the lane's images too: they
-attach `-nobrowse`, which only keeps them out of the switcher, and the registry takes every mount (`volumes/DETAILS.md` § "Which mounts get a
+attach `-nobrowse`, which only keeps them out of the switcher, and the registry takes every mount (`crates/cmdr-volumes/src/discovery/DETAILS.md` § "Which mounts get a
 row"). So that Cmdr's own approver answers each lane unmount alongside the test's, and it must approve a volume it has
 no work on (step 7).
 
@@ -331,7 +331,7 @@ isn't a use (`docs/guides/platform-seams.md` § The shape), and
   second let-go and only notes. The worker's `QueryOwner` skips a resume while Cmdr's eject is in flight
   (`is_ejected_by_another_owner` reads `eject::is_ejecting`): the eject hands its index back itself. Proved on the
   Windows lane by `an_ejects_let_go_outlasts_windows_refusal_and_its_own_take_back_restores_it`.
-- **Which rows offer Eject** (`volumes/platform/windows/storage.rs`): `cmdr_fs::volume::windows_eject::eject_route` over the
+- **Which rows offer Eject** (`crates/cmdr-volumes/src/discovery/platform/windows/storage.rs`): `cmdr_fs::volume::windows_eject::eject_route` over the
   drive kind and the storage bus `IOCTL_STORAGE_QUERY_PROPERTY` reports (opened with no access rights: no media I/O).
   ❗ Each volume is probed ONCE, off-thread, at the worker's baseline and on each arrival (`probe_soon`), and both
   outcomes are cached by volume id: a device that refuses the query (Storage Spaces, a half-dead stick) or stalls its
@@ -379,7 +379,7 @@ isn't a use (`docs/guides/platform-seams.md` § The shape), and
 disconnect unmounts; Windows has no tool and ejects through `eject/platform/drive_flight.rs`, § "Windows: the drive flight"), `disk_reach.rs` + `disk_flight.rs` + `pre_check.rs` + `volumes::disk_target` (macOS) the per-physical-disk eject below, `holders/` the scan that
 names a refusal's holders, and `escalate.rs` the normal-then-force takedown of an SMB mount that may be dead ("Eject and
 save" below).
-❗ **`volumes/platform/macos/disk_target.rs` asks IOKit for the default port with the literal 0, ❌ never `kIOMainPortDefault`.** That global
+❗ **`crates/cmdr-volumes/src/discovery/platform/macos/disk_target.rs` asks IOKit for the default port with the literal 0, ❌ never `kIOMainPortDefault`.** That global
 arrived in macOS 12, dyld binds a data symbol before `main`, and v0.46.0 shipped it: every macOS 10.15 and 11 user got
 `Symbol not found: _kIOMainPortDefault` and an abort at launch, with IOKit itself present all along. `IOKitLib.h` calls
 the constant "a synonym for NULL", so 0 names the same port on every version. `desktop-macos-symbol-floor` fails a build
@@ -718,7 +718,7 @@ scan. It only narrows the race: a holder arriving after the scan, or one the sam
 **Cmdr's own eject, per physical disk.** `diskutil eject` works per DISK, so an eject aimed at one volume takes the
 whole disk down: a sibling partition or APFS volume Cmdr indexes would meet that unmount with a live FSEvents watcher on
 it, and an eject that unmounts the volume clicked while a held sibling keeps the disk up must never answer `Ok` with the
-drive still powered on. `volumes/platform/macos/disk_target.rs` and `eject/disk_flight.rs` (macOS; Linux and SMB keep the per-volume path) make the
+drive still powered on. `crates/cmdr-volumes/src/discovery/platform/macos/disk_target.rs` and `eject/disk_flight.rs` (macOS; Linux and SMB keep the per-volume path) make the
 flight match the tool. A `ThisVolume` flight runs the same steps with one sibling, `diskutil unmount`, and "done" meaning
 that one mount left:
 
@@ -773,7 +773,7 @@ active root can be another than the pane shows. Right before each call the lette
 letter; an answer Windows won't give refuses. macOS and Linux keep the active root (`eject/platform/unix.rs`).
 
 1. **Which drives, and how** (`cmdr_fs::volume::windows_eject`, pure; the bus read is
-   `volumes/platform/windows/storage.rs`): a stick, card, or any `DRIVE_REMOVABLE` drive, and a fixed disk on USB,
+   `crates/cmdr-volumes/src/discovery/platform/windows/storage.rs`): a stick, card, or any `DRIVE_REMOVABLE` drive, and a fixed disk on USB,
    FireWire, SD, or MMC take the whole DEVICE (`CM_Request_Device_EjectW` on the disk's nearest `DN_REMOVABLE` ancestor,
    what the tray's "Safely remove" does); a disc comes out with its drive staying (lock, dismount,
    `IOCTL_STORAGE_EJECT_MEDIA`); a mounted VHD, VHDX, or ISO detaches (lock, dismount, `DetachVirtualDisk` on its
@@ -783,7 +783,7 @@ letter; an answer Windows won't give refuses. macOS and Linux keep the active ro
    (`eject/platform/windows_shell_eject.rs`). Never the system drive, an internal disk (a hot-plug SATA port included: Explorer offers no Eject there and a
    misclick takes a working disk offline), a share, a `subst`, or a RAM disk. Decision/Why per route and the API
    evidence: the two files' headers.
-2. **The unit** (`volumes/platform/windows/device_tree.rs`, read on the blocking pool under `DISK_RESOLVE_DEADLINE`):
+2. **The unit** (`crates/cmdr-volumes/src/discovery/platform/windows/device_tree.rs`, read on the blocking pool under `DISK_RESOLVE_DEADLINE`):
    every local volume under the same removable device node (each partition of a stick, each slot of a multi-slot
    reader), or on the same disk number for a disc or an image. ❗ Decision/Why: the request takes them all, and a copy
    onto partition 2 runs between files and between a staged write's close and its rename with no handle open, so
@@ -829,7 +829,7 @@ Tests: `eject/platform/drive_flight/tests.rs` drives the sequence on every OS wi
 (eject, a two-partition unit letting go of both, a copy on partition 2 refusing partition 1, a veto with both indexes
 coming back, a veto naming its holder, a denied detach, a refusal with nothing indexed, an index that won't let go, a timeout that lingers and
 ends refused); `in_flight/tests.rs` pins the hold past a timeout; `windows_eject`'s cells pin the route
-per kind and bus; `volumes/platform/windows/mod.rs` pins the unit grouping; the watcher's eject let-go is a Windows lane
+per kind and bus; `crates/cmdr-volumes/src/discovery/platform/windows/mod.rs` pins the unit grouping; the watcher's eject let-go is a Windows lane
 cell; `cmdr-operations`' `an_op_on_a_volume_being_ejected_waits_and_starts_once_the_eject_ends` pins the queue hold. A
 real eject can't run on CI: § "Windows: drive arrival and removal" carries the real-machine
 checklist.
@@ -869,7 +869,7 @@ lists on a network filesystem (`smbfs`, NFS, AFP, WebDAV; `platform::is_network_
 mounted that Cmdr hasn't moved onto its own connection yet: a `LocalPosixVolume` (`BackendKind::Local`) on an `smbfs`
 mount. NSURL calls every network mount not ejectable, so before this it answered `NotEjectable` ("This drive isn't
 removable") for the Eject its row offered. The listing marks network rows `is_ejectable` for the same reason, so the
-picker's offer and this route agree (`volumes/DETAILS.md` § "Hung mounts"). Linux answers `true` for a GVFS share alone,
+picker's offer and this route agree (`crates/cmdr-volumes/src/discovery/DETAILS.md` § "Hung mounts"). Linux answers `true` for a GVFS share alone,
 and Windows always `false`.
 
 **Linux: a GVFS share** (`eject/platform/gvfs_unmount.rs`). GVFS serves every share through one FUSE mount, so a share is
@@ -892,7 +892,7 @@ unmounting, by path, since a share mounted as a guest and with an account is two
   each file such an app opens, the share's `gvfsd-smb` makes a `socketpair` and hands it one end, until the app closes
   the file (`daemon/gvfschannel.c`). An app that's only connected has a D-Bus connection there, whose listening end has
   an address. So a pair with no address at either end is an open file, and its holder counts like any other: refused
-  and named. `volumes/platform/linux/gvfs_tracker.rs` finds the `gvfsd-smb` (one per share), and `sock_diag(7)` the
+  and named. `crates/cmdr-volumes/src/discovery/platform/linux/gvfs_tracker.rs` finds the `gvfsd-smb` (one per share), and `sock_diag(7)` the
   other end of each of its sockets, as any account.
   - Evidence (gvfs 1.54.4, Samba 4.19, Nautilus 46.4 under Xvfb, all as a plain user, 2026-12-23): in every one of 80
     rounds, a `gio save` between two writes was named and its share kept, with an idle Nautilus window open on the

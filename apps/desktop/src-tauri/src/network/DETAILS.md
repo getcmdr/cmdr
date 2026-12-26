@@ -680,7 +680,7 @@ two data halves are escaped separately and the structure assembled around them.
   IPv4 address (`mdns_discovery::extract_preferred_ip`).
 
 macOS keeps the ESCAPED form in `statfs`'s `f_mntfromname`, so the round trip closes in
-`volumes/DETAILS.md` § "SMB mount sources are percent-escaped". `smb_integration_mount_non_ascii_share` covers the
+`crates/cmdr-volumes/src/discovery/DETAILS.md` § "SMB mount sources are percent-escaped". `smb_integration_mount_non_ascii_share` covers the
 whole path against the `unicode` fixture host, which is why the Rust integration lane brings that container up.
 
 ## One SMB name, two spellings: every use of it folds NFC

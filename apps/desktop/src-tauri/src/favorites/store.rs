@@ -16,7 +16,7 @@
 //! - In-memory `Mutex<FavoritesStore>` loaded lazily from disk via `OnceLock`.
 //! - The data dir is resolved WITHOUT an `AppHandle` (mirroring `install_id.rs`): `CMDR_DATA_DIR` if
 //!   set, else the OS default for the bundle id. This is load-bearing: `get_favorites()` (the read
-//!   path, in `volumes/mod.rs`) is sync and has no `AppHandle`, so the accessors must stay no-arg.
+//!   path, in `crates/cmdr-volumes/src/discovery/mod.rs`) is sync and has no `AppHandle`, so the accessors must stay no-arg.
 //! - Read and written through `crate::state_recovery::{read_state_file, write_state_file}`: an atomic
 //!   temp-then-rename write, and never one over a file that is there but did not load.
 //! - `id` is a stable random UUID minted on add, NEVER derived from the path: paths can repeat across

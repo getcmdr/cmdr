@@ -12,7 +12,7 @@ use super::statfs::statfs_string;
 /// building one never talks to the backing filesystem. That is the whole reason
 /// discovery uses `getfsstat` instead of NSFileManager's volume enumeration: the
 /// enumeration `getattrlist`s every mount, which blocks 30s–forever on a hung
-/// network mount and froze the app at launch. See `apps/desktop/src-tauri/src/volumes/DETAILS.md` § "Hung mounts".
+/// network mount and froze the app at launch. See `crates/cmdr-volumes/src/discovery/DETAILS.md` § "Hung mounts".
 pub struct MountEntry {
     /// Mount point, e.g. `/Volumes/testshare` (`f_mntonname`).
     pub mount_point: String,

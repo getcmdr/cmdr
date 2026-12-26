@@ -288,9 +288,9 @@ The rules over the set:
   `volume::note_root_failure`, which marks the root stale on a mount-is-gone errno (`ENOTCONN`, `ETIMEDOUT`,
   `EHOSTDOWN`, `EHOSTUNREACH`, `ENETDOWN`, `ENETUNREACH`, `ESTALE`; typed errno, never message text) and promotes. ❌
   Nothing may PROBE a root for liveness: an NSURL/`statfs` round trip on a wedged network mount blocks 30–120 s and
-  froze the app at launch (`volumes/DETAILS.md` § "Hung mounts"). Evidence arrives as a failure, so a sibling that turns
-  out to be dead too simply proves it on its own next failure. Promotion emits `volumes-changed` so the switcher and the
-  panes stop pointing at a root that's no longer active.
+  froze the app at launch (`crates/cmdr-volumes/src/discovery/DETAILS.md` § "Hung mounts"). Evidence arrives as a
+  failure, so a sibling that turns out to be dead too simply proves it on its own next failure. Promotion emits
+  `volumes-changed` so the switcher and the panes stop pointing at a root that's no longer active.
 
 **What a promotion does NOT do**: it never calls `on_unmount` and never stops an index — the filesystem is still there,
 just addressed differently. A local-scanner index captured its mount root at start, so the unmount watcher's `Promoted`
@@ -305,10 +305,10 @@ mounted at both `/Volumes/testshare` and `/Volumes/testshare-1` derives one ID f
 up rooted at `/Volumes/testshare-1` and a pane restoring a saved `/Volumes/testshare/…` path failed its listing. Keeping
 the incumbent makes the outcome deterministic without pretending the ambiguity is resolved: `report_identity_conflict`
 still logs it, because the honest answers (a cloned volume, a double mount) both deserve a human's attention. Discovery
-collapses double mounts before they reach here (`volumes/DETAILS.md` § "One volume ID publishes one mount root"); this
-is defense in depth, not the only guard. `is_identity_conflict` (root inequality) is what tells the two cases apart.
-Restoring a remembered registration in a test goes through `force_register`, which skips the guard, since putting back
-the previous value has to be unconditional.
+collapses double mounts before they reach here (`crates/cmdr-volumes/src/discovery/DETAILS.md` § "One volume ID
+publishes one mount root"); this is defense in depth, not the only guard. `is_identity_conflict` (root inequality) is
+what tells the two cases apart. Restoring a remembered registration in a test goes through `force_register`, which skips
+the guard, since putting back the previous value has to be unconditional.
 
 ### A mapped letter serves its share
 

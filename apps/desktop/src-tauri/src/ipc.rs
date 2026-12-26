@@ -1363,7 +1363,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             VolumeMounted,
             VolumeUnmounted,
             // A volume's root or landing moved: an edit to a connected SFTP or WebDAV
-            // place (network/live_server_edit.rs), or a renamed drive (volumes/platform/macos/lifecycle.rs).
+            // place (network/live_server_edit.rs), or a renamed drive (volume_lifecycle/platform/lifecycle.rs).
             VolumeRootChanged,
             // A saved server moved to a new address, so its places have new ids
             // (server_move.rs).

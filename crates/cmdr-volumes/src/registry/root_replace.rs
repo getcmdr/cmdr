@@ -39,7 +39,7 @@ impl VolumeManager {
     /// leaves the entry's root set, so `find_by_root` and `mount_id_for_path`
     /// stop matching paths only it covered.
     ///
-    /// Also for a cloud drive whose client renamed its folder (`volumes/cloud_drives.rs`): there's
+    /// Also for a cloud drive whose client renamed its folder (`crates/cmdr-volumes/src/discovery/cloud_drives.rs`): there's
     /// no connection to share, and the old folder is gone.
     ///
     /// ❗ A compare-and-swap. The successor was built over `expected`'s

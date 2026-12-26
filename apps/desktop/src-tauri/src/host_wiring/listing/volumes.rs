@@ -45,7 +45,7 @@ impl ListingVolumes for AppVolumes {
     /// home folder posts no `NSWorkspace` notification, and the startup sweep
     /// runs off the main thread, so a restored tab can resolve ahead of it.
     /// A cloud drive set up while Cmdr runs is a plain folder on no mount of its own, so it's
-    /// looked up by id (`volumes/cloud_drives.rs`).
+    /// looked up by id (`crates/cmdr-volumes/src/discovery/cloud_drives.rs`).
     /// Adoption only ever confirms the caller's own id
     /// (`mount_registration::adopt_mount_serving`). Its cost is paid on a path
     /// that was about to fail anyway. The why of the other two answers:
