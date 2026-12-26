@@ -25,7 +25,7 @@ static FILE_STORE_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
 struct StoreContents(HashMap<String, Vec<u8>>);
 
 /// Stores secrets in a cocoon-encrypted file.
-pub struct EncryptedFileStore {
+pub(crate) struct EncryptedFileStore {
     path: PathBuf,
     /// Where the cocoon password comes from.
     key: KeySource,
@@ -46,7 +46,7 @@ enum KeySource {
 const FALLBACK_PASSWORD: &[u8] = b"cmdr-credential-store";
 
 impl EncryptedFileStore {
-    pub fn new(dir: PathBuf) -> Self {
+    pub(crate) fn new(dir: PathBuf) -> Self {
         Self::with_machine_id(dir, PathBuf::from("/etc/machine-id"))
     }
 
@@ -194,7 +194,7 @@ impl EncryptedFileStore {
                 // A rename that doesn't happen still starts fresh: the write that follows
                 // replaces a file no key on this machine opens, and the notice says nothing
                 // was kept.
-                crate::state_recovery::set_aside(&self.path, crate::state_recovery::StateFile::Credentials);
+                cmdr_state_recovery::set_aside(&self.path, cmdr_state_recovery::StateFile::Credentials);
                 Ok(StoreContents::default())
             }
         }

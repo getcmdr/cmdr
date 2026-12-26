@@ -36,6 +36,7 @@ members = [
   "crates/cmdr-search",
   "crates/cmdr-saved-servers",
   "crates/cmdr-scope",
+  "crates/cmdr-secrets",
   "crates/cmdr-sftp",
   "crates/cmdr-smb",
   "crates/cmdr-sort",
@@ -190,7 +191,7 @@ opt-level = 3
 
 # The same for the hash under `cocoon`'s key derivation (PBKDF2-SHA256, 100,000 rounds per open).
 # Unoptimized, each open or save of the Linux encrypted secrets file costs about a second, which made
-# `secrets::encrypted_file`'s tests the CI macOS lane's new tail (up to 7.9 s against the 8 s cap).
+# `cmdr-secrets`' `encrypted_file` tests the CI macOS lane's new tail (up to 7.9 s against the 8 s cap).
 [profile.dev.package.sha2]
 opt-level = 3
 [profile.dev.package.hmac]

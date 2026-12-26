@@ -1,13 +1,11 @@
-//! The app's one secret store, [`store`]: which one it is comes from `engine`, by OS. Here is what the
+//! The app's one secret store, [`store`]: which one it is comes from `cmdr-secrets`, by OS. Here is what the
 //! app decides: the folder a file store goes in, whether this build honors the plaintext override, and
 //! that a test never opens the real one.
-
-mod engine;
 
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
-pub(crate) use engine::*;
+pub(crate) use cmdr_secrets::*;
 
 /// Set during `init_store()` when the store FELL BACK to a file for lack of a system
 /// keyring, read by `is_file_backed()`. ❌ Not for a file store chosen on purpose.
