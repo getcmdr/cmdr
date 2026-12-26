@@ -43,7 +43,7 @@
 import { vi } from 'vitest'
 import { mount, unmount, tick } from 'svelte'
 import { writable } from 'svelte/store'
-import type { SearchResultEntry, TranslateResult } from '#lib/ipc/bindings.js'
+import type { HistoryEntry, SearchResultEntry, TranslateResult } from '#lib/ipc/bindings.js'
 import { primaryModifierInit } from '#lib/shortcuts/test-key-events.js'
 // The real bucket ladder: a pure function, and the image grid's analytics reads it.
 import { itemCountBucket } from '#lib/tauri-commands/analytics.js'
@@ -131,6 +131,7 @@ export const translateSearchQueryMock = vi.fn(() =>
   Promise.resolve({ display: {}, query: { tags: [] as string[] } } as TranslateResult),
 )
 
+export const getRecentSearchesMock = vi.fn((): Promise<HistoryEntry[]> => Promise.resolve([]))
 export const addRecentSearchMock = vi.fn(() => Promise.resolve())
 
 export const parseSearchScopeMock = vi.fn((_scope: string) =>
@@ -206,7 +207,7 @@ export function tauriCommandsMock(): Record<string, unknown> {
     parseSearchScope: parseSearchScopeMock,
     getSystemDirExcludes: vi.fn(() => Promise.resolve([])),
     onSearchIndexReady: vi.fn(() => Promise.resolve(() => {})),
-    getRecentSearches: vi.fn(() => Promise.resolve([])),
+    getRecentSearches: getRecentSearchesMock,
     addRecentSearch: addRecentSearchMock,
     removeRecentSearch: vi.fn(() => Promise.resolve()),
     clearRecentSearches: vi.fn(() => Promise.resolve()),

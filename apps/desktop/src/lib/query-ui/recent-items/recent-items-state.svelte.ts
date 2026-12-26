@@ -1,6 +1,5 @@
 // Factory for the recent-items reactive store. Both the footer (6 most recent) and the
-// popover (fuzzy over the full set) read from the same in-memory list. Loading is owned
-// by the store so multiple consumers don't double-fetch from the backend on mount.
+// popover (fuzzy over the full set) read from the same in-memory list.
 //
 // Two consumers (Search + Selection) each construct their own instance with their own set
 // of IPC functions, so one dialog's history can't leak into the other.
@@ -26,17 +25,15 @@ export interface RecentItemsIPC<E> {
 export interface RecentItemsStore<E> {
   /** Returns the in-memory list, newest first. */
   getList: () => E[]
-  /** Whether `load()` has completed at least once this session. */
-  getLoaded: () => boolean
   /** Test-only reset hook so tests start from a clean slate. */
   resetForTests: () => void
   /** Replace the in-memory list, e.g. after a remove/clear hand-off from the IPC. */
   setList: (next: E[]) => void
   /**
-   * Loads the persisted entries from the backend. Idempotent: subsequent calls in the same
-   * session are no-ops unless `force` is set.
+   * Reads the persisted entries from the backend, each time it's called: entries are added behind
+   * this list. The last list stays up until the answer is there.
    */
-  load: (force?: boolean) => Promise<void>
+  load: () => Promise<void>
 }
 
 /**
@@ -46,32 +43,26 @@ export interface RecentItemsStore<E> {
 export function createRecentItemsState<E>(ipc: RecentItemsIPC<E>): RecentItemsStore<E> {
   const log = getAppLogger(ipc.logCategory)
   let entries = $state<E[]>([])
-  let loaded = $state(false)
-  let loading = $state(false)
+  /** Counts reads and writes of the list, so a read that something newer overtook is dropped. */
+  let latest = 0
 
   return {
     getList: () => entries,
-    getLoaded: () => loaded,
     resetForTests: () => {
+      latest++
       entries = []
-      loaded = false
-      loading = false
     },
     setList: (next) => {
+      latest++
       entries = next
-      loaded = true
     },
-    load: async (force = false) => {
-      if (loaded && !force) return
-      if (loading) return
-      loading = true
+    load: async () => {
+      const read = ++latest
       try {
-        entries = await ipc.getRecent()
-        loaded = true
+        const answer = await ipc.getRecent()
+        if (read === latest) entries = answer
       } catch (error) {
         log.warn('Failed to load recent items: {error}', { error })
-      } finally {
-        loading = false
       }
     },
   }

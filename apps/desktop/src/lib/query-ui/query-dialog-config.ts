@@ -278,7 +278,7 @@ export interface QueryDialogConfig<E = unknown> {
   historyStore: RecentItemsStore<E>
   /** Recent-items dropdown adapter + copy. */
   recentItems: QueryDialogRecentItems<E>
-  /** Loads up the history list on mount. Idempotent. */
+  /** Reads the history list, each time the dialog opens. Nothing waits for it. */
   onLoadHistory?: () => void | Promise<void>
 
   /** Empty-state config. */

@@ -53,7 +53,6 @@ export function makeQueryDialogConfig(overrides: Partial<QueryDialogConfig> = {}
     runHintCopy: 'Press Enter to search',
     historyStore: {
       getList: () => [],
-      getLoaded: () => true,
       resetForTests: () => {},
       setList: () => {},
       load: () => Promise.resolve(),

@@ -337,14 +337,8 @@
             autoApplyEnabled = value
         })
 
-        // Load history (idempotent; only the first call hits the IPC).
-        if (config.onLoadHistory) {
-            try {
-                await config.onLoadHistory()
-            } catch {
-                // Silent: empty history isn't an error condition.
-            }
-        }
+        // Not awaited: the last list stays up meanwhile, and the field mustn't wait for this.
+        void loadHistory()
 
         // Consumer-specific setup (Search: prepareSearchIndex, set up index-ready listener;
         // Selection: snapshot the focused pane).
@@ -556,6 +550,14 @@
                 e.preventDefault()
                 dispatchEnterAction(config, enterAction, runner.run)
                 break
+        }
+    }
+
+    async function loadHistory(): Promise<void> {
+        try {
+            await config.onLoadHistory?.()
+        } catch {
+            // Silent: empty history isn't an error condition.
         }
     }
 

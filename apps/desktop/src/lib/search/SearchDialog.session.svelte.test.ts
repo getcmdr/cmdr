@@ -14,7 +14,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { tick } from 'svelte'
 import SearchDialog from './SearchDialog.svelte'
-import type { SearchResultEntry, TranslateResult } from '#lib/ipc/bindings.js'
+import type { HistoryEntry, SearchResultEntry, TranslateResult } from '#lib/ipc/bindings.js'
+import { getRecentSearchesList } from './recent-searches-state.svelte'
 import {
   getQuery,
   setQuery,
@@ -27,6 +28,7 @@ import {
 } from './search-state.svelte'
 import {
   dispatchKey,
+  getRecentSearchesMock,
   mountDialog,
   resetSearchDialogTest,
   searchFilesMock,
@@ -71,6 +73,35 @@ describe('SearchDialog state preservation and ⌘N', () => {
     expect(getScope()).toBe('~/Documents')
     expect(getCursorIndex()).toBe(3)
 
+    cleanup2()
+  })
+
+  it('shows a search saved since the last open in the recent searches', async () => {
+    const saved = (id: string): HistoryEntry => ({
+      id,
+      timestamp: 1,
+      mode: 'filename',
+      query: id,
+      filters: {},
+      scope: '',
+      caseSensitive: false,
+      excludeSystemDirs: true,
+      resultCount: 0,
+    })
+    getRecentSearchesMock.mockResolvedValue([saved('first')])
+    const { cleanup } = await mountDialog()
+    await vi.waitFor(() => {
+      expect(getRecentSearchesList().map((entry) => entry.id)).toEqual(['first'])
+    })
+    cleanup()
+
+    getRecentSearchesMock.mockResolvedValue([saved('second'), saved('first')])
+    getRecentSearchesMock.mockClear()
+    const { cleanup: cleanup2 } = await mountDialog()
+    await vi.waitFor(() => {
+      expect(getRecentSearchesList().map((entry) => entry.id)).toEqual(['second', 'first'])
+    })
+    expect(getRecentSearchesMock, 'one read per open').toHaveBeenCalledOnce()
     cleanup2()
   })
 

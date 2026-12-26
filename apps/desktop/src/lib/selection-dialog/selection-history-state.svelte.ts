@@ -36,13 +36,9 @@ export function setRecentSelectionsList(next: SelectionHistoryEntry[]): void {
   store.setList(next)
 }
 
-/**
- * Loads the persisted recent-selections from the backend. Idempotent: subsequent
- * calls in the same session are no-ops unless `force` is set. The dialog calls
- * this on mount so the footer renders immediately.
- */
-export async function loadRecentSelections(force = false): Promise<void> {
-  await store.load(force)
+/** Reads the persisted recent selections from the backend. The dialog calls this each time it opens. */
+export async function loadRecentSelections(): Promise<void> {
+  await store.load()
 }
 
 /**

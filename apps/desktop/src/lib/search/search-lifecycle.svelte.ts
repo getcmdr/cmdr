@@ -3,8 +3,7 @@
  * answers while the session lasts.
  *
  * On mount: subscribe to `search-index-ready`, ask the backend to pre-load root's arena,
- * load the persisted recent searches, and fetch the system-dir exclude list for the
- * tooltip. On destroy: release the index (naming the one run a pane is still being fed
+ * and fetch the system-dir exclude list for the tooltip. On destroy: release the index (naming the one run a pane is still being fed
  * by) and drop the listener.
  *
  * In between it owns the gate: **"is the volume this run will land on worth waiting
@@ -26,7 +25,6 @@ import {
 import { isVolumeScanning, getEntriesScanned, ROOT_VOLUME_ID } from '#lib/indexing/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { isTargetIndexReady } from './coverage-note'
-import { loadRecentSearches } from './recent-searches-state.svelte'
 import { buildSystemDirExcludeTooltip } from './system-dir-tooltip'
 import {
   getDateFilter,
@@ -190,9 +188,6 @@ export function createSearchLifecycle(deps: SearchLifecycleDeps): SearchLifecycl
     // Warm whichever volume this dialog session will actually search, falling back to
     // root when the scope can't be resolved here (the backend routes those).
     await warmVolume(targetVolumeId ?? ROOT_VOLUME_ID)
-
-    // Persisted recent searches load (idempotent across the session).
-    void loadRecentSearches()
 
     getSystemDirExcludes()
       .then((dirs) => {

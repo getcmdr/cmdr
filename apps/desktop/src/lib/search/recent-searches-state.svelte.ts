@@ -27,11 +27,6 @@ export function getRecentSearchesList(): HistoryEntry[] {
   return store.getList()
 }
 
-/** Whether `loadRecentSearches()` has completed at least once this session. */
-export function getRecentSearchesLoaded(): boolean {
-  return store.getLoaded()
-}
-
 /**
  * Test-only reset hook. Restores the underlying store to its post-construction state so each
  * test starts from a clean slate (the module is a singleton).
@@ -45,11 +40,7 @@ export function setRecentSearchesList(next: HistoryEntry[]): void {
   store.setList(next)
 }
 
-/**
- * Loads the persisted recent searches from the backend. Idempotent: subsequent calls in the
- * same session are no-ops unless `force` is set. The dialog calls this on mount so the
- * footer renders immediately.
- */
-export async function loadRecentSearches(force = false): Promise<void> {
-  await store.load(force)
+/** Reads the persisted recent searches from the backend. The dialog calls this each time it opens. */
+export async function loadRecentSearches(): Promise<void> {
+  await store.load()
 }

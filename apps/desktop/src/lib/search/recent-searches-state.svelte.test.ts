@@ -13,7 +13,6 @@ import {
   getRecentSearchesList,
   setRecentSearchesList,
   loadRecentSearches,
-  getRecentSearchesLoaded,
   resetRecentSearchesForTests,
 } from './recent-searches-state.svelte'
 import { getRecentSearches } from '#lib/tauri-commands/index.js'
@@ -44,36 +43,23 @@ describe('recent-searches-state', () => {
     expect(getRecentSearchesList()).toEqual([])
   })
 
-  it('setRecentSearchesList replaces the in-memory list and marks loaded', () => {
+  it('setRecentSearchesList replaces the in-memory list', () => {
     setRecentSearchesList([entry('a'), entry('b')])
     expect(getRecentSearchesList().map((e) => e.id)).toEqual(['a', 'b'])
-    expect(getRecentSearchesLoaded()).toBe(true)
   })
 
-  it('loadRecentSearches calls the backend on first invocation', async () => {
-    expect(getRecentSearchesLoaded()).toBe(false)
+  it('loadRecentSearches calls the backend', async () => {
     mockGetRecent.mockResolvedValueOnce([entry('one')])
     await loadRecentSearches()
     expect(mockGetRecent).toHaveBeenCalledTimes(1)
     expect(getRecentSearchesList().map((e) => e.id)).toEqual(['one'])
   })
 
-  it('loadRecentSearches is idempotent without force', async () => {
-    // First call seeds + marks loaded.
-    mockGetRecent.mockResolvedValueOnce([entry('one')])
-    await loadRecentSearches()
-    mockGetRecent.mockClear()
-
-    // Subsequent call should be a no-op.
-    await loadRecentSearches()
-    expect(mockGetRecent).not.toHaveBeenCalled()
-  })
-
-  it('loadRecentSearches refetches when force=true', async () => {
+  it('loadRecentSearches reads the backend again each time', async () => {
     mockGetRecent.mockResolvedValueOnce([entry('one')])
     await loadRecentSearches()
     mockGetRecent.mockResolvedValueOnce([entry('two'), entry('three')])
-    await loadRecentSearches(true)
+    await loadRecentSearches()
     expect(getRecentSearchesList().map((e) => e.id)).toEqual(['two', 'three'])
   })
 
@@ -81,7 +67,7 @@ describe('recent-searches-state', () => {
     setRecentSearchesList([entry('keep')])
     // Force a reload that fails; the in-memory list should stay intact.
     mockGetRecent.mockRejectedValueOnce(new Error('boom'))
-    await loadRecentSearches(true)
+    await loadRecentSearches()
     expect(getRecentSearchesList().map((e) => e.id)).toEqual(['keep'])
   })
 })

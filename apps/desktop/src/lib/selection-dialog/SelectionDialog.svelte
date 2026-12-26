@@ -473,7 +473,7 @@
 
     // ─────────────────────────────────────────────────────────────────────────
     // Lifecycle: AI-provider subscription. Recent-selections load goes through
-    // the config's `onLoadHistory` hook (QueryDialog calls it once on mount).
+    // the config's `onLoadHistory` hook (QueryDialog calls it each time it opens).
     // ─────────────────────────────────────────────────────────────────────────
 
     onMount(() => {

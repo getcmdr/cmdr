@@ -464,9 +464,11 @@ live in `#lib/ui/`. Only the layout facts that none of those carry live here:
   checked against BOTH dialogs, not just Search.
 - **`recent-items/` is generic over the entry type `<E>`.** The dropdown knows nothing about search or selection
   entries: the consumer supplies a `RecentItemAdapter<E>` plus a `keyFn`, and `createRecentItemsState({ getRecent })`
-  supplies the store. Reach for the adapter before adding a consumer-specific branch inside the component. The adapter
-  also pre-formats the row's meta line (`ageLabel` + `metaLabel`, the latter from `rowMeta()`), so the component never
-  reads an entry field.
+  supplies the store. The store outlives the dialog and entries are added behind it, so every open reads it again
+  (`load()`), with the last list up until the answer is there: rows are keyed by id, so only new ones move. A read that
+  a newer read or a removal overtook is dropped. Reach for the adapter before adding a consumer-specific branch inside
+  the component. The adapter also pre-formats the row's meta line (`ageLabel` + `metaLabel`, the latter from
+  `rowMeta()`), so the component never reads an entry field.
 - **Result rows carry no actions column.** Right-clicking a row (`oncontextmenu` → `onRowMenu`) opens the parent's
   NATIVE context menu, which is the whole of what the old per-row `…` button did (it called the same `onRowMenu`, and
   was `tabindex="-1"`, so no keyboard route was lost). Don't re-add a per-row button: the column ate width the Path
