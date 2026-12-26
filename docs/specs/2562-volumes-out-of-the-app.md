@@ -141,8 +141,11 @@ and `ignore_poison` don't count: each re-exports a crate, so the script renames 
   in `cmdr-os-shell` already.
 - **`system_saved_password/commands.rs`**: two `tauri` commands, the last `AppHandle` in the module. ❗ That file is
   also the only place that can make a `PersonAsked`, the proof that a person asked for macOS's password. If the commands
-  stay in the app, the crate has to let the app make one, and then any app code can: keep it to one public constructor
-  with a check that only that file calls it.
+  stay in the app, the crate has to let the app make one, and then any app code can: keep it to one public constructor,
+  and list it in the root `clippy.toml` beside `read_password`, so clippy refuses every call without an `#[expect]` (it
+  goes by the item itself, so a rename or a re-export doesn't slip past, as it would a text search). ❗ A crate with a
+  `clippy.toml` of its own doesn't read the root's, so `cmdr-network` gets none, or copies both lines. The other way to
+  the password window, "Use saved password" on a mounted share, takes no `PersonAsked` yet: have it take one too.
 - **IPC types**: 28 `specta::Type` derives in 20 files stay on the types, as in piece 3. The event payloads are out
   already (`events/network_mapping.rs`).
 - **Tests that must stay in the app**, since their subject is above the network: the `smb_switched_off*` suites (write

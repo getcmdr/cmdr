@@ -25,7 +25,8 @@ agent grants' key. `data_wipe/` lists (`keys`) and deletes them all.
 - **❌ Never log a secret**, and a key only as `LogPrivate::host`. Each log line names its `cmdr_lib::secrets…` target:
   filters and past reports know it.
 - **❌ Never call `system_keychain_smb::read_password` unless the person asked**: it raises a macOS consent dialog, one
-  per share at startup. `account_for_any` reads attributes only, no dialog.
+  per share at startup. Clippy refuses a call that doesn't name the click (root `clippy.toml`). `account_for_any` reads
+  attributes only, no dialog.
 - **❌ No test here calls `open` or reads a Keychain.** Only the Windows cells use a real store, under a service of
   their own that they delete. An app test opens with `crate::test_support::isolate_secrets()`; its `TestStore` panics
   without it, and is picked by the app's `cfg(test)`, ❌ never by a cargo feature (`docs/testing.md` § "Secret-store

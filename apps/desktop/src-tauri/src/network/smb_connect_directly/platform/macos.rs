@@ -56,6 +56,10 @@ pub(crate) async fn connect_directly_with_system_saved_password(app: &FromApp, v
 
     // The read raises the consent dialog and blocks on the user: keep it off the
     // async worker pool.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the person pressed \"Use saved password\" (`upgrade_to_smb_volume_using_saved_password`)"
+    )]
     let saved = tokio::task::spawn_blocking(move || system_keychain_smb::read_password(&candidates)).await;
     // A no and a miss both lead to the sign-in sheet, which asks for the password itself.
     let Ok(SavedPassword::Found(creds)) = saved else {
