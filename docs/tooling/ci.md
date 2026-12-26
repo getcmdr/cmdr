@@ -533,8 +533,7 @@ runners, aiming at ~12 min:
 - **Svelte**: Vitest in four slices plus a coverage merge (`scripts/check/checks/DETAILS.md` § "Sharded Vitest in CI"),
   expected ~6 min a slice plus ~2.5 for the merge.
 - **Linux E2E**: one build job (~7–8 min warm, the Cargo + target cache) hands the binary to four Playwright slices (~2
-  min of setup each, plus ~4 of tests), now the floor (`apps/desktop/test/e2e-linux/DETAILS.md` § CI: build once, test
-  in four slices).
+  min of setup each, plus ~4 of tests; `apps/desktop/test/e2e-linux/DETAILS.md` § CI: build once, test in four slices).
 - **Rust**: the suite itself (`tests`) runs beside the scanners, clippy, and rustdoc (`lane`), and the wasm builds (~3.8
   min) moved to a sibling job that builds only when the change reaches an engine (§ Browser engines for wasm). `tests`
   took 10.6 min and `lane` 8.8 on a warm entry with every crate in scope (run 51027457750, 2026-12-22), where the one
@@ -544,7 +543,12 @@ runners, aiming at ~12 min:
   11.3 min (4.6 of building, 4.7 of running, run 51473509302). A build job with two slices behind it took 16.2 from the
   build's start to the last slice's end (same run). Part of that was a slow CPU, but with the one job's build speed it
   still comes to 12 to 13.5: a slice pays ~2 min of setup and ~0.7 for fetching and unpacking the 1 GB archive to save 1
-  to 1.7 of running, and it queues for a runner of its own. The Linux E2E lane ends later anyway.
+  to 1.7 of running, and it queues for a runner of its own.
+- **No single lane is the floor, so one more split buys little** (ten green first-try land runs with every Rust lane,
+  2026-12-25 to 2026-12-26, median 20.4 min). Linux E2E ended last in four, the Windows smoke and `Rust tests` in two
+  each, macOS and the Windows verdict in one each. With `Rust tests` (14.5 min at the median) taking no time at all, one
+  of the ten would've been 1.7 min shorter and the other nine no shorter. A fifth E2E slice would take ~0.7 min off the
+  longest one, for the four runs where that lane ends last, and one more runner from the budget below.
 - **Fixtures**: the Nextcloud cells (3.2 min) became a sibling job, which compiles its own test build on the shared
   entry; expected ~11 min for the Docker fixtures job.
 - **macOS**: ~7 min on a warm M1 slot, 32–46 min hosted (as of 2026-11-05, § The M1 runner). It stays one job on
