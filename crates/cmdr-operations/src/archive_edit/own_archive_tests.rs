@@ -112,6 +112,39 @@ async fn an_entry_of_a_nested_archive_is_refused_onto_the_outer_archive() {
     );
 }
 
+/// A file that unpacks itself has no archive's name, whether it's the archive that's read or one
+/// around it: the drive says what's a file.
+#[tokio::test]
+async fn an_entry_is_refused_onto_an_archive_with_any_name() {
+    let drive = InMemoryVolume::new("test_drive").with_lane_key("test_drive");
+    drive.create_directory(&app("/docs")).await.expect("a folder");
+    drive
+        .create_file(&app("/docs/setup.exe"), b"an archive")
+        .await
+        .expect("a file");
+    let drive: Arc<dyn Volume> = Arc::new(drive);
+    for source in [
+        "/docs/setup.exe/setup.exe",
+        "/docs/setup.exe/SETUP.EXE",
+        "/docs/setup.exe/inner.zip/setup.exe",
+    ] {
+        let (_, reader) = archive_reader(&[source]).await;
+        let refused = refusal(&reader, &[source], &drive, "/docs").await;
+        assert_eq!(
+            refused,
+            Some((source.to_owned(), "/docs/setup.exe".to_owned())),
+            "{source}"
+        );
+    }
+    // A folder merged over the one the archive is in.
+    let (_, reader) = archive_reader(&["/docs/setup.exe/docs/setup.exe"]).await;
+    let refused = refusal(&reader, &["/docs/setup.exe/docs"], &drive, "/").await;
+    assert!(refused.is_some());
+    // A plain folder above it is no archive.
+    let (_, reader) = archive_reader(&["/docs/setup.exe/docs/a.txt"]).await;
+    assert_eq!(refusal(&reader, &["/docs/setup.exe/docs"], &drive, "/").await, None);
+}
+
 /// A zip names its entries in bytes and a share its files in UTF-16 units (a 7z on a Linux disk
 /// is the reverse), so an entry and the archive it's in spell one name two ways (#1244). The
 /// extract lands on the archive all the same, so it's refused all the same: the archive's own

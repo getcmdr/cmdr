@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic, respelled_text};
 use cmdr_fs::archive_format::has_supported_archive_extension;
-use cmdr_fs::volume::{RoutedKind, Volume, VolumeError};
+use cmdr_fs::volume::{EntryKind, RoutedKind, Volume, VolumeError};
 
 use super::super::transfer::volume::{failed_path_text, is_the_same_volume_path};
 use super::super::types::{TransferLeaves, WriteOperationError};
@@ -39,7 +39,7 @@ pub(crate) async fn refuse_landing_on_its_own_archive(
     dest: &AppPath,
     leaves: &TransferLeaves,
 ) -> Result<(), WriteOperationError> {
-    if source_route != Some(RoutedKind::Archive) || source_volume.lane_key() != dest_volume.lane_key() {
+    if !source_route.is_some_and(RoutedKind::is_archive) || source_volume.lane_key() != dest_volume.lane_key() {
         return Ok(());
     }
     for source in sources {
@@ -58,14 +58,10 @@ pub(crate) async fn refuse_landing_on_its_own_archive(
         };
         // Every archive ABOVE the source: its own name may read as one
         // (`box.zip!/box.zip`), but the read doesn't go through it.
-        let archives = std::iter::successors(source.parent(), |folder| folder.parent()).filter(|folder| {
-            folder
-                .file_name()
-                .and_then(AppName::native_text)
-                .is_some_and(|name| has_supported_archive_extension(&name))
-        });
-        for archive in archives {
-            if lands_on(source, source_volume, &landing, archive).await {
+        for archive in std::iter::successors(source.parent(), |folder| folder.parent()) {
+            if is_an_archive(archive, source_volume, dest_volume, &landing).await
+                && lands_on(source, source_volume, &landing, archive).await
+            {
                 return Err(WriteOperationError::LandsOnItsOwnArchive {
                     source: failed_path_text(source),
                     archive: failed_path_text(archive),
@@ -74,6 +70,27 @@ pub(crate) async fn refuse_landing_on_its_own_archive(
         }
     }
     Ok(())
+}
+
+/// Whether `folder`, somewhere above an archive's entry, is an archive the read goes through:
+/// the one `source_volume` reads, or one around it. By name for most, and one whose name says
+/// nothing (a `setup.exe` that unpacks itself) by being a FILE on the drive, asked only where
+/// `landing` could reach it.
+async fn is_an_archive(
+    folder: &AppPath,
+    source_volume: &Arc<dyn Volume>,
+    dest_volume: &Arc<dyn Volume>,
+    landing: &AppPath,
+) -> bool {
+    let named_so = folder
+        .file_name()
+        .and_then(AppName::native_text)
+        .is_some_and(|name| has_supported_archive_extension(&name));
+    if named_so || *folder == *source_volume.root() {
+        return true;
+    }
+    let in_reach = is_the_same_volume_path(landing, folder) || folder.strip_prefix(landing).is_some();
+    in_reach && matches!(dest_volume.entry_kind(folder).await, Ok(EntryKind::File))
 }
 
 /// Whether `source`, landing at `landing`, puts something on `archive`: the

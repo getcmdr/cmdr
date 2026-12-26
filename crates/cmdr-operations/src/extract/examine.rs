@@ -7,7 +7,7 @@ use cmdr_archive::{ArchiveIndex, ArchiveVolume};
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::volume::{RoutedKind, Volume, VolumeError};
 
-use super::plan::{own_folder, top_level_of};
+use super::plan::{holds_nothing, own_folder, top_level_of};
 use crate::Operations;
 use crate::types::ArchiveExamination;
 
@@ -52,7 +52,7 @@ impl Operations {
 }
 
 fn found(archive: &Arc<dyn Volume>, top: &TopLevel) -> ArchiveExamination {
-    if top.entries.is_empty() {
+    if holds_nothing(top) {
         return ArchiveExamination::Empty;
     }
     let (_, folder, has_own_folder) = own_folder(archive.root(), top);
@@ -62,12 +62,12 @@ fn found(archive: &Arc<dyn Volume>, top: &TopLevel) -> ArchiveExamination {
         has_own_folder,
         files,
         bytes,
-        left_out: (top.links.len() + top.unusable + top.index.unlisted_files()) as u64,
+        left_out: (top.unusable + top.index.unlisted_files()) as u64,
     }
 }
 
-/// How many files an extract lands, and their size together where the archive says every
-/// one's. Everything but the top-level links, which stay.
+/// How many files an extract lands, a link one of them as in any copy's totals, and their size
+/// together where the archive says every one's.
 fn what_lands(index: &ArchiveIndex) -> (u64, Option<u64>) {
     let (mut files, mut bytes) = (0, Some(0u64));
     let mut folders = vec![String::new()];
@@ -75,7 +75,7 @@ fn what_lands(index: &ArchiveIndex) -> (u64, Option<u64>) {
         for node in index.list(&folder).unwrap_or_default() {
             if node.is_dir {
                 folders.push(node.path);
-            } else if !(folder.is_empty() && node.is_symlink) {
+            } else {
                 files += 1;
                 // A tar's hard links count one file's size many times, so no sum may wrap
                 // round to something small.

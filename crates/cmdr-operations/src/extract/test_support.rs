@@ -5,18 +5,20 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use cmdr_archive::{ArchiveVolume, format_for_name};
+use cmdr_archive::{ArchiveFormat, ArchiveVolume, format_for_name};
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{TestDir, wait_until_async};
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{RoutedKind, Volume};
 use cmdr_local::LocalPosixVolume;
+use cmdr_operation_log::rollback::{execute_rollback, rollback_operation};
 use cmdr_operation_log::types::{Initiator, OperationId};
 use tokio::sync::oneshot;
 
 use crate::event_sinks::{CollectorEventSink, OperationEventSink, SinkDecorator};
 use crate::manager::{DeferredStart, ManagedTaskGuard, OperationDescriptor};
+use crate::rollback::Reversal;
 use crate::testing::{TestOperationLog, TestOperations, app_path_of};
 use crate::types::{
     ArchiveExamination, ExtractLanding, OperationSummaryText, RollbackSupport, VolumeCopyConfig, WriteErrorEvent,
@@ -60,17 +62,31 @@ impl Scene {
         self.archive_tuned(path, bytes, |volume| volume)
     }
 
+    /// [`Self::archive`] whose name says nothing about the format its first bytes gave away.
+    pub(super) fn archive_named_otherwise(&self, path: &str, bytes: &[u8], format: ArchiveFormat) {
+        self.serve(path, bytes, format, |volume| volume);
+    }
+
     pub(super) fn archive_tuned(
         &self,
         path: &str,
         bytes: &[u8],
         tune: impl FnOnce(ArchiveVolume) -> ArchiveVolume,
     ) -> Arc<ArchiveVolume> {
+        self.serve(path, bytes, format_for_name(path).expect("a known name"), tune)
+    }
+
+    fn serve(
+        &self,
+        path: &str,
+        bytes: &[u8],
+        format: ArchiveFormat,
+        tune: impl FnOnce(ArchiveVolume) -> ArchiveVolume,
+    ) -> Arc<ArchiveVolume> {
         let file = self.dir.join(path);
         std::fs::create_dir_all(file.parent().expect("a parent")).expect("a folder");
         std::fs::write(&file, bytes).expect("write the archive");
         let at = app_path_of(&file);
-        let format = format_for_name(path).expect("a known name");
         let volume = tune(ArchiveVolume::new_at(
             Arc::clone(&self.disk),
             at.clone(),
@@ -123,6 +139,20 @@ impl Scene {
         config: VolumeCopyConfig,
         events: &Arc<CollectorEventSink>,
     ) -> Result<OperationId, WriteOperationError> {
+        let out = self.dir.join("out").display().to_string();
+        self.start_onto(DISK, out, archive, landing, config, events).await
+    }
+
+    /// [`Self::start`] into `folder` on the drive registered as `drive`.
+    pub(super) async fn start_onto(
+        &self,
+        drive: &str,
+        folder: String,
+        archive: &str,
+        landing: ExtractLanding,
+        config: VolumeCopyConfig,
+        events: &Arc<CollectorEventSink>,
+    ) -> Result<OperationId, WriteOperationError> {
         self.engine
             .start_extract(
                 Arc::new(KeepsFailures {
@@ -131,8 +161,8 @@ impl Scene {
                 }),
                 DISK.to_string(),
                 self.path(archive),
-                DISK.to_string(),
-                self.dir.join("out").display().to_string(),
+                drive.to_string(),
+                folder,
                 landing,
                 config,
                 Initiator::User,
@@ -153,6 +183,17 @@ impl Scene {
 
     pub(super) async fn examine(&self, archive: &str) -> ArchiveExamination {
         self.engine.examine_archive(DISK, self.path(archive)).await
+    }
+
+    /// Undoes `operation`, and answers how many items it left.
+    pub(super) async fn undo(&self, log: &TestOperationLog, operation: &OperationId) -> u64 {
+        let volumes = &**self.engine.volumes();
+        let plan = rollback_operation(volumes, log.writer(), operation, |_| Ok(())).expect("it can be undone");
+        let reversal = Reversal::on(&self.engine, "extract-test");
+        let (writer, inverse) = (log.writer(), &plan.inverse_op_id);
+        let runner = reversal.runner();
+        let report = execute_rollback(volumes, writer, &plan.original, inverse, Initiator::User, runner).await;
+        report.skipped
     }
 
     /// Holds the disk with a placeholder operation until the returned sender fires, so what

@@ -1,9 +1,16 @@
 //! A name nothing at the destination has, for a folder that must be a NEW one (what an
 //! extract lands an archive in, `../../extract/plan.rs`).
 //!
+//! ❗ It takes both the driver's look (`landing.rs`) and the walk's create to keep it new:
+//! a person who paused the copy, or another app, can make a folder of that name
+//! between the two. The create says so then ([`CreatedPaths::root_is_taken`]), and the copy
+//! moves on to the next name, ❌ never into what's there.
+//!
 //! Unlike `naming.rs`'s pick for a clash, the name asked for is a candidate itself, and a
 //! destination that can't answer ends the search: a guess of "free" would merge into
 //! whatever is there.
+//!
+//! [`CreatedPaths::root_is_taken`]: super::merge_ctx::CreatedPaths::root_is_taken
 
 use std::sync::Arc;
 
@@ -24,19 +31,52 @@ const MOST_ATTEMPTS: u32 = 1000;
 /// and no link either, whether or not it leads anywhere. Spelled as the destination spells
 /// a new name.
 ///
-/// ❗ A look, ❌ not a hold: a folder is made by the walk that journals it, so one that
-/// another app makes in between is merged into.
-///
 /// # Errors
 ///
 /// What the destination answered where it couldn't say whether a name is taken.
-pub(crate) async fn free_folder_name(
+pub(super) async fn free_folder_name(
     state: &Arc<WriteOperationState>,
     dest_volume: &Arc<dyn Volume>,
     path: &AppPath,
 ) -> Result<AppPathBuf, WriteOperationError> {
+    first_free(state, dest_volume, path, Some(path.to_owned())).await
+}
+
+/// The next free name after `taken`, whose create found something there.
+///
+/// # Errors
+///
+/// [`free_folder_name`]'s, and `Cancelled` once the operation is told to stop: a
+/// destination that calls every name taken would keep it here.
+pub(super) async fn next_free_folder_name(
+    state: &Arc<WriteOperationState>,
+    dest_volume: &Arc<dyn Volume>,
+    taken: &AppPath,
+) -> Result<AppPathBuf, WriteOperationError> {
+    if state.stop_or_park_async().await {
+        return Err(WriteOperationError::Cancelled {
+            message: "Operation cancelled by user".into(),
+        });
+    }
+    first_free(state, dest_volume, taken, None).await
+}
+
+/// The first free one of `asked_first` and the numbered names after `path`.
+async fn first_free(
+    state: &Arc<WriteOperationState>,
+    dest_volume: &Arc<dyn Volume>,
+    path: &AppPath,
+    asked_first: Option<AppPathBuf>,
+) -> Result<AppPathBuf, WriteOperationError> {
     let mut candidates = AppNameCandidates::for_directory(path);
-    let mut next = Some(path.to_owned());
+    let mut next = match asked_first {
+        Some(asked) => Some(asked),
+        None => {
+            let first = candidates.current();
+            candidates.advance();
+            first
+        }
+    };
     while let Some(candidate) = next.filter(|_| candidates.attempts() <= MOST_ATTEMPTS) {
         let candidate = spelled_for(dest_volume, candidate);
         if !is_taken(state, dest_volume, &candidate).await? {
@@ -51,6 +91,7 @@ pub(crate) async fn free_folder_name(
 }
 
 /// Whether anything is at `path`, under that spelling or one that looks the same.
+/// Nothing is at a name the destination can't hold: the write is refused it, and asks.
 async fn is_taken(
     state: &Arc<WriteOperationState>,
     dest_volume: &Arc<dyn Volume>,
@@ -59,7 +100,7 @@ async fn is_taken(
     let found: Result<bool, PathedVolumeError> = through_outages(state, &[dest_volume], || async {
         match dest_volume.entry_kind(path).await {
             Ok(_) => Ok(true),
-            Err(VolumeError::NotFound(_)) => Ok(false),
+            Err(VolumeError::NotFound(_) | VolumeError::InvalidName(_)) => Ok(false),
             Err(error) => Err(error).at_destination(path),
         }
     })

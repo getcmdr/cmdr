@@ -476,6 +476,13 @@ impl<'a> Walk<'a, '_> {
                             }
                         };
 
+                        // ❗ A folder that must be new takes another name, ❌ never a merge
+                        // (`free_folder_name.rs`). One of its own that a dropped server made
+                        // without saying so counts as taken too, and stays there empty.
+                        if level_pre_existed && *source_path == *self.root && state.root_must_be_new() {
+                            created.note_root_is_taken();
+                            return Err(VolumeError::AlreadyExists(failed_path_text(dest_path_app)));
+                        }
                         // ❗ Something is there that no listing showed as a folder: it came
                         // since (another extract's link), or the disk calls two names one.
                         // A link here leads out of the folder the person picked, so it's
@@ -730,8 +737,7 @@ impl<'a> Walk<'a, '_> {
                         child_row,
                         LeftByAgent::Link,
                     );
-                } else if !state.links_stay_right_in(source_path)
-                    && merge.is_some_and(|ctx| ctx.links.is_some())
+                } else if merge.is_some_and(|ctx| ctx.links.is_some())
                     && let Ok(dest) = name.under(join_dir)
                 {
                     created.wait_with(WaitingLink {
@@ -742,8 +748,7 @@ impl<'a> Walk<'a, '_> {
                         name_refused: false,
                     });
                 } else {
-                    // A route that makes no links (into another archive), or a link at the top of
-                    // an archive extracted whole: one counted skip.
+                    // A route that makes no links (into another archive): one counted skip.
                     let why = NotLanded::because(SkipReason::NoContent);
                     created.record_skip(child_source, why);
                     progress.skip_leaf(listed_size, child_row, why);

@@ -3215,21 +3215,30 @@ is:
 | `OwnFolder`, anything else (a single file too)             | the archive's root, as ONE | `archive_stem`, counted up when taken |
 | `Loose`                                                    | every top-level entry      | their own, clashes per the policy     |
 
+A link beside the only folder is something else: it needs a place too, and it may well lead to that folder.
+
 - **Decision: the plan is made at the turn, ❌ never at the start.** **Why**: a queue can hold two archives named the
   same. Both starts would see "photos" free, and the second extract would merge into the first one's folder. The archive
   can also change, go, or be unlocked meanwhile. So the start only finds the volume that serves the archive.
 - **`OwnFolder` is one source with `TransferLeaves::single`**, so the merge walk makes the folder and journals it, and
   an undo takes it away. ❌ Never `create_directory` beside the copy: no row would name that folder.
-- **The free name is a look, not a hold** (`src/transfer/volume/free_folder_name.rs`): a file, a folder, or a dangling
-  link takes a name. A destination that can't say whether a name is taken ends the operation, since a guess of "free"
-  merges. A folder another app makes between the look and the walk's create is merged into, under the copy's clash
-  policy.
-- **What stays in the archive is a counted skip**: a top-level link (`SkipReason::NoContent`) and a name no folder takes
-  (`NameRefused`). With the root as the source the walk meets those links itself, so the state tells it to leave them
-  (`src/state/links_that_stay.rs`). A link deeper down lands (`src/transfer/volume/DETAILS.md` § "An archive's links
-  land last").
-- **The password is asked for before the folder is made** (`ArchiveVolume::check_password`, the start of the first
-  locked file). The copy would find out too, with a "photos" already there, and the next try would land in "photos (1)".
+- **The folder is always a new one, ❌ never a merge** (`src/transfer/volume/free_folder_name.rs`;
+  `WriteOperationState::root_must_be_new`, set at the turn). A file, a folder, or a dangling link takes a name, and a
+  destination that can't say whether a name is taken ends the operation. The serial driver counts the name up in its own
+  look (`landing.rs::name_at_destination`), so no clash comes up and no policy is asked. A scan, a space check, or a
+  pause can still pass between that look and the walk's create, so a create that answers "already there" for that folder
+  ends the walk before its first write (`CreatedPaths::root_is_taken`), and the driver walks again under the next free
+  name. A folder of its own that a dropped server made without saying so counts as taken as well, and stays there empty.
+- **An own folder whose name the destination refuses lands under the archive's name** (`Trip: Rome/` out of `trip.zip`,
+  onto a stick that takes no `:`). With that one refused too, the person is asked, as about any refused name (§ "A name
+  the destination refuses").
+- **A top-level link lands as any link of an archive does** (`src/transfer/volume/DETAILS.md` § "An archive's links land
+  last"): with the root as the source the walk notes it, and `Loose` picks it as a source of its own. Where the
+  destination holds no links it's a counted skip there.
+- **What stays in the archive wherever it lands is a counted skip**: a name no folder takes (`NameRefused`).
+- **The password is asked for before the folder is made** (`ArchiveVolume::check_password`, the first locked file). The
+  copy would find out too, with a "photos" already there, and the next try would land in "photos (1)". A stored file
+  bigger than 16 MiB only shows a wrong password at its end, so there the copy does find out.
 - **An archive with nothing in it completes** with zero files. One that left while the extract waited ends as any queued
   copy whose sources left does (`queued_sources.rs`), asked of the folder holding it: the archive's own volume can't
   tell a file that's gone from one that doesn't open.

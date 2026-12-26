@@ -17,7 +17,7 @@ use crate::archive_edit::refuse_landing_on_its_own_archive;
 use crate::endings::NotLanded;
 use crate::queued_sources::{kept_after_queue_on, volume_source_is_gone};
 use crate::transfer::volume::{
-    PathRole, PathedVolumeError, Planned, PlansAtTurn, Turn, WriteFailure, failed_path_text, free_folder_name,
+    PathRole, PathedVolumeError, Planned, PlansAtTurn, Turn, WriteFailure, failed_path_text, refuses_folder_name,
     wait_for_gone_volumes,
 };
 use crate::transfer::volume_outage::through_outages;
@@ -88,8 +88,8 @@ async fn plan_at_turn(
     if turn.state.stop_or_park_async().await {
         return Err(cancelled());
     }
-    if top.entries.is_empty() {
-        turn.count_what_stays(&top, true);
+    turn.count_what_stays(&top);
+    if holds_nothing(&top) {
         turn.events.emit_complete(WriteCompleteEvent {
             unlisted_in_archive: turn.source_volume.unlisted_files(),
             ..turn
@@ -106,51 +106,63 @@ async fn plan_at_turn(
     .map(Some)
 }
 
+/// Whether there's nothing at the top that can land.
+pub(super) fn holds_nothing(top: &TopLevel) -> bool {
+    top.entries.is_empty() && top.links.is_empty()
+}
+
 /// What `OwnFolder` lands, before a taken name counts up: the archive's own folder when
-/// that's all it holds, else the whole archive under its name without the suffix.
+/// that's all it holds, else the whole archive under its name without the suffix. A link
+/// beside the folder makes it the whole archive: the link needs a place too.
 pub(super) fn own_folder<'a>(archive: &'a AppPath, top: &'a TopLevel) -> (&'a AppPath, String, bool) {
-    match top.entries.as_slice() {
-        [only] if only.is_directory => (&*only.path, only.name.wire().into_owned(), true),
-        _ => {
-            let name = archive.file_name().map_or(Cow::Borrowed(""), AppName::wire);
-            (archive, archive_stem(&name).to_string(), false)
-        }
+    match (top.entries.as_slice(), top.links.as_slice()) {
+        ([only], []) if only.is_directory => (&*only.path, only.name.wire().into_owned(), true),
+        _ => (archive, folder_named_after(archive), false),
     }
 }
 
+/// The archive's name without its suffix.
+fn folder_named_after(archive: &AppPath) -> String {
+    let name = archive.file_name().map_or(Cow::Borrowed(""), AppName::wire);
+    archive_stem(&name).to_string()
+}
+
 impl Turn<'_> {
-    /// One source, landing as a folder nothing at the destination has.
+    /// One source, landing as a new folder: the driver counts its name up while it's taken
+    /// (`transfer/volume/free_folder_name.rs`). An own folder whose name the destination can't
+    /// hold takes the archive's.
     async fn as_one_folder(&self, top: &TopLevel, config: VolumeCopyConfig) -> Result<Planned, WriteOperationError> {
-        let (source, name, has_own) = own_folder(self.source_volume.root(), top);
+        self.state.make_its_root_new();
+        let archive = self.source_volume.root();
+        let (source, mut name, has_own) = own_folder(archive, top);
+        if has_own && self.is_refused(&name).await? {
+            name = folder_named_after(archive);
+        }
         // In the destination's own alphabet, as a landing spells a name (#1244).
         let name = respelled_text(&name, self.dest_volume.namer()).into_owned();
-        let leaf = match app_child(self.dest_path, &name) {
-            Ok(path) => free_folder_name(self.state, self.dest_volume, &path)
-                .await?
-                .file_name()
-                .map_or(name, |free| free.wire().into_owned()),
-            // A name this folder can't hold: the copy refuses it, and asks.
-            Err(_) => name,
-        };
-        if !has_own {
-            // The walk meets the archive's top-level links then, and leaves them where they are.
-            self.state.leave_links_right_in(source);
-        }
-        self.count_what_stays(top, has_own);
         Ok(Planned {
             sources: vec![source.to_owned()],
             config: VolumeCopyConfig {
-                leaves: TransferLeaves::single(leaf),
+                leaves: TransferLeaves::single(name),
                 ..config
             },
         })
     }
 
+    /// Whether the destination can't hold a folder of this name.
+    async fn is_refused(&self, name: &str) -> Result<bool, WriteOperationError> {
+        let name = respelled_text(name, self.dest_volume.namer());
+        match app_child(self.dest_path, &name) {
+            Ok(path) => refuses_folder_name(self.state, self.dest_volume, &path).await,
+            Err(_) => Ok(true),
+        }
+    }
+
     /// Every top-level entry a source of its own, as a copy of all of them from a pane is, so
     /// it's held to what that start is held to.
     async fn side_by_side(&self, top: TopLevel, config: VolumeCopyConfig) -> Result<Planned, WriteOperationError> {
-        self.count_what_stays(&top, true);
-        let sources: Vec<AppPathBuf> = top.entries.into_iter().map(|entry: FileEntry| entry.path).collect();
+        let everything = top.entries.into_iter().chain(top.links);
+        let sources: Vec<AppPathBuf> = everything.map(|entry: FileEntry| entry.path).collect();
         let leaves = TransferLeaves::default();
         refuse_twin_transfer(
             self.state.scope().host(),
@@ -176,13 +188,10 @@ impl Turn<'_> {
     }
 
     /// Counts what stays in the archive though it's right there at its top: the names no
-    /// folder takes, and the links, unless a walk of the whole archive counts those as it
-    /// meets them.
-    fn count_what_stays(&self, top: &TopLevel, links_too: bool) {
-        let links = if links_too { top.links.len() } else { 0 };
-        for (why, items) in [(SkipReason::NoContent, links), (SkipReason::NameRefused, top.unusable)] {
-            self.state.endings.record(NotLanded::because(why).ending(0), items);
-        }
+    /// folder takes, which no walk meets.
+    fn count_what_stays(&self, top: &TopLevel) {
+        let ending = NotLanded::because(SkipReason::NameRefused).ending(0);
+        self.state.endings.record(ending, top.unusable);
     }
 
     /// The end of an extract that couldn't read its archive. One that left while the operation

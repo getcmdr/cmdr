@@ -23,11 +23,11 @@ pub enum ArchiveExamination {
         folder: String,
         /// Whether `folder` is the archive's own only top-level folder.
         has_own_folder: bool,
-        /// How many files it holds, however deep.
+        /// How many files and links it holds, however deep.
         files: u64,
         /// The unpacked size, `null` when the format doesn't record it.
         bytes: Option<u64>,
-        /// Top-level links and entries with names Cmdr can't use, which stay in the archive.
+        /// Entries with names Cmdr can't use, which stay in the archive wherever the rest lands.
         left_out: u64,
     },
     /// It holds nothing to extract.

@@ -87,11 +87,11 @@ pub(crate) use copy::space_at;
 pub(crate) use cleanup::remove_replaced_tree;
 pub(crate) use cut_off_rename::rename_settled;
 pub(crate) use displaced_destination::{DisplacedDestination, displace_destination, displace_destination_as};
-/// What an extract lands an archive in, and the wait before it reads one.
-pub(crate) use free_folder_name::free_folder_name;
 /// The cross-volume copy body, reused as the extract phase of an out-of-zip
 /// move (`archive_edit`).
 pub(crate) use item_identity::{is_the_same_volume_path, same_item_key};
+/// Whether an extract's own folder can keep its name.
+pub(crate) use landing::refuses_folder_name;
 /// Whether a synchronize run's replacement would clear a place for nothing.
 pub(crate) use link_carry::{OtherCopies, copy_would_land_nothing};
 /// The one way a listed name joins under a folder (the remote zip edit's temp reap).

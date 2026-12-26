@@ -275,12 +275,25 @@ pub(super) struct CreatedPaths {
     // file and folder (`links_last.rs`), and the folders it made, dated only then.
     waiting_links: Mutex<Vec<WaitingLink>>,
     held_folders: Mutex<FolderMetadata>,
+    // Whether something had the name of a folder that must be new, so nothing was written.
+    root_is_taken: std::sync::atomic::AtomicBool,
     // Whether files landed that `files` no longer lists: the driver took them when it held
     // this source for its links.
     landed_files_before: std::sync::atomic::AtomicBool,
 }
 
 impl CreatedPaths {
+    /// Notes that something has the name of the folder this walk was to make new.
+    pub(super) fn note_root_is_taken(&self) {
+        self.root_is_taken.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Whether the walk ended before its first write, on a name taken since the driver looked
+    /// (`free_folder_name.rs`).
+    pub(super) fn root_is_taken(&self) -> bool {
+        self.root_is_taken.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     /// Notes a link the copy makes at the end.
     pub(super) fn wait_with(&self, link: WaitingLink) {
         self.waiting_links.lock_ignore_poison().push(link);
