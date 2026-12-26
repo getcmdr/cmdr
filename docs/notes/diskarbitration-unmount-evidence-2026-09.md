@@ -2,7 +2,7 @@
 
 The evidence the eject and drive-safety work (the unmount approver, the per-disk eject, the holder scan and its facts)
 rests on, kept for whoever picks up the deferred DiskArbitration work (per-disk DA sessions, the DA teardown swap) or
-re-questions a budget. The designs themselves live beside the code: `apps/desktop/src-tauri/src/volumes/DETAILS.md` §
+re-questions a budget. The designs themselves live beside the code: `crates/cmdr-volumes/src/discovery/DETAILS.md` §
 "The unmount approver" and `apps/desktop/src-tauri/src/file_system/volume/DETAILS.md` § "Eject". Open work: GitHub
 issues [#246](https://github.com/vdavid/cmdr/issues/246)–[#250](https://github.com/vdavid/cmdr/issues/250).
 

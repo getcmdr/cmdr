@@ -7,7 +7,8 @@
 #![warn(unreachable_pub)]
 #![deny(missing_docs)]
 
-//! The volumes a run holds, by id, and which one serves a path: [`VolumeManager`].
+//! The volumes a run holds, by id, and which one serves a path: [`VolumeManager`]. Which volumes there are
+//! at all: [`discovery`].
 //!
 //! Nothing here is global: a host makes the registry and hands it what its routes read
 //! ([`RouteSources`]). The app keeps its one instance in `volume_registry.rs`.

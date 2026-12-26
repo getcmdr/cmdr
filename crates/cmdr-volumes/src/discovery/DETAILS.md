@@ -7,24 +7,25 @@ Depth and rationale for the seam and the macOS arm. `CLAUDE.md` holds the must-k
 
 `platform/mod.rs` pins every fn an arm answers (the locations, the mount a path sits on, the SMB mounts, the mount
 table's identity and rows, the live space reading, and `NETWORK_FS_TYPE`, which the synthetic `network` volume reports),
-and `mod.rs` re-exports them, so a caller asks `crate::volumes` and never names an OS. The model (`LocationInfo`,
-`LocationCategory`, `SmbMountInfo`, `NetworkMount`, `DEFAULT_VOLUME_ID`) is defined once for every OS: the frontend
-reads one shape everywhere, and a field one OS forgets is a compile error, not a drifted twin. `model.rs` holds it,
-except the row itself (`LocationInfo`, `LocationCategory`), which it re-exports.
+and `mod.rs` re-exports them, so a caller never names an OS. The app re-exports all of it as `crate::volumes`
+(`apps/desktop/src-tauri/src/volumes.rs`), the name its docs use. The model (`LocationInfo`, `LocationCategory`,
+`SmbMountInfo`, `NetworkMount`, `DEFAULT_VOLUME_ID`) is defined once for every OS: the frontend reads one shape
+everywhere, and a field one OS forgets is a compile error, not a drifted twin. `model.rs` holds it, except the row
+itself (`LocationInfo`, `LocationCategory`), which it re-exports.
 
 **Decision**: the row lives in `cmdr-fs` (`crates/cmdr-fs/src/volume/location.rs`), with the `FavoriteTarget` it
-carries. **Why**: `favorites` decides each favorite's reach from the rows beside it, while discovery reads `favorites`.
-With the row in the app, one of the two would use the other in a circle.
+carries. **Why**: `favorites` decides each favorite's reach from the rows beside it, while discovery builds those rows
+and sits below the app.
 
 **Decision**: `model.rs` is a leaf. **Why**: every arm, the listing, and the broadcast read it, so it can name none of
 them.
 
 **Decision**: what discovery can't find out itself is handed in, in one struct (`DiscoverySources`): the stored
 favorites as a list, and per row (`RowSources`) whether the Full Disk Access question is open, what to call a share, and
-the icon lookup. The app fills it in `volume_discovery/`. **Why**: discovery names no favorites store, no gate, no
-`network`, and no icon cache, so it can be tested with answers of a test's own and live outside the app. The registry
-and the volume host come in as arguments for the same reason (`CloudDrives`, `enrich_from_volume_registry`,
-`root_volume`, `local_volume_on_mount`), and the cloud watch gets what to tell
+the icon lookup. The app fills it in `apps/desktop/src-tauri/src/volume_discovery/`. **Why**: discovery names no
+favorites store, no gate, no `network`, and no icon cache, so it can be tested with answers of a test's own and builds
+without the app. The registry and the volume host come in as arguments for the same reason (`CloudDrives`,
+`enrich_from_volume_registry`, `root_volume`, `local_volume_on_mount`), and the cloud watch gets what to tell
 (`volume_broadcast::keep_watching_cloud_drives`). Resolving one path takes `RowSources` alone, so it never reads the
 favorites. Only macOS asks for a share's name: Linux and Windows go by its folder or drive.
 
@@ -179,7 +180,7 @@ drive's root. **A drive is one ACCOUNT** (`CloudDrive`): `OneDrive-Personal` and
 their provider's ID and collapsed into one row. `cloud_drive_folders` and `match_cloud_drive_root` here are thin
 adapters over it, so the switcher and the file context menu can't drift on who owns a path. The file context menu needs
 the same answer plus what each provider can DO (`supports_eviction`), which is why the enum sits in `file_system/`
-rather than in `crate::volumes`.
+rather than here.
 
 ## Case sensitivity
 
@@ -712,5 +713,6 @@ over hours.
 
 ## Dependencies
 
-- External: `dirs`, `objc2`, `objc2_foundation`, `objc2_app_kit` (`NSWorkspace`).
+- External: `dirs`, `notify-debouncer-full`, and per OS `objc2` with DiskArbitration and IOKit, `zbus`, or
+  `windows-sys`.
 - Internal: `VolumeManager` (`crates/cmdr-volumes/src/registry/`), `cmdr_local::LocalVolume`.
