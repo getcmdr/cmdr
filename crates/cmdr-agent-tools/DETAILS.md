@@ -14,8 +14,8 @@ pane-driven handlers, a crate for path-addressed ones".
 - **host/**: `Host` (plain values as fields; one seam trait per file: `volume_facts.rs`, `disk_access.rs`,
   `log_reads.rs`, `settled_ops.rs`, `about.rs`, `live_search.rs`, `index_reads.rs`, `live_listing.rs`, `space.rs`,
   `tags.rs`, `content_gate.rs`) and `HostBuilder`.
-- **place/**: `Location`, the one pure resolver over `VolumeFacts`, the miss shape, and the same-share proof. The app
-  re-exports it under `crate::location::*` and answers the `VolumeFacts` seam.
+- **place/**: `Location` (from `cmdr-fs`), the one pure resolver over `VolumeFacts`, the miss shape, and the same-share
+  proof. The app re-exports it under `crate::location::*` and answers the `VolumeFacts` seam.
 - **read/**: the path-addressed reads: `about_item`, `search`, `missed.rs` (when a fresh index can't vouch), `sizes.rs`
   (`folder_sizes`: many sizes, each with its coverage, no live walk), and `listing/` (`list_dir`: the index, one bounded
   live read, or an offline index, with honest coverage; `stat.rs`: the bounded stat both reuse).

@@ -42,7 +42,7 @@ and ❌ names neither.
 - **Unreadable is not absent.** Under a bare `read_to_string(..).ok()` a non-UTF8 or permission-denied hub file leaves
   the agent believing it has never remembered anything, so it starts the user over. Both cases are logged;
   `record_outcome` skips a decision rather than write over an unreadable `outcomes.md`.
-- **Writes go through `config::durable_write_json`**: the user can be in this folder while the agent writes.
+- **Writes go through `cmdr_fs::durable::durable_write_json`**: the user can be in this folder while the agent writes.
 - **The user has two controls, and both are the user's reach into an app-managed folder**: Settings › Ask Cmdr opens it
   in a pane (`reveal-path`, because the path is `CMDR_DATA_DIR`-dependent and only Rust knows it) and wipes it
   (`forget_all`, `.md` only). `DETAILS.md` § The two controls the user gets.

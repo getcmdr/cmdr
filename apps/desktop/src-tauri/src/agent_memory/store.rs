@@ -193,7 +193,7 @@ impl MemoryStore {
         // ⚠️ Durably. The user is invited into this folder by a settings control while the
         // agent may be writing in it, so a torn file is reachable rather than theoretical.
         let temp = temp_beside(path);
-        crate::config::durable_write_json(path, &temp, content).map_err(|e| {
+        cmdr_fs::durable::durable_write_json(path, &temp, content).map_err(|e| {
             let _ = std::fs::remove_file(&temp);
             MemoryRefusal::Unwritable(e.to_string())
         })?;

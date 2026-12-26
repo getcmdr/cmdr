@@ -59,7 +59,7 @@ Issue #461. Must-knows in `CLAUDE.md`.
 
 ## A save that doesn't land
 
-`write_state_file` and every direct caller write through `crate::config::durable_write_json`, whose rename retries for
+`write_state_file` and every direct caller write through `cmdr_fs::durable::durable_write_json`, whose rename retries for
 about 300 ms while Windows refuses it because another program holds the file open without delete sharing (an indexer,
 a backup tool, an antivirus scanner; #1502). A hold that outlasts it comes back as the rename's `Err`. Where that `Err`
 goes (audited 2026-12-07):

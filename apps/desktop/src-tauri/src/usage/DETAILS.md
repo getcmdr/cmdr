@@ -26,7 +26,7 @@ readers outside Cmdr, so there was nothing to break.
 1. `lib.rs` setup tail calls `usage::record_launch(&data_dir)` inside the block that already resolved
    `config::resolved_app_data_dir`.
 2. `ledger::record` reads the file, asks the pure `appended(days, today)` whether today is new, and writes through
-   `config::durable_write_json` only when it is.
+   `cmdr_fs::durable::durable_write_json` only when it is.
 3. Later, the frontend asks `get_launch_day_count` (`../commands/usage.rs`), which reads the file on the blocking pool
    under the standard 2 s read deadline and counts distinct days. Anything that goes wrong answers 0.
 

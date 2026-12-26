@@ -203,7 +203,7 @@ impl Spool {
             rest.push('\n');
         }
         let tmp = self.path.with_extension("jsonl.tmp");
-        if let Err(e) = crate::config::durable_write_json(&self.path, &tmp, &rest) {
+        if let Err(e) = cmdr_fs::durable::durable_write_json(&self.path, &tmp, &rest) {
             log::debug!(target: "analytics", "Couldn't rewrite the event spool: {e}");
             return;
         }

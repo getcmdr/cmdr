@@ -123,7 +123,7 @@ impl WindowStateStore {
         };
 
         let tmp = self.path.with_extension("json.tmp");
-        if let Err(e) = crate::config::durable_write_json(&self.path, &tmp, &json) {
+        if let Err(e) = cmdr_fs::durable::durable_write_json(&self.path, &tmp, &json) {
             log::warn!(target: LOG_TARGET, "Couldn't write {STATE_FILE_NAME}: {e}");
         }
     }
