@@ -5,12 +5,13 @@
 mod credential_manager;
 
 use super::service_name::service_name;
-use crate::secrets::SystemStore;
+use crate::secrets::engine::OpenedStore;
 use log::info;
+use std::path::PathBuf;
 
-pub(crate) fn system_store() -> SystemStore {
-    info!("Secret store: CredentialManagerStore (Windows)");
-    SystemStore {
+pub(crate) fn system_store(_dir: fn() -> PathBuf) -> OpenedStore {
+    info!(target: "cmdr_lib::secrets::platform::imp", "Secret store: CredentialManagerStore (Windows)");
+    OpenedStore {
         store: Box::new(credential_manager::CredentialManagerStore::new(service_name())),
         fell_back_to_file: false,
     }
@@ -28,6 +29,6 @@ mod tests {
     /// wrote every secret into a plaintext `secrets.json`.
     #[test]
     fn the_system_store_never_falls_back_to_a_file() {
-        assert!(!system_store().fell_back_to_file);
+        assert!(!system_store(PathBuf::new).fell_back_to_file);
     }
 }

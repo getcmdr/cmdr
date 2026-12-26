@@ -2,12 +2,13 @@
 
 mod keychain;
 
-use crate::secrets::{SecretStoreError, SystemStore};
+use crate::secrets::engine::{OpenedStore, SecretStoreError};
 use log::info;
+use std::path::PathBuf;
 
-pub(crate) fn system_store() -> SystemStore {
-    info!("Secret store: KeychainStore (macOS)");
-    SystemStore {
+pub(crate) fn system_store(_dir: fn() -> PathBuf) -> OpenedStore {
+    info!(target: "cmdr_lib::secrets::platform::imp", "Secret store: KeychainStore (macOS)");
+    OpenedStore {
         store: Box::new(keychain::KeychainStore),
         fell_back_to_file: false,
     }

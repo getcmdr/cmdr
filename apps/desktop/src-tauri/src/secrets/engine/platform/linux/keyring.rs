@@ -2,7 +2,7 @@
 //! Secret Service store. Replaced the legacy `keyring = "3"` crate during the v4
 //! ecosystem split (see `Cargo.toml` for context).
 
-use crate::secrets::{SecretStore, SecretStoreError};
+use crate::secrets::engine::{SecretStore, SecretStoreError};
 use cmdr_fs::log_private::LogPrivate;
 use log::{debug, warn};
 use std::sync::Once;
@@ -18,10 +18,10 @@ fn ensure_default_store() {
     INIT.call_once(|| match zbus_secret_service_keyring_store::store::Store::new() {
         Ok(store) => {
             keyring_core::set_default_store(store);
-            debug!("keyring-core default store set: zbus secret-service");
+            debug!(target: "cmdr_lib::secrets::platform::imp::keyring", "keyring-core default store set: zbus secret-service");
         }
         Err(e) => {
-            warn!("Failed to initialize zbus secret-service store: {}", e);
+            warn!(target: "cmdr_lib::secrets::platform::imp::keyring", "Failed to initialize zbus secret-service store: {}", e);
         }
     });
 }
@@ -50,7 +50,7 @@ impl KeyringStore {
 
 impl SecretStore for KeyringStore {
     fn set(&self, key: &str, value: &[u8]) -> Result<(), SecretStoreError> {
-        debug!("Keyring: setting secret for key: {}", LogPrivate::host(key));
+        debug!(target: "cmdr_lib::secrets::platform::imp::keyring", "Keyring: setting secret for key: {}", LogPrivate::host(key));
         ensure_default_store();
         let entry = keyring_core::Entry::new(SERVICE_NAME, key)
             .map_err(|e| SecretStoreError::Other(format!("Failed to create keyring entry: {}", e)))?;
@@ -60,7 +60,7 @@ impl SecretStore for KeyringStore {
     }
 
     fn get(&self, key: &str) -> Result<Vec<u8>, SecretStoreError> {
-        debug!("Keyring: getting secret for key: {}", LogPrivate::host(key));
+        debug!(target: "cmdr_lib::secrets::platform::imp::keyring", "Keyring: getting secret for key: {}", LogPrivate::host(key));
         ensure_default_store();
         let entry = keyring_core::Entry::new(SERVICE_NAME, key)
             .map_err(|e| SecretStoreError::Other(format!("Failed to create keyring entry: {}", e)))?;
@@ -74,7 +74,7 @@ impl SecretStore for KeyringStore {
     }
 
     fn delete(&self, key: &str) -> Result<(), SecretStoreError> {
-        debug!("Keyring: deleting secret for key: {}", LogPrivate::host(key));
+        debug!(target: "cmdr_lib::secrets::platform::imp::keyring", "Keyring: deleting secret for key: {}", LogPrivate::host(key));
         ensure_default_store();
         let entry = keyring_core::Entry::new(SERVICE_NAME, key)
             .map_err(|e| SecretStoreError::Other(format!("Failed to create keyring entry: {}", e)))?;
@@ -88,7 +88,7 @@ impl SecretStore for KeyringStore {
     }
 
     fn keys(&self) -> Result<Vec<String>, SecretStoreError> {
-        debug!("Keyring: listing keys");
+        debug!(target: "cmdr_lib::secrets::platform::imp::keyring", "Keyring: listing keys");
         ensure_default_store();
         let spec = std::collections::HashMap::from([("service", SERVICE_NAME)]);
         let entries = keyring_core::Entry::search(&spec)
