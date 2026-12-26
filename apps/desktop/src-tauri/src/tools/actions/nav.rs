@@ -561,7 +561,7 @@ pub async fn execute_nav_command_with_params<R: Runtime>(
                     .map(|location| SelectableVolume {
                         id: location.id.into_unswept(),
                         name: location.name,
-                        is_favorite: location.category == crate::volumes::LocationCategory::Favorite,
+                        is_favorite: location.category == cmdr_fs::volume::LocationCategory::Favorite,
                     })
                     .collect();
                 resolve_volume_selector(&rows, requested_id, requested_name)?

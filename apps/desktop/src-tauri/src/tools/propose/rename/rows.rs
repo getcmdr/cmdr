@@ -5,7 +5,7 @@
 //! answer rather than learning them one retry at a time. A plan-wide problem (no rows, a volume
 //! that isn't connected) stays a plain refusal: there's no row to name.
 
-use crate::wire_path::read_on_volume;
+use cmdr_fs::app_path::app_text::read_on_volume;
 use std::collections::BTreeMap;
 
 use serde::Serialize;

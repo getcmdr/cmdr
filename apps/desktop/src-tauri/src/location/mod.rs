@@ -17,9 +17,8 @@
 //! keeps what reads its own state: `facts.rs` (the in-memory volume facts the resolver
 //! reads, the earlier-roots record, and the app's GUID-to-identity step via
 //! `share_identity.rs`), `last_roots.rs` (each volume's last root, saved across sessions,
-//! and the rebase a restored tab or an undo asks for), `path_volume.rs` (the volume a path is
-//! on, which the volume commands and the favorites add gate answer from), and `store_path.rs`
-//! (app paths to and from an importance store's path space). The contract: `tools/DETAILS.md` § The
+//! and the rebase a restored tab or an undo asks for), and `path_volume.rs` (the volume a path is
+//! on, which the volume commands and the favorites add gate answer from). The contract: `tools/DETAILS.md` § The
 //! location contract.
 
 use serde::Serialize;
@@ -29,9 +28,9 @@ pub(crate) mod last_roots;
 pub(crate) mod miss;
 pub(crate) mod path_volume;
 pub(crate) mod resolve;
-pub(crate) mod same_share;
+#[cfg(test)]
+mod same_share;
 pub(crate) mod share_identity;
-pub(crate) mod store_path;
 
 /// A navigable destination: a path together with the volume it lives on.
 pub use cmdr_fs::location::Location;

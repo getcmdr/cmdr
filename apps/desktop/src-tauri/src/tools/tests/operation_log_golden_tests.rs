@@ -206,7 +206,7 @@ fn row(id: &str) -> Value {
 /// That row as `operations_list` answers it: with its times and bytes spoken, and its first items.
 fn listed(id: &str) -> Value {
     let op = OPS.iter().find(|op| op.id == id).expect("a seeded op");
-    let minute = crate::search::format_local_datetime(op.started_at as u64)[..16].replace('T', " ");
+    let minute = cmdr_agent_tools::zone::format_local_datetime(op.started_at as u64)[..16].replace('T', " ");
     let mut row = row(id);
     let fields = row.as_object_mut().expect("a row");
     fields.insert("startedAtHuman".into(), json!(minute));

@@ -32,10 +32,10 @@ use serde::Serialize;
 use super::archive_entries::walk_below;
 use super::exif::{ExifFacts, ExifField, ExifFields, exif_facts};
 use super::{MAX_WINDOW_CHARS, MediaAsk};
-use crate::file_system::volume::{ExtractStep, Volume, VolumeReadStream};
 use crate::file_viewer::materialize::{PREVIEW_CAP_BYTES, unless_stopped};
 use crate::security_log::ContentTool;
 use crate::tools::sensitive::{self, GateStop};
+use cmdr_fs::volume::{ExtractStep, Volume, VolumeReadStream};
 
 /// How the section is bounded. Production: [`Limits::DEFAULT`]; tests shrink them.
 #[derive(Debug, Clone, Copy)]

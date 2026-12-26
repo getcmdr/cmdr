@@ -55,7 +55,7 @@ pub use server::{execute_propose_server, propose_server_schema};
 pub(crate) fn stage_for_test(
     conn: &rusqlite::Connection,
     call: &serde_json::Value,
-    facts: &crate::location::resolve::VolumeFacts,
+    facts: &cmdr_agent_tools::place::VolumeFacts,
 ) -> i64 {
     let planned = input::plan_sweep(call, 0, facts).expect("the call is valid");
     let report = propose::apply_planned_sweep(

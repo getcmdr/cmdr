@@ -17,10 +17,10 @@
 //! The rules and the why: `DETAILS.md` § Where a proposal may point.
 
 use super::problem::{GroupProblem, PlaceField};
-use crate::location::Location;
-use crate::location::miss::{LocationMissResult, volume_not_connected};
-use crate::location::resolve::{LocationInput, ResolvedLocation, VolumeFacts, resolve};
-use crate::location::same_share::Via;
+use cmdr_agent_tools::place::{
+    LocationInput, LocationMissResult, ResolvedLocation, Via, VolumeFacts, resolve, volume_not_connected,
+};
+use cmdr_fs::location::Location;
 use cmdr_suggested_ops::SleepingIndex;
 
 /// Places one group's locations, remembering what it re-addressed so [`GroupPlacer::finish`]

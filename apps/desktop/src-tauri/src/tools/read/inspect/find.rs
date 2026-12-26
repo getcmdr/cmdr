@@ -13,15 +13,13 @@ use std::sync::{Arc, LazyLock, Mutex};
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::file_viewer::range_read::clamp_utf16_offset_to_byte;
-use crate::file_viewer::{
-    FileViewerBackend, MAX_SEARCH_MATCHES, Matcher, SearchMatch, SearchMode, SeekTarget, ViewerError,
-};
-use crate::ignore_poison::IgnorePoison;
-use crate::search::format_size;
 use crate::tools::ToolError;
 use crate::tools::read::is_false;
 use crate::tools::sensitive::PRIVATE_KEY_PATTERN;
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_search::query::format_size;
+use cmdr_viewer::range_read::clamp_utf16_offset_to_byte;
+use cmdr_viewer::{FileViewerBackend, MAX_SEARCH_MATCHES, Matcher, SearchMatch, SearchMode, SeekTarget, ViewerError};
 
 /// The most matching lines one row carries. `totalMatches` stays honest above it: the
 /// model learns a log mentions the tenant 4,000 times without reading 4,000 lines.

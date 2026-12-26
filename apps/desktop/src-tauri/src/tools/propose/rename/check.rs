@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 use tauri_specta::Event;
 use tokio_util::sync::CancellationToken;
 
-use crate::ignore_poison::IgnorePoison;
+use cmdr_fs::ignore_poison::IgnorePoison;
 
 /// How long a check runs before it says anything.
 const PROGRESS_QUIET: Duration = Duration::from_millis(300);

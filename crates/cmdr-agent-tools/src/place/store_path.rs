@@ -4,7 +4,7 @@
 //! (`/documents` for `/Volumes/testshare-1/documents`), absolute only on a boot disk
 //! whose root is `/`, which Windows' isn't (`/Users` for `C:/Users`). A cloud drive's
 //! store is relative to the DRIVE's root, though `root`'s index walks it, so every
-//! caller passes the importance volume's own root (from [`super::resolve::volume_root`],
+//! caller passes the importance volume's own root (from [`super::volume_root`],
 //! or the boot disk's), ❌ never the index's routing. Every path that crosses into or out
 //! of a store goes through here: the agent's importance tools, `cmdr://importance`, the
 //! wake loop, and the visit recorder.
@@ -13,12 +13,12 @@ use cmdr_fs::volume::app_paths::rebase;
 
 /// `app_path` in the store's path space, or `None` when it isn't on the volume
 /// rooted at `root`.
-pub(crate) fn to_store_path(app_path: &str, root: &str) -> Option<String> {
+pub fn to_store_path(app_path: &str, root: &str) -> Option<String> {
     rebase(app_path, root, "/")
 }
 
 /// A store row's app path: `store_path` joined onto the volume's `root`.
-pub(crate) fn from_store_path(store_path: &str, root: &str) -> Option<String> {
+pub fn from_store_path(store_path: &str, root: &str) -> Option<String> {
     rebase(store_path, "/", root)
 }
 

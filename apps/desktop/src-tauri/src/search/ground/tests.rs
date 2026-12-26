@@ -17,9 +17,10 @@ use cmdr_index::{CoverageDimension, Index, NoopEventSink};
 use super::*;
 use crate::search::execute::testing::{Ran, run_live, run_live_as, run_live_into};
 use crate::search::execute::{run_blocking, run_live_collected};
-use crate::search::live::{self, AnswerEnding, RunOrigin, WalkEnding};
+use crate::search::live::{self, RunOrigin, WalkEnding};
 use crate::search::types::{PatternType, SearchQuery, SearchResult};
 use crate::search::volumes;
+use cmdr_search::run::AnswerEnding;
 
 /// A mount root where a path routes to a volume of its own.
 #[cfg(target_os = "macos")]

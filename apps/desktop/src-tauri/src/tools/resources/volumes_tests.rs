@@ -56,7 +56,7 @@ async fn every_drive_the_switcher_lists_is_a_volume_the_agent_sees() {
     let volumes = snapshot_volumes().await;
     let drives: Vec<_> = crate::volumes::list_locations()
         .into_iter()
-        .filter(|loc| loc.category != crate::volumes::LocationCategory::Favorite)
+        .filter(|loc| loc.category != cmdr_fs::volume::LocationCategory::Favorite)
         .collect();
     assert!(!drives.is_empty(), "precondition: the switcher lists a drive");
     for drive in &drives {
@@ -103,7 +103,7 @@ async fn every_volume_the_linux_switcher_lists_is_a_volume_the_agent_sees() {
     let (locations, _incomplete) = current_listing().await;
     let listed: Vec<_> = locations
         .iter()
-        .filter(|loc| loc.category != crate::volumes::LocationCategory::Favorite)
+        .filter(|loc| loc.category != cmdr_fs::volume::LocationCategory::Favorite)
         .collect();
     assert!(!listed.is_empty(), "precondition: the switcher lists a volume");
     for loc in &listed {
@@ -132,11 +132,11 @@ async fn every_volume_the_linux_switcher_lists_is_a_volume_the_agent_sees() {
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn a_linux_cifs_mount_reads_as_smb() {
-    let row = crate::volume_listing::LocationInfo {
+    let row = cmdr_fs::volume::LocationInfo {
         id: cmdr_fs::testing::test_volume_id("smb-192-0-2-52-445-share"),
         name: "share".to_string(),
         path: "/mnt/cmdr-test-cifs-share".to_string(),
-        category: crate::volumes::LocationCategory::Network,
+        category: cmdr_fs::volume::LocationCategory::Network,
         icon: None,
         is_ejectable: false,
         fs_type: Some("cifs".to_string()),
@@ -195,11 +195,11 @@ async fn a_mapped_drive_reads_its_own_index_status_and_not_the_system_drives() {
         Some(r"\\testnas.local\media\test_folder_1"),
         &cmdr_fs::mount_layout::boot_volume_root(),
     );
-    let row = crate::volume_listing::LocationInfo {
+    let row = cmdr_fs::volume::LocationInfo {
         id: mapped.id.clone(),
         name: mapped.display_name(),
         path: mapped.root.clone(),
-        category: crate::volumes::LocationCategory::Network,
+        category: cmdr_fs::volume::LocationCategory::Network,
         icon: None,
         is_ejectable: false,
         fs_type: Some(crate::volumes::NETWORK_FS_TYPE.to_string()),
@@ -248,11 +248,11 @@ async fn a_saved_share_never_reads_roots_freshness_off_its_dead_mount_path() {
         "precondition: root reads fresh"
     );
 
-    let saved = crate::volume_listing::LocationInfo {
+    let saved = cmdr_fs::volume::LocationInfo {
         id: cmdr_fs::testing::test_volume_id("smb-192-0-2-52-445-share-test_user_1"),
         name: "share on nas".to_string(),
         path: "/Volumes/cmdr-test-never-mounted-share".to_string(),
-        category: crate::volumes::LocationCategory::Network,
+        category: cmdr_fs::volume::LocationCategory::Network,
         icon: None,
         is_ejectable: false,
         fs_type: Some("smbfs".to_string()),
@@ -290,7 +290,7 @@ async fn a_saved_share_never_reads_roots_freshness_off_its_dead_mount_path() {
 #[cfg(target_os = "macos")]
 #[tokio::test]
 async fn a_favorite_never_appears_in_volumes_and_every_other_row_renders_as_before() {
-    let row = |id: &str, name: &str, path: &str, category| crate::volume_listing::LocationInfo {
+    let row = |id: &str, name: &str, path: &str, category| cmdr_fs::volume::LocationInfo {
         id: cmdr_fs::testing::test_volume_id(id),
         name: name.to_string(),
         path: path.to_string(),
@@ -319,13 +319,13 @@ async fn a_favorite_never_appears_in_volumes_and_every_other_row_renders_as_befo
         "smb-192-0-2-53-445-share-test_user_1",
         "share on nas",
         "/Volumes/cmdr-test-never-mounted-share",
-        crate::volumes::LocationCategory::Network,
+        cmdr_fs::volume::LocationCategory::Network,
     );
     let mut phone = row(
         "fav-internal-storage",
         "Internal storage",
         "mtp://pixel/Internal storage",
-        crate::volumes::LocationCategory::Favorite,
+        cmdr_fs::volume::LocationCategory::Favorite,
     );
     phone.fs_type = None;
     phone.connection_state = None;

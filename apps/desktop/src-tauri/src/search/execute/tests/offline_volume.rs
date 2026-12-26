@@ -17,7 +17,8 @@ use cmdr_index::testing::host::test_lock;
 use super::live_drive::pattern_query_for;
 use super::*;
 use crate::file_system::index_provider::AppVolumeProvider;
-use crate::search::live::{self, AnswerEnding, WalkEnding};
+use crate::search::live::{self, WalkEnding};
+use cmdr_search::run::AnswerEnding;
 
 const ANSWER_BUDGET: Duration = Duration::from_secs(6);
 

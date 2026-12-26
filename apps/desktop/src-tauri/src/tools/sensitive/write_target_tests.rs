@@ -33,7 +33,7 @@ fn a_new_entry_in_a_credentials_folder_is_refused() {
 fn a_new_entry_in_cmdrs_own_data_is_refused_even_for_a_custom_data_dir() {
     let data = TestDir::new(&format!("write_gate_data_{}", std::process::id()));
     let memory = data.join("ai").join("memory").join("MEMORY.md");
-    let text = crate::app_text::of_native(&memory).expect("plain text");
+    let text = cmdr_fs::app_path::app_text::of_native(&memory).expect("plain text");
     assert_eq!(
         refused(&text, Some(&*data)),
         Err(WriteStop::Protected(Protected::CmdrData))
@@ -108,7 +108,7 @@ fn a_link_into_a_protected_place_doesnt_hide_it() {
     std::fs::create_dir_all(&agents).unwrap();
     let link = dir.join("innocent");
     std::os::unix::fs::symlink(&agents, &link).unwrap();
-    let text = crate::app_text::of_native(&link.join("evil.plist")).expect("plain text");
+    let text = cmdr_fs::app_path::app_text::of_native(&link.join("evil.plist")).expect("plain text");
     assert_eq!(refused(&text, None), Err(WriteStop::Autostart));
 }
 

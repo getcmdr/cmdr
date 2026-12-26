@@ -547,7 +547,7 @@ fn pane_places(panes: &Panes, name: &str, params: &Value) -> Option<(Vec<Touched
         }),
         "go_to_latest_download" => places.push(
             dirs::download_dir()
-                .and_then(|dir| crate::app_text::of_native(&dir))
+                .and_then(|dir| cmdr_fs::app_path::app_text::of_native(&dir))
                 .map_or(Touched::Unknown, Touched::Place),
         ),
         // It writes with nobody asked, on the entries themselves.

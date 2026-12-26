@@ -24,9 +24,9 @@ use cmdr_fs::volume::app_paths::path_under;
 use tokio::sync::OnceCell;
 use tokio_util::sync::CancellationToken;
 
-use crate::location::Location;
-use crate::location::resolve::{VolumeFact, VolumeFacts};
 use crate::tools::resources::volumes::VolumeKind;
+use cmdr_agent_tools::place::{VolumeFact, VolumeFacts};
+use cmdr_fs::location::Location;
 
 /// How long a volume may take to say which file is at a path. The read runs on in its own task
 /// past it, ❌ never dropped midway.

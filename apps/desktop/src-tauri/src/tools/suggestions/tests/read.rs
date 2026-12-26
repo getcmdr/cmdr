@@ -133,7 +133,7 @@ fn every_op_number_arrives_spoken_and_an_unknown_size_stays_silent() {
     assert_eq!(detail.ops[0].snapshot_size, Some(4_096));
     assert_eq!(
         detail.ops[0].snapshot_size_human.as_deref(),
-        Some(crate::search::format_size(4_096)).as_deref()
+        Some(cmdr_search::query::format_size(4_096)).as_deref()
     );
     assert!(detail.ops[0].snapshot_modified_human.is_some());
     // No size means NO string: a "0 B" would read as an empty file rather than an unknown
@@ -208,8 +208,8 @@ fn the_stores_sweep_reader_answers_for_a_sweep_and_for_no_sweep() {
 /// for good once approved, so the agent never calls it undoable (#747).
 #[test]
 fn the_agent_hears_that_a_trash_group_on_a_volume_without_a_trash_runs_as_a_permanent_delete() {
-    use crate::file_system::volume::InMemoryVolume;
     use crate::volume_registry::test_support::TestVolumeRegistration;
+    use cmdr_fs::volume::InMemoryVolume;
     use cmdr_suggested_ops::facts::RunsAs;
 
     let volume_id = "suggestions-list-no-trash-test";

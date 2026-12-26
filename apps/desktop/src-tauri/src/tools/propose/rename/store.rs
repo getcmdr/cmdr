@@ -36,8 +36,8 @@ use std::sync::Mutex;
 use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 use serde::Serialize;
 
-use crate::ignore_poison::IgnorePoison;
 use crate::tools::propose::evidence::{EvidenceCoverage, EvidenceSource, RenameEvidence};
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_main_db::AgentStoreError;
 use cmdr_main_db::proposals::{
     GroupIntent, NewGroup, NewRename, NewSweep, OpSnapshot, ProposalOp, get_group, page_ops,

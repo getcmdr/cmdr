@@ -35,8 +35,8 @@ use super::through::{self, ArchiveRecord, Asked, DownloadFrom, STUCK, Through};
 use crate::location::Location;
 use crate::location::miss::{LocationMissResult, MissToken, volume_not_connected};
 use crate::location::resolve::{LocationInput, LocationMiss, ResolvedLocation, VolumeFacts, resolve};
-use crate::location::store_path::to_store_path;
 use crate::volume_registry::{app_path_routes_over_its_parent, get_volume_manager};
+use cmdr_agent_tools::place::to_store_path;
 
 /// The id a search-results pane gives its rows' volume. Its rows are real files on
 /// whatever drive holds them, so the card places the bare path instead (the

@@ -155,7 +155,7 @@ impl Speak for AppWords {
     }
 
     fn date(&self, secs: i64) -> String {
-        crate::search::format_local_date(secs.max(0) as u64)
+        cmdr_agent_tools::zone::format_local_date(secs.max(0) as u64)
     }
 }
 
@@ -309,7 +309,7 @@ mod tests {
         );
         assert_eq!(
             identity["modifiedHuman"],
-            crate::search::format_local_date(1_772_400_000)
+            cmdr_agent_tools::zone::format_local_date(1_772_400_000)
         );
         assert!(
             identity.get("physicalSizeHuman").is_none(),

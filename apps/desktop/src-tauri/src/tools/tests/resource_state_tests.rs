@@ -2,7 +2,6 @@
 //! formatting. The public-API checks (resource count, URIs, mime types) live in
 //! `resource_tests.rs`.
 
-use crate::search::{format_local_datetime, format_size};
 use crate::tools::resources::panes::{
     build_pane_yaml_with_options, format_file_compact, format_tab_compact, tags_marker,
 };
@@ -11,9 +10,11 @@ use crate::tools::resources::{
 };
 use crate::ui_state::listing_errors::RecentListingError;
 use crate::ui_state::pane_state::{DisplayedDate, MountErrorInfo, PaneFileEntry, PaneListing, PaneState, TabInfo};
+use cmdr_agent_tools::zone::format_local_datetime;
 use cmdr_fs::app_path::AppPath;
 use cmdr_listing::ListingSummary;
 use cmdr_listing::testing::test_listing_id;
+use cmdr_search::query::format_size;
 
 /// 2024-01-15 12:00 UTC.
 const JAN_15_NOON: u64 = 1_705_320_000;

@@ -8,7 +8,7 @@
 use cmdr_search::SearchQuery;
 use cmdr_search::translate::{self, ParsedLlmResponse, TranslateDisplay};
 
-use super::zone::SystemZone;
+use cmdr_agent_tools::zone::SystemZone;
 
 /// The classification prompt, dated by this machine's calendar.
 pub(crate) fn classification_prompt(current_type: Option<bool>) -> String {

@@ -6,8 +6,8 @@ use serde::Serialize;
 use tokio_util::sync::CancellationToken;
 
 use super::super::same_file::{Place, Sameness, sameness};
-use crate::location::Location;
-use crate::location::resolve::VolumeFacts;
+use cmdr_agent_tools::place::VolumeFacts;
+use cmdr_fs::location::Location;
 
 /// One copy: a file proven apart from every other row's.
 #[derive(Debug, PartialEq, Eq, Serialize)]

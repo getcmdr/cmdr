@@ -330,10 +330,10 @@ mod media {
     use jiff::civil::date;
 
     use super::*;
-    use crate::ignore_poison::IgnorePoison;
     use crate::multi_rename::app_host::app_multi_rename;
-    use crate::multi_rename::media::{FileJob, Loader};
     use crate::test_support::{TestDir, wait_until, wait_until_async};
+    use cmdr_fs::ignore_poison::IgnorePoison;
+    use cmdr_multi_rename::media::{FileJob, Loader};
 
     /// Under nextest's 8 s limit, so a stuck read fails with the wait's message.
     const WAIT: Duration = Duration::from_secs(5);

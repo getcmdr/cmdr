@@ -160,7 +160,7 @@ impl LiveListing for Volumes {
 /// A host over `facts`, `volumes`, `disk`, and `index`, with the app's calendar and runtime.
 pub(crate) fn host(facts: VolumeFacts, volumes: Volumes, disk: Disk, index: Arc<dyn IndexReads>) -> Host {
     Host::builder(crate::volume_host::host().runtime(), MAX_TOOL_RESULT_TOKENS)
-        .days(Arc::new(crate::search::zone::SystemZone))
+        .days(Arc::new(cmdr_agent_tools::zone::SystemZone))
         .name_order(Arc::new(crate::operations_host::name_order::AppNameOrder))
         .volume_facts(Arc::new(FixedFacts(facts)))
         .disk_access(Arc::new(disk))

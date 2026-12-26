@@ -16,7 +16,7 @@ use cmdr_search::{SearchQuery, query};
 
 /// The machine's own zone, through jiff's `TimeZone::system()` (which resolves the offset
 /// per instant, so a boundary or a stamp across a DST change takes that day's offset).
-pub(crate) struct SystemZone;
+pub struct SystemZone;
 
 impl LocalDays for SystemZone {
     fn today(&self) -> Date {
@@ -81,18 +81,18 @@ fn from_civil(date: civil::Date) -> Date {
 }
 
 /// `YYYY-MM-DD` on this machine's calendar (`LocalDays::format_date`).
-pub(crate) fn format_local_date(ts: u64) -> String {
+pub fn format_local_date(ts: u64) -> String {
     SystemZone.format_date(ts)
 }
 
 /// This machine's wall clock with its offset, `2026-03-29T14:00:00+02:00`
 /// (`LocalDays::format_datetime`).
-pub(crate) fn format_local_datetime(ts: u64) -> String {
+pub fn format_local_datetime(ts: u64) -> String {
     SystemZone.format_datetime(ts)
 }
 
 /// A query's summary, its dates on this machine's calendar (MCP's `interpretedQuery`).
-pub(crate) fn summarize_query(q: &SearchQuery) -> String {
+pub fn summarize_query(q: &SearchQuery) -> String {
     query::summarize_query(q, &SystemZone)
 }
 

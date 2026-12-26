@@ -14,9 +14,9 @@ use serde_json::json;
 use tokio_util::sync::CancellationToken;
 
 use super::*;
-use crate::location::resolve::{IndexSources, VolumeFact};
 use crate::sync::test_support::{Disk, app};
 use crate::tools::resources::volumes::VolumeKind;
+use cmdr_agent_tools::place::{IndexSources, VolumeFact};
 
 #[allow(
     clippy::disallowed_methods,

@@ -53,7 +53,7 @@ fn the_saved_facts_draft_each_place_and_its_smb_host() {
         saved_from_mount: false,
     }];
     let entry = sftp.clone();
-    let saved = crate::suggested_ops::from_listing(listing, smb_hosts, move |id| {
+    let saved = from_listing(listing, smb_hosts, move |id| {
         (id == sftp_id).then(|| SavedEntry::Sftp(entry.clone()))
     });
 

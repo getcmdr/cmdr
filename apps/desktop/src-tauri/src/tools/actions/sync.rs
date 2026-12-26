@@ -58,13 +58,13 @@ fn options_payload(params: &Value) -> Result<Value, ToolError> {
 fn record_proposal(
     ctx: &ToolCtx,
     params: &Value,
-    left: &crate::location::Location,
-    right: &crate::location::Location,
+    left: &cmdr_fs::location::Location,
+    right: &cmdr_fs::location::Location,
     mode: &str,
 ) -> Result<String, ToolError> {
     use crate::sync::session::{NamedKeys, Proposal};
-    let root = |place: &crate::location::Location| {
-        crate::wire_path::read_on_volume(&place.path)
+    let root = |place: &cmdr_fs::location::Location| {
+        cmdr_fs::app_path::app_text::read_on_volume(&place.path)
             .map(|root| (place.volume_id.clone(), root))
             .map_err(|_| ToolError::invalid_params("A folder of the proposal isn't a path Cmdr can open."))
     };

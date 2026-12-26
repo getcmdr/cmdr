@@ -402,7 +402,7 @@ pub(crate) async fn read_path(key: &str, text: &str, host: &AppHost) -> Result<S
 ///
 /// [`Refusal`], as a tool error naming `key`.
 pub(crate) fn store_path(key: &str, text: &str) -> Result<String, ToolError> {
-    let parsed = if crate::wire_path::has_dot_dot_name(text) {
+    let parsed = if cmdr_fs::app_path::app_text::has_dot_dot_name(text) {
         Err(NotAnAppPath::DotName)
     } else {
         AppPathBuf::parse(text, PathFlavor::Posix)
@@ -418,7 +418,7 @@ pub(crate) fn store_path(key: &str, text: &str) -> Result<String, ToolError> {
 ///
 /// [`Refusal`].
 pub(crate) async fn agent_path(text: &str, using: Use, host: &AppHost) -> Result<String, Refusal> {
-    let has_dot_dot = crate::wire_path::has_dot_dot_name(text);
+    let has_dot_dot = cmdr_fs::app_path::app_text::has_dot_dot_name(text);
     let path = if PathFlavor::HOST == PathFlavor::Windows && posix_shaped(text) {
         // A POSIX `/x` on Windows is a volume-relative path (a share, a phone), never this
         // host's: read with POSIX rules, and with no volume to ask, a `..` there is refused.

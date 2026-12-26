@@ -305,7 +305,7 @@ impl<'a> ScopedDoor<'a> {
             // A volume-relative path (a share's, a phone's) with no volume to hold it.
             return Ok(Found::Outside { leads_to: None });
         }
-        let dotted = crate::wire_path::has_dot_dot_name(text);
+        let dotted = cmdr_fs::app_path::app_text::has_dot_dot_name(text);
         let expanded = cmdr_fs::tilde::expand_tilde(text);
         let spelled = if dotted {
             if is_scheme_url(&expanded) {
@@ -393,7 +393,7 @@ impl<'a> ScopedDoor<'a> {
 
     /// What the scope says about a place by its text, on this computer or on a server.
     fn judge(&self, path: &AppPath) -> Containment {
-        match crate::app_text::native(&path.wire()) {
+        match cmdr_fs::app_path::app_text::native(&path.wire()) {
             Some(native) => self.scope.judge(&native).containment,
             None => self.scope.judge_on_volume(path),
         }
@@ -495,7 +495,7 @@ fn walk_to(
     Ok(match scope.judge(&place).containment {
         Containment::Never(kind) => Found::Never(kind),
         Containment::Outside => outside(Some(place)),
-        Containment::Inside(lent) => match crate::app_text::of_native(&place) {
+        Containment::Inside(lent) => match cmdr_fs::app_path::app_text::of_native(&place) {
             Some(place) => Found::Inside { place, lent, walked },
             // A name nothing else could spell: no handler could be handed it.
             None => return Err(unanswered(&std::io::Error::from(std::io::ErrorKind::InvalidData))),
@@ -505,7 +505,7 @@ fn walk_to(
 
 fn outside(place: Option<PathBuf>) -> Found {
     Found::Outside {
-        leads_to: place.and_then(|place| crate::app_text::of_native(&place)),
+        leads_to: place.and_then(|place| cmdr_fs::app_path::app_text::of_native(&place)),
     }
 }
 

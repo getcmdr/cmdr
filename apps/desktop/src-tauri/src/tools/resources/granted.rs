@@ -265,7 +265,7 @@ impl<'a> GrantedViews<'a> {
 /// The listing a pane shows, every entry of it. Empty when it's gone.
 fn listed(pane: &PaneState) -> Vec<FileEntry> {
     let listed = pane.volume_id.as_deref().and_then(|volume_id| {
-        let folder = crate::app_text::parse_on_volume(&pane.path).ok()?;
+        let folder = cmdr_fs::app_path::app_text::parse_on_volume(&pane.path).ok()?;
         crate::listing_host::listings().cached_entries(&VolumeId::from_wire(volume_id), &folder)
     });
     listed.unwrap_or_default()

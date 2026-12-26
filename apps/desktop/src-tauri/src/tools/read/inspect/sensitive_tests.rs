@@ -10,14 +10,14 @@ use serde_json::{Value, json};
 
 use super::find::{find_hits_within, prescan_for_private_key};
 use super::*;
-use crate::file_viewer::encoding::FileEncoding;
-use crate::file_viewer::headless::open_scan_backend;
-use crate::file_viewer::{Matcher, SearchMode};
 use crate::security_log::testing::capture_events;
 use crate::security_log::{ProtectedContent, SecurityEvent};
 use crate::test_support::TestDir;
 use crate::tools::sensitive::Protected;
 use cmdr_archive::test_fixtures::{build_zip, stored};
+use cmdr_viewer::encoding::FileEncoding;
+use cmdr_viewer::headless::open_scan_backend;
+use cmdr_viewer::{Matcher, SearchMode};
 
 const BODY_FRAGMENT: &str = "b3BlbnNzaC1rZXktdjEAAAAA";
 /// Past the viewer's full-load threshold (1 MiB).

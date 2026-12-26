@@ -11,7 +11,7 @@
 //! `listings:` section, they render unredacted.
 
 use crate::favorites::target::{FavoriteReach, FavoriteTarget};
-use crate::volume_listing::{LocationCategory, LocationInfo};
+use cmdr_fs::volume::{LocationCategory, LocationInfo};
 
 /// One `favorites:` entry.
 #[derive(Debug, Clone, PartialEq, Eq)]

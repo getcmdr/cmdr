@@ -6,7 +6,7 @@
 //! stores outlive the mount) and the floored-vs-unscored derivation. This file
 //! places each call on volumes through `crate::location`'s resolver, translates
 //! between app paths and each store's own path space through
-//! `crate::location::store_path` (shared with the visit recorder), shapes the typed snapshots into the
+//! `cmdr_agent_tools::place` (shared with the visit recorder), shapes the typed snapshots into the
 //! agent's JSON, and adds the staleness comparison (`asOfGeneration` vs the
 //! volume's current `recomputeGeneration`, spec §2.4).
 
@@ -17,11 +17,6 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Runtime};
 
-use crate::location::Location;
-use crate::location::miss::LocationMissResult;
-use crate::location::resolve::{LocationInput, LocationMiss, VolumeFacts, resolve};
-use crate::location::same_share::Via;
-use crate::location::store_path::{from_store_path, to_store_path};
 use crate::tools::resources::granted::GrantedViews;
 use crate::tools::resources::importance::granted::NOT_SHOWN_NOTE;
 use crate::tools::resources::importance::{
@@ -30,6 +25,10 @@ use crate::tools::resources::importance::{
 };
 use crate::tools::resources::volumes::VolumeKind;
 use crate::tools::{ToolCtx, ToolError, ToolResult};
+use cmdr_agent_tools::place::{
+    LocationInput, LocationMiss, LocationMissResult, Via, VolumeFacts, from_store_path, resolve, to_store_path,
+};
+use cmdr_fs::location::Location;
 use cmdr_index::IndexVolumeKind;
 use cmdr_index::importance::{FloorReason, ImportanceIndex, SignalSet, is_background_scored};
 

@@ -10,7 +10,7 @@
 use serde::Serialize;
 
 use super::FileRow;
-use crate::location::resolve::{LocationInput, LocationMiss, NearbyVolume, VolumeFacts, resolve};
+use cmdr_agent_tools::place::{LocationInput, LocationMiss, NearbyVolume, VolumeFacts, resolve};
 
 /// One answered path, with the volume it's on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

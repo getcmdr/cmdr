@@ -642,7 +642,7 @@ fn revising_a_row_does_not_re_run_the_whole_plan_evidence_rule() {
 async fn a_staged_rename_plan_freezes_each_rows_creation_snapshot() {
     use std::path::Path;
 
-    use crate::file_system::volume::{InMemoryVolume, Volume};
+    use cmdr_fs::volume::{InMemoryVolume, Volume};
 
     let volume = InMemoryVolume::new("Macintosh HD");
     volume

@@ -103,7 +103,7 @@ fn build_host<R: Runtime>(app: &AppHandle<R>) -> Host {
     builder = builder.disk_access(Arc::new(disk_access::AppDiskAccess::now()));
     builder = builder.log_reads(Arc::new(log_reads::AppLogReads { app: app.clone() }));
     builder = builder.settled_ops(Arc::new(settled_ops::AppSettledOps));
-    builder = builder.days(Arc::new(crate::search::zone::SystemZone));
+    builder = builder.days(Arc::new(cmdr_agent_tools::zone::SystemZone));
     builder = builder.name_order(Arc::new(crate::operations_host::name_order::AppNameOrder));
     builder = builder.directory_sort_mode(Arc::new(directory_sort_mode::read));
     builder = builder.index_reads(Arc::new(index_reads::AppIndexReads));
@@ -266,7 +266,7 @@ mod tests {
         let at = 1_735_689_600;
         assert_eq!(
             host.days().format_date(at),
-            crate::search::format_local_date(at),
+            cmdr_agent_tools::zone::format_local_date(at),
             "one calendar for every date a model reads"
         );
     }

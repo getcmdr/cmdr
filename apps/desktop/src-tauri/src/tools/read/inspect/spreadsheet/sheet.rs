@@ -10,11 +10,11 @@ use super::dates::{Kind, spoken};
 use super::package::{Halt, Package, attribute, push_text};
 use super::workbook::{Lookup, Sheet};
 use super::{SheetWindow, StoppedBy};
-use crate::file_viewer::{MAX_SEARCH_MATCHES, Matcher};
 use crate::tools::read::inspect::find::{FIND_SNIPPET_CHARS, FindHits, FindLine, MAX_FIND_LINES, snippet_around_byte};
 use crate::tools::read::inspect::text::cut_chars;
 use crate::tools::read::inspect::{MAX_LINE_CHARS, MAX_WINDOW_CHARS};
 use crate::tools::sensitive::{Protected, refuse_private_key_text};
+use cmdr_viewer::{MAX_SEARCH_MATCHES, Matcher};
 
 /// Columns a window's row shows (A to CV).
 const MAX_COLUMNS: usize = 100;

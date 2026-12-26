@@ -16,9 +16,9 @@ use cmdr_local::LocalVolume;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::location::resolve::{IndexSources, LocationInput, LocationMiss, VolumeFact, VolumeFacts, resolve};
 use crate::test_support::AppTestDir;
 use crate::tools::resources::volumes::VolumeKind;
+use cmdr_agent_tools::place::{IndexSources, LocationInput, LocationMiss, VolumeFact, VolumeFacts, resolve};
 
 /// `rel` under `dir`, as an app path.
 fn at(dir: &AppPath, rel: &str) -> AppPathBuf {

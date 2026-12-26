@@ -37,6 +37,8 @@ pub mod schemas;
 mod shown;
 mod tool;
 pub mod write;
+/// This machine's calendar: every date a person or the model reads is on it.
+pub mod zone;
 
 pub use budget::{
     CHARS_PER_TOKEN_ESTIMATE, FittedItems, estimate_serialized_tokens, estimate_tokens_str, fit_to_result_budget,

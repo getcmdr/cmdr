@@ -521,12 +521,12 @@ pub(super) fn path_write_facts(intent: &WriteIntent, destination_volume: Option<
     // The place the write would really land, when the typed path isn't it (a link in the way).
     let resolved_destination = match (&intent.destination_identity, &shown_destination) {
         (Some(PlaceIdentity::Disk { real, .. }), Some(typed)) => {
-            let native_typed = crate::app_text::native(typed);
+            let native_typed = cmdr_fs::app_path::app_text::native(typed);
             let real_path = std::path::Path::new(real);
             match native_typed.as_deref().is_some_and(|native| native == real_path) {
                 true => None,
                 false => Some(fact_text(
-                    &crate::app_text::of_native(real_path).unwrap_or_else(|| real.clone()),
+                    &cmdr_fs::app_path::app_text::of_native(real_path).unwrap_or_else(|| real.clone()),
                 )),
             }
         }

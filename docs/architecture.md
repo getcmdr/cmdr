@@ -425,10 +425,10 @@ All under `apps/desktop/src-tauri/src/`.
   every device provider's storages (`device_volumes.rs`), and enriches from the registry; `commands/volumes.rs` and
   `volume_broadcast.rs` both publish what it returns. See `apps/desktop/src-tauri/src/volumes/CLAUDE.md`
 - `location/`: the app side of the tools' location resolver: the in-memory volume facts and earlier-roots record it
-  reads (`facts.rs`), each volume's saved last root, the volume a sent path is on (`path_volume.rs`), and the app-path ↔
-  importance-store-path seam (`store_path.rs`). The `Location` pair, the pure resolver (a `path` + optional `volumeId`
-  placed on one volume, or a typed miss with `nearby` candidates), the one volume-root function, and the same-share
-  proof live in `cmdr-agent-tools`' `place/`, re-exported here. Contract: `tools/DETAILS.md` § The location contract
+  reads (`facts.rs`), each volume's saved last root, and the volume a sent path is on (`path_volume.rs`). The `Location`
+  pair, the pure resolver (a `path` + optional `volumeId` placed on one volume, or a typed miss with `nearby`
+  candidates), the one volume-root function, and the same-share proof live in `cmdr-agent-tools`' `place/`, re-exported
+  here. Contract: `tools/DETAILS.md` § The location contract
 - `space_poller/`: Live disk-space polling (per-volume-type intervals, emitting only what the readout would draw
   differently, paused while the main window is hidden) plus the low-disk-space hysteresis warning
 - `main_window_visibility.rs`: whether the main window can be seen, as its webview reports it; the idle redraw work

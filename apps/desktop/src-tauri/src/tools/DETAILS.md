@@ -1784,7 +1784,7 @@ valid next input. `path` is always the APP path: the string the panes, `search` 
   the index routes its ROOT; a volume that isn't live has only its own (routing a dead mount point answers `root`).
   `location` keeps the volume's id; index reads use the index's.
 - **An importance store keeps its index's paths** (volume-relative, absolute only on a boot disk rooted at `/`), so the importance
-  tools translate at one seam (`apps/desktop/src-tauri/src/location/store_path.rs`, shared with the visit recorder): strip the resolved volume's root on
+  tools translate at one seam (`crates/cmdr-agent-tools/src/place/store_path.rs`, shared with the visit recorder): strip the resolved volume's root on
   the way in, join it back on the way out. A cloud drive's store is relative to the drive's OWN root although `root`'s
   index walks it, so the seam always takes the importance volume's root, ❌ never the index's routing.
 
@@ -1993,7 +1993,7 @@ which uncertainty it has can look.
 
 **One formatter, `search::format_size` + `format_local_date` / `format_local_datetime`.** ❌ Never a second one: two
 would round differently and the same folder would read two sizes across two surfaces. Every date the model reads is in
-the user's zone (`apps/desktop/src-tauri/src/search/zone.rs`, the machine's `TimeZone::system()`, each instant with its own summer-time offset):
+the user's zone (`crates/cmdr-agent-tools/src/zone.rs`, the machine's `TimeZone::system()`, each instant with its own summer-time offset):
 `format_local_date` writes `YYYY-MM-DD` for a field without a time of day (every `*Human` date, `asOf`, and the dates
 in `interpretedQuery`), so it carries no offset; `format_local_datetime` writes RFC 3339 to the second WITH the offset
 (`2026-03-29T14:00:00+02:00`, `+00:00` in UTC, never `Z`) for a field that shows a time of day (`inspect_file`'s

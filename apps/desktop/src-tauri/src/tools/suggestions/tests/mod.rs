@@ -26,8 +26,8 @@ use serde_json::{Value, json};
 
 use super::input::{GroupProblem, PlanRefusal, plan_sweep};
 use super::propose::{ApplyRefusal, apply_planned_sweep};
-use crate::location::resolve::{IndexSources, VolumeFact, VolumeFacts};
 use crate::tools::resources::volumes::VolumeKind;
+use cmdr_agent_tools::place::{IndexSources, VolumeFact, VolumeFacts};
 use cmdr_main_db::{MIGRATIONS, run_migrations};
 use cmdr_suggested_ops::{IndexedFile, OpSelector, SelectorIndex, SelectorRefusal};
 
@@ -52,7 +52,7 @@ struct FakeIndex {
     /// What each volume's index on disk holds, by volume id.
     stored: Vec<(String, Vec<IndexedFile>)>,
     /// Every root a stored index was asked about, in order.
-    stored_asks: std::cell::RefCell<Vec<crate::location::Location>>,
+    stored_asks: std::cell::RefCell<Vec<cmdr_fs::location::Location>>,
 }
 
 impl FakeIndex {

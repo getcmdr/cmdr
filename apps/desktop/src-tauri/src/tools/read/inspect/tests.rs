@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 use super::runner::{Passes, RunnerConfig, run_paths};
 use super::text::{TextPosition, WindowCaps, window_from_chunk};
 use super::*;
-use crate::file_viewer::LineChunk;
 use crate::test_support::TestDir;
+use cmdr_viewer::LineChunk;
 
 /// A fresh window request: the defaults the tool uses when the caller says nothing.
 fn opts(start_line: usize, max_lines: usize) -> WindowOpts {
@@ -108,7 +108,7 @@ fn rows_chunk(entries: &[(&str, bool)], first_row_number: usize, total_rows: Opt
         rows: entries
             .iter()
             .enumerate()
-            .map(|(i, (text, continues))| crate::file_viewer::ViewerRow {
+            .map(|(i, (text, continues))| cmdr_viewer::ViewerRow {
                 text: (*text).to_string(),
                 byte_offset: i as u64,
                 continues: *continues,
@@ -120,10 +120,10 @@ fn rows_chunk(entries: &[(&str, bool)], first_row_number: usize, total_rows: Opt
         first_row_number,
         byte_offset: 0,
         end_byte_offset: entries.len() as u64,
-        end: crate::file_viewer::ChunkEnd::EndOfFile,
+        end: cmdr_viewer::ChunkEnd::EndOfFile,
         total_rows: total_rows.map_or(
-            crate::file_viewer::TotalRows::Estimated(entries.len()),
-            crate::file_viewer::TotalRows::Exact,
+            cmdr_viewer::TotalRows::Estimated(entries.len()),
+            cmdr_viewer::TotalRows::Exact,
         ),
         total_bytes: 0,
     }
@@ -405,9 +405,7 @@ fn total_lines_is_known_for_a_small_file_and_absent_on_the_byte_seek_fallback() 
     assert!(window_of(&text).scan_incomplete);
 
     // The deadline landing after a finished pre-scan, on the index: ByteSeek still answers.
-    let backend =
-        crate::file_viewer::headless::open_scan_backend(&large, crate::file_viewer::encoding::FileEncoding::Utf8)
-            .unwrap();
+    let backend = cmdr_viewer::headless::open_scan_backend(&large, cmdr_viewer::encoding::FileEncoding::Utf8).unwrap();
     let window = text::window_within(backend.as_ref(), opts(1, 3), None).unwrap();
     assert!(window.content.starts_with("line 000001"));
     assert_eq!(window.returned_lines, 3);

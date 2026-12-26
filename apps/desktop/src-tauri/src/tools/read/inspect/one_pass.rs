@@ -28,13 +28,13 @@ use cmdr_fs::archive_format::{ArchiveFormat, NameVerdict, archive_boundary_candi
 use super::Ask;
 use super::archive::{self, ArchiveRoute};
 use super::runner::{Deliver, MemberRead, Passes};
-use crate::file_system::volume::{ExtractStep, SequentialExtract, Volume, VolumeError};
 use crate::file_viewer::materialize::{
     PREVIEW_CAP_BYTES, StreamedMember, materialize_dir, stream_member_to_temp_in, unless_stopped,
 };
 use crate::tools::is_virtual_path;
 use crate::tools::sensitive;
 use crate::volume_registry::get_volume_manager;
+use cmdr_fs::volume::{ExtractStep, SequentialExtract, Volume, VolumeError};
 
 /// Opens the one-pass extract over a group's wanted members, as a value so a test can count
 /// the opens. Production: [`open_sequential`].
@@ -75,7 +75,7 @@ pub(super) fn groups(paths: &[String]) -> Vec<Vec<usize>> {
     let mut order: Vec<AppPathBuf> = Vec::new();
     let mut by_archive: HashMap<AppPathBuf, Vec<usize>> = HashMap::new();
     for (index, path) in paths.iter().enumerate() {
-        let Some((archive_path, inner)) = crate::app_text::parse(path)
+        let Some((archive_path, inner)) = cmdr_fs::app_path::app_text::parse(path)
             .ok()
             .and_then(|path| archive_boundary_candidate_at(&path))
         else {

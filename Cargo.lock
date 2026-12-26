@@ -1601,6 +1601,7 @@ dependencies = [
  "cmdr-search",
  "cmdr-sort",
  "flate2",
+ "jiff 1.1.1",
  "log",
  "rusqlite",
  "schemars 1.2.3",

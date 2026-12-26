@@ -30,12 +30,12 @@ use cmdr_fs::volume::{ListingProgress, Volume, VolumeError, VolumeRandomReader};
 use cmdr_grants::Containment;
 
 use super::modified_secs;
-use crate::file_viewer::encoding::FileEncoding;
-use crate::file_viewer::headless::{HeadlessBackend, open_scan_backend, open_text_backend};
-use crate::file_viewer::media::{read_image_dimensions, read_source_image_dimensions};
-use crate::file_viewer::source::{ByteSource, LocalFileSource, OpenedFile, file_name_of};
-use crate::file_viewer::{FileViewerBackend, ViewerError};
 use crate::grants::scope::{AgentScope, plain};
+use cmdr_viewer::encoding::FileEncoding;
+use cmdr_viewer::headless::{HeadlessBackend, open_scan_backend, open_text_backend};
+use cmdr_viewer::media::{read_image_dimensions, read_source_image_dimensions};
+use cmdr_viewer::source::{ByteSource, LocalFileSource, OpenedFile, file_name_of};
+use cmdr_viewer::{FileViewerBackend, ViewerError};
 
 /// The ground one granted call reads on.
 #[derive(Debug, Clone)]
@@ -168,8 +168,8 @@ impl HeldDisk {
     }
 
     fn open(&self, path: &AppPath) -> Result<File, VolumeError> {
-        let native =
-            crate::app_text::native(&path.wire()).ok_or_else(|| VolumeError::NotFound(path.wire().into_owned()))?;
+        let native = cmdr_fs::app_path::app_text::native(&path.wire())
+            .ok_or_else(|| VolumeError::NotFound(path.wire().into_owned()))?;
         self.held
             .open(&native)
             .map_err(|error| VolumeError::from_io_at(&error, &native))

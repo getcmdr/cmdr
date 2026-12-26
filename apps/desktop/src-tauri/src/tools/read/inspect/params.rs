@@ -11,8 +11,8 @@ use super::find::{find_schema, parse_find};
 use super::held::Held;
 use super::pdf::{DEFAULT_MAX_PAGES, MAX_MAX_PAGES};
 use super::{DEFAULT_MAX_LINES, MAX_MAX_LINES, MAX_PATHS};
-use crate::file_viewer::Matcher;
 use crate::tools::ToolError;
+use cmdr_viewer::Matcher;
 
 pub fn inspect_file_schema() -> Value {
     serde_json::json!({

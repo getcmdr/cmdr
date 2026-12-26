@@ -9,8 +9,8 @@ use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
 
 use crate::multi_rename::app_host::loader_through;
-use crate::multi_rename::media::Loader;
 use crate::tools::read::inspect::Held;
+use cmdr_multi_rename::media::Loader;
 
 /// The folder's entries as a caller that doesn't read through links may know them: a link is a link, whether
 /// a folder is behind it or nothing.
@@ -30,7 +30,7 @@ pub(super) fn loader_for(
     runtime: &tokio::runtime::Handle,
 ) -> Loader {
     let disk = held.and_then(|held| {
-        let native = crate::app_text::native(&folder.wire())?;
+        let native = cmdr_fs::app_path::app_text::native(&folder.wire())?;
         held.covers(&native).then(|| held.disk(folder.to_owned()))
     });
     loader_through(disk, volume_id, Arc::new(|_| {}), runtime)

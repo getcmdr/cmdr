@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::ignore_poison::IgnorePoison;
+use cmdr_fs::ignore_poison::IgnorePoison;
 
 /// How long a delivered set of image facts stays valid evidence. Long enough for a
 /// multi-batch naming session (look at 23 files, propose in two plans, refine once), short

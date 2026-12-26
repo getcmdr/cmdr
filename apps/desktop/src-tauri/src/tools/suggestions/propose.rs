@@ -31,14 +31,12 @@ use super::input::{
     PlannedSources, PlannedSweep, check_own_names, plan_sweep,
 };
 use super::problem::PlaceField;
-use crate::location::miss::LocationMissResult;
-use crate::location::same_share::Via;
 use crate::tools::policy::ToolCtx;
 use crate::tools::{ToolError, ToolResult};
-use cmdr_main_db::AgentDb;
-use cmdr_main_db::AgentStoreError;
+use cmdr_agent_tools::place::{LocationMissResult, Via};
 use cmdr_main_db::proposals::{GroupIntent, NewGroup, NewSweep, ReproposeOutcome, create_sweep, get_group, get_sweep};
 use cmdr_main_db::types::{ProposalStatus, ProposalVerb};
+use cmdr_main_db::{AgentDb, AgentStoreError};
 use cmdr_operation_log::types::Initiator;
 use cmdr_suggested_ops::{
     OpSelector, SelectorIndex, SelectorOps, SelectorRefusal, SleepingIndex, resolve_selector_ops, selector_group,
@@ -245,7 +243,7 @@ impl From<SleepingIndex> for OfflineIndex {
     fn from(sleeper: SleepingIndex) -> Self {
         Self {
             volume_id: sleeper.root.volume_id,
-            as_of: sleeper.as_of.map(crate::search::format_local_date),
+            as_of: sleeper.as_of.map(cmdr_agent_tools::zone::format_local_date),
         }
     }
 }
@@ -323,7 +321,7 @@ pub(super) fn plan_refusal_content(refusal: &PlanRefusal) -> Value {
             None,
             format!(
                 "{} is more than one sitting's worth of review. Send at most {MAX_GROUPS}, and follow up with the rest.",
-                crate::pluralize::pluralize(*sent as u64, "group")
+                cmdr_fs::pluralize::pluralize(*sent as u64, "group")
             ),
         ),
         PlanRefusal::Groups { sent, refused } => groups_refusal_content(*sent, refused),
@@ -339,7 +337,7 @@ fn groups_refusal_content(sent: usize, refused: &[GroupRefusal]) -> Value {
         "Nothing was staged: {} of {} {} fixing, listed in groups. Fix every one and send the whole call \
          again, every group in it.",
         refused.len(),
-        crate::pluralize::pluralize(sent as u64, "group"),
+        cmdr_fs::pluralize::pluralize(sent as u64, "group"),
         if refused.len() == 1 { "needs" } else { "need" },
     );
     let mut content = refusal_content("groups", None, problem);
@@ -418,7 +416,7 @@ fn group_problem_content(problem: &GroupProblem) -> (&'static str, String) {
             "tooManyPaths",
             format!(
                 "{} is past the {MAX_PATHS} one group may name. Describe them with a selector instead: Cmdr resolves it here and the user still reviews every file it matched.",
-                crate::pluralize::pluralize(*sent as u64, "path")
+                cmdr_fs::pluralize::pluralize(*sent as u64, "path")
             ),
         ),
         GroupProblem::RelativePath { path } => (

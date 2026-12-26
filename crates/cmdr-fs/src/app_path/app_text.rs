@@ -1,7 +1,7 @@
 //! App-path TEXT read as the app path it spells, and an OS answer written back as app text:
-//! the two readings every layer shares (the app's command edge and subsystems, and the
+//! the readings every layer shares (the app's command edge and subsystems, and the
 //! Tauri-free agent tools), so there's one reading of app text, ❌ never a `Path::new` of it.
-//! The app re-exports both from its `app_text` module, beside the readings only it needs.
+//! The app re-exports them from its `app_text` module.
 //!
 //! An escape in the text is LIVE: the lossless spelling of a native byte or unit that isn't
 //! Unicode text, which `to_native` decodes back. [`parse`] is [`AppPathBuf::from_text`], whose
@@ -56,6 +56,62 @@ pub fn read_on_volume(text: &str) -> Result<AppPathBuf, NotAnAppPath> {
 #[cfg(cmdr_host)]
 pub fn of_native(native: &std::path::Path) -> Option<String> {
     AppPathBuf::from_native(native).ok().map(|app| app.wire().into_owned())
+}
+
+/// [`parse`] for the POSIX flavor, whatever the host: a volume-relative `/x` on Windows (a
+/// phone's or a share's path).
+///
+/// # Errors
+///
+/// As [`parse`].
+pub fn parse_posix(text: &str) -> Result<AppPathBuf, NotAnAppPath> {
+    AppPathBuf::parse(text, PathFlavor::Posix)
+}
+
+/// App text that may name a place on ANY volume (a journal row, a card's place): [`parse`],
+/// else [`parse_posix`], so a phone's `/DCIM/x` reads on a Windows host too.
+///
+/// # Errors
+///
+/// As [`parse_posix`].
+pub fn parse_on_volume(text: &str) -> Result<AppPathBuf, NotAnAppPath> {
+    parse(text).or_else(|_| parse_posix(text))
+}
+
+/// The last name of the app path `text` spells on any volume ([`parse_on_volume`]), `None` at
+/// a root and for text that is no app path.
+pub fn last_name(text: &str) -> Option<String> {
+    use super::PathArithmetic;
+    parse_on_volume(text)
+        .ok()?
+        .file_name()
+        .map(|name| name.wire().into_owned())
+}
+
+/// The native file `text` names: [`parse`], then `to_native`. `None` for text that's no app
+/// path and for an app path this OS's files don't hold (a scheme path).
+#[cfg(cmdr_host)]
+pub fn native(text: &str) -> Option<std::path::PathBuf> {
+    parse(text).ok()?.to_native().ok()
+}
+
+/// [`native`] in the PLAIN form (no `\\?\` on Windows), for code that compares the path with
+/// spellings the OS hands out plain (the home folder, a pane's tab, a registered mount) or hands
+/// it to a crate that can't take a verbatim path; the verbatim form only where no plain one names
+/// the same file. Byte for byte [`native`] on macOS and Linux.
+#[cfg(cmdr_host)]
+pub fn native_plain(text: &str) -> Option<std::path::PathBuf> {
+    let path = parse(text).ok()?;
+    path.to_native_plain().or_else(|_| path.to_native()).ok()
+}
+
+/// App text `text` with every link resolved (`realpath`), as app text ([`of_native`]). `None`
+/// when the place doesn't exist or the answer has no app spelling. ❗ A `realpath` blocks on a
+/// hung mount: a caller on a shared thread runs this under a deadline.
+#[cfg(cmdr_host)]
+pub fn realpath(text: &str) -> Option<String> {
+    let native = native(text).unwrap_or_else(|| std::path::PathBuf::from(text));
+    of_native(&std::fs::canonicalize(native).ok()?)
 }
 
 #[cfg(all(test, cmdr_host))]

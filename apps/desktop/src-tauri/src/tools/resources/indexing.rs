@@ -21,9 +21,8 @@ use cmdr_fs::volume::VolumeId;
 
 use crate::events::index_mapping::StepsAheadMs;
 use crate::index_host::index;
-use crate::search::format_size;
-use cmdr_index::Freshness;
-use cmdr_index::{ActivityPhase, PhaseRecord};
+use cmdr_index::{ActivityPhase, Freshness, PhaseRecord};
+use cmdr_search::query::format_size;
 
 /// One volume's indexing status, snapshotted from the indexing read APIs. Plain
 /// data so the text builders stay pure and testable.

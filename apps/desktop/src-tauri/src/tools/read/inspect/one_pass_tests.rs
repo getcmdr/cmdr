@@ -16,10 +16,10 @@ use cmdr_local::LocalPosixVolume;
 use super::one_pass::{PassSeams, groups, run_pass};
 use super::runner::{InspectFn, MemberRead, Passes, RunnerConfig, run_paths};
 use super::*;
-use crate::file_system::volume::{SequentialExtract, Volume, VolumeError};
 use crate::file_viewer::materialize::{PREVIEW_CAP_BYTES, extract_if_routed_with};
 use crate::test_support::TestDir;
 use crate::volume_registry::get_volume_manager;
+use cmdr_fs::volume::{SequentialExtract, Volume, VolumeError};
 
 /// Registers a real local-FS "root" volume so `resolve("root", …)` finds a parent for the
 /// on-demand `ArchiveVolume`. Idempotent; the shape `archive_tests.rs` uses.

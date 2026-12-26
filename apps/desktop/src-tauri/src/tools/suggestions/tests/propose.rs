@@ -245,7 +245,7 @@ async fn a_named_source_freezes_what_its_volume_says_about_it() {
     use std::path::Path;
     use std::sync::Arc;
 
-    use crate::file_system::volume::{InMemoryVolume, Volume};
+    use cmdr_fs::volume::{InMemoryVolume, Volume};
 
     let volume = InMemoryVolume::new("Share");
     volume

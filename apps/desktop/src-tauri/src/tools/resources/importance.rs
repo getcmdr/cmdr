@@ -34,9 +34,9 @@ use cmdr_index::importance::{
 use cmdr_index::{IndexVolumeKind, ROOT_VOLUME_ID};
 
 use crate::go_to_path::AppHost;
-use crate::location::resolve::VolumeFacts;
 use crate::tools::ToolError;
 use crate::tools::agent_path::read_path;
+use cmdr_agent_tools::place::VolumeFacts;
 use cmdr_fs::pluralize::grouped;
 
 mod fold;
@@ -438,8 +438,8 @@ fn signal_reason(signal: SignalKind, signals: &FolderSignals, now_secs: u64) -> 
         SignalKind::VisitActivity | SignalKind::LastUsed => None,
         SignalKind::ExtensionDiversity => Some(format!(
             "{}, {}",
-            crate::pluralize::pluralize(u64::from(signals.file_count), "file"),
-            crate::pluralize::pluralize(u64::from(signals.distinct_extension_count), "type")
+            cmdr_fs::pluralize::pluralize(u64::from(signals.file_count), "file"),
+            cmdr_fs::pluralize::pluralize(u64::from(signals.distinct_extension_count), "type")
         )),
         SignalKind::Visibility => None,
     }
@@ -647,7 +647,7 @@ fn parse_threshold(threshold: &str) -> Result<f64, String> {
 fn top_header(n: usize, scope: &str) -> String {
     format!(
         "Top {} by importance{scope}:",
-        crate::pluralize::pluralize(n as u64, "folder")
+        cmdr_fs::pluralize::pluralize(n as u64, "folder")
     )
 }
 
