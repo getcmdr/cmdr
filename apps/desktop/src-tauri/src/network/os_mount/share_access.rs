@@ -172,7 +172,8 @@ pub(crate) async fn clarify_share_not_found(
     // drops the probe's own socket, and nothing else shares that session.
     let outcome = tokio::time::timeout(limit, cmdr_smb::try_open_share(&attempt.params, limit))
         .await
-        .unwrap_or(Err(smb2::Error::Timeout));
+        .unwrap_or(Err(smb2::Error::Timeout))
+        .map(drop);
     let verdict = verdict_from(&outcome);
     let answer = match &outcome {
         Ok(()) => "opened".to_string(),

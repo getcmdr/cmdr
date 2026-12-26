@@ -4,7 +4,9 @@
 use crate::volume::SmbConnectionParams;
 use cmdr_fs::log_private::LogPrivate;
 use log::debug;
-use smb2::{ClientConfig, SmbClient};
+use smb2::client::{Connection, Tree};
+use smb2::{ClientConfig, ListOptions, SmbClient};
+use std::sync::Arc;
 use std::time::Duration;
 
 /// The smb2 address to dial `hostname` (an IP or a host name) on `port`.
@@ -217,7 +219,7 @@ pub async fn try_list_shares_authenticated(
 }
 
 /// Asks the server whether `params`' identity may open its share: session setup,
-/// one TreeConnect, and a tree disconnect, with nothing kept.
+/// one TreeConnect, one listing query, and a tree disconnect, with nothing kept.
 ///
 /// For a caller holding a vaguer answer from somewhere else, like a kernel mount
 /// that could only say "not found", that needs the server's own. The error comes
@@ -226,9 +228,15 @@ pub async fn try_list_shares_authenticated(
 /// `STATUS_BAD_NETWORK_NAME` there is a share that doesn't exist, and a refusal at
 /// SessionSetup never got as far as the share.
 ///
+/// Answers the first rows of the share's top folder, with their index numbers, `.` included: what
+/// a caller tells this share from another by. Empty when the share opened and wouldn't list.
+///
 /// `timeout` bounds each protocol step, not the whole exchange; a caller with a
 /// hard budget bounds the future too.
-pub async fn try_open_share(params: &SmbConnectionParams, timeout: Duration) -> Result<(), smb2::Error> {
+pub async fn try_open_share(
+    params: &SmbConnectionParams,
+    timeout: Duration,
+) -> Result<Vec<smb2::DirectoryEntry>, smb2::Error> {
     let config = ClientConfig {
         addr: smb_addr(&params.server, params.port).await,
         timeout,
@@ -251,7 +259,10 @@ pub async fn try_open_share(params: &SmbConnectionParams, timeout: Duration) -> 
     };
 
     let mut client = SmbClient::connect(config).await?;
-    let tree = client.connect_share(&params.share_name).await?;
+    let tree = Arc::new(client.connect_share(&params.share_name).await?);
+    let rows = first_rows(&tree, client.connection_mut().clone())
+        .await
+        .unwrap_or_default();
     // Courtesy only: the answer is already in, and the socket closing on drop ends
     // the tree anyway.
     if let Err(e) = client.disconnect_share(&tree).await {
@@ -261,7 +272,18 @@ pub async fn try_open_share(params: &SmbConnectionParams, timeout: Duration) -> 
             e
         );
     }
-    Ok(())
+    Ok(rows)
+}
+
+/// The first batch of the share's top folder: an open, one query, and a close.
+async fn first_rows(tree: &Arc<Tree>, conn: Connection) -> Result<Vec<smb2::DirectoryEntry>, smb2::Error> {
+    let mut reader = tree
+        .open_directory_reader_with(conn, "", ListOptions::new().index_numbers(true))
+        .await?;
+    let rows = reader.next_batch().await?.unwrap_or_default();
+    // The answer is in. The session ends right after, and the handle with it.
+    let _ = reader.close().await;
+    Ok(rows)
 }
 
 /// Asks the server at `hostname:port` for its GUID with a NEGOTIATE alone: no
@@ -277,7 +299,7 @@ pub async fn try_open_share(params: &SmbConnectionParams, timeout: Duration) -> 
 /// `timeout` bounds the TCP connect and the NEGOTIATE reply each, through smb2's
 /// own deadlines.
 pub async fn probe_server_guid(hostname: &str, port: u16, timeout: Duration) -> Result<smb2::pack::Guid, smb2::Error> {
-    let mut connection = smb2::client::Connection::connect(&smb_addr(hostname, port).await, timeout).await?;
+    let mut connection = Connection::connect(&smb_addr(hostname, port).await, timeout).await?;
     connection.set_response_timeout(Some(timeout));
     connection.negotiate().await?;
     // `negotiate` stores the params before it returns `Ok`.

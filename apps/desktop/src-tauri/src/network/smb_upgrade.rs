@@ -255,6 +255,11 @@ pub(crate) async fn register_session_unless_switched_off(
     }
     crate::network::smb_share_back::note_mount(volume_id, &volume.root().wire());
     register_replacing_predecessor(live, volume_id, std::sync::Arc::new(volume)).await;
+    // On its own task: the pane doesn't wait for it, and a slow server may take its time.
+    tokio::spawn(crate::network::smb_share_back::learn_top_folder(
+        live.registry,
+        volume_id.clone(),
+    ));
     Ok(())
 }
 

@@ -504,21 +504,28 @@ impl Client<'_> {
             return Reply::refused(NtStatus::NO_MORE_FILES);
         }
         let shares = self.shared.shares.lock_ignore_poison();
-        let rows: Vec<_> = shares[&handle.share]
-            .iter()
-            .filter(|(path, _)| !path.is_empty() && parent_of(path) == handle.path)
-            .map(|(path, node)| DirectoryInfoEntry {
-                creation_time: node.created,
-                last_access_time: node.modified,
-                last_write_time: node.modified,
-                change_time: node.modified,
-                end_of_file: node.size(),
-                allocation_size: node.size(),
-                file_attributes: node.attributes(),
-                file_id: Some(node.id),
-                file_name: name_of(path).to_string(),
-                ..DirectoryInfoEntry::default()
-            })
+        let row = |name: &str, node: &Node| DirectoryInfoEntry {
+            creation_time: node.created,
+            last_access_time: node.modified,
+            last_write_time: node.modified,
+            change_time: node.modified,
+            end_of_file: node.size(),
+            allocation_size: node.size(),
+            file_attributes: node.attributes(),
+            file_id: Some(node.id),
+            file_name: name.to_string(),
+            ..DirectoryInfoEntry::default()
+        };
+        let tree = &shares[&handle.share];
+        let rows: Vec<_> = tree
+            .get(&handle.path)
+            .map(|node| row(".", node))
+            .into_iter()
+            .chain(
+                tree.iter()
+                    .filter(|(path, _)| !path.is_empty() && parent_of(path) == handle.path)
+                    .map(|(path, node)| row(name_of(path), node)),
+            )
             .collect();
         if rows.is_empty() {
             return Reply::refused(NtStatus::NO_MORE_FILES);

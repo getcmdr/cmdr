@@ -172,8 +172,8 @@ DiskArbitration-535.0.10, 2026-09-14).
 apply: there's no index and no disk group to let go of, and it's always approved. The ask is only noted
 (`volume_broadcast::departures`), because a drop raises none: that's how a share somebody ejected in Finder is told from
 one macOS dropped, which an operation waiting for it may have opened again (`network/DETAILS.md` § "Opening a dropped
-share again"). A share still mounted at the next idle was refused, and the note is called off. Live:
-`share_back_live_test.rs`.
+share again"). A share still mounted at the next idle was refused, and the note is called off, but Cmdr doesn't
+open that share again if it drops later: somebody wanted it gone. Live: `share_back_live_test.rs`.
 
 **The shared deadline** (`ask.rs`). DA times each callback from when it QUEUED it (10 s, `DAQueue.c:178-180`), not from
 when the client runs it, and a session runs its callbacks one at a time. So an ask starting while an earlier ask's
