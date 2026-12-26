@@ -106,9 +106,20 @@ pub(super) struct RenameMergeCtx<'a> {
     /// that stops partway knows whether it did something an undo can't take back. Shared across
     /// levels, as `overwrote` is.
     pub moved_any: &'a std::sync::atomic::AtomicBool,
+    /// How many children were renamed across, for what a merge that stops partway says it moved.
+    /// Shared across levels, as `overwrote` is.
+    pub renamed: &'a std::sync::atomic::AtomicUsize,
     /// Set `true` once any child stayed for its clash, so a merge that moved nothing knows it
     /// left something. Shared across levels, as `overwrote` is.
     pub left_any: &'a std::sync::atomic::AtomicBool,
+}
+
+impl RenameMergeCtx<'_> {
+    /// One child is at the destination.
+    fn child_renamed(&self) {
+        self.moved_any.store(true, std::sync::atomic::Ordering::Relaxed);
+        self.renamed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
 }
 
 /// May this entry be MERGED into, rather than renamed as one opaque thing?
@@ -371,7 +382,7 @@ impl MergeLevel {
                 // (`cut_off_rename.rs`).
                 match rename_riding_out_drops(ctx.state, ctx.volume, &child_source, &child_dest).await {
                     Ok(()) => {
-                        ctx.moved_any.store(true, std::sync::atomic::Ordering::Relaxed);
+                        ctx.child_renamed();
                         None
                     }
                     // The exact-match map missed it, but the backend rejects the
@@ -713,7 +724,7 @@ async fn rename_replacing(
 ) -> Result<(), WriteOperationError> {
     match rename_riding_out_drops(ctx.state, ctx.volume, child_source, target).await {
         Ok(()) => {
-            ctx.moved_any.store(true, std::sync::atomic::Ordering::Relaxed);
+            ctx.child_renamed();
             if let Some(displaced) = displaced {
                 displaced.discard(ctx.volume).await;
             }

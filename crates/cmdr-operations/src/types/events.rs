@@ -450,6 +450,10 @@ pub struct ProgressAtStop {
     /// A cross-filesystem move only: originals still standing in the source, in
     /// top-level items.
     pub sources_left: Option<u32>,
+    /// A move only: how many items had already gone to their new place, by the record
+    /// that the operation log counts from too (a folder it was merging counts what of it
+    /// had moved).
+    pub items_moved: Option<u32>,
 }
 
 /// A queued operation found, when its turn came, that some of the top-level

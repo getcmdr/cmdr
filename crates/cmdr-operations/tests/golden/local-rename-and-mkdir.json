@@ -36,7 +36,7 @@
           "source": "a.txt"
         }
       ],
-      "itemsDone": 0,
+      "itemsDone": 1,
       "kind": "Rename",
       "notRollbackable": null,
       "reverses": false,
@@ -73,7 +73,7 @@
           "source": "New folder"
         }
       ],
-      "itemsDone": 0,
+      "itemsDone": 1,
       "kind": "CreateFolder",
       "notRollbackable": null,
       "reverses": false,

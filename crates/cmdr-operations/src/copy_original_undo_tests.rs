@@ -239,7 +239,7 @@ impl Copied {
             .await
             .expect("the copy ran");
         }
-        journal::finalize_op(state.scope(), OpKind::Copy, ExecutionStatus::Done);
+        journal::finalize_op_recorded(state.scope(), OpKind::Copy, ExecutionStatus::Done, &state.endings);
         for file in &self.files {
             assert!(self.to.holds(file).await, "{file} landed");
         }

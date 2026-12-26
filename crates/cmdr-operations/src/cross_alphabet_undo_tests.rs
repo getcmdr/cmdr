@@ -128,7 +128,7 @@ async fn an_undo_across_alphabets_finds_every_item_and_only_those() {
                         .await
                 };
                 done.unwrap_or_else(|e| panic!("{what}: {:?}", e.error));
-                journal::finalize_op(state.scope(), kind, ExecutionStatus::Done);
+                journal::finalize_op_recorded(state.scope(), kind, ExecutionStatus::Done, &state.endings);
                 assert_eq!(files(&dest).await.len(), dest_before.len() + 2 + loose, "{what}");
                 assert_eq!(files(&source).await.is_empty(), moving, "{what}");
 

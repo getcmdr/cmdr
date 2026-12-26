@@ -58,7 +58,12 @@ impl Extracted {
         let events = Arc::new(CollectorEventSink::new());
         let result = scene.copy_as(OP, picked, scene.disk(), policy, &state, events).await;
         result.as_ref().expect("the extract finishes");
-        journal::finalize_op(state.scope(), OpKind::Copy, journal::execution_status_from_error(None));
+        journal::finalize_op_recorded(
+            state.scope(),
+            OpKind::Copy,
+            journal::execution_status_from_error(None),
+            &state.endings,
+        );
         Self {
             scene,
             engine,

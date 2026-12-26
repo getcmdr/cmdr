@@ -410,7 +410,7 @@ async fn an_undo_leaves_the_file_and_the_link_alone() {
         let into = albums.dir.join("backup");
         // The local engines wait for an answer on their own blocking thread.
         tokio::task::block_in_place(|| run_under(engine, &state, &[link.clone(), note.clone()], &into, OVERWRITE));
-        journal::finalize_op(state.scope(), kind, ExecutionStatus::Done);
+        journal::finalize_op_recorded(state.scope(), kind, ExecutionStatus::Done, &state.endings);
         assert!(into.join("note.txt").exists(), "{engine:?}: the note went");
 
         let report = rig.undo("op-link").await;

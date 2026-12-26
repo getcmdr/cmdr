@@ -27,10 +27,11 @@ use super::super::super::journal;
 use super::super::super::manager;
 use super::super::super::refused_destination::refuse_unholdable_destination_on;
 use super::super::super::state::WriteOperationState;
+use super::super::super::transfer_sides::transfer_stop_event;
 use super::super::super::transfer_tree::{TreeLanding, TreeOrder, from_sources};
 use super::super::super::types::{
-    CancelRollback, SourceItemOutcome, VolumeCopyConfig, WriteCancelledEvent, WriteErrorEvent, WriteOperationError,
-    WriteOperationPhase, WriteOperationStartResult, WriteOperationType, WriteSourceItemDoneEvent,
+    CancelRollback, SourceItemOutcome, VolumeCopyConfig, WriteCancelledEvent, WriteOperationError, WriteOperationPhase,
+    WriteOperationStartResult, WriteOperationType, WriteSourceItemDoneEvent,
 };
 use super::super::transfer_driver::{
     ConflictDecision, ConflictDecisionInput, DriverConfig, PostLoopIntent, PreSkips, ResolveFut, SourceLeaves,
@@ -248,8 +249,13 @@ impl crate::Operations {
                     }
                     Err(e) => {
                         log::warn!(target: "move", "move operation {} failed: detail={:?}", op_id, e.log_detail());
-                        state.transfer_tree.note_failure(&e);
-                        events.emit_error(WriteErrorEvent::new(op_id.to_string(), WriteOperationType::Move, e));
+                        events.emit_error(transfer_stop_event(
+                            op_id.as_str(),
+                            WriteOperationType::Move,
+                            &state,
+                            e,
+                            None,
+                        ));
                     }
                 }
 
@@ -826,6 +832,7 @@ pub async fn move_within_same_volume_with_progress(
                         }
                         if source_is_dir && dest_item_is_dir {
                             let moved_any = std::sync::atomic::AtomicBool::new(false);
+                            let renamed = std::sync::atomic::AtomicUsize::new(0);
                             let left_any = std::sync::atomic::AtomicBool::new(false);
                             let merge_ctx = RenameMergeCtx {
                                 volume: &volume,
@@ -836,6 +843,7 @@ pub async fn move_within_same_volume_with_progress(
                                 apply_to_all: &apply_to_all,
                                 overwrote: &merge_overwrote,
                                 moved_any: &moved_any,
+                                renamed: &renamed,
                                 left_any: &left_any,
                             };
                             // Register both halves of every deep child rename with
@@ -850,6 +858,8 @@ pub async fn move_within_same_volume_with_progress(
                             // twin in `move_op/same_fs.rs`.
                             if merged.is_err() && moved_any.load(std::sync::atomic::Ordering::Relaxed) {
                                 journal::note_not_rollbackable(state.scope(), NotRollbackableReason::DirectoryMerge);
+                                let renamed = renamed.load(std::sync::atomic::Ordering::Relaxed);
+                                state.endings.merge_broke_off(renamed);
                             }
                             merged?;
                             // Every child stayed, so the folder moved nothing: it's skipped, like one
@@ -967,8 +977,6 @@ pub async fn move_within_same_volume_with_progress(
         displaced.restore(&volume).await;
     }
 
-    let files_moved = outcome.files_done;
-
     match outcome.intent {
         PostLoopIntent::Completed => {
             events.emit_complete(state.endings.completion(operation_id, WriteOperationType::Move));
@@ -981,7 +989,7 @@ pub async fn move_within_same_volume_with_progress(
             events.emit_cancelled(WriteCancelledEvent {
                 operation_id: operation_id.to_string(),
                 operation_type: WriteOperationType::Move,
-                files_processed: files_moved,
+                files_processed: state.endings.landed(),
                 rollback: CancelRollback::none(),
             });
             Err(WriteOperationError::Cancelled {

@@ -125,7 +125,7 @@ fn a_folder_copy_journals_leaves_across_and_its_folders_in_place_on_the_dest_sid
         &WriteOperationConfig::default(),
     )
     .expect("copy");
-    journal::finalize_op(st.scope(), OpKind::Copy, ExecutionStatus::Done);
+    journal::finalize_op_recorded(st.scope(), OpKind::Copy, ExecutionStatus::Done, &st.endings);
 
     let rows = shapes(log.db(), "op");
     assert!(rows.iter().all(|r| r.row_role == RowRole::RollbackUnit), "{rows:#?}");
@@ -190,7 +190,7 @@ fn a_copy_journals_no_row_for_a_file_it_skipped_or_a_folder_it_found() {
         },
     )
     .expect("copy");
-    journal::finalize_op(st.scope(), OpKind::Copy, ExecutionStatus::Done);
+    journal::finalize_op_recorded(st.scope(), OpKind::Copy, ExecutionStatus::Done, &st.endings);
 
     let rows = shapes(log.db(), "op");
     assert!(
@@ -255,7 +255,7 @@ async fn a_cross_volume_folder_move_journals_like_a_copy() {
     )
     .await
     .expect("volume move");
-    journal::finalize_op(st.scope(), OpKind::Move, ExecutionStatus::Done);
+    journal::finalize_op_recorded(st.scope(), OpKind::Move, ExecutionStatus::Done, &st.endings);
 
     let on = |vol: &str, p: &str| (vol.to_string(), p.to_string());
     let rows = shapes(log.db(), "op");
@@ -326,7 +326,7 @@ async fn a_same_volume_move_journals_a_backslash_name_as_one_name() {
     )
     .await
     .expect("same-volume move");
-    journal::finalize_op(st.scope(), OpKind::Move, ExecutionStatus::Done);
+    journal::finalize_op_recorded(st.scope(), OpKind::Move, ExecutionStatus::Done, &st.endings);
 
     let on = |p: &str| ("smb-v".to_string(), p.to_string());
     let rows = shapes(log.db(), "op");
@@ -360,7 +360,7 @@ fn a_folder_delete_journals_one_row_per_leaf_at_its_original_path() {
         &WriteOperationConfig::default(),
     )
     .expect("delete");
-    journal::finalize_op(st.scope(), OpKind::Delete, ExecutionStatus::Done);
+    journal::finalize_op_recorded(st.scope(), OpKind::Delete, ExecutionStatus::Done, &st.endings);
 
     let rows = shapes(log.db(), "op");
     let mut files: Vec<_> = rows
@@ -439,7 +439,7 @@ fn a_search_leaf_with_no_known_landing_is_recorded_source_only() {
             leaves,
         },
     );
-    journal::finalize_op(st.scope(), OpKind::Trash, ExecutionStatus::Done);
+    journal::finalize_op_recorded(st.scope(), OpKind::Trash, ExecutionStatus::Done, &st.endings);
 
     let mut rows: Vec<_> = shapes(log.db(), "op")
         .into_iter()
@@ -483,7 +483,7 @@ fn a_trash_with_no_known_landing_is_not_rollbackable() {
             None,
         );
         journal::record_trashed(st.scope(), EntryType::File, &src, &landing, Some(1), None);
-        journal::finalize_op(st.scope(), OpKind::Trash, ExecutionStatus::Done);
+        journal::finalize_op_recorded(st.scope(), OpKind::Trash, ExecutionStatus::Done, &st.endings);
 
         let conn = open_read_connection(log.db()).expect("read conn");
         let op = read_operation(&conn, "op").expect("read").expect("row");
@@ -538,7 +538,7 @@ fn a_volume_items_search_leaves_join_under_its_app_paths() {
             leaves,
         },
     );
-    journal::finalize_op(st.scope(), OpKind::Move, ExecutionStatus::Done);
+    journal::finalize_op_recorded(st.scope(), OpKind::Move, ExecutionStatus::Done, &st.endings);
 
     let mut rows: Vec<_> = shapes(log.db(), "op")
         .into_iter()
@@ -627,7 +627,7 @@ mod folder_units {
             &WriteOperationConfig::default(),
         )
         .expect("move");
-        journal::finalize_op(st.scope(), OpKind::Move, ExecutionStatus::Done);
+        journal::finalize_op_recorded(st.scope(), OpKind::Move, ExecutionStatus::Done, &st.endings);
         crate::journal_search::test_hook::clear();
 
         let rows = shapes(log.db(), "op");
@@ -695,7 +695,7 @@ mod folder_units {
             None,
             crate::delete::trash::FinderFallback::Off,
         );
-        journal::finalize_op(st.scope(), OpKind::Trash, ExecutionStatus::Done);
+        journal::finalize_op_recorded(st.scope(), OpKind::Trash, ExecutionStatus::Done, &st.endings);
         crate::journal_search::test_hook::clear();
 
         let rows = shapes(log.db(), "op");

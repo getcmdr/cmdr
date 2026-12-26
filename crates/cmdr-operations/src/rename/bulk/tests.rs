@@ -95,7 +95,7 @@ fn an_applied_bulk_rename_journals_the_mtime_undo_verifies_on() {
         Some("root"),
     );
     BulkRenameRecorder::new(Arc::clone(&scope), "root".to_string()).record_hop(&row, &row.source, &row.destination);
-    super::super::super::journal::finalize_op(&scope, OpKind::Rename, ExecutionStatus::Done);
+    super::super::super::journal::finalize_one_item(&scope, OpKind::Rename, Some(ItemEnding::landed(0)));
 
     let conn = open_read_connection(log.db()).expect("read conn");
     let items = read_operation_items(&conn, op_id, 10).expect("items");
@@ -187,7 +187,7 @@ impl UndoLoop {
             vec![BulkRenameOutcome::Done],
             "the fixture rename applied"
         );
-        super::super::super::journal::finalize_op(&scope, OpKind::Rename, ExecutionStatus::Done);
+        super::super::super::journal::finalize_one_item(&scope, OpKind::Rename, Some(ItemEnding::landed(0)));
     }
 
     async fn undo(&self) -> cmdr_operation_log::rollback::RollbackReport {
@@ -562,7 +562,7 @@ impl LandingJournal {
     /// The rows as the journal holds them, after finalizing so the writer flushes.
     fn rows(&self) -> Vec<cmdr_operation_log::store::OperationItemRow> {
         use cmdr_operation_log::store::{open_read_connection, read_operation_items};
-        super::super::super::journal::finalize_op(&self.scope, OpKind::Rename, ExecutionStatus::Done);
+        super::super::super::journal::finalize_one_item(&self.scope, OpKind::Rename, Some(ItemEnding::landed(0)));
         let conn = open_read_connection(self.log.db()).expect("read conn");
         read_operation_items(&conn, &self.op_id, 100).expect("items")
     }
