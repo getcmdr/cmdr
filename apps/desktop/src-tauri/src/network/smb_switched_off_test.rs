@@ -111,6 +111,7 @@ impl Share {
                 mount_path: &root,
             },
             None,
+            &crate::volume_host::host().runtime(),
         )
         .await;
         let id = id.to_string();
@@ -133,7 +134,7 @@ impl Share {
     async fn switch_off(&self, switch: Switch) {
         match switch {
             Switch::EveryShare => {
-                set_direct_connections_enabled(false);
+                set_direct_connections_enabled(false, &crate::volume_host::host().runtime());
                 self.nothing_direct_serves_it().await;
             }
             Switch::ThisShare => {
@@ -154,7 +155,7 @@ impl Share {
 
     fn switch_on(&self, switch: Switch) {
         match switch {
-            Switch::EveryShare => set_direct_connections_enabled(true),
+            Switch::EveryShare => set_direct_connections_enabled(true, &crate::volume_host::host().runtime()),
             Switch::ThisShare => allow_direct_connection(HOST, DOCS),
         }
     }
@@ -782,9 +783,13 @@ async fn nothing_reconnects_afterwards() {
             crate::network::os_mount_notice::FallbackNotice::Announce,
         )
         .await;
-        crate::network::smb_pane_upgrade::upgrade_on_pane_open(&share.id, |_| {});
+        crate::network::smb_pane_upgrade::upgrade_on_pane_open(
+            &share.id,
+            |_| {},
+            &crate::volume_host::host().runtime(),
+        );
         if switch == Switch::EveryShare {
-            set_direct_connections_enabled(false);
+            set_direct_connections_enabled(false, &crate::volume_host::host().runtime());
         }
         share.assert_over(opened).await;
         share.switch_on(switch);
@@ -805,7 +810,7 @@ async fn a_dial_in_flight_at_the_flip_registers_nothing() {
         ));
         hold.reached().await;
         match switch {
-            Switch::EveryShare => set_direct_connections_enabled(false),
+            Switch::EveryShare => set_direct_connections_enabled(false, &crate::volume_host::host().runtime()),
             Switch::ThisShare => known_shares::set_direct_connection_enabled(HOST, DOCS, false),
         }
         hold.release();
@@ -819,7 +824,7 @@ async fn a_dial_in_flight_at_the_flip_registers_nothing() {
         );
         server.all_connections_closed().await;
         match switch {
-            Switch::EveryShare => set_direct_connections_enabled(true),
+            Switch::EveryShare => set_direct_connections_enabled(true, &crate::volume_host::host().runtime()),
             Switch::ThisShare => allow_direct_connection(HOST, DOCS),
         }
     }
@@ -850,7 +855,7 @@ async fn a_click_still_on_its_way_at_the_flip_connects_nothing_and_one_after_it_
             let clicked = AskedBy::person();
             let hold = server.hold(HeldRequest::Open, "", 0, HoldAt::BeforeItHappens);
             let flip = || match switch {
-                Switch::EveryShare => set_direct_connections_enabled(false),
+                Switch::EveryShare => set_direct_connections_enabled(false, &crate::volume_host::host().runtime()),
                 Switch::ThisShare => known_shares::set_direct_connection_enabled(HOST, DOCS, false),
             };
             let answer = if dialing {
@@ -878,7 +883,7 @@ async fn a_click_still_on_its_way_at_the_flip_connects_nothing_and_one_after_it_
             let direct = get_volume_manager().get(id.as_str()).expect("it's registered");
             assert_eq!(direct.connection_state(), Some(ConnectionState::Direct), "{case}");
             get_volume_manager().unregister(id.as_str());
-            set_direct_connections_enabled(true);
+            set_direct_connections_enabled(true, &crate::volume_host::host().runtime());
         }
     }
 }
@@ -888,7 +893,7 @@ async fn a_click_still_on_its_way_at_the_flip_connects_nothing_and_one_after_it_
 /// The viewer's next read fails with the reason, and closing it works as ever.
 #[test]
 fn a_file_open_in_the_viewer_stops_reading_and_says_why() {
-    let share = tauri::async_runtime::block_on(async {
+    let share = crate::volume_host::host().runtime().block_on(async {
         let share = Share::mounted("off-viewer").await;
         // Past the size the viewer reads whole.
         share
@@ -909,7 +914,9 @@ fn a_file_open_in_the_viewer_stops_reading_and_says_why() {
         )
     };
     assert!(!read(0.2).expect("reads").rows.is_empty());
-    tauri::async_runtime::block_on(share.switch_off(Switch::EveryShare));
+    crate::volume_host::host()
+        .runtime()
+        .block_on(share.switch_off(Switch::EveryShare));
     let answer = read(0.9);
     assert!(
         matches!(answer, Err(crate::file_viewer::ViewerError::DirectConnectionOff)),

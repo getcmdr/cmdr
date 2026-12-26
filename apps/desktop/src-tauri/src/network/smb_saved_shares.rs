@@ -24,6 +24,7 @@ use crate::network::server_connect_outcome::ServerConnectOutcome;
 use crate::network::smb_in_app_only::WayIn;
 use crate::network::{keychain, smb_upgrade};
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::VolumeId;
 
 /// How long a Keychain read or write may take, the bound the secret commands use.
@@ -68,7 +69,7 @@ pub struct MountedShare<'a> {
 /// ❗ The first mount of a share whose server MOVED completes the move: its id is the
 /// one favorites and tabs re-key to (`smb_move_landing::complete`). It is also the
 /// first connect of a host saved without contact (`manual_servers::note_first_connect`).
-pub async fn remember_mount(mounted: MountedShare<'_>, data_dir: Option<&Path>) -> Option<VolumeId> {
+pub async fn remember_mount(mounted: MountedShare<'_>, data_dir: Option<&Path>, runtime: &Runtime) -> Option<VolumeId> {
     // An in-app-only root has no `statfs` row to read an identity off: its
     // volume is the one the registry serves at that root, registered by the
     // dial that just landed.
@@ -108,7 +109,7 @@ pub async fn remember_mount(mounted: MountedShare<'_>, data_dir: Option<&Path>) 
         data_dir,
     );
     if let Some(id) = &volume_id {
-        crate::network::smb_server_guid::adopt_live_guid(id.as_str());
+        crate::network::smb_server_guid::adopt_live_guid(id.as_str(), runtime);
     }
     volume_id
 }
@@ -130,13 +131,14 @@ pub async fn remember_mount_since(
     mounted: MountedShare<'_>,
     set_out: DialTicket,
     data_dir: Option<&Path>,
+    runtime: &Runtime,
 ) -> Option<VolumeId> {
     let place = server_place(mounted.address, mounted.port);
     let Some(_landing) = crate::network::connect_wiring::land_since(&[place], set_out).await else {
         log::info!(target: "volume", "a share-list mount landed after its server moved; not saving the old address");
         return None;
     };
-    remember_mount(mounted, data_dir).await
+    remember_mount(mounted, data_dir, runtime).await
 }
 
 /// Records a share an ADD named (`smb://test_user_6@host/Container`), before anything
@@ -184,7 +186,7 @@ pub fn remember_named_share(host_name: &str, share: &str, username: Option<&str>
 /// the add command's blocking, deadline-bound write. ❗ The cached table on macOS, ❌ never a
 /// `statfs` on the share: that waits on the server, and a slow one ran the add out of time
 /// (cmdr-reports#40).
-pub fn remember_favorited_share(mount_path: &str, volume_id: &str) {
+pub fn remember_favorited_share(mount_path: &str, volume_id: &str, runtime: &Runtime) {
     let info = crate::volumes::smb_mount_info_at(mount_path);
     let Some(info) = info else {
         // A non-SMB mount has no source to read.
@@ -203,7 +205,7 @@ pub fn remember_favorited_share(mount_path: &str, volume_id: &str) {
         volume_id,
     );
     if known_shares::remember_share_unless_saved(row) {
-        crate::network::smb_server_guid::adopt_live_guid(volume_id);
+        crate::network::smb_server_guid::adopt_live_guid(volume_id, runtime);
         log::info!(
             "Saved the share {:?} on {:?} for a favorite",
             LogPrivate::volume(&info.share),
@@ -270,6 +272,7 @@ pub async fn connect_saved_share(
     secret: Option<SecretOffer>,
     username: Option<String>,
     data_dir: Option<&Path>,
+    runtime: &Runtime,
 ) -> ServerConnectOutcome {
     let place = known_shares::place_id(&row);
     let (cancel, attempt) = ATTEMPTS.register_dialing(attempt_id, vec![place], set_out);
@@ -337,6 +340,7 @@ pub async fn connect_saved_share(
                 mount_path: &root,
             },
             data_dir,
+            runtime,
         )
         .await;
         return match remembered
@@ -398,6 +402,7 @@ pub async fn connect_saved_share(
             mount_path: &mounted.mount_path,
         },
         data_dir,
+        runtime,
     )
     .await;
     match volume_id.or(row.volume_id.map(VolumeId::from_wire)) {

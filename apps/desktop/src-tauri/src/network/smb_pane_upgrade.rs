@@ -15,6 +15,7 @@
 use crate::ignore_poison::IgnorePoison;
 use crate::network::os_mount_notice::FallbackNotice;
 use crate::volumes::SmbMountInfo;
+use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::BackendKind;
 use std::collections::HashMap;
 use std::path::Path;
@@ -124,7 +125,7 @@ fn plan(
 /// where a saved password nobody read yet gets its one Keychain read (#1515).
 ///
 /// `let_go_if_unmounted` is `resolve_and_register_smb_volume`'s.
-pub(crate) fn upgrade_on_pane_open(volume_id: &str, let_go_if_unmounted: fn(&str)) {
+pub(crate) fn upgrade_on_pane_open(volume_id: &str, let_go_if_unmounted: fn(&str), runtime: &Runtime) {
     if !crate::network::smb_switches::is_direct_smb_enabled()
         || cmdr_fs::volume::VolumeScheme::of(volume_id) != cmdr_fs::volume::VolumeScheme::Smb
     {
@@ -150,7 +151,7 @@ pub(crate) fn upgrade_on_pane_open(volume_id: &str, let_go_if_unmounted: fn(&str
         cmdr_fs::log_private::LogPrivate::dir_path(&upgrade.mount_path)
     );
     // The dial holds the mDNS browse for its own resolution (`discover_server`).
-    tauri::async_runtime::spawn(dial(upgrade, let_go_if_unmounted));
+    runtime.spawn(dial(upgrade, let_go_if_unmounted));
 }
 
 /// Dials `upgrade` through the shared auto-upgrade funnel.

@@ -14,11 +14,12 @@
 //! A discovery storm is one re-list per quiet window, ❌ never one per event.
 
 use std::future::Future;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::{DirectoryChange, DirectoryRead, VolumeId};
 
 use crate::network::share_list_path::NetworkPath;
@@ -130,21 +131,30 @@ impl ServersList for AppServersList {
     }
 }
 
-/// The app's one debounce, over the `network` volume.
-fn app_relist() -> &'static Arc<Relist> {
-    static RELIST: OnceLock<Arc<Relist>> = OnceLock::new();
-    RELIST.get_or_init(|| {
-        Relist::new(Arc::new(AppServersList {
-            volume_id: cmdr_fs::volume::network_volume_id(),
-        }))
-    })
+/// The app's one debounce, over the `network` volume, and the runtime its waits run on.
+/// Whoever learns of a changed input holds a clone (`share_list_volume::register`).
+#[derive(Clone)]
+pub(crate) struct ServersRelist {
+    relist: Arc<Relist>,
+    runtime: Runtime,
 }
 
-/// Asks the app's Servers list to re-list once its inputs go quiet. Any thread. What asks on
-/// every change of an input: `crate::events::network_mapping::relist_servers_on_changes`.
-pub(crate) fn request() {
-    if let Some(wait) = app_relist().request() {
-        tauri::async_runtime::spawn(wait);
+impl ServersRelist {
+    pub(crate) fn new(runtime: Runtime) -> Self {
+        Self {
+            relist: Relist::new(Arc::new(AppServersList {
+                volume_id: cmdr_fs::volume::network_volume_id(),
+            })),
+            runtime,
+        }
+    }
+
+    /// Asks the Servers list to re-list once its inputs go quiet. Any thread. What asks on
+    /// every change of an input: `crate::events::network_mapping::relist_servers_on_changes`.
+    pub(crate) fn request(&self) {
+        if let Some(wait) = self.relist.request() {
+            self.runtime.spawn(wait);
+        }
     }
 }
 

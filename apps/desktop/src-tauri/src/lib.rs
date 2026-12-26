@@ -545,9 +545,9 @@ pub fn run() {
 
             // The `network` volume: the Servers list and each server's share list. It lists
             // nothing until a pane opens a share list, so registering it dials nothing.
-            network::share_list_volume::register(data_dir.as_deref());
+            let servers_relist = network::share_list_volume::register(data_dir.as_deref(), volume_host::host().runtime());
             // The Servers list re-lists whenever an input of its rows changes; nothing until a pane shows it.
-            events::network_mapping::relist_servers_on_changes(app.handle(), network::servers_relist::request);
+            events::network_mapping::relist_servers_on_changes(app.handle(), move || servers_relist.request());
 
             // Network discovery (mDNS) startup is deferred. See the post-`load_settings`
             // block below. Starting mDNS here would trigger macOS's "Cmdr wants to find devices
@@ -699,7 +699,7 @@ pub fn run() {
             }
             // "Always require SMB encryption", for the same reason: the first session a
             // launch builds (a saved share's upgrade) must already honor it.
-            network::smb_encryption::init(saved_settings.require_smb_encryption);
+            network::smb_encryption::init(saved_settings.require_smb_encryption, &volume_host::host());
             if let Some(data_dir) = &data_dir {
                 network::load_sftp_stores(data_dir);
                 // And the WebDAV server list, for the same picker.
@@ -714,7 +714,7 @@ pub fn run() {
             location::facts::start_root_history();
             // Saved shares recorded before Cmdr kept server GUIDs get one from a
             // credential-free probe, in the background once startup settles.
-            network::smb_server_guid::schedule_startup_probe();
+            network::smb_server_guid::schedule_startup_probe(&volume_host::host().runtime());
 
             // Load persisted recent search history into the in-memory cache.
             search::history::RECENT_SEARCHES.load(app.handle());
@@ -768,13 +768,13 @@ pub fn run() {
             // get a short warm-up browse, so the Servers view opens on known servers. Fresh
             // installs stay quiet: the first network action is what asks. E2E builds always
             // warm up so virtual hosts are populated before tests run.
-            network::mdns_discovery::install(std::sync::Arc::clone(&network_events));
+            network::mdns_discovery::install(std::sync::Arc::clone(&network_events), volume_host::host().runtime());
 
             let should_warm_network_at_launch = saved_settings.network_enabled.unwrap_or(true)
                 && (saved_settings.network_first_trigger_done.unwrap_or(false) || cfg!(feature = "smb-e2e"));
 
             if should_warm_network_at_launch {
-                network::discovery_gate::hold_for(network::discovery_gate::LAUNCH_WARM_UP);
+                network::discovery_gate::hold_for(network::discovery_gate::LAUNCH_WARM_UP, &volume_host::host().runtime());
 
                 #[cfg(feature = "smb-e2e")]
                 network::virtual_smb_hosts::setup_virtual_smb_hosts(&*network_events);
@@ -829,7 +829,7 @@ pub fn run() {
             // The macOS Local Network prompt fires once per app and only when an SMB mount is
             // present at launch.
             #[cfg(any(target_os = "macos", target_os = "linux"))]
-            network::smb_launch_upgrade::upgrade_existing_smb_mounts(volume_lifecycle::let_go_if_unmounted);
+            network::smb_launch_upgrade::upgrade_existing_smb_mounts(volume_lifecycle::let_go_if_unmounted, &volume_host::host().runtime());
 
             // Every server a share is mounted from joins the Servers list and stays there:
             // the mount table and the stores only, no network. An E2E run leaves the
@@ -839,7 +839,7 @@ pub fn run() {
             }
             // Linux learns of GVFS's shares after this point, so both look again then.
             volume_lifecycle::once_late_shares_are_known(|| {
-                network::smb_launch_upgrade::upgrade_existing_smb_mounts(volume_lifecycle::let_go_if_unmounted);
+                network::smb_launch_upgrade::upgrade_existing_smb_mounts(volume_lifecycle::let_go_if_unmounted, &volume_host::host().runtime());
                 if test_mode::may_adopt_preexisting_network_mounts() {
                     std::thread::spawn(|| network::manual_servers::remember_mounted_servers(config::standalone_app_data_dir().as_deref()));
                 }

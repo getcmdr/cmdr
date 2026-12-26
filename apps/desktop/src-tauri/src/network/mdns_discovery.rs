@@ -12,6 +12,7 @@ use crate::network::discovery_cache::{
 use crate::network::events::NetworkEvents;
 use crate::network::{DiscoveryState, HostSource, NetworkHost, service_name_to_id};
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::rt::Runtime;
 use log::{debug, warn};
 use mdns_sd::{Error as MdnsError, Receiver, ServiceDaemon, ServiceEvent};
 use std::net::IpAddr;
@@ -55,20 +56,30 @@ pub fn update_resolve_timeout(ms: u64) {
 /// The running browse's daemon, `None` while nothing browses.
 static DISCOVERY_DAEMON: Mutex<Option<ServiceDaemon>> = Mutex::new(None);
 
-/// Who hears what every browse finds, installed once at setup.
-static EVENTS: OnceLock<Arc<dyn NetworkEvents>> = OnceLock::new();
+/// Who hears what every browse finds, and where its timers run, installed once at setup.
+static INSTALLED: OnceLock<Installed> = OnceLock::new();
 
-/// Gives discovery who it reports to. Call once, at setup, before
+struct Installed {
+    events: Arc<dyn NetworkEvents>,
+    runtime: Runtime,
+}
+
+/// Gives discovery who it reports to and the runtime its timers run on. Call once, at setup, before
 /// anything can hold a `DiscoveryLease`; a browse asked for before this starts nothing.
-pub fn install(events: Arc<dyn NetworkEvents>) {
-    let _ = EVENTS.set(events);
+pub fn install(events: Arc<dyn NetworkEvents>, runtime: Runtime) {
+    let _ = INSTALLED.set(Installed { events, runtime });
+}
+
+/// The runtime discovery was installed with, `None` before that.
+pub(super) fn runtime() -> Option<&'static Runtime> {
+    INSTALLED.get().map(|installed| &installed.runtime)
 }
 
 /// Starts a browse for SMB hosts. Answers whether one is running now.
 ///
 /// Only `discovery_gate` calls this, under its lock.
 pub(super) fn start_browse() -> bool {
-    let Some(events) = EVENTS.get() else {
+    let Some(Installed { events, runtime }) = INSTALLED.get() else {
         return false;
     };
     let mut guard = DISCOVERY_DAEMON.lock_ignore_poison();
@@ -120,7 +131,7 @@ pub(super) fn start_browse() -> bool {
     debug!("mDNS browse {browse} started");
 
     let settle_events = Arc::clone(events);
-    tauri::async_runtime::spawn(async move {
+    runtime.spawn(async move {
         tokio::time::sleep(SETTLE_AFTER).await;
         discovery_cache::settle_browse(browse, &*settle_events);
     });
@@ -137,7 +148,7 @@ pub(super) fn stop_browse() {
     };
     let _ = daemon.stop_browse(SMB_SERVICE_TYPE);
     let _ = daemon.shutdown();
-    if let Some(events) = EVENTS.get() {
+    if let Some(Installed { events, .. }) = INSTALLED.get() {
         discovery_cache::end_browse(&**events);
     }
     debug!("mDNS browse stopped");

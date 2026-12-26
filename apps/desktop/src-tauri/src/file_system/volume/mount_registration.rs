@@ -83,7 +83,7 @@ pub(crate) fn register_mount_root(root: &str) {
 pub(crate) fn volume_on_mount(name: &str, root: &str) -> Option<Arc<dyn Volume>> {
     let native = crate::volumes::os_mount_path(root);
     let mount = crate::volumes::mount_class_at(native);
-    crate::network::smb_mount_gate::mount_volume(name, native, mount)
+    crate::network::smb_mount_gate::mount_volume(name, native, mount, &crate::volume_host::host())
 }
 
 /// Registers the mount at `root` under an ID the caller has ALREADY derived from

@@ -74,6 +74,7 @@ fn gate_over(dir: &AppTestDir) -> UnverifiedSmbMount {
         crate::volumes::local_volume_on_mount("share", dir.native(), MountClass::SmbShare, crate::volume_host::host())
             .expect("a scratch folder is a mount root"),
         dir.native().to_path_buf(),
+        crate::volume_host::host(),
     )
 }
 
@@ -140,15 +141,15 @@ async fn a_flip_moves_every_smb_mount_behind_the_gate_and_back() {
     cmdr_smb::SmbEncryption::set_required(false);
     manager.register(
         &cmdr_fs::testing::test_volume_id(share_id),
-        mount_volume("share", &share, MountClass::SmbShare).expect("a mount root"),
+        mount_volume("share", &share, MountClass::SmbShare, &crate::volume_host::host()).expect("a mount root"),
     );
     manager.register(
         &cmdr_fs::testing::test_volume_id(disk_id),
-        mount_volume("disk", &disk, MountClass::LocalDisk).expect("a mount root"),
+        mount_volume("disk", &disk, MountClass::LocalDisk, &crate::volume_host::host()).expect("a mount root"),
     );
 
     cmdr_smb::SmbEncryption::set_required(true);
-    follow_requirement().await;
+    follow_requirement(&crate::volume_host::host()).await;
     let gated = manager.get(share_id).expect("the share stays registered");
     assert!(
         gated.as_any().is::<UnverifiedSmbMount>(),
@@ -160,7 +161,7 @@ async fn a_flip_moves_every_smb_mount_behind_the_gate_and_back() {
     ));
 
     cmdr_smb::SmbEncryption::set_required(false);
-    follow_requirement().await;
+    follow_requirement(&crate::volume_host::host()).await;
     assert!(
         crate::volumes::is_local_volume(manager.get(share_id).expect("registered").as_ref()),
         "the requirement lifted hands the share back to the plain mount"
@@ -178,19 +179,19 @@ async fn the_gate_stands_only_for_an_smb_mount_under_the_requirement() {
     let dir = TestDir::new("smb-gate-choice");
     cmdr_smb::SmbEncryption::set_required(false);
     assert!(crate::volumes::is_local_volume(
-        mount_volume("share", &dir, MountClass::SmbShare)
+        mount_volume("share", &dir, MountClass::SmbShare, &crate::volume_host::host())
             .expect("a mount root")
             .as_ref()
     ));
     cmdr_smb::SmbEncryption::set_required(true);
     assert!(
-        mount_volume("share", &dir, MountClass::SmbShare)
+        mount_volume("share", &dir, MountClass::SmbShare, &crate::volume_host::host())
             .expect("a mount root")
             .as_any()
             .is::<UnverifiedSmbMount>()
     );
     assert!(crate::volumes::is_local_volume(
-        mount_volume("disk", &dir, MountClass::OtherNetwork)
+        mount_volume("disk", &dir, MountClass::OtherNetwork, &crate::volume_host::host())
             .expect("a mount root")
             .as_ref()
     ));
@@ -210,7 +211,13 @@ fn the_registry_survives_a_dot_dot_mount_root() {
                 .is_none(),
             "{root:?}"
         );
-        assert!(mount_volume("share", root, MountClass::LocalDisk).is_none(), "{root:?}");
-        assert!(mount_volume("share", root, MountClass::SmbShare).is_none(), "{root:?}");
+        assert!(
+            mount_volume("share", root, MountClass::LocalDisk, &crate::volume_host::host()).is_none(),
+            "{root:?}"
+        );
+        assert!(
+            mount_volume("share", root, MountClass::SmbShare, &crate::volume_host::host()).is_none(),
+            "{root:?}"
+        );
     }
 }
