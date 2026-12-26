@@ -8,7 +8,7 @@
 # change to review.
 FROM dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013 AS garage
 
-FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 # The bootstrap sets each bucket's lifecycle rule through the S3 API, which the
 # `garage` CLI doesn't reach; curl's `--aws-sigv4` signs it.
