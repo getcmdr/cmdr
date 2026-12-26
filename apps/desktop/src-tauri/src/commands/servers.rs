@@ -370,10 +370,11 @@ fn set_place_auto_reconnect_inner(volume_id: &str, on: bool) -> bool {
 #[tauri::command]
 #[specta::specta]
 pub async fn forget_server(id: String) -> bool {
+    let network = crate::network_host::network();
     let Some(saved) = saved_by_id(&id) else {
         return false;
     };
-    let root = server_places::place_root(crate::network_host::network().live.registry, &id);
+    let root = server_places::place_root(network.live.registry, &id);
     let forgotten = match saved {
         SavedEntry::Sftp(entry) => sftp_known_servers::forget(&entry.host, entry.port, &entry.username),
         SavedEntry::Webdav(entry) => webdav_known_servers::forget(&entry.url, &entry.username),
@@ -399,10 +400,10 @@ pub async fn forget_server(id: String) -> bool {
     crate::volume_broadcast::emit_volume_gone(&id, root.as_deref().unwrap_or_default());
     // ❗ AFTER the gone event: the wiring requests its own `volumes-changed`, so
     // disconnecting first would put the republish ahead of the redirect.
-    let _ = sftp_volume_wiring::disconnect(&crate::network_host::network().live, &id).await
-        || webdav_volume_wiring::disconnect(&crate::network_host::network().live, &id).await
-        || s3_volume_wiring::disconnect(&crate::network_host::network().live, &id).await
-        || nfs_volume_wiring::disconnect(&crate::network_host::network().live, &id).await;
+    let _ = sftp_volume_wiring::disconnect(&network.live, &id).await
+        || webdav_volume_wiring::disconnect(&network.live, &id).await
+        || s3_volume_wiring::disconnect(&network.live, &id).await
+        || nfs_volume_wiring::disconnect(&network.live, &id).await;
     crate::volume_broadcast::emit_volumes_changed();
     true
 }
@@ -422,11 +423,8 @@ pub async fn forget_server(id: String) -> bool {
 #[tauri::command]
 #[specta::specta]
 pub async fn has_server_secret(id: String) -> bool {
-    has_server_secret_among(
-        &id,
-        manual_servers::all(crate::network_host::network().data_dir.as_deref()),
-    )
-    .await
+    let manual = manual_servers::all(crate::network_host::network().data_dir.as_deref());
+    has_server_secret_among(&id, manual).await
 }
 
 /// [`has_server_secret`] over the manual SMB entries `manual`, so a test needs no app.
@@ -453,11 +451,8 @@ pub(crate) async fn has_server_secret_among(id: &str, manual: Vec<manual_servers
 #[tauri::command]
 #[specta::specta]
 pub async fn forget_server_secret(id: String) -> bool {
-    forget_server_secret_among(
-        &id,
-        manual_servers::all(crate::network_host::network().data_dir.as_deref()),
-    )
-    .await
+    let manual = manual_servers::all(crate::network_host::network().data_dir.as_deref());
+    forget_server_secret_among(&id, manual).await
 }
 
 /// [`forget_server_secret`] over the manual SMB entries `manual`, so a test needs no app.
@@ -706,10 +701,11 @@ pub async fn eject_and_update_saved_smb_host(
 #[tauri::command]
 #[specta::specta]
 pub fn forget_saved_smb_host(id: String) -> bool {
+    let network = crate::network_host::network();
     let Some(group) = smb_hosts::smb_host_group(
-        crate::network_host::network().live.registry,
+        network.live.registry,
         &id,
-        manual_servers::all(crate::network_host::network().data_dir.as_deref()),
+        manual_servers::all(network.data_dir.as_deref()),
     ) else {
         return false;
     };
@@ -717,9 +713,9 @@ pub fn forget_saved_smb_host(id: String) -> bool {
     // is "Forget saved password"'s). Its names come off the rows, so before they go.
     let hosts = crate::network::fresh_discovered_hosts();
     if let Some(scope) = smb_hosts::smb_secret_scope(
-        crate::network_host::network().live.registry,
+        network.live.registry,
         &id,
-        manual_servers::all(crate::network_host::network().data_dir.as_deref()),
+        manual_servers::all(network.data_dir.as_deref()),
         &hosts,
     ) {
         crate::network::keychain::forget_session_credentials(&scope.names);
@@ -729,14 +725,9 @@ pub fn forget_saved_smb_host(id: String) -> bool {
     // host the row stands for (a server saved by name lists under the discovered host's
     // id): served from the cache, a re-added server would list again without asking for
     // the account the person just made Cmdr forget. Before the rows go, which say which.
-    crate::network::share_list_volume::forget_server_share_lists(crate::network_host::network().live.registry, &id);
+    crate::network::share_list_volume::forget_server_share_lists(network.live.registry, &id);
     let manual = group.manual
-        && manual_servers::remove_manual_server(
-            &id,
-            crate::network_host::network().data_dir.as_deref(),
-            &*crate::network_host::network().events,
-        )
-        .is_ok();
+        && manual_servers::remove_manual_server(&id, network.data_dir.as_deref(), &*network.events).is_ok();
     let rows = known_shares::forget_rows(&group.rows);
     let forgotten = manual || rows > 0;
     if forgotten {
@@ -779,11 +770,12 @@ pub fn forget_saved_smb_host(id: String) -> bool {
 #[tauri::command]
 #[specta::specta]
 pub fn forget_saved_smb_host_password(id: String) -> Result<bool, crate::network::keychain::KeychainError> {
+    let network = crate::network_host::network();
     let hosts = crate::network::fresh_discovered_hosts();
     let Some(scope) = smb_hosts::smb_secret_scope(
-        crate::network_host::network().live.registry,
+        network.live.registry,
         &id,
-        manual_servers::all(crate::network_host::network().data_dir.as_deref()),
+        manual_servers::all(network.data_dir.as_deref()),
         &hosts,
     ) else {
         return Ok(false);

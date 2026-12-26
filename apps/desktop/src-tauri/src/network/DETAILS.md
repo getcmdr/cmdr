@@ -36,7 +36,7 @@ took the whole value for one field would say nothing about what it touches, and 
 was said (`news.said()`, `events.heard()`). So no two share a folder or a store. What they still share in one process is
 this module's own memory (the saved lists, the session passwords, the discovery list, the notice ledger), so a test names
 servers no other test does, and the person's switches (direct connections, required encryption), which a few cells flip
-for the whole process: `smb_switched_off*`, and some in the upgrade, encryption, and mount-gate suites. Those need a
+for the whole process: `smb_switched_off*`, and some in the upgrade, encryption, mount-gate, and share-back suites. Those need a
 process each, which nextest gives them. A test whose subject is a pane, a running operation, or a command takes
 `OwnNetwork::beside_the_app()`.
 

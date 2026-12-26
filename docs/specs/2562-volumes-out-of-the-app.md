@@ -151,6 +151,8 @@ and `ignore_poison` don't count: each re-exports a crate, so the script renames 
 - **Tests that must stay in the app**, since their subject is above the network: the `smb_switched_off*` suites (write
   engine, viewer), the engine cells of `share_list_volume_test.rs`, and the four SFTP and WebDAV cells that go through
   `commands::servers`. The rest only need `network::testing` to build its registry and host without the app's.
+- **`test_support::NetfsFixtureLock`** serves tests on both sides of the cut: `os_mount`'s and `smb_share_back`'s real
+  mounts, and `volume_lifecycle`'s `share_back_live_test.rs`. Every one has to take the same lock file.
 - The script has to reach strings too: 14 `deserialize_with = "crate::state_recovery::lenient_entries"`.
 
 **Would I cut the move in two? Yes, but not by files.** First a small landing in the app that hands in the answers above
