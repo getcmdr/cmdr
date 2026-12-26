@@ -234,12 +234,11 @@ impl Totals {
         self.landed + self.in_place + self.removed + self.skipped()
     }
 
-    /// The header of an operation that settled something, all of it left out: its plan was never
-    /// made, or names items that are all still there. `None` for any other.
+    /// The header of an operation that settled something, all of it left out: its plan names items
+    /// that are all still where they were. `None` for any other.
     fn nothing_done(&self) -> Option<HeaderCounts> {
-        let only_never_started = self.planned.is_none() && self.settled() == self.never_started;
-        let all_stayed = self.is_removal && self.removed == 0 && self.folders_removed == 0;
-        (self.settled() > 0 && (only_never_started || all_stayed)).then_some(HeaderCounts {
+        let all_stayed = self.settled() == self.skipped() && self.folders_removed == 0;
+        (self.settled() > 0 && all_stayed).then_some(HeaderCounts {
             item_count: Some(0),
             items_done: 0,
             bytes_total: 0,
@@ -633,6 +632,27 @@ mod tests {
         let done = endings.header(ExecutionStatus::Done);
         assert_eq!((done.item_count, done.items_done, done.bytes_total), (Some(5), 5, 50));
         assert_eq!(endings.header(ExecutionStatus::Canceled).items_done, 1);
+    }
+
+    /// The history says that such an operation changed nothing, ❌ not beside "Copied 2 items".
+    #[test]
+    fn a_finished_operation_that_left_everything_out_counts_nothing_in_its_header() {
+        let endings = Endings::default();
+        endings.plan(2, 20);
+        endings.record(NotLanded::ALREADY_THERE.ending(20), 2);
+
+        let header = endings.header(ExecutionStatus::Done);
+        assert_eq!(
+            (header.item_count, header.items_done, header.bytes_total),
+            (Some(0), 0, 0)
+        );
+
+        endings.record(ItemEnding::InPlace, 1);
+        assert_eq!(
+            endings.header(ExecutionStatus::Done).items_done,
+            2,
+            "one was where it was asked to be"
+        );
     }
 
     #[test]

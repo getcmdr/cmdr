@@ -148,7 +148,7 @@ async fn both_drivers_count_a_file_left_inside_a_folder_alike() {
 }
 
 /// A folder left out whole is one item in the message, and every file of it in the history, whose
-/// total is what the scan counted.
+/// total is what the scan counted, as long as something landed.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_finished_history_counts_every_file_of_a_folder_left_out_whole() {
     let engine = TestOperations::new();
@@ -181,7 +181,8 @@ async fn a_finished_history_counts_every_file_of_a_folder_left_out_whole() {
         );
         assert_eq!(top_level(&complete), (0, 1), "{verb:?}");
         let header = state.endings.header(ExecutionStatus::Done);
-        let files = 3 + landed as u64;
+        // With nothing else landed, the history says 0 beside "didn't change anything".
+        let files = if landed == 0 { 0 } else { 3 + landed as u64 };
         assert_eq!((header.item_count, header.items_done), (Some(files), files), "{verb:?}");
         assert_eq!(header.bytes_total, 4 * files, "{verb:?}");
     }
