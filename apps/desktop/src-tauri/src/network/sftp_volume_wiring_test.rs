@@ -11,12 +11,13 @@
 
 use crate::network::from_app::FromApp;
 use crate::network::testing::OwnNetwork;
+use crate::network::testing::sftp_fixture::{FIXTURE, signed_in_already, stock_params};
 use cmdr_fs::app_path::AppPath;
 use std::path::PathBuf;
 use std::time::Duration;
 
 use cmdr_fs::volume::{ConnectionState, SignInShape, SshAsk};
-use cmdr_sftp::auth::{SignInReason, SignInWith, UnattendedReconnect};
+use cmdr_sftp::auth::{SignInReason, SignInWith};
 use cmdr_sftp::volume::testing::{FIXTURE_PASSWORD, FIXTURE_ROOT, FIXTURE_USER, fixture_port};
 
 use crate::network::one_shot_credentials::SecretOffer;
@@ -26,51 +27,6 @@ use crate::network::sftp_volume_wiring::{self, SftpConnection};
 use crate::network::{keychain, sftp_host_keys, sftp_known_servers};
 use cmdr_saved_servers::server_fields::SavedServerOutcome;
 use cmdr_sftp::{SftpConnectionParams, SftpVolume};
-
-const FIXTURE: &str = "sftp-servers/start.sh (sftp-fixture)";
-
-/// Params for the stock OpenSSH fixture, with the ssh-agent left out.
-///
-/// ❗ Agent off on purpose: a developer's own agent would answer for the password
-/// rung these cells are exercising, and they would pass without testing it.
-fn stock_params() -> SftpConnectionParams {
-    SftpConnectionParams::new("127.0.0.1", fixture_port("OPENSSH", 12480), FIXTURE_USER, FIXTURE_ROOT).without_agent()
-}
-
-/// Seeds the secret store and the real trust store, the way a user who had signed
-/// in once would leave them.
-///
-/// The trust store is in-memory in a test binary (nothing has named a file), and
-/// the secret store is the caller's own, which goes with its folder.
-async fn signed_in_already(own: &FromApp, params: &SftpConnectionParams) {
-    keychain::save_credentials(
-        &*own.secrets,
-        &params.credential_service(),
-        Some(&params.username),
-        &params.username,
-        FIXTURE_PASSWORD,
-    )
-    .expect("the test secret store always accepts");
-
-    // First contact, then the approval, which is exactly what the frontend does.
-    let first =
-        sftp_volume_wiring::connect_and_register(own, "fixture", None, params.clone(), "fixture-attempt", None, None)
-            .await;
-    let SftpConnection::NeedsHostKeyApproval(prompt) = first else {
-        // Another cell in this binary may have approved the same fixture already;
-        // that is a connected volume, not a failure.
-        return;
-    };
-    sftp_volume_wiring::approve_host_key(
-        &own.host,
-        &prompt.host,
-        prompt.port,
-        &prompt.algorithm,
-        &prompt.fingerprint,
-    )
-    .await
-    .expect(FIXTURE);
-}
 
 /// A successful connect leaves two things behind: a volume under its id, and a
 /// server in the list.
@@ -421,110 +377,6 @@ async fn sftp_integration_a_remembered_secret_is_in_the_store_after_the_dial() {
     assert!(
         keychain::has_credentials(&*own.secrets, &params.credential_service(), Some(&params.username)),
         "the switch means exactly one thing: the secret is in the store"
-    );
-
-    sftp_volume_wiring::disconnect(&own.live, volume_id.as_str()).await;
-}
-
-/// ❗ **Forgetting a server drops its session too.** Leaving the session up would
-/// keep a switcher row that no store knows about and no second "Forget" can
-/// reach. A tab on a forgotten server becomes a home tab; the ordering that
-/// makes that work is `crate::commands::DETAILS.md` § `servers.rs`.
-#[tokio::test]
-#[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
-async fn sftp_integration_forgetting_a_server_drops_its_session_and_unregisters_it() {
-    let own = OwnNetwork::beside_the_app();
-    let params = stock_params();
-    signed_in_already(&own, &params).await;
-    let SftpConnection::Connected { volume_id, .. } =
-        sftp_volume_wiring::connect_and_register(&own, "fixture", None, params, "fixture-forget-attempt", None, None)
-            .await
-    else {
-        panic!("a fixture with its key approved and its password stored must connect");
-    };
-    let manager = own.live.registry;
-    assert!(manager.get(&volume_id).is_some(), "just registered");
-
-    let forgotten = tokio::time::timeout(
-        Duration::from_secs(5),
-        crate::commands::servers::forget_server(volume_id.to_string()),
-    )
-    .await
-    .expect("a hang here means someone reached for `Sftp::close()`");
-
-    assert!(forgotten);
-    assert!(
-        manager.get(&volume_id).is_none(),
-        "a forgotten server is out of the registry, not a live volume no store can name"
-    );
-    assert!(
-        !sftp_known_servers::all()
-            .iter()
-            .any(|e| cmdr_fs::volume::sftp_volume_id(&e.host, e.port, &e.username) == volume_id),
-        "and out of the saved list"
-    );
-}
-
-// ── "Reconnect automatically", from the row menu ──────────────────────
-
-/// ❗ **The row menu's switch moves BOTH copies on a connected place, both
-/// ways**: the saved entry, and the live volume's own switch, so it acts now
-/// rather than on the next connect.
-///
-/// Through `set_place_auto_reconnect`, the command the menu calls, because the
-/// saved-entry lookup by volume id is part of what has to work. The live
-/// switch is read back through `unattended_reconnect`, the answer the frontend
-/// itself reads: `TurnedOff` has exactly one source, the switch.
-#[tokio::test]
-#[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
-async fn sftp_integration_the_reconnect_switch_moves_the_saved_entry_and_the_live_volume() {
-    let own = OwnNetwork::beside_the_app();
-    let params = stock_params();
-    signed_in_already(&own, &params).await;
-    let SftpConnection::Connected { volume_id } = sftp_volume_wiring::connect_and_register(
-        &own,
-        "fixture",
-        None,
-        params.clone(),
-        "sftp-auto-reconnect",
-        None,
-        None,
-    )
-    .await
-    else {
-        panic!("a fixture with its key approved and its password stored must connect");
-    };
-    let manager = own.live.registry;
-    let volume = manager.get(&volume_id).expect("just registered");
-    let sftp = volume.as_any().downcast_ref::<SftpVolume>().expect("an SFTP volume");
-    let saved = || {
-        sftp_known_servers::find(&params.host, params.port, &params.username)
-            .expect("a successful connect remembers the server")
-            .auto_reconnect
-    };
-    assert!(saved(), "a connect saves the switch on");
-    assert_eq!(sftp.unattended_reconnect().await, UnattendedReconnect::Ready);
-
-    assert!(crate::commands::servers::set_place_auto_reconnect(
-        volume_id.to_string(),
-        false
-    ));
-    assert!(!saved(), "the saved entry is switched off");
-    assert_eq!(
-        sftp.unattended_reconnect().await,
-        UnattendedReconnect::TurnedOff,
-        "❗ and so is the live volume, without a reconnect"
-    );
-
-    assert!(crate::commands::servers::set_place_auto_reconnect(
-        volume_id.to_string(),
-        true
-    ));
-    assert!(saved(), "the saved entry is switched back on");
-    assert_eq!(
-        sftp.unattended_reconnect().await,
-        UnattendedReconnect::Ready,
-        "❗ and so is the live volume"
     );
 
     sftp_volume_wiring::disconnect(&own.live, volume_id.as_str()).await;

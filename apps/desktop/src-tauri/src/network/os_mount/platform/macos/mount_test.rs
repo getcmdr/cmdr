@@ -8,6 +8,7 @@
 use super::*;
 use crate::network::os_mount::mount_share;
 use crate::network::testing::OwnNetwork;
+use cmdr_volumes::discovery::RowSources;
 use tokio_util::sync::CancellationToken;
 
 /// `CFURLCreateWithString` parses, it does not escape: it returns NULL for any
@@ -439,8 +440,15 @@ async fn smb_integration_mount_non_ascii_share() {
     // funnels through both rather than deriving an id of its own — and it says
     // it here on the HARDEST input, where the recorded source is escaped
     // (`//…/caf%C3%A9`) and a decode slip would produce a third id again.
-    let volume = crate::volume_discovery::resolve_path_volume_fast(&mount.mount_path)
-        .unwrap_or_else(|| panic!("a live mount at {} must resolve to a volume", mount.mount_path));
+    let volume = cmdr_volumes::discovery::resolve_path_volume_fast(
+        &mount.mount_path,
+        RowSources {
+            fda_pending: false,
+            share_label: crate::network::smb_share_label::mounted,
+            icons: |_| None,
+        },
+    )
+    .unwrap_or_else(|| panic!("a live mount at {} must resolve to a volume", mount.mount_path));
     assert_eq!(
         volume.id,
         cmdr_fs::volume::smb_volume_id(&host, port, share),
@@ -872,9 +880,9 @@ fn a_mount_gets_its_own_session_when_the_machine_has_another_servers_or_accounts
 #[tokio::test]
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
 async fn smb_integration_a_saved_share_connects_on_its_stored_password_and_asks_for_none_without_one() {
-    use crate::commands::servers::ServerConnectOutcome;
     use crate::network::connect_wiring::DialTicket;
     use crate::network::known_shares::{AuthOptions, ConnectionMode, KnownNetworkShare};
+    use crate::network::server_connect_outcome::ServerConnectOutcome;
     use crate::network::server_guid::GuidProof;
     use crate::network::smb_saved_shares::connect_saved_share;
     use std::time::{Duration, Instant};

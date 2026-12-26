@@ -125,6 +125,8 @@ mod native_picker;
 mod native_text;
 mod net;
 mod network;
+#[cfg(test)]
+mod network_cells;
 mod network_host;
 mod notifications;
 #[cfg(feature = "playwright-e2e")]

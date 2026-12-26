@@ -4425,7 +4425,7 @@ share), and `smb_cross_share_test.rs` (a move between two shares of one server s
 of the semantics suite, sharing its platform gate). They connect through `cmdr_smb::volume::testing`, wrapped by
 `smb_test_support.rs` so the volume they get reports to the suites' host. The app compiles that file too, over its own
 host, for the cells that assert on its modules (`listing_host/tests/smb_pane_close_watch_integration_test.rs`,
-`file_system/volume/smb_media_fetch_integration_test.rs`, and `network/smb_upgrade_respell_test.rs`).
+`file_system/volume/smb_media_fetch_integration_test.rs`, and `network_cells/smb_upgrade_respell_test.rs`).
 
 - **The semantics, safety, look-alike, and archive cells delegate** to the shared `network_*_test_support.rs` scenarios
   through `smb_test_support::fixture`; only the dialog-addressed move in `smb_transfer_semantics_test.rs` is SMB's own

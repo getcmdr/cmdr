@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::VolumeId;
+use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::events::SecurityRefusal;
 use cmdr_secrets::SecretStore;
 
@@ -16,7 +17,12 @@ use super::events::{NetworkEvents, OsMountFallback};
 use super::from_app::{FromApp, ThisRun};
 use super::live_volumes::{EditedRoot, LiveVolumes, MovedShare, VolumeNews};
 use super::{DiscoveryState, NetworkHost};
-use crate::test_support::TestDir;
+use cmdr_fs::testing::TestDir;
+
+pub(crate) mod saved_entries;
+pub(crate) mod sftp_fixture;
+pub(crate) mod share_lists;
+pub(crate) mod webdav_fixture;
 
 /// What a test hands the network. Reads as the [`FromApp`] it holds. ❗ Keep it bound for the
 /// whole test: dropping it deletes the folder its passwords are in.
@@ -34,31 +40,27 @@ impl OwnNetwork {
     /// With an empty registry of its own.
     pub fn new() -> Self {
         // Leaked: background tasks take the registry for as long as the process runs.
-        let registry = Box::leak(Box::new(crate::volume_registry::test_support::own_registry()));
+        let registry = Box::leak(Box::new(cmdr_volumes::testing::test_registry()));
         let news = Arc::new(RecordedNews::default());
-        Self::over(
-            LiveVolumes {
-                registry,
-                news: Arc::clone(&news) as Arc<dyn VolumeNews>,
-            },
+        let live = LiveVolumes {
+            registry,
+            news: Arc::clone(&news) as Arc<dyn VolumeNews>,
+        };
+        Self {
             news,
-        )
+            ..Self::over(live, VolumeHost::detached())
+        }
     }
 
-    /// With the app's registry and broadcasts, for a test whose subject is a pane, a running
-    /// operation, or a command above the network, which all read those. ❗ Register volumes
-    /// under an id no other test uses.
-    pub fn beside_the_app() -> Self {
-        Self::over(crate::network_host::network().live.clone(), Arc::default())
-    }
-
-    fn over(live: LiveVolumes, news: Arc<RecordedNews>) -> Self {
+    /// Over a registry and a volume host the caller has: `news` stays empty, since what the network says goes to
+    /// `live`'s own.
+    pub fn over(live: LiveVolumes, host: VolumeHost) -> Self {
         let dir = TestDir::new("own-network");
         let secrets: Arc<dyn SecretStore> = Arc::new(cmdr_secrets::testing::file_store(dir.to_path_buf()));
         let events = Arc::new(RecordedEvents::default());
         let app = FromApp {
             live,
-            host: crate::volume_host::host().with_credentials(Arc::new(KeychainCredentials::new(Arc::clone(&secrets)))),
+            host: host.with_credentials(Arc::new(KeychainCredentials::new(Arc::clone(&secrets)))),
             events: Arc::clone(&events) as Arc<dyn NetworkEvents>,
             secrets,
             data_dir: Some(dir.to_path_buf()),
@@ -72,7 +74,7 @@ impl OwnNetwork {
         };
         Self {
             app,
-            news,
+            news: Arc::default(),
             events,
             _dir: dir,
         }

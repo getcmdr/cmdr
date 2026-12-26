@@ -719,7 +719,3 @@ mod tests;
 #[cfg(test)]
 #[path = "smb_upgrade_letter_test.rs"]
 mod letter_tests;
-
-#[cfg(test)]
-#[path = "smb_upgrade_respell_test.rs"]
-mod respell_tests;

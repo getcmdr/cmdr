@@ -114,7 +114,7 @@ pub(crate) async fn direct_connection_enabled_for(volumes: &VolumeManager, volum
     direct_connection_enabled_within(volumes, volume_id, MOUNT_READ_LIMIT, get_smb_mount_info).await
 }
 
-async fn direct_connection_enabled_within(
+pub(crate) async fn direct_connection_enabled_within(
     volumes: &VolumeManager,
     volume_id: &str,
     limit: Duration,
@@ -142,7 +142,7 @@ pub(crate) async fn set_direct_connection_for(app: &FromApp, volume_id: &str, en
     set_direct_connection_within(app, volume_id, enabled, MOUNT_READ_LIMIT, get_smb_mount_info).await
 }
 
-async fn set_direct_connection_within(
+pub(crate) async fn set_direct_connection_within(
     app: &FromApp,
     volume_id: &str,
     enabled: bool,
@@ -306,7 +306,3 @@ async fn disconnect(live: &LiveVolumes, volume_id: &str, volume: &std::sync::Arc
 #[cfg(test)]
 #[path = "smb_direct_switch_test.rs"]
 mod tests;
-
-#[cfg(test)]
-#[path = "smb_switched_off_test.rs"]
-mod switched_off_tests;

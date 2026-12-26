@@ -9,7 +9,10 @@
 
 #![cfg(any(target_os = "macos", target_os = "linux"))] // Builds on `backend_suites::smb_test_support`, which the Docker SMB fixtures keep to macOS and Linux
 
-use super::*;
+use std::sync::Arc;
+use std::time::Duration;
+
+use crate::network::smb_upgrade::register_replacing_predecessor;
 use crate::network::testing::OwnNetwork;
 use crate::operations_host::backend_suites::smb_test_support::*;
 use cmdr_fs::app_path::AppPath;

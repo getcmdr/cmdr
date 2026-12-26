@@ -6,7 +6,6 @@ use super::s3_accounts;
 use crate::network::from_app::FromApp;
 use crate::network::s3_known_places;
 use crate::network::testing::OwnNetwork;
-use cmdr_saved_servers::server_fields::SavedServerOutcome;
 use cmdr_saved_servers::{KnownS3Place, S3ProviderChoice};
 
 fn place(key: &str, bucket: Option<&str>, pinned: bool) -> KnownS3Place {
@@ -94,29 +93,4 @@ fn the_name_typed_with_an_add_names_the_account_row_and_its_buckets_keep_theirs(
     // The root IS the account opened, so it reads as the account; the Servers list
     // opens it as the account's own row (`network/servers_listing.rs`).
     assert_eq!(names, vec!["Cloudflare R2 test3", "cmdr-s3-test"]);
-}
-
-#[tokio::test]
-async fn renaming_the_account_relabels_its_row_and_an_empty_name_unnames_it() {
-    let own = OwnNetwork::new();
-    let key = "AKIARENAMED";
-    s3_known_places::remember(place(key, Some("photos"), true));
-    let id = listed(&own, key)[0].id.clone();
-
-    let saved = crate::server_move::edit_s3_account(&id, "Studio", None).await;
-    assert_eq!(saved, SavedServerOutcome::Saved);
-    assert_eq!(listed(&own, key)[0].display_name, "Studio");
-
-    let unnamed = crate::server_move::edit_s3_account(&id, "", None).await;
-    assert_eq!(unnamed, SavedServerOutcome::Saved);
-    let account = &listed(&own, key)[0];
-    assert_eq!(account.display_name, "AKIARENAMED@s3.eu-central-1.wasabisys.com");
-    assert_eq!(account.name_source, ServerNameSource::Fallback);
-
-    let nobody = cmdr_saved_servers::s3_account_id(&place("AKIANOBODY", None, false).params().expect("valid"));
-    assert_eq!(
-        crate::server_move::edit_s3_account(nobody.as_str(), "Ghost", None).await,
-        SavedServerOutcome::Unreachable,
-        "an account nothing saved has nothing to name"
-    );
 }

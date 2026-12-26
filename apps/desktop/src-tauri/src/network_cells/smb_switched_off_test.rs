@@ -8,25 +8,32 @@
 //!
 //! ❗ Each test has its process to itself (nextest), so the settings it flips are its own.
 
-use super::*;
+use super::beside_the_app;
 use cmdr_fs::testing::test_volume_id;
 use std::sync::Arc;
+use std::time::Duration;
 
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::volume::{BackendKind, Volume, VolumeError};
+use cmdr_fs::volume::{BackendKind, ConnectionState, Volume, VolumeError};
 use cmdr_operation_log::types::{Initiator, OperationId};
 use cmdr_operations::testing::{CollectorEventSink, TestOperationLog, app_path_of, copy_between_volumes, under_root};
 use cmdr_operations::{OperationEventSink, Operations, VolumeCopyConfig, WriteOperationConfig, WriteOperationError};
 use cmdr_smb::volume::testing::memory_server::{HeldRequest, Hold, HoldAt, MemorySmbServer};
 use cmdr_smb::volume::{MountAnchor, SmbConnectionParams, connect_smb_volume};
 
+use crate::network::known_shares;
 use crate::network::server_connect_outcome::ServerConnectOutcome;
 use crate::network::smb_direct_off::{AskedBy, DirectOffScope};
+use crate::network::smb_direct_switch::{
+    DirectConnectionSwitch, allow_direct_connection, direct_connection_enabled_for, direct_connection_enabled_within,
+    set_direct_connection_within, set_direct_connections_enabled,
+};
 use crate::network::smb_in_app_only::{WayIn, way_in};
-use crate::network::smb_upgrade::register_session_unless_switched_off;
+use crate::network::smb_upgrade::{lock_volume_upgrade, register_session_unless_switched_off};
 use crate::network::testing::OwnNetwork;
 use crate::test_support::{TestDir, wait_until_async};
+use crate::volumes::SmbMountInfo;
 
 const HOST: &str = "127.0.0.1";
 const DOCS: &str = "docs";
@@ -61,7 +68,7 @@ struct Share {
 impl Share {
     /// Mounted by the system, with the direct session beside it.
     async fn mounted(label: &str) -> Self {
-        let own = OwnNetwork::beside_the_app();
+        let own = beside_the_app();
         let server = MemorySmbServer::start(&[DOCS]).await;
         let mount = TestDir::new(label);
         let id = format!("smb-switched-off-{}", server.port());
@@ -105,7 +112,7 @@ impl Share {
 
     /// Kept inside Cmdr only: the direct session is all there is, and the share is saved.
     async fn kept_in_app(label: &str) -> Self {
-        let own = OwnNetwork::beside_the_app();
+        let own = beside_the_app();
         crate::network::smb_switches::set_smb_in_app_only(true);
         let server = MemorySmbServer::start(&[DOCS]).await;
         let (id, root) = crate::network::smb_in_app_only::register_smb_volume_in_app_only(

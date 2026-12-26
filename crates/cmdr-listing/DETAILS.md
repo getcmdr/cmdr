@@ -989,7 +989,7 @@ the share stores composed answers the kernel's decomposed spelling with `STATUS_
   still comes by exact name.
 
 Pinned by `foreign_path_test.rs`, `streaming_test.rs::a_foreign_spelling_lands_the_listing_on_the_stored_path`, the
-Docker cell `network/smb_upgrade_respell_test.rs`, and on the frontend the drop and paste suites
+Docker cell `network_cells/smb_upgrade_respell_test.rs`, and on the frontend the drop and paste suites
 (`drag-drop-controller.svelte.test.ts`, `clipboard-operations.test.ts`).
 
 ## Change notification API (caching.rs)

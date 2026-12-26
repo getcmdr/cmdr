@@ -4,10 +4,15 @@
 use super::{listing, smb_hosts};
 use crate::network::manual_servers::{self, ManualServerEntry};
 use crate::network::testing::OwnNetwork;
+use crate::network::testing::saved_entries::{find, sftp_entry, share_row, webdav_entry};
 use crate::network::{known_shares, sftp_known_servers, webdav_known_servers};
-use crate::saved_servers::test_fixtures::{find, listing_of as saved_servers_of, sftp_entry, share_row, webdav_entry};
 use cmdr_fs::testing::test_volume_id;
-use cmdr_saved_servers::{ServerNameSource, ServerProtocol, ServerTarget, place_id};
+use cmdr_saved_servers::{SavedServer, ServerNameSource, ServerProtocol, ServerTarget, place_id};
+
+/// The listing over manual entries alone, with nothing connected, no share history, and nothing discovered.
+fn saved_servers_of(manual: Vec<ManualServerEntry>) -> Vec<SavedServer> {
+    listing(&cmdr_volumes::testing::test_registry(), manual, Vec::new(), &[])
+}
 
 fn manual_entry(address: &str) -> ManualServerEntry {
     ManualServerEntry {

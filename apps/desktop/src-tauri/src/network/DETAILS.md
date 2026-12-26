@@ -46,8 +46,9 @@ was said (`news.said()`, `events.heard()`). So no two share a folder or a store.
 this module's own memory (the saved lists, the session passwords, the discovery list, the notice ledger), so a test names
 servers no other test does, and the person's switches (direct connections, required encryption), which a few cells flip
 for the whole process: `smb_switched_off*`, and some in the upgrade, encryption, and mount-gate suites. Those need a
-process each, which nextest gives them. A test whose subject is a pane, a running operation, or a command takes
-`OwnNetwork::beside_the_app()`.
+process each, which nextest gives them. A test whose subject is a pane, a running operation, or a command needs the
+running app, so it lives in `network_cells/`, over `beside_the_app()`; the scripted servers, saved entries, and signed-in
+fixtures both sides use are `testing/`.
 
 ## Architecture
 
@@ -1121,7 +1122,7 @@ an `authenticated` one on BOTH rows lets one id answer for the other.
   add named (`smb://host/share`, or an approved Ask Cmdr suggestion) is on a host nobody connected, and Cmdr doesn't
   dial one on its own initiative. Its first mount makes it count (`smb_server_guid_test.rs`).
 - ❌ **Never from a tool handler**: a model's read must not dial a host. Nothing under `cmdr-agent`, `mcp/`, or `location/`
-  names the recorder or the probe (`smb_server_guid_test.rs::no_tool_handler_reaches_the_probe`).
+  names the recorder or the probe (`guid_probe_reach_test.rs::no_tool_handler_reaches_the_probe`).
 - The Docker SMB fixtures answer distinct GUIDs per container (verified on smb2 0.35.0 with the `guest` and `auth`
   fixtures, `smb_integration_probe_reads_the_server_guid_without_credentials`, 2026-10-26) only because their hostnames
   (so their NetBIOS names) differ: each GUID is that name, so it's `NameDerived` and never pairs two shares. A test that
@@ -1342,7 +1343,7 @@ switched-off setting is one a person clicked "Connect directly" for since, so it
 switched back on right away still loses the session that was closed, which nothing can bring back: the system mount serves
 it until the next upgrade.
 
-Pinned by `smb_switched_off_test.rs`, end to end on the in-memory SMB server through the app's engine: both switches, with
+Pinned by `network_cells/smb_switched_off_test.rs`, end to end on the in-memory SMB server through the app's engine: both switches, with
 a running copy each way, a running move, a file just being finished, a waiting operation, an undo, a share kept inside
 Cmdr only, an open file in the viewer, a click still on its way, and everything that could reconnect. Its
 `smb_switched_off_edits_test.rs` cuts off every step of an overwrite, a delete, a batch rename, a zip edit, "Move into the
