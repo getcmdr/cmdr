@@ -26,23 +26,26 @@ fn mounted_by(who: MountedBy, entry: MountEntry) -> MountEntry {
     }
 }
 
-/// ❗ A live SMB mount off port 445 is named with its port, as its saved row is:
-/// two servers on one machine each exporting `private` read identically as
-/// "private on localhost" (QA round 2).
+/// A share label for a test that doesn't care about it.
+fn plain_label(mount: &SmbMountInfo) -> String {
+    format!("{} on {}", mount.share, mount.server)
+}
+
+/// A share is called what the label handed in makes of its mount: the share, the server, and the
+/// port. Another network mount goes by its folder.
 #[test]
-fn a_live_smb_mount_off_445_names_its_port() {
+fn a_share_is_named_by_the_label_handed_in() {
+    let label: SmbShareLabel = |mount| format!("{}/{}/{}", mount.server, mount.port, mount.share);
     assert_eq!(
-        network_name(&mount("/Volumes/private", "smbfs", "//localhost:11482/private", false)),
-        "private on localhost:11482"
+        network_name(
+            &mount("/Volumes/x", "smbfs", "//test_user_3@localhost:11482/private", false),
+            label
+        ),
+        "localhost/11482/private"
     );
     assert_eq!(
-        network_name(&mount(
-            "/Volumes/testshare",
-            "smbfs",
-            "//test_user_3@192.0.2.9/testshare",
-            false
-        )),
-        "testshare on 192.0.2.9"
+        network_name(&mount("/Volumes/export", "nfs", "192.0.2.9:/export", false), label),
+        "export"
     );
 }
 
@@ -101,7 +104,8 @@ fn the_browsable_flag_is_what_separates_drives_from_plumbing() {
 /// mount inside the home folder.
 #[test]
 fn an_unbrowsable_mount_shows_only_when_its_provider_is_recognized() {
-    let row = |path: &str, fs_type: &str| build_attached_location(&unbrowsable(path, fs_type), plain_resolver);
+    let row =
+        |path: &str, fs_type: &str| build_attached_location(&unbrowsable(path, fs_type), plain_label, plain_resolver);
 
     let pcloud = row("/Users/test_user_6/pCloud Drive", "pcloudfs").expect("a recognized provider's mount gets a row");
     assert_eq!(pcloud.category, LocationCategory::CloudDrive);
@@ -130,7 +134,7 @@ fn an_unbrowsable_mount_shows_only_when_its_provider_is_recognized() {
 #[test]
 fn xcodes_device_fs_mount_gets_no_row() {
     let device_fs = unbrowsable("/Users/test_user_6/Library/Developer/CoreDevice/DeviceFS", "devicefs");
-    assert!(build_attached_location(&device_fs, plain_resolver).is_none());
+    assert!(build_attached_location(&device_fs, plain_label, plain_resolver).is_none());
 }
 
 /// Admission asks "do we recognize the provider at all", categorization asks
@@ -141,7 +145,7 @@ fn xcodes_device_fs_mount_gets_no_row() {
 #[test]
 fn an_unbrowsable_fuse_container_gets_a_row_as_an_ordinary_volume() {
     let vault = unbrowsable("/Users/test_user_6/vaults/work", "macfuse");
-    let loc = build_attached_location(&vault, plain_resolver).expect("a recognized FUSE mount gets a row");
+    let loc = build_attached_location(&vault, plain_label, plain_resolver).expect("a recognized FUSE mount gets a row");
     assert_eq!(loc.category, LocationCategory::AttachedVolume);
     assert!(!loc.is_cloud_mount, "a FUSE container keeps its index affordances");
 }
@@ -156,7 +160,7 @@ fn a_mount_on_icloud_drive_lands_on_the_cloud_arms_path() {
     let home = dirs::home_dir().expect("a home folder");
     let icloud = home.join(cmdr_fs::cloud_provider::ICLOUD_DRIVE_SUBPATH);
     let icloud = icloud.to_str().expect("a UTF-8 home folder");
-    let loc = build_attached_location(&unbrowsable(icloud, "apfs"), plain_resolver)
+    let loc = build_attached_location(&unbrowsable(icloud, "apfs"), plain_label, plain_resolver)
         .expect("iCloud Drive's folder is a recognized provider");
     assert_eq!(loc.path, icloud, "the path `list_locations` dedupes on");
     assert_eq!(loc.category, LocationCategory::CloudDrive);
@@ -172,7 +176,7 @@ fn smb_mount_classifies_without_blocking_enrichment() {
         "//test_user_3@192.168.50.10/testshare",
         false,
     );
-    let loc = build_attached_location(&m, forbidden_resolver).expect("SMB mount is an attached volume");
+    let loc = build_attached_location(&m, plain_label, forbidden_resolver).expect("SMB mount is an attached volume");
 
     assert_eq!(
         loc.id,
@@ -201,7 +205,7 @@ fn smb_mount_classifies_without_blocking_enrichment() {
 #[test]
 fn nfs_mount_classifies_without_blocking_enrichment() {
     let m = mount("/Volumes/export", "nfs", "server:/export", true);
-    let loc = build_attached_location(&m, forbidden_resolver).expect("NFS mount is an attached volume");
+    let loc = build_attached_location(&m, plain_label, forbidden_resolver).expect("NFS mount is an attached volume");
     assert_eq!(loc.id, cmdr_fs::volume::path_volume_id("/Volumes/export"));
     assert_eq!(loc.name, "export");
     assert!(loc.mount_is_read_only, "MNT_RDONLY flag propagates from getfsstat");
@@ -226,14 +230,15 @@ fn local_mount_runs_the_enrichment_closure() {
             uuid: Some("A1B2-C3D4".to_string()),
         }
     };
-    let loc = build_attached_location(&m, resolve).expect("local mount is an attached volume");
+    let loc = build_attached_location(&m, plain_label, resolve).expect("local mount is an attached volume");
 
     assert_eq!(
         loc.id,
         cmdr_fs::volume::local_volume_id(Some("A1B2-C3D4"), "/Volumes/USB")
     );
     let remounted = mount("/Volumes/USB 1", "exfat", "/dev/disk4s1", false);
-    let remounted_loc = build_attached_location(&remounted, resolve).expect("local mount is an attached volume");
+    let remounted_loc =
+        build_attached_location(&remounted, plain_label, resolve).expect("local mount is an attached volume");
     assert_eq!(
         loc.id, remounted_loc.id,
         "the same disk keeps its ID at a new mount point"
@@ -248,8 +253,22 @@ fn local_mount_runs_the_enrichment_closure() {
 #[test]
 fn filtered_mount_yields_no_location() {
     // The boot volume and system mounts are dropped before any enrichment.
-    assert!(build_attached_location(&mount("/", "apfs", "/dev/disk3s1", false), forbidden_resolver).is_none());
-    assert!(build_attached_location(&unbrowsable("/System/Volumes/Data", "apfs"), forbidden_resolver).is_none());
+    assert!(
+        build_attached_location(
+            &mount("/", "apfs", "/dev/disk3s1", false),
+            plain_label,
+            forbidden_resolver
+        )
+        .is_none()
+    );
+    assert!(
+        build_attached_location(
+            &unbrowsable("/System/Volumes/Data", "apfs"),
+            plain_label,
+            forbidden_resolver
+        )
+        .is_none()
+    );
 }
 
 // ========================================================================
@@ -272,19 +291,19 @@ fn pcloud_drive(home: &str, who: MountedBy) -> MountEntry {
 #[test]
 fn another_accounts_cloud_drive_gets_no_row() {
     let theirs = pcloud_drive("/Users/rin", MountedBy::AnotherUser);
-    assert!(build_attached_location(&theirs, forbidden_resolver).is_none());
+    assert!(build_attached_location(&theirs, plain_label, forbidden_resolver).is_none());
 
     let theirs_fuse = mounted_by(
         MountedBy::AnotherUser,
         mount("/Volumes/vault", "macfuse", "veracrypt", false),
     );
-    assert!(build_attached_location(&theirs_fuse, forbidden_resolver).is_none());
+    assert!(build_attached_location(&theirs_fuse, plain_label, forbidden_resolver).is_none());
 }
 
 #[test]
 fn this_accounts_cloud_drive_keeps_its_row() {
     let mine = pcloud_drive("/Users/test_user_6", MountedBy::ThisUser);
-    let loc = build_attached_location(&mine, plain_resolver).expect("this account's own drive gets a row");
+    let loc = build_attached_location(&mine, plain_label, plain_resolver).expect("this account's own drive gets a row");
     assert_eq!(loc.category, LocationCategory::CloudDrive);
 }
 
@@ -292,7 +311,7 @@ fn this_accounts_cloud_drive_keeps_its_row() {
 #[test]
 fn a_root_mounted_fuse_drive_keeps_its_row() {
     let system_wide = mounted_by(MountedBy::Root, mount("/Volumes/vault", "macfuse", "veracrypt", false));
-    assert!(build_attached_location(&system_wide, plain_resolver).is_some());
+    assert!(build_attached_location(&system_wide, plain_label, plain_resolver).is_some());
 }
 
 /// A disk plugged in while someone else was logged in is "mounted by" them,
@@ -303,7 +322,7 @@ fn a_disk_another_account_mounted_keeps_its_row() {
         MountedBy::AnotherUser,
         mount("/Volumes/USB", "exfat", "/dev/disk4s1", false),
     );
-    assert!(build_attached_location(&usb, plain_resolver).is_some());
+    assert!(build_attached_location(&usb, plain_label, plain_resolver).is_some());
 }
 
 /// Whether another account's network mount is usable from this one is
@@ -319,7 +338,7 @@ fn a_network_mount_another_account_made_keeps_its_row() {
     ] {
         let share = mounted_by(MountedBy::AnotherUser, mount("/Volumes/share", fs_type, source, false));
         assert!(
-            build_attached_location(&share, forbidden_resolver).is_some(),
+            build_attached_location(&share, plain_label, forbidden_resolver).is_some(),
             "another account's {fs_type} mount should keep its row"
         );
     }
@@ -390,7 +409,7 @@ fn two_mount_roots_for_one_share_collapse_to_the_shortest_path() {
     );
     let locations: Vec<(&MountEntry, LocationInfo)> = [&second, &first, &nfs, &photos]
         .into_iter()
-        .filter_map(|m| Some((m, build_attached_location(m, forbidden_resolver)?)))
+        .filter_map(|m| Some((m, build_attached_location(m, plain_label, forbidden_resolver)?)))
         .collect();
     assert_eq!(locations.len(), 4, "every mount starts out as its own location");
 
@@ -412,7 +431,7 @@ fn two_mount_roots_for_one_share_collapse_to_the_shortest_path() {
     // #1391: without the subfolder mount, the second mount is the share row's alias root.
     let locations: Vec<(&MountEntry, LocationInfo)> = [&second, &first]
         .into_iter()
-        .filter_map(|m| Some((m, build_attached_location(m, forbidden_resolver)?)))
+        .filter_map(|m| Some((m, build_attached_location(m, plain_label, forbidden_resolver)?)))
         .collect();
     let collapsed = collapse_with_alias_roots(locations);
     assert_eq!(collapsed.len(), 1);
@@ -457,7 +476,7 @@ fn network_mount_in_names_the_share_and_skips_local_disks() {
         mount("/Volumes/testshare/nested", "nfs", "192.0.2.10:/export", false),
         mount("/Volumes/testshare-1", "exfat", "/dev/disk6s1", false),
     ];
-    let network = |path: &str| network_mount_in(&mounts, crate::volumes::os_mount_path(path));
+    let network = |path: &str| network_mount_in(&mounts, crate::volumes::os_mount_path(path), plain_label);
 
     let share = network("/Volumes/testshare/photos").expect("a folder on the share is on a network mount");
     assert_eq!(share.mount_point, "/Volumes/testshare");

@@ -3,7 +3,7 @@
 //! Shared across four upgrade paths:
 //! 1. **Startup** (`network::smb_launch_upgrade::upgrade_existing_smb_mounts`): scans existing mounts
 //! 2. **Mount-time** (`volume_lifecycle::platform::lifecycle::try_upgrade_smb_mount`; GVFS shares on Linux:
-//!    `volumes/platform/linux/gvfs_watcher.rs`): the mount watcher hears of a new mount
+//!    `volume_lifecycle/platform/linux/gvfs_watcher.rs`): the mount watcher hears of a new mount
 //! 3. **Pane-open** (`smb_pane_upgrade::upgrade_on_pane_open`): a pane lands on an OS-mounted share
 //! 4. **Manual** (`smb_connect_directly`): user clicks "Connect directly"
 //!
@@ -602,7 +602,7 @@ pub(crate) async fn register_smb_volume(
 /// `smb://testnas/share`), and a service-name mount needs an address. A no-wait
 /// lookup races mDNS and misses. Fails open: if mDNS never warms, the IP-keyed
 /// lookup still runs, then guest, but only for a mount that is a guest's too
-/// (`mount_account`, [`auto_sign_in`]). The browse stays held until the dial is done, so
+/// (`mount`'s account, [`auto_sign_in`]). The browse stays held until the dial is done, so
 /// every identity answer on the way reads fresh evidence.
 ///
 /// `notice` is the caller's answer to "is anyone watching this share?"
@@ -610,19 +610,20 @@ pub(crate) async fn register_smb_volume(
 /// pane-open upgrade say yes.
 /// `lookup` says whether a person started it ([`CredentialLookup`](super::smb_server_address::CredentialLookup)): only then is the
 /// Keychain read (network `DETAILS.md` § "The OS-mount upgrade reads the Keychain only for a person").
+/// `let_go_if_unmounted` hears the mount path once the attempt is over, however it went:
+/// `volume_lifecycle::let_go_if_unmounted`, handed in because that module sits above this one.
 pub(crate) async fn resolve_and_register_smb_volume(
-    server: &str,
-    share: &str,
+    mount: &SmbMountInfo,
     mount_path: &str,
-    port: u16,
-    mount_account: Option<&str>,
     notice: FallbackNotice,
     lookup: crate::network::smb_server_address::CredentialLookup,
+    let_go_if_unmounted: fn(&str),
 ) {
+    let (server, share, port) = (mount.server.as_str(), mount.share.as_str(), mount.port);
     let discovered = discover_server(server, std::time::Duration::from_millis(1500)).await;
     let creds = get_keychain_password(server, discovered.hostname.as_deref(), port, share, mount_path, lookup).await;
     let notice = crate::network::os_mount_notice::notice_for_lookup(notice, lookup, creds.is_some());
-    match auto_sign_in(mount_account, creds) {
+    match auto_sign_in(mount.username.as_deref(), creds) {
         AutoSignIn::Saved { username, password } => {
             register_smb_volume(
                 server,
@@ -644,7 +645,7 @@ pub(crate) async fn resolve_and_register_smb_volume(
             account = LogPrivate::user(&account),
         ),
     }
-    crate::volumes::let_go_if_unmounted(mount_path);
+    let_go_if_unmounted(mount_path);
 }
 
 /// The volume a share's system mount at `root` serves it as, without a direct session. Behind

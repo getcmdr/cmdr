@@ -518,7 +518,7 @@ already taken by a different server (via `statfs`), and if so picks `/Volumes/{s
 convention) and passes it as an explicit mount point to `NetFSMountURLSync`. The volume switcher shows
 `{share} on {server}` for SMB mounts so the user knows which server each volume belongs to.
 
-That label has one builder, `smb_share_label.rs` (mounted rows, saved rows, favorites, a moved share, and Ask Cmdr's
+That label has one builder, `smb_share_label.rs`, which discovery is handed (`volumes::SmbShareLabel`) (mounted rows, saved rows, favorites, a moved share, and Ask Cmdr's
 facts all call it). The server half is the Name typed in the Add server sheet when a person named the server ("private
 on Home NAS", #913), matched by `SmbServer::is` (same port, same machine), else the address with the port off 445. The
 names come from `manual_servers_names.rs`, an in-memory mirror of the app's store refreshed on every read and write of
@@ -1026,7 +1026,7 @@ What the code has to defend:
 - **A Linux GVFS mount saves its place like a CIFS one**: `smb_upgrade::mounted_volume_id` reads the share folder's
   name through `volumes::get_smb_mount_info`, the same read the mount row's id comes off (§ "Linux GVFS folder
   names"). An unmount from outside Cmdr unregisters the share, which brings the saved row back
-  (`volumes/platform/linux/DETAILS.md` § "Watching GVFS shares").
+  (`volume_lifecycle/DETAILS.md` § "Linux: watching GVFS shares").
 - **A restored tab on an unmounted saved share keeps its folder**: launch leaves the path unprobed and keeps the
   share's id (`pane/initialization.ts::restoreShareTab`), the `saved` row dials, and the pane enters that folder or the
   nearest one still there (`pane/DETAILS.md` § "A pane on a saved place").
@@ -2145,7 +2145,7 @@ credential's shape (`user_empty`, `user_domain=none|backslash|at`, `password_emp
   help there. The wait fails open: if mDNS never warms, the IP-only credential lookup still runs. The returned
   `DiscoveredServer` carries the lease, so keep it alive until the dial is done. **Every upgrade path is covered.** The
   three fire-and-forget paths, startup (`network::smb_launch_upgrade::upgrade_existing_smb_mounts`), mount-time
-  (`volume_lifecycle::platform::lifecycle::try_upgrade_smb_mount`, and `volumes/platform/linux/gvfs_watcher.rs` for a GVFS share), and
+  (`volume_lifecycle::platform::lifecycle::try_upgrade_smb_mount`, and `volume_lifecycle/platform/linux/gvfs_watcher.rs` for a GVFS share), and
   pane-open (`smb_pane_upgrade::upgrade_on_pane_open`), all go through
   the shared `smb_upgrade::resolve_and_register_smb_volume`, so the resolver choice can't drift between them (a startup
   copy that used the one-shot `resolve_ip_to_hostname` looked creds up by LAN IP, missed hostname-keyed creds, and fell

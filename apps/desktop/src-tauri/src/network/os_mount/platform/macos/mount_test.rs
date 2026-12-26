@@ -438,7 +438,7 @@ async fn smb_integration_mount_non_ascii_share() {
     // funnels through both rather than deriving an id of its own — and it says
     // it here on the HARDEST input, where the recorded source is escaped
     // (`//…/caf%C3%A9`) and a decode slip would produce a third id again.
-    let volume = crate::volumes::resolve_path_volume_fast(&mount.mount_path)
+    let volume = crate::volumes::resolve_path_volume_fast(&mount.mount_path, crate::network::smb_share_label::mounted)
         .unwrap_or_else(|| panic!("a live mount at {} must resolve to a volume", mount.mount_path));
     assert_eq!(
         volume.id,

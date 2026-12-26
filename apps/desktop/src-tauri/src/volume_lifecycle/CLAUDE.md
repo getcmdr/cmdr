@@ -8,8 +8,8 @@ an unmount ask, and an unmount mean to Cmdr.
 - `eject/`: teardown by kind (`mod.rs`), its platform seam (`eject/platform/`), and who holds a drive (`holders/`).
 - `drive_release/`: the index stop/start gate.
 - `platform/`: the mount watchers' seam. `lifecycle.rs`: the handlers macOS and Windows feed. `macos/watcher.rs` (the
-  `NSWorkspace` observer), `macos/unmount_approver/` (DiskArbitration), `windows/watcher/`. Linux's watchers are in
-  `volumes/platform/linux/`.
+  `NSWorkspace` observer), `macos/unmount_approver/` (DiskArbitration), `windows/watcher/`, `linux/` (the mount table's
+  watcher and GVFS's).
 
 ## Must-knows
 
@@ -26,6 +26,9 @@ an unmount ask, and an unmount mean to Cmdr.
   is wrong. Only the volume's LAST root going tears it down.
 - **On DiskArbitration's ask path: ❌ no filesystem, no SQLite, and no second pre-unmount hook.** The `WillUnmount`
   observer installs only when the approver couldn't.
+- **Linux: the mount table is watched by `poll()` on `/proc/self/mounts`, ❌ never inotify**, which feeds itself, and GVFS
+  shares by its D-Bus mount tracker. An unreadable table or folder is `None`, ❌ never empty. Register with
+  `register_if_absent`, ❌ never `register`: that puts the slow mount back over a share's direct session.
 - **Keep the `NSWorkspace` observer blocks cheap** (main thread, no I/O).
 - **On Windows, one let-go per drive at a time**, and one Cmdr's own eject made ends only with the eject's take-back or
   the drive leaving.

@@ -815,7 +815,7 @@ pub fn run() {
             // The macOS Local Network prompt fires once per app and only when an SMB mount is
             // present at launch.
             #[cfg(any(target_os = "macos", target_os = "linux"))]
-            network::smb_launch_upgrade::upgrade_existing_smb_mounts();
+            network::smb_launch_upgrade::upgrade_existing_smb_mounts(volume_lifecycle::let_go_if_unmounted);
 
             // Every server a share is mounted from joins the Servers list and stays there:
             // the mount table and the stores only, no network. An E2E run leaves the
@@ -824,8 +824,8 @@ pub fn run() {
                 tauri::async_runtime::spawn_blocking(network::manual_servers::remember_mounted_servers);
             }
             // Linux learns of GVFS's shares after this point, so both look again then.
-            volumes::once_late_shares_are_known(|| {
-                network::smb_launch_upgrade::upgrade_existing_smb_mounts();
+            volume_lifecycle::once_late_shares_are_known(|| {
+                network::smb_launch_upgrade::upgrade_existing_smb_mounts(volume_lifecycle::let_go_if_unmounted);
                 if test_mode::may_adopt_preexisting_network_mounts() {
                     std::thread::spawn(network::manual_servers::remember_mounted_servers);
                 }

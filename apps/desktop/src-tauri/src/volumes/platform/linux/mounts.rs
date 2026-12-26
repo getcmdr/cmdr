@@ -61,7 +61,7 @@ fn registrable_roots(mounts: Vec<MountEntry>, this_user: u32) -> Vec<String> {
 }
 
 /// The account Cmdr runs as.
-pub(super) fn this_user() -> u32 {
+pub(crate) fn this_user() -> u32 {
     // SAFETY: `getuid` reads the process's real UID; always safe, no args or pointers.
     unsafe { libc::getuid() }
 }
@@ -75,7 +75,7 @@ pub(super) fn this_user() -> u32 {
 ///
 /// ❗ Read off the mount table, ❌ never an access probe: that's a syscall per mount that can hang
 /// on a dead one.
-pub(super) fn is_private_to_another_user(mount: &MountEntry, this_user: u32) -> bool {
+pub(crate) fn is_private_to_another_user(mount: &MountEntry, this_user: u32) -> bool {
     let is_fuse = mount.fstype == "fuse" || mount.fstype == "fuseblk" || mount.fstype.starts_with("fuse.");
     if !is_fuse || mount.options.split(',').any(|option| option == "allow_other") {
         return false;

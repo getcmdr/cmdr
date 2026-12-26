@@ -19,7 +19,7 @@ use crate::ignore_poison::IgnorePoison;
 const READ_LIMIT: Duration = Duration::from_secs(1);
 
 /// GVFS's folder for this account.
-pub(super) fn gvfs_dir() -> String {
+pub(crate) fn gvfs_dir() -> String {
     // SAFETY: `getuid` reads the process's real UID; always safe, no args or pointers.
     let uid = unsafe { libc::getuid() };
     format!("/run/user/{uid}/gvfs")
@@ -29,7 +29,7 @@ pub(super) fn gvfs_dir() -> String {
 /// started). `None` when it can't be read: unknown, ❌ never "every share unmounted".
 ///
 /// ❗ Unbounded (see the module doc).
-pub(super) fn read(dir: &str) -> Option<BTreeSet<String>> {
+pub(crate) fn read(dir: &str) -> Option<BTreeSet<String>> {
     let listed = match cmdr_fs::dir_read::read_dir(dir) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Some(BTreeSet::new()),
         listed => listed.and_then(|entries| entries.collect::<io::Result<Vec<_>>>()),
@@ -60,7 +60,7 @@ pub(crate) fn last_listed() -> BTreeSet<String> {
 }
 
 /// Keeps what the watch just read for [`last_listed`].
-pub(super) fn note_listed(shares: &BTreeSet<String>) {
+pub(crate) fn note_listed(shares: &BTreeSet<String>) {
     LAST_LISTED.lock_ignore_poison().clone_from(shares);
 }
 

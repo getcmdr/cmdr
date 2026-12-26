@@ -141,7 +141,7 @@ async fn validate_path_exists_lets_a_routed_path_through() {
 #[test]
 fn test_volume_list_not_empty() {
     // Verify we can list volumes for validation
-    let locations = crate::volumes::list_locations();
+    let locations = crate::volumes::list_locations(crate::network::smb_share_label::mounted);
     assert!(!locations.is_empty(), "Should have at least one volume");
     // Should have a main volume
     assert!(

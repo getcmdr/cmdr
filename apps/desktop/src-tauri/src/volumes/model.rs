@@ -25,6 +25,11 @@ pub(crate) const SERVER_PLACE_CASE_SENSITIVE: bool = true;
 /// volume.
 pub use LocationInfo as VolumeInfo;
 
+/// What to call a mounted SMB share in the volume list ("private on Home NAS"). Handed in, because
+/// the names a person gave their servers belong to `network`, which sits above this module:
+/// `network::smb_share_label::mounted`.
+pub(crate) type SmbShareLabel = fn(&SmbMountInfo) -> String;
+
 /// Information about an SMB mount, from its mount source (`statfs` on macOS, `/proc/mounts` on
 /// Linux) or a GVFS share's folder name.
 #[derive(Debug, Clone)]

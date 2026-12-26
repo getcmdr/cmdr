@@ -32,7 +32,7 @@ use cmdr_fs::volume::published_locations::dedupe_locations;
 use cmdr_fs::volume::{VolumeId, root_volume_id};
 use std::path::Path;
 
-use crate::volumes::{LocationCategory, LocationInfo, SmbMountInfo, VolumeInfo};
+use crate::volumes::{LocationCategory, LocationInfo, SmbMountInfo, SmbShareLabel, VolumeInfo};
 
 pub(crate) use cloud::{cloud_drive_folders, cloud_storage_folder, get_cloud_drives, resolve_cloud_drive_for_path};
 pub(crate) use cmdr_fs::volume::ConnectionState;
@@ -58,12 +58,6 @@ pub(crate) const NETWORK_FS_TYPE: &str = "smbfs";
 /// takes a `pathconf` on the mount, which can hang on a share, so every macOS row reads as the
 /// default: the stated assumption.
 pub(crate) const LOCAL_DISK_CASE_SENSITIVE: bool = false;
-
-/// Nothing comes late: the mount table lists every share.
-pub(crate) fn once_late_shares_are_known(_pass: impl FnOnce() + Send + 'static) {}
-
-/// Every unmount has its own event, which takes the volume with it.
-pub(crate) fn let_go_if_unmounted(_mount_path: &str) {}
 
 /// One local root volume owns every local path here, `~`-rooted ones included.
 pub(crate) fn local_volume_id_for_path(_path: &str) -> VolumeId {
@@ -100,7 +94,7 @@ pub(crate) fn mount_provider(mount_root: &str, fs_type: &str) -> Option<cmdr_fs:
 /// Build a `VolumeInfo` for the volume containing `path` using only
 /// `statfs()` and per-path NSURL resource queries. Does NOT call
 /// `list_locations()`. Avoids the blocking NSFileManager volume enumeration.
-pub fn resolve_path_volume_fast(path: &str) -> Option<VolumeInfo> {
+pub fn resolve_path_volume_fast(path: &str, share_label: SmbShareLabel) -> Option<VolumeInfo> {
     use objc2::rc::autoreleasepool;
     use objc2_foundation::{NSString, NSURL};
 
@@ -118,7 +112,7 @@ pub fn resolve_path_volume_fast(path: &str) -> Option<VolumeInfo> {
         let url = NSURL::fileURLWithPath(&NSString::from_str(&mount_point));
 
         let smb = get_smb_mount_info(&mount_point);
-        let name = resolved_volume_name(smb.as_ref(), || get_volume_name(&url, &mount_point));
+        let name = resolved_volume_name(smb.as_ref(), share_label, || get_volume_name(&url, &mount_point));
         // As `get_attached_volumes` answers it: a network mount ejects by unmounting, like
         // Finder's eject, without the NSURL lookup that can hang on a dead one.
         let is_ejectable = is_network_fs_type(Some(&fs_type)) || is_volume_ejectable(&url, &mount_point);
@@ -175,11 +169,15 @@ pub fn resolve_path_volume_fast(path: &str) -> Option<VolumeInfo> {
 }
 
 /// The name [`resolve_path_volume_fast`] gives a volume: an SMB share's the switcher row's
-/// ("private on localhost:11482", `mounts::smb_share_name`), so a favorite added there stores the
+/// ("private on localhost:11482", both by `share_label`), so a favorite added there stores the
 /// name that says which server it means; any other volume its NSURL name (`local`).
-fn resolved_volume_name(smb: Option<&SmbMountInfo>, local: impl FnOnce() -> String) -> String {
+fn resolved_volume_name(
+    smb: Option<&SmbMountInfo>,
+    share_label: SmbShareLabel,
+    local: impl FnOnce() -> String,
+) -> String {
     match smb {
-        Some(info) => mounts::smb_share_name(info),
+        Some(info) => share_label(info),
         None => local(),
     }
 }
@@ -189,7 +187,7 @@ fn resolved_volume_name(smb: Option<&SmbMountInfo>, local: impl FnOnce() -> Stri
 /// Gathers favorites, the main volume, attached volumes, and cloud drives in
 /// that order, then dedupes through `cmdr_fs::volume::published_locations`
 /// (shared with the Linux arm), whose header says which row wins a clash.
-pub fn list_locations() -> Vec<LocationInfo> {
+pub fn list_locations(share_label: SmbShareLabel) -> Vec<LocationInfo> {
     // One `getfsstat(MNT_NOWAIT)` snapshot for the whole listing. A table nobody could read means
     // no attached rows this pass (the switcher keeps what it has and the next discovery asks
     // again); ❌ nothing downstream may read that as "the disk is empty".
@@ -197,7 +195,7 @@ pub fn list_locations() -> Vec<LocationInfo> {
     let locations = get_favorites(&mounts)
         .into_iter()
         .chain(get_main_volume())
-        .chain(mounts::attached_volumes_in(&mounts))
+        .chain(mounts::attached_volumes_in(&mounts, share_label))
         .chain(get_cloud_drives());
     dedupe_locations(locations)
 }
@@ -370,15 +368,19 @@ mod tests {
     fn the_resolver_names_an_smb_share_like_its_switcher_row() {
         let info = parse_smb_mount_source("//localhost:11482/private").expect("an SMB source");
         assert_eq!(
-            resolved_volume_name(Some(&info), || "private".to_string()),
+            resolved_volume_name(Some(&info), crate::network::smb_share_label::mounted, || "private"
+                .to_string()),
             "private on localhost:11482"
         );
-        assert_eq!(resolved_volume_name(None, || "Backup".to_string()), "Backup");
+        assert_eq!(
+            resolved_volume_name(None, crate::network::smb_share_label::mounted, || "Backup".to_string()),
+            "Backup"
+        );
     }
 
     #[test]
     fn test_list_locations_includes_root() {
-        let locations = list_locations();
+        let locations = list_locations(crate::network::smb_share_label::mounted);
         assert!(!locations.is_empty(), "Should have at least one location");
         // Should have main volume
         assert!(
@@ -394,7 +396,7 @@ mod tests {
         // share has two distinct paths under one ID, so a path-only assertion
         // passes on exactly the case that breaks the app. Favorites are exempt
         // from the path half: one may point at a volume's own root.
-        let locations = list_locations();
+        let locations = list_locations(crate::network::smb_share_label::mounted);
         let mut seen_paths = HashSet::new();
         let mut seen_ids = HashSet::new();
         for loc in &locations {
@@ -524,7 +526,7 @@ mod tests {
 
     #[test]
     fn test_resolve_path_volume_fast_root() {
-        let result = resolve_path_volume_fast("/");
+        let result = resolve_path_volume_fast("/", crate::network::smb_share_label::mounted);
         assert!(result.is_some(), "Root should resolve to a VolumeInfo");
         let vol = result.unwrap();
         assert_eq!(vol.id.as_str(), "root");
@@ -535,7 +537,7 @@ mod tests {
 
     #[test]
     fn test_locations_have_fs_type_and_supports_trash() {
-        let locations = list_locations();
+        let locations = list_locations(crate::network::smb_share_label::mounted);
         // Every location should have supports_trash set
         for loc in &locations {
             // Main volume and favorites on APFS should support trash

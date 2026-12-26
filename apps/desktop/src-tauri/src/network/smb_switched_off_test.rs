@@ -779,7 +779,7 @@ async fn nothing_reconnects_afterwards() {
             crate::network::os_mount_notice::FallbackNotice::Announce,
         )
         .await;
-        crate::network::smb_pane_upgrade::upgrade_on_pane_open(&share.id);
+        crate::network::smb_pane_upgrade::upgrade_on_pane_open(&share.id, |_| {});
         if switch == Switch::EveryShare {
             set_direct_connections_enabled(false);
         }

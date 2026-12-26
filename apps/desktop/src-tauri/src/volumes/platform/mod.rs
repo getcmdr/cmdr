@@ -7,7 +7,7 @@ use std::sync::Arc;
 use cmdr_fs::volume::{MountClass, SpaceInfo, Volume, VolumeId};
 
 use crate::volumes::cloud_drives::CloudDriveFolder;
-use crate::volumes::{LocationInfo, NetworkMount, SmbMountInfo, VolumeInfo};
+use crate::volumes::{LocationInfo, NetworkMount, SmbMountInfo, SmbShareLabel, VolumeInfo};
 
 #[cfg(unix)]
 mod unix;
@@ -26,15 +26,13 @@ fn _signatures() {
     // `(mount point, what its source says)` per SMB mount.
     type SmbMounts = Option<Vec<(String, SmbMountInfo)>>;
 
-    let _: fn() -> Vec<LocationInfo> = list_locations;
+    let _: fn(SmbShareLabel) -> Vec<LocationInfo> = list_locations;
     let _: fn() -> Vec<CloudDriveFolder> = cloud_drive_folders;
     let _: fn() -> Option<PathBuf> = cloud_storage_folder;
-    let _: fn(&str) -> Option<VolumeInfo> = resolve_path_volume_fast;
-    let _: fn(&Path) -> Option<NetworkMount> = network_mount_under;
+    let _: fn(&str, SmbShareLabel) -> Option<VolumeInfo> = resolve_path_volume_fast;
+    let _: fn(&Path, SmbShareLabel) -> Option<NetworkMount> = network_mount_under;
     let _: fn(&mut [LocationInfo]) = enrich_from_volume_registry;
     let _: fn(&str) -> Option<SmbMountInfo> = get_smb_mount_info;
-    let _: fn(&str) = let_go_if_unmounted;
-    let _: fn(fn()) = once_late_shares_are_known;
     let _: fn(&str) -> Option<SmbMountInfo> = smb_mount_info_at;
     let _: fn() -> SmbMounts = smb_mounts;
     let _: fn() -> MountRows = mount_rows;
@@ -96,7 +94,8 @@ pub(crate) fn is_local_volume(volume: &dyn Volume) -> bool {
 
 /// Every location the switcher lists, deduplicated: favorites, the main volume, attached and
 /// network mounts, and cloud drives. Blocking: run it off the async thread
-/// (`volume_listing::discover_local`).
+/// (`volume_listing::discover_local`). A share is called what the [`SmbShareLabel`] says; Linux
+/// and Windows go by its folder or drive and never ask.
 pub(crate) use imp::list_locations;
 
 /// The folder of every cloud drive [`list_locations`] would publish, found without an icon or any
@@ -130,16 +129,6 @@ pub(crate) use imp::smb_mount_info_at;
 
 /// Every SMB mount in the table, `None` when the table can't be read (❌ never read as "none").
 pub(crate) use imp::smb_mounts;
-
-/// Runs what startup does with every mounted share once more, when the shares the mount table
-/// doesn't list are known (Linux: GVFS's, whose first read startup can't wait for). Never runs it
-/// where the table lists them all.
-pub(crate) use imp::once_late_shares_are_known;
-
-/// Lets go of the share at `mount_path` if it unmounted while a direct connection to it was being
-/// made, where the unmount's own event can't be relied on to come after the connection (Linux:
-/// GVFS). Returns at once.
-pub(crate) use imp::let_go_if_unmounted;
 
 /// The whole mount table, another account's mounts included, `None` when it can't be read.
 pub(crate) use imp::mount_rows;
@@ -197,25 +186,10 @@ pub(crate) use imp::{
     storage,
 };
 
-/// A mount watcher saw `volume_path` arrive and registered it: whatever was said about that volume
-/// leaving is void. ❗ Not when the volume was here already at another root: Windows hands a share
-/// its UNC root right before the mapped letter an eject took leaves, and that eject still counts.
-pub(crate) fn note_arrival(volume_path: &str) {
-    use crate::volume_broadcast::departures;
-
-    let manager = crate::volume_registry::get_volume_manager();
-    departures::arrived(volume_path);
-    if let Some((id, _)) = manager.find_by_root(crate::volumes::os_mount_path(volume_path))
-        && manager.known_roots(&id).len() == 1
-    {
-        departures::arrived(id.as_str());
-    }
-}
-
-// What only Linux has: GVFS's shares, which never reach the mount table, and the mount watcher
-// (macOS's and Windows' are in `volume_lifecycle`).
+// What only Linux has: GVFS's shares, which never reach the mount table, and which rows of that
+// table the mount watcher leaves out of its diff (`volume_lifecycle/platform/linux/`).
 #[cfg(target_os = "linux")]
-pub(crate) use imp::{gvfs_shares, gvfs_tracker, is_gvfs_share, watcher};
+pub(crate) use imp::{gvfs_shares, gvfs_tracker, is_gvfs_share, is_private_to_another_user, this_user};
 
 /// Whether a row's `fs_type` names an SMB share, and whether it names a network filesystem that
 /// can hang. macOS reads `statfs` type names, Linux `/proc/mounts` ones; Windows tags every

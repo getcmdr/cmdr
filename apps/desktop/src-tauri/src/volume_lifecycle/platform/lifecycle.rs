@@ -57,7 +57,7 @@ pub(crate) fn handle_volume_mounted(volume_path: &str) {
     // Same funnel the startup sweep uses, so a drive that arrives now and one
     // that was already there land under the same ID with the same backend.
     crate::file_system::volume::mount_registration::register_mount_root(volume_path);
-    crate::volumes::note_arrival(volume_path);
+    super::note_arrival(volume_path);
 
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     try_upgrade_smb_mount(volume_path);
@@ -350,13 +350,11 @@ fn try_upgrade_smb_mount(volume_path: &str) {
     // (`SessionOnly`, #1515): no Keychain prompt rides on a mount event.
     tauri::async_runtime::spawn(async move {
         crate::network::smb_upgrade::resolve_and_register_smb_volume(
-            &info.server,
-            &info.share,
+            &info,
             &mount_path,
-            info.port,
-            info.username.as_deref(),
             crate::network::os_mount_notice::FallbackNotice::Announce,
             crate::network::smb_server_address::CredentialLookup::SessionOnly,
+            super::let_go_if_unmounted,
         )
         .await;
     });

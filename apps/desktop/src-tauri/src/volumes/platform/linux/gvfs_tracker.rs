@@ -10,9 +10,9 @@ use zbus::proxy::MethodFlags;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 
 /// Who answers for GVFS's mounts: `gvfsd`, on the session bus.
-pub(super) const TRACKER_NAME: &str = "org.gtk.vfs.Daemon";
-pub(super) const TRACKER_PATH: &str = "/org/gtk/vfs/mounttracker";
-pub(super) const TRACKER_IFACE: &str = "org.gtk.vfs.MountTracker";
+pub(crate) const TRACKER_NAME: &str = "org.gtk.vfs.Daemon";
+pub(crate) const TRACKER_PATH: &str = "/org/gtk/vfs/mounttracker";
+pub(crate) const TRACKER_IFACE: &str = "org.gtk.vfs.MountTracker";
 
 /// One mount as `ListMounts2` answers it (`common/org.gtk.vfs.xml`): the bus name of the process
 /// serving it, its object there, four names and icons, a filename encoding, whether people see it,

@@ -212,9 +212,6 @@
     "apps/desktop/src-tauri/src/network/smb_server_address.rs": {
       "outsideSeam": 2
     },
-    "apps/desktop/src-tauri/src/network/smb_share_label.rs": {
-      "outsideSeam": 1
-    },
     "apps/desktop/src-tauri/src/operations_host/backend_suites/mod.rs": {
       "outsideSeam": 25
     },
@@ -255,24 +252,6 @@
     "apps/desktop/src-tauri/src/tauri_builder.rs": {
       "negated": 1,
       "outsideSeam": 2
-    },
-    "crates/cmdr-tools/src/actions/app.rs": {
-      "outsideSeam": 2
-    },
-    "crates/cmdr-tools/src/actions/memory.rs": {
-      "negated": 1,
-      "outsideSeam": 3
-    },
-    "crates/cmdr-tools/src/actions/nav.rs": {
-      "negated": 2,
-      "outsideSeam": 8
-    },
-    "crates/cmdr-tools/src/actions/tags.rs": {
-      "negated": 1,
-      "outsideSeam": 13
-    },
-    "crates/cmdr-tools/src/lib.rs": {
-      "outsideSeam": 1
     },
     "apps/desktop/src-tauri/src/volume_lifecycle/drive_release/mod.rs": {
       "outsideSeam": 3
@@ -472,6 +451,24 @@
     },
     "crates/cmdr-operations/src/transfer/mod.rs": {
       "outsideSeam": 3
+    },
+    "crates/cmdr-tools/src/actions/app.rs": {
+      "outsideSeam": 2
+    },
+    "crates/cmdr-tools/src/actions/memory.rs": {
+      "negated": 1,
+      "outsideSeam": 3
+    },
+    "crates/cmdr-tools/src/actions/nav.rs": {
+      "negated": 2,
+      "outsideSeam": 8
+    },
+    "crates/cmdr-tools/src/actions/tags.rs": {
+      "negated": 1,
+      "outsideSeam": 13
+    },
+    "crates/cmdr-tools/src/lib.rs": {
+      "outsideSeam": 1
     },
     "crates/cmdr-update-trust/src/lib.rs": {
       "outsideSeam": 4

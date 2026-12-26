@@ -122,7 +122,9 @@ fn plan(
 /// person is looking at this share, so a failure is news they can act on (once per
 /// server per run). `CredentialLookup::PersonStarted`: the person opened it, so this is
 /// where a saved password nobody read yet gets its one Keychain read (#1515).
-pub(crate) fn upgrade_on_pane_open(volume_id: &str) {
+///
+/// `let_go_if_unmounted` is `resolve_and_register_smb_volume`'s.
+pub(crate) fn upgrade_on_pane_open(volume_id: &str, let_go_if_unmounted: fn(&str)) {
     if !crate::network::smb_switches::is_direct_smb_enabled()
         || cmdr_fs::volume::VolumeScheme::of(volume_id) != cmdr_fs::volume::VolumeScheme::Smb
     {
@@ -148,19 +150,17 @@ pub(crate) fn upgrade_on_pane_open(volume_id: &str) {
         cmdr_fs::log_private::LogPrivate::dir_path(&upgrade.mount_path)
     );
     // The dial holds the mDNS browse for its own resolution (`discover_server`).
-    tauri::async_runtime::spawn(dial(upgrade));
+    tauri::async_runtime::spawn(dial(upgrade, let_go_if_unmounted));
 }
 
 /// Dials `upgrade` through the shared auto-upgrade funnel.
-async fn dial(upgrade: PaneUpgrade) {
+async fn dial(upgrade: PaneUpgrade, let_go_if_unmounted: fn(&str)) {
     crate::network::smb_upgrade::resolve_and_register_smb_volume(
-        &upgrade.info.server,
-        &upgrade.info.share,
+        &upgrade.info,
         &upgrade.mount_path,
-        upgrade.info.port,
-        upgrade.info.username.as_deref(),
         FallbackNotice::Announce,
         crate::network::smb_server_address::CredentialLookup::PersonStarted,
+        let_go_if_unmounted,
     )
     .await;
 }

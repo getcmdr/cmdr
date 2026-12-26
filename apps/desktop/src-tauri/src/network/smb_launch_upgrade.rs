@@ -41,7 +41,9 @@ const LOG_TARGET: &str = "cmdr_lib::file_system";
 /// - or the mount table lists no SMB share left to upgrade (no scan cost, no prompt),
 ///   counting a share this pass already tried this run as done: each gets one try
 ///   from here per run (`smb_upgrade::AdopterTries`).
-pub fn upgrade_existing_smb_mounts() {
+///
+/// `let_go_if_unmounted` is `smb_upgrade::resolve_and_register_smb_volume`'s.
+pub fn upgrade_existing_smb_mounts(let_go_if_unmounted: fn(&str)) {
     // Before the scan, not after: an E2E run must not so much as look at what the
     // developer has mounted, let alone connect to it or speak about it.
     if !crate::test_mode::may_adopt_preexisting_network_mounts() {
@@ -124,13 +126,11 @@ pub fn upgrade_existing_smb_mounts() {
             // unprompted at launch reads as something going wrong. The yellow dot
             // still marks a share left on the kernel mount.
             smb_upgrade::resolve_and_register_smb_volume(
-                &info.server,
-                &info.share,
+                &info,
                 &mount_path,
-                info.port,
-                info.username.as_deref(),
                 FallbackNotice::StayQuiet,
                 CredentialLookup::SessionOnly,
+                let_go_if_unmounted,
             )
             .await;
         }

@@ -7,14 +7,11 @@ trait and mount registration: `file_system/volume/DETAILS.md`; the registry and 
 ## Why a module of its own
 
 Letting go of a volume means telling its index, its listing watches, its sessions, and the volume list. So eject, the
-drive-release gate, the unmount approver, and the macOS and Windows mount watchers use `volumes`, `file_system`, and
+drive-release gate, the unmount approver, and the mount watchers use `volumes`, `file_system`, and
 `network`, and none of those may name this module back: that would tie them into one circle again (`module-pairs`).
 
 - **A server's Disconnect lives here too** (`eject::unmount_host_shares`), since its answer names what stayed with an
   `EjectError`. `network::os_mount` keeps what the OS does about it.
-- **Linux's two watchers stay in `volumes/platform/linux/`**, and `platform/linux.rs` hands them on. **Why**: `network`
-  asks the GVFS one about a share it's still connecting to (`volumes::let_go_if_unmounted`), and no index stop hangs off
-  either.
 - **Log lines keep the target of the module they came from** (`LOG_TARGET`, `eject`, `volumes::windows`): filters and
   past reports know them.
 
@@ -33,6 +30,91 @@ The observer `RcBlock` closures aren't kept in our own static; `addObserverForNa
 block for the lifetime of the registration, and we never remove the observer. Same pattern as
 `file_system/open_with.rs`. `DualPaneExplorer` uses the `volume-unmounted` event (carrying the volume path) to redirect
 panes off ejected volumes.
+
+## Linux: the two mount watchers
+
+`platform/linux/watcher.rs` diffs the mount table, registers with `VolumeManager`, and emits `volume-mounted` /
+`volume-unmounted`; `gvfs_watcher.rs` does the same for GVFS shares.
+
+**Decision**: two watchers, one on the mount table (§ "Linux: watching the mount table"), one on GVFS's mount tracker
+(§ "Linux: watching GVFS shares").
+**Why**: GVFS SMB shares don't appear in `/proc/mounts`. GVFS uses a single FUSE mount for the whole `gvfs/` directory;
+individual SMB shares are subdirectories of that FUSE mount, so one coming or going leaves the table as it was.
+Watching both sources is the only way to detect all volume changes.
+
+**Decision**: both watchers register a mount with `register_if_absent`, as the macOS arm does.
+**Why**: they hear about Cmdr's own mounts too, and by then the share's direct `SmbVolume` may be serving. `register`
+replaces a volume at the same root, so a late event would drop the direct session for the slow mount.
+
+## Linux: watching the mount table
+
+A dedicated `mount-table-watch` thread blocks in `poll()` on an open `/proc/self/mounts`, asking for `POLLPRI`. The
+kernel reports `POLLPRI | POLLERR` once per change to the process's mount namespace and nothing in between, so the
+thread re-reads `/proc/mounts` and diffs it (`check_for_mount_changes`) only when something mounted or unmounted. The
+change signal is per namespace, so the watch sees the same table every `/proc/mounts` read does.
+
+The second descriptor in that `poll()` is one end of a `UnixStream` pair, and it's the stop signal: dropping
+`MountTableWatch` closes the other end, the thread wakes on the hang-up and returns, and the drop joins it.
+`stop_volume_watcher` does that from `app_lifecycle::stop_background_services`. The thread also returns, logged, when
+`poll` fails with anything but `EINTR` or the table descriptor reports `POLLHUP` / `POLLNVAL`: both descriptors are owned
+for the thread's whole life, so neither is transient, and retrying would spin.
+
+**❌ Don't go back to inotify on `/proc/mounts`.** A mount raises no inotify event there, so that watch only woke on
+`IN_OPEN` (which `notify` subscribes to), and the handler's own read is an open: each check queued the next. It woke
+19,246 times in 500 ms with no mount change (verified in the `rust:latest` container the Linux Rust lane uses, running
+`watching_the_mount_table_doesnt_wake_itself` against the inotify version, 2026-09-12). In the app that meant reading the
+table about a thousand times a second, all the time. When a stray descriptor close in the Linux E2E run made those reads
+fail, each failure unregistered every volume and re-registered it on the next good read, and that churn kept the
+bad descriptor number in circulation until glibc aborted on a netlink socket.
+
+**An unreadable table is `None`, never empty.** `linux_mounts::parse_proc_mounts` returns `Option`, and
+`check_mount_table` skips the diff on `None`, so a failed read can't report `/` as unmounted. `list_locations` lists no
+attached volumes for that call, and the lookups (`get_mount_point`, `volume_uuid_for_mount`, `get_smb_mount_info`,
+`is_mount_point`) answer `None`.
+
+`a_real_mount_wakes_the_watch` covers the wake side by mounting a tmpfs, which needs `CAP_SYS_ADMIN`, so it's
+`#[ignore]`d: run it with `--run-ignored=ignored-only` from a `docker exec --privileged` into the Linux test container.
+
+## Linux: watching GVFS shares
+
+`gvfs_watcher.rs` subscribes on the session bus to `Mounted` and `Unmounted` from GVFS's mount tracker
+(`org.gtk.vfs.Daemon`, `/org/gtk/vfs/mounttracker`, `org.gtk.vfs.MountTracker`). A signal only means "look again": the
+folder names under `/run/user/<uid>/gvfs/` stay the one source of what's mounted, diffed against the last read. That
+covers a share anyone mounts or unmounts, Cmdr included. `volumes/platform/linux/gvfs_tracker.rs` holds that address, and asks the same tracker
+which process serves a share, for the look at who has files open there (§ "Eject").
+
+- **❌ Don't go back to inotify on that folder.** The share folders come and go inside `gvfsd-fuse`, not through the
+  kernel, so inotify reports only the opens and reads of whoever lists the folder, and no create or delete (verified on
+  gvfs 1.54.4, `inotifywait -m` across four `gio mount` / `gio mount -u` pairs, 2026-12-23).
+- **`gvfsd` coming or going counts as a signal too.** A `gvfsd` that crashes takes every share with it and sends no
+  `Unmounted`; only its bus name goes (same setup, `kill -9`).
+- **Each signal gets three reads** (`LOOKS`: at once, 250 ms on, and 1 s after that), restarted by the next signal.
+  `gvfsd-fuse` updates its folder on the signal we hear, so the first read could be early. In the runs above it never
+  was, which makes the later two a net, not the usual path.
+- **The first read happens before the subscription, and a round follows it**, so a share that goes in between isn't
+  missed.
+- **A share that mounts gets Cmdr's direct connection**, as a share Finder mounts does on macOS (`platform/lifecycle.rs`), with
+  the same limits: session credentials only, and the per-share switch holds. An unmount ends the direct session,
+  whoever unmounts, so a copy over it waits ("Waiting for public to come back…") and carries on only once a direct
+  session serves the share again (`crates/cmdr-operations/src/transfer/DETAILS.md` § "Waiting out a volume that went
+  away"). Without the connection on mount, a share remounted in the file manager would stay on the slow mount, and the
+  copy would wait out its 15 minutes. `let_go_if_unmounted` lets go of a connection that lands after its share
+  unmounted, whichever automatic path made it: `network` calls it at the end of each attempt, handed in by whoever
+  started that attempt (`network::smb_upgrade::resolve_and_register_smb_volume`), since it can't name this module.
+- **Its server joins the Servers list**, as a CIFS share's does (`network/DETAILS.md` § "Servers behind mounted
+  shares").
+- **A session bus that closes gets a last round, then new subscriptions are tried for a minute.** `gvfsd` leaves with
+  the bus and takes every share along, with nothing left to send a signal (gvfs 1.54.4, `dbus-daemon` killed and
+  started again: the folder emptied, and the next `gio mount` started a new `gvfsd`, 2026-12-23).
+- **Reads run on the blocking pool, one at a time**: a hung `gvfsd-fuse` can hold one, and then only this watch waits.
+  A dead server alone doesn't: the folder names come from `gvfsd-fuse`'s own table.
+- **The subscription doesn't start `gvfsd` and doesn't need it running**, since it often starts with the first mount. With
+  no session bus, there's no GVFS: that's one line in the log. Connecting has a deadline, because a
+  half-configured bus never answers.
+
+The D-Bus half runs against a real `dbus-daemon` in
+`the_mount_tracker_and_its_daemon_are_heard_on_a_real_bus`, `#[ignore]`d because the Rust test containers have none. The
+whole path is `test/e2e-playwright/favorites-offline-smb.spec.ts` in the Linux Docker lane.
 
 ## The unmount approver
 

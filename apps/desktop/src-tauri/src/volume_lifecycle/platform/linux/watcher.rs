@@ -25,6 +25,9 @@ use std::thread::JoinHandle;
 use tauri::AppHandle;
 use tauri_specta::Event as _;
 
+/// The target these lines have always had: filters and past reports know it.
+const LOG_TARGET: &str = "cmdr_lib::volumes::platform::imp::watcher";
+
 /// The mount table the watcher diffs.
 const PROC_MOUNTS: &str = "/proc/mounts";
 
@@ -45,7 +48,7 @@ static KNOWN_MOUNTS: OnceLock<Mutex<HashMap<String, RealMount>>> = OnceLock::new
 /// Call this once during app setup.
 pub fn start_volume_watcher(app: &AppHandle) {
     if APP_HANDLE.set(app.clone()).is_err() {
-        debug!("Linux volume watcher already initialized");
+        debug!(target: LOG_TARGET, "Linux volume watcher already initialized");
         return;
     }
 
@@ -56,17 +59,17 @@ pub fn start_volume_watcher(app: &AppHandle) {
     let known = KNOWN_MOUNTS.get_or_init(|| Mutex::new(HashMap::new()));
     let mut guard = known.lock_ignore_poison();
     *guard = initial;
-    debug!("Initial Linux mounts: {} entries", guard.len());
+    debug!(target: LOG_TARGET, "Initial Linux mounts: {} entries", guard.len());
     drop(guard);
 
-    info!("Starting Linux volume watcher on {MOUNT_CHANGE_SIGNAL}");
+    info!(target: LOG_TARGET, "Starting Linux volume watcher on {MOUNT_CHANGE_SIGNAL}");
 
     match start_mount_table_watch(check_for_mount_changes) {
         Ok(watch) => {
             *WATCHER.lock_ignore_poison() = Some(watch);
-            info!("Linux volume watcher started successfully");
+            info!(target: LOG_TARGET, "Linux volume watcher started successfully");
         }
-        Err(e) => error!("{e}"),
+        Err(e) => error!(target: LOG_TARGET, "{e}"),
     }
 
     super::gvfs_watcher::start_gvfs_watcher();
@@ -93,7 +96,7 @@ impl Drop for MountTableWatch {
         if let Some(thread) = self.thread.take()
             && thread.join().is_err()
         {
-            error!("The mount table watch thread panicked");
+            error!(target: LOG_TARGET, "The mount table watch thread panicked");
         }
     }
 }
@@ -102,7 +105,7 @@ impl Drop for MountTableWatch {
 ///
 /// ❌ Never inotify `/proc/mounts` instead: a mount raises no inotify event there, but every
 /// open does, and the handler's own read is an open, so the watch feeds itself.
-/// `DETAILS.md` § "Watching the mount table".
+/// `volume_lifecycle/DETAILS.md` § "Linux: watching the mount table".
 fn start_mount_table_watch(on_change: impl Fn() + Send + 'static) -> Result<MountTableWatch, String> {
     let table = File::open(MOUNT_CHANGE_SIGNAL).map_err(|e| format!("Failed to open {MOUNT_CHANGE_SIGNAL}: {e}"))?;
     let (stop, stop_signal) =
@@ -146,7 +149,7 @@ fn watch_mount_table(table: &File, stop_signal: &UnixStream, on_change: &dyn Fn(
             if err.kind() == io::ErrorKind::Interrupted {
                 continue;
             }
-            error!("The mount table watch stopped: poll failed: {err}");
+            error!(target: LOG_TARGET, "The mount table watch stopped: poll failed: {err}");
             return;
         }
         if fds[1].revents != 0 {
@@ -154,7 +157,7 @@ fn watch_mount_table(table: &File, stop_signal: &UnixStream, on_change: &dyn Fn(
         }
         let table_events = fds[0].revents;
         if table_events & (libc::POLLHUP | libc::POLLNVAL) != 0 {
-            error!("The mount table watch stopped: {MOUNT_CHANGE_SIGNAL} reported poll events {table_events:#x}");
+            error!(target: LOG_TARGET, "The mount table watch stopped: {MOUNT_CHANGE_SIGNAL} reported poll events {table_events:#x}");
             return;
         }
         if table_events & (libc::POLLPRI | libc::POLLERR) != 0 {
@@ -219,11 +222,11 @@ fn check_for_mount_changes() {
     };
 
     for path in &changes.mounted {
-        debug!("Volume mounted: {}", LogPrivate::dir_path(path));
+        debug!(target: LOG_TARGET, "Volume mounted: {}", LogPrivate::dir_path(path));
         emit_volume_mounted(path);
     }
     for path in &changes.unmounted {
-        debug!("Volume unmounted: {}", LogPrivate::dir_path(path));
+        debug!(target: LOG_TARGET, "Volume unmounted: {}", LogPrivate::dir_path(path));
         if known_guard.get(path).is_some_and(|mount| was_unmounted(&mount.device)) {
             departures::system_asked(path);
         }
@@ -280,12 +283,12 @@ fn real_mounts(entries: Vec<MountEntry>) -> HashMap<String, RealMount> {
 
     // Another account's own FUSE mount is never news here: discovery and the
     // registry sweep skip the same rows (`mounts::is_private_to_another_user`).
-    let this_user = super::mounts::this_user();
+    let this_user = crate::volumes::this_user();
 
     entries
         .into_iter()
         .filter(|e| !virtual_types.contains(&e.fstype.as_str()))
-        .filter(|e| !super::mounts::is_private_to_another_user(e, this_user))
+        .filter(|e| !crate::volumes::is_private_to_another_user(e, this_user))
         .map(|e| {
             let mount = RealMount {
                 fstype: e.fstype,
@@ -306,9 +309,9 @@ pub(super) fn emit_volume_mounted(volume_path: &str) {
             volume_path: volume_path.to_string(),
         };
         if let Err(e) = payload.emit(app) {
-            error!("Failed to emit volume-mounted event: {}", e);
+            error!(target: LOG_TARGET, "Failed to emit volume-mounted event: {}", e);
         } else {
-            debug!("Emitted volume-mounted for {}", LogPrivate::dir_path(volume_path));
+            debug!(target: LOG_TARGET, "Emitted volume-mounted for {}", LogPrivate::dir_path(volume_path));
         }
     }
 }
@@ -333,14 +336,14 @@ struct Unmounted {
 fn register_volume_with_manager(volume_path: &str) {
     use crate::volume_registry::get_volume_manager;
 
-    let volume_id = super::volume_id_for_mount(volume_path);
+    let volume_id = crate::volumes::volume_id_for_mount(volume_path);
 
     // For GVFS SMB shares, extract the share name instead of the raw dirname
     let name = if let Some(dirname) = crate::volumes::os_mount_path(volume_path)
         .file_name()
         .and_then(|n| n.to_str())
     {
-        if let Some(gvfs) = super::parse_gvfs_smb_dirname(dirname) {
+        if let Some(gvfs) = crate::volumes::parse_gvfs_smb_dirname(dirname) {
             gvfs.share
         } else {
             dirname.to_string()
@@ -359,6 +362,7 @@ fn register_volume_with_manager(volume_path: &str) {
     // mounts are heard here too), and that would put the slow mount back in its place.
     if get_volume_manager().register_if_absent(&volume_id, volume) {
         debug!(
+            target: LOG_TARGET,
             "Registered mounted volume: {} -> {}",
             volume_id,
             LogPrivate::dir_path(volume_path)
@@ -390,7 +394,7 @@ fn unregister_volume_from_manager(volume_path: &str) -> Unmounted {
             // The frontend retires a slow-connection notice about this share now, so
             // its server's next genuine fallback has to be news again.
             crate::network::os_mount_notice::forget_unmounted_volume(id.as_str());
-            debug!("Unregistered volume: {} ({})", id, LogPrivate::dir_path(volume_path));
+            debug!(target: LOG_TARGET, "Unregistered volume: {} ({})", id, LogPrivate::dir_path(volume_path));
             Unmounted {
                 gone: true,
                 served: Some(id.into_unswept()),
@@ -398,6 +402,7 @@ fn unregister_volume_from_manager(volume_path: &str) -> Unmounted {
         }
         RootRemoval::Promoted { id, new_root } => {
             info!(
+                target: LOG_TARGET,
                 "{volume_path} unmounted, but volume {id} is still mounted at {}; promoted it to that root.",
                 LogPrivate::dir_path(&new_root),
                 volume_path = LogPrivate::dir_path(volume_path),
@@ -406,6 +411,7 @@ fn unregister_volume_from_manager(volume_path: &str) -> Unmounted {
         }
         RootRemoval::ActiveRootStranded { id } => {
             warn!(
+                target: LOG_TARGET,
                 "{volume_path} unmounted and volume {id} can't move to one of its other mounts, so it stays there.",
                 volume_path = LogPrivate::dir_path(volume_path),
             );
@@ -413,6 +419,7 @@ fn unregister_volume_from_manager(volume_path: &str) -> Unmounted {
         }
         RootRemoval::SiblingDropped { id } => {
             debug!(
+                target: LOG_TARGET,
                 "{volume_path} unmounted; volume {id} still serves from its active root",
                 volume_path = LogPrivate::dir_path(volume_path),
             );
@@ -422,6 +429,7 @@ fn unregister_volume_from_manager(volume_path: &str) -> Unmounted {
         // gives the share's ID, and the share may be serving from its other mount.
         RootRemoval::Unknown => {
             debug!(
+                target: LOG_TARGET,
                 "{volume_path} unmounted; no volume was registered there",
                 volume_path = LogPrivate::dir_path(volume_path),
             );
@@ -466,7 +474,7 @@ mod tests {
     /// can use, so the diff never sees it and no event fires.
     #[test]
     fn another_accounts_fuse_mount_is_no_mount_change() {
-        let me = super::super::mounts::this_user();
+        let me = crate::volumes::this_user();
         let someone_else = me.wrapping_add(1);
         let table = linux_mounts::parse_proc_mounts_from_content(&format!(
             "\
@@ -489,7 +497,7 @@ pcloud /home/rin/pCloudDrive fuse.pcloud rw,relatime,user_id={someone_else},grou
         use cmdr_fs::volume::Volume;
 
         let path = "/run/user/1000/gvfs/smb-share:server=testnas.local,share=already-direct";
-        let id = super::super::volume_id_for_mount(path);
+        let id = crate::volumes::volume_id_for_mount(path);
         let (direct, _) = RetiringVolume::at(path);
         let direct: Arc<dyn Volume> = direct;
         let _registered = TestVolumeRegistration::install(id.as_str(), Arc::clone(&direct));
@@ -509,8 +517,8 @@ pcloud /home/rin/pCloudDrive fuse.pcloud rw,relatime,user_id={someone_else},grou
 
         let as_guest = "/run/user/1000/gvfs/smb-share:server=testnas.local,share=mounted-twice";
         let as_account = "/run/user/1000/gvfs/smb-share:server=testnas.local,share=mounted-twice,user=test_user_1";
-        let id = super::super::volume_id_for_mount(as_guest);
-        assert_eq!(id, super::super::volume_id_for_mount(as_account), "one share, one id");
+        let id = crate::volumes::volume_id_for_mount(as_guest);
+        assert_eq!(id, crate::volumes::volume_id_for_mount(as_account), "one share, one id");
         let (volume, is_retired) = RetiringVolume::at(as_guest);
         let _registered = TestVolumeRegistration::install(id.as_str(), volume);
 

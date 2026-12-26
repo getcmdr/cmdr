@@ -948,7 +948,7 @@ async fn it_answers_as_a_read_only_unwatched_unindexed_volume() {
         "smb:///",
         "the Servers list, as the app-path grammar spells it"
     );
-    assert_eq!(volume.name(), crate::volume_listing::SERVERS_VOLUME_NAME);
+    assert_eq!(volume.name(), cmdr_fs::volume::SERVERS_VOLUME_NAME);
     assert!(matches!(
         volume.create_directory(&app("smb://testnas/new")).await,
         Err(VolumeError::NotSupported)

@@ -39,7 +39,8 @@ pub(crate) fn run_tool_blocking(verb: UnmountVerb, mount_path: &str) -> ToolOutc
 }
 
 pub(crate) fn is_ejectable(mount_path: &str) -> bool {
-    crate::volumes::resolve_path_volume_fast(mount_path).is_some_and(|v| v.is_ejectable)
+    crate::volumes::resolve_path_volume_fast(mount_path, crate::network::smb_share_label::mounted)
+        .is_some_and(|v| v.is_ejectable)
 }
 
 /// Read from the non-blocking mount table (`volumes::mount_type_and_source_for`), so a dead

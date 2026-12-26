@@ -319,7 +319,7 @@ impl SmbServerVolume {
         let text = path.wire();
         match NetworkPath::of(&text) {
             NetworkPath::ServersList => {
-                FileEntry::labeled(crate::volume_listing::SERVERS_VOLUME_NAME, path.to_owned(), true, false)
+                FileEntry::labeled(cmdr_fs::volume::SERVERS_VOLUME_NAME, path.to_owned(), true, false)
                     .map_err(NotARow::into_volume_error)
             }
             // A server's share list is its Servers row; one nothing lists any more (a
@@ -397,7 +397,7 @@ fn listing_refusal(host: &NetworkHost, error: ShareListError) -> VolumeError {
 
 impl Volume for SmbServerVolume {
     fn name(&self) -> &str {
-        crate::volume_listing::SERVERS_VOLUME_NAME
+        cmdr_fs::volume::SERVERS_VOLUME_NAME
     }
 
     fn root(&self) -> &AppPath {

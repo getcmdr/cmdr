@@ -351,7 +351,7 @@ Servers list path would be written down with nothing able to reopen it.
    unregistered (the Servers list) answers `NotAPlace`.
 
 It answers `FavoriteVolume { id, root, name }` from the resolved row. On macOS the resolver names an
-SMB share the way its switcher row does ("testshare on testnas.local", `volumes/platform/macos/mounts.rs::smb_share_name`),
+SMB share the way its switcher row does ("testshare on testnas.local", `network::smb_share_label`),
 so a pick after the share is forgotten says which server it means; a bare share name couldn't. An OS-mounted SMB share
 served by `LocalPosixVolume` reports `BackendKind::Local`, which is admitted like any drive.
 
