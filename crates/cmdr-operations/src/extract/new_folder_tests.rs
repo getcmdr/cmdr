@@ -226,6 +226,35 @@ async fn a_folder_made_right_before_the_extracts_own_is_left_alone() {
     }
 }
 
+/// Stopped with "roll back" once its own folder is made: that one goes, and the person's folder of
+/// the name it wanted stays as it was.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_rollback_midway_takes_only_the_extracts_own_folder() {
+    let scene = Scene::new();
+    someone_makes_a_folder(&scene, "photos")();
+    let items = [LinkItem::File("a.txt", b"a"), LinkItem::File("b.txt", b"b")];
+    scene.archive("photos.zip", &links_archive(LinksFormat::Zip, &items));
+    let engine = scene.engine.clone();
+    // Paused as it makes the folder, so it waits right after, before the first file.
+    meddle(&scene, When::Making, move || {
+        engine.pause_all();
+    });
+    let events = Arc::new(CollectorEventSink::new());
+    let out = scene.out("").display().to_string();
+    let landing = ExtractLanding::OwnFolder;
+    let started = scene
+        .start_onto("meddled", out, "photos.zip", landing, overwriting(), &events)
+        .await;
+    let operation = started.expect("the extract starts");
+    let own = scene.out("photos (1)");
+    wait_until_async(WITHIN, "the extract makes its folder", || own.exists()).await;
+    scene.engine.cancel_write_operation(&operation, true);
+    settled(&events).await;
+
+    assert_eq!(events.cancelled.lock_ignore_poison().len(), 1);
+    assert_eq!(scene.landed(), ["photos/", "photos/a.txt: mine"]);
+}
+
 const REFUSED: &[LinkItem<'_>] = &[LinkItem::Dir("Trip: Rome"), LinkItem::File("Trip: Rome/a.txt", b"a")];
 
 /// A stick for Windows takes no `:`. What's in the archive's own folder still lands, in one named
