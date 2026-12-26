@@ -237,7 +237,8 @@ pub async fn translate_search_query(
     natural_query: String,
     current_type: Option<bool>,
 ) -> Result<TranslateResult, AiTranslateError> {
-    translate_search_query_with(&app, natural_query, current_type).await
+    // Boxed: a dispatch copies the command's whole future on the main thread's stack.
+    Box::pin(translate_search_query_with(&app, natural_query, current_type)).await
 }
 
 // ============================================================================

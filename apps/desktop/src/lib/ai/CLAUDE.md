@@ -39,8 +39,8 @@ No circular dependency: `ai-state.svelte.ts` never imports from the sync or cont
   `installing`, `ready`, `starting`).
 - **Keep `translate-error-toast.ts`'s switch in lockstep with the Rust `AiTranslateErrorKind`**
   (`src-tauri/src/ai/translate_error.rs`). Both Search and Selection translate through the backend; `QueryDialog`'s
-  shared catch calls `showAiTranslateErrorToast` so the user learns why. `stopped` stays silent: they turned cloud AI
-  off. Branch on `kind`, never the message (`no-error-string-match`).
+  shared catch calls `showAiTranslateErrorToast` so the user learns why. `stopped` stays silent (their own doing).
+  Branch on `kind`, never the message (`no-error-string-match`).
 - **The downloading toast remembers user dismissal**: clicking X sets `aiState.downloadToastUserDismissed`, and while
   true the sync won't re-add the toast. X only HIDES it; the Rust download loop keeps running (nothing sets
   `cancel_requested`). Only the inline "Cancel" button calls `cancelAiDownload()` and aborts the real download. The flag

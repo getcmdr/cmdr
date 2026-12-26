@@ -47,7 +47,15 @@ pub async fn translate_selection_query(
         .with_max_tokens(300)
         .with_top_p(0.9);
 
-    let response = translate_once(&app, Translation::Selection, &system_prompt, &prompt, &options).await?;
+    // Boxed: a dispatch copies the command's whole future on the main thread's stack.
+    let response = Box::pin(translate_once(
+        &app,
+        Translation::Selection,
+        &system_prompt,
+        &prompt,
+        &options,
+    ))
+    .await?;
 
     let parsed = ai::parse_selection_response(&response);
     Ok(query_builder::build_selection_translate_result(&parsed))
