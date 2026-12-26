@@ -95,7 +95,6 @@
     import { initRestrictedPathsStore } from '#lib/stores/restricted-paths-store.svelte.js'
     import { initSystemStrings } from '#lib/system-strings.svelte.js'
     import { smbReconnectManager } from '../network/smb-reconnect-manager.svelte'
-    import type { TransferOperationType } from '../types'
     import type { DialogOperation } from '#lib/file-operations/write-operation-types.js'
     import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
     import { createDialogState } from './dialogs/dialog-state.svelte'
@@ -162,6 +161,7 @@
     import { initDebugEmitters } from './debug-emitters.svelte'
     import { initTabMcpSync } from './mcp/tab-mcp-sync.svelte'
     import { initQuickLookFollow } from '../quick-look/quick-look-follow.svelte'
+    import type { DropOperation } from '../drag/drop-operation'
     import { recalculateWebviewOffset } from '../drag/drag-position'
     import { createIndexEventHandler } from './listing/index-events'
     import { loadPersistedState } from './initialization'
@@ -884,6 +884,11 @@
         await fileOps.openCompressDialog(args)
     }
 
+    /** Opens the dialog in Extract mode (⌥F9), or toasts that no archive is picked. */
+    export async function openExtractDialog(args?: OpenTransferDialogArgs) {
+        await fileOps.openExtractDialog(args)
+    }
+
     /** Copies selected files (or cursor file) to the system clipboard. */
     export async function copyToClipboard() {
         await clipboardOps.copyToClipboard()
@@ -1358,7 +1363,7 @@
         paths: string[],
         targetPane: 'left' | 'right',
         targetFolderPath?: string,
-        operation: TransferOperationType = 'copy',
+        operation: DropOperation = 'copy',
         recordedIdentity?: { sourceVolumeId: string; sourcePaths: string[] },
     ): void {
         // `recordedIdentity` set → model an in-app self-drag: build the transfer

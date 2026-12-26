@@ -238,6 +238,8 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_system::move_between_volumes,
                     crate::commands::file_system::rename_by_move,
                     crate::commands::file_system::compress_files,
+                    crate::commands::file_system::extract_archive,
+                    crate::commands::file_system::examine_archive,
                     crate::commands::file_system::scan_volume_for_conflicts,
                     crate::commands::file_system::cancel_conflict_check,
                     crate::commands::file_system::destination_write_access,

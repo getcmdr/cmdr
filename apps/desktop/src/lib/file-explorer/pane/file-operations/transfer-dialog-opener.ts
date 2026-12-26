@@ -7,12 +7,15 @@ import {
   buildTransferPropsFromSnapshot,
 } from './transfer-operations'
 import { capabilitiesForPane } from '../volume/volume-capabilities'
-import { announceRowsStillSettling } from './operation-start-gate'
+import { announceRowsStillSettling, refuseOpening } from './operation-start-gate'
 import { passesHomeFolderGuard } from '../navigate/home-folder-guard'
 import { ROW_SETTLE_BUDGET_MS } from '../listing/pressed-rows'
+import { toBackendSelectionOrCursor } from '#lib/file-operations/transfer/transfer-dialog-utils.js'
+import { addToast } from '#lib/ui/toast/index.js'
+import { tString } from '#lib/intl/messages.svelte.js'
+import type { DialogOperation } from '#lib/file-operations/write-operation-types.js'
 import type { DuplicateFollowUp } from './duplicate-rename'
 import type { FilePaneAPI, OpenTransferDialogArgs } from '../types'
-import type { TransferOperationType } from '../../types'
 import type { createDialogState } from '../dialogs/dialog-state.svelte'
 import type { PaneAccess } from '../pane-access'
 import { queuedForTransfer, type WaitingPress } from './pending-press-keys'
@@ -59,7 +62,7 @@ export function createTransferDialogOpener(
    * snapshot via `removeEntryFromAllSnapshots`.
    */
   function buildSnapshotTransferProps(
-    operationType: TransferOperationType,
+    operationType: DialogOperation,
     sourcePaneRef: FilePaneAPI | undefined,
     pane: 'left' | 'right',
   ) {
@@ -101,6 +104,15 @@ export function createTransferDialogOpener(
     )
   }
 
+  /** Extract with nothing it can take: says so in place of a dialog that would have nothing to offer. */
+  function refuseNoArchive(mcpRequestId: string | undefined): false {
+    const message = tString('fileOperations.extract.noArchiveToast')
+    refuseOpening(mcpRequestId, { kind: 'source', message }, () => {
+      addToast(message, { level: 'info' })
+    })
+    return false
+  }
+
   /** Stamps who asked, and how, onto the dialog props, whichever source built them, and
    *  opens the dialog. A MOVE of the person's own home folder (or a folder holding it) is
    *  asked about first and refused in its place, so its confirm UI never shows
@@ -110,6 +122,7 @@ export function createTransferDialogOpener(
     trigger: OpenTransferDialogArgs,
     waiting: WaitingPress,
   ): Promise<boolean> {
+    if (props.operationType === 'extract' && !props.extractable) return refuseNoArchive(trigger.mcpRequestId)
     if (props.operationType === 'move') {
       const request = {
         sources: props.sourcePaths,
@@ -169,7 +182,7 @@ export function createTransferDialogOpener(
 
   /** Builds the dialog props from the pane's backend listing: the selection, else the cursor row. */
   async function buildListingProps(
-    operationType: TransferOperationType,
+    operationType: DialogOperation,
     ref: FilePaneAPI,
     pane: 'left' | 'right',
     press: { deadline: number; mcpRequestId?: string; isCalledOff: () => boolean },
@@ -196,7 +209,7 @@ export function createTransferDialogOpener(
    * Answers whether it did: a `false` may already have told the user, and any MCP caller, why.
    */
   async function openUnifiedTransferDialog(
-    operationType: TransferOperationType,
+    operationType: DialogOperation,
     sourcePaneRef: FilePaneAPI | undefined,
     pane: 'left' | 'right',
     trigger: OpenTransferDialogArgs,
@@ -213,10 +226,17 @@ export function createTransferDialogOpener(
     // (a network pane can't be a transfer source — `canBeSource: false`).
     if (!capabilitiesForPane(access.getPaneVolumeId(pane), access.getPanePath(pane)).hasBackendListing) {
       const snapshotProps = buildSnapshotTransferProps(operationType, sourcePaneRef, pane)
-      if (!snapshotProps) return false
+      if (!snapshotProps) return operationType === 'extract' && refuseNoArchive(mcpRequestId)
       return showWithTrigger(snapshotProps, trigger, waiting)
     }
     if (!sourcePaneRef) return false
+    // On the `..` row with nothing selected, F5 has nothing to say either; Extract names what it's missing.
+    const pressedRows = toBackendSelectionOrCursor(
+      sourcePaneRef.getSelectedIndices(),
+      sourcePaneRef.getCursorIndex(),
+      sourcePaneRef.hasParentEntry(),
+    )
+    if (operationType === 'extract' && pressedRows.length === 0) return refuseNoArchive(mcpRequestId)
 
     // Selected row numbers only mean something against settled rows, and the rows can move
     // under the build (a listing reload, a resort, a watcher diff). Either way the press

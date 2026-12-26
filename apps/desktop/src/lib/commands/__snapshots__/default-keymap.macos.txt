@@ -120,6 +120,7 @@ file.copy	F5
 file.move	F6
 file.duplicate	⌘D
 file.compress	⌥F5
+file.extract	⌥F9
 edit.copy	⌘C
 edit.cut	⌘X
 edit.paste	⌘V

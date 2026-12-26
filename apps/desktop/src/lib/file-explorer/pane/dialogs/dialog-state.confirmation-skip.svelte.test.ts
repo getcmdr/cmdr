@@ -8,7 +8,7 @@
 import { summarizeDeleteItems } from '#lib/file-operations/delete/delete-dialog-utils.js'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createDialogState } from './dialog-state.svelte'
-import type { DeleteDialogPropsData } from './dialog-props'
+import type { DeleteDialogPropsData, TransferProgressPropsData } from './dialog-props'
 import type { TransferDialogPropsData } from '../file-operations/transfer-operations'
 import type { FilePaneAPI } from '../types'
 
@@ -33,7 +33,7 @@ vi.mock('#lib/settings/index.js', () => ({
 vi.mock('#lib/search/snapshot-store.svelte.js', () => ({ removeEntryFromAllSnapshots: vi.fn() }))
 vi.mock('#lib/file-operations/mkdir/new-folder-operations.js', () => ({ moveCursorToNewFolder: vi.fn() }))
 
-const { startInBackground } = vi.hoisted(() => ({ startInBackground: vi.fn(() => Promise.resolve()) }))
+const { startInBackground } = vi.hoisted(() => ({ startInBackground: vi.fn((_props: unknown) => Promise.resolve()) }))
 vi.mock('../file-operations/background-operations.svelte', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../file-operations/background-operations.svelte')>()
   return {
@@ -41,6 +41,7 @@ vi.mock('../file-operations/background-operations.svelte', async (importOriginal
     createBackgroundOperations: (...args: Parameters<typeof actual.createBackgroundOperations>) => ({
       ...actual.createBackgroundOperations(...args),
       start: startInBackground,
+      startAll: ([first]: TransferProgressPropsData[]) => startInBackground(first),
     }),
   }
 })

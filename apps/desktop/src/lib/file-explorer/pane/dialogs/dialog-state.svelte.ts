@@ -107,6 +107,7 @@ import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
 import type { AttributeChangeRequest, TagRenameRequest, TrashRefusedItems } from '#lib/ipc/bindings.js'
 import { isAnySoftDialogOpen } from '#lib/ui/open-dialogs.svelte.js'
 import { announceOperationBlocked } from '../file-operations/operation-start-gate'
+import { startsFor } from '../file-operations/extract-starts'
 import type { SoftDialogId } from '#lib/ui/dialog-registry.js'
 import { formatByteSize } from '#lib/units/index.js'
 import { pluralize } from '#lib/utils/pluralize.js'
@@ -1010,6 +1011,7 @@ export function createDialogState(deps: DialogStateDeps) {
       compressPassword,
       compressEncryptFilenames,
       compressMovesSources,
+      extract,
       warnedOfLostStreams,
       newName,
       renameInPlace,
@@ -1062,16 +1064,17 @@ export function createDialogState(deps: DialogStateDeps) {
       showTransferDialog = false
       transferDialogProps = null
 
-      if (startInBackground) {
+      const starts = startsFor(props, extract, startInBackground)
+      if (starts[0].startInBackground) {
         // No progress dialog will take focus, so the pane gets it back now.
-        void background.start({ ...props, startInBackground: true })
+        void background.startAll(starts)
         deps.onRefocus()
         return
       }
       // A refusal takes this dialog down too (above): the user answered it, and
       // leaving it stacked over the operation it can't join would say nothing.
       // The refusal itself does the talking.
-      startBirthOperation(props)
+      startBirthOperation(starts[0])
     },
 
     handleTransferCancel() {

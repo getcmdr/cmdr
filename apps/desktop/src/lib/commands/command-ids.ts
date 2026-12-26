@@ -314,6 +314,7 @@ export const COMMAND_IDS = [
   'file.move',
   'file.duplicate',
   'file.compress',
+  'file.extract',
 
   // Edit commands (clipboard, and Undo, which opens the operation log outside a text field)
   'edit.undo',

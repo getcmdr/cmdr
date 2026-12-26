@@ -19,6 +19,7 @@ menu menu_file menu.bar.file
   item file_move menu.file.move [F6|F6]
   item file_duplicate menu.file.duplicate [Shift+F5|Shift+F5]
   item file_compress menu.file.compress [Alt+F5|Alt+F5]
+  item file_extract menu.file.extract [Alt+F9|Alt+F9]
   item file_new_folder menu.file.newFolder [F7|F7]
   item file_new_file menu.file.newFile [Shift+F4|Shift+F4]
   item file_delete menu.file.delete [F8|F8]

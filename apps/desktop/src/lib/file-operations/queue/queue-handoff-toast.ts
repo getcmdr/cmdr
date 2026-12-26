@@ -31,6 +31,20 @@ export function showQueueHandoffToast(message: string, operationId: string): voi
   })
 }
 
+/**
+ * The same toast for several jobs one press sent off together (extracting several archives), in place
+ * of one each. Keyed to the batch by its first job, ❗ and not as that job's own toast: its ending
+ * mustn't take down what speaks for the others.
+ */
+export function showQueueBatchHandoffToast(message: string, firstOperationId: string): void {
+  addToast(QueueHandoffToastContent, {
+    id: `queue-handoff-batch:${firstOperationId}`,
+    level: 'info',
+    toastGroup: 'transfer-queue',
+    props: { message },
+  })
+}
+
 /** Takes `operationId`'s handoff toast down, if it's up. Called by the toast that replaces it. */
 export function dismissQueueHandoffToast(operationId: string): void {
   dismissToast(queueHandoffToastId(operationId))

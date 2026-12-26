@@ -19,7 +19,12 @@ import {
   showParentRowContextMenu,
   type MenuAnchor,
 } from '#lib/tauri-commands/index.js'
-import { contextMenuCountText, contextMenuSizeBytes, contextMenuSizeText } from '../../selection/context-menu-target'
+import {
+  contextMenuCountText,
+  contextMenuHoldsArchive,
+  contextMenuSizeBytes,
+  contextMenuSizeText,
+} from '../../selection/context-menu-target'
 import { boundShortcuts } from '#lib/shortcuts/index.js'
 import type { FileEntry, SelectPayload } from '../../types'
 import { getSetting, setSetting } from '#lib/settings/index.js'
@@ -154,6 +159,8 @@ export function createPanePointer(deps: PanePointerDeps): PanePointer {
     // it would hand the menu's Delete the neighbor. Rows that never settle open NO
     // menu: shrinking it to the clicked row would turn a Delete of ten files into one.
     let paths = [entry.path]
+    // What Extract's row asks of those paths; a selection of folders alone holds nothing it takes.
+    let rows: { path: string; isDirectory: boolean }[] = [entry]
     const listingId = deps.getListingId()
     const pressed = await readPressedRows(
       {
@@ -164,11 +171,15 @@ export function createPanePointer(deps: PanePointerDeps): PanePointer {
         getLastSequence: deps.getRowSequence,
       },
       async ({ backendRows, expectedSequence }) =>
-        (await getSelectionSnapshot(listingId, deps.getIncludeHidden(), backendRows, expectedSequence)).paths,
+        await getSelectionSnapshot(listingId, deps.getIncludeHidden(), backendRows, expectedSequence),
       { cursorFallback: false },
     )
     if (pressed.kind === 'refused') return
-    if (pressed.kind === 'read' && pressed.value.includes(entry.path)) paths = pressed.value
+    if (pressed.kind === 'read' && pressed.value.paths.includes(entry.path)) {
+      const { fileCount } = pressed.value
+      paths = pressed.value.paths
+      if (paths.length > 1) rows = fileCount === 0 ? [] : paths.map((path) => ({ path, isDirectory: false }))
+    }
     const volumeId = deps.getVolumeId()
     const rowsAreOsPaths = rowIsOsVisible(volumeId, entry.path)
     // The header at the top of the menu says what the menu will act on, so its size has
@@ -203,7 +214,11 @@ export function createPanePointer(deps: PanePointerDeps): PanePointer {
         // Change attributes reads THIS pane's selection, on a volume that can change attributes.
         canChangeAttributes: rowCanChangeAttributes(volumeId, entry.path),
       },
-      { countText: contextMenuCountText(paths.length), sizeText: contextMenuSizeText(sizeBytes) },
+      {
+        countText: contextMenuCountText(paths.length),
+        sizeText: contextMenuSizeText(sizeBytes),
+        holdsArchive: contextMenuHoldsArchive(rows),
+      },
       boundShortcuts(),
       anchor,
       // The `Selection >` submenu's live label, read off the row the menu is opening over.

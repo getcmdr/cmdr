@@ -4,11 +4,11 @@
   `DialogManager.svelte.test.ts` mocks `TransferProgressDialog` with this to
   count how many progress dialogs the real `DialogManager` renders, without
   dragging in a component that dispatches a backend operation on mount. Every
-  prop is accepted and only `adoptOperationId` is echoed, so a test can tell the
-  adopted arm from the dispatching one.
+  prop is accepted and only two are echoed: `adoptOperationId`, so a test can tell the
+  adopted arm from the dispatching one, and the archive an extract names.
 -->
 <script lang="ts">
-    const { adoptOperationId }: { adoptOperationId?: string } = $props()
+    const { adoptOperationId, extract }: { adoptOperationId?: string; extract?: { archivePath: string } } = $props()
 </script>
 
-<div data-testid="progress-dialog" data-adopted={adoptOperationId ?? ''}></div>
+<div data-testid="progress-dialog" data-adopted={adoptOperationId ?? ''} data-extracts={extract?.archivePath}></div>

@@ -28,6 +28,8 @@
         choiceVisible: boolean
         totalConflictCount: number
         mergeFolderCount: number
+        /** Asked when no clash is counted, in place of the line about merged folders (Extract mode). */
+        question?: string
         /** A single item about to take an existing folder's name: that folder and the item's own name. */
         namedFolderHint: { target: string; name: string } | null
         hasTypeMismatchConflict: boolean
@@ -48,6 +50,7 @@
         choiceVisible,
         totalConflictCount,
         mergeFolderCount,
+        question,
         namedFolderHint,
         hasTypeMismatchConflict,
         policy,
@@ -120,7 +123,7 @@
             <!-- Merges alone: say the radios are about files INSIDE the merged
              folders, or "Skip" reads as skipping the folders. -->
             <p class="merge-question type-field-label">
-                {t('fileOperations.transferDialog.mergeQuestion', { count: mergeFolderCount })}
+                {question ?? t('fileOperations.transferDialog.mergeQuestion', { count: mergeFolderCount })}
             </p>
         {/if}
         <!-- The file policy radios show whenever there's a file conflict OR

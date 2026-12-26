@@ -10521,6 +10521,36 @@ export type ApprovalResultView =
    */
   | { kind: 'couldNotStart' }
 
+// What reading an archive's top level found (`examine_archive`).
+export type ArchiveExamination =
+  // It can be extracted.
+  | {
+      kind: 'ready'
+      // The folder `ownFolder` lands it in, before a taken name counts up.
+      folder: string
+      // Whether `folder` is the archive's own only top-level folder.
+      hasOwnFolder: boolean
+      // How many files it holds, however deep.
+      files: number
+      // The unpacked size, `null` when the format doesn't record it.
+      bytes: number | null
+      // Top-level links and entries with names Cmdr can't use, which stay in the archive.
+      leftOut: number
+    }
+  // It holds nothing to extract.
+  | { kind: 'empty' }
+  // Not even its names read without the password.
+  | { kind: 'locked' }
+  // Its bytes aren't an archive's, whatever its name says.
+  | { kind: 'notAnArchive' }
+  // It's an archive, and it's damaged, incomplete, too large, or in a form Cmdr can't read.
+  | { kind: 'unreadable' }
+  /**
+   *  Not known: reading it would fetch the whole file from a server (a compressed tar), it took
+   *  too long, or its drive didn't answer. The extract finds out when it starts.
+   */
+  | { kind: 'unknown' }
+
 // The person's edits to which names Cmdr browses as archives (Settings › Opening files).
 export type ArchiveExtensionOverrides = {
   /**
@@ -12726,45 +12756,6 @@ export type CompareView = {
   expandedFolds: number[]
 }
 
-// Where an extract puts what the archive holds.
-export type ExtractLanding =
-  /**
-   *  One folder per archive: its only top-level folder as it is, or a new folder named after the
-   *  archive. A taken name counts up ("photos (1)"), so it never merges into what's there.
-   */
-  | 'ownFolder'
-  // Its top level straight into the destination, clashes settled by the conflict policy.
-  | 'loose'
-
-// What reading an archive's top level found ([`examine_archive`]).
-export type ArchiveExamination =
-  // It can be extracted.
-  | {
-      kind: 'ready'
-      // The folder `ownFolder` lands it in, before a taken name counts up.
-      folder: string
-      // Whether `folder` is the archive's own only top-level folder.
-      hasOwnFolder: boolean
-      files: number
-      // The unpacked size, `null` when the format doesn't record it.
-      bytes: number | null
-      // Top-level links and entries with names Cmdr can't use, which stay in the archive.
-      leftOut: number
-    }
-  // It holds nothing to extract.
-  | { kind: 'empty' }
-  // Not even its names read without the password.
-  | { kind: 'locked' }
-  // Its bytes aren't an archive's, whatever its name says.
-  | { kind: 'notAnArchive' }
-  // It's an archive, and it's damaged, incomplete, too large, or in a form Cmdr can't read.
-  | { kind: 'unreadable' }
-  /**
-   *  Not known: reading it would fetch the whole file from a server (a compressed tar), it took
-   *  too long, or its drive didn't answer. The extract finds out when it starts.
-   */
-  | { kind: 'unknown' }
-
 // The volumes a clash's two files are on, by id.
 export type CompareVolumes = {
   source: string
@@ -13054,7 +13045,7 @@ export type ContextMenuShortcuts = { [key in string]: string }
  *  fact. It lives HERE rather than beside `PaneContextMenuFacts` in `commands/menu.rs`
  *  (which is where the pane pair sits) because the whole rationale for the one field is
  *  the header's, and one copy of that rationale is better than two.
- *  ❗ Both fields are TEXT the frontend already rendered, and that is the whole design:
+ *  ❗ The two text fields are TEXT the frontend already rendered, and that is the whole design:
  *  a locale's thousands separator, decimal separator, plural category, and size unit are
  *  all things `crate::intl` deliberately can't do (`menu_t` is a table lookup with no ICU
  *  and no number formatting), while the webview owns all four. Composing either half here
@@ -13063,6 +13054,11 @@ export type ContextMenuShortcuts = { [key in string]: string }
  *  frontend supplies the words and digits inside it.
  */
 export type ContextMenuTarget = {
+  /**
+   *  Whether the rows the menu acts on hold an archive Extract takes
+   *  (`extractable-archives.ts`), which is what shows the Extract row.
+   */
+  holdsArchive: boolean
   /**
    *  How many rows the menu acts on, as the frontend words it (`3 items`,
    *  `12,345 items`) — the count with its grouping separator and the plural form its
@@ -15021,6 +15017,16 @@ export type ExtensionClaim = {
   // The family that extension belongs to. `None`: Cmdr has no claim for it.
   kind: SniffedKind | null
 }
+
+// Where an extract puts what the archive holds.
+export type ExtractLanding =
+  /**
+   *  One folder per archive: its only top-level folder as it is, or a new folder named after the
+   *  archive. A taken name counts up ("photos (1)"), so it never merges into what's there.
+   */
+  | 'ownFolder'
+  // Its top level straight into the destination, clashes settled by the conflict policy.
+  | 'loose'
 
 /**
  *  One answer, with its coverage.

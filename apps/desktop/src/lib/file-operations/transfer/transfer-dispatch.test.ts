@@ -14,6 +14,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   copyBetweenVolumes: vi.fn(() => Promise.resolve({ operationId: 'op-1', operationType: 'copy' })),
   moveBetweenVolumes: vi.fn(() => Promise.resolve({ operationId: 'op-1', operationType: 'move' })),
   renameByMove: vi.fn(() => Promise.resolve({ operationId: 'op-1', operationType: 'move' })),
+  extractArchive: vi.fn(() => Promise.resolve({ operationId: 'op-1', operationType: 'copy' })),
   compressFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1', operationType: 'copy' })),
   deleteFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1', operationType: 'delete' })),
   trashFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1', operationType: 'trash' })),
@@ -46,6 +47,7 @@ import {
   deleteFiles,
   trashFiles,
   changeAttributes,
+  extractArchive,
 } from '#lib/tauri-commands/index.js'
 
 function makeConfig(over: Partial<TransferDispatchConfig> = {}): TransferDispatchConfig {
@@ -100,6 +102,36 @@ describe('dispatchTransferOperation: routing', () => {
       'user',
     )
     expect(moveBetweenVolumes).not.toHaveBeenCalled()
+  })
+
+  it('extracts the archive a copy names, and never copies the archive file', async () => {
+    await dispatchTransferOperation(
+      makeConfig({
+        sourcePaths: ['/src/photos.zip'],
+        sourceVolumeId: 'ext',
+        extract: { archivePath: '/src/photos.zip', landing: 'loose' },
+        conflictResolution: 'skip',
+        spaceShortfall: 'proceed',
+        acceptHiddenLinks: true,
+      }),
+    )
+    expect(extractArchive).toHaveBeenCalledExactlyOnceWith(
+      'ext',
+      '/src/photos.zip',
+      'root',
+      '/dst',
+      'loose',
+      expect.objectContaining({
+        conflictResolution: 'skip',
+        previewId: null,
+        preKnownConflicts: [],
+        spaceShortfall: 'proceed',
+        acceptHiddenLinks: true,
+        compressionLevel: 6,
+      }),
+      'user',
+    )
+    expect(copyBetweenVolumes).not.toHaveBeenCalled()
   })
 
   it('dispatches a local copy through copyBetweenVolumes', async () => {

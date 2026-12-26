@@ -307,6 +307,10 @@ export const fileHandlers = {
     detached(explorerRef?.openCompressDialog(compressArgs))
   },
 
+  'file.extract': ({ explorerRef }) => {
+    detached(explorerRef?.openExtractDialog())
+  },
+
   'file.newFolder': ({ explorerRef, dispatchArgs }) => {
     // Arg-less from F7 / the palette; the MCP `mkdir` tool with no name passes `{ pane }`
     // to target a specific pane, plus `{ initiator }` to tag provenance. (With a name it

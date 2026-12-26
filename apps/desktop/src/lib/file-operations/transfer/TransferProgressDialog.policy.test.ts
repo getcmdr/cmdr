@@ -2,7 +2,8 @@
  * The progress dialog's conflict-policy caption (#483): it names the policy the
  * OPERATION runs under, read off the backend snapshot, so a dialog that adopted
  * the operation (and never saw its setup) says it too, and a mid-run "… all"
- * answer changes it.
+ * answer changes it. Plus the one fact a copy's birth can't lose on the way through
+ * the dialog: the archive an extract names.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -13,6 +14,7 @@ import {
   destroyOperationSessions,
   initOperationSessions,
 } from '#lib/file-operations/operation-session/window-operation-sessions.svelte.js'
+import { copyBetweenVolumes, extractArchive } from '#lib/tauri-commands/index.js'
 import TransferProgressDialog from './TransferProgressDialog.svelte'
 
 /** A fresh id per test: the window's operation rows outlive one test's sessions. */
@@ -30,6 +32,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   notifyDialogOpened: vi.fn(() => Promise.resolve()),
   notifyDialogClosed: vi.fn(() => Promise.resolve()),
   copyBetweenVolumes: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
+  extractArchive: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
   moveBetweenVolumes: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
   deleteFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
   trashFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
@@ -171,6 +174,42 @@ describe('TransferProgressDialog, conflict-policy caption', () => {
     const { component, target } = await mountAdopted('delete', null)
 
     expect(caption(target)).toBeNull()
+
+    void unmount(component)
+  })
+})
+
+describe('TransferProgressDialog, starting an extract', () => {
+  it('extracts the archive its props name, and never copies the archive file', async () => {
+    hooks.seed = []
+    const component = mount(TransferProgressDialog, {
+      target: document.body,
+      props: {
+        operationType: 'copy',
+        sourcePaths: ['/Users/test/a.zip'],
+        extract: { archivePath: '/Users/test/a.zip', landing: 'ownFolder' },
+        sourceFolderPath: '/Users/test',
+        destinationPath: '/Users/test/dest',
+        previewId: null,
+        sourceVolumeId: 'root',
+        destVolumeId: 'root',
+        conflictResolution: 'stop',
+        onComplete: vi.fn(),
+        onCancelled: vi.fn(),
+        onError: vi.fn(),
+        onQueue: vi.fn(),
+      },
+    })
+    await flushPromises()
+
+    expect(extractArchive).toHaveBeenCalledOnce()
+    expect(vi.mocked(extractArchive).mock.calls[0].slice(1, 5)).toEqual([
+      '/Users/test/a.zip',
+      'root',
+      '/Users/test/dest',
+      'ownFolder',
+    ])
+    expect(copyBetweenVolumes).not.toHaveBeenCalled()
 
     void unmount(component)
   })
