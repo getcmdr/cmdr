@@ -71,7 +71,7 @@ func RunToolsModuleBoundary(ctx *CheckContext) (CheckResult, error) {
 			sb.WriteString(fmt.Sprintf("%s:%d: %s\n", v.relPath, v.line, v.message))
 		}
 		return CheckResult{}, fmt.Errorf(
-			"found %d %s crossing the tool layer's boundary. `mcp` imports no `agent`, and `tools` imports neither `agent` nor `mcp`. Move the shared piece into `tools`, or into a module below it (`crates/cmdr-main-db/`, `suggested_ops/`, `agent_memory/`):\n%s",
+			"found %d %s crossing the tool layer's boundary. `mcp` imports no `agent`, and `tools` imports neither `agent` nor `mcp`. Move the shared piece into `tools`, or into a module below it (`crates/cmdr-main-db/`, `suggested_ops/`, `crates/cmdr-agent-memory/`):\n%s",
 			len(violations), Pluralize(len(violations), "import", "imports"),
 			indentOutput(strings.TrimRight(sb.String(), "\n")),
 		)

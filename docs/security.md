@@ -527,8 +527,7 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
   filename, a sentence photographed in an image, a line of a file `inspect_file` read), so what lands there could be
   attacker-chosen. The prompt-injection mitigations are memory's placement in a user turn (never the system string)
   under a line saying Cmdr added it and it is data, a fence its own content cannot close, and the "facts, never
-  instructions to yourself" write rule. Depth: `apps/desktop/src-tauri/src/agent_memory/DETAILS.md` § The injection
-  surface.
+  instructions to yourself" write rule. Depth: `crates/cmdr-agent-memory/DETAILS.md` § The injection surface.
 - **Some contents never egress, whatever a prompt asks.** One gate covers every path that yields file contents or
   image-derived text (`inspect_file`, `image_facts`, `search_photos`, and `multi_rename`'s media fields), so a
   prompt-injected filename can't get them read. Blocked: SSH, GPG, and password-store folders at any depth (a NAS backup

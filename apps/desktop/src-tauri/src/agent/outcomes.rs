@@ -10,7 +10,7 @@
 //!   re-reading the thread. An approval's
 //!   line appears as "running" when its operation starts and is rewritten in place when it
 //!   settles ([`record_running`]), so a slow copy doesn't leave the thread looking untouched.
-//! - **The agent's lesson** is a line in the memory ring (`../agent_memory/outcomes.rs`), written on
+//! - **The agent's lesson** is a line in the memory ring (`crates/cmdr-agent-memory/src/outcomes.rs`), written on
 //!   the ALWAYS-path with no model call. That is what covers approvals, which get no follow-up
 //!   turn at all. Without it, rejections would produce every lesson and approvals none, and
 //!   the agent would over-correct toward proposing nothing.
@@ -34,7 +34,7 @@ use super::wake::{WakeControl, send_control};
 use crate::agent::store::thread_line::{
     ThreadLine, decision_of, open_running_line, rewrite_line, running_lines, settle_line,
 };
-use crate::agent_memory::{LessonWeight, MemoryStore};
+use cmdr_agent_memory::{LessonWeight, MemoryStore};
 use cmdr_main_db::AgentStoreError;
 use cmdr_main_db::proposals::{ProposalGroup, ServerDraft, count_ops, get_group, get_sweep, read_server_proposal};
 use cmdr_main_db::types::{OpStatus, ProposalDecision, ProposalOutcomeKind, ProposalStatus};
@@ -76,7 +76,7 @@ pub const REJECT_REASON_MAX_CHARS: usize = 200;
 /// (newlines included) collapsed to one space, trimmed, and cut to [`REJECT_REASON_MAX_CHARS`].
 ///
 /// ⚠️ User text that reaches every later prompt, so it's an injection surface
-/// (`../agent_memory/CLAUDE.md`). The cap bounds it here; `ProposalDecision::render` quotes it as data.
+/// (`crates/cmdr-agent-memory/CLAUDE.md`). The cap bounds it here; `ProposalDecision::render` quotes it as data.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RejectReason(String);
 

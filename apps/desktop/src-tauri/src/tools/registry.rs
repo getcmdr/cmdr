@@ -148,7 +148,7 @@ pub enum Access {
     /// no structural check can prove a handler stays in the jail, so a human has to put the name there
     /// having read it. ❌ It must never be acquired as a side effect of editing a registry line.
     ///
-    /// The containment itself is `agent_memory`'s jail, not this tag.
+    /// The containment itself is `cmdr-agent-memory`'s jail, not this tag.
     Memory,
     /// Opens a session to a place the user saved, with credentials the user stored. Adds or
     /// edits no file, server, account, credential, pin, or setting; the saved place's own

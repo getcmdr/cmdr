@@ -1398,6 +1398,7 @@ dependencies = [
  "bytes",
  "cmdr-about",
  "cmdr-adb",
+ "cmdr-agent-memory",
  "cmdr-agent-tools",
  "cmdr-archive",
  "cmdr-brief-columns",
@@ -1567,6 +1568,19 @@ dependencies = [
  "unicase",
  "unicode-normalization",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "cmdr-agent-memory"
+version = "0.0.0"
+dependencies = [
+ "cmdr-fs",
+ "cmdr-main-db",
+ "libc",
+ "log",
+ "serde",
+ "specta",
+ "tempfile",
 ]
 
 [[package]]

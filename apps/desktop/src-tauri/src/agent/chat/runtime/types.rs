@@ -16,7 +16,7 @@ use crate::agent::llm::types::{AboutCardPart, AgentPart, AgentUsage, CallSetting
 use crate::agent::pricing::PricedCost;
 use crate::agent::store::{TurnLimit, TurnStats};
 use crate::agent::types::ProposalOutcomes;
-use crate::agent_memory::MemoryNote;
+use cmdr_agent_memory::MemoryNote;
 use cmdr_main_db::types::TurnOrigin;
 
 /// What opens a turn: what the person typed, or what a wake noticed.

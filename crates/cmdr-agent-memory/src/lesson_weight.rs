@@ -16,6 +16,7 @@ pub enum LessonWeight {
 }
 
 impl LessonWeight {
+    /// What `decision` is worth: more when the user said why.
     pub fn of(decision: &ProposalDecision) -> Self {
         match decision.reason {
             Some(_) => LessonWeight::Explained,

@@ -1,7 +1,7 @@
 //! The two memory tools: the thin `AppHandle` half over the pure `MemoryStore`.
 //!
 //! Everything that decides anything — the jail, the caps, the edit's uniqueness rule — lives in
-//! `agent_memory/` and is unit-tested against a `tempdir`. What is left here is resolving the
+//! `crates/cmdr-agent-memory/` and is unit-tested against a `tempdir`. What is left here is resolving the
 //! root out of the app data dir and shaping the answer, so the untestable half (there is no
 //! Tauri mock runtime in the tree) holds no rules.
 //!
@@ -18,8 +18,8 @@
 use serde_json::{Value, json};
 use tauri::{AppHandle, Runtime};
 
-use crate::agent_memory::{MemoryRefusal, MemoryRefusalKind, MemoryWritten};
 use crate::tools::{ToolError, ToolResult};
+use cmdr_agent_memory::{MemoryRefusal, MemoryRefusalKind, MemoryWritten};
 
 /// `memory_write`'s arguments. Terse on purpose: every schema rides in the cached prefix of
 /// every turn, the rail's included.
@@ -144,7 +144,7 @@ fn unavailable() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agent_memory::MemoryStore;
+    use cmdr_agent_memory::MemoryStore;
 
     /// The tool's whole job beyond resolving a root: turn a typed outcome into a shape the
     /// model can branch on. The refusal carries a TOKEN, so nothing downstream — the model

@@ -6,7 +6,7 @@
 //!
 //! That is also their limit, and it is the reason M4 needs a second channel. An outcome
 //! recorded only here teaches the agent nothing: what it learns from is the memory ring
-//! (`../../agent_memory/outcomes.rs`) and, for a rejection, the follow-up turn. This half is for the
+//! (`crates/cmdr-agent-memory/src/outcomes.rs`) and, for a rejection, the follow-up turn. This half is for the
 //! user's eyes.
 
 use rusqlite::Connection;

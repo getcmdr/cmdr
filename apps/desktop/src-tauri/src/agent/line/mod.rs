@@ -22,9 +22,9 @@ pub use preview::{PREVIEW_ROWS, preview_of};
 pub use repeat::{TurnCall, moves_the_turn_on, repeat_marks};
 pub use subject::subject_of;
 
-use crate::agent_memory::MemoryRefusalKind;
 use crate::location::miss::MissToken;
 use crate::tools::connect::ConnectOutcome;
+use cmdr_agent_memory::MemoryRefusalKind;
 
 /// A line's identity: the assistant row that made the call, plus the call's id. ❌ Never the
 /// call id alone: ids collide across rounds (the fake mints `fake-call-{index}` per round, and

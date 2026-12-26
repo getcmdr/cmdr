@@ -1180,7 +1180,7 @@ backend's slot status does that (`ask_cmdr_slot_status` reads `test_mode::ask_cm
   (reads `ai.provider`) + the interactive-model row (`askCmdr.interactiveModel`), the two memory controls, and the
   per-day spend rollup (`ask_cmdr_cost_summary`). The interactive slot picks the MODEL only; provider/keys stay in
   Settings › AI. The memory pair (open the folder, forget everything) is documented where the folder is:
-  `apps/desktop/src-tauri/src/agent_memory/DETAILS.md` § The two controls the user gets.
+  `crates/cmdr-agent-memory/DETAILS.md` § The two controls the user gets.
 
 ## i18n
 
