@@ -31,7 +31,7 @@ use cmdr_ui_state::pane_state::{PaneState, TabInfo};
 use window::Panes;
 pub(super) use window::pane_turn;
 
-mod window;
+pub(crate) mod window;
 
 /// A call whose places all passed, and what's left to do with it.
 pub(super) struct Cleared {
@@ -130,7 +130,7 @@ pub(super) async fn clear<R: Runtime>(
 }
 
 /// The light write behind `name`, for a tool that writes where its path fields say.
-pub(super) fn light_write(name: &str, facts: &CallFacts) -> Option<LightWrite> {
+pub fn light_write(name: &str, facts: &CallFacts) -> Option<LightWrite> {
     if (facts.access, facts.reach) != (Access::LightWrite, Reach::Inputs) {
         return None;
     }
@@ -360,7 +360,7 @@ async fn with_the_cursors_file<R: Runtime>(app: &AppHandle<R>, name: &str, param
 /// `select_volume` with the volume that was judged, by its id alone: the window looks a name up among its
 /// favorites too, and an empty id beside a name is an unknown volume to the handler, whose answer lists
 /// every one there is.
-fn with_the_judged_volume(door: &ScopedDoor<'_>, name: &str, params: Value) -> Value {
+pub fn with_the_judged_volume(door: &ScopedDoor<'_>, name: &str, params: Value) -> Value {
     let text = |key: &str| params.get(key).and_then(Value::as_str).filter(|text| !text.is_empty());
     match door.volume(text("volumeId"), text("name")) {
         Some(volume) if name == "select_volume" => json!({ "pane": params["pane"], "volumeId": volume.id }),
@@ -377,7 +377,7 @@ fn with_the_judged_volume(door: &ScopedDoor<'_>, name: &str, params: Value) -> V
 /// # Errors
 ///
 /// What a write in the pane would refuse anyway (a name that isn't one name).
-pub(super) async fn judge_the_pane<R: Runtime>(
+pub async fn judge_the_pane<R: Runtime>(
     app: &AppHandle<R>,
     ctx: &ToolCtx,
     name: &str,
@@ -626,25 +626,3 @@ fn tagged(pane: &PaneState, params: &Value) -> Option<Vec<String>> {
 pub(super) fn asks_about_the_pane(facts: &CallFacts) -> bool {
     facts.reach == Reach::Pane && !matches!(facts.access, Access::DevOnly(_) | Access::Memory)
 }
-
-#[cfg(all(test, unix))] // the cells place real folders and links
-#[path = "granted_escape_tests.rs"]
-mod escape_tests;
-#[cfg(all(test, unix))] // the cells place real folders and links
-#[path = "granted_jobs_tests.rs"]
-mod jobs_tests;
-#[cfg(all(test, unix))] // the cells place real folders and links
-#[path = "granted_reads_tests.rs"]
-mod reads_tests;
-#[cfg(all(test, unix))] // the cells place real folders and links
-#[path = "granted_search_tests.rs"]
-mod search_tests;
-#[cfg(all(test, unix))] // the cells place real folders and links
-#[path = "granted_tests.rs"]
-mod tests;
-#[cfg(all(test, unix))] // the cells place real folders and links
-#[path = "granted_views_tests.rs"]
-mod views_tests;
-#[cfg(all(test, unix))] // the cells place real folders and links
-#[path = "granted_volumes_tests.rs"]
-mod volumes_tests;

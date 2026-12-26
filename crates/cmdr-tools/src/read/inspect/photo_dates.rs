@@ -40,7 +40,7 @@ use cmdr_viewer::preview_temp::PREVIEW_CAP_BYTES;
 
 /// How the section is bounded. Production: [`Limits::DEFAULT`]; tests shrink them.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Limits {
+pub struct Limits {
     /// Bytes read from the start of one photo. EXIF sits in the first few KiB of a JPEG and
     /// in the boxes before the pixels of a HEIC, CR3, or JPEG XL.
     pub prefix_bytes: usize,
@@ -57,7 +57,7 @@ pub(crate) struct Limits {
 }
 
 impl Limits {
-    pub(crate) const DEFAULT: Self = Self {
+    pub const DEFAULT: Self = Self {
         prefix_bytes: 256 * 1024,
         total_bytes: 128 * 1024 * 1024,
         media_entries: 10_000,
@@ -236,7 +236,7 @@ fn name_settles(named: Option<NameDate>) -> bool {
 }
 
 /// The section for the folder `inner` of `archive`. Blocking (runs on the path's thread).
-pub(super) fn summarize(
+pub fn summarize(
     archive: &ArchiveVolume,
     index: &ArchiveIndex,
     inner: &str,

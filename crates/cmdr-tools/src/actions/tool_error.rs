@@ -59,7 +59,7 @@ impl ToolError {
     /// A refusal: `data.refusal` carries `token` and nothing else does, so a model, an MCP client,
     /// the CLI, and the app's own branches look in one place. The code is INVALID_PARAMS (the
     /// request can't run as asked). Facts ride beside the token through [`fact`](Self::fact).
-    pub(crate) fn refused(token: RefusalToken, message: impl Into<String>) -> Self {
+    pub fn refused(token: RefusalToken, message: impl Into<String>) -> Self {
         Self {
             code: INVALID_PARAMS,
             message: message.into(),
@@ -69,7 +69,7 @@ impl ToolError {
 
     /// Re-codes a [`refused`](Self::refused) error as JSON-RPC's internal error, for a refusal that
     /// says a volume or the window didn't answer rather than that the request was wrong.
-    pub(crate) fn with_internal_code(mut self) -> Self {
+    pub fn with_internal_code(mut self) -> Self {
         self.code = INTERNAL_ERROR;
         self
     }
@@ -77,7 +77,7 @@ impl ToolError {
     /// Adds a fact beside the token (`path`, `field`, `availableVolumes`, ...). ❌ Never `refusal` or
     /// `reason`: the first is the token's one key, and the second is prose's, which a reader
     /// can't tell from a token.
-    pub(crate) fn fact(mut self, key: &str, value: impl serde::Serialize) -> Self {
+    pub fn fact(mut self, key: &str, value: impl serde::Serialize) -> Self {
         debug_assert!(
             key != "refusal" && key != "reason",
             "`{key}` is not a fact: the token rides `refusal` only (`ToolError::refused`)"

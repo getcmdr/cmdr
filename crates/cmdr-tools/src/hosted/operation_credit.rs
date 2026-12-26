@@ -14,7 +14,7 @@ use crate::ToolCtx;
 use cmdr_agent_tools::granted::{self, AgentOps};
 
 /// Credits kept for one engine's operations, in the log that engine journals into.
-pub(crate) struct AppOperationCredit {
+pub struct AppOperationCredit {
     log: OperationLog,
     ops: Arc<AgentOps>,
     engine: Operations,
@@ -22,7 +22,7 @@ pub(crate) struct AppOperationCredit {
 
 impl AppOperationCredit {
     /// Over `engine`, noting live operations in `ops`.
-    pub(crate) fn over(engine: Operations, ops: Arc<AgentOps>) -> Self {
+    pub fn over(engine: Operations, ops: Arc<AgentOps>) -> Self {
         Self {
             log: engine.operation_log().clone(),
             ops,
@@ -69,7 +69,3 @@ pub(crate) fn credit_to_caller(ctx: &ToolCtx, operation_id: &OperationId) {
     seam.credit(operation_id, &agent.agent_ref());
     seam.started(operation_id);
 }
-
-#[cfg(test)]
-#[path = "operation_credit_tests.rs"]
-mod tests;

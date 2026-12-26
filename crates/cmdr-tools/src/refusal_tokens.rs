@@ -11,11 +11,11 @@
 /// One refusal token, as it rides the wire.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(transparent)]
-pub(crate) struct RefusalToken(&'static str);
+pub struct RefusalToken(&'static str);
 
 impl RefusalToken {
     /// The token's wire spelling.
-    pub(crate) const fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         self.0
     }
 
@@ -152,7 +152,7 @@ pub(crate) const BAD_DATE: RefusalToken = RefusalToken("badDate");
 pub(crate) const BAD_SIZE: RefusalToken = RefusalToken("badSize");
 
 /// `cancelled`: Stop took the question or the call down before a person answered.
-pub(crate) const CANCELLED: RefusalToken = RefusalToken("cancelled");
+pub const CANCELLED: RefusalToken = RefusalToken("cancelled");
 
 /// `changedWhileAsking`: What a person said yes to no longer describes what's there, or nobody was asked about what's there now (an end only just came online), so nothing ran.
 pub(crate) const CHANGED_WHILE_ASKING: RefusalToken = RefusalToken("changedWhileAsking");
@@ -161,7 +161,7 @@ pub(crate) const CHANGED_WHILE_ASKING: RefusalToken = RefusalToken("changedWhile
 pub(crate) const CLOUD_AI_NOT_ALLOWED: RefusalToken = RefusalToken("cloudAiNotAllowed");
 
 /// `declined`: The person said no.
-pub(crate) const DECLINED: RefusalToken = RefusalToken("declined");
+pub const DECLINED: RefusalToken = RefusalToken("declined");
 
 /// `devOnly`: The tool never runs for the agent: a person answers it in Cmdr.
 pub(crate) const DEV_ONLY: RefusalToken = RefusalToken("devOnly");
@@ -176,22 +176,22 @@ pub(crate) const DIFFERENT_CONTAINER: RefusalToken = RefusalToken("different_con
 pub(crate) const DIRECT_CONNECTION_OFF: RefusalToken = RefusalToken("directConnectionOff");
 
 /// `directModeOff`: An outside client needs direct mode for this tool.
-pub(crate) const DIRECT_MODE_OFF: RefusalToken = RefusalToken("directModeOff");
+pub const DIRECT_MODE_OFF: RefusalToken = RefusalToken("directModeOff");
 
 /// `expired`: Nobody answered the question in time.
 pub(crate) const EXPIRED: RefusalToken = RefusalToken("expired");
 
 /// `folderStalled`: A pane's folder stopped answering mid-read.
-pub(crate) const FOLDER_STALLED: RefusalToken = RefusalToken("folderStalled");
+pub const FOLDER_STALLED: RefusalToken = RefusalToken("folderStalled");
 
 /// `heldBeforeEject`: An eject: something holds the volume open.
 pub(crate) const HELD_BEFORE_EJECT: RefusalToken = RefusalToken("heldBeforeEject");
 
 /// `invalidParams`: A call's params don't fit the tool: the schema gate refused them (`unknownProperties`, `misplacedProperties`, `missingProperties`, `accepted`), or a typed tool's request didn't decode or failed a check past decoding (`field`, `got` (absent when the field was), and `takes` say which and what it takes). The model gets the tool's schema back.
-pub(crate) const INVALID_PARAMS: RefusalToken = RefusalToken("invalidParams");
+pub const INVALID_PARAMS: RefusalToken = RefusalToken("invalidParams");
 
 /// `invalidValue`: A setting's value isn't one the setting takes.
-pub(crate) const INVALID_VALUE: RefusalToken = RefusalToken("invalidValue");
+pub const INVALID_VALUE: RefusalToken = RefusalToken("invalidValue");
 
 /// `isARollback`: The operation is itself a rollback, and a rollback is never rolled back.
 pub(crate) const IS_A_ROLLBACK: RefusalToken = RefusalToken("isARollback");
@@ -257,7 +257,7 @@ pub(crate) const NOT_ROLLBACKABLE: RefusalToken = RefusalToken("notRollbackable"
 pub(crate) const NEEDS_PERSON: RefusalToken = RefusalToken("needsPerson");
 
 /// `notRunning` (from `queue`): `pause` found an operation that isn't running (queued, or already over).
-pub(crate) const NOT_RUNNING: RefusalToken = RefusalToken("notRunning");
+pub const NOT_RUNNING: RefusalToken = RefusalToken("notRunning");
 
 /// `notSettableOverMcp`: The setting can't be changed through the agent door.
 pub(crate) const NOT_SETTABLE_OVER_MCP: RefusalToken = RefusalToken("notSettableOverMcp");
@@ -299,7 +299,7 @@ pub(crate) const PATH_OFF_ROOT: RefusalToken = RefusalToken("pathOffRoot");
 pub(crate) const PATH_RELATIVE: RefusalToken = RefusalToken("pathRelative");
 
 /// `pathUnanswered`: The volume couldn't say where a `..` leads.
-pub(crate) const PATH_UNANSWERED: RefusalToken = RefusalToken("pathUnanswered");
+pub const PATH_UNANSWERED: RefusalToken = RefusalToken("pathUnanswered");
 
 /// `permanentDelete`: A delete dialog would delete permanently, which never runs in the background.
 pub(crate) const PERMANENT_DELETE: RefusalToken = RefusalToken("permanentDelete");
@@ -353,7 +353,7 @@ pub(crate) const TIMED_OUT: RefusalToken = RefusalToken("timed_out");
 pub(crate) const TOO_MANY: RefusalToken = RefusalToken("tooMany");
 
 /// `unavailable` (from the typed tools in `cmdr-agent-tools`): This host didn't supply what the tool reads; `seam` names it.
-pub(crate) const UNAVAILABLE: RefusalToken = RefusalToken("unavailable");
+pub const UNAVAILABLE: RefusalToken = RefusalToken("unavailable");
 
 /// `unexpected`: An eject: something the OS didn't explain.
 pub(crate) const UNEXPECTED: RefusalToken = RefusalToken("unexpected");

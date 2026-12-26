@@ -14,8 +14,6 @@
 mod dates;
 mod package;
 mod sheet;
-#[cfg(test)]
-mod tests;
 mod workbook;
 
 use crate::from_app::from_app;
@@ -49,7 +47,7 @@ const NOTE: &str = "Each line is a row number, then the cells from column A, tab
 
 /// What one workbook may cost, as values so the tests can shrink them.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Caps {
+pub struct Caps {
     /// Bytes unpacked from the package in all: the zip-bomb guard.
     pub unpacked: u64,
     /// Bytes of text the shared table keeps in memory.
@@ -215,7 +213,7 @@ pub(super) fn read_plain(
 /// [`read_plain`] with the caps injected, and no look at the signature.
 ///
 /// The archive layer reads the package, so a hostile directory meets its caps, as a pane's does.
-pub(super) fn read_plain_with(
+pub fn read_plain_with(
     path: &Path,
     head: &[u8],
     ask: &Ask,

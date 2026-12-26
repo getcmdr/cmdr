@@ -18,7 +18,7 @@ use cmdr_main_db::{MIGRATIONS, run_migrations};
 
 /// A migrated in-memory `main.db`.
 fn migrated_conn() -> Connection {
-    let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");
+    let conn = cmdr_fs::sqlite_util::open_in_memory().expect("in-memory db");
     conn.execute_batch("PRAGMA foreign_keys = ON;").expect("pragma");
     run_migrations(&conn, MIGRATIONS).expect("migrate");
     conn

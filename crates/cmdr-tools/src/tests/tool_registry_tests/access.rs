@@ -482,9 +482,7 @@ async fn tool_details_fits_one_result_and_says_when_it_doesnt() {
         .filter(|name| crate::tool_offered(name))
         .collect();
     let params = serde_json::json!({ "names": every });
-    let answer = crate::meta::execute_tool_details(&params)
-        .await
-        .expect("an answer");
+    let answer = crate::meta::execute_tool_details(&params).await.expect("an answer");
     let returned = answer["returned"].as_u64().expect("a count");
     assert_eq!(answer["tools"].as_array().expect("a list").len() as u64, returned);
     // A deferred tool the agent can never run says so in its own list, rather than as a schema.
@@ -496,9 +494,7 @@ async fn tool_details_fits_one_result_and_says_when_it_doesnt() {
     assert!(cost <= crate::budget::MAX_TOOL_RESULT_TOKENS, "{cost}");
 
     let repeated = serde_json::json!({ "names": ["sort", "sort"] });
-    let answer = crate::meta::execute_tool_details(&repeated)
-        .await
-        .expect("an answer");
+    let answer = crate::meta::execute_tool_details(&repeated).await.expect("an answer");
     assert_eq!(answer["total"], 1, "one tool, however often it's named");
     assert_eq!(answer["tools"][0]["description"], tool_description("sort"));
 
@@ -522,10 +518,7 @@ fn every_deferred_schema_fits_what_a_refusal_may_carry() {
         assert_eq!(carried.is_some(), reachable, "{name}");
     }
     assert!(crate::meta::schema_for_a_refusal("list_dir").is_none(), "core");
-    assert!(
-        crate::meta::schema_for_a_refusal("dialog_confirm").is_none(),
-        "devOnly"
-    );
+    assert!(crate::meta::schema_for_a_refusal("dialog_confirm").is_none(), "devOnly");
     assert!(crate::meta::schema_for_a_refusal("no_such_tool").is_none());
 }
 

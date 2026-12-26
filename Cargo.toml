@@ -41,6 +41,7 @@ members = [
   "crates/cmdr-suggested-ops",
   "crates/cmdr-sync",
   "crates/cmdr-theme",
+  "crates/cmdr-tools",
   "crates/cmdr-ui-state",
   "crates/cmdr-update-manifest",
   "crates/cmdr-update-trust",

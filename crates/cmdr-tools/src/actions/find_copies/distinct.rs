@@ -12,7 +12,7 @@ use cmdr_fs::location::Location;
 /// One copy: a file proven apart from every other row's.
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct CopyRow {
+pub struct CopyRow {
     #[serde(flatten)]
     pub location: Location,
     /// This same file at other paths.
@@ -24,7 +24,7 @@ pub(crate) struct CopyRow {
 }
 
 /// Every place with the original's bytes, sorted by what each is worth.
-pub(super) struct Sorted {
+pub struct Sorted {
     pub copies: Vec<CopyRow>,
     /// The original itself at another path.
     pub same_file: Vec<Location>,
@@ -35,7 +35,7 @@ pub(super) struct Sorted {
 /// Sorts `copies`, each proven byte-identical, into distinct files. `itself` and `maybe_itself` are
 /// the places already judged to be, or perhaps be, the original: a copy that's one file with one of
 /// those is worth no more than it is.
-pub(super) async fn sort_out(
+pub async fn sort_out(
     facts: &VolumeFacts,
     itself: Vec<Place>,
     maybe_itself: Vec<Place>,

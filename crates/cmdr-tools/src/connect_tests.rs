@@ -13,9 +13,9 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use super::*;
-use crate::location::share_identity;
-use crate::network::server_guid::GuidProof;
 use crate::resources::volumes::VolumeKind;
+use crate::test_support::share_identity;
+use crate::test_support::share_identity::GuidProof;
 use cmdr_agent_tools::place::{IndexSources, VolumeFact, VolumeFacts};
 
 const BOX: &str = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
@@ -459,7 +459,7 @@ fn every_dial_outcome_maps_to_the_models_vocabulary() {
         fingerprint: "AB:CD".to_string(),
         kind: cmdr_fs::volume::tls::CertificatePromptKind::Unknown,
     };
-    let revoked = crate::network::server_connect_outcome::SftpHostKeyIdentity {
+    let revoked = cmdr_saved_servers::SftpHostKeyIdentity {
         algorithm: "ssh-ed25519".to_string(),
         fingerprint: "SHA256:abc".to_string(),
     };

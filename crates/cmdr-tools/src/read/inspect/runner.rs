@@ -36,7 +36,7 @@ use super::{FileRow, UnreadableReason};
 
 /// The timeout policy, as values so the tests can shrink them.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct RunnerConfig {
+pub struct RunnerConfig {
     /// A path's whole budget, cooperative window plus grace. Also a pass's budget to hand
     /// over its next member.
     pub path_timeout: Duration,
@@ -51,11 +51,11 @@ pub(super) struct RunnerConfig {
 
 /// The per-path blocking work, injectable so the timeout policy is testable without a
 /// hung mount. Gets the path and the cancel flag the deadline flips.
-pub(super) type InspectFn = Arc<dyn Fn(&str, &AtomicBool) -> FileRow + Send + Sync>;
+pub type InspectFn = Arc<dyn Fn(&str, &AtomicBool) -> FileRow + Send + Sync>;
 
 /// One member's read, ready to run: the pass already holds its bytes. Gets the cancel flag
 /// its path deadline flips. Dropped unrun, it releases what it holds (its temp).
-pub(super) type MemberRead = Box<dyn FnOnce(&AtomicBool) -> FileRow + Send>;
+pub type MemberRead = Box<dyn FnOnce(&AtomicBool) -> FileRow + Send>;
 
 /// Hands one member over: its position in the group's paths, and its read. `false` means
 /// the runner stopped listening, so the pass should stop.
@@ -66,7 +66,7 @@ pub(super) type Deliver<'a> = &'a mut dyn FnMut(usize, MemberRead) -> bool;
 pub(super) type PassFn = Arc<dyn Fn(&[String], &AtomicBool, Deliver<'_>) + Send + Sync>;
 
 /// Which paths share a pass, and the pass.
-pub(super) struct Passes {
+pub struct Passes {
     /// Indices into the call's paths, one list per shared pass. An index sits in one group
     /// at most.
     pub groups: Vec<Vec<usize>>,
@@ -75,8 +75,8 @@ pub(super) struct Passes {
 
 impl Passes {
     /// Every path reads alone.
-    #[cfg(test)]
-    pub(super) fn none() -> Self {
+    #[cfg(any(test, feature = "testing"))]
+    pub fn none() -> Self {
         Self {
             groups: Vec::new(),
             run: Arc::new(|_, _, _| {}),
@@ -114,7 +114,7 @@ fn units(len: usize, groups: Vec<Vec<usize>>) -> Vec<Unit> {
 /// Inspect every path, `cfg.concurrency` units at a time, and return one slot per path in
 /// request order. `None` is a path that was never launched (the call deadline had
 /// passed); a launched path always gets a row, `Unreachable` when abandoned.
-pub(super) async fn run_paths(
+pub async fn run_paths(
     paths: &[String],
     cfg: &RunnerConfig,
     inspect: InspectFn,

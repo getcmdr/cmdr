@@ -19,7 +19,7 @@ use crate::from_app::{NamedOptions, SyncProposal, from_app};
 use crate::policy::ToolCtx;
 
 /// The soft dialog's id, registered by the frontend (`ModalDialog dialogId`).
-pub(crate) const SYNC_DIALOG: &str = "synchronize-folders";
+pub const SYNC_DIALOG: &str = "synchronize-folders";
 
 /// The direction the dialog opens in.
 fn parse_mode(params: &Value) -> Result<&'static str, ToolError> {
@@ -112,7 +112,3 @@ pub async fn execute_propose_sync<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx,
     });
     open_dialog(app, "sync", "mcp-sync", ctx.stamp(payload), SYNC_DIALOG).await
 }
-
-#[cfg(test)]
-#[path = "sync_test.rs"]
-mod tests;

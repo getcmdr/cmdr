@@ -21,7 +21,7 @@ workspace = true
 # builds and clippies this feature so the unused path can't rot.
 mimalloc = ["cmdr-fs/mimalloc"]
 # Playwright E2E testing plugin (socket bridge to real webview). Never enable in production builds.
-playwright-e2e = ["dep:tauri-plugin-playwright", "cmdr-fs/playwright-e2e", "cmdr-index/playwright-e2e", "cmdr-listing/playwright-e2e", "cmdr-local/playwright-e2e", "cmdr-nfs/playwright-e2e"]
+playwright-e2e = ["dep:tauri-plugin-playwright", "cmdr-fs/playwright-e2e", "cmdr-index/playwright-e2e", "cmdr-listing/playwright-e2e", "cmdr-local/playwright-e2e", "cmdr-nfs/playwright-e2e", "cmdr-tools/playwright-e2e"]
 # Virtual MTP device for E2E testing (registers a fake Android device). Never enable in production builds.
 #
 # It forwards through `cmdr-mtp`, which owns the session layer and the virtual
@@ -77,7 +77,7 @@ cmdr-about = { path = "../../../crates/cmdr-about" }
 cmdr-agent-memory = { path = "../../../crates/cmdr-agent-memory" }
 # The path-addressed agent tools: their handlers and schemas, Tauri-free, so a
 # core-only binary can host the same tools. The table entries, `admit`, and the
-# gates stay in `tools/`; `tools/hosted/` builds the crate's `Host`.
+# gates are `cmdr-tools'`, whose `hosted/` builds the crate's `Host`.
 cmdr-agent-tools = { path = "../../../crates/cmdr-agent-tools" }
 # Who an agent is and what a grant says (pure data and rules). The socket's peer identity builds its
 # `AgentKey` and `AgentLabel`; the book that decides standing arrives with the grant milestones.
@@ -150,6 +150,9 @@ cmdr-main-db = { path = "../../../crates/cmdr-main-db" }
 # group's sources, and the pending set's moves. No `tauri` in its tree; `suggested_ops/`
 # hands it the index, and counts and emits what it reports.
 cmdr-suggested-ops = { path = "../../../crates/cmdr-suggested-ops" }
+# Every AI-callable tool, for outside clients (`mcp/`) and Ask Cmdr (`agent/`) alike. It links
+# `tauri`; what it needs of the app, `host_wiring/tools/` hands it.
+cmdr-tools = { path = "../../../crates/cmdr-tools" }
 # The vocabulary of the saved servers: which server to dial, a Servers list row, an S3
 # place's provider and ids, and the name and start-folder rules. No `tauri` in its tree;
 # the stores, the listing, and the dials are `network/`'s and `saved_servers/`'s.
@@ -251,20 +254,6 @@ image = { version = "0.25.10", default-features = false, features = [
   "tiff",
   "webp",
 ] }
-# EXIF for `inspect_file`'s image rows (date taken, camera, lens, exposure, GPS): a
-# pure-Rust reader over the JPEG / TIFF / HEIF / PNG / WebP containers, one dependency
-# of its own, BSD-2-Clause. Declared under its lib name `exif` (the package is
-# `kamadak-exif`) so the key matches the `exif::` paths in code and `cargo-machete` sees
-# it used. 0.6.1 verified on crates.io and GitHub 2026-09-02 (published 2024-11-06; the
-# EXIF spec doesn't move).
-exif = { package = "kamadak-exif", version = "0.6.2" }
-# PDF text for `inspect_file`'s PDF rows (page text, page count, title and author): the
-# one mature pure-Rust extractor with CMap handling for CID fonts, MIT. It re-exports
-# `lopdf`, so page count, header version, and the Info dict come through it with no second
-# dependency line. Its parser carries ~100 panic sites on untrusted input, so every call
-# runs inside `crash_reporter::contain_panics`. 0.12.0 verified on crates.io and GitHub
-# 2026-09-02 (published 2026-06-25).
-pdf-extract = "0.12.0"
 mime_guess = "2"
 base64 = "0.23.0"
 rayon = "1.11.0"
@@ -327,9 +316,6 @@ tauri-plugin-playwright = { version = "0.4.1", optional = true }
 # `cmdr-archive`; `aes-crypto` is declared there and unifies here, so the feature set is a
 # superset of both. `aes 0.9.1` (stable) unifies with `smb2`'s SMB3 AEAD stack.
 zip = { version = "9.10.0", default-features = false, features = ["deflate", "aes-crypto", "unreserved"] }
-# A spreadsheet's parts, streamed (`tools/read/inspect/spreadsheet/`). The version `cmdr-s3` and
-# `cmdr-webdav` use.
-quick-xml = "0.42"
 # Error reporter: short-ID generation (`ERR-XXXXX`) using rejection sampling.
 rand = "0.10"
 # Multi-provider LLM client. Normalizes OpenAI / OpenAI Responses / Anthropic / Gemini /
@@ -750,6 +736,13 @@ cmdr-ui-state = { path = "../../../crates/cmdr-ui-state", features = ["testing"]
 cmdr-agent-tools = { path = "../../../crates/cmdr-agent-tools", features = ["testing"] }
 # The counting fake index and the selector the suggestion cells share.
 cmdr-suggested-ops = { path = "../../../crates/cmdr-suggested-ops", features = ["testing"] }
+# Hands the tools the app's answers before a test runs (`host_wiring/tools/mod.rs`). Already in the graph, under
+# `tauri-utils`.
+ctor = "1.0.15"
+# The EXIF reader the card and rename cells compare with, `cmdr-tools`' own.
+exif = { package = "kamadak-exif", version = "0.6.2" }
+# What the tool cells that need the running app call (`tool_cells/`).
+cmdr-tools = { path = "../../../crates/cmdr-tools", features = ["testing"] }
 # The write engine's test scaffolding: an engine of a cell's own
 # (`testing::TestOperations`), the fakes it reads back, and the internals the
 # backend suites drive.

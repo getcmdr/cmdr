@@ -10,7 +10,8 @@ use cmdr_index::importance::PathClass;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::resources::importance::tests::{low_score_signals, scored_signals, write_db};
+use crate::resources::importance::fixture::{scored_signals, write_db};
+use crate::resources::importance::tests::low_score_signals;
 use crate::resources::volumes::VolumeKind;
 use cmdr_agent_tools::place::{IndexSources, VolumeFact};
 
@@ -330,7 +331,7 @@ fn one_share(lan_username: &str) -> VolumeFacts {
 
 /// [`one_share`]'s two NAS ids, both answering `guid`.
 fn one_guid(guid: &str, lan_username: &str) -> VolumeFacts {
-    use crate::location::share_identity;
+    use crate::test_support::share_identity;
     let mut facts = facts();
     for v in &mut facts.volumes {
         let username = match v.id.as_str() {
@@ -339,7 +340,7 @@ fn one_guid(guid: &str, lan_username: &str) -> VolumeFacts {
             _ => continue,
         };
         v.share = Some(share_identity::from_stored(
-            Some((guid, crate::network::server_guid::GuidProof::Authenticated)),
+            Some((guid, share_identity::GuidProof::Authenticated)),
             "testshare",
             Some(username),
         ));

@@ -402,16 +402,11 @@ fn a_wrong_request_id_is_not_this_requests_answer() {
 /// dialog once showed its raw `vol-…` id instead.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_registered_volume_outside_the_listing_is_asked_about_by_name() {
-    use crate::volume_registry::get_volume_manager;
     use cmdr_fs::volume::InMemoryVolume;
     let id = "vol-test-ask-name-0001";
-    get_volume_manager().register(
-        &cmdr_fs::testing::test_volume_id(id),
-        std::sync::Arc::new(InMemoryVolume::new("Test drive 1")),
-    );
+    crate::test_support::register(id, std::sync::Arc::new(InMemoryVolume::new("Test drive 1")));
 
     let name = volume_name(id).await;
-    get_volume_manager().unregister(id);
 
     assert_eq!(name, "Test drive 1");
 }

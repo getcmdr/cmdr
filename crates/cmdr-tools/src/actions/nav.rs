@@ -259,7 +259,7 @@ pub(super) fn still_on_another_volume(pane: &str, volume_name: &str, reported: O
         reason = "`Left` / `Right` come only from the macOS-only `cmdr` terminal command"
     )
 )]
-pub(crate) enum PaneChoice {
+pub enum PaneChoice {
     /// Whichever pane has focus when the move starts.
     Focused,
     Left,
@@ -281,7 +281,7 @@ impl PaneChoice {
 /// Where a request to show paths lands: which pane, and whether in a fresh tab there.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct GoToTarget {
+pub struct GoToTarget {
     pub pane: PaneChoice,
     /// Open a new tab in that pane first, so the tab the user was on keeps its place.
     pub new_tab: bool,
@@ -290,7 +290,7 @@ pub(crate) struct GoToTarget {
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 impl GoToTarget {
     /// The focused pane's current tab: what a reveal and the latest-download hotkey use.
-    pub(crate) const FOCUSED: Self = Self {
+    pub const FOCUSED: Self = Self {
         pane: PaneChoice::Focused,
         new_tab: false,
     };
@@ -303,7 +303,7 @@ impl GoToTarget {
 /// one place. The new tab is the frontend's clone trick: the clone keeps the old location
 /// to the LEFT and the active tab moves on, so the next navigation lands in the active tab.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
-pub(crate) async fn open_tab_in_pane<R: Runtime>(app: &AppHandle<R>, pane: PaneChoice) -> Result<bool, ToolError> {
+pub async fn open_tab_in_pane<R: Runtime>(app: &AppHandle<R>, pane: PaneChoice) -> Result<bool, ToolError> {
     let focused = app
         .try_state::<PaneStateStore>()
         .map(|store| store.get_focused_pane())
@@ -315,7 +315,7 @@ pub(crate) async fn open_tab_in_pane<R: Runtime>(app: &AppHandle<R>, pane: PaneC
 /// which half went wrong: the pane never got there, or it got there and the thing to
 /// point at wasn't in the listing. A tool caller folds both into its [`ToolError`].
 #[derive(Debug)]
-pub(crate) enum GoToFailure {
+pub enum GoToFailure {
     /// The pane didn't come to rest on the folder (refused, unresolvable, fell back,
     /// stalled, or the frontend never answered).
     NotOpened(ToolError),
@@ -330,7 +330,7 @@ pub(crate) enum GoToFailure {
 impl GoToFailure {
     /// Whether the folder's server or drive stopped answering, read off the typed
     /// `data.refusal` that `stalled_error` attaches, ❌ never off the message.
-    pub(crate) fn folder_stalled(&self) -> bool {
+    pub fn folder_stalled(&self) -> bool {
         let Self::NotOpened(err) = self else {
             return false;
         };
@@ -341,7 +341,7 @@ impl GoToFailure {
             == Some(refusal_tokens::FOLDER_STALLED.as_str())
     }
 
-    pub(crate) fn error(&self) -> &ToolError {
+    pub fn error(&self) -> &ToolError {
         match self {
             Self::NotOpened(err) | Self::NotPointed(err) => err,
         }
@@ -374,7 +374,7 @@ impl GoToFailure {
 /// `open_tab_in_pane`'s job and comes before this call, so the navigation lands in it.
 ///
 /// `asked_by` is the tool call behind it, `None` for the person's own move.
-pub(crate) async fn go_to_in_pane<R: Runtime>(
+pub async fn go_to_in_pane<R: Runtime>(
     app: &AppHandle<R>,
     asked_by: Option<&ToolCtx>,
     pane: PaneChoice,

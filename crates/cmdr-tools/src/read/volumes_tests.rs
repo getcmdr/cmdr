@@ -281,12 +281,12 @@ fn serializes_camel_case_and_omits_absent_fields() {
 /// both rows; a row nothing proves a sibling for carries no `sameShareAs`.
 #[test]
 fn rows_of_one_proven_share_name_each_other() {
-    use crate::location::share_identity;
+    use crate::test_support::share_identity;
     let identity = || {
         Some(share_identity::from_stored(
             Some((
                 "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
-                crate::network::server_guid::GuidProof::Authenticated,
+                share_identity::GuidProof::Authenticated,
             )),
             "testshare",
             None,
@@ -314,12 +314,12 @@ fn rows_of_one_proven_share_name_each_other() {
 /// one name and one share name answer it alike. It names no sibling.
 #[test]
 fn rows_sharing_a_name_derived_guid_name_no_sibling() {
-    use crate::location::share_identity;
+    use crate::test_support::share_identity;
     let identity = || {
         Some(share_identity::from_stored(
             Some((
                 "70736172-6562-7272-7970-690000000000",
-                crate::network::server_guid::GuidProof::Authenticated,
+                share_identity::GuidProof::Authenticated,
             )),
             "testshare",
             None,

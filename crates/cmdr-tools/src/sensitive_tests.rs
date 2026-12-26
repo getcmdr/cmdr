@@ -263,7 +263,7 @@ fn a_custom_data_dir_is_caught_by_the_gate_alone() {
 /// process's scratch dir, which has no telling component either.
 #[test]
 fn the_gate_reads_cmdr_s_own_resolved_data_dir() {
-    let data = crate::config::standalone_app_data_dir().expect("a test has a data dir");
+    let data = (from_app().data_dir_place)().expect("a test has a data dir");
     let token = data.join("mcp.token");
     assert_eq!(classify(token.to_str().unwrap()), None);
     assert_eq!(path_gate(&app(&token)), Err(GateStop::Protected(Protected::CmdrData)));

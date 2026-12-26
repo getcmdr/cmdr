@@ -34,7 +34,7 @@ const IDENTITY_WAIT: Duration = Duration::from_secs(5);
 
 /// How two paths stand, each read from its own volume's root.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Spelling {
+pub enum Spelling {
     /// Byte for byte the same.
     Exact,
     /// The same but for Unicode form or case.
@@ -44,7 +44,7 @@ enum Spelling {
 
 /// How the volumes of two places are related, with the two paths' spellings where that matters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Kin {
+pub enum Kin {
     SameVolume(Spelling),
     /// Two addresses proven to be one share, opened as one account.
     SameShare(Spelling),
@@ -56,7 +56,7 @@ enum Kin {
 
 /// Whether two places are one file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Sameness {
+pub enum Sameness {
     /// The same path, however it's spelled.
     Itself,
     /// One file at another path: a hard link, a folder link, or the share at its other address.
@@ -108,7 +108,7 @@ fn spelling(a: &str, b: &str) -> Spelling {
 
 /// What a volume says about which file is at a path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Node {
+pub enum Node {
     Known(FileId),
     /// The volume names no nodes, or nothing is there.
     Untold,
@@ -117,7 +117,7 @@ enum Node {
 }
 
 /// A file's place, and the volume that reads it.
-pub(crate) struct Place {
+pub struct Place {
     pub location: Location,
     pub volume: Arc<dyn Volume>,
     pub path: AppPathBuf,
@@ -126,7 +126,7 @@ pub(crate) struct Place {
 }
 
 impl Place {
-    pub(crate) fn new(location: Location, volume: Arc<dyn Volume>, path: AppPathBuf) -> Self {
+    pub fn new(location: Location, volume: Arc<dyn Volume>, path: AppPathBuf) -> Self {
         Self {
             location,
             volume,
@@ -165,7 +165,7 @@ impl Place {
 
 /// Whether `a` and `b` are one file. `a` must be a place that opened. Once `stop` fires, a pair
 /// that would take another look is [`Sameness::Silent`].
-pub(crate) async fn sameness(facts: &VolumeFacts, a: &Place, b: &Place, stop: &CancellationToken) -> Sameness {
+pub async fn sameness(facts: &VolumeFacts, a: &Place, b: &Place, stop: &CancellationToken) -> Sameness {
     let kin = kin(facts, &a.location, &b.location);
     let both_here = a.on_this_computer() && b.on_this_computer();
     match kin {
@@ -192,22 +192,22 @@ pub(crate) async fn sameness(facts: &VolumeFacts, a: &Place, b: &Place, stop: &C
 
 /// What two nodes' ids are worth against each other.
 #[derive(Debug, Clone, Copy)]
-struct Ids {
+pub struct Ids {
     /// One numbering, devices included.
-    comparable: bool,
+    pub comparable: bool,
     /// Both straight from a server, so two different node numbers are two files. An OS mount may
     /// make its own up.
-    direct: bool,
+    pub direct: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
-enum Judged {
+pub enum Judged {
     Settled(Sameness),
     /// One volume, two spellings of one name, and no node to tell them apart.
     AskTheListing,
 }
 
-fn judge(kin: Kin, a: Node, b: Node, ids: Ids) -> Judged {
+pub fn judge(kin: Kin, a: Node, b: Node, ids: Ids) -> Judged {
     use Judged::Settled;
     if a == Node::Silent || b == Node::Silent {
         return Settled(Sameness::Silent);
@@ -266,7 +266,3 @@ async fn lists_both(volume: &Arc<dyn Volume>, a: &AppPath, b: &AppPath) -> Optio
     }
     Some(false)
 }
-
-#[cfg(test)]
-#[path = "same_file_test.rs"]
-mod tests;

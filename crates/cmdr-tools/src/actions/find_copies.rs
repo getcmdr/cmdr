@@ -50,8 +50,8 @@ use cmdr_fs::location::Location;
 use cmdr_search::SearchQuery;
 use cmdr_search::query::format_size;
 
-mod answer;
-mod distinct;
+pub(crate) mod answer;
+pub(crate) mod distinct;
 use answer::{FileAnswer, Standing, shape};
 use distinct::{CopyRow, sort_out};
 
@@ -60,9 +60,9 @@ const MAX_FILES: usize = 20;
 /// The most same-size rows one volume's search hands back per file; `total_count` counts past it.
 const CANDIDATES_PER_VOLUME: u32 = 200;
 /// The most candidates one file is compared against; the rest are `notChecked`.
-const COMPARES_PER_FILE: usize = 50;
+pub const COMPARES_PER_FILE: usize = 50;
 /// Candidate bytes one call may compare (each comparison reads that much on both sides).
-pub(crate) const BYTE_ALLOWANCE: u64 = 1 << 30;
+pub const BYTE_ALLOWANCE: u64 = 1 << 30;
 /// How long one call's comparisons may run before the rest are `notChecked`.
 pub(crate) const TIME_BUDGET: Duration = Duration::from_secs(45);
 /// Comparisons in flight at once, before the volumes' own ceilings.
@@ -86,7 +86,7 @@ const RECYCLE_FOLDERS: &[&str] = &[
 // ── The proof: one original against its candidates ────────────────────────────
 
 /// The file a call asked about, as a volume reads it.
-pub(crate) struct Original {
+pub struct Original {
     pub place: Place,
     pub size: u64,
 }
@@ -94,7 +94,7 @@ pub(crate) struct Original {
 /// What the bytes said about one original's candidates.
 // DEFAULT-OK: nothing compared yet is a tally of zeros.
 #[derive(Debug, Default, PartialEq, Eq)]
-pub(crate) struct Tally {
+pub struct Tally {
     /// Byte-identical, one row per distinct file, by path.
     pub copies: Vec<CopyRow>,
     /// The original itself at another path (a hard link, the share's other address), by path.
@@ -108,14 +108,14 @@ pub(crate) struct Tally {
 }
 
 /// The byte allowance one call shares across its files.
-pub(crate) struct Allowance {
+pub struct Allowance {
     pub bytes_left: u64,
     /// A candidate was turned away for want of bytes.
     pub ran_out: bool,
 }
 
 impl Allowance {
-    pub(crate) fn new(bytes: u64) -> Self {
+    pub fn new(bytes: u64) -> Self {
         Self {
             bytes_left: bytes,
             ran_out: false,
@@ -132,7 +132,7 @@ enum Settled {
 
 /// Compares `original` against each candidate (a same-size file the index found), a few at a time,
 /// within `allowance` and until `stop` fires. Candidates are tried in the order given.
-pub(crate) async fn confirm(
+pub async fn confirm(
     facts: &VolumeFacts,
     original: &Original,
     candidates: Vec<Place>,
@@ -257,7 +257,7 @@ async fn link_check(candidate: &Place) -> LinkCheck {
 
 /// One index to search, and the scope paths on it (`None`: the whole volume).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Area {
+pub struct Area {
     pub index_volume_id: String,
     pub name: String,
     pub include_paths: Option<Vec<String>>,
@@ -266,7 +266,7 @@ pub(crate) struct Area {
 /// A volume the call didn't look on, and why.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct NotSearched {
+pub struct NotSearched {
     pub volume_id: String,
     pub name: String,
     /// `notConnected` (nothing can read its bytes), `notIndexed` (nothing lists its sizes), or
@@ -276,7 +276,7 @@ pub(crate) struct NotSearched {
 
 /// The indexes a call searches, and the volumes it skips. With no scope, every connected volume
 /// with an index, each index once (a cloud drive lives in the boot disk's).
-pub(crate) fn areas_everywhere(facts: &VolumeFacts) -> (Vec<Area>, Vec<NotSearched>) {
+pub fn areas_everywhere(facts: &VolumeFacts) -> (Vec<Area>, Vec<NotSearched>) {
     let mut areas: Vec<Area> = Vec::new();
     let mut skipped = Vec::new();
     for volume in &facts.volumes {
@@ -334,7 +334,7 @@ fn areas_in_scope(facts: &VolumeFacts, scope: &[LocationInput]) -> Result<Vec<Ar
 }
 
 /// The search for files of exactly `size` bytes in one area.
-fn size_query(size: u64, area: &Area) -> SearchQuery {
+pub fn size_query(size: u64, area: &Area) -> SearchQuery {
     SearchQuery {
         name_pattern: None,
         pattern_type: Default::default(),
@@ -414,7 +414,7 @@ async fn reader_of(volume_id: &str, path: &AppPath) -> Option<Arc<dyn Volume>> {
 }
 
 /// The original a call names, or the answer that stands in for its row.
-async fn place_original(facts: &VolumeFacts, input: &LocationInput) -> Result<Original, Box<FileAnswer>> {
+pub async fn place_original(facts: &VolumeFacts, input: &LocationInput) -> Result<Original, Box<FileAnswer>> {
     let resolved = match resolve(facts, input) {
         Ok(resolved) if resolved.live => resolved,
         Ok(resolved) => {
@@ -488,16 +488,16 @@ async fn place_original(facts: &VolumeFacts, input: &LocationInput) -> Result<Or
 }
 
 /// What a call shares across its files.
-struct Run<'a> {
-    facts: &'a VolumeFacts,
-    areas: &'a [Area],
-    runtime: &'a FsRuntime,
-    stop: &'a CancellationToken,
-    allowance: Allowance,
+pub struct Run<'a> {
+    pub facts: &'a VolumeFacts,
+    pub areas: &'a [Area],
+    pub runtime: &'a FsRuntime,
+    pub stop: &'a CancellationToken,
+    pub allowance: Allowance,
     /// Areas whose index couldn't answer, by position, with the `notSearched` reason.
-    skipped: Vec<(usize, &'static str)>,
+    pub skipped: Vec<(usize, &'static str)>,
     /// How each area's index stood, by position.
-    standings: Vec<Standing>,
+    pub standings: Vec<Standing>,
 }
 
 impl Run<'_> {
@@ -534,7 +534,7 @@ impl Run<'_> {
 
     /// What `original`'s bytes say about the index's same-size `rows`. `past_limit` counts the
     /// ones the search didn't hand back.
-    async fn prove(
+    pub async fn prove(
         &mut self,
         input: &LocationInput,
         original: &Original,
@@ -674,7 +674,3 @@ pub async fn execute_find_copies<R: Runtime>(_app: &AppHandle<R>, ctx: &ToolCtx,
     let Run { skipped, standings, .. } = run;
     shape(results, &areas, &standings, &skipped, not_searched, stopped)
 }
-
-#[cfg(test)]
-#[path = "find_copies_test.rs"]
-mod tests;

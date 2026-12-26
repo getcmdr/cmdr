@@ -34,7 +34,7 @@ impl InspectRow {
 /// The runner's rows, placed: each with its volume, plus where to look instead
 /// for the first row under a dead mount point.
 #[derive(Debug)]
-pub(crate) struct PlacedRows {
+pub struct PlacedRows {
     pub rows: Vec<Option<InspectRow>>,
     pub nearby: Option<Vec<NearbyVolume>>,
 }

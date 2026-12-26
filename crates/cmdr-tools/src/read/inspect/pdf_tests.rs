@@ -1,127 +1,27 @@
 //! Tests for the PDF kind: the authored two-page PDF end to end (structure, page window,
 //! `find` with pages), the three `textUnavailable` reasons, the pure page-loop shapers
-//! under their caps, the private-key pre-scan, a PDF inside a zip, params, and the text-only walk.
+//! under their caps, the private-key pre-scan, params, and the text-only walk.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use pdf_extract::content::{Content as PdfOps, Operation};
-use pdf_extract::{Document, EncryptionState, EncryptionVersion, Object, Permissions, Stream, dictionary};
+use pdf_extract::content::Content as PdfOps;
+use pdf_extract::{EncryptionState, EncryptionVersion, Permissions};
 use serde_json::json;
 
 use super::find::MAX_FIND_LINES;
+use super::fixture::{assert_text_only, author_pdf, pdf_bytes, rectangle_page, text_page, two_page_pdf};
 use super::held::FileAt;
 use super::pdf::{
     DEFAULT_MAX_PAGES, MAX_MAX_PAGES, PageScan, PageText, answer_from_pages, find_in_pages, header_version,
     prescan_pages, read_pdf_with_cap, window_from_pages,
 };
-use super::tests::assert_text_only;
 use super::*;
 use crate::test_support::TestDir;
-use cmdr_archive::test_fixtures::{build_zip, stored};
 use cmdr_viewer::{MAX_SEARCH_MATCHES, Matcher, SearchMode};
 
 // ── Authoring ─────────────────────────────────────────────────────────────────
-
-/// A page that draws `text` in Helvetica at the top left.
-fn text_page(text: &str) -> PdfOps {
-    PdfOps {
-        operations: vec![
-            Operation::new("BT", vec![]),
-            Operation::new("Tf", vec!["F1".into(), 12.into()]),
-            Operation::new("Td", vec![72.into(), 720.into()]),
-            Operation::new("Tj", vec![Object::string_literal(text)]),
-            Operation::new("ET", vec![]),
-        ],
-    }
-}
-
-/// A page with a filled rectangle and no text at all: a drawing, or a scan's shape.
-fn rectangle_page() -> PdfOps {
-    PdfOps {
-        operations: vec![
-            Operation::new("re", vec![100.into(), 100.into(), 200.into(), 200.into()]),
-            Operation::new("f", vec![]),
-        ],
-    }
-}
-
-/// A PDF 1.5 with one page per entry of `pages`, and an Info dictionary when asked.
-fn author_pdf(pages: &[PdfOps], info: Option<(&str, &str)>) -> Document {
-    let mut doc = Document::new();
-    doc.version = "1.5".to_string();
-    let pages_id = doc.new_object_id();
-    let font_id = doc.add_object(dictionary! {
-        "Type" => "Font",
-        "Subtype" => "Type1",
-        "BaseFont" => "Helvetica",
-    });
-    let resources_id = doc.add_object(dictionary! {
-        "Font" => dictionary! { "F1" => font_id },
-    });
-    let kids: Vec<Object> = pages
-        .iter()
-        .map(|ops| {
-            let content_id = doc.add_object(Stream::new(dictionary! {}, ops.encode().unwrap()));
-            doc.add_object(dictionary! {
-                "Type" => "Page",
-                "Parent" => pages_id,
-                "Contents" => content_id,
-            })
-            .into()
-        })
-        .collect();
-    let count = kids.len() as i64;
-    doc.objects.insert(
-        pages_id,
-        Object::Dictionary(dictionary! {
-            "Type" => "Pages",
-            "Kids" => kids,
-            "Count" => count,
-            "Resources" => resources_id,
-            "MediaBox" => vec![0.into(), 0.into(), 612.into(), 792.into()],
-        }),
-    );
-    let catalog_id = doc.add_object(dictionary! {
-        "Type" => "Catalog",
-        "Pages" => pages_id,
-    });
-    doc.trailer.set("Root", catalog_id);
-    // A file ID pair, which the standard security handler's key derivation needs.
-    doc.trailer.set(
-        "ID",
-        vec![
-            Object::string_literal(vec![7u8; 16]),
-            Object::string_literal(vec![9u8; 16]),
-        ],
-    );
-    if let Some((title, author)) = info {
-        let info_id = doc.add_object(dictionary! {
-            "Title" => Object::string_literal(title),
-            "Author" => Object::string_literal(author),
-        });
-        doc.trailer.set("Info", info_id);
-    }
-    doc
-}
-
-fn pdf_bytes(mut doc: Document) -> Vec<u8> {
-    let mut out = Vec::new();
-    doc.save_to(&mut out).unwrap();
-    out
-}
-
-/// Page one greets, page two names the tenant. Title and author set.
-fn two_page_pdf() -> Vec<u8> {
-    pdf_bytes(author_pdf(
-        &[
-            text_page("Hello from page one"),
-            text_page("Second page mentions the tenant Acme"),
-        ],
-        Some(("Quarterly report", "Acme Finance")),
-    ))
-}
 
 fn write(dir: &TestDir, name: &str, bytes: &[u8]) -> PathBuf {
     let path = dir.join(name);
@@ -621,27 +521,6 @@ fn find_skips_an_unparseable_page_and_keeps_going() {
 }
 
 // ── Inside an archive, params, and the shape ─────────────────────────────────
-
-#[test]
-fn a_pdf_inside_a_zip_reads_as_a_pdf() {
-    // `root` over the scratch folder's own filesystem root: `/` is no root on Windows.
-    crate::test_support::ensure_scratch_root_volume();
-    let dir = TestDir::new("inspect_pdf_in_zip");
-    let zip = write(
-        &dir,
-        "bundle.zip",
-        &build_zip(&[stored("docs/report.pdf", two_page_pdf())]),
-    );
-    // The app text an agent sends: the zip's app path, then the entry's names.
-    let zip_text = crate::test_support::native_app_path(&zip);
-    let inner = format!("{}/docs/report.pdf", zip_text.to_text());
-
-    let row = inspect_path(&inner, &TextAsk::Window(WindowOpts::default()), &AtomicBool::new(false));
-    let pdf = pdf_of(&row);
-    assert_eq!(pdf.page_count, Some(2));
-    assert_eq!(pdf.title.as_deref(), Some("Quarterly report"));
-    assert!(pages_of(pdf).pages[0].text.contains("Hello from page one"));
-}
 
 #[test]
 fn params_default_and_clamp_the_page_range_and_reject_junk() {

@@ -37,7 +37,7 @@ use cmdr_search::query::format_size;
 /// How long a comparison may walk before it's cancelled. A folder pair that takes longer than this
 /// is one a model should narrow (`subfolders: false`, a `filter`, a smaller folder) or hand to a
 /// person's dialog, which keeps a session and shows progress.
-pub(crate) const COMPARE_BUDGET: Duration = Duration::from_secs(25);
+pub const COMPARE_BUDGET: Duration = Duration::from_secs(25);
 
 const DEFAULT_LIMIT: usize = 50;
 const MAX_LIMIT: usize = 500;
@@ -46,7 +46,7 @@ const UNREADABLE_PATHS_SHOWN: usize = 5;
 
 /// A parsed, defaulted `compare_folders` request.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct CompareRequest {
+pub struct CompareRequest {
     pub options: CompareOptions,
     /// The verdicts the row page lists; `None` is every verdict but `equal`.
     pub verdicts: Option<Vec<Verdict>>,
@@ -55,7 +55,7 @@ pub(crate) struct CompareRequest {
 }
 
 /// The wire token of a verdict, the one spelling the params and the answer share.
-pub(crate) fn verdict_token(verdict: Verdict) -> &'static str {
+pub fn verdict_token(verdict: Verdict) -> &'static str {
     match verdict {
         Verdict::LeftOnly => "leftOnly",
         Verdict::RightOnly => "rightOnly",
@@ -70,7 +70,7 @@ pub(crate) fn verdict_token(verdict: Verdict) -> &'static str {
     }
 }
 
-fn verdict_of_token(token: &str) -> Option<Verdict> {
+pub fn verdict_of_token(token: &str) -> Option<Verdict> {
     [
         Verdict::LeftOnly,
         Verdict::RightOnly,
@@ -125,7 +125,7 @@ fn parse_filter(filter: &Value) -> NameFilter {
 }
 
 impl CompareRequest {
-    pub(crate) fn from_params(params: &Value) -> Result<Self, ToolError> {
+    pub fn from_params(params: &Value) -> Result<Self, ToolError> {
         let verdicts = match params.get("verdicts").and_then(Value::as_array) {
             None => None,
             Some(tokens) => {
@@ -350,7 +350,7 @@ fn path_of(tree: &SyncTree, node: NodeId) -> String {
 }
 
 /// Counts, unreadable folders, and one page of rows, read off a finished comparison.
-fn shape(done: &Comparison, request: &CompareRequest, left: &Location, right: &Location) -> ToolResult {
+pub fn shape(done: &Comparison, request: &CompareRequest, left: &Location, right: &Location) -> ToolResult {
     let mut counts = Counts::default();
     let mut unreadable = Unreadable::default();
     let mut listed_rows: Vec<Row> = Vec::new();
@@ -487,7 +487,7 @@ fn ended(end: CompareEnd, left: &Location, right: &Location) -> ToolResult {
 }
 
 /// The comparison itself, with the budget a caller names so a test can shrink it.
-pub(crate) async fn run_compare(
+pub async fn run_compare(
     left: &Location,
     right: &Location,
     request: &CompareRequest,
@@ -517,7 +517,3 @@ pub async fn execute_compare_folders<R: Runtime>(_app: &AppHandle<R>, ctx: &Tool
     };
     run_compare(&left, &right, &request, ctx, COMPARE_BUDGET).await
 }
-
-#[cfg(test)]
-#[path = "compare_test.rs"]
-mod tests;

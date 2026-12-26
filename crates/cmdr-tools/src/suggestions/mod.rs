@@ -25,7 +25,7 @@
 mod audience;
 mod group;
 mod input;
-mod list;
+pub(crate) mod list;
 mod names;
 mod place;
 mod problem;
@@ -43,16 +43,16 @@ pub use list::{execute_list_suggestions, list_suggestions_schema};
 pub(crate) use propose::propose_in_thread;
 pub use propose::{execute_propose_suggestions, propose_suggestions_schema};
 // The system prompt names this cap, and its test holds the two together.
-#[cfg(test)]
-pub(crate) use input::MAX_GROUPS;
+#[cfg(any(test, feature = "testing"))]
+pub use input::MAX_GROUPS;
 #[cfg(feature = "playwright-e2e")]
 pub(crate) use server::propose_server_in_thread;
 pub use server::{execute_propose_server, propose_server_schema};
 
 /// Stage `call` into `conn` over `facts`, the handler's own plan-then-write path minus the app,
 /// and answer the first group's id: for tests elsewhere that pin how a staged group reads.
-#[cfg(test)]
-pub(crate) fn stage_for_test(
+#[cfg(any(test, feature = "testing"))]
+pub fn stage_for_test(
     conn: &rusqlite::Connection,
     call: &serde_json::Value,
     facts: &cmdr_agent_tools::place::VolumeFacts,

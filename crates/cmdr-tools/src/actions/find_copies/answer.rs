@@ -14,40 +14,40 @@ use cmdr_fs::location::Location;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct FileAnswer {
+pub struct FileAnswer {
     /// The file as asked.
-    pub(super) file: LocationInput,
+    pub file: LocationInput,
     /// `checked`, `empty` (no bytes to prove: every empty file matches), `notAFile`,
     /// `unreadable`, `notReached` (the budget ran out first), or `miss`.
-    pub(super) status: &'static str,
+    pub status: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) miss: Option<LocationMissResult>,
+    pub miss: Option<LocationMissResult>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) location: Option<Location>,
+    pub location: Option<Location>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) size: Option<u64>,
+    pub size: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) size_human: Option<String>,
+    pub size_human: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) copies: Option<Vec<CopyRow>>,
+    pub copies: Option<Vec<CopyRow>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) copy_count: Option<usize>,
+    pub copy_count: Option<usize>,
     /// The file itself at another path, so no copy: a hard link, or the share's other address.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(super) same_file: Vec<Location>,
+    pub same_file: Vec<Location>,
     /// The file itself or a copy: nothing tells which, so it proves nothing.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(super) maybe_same_file: Vec<Location>,
+    pub maybe_same_file: Vec<Location>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) same_size_different: Option<u64>,
+    pub same_size_different: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) unreadable: Option<u64>,
+    pub unreadable: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) not_checked: Option<u64>,
+    pub not_checked: Option<u64>,
 }
 
 impl FileAnswer {
-    pub(super) fn with_status(file: &LocationInput, status: &'static str) -> Self {
+    pub fn with_status(file: &LocationInput, status: &'static str) -> Self {
         Self {
             file: file.clone(),
             status,
@@ -67,9 +67,9 @@ impl FileAnswer {
 }
 
 /// How an area's index stood when the call searched it.
-pub(super) struct Standing {
-    pub(super) index: IndexVolumeFact,
-    pub(super) unresolved: Vec<String>,
+pub struct Standing {
+    pub index: IndexVolumeFact,
+    pub unresolved: Vec<String>,
 }
 
 impl Standing {
@@ -82,7 +82,7 @@ impl Standing {
 
     /// Takes in how the index stands before another search. The worst one stays: a rescan that
     /// ends mid-call doesn't vouch for the searches before it.
-    pub(super) fn before_a_search(&mut self, area: &Area, now: IndexVolumeFact) {
+    pub fn before_a_search(&mut self, area: &Area, now: IndexVolumeFact) {
         if self.index.vouches_for(area.include_paths.as_deref()) {
             self.index = now;
         }
@@ -119,7 +119,7 @@ pub(super) struct Answer<'a> {
 }
 
 /// The call's answer: the rows, and what the volumes behind them can vouch for.
-pub(super) fn shape(
+pub fn shape(
     results: Vec<FileAnswer>,
     areas: &[Area],
     standings: &[Standing],

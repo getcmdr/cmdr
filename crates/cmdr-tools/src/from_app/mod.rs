@@ -42,146 +42,146 @@ use cmdr_viewer::ViewerError;
 use cmdr_viewer::preview_temp::{MaterializedFile, StreamedMember};
 use futures_util::future::{BoxFuture, FutureExt};
 
-pub(crate) use servers::{AddedServer, DialAsk, DirectConnection, SavedShare, Servers, WhyCredentials};
-pub(crate) use work::{
+pub use servers::{AddedServer, DialAsk, DirectConnection, SavedShare, Servers, WhyCredentials};
+pub use work::{
     CompareAsk, CompareEnd, Comparison, Indexing, LoaderAsk, NamedOptions, PlanFromCutListing, Quit, Renames,
     SyncProposal, Syncs, Translate,
 };
 
 /// What the app hands the tools at launch.
-pub(crate) struct FromApp {
+pub struct FromApp {
     /// Cmdr's data folder, made if it isn't there.
-    pub(crate) data_dir: Box<dyn Fn() -> Result<PathBuf, String> + Send + Sync>,
+    pub data_dir: Box<dyn Fn() -> Result<PathBuf, String> + Send + Sync>,
     /// Where Cmdr's data folder is, touching nothing: what the content gate protects.
-    pub(crate) data_dir_place: fn() -> Option<PathBuf>,
+    pub data_dir_place: fn() -> Option<PathBuf>,
     /// The engines a tool reads from or starts work on.
-    pub(crate) engines: Engines,
+    pub engines: Engines,
     /// The volumes Cmdr holds.
-    pub(crate) volumes: Volumes,
+    pub volumes: Volumes,
     /// Filename search.
-    pub(crate) search: Search,
+    pub search: Search,
     /// Temp copies of files the OS can't open where they are.
-    pub(crate) previews: Previews,
+    pub previews: Previews,
     /// Finder tags.
     #[allow(
         dead_code,
         reason = "off macOS only the seam is read: the pane `tag` tool is macOS's"
     )]
-    pub(crate) tags: Tags,
+    pub tags: Tags,
     /// The apps files open in, by the names a person knows.
-    pub(crate) apps: Apps,
+    pub apps: Apps,
     /// The main window, and how Cmdr runs without one.
-    pub(crate) window: Window,
+    pub window: Window,
     /// Cmdr's own logs, and what the security log hears of a tool.
-    pub(crate) logs: Logs,
+    pub logs: Logs,
     /// What a proposal is checked against.
-    pub(crate) suggestions: Suggestions,
+    pub suggestions: Suggestions,
     /// The folders a person keeps at hand.
-    pub(crate) favorites: Favorites,
+    pub favorites: Favorites,
     /// The newest eligible download.
-    pub(crate) latest_download: fn() -> BoxFuture<'static, Result<Download, NoDownload>>,
+    pub latest_download: fn() -> BoxFuture<'static, Result<Download, NoDownload>>,
     /// The agent's notes, `None` while the data folder can't be resolved.
-    pub(crate) memory: Box<dyn Fn() -> Option<MemoryStore> + Send + Sync>,
+    pub memory: Box<dyn Fn() -> Option<MemoryStore> + Send + Sync>,
     /// Whether the organization's policy refuses a setting this value.
-    pub(crate) policy_refuses_setting: fn(&str, &serde_json::Value) -> bool,
+    pub policy_refuses_setting: fn(&str, &serde_json::Value) -> bool,
     /// Where Cmdr's memory goes, with so many region sizes per kind. An error in words where nothing measures it.
     #[allow(dead_code, reason = "`memory_diagnostics` is macOS's")]
-    pub(crate) memory_diagnostics: fn(u32) -> BoxFuture<'static, Result<serde_json::Value, String>>,
+    pub memory_diagnostics: fn(u32) -> BoxFuture<'static, Result<serde_json::Value, String>>,
     /// Whether macOS privacy stands between Cmdr and a place.
-    pub(crate) disk_access: fn() -> Option<Arc<dyn DiskAccess>>,
+    pub disk_access: fn() -> Option<Arc<dyn DiskAccess>>,
     /// The servers and shares a person saved.
-    pub(crate) servers: Servers,
+    pub servers: Servers,
     /// The gate every quit goes through.
-    pub(crate) quit: Quit,
+    pub quit: Quit,
     /// Indexing one drive.
-    pub(crate) indexing: Indexing,
+    pub indexing: Indexing,
     /// Comparing and synchronizing two folders.
-    pub(crate) sync: Syncs,
+    pub sync: Syncs,
     /// Renaming many files.
-    pub(crate) renames: Renames,
+    pub renames: Renames,
     /// The model behind `ai_search`.
-    pub(crate) translate: Translate,
+    pub translate: Translate,
     /// What this OS lets Cmdr offer.
-    pub(crate) capabilities: fn() -> PlatformCapabilities,
+    pub capabilities: fn() -> PlatformCapabilities,
     /// Whether this is an automated run, in a build that honors one: what lets an outside client past a person.
-    pub(crate) automation: fn() -> Automation,
+    pub automation: fn() -> Automation,
 }
 
 /// Whether an automated run may drive Cmdr without a person.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Automation {
+pub struct Automation {
     /// This build honors automation at all: a debug or E2E one, ❌ never a release.
-    pub(crate) honored: bool,
+    pub honored: bool,
     /// This process is an E2E or capture run.
-    pub(crate) running: bool,
+    pub running: bool,
 }
 
 /// The engines a tool reads from or starts work on.
 #[derive(Clone, Copy)]
-pub(crate) struct Engines {
+pub struct Engines {
     /// The drive, media, and importance indexes.
-    pub(crate) index: fn() -> &'static Index,
+    pub index: fn() -> &'static Index,
     /// The open panes' listings.
-    pub(crate) listings: fn() -> &'static Listings,
+    pub listings: fn() -> &'static Listings,
     /// The write engine, once it's up.
-    pub(crate) operations: fn() -> Option<&'static Operations>,
+    pub operations: fn() -> Option<&'static Operations>,
     /// The order the panes sort names in.
-    pub(crate) name_order: fn() -> Option<Arc<dyn NameOrder>>,
+    pub name_order: fn() -> Option<Arc<dyn NameOrder>>,
     /// What a volume built for one read runs on.
-    pub(crate) volume_host: fn() -> VolumeHost,
+    pub volume_host: fn() -> VolumeHost,
     /// Which live operations agents started.
-    pub(crate) agent_ops: fn() -> Arc<AgentOps>,
+    pub agent_ops: fn() -> Arc<AgentOps>,
 }
 
 /// The volumes Cmdr holds.
 #[derive(Clone, Copy)]
-pub(crate) struct Volumes {
+pub struct Volumes {
     /// What the location resolver reads, from memory.
-    pub(crate) facts: fn() -> BoxFuture<'static, VolumeFacts>,
+    pub facts: fn() -> BoxFuture<'static, VolumeFacts>,
     /// The volume registered under an id.
-    pub(crate) get: fn(&str) -> Option<Arc<dyn Volume>>,
+    pub get: fn(&str) -> Option<Arc<dyn Volume>>,
     /// The volume whose mount holds a path, the deepest one.
-    pub(crate) holding: fn(&str) -> Option<VolumeId>,
+    pub holding: fn(&str) -> Option<VolumeId>,
     /// Whether a view into another volume (an archive, a repo's `.git`, a snapshot) serves a path.
-    pub(crate) routes_over_its_parent: fn(&AppPath) -> bool,
+    pub routes_over_its_parent: fn(&AppPath) -> bool,
     /// Which volume serves a path, for acting on it.
-    pub(crate) resolve: for<'a> fn(&'a str, &'a AppPath) -> BoxFuture<'a, ResolvedVolume>,
+    pub resolve: for<'a> fn(&'a str, &'a AppPath) -> BoxFuture<'a, ResolvedVolume>,
     /// Which volume serves a path, for listing it.
-    pub(crate) resolve_to_list: for<'a> fn(&'a str, &'a AppPath) -> BoxFuture<'a, ResolvedVolume>,
+    pub resolve_to_list: for<'a> fn(&'a str, &'a AppPath) -> BoxFuture<'a, ResolvedVolume>,
     /// A volume's last known room, never asking the volume.
-    pub(crate) cached_space: fn(&str) -> Option<SpaceInfo>,
+    pub cached_space: fn(&str) -> Option<SpaceInfo>,
     /// The app path sent text names, `None` for text that names none. A `..` in it is logged as the sender's bug.
-    pub(crate) sent_path: fn(&str) -> Option<AppPathBuf>,
+    pub sent_path: fn(&str) -> Option<AppPathBuf>,
     /// Every volume and favorite, as the switcher lists them.
     #[allow(dead_code, reason = "only macOS's `select_volume` picks by name")]
-    pub(crate) list: fn() -> BoxFuture<'static, Vec<LocationInfo>>,
+    pub list: fn() -> BoxFuture<'static, Vec<LocationInfo>>,
     /// The same, giving up on discovery after a while; `true` when it did.
-    pub(crate) list_within: fn(Duration) -> BoxFuture<'static, (Vec<LocationInfo>, bool)>,
+    pub list_within: fn(Duration) -> BoxFuture<'static, (Vec<LocationInfo>, bool)>,
     /// Whether a mount's filesystem type is an SMB share on this OS.
-    pub(crate) is_smb_fs_type: fn(Option<&str>) -> bool,
+    pub is_smb_fs_type: fn(Option<&str>) -> bool,
     /// Whether a mount's filesystem type is any network share on this OS.
-    pub(crate) is_network_fs_type: fn(Option<&str>) -> bool,
+    pub is_network_fs_type: fn(Option<&str>) -> bool,
     /// Whether a path is in a repo's virtual `.git` portal, by its text.
-    pub(crate) in_git_portal: fn(&AppPath) -> bool,
+    pub in_git_portal: fn(&AppPath) -> bool,
     /// Whether a path is in a confirmed restic repo's snapshots, from memory.
-    pub(crate) in_restic_view: fn(&str, &AppPath) -> bool,
+    pub in_restic_view: fn(&str, &AppPath) -> bool,
     /// Hands a password to the container it's for, never saving it.
-    pub(crate) unlock: fn(UnlockAsk) -> BoxFuture<'static, Result<UnlockOutcome, UnlockError>>,
+    pub unlock: fn(UnlockAsk) -> BoxFuture<'static, Result<UnlockOutcome, UnlockError>>,
     /// The volumes as the typed-path resolver asks them, for one resolve.
-    pub(crate) typed_paths: fn() -> AppHost,
+    pub typed_paths: fn() -> AppHost,
     /// Detaches a volume, or its whole disk.
-    pub(crate) eject: for<'a> fn(&'a str, EjectScope) -> BoxFuture<'a, Result<EjectOutcome, EjectError>>,
+    pub eject: for<'a> fn(&'a str, EjectScope) -> BoxFuture<'a, Result<EjectOutcome, EjectError>>,
 }
 
 /// A password for the locked container a path leads into. ❌ No `Debug`: nothing may print it.
-pub(crate) struct UnlockAsk {
+pub struct UnlockAsk {
     /// The drive the container is on.
-    pub(crate) volume_id: String,
+    pub volume_id: String,
     /// The path the prompt was raised on.
-    pub(crate) path: String,
-    pub(crate) password: String,
+    pub path: String,
+    pub password: String,
     /// How long the check may take.
-    pub(crate) budget: Duration,
+    pub budget: Duration,
 }
 
 /// Finder tags: macOS writes them, every other OS answers nothing.
@@ -190,31 +190,31 @@ pub(crate) struct UnlockAsk {
     dead_code,
     reason = "off macOS only the seam is read: the pane `tag` tool is macOS's"
 )]
-pub(crate) struct Tags {
+pub struct Tags {
     /// The agents' own tag write, `None` where there are no Finder tags.
-    pub(crate) seam: fn() -> Option<Arc<dyn cmdr_agent_tools::Tags>>,
+    pub seam: fn() -> Option<Arc<dyn cmdr_agent_tools::Tags>>,
     /// Writes tags as one journaled operation.
-    pub(crate) write: fn(TagWriteAsk) -> BoxFuture<'static, TagsWritten>,
+    pub write: fn(TagWriteAsk) -> BoxFuture<'static, TagsWritten>,
     /// The color Finder's registry gives a tag, by its name.
-    pub(crate) color_of: fn(&str) -> Option<u8>,
+    pub color_of: fn(&str) -> Option<u8>,
     /// What the write engine renames a tag by.
-    pub(crate) rename_config: fn(TagRenameAsk) -> BoxFuture<'static, Result<TagRenameConfig, WriteOperationError>>,
+    pub rename_config: fn(TagRenameAsk) -> BoxFuture<'static, Result<TagRenameConfig, WriteOperationError>>,
 }
 
 /// One tag write.
 #[allow(dead_code, reason = "off macOS nothing reads one")]
-pub(crate) struct TagWriteAsk {
+pub struct TagWriteAsk {
     /// The volume the paths are on, `None` for the main drive.
-    pub(crate) volume_id: Option<String>,
-    pub(crate) paths: Vec<String>,
-    pub(crate) edits: TagEdits,
+    pub volume_id: Option<String>,
+    pub paths: Vec<String>,
+    pub edits: TagEdits,
     /// Who the history says did it.
-    pub(crate) initiator: Initiator,
+    pub initiator: Initiator,
 }
 
 /// What a tag write does to each file. Colors are Finder's indexes, 1 to 7.
 #[allow(dead_code, reason = "off macOS nothing builds one")]
-pub(crate) enum TagEdits {
+pub enum TagEdits {
     /// Exactly these colors, keeping every colorless tag.
     Set(Vec<u8>),
     /// Each color off when every file has it, else on.
@@ -227,16 +227,16 @@ pub(crate) enum TagEdits {
 
 /// What a tag write came to.
 #[allow(dead_code, reason = "off macOS nothing reads one")]
-pub(crate) struct TagsWritten {
+pub struct TagsWritten {
     /// What landed, or why it stopped.
-    pub(crate) applied: Result<TagsApplied, String>,
+    pub applied: Result<TagsApplied, String>,
     /// The operation that undoes what landed, which a stopped write has too.
-    pub(crate) operation_id: Option<OperationId>,
+    pub operation_id: Option<OperationId>,
 }
 
 impl TagsWritten {
     /// Where there are no Finder tags.
-    pub(crate) fn unavailable() -> Self {
+    pub fn unavailable() -> Self {
         Self {
             applied: Err("no Finder tags here".to_string()),
             operation_id: None,
@@ -246,34 +246,34 @@ impl TagsWritten {
 
 /// The files a tag write covered.
 #[allow(dead_code, reason = "off macOS nothing reads one")]
-pub(crate) struct TagsApplied {
+pub struct TagsApplied {
     /// Each file's tags now, by path.
-    pub(crate) updates: Vec<(String, Vec<TagRef>)>,
-    pub(crate) skipped: Vec<TagsLeftAlone>,
+    pub updates: Vec<(String, Vec<TagRef>)>,
+    pub skipped: Vec<TagsLeftAlone>,
 }
 
 /// A file whose own tags couldn't be read, so they weren't replaced.
 #[allow(dead_code, reason = "off macOS nothing reads one")]
-pub(crate) struct TagsLeftAlone {
-    pub(crate) path: String,
-    pub(crate) why: String,
+pub struct TagsLeftAlone {
+    pub path: String,
+    pub why: String,
 }
 
 /// A tag renamed across a folder.
 #[allow(dead_code, reason = "off macOS nothing reads one")]
-pub(crate) struct TagRenameAsk {
-    pub(crate) volume_id: String,
-    pub(crate) from: String,
-    pub(crate) to: String,
+pub struct TagRenameAsk {
+    pub volume_id: String,
+    pub from: String,
+    pub to: String,
     /// The color a merge takes, when `to` is a tag already.
-    pub(crate) merge_color: Option<u8>,
-    pub(crate) scope: TagRenameWhere,
-    pub(crate) folder: String,
+    pub merge_color: Option<u8>,
+    pub scope: TagRenameWhere,
+    pub folder: String,
 }
 
 impl TagRenameAsk {
     /// Where there are no Finder tags.
-    pub(crate) fn unavailable(self) -> WriteOperationError {
+    pub fn unavailable(self) -> WriteOperationError {
         WriteOperationError::AttributesUnavailable {
             path: self.folder,
             reason: cmdr_fs::metadata::AttributesUnavailable::NotSupportedHere,
@@ -283,7 +283,7 @@ impl TagRenameAsk {
 
 /// Which files a tag rename looks at.
 #[allow(dead_code, reason = "off macOS nothing builds one")]
-pub(crate) enum TagRenameWhere {
+pub enum TagRenameWhere {
     ThisFolder,
     FolderAndInside,
     Spotlight,
@@ -291,36 +291,36 @@ pub(crate) enum TagRenameWhere {
 
 /// The apps files open in, by the names a person knows. Off macOS none has one.
 #[derive(Clone, Copy)]
-pub(crate) struct Apps {
+pub struct Apps {
     /// The app a file opens in by default.
-    pub(crate) default_for: fn(String) -> BoxFuture<'static, Option<String>>,
+    pub default_for: fn(String) -> BoxFuture<'static, Option<String>>,
     /// The app an app-picker setting's stored value names.
-    pub(crate) display_name: fn(&str) -> Option<String>,
+    pub display_name: fn(&str) -> Option<String>,
     /// The stored value that means "the system's default app".
-    pub(crate) system_default_choice: &'static str,
+    pub system_default_choice: &'static str,
 }
 
 /// The folders a person keeps at hand. The edits tell every window.
 #[derive(Clone, Copy)]
-pub(crate) struct Favorites {
+pub struct Favorites {
     /// All of them, in their order.
-    pub(crate) list: fn() -> Vec<FavoriteRow>,
-    pub(crate) add: fn(String, Option<String>) -> BoxFuture<'static, Result<(), CantAddFavorite>>,
-    pub(crate) rename: fn(String, String) -> BoxFuture<'static, Result<(), DeadlineError>>,
-    pub(crate) remove: fn(String) -> BoxFuture<'static, Result<(), DeadlineError>>,
-    pub(crate) reorder: fn(Vec<String>) -> BoxFuture<'static, Result<(), DeadlineError>>,
+    pub list: fn() -> Vec<FavoriteRow>,
+    pub add: fn(String, Option<String>) -> BoxFuture<'static, Result<(), CantAddFavorite>>,
+    pub rename: fn(String, String) -> BoxFuture<'static, Result<(), DeadlineError>>,
+    pub remove: fn(String) -> BoxFuture<'static, Result<(), DeadlineError>>,
+    pub reorder: fn(Vec<String>) -> BoxFuture<'static, Result<(), DeadlineError>>,
 }
 
 /// One favorite, as stored.
-pub(crate) struct FavoriteRow {
-    pub(crate) id: String,
-    pub(crate) name: String,
-    pub(crate) path: String,
-    pub(crate) volume: Option<FavoriteVolume>,
+pub struct FavoriteRow {
+    pub id: String,
+    pub name: String,
+    pub path: String,
+    pub volume: Option<FavoriteVolume>,
 }
 
 /// Why an add didn't happen.
-pub(crate) enum CantAddFavorite {
+pub enum CantAddFavorite {
     /// Not a folder a favorite can point at.
     NotAPlace,
     /// On a saved place that isn't connected right now.
@@ -330,14 +330,14 @@ pub(crate) enum CantAddFavorite {
 }
 
 /// A finished download.
-pub(crate) struct Download {
-    pub(crate) path: String,
-    pub(crate) parent_dir: String,
-    pub(crate) file_name: String,
+pub struct Download {
+    pub path: String,
+    pub parent_dir: String,
+    pub file_name: String,
 }
 
 /// Why there's no newest download.
-pub(crate) enum NoDownload {
+pub enum NoDownload {
     /// Nothing watches the Downloads folder.
     NotWatching,
     /// No eligible download there.
@@ -347,48 +347,48 @@ pub(crate) enum NoDownload {
 }
 
 /// The main window, and how Cmdr runs without one.
-pub(crate) struct Window {
+pub struct Window {
     /// Nothing on screen can act: no window, or a rebuilt one that isn't ready.
-    pub(crate) is_gone: fn() -> bool,
-    pub(crate) background: fn() -> BackgroundStatus,
+    pub is_gone: fn() -> bool,
+    pub background: fn() -> BackgroundStatus,
     /// What this system calls the settings window, in English.
-    pub(crate) settings_name: fn() -> &'static str,
+    pub settings_name: fn() -> &'static str,
     /// Shows hidden files or hides them, and answers which.
-    pub(crate) toggle_hidden: Box<dyn Fn() -> Result<bool, String> + Send + Sync>,
+    pub toggle_hidden: Box<dyn Fn() -> Result<bool, String> + Send + Sync>,
     /// Has the main window run one of its commands.
-    pub(crate) run_command: Box<dyn Fn(&'static str) -> tauri::Result<()> + Send + Sync>,
+    pub run_command: Box<dyn Fn(&'static str) -> tauri::Result<()> + Send + Sync>,
 }
 
 /// Background mode, as `cmdr://state` says it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct BackgroundStatus {
-    pub(crate) enabled: bool,
-    pub(crate) window_open: bool,
+pub struct BackgroundStatus {
+    pub enabled: bool,
+    pub window_open: bool,
 }
 
 /// Cmdr's own logs, and what the security log hears of a tool.
 #[derive(Clone, Copy)]
-pub(crate) struct Logs {
+pub struct Logs {
     /// The folder the log files are in, once logging started.
-    pub(crate) dir: fn() -> Option<&'static Path>,
+    pub dir: fn() -> Option<&'static Path>,
     /// A line with what names a person or a place taken out.
-    pub(crate) redact_line: fn(&str) -> Cow<'_, str>,
+    pub redact_line: fn(&str) -> Cow<'_, str>,
     /// An outside client read file contents with this tool.
-    pub(crate) note_content_read: fn(ContentTool),
+    pub note_content_read: fn(ContentTool),
     /// This tool was refused file contents.
-    pub(crate) note_content_refusal: fn(ContentTool, ProtectedContent),
+    pub note_content_refusal: fn(ContentTool, ProtectedContent),
     /// Logs an error the way the app's own `log_error!` does, so it can raise an error report.
-    pub(crate) report_error: fn(ErrorSite, &str),
+    pub report_error: fn(ErrorSite, &str),
     /// Runs a foreign parser, keeping a panic in it out of the crash reports. `false` when it panicked.
-    pub(crate) contain_panics: fn(&mut dyn FnMut()) -> bool,
+    pub contain_panics: fn(&mut dyn FnMut()) -> bool,
 }
 
 /// Where an error was logged.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct ErrorSite {
-    pub(crate) target: &'static str,
-    pub(crate) module: &'static str,
-    pub(crate) line: u32,
+pub struct ErrorSite {
+    pub target: &'static str,
+    pub module: &'static str,
+    pub line: u32,
 }
 
 /// Logs an error that can raise an error report, from the line it's written on, the way the app's `log_error!` does.
@@ -416,49 +416,49 @@ pub(crate) fn contain_panics<T>(f: impl FnOnce() -> T) -> Option<T> {
 
 /// What a proposal is checked against.
 #[derive(Clone, Copy)]
-pub(crate) struct Suggestions {
+pub struct Suggestions {
     /// The drive index a selector resolves over.
-    pub(crate) drive_index: fn() -> DriveIndex<'static>,
+    pub drive_index: fn() -> DriveIndex<'static>,
     /// What a stored group would run as, on the volume it's from.
-    pub(crate) source_runs_as: fn(ProposalVerb, &str) -> Option<RunsAs>,
+    pub source_runs_as: fn(ProposalVerb, &str) -> Option<RunsAs>,
 }
 
 /// Filename search.
 #[derive(Clone, Copy)]
-pub(crate) struct Search {
+pub struct Search {
     /// The live search the agents' `search` runs.
-    pub(crate) live: fn() -> Option<Arc<dyn LiveSearch>>,
+    pub live: fn() -> Option<Arc<dyn LiveSearch>>,
     /// One volume's index, asked alone. `None` when it has no index to ask.
-    pub(crate) on_volume: fn(&SearchQuery, &str) -> Option<Result<SearchResult, String>>,
+    pub on_volume: fn(&SearchQuery, &str) -> Option<Result<SearchResult, String>>,
 }
 
 /// Temp copies of files the OS can't open where they are, each at most
 /// [`PREVIEW_CAP_BYTES`](cmdr_viewer::preview_temp::PREVIEW_CAP_BYTES) unless the caller names a cap. All of them
 /// block, and whoever receives a copy removes its folder.
 #[derive(Clone, Copy)]
-pub(crate) struct Previews {
+pub struct Previews {
     /// The folder they go in.
-    pub(crate) dir: fn() -> PathBuf,
+    pub dir: fn() -> PathBuf,
     /// A file on a volume, `None` when the OS opens it where it is.
-    pub(crate) pull: Pull,
+    pub pull: Pull,
     /// A file only a route serves (an archive's member), `None` for any other.
-    pub(crate) pull_routed: Pull,
+    pub pull_routed: Pull,
     /// A member of the archive a volume of the caller's own serves.
-    pub(crate) pull_member: PullMember,
+    pub pull_member: PullMember,
     /// An open file, under this name.
-    pub(crate) copy_open: fn(std::fs::File, &str) -> Result<MaterializedFile, ViewerError>,
+    pub copy_open: fn(std::fs::File, &str) -> Result<MaterializedFile, ViewerError>,
     /// One member's bytes off a decode that's under way.
-    pub(crate) write_member: WriteMember,
+    pub write_member: WriteMember,
 }
 
 /// Pulls a path on a volume into a temp, stopped when the flag flips.
-pub(crate) type Pull = fn(&AppPath, &str, &AtomicBool) -> Result<Option<MaterializedFile>, ViewerError>;
+pub type Pull = fn(&AppPath, &str, &AtomicBool) -> Result<Option<MaterializedFile>, ViewerError>;
 
 /// Pulls the member at a path of an archive volume into a temp, stopped when the flag flips.
-pub(crate) type PullMember = fn(Arc<dyn Volume>, AppPathBuf, &AtomicBool) -> Result<MaterializedFile, ViewerError>;
+pub type PullMember = fn(Arc<dyn Volume>, AppPathBuf, &AtomicBool) -> Result<MaterializedFile, ViewerError>;
 
 /// Writes a member's stream into a folder, at most so many bytes, stopped when the flag flips.
-pub(crate) type WriteMember = for<'a> fn(
+pub type WriteMember = for<'a> fn(
     Box<dyn VolumeReadStream>,
     StreamedMember<'a>,
     &'a Path,
@@ -469,7 +469,7 @@ pub(crate) type WriteMember = for<'a> fn(
 static FROM_APP: OnceLock<FromApp> = OnceLock::new();
 
 /// Connects the app. Startup only, before anything can call a tool; the first call wins.
-pub(crate) fn connect(app: FromApp) {
+pub fn connect(app: FromApp) {
     if FROM_APP.set(app).is_err() {
         log::warn!(target: "agent::tools", "the tools were connected to the app twice; keeping the first");
     }
@@ -479,9 +479,13 @@ pub(crate) fn connect(app: FromApp) {
 ///
 /// In the app, a read before [`connect`] is a launch that forgot it: an error in the log each time, and answers as
 /// from an app that holds nothing ([`unconnected`]). A test binary runs no launch, so there the app's own.
-pub(crate) fn from_app() -> &'static FromApp {
+pub fn from_app() -> &'static FromApp {
     #[cfg(test)]
-    let _ = FROM_APP.get_or_init(crate::host_wiring::tools::for_tests);
+    let _ = FROM_APP.get_or_init(crate::test_support::app);
+    #[cfg(all(feature = "testing", not(test)))]
+    if let Some(answers) = crate::testing::answers() {
+        let _ = FROM_APP.get_or_init(answers);
+    }
     connected(&FROM_APP)
 }
 
@@ -497,6 +501,11 @@ fn connected(slot: &'static OnceLock<FromApp>) -> &'static FromApp {
 /// content gate refuses everything rather than reading what it can't tell apart.
 fn unconnected() -> &'static FromApp {
     static NOTHING: OnceLock<FromApp> = OnceLock::new();
+    NOTHING.get_or_init(nothing)
+}
+
+/// [`unconnected`]'s answers. The crate's own cells start from them too (`test_support.rs`).
+pub(crate) fn nothing() -> FromApp {
     fn nowhere<'a>(_: &'a str, path: &'a AppPath) -> BoxFuture<'a, ResolvedVolume> {
         let path = path.to_owned();
         async move {
@@ -526,7 +535,7 @@ fn unconnected() -> &'static FromApp {
         let here = std::env::temp_dir();
         here.ancestors().last().map(Path::to_path_buf)
     }
-    NOTHING.get_or_init(|| FromApp {
+    FromApp {
         data_dir: Box::new(|| Err("Cmdr's data folder isn't known yet".to_string())),
         data_dir_place: whole_disk,
         engines: Engines {
@@ -643,7 +652,7 @@ fn unconnected() -> &'static FromApp {
             honored: false,
             running: false,
         },
-    })
+    }
 }
 
 #[cfg(test)]
@@ -668,22 +677,5 @@ mod tests {
         let dir = crate::test_support::TestDir::new("tools-unconnected");
         let place = (app.data_dir_place)().expect("a disk");
         assert!(dir.starts_with(&place), "{place:?} holds every folder");
-    }
-
-    /// A tool called before the app connects answers from nothing, so the connection comes before whatever calls one.
-    #[test]
-    fn the_app_connects_the_tools_before_anything_can_call_one() {
-        use crate::test_support::place_in_lib_rs as place;
-        let connected = place("host_wiring::tools::connect(app.handle()");
-        for later in [
-            "host_wiring::operations::install(",
-            "agent::start(",
-            "mcp::start_mcp_server_background(",
-        ] {
-            assert!(
-                connected < place(later),
-                "`{later}` comes before the tools are connected"
-            );
-        }
     }
 }

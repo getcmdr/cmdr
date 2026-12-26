@@ -62,12 +62,12 @@ fn looked_note(truncated: bool) -> String {
 }
 
 /// One image's look: what it shows, or `None` when there's nothing to tell. Blocking.
-pub(super) type LookFn = Arc<dyn Fn(&Path) -> Option<ImageFacts> + Send + Sync>;
+pub type LookFn = Arc<dyn Fn(&Path) -> Option<ImageFacts> + Send + Sync>;
 
 /// Look at the first [`LOOK_MAX`] of `paths` and answer the paged `Ok` shape, every row in
 /// request order. Stops early on `cancel` or a look past [`LOOK_BUDGET`], answering the rows
 /// it has. `held` is the ground of a caller with a grant.
-pub(super) async fn look_now(
+pub async fn look_now(
     look: LookFn,
     held: Option<Held>,
     paths: Vec<String>,
@@ -338,37 +338,6 @@ mod tests {
         assert_eq!(facts[0].state, FactsState::Protected);
         assert_eq!(facts[0].text, None);
         assert_eq!(calls.load(Ordering::SeqCst), 0, "a protected file is never decoded");
-    }
-
-    /// ❗ The engine opens a path for itself, so under a grant it's handed one of Cmdr's own, and nothing at all once
-    /// the picture's folder leads out.
-    #[cfg(unix)] // swaps a folder for a link
-    #[tokio::test]
-    async fn a_look_under_a_grant_is_at_a_copy_and_never_at_whats_outside() {
-        use crate::grant_rig::{Given, rig};
-
-        let rig = rig("look-held", Given::home(&[]).with_contents());
-        for (folder, text) in [("Work/photos", "mine"), ("Documents/photos", "secret")] {
-            std::fs::create_dir_all(rig.home(folder)).expect("a folder");
-            std::fs::write(rig.home(folder).join("a.jpg"), text).expect("a file");
-        }
-        let place = rig.home("Work/photos/a.jpg");
-        let own = place.clone();
-        let look: LookFn = Arc::new(move |path: &Path| {
-            assert_ne!(path, own, "the engine gets a path nobody else can swap");
-            Some(facts(path, Some(&std::fs::read_to_string(path).expect("a copy")), &[]))
-        });
-        let asked = async || {
-            let held = Some(Held::of(rig.scope()));
-            let paths = vec![rig.text("Work/photos/a.jpg")];
-            unpack(look_now(Arc::clone(&look), held, paths, &CancellationToken::new()).await).0
-        };
-        assert_eq!(asked().await[0].text.as_deref(), Some("mine"));
-
-        std::fs::rename(rig.home("Work/photos"), rig.home("Work/moved")).expect("moved away");
-        std::os::unix::fs::symlink(rig.home("Documents/photos"), rig.home("Work/photos")).expect("a link");
-        let led_out = asked().await;
-        assert_eq!((led_out[0].state, &led_out[0].text), (FactsState::Unreadable, &None));
     }
 
     #[tokio::test]

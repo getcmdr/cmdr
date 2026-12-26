@@ -51,7 +51,6 @@ fn the_constraint_matches_where_the_routing_splits() {
 /// refusing after approval costs the user a decision they made for nothing.
 #[test]
 fn a_path_inside_a_repos_history_cannot_be_a_destination() {
-    crate::file_system::git::wiring::set_virtual_portal_enabled(true);
     for inside in [
         "/Users/someone/code/cmdr/.git/branches",
         "/Users/someone/code/cmdr/.git/branches/main/src",

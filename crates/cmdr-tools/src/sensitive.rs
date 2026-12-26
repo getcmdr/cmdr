@@ -32,14 +32,14 @@ mod platform;
 mod rules;
 
 #[allow(unused_imports, reason = "the grant book (G6a) builds the first scope outside tests")]
-pub(crate) use never::AppNeverGrantable;
-pub(crate) use never::kind_token;
+pub use never::AppNeverGrantable;
+pub use never::kind_token;
 
 use rules::{Dir, Moved};
 
 /// What a refused row tells the model, so it relays a refusal instead of retrying or
 /// guessing at a permission problem.
-pub(crate) const PROTECTED_NOTE: &str = "Cmdr doesn't hand this file's contents to AI tools. Tell the user; asking again won't change it. The file's name is fine to mention.";
+pub const PROTECTED_NOTE: &str = "Cmdr doesn't hand this file's contents to AI tools. Tell the user; asking again won't change it. The file's name is fine to mention.";
 
 /// Why a file's contents stay home. A token on the wire, so the model can relay it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
@@ -86,13 +86,13 @@ impl Protected {
 }
 
 /// The security log's line for one refusal: the tool and the reason, never the path.
-pub(crate) fn note_refusal(tool: ContentTool, reason: Protected) {
+pub fn note_refusal(tool: ContentTool, reason: Protected) {
     (from_app().logs.note_content_refusal)(tool, reason.log_reason());
 }
 
 /// Why [`path_gate`] or [`path_gate_within`] said no.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum GateStop {
+pub enum GateStop {
     Protected(Protected),
     /// The resolve didn't answer in time (a hung mount). Fails closed: no read.
     TimedOut,
@@ -153,7 +153,7 @@ static MOVED_DIRS: LazyLock<Vec<(Dir, PathBuf)>> = LazyLock::new(platform::moved
 static MOVED: LazyLock<Vec<Moved>> = LazyLock::new(|| folded_dirs(&MOVED_DIRS));
 
 /// Which rule protects `path`, if any. Pure: no filesystem, so it can't see a symlink.
-pub(crate) fn classify(path: &str) -> Option<Protected> {
+pub fn classify(path: &str) -> Option<Protected> {
     classify_on(path, &MOVED)
 }
 
@@ -202,7 +202,7 @@ pub(crate) fn path_gate(path: &str) -> Result<(), GateStop> {
 
 /// [`path_gate`] on the path as given, following no link: the rules plus Cmdr's real data dir.
 /// Pure, for a caller that may not touch the volume (a DB-only read on a turn Cmdr started).
-pub(crate) fn names_gate(path: &str) -> Result<(), Protected> {
+pub fn names_gate(path: &str) -> Result<(), Protected> {
     check_rules(path, (from_app().data_dir_place)().as_deref(), &MOVED)
 }
 
@@ -250,7 +250,7 @@ fn gate_on(path: &str, data_dir: Option<&Path>, moved: &[(Dir, PathBuf)]) -> Res
 /// [`path_gate`] with the links already followed by the caller, as far as it may follow
 /// them (the card's own resolve never enters a share: `about/place.rs`). The rules run on
 /// `path` as given and again on `real`. Blocking only for the host's own dirs' realpath.
-pub(crate) fn resolved_gate(path: &str, real: &Path) -> Result<(), Protected> {
+pub fn resolved_gate(path: &str, real: &Path) -> Result<(), Protected> {
     let data_dir = (from_app().data_dir_place)();
     check_rules(path, data_dir.as_deref(), &MOVED)?;
     check_resolved(real, data_dir.as_deref(), &MOVED_DIRS)
@@ -300,7 +300,7 @@ fn check_rules(path: &str, data_dir: Option<&Path>, moved: &[Moved]) -> Result<(
 
 /// [`path_gate`] for a caller with no deadline of its own: the rules run here, the resolve on a
 /// thread that's abandoned at `budget` if a hung mount holds it.
-pub(crate) fn path_gate_within(path: &str, budget: Duration) -> Result<(), GateStop> {
+pub fn path_gate_within(path: &str, budget: Duration) -> Result<(), GateStop> {
     if let Some(reason) = classify(path) {
         return Err(GateStop::Protected(reason));
     }
@@ -406,7 +406,7 @@ fn source_stop(stop: GateStop) -> WriteStop {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 fn write_source_gate_on(path: &str, data_dir: Option<&Path>, moved: &[(Dir, PathBuf)]) -> Result<(), WriteStop> {
     gate_on(path, data_dir, moved).map_err(source_stop)
 }
@@ -628,7 +628,7 @@ static PRIVATE_KEY: LazyLock<Regex> =
 
 /// Refuses text holding a private key's armor line. Run it where text windows, `find` lines,
 /// PDF pages, and OCR text form, over MORE than what's handed on: see the callers.
-pub(crate) fn refuse_private_key_text(text: &str) -> Result<(), Protected> {
+pub fn refuse_private_key_text(text: &str) -> Result<(), Protected> {
     match PRIVATE_KEY.is_match(text) {
         true => Err(Protected::PrivateKey),
         false => Ok(()),

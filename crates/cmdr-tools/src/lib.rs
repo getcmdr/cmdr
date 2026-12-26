@@ -1,3 +1,9 @@
+// The lint set this crate is held to lives in the workspace root's
+// `[workspace.lints]`, opted into by `Cargo.toml`'s `lints.workspace = true`.
+// `unused_crate_dependencies` can't go with them: it's judged per compilation
+// unit, so it belongs on the lib alone.
+#![warn(unused_crate_dependencies)]
+
 //! Every AI-callable tool, for both callers: the authored table, its handlers, the sensitive-content
 //! gate, and the `cmdr://` resources. `mcp/` carries them to outside clients, and `agent/` runs them
 //! in-process.
@@ -16,31 +22,25 @@
 //! See `CLAUDE.md` for the must-knows and `DETAILS.md` for the tool catalog.
 
 mod actions;
-pub(crate) mod agent_path;
+pub mod agent_path;
 pub mod ask;
 mod ask_plans;
 pub mod budget;
 pub mod connect;
 pub mod error_codes;
-pub(crate) mod from_app;
-#[cfg(all(test, unix))]
-mod grant_rig;
+pub mod from_app;
 mod granted;
-pub(crate) mod hosted;
+pub mod hosted;
 pub mod memory;
 pub mod meta;
 mod model_types;
 pub mod params;
-#[cfg(test)]
-mod path_write_tests;
 pub mod policy;
 pub mod propose;
 pub mod quiet;
 pub mod read;
-pub(crate) mod refusal_tokens;
+pub mod refusal_tokens;
 pub mod resources;
-#[cfg(all(test, unix))] // real temp folders under `/`, as `path_write_tests`
-mod rollback_ask_tests;
 mod schemas;
 pub mod sensitive;
 pub mod ssh_hosts;
@@ -54,12 +54,18 @@ mod registry;
 mod table;
 
 #[cfg(test)]
+mod test_support;
+#[cfg(all(feature = "testing", not(test)))]
+#[doc(hidden)]
+pub mod testing;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod transcript_179_tests;
 
 // The tool result types every handler returns, and the size fitting they share.
-pub(crate) use actions::{ToolError, ToolResult, fit_to_result_budget, is_virtual_path};
+pub use actions::{ToolError, ToolResult};
+pub(crate) use actions::{fit_to_result_budget, is_virtual_path};
 
 // "Go there and point at that" is this module's frontend protocol (`mcp-tab` +
 // `mcp-nav-to-path` + `mcp-move-cursor` + `mcp-select-names`), but it isn't only an
@@ -73,22 +79,22 @@ pub(crate) use actions::{ToolError, ToolResult, fit_to_result_budget, is_virtual
 // error. CI lints on Linux and we lint on macOS, so a missing gate here compiles clean
 // locally and breaks the whole build there.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
-pub(crate) use actions::nav::{GoToFailure, GoToTarget, PaneChoice, go_to_in_pane, open_tab_in_pane};
+pub use actions::nav::{GoToFailure, GoToTarget, PaneChoice, go_to_in_pane, open_tab_in_pane};
 pub use model_types::{AgentToolResult, ToolDeclaration};
-pub(crate) use policy::{Caller, ToolCtx};
-#[cfg(test)]
-pub(crate) use registry::Needs;
-#[cfg(test)]
-pub(crate) use registry::Reach;
-pub(crate) use registry::{Access, Load, Tool};
-pub(crate) use subject::SubjectSpec;
+pub use policy::{Caller, ToolCtx};
+#[cfg(any(test, feature = "testing"))]
+pub use registry::Needs;
+#[cfg(any(test, feature = "testing"))]
+pub use registry::Reach;
+pub use registry::{Access, Load, Tool};
+pub use subject::SubjectSpec;
 pub use table::ToolId;
 use table::table_tools;
-#[cfg(test)]
-pub(crate) use table::tool_schema;
-pub(crate) use table::{execute_tool, get_all_tools, tool_access, tool_load, tool_offered, validate_params};
-#[cfg(test)]
-pub(crate) use table::{tool_needs, tool_reach, tools_listed};
+#[cfg(any(test, feature = "testing"))]
+pub use table::tool_schema;
+pub use table::{execute_tool, get_all_tools, tool_access, tool_load, tool_offered, validate_params};
+#[cfg(any(test, feature = "testing"))]
+pub use table::{tool_needs, tool_reach, tools_listed};
 
 use policy::{CallFacts, Verdict, admit};
 
@@ -105,8 +111,8 @@ fn agent_reaches(name: &str) -> bool {
 }
 
 /// Every tool some OS lists: what a structural test walks, so it covers a tool this host lacks.
-#[cfg(test)]
-pub(crate) fn every_listed_tool() -> Vec<Tool> {
+#[cfg(any(test, feature = "testing"))]
+pub fn every_listed_tool() -> Vec<Tool> {
     tools_listed(|_| true)
 }
 

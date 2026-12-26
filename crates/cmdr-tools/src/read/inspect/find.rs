@@ -161,7 +161,7 @@ fn group_by_line(matches: &[SearchMatch]) -> Vec<LineGroup> {
 
 /// What the private-key pre-scan saw.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum KeyScan {
+pub enum KeyScan {
     /// The whole file, and no key.
     Clean,
     Found,
@@ -184,10 +184,7 @@ static PRIVATE_KEY_MATCHER: LazyLock<Matcher> = LazyLock::new(|| {
 });
 
 /// Scan the whole file for a private key, before `find` looks at anything.
-pub(super) fn prescan_for_private_key(
-    backend: &dyn FileViewerBackend,
-    cancel: &AtomicBool,
-) -> Result<KeyScan, ViewerError> {
+pub fn prescan_for_private_key(backend: &dyn FileViewerBackend, cancel: &AtomicBool) -> Result<KeyScan, ViewerError> {
     let found: Mutex<Vec<SearchMatch>> = Mutex::new(Vec::new());
     let progress = Mutex::new(0u64);
     let scanned = backend.search(&PRIVATE_KEY_MATCHER, cancel, &found, &progress)?;
@@ -216,7 +213,7 @@ pub(crate) fn find_hits(
 /// `clean_until` is where a stopped pre-scan got to: a hit at or past it is dropped and the
 /// scan reads as incomplete, because a key's body always follows its `BEGIN`, so what's before
 /// that byte is known clean and what's after it isn't.
-pub(super) fn find_hits_within(
+pub fn find_hits_within(
     backend: &dyn FileViewerBackend,
     matcher: &Matcher,
     cancel: &AtomicBool,

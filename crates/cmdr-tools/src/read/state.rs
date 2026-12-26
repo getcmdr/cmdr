@@ -40,10 +40,7 @@ pub struct PaneSnapshot {
     pub volume_name: Option<String>,
     /// The item under the cursor, or `None` when the pane is empty or the cursor
     /// row isn't in the loaded window.
-    #[serde(
-        skip_serializing_if = "Option::is_none",
-        serialize_with = "crate::read::shown_opt"
-    )]
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "crate::read::shown_opt")]
     pub cursor_item: Option<String>,
     /// `true` when `cursor_item` holds an escape (`unaddressable`'s rule). Absent otherwise.
     #[serde(skip_serializing_if = "crate::read::is_false")]

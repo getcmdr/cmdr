@@ -17,11 +17,11 @@ use super::super::rows::{RowProblem, RowRejection, is_plain_path};
 use super::super::sources::check_sources;
 use super::super::store::RenameDraft;
 use super::{THREAD, draft_row};
-use crate::location::share_identity;
-use crate::network::server_guid::GuidProof;
-use crate::test_support::SlowVolume;
 use crate::propose::evidence::{EvidenceProblem, EvidenceSource, ImageFactsLedger};
 use crate::resources::volumes::VolumeKind;
+use crate::test_support::SlowVolume;
+use crate::test_support::share_identity;
+use crate::test_support::share_identity::GuidProof;
 use cmdr_agent_tools::place::{IndexSources, MissToken, VolumeFact, VolumeFacts};
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 

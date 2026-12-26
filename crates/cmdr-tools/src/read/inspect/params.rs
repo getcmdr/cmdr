@@ -70,7 +70,7 @@ pub fn inspect_file_schema() -> Value {
 /// Which lines a text row's window covers (a spreadsheet's rows), and which pages a PDF row's.
 /// Copied into every path's read; a text file ignores the page half and a PDF the line half.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct WindowOpts {
+pub struct WindowOpts {
     /// 1-based.
     pub start_line: usize,
     /// 1-based, within `start_line`. Past 1 the call reads on in a line that was cut.
@@ -97,7 +97,7 @@ impl Default for WindowOpts {
 /// What every text and PDF row in the call carries: its window, or the lines matching
 /// `find`.
 #[derive(Debug, Clone)]
-pub(crate) enum TextAsk {
+pub enum TextAsk {
     Window(WindowOpts),
     /// One matcher for the whole call, shared by every path, as the viewer builds one per
     /// search: the regex compiles once.
@@ -107,7 +107,7 @@ pub(crate) enum TextAsk {
 /// What every row in the call carries beyond its text or PDF window: the caller's EXIF
 /// filter, and whether an archive row sums up its photos' dates.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) struct MediaAsk {
+pub struct MediaAsk {
     /// `fields`: the EXIF keys an image row (and a `photoDates` entry) keeps. `None` keeps
     /// every key, as a call without `fields` always has.
     pub fields: Option<ExifFields>,
@@ -118,7 +118,7 @@ pub(crate) struct MediaAsk {
 
 /// The whole ask, as every path's read takes it.
 #[derive(Debug, Clone)]
-pub(crate) struct Ask {
+pub struct Ask {
     pub text: TextAsk,
     pub media: MediaAsk,
     /// `sheet`: the one sheet a spreadsheet row reads or searches. Other kinds ignore it.
@@ -156,7 +156,7 @@ impl From<TextAsk> for Ask {
 }
 
 #[derive(Debug)]
-pub(super) struct Params {
+pub struct Params {
     pub paths: Vec<String>,
     pub ask: TextAsk,
     pub media: MediaAsk,
@@ -166,7 +166,7 @@ pub(super) struct Params {
 
 impl Params {
     /// What every path's read takes.
-    pub(super) fn into_ask(self) -> Ask {
+    pub fn into_ask(self) -> Ask {
         Ask {
             text: self.ask,
             media: self.media,
@@ -177,7 +177,7 @@ impl Params {
     }
 }
 
-pub(super) fn parse_params(params: &Value) -> Result<Params, ToolError> {
+pub fn parse_params(params: &Value) -> Result<Params, ToolError> {
     let raw = params
         .get("paths")
         .and_then(|v| v.as_array())

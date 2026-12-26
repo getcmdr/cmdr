@@ -20,7 +20,7 @@ use cmdr_ui_state::pane_state::PaneState;
 const MAX_PANE_FILES: usize = 200;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct PaneListingSource {
+pub struct PaneListingSource {
     path: String,
     name: String,
     is_directory: bool,
@@ -150,7 +150,7 @@ pub(crate) fn build_pane_listing(
 /// `entries` of `folder`, where the pane physically is, as a caller with a grant reads them: one outside has its name
 /// and kind alone, and where the pane's order would say what's left out or what a link leads to, those come after all
 /// the others, by name.
-fn without_facts_outside(
+pub fn without_facts_outside(
     views: &GrantedViews<'_>,
     folder: &str,
     pane: &PaneState,

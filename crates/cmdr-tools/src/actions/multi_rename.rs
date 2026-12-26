@@ -49,12 +49,12 @@ use cmdr_operation_log::types::Initiator;
 
 use granted::{in_an_order_that_tells_nothing, loader_for, without_facts_outside, without_what_links_lead_to};
 
-mod granted;
+pub(crate) mod granted;
 
 /// Rows a dry run returns when the caller doesn't say.
-const DEFAULT_LIMIT: usize = 50;
+pub const DEFAULT_LIMIT: usize = 50;
 /// The most rows one dry run returns, before the size cut.
-const MAX_LIMIT: usize = 200;
+pub const MAX_LIMIT: usize = 200;
 /// The most renames one proposal carries. A pattern rename is reviewable by its rule and a
 /// sample, unlike 10,000 hand-picked names, but past this the review list stops being one the
 /// user can scroll with any sense of what's in it.
@@ -89,23 +89,23 @@ fn spec_keys() -> Vec<String> {
 
 /// Which rows a dry run pages through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum RowFilter {
+pub enum RowFilter {
     All,
     Problems,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-struct Request {
-    spec: MultiRenameSpec,
+pub struct Request {
+    pub spec: MultiRenameSpec,
     names: Option<Vec<String>>,
-    dry_run: bool,
-    start: usize,
-    limit: usize,
-    filter: RowFilter,
+    pub dry_run: bool,
+    pub start: usize,
+    pub limit: usize,
+    pub filter: RowFilter,
     rationale: Option<String>,
 }
 
-fn parse_request(params: &Value) -> Result<Request, ToolError> {
+pub fn parse_request(params: &Value) -> Result<Request, ToolError> {
     let mut spec = blank_spec();
     if let (Value::Object(base), Value::Object(given)) = (&mut spec, params) {
         for key in spec_keys() {
@@ -186,15 +186,15 @@ fn optional_whole(params: &Value, key: &str) -> Result<Option<usize>, ToolError>
 /// How a preview's rows add up.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Counts {
-    ready: usize,
+pub struct Counts {
+    pub ready: usize,
     unchanged: usize,
     /// Every other row: a bad or taken name, a duplicate, a file that's gone.
-    problems: usize,
+    pub problems: usize,
 }
 
 impl Counts {
-    fn of(rows: &[PreviewRow]) -> Self {
+    pub fn of(rows: &[PreviewRow]) -> Self {
         let mut counts = Self::default();
         for row in rows {
             match row.status {
@@ -210,12 +210,12 @@ impl Counts {
 /// One previewed row, without the sheet's icon key.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct RowOut {
+pub struct RowOut {
     /// The row's place in the rename order: what a counter numbers by.
     row: usize,
-    old_name: String,
-    new_name: String,
-    status: RowStatus,
+    pub old_name: String,
+    pub new_name: String,
+    pub status: RowStatus,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     is_directory: bool,
     /// A ready row the folder takes but won't keep portable: it renames, and
@@ -227,17 +227,17 @@ struct RowOut {
 /// A dry run's answer: the counts over every row, and the page asked for.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct DryRun {
+pub struct DryRun {
     dry_run: bool,
     folder: String,
-    counts: Counts,
+    pub counts: Counts,
     /// Rows the filter keeps, across the whole batch.
-    total: usize,
-    start: usize,
-    returned: usize,
+    pub total: usize,
+    pub start: usize,
+    pub returned: usize,
     /// More rows the filter keeps sit past this page (by the limit or the size cut).
-    truncated: bool,
-    rows: Vec<RowOut>,
+    pub truncated: bool,
+    pub rows: Vec<RowOut>,
     /// Files the sensitive-content gate kept this call from reading: their rows read
     /// `unreadable`, and this is why.
     #[serde(skip_serializing_if = "is_zero")]
@@ -248,7 +248,7 @@ fn is_zero(count: &usize) -> bool {
     *count == 0
 }
 
-fn dry_run_page(folder: &AppPath, rows: &[PreviewRow], start: usize, limit: usize, filter: RowFilter) -> DryRun {
+pub fn dry_run_page(folder: &AppPath, rows: &[PreviewRow], start: usize, limit: usize, filter: RowFilter) -> DryRun {
     let kept: Vec<&PreviewRow> = rows
         .iter()
         .filter(|row| filter == RowFilter::All || row.status.is_problem())
@@ -284,7 +284,7 @@ fn dry_run_page(folder: &AppPath, rows: &[PreviewRow], start: usize, limit: usiz
 
 /// Why the ready rows can't become a proposal.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum ProposalRefusal {
+pub enum ProposalRefusal {
     NothingReady,
     TooMany {
         ready: usize,
@@ -299,7 +299,7 @@ enum ProposalRefusal {
 /// The rename group for the batch's ready rows: names under `folder`, each with what its file
 /// looked like in the listing, for the bridge's drift check at approval. Each source is the
 /// app path's own join, so a drive folder's row reads `C:/x/a.jpg` on Windows too.
-fn rename_group(
+pub fn rename_group(
     volume_id: &str,
     folder: &AppPath,
     rows: &[PreviewRow],
@@ -369,14 +369,14 @@ enum ToolSpecRefusal {
     TooManyMediaFiles { files: usize, max: usize },
 }
 
-fn compile(spec: &MultiRenameSpec) -> Result<Compiled, ToolError> {
+pub fn compile(spec: &MultiRenameSpec) -> Result<Compiled, ToolError> {
     Compiled::new(spec).map_err(spec_error)
 }
 
 /// The most media files one call reads for a mask with media fields: at a few per
 /// second on a slow volume, still an answer in minutes. Files an open sheet over the
 /// same folder already read don't count.
-const MAX_MEDIA_READS: usize = 2_000;
+pub const MAX_MEDIA_READS: usize = 2_000;
 
 /// Stops the read when the call goes away (the client hung up and the request's
 /// future is dropped): no new read starts, and one in flight stops at its next fetch.
@@ -394,17 +394,17 @@ const GATE_BUDGET: Duration = Duration::from_secs(5);
 
 /// The reasons the gate refused a call's media reads, for the answer and the security log.
 #[derive(Clone, Default)]
-struct RefusedReads(Arc<Mutex<Vec<Protected>>>);
+pub struct RefusedReads(Arc<Mutex<Vec<Protected>>>);
 
 impl RefusedReads {
-    fn take(&self) -> Vec<Protected> {
+    pub fn take(&self) -> Vec<Protected> {
         std::mem::take(&mut *self.0.lock_ignore_poison())
     }
 }
 
 /// A media field reads file contents into the preview, so it answers what `Access::ReadContents`
 /// does: without this, a non-direct outside client would have a side door past `admit`.
-fn media_fields_admitted(caller: Caller) -> Result<(), ToolError> {
+pub fn media_fields_admitted(caller: Caller) -> Result<(), ToolError> {
     match admit(caller, &CallFacts::access_only(Access::ReadContents)) {
         Verdict::Refuse(refusal) => Err(refusal.into_error("multi_rename")),
         Verdict::Allow | Verdict::Ask => Ok(()),
@@ -420,7 +420,7 @@ fn media_fields_admitted(caller: Caller) -> Result<(), ToolError> {
 ///
 /// A caller that doesn't read through links (`ToolCtx::reads_through_links`) gets nothing off one, asked at
 /// the read itself: the listing may still show the file a link has replaced since.
-fn gated(loader: Loader, refused: &RefusedReads, reads_through_links: bool) -> Loader {
+pub fn gated(loader: Loader, refused: &RefusedReads, reads_through_links: bool) -> Loader {
     let inner = loader.reader;
     let refused = refused.clone();
     Loader {
@@ -489,7 +489,7 @@ async fn folder_passes_gate(folder: &AppPath) -> bool {
 /// `|modified` fallback is the sheet's. Seeded from the same `siblings` the preview
 /// runs on, it takes what the `open` sheets over this folder already read, refuses past
 /// `max_reads` files left to read, and reads the rest before returning.
-async fn read_media(
+pub async fn read_media(
     folder: &AppPath,
     names: &[String],
     siblings: &[FileEntry],
@@ -549,7 +549,7 @@ async fn read_media(
 
 /// The sheet's preview of `names`, with the files' media facts when the mask has
 /// media fields (`media`), else none.
-fn preview(
+pub fn preview(
     compiled: &Compiled,
     folder: &AppPath,
     rules: NameRules,
@@ -749,11 +749,7 @@ fn now_secs() -> i64 {
 }
 
 /// Unused outside the schema's own test: the knob names, for the schema to stay in step.
-#[cfg(test)]
-pub(crate) fn spec_knob_names() -> Vec<String> {
+#[cfg(all(feature = "testing", not(test)))]
+pub fn spec_knob_names() -> Vec<String> {
     spec_keys()
 }
-
-#[cfg(test)]
-#[path = "multi_rename_test.rs"]
-mod tests;

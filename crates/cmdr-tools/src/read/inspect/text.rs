@@ -114,7 +114,7 @@ pub(super) fn read_text(
 /// key's body always follows its `BEGIN`, so what's before that byte is known clean and what's
 /// after it isn't. The armor check over the fetched rows is on top of the pre-scan: it joins rows
 /// the scan reads apart, so it sees armor straddling a segment break.
-pub(super) fn window_within(
+pub fn window_within(
     backend: &dyn FileViewerBackend,
     opts: WindowOpts,
     clean_until: Option<u64>,

@@ -16,8 +16,8 @@ use cmdr_local::LocalVolume;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::test_support::AppTestDir;
 use crate::resources::volumes::VolumeKind;
+use crate::test_support::AppTestDir;
 use cmdr_agent_tools::place::{IndexSources, LocationInput, LocationMiss, VolumeFact, VolumeFacts, resolve};
 
 /// `rel` under `dir`, as an app path.
@@ -568,7 +568,7 @@ async fn a_native_windows_scope_reads_as_the_search_box_reads_it() {
         let typed = typed_params_over(fields("search"), &params, &disk())
             .await
             .unwrap_or_else(|err| panic!("{scope}: {err:?}"));
-        let read = crate::search::parse_scope(typed["scope"].as_str().expect("a scope"));
+        let read = parsed_scope(typed["scope"].as_str().expect("a scope"));
         assert_eq!(read.include_paths, [expected], "{scope}");
         assert_eq!(
             read.exclude_patterns,
@@ -580,8 +580,8 @@ async fn a_native_windows_scope_reads_as_the_search_box_reads_it() {
     let typed = typed_params_over(fields("search"), &params, &disk())
         .await
         .expect("resolves");
-    let read = crate::search::parse_scope(typed["scope"].as_str().expect("a scope"));
-    let home = crate::search::parse_scope("~");
+    let read = parsed_scope(typed["scope"].as_str().expect("a scope"));
+    let home = parsed_scope("~");
     assert_eq!(read.include_paths, home.include_paths);
 }
 
@@ -760,4 +760,10 @@ async fn an_ambiguous_name_is_a_typed_refusal_like_its_siblings() {
     let data = err.data.expect("typed data");
     assert_eq!(data["refusal"], json!("ambiguousName"));
     assert_eq!(data["field"], json!("/paths/0"));
+}
+
+/// A scope as the search reads it.
+#[cfg(windows)] // Its one cell reads a native Windows path.
+fn parsed_scope(text: &str) -> cmdr_search::ParsedScope {
+    cmdr_search::query::parse_scope(text, cmdr_fs::tilde::home_folder().as_deref(), PathFlavor::HOST)
 }

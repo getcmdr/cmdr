@@ -9,14 +9,14 @@
 //! [`logs`] (`cmdr://logs`) and [`indexing`] (`cmdr://indexing`).
 
 pub(crate) mod favorites;
-pub(crate) mod granted;
-pub(crate) mod importance;
-pub(crate) mod indexing;
+pub mod granted;
+pub mod importance;
+pub mod indexing;
 pub(crate) mod logs;
 pub(crate) mod operations;
 pub(crate) mod panes;
 pub(crate) mod read_tool;
-pub(crate) mod volumes;
+pub mod volumes;
 
 pub use read_tool::ResourceError;
 
@@ -159,7 +159,7 @@ fn parse_query(q: Option<&str>) -> std::collections::HashMap<String, String> {
 }
 
 /// Splits a URI into `(base, query)`. `cmdr://state?a=b` → `("cmdr://state", Some("a=b"))`.
-pub(crate) fn split_uri(uri: &str) -> (&str, Option<&str>) {
+pub fn split_uri(uri: &str) -> (&str, Option<&str>) {
     match uri.split_once('?') {
         Some((base, query)) => (base, Some(query)),
         None => (uri, None),
@@ -569,7 +569,7 @@ pub(crate) fn build_listings_yaml(listings: &[cmdr_listing::ListingSummary]) -> 
 /// Pure YAML builder for the `recentErrors:` section. The identifiers remain functional
 /// MCP values; only the path and diagnostic prose pass through the redactor, and as in the log view a
 /// folder in them reads `<dir>`: a listing that failed is a folder someone opened, at that time.
-pub(crate) fn build_recent_errors_yaml(errors: &[cmdr_ui_state::listing_errors::RecentListingError]) -> String {
+pub fn build_recent_errors_yaml(errors: &[cmdr_ui_state::listing_errors::RecentListingError]) -> String {
     if errors.is_empty() {
         return "recentErrors: []\n".to_string();
     }

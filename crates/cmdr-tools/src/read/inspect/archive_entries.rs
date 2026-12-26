@@ -21,7 +21,7 @@ use cmdr_viewer::Matcher;
 
 /// The most entries one archive row carries, listed or matched by name. Past it the row says
 /// `truncated`, and the model resumes with `offset` + `returned`.
-pub(crate) const MAX_ARCHIVE_ENTRIES: usize = 200;
+pub const MAX_ARCHIVE_ENTRIES: usize = 200;
 
 /// The longest name or path an entry carries, in characters. Longer than a path macOS or
 /// Linux opens (1,024 and 4,096 bytes), so a real entry comes whole, while an archive may record a

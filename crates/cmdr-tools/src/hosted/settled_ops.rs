@@ -7,7 +7,7 @@ use tokio::sync::watch;
 use cmdr_ui_state::terminal_ops;
 
 /// The process's one terminal ring.
-pub(crate) struct AppSettledOps;
+pub struct AppSettledOps;
 
 impl SettledOps for AppSettledOps {
     fn settled(&self, operation_id: &str) -> Option<SettledOp> {

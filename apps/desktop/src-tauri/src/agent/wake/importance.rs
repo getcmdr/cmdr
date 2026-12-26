@@ -160,7 +160,7 @@ mod tests {
     #[test]
     fn a_folder_is_found_below_its_volumes_root() {
         use cmdr_index::importance::PathClass;
-        use cmdr_tools::resources::importance::tests::{scored_signals, write_db};
+        use cmdr_tools::resources::importance::fixture::{scored_signals, write_db};
 
         let now = 1_000_000;
         let dir = tempfile::tempdir().expect("temp dir");
@@ -218,7 +218,7 @@ mod tests {
     #[test]
     fn a_boot_disk_folder_is_found_as_the_tap_spells_it() {
         use cmdr_index::importance::PathClass;
-        use cmdr_tools::resources::importance::tests::{scored_signals, write_db};
+        use cmdr_tools::resources::importance::fixture::{scored_signals, write_db};
 
         let dir = tempfile::tempdir().expect("temp dir");
         write_db(

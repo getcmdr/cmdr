@@ -786,7 +786,7 @@ async fn opening_a_dialog_and_confirming_it_in_one_round_leaves_it_open() {
 /// A new event a handler emits has to be added above, or a refusal test could pass while it fires.
 #[test]
 fn every_event_a_tool_can_emit_is_watched() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tools");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../crates/cmdr-tools/src");
     let mut pending = vec![root];
     let mut missing = Vec::new();
     while let Some(dir) = pending.pop() {

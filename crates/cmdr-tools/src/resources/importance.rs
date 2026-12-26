@@ -60,7 +60,7 @@ const TOP_N_MAX: usize = 500;
 
 /// One folder's importance, resolved through [`ImportanceIndex::lookup`].
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum PathImportance {
+pub enum PathImportance {
     /// The folder has a stored weight on `volume_id`, with its `explain` breakdown.
     /// ❌ An agent gets `why`, never `explanation`, whose arithmetic gives the visit
     /// count away ([`signal_reason`]).
@@ -141,7 +141,7 @@ pub(crate) struct VolumeOverview {
 ///
 /// Shared with the wake loop's importance cache, which opens the same indexes for
 /// the same reason and must not fork the mask.
-pub(crate) fn available_for(volume_id: &VolumeId) -> SignalSet {
+pub fn available_for(volume_id: &VolumeId) -> SignalSet {
     (from_app().engines.index)()
         .volume_kind(volume_id)
         .and_then(cmdr_index::importance::signal_availability)
@@ -152,7 +152,7 @@ pub(crate) fn available_for(volume_id: &VolumeId) -> SignalSet {
 /// share's own top-level `Library` or `tmp` is the user's, never the OS's. The boot disk is
 /// the one volume with a fixed id, so an offline volume (kind unregistered) is some other
 /// disk.
-pub(crate) fn floor_kind(volume_id: &VolumeId) -> IndexVolumeKind {
+pub fn floor_kind(volume_id: &VolumeId) -> IndexVolumeKind {
     let unregistered = match volume_id.as_str() {
         ROOT_VOLUME_ID => IndexVolumeKind::Local,
         _ => IndexVolumeKind::LocalExternal,
@@ -203,7 +203,7 @@ pub(crate) fn snapshot_path(data_dir: &Path, boot: &BootDisk, path: &str, now_se
 /// One folder's importance on ONE volume's store, `path` in that store's own path
 /// space (volume-relative, absolute only on the boot disk). Reads no other store,
 /// so a share's `/documents` never answers for another share's.
-pub(crate) fn snapshot_path_on(data_dir: &Path, volume_id: &VolumeId, path: &str, now_secs: u64) -> PathImportance {
+pub fn snapshot_path_on(data_dir: &Path, volume_id: &VolumeId, path: &str, now_secs: u64) -> PathImportance {
     let index = ImportanceIndex::open(data_dir, volume_id, available_for(volume_id)).with_kind(floor_kind(volume_id));
     match index.lookup(path) {
         Ok(WeightLookup::Scored(weight)) => {
@@ -767,5 +767,7 @@ fn build_on(boot: &BootDisk, data_dir: &Path, facts: &VolumeFacts, q: &Query, no
     build_overview_text(&snapshot_overview(data_dir))
 }
 
+#[cfg(any(test, feature = "testing"))]
+pub mod fixture;
 #[cfg(test)]
 pub(crate) mod tests;

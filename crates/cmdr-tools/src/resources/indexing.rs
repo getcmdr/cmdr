@@ -122,7 +122,7 @@ fn phase_step_index(phase: &ActivityPhase) -> usize {
 
 // The one word an agent reads for an index's state, owned by `cmdr-agent-tools` so its tools
 // and these resources can never disagree.
-pub(crate) use cmdr_agent_tools::{freshness_token, status_token};
+pub use cmdr_agent_tools::{freshness_token, status_token};
 
 /// Format a duration in milliseconds as a human-readable string.
 pub fn format_duration_human(ms: u64) -> String {
@@ -607,7 +607,7 @@ pub(crate) fn snapshot_volume_indexing(volume_id: &str) -> Option<VolumeIndexing
 }
 
 /// Current wall-clock time in Unix seconds, for the production builders.
-pub(crate) fn now_unix_seconds() -> u64 {
+pub fn now_unix_seconds() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())

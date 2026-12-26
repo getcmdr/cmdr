@@ -82,10 +82,7 @@ fn the_ask_gates_refusals_are_listed() {
             .expect("a token");
         assert!(listed(token), "`{token}` isn't in the token list");
     }
-    for error in [
-        crate::ask::no_window(),
-        crate::ask::changed_while_asking(),
-    ] {
+    for error in [crate::ask::no_window(), crate::ask::changed_while_asking()] {
         let token = error
             .data
             .as_ref()

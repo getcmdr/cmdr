@@ -84,8 +84,8 @@ impl Degrees {
         Self(micro as f64 / 1e6)
     }
 
-    #[cfg(test)]
-    pub(crate) fn get(self) -> f64 {
+    #[cfg(any(test, feature = "testing"))]
+    pub fn get(self) -> f64 {
         self.0
     }
 }
@@ -94,7 +94,7 @@ impl Degrees {
 
 /// One [`ExifFacts`] key the caller can ask for by its wire name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ExifField {
+pub enum ExifField {
     DateTaken,
     CameraMake,
     CameraModel,
@@ -108,7 +108,7 @@ pub(crate) enum ExifField {
 }
 
 impl ExifField {
-    pub(crate) const ALL: [Self; 10] = [
+    pub const ALL: [Self; 10] = [
         Self::DateTaken,
         Self::CameraMake,
         Self::CameraModel,
@@ -123,7 +123,7 @@ impl ExifField {
 
     /// The [`ExifFacts`] key it names (its camelCase serde name), which is what `fields`
     /// spells.
-    pub(crate) fn wire(self) -> &'static str {
+    pub fn wire(self) -> &'static str {
         match self {
             Self::DateTaken => "dateTaken",
             Self::CameraMake => "cameraMake",
@@ -138,7 +138,7 @@ impl ExifField {
         }
     }
 
-    pub(crate) fn parse(name: &str) -> Option<Self> {
+    pub fn parse(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|field| field.wire() == name)
     }
 
@@ -150,14 +150,14 @@ impl ExifField {
 /// The set of [`ExifField`]s a call asked for. Never empty (the param parser refuses
 /// an empty list).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct ExifFields(u16);
+pub struct ExifFields(u16);
 
 impl ExifFields {
-    pub(crate) fn of(fields: impl IntoIterator<Item = ExifField>) -> Self {
+    pub fn of(fields: impl IntoIterator<Item = ExifField>) -> Self {
         Self(fields.into_iter().fold(0, |bits, field| bits | field.bit()))
     }
 
-    pub(crate) fn contains(self, field: ExifField) -> bool {
+    pub fn contains(self, field: ExifField) -> bool {
         self.0 & field.bit() != 0
     }
 
@@ -169,7 +169,7 @@ impl ExifFields {
 
     /// `facts` with every key outside the set dropped, or `None` when nothing is left (an
     /// empty object would only cost tokens).
-    pub(crate) fn keep(self, facts: ExifFacts) -> Option<ExifFacts> {
+    pub fn keep(self, facts: ExifFacts) -> Option<ExifFacts> {
         let kept = |field: ExifField| self.contains(field);
         let ExifFacts {
             date_taken,
@@ -249,7 +249,7 @@ pub(super) fn read_photo_facts(file: FileAt<'_>) -> Option<MediaFacts> {
 
 /// Shape what the reader found. Pure. `None` when none of the fields the model gets is
 /// present (an empty struct would only cost tokens).
-pub(super) fn exif_facts(facts: &MediaFacts) -> Option<ExifFacts> {
+pub fn exif_facts(facts: &MediaFacts) -> Option<ExifFacts> {
     let shaped = ExifFacts {
         date_taken: facts.taken.map(|taken| taken.strftime("%Y:%m:%d %H:%M:%S").to_string()),
         camera_make: text(facts.make.as_deref()),
@@ -284,7 +284,7 @@ fn spoken(tag: Tag, ratio: Ratio) -> String {
 
 /// Text as the camera wrote it, without the spaces and NULs EXIF pads with; blank is
 /// absent.
-fn text(text: Option<&str>) -> Option<String> {
+pub fn text(text: Option<&str>) -> Option<String> {
     let text = text?.trim_matches(|c: char| c.is_whitespace() || c == '\0');
     (!text.is_empty()).then(|| text.to_string())
 }

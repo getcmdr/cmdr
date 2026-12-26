@@ -1001,8 +1001,10 @@ async fn tools_list_comes_back_in_the_table_order_every_time() {
             .map(|tool| tool["name"].as_str().expect("a tool name").to_string())
             .collect()
     };
-    let snapshot: Value = serde_json::from_str(include_str!("../../tools/tests/fixtures/tools_list_snapshot.json"))
-        .expect("the snapshot is JSON");
+    let snapshot: Value = serde_json::from_str(include_str!(
+        "../../../../../../crates/cmdr-tools/src/tests/fixtures/tools_list_snapshot.json"
+    ))
+    .expect("the snapshot is JSON");
     // The snapshot is the list of an OS that offers every tool; the wire carries this OS's.
     let offered_here: Vec<String> = names(&snapshot["tools"])
         .into_iter()

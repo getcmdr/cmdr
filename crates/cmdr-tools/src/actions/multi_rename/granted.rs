@@ -13,7 +13,7 @@ use cmdr_multi_rename::media::Loader;
 
 /// The folder's entries as a caller that doesn't read through links may know them: a link is a link, whether
 /// a folder is behind it or nothing.
-pub(super) fn without_what_links_lead_to(mut siblings: Vec<FileEntry>) -> Vec<FileEntry> {
+pub fn without_what_links_lead_to(mut siblings: Vec<FileEntry>) -> Vec<FileEntry> {
     for entry in siblings.iter_mut().filter(|entry| entry.is_symlink) {
         entry.is_directory = false;
     }
@@ -22,7 +22,7 @@ pub(super) fn without_what_links_lead_to(mut siblings: Vec<FileEntry>) -> Vec<Fi
 
 /// The volume's own reads, or for a caller with a grant (`held`) the reads of the files that are in `folder` where the
 /// grant holds it. On a server links are the server's, and its volume reads the file.
-pub(super) fn loader_for(
+pub fn loader_for(
     held: Option<&Held>,
     folder: &AppPath,
     volume_id: String,
@@ -41,7 +41,7 @@ pub(super) fn loader_for(
 
 /// The folder's entries as a caller with a grant may know them: one outside is a name and a kind, with no date for a
 /// mask to say.
-pub(super) fn without_facts_outside(siblings: &[FileEntry], is_inside: impl Fn(&str) -> bool) -> Vec<FileEntry> {
+pub fn without_facts_outside(siblings: &[FileEntry], is_inside: impl Fn(&str) -> bool) -> Vec<FileEntry> {
     let mut shown = siblings.to_vec();
     for entry in shown.iter_mut().filter(|entry| !is_inside(&entry.listed_name())) {
         (entry.size, entry.modified_at) = (None, None);
@@ -51,7 +51,7 @@ pub(super) fn without_facts_outside(siblings: &[FileEntry], is_inside: impl Fn(&
 
 /// The selection in the order `list_pane_files` gives a pane whose own order would tell (`[C]` counts by it): the
 /// links and the entries with facts left out after all the others, by name.
-pub(super) fn in_an_order_that_tells_nothing(
+pub fn in_an_order_that_tells_nothing(
     names: Vec<String>,
     siblings: &[FileEntry],
     leaves_out_facts: impl Fn(&str) -> bool,

@@ -42,7 +42,7 @@ pub(super) type OpenFn<'a> =
 
 /// What a pass reaches outside itself: the extract open, and where its temps go under
 /// which cap.
-pub(super) struct PassSeams<'a> {
+pub struct PassSeams<'a> {
     pub open: OpenFn<'a>,
     pub temp_dir: PathBuf,
     pub cap: u64,
@@ -70,7 +70,7 @@ pub(super) fn passes(paths: &[String], ask: Ask) -> Passes {
 
 /// The paths sharing a pass: two or more inside one archive whose NAME says sequential
 /// access. Pure (no I/O); the pass confirms with the volume and drops what doesn't hold.
-pub(super) fn groups(paths: &[String]) -> Vec<Vec<usize>> {
+pub fn groups(paths: &[String]) -> Vec<Vec<usize>> {
     let mut order: Vec<AppPathBuf> = Vec::new();
     let mut by_archive: HashMap<AppPathBuf, Vec<usize>> = HashMap::new();
     for (index, path) in paths.iter().enumerate() {
@@ -134,7 +134,7 @@ struct Wanted {
 /// One pass over `paths` (one group's members). Blocking. Hands over each member it
 /// extracted; stops at the first thing that isn't plain sailing, so the runner reads the
 /// rest alone.
-pub(super) fn run_pass(paths: &[String], ask: &Ask, cancel: &AtomicBool, deliver: Deliver<'_>, seams: &PassSeams) {
+pub fn run_pass(paths: &[String], ask: &Ask, cancel: &AtomicBool, deliver: Deliver<'_>, seams: &PassSeams) {
     let Some((volume, mut wanted)) = plan(paths, cancel, seams.cap) else {
         return;
     };

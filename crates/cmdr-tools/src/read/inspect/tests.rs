@@ -6,8 +6,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use serde_json::json;
 
+use super::fixture::assert_text_only;
 use super::runner::{Passes, RunnerConfig, run_paths};
 use super::text::{TextPosition, WindowCaps, window_from_chunk};
 use super::*;
@@ -74,11 +75,11 @@ fn content_of(row: &FileRow) -> &Content {
 /// The checked-in encoding fixtures the viewer's own tests use, spelled with no `..` as the
 /// dispatch's path door hands a tool its path (`tools/agent_path.rs`).
 fn fixture(name: &str) -> PathBuf {
-    let src_tauri = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    src_tauri
-        .parent()
-        .expect("src-tauri sits in the desktop app")
-        .join("test/fixtures/encodings")
+    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    repo.ancestors()
+        .nth(2)
+        .expect("this crate sits two folders into the repo")
+        .join("apps/desktop/test/fixtures/encodings")
         .join(name)
 }
 
@@ -848,24 +849,6 @@ fn a_call_that_fits_is_answered_whole_and_carries_no_unanswered_key() {
 }
 
 // ── Text-only by construction ─────────────────────────────────────────────────
-
-/// Every leaf of `value` is a string, a number, or a flag: nowhere for bytes to hide.
-pub(super) fn assert_text_only(value: &Value, at: &str) {
-    match value {
-        Value::Object(map) => {
-            for (key, v) in map {
-                assert_text_only(v, &format!("{at}.{key}"));
-            }
-        }
-        Value::Array(items) => {
-            for (i, v) in items.iter().enumerate() {
-                assert_text_only(v, &format!("{at}[{i}]"));
-            }
-        }
-        Value::String(_) | Value::Number(_) | Value::Bool(_) => {}
-        Value::Null => panic!("{at} is null: optionals must be skipped, not nulled"),
-    }
-}
 
 #[test]
 fn every_row_shape_is_text_only_no_byte_fields() {

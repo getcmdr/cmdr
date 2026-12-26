@@ -5,9 +5,7 @@ use serde_json::json;
 
 use super::{NOW, boot_disk_facts, local_facts, selector_call, sole};
 use crate::resources::volumes::VolumeKind;
-use crate::suggestions::input::{
-    GroupProblem, PlanRefusal, PlannedOps, PlannedSources, SourceShape, plan_sweep,
-};
+use crate::suggestions::input::{GroupProblem, PlanRefusal, PlannedOps, PlannedSources, SourceShape, plan_sweep};
 use crate::suggestions::problem::NameRule;
 use crate::suggestions::propose::plan_refusal_content;
 use cmdr_fs::validation::PlainLeafRefusal;

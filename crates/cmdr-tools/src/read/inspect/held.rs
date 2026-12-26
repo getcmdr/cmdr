@@ -39,10 +39,10 @@ use cmdr_viewer::{FileViewerBackend, ViewerError};
 
 /// The ground one granted call reads on.
 #[derive(Debug, Clone)]
-pub(crate) struct Held(AgentScope);
+pub struct Held(AgentScope);
 
 impl Held {
-    pub(crate) fn of(scope: &AgentScope) -> Self {
+    pub fn of(scope: &AgentScope) -> Self {
         Self(scope.clone())
     }
 

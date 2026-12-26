@@ -11,7 +11,6 @@
 //! they drive only the public registry surface, so no `super` access is needed.
 
 mod access;
-mod reach;
 mod schema_gate;
 mod schemas;
 

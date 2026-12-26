@@ -26,11 +26,11 @@ use crate::sensitive::{self, Holds, Physical, Protected, WriteStop};
 const GATE_BUDGET: Duration = Duration::from_secs(2);
 
 /// The app's write rules.
-pub(crate) struct AppContentGate;
+pub struct AppContentGate;
 
 /// The engine's protected-entries hook, answered by the same rules as the gate. Installed when the
 /// engine is built (`host_wiring::operations::install`), since the engine can't be changed after.
-pub(crate) fn protected_entries() -> Arc<dyn ProtectedEntries> {
+pub fn protected_entries() -> Arc<dyn ProtectedEntries> {
     cmdr_agent_tools::leave_out_hook(Arc::new(AppContentGate))
 }
 

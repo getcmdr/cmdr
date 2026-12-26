@@ -7,12 +7,12 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 
 use super::{FakeIndex, NOW, apply_over, indexed, local_facts, migrated_conn, volume};
-use crate::location::share_identity;
-use crate::network::server_guid::GuidProof;
 use crate::resources::volumes::VolumeKind;
 use crate::suggestions::input::{GroupProblem, PlannedOps, PlannedSources, plan_sweep};
 use crate::suggestions::problem::PlaceField;
 use crate::suggestions::propose::{ApplyRefusal, plan_refusal_content};
+use crate::test_support::share_identity;
+use crate::test_support::share_identity::GuidProof;
 use crate::transcript_179_tests::{
     INVOICES, LAN, TAILSCALE, TAILSCALE_AS_OF, conversation_179, conversation_179_with, tailscale_index_on_disk,
 };
@@ -631,7 +631,13 @@ fn conversation_179_resolves_a_selector_over_the_tailscale_index_on_disk() {
     }] });
 
     let conn = migrated_conn();
-    let report = apply_over(&conn, &crate::suggested_ops::drive_index(), &call, &conversation_179()).expect("staged");
+    let report = apply_over(
+        &conn,
+        &(crate::from_app::from_app().suggestions.drive_index)(),
+        &call,
+        &conversation_179(),
+    )
+    .expect("staged");
 
     let ops = page_ops(&conn, report.groups[0].group_id, 10, 0).expect("ops");
     assert_eq!(

@@ -368,7 +368,7 @@ impl ToolAskRegistry {
 
     /// Answers this request, if it's still the open one. A late click on a question that already
     /// came down names an old id, and lands nowhere.
-    pub(crate) fn answer(&self, request_id: &str, response: ToolAskResponse) {
+    pub fn answer(&self, request_id: &str, response: ToolAskResponse) {
         let mut pending = self.lock();
         if pending.as_ref().is_some_and(|open| open.request_id == request_id)
             && let Some(open) = pending.take()
@@ -398,18 +398,17 @@ impl ToolAskRegistry {
 }
 
 /// The dialog's answer.
-#[tauri::command]
-#[specta::specta]
-pub fn answer_tool_ask(app: AppHandle, request_id: String, response: ToolAskResponse) {
+pub fn answer<R: Runtime>(app: &AppHandle<R>, request_id: &str, response: ToolAskResponse) {
     if let Some(registry) = app.try_state::<ToolAskRegistry>() {
-        registry.answer(&request_id, response);
+        registry.answer(request_id, response);
     }
 }
 
 /// A reloaded window can't answer what the old one showed, and nothing else would wake the wait.
-pub(crate) fn window_reloaded<R: Runtime>(app: &AppHandle<R>) {
-    #[cfg(test)]
-    crate::test_support::note_effect("questions answered");
+pub fn window_reloaded<R: Runtime>(app: &AppHandle<R>) {
+    // The app's cell on what a reload does reads this line, in the order it came.
+    #[cfg(any(test, feature = "testing"))]
+    log::info!(target: "test::effect", "questions answered");
     if let Some(registry) = app.try_state::<ToolAskRegistry>() {
         registry.answer_open(ToolAskResponse::Gone);
     }
@@ -546,7 +545,7 @@ impl AskFacts {
 /// Runs a tool's plan and, when it says so, the question, before the handler sees the call. Answers
 /// with the facts a person agreed to, or `None` when nobody was asked. Runs only on `admit`'s `Ask`, so
 /// direct mode never reaches it.
-pub(super) async fn gate<R, Plan, Planned>(
+pub async fn gate<R, Plan, Planned>(
     app: &AppHandle<R>,
     started_by: Initiator,
     cancel: &CancellationToken,
@@ -585,7 +584,7 @@ pub(crate) fn no_window() -> ToolError {
 }
 
 /// What a tool answers when the person's yes no longer describes what's there.
-pub(crate) fn changed_while_asking() -> ToolError {
+pub fn changed_while_asking() -> ToolError {
     ToolError::refused(
         refusal_tokens::CHANGED_WHILE_ASKING,
         "That changed while the person was deciding, so nothing happened. Look again, and ask again if it still makes sense.",
@@ -626,7 +625,7 @@ pub(super) fn refusal_for(answer: AskAnswer) -> ToolError {
 /// PDF, and a zero-width mark makes one name look like another), an emoji keeps its glue, and the
 /// middle goes past `cmdr_about::text::MAX_ITEM_TEXT_CHARS` (400), since a name's end (its extension)
 /// says what it does. The dialog renders text nodes only, so markup is inert either way.
-pub(crate) fn fact_text(text: &str) -> String {
+pub fn fact_text(text: &str) -> String {
     cmdr_about::text::model_text(text)
 }
 

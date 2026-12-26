@@ -271,43 +271,11 @@ async fn test_validate_path_exists() {
     assert!(validate_path_exists("smb://server/share/missing").await.is_ok());
 }
 
-/// A path a ROUTE serves has no inode, so `Path::exists()` answers a confident
-/// false and would refuse every `nav` into a repo's snapshots or into a zip.
-#[tokio::test]
-async fn validate_path_exists_lets_a_routed_path_through() {
-    use crate::file_system::git;
-
-    git::wiring::set_virtual_portal_enabled(true);
-    assert!(
-        validate_path_exists("/tmp/some-repo/.git/branches/main").await.is_ok(),
-        "a snapshot path is the portal's to answer for"
-    );
-    assert!(
-        validate_path_exists("/tmp/bundle.zip/inner.txt").await.is_ok(),
-        "an archive-inner path is the archive volume's"
-    );
-
-    // The real files under `.git/` are ordinary local files, so they keep the check.
-    let err = validate_path_exists("/tmp/some-repo/.git/config").await.unwrap_err();
-    assert_eq!(err.code, INVALID_PARAMS);
-
-    // And with the portal off, a snapshot path is an ordinary missing local path.
-    git::wiring::set_virtual_portal_enabled(false);
-    let err = validate_path_exists("/tmp/some-repo/.git/branches/main")
-        .await
-        .unwrap_err();
-    assert_eq!(err.code, INVALID_PARAMS);
-    git::wiring::set_virtual_portal_enabled(true);
-}
-
 /// The `rename` tool opens only what a person's F2 could (#529): no rename
 /// inside the read-only `.git/worktrees/` portal pane, none of a `.git/` listing's
 /// category rows (they stand in for git's real folders), and none onto one.
 #[test]
 fn a_rename_refuses_what_the_git_portal_serves() {
-    use crate::file_system::git;
-
-    git::wiring::set_virtual_portal_enabled(true);
     for (from, to) in [
         ("/r/.git/worktrees/feature", "/r/.git/worktrees/renamed"),
         ("/r/.git/worktrees", "/r/.git/worktrees-old"),
@@ -329,21 +297,6 @@ fn test_path_exists_validation() {
     assert!(
         !temp.join("nonexistent/path/that/does/not/exist").exists(),
         "Nonexistent path should not exist"
-    );
-}
-
-#[cfg(target_os = "macos")]
-#[test]
-fn test_volume_list_not_empty() {
-    // Verify we can list volumes for validation
-    let locations = crate::volumes::list_locations();
-    assert!(!locations.is_empty(), "Should have at least one volume");
-    // Should have a main volume
-    assert!(
-        locations
-            .iter()
-            .any(|l| l.category == cmdr_fs::volume::LocationCategory::MainVolume),
-        "Should have main volume"
     );
 }
 
@@ -608,7 +561,7 @@ fn select_volume_result_says_the_folder_is_stalled() {
 fn servers_volume() -> SelectableVolume {
     SelectableVolume {
         id: "network".to_string(),
-        name: crate::volume_listing::SERVERS_VOLUME_NAME.to_string(),
+        name: cmdr_fs::volume::SERVERS_VOLUME_NAME.to_string(),
         is_favorite: false,
     }
 }

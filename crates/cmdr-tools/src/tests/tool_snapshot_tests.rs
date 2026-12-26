@@ -22,7 +22,7 @@ fn tools_list_matches_snapshot() {
     if std::env::var_os("UPDATE_SNAPSHOT").is_some() {
         let path = concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/src/tools/tests/fixtures/tools_list_snapshot.json"
+            "/src/tests/fixtures/tools_list_snapshot.json"
         );
         std::fs::write(path, &actual).unwrap();
         return;

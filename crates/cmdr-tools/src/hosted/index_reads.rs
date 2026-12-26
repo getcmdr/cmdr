@@ -8,7 +8,7 @@ use cmdr_fs::volume::VolumeId;
 use cmdr_index::store::{DirStats, EntryRow};
 
 /// The app's drive index.
-pub(crate) struct AppIndexReads;
+pub struct AppIndexReads;
 
 impl IndexReads for AppIndexReads {
     fn list_children(&self, volume_id: &str, path: &str) -> Result<Option<Vec<EntryRow>>, String> {

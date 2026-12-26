@@ -112,7 +112,7 @@ pub(super) fn inspect_route(
 
 /// A path that crosses into a confirmed archive: the archive volume serving it, and where
 /// the path sits on it.
-pub(super) struct ArchiveRoute {
+pub struct ArchiveRoute {
     /// Always an [`ArchiveVolume`] ([`resolve_archive`] checked).
     pub volume: Arc<dyn Volume>,
     /// The path on `volume`, as its listing and its extracts name it.
@@ -126,7 +126,7 @@ pub(super) struct ArchiveRoute {
 }
 
 impl ArchiveRoute {
-    pub(super) fn archive(&self) -> Option<&ArchiveVolume> {
+    pub fn archive(&self) -> Option<&ArchiveVolume> {
         self.volume.as_any().downcast_ref::<ArchiveVolume>()
     }
 }
@@ -134,7 +134,7 @@ impl ArchiveRoute {
 /// The archive route for `path`, or `None` when it reads as a plain path (no
 /// archive-named component, a name that isn't a real archive, an unmount race). The one
 /// resolve the per-path read and the one-pass read (`one_pass.rs`) share.
-pub(super) fn resolve_archive(path: &str, volume_id: &str) -> Option<ArchiveRoute> {
+pub fn resolve_archive(path: &str, volume_id: &str) -> Option<ArchiveRoute> {
     // The dispatch's path door already answered every `..` (`tools/agent_path.rs`), so the
     // text reads as the app path it is; text that isn't one has no archive to route through.
     let app_path = (from_app().volumes.sent_path)(path)?;
@@ -285,7 +285,7 @@ pub(super) fn row_from_extracted(
 /// Removes an extraction's temp subdir when dropped, so an early return or a panic in
 /// the per-kind pipeline can't leak it. The viewer ties the same dir to its session
 /// instead (`file_viewer/DETAILS.md` § Preview of a routed file).
-pub(crate) struct TempCleanup(pub(crate) PathBuf);
+pub struct TempCleanup(pub PathBuf);
 
 impl Drop for TempCleanup {
     fn drop(&mut self) {
@@ -304,7 +304,7 @@ impl Drop for TempCleanup {
 /// `NotSupported` for what it can't serve (an unsupported codec, a non-archive:
 /// `unsupported`), and `ArchiveTooLarge` for one past its limits (`tooLargeToBrowse`).
 /// Only the first is a damaged file, and the model relays the word it gets.
-pub(super) fn status_for_volume(path: String, err: VolumeError) -> FileRow {
+pub fn status_for_volume(path: String, err: VolumeError) -> FileRow {
     let reason = match err {
         VolumeError::NotFound(_) => return FileRow::Missing { path },
         VolumeError::PermissionDenied { .. } => UnreadableReason::Permission,

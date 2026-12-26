@@ -51,44 +51,28 @@
 //! (principle 2, Rock solid). What the tool does with the thread it can't stop: `runner`.
 //! The members of one solid or compressed archive share one decode (`one_pass`).
 
-mod archive;
-mod archive_entries;
-#[cfg(test)]
-mod archive_entries_tests;
-#[cfg(test)]
-mod archive_tests;
-mod exif;
-#[cfg(test)]
-mod exif_tests;
-mod find;
+pub mod archive;
+pub mod archive_entries;
+pub mod exif;
+pub mod find;
 #[cfg(test)]
 mod find_tests;
-#[cfg(test)]
-mod git_snapshot_tests;
-mod held;
+#[cfg(any(test, feature = "testing"))]
+pub(crate) mod fixture;
+pub(crate) mod held;
 mod held_rows;
-#[cfg(all(test, unix))] // the cells swap real folders for links
-mod held_tests;
-mod one_pass;
-#[cfg(test)]
-mod one_pass_tests;
-mod params;
+pub mod one_pass;
+pub mod params;
 mod pdf;
 #[cfg(test)]
 mod pdf_tests;
-mod photo_dates;
-#[cfg(test)]
-mod photo_dates_tests;
-mod place;
-#[cfg(test)]
-mod restic_snapshot_tests;
-mod runner;
-#[cfg(test)]
-mod sensitive_tests;
-mod spreadsheet;
+pub mod photo_dates;
+pub(crate) mod place;
+pub mod runner;
+pub mod spreadsheet;
 #[cfg(test)]
 mod tests;
-mod text;
+pub mod text;
 
 use crate::from_app::from_app;
 use std::collections::HashSet;
@@ -125,10 +109,10 @@ use exif::ExifFields;
 pub use exif::{Degrees, ExifFacts, GpsCoordinates, Orientation};
 pub use find::{FindHits, FindLine};
 use held::FileAt;
-pub(crate) use held::Held;
+pub use held::Held;
 pub use params::inspect_file_schema;
 use params::parse_params;
-pub(crate) use params::{Ask, MediaAsk, TextAsk, WindowOpts};
+pub use params::{Ask, MediaAsk, TextAsk, WindowOpts};
 pub use pdf::{PdfContent, PdfPage, PdfTextUnavailable, PdfWindow};
 pub use photo_dates::{DateSource, DayCount, PhotoDates, PhotoEntry, StopReason, Stopped, Unread};
 pub use place::InspectRow;
@@ -315,7 +299,7 @@ pub enum FileRow {
 }
 
 impl FileRow {
-    fn protected(path: String, reason: Protected) -> Self {
+    pub fn protected(path: String, reason: Protected) -> Self {
         Self::Protected {
             path,
             reason,
@@ -366,7 +350,7 @@ pub enum InspectResult {
 
 /// Why one path's read stopped short of a row.
 #[derive(Debug)]
-pub(crate) enum ReadFailure {
+pub enum ReadFailure {
     Io(std::io::Error),
     Viewer(ViewerError),
     /// The text being read holds a private key.
@@ -393,18 +377,18 @@ impl From<ViewerError> for ReadFailure {
 
 /// Inspect one path. Blocking: runs on the pool under the runner's deadline, which flips
 /// `cancel` when the path is out of time (the line-index build and the search check it).
-pub(crate) fn inspect_path(path: &str, ask: &TextAsk, cancel: &AtomicBool) -> FileRow {
+pub fn inspect_path(path: &str, ask: &TextAsk, cancel: &AtomicBool) -> FileRow {
     inspect_path_asking(path, &Ask::from(ask.clone()), cancel)
 }
 
 /// [`inspect_path`] with the whole [`Ask`], the media half included.
-pub(crate) fn inspect_path_asking(path: &str, ask: &Ask, cancel: &AtomicBool) -> FileRow {
+pub fn inspect_path_asking(path: &str, ask: &Ask, cancel: &AtomicBool) -> FileRow {
     inspect_path_with(path, ask, cancel, &from_app().previews.pull_routed)
 }
 
 /// [`inspect_path`] with the archive extract step injected (tests shrink its cap and
 /// redirect its temp).
-pub(crate) fn inspect_path_with(path: &str, ask: &Ask, cancel: &AtomicBool, extract: ExtractFn) -> FileRow {
+pub fn inspect_path_with(path: &str, ask: &Ask, cancel: &AtomicBool, extract: ExtractFn) -> FileRow {
     let owned = path.to_string();
     if let Some(held) = &ask.held
         && let Some(native) = cmdr_fs::app_path::app_text::native(path).filter(|native| held.covers(native))
@@ -695,7 +679,7 @@ const RUNNER: RunnerConfig = RunnerConfig {
 /// Build the answer from the runner's placed slots: the rows that exist, cut to what one
 /// tool result may carry, plus `unanswered` for every requested path that has no row in
 /// the kept prefix (never launched, abandoned without a row, or cut by the ceiling). Pure.
-pub(crate) fn shape_ok(paths: &[String], placed: PlacedRows) -> InspectResult {
+pub fn shape_ok(paths: &[String], placed: PlacedRows) -> InspectResult {
     let fitted = fit_to_result_budget(placed.rows.into_iter().flatten().collect());
     let kept: HashSet<&str> = fitted.items.iter().map(InspectRow::path).collect();
     let unanswered: Vec<String> = paths.iter().filter(|p| !kept.contains(p.as_str())).cloned().collect();
@@ -715,7 +699,7 @@ pub(crate) fn shape_ok(paths: &[String], placed: PlacedRows) -> InspectResult {
 ///
 /// Under a grant (`held`), every file is opened in the folder the grant holds it in ([`held`]), the members of an
 /// archive included, so those don't share a decode.
-pub(crate) async fn run_on(params: &Value, held: Option<Held>) -> Result<InspectResult, ToolError> {
+pub async fn run_on(params: &Value, held: Option<Held>) -> Result<InspectResult, ToolError> {
     let params = parse_params(params)?;
     let paths = params.paths.clone();
     let under_a_grant = held.is_some();
@@ -749,8 +733,8 @@ pub(crate) async fn run_on(params: &Value, held: Option<Held>) -> Result<Inspect
 }
 
 /// [`run_on`] for a caller without a grant.
-#[cfg(test)]
-async fn run(params: &Value) -> Result<InspectResult, ToolError> {
+#[cfg(any(test, feature = "testing"))]
+pub async fn run(params: &Value) -> Result<InspectResult, ToolError> {
     run_on(params, None).await
 }
 

@@ -45,7 +45,7 @@ const SETTING_TYPES_THAT_HOLD_NO_PATH: [&str; 4] = ["boolean", "number", "enum",
 const ORDERS_BY_NAME: [&str; 3] = ["", "name", "ext"];
 
 /// One granted call's judge of what the app shows.
-pub(crate) struct GrantedViews<'a> {
+pub struct GrantedViews<'a> {
     scope: &'a AgentScope,
     door: ScopedDoor<'a>,
     host: Arc<Host>,

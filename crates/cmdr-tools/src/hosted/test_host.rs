@@ -1,4 +1,4 @@
-//! A `cmdr-agent-tools` [`Host`] over fixtures, for the app's integration cells that drive a
+//! A `cmdr-agent-tools` [`Host`] over fixtures, for the integration cells here and in the app that drive a
 //! crate handler with facts and volumes of their own: facts that stand in for a NAS, a scratch
 //! folder standing in for its mount, a registry that flags routing, a privacy rule that guards a
 //! folder, and an index that holds nothing (or the app's real one).
@@ -21,10 +21,10 @@ use cmdr_operation_log::types::Initiator;
 use tokio_util::sync::CancellationToken;
 
 use crate::budget::MAX_TOOL_RESULT_TOKENS;
-use crate::volume_registry::VolumeManager;
+use crate::from_app::from_app;
 
 /// Facts that never change.
-pub(crate) struct FixedFacts(pub VolumeFacts);
+pub struct FixedFacts(pub VolumeFacts);
 
 impl VolumeFactsSource for FixedFacts {
     fn now(&self) -> Pin<Box<dyn Future<Output = VolumeFacts> + Send + '_>> {
@@ -34,7 +34,7 @@ impl VolumeFactsSource for FixedFacts {
 }
 
 /// A drive index holding nothing: no rows, no status, nothing skipped.
-pub(crate) struct NoIndex;
+pub struct NoIndex;
 
 impl IndexReads for NoIndex {
     fn list_children(&self, _volume_id: &str, _path: &str) -> Result<Option<Vec<EntryRow>>, String> {
@@ -73,7 +73,7 @@ impl IndexReads for NoIndex {
 
 /// Full Disk Access facts: open everywhere, or a question on screen that guards any folder
 /// named `guarded`.
-pub(crate) struct Disk {
+pub struct Disk {
     pub question_open: bool,
 }
 
@@ -96,17 +96,16 @@ impl DiskAccess for Disk {
 }
 
 /// How the fake registry answers a route.
-pub(crate) enum Route {
-    /// Through a registry of its own holding the volume, as a pane resolves.
-    Registry,
+pub enum Route {
+    /// The volume serves every path itself.
+    Plain,
     /// The resolve couldn't decide whether the path is an archive.
     Undecided,
 }
 
-/// Volumes by id, plus a registry of their own for the archive route.
-pub(crate) struct Volumes {
+/// Volumes by id, no route over any of them (the app's cells list through a real registry).
+pub struct Volumes {
     by_id: HashMap<String, Arc<dyn Volume>>,
-    manager: Arc<VolumeManager>,
     route: Route,
     /// Whether anything asked for a route.
     pub routed: Arc<AtomicBool>,
@@ -114,23 +113,19 @@ pub(crate) struct Volumes {
 
 impl Volumes {
     /// One volume, registered under `volume_id`.
-    pub(crate) fn of(volume_id: &str, volume: Arc<dyn Volume>, route: Route) -> Self {
-        let manager = Arc::new(VolumeManager::new());
-        manager.register(&cmdr_fs::testing::test_volume_id(volume_id), Arc::clone(&volume));
+    pub fn of(volume_id: &str, volume: Arc<dyn Volume>, route: Route) -> Self {
         Self {
             by_id: HashMap::from([(volume_id.to_string(), volume)]),
-            manager,
             route,
             routed: Arc::new(AtomicBool::new(false)),
         }
     }
 
     /// No volume registered: every id has left.
-    pub(crate) fn none() -> Self {
+    pub fn none() -> Self {
         Self {
             by_id: HashMap::new(),
-            manager: Arc::new(VolumeManager::new()),
-            route: Route::Registry,
+            route: Route::Plain,
             routed: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -148,7 +143,18 @@ impl LiveListing for Volumes {
     ) -> Pin<Box<dyn Future<Output = ResolvedVolume> + Send + 'a>> {
         self.routed.store(true, Ordering::SeqCst);
         match self.route {
-            Route::Registry => Box::pin(self.manager.resolve_to_list(volume_id, path)),
+            Route::Plain => {
+                let volume = self.by_id.get(volume_id).cloned();
+                let path = path.to_owned();
+                Box::pin(async move {
+                    ResolvedVolume {
+                        volume,
+                        path,
+                        routed: None,
+                        unconfirmed: None,
+                    }
+                })
+            }
             Route::Undecided => {
                 let parent = self.by_id.get(volume_id).cloned();
                 Box::pin(async move { ResolvedVolume::undecided(parent, path, RoutedKind::Archive) })
@@ -158,10 +164,12 @@ impl LiveListing for Volumes {
 }
 
 /// A host over `facts`, `volumes`, `disk`, and `index`, with the app's calendar and runtime.
-pub(crate) fn host(facts: VolumeFacts, volumes: Volumes, disk: Disk, index: Arc<dyn IndexReads>) -> Host {
-    Host::builder(crate::volume_host::host().runtime(), MAX_TOOL_RESULT_TOKENS)
+pub fn host(facts: VolumeFacts, volumes: impl LiveListing + 'static, disk: Disk, index: Arc<dyn IndexReads>) -> Host {
+    let engines = from_app().engines;
+    let name_order = (engines.name_order)().expect("a test's app has one");
+    Host::builder((engines.volume_host)().runtime(), MAX_TOOL_RESULT_TOKENS)
         .days(Arc::new(cmdr_agent_tools::zone::SystemZone))
-        .name_order(Arc::new(crate::operations_host::name_order::AppNameOrder))
+        .name_order(name_order)
         .volume_facts(Arc::new(FixedFacts(facts)))
         .disk_access(Arc::new(disk))
         .index_reads(index)
@@ -170,7 +178,7 @@ pub(crate) fn host(facts: VolumeFacts, volumes: Volumes, disk: Disk, index: Arc<
 }
 
 /// An agent's call nobody can stop.
-pub(crate) fn call() -> CallCtx {
+pub fn call() -> CallCtx {
     CallCtx {
         initiator: Initiator::Agent,
         cancel: CancellationToken::new(),

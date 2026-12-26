@@ -55,6 +55,7 @@ mod platform;
 pub(crate) mod played_twin;
 mod pretend_listing;
 pub mod scan_recording;
+mod slow_volume;
 pub mod tcp_proxy;
 pub mod watch_answers;
 mod wedged_volume;
@@ -70,6 +71,7 @@ pub use app_paths::app_path_of_wire;
 pub use platform::*;
 pub use played_twin::{PlayedTwin, plays_twins_in};
 pub use pretend_listing::{PretendListing, pretend_names_in};
+pub use slow_volume::SlowVolume;
 pub use wedged_volume::WedgedVolume;
 
 /// A volume id for a test's own volume, from any text. Its own door, so a search for

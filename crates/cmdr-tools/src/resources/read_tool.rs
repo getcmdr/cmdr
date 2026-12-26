@@ -30,7 +30,7 @@ pub enum ResourceError {
 impl ResourceError {
     /// A method rather than a `From` on `ToolError`, which `module-cycles` would read as `actions`
     /// reaching into this file.
-    pub(crate) fn into_tool_error(self) -> ToolError {
+    pub fn into_tool_error(self) -> ToolError {
         match self {
             ResourceError::UnknownUri(uri) => ToolError::refused(
                 refusal_tokens::UNKNOWN_RESOURCE,
@@ -57,14 +57,14 @@ impl ResourceError {
 /// One stretch of a view. `next_offset` is where the rest starts, present when there is a rest.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct ResourceWindow {
+pub struct ResourceWindow {
     uri: String,
-    text: String,
-    truncated: bool,
-    returned_chars: usize,
-    total_chars: usize,
+    pub text: String,
+    pub truncated: bool,
+    pub returned_chars: usize,
+    pub total_chars: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
-    next_offset: Option<usize>,
+    pub next_offset: Option<usize>,
 }
 
 /// What a result's fields other than `text` and `uri` can spend.
@@ -82,7 +82,7 @@ fn serialized_width(c: char) -> usize {
 /// The stretch of `text` from `offset` that fits [`MAX_TOOL_RESULT_TOKENS`], ending on a whole line
 /// where it can, so a row a reader acts on is never half a row. Always moves on when anything's left,
 /// so paging ends.
-fn window_of(uri: &str, text: &str, offset: usize) -> ResourceWindow {
+pub fn window_of(uri: &str, text: &str, offset: usize) -> ResourceWindow {
     let total_chars = text.chars().count();
     let budget = (MAX_TOOL_RESULT_TOKENS * CHARS_PER_TOKEN_ESTIMATE).saturating_sub(ENVELOPE_BYTES + uri.len() * 2);
 
@@ -133,7 +133,3 @@ pub async fn execute_read_resource<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx
     let content = super::read_resource_as(app, ctx, uri).await?;
     serde_json::to_value(window_of(uri, &content.text, offset)).map_err(|e| ToolError::internal(e.to_string()))
 }
-
-#[cfg(test)]
-#[path = "read_tool_tests.rs"]
-mod tests;

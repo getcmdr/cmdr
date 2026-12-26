@@ -407,8 +407,10 @@ async fn tools_list_on_the_wire_is_the_snapshot_to_the_key() {
     let server = TestServer::start(&app).await;
 
     let listed = server.call(json!({"jsonrpc":"2.0","id":1,"method":"tools/list"})).await;
-    let snapshot: Value = serde_json::from_str(include_str!("../../tools/tests/fixtures/tools_list_snapshot.json"))
-        .expect("the snapshot is JSON");
+    let snapshot: Value = serde_json::from_str(include_str!(
+        "../../../../../../crates/cmdr-tools/src/tests/fixtures/tools_list_snapshot.json"
+    ))
+    .expect("the snapshot is JSON");
     // The snapshot is the list of an OS that offers every tool; the wire carries this OS's.
     let offered_here: Vec<Value> = snapshot["tools"]
         .as_array()

@@ -40,11 +40,11 @@ use super::ToolError;
 use super::refusal_tokens::{self, RefusalToken};
 use cmdr_fs::typed_path_host::AppHost;
 
-pub(crate) mod scoped;
+pub mod scoped;
 
 /// How a tool uses the place a path names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Use {
+pub enum Use {
     /// Read, listed, or shown: links followed as the OS follows them.
     Read,
     /// A folder or archive a write lands IN (a destination, a rename's parent, a selector's
@@ -57,7 +57,7 @@ pub(crate) enum Use {
 
 /// What kind of value sits at a field.
 #[derive(Debug, Clone, Copy)]
-enum Slot {
+pub enum Slot {
     /// One path string.
     Path(Use),
     /// A scope string: comma-separated paths, `!` marking an exclude. Parts that aren't
@@ -70,8 +70,8 @@ enum Slot {
 
 /// A path field: a JSON pointer into the params, `*` standing for every array item.
 #[derive(Debug, Clone, Copy)]
-struct Field {
-    pointer: &'static str,
+pub struct Field {
+    pub pointer: &'static str,
     slot: Slot,
 }
 
@@ -104,7 +104,7 @@ const fn scope(pointer: &'static str) -> Field {
 }
 
 /// The path fields of `tool`'s params. Empty for a tool that takes none.
-fn fields(tool: &str) -> &'static [Field] {
+pub fn fields(tool: &str) -> &'static [Field] {
     match tool {
         "nav_to_path" | "unlock" | "favorites" | "list_dir" | "about_item" | "folder_importance" | "dialog" => {
             const F: &[Field] = &[read("/path")];
@@ -197,7 +197,7 @@ fn crate_fields(tool: &str) -> &'static [Field] {
 /// Why an agent's path names no place a tool acts on. Typed: a tool error carries
 /// [`Self::token`] as `data.refusal`.
 #[derive(Debug)]
-pub(crate) enum Refusal {
+pub enum Refusal {
     /// The resolver's own refusal (`OffRoot`, `Unanswered`, a relative path, …).
     Typed(TypedPathRefusal),
     /// A write's place leads through a link onto another volume.
@@ -209,7 +209,7 @@ pub(crate) enum Refusal {
 
 impl Refusal {
     /// The token an agent branches on.
-    pub(crate) fn token(&self) -> RefusalToken {
+    pub fn token(&self) -> RefusalToken {
         match self {
             Self::Typed(TypedPathRefusal::Empty) => refusal_tokens::PATH_EMPTY,
             Self::Typed(TypedPathRefusal::NoBase) => refusal_tokens::PATH_RELATIVE,
@@ -268,7 +268,7 @@ impl Refusal {
 /// # Errors
 ///
 /// [`Refusal`], as a tool error.
-pub(crate) async fn typed_params<'p>(tool: &str, params: &'p Value) -> Result<Cow<'p, Value>, ToolError> {
+pub async fn typed_params<'p>(tool: &str, params: &'p Value) -> Result<Cow<'p, Value>, ToolError> {
     let fields = fields(tool);
     if fields.is_empty() {
         return Ok(Cow::Borrowed(params));
@@ -316,7 +316,7 @@ async fn typed_params_over<'p>(
 }
 
 /// Every pointer `pattern` names in `params`, each `*` expanded over the array there.
-fn concrete_pointers(params: &Value, pattern: &str) -> Vec<String> {
+pub fn concrete_pointers(params: &Value, pattern: &str) -> Vec<String> {
     let mut found = vec![String::new()];
     for segment in pattern.split('/').skip(1) {
         let mut next = Vec::new();
@@ -373,7 +373,7 @@ async fn typed_scope(text: &str, host: &AppHost, pointer: &str) -> Result<String
 /// Whether a scope part is a path rather than a pattern: `/…`, `~` or `~/…`, a scheme, or a
 /// drive or a `\…`. A `~name` is a pattern, as the search reads a bare name. `~\…` counts on
 /// Windows alone: elsewhere the search parser has already read every `\` as an escape.
-fn looks_absolute(text: &str) -> bool {
+pub fn looks_absolute(text: &str) -> bool {
     text.starts_with('/')
         || text == "~"
         || text.starts_with("~/")
@@ -451,7 +451,7 @@ pub(crate) async fn agent_path(text: &str, using: Use, host: &AppHost) -> Result
 /// holding U+FFFD, and only for those, so a plain path costs nothing. A folder that isn't
 /// there holds no sibling; a volume that can't answer refuses `pathUnanswered`, ❌ never a
 /// guess that the name was meant literally.
-async fn refuse_an_ambiguous_name(path: &AppPath, host: &AppHost) -> Result<(), Refusal> {
+pub async fn refuse_an_ambiguous_name(path: &AppPath, host: &AppHost) -> Result<(), Refusal> {
     let mut place = path;
     while let (Some(name), Some(folder)) = (place.file_name(), place.parent()) {
         if name.wire().contains(char::REPLACEMENT_CHARACTER) {
@@ -491,7 +491,7 @@ async fn refuse_an_ambiguous_name(path: &AppPath, host: &AppHost) -> Result<(), 
 ///
 /// `held` lives exactly as long as the blocking walk, which runs on past the deadline: a caller
 /// bounding its walks hands in its slot here, so the slot frees when the thread does.
-pub(crate) async fn write_lands_off_volume(path: &AppPath, host: &AppHost, held: impl Send + 'static) -> Landing {
+pub async fn write_lands_off_volume(path: &AppPath, host: &AppHost, held: impl Send + 'static) -> Landing {
     match off_volume(path, true, host, held).await {
         Ok(None) => Landing::AsNamed,
         Ok(Some(physical)) => Landing::OffVolume(physical),
@@ -501,7 +501,7 @@ pub(crate) async fn write_lands_off_volume(path: &AppPath, host: &AppHost, held:
 
 /// Where a write into a destination lands ([`write_lands_off_volume`]).
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Landing {
+pub enum Landing {
     /// On the volume its text names (or no local place to walk: a server's links are its own).
     AsNamed,
     /// A link leads it onto another volume: this place.

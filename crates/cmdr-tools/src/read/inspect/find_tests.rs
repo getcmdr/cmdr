@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use serde_json::json;
 
 use super::find::{FIND_SNIPPET_CHARS, FindHits, MAX_FIND_LINES, find_hits, snippet_around};
-use super::tests::assert_text_only;
+use super::fixture::assert_text_only;
 use super::*;
 use crate::test_support::TestDir;
 use cmdr_viewer::headless::open_text_backend;

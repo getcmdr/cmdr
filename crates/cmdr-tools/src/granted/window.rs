@@ -17,7 +17,7 @@ use cmdr_ui_state::PaneStateStore;
 use cmdr_ui_state::pane_state::PaneState;
 
 /// Both panes as the window has them, and which one it acts on when a tool names none.
-pub(super) struct Panes {
+pub struct Panes {
     focused: &'static str,
     left: PaneState,
     right: PaneState,
@@ -93,7 +93,7 @@ static PANE_TURN: Mutex<()> = Mutex::const_new(());
 /// # Errors
 ///
 /// `paneUnknown` when the client goes away while another call has the turn.
-pub(crate) async fn pane_turn(
+pub async fn pane_turn(
     ctx: &ToolCtx,
     facts: &CallFacts,
     name: &str,

@@ -7,7 +7,7 @@
 //! agent never gets it. `DETAILS.md` § Direct mode.
 
 use crate::from_app::from_app;
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use cmdr_grants::Standing;
@@ -21,7 +21,7 @@ use cmdr_agent_tools::ContentTool;
 use cmdr_main_db::types::TurnOrigin;
 
 mod tool_ctx;
-pub(super) use tool_ctx::HeldPane;
+pub use tool_ctx::HeldPane;
 pub use tool_ctx::ToolCtx;
 
 /// Who's calling a tool. Decides what [`admit`] answers, what a dialog says about who started it, what
@@ -313,7 +313,7 @@ fn judge_write(judgement: &WriteJudgement) -> Verdict {
 
 impl Refusal {
     /// The token a caller branches on.
-    pub(crate) fn token(self) -> RefusalToken {
+    pub fn token(self) -> RefusalToken {
         match self {
             Refusal::InBackground => refusal_tokens::REFUSED_IN_BACKGROUND,
             Refusal::DevOnly(_) => refusal_tokens::DEV_ONLY,
@@ -386,7 +386,7 @@ impl Refusal {
 
 /// Records that an outside client read file contents through Cmdr, by tool and never by path. The agent
 /// has the cloud AI disclosure and the operation of its own rail; an outside client has only this.
-pub(super) fn note_content_read(caller: Caller, name: &str, access: Access) {
+pub fn note_content_read(caller: Caller, name: &str, access: Access) {
     if !matches!(
         (caller, access),
         (Caller::External { .. } | Caller::Socket { .. }, Access::ReadContents)
@@ -434,13 +434,13 @@ const DIRECT_MODE_ENV: &str = "CMDR_MCP_DIRECT_MODE";
 
 /// A test's say on direct mode, so it can show what direct mode changes without touching the
 /// process environment other tests read.
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 static DIRECT_MODE_FOR_TEST: AtomicBool = AtomicBool::new(false);
 
 /// Whether an outside client is in direct mode right now. Read per request, from the environment
 /// only: no setting, no file, and no Keychain item can turn it on.
 pub fn direct_mode() -> bool {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     if DIRECT_MODE_FOR_TEST.load(Ordering::Relaxed) {
         return true;
     }
@@ -451,8 +451,8 @@ pub fn direct_mode() -> bool {
 }
 
 /// Turns direct mode on or off for this process's tests.
-#[cfg(test)]
-pub(crate) fn set_direct_mode_for_test(on: bool) {
+#[cfg(any(test, feature = "testing"))]
+pub fn set_direct_mode_for_test(on: bool) {
     DIRECT_MODE_FOR_TEST.store(on, Ordering::Relaxed);
 }
 
@@ -732,20 +732,6 @@ mod tests {
                 assert!(content_tool(name).is_some(), "{name}");
             }
         }
-    }
-
-    #[test]
-    fn only_an_outside_clients_content_read_is_logged_and_only_by_tool() {
-        let capture = crate::security_log::testing::capture_events();
-        note_content_read(AGENT, "inspect_file", Access::ReadContents);
-        note_content_read(DIRECT, "list_dir", Access::Read);
-        note_content_read(DIRECT, "inspect_file", Access::ReadContents);
-        assert_eq!(
-            capture.events(),
-            vec![crate::security_log::SecurityEvent::McpContentRead {
-                tool: ContentTool::InspectFile
-            }]
-        );
     }
 
     /// The annotations are the rule in MCP's words, so a client that trusts them skips no prompt it

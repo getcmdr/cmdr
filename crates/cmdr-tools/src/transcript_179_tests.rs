@@ -17,14 +17,14 @@ use cmdr_index::importance::PathClass;
 use cmdr_local::LocalVolume;
 use serde_json::{Value, json};
 
-use crate::location::share_identity;
-use crate::network::server_guid::GuidProof;
-use crate::test_support::TestDir;
 use crate::hosted::index_reads::AppIndexReads;
 use crate::hosted::test_host::{Disk, Route, Volumes, call, host};
 use crate::read::importance::important_folders_on;
-use crate::resources::importance::tests::{scored_signals, write_db};
+use crate::resources::importance::fixture::{scored_signals, write_db};
 use crate::resources::volumes::VolumeKind;
+use crate::test_support::TestDir;
+use crate::test_support::share_identity;
+use crate::test_support::share_identity::GuidProof;
 use cmdr_agent_tools::place::{IndexSources, LocationInput, LocationMissResult, VolumeFact, VolumeFacts, resolve};
 
 pub(super) const TAILSCALE: &str = "smb-100-64-0-10-445-testshare-test_user_3";
@@ -138,11 +138,11 @@ fn list_dir(facts: &VolumeFacts, mount: &Path, volume_id: &str, path: &str) -> V
     let volume: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "testshare",
         mount,
-        crate::volume_host::host(),
+        cmdr_fs::volume::host::VolumeHost::detached(),
     ));
     let host = host(
         facts.clone(),
-        Volumes::of(LAN, volume, Route::Registry),
+        Volumes::of(LAN, volume, Route::Plain),
         Disk { question_open: false },
         Arc::new(AppIndexReads),
     );

@@ -1433,6 +1433,7 @@ dependencies = [
  "cmdr-suggested-ops",
  "cmdr-sync",
  "cmdr-theme",
+ "cmdr-tools",
  "cmdr-ui-state",
  "cmdr-update-manifest",
  "cmdr-update-trust",
@@ -1442,6 +1443,7 @@ dependencies = [
  "core-foundation 0.10.1",
  "core-services",
  "criterion",
+ "ctor",
  "dirs 7.0.0",
  "dispatch2",
  "dunce",
@@ -1478,12 +1480,10 @@ dependencies = [
  "objc2-io-kit",
  "objc2-quick-look-ui",
  "objc2-user-notifications 0.3.2",
- "pdf-extract",
  "percent-encoding",
  "plist",
  "proptest",
  "pulldown-cmark",
- "quick-xml 0.42.0",
  "rand 0.10.5",
  "rayon",
  "regex",
@@ -2295,6 +2295,65 @@ dependencies = [
 ]
 
 [[package]]
+name = "cmdr-tools"
+version = "0.0.0"
+dependencies = [
+ "cmdr-about",
+ "cmdr-agent-memory",
+ "cmdr-agent-tools",
+ "cmdr-archive",
+ "cmdr-collation",
+ "cmdr-fs",
+ "cmdr-git",
+ "cmdr-grants",
+ "cmdr-image-formats",
+ "cmdr-index",
+ "cmdr-listing",
+ "cmdr-local",
+ "cmdr-main-db",
+ "cmdr-media-meta",
+ "cmdr-menu",
+ "cmdr-mtp",
+ "cmdr-multi-rename",
+ "cmdr-nfs",
+ "cmdr-operation-log",
+ "cmdr-operations",
+ "cmdr-saved-servers",
+ "cmdr-search",
+ "cmdr-sftp",
+ "cmdr-suggested-ops",
+ "cmdr-sync",
+ "cmdr-ui-state",
+ "cmdr-viewer",
+ "dirs 7.0.0",
+ "futures-util",
+ "image",
+ "jiff 1.1.1",
+ "kamadak-exif",
+ "log",
+ "mime_guess",
+ "pdf-extract",
+ "proptest",
+ "quick-xml 0.42.0",
+ "regex",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "specta",
+ "tauri",
+ "tauri-specta",
+ "tempfile",
+ "time",
+ "tokio",
+ "tokio-util",
+ "unicode-normalization",
+ "url",
+ "urlencoding",
+ "uuid",
+ "zip",
+]
+
+[[package]]
 name = "cmdr-ui-state"
 version = "0.0.0"
 dependencies = [
@@ -2829,6 +2888,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "634fddd2efdd9320b175eef51a91fa8c787e76f8f848024daf372cf4fd286392"
 dependencies = [
  "link-section",
+ "linktime-proc-macro",
 ]
 
 [[package]]
@@ -6516,6 +6576,12 @@ name = "link-section"
 version = "0.19.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "91d3c7928816ab9ebef4682f0ade7e64c74f0ecd50428cef4eeaa5aa62155307"
+
+[[package]]
+name = "linktime-proc-macro"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7e57c38c1e860fd37c604281cdfb1dd2216977fd76a50f85ba2f388ef3219616"
 
 [[package]]
 name = "linux-raw-sys"

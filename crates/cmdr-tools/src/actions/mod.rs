@@ -23,7 +23,7 @@ pub(crate) mod favorites;
 pub(crate) mod file_ops;
 pub(crate) mod find_copies;
 pub(crate) mod image_facts;
-mod image_look;
+pub(crate) mod image_look;
 pub(crate) mod indexing;
 pub(crate) mod memory;
 pub(crate) mod multi_rename;
@@ -31,7 +31,7 @@ mod named_results;
 pub(crate) mod nav;
 pub(crate) mod photos;
 pub(crate) mod quit;
-mod same_file;
+pub mod same_file;
 pub(crate) mod search;
 pub(crate) mod sync;
 pub(crate) mod tags;
@@ -359,7 +359,7 @@ pub(crate) fn is_virtual_path(path: &str) -> bool {
 /// The local probe crosses at `app_text::native` and runs on the blocking pool under a 2 s timeout because
 /// `Path::exists()` on a dead network mount can block indefinitely, and an MCP handler
 /// must never do un-timed filesystem I/O (same contract as `cmdr_fs::deadline`).
-async fn validate_path_exists(path: &str) -> Result<(), ToolError> {
+pub async fn validate_path_exists(path: &str) -> Result<(), ToolError> {
     // Read as a volume's path (a POSIX `/x` on Windows is a share's or a phone's), then the
     // route gate over the app path.
     let routed = cmdr_fs::app_path::app_text::read_on_volume(path)

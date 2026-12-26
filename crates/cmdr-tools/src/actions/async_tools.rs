@@ -140,7 +140,7 @@ pub async fn execute_set_setting<R: Runtime>(app: &AppHandle<R>, params: &Value)
 
 /// The organization's policy refuses this write: checked here, before the round trip, so the
 /// frontend's own refusal is the backstop rather than the gate. `data.refusal` is the contract.
-pub(crate) fn managed_write_refusal(id: &str, value: &Value) -> Option<ToolError> {
+pub fn managed_write_refusal(id: &str, value: &Value) -> Option<ToolError> {
     (from_app().policy_refuses_setting)(id, value).then(|| {
         ToolError::refused(
             refusal_tokens::MANAGED_BY_ORGANIZATION,
@@ -149,28 +149,4 @@ pub(crate) fn managed_write_refusal(id: &str, value: &Value) -> Option<ToolError
             ),
         )
     })
-}
-
-#[cfg(test)]
-mod set_setting_tests {
-    use super::*;
-    use crate::managed_policy::testing::{DISABLE_CLOUD_AI, DISABLE_USAGE_STATS, forcing, override_for_test};
-
-    /// A setting the organization manages never reaches the frontend: the client gets a typed
-    /// reason it can relay, not a sentence to parse.
-    #[test]
-    fn a_managed_setting_is_refused_with_a_typed_reason() {
-        let _policy = override_for_test(forcing(&[DISABLE_USAGE_STATS]));
-        let err = managed_write_refusal("analytics.enabled", &json!(true)).expect("refused");
-        assert_eq!(err.code, ToolError::invalid_params("").code);
-        assert_eq!(err.data, Some(json!({ "refusal": "managedByOrganization" })));
-    }
-
-    #[test]
-    fn only_the_disallowed_value_of_a_narrowed_setting_is_refused() {
-        let _policy = override_for_test(forcing(&[DISABLE_CLOUD_AI]));
-        assert!(managed_write_refusal("ai.provider", &json!("cloud")).is_some());
-        assert!(managed_write_refusal("ai.provider", &json!("local")).is_none());
-        assert!(managed_write_refusal("analytics.enabled", &json!(true)).is_none());
-    }
 }

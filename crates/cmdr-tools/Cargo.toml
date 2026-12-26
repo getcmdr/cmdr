@@ -1,0 +1,136 @@
+[package]
+name = "cmdr-tools"
+version = "0.0.0"
+edition = "2024"
+license = "LicenseRef-BSL-1.1"
+publish = false
+
+# The house lint set lives in the workspace root's `[workspace.lints]`, so this
+# crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
+# one lint that stays at the crate root instead (it's judged per compilation unit).
+[lints]
+workspace = true
+
+[features]
+# The app's E2E feature: publishes `suggestions::stage_for_test`, which a spec stages a
+# suggestion through. Never enable it in a production build.
+playwright-e2e = []
+# "This is a test build." The app turns it on through a dev-dependency, which keeps it off in
+# every shipped build. It publishes `testing`: what the tool cells that need the running app
+# (`apps/desktop/src-tauri/src/tool_cells/`) call.
+testing = ["cmdr-agent-tools/testing", "cmdr-fs/testing", "cmdr-index/testing"]
+
+[dependencies]
+# What a content-hiding question names (`ask.rs`).
+cmdr-about = { path = "../cmdr-about" }
+# The agent's notes.
+cmdr-agent-memory = { path = "../cmdr-agent-memory" }
+# The path-addressed tools this crate hosts (`hosted/`), the location resolver, and a granted
+# agent's scope.
+cmdr-agent-tools = { path = "../cmdr-agent-tools" }
+# Reading inside archives: `inspect_file`'s members and tables of contents.
+cmdr-archive = { path = "../cmdr-archive" }
+cmdr-fs = { path = "../cmdr-fs" }
+# What a place inside a repo's `.git` is, for a caller with a grant.
+cmdr-git = { path = "../cmdr-git" }
+# Who a calling agent is, and what a grant says.
+cmdr-grants = { path = "../cmdr-grants" }
+cmdr-image-formats = { path = "../cmdr-image-formats" }
+# The drive, photo, and folder-importance indexes the reads answer from.
+cmdr-index = { path = "../cmdr-index" }
+cmdr-listing = { path = "../cmdr-listing" }
+# The disk itself, for a file the content gate opened by its own.
+cmdr-local = { path = "../cmdr-local" }
+# The proposal spine, and what counts as sensitive.
+cmdr-main-db = { path = "../cmdr-main-db" }
+cmdr-media-meta = { path = "../cmdr-media-meta" }
+# The menu's label for a tab, which `cmdr://state` says too.
+cmdr-menu = { path = "../cmdr-menu" }
+cmdr-mtp = { path = "../cmdr-mtp" }
+cmdr-multi-rename = { path = "../cmdr-multi-rename" }
+# `NfsIdentity`: who this computer says it is, on a proposed NFS server.
+cmdr-nfs = { path = "../cmdr-nfs" }
+cmdr-operation-log = { path = "../cmdr-operation-log" }
+cmdr-operations = { path = "../cmdr-operations" }
+cmdr-saved-servers = { path = "../cmdr-saved-servers" }
+cmdr-search = { path = "../cmdr-search" }
+cmdr-suggested-ops = { path = "../cmdr-suggested-ops" }
+cmdr-sync = { path = "../cmdr-sync" }
+# What each pane shows and which dialogs are up.
+cmdr-ui-state = { path = "../cmdr-ui-state" }
+cmdr-viewer = { path = "../cmdr-viewer" }
+dirs = "7"
+# EXIF for `inspect_file`'s image rows (date taken, camera, lens, exposure, GPS): a
+# pure-Rust reader over the JPEG / TIFF / HEIF / PNG / WebP containers, one dependency
+# of its own, BSD-2-Clause. Declared under its lib name `exif` (the package is
+# `kamadak-exif`) so the key matches the `exif::` paths in code and `cargo-machete` sees
+# it used. 0.6.1 verified on crates.io and GitHub 2026-09-02 (published 2024-11-06; the
+# EXIF spec doesn't move).
+exif = { package = "kamadak-exif", version = "0.6.2" }
+futures-util = "0.3"
+jiff = "1.0.3"
+log = "0.4"
+mime_guess = "2"
+# PDF text for `inspect_file`'s PDF rows (page text, page count, title and author): the
+# one mature pure-Rust extractor with CMap handling for CID fonts, MIT. It re-exports
+# `lopdf`, so page count, header version, and the Info dict come through it with no second
+# dependency line. Its parser carries ~100 panic sites on untrusted input, so every call
+# runs inside `from_app::contain_panics`. 0.12.0 verified on crates.io and GitHub
+# 2026-09-02 (published 2026-06-25).
+pdf-extract = "0.12.0"
+# A spreadsheet's parts, streamed (`src/read/inspect/spreadsheet/`). The version `cmdr-s3` and
+# `cmdr-webdav` use.
+quick-xml = "0.42"
+regex = "1"
+# The features match every other copy in the workspace, so the graph links one SQLite.
+rusqlite = { version = "0.44", features = ["bundled", "collation", "fallible_uint"] }
+serde = { version = "1", features = ["derive"] }
+# `preserve_order`: a schema's keys go out in the order they're written, and those bytes are the
+# provider's cache key.
+serde_json = { version = "1", features = ["preserve_order"] }
+# Type export for the Rust↔TS bindings. Pinned to the EXACT same version the app
+# uses: two `specta` crates in one graph would make these `Type` impls stop
+# satisfying `tauri-specta`.
+specta = { version = "=2.0.0-rc.24", features = ["derive", "serde_json"] }
+# 58 files take an `AppHandle`: managed state, events, and round trips to the window. That's why
+# this crate is off `index-crate-isolation`'s app-free list (`DETAILS.md` § Why it links tauri).
+tauri = { version = "2.13.1", default-features = false }
+tauri-specta = { version = "=2.0.0-rc.24", features = ["derive"] }
+tokio = { version = "1", features = ["rt", "time", "sync", "macros"] }
+tokio-util = { version = "0.7.18", features = ["rt"] }
+unicode-normalization = "0.1"
+url = "2"
+urlencoding = "2.1.3"
+uuid = { version = "1.29.3", features = ["v4"] }
+
+[dev-dependencies]
+cmdr-agent-memory = { path = "../cmdr-agent-memory", features = ["testing"] }
+# The one granted lookup, which exists in test builds alone.
+cmdr-agent-tools = { path = "../cmdr-agent-tools", features = ["testing"] }
+# The order names sort in.
+cmdr-collation = { path = "../cmdr-collation" }
+cmdr-archive = { path = "../cmdr-archive", features = ["testing"] }
+cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
+cmdr-index = { path = "../cmdr-index", features = ["testing"] }
+cmdr-listing = { path = "../cmdr-listing", features = ["testing"] }
+# A real disk for the cells whose answer depends on one.
+cmdr-local = { path = "../cmdr-local", features = ["testing"] }
+cmdr-main-db = { path = "../cmdr-main-db", features = ["testing"] }
+cmdr-media-meta = { path = "../cmdr-media-meta", features = ["testing"] }
+cmdr-mtp = { path = "../cmdr-mtp", features = ["testing"] }
+cmdr-multi-rename = { path = "../cmdr-multi-rename", features = ["testing"] }
+cmdr-operation-log = { path = "../cmdr-operation-log", features = ["testing"] }
+cmdr-operations = { path = "../cmdr-operations", features = ["testing"] }
+cmdr-search = { path = "../cmdr-search", features = ["testing"] }
+cmdr-sftp = { path = "../cmdr-sftp" }
+cmdr-suggested-ops = { path = "../cmdr-suggested-ops", features = ["testing"] }
+cmdr-ui-state = { path = "../cmdr-ui-state", features = ["testing"] }
+cmdr-viewer = { path = "../cmdr-viewer", features = ["testing"] }
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "tiff"] }
+proptest = "1.12.0"
+# `tauri::test::mock_app`.
+tauri = { version = "2", features = ["test"] }
+tempfile = "3"
+time = { version = "0.3", features = ["parsing", "macros", "formatting"] }
+tokio = { version = "1", features = ["rt-multi-thread", "test-util"] }
+zip = { version = "9.10.0", default-features = false, features = ["deflate", "aes-crypto"] }

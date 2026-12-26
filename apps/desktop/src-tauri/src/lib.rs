@@ -205,6 +205,8 @@ pub mod test_mode;
 /// The sanctioned way to wait for background work in a Rust test. See `docs/testing.md`.
 #[cfg(test)]
 pub(crate) mod test_support;
+#[cfg(test)]
+mod tool_cells;
 // Custom themes: the themes folder, safe reads, the last good theme, the commands, the event.
 mod themes;
 // The exact timestamp bytes Cmdr writes (RFC 3339, the log stamp) and the one RFC 3339 parser.

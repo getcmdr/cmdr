@@ -18,57 +18,56 @@ use futures_util::future::{BoxFuture, FutureExt};
 use tokio_util::sync::CancellationToken;
 
 /// The gate every quit goes through.
-pub(crate) struct Quit {
+pub struct Quit {
     /// Asks to quit.
-    pub(crate) request: Box<dyn Fn() -> QuitOutcome + Send + Sync>,
+    pub request: Box<dyn Fn() -> QuitOutcome + Send + Sync>,
     /// Answers a held quit: quit now.
-    pub(crate) confirm: fn() -> QuitAnswer,
+    pub confirm: fn() -> QuitAnswer,
     /// Answers a held quit: keep working.
-    pub(crate) keep_working: fn() -> QuitAnswer,
+    pub keep_working: fn() -> QuitAnswer,
 }
 
 /// Indexing one drive, by its volume id.
-pub(crate) struct Indexing {
-    pub(crate) enable: fn(String) -> BoxFuture<'static, Result<EnableIndexingOutcome, String>>,
-    pub(crate) rescan: fn(String) -> BoxFuture<'static, Result<EnableIndexingOutcome, String>>,
-    pub(crate) disable: fn(String) -> BoxFuture<'static, Result<(), String>>,
-    pub(crate) forget: fn(String) -> BoxFuture<'static, Result<(), String>>,
+pub struct Indexing {
+    pub enable: fn(String) -> BoxFuture<'static, Result<EnableIndexingOutcome, String>>,
+    pub rescan: fn(String) -> BoxFuture<'static, Result<EnableIndexingOutcome, String>>,
+    pub disable: fn(String) -> BoxFuture<'static, Result<(), String>>,
+    pub forget: fn(String) -> BoxFuture<'static, Result<(), String>>,
     /// How much of a volume's images are indexed.
-    pub(crate) photos: PhotoState,
+    pub photos: PhotoState,
 }
 
 /// Answers a volume's photo index state.
-pub(crate) type PhotoState =
-    Box<dyn Fn(VolumeId) -> BoxFuture<'static, Result<MediaIndexVolumeState, String>> + Send + Sync>;
+pub type PhotoState = Box<dyn Fn(VolumeId) -> BoxFuture<'static, Result<MediaIndexVolumeState, String>> + Send + Sync>;
 
 /// Comparing and synchronizing two folders.
-pub(crate) struct Syncs {
+pub struct Syncs {
     /// Compares two folders once, keeping nothing.
-    pub(crate) compare: fn(CompareAsk) -> BoxFuture<'static, Result<Comparison, CompareEnd>>,
+    pub compare: fn(CompareAsk) -> BoxFuture<'static, Result<Comparison, CompareEnd>>,
     /// Records what a tool proposed, and answers the id its dialog carries.
-    pub(crate) propose: fn(SyncProposal) -> String,
+    pub propose: fn(SyncProposal) -> String,
 }
 
 /// One comparison.
-pub(crate) struct CompareAsk {
-    pub(crate) left: SyncLocation,
-    pub(crate) right: SyncLocation,
-    pub(crate) options: CompareOptions,
-    pub(crate) cancel: CancellationToken,
+pub struct CompareAsk {
+    pub left: SyncLocation,
+    pub right: SyncLocation,
+    pub options: CompareOptions,
+    pub cancel: CancellationToken,
     /// How long it may walk.
-    pub(crate) budget: Duration,
+    pub budget: Duration,
 }
 
 /// A finished comparison: both trees, and the classified pairs over them.
-pub(crate) struct Comparison {
-    pub(crate) left: SyncTree,
-    pub(crate) right: SyncTree,
-    pub(crate) pairs: SyncPairs,
+pub struct Comparison {
+    pub left: SyncTree,
+    pub right: SyncTree,
+    pub pairs: SyncPairs,
 }
 
 /// Why a comparison has no answer.
 #[derive(Debug)]
-pub(crate) enum CompareEnd {
+pub enum CompareEnd {
     /// It ran past its budget and was cancelled.
     TimedOut,
     Cancelled,
@@ -94,59 +93,58 @@ pub(crate) enum CompareEnd {
 }
 
 /// A sync a tool proposes for a person to review.
-pub(crate) struct SyncProposal {
-    pub(crate) proposer: Initiator,
+pub struct SyncProposal {
+    pub proposer: Initiator,
     /// Each side's volume id and folder.
-    pub(crate) left: (String, AppPathBuf),
-    pub(crate) right: (String, AppPathBuf),
-    pub(crate) mode: SyncMode,
-    pub(crate) options: CompareOptions,
-    pub(crate) named: NamedOptions,
+    pub left: (String, AppPathBuf),
+    pub right: (String, AppPathBuf),
+    pub mode: SyncMode,
+    pub options: CompareOptions,
+    pub named: NamedOptions,
 }
 
 /// The options the proposer named; the rest come from the person's remembered settings.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct NamedOptions {
-    pub(crate) by: bool,
-    pub(crate) subfolders: bool,
-    pub(crate) include_hidden: bool,
-    pub(crate) filter: bool,
+pub struct NamedOptions {
+    pub by: bool,
+    pub subfolders: bool,
+    pub include_hidden: bool,
+    pub filter: bool,
 }
 
 /// Renaming many files.
-pub(crate) struct Renames {
+pub struct Renames {
     /// What the open Multi-Rename sheets over a folder already read, by its volume id.
-    pub(crate) media_over: fn(&str, &AppPath) -> Vec<Arc<SessionMedia>>,
+    pub media_over: fn(&str, &AppPath) -> Vec<Arc<SessionMedia>>,
     /// Reads media fields off a volume's files.
-    pub(crate) loader: fn(LoaderAsk) -> Loader,
+    pub loader: fn(LoaderAsk) -> Loader,
     /// A staged plan came from a listing that was cut: counted as a usage event, in ranges.
-    pub(crate) note_plan_from_cut_listing: fn(PlanFromCutListing),
+    pub note_plan_from_cut_listing: fn(PlanFromCutListing),
 }
 
 /// Whose files to read, and through what.
-pub(crate) struct LoaderAsk {
+pub struct LoaderAsk {
     /// Reads each file through this instead of the volume, for a caller held to the files a grant holds.
-    pub(crate) disk: Option<Arc<dyn Volume>>,
-    pub(crate) volume_id: String,
-    pub(crate) runtime: Runtime,
+    pub disk: Option<Arc<dyn Volume>>,
+    pub volume_id: String,
+    pub runtime: Runtime,
 }
 
 /// A rename plan and the cut listing it was built from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct PlanFromCutListing {
+pub struct PlanFromCutListing {
     /// Rows of the plan in the listed folder.
-    pub(crate) rows: usize,
+    pub rows: usize,
     /// How many items the listing showed.
-    pub(crate) listing_returned: usize,
+    pub listing_returned: usize,
     /// How many the folder holds.
-    pub(crate) listing_total: usize,
+    pub listing_total: usize,
     /// How `rows` compares with the two.
-    pub(crate) coverage: &'static str,
+    pub coverage: &'static str,
 }
 
 /// Turns a person's sentence into search filters with the configured model.
-pub(crate) type Translate =
-    Box<dyn Fn(String) -> BoxFuture<'static, Result<TranslateResult, AiTranslateError>> + Send + Sync>;
+pub type Translate = Box<dyn Fn(String) -> BoxFuture<'static, Result<TranslateResult, AiTranslateError>> + Send + Sync>;
 
 impl Quit {
     /// No gate, so nothing may quit past it.

@@ -25,11 +25,11 @@ use std::time::Duration;
 
 /// A volume's transport kind, and its session state's wire word: one mapping each, in
 /// `cmdr-agent-tools` (`src/place/kind.rs`), so every surface speaks the same words.
-pub(crate) use cmdr_agent_tools::place::{VolumeKind, connection_state_token};
+pub use cmdr_agent_tools::place::{VolumeKind, connection_state_token};
 
 /// One volume, snapshotted into plain data so the text builder stays pure.
 #[derive(Debug, Clone)]
-pub(crate) struct VolumeSummary {
+pub struct VolumeSummary {
     pub name: String,
     pub id: String,
     pub kind: VolumeKind,
@@ -81,7 +81,7 @@ pub(crate) fn space_summary(volume_id: &str) -> Option<SpaceInfo> {
 
 /// The agent-facing token for a device's readiness. One mapping, beside
 /// [`connection_state_token`], for the same reason: two surfaces, one wire word.
-pub(crate) fn device_readiness_token(readiness: cmdr_fs::volume::DeviceReadiness) -> &'static str {
+pub fn device_readiness_token(readiness: cmdr_fs::volume::DeviceReadiness) -> &'static str {
     use cmdr_fs::volume::{DeviceReadiness as R, DeviceUnavailableReason as Why};
     match readiness {
         R::Ready => "ready",
@@ -103,7 +103,7 @@ pub(crate) fn device_readiness_token(readiness: cmdr_fs::volume::DeviceReadiness
 /// carrying a live session whose mount didn't report a filesystem we recognize.
 /// ❗ It is checked LAST, so a server's own `fs_type` always wins; four backends
 /// carry a session now, and a session alone has never meant "SMB".
-fn kind_for_location(fs_type: Option<&str>, has_session: bool) -> VolumeKind {
+pub fn kind_for_location(fs_type: Option<&str>, has_session: bool) -> VolumeKind {
     match fs_type {
         Some("sftp") => VolumeKind::Sftp,
         Some("webdav") => VolumeKind::Webdav,
@@ -179,7 +179,7 @@ fn push_volume(lines: &mut Vec<String>, v: &VolumeSummary) {
 
 /// Build the `volumes:` YAML section, one uniform block per volume. Pure over the
 /// snapshot; `now`-free (nothing time-relative here).
-pub(crate) fn build_volumes_yaml(volumes: &[VolumeSummary]) -> String {
+pub fn build_volumes_yaml(volumes: &[VolumeSummary]) -> String {
     if volumes.is_empty() {
         return "volumes: []\n".to_string();
     }
@@ -194,7 +194,7 @@ pub(crate) fn build_volumes_yaml(volumes: &[VolumeSummary]) -> String {
 
 /// Map a volume's live index status to the section's `indexStatus` token, reusing
 /// the one `cmdr://indexing` mapping.
-fn index_status_token(status: &cmdr_index::VolumeIndexStatus) -> &'static str {
+pub fn index_status_token(status: &cmdr_index::VolumeIndexStatus) -> &'static str {
     status_token(status.enabled, status.freshness)
 }
 
@@ -202,7 +202,7 @@ fn index_status_token(status: &cmdr_index::VolumeIndexStatus) -> &'static str {
 /// locations (with SMB connection state and per-volume index freshness) and MTP
 /// device storages, plus the synthetic `Servers` row. The impure half;
 /// [`build_volumes_yaml`] formats the result.
-pub(crate) async fn snapshot_volumes() -> Vec<VolumeSummary> {
+pub async fn snapshot_volumes() -> Vec<VolumeSummary> {
     let (locations, _incomplete) = current_listing().await;
     snapshot_volumes_from(&locations).await
 }
@@ -273,7 +273,7 @@ async fn index_statuses(rows: &[&cmdr_fs::volume::LocationInfo]) -> Vec<Option<c
 /// `None` for each one `deadline` outran. A read that outlives the deadline runs
 /// on detached and keeps its permit until it ends; one that only gets its permit
 /// after the deadline doesn't start.
-async fn read_all_within<T: Send + 'static, F: FnOnce() -> T + Send + 'static>(
+pub async fn read_all_within<T: Send + 'static, F: FnOnce() -> T + Send + 'static>(
     deadline: &Deadline,
     budget: &'static BlockingBudget,
     reads: impl IntoIterator<Item = F>,
@@ -300,7 +300,7 @@ fn on_a_real_path(path: &str) -> bool {
 }
 
 /// [`snapshot_volumes`] over a listing already in hand.
-pub(crate) async fn snapshot_volumes_from(locations: &[cmdr_fs::volume::LocationInfo]) -> Vec<VolumeSummary> {
+pub async fn snapshot_volumes_from(locations: &[cmdr_fs::volume::LocationInfo]) -> Vec<VolumeSummary> {
     let mut out: Vec<VolumeSummary> = Vec::new();
     // ❗ The SAME pipeline the app's own volume list and its `volumes-changed`
     // push run (`volume_listing::complete`), ❌ never a second assembly here.
@@ -359,7 +359,3 @@ pub(crate) async fn snapshot_volumes_from(locations: &[cmdr_fs::volume::Location
     });
     out
 }
-
-#[cfg(test)]
-#[path = "volumes_tests.rs"]
-mod tests;

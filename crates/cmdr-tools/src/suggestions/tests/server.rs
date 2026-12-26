@@ -10,11 +10,11 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 
 use super::migrated_conn;
-use crate::network::ssh_config::{SshHost, SshProxy};
 use crate::suggestions::server::{ServerRefusal, apply_server, problem_content};
 use crate::suggestions::server_plan::{FieldRule, Known, PlannedServer, ServerProblem, SshNames, plan_server};
 use cmdr_main_db::proposals::{ServerDraft, get_group, read_server_proposal};
 use cmdr_main_db::types::{DraftProtocol, ProposalStatus, ProposalVerb, TurnOrigin};
+use cmdr_saved_servers::{SshHost, SshProxy};
 use cmdr_suggested_ops::server::test_fixtures::{
     NFS_ID, S3_ACCOUNT, S3_BUCKET_ID, SFTP_ID, SMB_SHARE, WEBDAV_ID, saved, sftp_saved, smb_saved,
 };
@@ -855,15 +855,8 @@ fn a_card_from_an_ssh_name_doesnt_exist_for_an_outside_client() {
             let call = json!({ "sweepId": sweep_id, "groups": [group] });
             let planned = super::plan_sweep(&call, super::NOW, &super::local_facts()).expect("a valid call");
             let index = super::FakeIndex::with(Vec::new());
-            crate::suggestions::propose::apply_planned_sweep(
-                &conn,
-                &index,
-                planned,
-                None,
-                Initiator::AiClient,
-                100,
-            )
-            .expect_err("refused")
+            crate::suggestions::propose::apply_planned_sweep(&conn, &index, planned, None, Initiator::AiClient, 100)
+                .expect_err("refused")
         } else {
             let mut call =
                 json!({ "protocol": "sftp", "host": "b.lan", "username": "test_user_1", "sweepId": sweep_id });

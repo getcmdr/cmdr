@@ -9,8 +9,8 @@ use tauri::{App, Listener, Manager, WebviewUrl, WebviewWindowBuilder};
 use tokio_util::sync::CancellationToken;
 
 use super::*;
-use crate::test_support::wait_until_async;
 use crate::table::execute_tool;
+use crate::test_support::wait_until_async;
 use crate::{Caller, ToolCtx};
 
 fn app_without_window() -> App<MockRuntime> {

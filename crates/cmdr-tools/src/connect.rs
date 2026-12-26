@@ -76,7 +76,7 @@ pub enum ConnectOutcome {
 /// branch on `outcome`.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct ConnectAnswer {
+pub struct ConnectAnswer {
     pub outcome: ConnectOutcome,
     /// The volume's root, where its locations start: on `connected` and
     /// `alreadyConnected`. It may have moved since the model last saw it.

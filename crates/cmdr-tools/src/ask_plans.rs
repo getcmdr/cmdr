@@ -383,7 +383,7 @@ pub(super) async fn plan_remove_manual_server<R: Runtime>(
 pub(super) const NAMES_SHOWN: usize = 3;
 
 /// The last name of an app path's text.
-pub(super) fn leaf_of(path: &str) -> &str {
+pub fn leaf_of(path: &str) -> &str {
     path.rsplit(['/', '\\']).find(|part| !part.is_empty()).unwrap_or(path)
 }
 
@@ -567,7 +567,7 @@ pub(super) async fn plan_path_write<R: Runtime>(
 
 /// `copy_items`' `ask:` entry. A `dryRun` starts nothing, so it asks nobody: the call plans the
 /// same copy (the same gate refuses what the real one would) and answers the plan.
-pub(super) async fn plan_copy_items<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> AskPlan {
+pub async fn plan_copy_items<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> AskPlan {
     if is_dry_run(params) {
         return AskPlan::NoAsk;
     }
@@ -575,7 +575,7 @@ pub(super) async fn plan_copy_items<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCt
 }
 
 /// `move_items`' `ask:` entry, the same shape as `copy_items`'.
-pub(super) async fn plan_move_items<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> AskPlan {
+pub async fn plan_move_items<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> AskPlan {
     if is_dry_run(params) {
         return AskPlan::NoAsk;
     }
@@ -584,7 +584,7 @@ pub(super) async fn plan_move_items<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCt
 
 /// `trash_items`' `ask:` entry: the crate's trash plan (it refuses a place with no Trash, and
 /// walks a folder for what it carries along), and the question shows it.
-pub(super) async fn plan_trash_items<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> AskPlan {
+pub async fn plan_trash_items<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> AskPlan {
     if is_dry_run(params) {
         return AskPlan::NoAsk;
     }
@@ -594,7 +594,7 @@ pub(super) async fn plan_trash_items<R: Runtime>(app: &AppHandle<R>, ctx: &ToolC
 /// `operations_rollback`'s `ask:` entry: the journal's own view of the operation, which refuses
 /// before anyone is asked what can't run (an unknown id, one beyond undo, one still going). A
 /// `dryRun` starts nothing, so it asks nobody.
-pub(super) async fn plan_operations_rollback<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> AskPlan {
+pub async fn plan_operations_rollback<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> AskPlan {
     if is_dry_run(params) {
         return AskPlan::NoAsk;
     }
@@ -602,11 +602,7 @@ pub(super) async fn plan_operations_rollback<R: Runtime>(app: &AppHandle<R>, ctx
 }
 
 /// [`plan_operations_rollback`] over a host of the caller's choosing (the tests' own).
-pub(super) async fn rollback_plan(
-    host: &cmdr_agent_tools::Host,
-    params: &Value,
-    cancel: &CancellationToken,
-) -> AskPlan {
+pub async fn rollback_plan(host: &cmdr_agent_tools::Host, params: &Value, cancel: &CancellationToken) -> AskPlan {
     match cmdr_agent_tools::jobs::plan_rollback(host, params, cancel).await {
         Ok(plan) => AskPlan::Ask(AskFacts::Rollback {
             operation_id: plan.operation_id,
@@ -638,7 +634,7 @@ pub(super) async fn plan_extract_archive<R: Runtime>(app: &AppHandle<R>, ctx: &T
 }
 
 /// [`plan_extract_archive`] over a host of the caller's choosing (the tests' own).
-pub(super) async fn extract_plan(host: &cmdr_agent_tools::Host, params: &Value, cancel: &CancellationToken) -> AskPlan {
+pub async fn extract_plan(host: &cmdr_agent_tools::Host, params: &Value, cancel: &CancellationToken) -> AskPlan {
     ask_about(cmdr_agent_tools::write::plan_extract(host, params, cancel).await).await
 }
 
@@ -662,7 +658,7 @@ pub(super) async fn plan_compress_items<R: Runtime>(app: &AppHandle<R>, ctx: &To
 }
 
 /// [`plan_path_write`] over a host of the caller's choosing (the tests' own).
-pub(super) async fn path_write_plan(
+pub async fn path_write_plan(
     host: &cmdr_agent_tools::Host,
     kind: TransferKind,
     params: &Value,
@@ -672,17 +668,13 @@ pub(super) async fn path_write_plan(
 }
 
 /// A trash's question, over a host of the caller's choosing.
-pub(super) async fn trash_write_plan(
-    host: &cmdr_agent_tools::Host,
-    params: &Value,
-    cancel: &CancellationToken,
-) -> AskPlan {
+pub async fn trash_write_plan(host: &cmdr_agent_tools::Host, params: &Value, cancel: &CancellationToken) -> AskPlan {
     ask_about(cmdr_agent_tools::write::plan_trash(host, params, cancel).await).await
 }
 
 /// The question a crate's plan becomes: the facts a person is shown, a refusal before anyone is
 /// asked, or nothing to ask (an end that couldn't be placed).
-pub(super) async fn ask_about(planned: Result<Option<WriteIntent>, cmdr_agent_tools::ToolFailure>) -> AskPlan {
+pub async fn ask_about(planned: Result<Option<WriteIntent>, cmdr_agent_tools::ToolFailure>) -> AskPlan {
     let intent = match planned {
         Ok(Some(intent)) => intent,
         Ok(None) => return AskPlan::NoAsk,

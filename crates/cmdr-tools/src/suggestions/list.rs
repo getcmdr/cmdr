@@ -58,7 +58,7 @@ impl StatusFilter {
 /// One group, as a summary. Counts only: the ops themselves are a page away.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct GroupSummaryOut {
+pub struct GroupSummaryOut {
     pub group_id: i64,
     /// The sweep this group belongs to. Amending it later takes both ids, so the pair
     /// travels together wherever a group is read.
@@ -104,7 +104,7 @@ pub(super) struct GroupSummaryOut {
 /// A server group's draft as the model reads it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct ServerOut {
+pub struct ServerOut {
     #[serde(flatten)]
     pub draft: ServerDraft,
     /// The saved place an edit changes; absent for an add.
@@ -274,7 +274,7 @@ pub(super) fn shape_list(
 }
 
 /// One stored group header plus its counts, as the model reads it.
-pub(super) fn to_group_summary(summary: GroupSummary) -> GroupSummaryOut {
+pub fn to_group_summary(summary: GroupSummary) -> GroupSummaryOut {
     let GroupSummary {
         group,
         live_op_count,

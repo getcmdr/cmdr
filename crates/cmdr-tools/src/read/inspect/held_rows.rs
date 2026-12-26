@@ -20,7 +20,7 @@ use cmdr_viewer::source::file_name_of;
 
 impl Held {
     /// A temp of Cmdr's own with what [`Self::open`] opens at `place`, for a reader that takes a path.
-    pub(crate) fn temp_copy(&self, place: &Path) -> Result<TempCopy, ViewerError> {
+    pub fn temp_copy(&self, place: &Path) -> Result<TempCopy, ViewerError> {
         let copy = (from_app().previews.copy_open)(self.open(place)?, &file_name_of(place))?;
         Ok(TempCopy {
             file: copy.temp_file,
@@ -30,13 +30,13 @@ impl Held {
 }
 
 /// A file's copy, removed when this is dropped.
-pub(crate) struct TempCopy {
+pub struct TempCopy {
     file: PathBuf,
     _cleanup: TempCleanup,
 }
 
 impl TempCopy {
-    pub(crate) fn path(&self) -> &Path {
+    pub fn path(&self) -> &Path {
         &self.file
     }
 }

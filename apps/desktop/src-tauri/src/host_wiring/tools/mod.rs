@@ -45,6 +45,7 @@ pub(crate) fn connect(app: &AppHandle) {
 /// `AppHandle` uses, a scratch folder of this process unless the test named one, and the app is a mock one.
 #[cfg(test)]
 pub(crate) fn for_tests() -> FromApp {
+    cmdr_tools::hosted::set_about(Arc::new(crate::about::agent_tool::AppAbout));
     fn data_dir() -> Result<PathBuf, String> {
         let dir = crate::config::standalone_app_data_dir().ok_or("no data folder")?;
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -54,6 +55,13 @@ pub(crate) fn for_tests() -> FromApp {
         let root = cmdr_agent_memory::memory_root(&data_dir().ok()?);
         Some(MemoryStore::new(root))
     })
+}
+
+/// Hands [`for_tests`] to the tools before any test runs, since a test may call one first thing.
+#[cfg(test)]
+#[ctor::ctor(unsafe)]
+fn answer_the_tools_in_a_test_binary() {
+    cmdr_tools::testing::answer_with(for_tests);
 }
 
 /// Each function asks its subsystem per call, ❌ never here: most aren't up yet.
@@ -221,6 +229,23 @@ mod tests {
             (AutomatedRun::Capture, true),
         ] {
             assert_eq!(automation(run).running, running, "{run:?}");
+        }
+    }
+
+    /// A tool called before the app connects answers from nothing, so the connection comes before whatever calls one.
+    #[test]
+    fn the_app_connects_the_tools_before_anything_can_call_one() {
+        use crate::test_support::place_in_lib_rs as place;
+        let connected = place("host_wiring::tools::connect(app.handle()");
+        for later in [
+            "host_wiring::operations::install(",
+            "agent::start(",
+            "mcp::start_mcp_server_background(",
+        ] {
+            assert!(
+                connected < place(later),
+                "`{later}` comes before the tools are connected"
+            );
         }
     }
 }

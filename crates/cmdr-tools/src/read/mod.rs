@@ -26,7 +26,7 @@ pub mod volumes;
 /// Expand a leading `~` to the home folder's app path (agents routinely send `~/Documents`).
 /// Only the tilde prefix, no `~user` form. `cmdr_fs::tilde`'s, so it reads the OS's home: Windows
 /// sets no `HOME`, which expanded `~/Documents` to `/Documents` there.
-pub(crate) fn expand_tilde(path: &str) -> String {
+pub fn expand_tilde(path: &str) -> String {
     cmdr_fs::tilde::expand_tilde(path)
 }
 
@@ -39,7 +39,7 @@ pub(crate) use cmdr_agent_tools::shown_location;
 
 /// Join a child name onto a parent directory path, avoiding a doubled slash at the
 /// filesystem root. The parent is already tilde-expanded and index-normalized.
-pub(crate) fn join_child_path(parent: &str, name: &str) -> String {
+pub fn join_child_path(parent: &str, name: &str) -> String {
     if parent.ends_with('/') {
         format!("{parent}{name}")
     } else {

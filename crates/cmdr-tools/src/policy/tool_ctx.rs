@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use cmdr_agent_tools::WalkedPlaces;
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 use cmdr_grants::Standing;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
@@ -47,7 +47,7 @@ pub struct ToolCtx {
 /// call acts on (by name; for `open_under_cursor` the one path). The window can move before the handler acts,
 /// so a handler that changes something holds it to this.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct HeldPane {
+pub struct HeldPane {
     folder: String,
     items: Vec<String>,
 }
@@ -81,7 +81,7 @@ impl ToolCtx {
     }
 
     /// Ask Cmdr's call, on a turn with this origin, in this thread.
-    pub(crate) fn for_agent(origin: TurnOrigin, cancel: CancellationToken, conversation_id: Option<i64>) -> Self {
+    pub fn for_agent(origin: TurnOrigin, cancel: CancellationToken, conversation_id: Option<i64>) -> Self {
         Self {
             conversation_id,
             ..Self::of(Caller::Agent { origin }, cancel)
@@ -95,7 +95,7 @@ impl ToolCtx {
 
     /// An outside agent on the agent socket (`cmdr mcp`), from the ONE lookup this call made. Never direct mode,
     /// whatever the environment says.
-    pub(crate) fn for_socket(lookup: Lookup, cancel: CancellationToken) -> Self {
+    pub fn for_socket(lookup: Lookup, cancel: CancellationToken) -> Self {
         let (standing, agent, scope) = lookup.into_parts();
         Self {
             agent,
@@ -110,7 +110,7 @@ impl ToolCtx {
     }
 
     /// The outside agent behind the call, when the kernel could name one.
-    pub(crate) fn agent(&self) -> Option<&Arc<AgentCall>> {
+    pub fn agent(&self) -> Option<&Arc<AgentCall>> {
         self.agent.as_ref()
     }
 
@@ -130,7 +130,7 @@ impl ToolCtx {
     }
 
     /// The same call, with the pane it was judged by.
-    pub(crate) fn holding(self, held: Option<HeldPane>) -> Self {
+    pub fn holding(self, held: Option<HeldPane>) -> Self {
         Self { held, ..self }
     }
 
@@ -145,7 +145,7 @@ impl ToolCtx {
     /// # Errors
     ///
     /// `paneMoved`.
-    pub(crate) fn refuse_if_the_pane_moved(&self, folder: &str, paths: &[String]) -> Result<(), ToolError> {
+    pub fn refuse_if_the_pane_moved(&self, folder: &str, paths: &[String]) -> Result<(), ToolError> {
         let as_judged = match &self.held {
             Some(held) => {
                 let name_of = |path: &str| path.trim_end_matches('/').rsplit('/').next().map(str::to_string);
@@ -173,13 +173,13 @@ impl ToolCtx {
     }
 
     /// The same call, with what a person agreed to.
-    pub(crate) fn having_asked(self, asked: Option<AskFacts>) -> Self {
+    pub fn having_asked(self, asked: Option<AskFacts>) -> Self {
         Self { asked, ..self }
     }
 
     /// A call by any caller that needs no grant. A granted one comes from [`Self::for_socket`], in a test too.
-    #[cfg(test)]
-    pub(crate) fn for_test(caller: Caller, cancel: CancellationToken) -> Self {
+    #[cfg(any(test, feature = "testing"))]
+    pub fn for_test(caller: Caller, cancel: CancellationToken) -> Self {
         assert!(
             !matches!(
                 caller,

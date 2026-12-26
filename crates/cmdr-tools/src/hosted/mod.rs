@@ -21,16 +21,16 @@ use crate::budget::MAX_TOOL_RESULT_TOKENS;
 // its `TEST_RESULT_TOKENS` (8,000, `test_support.rs`), so lowering the app's budget under it fails the build.
 const _: () = assert!(MAX_TOOL_RESULT_TOKENS >= 8_000);
 
-pub(crate) mod content_gate;
+pub mod content_gate;
 mod directory_sort_mode;
-pub(crate) mod index_reads;
+pub mod index_reads;
 mod live_listing;
 pub(crate) mod log_reads;
 pub(crate) mod operation_credit;
 pub(super) mod settled_ops;
 mod space;
-#[cfg(test)]
-pub(crate) mod test_host;
+#[cfg(any(test, feature = "testing"))]
+pub mod test_host;
 mod volume_facts;
 
 /// The app's one [`Host`], managed on the app so a later seam can hold its handle.
@@ -46,17 +46,17 @@ static ABOUT: OnceLock<Arc<dyn About>> = OnceLock::new();
 ///
 /// That call is this function's only one, so dropping it leaves dead code, which our `unused = deny`
 /// refuses to compile, test build included. ❌ No `allow(dead_code)` here: it's what guards the wiring.
-pub(crate) fn set_about(lookup: Arc<dyn About>) {
+pub fn set_about(lookup: Arc<dyn About>) {
     if ABOUT.set(lookup).is_err() {
         log::warn!(target: "cmdr_lib::tools::hosted", "the card lookup was handed over twice; keeping the first");
     }
 }
 
-/// The card lookup, or `None` before [`set_about`]. A test binary runs no `setup()`, so there the
-/// app's own answers.
+/// The card lookup, or `None` before [`set_about`].
 fn about() -> Option<Arc<dyn About>> {
-    #[cfg(test)]
-    let _ = ABOUT.set(Arc::new(crate::about::agent_tool::AppAbout));
+    // The app's test binary hands it over with its other answers.
+    #[cfg(feature = "testing")]
+    from_app();
     ABOUT.get().cloned()
 }
 
@@ -84,8 +84,8 @@ pub(crate) fn host<R: Runtime>(app: &AppHandle<R>) -> Arc<Host> {
 
 /// Stands `host` in for the app's own, before anything asked for it: a cell that drives the whole
 /// dispatch over a home, volumes, and a journal of its own.
-#[cfg(all(test, unix))]
-pub(crate) fn stand_in_for_test<R: Runtime>(app: &AppHandle<R>, host: Host) {
+#[cfg(any(test, feature = "testing"))]
+pub fn stand_in_for_test<R: Runtime>(app: &AppHandle<R>, host: Host) {
     let slot = HostSlot::default();
     assert!(slot.0.set(Arc::new(host)).is_ok(), "a fresh slot");
     assert!(app.manage(slot), "nothing asked for the app's host yet");
@@ -131,20 +131,20 @@ fn build_host() -> Host {
 }
 
 /// The app's own tag writer, for a rig that builds its host by hand.
-#[cfg(all(test, unix))] // the rig places real folders and links
-pub(super) fn tag_writer_for_test() -> Option<Arc<dyn cmdr_agent_tools::Tags>> {
+#[cfg(any(test, feature = "testing"))] // the rig places real folders and links
+pub fn tag_writer_for_test() -> Option<Arc<dyn cmdr_agent_tools::Tags>> {
     (from_app().tags.seam)()
 }
 
 /// The app's own live search, for a rig that builds its host by hand.
-#[cfg(all(test, unix))] // the rig places real folders and links
-pub(super) fn live_search_for_test() -> Arc<dyn cmdr_agent_tools::LiveSearch> {
+#[cfg(any(test, feature = "testing"))] // the rig places real folders and links
+pub fn live_search_for_test() -> Arc<dyn cmdr_agent_tools::LiveSearch> {
     (from_app().search.live)().expect("a test binary is connected")
 }
 
 /// What a crate handler knows about the call: who to credit, how to stop, and whether a person
 /// started the turn (an outside client counts as person-started, as `admit` reads it).
-pub(crate) fn call_ctx(ctx: &ToolCtx) -> CallCtx {
+pub fn call_ctx(ctx: &ToolCtx) -> CallCtx {
     CallCtx {
         initiator: ctx.caller().initiator(),
         cancel: ctx.cancel.clone(),
@@ -247,55 +247,5 @@ mod tests {
         assert_eq!(error.code, crate::error_codes::INVALID_PARAMS);
         assert_eq!(error.message, failure.message);
         assert_eq!(error.data, failure.data);
-    }
-
-    #[test]
-    fn a_test_app_gets_one_host_with_the_engine() {
-        let app = tauri::test::mock_app();
-        let first = host(app.handle());
-        assert!(first.engine().is_some(), "a test binary always has its engine");
-        assert!(
-            Arc::ptr_eq(&first, &host(app.handle())),
-            "cached once the engine is there"
-        );
-        assert_eq!(first.max_result_tokens(), MAX_TOOL_RESULT_TOKENS);
-    }
-
-    #[test]
-    fn the_apps_host_answers_a_live_search_on_this_machines_calendar() {
-        let app = tauri::test::mock_app();
-        let host = host(app.handle());
-        let search = host.live_search().expect("the app supplies a live search");
-        assert_eq!(search.home_dir(), crate::search::host_home_dir());
-        let at = 1_735_689_600;
-        assert_eq!(
-            host.days().format_date(at),
-            cmdr_agent_tools::zone::format_local_date(at),
-            "one calendar for every date a model reads"
-        );
-    }
-
-    #[tokio::test]
-    async fn the_host_answers_the_apps_volume_facts() {
-        let app = tauri::test::mock_app();
-        let facts = host(app.handle()).volume_facts().await;
-        assert!(facts.is_some(), "the app supplies the seam");
-    }
-
-    /// `list_dir` orders names with the very collator the panes sort with (#2107).
-    #[test]
-    fn the_apps_host_orders_names_with_the_panes_collator() {
-        let app = tauri::test::mock_app();
-        // Warm the listing engine's per-language cache first, so a sibling's concurrent first
-        // ask can't swap the entry between the two reads.
-        let _ = crate::listing_host::listings().collator();
-        let panes = crate::listing_host::listings().collator();
-        assert!(Arc::ptr_eq(&host(app.handle()).name_collator(), &panes));
-    }
-
-    #[test]
-    fn the_apps_host_answers_full_disk_access() {
-        let app = tauri::test::mock_app();
-        assert!(host(app.handle()).disk_access().is_some());
     }
 }

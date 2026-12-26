@@ -41,7 +41,7 @@ use cmdr_fs::typed_path_host::AppHost;
 
 /// Where one path of a call leads, as far as the grant lets anyone look.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Found {
+pub enum Found {
     /// Inside the grant.
     Inside {
         /// The place, as the volume spells it.
@@ -64,7 +64,7 @@ pub(crate) enum Found {
 
 /// One path field of a call, judged.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Judged {
+pub struct Judged {
     /// The JSON pointer to it.
     pub(crate) pointer: String,
     pub(crate) using: Use,
@@ -75,8 +75,8 @@ pub(crate) struct Judged {
 
 /// A call that passed the door: its fields holding the judged places.
 #[derive(Debug)]
-pub(crate) struct Passed {
-    pub(crate) params: Value,
+pub struct Passed {
+    pub params: Value,
     pub(crate) fields: Vec<Judged>,
 }
 
@@ -99,7 +99,7 @@ impl Passed {
 
 /// What the door does with a write field the grant doesn't cover.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Writes {
+pub enum Writes {
     /// Refuse it, as any other field.
     Refuse,
     /// Hand it on judged: the dispatch asks `admit` what becomes of the write.
@@ -107,7 +107,7 @@ pub(crate) enum Writes {
 }
 
 /// The door itself: a scope, and the host's facts it's asked with.
-pub(crate) struct ScopedDoor<'a> {
+pub struct ScopedDoor<'a> {
     scope: &'a AgentScope,
     access: Arc<dyn DiskAccess>,
     volumes: VolumeFacts,
@@ -117,7 +117,7 @@ pub(crate) struct ScopedDoor<'a> {
 impl<'a> ScopedDoor<'a> {
     /// The door for one call. A host with no Full Disk Access facts or no volumes can't vouch for a
     /// place, so it has no door and the call refuses.
-    pub(crate) async fn open(scope: &'a AgentScope, host: &Host) -> Result<Self, ToolError> {
+    pub async fn open(scope: &'a AgentScope, host: &Host) -> Result<Self, ToolError> {
         let unavailable = || ToolError::internal("Cmdr can't tell right now where a path leads, so nothing ran.");
         Ok(Self {
             scope,
@@ -134,7 +134,7 @@ impl<'a> ScopedDoor<'a> {
     ///
     /// `outsideGrant` or `protected` for a field the grant doesn't cover (a write's only under
     /// [`Writes::Refuse`]), and [`Refusal`]'s own.
-    pub(crate) async fn pass(&self, tool: &str, params: &Value, writes: Writes) -> Result<Passed, ToolError> {
+    pub async fn pass(&self, tool: &str, params: &Value, writes: Writes) -> Result<Passed, ToolError> {
         let mut out = params.clone();
         let mut judged = Vec::new();
         for Field { pointer, slot } in fields(tool) {
@@ -283,7 +283,7 @@ impl<'a> ScopedDoor<'a> {
     }
 
     /// Where `text` leads. `named` is the volume the call says it's on.
-    async fn find(&self, text: &str, using: Use, named: Option<&str>) -> Result<Found, Refusal> {
+    pub async fn find(&self, text: &str, using: Use, named: Option<&str>) -> Result<Found, Refusal> {
         let found = self.walk(text, using).await?;
         let Found::Inside { place, .. } = &found else {
             return Ok(found);
@@ -524,13 +524,13 @@ fn on_disk(place: &Path) -> Result<PathBuf, VolumeError> {
 }
 
 /// Whether `name` can be the short one Windows keeps beside a long name (`DOCUME~1`).
-fn could_be_a_short_name(flavor: PathFlavor, name: &std::ffi::OsStr) -> bool {
+pub fn could_be_a_short_name(flavor: PathFlavor, name: &std::ffi::OsStr) -> bool {
     flavor == PathFlavor::Windows && name.to_string_lossy().contains('~')
 }
 
 /// The item a write acts on, by the name its folder lists: sent as a short name, it could be a folder the
 /// grant leaves out. `None` for a link, since following it is the one way to its own long name.
-fn item_by_its_own_name(item: &Path) -> Option<PathBuf> {
+pub fn item_by_its_own_name(item: &Path) -> Option<PathBuf> {
     match cmdr_fs::disk::symlink_metadata(item) {
         Ok(meta) if meta.file_type().is_symlink() => None,
         Ok(_) => on_disk(item).ok(),
@@ -604,7 +604,7 @@ fn reads_a_part_behind_a_link(place: &Path) -> bool {
 
 /// Whether `id` names a live volume `place` is on, where it is: ❌ never one the resolver would move the
 /// path onto. An unknown id, a volume that's away, and another volume all read the same.
-fn on_the_named_volume(volumes: &VolumeFacts, id: &str, place: &str) -> bool {
+pub fn on_the_named_volume(volumes: &VolumeFacts, id: &str, place: &str) -> bool {
     resolve(
         volumes,
         &LocationInput {
@@ -644,7 +644,7 @@ fn refusal_of(found: &Found, field: &str, text: &str) -> Option<ToolError> {
 }
 
 /// ❗ One sentence for every place outside, there or not: it says only what the agent sent.
-pub(crate) fn outside_grant(field: &str, text: &str) -> ToolError {
+pub fn outside_grant(field: &str, text: &str) -> ToolError {
     ToolError::refused(
         refusal_tokens::OUTSIDE_GRANT,
         format!("At {field}, '{text}' is outside the places you've been given, so Cmdr didn't look there."),
@@ -679,10 +679,3 @@ impl TypedPathHost for Spelling {
         Err(VolumeError::NotConnected(path.wire().into_owned()))
     }
 }
-
-#[cfg(all(test, target_os = "macos"))]
-#[path = "scoped_real_image.rs"]
-mod real_image;
-#[cfg(all(test, unix))] // the cells place real folders and links
-#[path = "scoped_tests.rs"]
-mod tests;

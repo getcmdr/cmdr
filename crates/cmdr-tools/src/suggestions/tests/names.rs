@@ -177,7 +177,7 @@ fn two_files_sharing_a_name_refuse_where_the_route_cant_tell_them_apart() {
     let disk: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "Root",
         "/",
-        crate::volume_host::host(),
+        cmdr_fs::volume::host::VolumeHost::detached(),
     ));
     let remote: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Remote"));
     let (first, second) = (format!("{DOWNLOADS}/a/report.pdf"), format!("{DOWNLOADS}/b/report.pdf"));

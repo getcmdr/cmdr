@@ -14,7 +14,7 @@ use super::rules::{Dir, Moved};
 use super::{MOVED_DIRS, folded_dirs, is_under, never_grantable, resolve_existing};
 
 /// The host's never-grantable places.
-pub(crate) struct AppNeverGrantable {
+pub struct AppNeverGrantable {
     /// Cmdr's data dir, each way it's spelled.
     data_dirs: Vec<PathBuf>,
     /// The per-user dirs the environment moved, each way they're spelled.
@@ -27,7 +27,7 @@ pub(crate) struct AppNeverGrantable {
 impl AppNeverGrantable {
     /// This host's, as it stands. Blocking: it follows the links of the host's own dirs.
     #[allow(dead_code, reason = "the grant book (G6a) builds the first scope outside tests")]
-    pub(crate) fn now() -> Self {
+    pub fn now() -> Self {
         Self::of((from_app().data_dir_place)(), &MOVED_DIRS, dirs::home_dir())
     }
 
@@ -76,7 +76,7 @@ impl NeverGrantable for AppNeverGrantable {
 }
 
 /// A kind as an agent reads it, in the write gate's own words where both name one.
-pub(crate) fn kind_token(kind: NeverKind) -> &'static str {
+pub fn kind_token(kind: NeverKind) -> &'static str {
     match kind {
         NeverKind::Credentials => "credentials",
         NeverKind::BrowserData => "browserData",

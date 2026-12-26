@@ -388,7 +388,7 @@ macro_rules! ipc_command_manifest {
                     crate::ui_state::notify_dialog_opened,
                     crate::ui_state::notify_dialog_closed,
                     crate::commands::known_dialogs::register_known_dialogs,
-                    cmdr_tools::ask::answer_tool_ask,
+                    crate::commands::tool_ask::answer_tool_ask,
                     crate::ui_state::notify_archive_password_prompt,
                     crate::ui_state::notify_archive_password_dismissed,
                     crate::commands::sync_status::get_sync_status,

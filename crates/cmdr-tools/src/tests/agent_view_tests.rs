@@ -63,9 +63,9 @@ fn every_tool_has_a_brief_of_at_most_100_characters_on_one_line() {
 #[test]
 fn every_known_tool_has_an_ask_cmdr_rail_label() {
     let labels_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../src/lib/ask-cmdr/ask-cmdr-tool-label-keys.ts")
+        .join("../../apps/desktop/src/lib/ask-cmdr/ask-cmdr-tool-label-keys.ts")
         .canonicalize()
-        .expect("ask-cmdr-tool-label-keys.ts sits at a fixed path relative to src-tauri/");
+        .expect("ask-cmdr-tool-label-keys.ts sits at a fixed path relative to this crate");
     let source = std::fs::read_to_string(&labels_path).expect("ask-cmdr-tool-label-keys.ts is readable");
     // Take the record BODY, not the `Record<string, { … }>` type annotation that
     // precedes it: split past the `= {` opener, then stop at the closing brace in

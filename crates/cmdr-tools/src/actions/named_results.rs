@@ -21,7 +21,7 @@ pub(super) fn shows_search_results(state: &PaneState) -> bool {
 
 /// The paths a pane tool acts on: [`resolve_pane_target_paths`], with `names` on search results
 /// looked up among all of them. `state` is the pane's freshly flushed one.
-pub(super) async fn pane_target_paths<R: Runtime>(
+pub async fn pane_target_paths<R: Runtime>(
     app: &AppHandle<R>,
     pane: &str,
     state: &PaneState,
