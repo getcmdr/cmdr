@@ -4,6 +4,8 @@
 //! mount, each share a subdirectory). This module parses both and turns the GVFS
 //! side into `Network` locations.
 
+use crate::volume_registry::VolumeManager;
+
 use super::{LocationInfo, SmbMountInfo, linux_mounts};
 
 /// Enriches discovered locations with what only the registered `Volume` knows:
@@ -16,10 +18,9 @@ use super::{LocationInfo, SmbMountInfo, linux_mounts};
 /// the Linux build never performs; a registered `SftpVolume` or `WebdavVolume`
 /// reports `Direct` here exactly as it does there, which is what the Docker E2E
 /// lane needs to see.
-pub fn enrich_from_volume_registry(volumes: &mut [LocationInfo]) {
-    let manager = crate::volume_registry::get_volume_manager();
+pub fn enrich_from_volume_registry(registry: &VolumeManager, volumes: &mut [LocationInfo]) {
     for vol in volumes.iter_mut() {
-        if let Some(registered) = manager.get(&vol.id) {
+        if let Some(registered) = registry.get(&vol.id) {
             vol.capabilities = Some(registered.capabilities());
             vol.connection_state = registered.connection_state();
         }
@@ -201,7 +202,7 @@ pub(crate) fn is_gvfs_share(mount_path: &str) -> bool {
 #[cfg(test)]
 mod enrichment_tests {
     use super::*;
-    use crate::volume_registry::get_volume_manager;
+    use crate::volume_registry::test_support::own_registry;
     use crate::volumes::LocationCategory;
     use cmdr_fs::volume::InMemoryVolume;
     use std::sync::Arc;
@@ -211,8 +212,9 @@ mod enrichment_tests {
     /// Docker E2E lane and not on a Mac is a pane whose buttons differ by OS.
     #[test]
     fn a_registered_server_keeps_its_live_session_through_enrichment() {
+        let registry = own_registry();
         let id = "enrichment-test-sftp-session";
-        get_volume_manager().register(
+        registry.register(
             &cmdr_fs::testing::test_volume_id(id),
             Arc::new(
                 InMemoryVolume::new("photos")
@@ -246,15 +248,13 @@ mod enrichment_tests {
             mount_account: None,
             alias_roots: Vec::new(),
         }];
-        enrich_from_volume_registry(&mut locations);
+        enrich_from_volume_registry(&registry, &mut locations);
 
         assert_eq!(
             locations[0].connection_state,
             Some(cmdr_fs::volume::ConnectionState::Direct),
             "a live server survives enrichment as `direct`",
         );
-
-        get_volume_manager().unregister(id);
     }
 }
 

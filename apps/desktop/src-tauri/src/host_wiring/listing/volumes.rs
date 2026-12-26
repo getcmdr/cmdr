@@ -76,7 +76,8 @@ async fn adopt_mount(volume_id: &str, path: &AppPath) -> Option<Arc<dyn Volume>>
     let native = path.to_native().ok()?;
     let path = path.to_owned();
     cmdr_fs::deadline::blocking_with_timeout(ADOPT_MOUNT_TIMEOUT, None, move || {
-        crate::volumes::cloud_drives::adopt_serving(&volume_id, &path)
+        crate::volume_discovery::cloud_drives()
+            .adopt_serving(&volume_id, &path)
             .or_else(|| crate::file_system::volume::mount_registration::adopt_mount_serving(&volume_id, &native))
     })
     .await

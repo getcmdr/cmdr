@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_support::{TestDir, wait_until};
+use cmdr_fs::testing::{TestDir, wait_until};
 use std::fs;
 use std::time::Instant;
 

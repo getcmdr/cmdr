@@ -4,8 +4,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{MountClass, SpaceInfo, Volume, VolumeId};
 
+use crate::volume_registry::VolumeManager;
 use crate::volumes::cloud_drives::CloudDriveFolder;
 use crate::volumes::{
     DiscoverySources, LocationInfo, NetworkMount, RowSources, SmbMountInfo, SmbShareLabel, VolumeInfo,
@@ -33,7 +35,7 @@ fn _signatures() {
     let _: fn() -> Option<PathBuf> = cloud_storage_folder;
     let _: fn(&str, RowSources) -> Option<VolumeInfo> = resolve_path_volume_fast;
     let _: fn(&Path, SmbShareLabel) -> Option<NetworkMount> = network_mount_under;
-    let _: fn(&mut [LocationInfo]) = enrich_from_volume_registry;
+    let _: fn(&VolumeManager, &mut [LocationInfo]) = enrich_from_volume_registry;
     let _: fn(&str) -> Option<SmbMountInfo> = get_smb_mount_info;
     let _: fn(&str) -> Option<SmbMountInfo> = smb_mount_info_at;
     let _: fn() -> SmbMounts = smb_mounts;
@@ -46,7 +48,7 @@ fn _signatures() {
     let _: fn(u64) -> Option<bool> = has_mount_identity;
     let _: fn(&Path) -> Option<(String, String)> = mount_type_and_source_for;
     let _: fn(&str) -> Option<SpaceInfo> = live_volume_space;
-    let _: fn() -> Arc<dyn Volume> = root_volume;
+    let _: fn(VolumeHost) -> Arc<dyn Volume> = root_volume;
     let _: &str = NETWORK_FS_TYPE;
     let _: bool = LOCAL_DISK_CASE_SENSITIVE;
 }
@@ -62,11 +64,13 @@ pub(crate) use imp::root_volume;
 /// (`LocalVolume::try_on_mount` refuses it, [`kept_mount`] logs why): the registry drops that
 /// volume, ❌ never a panic from a mount-table root. One body for every OS: `LocalVolume` is
 /// each one's own volume.
-pub(crate) fn local_volume_on_mount(name: &str, root: &Path, mount: MountClass) -> Option<Arc<dyn Volume>> {
-    kept_mount(
-        cmdr_local::LocalVolume::try_on_mount(name, root, mount, crate::volume_host::host()),
-        root,
-    )
+pub(crate) fn local_volume_on_mount(
+    name: &str,
+    root: &Path,
+    mount: MountClass,
+    host: VolumeHost,
+) -> Option<Arc<dyn Volume>> {
+    kept_mount(cmdr_local::LocalVolume::try_on_mount(name, root, mount, host), root)
 }
 
 /// The volume `built` for the mount root `root`, or `None` with a warning when the root was

@@ -2,6 +2,8 @@
 //! of a `statfs` mount source, tagging volumes with their SMB connection state,
 //! and deriving the SMB-aware volume ID.
 
+use crate::volume_registry::VolumeManager;
+
 use super::{ConnectionState, LocationInfo, SmbMountInfo, is_smb_fs_type};
 
 /// Enriches discovered locations with everything only the registered `Volume`
@@ -22,10 +24,9 @@ use super::{ConnectionState, LocationInfo, SmbMountInfo, is_smb_fs_type};
 /// Used by the `list_volumes` IPC call, the `volumes-changed` push, and the MCP
 /// `cmdr://state` resource — all three need the same enrichment, so it lives in
 /// one place. Add new enrichment fields here, not at each call site.
-pub fn enrich_from_volume_registry(volumes: &mut [LocationInfo]) {
-    let manager = crate::volume_registry::get_volume_manager();
+pub fn enrich_from_volume_registry(registry: &VolumeManager, volumes: &mut [LocationInfo]) {
     for vol in volumes.iter_mut() {
-        if let Some(registered) = manager.get(&vol.id) {
+        if let Some(registered) = registry.get(&vol.id) {
             vol.capabilities = Some(registered.capabilities());
             vol.connection_state = registered.connection_state();
         }
@@ -288,7 +289,7 @@ mod mount_source_tests {
 #[cfg(test)]
 mod enrichment_tests {
     use super::*;
-    use crate::volume_registry::get_volume_manager;
+    use crate::volume_registry::test_support::own_registry;
     use cmdr_fs::volume::InMemoryVolume;
     use std::sync::Arc;
 
@@ -327,14 +328,15 @@ mod enrichment_tests {
     /// to its per-kind defaults and the volume's real answer never lands.
     #[test]
     fn a_registered_backend_publishes_its_capabilities_onto_the_location() {
+        let registry = own_registry();
         let id = "enrichment-test-registered";
-        get_volume_manager().register(
+        registry.register(
             &cmdr_fs::testing::test_volume_id(id),
             Arc::new(InMemoryVolume::new("Test")),
         );
 
         let mut locations = vec![location(id)];
-        enrich_from_volume_registry(&mut locations);
+        enrich_from_volume_registry(&registry, &mut locations);
 
         let published = locations[0].capabilities.expect("a registered backend must publish");
         assert!(
@@ -342,8 +344,6 @@ mod enrichment_tests {
             "InMemoryVolume is writable and must say so"
         );
         assert!(published.can_export, "InMemoryVolume exports and must say so");
-
-        get_volume_manager().unregister(id);
     }
 
     /// The servers arm publishes a row for a registered SFTP or WebDAV volume, and
@@ -352,8 +352,9 @@ mod enrichment_tests {
     /// server in the switcher and unsubscribing the pane from its reconnect cycle.
     #[test]
     fn a_registered_server_keeps_its_live_session_through_enrichment() {
+        let registry = own_registry();
         let id = "enrichment-test-sftp-session";
-        get_volume_manager().register(
+        registry.register(
             &cmdr_fs::testing::test_volume_id(id),
             Arc::new(
                 InMemoryVolume::new("photos")
@@ -367,15 +368,13 @@ mod enrichment_tests {
             category: crate::volumes::LocationCategory::Network,
             ..location(id)
         }];
-        enrich_from_volume_registry(&mut locations);
+        enrich_from_volume_registry(&registry, &mut locations);
 
         assert_eq!(
             locations[0].connection_state,
             Some(ConnectionState::Direct),
             "a live server survives enrichment as `direct`",
         );
-
-        get_volume_manager().unregister(id);
     }
 
     /// A location with no backend (a favorite, or one discovery found before
@@ -383,8 +382,9 @@ mod enrichment_tests {
     /// frontend fall back to its per-kind defaults.
     #[test]
     fn a_location_with_no_registered_backend_stays_unanswered() {
+        let registry = own_registry();
         let mut locations = vec![location("enrichment-test-unregistered")];
-        enrich_from_volume_registry(&mut locations);
+        enrich_from_volume_registry(&registry, &mut locations);
 
         assert!(locations[0].capabilities.is_none());
     }

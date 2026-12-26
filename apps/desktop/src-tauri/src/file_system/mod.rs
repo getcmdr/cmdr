@@ -110,7 +110,10 @@ pub fn smb_concurrency() -> usize {
 /// - Cloud drives (Dropbox, iCloud, Google Drive, etc.)
 pub fn init_volume_manager() {
     let manager = get_volume_manager();
-    manager.register(&cmdr_fs::volume::root_volume_id(), crate::volumes::root_volume());
+    manager.register(
+        &cmdr_fs::volume::root_volume_id(),
+        crate::volumes::root_volume(crate::volume_host::host()),
+    );
     manager.set_default("root");
 
     // Attached volumes and cloud drives are discovered and registered OFF the main
@@ -165,9 +168,8 @@ fn register_discovered_volumes() {
             );
         }
 
-        crate::volumes::cloud_drives::register_found(&crate::volumes::get_cloud_drives(
-            crate::volume_discovery::row_sources(),
-        ));
+        crate::volume_discovery::cloud_drives()
+            .register_found(&crate::volumes::get_cloud_drives(crate::volume_discovery::row_sources()));
     }
 
     // Register mounted volumes, cloud drives, and network mounts (Linux)

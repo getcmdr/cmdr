@@ -632,7 +632,7 @@ pub fn run() {
             // recovers as soon as the user focuses the main window.
             downloads::refresh_runtime(app.handle());
             // The same gate, and the same retry on focus: cloud drives set up while Cmdr runs.
-            volumes::cloud_watch::keep_watching();
+            volume_broadcast::keep_watching_cloud_drives();
 
             // Register the global go-to-latest-download shortcut (default
             // ⌃⌥⌘J). FDA-gated: `apply_global_go_to_latest_shortcut` no-ops when
