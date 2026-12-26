@@ -465,7 +465,7 @@ impl VolumeManager {
             let watched = archive.clone();
             // Fire and forget: the watch lives on the volume, and a late arm
             // only means an edit in its first moments goes unheard.
-            drop(tauri::async_runtime::spawn_blocking(move || {
+            drop(self.sources.volume_host().runtime().spawn_blocking(move || {
                 watched.start_content_watch(&volume_id, watch_coverage_for_backing_file(&backing_path));
             }));
         }
