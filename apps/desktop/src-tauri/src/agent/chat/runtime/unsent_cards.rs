@@ -17,7 +17,7 @@ use crate::agent::llm::types::AboutCardPart;
 use crate::agent::llm::types::about_card::HandedCard;
 use crate::agent::store;
 use crate::ignore_poison::IgnorePoison;
-use crate::main_db::AgentStoreError;
+use cmdr_main_db::AgentStoreError;
 
 /// The most threads that can wait at once, so abandoned ones don't add up. Past it the oldest
 /// goes.

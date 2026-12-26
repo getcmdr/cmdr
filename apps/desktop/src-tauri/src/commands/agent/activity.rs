@@ -2,7 +2,6 @@
 //! log (`crate::agent::activity::page`). This opens the three and hands them over; a store that
 //! won't open comes back named in `unavailable`, never as a failed page.
 
-use crate::main_db;
 use std::path::Path;
 
 use tauri::AppHandle;
@@ -22,7 +21,7 @@ pub async fn get_activity_page(
     let main_path = super::db_path(&app);
     let data_dir = crate::config::resolved_app_data_dir(&app).ok();
     tauri::async_runtime::spawn_blocking(move || {
-        let main = main_path.and_then(|path| main_db::open_read_connection(&path).ok());
+        let main = main_path.and_then(|path| cmdr_main_db::open_read_connection(&path).ok());
         let operations = data_dir.as_deref().map(open_operation_log);
         let operations_ref = match &operations {
             None => None,

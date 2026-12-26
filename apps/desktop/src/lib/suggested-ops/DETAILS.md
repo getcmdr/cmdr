@@ -120,10 +120,10 @@ their panes sees MB here too.
   "From when the AI suggested this". No value at all says "Unknown". ❌ Never a zero: it reads as an empty file.
 
 **A row another suggestion took over** (#1524; status `superseded` or `handledElsewhere`, the store's rule in
-`apps/desktop/src-tauri/src/main_db/proposals/DETAILS.md` § Two groups naming one file): its name cell says why ("A
-newer suggestion covers this file" / "Another suggestion already changed this file"), and its box is unticked and
-disabled. `isRetiredOp` (`suggested-ops-selection.svelte.ts`) is the one test: `flippedOn` answers `false` for it in
-every mode, so the count, the header box, and the wire all leave it out. An `allExcept` counts down from
+`crates/cmdr-main-db/src/proposals/DETAILS.md` § Two groups naming one file): its name cell says why ("A newer
+suggestion covers this file" / "Another suggestion already changed this file"), and its box is unticked and disabled.
+`isRetiredOp` (`suggested-ops-selection.svelte.ts`) is the one test: `flippedOn` answers `false` for it in every mode,
+so the count, the header box, and the wire all leave it out. An `allExcept` counts down from
 `totalOpCount - retiredOpCount`, and a taken-over row the disk also calls gone counts once. The store never moves such a
 row whatever the wire says, so this is about honest counts, not safety. The live-facts re-check never touches a row's
 status (it only fills `liveFacts` / `missing` / `takenNames`; the status comes with the page, so it changes on a
@@ -336,11 +336,12 @@ file list. The backend: `apps/desktop/src-tauri/src/agent/suggestion_answers/DET
   account, and key file, and an SFTP add with no key file says Cmdr will ask how to sign in. Only the rationale goes
   through `AgentReason`.
 - **One input: the reason for a no** (David, 2026-12-23, #2038). Everything else on the card is read-only by design, so
-  a password field can't appear, and none of the draft's fields could hold one (`main_db/proposals/DETAILS.md`).
-  `RejectWithReason` takes the group's id and which kind of card it's on, never a text from the card: the AI or a
-  stranger's server wrote those, and a prefilled or suggested reason would reach the agent's memory as the person's own
-  words. The sample in the field is Cmdr's own, one for each kind of card. The backend takes addresses and passwords out
-  of what was typed: `apps/desktop/src-tauri/src/agent/suggestion_answers/DETAILS.md` § A server's lesson.
+  a password field can't appear, and none of the draft's fields could hold one
+  (`crates/cmdr-main-db/src/proposals/DETAILS.md`). `RejectWithReason` takes the group's id and which kind of card it's
+  on, never a text from the card: the AI or a stranger's server wrote those, and a prefilled or suggested reason would
+  reach the agent's memory as the person's own words. The sample in the field is Cmdr's own, one for each kind of card.
+  The backend takes addresses and passwords out of what was typed:
+  `apps/desktop/src-tauri/src/agent/suggestion_answers/DETAILS.md` § A server's lesson.
 - **Nothing pages.** The review exists for `seenRevision` and the change notice only; `ensureOpWindow` returns at once
   for a server card, so no window, no live facts, no selection. `canApprove` is true while it hasn't changed under the
   review, so Approve stays enabled (there's nothing to load).

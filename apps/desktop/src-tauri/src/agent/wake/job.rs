@@ -27,8 +27,8 @@ use crate::agent::chat::runtime::{ChatEventSink, ToolDispatcher, TurnParams, Tur
 use crate::agent::llm::AgentLlm;
 use crate::agent::llm::types::WakeDigest;
 use crate::agent::store::create_conversation;
-use crate::main_db::types::{ConversationOrigin, TurnOrigin};
 use crate::tools::ToolDeclaration;
+use cmdr_main_db::types::{ConversationOrigin, TurnOrigin};
 
 const LOG_TARGET: &str = "agent::wake";
 

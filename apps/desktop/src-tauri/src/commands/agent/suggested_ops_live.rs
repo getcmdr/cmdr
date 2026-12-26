@@ -12,9 +12,9 @@ use tauri::AppHandle;
 
 use super::suggested_ops::op_window;
 use crate::file_system::volume::Volume;
-use crate::main_db::proposals::{ProposalGroup, ProposalOp, get_group, page_ops};
-use crate::main_db::types::ProposalVerb;
 use crate::suggested_ops::facts::{SourceStat, stat_deadline, stat_sources};
+use cmdr_main_db::proposals::{ProposalGroup, ProposalOp, get_group, page_ops};
+use cmdr_main_db::types::ProposalVerb;
 
 /// What one op's source is like on disk right now, beside its creation snapshot.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
@@ -107,8 +107,8 @@ pub async fn suggested_ops_live_facts(
     let limit = op_window(limit);
     let db_path = super::db_path(&app).ok_or(SuggestedOpsLiveFactsError::StoreNotOpen)?;
     let (group, ops) = tauri::async_runtime::spawn_blocking(move || {
-        let read = || -> Result<_, crate::main_db::AgentStoreError> {
-            let conn = crate::main_db::open_read_connection(&db_path)?;
+        let read = || -> Result<_, cmdr_main_db::AgentStoreError> {
+            let conn = cmdr_main_db::open_read_connection(&db_path)?;
             let Some(group) = get_group(&conn, group_id)? else {
                 return Ok(None);
             };
@@ -327,11 +327,11 @@ mod tests {
             set_id: 1,
             seq: 0,
             verb: ProposalVerb::Move,
-            status: crate::main_db::types::ProposalStatus::Pending,
+            status: cmdr_main_db::types::ProposalStatus::Pending,
             source_volume_id: "root".into(),
-            destination: crate::main_db::proposals::typed_place("/documents/invoices"),
+            destination: cmdr_main_db::proposals::typed_place("/documents/invoices"),
             destination_volume_id: Some("testshare".into()),
-            reversible: crate::main_db::types::Reversibility::RestoreMove,
+            reversible: cmdr_main_db::types::Reversibility::RestoreMove,
             display_name: "invoices".into(),
             rationale: None,
             selector: None,
@@ -346,7 +346,7 @@ mod tests {
             seq: 0,
             source_path: "/Users/sam/Downloads/invoice-07.pdf".into(),
             destination: destination.map(str::to_string),
-            status: crate::main_db::types::OpStatus::Pending,
+            status: cmdr_main_db::types::OpStatus::Pending,
             snapshot_size: None,
             snapshot_mtime: None,
             snapshot_inode: None,

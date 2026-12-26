@@ -6,7 +6,7 @@ the surface, so every later slice grows here too.
 ## Module map
 
 - `llm/`: the `AgentLlm` seam (trait, genai impl, deterministic fake). `llm/CLAUDE.md`.
-- `store/`: the assistant's tables in `main.db`. `store/CLAUDE.md`. The file itself: `../main_db/CLAUDE.md`.
+- `store/`: the assistant's tables in `main.db`. `store/CLAUDE.md`. The file itself: `crates/cmdr-main-db/CLAUDE.md`.
 - `suggestion_answers/`: what the user's answer to a suggestion does. `suggestion_answers/CLAUDE.md`. Proposing:
   `../suggested_ops/CLAUDE.md`.
 - `tool_gate.rs`: the dispatch into `../tools/`, shaping what `admit` decides into tool results. `agent_tool_declarations()` is

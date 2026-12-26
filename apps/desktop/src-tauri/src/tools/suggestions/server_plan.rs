@@ -10,11 +10,11 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::problem::NameRule;
-use crate::main_db::proposals::{ServerDraft, ServerEdit};
-use crate::main_db::types::DraftProtocol;
 use crate::network::saved_server_fields;
 use crate::network::ssh_config::SshHost;
 use crate::suggested_ops::server::{AddClash, SFTP_PORT, SMB_PORT, SavedServers};
+use cmdr_main_db::proposals::{ServerDraft, ServerEdit};
+use cmdr_main_db::types::DraftProtocol;
 
 /// The remote root the add form saves when its folder field stays empty (`normalizeRoot`).
 const DEFAULT_ROOT: &str = "/";

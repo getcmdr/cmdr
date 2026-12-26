@@ -32,14 +32,14 @@ use decorator::ProposalReportingSink;
 
 use crate::agent_memory::MemoryStore;
 use crate::file_system::volume::Volume;
-use crate::main_db::AgentStoreError;
-use crate::main_db::proposals::{
+use crate::operations_host::{operations, refuse_not_installed};
+use crate::suggested_ops::facts::{RunsAs, runs_as};
+use cmdr_main_db::AgentStoreError;
+use cmdr_main_db::proposals::{
     AcceptanceOutcome, ClaimOutcome, ClaimRefusal, ClaimedGroup, OpSelection, ProposalGroup, ProposalOp, get_group,
     page_ops, record_acceptance,
 };
-use crate::main_db::types::{OpStatus, ProposalVerb};
-use crate::operations_host::{operations, refuse_not_installed};
-use crate::suggested_ops::facts::{RunsAs, runs_as};
+use cmdr_main_db::types::{OpStatus, ProposalVerb};
 use cmdr_operation_log::types::Initiator;
 use cmdr_operations::{
     BulkRenameRow, ExpectedSources, OperationEventSink, Operations, RenameStartError, RenamesStarted,

@@ -7,7 +7,7 @@
   sweep earns, carrying everything the user turned down at once.
 
   ⚠️ The backend hands this over as VERBS, COUNTS, and the group's own display text, never as
-  the sentence the model read (`main_db/types.rs`, `ProposalDecision`). Every word here is ours
+  the sentence the model read (`crates/cmdr-main-db/src/types.rs`, `ProposalDecision`). Every word here is ours
   and is translated. So: never render a backend string in this block, and render the path as
   escaped plain text (a folder name is attacker-controlled), never {@html}.
 -->

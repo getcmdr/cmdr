@@ -10,9 +10,9 @@ use super::super::revise::{ReviseRefusal, revise_staged_row};
 use super::super::store::{RenameDraft, RenameDraftRow};
 use super::super::{AcceptedPreflight, AcceptedRenamePreflights, RenameProposal};
 use super::{THREAD, draft_row};
-use crate::main_db::proposals::{ClaimOutcome, ClaimRefusal, claim_group_for_execution, record_acceptance};
-use crate::main_db::{MIGRATIONS, run_migrations};
 use crate::tools::propose::evidence::{EvidenceSource, ImageFactsLedger};
+use cmdr_main_db::proposals::{ClaimOutcome, ClaimRefusal, claim_group_for_execution, record_acceptance};
+use cmdr_main_db::{MIGRATIONS, run_migrations};
 
 // ── Where a staged proposal lives ─────────────────────────────────────────────
 
@@ -84,7 +84,7 @@ fn a_staged_proposal_survives_a_store_reopen() {
     let dir = crate::test_support::TestDir::new("rename-proposal-reopen");
     let db_path = dir.join("main.db");
     let proposal_id = {
-        let conn = crate::main_db::open_write_connection(&db_path).expect("open");
+        let conn = cmdr_main_db::open_write_connection(&db_path).expect("open");
         let proposal = staged(
             &conn,
             vec![draft_row(
@@ -97,7 +97,7 @@ fn a_staged_proposal_survives_a_store_reopen() {
         proposal.proposal_id
     };
 
-    let conn = crate::main_db::open_write_connection(&db_path).expect("reopen");
+    let conn = cmdr_main_db::open_write_connection(&db_path).expect("reopen");
     let reopened = super::super::store::load(&conn, &proposal_id)
         .expect("load")
         .expect("the proposal is still there");
@@ -119,7 +119,7 @@ fn an_accepted_preflight_does_not_survive_a_store_reopen() {
     let db_path = dir.join("main.db");
     let accepted = AcceptedRenamePreflights::default();
     let (proposal_id, allowed) = {
-        let conn = crate::main_db::open_write_connection(&db_path).expect("open");
+        let conn = cmdr_main_db::open_write_connection(&db_path).expect("open");
         let proposal = staged(
             &conn,
             vec![draft_row("/shots/a.png", "b.png", EvidenceSource::Filename, "old name")],
@@ -129,7 +129,7 @@ fn an_accepted_preflight_does_not_survive_a_store_reopen() {
             &conn,
             last_group_id(&conn),
             0,
-            &crate::main_db::proposals::OpSelection::all_except(&[]),
+            &cmdr_main_db::proposals::OpSelection::all_except(&[]),
             200,
         )
         .expect("preflight");
@@ -145,7 +145,7 @@ fn an_accepted_preflight_does_not_survive_a_store_reopen() {
 
     // What a restart leaves behind: the durable half only.
     let restarted = AcceptedRenamePreflights::default();
-    let conn = crate::main_db::open_write_connection(&db_path).expect("reopen");
+    let conn = cmdr_main_db::open_write_connection(&db_path).expect("reopen");
     assert!(
         super::super::store::load(&conn, &proposal_id).expect("load").is_some(),
         "the proposal itself is still reviewable"
@@ -169,7 +169,7 @@ fn no_batch_of_an_accumulated_review_keeps_its_approval_across_a_store_reopen() 
     let db_path = dir.join("main.db");
     let accepted = AcceptedRenamePreflights::default();
     let batches = {
-        let conn = crate::main_db::open_write_connection(&db_path).expect("open");
+        let conn = cmdr_main_db::open_write_connection(&db_path).expect("open");
         let mut batches = Vec::new();
         for (source, destination) in [("/shots/a.png", "b.png"), ("/shots/c.png", "d.png")] {
             let proposal = staged(
@@ -181,7 +181,7 @@ fn no_batch_of_an_accumulated_review_keeps_its_approval_across_a_store_reopen() 
                 &conn,
                 last_group_id(&conn),
                 0,
-                &crate::main_db::proposals::OpSelection::all_except(&[]),
+                &cmdr_main_db::proposals::OpSelection::all_except(&[]),
                 200,
             )
             .expect("preflight");
@@ -198,7 +198,7 @@ fn no_batch_of_an_accumulated_review_keeps_its_approval_across_a_store_reopen() 
     };
 
     let restarted = AcceptedRenamePreflights::default();
-    let conn = crate::main_db::open_write_connection(&db_path).expect("reopen");
+    let conn = cmdr_main_db::open_write_connection(&db_path).expect("reopen");
     for (proposal_id, allowed) in &batches {
         assert!(
             super::super::store::load(&conn, proposal_id).expect("load").is_some(),
@@ -357,7 +357,7 @@ fn staged_with_accepted_preflight(
         conn,
         last_group_id(conn),
         0,
-        &crate::main_db::proposals::OpSelection::all_except(&[]),
+        &cmdr_main_db::proposals::OpSelection::all_except(&[]),
         200,
     )
     .expect("preflight");
@@ -675,7 +675,7 @@ async fn a_staged_rename_plan_freezes_each_rows_creation_snapshot() {
         .expect("stage")
         .expect("a group was created");
 
-    let ops = crate::main_db::proposals::page_ops(&conn, last_group_id(&conn), 10, 0).expect("ops");
+    let ops = cmdr_main_db::proposals::page_ops(&conn, last_group_id(&conn), 10, 0).expect("ops");
     assert_eq!(ops[0].snapshot_size, Some(5));
     assert_eq!(ops[0].snapshot_mtime, Some(1_700_000_000));
     assert_eq!(ops[1].snapshot_size, None);
@@ -704,14 +704,14 @@ fn a_rename_review_of_an_amended_plan_records_nothing() {
         "the review receives the revision it shows"
     );
     let group_id = last_group_id(&conn);
-    crate::main_db::proposals::repropose_group(
+    cmdr_main_db::proposals::repropose_group(
         &conn,
         group_id,
-        &crate::main_db::proposals::NewGroup {
+        &cmdr_main_db::proposals::NewGroup {
             proposer: Initiator::Agent,
-            intent: crate::main_db::proposals::GroupIntent::Rename {
+            intent: cmdr_main_db::proposals::GroupIntent::Rename {
                 parent: "/shots".into(),
-                renames: vec![crate::main_db::proposals::NewRename {
+                renames: vec![cmdr_main_db::proposals::NewRename {
                     source_path: "/shots/a.png".into(),
                     new_name: "something else.png".into(),
                     snapshot: None,
@@ -732,7 +732,7 @@ fn a_rename_review_of_an_amended_plan_records_nothing() {
     assert!(
         matches!(
             outcome,
-            Some(crate::main_db::proposals::AcceptanceOutcome::RevisionChanged { shown: 0, found: 1 })
+            Some(cmdr_main_db::proposals::AcceptanceOutcome::RevisionChanged { shown: 0, found: 1 })
         ),
         "{outcome:?}"
     );

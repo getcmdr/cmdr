@@ -275,7 +275,7 @@ pub async fn e2e_propose_server(app: tauri::AppHandle, params: serde_json::Value
         None,
         cmdr_operation_log::types::Initiator::Agent,
         &params,
-        crate::main_db::types::TurnOrigin::Text,
+        cmdr_main_db::types::TurnOrigin::Text,
     )
     .await
     .map_err(|e| format!("{e:?}"))

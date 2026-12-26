@@ -37,12 +37,12 @@ use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 use serde::Serialize;
 
 use crate::ignore_poison::IgnorePoison;
-use crate::main_db::AgentStoreError;
-use crate::main_db::proposals::{
+use crate::tools::propose::evidence::{EvidenceCoverage, EvidenceSource, RenameEvidence};
+use cmdr_main_db::AgentStoreError;
+use cmdr_main_db::proposals::{
     GroupIntent, NewGroup, NewRename, NewSweep, OpSnapshot, ProposalOp, get_group, page_ops,
 };
-use crate::main_db::types::ProposalStatus;
-use crate::tools::propose::evidence::{EvidenceCoverage, EvidenceSource, RenameEvidence};
+use cmdr_main_db::types::ProposalStatus;
 use cmdr_operation_log::types::Initiator;
 
 /// The most rows one plan can stage, from the tool boundary's own cap. Paging a rename group

@@ -10,7 +10,7 @@ use rusqlite::Connection;
 
 use super::query::{MESSAGE_COLUMNS, StoredMessage, map_message_row};
 use crate::agent::llm::types::AgentRole;
-use crate::main_db::AgentStoreError;
+use cmdr_main_db::AgentStoreError;
 
 /// The rows that share a turn with a page but sit outside it: `before` runs from the opener of
 /// the page's first turn up to its first row (empty when the page starts at an opener, or before

@@ -136,6 +136,7 @@ var rustMemberTrees = []rustMemberTree{
 	{Pkg: "cmdr-listing", Kind: KindApp, Glob: "crates/cmdr-listing/**"},
 	{Pkg: "cmdr-demo", Kind: KindApp, Glob: "crates/cmdr-demo/**"},
 	{Pkg: "cmdr-local", Kind: KindApp, Glob: "crates/cmdr-local/**"},
+	{Pkg: "cmdr-main-db", Kind: KindApp, Glob: "crates/cmdr-main-db/**"},
 	{Pkg: "cmdr-media-meta", Kind: KindApp, Glob: "crates/cmdr-media-meta/**"},
 	{Pkg: "cmdr-menu", Kind: KindApp, Glob: "crates/cmdr-menu/**"},
 	{Pkg: "cmdr-mtp", Kind: KindApp, Glob: "crates/cmdr-mtp/**"},

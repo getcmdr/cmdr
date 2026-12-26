@@ -6,7 +6,7 @@ use rusqlite::Connection;
 use super::*;
 use crate::agent::llm::types::AgentPart;
 use crate::agent::store::{append_message, create_conversation};
-use crate::main_db::{MIGRATIONS, run_migrations};
+use cmdr_main_db::{MIGRATIONS, run_migrations};
 
 fn migrated_conn() -> Connection {
     let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");

@@ -370,10 +370,6 @@ All under `apps/desktop/src-tauri/src/`.
   Its `agent/activity/` is the activity view's merged history over the agent's stores, the operation log, and the
   security log. The promise is in `apps/desktop/src-tauri/src/agent/DETAILS.md` § The promise. See its
   `apps/desktop/src-tauri/src/agent/CLAUDE.md`
-- `main_db/`: `main.db`, the durable database `agent/`, `tools/`, and `ai/` share, below all three: the migration
-  ladder, the connections, the consent records, and in `main_db/proposals/` the proposal spine (sweeps, reviewable
-  groups, ops, and the claim transaction that binds an approval to what the user saw). See its
-  `apps/desktop/src-tauri/src/main_db/CLAUDE.md`
 - `suggested_ops/`: proposing over that spine, below `tools/`, whose propose tools call it: selector resolution against
   the drive index, the review's facts, the saved servers a card is checked against, and the acceptance-rate metric. See
   its `apps/desktop/src-tauri/src/suggested_ops/CLAUDE.md`
@@ -539,14 +535,15 @@ All under `crates/`, alongside the four apps. `cmdr-fs`, `cmdr-index`, `cmdr-arc
 `cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-media-meta`, `cmdr-menu`,
 `cmdr-operation-log`, `cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-scope`, `cmdr-viewer`,
 `cmdr-multi-rename`, `cmdr-sync`, `cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`,
-`cmdr-cli`, `cmdr-explorer-command`, `cmdr-update-trust`, and `cmdr-update-manifest` carry no `tauri` dependency and no
-reach into the app, and neither do `cmdr-demo` and the two dev CLIs; `index-crate-isolation` enforces that against the
-`cargo metadata` graph, and caps the public surface of `cmdr-index`, `cmdr-archive`, `cmdr-smb`, `cmdr-sftp`,
-`cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`, `cmdr-mtp`, `cmdr-git`, `cmdr-restic`, `cmdr-listing`, `cmdr-collation`,
-`cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-operation-log`, `cmdr-operations`,
-`cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-scope`, `cmdr-multi-rename`, `cmdr-sync`, `cmdr-platform-cfg`,
-`cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`, `cmdr-cli`, `cmdr-explorer-command`, and
-`cmdr-update-manifest` at the numbers their audits landed on. The vendored fork is an ordinary member.
+`cmdr-main-db`, `cmdr-cli`, `cmdr-explorer-command`, `cmdr-update-trust`, and `cmdr-update-manifest` carry no `tauri`
+dependency and no reach into the app, and neither do `cmdr-demo` and the two dev CLIs; `index-crate-isolation` enforces
+that against the `cargo metadata` graph, and caps the public surface of `cmdr-index`, `cmdr-archive`, `cmdr-smb`,
+`cmdr-sftp`, `cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`, `cmdr-mtp`, `cmdr-git`, `cmdr-restic`, `cmdr-listing`,
+`cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-operation-log`,
+`cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-scope`, `cmdr-multi-rename`, `cmdr-sync`,
+`cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`, `cmdr-main-db`, `cmdr-cli`,
+`cmdr-explorer-command`, and `cmdr-update-manifest` at the numbers their audits landed on. The vendored fork is an
+ordinary member.
 
 - `crates/cmdr-cli/`: the `cmdr` command (shipped as `Cmdr.app/Contents/Helpers/cmdr`): `cmdr mcp` forwards an agent's
   stdio to the agent socket, starting Cmdr with no window when nothing listens; everything else goes to the bundled
@@ -636,6 +633,10 @@ reach into the app, and neither do `cmdr-demo` and the two dev CLIs; `index-crat
   handlers and schemas, the `Host` a host answers them through, the call types, the place vocabulary and location
   resolver (`place/`), and the one result fitter and size estimate. The app's table entries, `admit`, and the gates stay
   in `tools/`, whose `hosted/` builds the `Host`. See `crates/cmdr-agent-tools/CLAUDE.md`
+- `crates/cmdr-main-db/`: `main.db`, the durable database the app's `agent/`, `tools/`, and `ai/` share, below all
+  three: the migration ladder, the connections, the consent records, and in `src/proposals/` the proposal spine (sweeps,
+  reviewable groups, ops, and the claim transaction that binds an approval to what the user saw). See
+  `crates/cmdr-main-db/CLAUDE.md`
 - `crates/cmdr-grants/`: who may do what, as pure data and rules: an agent's identity (key, id, label), what a grant
   says (`Allowance`, `Grant`, `GrantSet` and its caps), managed-policy limits and the dialog's defaults, the scope a
   grant or the baseline resolves to (`ResolvedScope::contains`, the lent-class rule), the pending-request state machine,

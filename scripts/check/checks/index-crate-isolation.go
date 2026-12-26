@@ -36,7 +36,7 @@ import (
 
 // guardedIndexCrates are the crates whose dependency trees must stay app-free.
 var guardedIndexCrates = []string{
-	"cmdr-index", "cmdr-fs", "cmdr-agent-tools", "cmdr-archive", "cmdr-smb", "cmdr-sftp", "cmdr-webdav", "cmdr-mtp", "cmdr-s3", "cmdr-nfs", "cmdr-adb", "cmdr-git", "cmdr-http", "cmdr-listing", "cmdr-update-trust", "cmdr-update-manifest", "cmdr-collation", "cmdr-local", "cmdr-media-meta", "cmdr-operation-log", "cmdr-operations", "cmdr-restic", "cmdr-brief-columns", "cmdr-menu", "cmdr-viewer", "cmdr-sort", "cmdr-sync", "cmdr-search", "cmdr-scope", "cmdr-recents", "cmdr-presets", "cmdr-multi-rename", "cmdr-platform-cfg", "cmdr-about", "cmdr-theme", "cmdr-image-formats", "cmdr-grants", "cmdr-explorer-command",
+	"cmdr-index", "cmdr-fs", "cmdr-agent-tools", "cmdr-archive", "cmdr-smb", "cmdr-sftp", "cmdr-webdav", "cmdr-mtp", "cmdr-s3", "cmdr-nfs", "cmdr-adb", "cmdr-git", "cmdr-http", "cmdr-listing", "cmdr-update-trust", "cmdr-update-manifest", "cmdr-collation", "cmdr-local", "cmdr-media-meta", "cmdr-operation-log", "cmdr-operations", "cmdr-restic", "cmdr-brief-columns", "cmdr-menu", "cmdr-viewer", "cmdr-sort", "cmdr-sync", "cmdr-search", "cmdr-scope", "cmdr-recents", "cmdr-presets", "cmdr-multi-rename", "cmdr-platform-cfg", "cmdr-about", "cmdr-theme", "cmdr-image-formats", "cmdr-grants", "cmdr-main-db", "cmdr-explorer-command",
 	// Not libraries the app links, but app-free by design all the same: the browser demo
 	// has no Tauri to reach, and the two dev CLIs read the index and the journal straight
 	// off disk. A `tauri` creeping into any of them is the same erosion.

@@ -425,7 +425,7 @@ fn a_wake_brackets_its_thread_with_started_and_discarded() {
 /// carries, never as the English line the model reads.
 #[test]
 fn a_decision_crosses_with_its_row_and_no_authored_sentence() {
-    use crate::main_db::types::{ProposalDecision, ProposalOutcomeKind, ProposalVerb};
+    use cmdr_main_db::types::{ProposalDecision, ProposalOutcomeKind, ProposalVerb};
 
     let event = AskCmdrStreamEvent::ProposalDecided {
         message_id: 12,

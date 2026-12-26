@@ -16,12 +16,12 @@ use tauri::{AppHandle, Manager, Runtime};
 
 use super::audience::Audience;
 use super::list::{GroupSummaryOut, to_group_summary};
-use crate::main_db::AgentDb;
-use crate::main_db::AgentStoreError;
-use crate::main_db::proposals::{GroupSummary, ProposalOp, count_ops, get_group, page_ops, read_server_proposal};
-use crate::main_db::types::OpStatus;
 use crate::search::{format_local_date, format_size};
 use crate::tools::{ToolCtx, ToolError, ToolResult};
+use cmdr_main_db::AgentDb;
+use cmdr_main_db::AgentStoreError;
+use cmdr_main_db::proposals::{GroupSummary, ProposalOp, count_ops, get_group, page_ops, read_server_proposal};
+use cmdr_main_db::types::OpStatus;
 
 /// The default page. Generous enough that a normal group arrives whole, and the size cut
 /// takes over when the paths are long.
@@ -94,7 +94,7 @@ pub async fn execute_get_suggestion_group<R: Runtime>(app: &AppHandle<R>, ctx: &
         .to_path_buf();
 
     let read = tokio::task::spawn_blocking(move || {
-        let conn = crate::main_db::open_read_connection(&db_path)?;
+        let conn = cmdr_main_db::open_read_connection(&db_path)?;
         read_group(&conn, group_id, audience, limit, offset)
     })
     .await

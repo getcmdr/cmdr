@@ -10,7 +10,6 @@
 //! through a local [`ProgrammableLlm`] that gives per-turn control over text, tool calls,
 //! usage, and a mid-stream drop (no `End`) for the crash cases.
 
-use crate::main_db;
 use std::collections::VecDeque;
 
 use futures_util::stream;
@@ -37,8 +36,8 @@ pub(super) use crate::agent::llm::types::{
 };
 pub(super) use crate::agent::llm::{CacheRefresh, RefreshAsk};
 pub(super) use crate::agent::store;
-pub(super) use crate::main_db::types::TurnOrigin;
 pub(super) use crate::tools::{AgentToolResult, ToolDeclaration, ToolId};
+pub(super) use cmdr_main_db::types::TurnOrigin;
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -60,7 +59,7 @@ pub(super) const TEST_PROMPT_BUDGET: usize = crate::agent::chat::budget::DEFAULT
 pub(super) fn migrated_conn() -> Connection {
     let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");
     conn.execute_batch("PRAGMA foreign_keys = ON;").expect("pragma");
-    main_db::run_migrations(&conn, main_db::MIGRATIONS).expect("migrate");
+    cmdr_main_db::run_migrations(&conn, cmdr_main_db::MIGRATIONS).expect("migrate");
     conn
 }
 
@@ -695,8 +694,8 @@ pub(super) const STAMPED_CHAT_MEMORY: usize = 60_000;
 /// and [`STAMPED_CHAT_MEMORY`], as if one turn had completed.
 pub(super) fn runtime_with_stamped_conversation() -> (tempfile::TempDir, ChatRuntime, i64) {
     let dir = tempfile::tempdir().expect("temp dir");
-    let db = main_db::main_db_path(dir.path());
-    let conn = main_db::open_write_connection(&db).expect("open");
+    let db = cmdr_main_db::main_db_path(dir.path());
+    let conn = cmdr_main_db::open_write_connection(&db).expect("open");
     let id = store::create_conversation(&conn, "t", 100, None).expect("create");
     store::set_conversation_last_model(&conn, id, "model-one").expect("stamp");
     store::set_conversation_last_chat_memory(&conn, id, STAMPED_CHAT_MEMORY).expect("stamp");

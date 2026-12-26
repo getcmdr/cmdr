@@ -12,7 +12,6 @@ use crate::location::miss::{LocationMissResult, MissToken};
 use crate::location::resolve::{VolumeFact, VolumeFacts};
 use crate::location::same_share::Via;
 use crate::location::share_identity;
-use crate::main_db::proposals::{get_group, page_ops};
 use crate::network::server_guid::GuidProof;
 use crate::suggested_ops::{DriveIndex, SelectorRefusal};
 use crate::tools::resources::volumes::VolumeKind;
@@ -22,6 +21,7 @@ use crate::tools::suggestions::propose::{ApplyRefusal, plan_refusal_content};
 use crate::tools::transcript_179_tests::{
     INVOICES, LAN, TAILSCALE, TAILSCALE_AS_OF, conversation_179, conversation_179_with, tailscale_index_on_disk,
 };
+use cmdr_main_db::proposals::{get_group, page_ops};
 
 const BOX: &str = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
 const OTHER_BOX: &str = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0";

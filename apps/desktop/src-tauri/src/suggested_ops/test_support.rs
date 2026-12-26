@@ -7,7 +7,7 @@ use rusqlite::Connection;
 
 use super::{IndexedFile, OpSelector, SelectorIndex, SelectorRefusal};
 use crate::location::Location;
-use crate::main_db::{MIGRATIONS, run_migrations};
+use cmdr_main_db::{MIGRATIONS, run_migrations};
 
 /// A drive index that answers from a fixed list, and counts how often it's asked. The count is
 /// what proves freeze-at-creation: a selector that got re-resolved would ask twice.

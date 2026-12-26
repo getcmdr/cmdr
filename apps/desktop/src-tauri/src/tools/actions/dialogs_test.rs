@@ -16,7 +16,7 @@ fn known(ids: &[&str]) -> Vec<KnownDialog> {
 const OFF_DIRECT: Caller = Caller::External { direct: false };
 const DIRECT: Caller = Caller::External { direct: true };
 const AGENT: Caller = Caller::Agent {
-    origin: crate::main_db::types::TurnOrigin::Text,
+    origin: cmdr_main_db::types::TurnOrigin::Text,
 };
 
 fn ctx() -> ToolCtx {

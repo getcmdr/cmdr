@@ -15,7 +15,6 @@
 //! of a model call, dropping rollups wholesale — a different thing entirely from the
 //! pathological-burst drop the bound sanctions.
 
-use crate::main_db;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -64,7 +63,7 @@ fn run(app: AppHandle, db_path: PathBuf, data_dir: PathBuf, receiver: Receiver<W
     // ⚠️ ONE connection, opened once. `open_write_connection` applies the WAL pragmas and runs
     // the whole migration ladder, so opening per admit would put that on the indexer's path
     // against a 5 s busy timeout.
-    let conn = match main_db::open_write_connection(&db_path) {
+    let conn = match cmdr_main_db::open_write_connection(&db_path) {
         Ok(conn) => conn,
         Err(e) => {
             log::warn!(target: LOG_TARGET, "the wake loop has no store, so nothing will be noticed: {e}");

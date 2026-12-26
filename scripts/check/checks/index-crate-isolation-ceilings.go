@@ -1110,6 +1110,22 @@ var surfaceGuardedCrates = []struct {
 		},
 	},
 	{
+		// Measured 2026-12-26, at the extraction (#2051), and set to exactly what the crate
+		// exposes, with no headroom.
+		//
+		// The root holds the file's lifecycle (`AgentStore`, `AgentDb`, the connections, the
+		// typed error) and the consent records. Two public modules: `proposals`, the spine that
+		// `tools` writes and `agent` answers, whose items are its shapes and the one function per
+		// step of a group's life; and `types`, the words its columns hold. A new item is argued in
+		// `crates/cmdr-main-db/DETAILS.md` first.
+		Name: "cmdr-main-db",
+		Ceilings: surfaceCeilings{
+			RootPromises:   15,
+			PublicModules:  2,
+			SubsystemItems: 72,
+		},
+	},
+	{
 		// Measured 2026-12-17, at the extraction, and set to exactly what the crate
 		// exposes, with no headroom.
 		//

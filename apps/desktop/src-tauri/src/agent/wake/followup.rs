@@ -22,8 +22,8 @@ use rusqlite::Connection;
 use super::super::types::ProposalOutcomes;
 use super::{WakeReadiness, WakeSettings};
 use crate::agent::store::thread_line::decision_of;
-use crate::main_db::proposals::{count_ops, get_sweep, rejected_groups_since};
-use crate::main_db::types::{OpStatus, ProposalDecision, ProposalOutcomeKind};
+use cmdr_main_db::proposals::{count_ops, get_sweep, rejected_groups_since};
+use cmdr_main_db::types::{OpStatus, ProposalDecision, ProposalOutcomeKind};
 
 const LOG_TARGET: &str = "agent::wake";
 

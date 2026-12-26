@@ -12,15 +12,14 @@
 //! every check fails CLOSED: an absent record, a stale version, an unreadable store, or a "no"
 //! still held for the store all read as "not allowed".
 
-use crate::main_db;
 use rusqlite::Connection;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, Runtime};
 use tauri_specta::Event as _;
 
-use crate::main_db::AgentDb;
-use crate::main_db::{AgentStoreError, ConsentRecord};
 use crate::managed_policy::{ManagedAiRefusal, ManagedPolicy};
+use cmdr_main_db::AgentDb;
+use cmdr_main_db::{AgentStoreError, ConsentRecord};
 
 const LOG_TARGET: &str = "ai::cloud_consent";
 
@@ -117,7 +116,7 @@ pub fn has_current_cloud_consent(conn: &Connection, revoke: RevokePending, polic
     policy.any_cloud_refusal().is_none()
         && revoke == RevokePending::No
         && matches!(
-            main_db::get_consent(conn, ConsentRecord::CloudAi),
+            cmdr_main_db::get_consent(conn, ConsentRecord::CloudAi),
             Ok(Some(consent)) if consent.version == CLOUD_AI_CONSENT_VERSION
         )
 }
@@ -203,7 +202,7 @@ pub async fn cloud_ai_consent_status(app: AppHandle) -> CloudAiConsentStatus {
         return not_accepted;
     };
     let read = tauri::async_runtime::spawn_blocking(move || -> Result<CloudAiConsentStatus, AgentStoreError> {
-        let conn = main_db::open_read_connection(&db_path)?;
+        let conn = cmdr_main_db::open_read_connection(&db_path)?;
         status_from(&conn, revoke, &policy)
     })
     .await;
@@ -226,7 +225,7 @@ fn status_from(
     revoke: RevokePending,
     policy: &ManagedPolicy,
 ) -> Result<CloudAiConsentStatus, AgentStoreError> {
-    let stored = main_db::get_consent(conn, ConsentRecord::CloudAi)?;
+    let stored = cmdr_main_db::get_consent(conn, ConsentRecord::CloudAi)?;
     let the_bump_is_why = revoke == RevokePending::No && policy.any_cloud_refusal().is_none();
     Ok(CloudAiConsentStatus {
         accepted: has_current_cloud_consent(conn, revoke, policy),
@@ -276,10 +275,10 @@ pub(crate) async fn withdraw_for_test<R: Runtime>(app: &AppHandle<R>) -> Result<
 /// click on an already current consent isn't a new one.
 fn accept_on(conn: &Connection, now: i64) -> Result<(), AgentStoreError> {
     let already = matches!(
-        main_db::get_consent(conn, ConsentRecord::CloudAi),
+        cmdr_main_db::get_consent(conn, ConsentRecord::CloudAi),
         Ok(Some(consent)) if consent.version == CLOUD_AI_CONSENT_VERSION
     );
-    main_db::set_cloud_ai_consent(conn, CLOUD_AI_CONSENT_VERSION, now)?;
+    cmdr_main_db::set_cloud_ai_consent(conn, CLOUD_AI_CONSENT_VERSION, now)?;
     if !already {
         crate::security_log::record(crate::security_log::SecurityEvent::CloudAiConsentGiven);
     }
@@ -289,8 +288,8 @@ fn accept_on(conn: &Connection, now: i64) -> Result<(), AgentStoreError> {
 /// Clears the consent, and notes it in the security log when there was one to clear: the
 /// frontend retries a held "no" until the store takes it, and only the take is a withdrawal.
 fn revoke_on(conn: &Connection) -> Result<(), AgentStoreError> {
-    let had = matches!(main_db::get_consent(conn, ConsentRecord::CloudAi), Ok(Some(_)));
-    main_db::clear_cloud_ai_consent(conn)?;
+    let had = matches!(cmdr_main_db::get_consent(conn, ConsentRecord::CloudAi), Ok(Some(_)));
+    cmdr_main_db::clear_cloud_ai_consent(conn)?;
     if had {
         crate::security_log::record(crate::security_log::SecurityEvent::CloudAiConsentWithdrawn);
     }
@@ -345,7 +344,7 @@ where
         return Err(CloudAiConsentWriteError::StoreUnavailable);
     };
     tauri::async_runtime::spawn_blocking(move || {
-        let conn = main_db::open_write_connection(&db_path)?;
+        let conn = cmdr_main_db::open_write_connection(&db_path)?;
         op(&conn).map_err(CloudAiConsentWriteError::from)
     })
     .await
@@ -375,7 +374,7 @@ mod tests {
     #[test]
     fn a_policy_without_cloud_ai_closes_the_gate_over_a_recorded_consent() {
         let conn = migrated_conn();
-        main_db::set_cloud_ai_consent(&conn, CLOUD_AI_CONSENT_VERSION, 1_780_000_000).expect("set");
+        cmdr_main_db::set_cloud_ai_consent(&conn, CLOUD_AI_CONSENT_VERSION, 1_780_000_000).expect("set");
         for (policy, refusal) in [
             (testing::forcing(&[DISABLE_CLOUD_AI]), ManagedAiRefusal::CloudAiOff),
             (testing::forcing(&[DISABLE_AI]), ManagedAiRefusal::AiOff),
@@ -397,7 +396,7 @@ mod tests {
     #[test]
     fn a_host_list_leaves_consent_to_the_user() {
         let conn = migrated_conn();
-        main_db::set_cloud_ai_consent(&conn, CLOUD_AI_CONSENT_VERSION, 1_780_000_000).expect("set");
+        cmdr_main_db::set_cloud_ai_consent(&conn, CLOUD_AI_CONSENT_VERSION, 1_780_000_000).expect("set");
         let listed = testing::from_values(&[(
             ALLOWED_CLOUD_AI_HOSTS,
             plist::Value::Array(vec![plist::Value::String("api.openai.com".into())]),
@@ -411,7 +410,7 @@ mod tests {
 
     fn migrated_conn() -> Connection {
         let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");
-        main_db::run_migrations(&conn, main_db::MIGRATIONS).expect("migrate");
+        cmdr_main_db::run_migrations(&conn, cmdr_main_db::MIGRATIONS).expect("migrate");
         conn
     }
 
@@ -447,7 +446,8 @@ mod tests {
     fn a_stale_copy_version_is_not_allowed() {
         let conn = migrated_conn();
         // An older accepted version no longer counts once the copy (and the constant) moved on.
-        main_db::set_cloud_ai_consent(&conn, CLOUD_AI_CONSENT_VERSION.wrapping_sub(1), 1_780_000_000).expect("set");
+        cmdr_main_db::set_cloud_ai_consent(&conn, CLOUD_AI_CONSENT_VERSION.wrapping_sub(1), 1_780_000_000)
+            .expect("set");
         assert!(
             !has_current_cloud_consent(&conn, RevokePending::No, &no_policy()),
             "a stale copy version ⇒ gate closed"
@@ -460,7 +460,7 @@ mod tests {
     #[test]
     fn a_consent_from_before_tell_me_about_this_is_stale() {
         let conn = migrated_conn();
-        main_db::set_cloud_ai_consent(&conn, 2, 1_780_000_000).expect("set");
+        cmdr_main_db::set_cloud_ai_consent(&conn, 2, 1_780_000_000).expect("set");
         assert!(!has_current_cloud_consent(&conn, RevokePending::No, &no_policy()));
         let status = status_from(&conn, RevokePending::No, &no_policy()).expect("status");
         assert!(!status.accepted);
@@ -473,7 +473,7 @@ mod tests {
     #[test]
     fn a_consent_from_before_spreadsheets_is_stale_until_accepted_again() {
         let conn = migrated_conn();
-        main_db::set_cloud_ai_consent(&conn, 3, 1_780_000_000).expect("set");
+        cmdr_main_db::set_cloud_ai_consent(&conn, 3, 1_780_000_000).expect("set");
         assert!(!has_current_cloud_consent(&conn, RevokePending::No, &no_policy()));
         let asked = status_from(&conn, RevokePending::No, &no_policy()).expect("status");
         assert!(!asked.accepted, "the switch shows off, so it asks");
@@ -511,7 +511,7 @@ mod tests {
             (3, CloudAiConsentChange::Documents),
         ] {
             let conn = migrated_conn();
-            main_db::set_cloud_ai_consent(&conn, version, 1_780_000_000).expect("set");
+            cmdr_main_db::set_cloud_ai_consent(&conn, version, 1_780_000_000).expect("set");
             assert_eq!(changed(&conn, RevokePending::No, &no_policy()), Some(change));
 
             accept_on(&conn, 1_790_000_000).expect("accept");
@@ -525,7 +525,7 @@ mod tests {
         let conn = migrated_conn();
         assert_eq!(changed(&conn, RevokePending::No, &no_policy()), None, "never agreed");
 
-        main_db::set_cloud_ai_consent(&conn, 3, 1_780_000_000).expect("set");
+        cmdr_main_db::set_cloud_ai_consent(&conn, 3, 1_780_000_000).expect("set");
         assert_eq!(
             changed(&conn, RevokePending::Yes, &no_policy()),
             None,
@@ -545,7 +545,7 @@ mod tests {
         assert_eq!(off.changed, None, "turned off by the person");
 
         // A newer build's acceptance, met after going back to this one.
-        main_db::set_cloud_ai_consent(&conn, CLOUD_AI_CONSENT_VERSION + 1, 1_780_000_000).expect("set");
+        cmdr_main_db::set_cloud_ai_consent(&conn, CLOUD_AI_CONSENT_VERSION + 1, 1_780_000_000).expect("set");
         assert_eq!(changed(&conn, RevokePending::No, &no_policy()), None);
     }
 
@@ -556,7 +556,7 @@ mod tests {
     #[test]
     fn the_current_copy_version_is_allowed() {
         let conn = migrated_conn();
-        main_db::set_cloud_ai_consent(&conn, CLOUD_AI_CONSENT_VERSION, 1_780_000_000).expect("set");
+        cmdr_main_db::set_cloud_ai_consent(&conn, CLOUD_AI_CONSENT_VERSION, 1_780_000_000).expect("set");
         assert!(
             has_current_cloud_consent(&conn, RevokePending::No, &no_policy()),
             "accepting the current copy ⇒ gate open"
@@ -567,7 +567,7 @@ mod tests {
     fn a_held_revoke_closes_the_gate_over_a_consent_the_store_still_records() {
         // The store refused the revoke, so the record is still there; the held "no" wins.
         let conn = migrated_conn();
-        main_db::set_cloud_ai_consent(&conn, CLOUD_AI_CONSENT_VERSION, 1_780_000_000).expect("set");
+        cmdr_main_db::set_cloud_ai_consent(&conn, CLOUD_AI_CONSENT_VERSION, 1_780_000_000).expect("set");
         assert!(
             !has_current_cloud_consent(&conn, RevokePending::Yes, &no_policy()),
             "a revoke held for the store ⇒ gate closed, whatever the store still says"
@@ -578,15 +578,15 @@ mod tests {
     #[test]
     fn a_legacy_ask_cmdr_opt_in_allows_no_cloud_ai() {
         let conn = migrated_conn();
-        main_db::set_legacy_ask_cmdr_consent_for_tests(&conn, CLOUD_AI_CONSENT_VERSION, 1_780_000_000);
-        main_db::set_legacy_ask_cmdr_consent_for_tests(&conn, 4, 1_780_000_000);
+        cmdr_main_db::set_legacy_ask_cmdr_consent_for_tests(&conn, CLOUD_AI_CONSENT_VERSION, 1_780_000_000);
+        cmdr_main_db::set_legacy_ask_cmdr_consent_for_tests(&conn, 4, 1_780_000_000);
         assert!(!has_current_cloud_consent(&conn, RevokePending::No, &no_policy()));
     }
 
     #[test]
     fn the_status_reports_the_audit_and_the_same_answer_as_the_gate() {
         let conn = migrated_conn();
-        main_db::set_cloud_ai_consent(&conn, CLOUD_AI_CONSENT_VERSION, 1_780_000_000).expect("set");
+        cmdr_main_db::set_cloud_ai_consent(&conn, CLOUD_AI_CONSENT_VERSION, 1_780_000_000).expect("set");
         let open = status_from(&conn, RevokePending::No, &no_policy()).expect("status");
         assert_eq!(
             open,

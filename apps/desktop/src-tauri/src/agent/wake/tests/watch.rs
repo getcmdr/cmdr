@@ -11,8 +11,8 @@ use tokio_util::sync::CancellationToken;
 use super::super::WakeToolWatch;
 use crate::agent::chat::runtime::{CallContext, ToolDispatchOutcome, ToolDispatcher};
 use crate::agent::llm::types::AgentToolCall;
-use crate::main_db::types::TurnOrigin;
 use crate::tools::{AgentToolResult, ToolId};
+use cmdr_main_db::types::TurnOrigin;
 
 /// A call made inside a wake's turn.
 fn wake_call(cancel: &CancellationToken) -> CallContext<'_> {

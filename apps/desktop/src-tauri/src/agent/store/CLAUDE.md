@@ -2,7 +2,7 @@
 
 What only the assistant keeps in `main.db`: conversations, messages (typed `content_blocks` JSON), an FTS5 index over
 message text, a per-day cost meter, the wake inbox, and the activity rows. The file, its migrations (these tables'
-too), the connections, consent, and the proposal spine: `../../main_db/CLAUDE.md`. Depth: `DETAILS.md`.
+too), the connections, consent, and the proposal spine: `crates/cmdr-main-db/CLAUDE.md`. Depth: `DETAILS.md`.
 
 ## Module map
 

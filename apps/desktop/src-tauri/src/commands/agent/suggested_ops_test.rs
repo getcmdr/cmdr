@@ -2,10 +2,10 @@
 
 use super::*;
 use crate::file_system::volume::VolumeError;
-use crate::main_db::proposals::ProposalGroup;
 use crate::tools::agent_path::Landing;
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_main_db::proposals::ProposalGroup;
 use std::path::Path;
 use std::time::Duration;
 
@@ -41,7 +41,7 @@ fn each_refusal_keeps_the_recovery_it_implies() {
         matches!(
             refusal_view(ApprovalRefusal::Claim(ClaimRefusal::BindingMismatch {
                 accepted: None,
-                live: crate::main_db::proposals::OpBinding {
+                live: cmdr_main_db::proposals::OpBinding {
                     op_count: 3,
                     digest: "abc".into()
                 }
@@ -118,7 +118,7 @@ fn group(id: i64, set_id: i64, verb: ProposalVerb) -> GroupSummary {
             verb,
             status: ProposalStatus::Pending,
             source_volume_id: "root".into(),
-            destination: crate::main_db::proposals::typed_place("/Users/someone/Documents/Invoices"),
+            destination: cmdr_main_db::proposals::typed_place("/Users/someone/Documents/Invoices"),
             destination_volume_id: None,
             reversible: Reversibility::RestoreMove,
             display_name: "five invoices".into(),
@@ -285,7 +285,7 @@ fn a_re_addressed_destination_is_named_as_the_volume_written_to() {
         mount_areas: vec!["/Volumes".to_string()],
     };
     let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");
-    crate::main_db::run_migrations(&conn, crate::main_db::MIGRATIONS).expect("migrate");
+    cmdr_main_db::run_migrations(&conn, cmdr_main_db::MIGRATIONS).expect("migrate");
     let group_id = crate::tools::suggestions::stage_for_test(
         &conn,
         &serde_json::json!({ "groups": [{
@@ -297,7 +297,7 @@ fn a_re_addressed_destination_is_named_as_the_volume_written_to() {
         }] }),
         &facts,
     );
-    let group = crate::main_db::proposals::get_group(&conn, group_id)
+    let group = cmdr_main_db::proposals::get_group(&conn, group_id)
         .expect("read")
         .expect("exists");
 
@@ -430,7 +430,7 @@ fn only_the_verbs_that_can_create_a_folder_answer_the_destination_question() {
 
 fn move_to(destination_volume_id: &str, destination: &str) -> ProposalGroup {
     let mut summary = group(1, 1, ProposalVerb::Move);
-    summary.group.destination = crate::main_db::proposals::typed_place(destination);
+    summary.group.destination = cmdr_main_db::proposals::typed_place(destination);
     summary.group.destination_volume_id = Some(destination_volume_id.into());
     summary.group
 }

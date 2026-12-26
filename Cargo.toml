@@ -18,6 +18,7 @@ members = [
   "crates/cmdr-listing",
   "crates/cmdr-demo",
   "crates/cmdr-local",
+  "crates/cmdr-main-db",
   "crates/cmdr-media-meta",
   "crates/cmdr-menu",
   "crates/cmdr-mtp",

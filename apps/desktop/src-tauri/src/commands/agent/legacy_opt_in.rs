@@ -6,12 +6,11 @@
 //! somebody who accepted Ask Cmdr's opt-in (any version) keeps it on, somebody who never did (or
 //! whose "no" is still held) gets it off. The legacy record grants nothing else.
 
-use crate::main_db;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
-use crate::main_db::AgentDb;
-use crate::main_db::{AgentStoreError, ConsentRecord, ConsentRecordView};
+use cmdr_main_db::AgentDb;
+use cmdr_main_db::{AgentStoreError, ConsentRecord, ConsentRecordView};
 
 const LOG_TARGET: &str = "agent::ipc";
 
@@ -37,8 +36,8 @@ pub async fn ask_cmdr_legacy_opt_in(app: AppHandle) -> LegacyAskCmdrOptIn {
         return LegacyAskCmdrOptIn::StoreUnavailable;
     };
     let record = tauri::async_runtime::spawn_blocking(move || {
-        let conn = main_db::open_read_connection(&db_path)?;
-        main_db::get_consent(&conn, ConsentRecord::AskCmdrLegacy)
+        let conn = cmdr_main_db::open_read_connection(&db_path)?;
+        cmdr_main_db::get_consent(&conn, ConsentRecord::AskCmdrLegacy)
     })
     .await;
     let record = match record {

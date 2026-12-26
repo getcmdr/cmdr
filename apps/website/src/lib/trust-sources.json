@@ -222,7 +222,7 @@
         "crates/cmdr-operation-log/src/**",
         "apps/desktop/src-tauri/src/security_log/**",
         "apps/desktop/src-tauri/src/agent/store/**",
-        "apps/desktop/src-tauri/src/main_db/**",
+        "crates/cmdr-main-db/**",
         "apps/desktop/src-tauri/src/agent_memory/**",
         "apps/desktop/src-tauri/src/ai/llm_log/**",
         "apps/desktop/src-tauri/src/usage/**",

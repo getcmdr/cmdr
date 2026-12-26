@@ -6,10 +6,10 @@
 //! another approved card) can make either answer change.
 
 use super::saved::{SavedRow, SavedServers};
-use crate::main_db::proposals::ServerDraft;
-use crate::main_db::types::DraftProtocol;
 use crate::saved_servers::ServerTarget;
 use crate::saved_servers::target_ids::place_id;
+use cmdr_main_db::proposals::ServerDraft;
+use cmdr_main_db::types::DraftProtocol;
 
 /// SMB's port, the add form's default.
 pub(crate) const SMB_PORT: u16 = 445;

@@ -28,7 +28,7 @@ use crate::agent::chat::session::{capture_envelope, local_offset};
 use crate::agent::chat::stream::{AskCmdrStreamEvent, emit_turn_event, forward_to_windows};
 use crate::agent::llm::AgentLlm;
 use crate::agent::llm::types::ProviderTag;
-use crate::main_db::types::TurnOrigin;
+use cmdr_main_db::types::TurnOrigin;
 
 const LOG_TARGET: &str = "agent::wake";
 

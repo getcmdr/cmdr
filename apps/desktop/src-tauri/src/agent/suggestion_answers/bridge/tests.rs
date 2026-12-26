@@ -13,13 +13,13 @@ use rusqlite::Connection;
 
 use super::decorator::ProposalReportingSink;
 use crate::ignore_poison::IgnorePoison;
-use crate::main_db::open_write_connection;
-use crate::main_db::proposals::{
-    GroupIntent, NewGroup, NewOp, NewSweep, ProposalOp, create_group, create_sweep, page_ops,
-};
-use crate::main_db::types::{OpStatus, ProposalStatus};
 use crate::operations_host::app_engine;
 use crate::test_support::TestDir;
+use cmdr_main_db::open_write_connection;
+use cmdr_main_db::proposals::{
+    GroupIntent, NewGroup, NewOp, NewSweep, ProposalOp, create_group, create_sweep, page_ops,
+};
+use cmdr_main_db::types::{OpStatus, ProposalStatus};
 use cmdr_operations::testing::CollectorEventSink;
 use cmdr_operations::{
     OperationEventSink, SourceItemOutcome, WriteOperationType, WriteSettledEvent, WriteSourceItemDoneEvent,
@@ -117,7 +117,7 @@ fn status_of_op(conn: &Connection, group_id: i64, source_path: &str) -> OpStatus
 }
 
 fn group_status(conn: &Connection, group_id: i64) -> ProposalStatus {
-    crate::main_db::proposals::get_group(conn, group_id)
+    cmdr_main_db::proposals::get_group(conn, group_id)
         .expect("read")
         .expect("exists")
         .status
@@ -204,15 +204,15 @@ fn settled() -> WriteSettledEvent {
 fn settling_ends_the_group_whatever_the_operation_did() {
     let dir = TestDir::new("bridge_settle");
     let (conn, reporting, group_id, ops) = fixture(&dir);
-    crate::main_db::proposals::record_acceptance(
+    cmdr_main_db::proposals::record_acceptance(
         &conn,
         group_id,
         0,
-        &crate::main_db::proposals::OpSelection::all_except(&[]),
+        &cmdr_main_db::proposals::OpSelection::all_except(&[]),
         200,
     )
     .expect("preflight");
-    crate::main_db::proposals::claim_group_for_execution(&conn, group_id, 200).expect("claim");
+    cmdr_main_db::proposals::claim_group_for_execution(&conn, group_id, 200).expect("claim");
     let (collector, sink) = sink_over(&ops, group_id, reporting);
 
     sink.emit_settled(settled());
@@ -231,42 +231,42 @@ fn settling_ends_the_group_whatever_the_operation_did() {
 fn a_group_the_decorator_settled_survives_the_next_launch_sweep() {
     let dir = TestDir::new("bridge_survives");
     let (conn, reporting, group_id, ops) = fixture(&dir);
-    crate::main_db::proposals::record_acceptance(
+    cmdr_main_db::proposals::record_acceptance(
         &conn,
         group_id,
         0,
-        &crate::main_db::proposals::OpSelection::all_except(&[]),
+        &cmdr_main_db::proposals::OpSelection::all_except(&[]),
         200,
     )
     .expect("preflight");
-    crate::main_db::proposals::claim_group_for_execution(&conn, group_id, 200).expect("claim");
+    cmdr_main_db::proposals::claim_group_for_execution(&conn, group_id, 200).expect("claim");
     let (_collector, sink) = sink_over(&ops, group_id, reporting);
 
     sink.emit_source_item_done(done("/Users/someone/Downloads/one.dmg", SourceItemOutcome::Done));
     sink.emit_source_item_done(done("/Users/someone/Downloads/two.dmg", SourceItemOutcome::Done));
     sink.emit_settled(settled());
 
-    crate::main_db::proposals::recover_interrupted_groups(&conn).expect("sweep");
+    cmdr_main_db::proposals::recover_interrupted_groups(&conn).expect("sweep");
     assert_eq!(group_status(&conn, group_id), ProposalStatus::Completed);
 }
 
 /// #1524: a suggestion proposed while another one ran names a file that run then trashed. At the
 /// run's settle the later op learns its file is gone, so it can't be approved into a refusal,
 /// and a group left with nothing to offer retires. (A skipped file staying put:
-/// `main_db/proposals/tests/overlap.rs`.)
+/// `crates/cmdr-main-db/src/proposals/tests/overlap.rs`.)
 #[test]
 fn a_settled_run_retires_other_suggestions_ops_on_the_files_it_changed() {
     let dir = TestDir::new("bridge_handled_elsewhere");
     let (conn, reporting, group_id, ops) = fixture(&dir);
-    crate::main_db::proposals::record_acceptance(
+    cmdr_main_db::proposals::record_acceptance(
         &conn,
         group_id,
         0,
-        &crate::main_db::proposals::OpSelection::all_except(&[]),
+        &cmdr_main_db::proposals::OpSelection::all_except(&[]),
         200,
     )
     .expect("preflight");
-    crate::main_db::proposals::claim_group_for_execution(&conn, group_id, 200).expect("claim");
+    cmdr_main_db::proposals::claim_group_for_execution(&conn, group_id, 200).expect("claim");
     // Proposed while the run is in flight: an approved group is the user's answer, so nothing
     // supersedes it, and these overlap it.
     let later_group = |paths: &[&str]| {
@@ -534,7 +534,7 @@ fn vanished_rename_group(dir: &TestDir) -> (Connection, Connection, i64) {
             proposer: cmdr_operation_log::types::Initiator::Agent,
             intent: GroupIntent::Rename {
                 parent: parent.clone(),
-                renames: vec![crate::main_db::proposals::NewRename {
+                renames: vec![cmdr_main_db::proposals::NewRename {
                     source_path: format!("{parent}/gone.png"),
                     new_name: "renamed.png".to_string(),
                     snapshot: None,
@@ -568,7 +568,7 @@ async fn an_approval_the_engine_refuses_returns_the_group_to_pending() {
         Arc::new(CollectorEventSink::new()),
         group_id,
         0,
-        &crate::main_db::proposals::OpSelection::all_except(&[]),
+        &cmdr_main_db::proposals::OpSelection::all_except(&[]),
         None,
         200,
         None,
@@ -689,7 +689,7 @@ async fn approve_as(
         Arc::new(CollectorEventSink::new()),
         group_id,
         0,
-        &crate::main_db::proposals::OpSelection::all_except(&[]),
+        &cmdr_main_db::proposals::OpSelection::all_except(&[]),
         shown,
         200,
         None,
@@ -873,8 +873,8 @@ async fn approving_a_group_on_a_volume_that_left_is_refused_as_no_longer_connect
 #[tokio::test]
 async fn a_rename_the_review_started_settles_its_group_and_its_thread_line() {
     use crate::agent::store::{ConversationEvent, StoredContent, create_conversation, list_messages};
-    use crate::main_db::proposals::{ClaimOutcome, NewRename, record_acceptance};
-    use crate::main_db::types::ProposalOutcomeKind;
+    use cmdr_main_db::proposals::{ClaimOutcome, NewRename, record_acceptance};
+    use cmdr_main_db::types::ProposalOutcomeKind;
 
     ensure_root_volume();
     let dir = TestDir::new("bridge_reviewed_rename_settles");
@@ -915,7 +915,7 @@ async fn a_rename_the_review_started_settles_its_group_and_its_thread_line() {
         &conn,
         group_id,
         0,
-        &crate::main_db::proposals::OpSelection::all_except(&[]),
+        &cmdr_main_db::proposals::OpSelection::all_except(&[]),
         150,
     )
     .expect("preflight");
@@ -1030,7 +1030,7 @@ async fn an_approved_named_move_lands_each_file_under_its_name() {
     let db_path = dir.join("main.db");
     let conn = open_write_connection(&db_path).expect("open");
     let set_id = create_sweep(&conn, &NewSweep::default(), 100).expect("sweep");
-    let transfer = |file: &str, name: Option<&str>| crate::main_db::proposals::TransferOp {
+    let transfer = |file: &str, name: Option<&str>| cmdr_main_db::proposals::TransferOp {
         source_path: stored_text(&inbox.join(file)),
         new_name: name.map(str::to_string),
         snapshot: None,
@@ -1041,13 +1041,16 @@ async fn an_approved_named_move_lands_each_file_under_its_name() {
         &NewGroup {
             proposer: cmdr_operation_log::types::Initiator::Agent,
             intent: GroupIntent::Move {
-                destination: crate::main_db::proposals::WritableDestination::new(crate::location::Location {
-                    volume_id: "root".to_string(),
-                    path: AppPathBuf::from_native(&paid)
-                        .expect("a scratch dir is an app path")
-                        .wire()
-                        .into_owned(),
-                })
+                destination: cmdr_main_db::proposals::WritableDestination::new(
+                    crate::location::Location {
+                        volume_id: "root".to_string(),
+                        path: AppPathBuf::from_native(&paid)
+                            .expect("a scratch dir is an app path")
+                            .wire()
+                            .into_owned(),
+                    },
+                    |_| false,
+                )
                 .expect("an ordinary folder"),
                 sources: vec![
                     transfer("Invoice-X.pdf", Some("2026-09-27 OpenAI invoice Testco.pdf")),
@@ -1081,7 +1084,7 @@ async fn an_approved_named_move_lands_each_file_under_its_name() {
 /// so an outside MCP client's approved proposal was journaled as Ask Cmdr's.
 #[tokio::test]
 async fn an_approved_group_is_journaled_under_its_proposer() {
-    use crate::main_db::proposals::{ClaimOutcome, OpSelection, record_acceptance};
+    use cmdr_main_db::proposals::{ClaimOutcome, OpSelection, record_acceptance};
     use cmdr_operation_log::store::{open_read_connection, read_operation};
     use cmdr_operation_log::types::{ExecutionStatus, Initiator};
     use cmdr_operations::testing::TestOperationLog;

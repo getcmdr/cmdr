@@ -13,18 +13,18 @@ use rusqlite::Connection;
 use super::*;
 use crate::agent::store::{ConversationEvent, StoredContent, create_conversation, list_messages};
 use crate::ignore_poison::IgnorePoison;
-use crate::main_db::proposals::{
-    GroupIntent, NewGroup, NewSweep, ServerEdit, create_group, create_sweep, get_group, recover_interrupted_groups,
-    repropose_group,
-};
-use crate::main_db::types::{ProposalOutcomeKind, ProposalStatus};
-use crate::main_db::{MIGRATIONS, run_migrations};
 use crate::network::saved_server_fields::SavedServerOutcome;
 use crate::network::ssh_config::SshProxy;
 use crate::suggested_ops::server::test_fixtures::{
     NFS_ID, S3_ACCOUNT, SFTP_ID, SMB_HOST, SMB_SHARE, from_ssh_box, new_sftp, renamed_sftp, saved, sftp_edit,
     sftp_saved, smb_saved,
 };
+use cmdr_main_db::proposals::{
+    GroupIntent, NewGroup, NewSweep, ServerEdit, create_group, create_sweep, get_group, recover_interrupted_groups,
+    repropose_group,
+};
+use cmdr_main_db::types::{ProposalOutcomeKind, ProposalStatus};
+use cmdr_main_db::{MIGRATIONS, run_migrations};
 
 fn migrated_conn() -> Connection {
     let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");

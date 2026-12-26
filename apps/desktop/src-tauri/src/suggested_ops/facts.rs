@@ -22,8 +22,8 @@ use tokio::sync::Semaphore;
 
 use crate::IgnorePoison;
 use crate::file_system::volume::{Volume, VolumeError};
-use crate::main_db::proposals::OpSnapshot;
-use crate::main_db::types::ProposalVerb;
+use cmdr_main_db::proposals::OpSnapshot;
+use cmdr_main_db::types::ProposalVerb;
 
 /// How long one batch of stats may take on a local disk or a kernel mount. A volume with a live
 /// session gets [`io_budget`]'s longer wait instead, since its transport tells slow from dead.

@@ -18,13 +18,13 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::AbortOnDropHandle;
 
 use crate::agent::llm::types::AgentToolCall;
-use crate::main_db::types::TurnOrigin;
 use crate::tools::error_codes::INVALID_PARAMS;
 use crate::tools::policy::{CallFacts, Refusal, Verdict, admit};
 use crate::tools::propose::evidence::EvidenceScope;
 use crate::tools::propose::rename::{Proposer, RenameDispatchOutcome, RenameProposalSnapshot};
 use crate::tools::{Access, Caller, ToolCtx, ToolError, execute_tool, meta, tool_access, validate_params};
 use crate::tools::{AgentToolResult, ToolId};
+use cmdr_main_db::types::TurnOrigin;
 
 /// What a tool call knows about the turn it runs in: who started it, for the gate, and the
 /// turn's Stop. One value, so a dispatch path can't take one and forget the other.
