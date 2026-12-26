@@ -13,11 +13,15 @@
 //!
 //! A part's id is minted at the start, so the caller holds it before the run is
 //! admitted; its row opens when the part first acts, so a part whose every item
-//! was skipped journals nothing.
+//! was skipped journals nothing. ❗ Every row says the first part's start, however much later its own
+//! part opened: an undo takes the latest start first, and only a tie falls back to the reverse of
+//! the apply order. A plain copy opens the copy part before a replacement's old entry goes aside,
+//! and by its own later start that entry would go back while the replacing copy stands at its name.
 
 use std::sync::Arc;
 
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId};
+use cmdr_operation_log::writer::OpenOperation;
 
 use super::super::endings::{Endings, ItemEnding};
 use super::super::journal;
@@ -79,6 +83,8 @@ struct Part {
 /// The run's parts, each minted up front and opened when it first acts.
 pub(super) struct Parts {
     parts: Vec<Part>,
+    /// When the first part opened, on the journal's clock.
+    started_at: Option<i64>,
 }
 
 impl Parts {
@@ -86,6 +92,7 @@ impl Parts {
     /// how many items each plans.
     pub(super) fn minted(order: Vec<(PartKind, u64)>) -> Self {
         Self {
+            started_at: None,
             parts: order
                 .into_iter()
                 .map(|(kind, planned)| Part {
@@ -115,6 +122,7 @@ impl Parts {
         initiator: Initiator,
         trash_side: impl FnOnce() -> Option<(String, std::path::PathBuf)>,
     ) -> Arc<WriteOperationState> {
+        let started_at = *self.started_at.get_or_insert_with(journal::now_secs);
         let part = self.part_mut(kind);
         if let Some(state) = &part.state {
             // Each driver call speaks for itself alone.
@@ -132,45 +140,30 @@ impl Parts {
             PartKind::Delete(_) | PartKind::Trash(_) => child,
         });
         let scope = state.scope();
-        let id = &part.id;
-        match kind {
-            PartKind::Copy { from, .. } => journal::open_volume_op(
-                scope,
-                id,
-                OpKind::Copy,
-                initiator,
-                volumes.of(from),
-                Some(volumes.of(from.other())),
-                part.planned,
-            ),
-            PartKind::Delete(side) => {
-                journal::open_volume_op(
-                    scope,
-                    id,
-                    OpKind::Delete,
-                    initiator,
-                    volumes.of(side),
-                    None,
-                    part.planned,
-                );
-            }
-            PartKind::Aside(side) => journal::open_volume_op(
-                scope,
-                id,
-                OpKind::Move,
-                initiator,
-                volumes.of(side),
-                Some(volumes.of(side)),
-                part.planned,
-            ),
-            PartKind::Trash(_) => {
-                // Filed under the drive holding it, as the batch trash files its rows.
-                if let Some((volume_id, root)) = trash_side() {
-                    scope.journal_local_sides((&volume_id, &root), (&volume_id, &root));
-                }
-                journal::open_local_op(scope, id, OpKind::Trash, initiator, part.planned, None);
-            }
+        if let PartKind::Trash(_) = kind
+            && let Some((volume_id, root)) = trash_side()
+        {
+            // Filed under the drive holding it, as the batch trash files its rows.
+            scope.journal_local_sides((&volume_id, &root), (&volume_id, &root));
         }
+        let (source, dest) = match kind {
+            PartKind::Copy { from, .. } => (volumes.of(from).to_owned(), Some(volumes.of(from.other()))),
+            PartKind::Delete(side) => (volumes.of(side).to_owned(), None),
+            PartKind::Aside(side) => (volumes.of(side).to_owned(), Some(volumes.of(side))),
+            PartKind::Trash(_) => (scope.local_header_ids().0.to_string(), None),
+        };
+        scope.open_journal(OpenOperation {
+            op_id: part.id.clone(),
+            kind: kind.op_kind(),
+            archive_subkind: None,
+            initiator,
+            source_volume_id: Some(source),
+            dest_volume_id: dest.map(str::to_owned),
+            item_count: part.planned,
+            started_at,
+            rolls_back_op_id: None,
+            execution_status: ExecutionStatus::Running,
+        });
         part.state = Some(Arc::clone(&state));
         state
     }

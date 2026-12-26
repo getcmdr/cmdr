@@ -2,11 +2,13 @@
 //! The folder removal isn't journaled (DETAILS § "Synchronize"), so the undo meets a
 //! parent that no longer exists and has to put it back before the files.
 
+use cmdr_fs::testing::wait_until_async;
 use cmdr_operation_log::types::Initiator;
 
-use super::SyncSide::Right;
-use super::test_support::Rig;
-use super::{SyncDeleteHow, SyncStarted};
+use super::SyncSide::{Left, Right};
+use super::staged_volume_test_support::StagedVolume;
+use super::test_support::{Rig, WAIT, in_replacement, settled};
+use super::{SyncDeleteHow, SyncStarted, SyncStep};
 use crate::event_sinks::CollectorEventSink;
 use crate::target_binding::TargetExpectation;
 use cmdr_operation_log::types::OperationId;
@@ -48,13 +50,62 @@ async fn undoing_a_set_aside_recreates_the_folder_the_run_removed() {
     assert_eq!(rig.read(Right, "old/sub/b.txt").await.as_deref(), Some(&b"b"[..]));
 }
 
-/// The same through the OS trash on the local disk (macOS only: the test holds
+/// A plain copy opens the copy part before a replacement's old entry goes aside, and the replacing
+/// copy then joins that part. However long lies between the two, undoing the run takes its copies
+/// away first: the old folder can't come back while the new file stands at its name.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_slow_copy_before_a_replacement_leaves_the_undo_in_order() {
+    let mut rig = Rig::mem_mem().await;
+    rig.file(Left, "plain.txt", b"plain").await;
+    rig.file(Left, "x", b"new").await;
+    rig.file(Right, "x/old.txt", b"old").await;
+    let aside = SyncDeleteHow::MoveAside {
+        folder_rel_path: ".cmdr-sync/deleted/2026-12-05 120000".into(),
+    };
+    let mut replacing = rig.copy(Left, "x", false).await;
+    if let SyncStep::Copy { target, .. } = &mut replacing {
+        // What the plan says of a place its own delete empties.
+        *target = TargetExpectation::Absent;
+    }
+    let steps = vec![
+        in_replacement(rig.delete(Right, "x", aside.clone()).await, "x"),
+        in_replacement(rig.delete(Right, "x/old.txt", aside).await, "x"),
+        in_replacement(replacing, "x"),
+        rig.copy(Left, "plain.txt", false).await,
+    ];
+    let slow = StagedVolume::over(Arc::clone(&rig.left)).holding_open(rig.path(Left, "plain.txt"), 1);
+    let slow = Arc::new(slow);
+    rig.left = Arc::clone(&slow) as _;
+    rig.engine.volumes().register("left", Arc::clone(&rig.left));
+    let (events, started) = rig.start(steps).await;
+    slow.reached().await;
+    // The journal's clock is whole seconds: past the next tick, the two parts open apart on it.
+    let opened = crate::journal::now_secs();
+    wait_until_async(WAIT, "the journal's clock to tick", || {
+        crate::journal::now_secs() > opened
+    })
+    .await;
+    slow.release();
+    settled(&events).await;
+    assert_eq!(rig.read(Right, "x").await.as_deref(), Some(&b"new"[..]), "replaced");
+
+    flushed(&rig);
+    let undoing = Arc::new(CollectorEventSink::new());
+    let undo = rig
+        .engine
+        .undo_operations(&ids(&started), Initiator::User, undoing as _)
+        .await;
+
+    assert_eq!((undo.restored, undo.skipped), (3, 0), "{undo:?}");
+    assert_eq!(rig.read(Right, "x/old.txt").await.as_deref(), Some(&b"old"[..]));
+    assert_eq!(rig.read(Right, "plain.txt").await, None);
+}
+
+/// [`undoing_a_set_aside_recreates_the_folder_the_run_removed`] through the OS trash on the local disk (macOS only: the test holds
 /// `TrashCleanup` over what it trashes).
 #[cfg(target_os = "macos")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undoing_a_trash_recreates_the_folder_the_run_removed() {
-    use super::SyncSide::Left;
-
     let rig = Rig::local_mem().await;
     rig.file(Left, "old/a.txt", b"a").await;
     let native = rig.native(Left, "old/a.txt");
