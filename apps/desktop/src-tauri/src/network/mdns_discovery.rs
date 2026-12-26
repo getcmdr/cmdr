@@ -9,15 +9,15 @@ use crate::ignore_poison::IgnorePoison;
 use crate::network::discovery_cache::{
     self, MdnsResolution, on_mdns_host_found, on_mdns_host_lost, on_mdns_host_resolved, on_mdns_state_changed,
 };
+use crate::network::events::NetworkEvents;
 use crate::network::{DiscoveryState, HostSource, NetworkHost, service_name_to_id};
 use cmdr_fs::log_private::LogPrivate;
 use log::{debug, warn};
 use mdns_sd::{Error as MdnsError, Receiver, ServiceDaemon, ServiceEvent};
 use std::net::IpAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
-use tauri::AppHandle;
 
 /// SMB service type for mDNS discovery (mdns-sd requires the trailing `.local.` form).
 const SMB_SERVICE_TYPE: &str = "_smb._tcp.local.";
@@ -55,20 +55,20 @@ pub fn update_resolve_timeout(ms: u64) {
 /// The running browse's daemon, `None` while nothing browses.
 static DISCOVERY_DAEMON: Mutex<Option<ServiceDaemon>> = Mutex::new(None);
 
-/// The app handle every browse reports through, installed once at setup.
-static APP_HANDLE: OnceLock<AppHandle> = OnceLock::new();
+/// Who hears what every browse finds, installed once at setup.
+static EVENTS: OnceLock<Arc<dyn NetworkEvents>> = OnceLock::new();
 
-/// Gives discovery the app handle it emits through. Call once, at setup, before
+/// Gives discovery who it reports to. Call once, at setup, before
 /// anything can hold a `DiscoveryLease`; a browse asked for before this starts nothing.
-pub fn install(app_handle: &AppHandle) {
-    let _ = APP_HANDLE.set(app_handle.clone());
+pub fn install(events: Arc<dyn NetworkEvents>) {
+    let _ = EVENTS.set(events);
 }
 
 /// Starts a browse for SMB hosts. Answers whether one is running now.
 ///
 /// Only `discovery_gate` calls this, under its lock.
 pub(super) fn start_browse() -> bool {
-    let Some(app_handle) = APP_HANDLE.get() else {
+    let Some(events) = EVENTS.get() else {
         return false;
     };
     let mut guard = DISCOVERY_DAEMON.lock_ignore_poison();
@@ -101,10 +101,10 @@ pub(super) fn start_browse() -> bool {
     };
 
     let browse = discovery_cache::begin_browse();
-    let events_handle = app_handle.clone();
+    let browse_events = Arc::clone(events);
     if let Err(e) = std::thread::Builder::new()
         .name("mdns-event-loop".into())
-        .spawn(move || process_events(receiver, browse, events_handle))
+        .spawn(move || process_events(receiver, browse, &*browse_events))
     {
         warn!(
             "mDNS operation stopped: source=os, operation=thread_spawn, error_kind={:?}, code={:?}, detail={:?}",
@@ -113,16 +113,16 @@ pub(super) fn start_browse() -> bool {
             cmdr_fs::log_detail::LogDetail(&e.to_string())
         );
         let _ = daemon.shutdown();
-        discovery_cache::end_browse(app_handle);
+        discovery_cache::end_browse(&**events);
         return false;
     }
     *guard = Some(daemon);
     debug!("mDNS browse {browse} started");
 
-    let settle_handle = app_handle.clone();
+    let settle_events = Arc::clone(events);
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(SETTLE_AFTER).await;
-        discovery_cache::settle_browse(browse, &settle_handle);
+        discovery_cache::settle_browse(browse, &*settle_events);
     });
     true
 }
@@ -137,15 +137,15 @@ pub(super) fn stop_browse() {
     };
     let _ = daemon.stop_browse(SMB_SERVICE_TYPE);
     let _ = daemon.shutdown();
-    if let Some(app_handle) = APP_HANDLE.get() {
-        discovery_cache::end_browse(app_handle);
+    if let Some(events) = EVENTS.get() {
+        discovery_cache::end_browse(&**events);
     }
     debug!("mDNS browse stopped");
 }
 
 /// Main event loop: maps mdns-sd events to the discovery cache, tagged with `browse`
 /// so a late event from this browse can't write into the next one.
-fn process_events(receiver: Receiver<ServiceEvent>, browse: u64, app_handle: AppHandle) {
+fn process_events(receiver: Receiver<ServiceEvent>, browse: u64, events: &dyn NetworkEvents) {
     let mut initial_scan_complete = false;
 
     while let Ok(event) = receiver.recv() {
@@ -156,7 +156,7 @@ fn process_events(receiver: Receiver<ServiceEvent>, browse: u64, app_handle: App
                 // After that, we stay in Active to avoid resetting the UI spinner.
                 if !initial_scan_complete {
                     debug!("mDNS SearchStarted: service=\"{}\"", stype);
-                    on_mdns_state_changed(DiscoveryState::Searching, browse, &app_handle);
+                    on_mdns_state_changed(DiscoveryState::Searching, browse, events);
                 } else {
                     debug!("mDNS SearchStarted (ignored, already active): service=\"{}\"", stype);
                 }
@@ -177,7 +177,7 @@ fn process_events(receiver: Receiver<ServiceEvent>, browse: u64, app_handle: App
                     port: SMB_DEFAULT_PORT,
                     source: HostSource::Discovered,
                 };
-                on_mdns_host_found(host, browse, &app_handle);
+                on_mdns_host_found(host, browse, events);
 
                 // Transition to Active on the first found host. The old NSNetServiceBrowser
                 // code used the `moreComing` flag for this, but mdns-sd doesn't expose that
@@ -186,7 +186,7 @@ fn process_events(receiver: Receiver<ServiceEvent>, browse: u64, app_handle: App
                 if !initial_scan_complete {
                     initial_scan_complete = true;
                     debug!("mDNS initial scan complete, transitioning to Active");
-                    on_mdns_state_changed(DiscoveryState::Active, browse, &app_handle);
+                    on_mdns_state_changed(DiscoveryState::Active, browse, events);
                 }
             }
             ServiceEvent::ServiceResolved(info) => {
@@ -212,7 +212,7 @@ fn process_events(receiver: Receiver<ServiceEvent>, browse: u64, app_handle: App
                     ip_address,
                     port,
                 };
-                on_mdns_host_resolved(resolution, browse, &app_handle);
+                on_mdns_host_resolved(resolution, browse, events);
             }
             ServiceEvent::ServiceRemoved(_, fullname) => {
                 let name = extract_instance_name(&fullname);
@@ -221,11 +221,11 @@ fn process_events(receiver: Receiver<ServiceEvent>, browse: u64, app_handle: App
                     "mDNS ServiceRemoved: server={:?} serverId={id:?}",
                     LogPrivate::host(&name)
                 );
-                on_mdns_host_lost(&id, browse, &app_handle);
+                on_mdns_host_lost(&id, browse, events);
             }
             ServiceEvent::SearchStopped(stype) => {
                 debug!("mDNS SearchStopped: service=\"{}\"", stype);
-                on_mdns_state_changed(DiscoveryState::Idle, browse, &app_handle);
+                on_mdns_state_changed(DiscoveryState::Idle, browse, events);
             }
             other => {
                 debug!(

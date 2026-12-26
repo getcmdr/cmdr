@@ -1,181 +1,41 @@
-//! Every `tauri_specta::Event` payload the network module emits, and the enums
-//! only those payloads carry.
-//!
-//! They live in this always-compiled module, ❌ never in a macOS/Linux-only
-//! backend: `collect_events!` in `ipc.rs` can't cfg-gate inline, so each type has
-//! to resolve on every platform. `mod.rs` re-exports them, so callers name them
-//! `crate::network::X`.
-//!
-//! ❗ A struct name kebab-cases to its wire event name, so renaming one here
-//! silently renames the event the frontend listens for.
+//! What the network tells the app about: hosts coming and going, the discovery state, and the
+//! "still on the macOS connection" notice. The app answers with its frontend events
+//! (`crate::events::network_mapping`); nothing here knows how they travel.
 
-use serde::{Deserialize, Serialize};
-use tauri_specta::Event;
-
-use super::smb_connect_failure;
+use super::smb_connect_failure::{CredentialsNeededReason, UpgradeFailure};
 use super::{DiscoveryState, NetworkHost};
 
-/// Typed `network-host-found` Tauri event. The payload is the bare `NetworkHost`
-/// object (flattened), matching the historic `emit("network-host-found", &host)`
-/// wire shape. Struct name kebab-cases to `network-host-found`.
-#[derive(Clone, Serialize, Deserialize, specta::Type, Event)]
-pub struct NetworkHostFound {
-    #[serde(flatten)]
-    pub host: NetworkHost,
+/// Where the network's news goes, one method per event. Called from any thread, a discovery
+/// thread with no runtime included, and ❌ never waited for.
+pub trait NetworkEvents: Send + Sync {
+    /// A host joined the list, or changed in it.
+    fn host_found(&self, host: NetworkHost);
+    /// A host's hostname or IP address is known.
+    fn host_resolved(&self, host: NetworkHost);
+    /// The host `id` left the list.
+    fn host_lost(&self, id: String);
+    /// Discovery started, settled, or stopped.
+    fn discovery_state_changed(&self, state: DiscoveryState);
+    /// A share stays on the macOS kernel mount, and someone should hear why.
+    fn fell_back_to_os_mount(&self, fallback: OsMountFallback);
+    /// The notice naming `volume_id` has nothing left to offer.
+    fn os_mount_notice_withdrawn(&self, volume_id: &str);
 }
 
-/// Typed `network-host-resolved` Tauri event. Same flattened-host payload as
-/// `network-host-found`, emitted when a host's hostname / IP is resolved.
-#[derive(Clone, Serialize, Deserialize, specta::Type, Event)]
-pub struct NetworkHostResolved {
-    #[serde(flatten)]
-    pub host: NetworkHost,
-}
-
-/// Typed `network-host-lost` Tauri event. Carries the gone host's id.
-#[derive(Clone, Serialize, Deserialize, specta::Type, Event)]
-#[serde(rename_all = "camelCase")]
-pub struct NetworkHostLost {
-    pub id: String,
-}
-
-/// Typed `network-discovery-state-changed` Tauri event.
-#[derive(Clone, Serialize, Deserialize, specta::Type, Event)]
-#[serde(rename_all = "camelCase")]
-pub struct NetworkDiscoveryStateChanged {
-    pub state: DiscoveryState,
-}
-
-/// How a connecting volume's session looks to the frontend, as carried by
-/// `volume-connection-changed`.
-///
-/// Deliberately wider than any backend's internal state machine. SMB's
-/// `ConnectionState` (`crates/cmdr-smb/src/volume/state.rs`) is binary,
-/// `Direct ⇄ Disconnected`, and widens into `Connected` / `Disconnected` through a
-/// `From` impl there. `NeedsCredentials` has no counterpart in it: no backend ever
-/// rests in that state, it rides alongside a failed reconnect attempt. The OS-mount
-/// fallback likewise lives only at the outer `ConnectionState` layer (driven by
-/// `enrich_from_volume_registry`), never here.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "snake_case")]
-pub enum VolumeConnection {
-    /// The backend holds a live session; operations take the fast path.
-    Connected,
-    /// The session dropped. The frontend runs the per-volume backoff cycle.
-    Disconnected,
-    /// A reconnect gave up because the saved credentials no longer work (the password
-    /// changed on the server), so the reconnect manager shows a "Sign in" prompt
-    /// instead of the generic "unreachable" banner. Transient: it accompanies a failed
-    /// attempt rather than describing a state the volume settles in.
-    NeedsCredentials,
-    /// The server's SSH host key isn't the one this machine trusts for it, so the
-    /// backend stopped rather than reconnecting. ❗ Never collapsed into
-    /// [`NeedsCredentials`](Self::NeedsCredentials): a changed key is the shape a
-    /// man-in-the-middle takes, and a sign-in prompt in front of one is how a password
-    /// gets typed into it. Recovery is the user opening the server again, where the
-    /// connect command's (`connectServer` / `connectSavedPlace`) typed outcome
-    /// carries the fingerprint to look at.
-    ///
-    /// ❗ Payload-free, and it stays that way: this enum is `Copy` on both sides of
-    /// `events::volume_mapping::wire_state`.
-    NeedsHostKeyApproval,
-    /// SMB: a reconnect signed in with a named login and the server answered with a guest
-    /// session, so the backend refused it. The pane says so and offers another password.
-    /// ❗ Not [`NeedsCredentials`](Self::NeedsCredentials), whose prompt doesn't say what
-    /// happened: usually a wrong password, rarely something tampering with the connection.
-    GuestSessionRefused,
-    /// SMB: "Always require SMB encryption" is on and a reconnect's session can't encrypt, so
-    /// the backend refused it. The reconnect manager stops its backoff (the server answers the
-    /// same until it or the setting changes), and the pane says why and offers the setting.
-    EncryptionRequired,
-    /// SMB: a reconnect's server didn't confirm the security settings it agreed on, so the
-    /// backend closed the session (a misbehaving server, or someone tampering with the
-    /// connection). The reconnect manager stops its backoff and the pane says why.
-    NegotiationInvalid,
-    /// SMB: the share only accepts encrypted connections, and a reconnect's session agreed on no
-    /// way to encrypt. The reconnect manager stops its backoff and the pane says why.
-    EncryptionUnavailable,
-}
-
-/// Typed `volume-connection-changed` Tauri event. The frontend reconnect manager
-/// listens for this and runs the per-volume backoff cycle.
-///
-/// Backend-neutral on purpose: SMB is the only emitter today, and the next connecting
-/// backend (FTP, S3, SFTP) reuses this channel instead of adding a parallel one.
-/// The backend emit site builds and emits it.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
-#[serde(rename_all = "camelCase")]
-pub struct VolumeConnectionChanged {
+/// A share Cmdr couldn't take over with its own session, as the notice about it needs it. What
+/// each field means to the notice: `crate::events::network_mapping::SmbFellBackToOsMount`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OsMountFallback {
+    /// The volume that stayed on the kernel mount.
     pub volume_id: String,
-    pub state: VolumeConnection,
-}
-
-/// Typed `volume-reconnect-requested` Tauri event: the backend asks the frontend's
-/// reconnect manager to take a registered volume whose session dropped, the move
-/// `servers/connect-flow.ts`'s arm 1 makes for a pane. Ask Cmdr's `connect_volume`
-/// emits it, so recovery keeps its one owner and the banner, the switcher dot,
-/// and the backoff agree. ❌ Never a second reconnect loop in the backend.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
-#[serde(rename_all = "camelCase")]
-pub struct VolumeReconnectRequested {
-    pub volume_id: String,
-}
-
-/// Typed `smb-fell-back-to-os-mount` Tauri event: a share Cmdr tried to take over
-/// with its own smb2 session is staying on the macOS kernel mount instead.
-///
-/// This is the one moment nothing else in the app announces. The yellow
-/// `connectionState` dot shows the resulting STATE, but a fallback that happens
-/// while the user is elsewhere (the startup pass, an auto-remount) is otherwise
-/// silent, and the share keeps working at a fraction of the speed. The frontend
-/// raises a notice with a retry button.
-///
-/// Emitted at most once per server per app run (`network::os_mount_notice`), so a
-/// NAS whose password went stale speaks once rather than once per mounted share.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
-#[serde(rename_all = "camelCase")]
-pub struct SmbFellBackToOsMount {
-    /// The volume that stayed on the kernel mount. This is what the notice's retry
-    /// button hands to `upgrade_to_smb_volume`.
-    pub volume_id: String,
-    /// The share's name, which is what the notice names (`archive`, not `//nas/archive`).
+    /// The share's name.
     pub share: String,
-    /// Why the direct connection didn't happen, so the notice can tell a
-    /// condition that may pass from one that won't. Only
-    /// `ShareNotOnServer` can't be fixed by pressing the button again, and the
-    /// notice drops the button for it rather than offering a retry that is
-    /// certain to land on the same answer.
-    pub reason: smb_connect_failure::UpgradeFailure,
-    /// The server's friendly name (mDNS hostname, else the address), for the
-    /// sentence that names the server: `BlockedByThisMac` says what Cmdr couldn't
-    /// connect to.
+    /// Why the direct connection didn't happen.
+    pub reason: UpgradeFailure,
+    /// The server's friendly name.
     pub display_name: String,
-    /// `BlockedByThisMac` on the first launch after an update, when the cause is
-    /// almost always macOS's Local Network permission still pinned to the old
-    /// binary (#1019), so the notice names the update and the switch. `false`
-    /// for every other reason, and always on an OS without that permission.
+    /// Whether the update this launch follows is the likely cause.
     pub after_update: bool,
-    /// Set when the server turned the dial away (`Refusal`), so an account is what
-    /// gets the direct connection: `NoCredential` when it went out as a guest (no
-    /// account yet), `CredentialRejected` / `AccountNotPermitted` when a saved one was
-    /// refused. `reason` keeps its own reading beside it (a refusal reads as
-    /// `Unexpected` there, since `UpgradeFailure` has no refusal variant: the manual
-    /// flow answers refusals as `CredentialsNeeded`), so the frontend reads this first.
-    /// `None` for every dial the server gave no verdict on.
-    pub sign_in: Option<smb_connect_failure::CredentialsNeededReason>,
-}
-
-/// Typed `smb-os-mount-notice-withdrawn` Tauri event: the notice a
-/// [`SmbFellBackToOsMount`] raised for this volume has nothing left to offer, so
-/// the frontend takes it down.
-///
-/// Emitted when the share's "Use Cmdr's fast direct connection" switch goes off
-/// (`smb_direct_switch`): the notice's button would do exactly what the user just
-/// opted out of. The other two ways a notice goes moot (the share goes direct, or
-/// leaves the list) already ride `volumes-changed`.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
-#[serde(rename_all = "camelCase")]
-pub struct SmbOsMountNoticeWithdrawn {
-    /// The volume the withdrawn notice named, matching its `SmbFellBackToOsMount::volume_id`.
-    pub volume_id: String,
+    /// Set when the server turned the dial away.
+    pub sign_in: Option<CredentialsNeededReason>,
 }

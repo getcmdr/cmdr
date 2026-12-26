@@ -704,10 +704,9 @@ pub(crate) fn saved_server_of_share_list(data_dir: Option<&Path>, path: &str) ->
     shares.server_sources().saved_row_opening(&address)
 }
 
-/// Registers the `network` volume and subscribes its Servers list's re-list. Once, at
-/// startup: it dials nothing until a pane opens a share list, and the re-list does
-/// nothing until a pane shows the Servers list.
-pub(crate) fn register(data_dir: Option<&Path>, app: &tauri::AppHandle) {
+/// Registers the `network` volume. Once, at startup: it dials nothing until a pane opens a
+/// share list.
+pub(crate) fn register(data_dir: Option<&Path>) {
     let shares = Arc::new(AppServerShares {
         data_dir: data_dir.map(Path::to_path_buf),
     });
@@ -715,7 +714,6 @@ pub(crate) fn register(data_dir: Option<&Path>, app: &tauri::AppHandle) {
         &cmdr_fs::volume::network_volume_id(),
         Arc::new(SmbServerVolume::new(shares)),
     );
-    crate::network::servers_relist::subscribe(app);
 }
 
 #[cfg(test)]
