@@ -435,6 +435,7 @@ pub async fn move_volumes_with_progress(
             let source_index = Arc::new(AtomicUsize::new(0));
             let displaced = Arc::clone(&displaced);
             let locked = Arc::clone(&locked);
+            let last_source = source_paths.last().cloned();
             move |ctx: TransferContext<'_, AppPath>| -> TransferFut<'_> {
                 let displaced = Arc::clone(&displaced);
                 let locked = Arc::clone(&locked);
@@ -453,6 +454,7 @@ pub async fn move_volumes_with_progress(
                 let last_progress_time = Arc::clone(&last_progress_time);
                 let held_sweeps = Arc::clone(&held_sweeps);
                 let source_path = ctx.source_path.to_owned();
+                let is_last = last_source.as_ref() == Some(&source_path);
                 let dest_item_path = ctx
                     .dest_path
                     .expect("async driver always supplies dest_path")
@@ -717,8 +719,12 @@ pub async fn move_volumes_with_progress(
                         overwrote: source_overwrote,
                     });
                     // One barrier per interval, covering every source held since
-                    // the last one, ❌ never one per source (#1148).
-                    held_sweeps.sweep_if_due().await?;
+                    // the last one, ❌ never one per source (#1148). The last source
+                    // waits for the closing sweep, which has a stage of its own:
+                    // here its originals would go under the copy's full bar.
+                    if !is_last {
+                        held_sweeps.sweep_if_due().await?;
+                    }
 
                     // Per-file milestone emit (bumped `files_done = N`,
                     // bumped `bytes_done`) now lives in the driver's
