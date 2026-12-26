@@ -35,7 +35,6 @@ use std::path::Path;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
-use crate::network::servers_relist::ServersRelist;
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathFlavor};
 use cmdr_fs::entry::{FileEntry, NotARow};
 use cmdr_fs::share_list::ShareListRefusal;
@@ -552,7 +551,7 @@ impl Volume for SmbServerVolume {
 pub(crate) struct AppServerShares {
     app: FromApp,
     /// Hears that a share list signed in as someone else.
-    relist: ServersRelist,
+    rows_changed: Arc<dyn Fn() + Send + Sync>,
 }
 
 impl AppServerShares {
@@ -619,7 +618,7 @@ impl ServerShares for AppServerShares {
     }
 
     fn rows_may_have_changed(&self) {
-        self.relist.request();
+        (self.rows_changed)();
     }
 
     fn cached(&self, host: &NetworkHost) -> Option<ShareListResult> {
@@ -716,19 +715,17 @@ pub(crate) fn saved_server_of_share_list(
 }
 
 /// Registers the `network` volume. Once, at startup: it dials nothing until a pane opens a
-/// share list. Answers what re-lists the Servers list, for whoever hears an input of its
-/// rows change.
-pub(crate) fn register(app: &FromApp) -> ServersRelist {
-    let relist = ServersRelist::new(app.live.registry, app.host.clone());
+/// share list. `rows_changed` re-lists the Servers list (`servers_relist::ServersRelist`),
+/// which reads this volume, so it's handed in rather than named here.
+pub(crate) fn register(app: &FromApp, rows_changed: Arc<dyn Fn() + Send + Sync>) {
     let shares = Arc::new(AppServerShares {
         app: app.clone(),
-        relist: relist.clone(),
+        rows_changed,
     });
     app.live.registry.register(
         &cmdr_fs::volume::network_volume_id(),
         Arc::new(SmbServerVolume::new(shares)),
     );
-    relist
 }
 
 #[cfg(test)]

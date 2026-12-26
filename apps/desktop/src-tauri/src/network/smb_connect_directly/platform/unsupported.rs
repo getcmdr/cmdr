@@ -13,8 +13,8 @@ pub(crate) async fn system_has_saved_password(_volumes: &VolumeManager, _volume_
 
 /// No system keychain to borrow from here, which is the macOS answer for "nothing
 /// saved": ask for the password on the sign-in sheet.
-pub(crate) async fn connect_directly_with_system_saved_password(_app: &FromApp, volume_id: &str) -> UpgradeResult {
-    match claim_mounted_share(volume_id).await {
+pub(crate) async fn connect_directly_with_system_saved_password(app: &FromApp, volume_id: &str) -> UpgradeResult {
+    match claim_mounted_share(app.live.registry, volume_id).await {
         Ok(MountedShare { info, .. }) => {
             let display_name = friendly_server_name(&info.server);
             let hint = info.username.clone();

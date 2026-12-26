@@ -139,7 +139,7 @@ impl ServersList for AppServersList {
 }
 
 /// The app's one debounce, over the `network` volume, and the host its waits run on.
-/// Whoever learns of a changed input holds a clone (`share_list_volume::register`).
+/// Whoever learns of a changed input holds a clone.
 #[derive(Clone)]
 pub(crate) struct ServersRelist {
     relist: Arc<Relist>,

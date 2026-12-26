@@ -43,7 +43,7 @@ pub(super) fn answers<R: Runtime>(app: &AppHandle<R>) -> Servers {
         label: Box::new(|host_id| {
             manual_servers::manual_server_label(host_id, crate::network_host::network().data_dir.as_deref())
         }),
-        saved: Box::new(|| crate::suggested_ops::saved_servers_now()),
+        saved: Box::new(crate::suggested_ops::saved_servers_now),
         shares: || {
             known_shares::saved_shares()
                 .into_iter()
