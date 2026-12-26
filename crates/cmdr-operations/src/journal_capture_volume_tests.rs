@@ -103,7 +103,7 @@ async fn volume_copy_journals_under_the_real_volume_ids_not_root() {
     )
     .await
     .expect("volume copy");
-    journal::finalize_op(state.scope(), OpKind::Copy, ExecutionStatus::Done);
+    journal::finalize_op_recorded(state.scope(), OpKind::Copy, ExecutionStatus::Done, &state.endings);
 
     let conn = open_read_connection(jdb).expect("read conn");
     let row = read_operation(&conn, op_id).expect("read").expect("op row");
@@ -176,7 +176,7 @@ async fn overwriting_volume_copy_finalizes_not_rollbackable() {
     )
     .await
     .expect("volume copy");
-    journal::finalize_op(state.scope(), OpKind::Copy, ExecutionStatus::Done);
+    journal::finalize_op_recorded(state.scope(), OpKind::Copy, ExecutionStatus::Done, &state.endings);
 
     let conn = open_read_connection(jdb).expect("read conn");
     let row = read_operation(&conn, op_id).expect("read").expect("op row");
@@ -229,7 +229,7 @@ async fn cross_volume_move_journals_per_leaf_move_rows() {
     )
     .await
     .expect("volume move");
-    journal::finalize_op(state.scope(), OpKind::Move, ExecutionStatus::Done);
+    journal::finalize_op_recorded(state.scope(), OpKind::Move, ExecutionStatus::Done, &state.endings);
 
     let conn = open_read_connection(jdb).expect("read conn");
     let row = read_operation(&conn, op_id).expect("read").expect("op row");
@@ -285,7 +285,7 @@ async fn volume_delete_journals_per_leaf_under_the_real_volume_id() {
     )
     .await
     .expect("volume delete");
-    journal::finalize_op(state.scope(), OpKind::Delete, ExecutionStatus::Done);
+    journal::finalize_op_recorded(state.scope(), OpKind::Delete, ExecutionStatus::Done, &state.endings);
 
     let conn = open_read_connection(jdb).expect("read conn");
     let row = read_operation(&conn, op_id).expect("read").expect("op row");
@@ -444,10 +444,11 @@ impl VolumeLoop {
             },
         )
         .await;
-        journal::finalize_op(
+        journal::finalize_op_recorded(
             state.scope(),
             OpKind::Copy,
             journal::execution_status_from_error(result.as_ref().err().map(|f| &f.error)),
+            &state.endings,
         );
     }
 

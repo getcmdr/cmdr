@@ -267,7 +267,7 @@ impl BenchJournal {
             Err(WriteOperationError::Cancelled { .. }) => ExecutionStatus::Canceled,
             Err(_) => ExecutionStatus::Failed,
         };
-        journal::finalize_op(state.scope(), OpKind::Copy, execution_status);
+        journal::finalize_op_recorded(state.scope(), OpKind::Copy, execution_status, &state.endings);
         result.map(|()| op_id)
     }
 

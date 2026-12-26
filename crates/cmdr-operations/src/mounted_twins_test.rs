@@ -227,10 +227,11 @@ async fn an_undo_puts_back_the_file_its_operation_took() {
         &WriteOperationConfig::default(),
     )
     .expect("the engine itself moves it");
-    crate::journal::finalize_op(
+    crate::journal::finalize_op_recorded(
         state.scope(),
         cmdr_operation_log::types::OpKind::Move,
         cmdr_operation_log::types::ExecutionStatus::Done,
+        &state.endings,
     );
     assert_eq!(files_in("undo").len(), 1);
 

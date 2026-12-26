@@ -115,10 +115,11 @@ impl MoveRun {
             },
         )
         .await;
-        journal::finalize_op(
+        journal::finalize_op_recorded(
             state.scope(),
             OpKind::Move,
             journal::execution_status_from_error(ended.as_ref().err().map(|failure| &failure.error)),
+            &state.endings,
         );
         ended
     }

@@ -325,7 +325,7 @@ async fn run(site: Site, arm: Arm) -> Ran {
     } else {
         ExecutionStatus::Failed
     };
-    journal::finalize_op(state.scope(), site.kind(), status);
+    journal::finalize_op_recorded(state.scope(), site.kind(), status, &state.endings);
 
     Ran {
         site,

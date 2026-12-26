@@ -301,3 +301,52 @@ fn a_single_trash_under_roots_own_root_stays_on_root() {
 
     assert!(header.all_on("root"), "{header:?}");
 }
+
+/// A rename, a new folder, and a new file each say in the history that their one item is done, and one
+/// that was refused says that nothing was. A rename and a create said 0 done either way.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_instant_operation_counts_its_one_item() {
+    let log = TestOperationLog::new("finished-instant");
+    let engine = TestOperations::journaling_into(&log);
+    let (_dir, drive_root, file) = one_file("finished-instant");
+    let _system = register(&engine, &Layout::UnderRoot, &drive_root, "finished-instant-system");
+    let folder = file.parent().expect("a folder").to_path_buf();
+    let into = || super::testing::app_path_of(&folder);
+    let user = Initiator::User;
+    let done_of = |op_id: &cmdr_operation_log::types::OperationId| {
+        let conn = open_read_connection(log.db()).expect("read conn");
+        let row = read_operation(&conn, op_id.as_str()).expect("read op").expect("op row");
+        (row.item_count, row.items_done)
+    };
+    let new_id = cmdr_operation_log::new_operation_id;
+
+    let (made_folder, made_file, renamed, refused) = (new_id(), new_id(), new_id(), new_id());
+    let root = || "root".to_string();
+    engine
+        .create_directory_managed_as(made_folder.clone(), Some(root()), into(), "made".into(), user)
+        .await
+        .expect("the folder lands");
+    engine
+        .create_file_managed_as(made_file.clone(), Some(root()), into(), "made.txt".into(), user)
+        .await
+        .expect("the file lands");
+    let to = super::testing::rename_target(&super::testing::app_path_of(&folder.join("renamed.txt")));
+    let from = super::testing::app_path_of(&file);
+    engine
+        .rename_managed_as(renamed.clone(), from, to, false, root(), user)
+        .await
+        .expect("the rename lands");
+    engine
+        .create_directory_managed_as(refused.clone(), Some(root()), into(), "made".into(), user)
+        .await
+        .expect_err("the name is taken");
+
+    for (what, op_id, done) in [
+        ("new folder", &made_folder, 1),
+        ("new file", &made_file, 1),
+        ("rename", &renamed, 1),
+        ("refused", &refused, 0),
+    ] {
+        assert_eq!(done_of(op_id), (1, done), "{what}");
+    }
+}

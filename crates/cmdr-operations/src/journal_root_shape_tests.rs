@@ -268,7 +268,12 @@ async fn journaled_rows(
         }
     };
     result.unwrap_or_else(|f| panic!("{transfer:?} {}: {:?}", shape.name, f.error));
-    journal::finalize_op(state.scope(), kind, journal::execution_status_from_error(None));
+    journal::finalize_op_recorded(
+        state.scope(),
+        kind,
+        journal::execution_status_from_error(None),
+        &state.endings,
+    );
 
     let conn = open_read_connection(log.db()).expect("read conn");
     let detail = cmdr_operation_log::query::get_operation(&conn, &op_id, 1_000, 0)

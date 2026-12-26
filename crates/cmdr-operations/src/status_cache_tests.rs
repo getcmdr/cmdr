@@ -618,28 +618,3 @@ fn a_poisoned_cache_still_marks_a_running_transfers_volume_busy() {
     cache.unregister("poisoned-op");
     assert!(cache.busy_volume_ids().is_empty(), "until it's done");
 }
-
-/// A move that copies first ends on a stage counting the originals it removes, and no bytes. The
-/// history's row still says what it carried; the live status says what the stage is up to.
-#[test]
-fn a_moves_history_totals_are_what_it_carried_not_what_it_removed() {
-    let engine = TestOperations::new();
-    for (id, operation_type, kept) in [
-        ("totals-move", WriteOperationType::Move, (40, 1_000)),
-        ("totals-delete", WriteOperationType::Delete, (2, 0)),
-    ] {
-        let status = engine.status();
-        status.register(id, operation_type, vec![]);
-        status.update(id, WriteOperationPhase::Copying, None, 40, 40, 1_000, 1_000);
-        for done in 0..=2 {
-            status.update(id, WriteOperationPhase::Deleting, None, done, 2, 0, 0);
-        }
-
-        let totals = status.header_totals(id).expect("registered");
-        assert_eq!((totals.files_total, totals.bytes_total), kept, "{id}");
-        assert_eq!(totals.files_done, kept.0, "{id}");
-        let live = status.snapshot(id, None).expect("registered");
-        assert_eq!((live.files_done, live.files_total), (2, 2), "{id}");
-        status.unregister(id);
-    }
-}

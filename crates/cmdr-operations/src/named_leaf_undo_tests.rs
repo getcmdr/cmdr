@@ -123,10 +123,11 @@ async fn undoing_a_named_local_copy_deletes_exactly_the_named_copy() {
             &work.path().join("dst"),
             &config,
         );
-        journal::finalize_op(
+        journal::finalize_op_recorded(
             state.scope(),
             OpKind::Copy,
             journal::execution_status_from_error(result.as_ref().err()),
+            &state.endings,
         );
         result.expect("the named copy ran");
         assert!(landed.exists(), "the copy landed under the requested leaf");
@@ -177,10 +178,11 @@ async fn undoing_a_copy_naming_each_item_deletes_exactly_its_copies() {
         ..Default::default()
     };
     let result = copy_files_with_progress_inner(&CollectorEventSink::new(), op_id, &state, &sources, &dst, &config);
-    journal::finalize_op(
+    journal::finalize_op_recorded(
         state.scope(),
         OpKind::Copy,
         journal::execution_status_from_error(result.as_ref().err()),
+        &state.endings,
     );
     result.expect("the named copy ran");
     assert_eq!(
@@ -252,7 +254,7 @@ async fn undoing_a_named_volume_copy_deletes_exactly_the_named_copy() {
     )
     .await
     .expect("the named volume copy ran");
-    journal::finalize_op(state.scope(), OpKind::Copy, ExecutionStatus::Done);
+    journal::finalize_op_recorded(state.scope(), OpKind::Copy, ExecutionStatus::Done, &state.endings);
     assert_eq!(read(&dest, "/backup.txt").await, b"payload");
 
     let report = rig.undo(op_id).await;
@@ -343,7 +345,7 @@ async fn undoing_a_named_volume_move_restores_the_original_name() {
             .await
             .expect("the named cross-volume move ran");
         }
-        journal::finalize_op(state.scope(), OpKind::Move, ExecutionStatus::Done);
+        journal::finalize_op_recorded(state.scope(), OpKind::Move, ExecutionStatus::Done, &state.endings);
         assert_eq!(read(&dest, "/dest/renamed.txt").await, b"payload");
         assert!(!source.exists(app_path!("/original.txt")).await);
 

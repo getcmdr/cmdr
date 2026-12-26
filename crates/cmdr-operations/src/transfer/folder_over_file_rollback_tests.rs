@@ -395,7 +395,7 @@ impl RolledBack {
             },
         )
         .expect_err("it was rolled back");
-        crate::journal::finalize_op(state.scope(), OpKind::Copy, ExecutionStatus::Canceled);
+        crate::journal::finalize_op_recorded(state.scope(), OpKind::Copy, ExecutionStatus::Canceled, &state.endings);
         let cancelled = events.inner.cancelled.lock().unwrap().remove(0);
         Self {
             engine,

@@ -556,7 +556,7 @@ async fn journaled_same_volume_move_answering(
         config,
     )
     .await;
-    journal::finalize_op(state.scope(), OpKind::Move, ExecutionStatus::Done);
+    journal::finalize_op_recorded(state.scope(), OpKind::Move, ExecutionStatus::Done, &state.endings);
     assert!(result.is_ok(), "expected Ok, got {:?}", result);
 
     let conn = open_read_connection(log.db()).expect("read conn");

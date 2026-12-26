@@ -339,10 +339,11 @@ async fn what_went_before_the_source_drive_left_is_in_the_history() {
         ),
         "{ended:?}"
     );
-    crate::journal::finalize_op(
+    crate::journal::finalize_op_recorded(
         state.scope(),
         cmdr_operation_log::types::OpKind::Move,
         cmdr_operation_log::types::ExecutionStatus::Failed,
+        &state.endings,
     );
     let conn = cmdr_operation_log::store::open_read_connection(log.db()).expect("read conn");
     let detail = cmdr_operation_log::query::get_operation(&conn, "op-vanished", 100, 0)
