@@ -6,7 +6,7 @@ eject.
 
 - `src/platform/`: `windows/` (the Shell's calls and their COM apartments), `windows_shell_path.rs` and
   `windows_assoc_rules.rs` (pure text), `xdg_mime/` and `xdg_user_dirs.rs` (freedesktop), `macos_icons.rs` (Launch
-  Services), `cf_plist.rs`, `apple_languages.rs`.
+  Services), `macos_version.rs`, `cf_plist.rs`, `apple_languages.rs`.
 - `src/subprocess.rs`: a child process with a deadline.
 
 ## Must-knows
