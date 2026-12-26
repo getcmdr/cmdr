@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use cmdr_fs::validation::validate_plain_leaf;
+pub(crate) use cmdr_saved_servers::{SshHost, SshProxy};
 
 use parse::{Block, Setting};
 
@@ -35,36 +36,6 @@ pub(crate) struct SshConfigSource {
     pub home: PathBuf,
     /// The local account name, which `ssh` signs in as when the config names no `User`.
     pub local_user: String,
-}
-
-/// One alias, resolved: what `ssh <alias>` would dial.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct SshHost {
-    /// The name on the `Host` line.
-    pub alias: String,
-    /// `HostName`, else the alias itself.
-    pub host: String,
-    /// `Port`, else 22.
-    pub port: u16,
-    /// `User`, else the local account name.
-    pub username: String,
-    /// The first `IdentityFile` that names an absolute path once `~` and `%h` are expanded.
-    pub key_file: Option<String>,
-    /// What the connection goes through, when it isn't direct. Cmdr can't make such a connection.
-    pub proxy: Option<SshProxy>,
-}
-
-/// What stands between this computer and the host.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum SshProxy {
-    /// `ProxyJump`: the first server it hops through, as the config names it.
-    Jump {
-        /// Without its user and port.
-        host: String,
-    },
-    /// `ProxyCommand`: a program carries the connection. ❌ Never run, and never shown: a command
-    /// line can hold a token.
-    Command,
 }
 
 impl SshConfigSource {

@@ -18,7 +18,7 @@ use serde::Serialize;
 use tokio::sync::{oneshot, watch};
 use tokio_util::sync::CancellationToken;
 
-use crate::ignore_poison::IgnorePoison;
+use cmdr_fs::ignore_poison::IgnorePoison;
 
 /// How much one answer may spend before it asks, in estimated micro-USD: the user's
 /// `askCmdr.spendPause`. `None` is "Never".

@@ -12,29 +12,22 @@
 //! ❌ The `main.db` write transaction is never held across the save: the claim commits, the save
 //! runs, then the completion writes.
 
-mod app_saver;
-
 #[cfg(test)]
 mod tests;
-
-pub(crate) use app_saver::AppSaver;
 
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use rusqlite::Connection;
 
-use crate::network::manual_servers::{AddServerError, ManualConnectResult};
-use crate::network::ssh_config::SshHost;
-use crate::saved_servers::PlaceEdit;
 use cmdr_agent_memory::MemoryStore;
 use cmdr_main_db::AgentStoreError;
 use cmdr_main_db::proposals::{
     ClaimedServer, CompleteOutcome, ServerClaimOutcome, ServerDraft, claim_server_group, mark_server_group_completed,
 };
 use cmdr_main_db::types::DraftProtocol;
-use cmdr_saved_servers::ServerTarget;
 use cmdr_saved_servers::server_fields::SavedServerOutcome;
+use cmdr_saved_servers::{AddServerError, PlaceEdit, ServerTarget, SshHost};
 use cmdr_suggested_ops::server::{AddClash, SMB_PORT, SavedServers};
 use cmdr_suggested_ops::{SuggestionChange, announce};
 
@@ -117,9 +110,9 @@ impl SaveResult {
 
     /// The contact-free SMB add's answer. Both of `AddServerError`'s variants come from reading
     /// the address, before the save writes the host or its share (`manual_servers.rs`).
-    pub fn of_smb_add(result: Result<ManualConnectResult, AddServerError>) -> Self {
+    pub fn of_smb_add(result: Result<(), AddServerError>) -> Self {
         match result {
-            Ok(_) => SaveResult::Saved,
+            Ok(()) => SaveResult::Saved,
             Err(error @ (AddServerError::InvalidAddress { .. } | AddServerError::Unreachable { .. })) => {
                 SaveResult::Refused(SaveRefusal::AddServer(error))
             }

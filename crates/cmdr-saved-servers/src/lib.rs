@@ -16,9 +16,13 @@
 
 mod listing;
 mod s3_place;
+mod save;
 pub mod server_fields;
+mod ssh_host;
 mod target_ids;
 
 pub use listing::{SavedPlace, SavedServer, ServerNameSource, ServerProtocol, ServerTarget};
 pub use s3_place::{KnownS3Place, S3ProviderChoice, s3_account_id, s3_place, s3_place_id};
+pub use save::{AddServerError, PlaceEdit, UnreachableHint};
+pub use ssh_host::{SshHost, SshProxy};
 pub use target_ids::{nfs_server_id, place_id, webdav_params};

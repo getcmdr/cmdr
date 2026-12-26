@@ -120,7 +120,7 @@ pub enum AskCmdrStreamEvent {
         detail: Option<String>,
         /// Which rule of the organization's policy stopped the turn, exactly when `kind` is
         /// `managedByOrganization`, so the rail words that rule.
-        managed: Option<crate::managed_policy::ManagedAiRefusal>,
+        managed: Option<cmdr_search::translate::ManagedAiRefusal>,
         /// What the turn spent, when it ran a tool. `None` too for a refusal from outside a turn.
         turn: Option<TurnStats>,
     },

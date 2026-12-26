@@ -9,17 +9,7 @@
 
 use std::fs;
 
-/// Ask Cmdr's switch (`askCmdr.enabled`) as the gates need it: on, off by the person, or on by
-/// the person and pinned off by the organization's policy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AskCmdrSwitch {
-    On,
-    /// The person's own answer (or no answer yet). Withdraws the purpose of the wake backlog.
-    Off,
-    /// The person switched it on and the organization's policy (`DisableAI`) pins it off. Nothing
-    /// runs, but nothing the person stored is taken away: the policy overlays, it never rewrites.
-    ManagedOff,
-}
+use cmdr_main_db::AskCmdrSwitch;
 
 /// Ask Cmdr's switch, read by the send gate and the wake readiness. An absent key reads as OFF
 /// (fail quiet): the registry default is `false`, and every user who should have it on gets it

@@ -59,7 +59,7 @@ pub enum ProviderGate {
 pub struct AgentGates {
     /// Ask Cmdr's switch (`askCmdr.enabled`, read fresh from `settings.json` through the
     /// organization's locks), keeping the person's own off apart from a managed one.
-    pub ask_cmdr: crate::settings::AskCmdrSwitch,
+    pub ask_cmdr: cmdr_main_db::AskCmdrSwitch,
     /// The Full Disk Access decision is still outstanding.
     pub fda_pending: bool,
     /// What the resolved provider for the interactive slot would do with a send.
@@ -122,7 +122,7 @@ impl WakeReadiness {
 
 /// Which gap to report, in precedence order.
 pub fn readiness(gates: AgentGates) -> WakeReadiness {
-    use crate::settings::AskCmdrSwitch;
+    use cmdr_main_db::AskCmdrSwitch;
     if gates.ask_cmdr == AskCmdrSwitch::Off {
         WakeReadiness::AskCmdrOff
     } else if gates.ask_cmdr == AskCmdrSwitch::ManagedOff || gates.provider == ProviderGate::Off {

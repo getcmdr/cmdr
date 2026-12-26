@@ -4,6 +4,7 @@
 //! every turn, one Cmdr starts included. Two things are decided here: which copy of the file an app instance reads, and how
 //! much of it the prompt is willing to pay for.
 
+use std::ffi::OsStr;
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -72,7 +73,7 @@ fn or_say_so(read: Result<Option<String>, UnreadableCmdrMd>) -> Option<String> {
 /// person's own rules). It logs nothing itself, since a wake asks every few minutes.
 fn read_cmdr_md() -> Result<Option<String>, UnreadableCmdrMd> {
     let Some(path) = cmdr_md_path(
-        std::env::var("CMDR_DATA_DIR").ok().as_deref(),
+        std::env::var_os("CMDR_DATA_DIR").as_deref(),
         dirs::home_dir().as_deref(),
     ) else {
         return Ok(None);
@@ -130,9 +131,9 @@ fn within(
 /// along in every automated run's prompt and in every worktree's turns.
 ///
 /// Empty is unset, matching `config::data_dir_from_env`.
-fn cmdr_md_path(data_dir_env: Option<&str>, home: Option<&Path>) -> Option<PathBuf> {
+fn cmdr_md_path(data_dir_env: Option<&OsStr>, home: Option<&Path>) -> Option<PathBuf> {
     match data_dir_env {
-        Some(dir) if !dir.is_empty() => Some(crate::native_text::os_path(dir).join("CMDR.md")),
+        Some(dir) if !dir.is_empty() => Some(Path::new(dir).join("CMDR.md")),
         _ => Some(home?.join(".cmdr").join("CMDR.md")),
     }
 }
@@ -247,7 +248,10 @@ mod tests {
     /// developer's hand-written instructions into every automated run's prompt.
     #[test]
     fn an_isolated_data_dir_supplies_the_file() {
-        let path = cmdr_md_path(Some("/tmp/cmdr-e2e-data"), Some(Path::new("/Users/someone")));
+        let path = cmdr_md_path(
+            Some(OsStr::new("/tmp/cmdr-e2e-data")),
+            Some(Path::new("/Users/someone")),
+        );
 
         assert_eq!(path, Some(PathBuf::from("/tmp/cmdr-e2e-data/CMDR.md")));
     }
@@ -265,7 +269,7 @@ mod tests {
     /// file against the current directory.
     #[test]
     fn an_empty_env_var_is_treated_as_unset() {
-        let path = cmdr_md_path(Some(""), Some(Path::new("/Users/someone")));
+        let path = cmdr_md_path(Some(OsStr::new("")), Some(Path::new("/Users/someone")));
 
         assert_eq!(path, Some(PathBuf::from("/Users/someone/.cmdr/CMDR.md")));
     }

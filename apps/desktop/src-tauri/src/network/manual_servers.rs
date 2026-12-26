@@ -165,27 +165,6 @@ impl PersonList for ManualServersStore {
     }
 }
 
-/// Why adding a manual server didn't go through.
-///
-/// ❗ Two answers, because only one of them can be added anyway: a server that
-/// didn't answer may be asleep or off-network right now, while an address that
-/// doesn't parse is a typo, and saving it on purpose helps nobody.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type, thiserror::Error)]
-#[serde(tag = "type", rename_all = "snake_case", rename_all_fields = "camelCase")]
-pub enum AddServerError {
-    /// The address isn't one this reads (`ParseError`), with why, for the log.
-    #[error("{message}")]
-    InvalidAddress { message: String },
-    /// Nothing answered on the address's SMB port within the probe's budget.
-    #[error("{message}")]
-    Unreachable {
-        message: String,
-        /// Something besides the server worth checking, when the way the probe
-        /// failed points at one.
-        hint: Option<UnreachableHint>,
-    },
-}
-
 /// Whether an add probes the server before saving it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reachability {
@@ -855,9 +834,10 @@ pub use mounted::remember_mounted_servers;
 
 #[path = "manual_servers_reachability.rs"]
 mod reachability;
+pub use cmdr_saved_servers::{AddServerError, UnreachableHint};
+pub use reachability::check_reachability;
 #[cfg(all(test, unix))]
 use reachability::unreachable_hint;
-pub use reachability::{UnreachableHint, check_reachability};
 
 #[cfg(test)]
 #[path = "manual_servers_test.rs"]

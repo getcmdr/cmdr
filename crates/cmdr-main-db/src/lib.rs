@@ -37,6 +37,7 @@ mod connection;
 mod consent;
 mod migrations;
 pub mod proposals;
+mod switch;
 pub mod types;
 
 #[cfg(any(test, feature = "testing"))]
@@ -53,6 +54,7 @@ pub use consent::set_legacy_ask_cmdr_consent_for_tests;
 pub use consent::{ConsentRecord, ConsentRecordView, clear_cloud_ai_consent, get_consent, set_cloud_ai_consent};
 #[cfg(any(test, feature = "testing"))]
 pub use migrations::{MIGRATIONS, Migration, run_migrations};
+pub use switch::AskCmdrSwitch;
 
 /// The durable store's filename in the app data dir. Peer to `operation-log.db`.
 pub const MAIN_DB_FILE: &str = "main.db";

@@ -526,7 +526,7 @@ fn ai_error_maps_to_typed_agent_error() {
         AgentLlmError::Provider(_)
     ));
     // The client backstop's refusal mid-turn stays typed, never a provider sentence.
-    use crate::managed_policy::ManagedAiRefusal;
+    use cmdr_search::translate::ManagedAiRefusal;
     assert_eq!(
         AgentLlmError::from(AiError::Managed(ManagedAiRefusal::HostNotAllowed)),
         AgentLlmError::Managed(ManagedAiRefusal::HostNotAllowed)

@@ -93,7 +93,8 @@ async fn an_add_without_a_dial_writes_the_store_and_contacts_nothing() {
 /// other groups: they ride along from the stored entry (`save_place_edit`).
 #[tokio::test]
 async fn a_place_edit_keeps_the_other_groups_and_adding_them_keeps_the_id() {
-    use crate::saved_servers::saves::{PlaceEdit, save_place_edit};
+    use crate::saved_servers::saves::save_place_edit;
+    use cmdr_saved_servers::PlaceEdit;
     let _secrets = crate::test_support::isolate_secrets();
     let target = |other_gids: Vec<u32>| ServerTarget::Nfs {
         display_name: String::new(),

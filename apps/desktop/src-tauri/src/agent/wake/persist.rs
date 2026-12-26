@@ -135,7 +135,7 @@ mod tests {
     use cmdr_main_db::{MIGRATIONS, run_migrations};
 
     fn migrated_conn() -> Connection {
-        let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");
+        let conn = cmdr_fs::sqlite_util::open_in_memory().expect("in-memory db");
         run_migrations(&conn, MIGRATIONS).expect("migrate");
         conn
     }

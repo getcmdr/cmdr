@@ -24,10 +24,10 @@ use serde_json::Value;
 
 use crate::agent::chat::runtime::{CallContext, ToolDispatchOutcome, ToolDispatcher, dispatch_ok};
 use crate::agent::llm::types::AgentToolCall;
-use crate::ignore_poison::IgnorePoison;
 use crate::tools::Access;
 use crate::tools::ToolId;
 use crate::tools::quiet::reason_of;
+use cmdr_fs::ignore_poison::IgnorePoison;
 
 /// A dispatcher wrapper that notices what a wake's turn decided.
 pub struct WakeToolWatch<'a> {

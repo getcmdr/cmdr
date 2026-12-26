@@ -10,6 +10,7 @@ dials `apps/desktop/src-tauri/src/saved_servers/CLAUDE.md`'s. Depth: `DETAILS.md
   row), `ServerNameSource`.
 - `s3_place.rs`: `S3ProviderChoice`, the `KnownS3Place` a store keeps, and an S3 place's and account's ids.
 - `target_ids.rs`: `place_id`, the id a `ServerTarget` names; WebDAV's params; an NFS server's id.
+- `save.rs`: what an edit sets, and why an SMB add was refused. `ssh_host.rs`: a host from `~/.ssh/config`.
 - `server_fields.rs`: what an unnamed server is called, and where a start folder may sit.
 
 ## Must-knows

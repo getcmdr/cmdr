@@ -30,7 +30,7 @@ fn every_error_kind_maps_to_its_own_wire_kind() {
         AgentErrorKind::NotAnAiApi,
         AgentErrorKind::Provider,
         AgentErrorKind::Store,
-        AgentErrorKind::ManagedByOrganization(crate::managed_policy::ManagedAiRefusal::AiOff),
+        AgentErrorKind::ManagedByOrganization(cmdr_search::translate::ManagedAiRefusal::AiOff),
     ]
     .into_iter()
     .map(|kind| serde_json::to_value(AgentErrorKindView::from(kind)).expect("serializes"))
@@ -64,7 +64,7 @@ fn every_error_kind_maps_to_its_own_wire_kind() {
 #[test]
 fn a_mid_turn_policy_refusal_ends_the_turn_as_managed() {
     use crate::agent::llm::types::AgentLlmError;
-    use crate::managed_policy::ManagedAiRefusal;
+    use cmdr_search::translate::ManagedAiRefusal;
     let kind = AgentErrorKind::from(AgentLlmError::Managed(ManagedAiRefusal::CloudAiOff));
     assert_eq!(
         kind,
@@ -358,7 +358,7 @@ fn failed_carries_the_typed_kind_and_the_providers_own_wording_verbatim() {
 /// A turn the organization's policy stopped mid-way names which rule, so the rail can word it.
 #[test]
 fn a_managed_failure_carries_the_organizations_reason() {
-    use crate::managed_policy::ManagedAiRefusal;
+    use cmdr_search::translate::ManagedAiRefusal;
     assert_eq!(
         wire(AgentChatEvent::Failed {
             kind: AgentErrorKind::ManagedByOrganization(ManagedAiRefusal::CloudAiOff),

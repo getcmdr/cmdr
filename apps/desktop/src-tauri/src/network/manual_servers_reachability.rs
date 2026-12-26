@@ -6,23 +6,10 @@ use std::net::{IpAddr, SocketAddr};
 
 use cmdr_fs::log_private::LogPrivate;
 use log::debug;
-use serde::Serialize;
 
-use super::AddServerError;
+use super::{AddServerError, UnreachableHint};
 
 const REACHABILITY_TIMEOUT_SECS: u64 = 5;
-
-/// What else to check when the reachability probe didn't get through. Word-free:
-/// the Add sheet words it under the "couldn't reach" sentence.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "snake_case")]
-pub enum UnreachableHint {
-    /// This Mac refused the route to a LAN address (`EHOSTUNREACH` /
-    /// `ENETUNREACH`), which is also how a stuck macOS Local Network permission
-    /// shows (ERR-XGS9X). Only a hint: with no mount to compare against, a server
-    /// that's off can answer the same.
-    LocalNetworkPermission,
-}
 
 /// The hint for a probe that failed with `err` after dialing `peers`: the Local
 /// Network permission when the kernel refused the route and every address is on

@@ -19,7 +19,7 @@
 //! - [`suggested_ops`]: what the Suggested ops dialog reads, and the rejection it records.
 //! - [`suggested_ops_checks`]: the list's two destination checks, behind a single-flight gate and a ceiling.
 //! - [`suggested_ops_live`]: the dialog's live per-file facts, a window at a time.
-//! - [`suggested_ops_server`]: a server card's approve.
+//! - [`suggested_ops_server`]: a server card's approve, saving through `server_saver`.
 //! - [`wake`]: the status corner's seed read of the wake indicator (settings moves reach the loop
 //!   through `settings::store_watch`, not a push).
 //!
@@ -36,6 +36,7 @@ mod cost;
 mod legacy_opt_in;
 mod memory;
 mod model_limits;
+mod server_saver;
 mod suggested_ops;
 mod suggested_ops_checks;
 mod suggested_ops_live;

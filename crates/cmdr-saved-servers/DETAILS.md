@@ -16,3 +16,10 @@ come straight from the connection params.
 
 **It links the S3, WebDAV, and NFS backends** for their connection params: those own how an address is read (a default
 port, a normalized export), and a second reading here would be a second id.
+
+## What a save takes and answers
+
+`save.rs` and `ssh_host.rs` hold what an approved server card speaks: the fields an edit sets (`PlaceEdit`), why an SMB
+add was refused (`AddServerError`), and the SSH config host a card came from (`SshHost`). The app saves
+(`apps/desktop/src-tauri/src/saved_servers/saves.rs`), probes (`network/manual_servers_reachability.rs`), and reads the
+file (`network/ssh_config/`).

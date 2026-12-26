@@ -102,7 +102,7 @@ pub enum SlotRefusal {
     /// Cloud AI is picked, and the user hasn't allowed it (`ai::cloud_consent`).
     NoCloudConsent,
     /// The organization's managed policy refuses the provider or its host.
-    Managed(crate::managed_policy::ManagedAiRefusal),
+    Managed(cmdr_search::translate::ManagedAiRefusal),
 }
 
 impl SlotRefusal {
@@ -118,7 +118,7 @@ impl SlotRefusal {
 
     /// The organization's reason, when the policy is what refused: the wire kind is one unit
     /// variant, so the reason rides beside it for the rail's copy map.
-    pub fn managed(self) -> Option<crate::managed_policy::ManagedAiRefusal> {
+    pub fn managed(self) -> Option<cmdr_search::translate::ManagedAiRefusal> {
         match self {
             SlotRefusal::Managed(refusal) => Some(refusal),
             SlotRefusal::NotConfigured | SlotRefusal::NoCloudConsent => None,
@@ -143,7 +143,7 @@ impl SendGateRefusal {
     }
 
     /// The organization's reason, when the policy refused.
-    pub fn managed(self) -> Option<crate::managed_policy::ManagedAiRefusal> {
+    pub fn managed(self) -> Option<cmdr_search::translate::ManagedAiRefusal> {
         match self {
             SendGateRefusal::AskCmdrOff => None,
             SendGateRefusal::Slot(refusal) => refusal.managed(),
@@ -203,10 +203,10 @@ fn slot_backend(resolution: crate::ai::manager::BackendResolution) -> Result<AiB
 /// be the wrong answer. `ask_cmdr_send_message` is the caller; a wake has its own gates
 /// (`wake::readiness`).
 pub fn admit_send<T>(
-    ask_cmdr: crate::settings::AskCmdrSwitch,
+    ask_cmdr: cmdr_main_db::AskCmdrSwitch,
     resolve: impl FnOnce() -> Result<T, SlotRefusal>,
 ) -> Result<T, SendGateRefusal> {
-    if ask_cmdr == crate::settings::AskCmdrSwitch::Off {
+    if ask_cmdr == cmdr_main_db::AskCmdrSwitch::Off {
         return Err(SendGateRefusal::AskCmdrOff);
     }
     resolve().map_err(SendGateRefusal::Slot)
@@ -536,7 +536,7 @@ fn to_envelope_volume(summary: &VolumeSummary) -> EnvelopeVolume {
 
 /// The local UTC offset now, for rendering timestamps in the user's timezone.
 pub fn local_offset() -> jiff::tz::Offset {
-    crate::timestamps::local_offset_now()
+    jiff::tz::TimeZone::system().to_offset(jiff::Timestamp::now())
 }
 
 /// What one turn carries of the agent's memory: one entry per file, cut to this turn's share of the
@@ -594,7 +594,7 @@ mod tests {
     #[test]
     fn a_backend_resolution_maps_onto_the_slot() {
         use crate::ai::manager::BackendResolution;
-        use crate::managed_policy::ManagedAiRefusal;
+        use cmdr_search::translate::ManagedAiRefusal;
         assert!(matches!(
             slot_backend(BackendResolution::NoCloudConsent),
             Err(SlotRefusal::NoCloudConsent)
@@ -616,8 +616,8 @@ mod tests {
     /// as "only on-device AI", not as "doesn't allow this AI service".
     #[test]
     fn a_managed_refusal_keeps_its_reason_through_the_send_gate() {
-        use crate::managed_policy::ManagedAiRefusal;
-        use crate::settings::AskCmdrSwitch;
+        use cmdr_main_db::AskCmdrSwitch;
+        use cmdr_search::translate::ManagedAiRefusal;
         let refused = admit_send(AskCmdrSwitch::On, || {
             Err::<(), _>(SlotRefusal::Managed(ManagedAiRefusal::CloudAiOff))
         })
@@ -641,7 +641,7 @@ mod tests {
             "notConfigured"
         );
         assert_eq!(
-            serde_json::to_value(SlotRefusal::Managed(crate::managed_policy::ManagedAiRefusal::CloudAiOff).view())
+            serde_json::to_value(SlotRefusal::Managed(cmdr_search::translate::ManagedAiRefusal::CloudAiOff).view())
                 .expect("serializes"),
             "managedByOrganization"
         );

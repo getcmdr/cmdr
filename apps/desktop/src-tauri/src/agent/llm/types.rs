@@ -552,7 +552,7 @@ pub enum AgentLlmError {
     /// The organization's managed policy refused the request: the LLM client's per-request
     /// backstop, when a policy arrives after the slot resolved. Not a provider failure.
     #[error("the organization's policy refuses this AI request ({0:?})")]
-    Managed(crate::managed_policy::ManagedAiRefusal),
+    Managed(cmdr_search::translate::ManagedAiRefusal),
 }
 
 impl AgentLlmError {

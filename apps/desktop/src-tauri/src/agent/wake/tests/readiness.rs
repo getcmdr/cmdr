@@ -1,7 +1,7 @@
 //! What the agent may do when Ask Cmdr, AI itself, cloud consent, disk access, or a key is missing.
 
 use super::super::*;
-use crate::settings::AskCmdrSwitch;
+use cmdr_main_db::AskCmdrSwitch;
 
 /// **The organization pinning Ask Cmdr off is not the person switching it off.** The policy
 /// overlays and never rewrites: removing the profile must bring the backlog back, so a managed off

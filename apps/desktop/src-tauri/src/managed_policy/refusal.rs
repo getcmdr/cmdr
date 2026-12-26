@@ -2,19 +2,7 @@
 //! carries a `ManagedAiRefusal`, so the frontend has one copy map and a new surface can't spell
 //! the reason differently.
 
-use serde::{Deserialize, Serialize};
-
-/// Why the policy refused an AI request. Produced only by [`super::ManagedPolicy::ai_destination`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub enum ManagedAiRefusal {
-    /// `DisableAI`: no AI at all, local included.
-    AiOff,
-    /// `DisableCloudAI`, or an empty `AllowedCloudAIHosts`: on-device only.
-    CloudAiOff,
-    /// The request's host isn't in `AllowedCloudAIHosts`.
-    HostNotAllowed,
-}
+pub use cmdr_search::translate::ManagedAiRefusal;
 
 /// Where an AI request goes, which is all the policy needs to judge it.
 #[derive(Debug, Clone, PartialEq, Eq)]

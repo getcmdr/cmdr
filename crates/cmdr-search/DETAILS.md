@@ -200,6 +200,8 @@ re-exports), nine public modules, 86 items inside them. An item is `pub` only be
 - **Finder tags** (raised 2026-12-24 to 40 / 12 / 137): `TagCoverage`, a wire type; `matcher::AskedTags`, the one tag
   rule the host's index source, its in-memory reads, and its live walk all ask; and `ResultStream::takes_rows`, which
   spares a walk past the row cap the tag reads.
+- **Why no model was asked** (raised 2026-12-26 to 40 / 12 / 138): `translate::ManagedAiRefusal`, which the app's policy
+  answers and the assistant carries to the rail. It sits here because a translation is refused with it too.
 - **A recent search** (raised 2026-11-04 to 37 / 11 / 112): `history::*`, the entry, its cap, and the key helpers the
   desktop's Selection history shares. § "Recent searches".
 - **A source over rows in memory** (raised 2026-11-04 to 36 root promises): `MemorySource`, `MemoryRow`, and

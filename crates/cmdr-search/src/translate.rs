@@ -7,12 +7,14 @@
 //! `home` argument), so the same mapping answers on any machine and in tests.
 //! `translate/CLAUDE.md` has the must-knows.
 
+mod answer;
 mod mappings;
 mod parser;
 mod prompt;
 mod query_builder;
 mod types;
 
+pub use answer::ManagedAiRefusal;
 #[cfg(any(test, feature = "testing"))]
 pub use mappings::FixedZone;
 pub use mappings::LocalDays;

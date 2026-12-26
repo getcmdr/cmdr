@@ -44,7 +44,7 @@ pub async fn about_start(app: AppHandle, request: AboutRequest, on_event: Channe
         request,
         on_event,
         move || verdict::gate::resolve_for_card(&app),
-        move || crate::settings::load_ask_cmdr_switch(&switch_app) == crate::settings::AskCmdrSwitch::On,
+        move || crate::settings::load_ask_cmdr_switch(&switch_app) == cmdr_main_db::AskCmdrSwitch::On,
     );
 }
 

@@ -276,7 +276,7 @@ pub(super) fn list_dir() -> Value {
 /// place answers when it can't place or read it.
 pub(super) fn location_miss() -> Value {
     to_json(&crate::location::miss::LocationMissResult {
-        miss: crate::location::miss::MissToken::VolumeNotConnected,
+        miss: cmdr_agent_tools::place::MissToken::VolumeNotConnected,
         location: crate::location::resolve::LocationInput {
             volume_id: Some("smb-testshare".into()),
             path: "/Volumes/testshare/documents".into(),

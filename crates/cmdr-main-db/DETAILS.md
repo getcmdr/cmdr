@@ -28,8 +28,12 @@ The types keep their names (`AgentDb`, `AgentStoreError`), and so do the log tar
   unparseable file: the app sets it aside and tells the person (`state_recovery`), and `None` means it couldn't, so the
   file is deleted. `WritableDestination::new` asks whether a route serves a path: the app's answer reads its `.git`
   toggle, and a copy of the rule here would drift from the routing.
-- **The surface** is the lifecycle and consent at the root, plus two public modules, `proposals` and `types`. The ladder
-  (`MIGRATIONS`, `run_migrations`), `live_binding`, and the legacy consent seed are public only in a `testing` build.
+- **Ask Cmdr's switch sits beside the consent** (`switch.rs`): the send gate and the wake's readiness ask the two in one
+  order, and tell the person's own off from the organization's. The setting itself stays the app's
+  (`settings/ai_gates.rs`).
+- **The surface** is the lifecycle, consent, and that switch at the root, plus two public modules, `proposals` and
+  `types`. The ladder (`MIGRATIONS`, `run_migrations`), `live_binding`, and the legacy consent seed are public only in a
+  `testing` build.
 
 ## Why a second durable DB, mirroring the operation log
 

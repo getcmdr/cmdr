@@ -332,14 +332,14 @@ fn memory_claims_a_share_of_the_budget_rather_than_a_fixed_block() {
         on_the_floor < cmdr_agent_memory::MEMORY_DIR_MAX_BYTES as usize,
         "a memory file at its disk cap must be CUT at the smallest window, not carried whole: \
          {} of a {floored}-token budget",
-        crate::pluralize::pluralize(on_the_floor as u64, "byte")
+        cmdr_fs::pluralize::pluralize(on_the_floor as u64, "byte")
     );
     let workable = floored - FIXED_PROMPT_OVERHEAD_TOKENS;
     assert!(
         on_the_floor / CHARS_PER_TOKEN_ESTIMATE * 5 < workable,
         "memory must leave the conversation the bulk of what the prefix didn't take: \
          {} against {workable} workable tokens",
-        crate::pluralize::pluralize(on_the_floor as u64, "byte")
+        cmdr_fs::pluralize::pluralize(on_the_floor as u64, "byte")
     );
     assert!(
         memory_slice_bytes(60_000) > on_the_floor,

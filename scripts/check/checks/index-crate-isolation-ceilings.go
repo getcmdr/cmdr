@@ -1030,11 +1030,14 @@ var surfaceGuardedCrates = []struct {
 		// answer, which goes over the wire; `AskedTags` with `of` and `pass`, the one
 		// tag rule all three of the host's evaluators ask; and `ResultStream::takes_rows`,
 		// so a walk past the row cap doesn't read tags nobody will see.
+		//
+		// Raised 2026-12-26, `SubsystemItems` 137 -> 138 (#2051): `ManagedAiRefusal`, why the
+		// policy keeps a request from a model. The app judges; the assistant names the answer.
 		Name: "cmdr-search",
 		Ceilings: surfaceCeilings{
 			RootPromises:   40,
 			PublicModules:  12,
-			SubsystemItems: 137,
+			SubsystemItems: 138,
 		},
 	},
 	{
@@ -1141,9 +1144,14 @@ var surfaceGuardedCrates = []struct {
 		// keeps, and the ids a target, an S3 account, and an NFS server go by. One public module,
 		// `server_fields`: the name and start-folder rules every store shares. A new item is
 		// argued in `crates/cmdr-saved-servers/DETAILS.md` first.
+		//
+		// Raised the same day, `RootPromises` 14 -> 19 (#2051), by what an approved server card
+		// takes and answers: an edit's fields (`PlaceEdit`), why an SMB add was refused
+		// (`AddServerError`, `UnreachableHint`), and a host from the SSH config (`SshHost`,
+		// `SshProxy`). The app saves, probes, and reads the file.
 		Name: "cmdr-saved-servers",
 		Ceilings: surfaceCeilings{
-			RootPromises:   14,
+			RootPromises:   19,
 			PublicModules:  1,
 			SubsystemItems: 12,
 		},
@@ -1191,9 +1199,12 @@ var surfaceGuardedCrates = []struct {
 		// `tools` writes and `agent` answers, whose items are its shapes and the one function per
 		// step of a group's life; and `types`, the words its columns hold. A new item is argued in
 		// `crates/cmdr-main-db/DETAILS.md` first.
+		//
+		// Raised the same day, `RootPromises` 15 -> 16 (#2051): `AskCmdrSwitch`, which the gates
+		// read beside the consent. The app reads the setting.
 		Name: "cmdr-main-db",
 		Ceilings: surfaceCeilings{
-			RootPromises:   15,
+			RootPromises:   16,
 			PublicModules:  2,
 			SubsystemItems: 72,
 		},

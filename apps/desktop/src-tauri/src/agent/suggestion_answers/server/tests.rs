@@ -12,14 +12,14 @@ use rusqlite::Connection;
 
 use super::*;
 use crate::agent::store::{ConversationEvent, StoredContent, create_conversation, list_messages};
-use crate::ignore_poison::IgnorePoison;
-use crate::network::ssh_config::SshProxy;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_main_db::proposals::{
     GroupIntent, NewGroup, NewSweep, ServerEdit, create_group, create_sweep, get_group, recover_interrupted_groups,
     repropose_group,
 };
 use cmdr_main_db::types::{ProposalOutcomeKind, ProposalStatus};
 use cmdr_main_db::{MIGRATIONS, run_migrations};
+use cmdr_saved_servers::SshProxy;
 use cmdr_saved_servers::server_fields::SavedServerOutcome;
 use cmdr_suggested_ops::server::test_fixtures::{
     NFS_ID, S3_ACCOUNT, SFTP_ID, SMB_HOST, SMB_SHARE, from_ssh_box, new_sftp, renamed_sftp, saved, sftp_edit,
@@ -27,7 +27,7 @@ use cmdr_suggested_ops::server::test_fixtures::{
 };
 
 fn migrated_conn() -> Connection {
-    let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");
+    let conn = cmdr_fs::sqlite_util::open_in_memory().expect("in-memory db");
     conn.execute_batch("PRAGMA foreign_keys = ON;").expect("pragma");
     run_migrations(&conn, MIGRATIONS).expect("migrate");
     conn
@@ -764,8 +764,6 @@ async fn each_protocol_saves_through_the_real_stores_lists_back_and_dials_nothin
 /// write twice, so each is pinned here, and the classification has no `_` arm.
 #[test]
 fn every_core_refusal_classifies_as_written_nothing_and_only_saved_as_saved() {
-    use crate::network::manual_servers::AddServerError;
-
     assert_eq!(SaveResult::of_outcome(SavedServerOutcome::Saved), SaveResult::Saved);
     for refusal in [
         SavedServerOutcome::StartFolderOutsideRoot,

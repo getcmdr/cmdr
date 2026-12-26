@@ -9,7 +9,7 @@ use crate::agent::store::wake_place::{home_relative, place_of};
 use crate::agent::store::{append_message, create_conversation, rename_conversation};
 
 fn migrated_conn() -> Connection {
-    let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");
+    let conn = cmdr_fs::sqlite_util::open_in_memory().expect("in-memory db");
     conn.execute_batch("PRAGMA foreign_keys = ON;").expect("pragma");
     cmdr_main_db::run_migrations(&conn, cmdr_main_db::MIGRATIONS).expect("migrate");
     conn

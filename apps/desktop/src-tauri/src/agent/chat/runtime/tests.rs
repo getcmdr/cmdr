@@ -880,7 +880,7 @@ async fn attachments_reach_the_llm_in_the_envelope_and_nothing_more() {
 async fn the_send_gate_refuses_before_any_thread_or_llm_call() {
     use crate::agent::chat::session::{SendGateRefusal, SlotRefusal, admit_send};
     use crate::agent::chat::stream::AgentErrorKindView;
-    use crate::settings::AskCmdrSwitch;
+    use cmdr_main_db::AskCmdrSwitch;
 
     let conn = migrated_conn();
     let llm = ProgrammableLlm::new(vec![Program::Answer {
@@ -902,7 +902,7 @@ async fn the_send_gate_refuses_before_any_thread_or_llm_call() {
     // On, but pinned off by the organization: the slot names the organization's reason, never
     // "Ask Cmdr is off" (the person didn't turn it off).
     let managed_off = admit_send(AskCmdrSwitch::ManagedOff, || {
-        Err::<(), _>(SlotRefusal::Managed(crate::managed_policy::ManagedAiRefusal::AiOff))
+        Err::<(), _>(SlotRefusal::Managed(cmdr_search::translate::ManagedAiRefusal::AiOff))
     });
     assert!(managed_off.is_err_and(|gate| matches!(gate.view(), AgentErrorKindView::ManagedByOrganization)));
 

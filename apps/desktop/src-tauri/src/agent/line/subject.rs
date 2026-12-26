@@ -121,11 +121,15 @@ fn files(args: &Value) -> Option<ToolSubject> {
 fn search(args: &Value) -> ToolSubject {
     let scope_paths = str_arg(args, "scope")
         .map(|scope| {
-            crate::search::parse_scope(scope)
-                .include_paths
-                .iter()
-                .map(|path| LinePath::of(path))
-                .collect()
+            cmdr_search::query::parse_scope(
+                scope,
+                cmdr_fs::tilde::home_folder().as_deref(),
+                cmdr_fs::app_path::PathFlavor::HOST,
+            )
+            .include_paths
+            .iter()
+            .map(|path| LinePath::of(path))
+            .collect()
         })
         .unwrap_or_default();
     ToolSubject::Search {

@@ -14,7 +14,7 @@ use cmdr_main_db::{MIGRATIONS, run_migrations};
 /// An in-memory `main.db` at the current schema. FTS5 works in-memory, so this exercises
 /// the real triggers and query paths without a temp file.
 fn migrated_conn() -> Connection {
-    let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");
+    let conn = cmdr_fs::sqlite_util::open_in_memory().expect("in-memory db");
     conn.execute_batch("PRAGMA foreign_keys = ON;").expect("pragma");
     run_migrations(&conn, MIGRATIONS).expect("migrate");
     conn

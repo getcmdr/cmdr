@@ -12,7 +12,7 @@ use crate::network::webdav_known_servers::KnownWebdavServer;
 use crate::network::webdav_volume_wiring;
 use cmdr_fs::volume::VolumeId;
 use cmdr_saved_servers::server_fields::SavedServerOutcome;
-use cmdr_saved_servers::{KnownS3Place, ServerTarget, s3_place};
+use cmdr_saved_servers::{KnownS3Place, PlaceEdit, ServerTarget, s3_place};
 
 /// Saves `server` with no saved entry behind the request: an "Add anyway".
 ///
@@ -67,23 +67,6 @@ pub(crate) async fn save_edit(id: &str, server: ServerTarget) -> SavedServerOutc
         }
         _ => SavedServerOutcome::AccountChanged,
     }
-}
-
-/// What an edit of one saved place sets, each as its NEW value. Nothing else is
-/// here on purpose: the address, the account, and every switch (key file, SSH
-/// agent, "Reconnect automatically") stay as stored.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct PlaceEdit {
-    /// The name the servers list shows; `None` keeps the stored one. For S3 and
-    /// NFS it is the account's or server's name, as their targets carry it.
-    pub display_name: Option<String>,
-    /// SFTP and WebDAV's root; `None` keeps the stored one.
-    pub remote_root: Option<String>,
-    /// Where a pane opens; `None` opens at the root.
-    pub start_folder: Option<String>,
-    /// NFS's identity; `None` keeps the stored one.
-    pub uid: Option<u32>,
-    pub gid: Option<u32>,
 }
 
 /// Saves an edit of the saved place `id` that changes only `edit`'s fields: the

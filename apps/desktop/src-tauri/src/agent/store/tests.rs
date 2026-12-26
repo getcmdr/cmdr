@@ -12,7 +12,7 @@ use cmdr_main_db::{MIGRATIONS, main_db_path, run_migrations};
 /// recorded one reads as "not measured yet", never as zero usage.
 #[test]
 fn a_conversations_context_usage_round_trips_and_is_absent_before_a_turn() {
-    let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");
+    let conn = cmdr_fs::sqlite_util::open_in_memory().expect("in-memory db");
     run_migrations(&conn, MIGRATIONS).expect("migrate to current");
     let id = create_conversation(&conn, "sizing", 10, None).expect("create conversation");
 

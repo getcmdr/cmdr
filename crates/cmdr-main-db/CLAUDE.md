@@ -12,7 +12,7 @@
   `crates/cmdr-operation-log/src/store/migrations.rs`.
 - `connection.rs`: WAL/auto-vacuum pragmas; write connections run the ladder, no custom collation.
 - `consent.rs`: `meta` consent records: "Allow cloud AI" (`apps/desktop/src-tauri/src/ai/cloud_consent.rs`'s) and Ask
-  Cmdr's read-only legacy one.
+  Cmdr's read-only legacy one. `switch.rs`: Ask Cmdr's switch, as the gates read it.
 - `testing.rs` (behind `testing`): what a consumer's tests take.
 - `types.rs`: the token enums (`token_enum!`), `ProposalDecision`, and `TurnOrigin`.
 - `proposals/`: the sweep / group / op spine and the claim transaction: `proposals/CLAUDE.md`. A producer's per-op

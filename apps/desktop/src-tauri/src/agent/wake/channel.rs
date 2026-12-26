@@ -23,7 +23,7 @@ use std::sync::{Mutex, OnceLock};
 use cmdr_fs::volume::VolumeId;
 
 use super::{ChangeCounters, EventBundle, WAKE_WINDOW};
-use crate::ignore_poison::IgnorePoison;
+use cmdr_fs::ignore_poison::IgnorePoison;
 
 /// How many unserviced ROLLUPS the channel holds before it starts dropping them.
 ///

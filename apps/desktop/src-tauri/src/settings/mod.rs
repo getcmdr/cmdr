@@ -14,7 +14,7 @@ mod sync;
 mod plugin_store_tests;
 
 pub use ai_gates::{
-    AskCmdrSwitch, load_about_this_ai_verdict, load_ask_cmdr_consent_revoke_pending, load_ask_cmdr_switch,
+    load_about_this_ai_verdict, load_ask_cmdr_consent_revoke_pending, load_ask_cmdr_switch,
     load_cloud_consent_revoke_pending,
 };
 pub use ask_cmdr::{

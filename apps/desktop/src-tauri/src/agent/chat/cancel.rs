@@ -20,8 +20,8 @@ use std::sync::{Arc, LazyLock, Mutex};
 use tokio_util::sync::CancellationToken;
 
 use super::spend_pause::{PauseSlot, SpendQuestion};
-use crate::ignore_poison::IgnorePoison;
-use crate::settings::AskCmdrSwitch;
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_main_db::AskCmdrSwitch;
 
 const LOG_TARGET: &str = "agent::chat";
 

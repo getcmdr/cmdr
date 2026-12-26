@@ -12,9 +12,9 @@ use std::sync::Arc;
 use rusqlite::Connection;
 
 use super::decorator::ProposalReportingSink;
-use crate::ignore_poison::IgnorePoison;
 use crate::operations_host::app_engine;
 use crate::test_support::TestDir;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_main_db::open_write_connection;
 use cmdr_main_db::proposals::{
     GroupIntent, NewGroup, NewOp, NewSweep, ProposalOp, create_group, create_sweep, page_ops,

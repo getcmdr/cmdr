@@ -417,7 +417,7 @@ fn read_security(lines: &[String], bound: Option<&Bound>, filter: &ActivityFilte
         let Some((source, event)) = security_activity(&parsed.event) else {
             continue;
         };
-        let Some(at_ms) = crate::timestamps::parse_rfc3339(&parsed.at).map(|ts| ts.as_millisecond()) else {
+        let Some(at_ms) = parsed.at.parse::<jiff::Timestamp>().ok().map(|ts| ts.as_millisecond()) else {
             continue;
         };
         let id = format!("{index:010}");

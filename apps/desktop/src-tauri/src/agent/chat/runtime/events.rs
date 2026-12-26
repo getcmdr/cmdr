@@ -205,7 +205,7 @@ pub enum AgentErrorKind {
     Store,
     /// The organization's managed policy refused a request mid-turn (the LLM client's backstop).
     /// The same wire kind the slot refuses with before a turn; not a failure.
-    ManagedByOrganization(crate::managed_policy::ManagedAiRefusal),
+    ManagedByOrganization(cmdr_search::translate::ManagedAiRefusal),
 }
 
 impl AgentErrorKind {
@@ -237,7 +237,7 @@ impl AgentErrorKind {
 
     /// The organization's reason, for `ManagedByOrganization`: the wire kind is a unit variant,
     /// so the reason rides beside it.
-    pub fn managed(self) -> Option<crate::managed_policy::ManagedAiRefusal> {
+    pub fn managed(self) -> Option<cmdr_search::translate::ManagedAiRefusal> {
         match self {
             AgentErrorKind::ManagedByOrganization(refusal) => Some(refusal),
             _ => None,

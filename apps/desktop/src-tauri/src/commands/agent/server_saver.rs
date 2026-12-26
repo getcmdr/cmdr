@@ -4,14 +4,15 @@
 
 use futures_util::future::BoxFuture;
 
-use super::{SaveResult, ServerSave, ServerSaver};
+use crate::agent::suggestion_answers::server::{SaveResult, ServerSave, ServerSaver};
 use crate::network::manual_servers::{self, HostEdit};
-use crate::network::ssh_config::{SshHost, ssh_hosts_blocking};
+use crate::network::ssh_config::ssh_hosts_blocking;
 use crate::saved_servers::{save_place_edit, save_target, smb_hosts};
+use cmdr_saved_servers::SshHost;
 use cmdr_suggested_ops::server::SavedServers;
 
 /// The app's saved-server stores and save cores.
-pub(crate) struct AppSaver {
+pub(super) struct AppSaver {
     app: tauri::AppHandle,
 }
 
@@ -41,11 +42,10 @@ impl ServerSaver for AppSaver {
                     address,
                     name,
                     username,
-                } => SaveResult::of_smb_add(manual_servers::save_manual_server_without_contact(
-                    &address,
-                    &HostEdit { name, username },
-                    &app,
-                )),
+                } => SaveResult::of_smb_add(
+                    manual_servers::save_manual_server_without_contact(&address, &HostEdit { name, username }, &app)
+                        .map(|_| ()),
+                ),
                 // No address, so the edit saves in place: it can't move the host or its passwords.
                 ServerSave::SmbHostEdit {
                     host_id,

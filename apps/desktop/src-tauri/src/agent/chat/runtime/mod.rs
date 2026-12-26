@@ -48,7 +48,7 @@ use crate::agent::llm::AgentLlm;
 use crate::agent::llm::types::about_card::HandedCard;
 use crate::agent::llm::types::{AboutCardPart, ProviderTag};
 use crate::agent::store;
-use crate::ignore_poison::IgnorePoison;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_main_db::AgentStoreError;
 use cmdr_main_db::types::TurnOrigin;
 
