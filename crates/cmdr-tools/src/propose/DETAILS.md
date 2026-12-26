@@ -95,11 +95,11 @@ order:
    in case can't share one plan; the refusal names the row.
 3. **Evidence** (§ Evidence), on the paths as sent, which are the paths `image_facts` answered for.
 4. **Placement** (`plan.rs::place_folder`), of the rows that passed step 1–2: the shared folder goes through
-   `crate::location`'s resolver over one `VolumeFacts` snapshot. An unknown id, a path off the named volume, or a volume
-   that isn't connected refuses in the read tools' miss shape (`refusal: "location"`, plus `nearby` and `sameShareAs`),
-   the same next moves `list_dir` gives. A not-live share with a live, proven sibling is re-addressed onto it, as
-   `propose_suggestions` does, and a rebased root likewise: the rows' paths are rewritten to where the files are now,
-   because the stored rows are what preflight and apply read.
+   `cmdr_agent_tools::place`'s resolver over one `VolumeFacts` snapshot. An unknown id, a path off the named volume, or
+   a volume that isn't connected refuses in the read tools' miss shape (`refusal: "location"`, plus `nearby` and
+   `sameShareAs`), the same next moves `list_dir` gives. A not-live share with a live, proven sibling is re-addressed
+   onto it, as `propose_suggestions` does, and a rebased root likewise: the rows' paths are rewritten to where the files
+   are now, because the stored rows are what preflight and apply read.
 5. **One bounded stat per source** (`sources.rs::check_sources`), through the placed volume, under the one
    `snapshot_deadline()` the whole call shares (10 s), via `cmdr_suggested_ops::facts::stat_sources` (detached, a spent
    deadline asks nothing). Boot disk and remote volumes take the same path; the local volume's `get_metadata` reads

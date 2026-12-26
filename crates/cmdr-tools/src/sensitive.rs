@@ -406,7 +406,7 @@ fn source_stop(stop: GateStop) -> WriteStop {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 fn write_source_gate_on(path: &str, data_dir: Option<&Path>, moved: &[(Dir, PathBuf)]) -> Result<(), WriteStop> {
     gate_on(path, data_dir, moved).map_err(source_stop)
 }

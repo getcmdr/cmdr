@@ -6,7 +6,7 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
 
 - **`app.rs`**: `switch_pane`, `swap_panes`, `tab` (unified action verb).
 - **`quit.rs`**: the `quit` tool, plus the two answers to the quit confirmation that `dialogs.rs` routes here (`confirm`
-  / `close` on `quit-confirmation`). Everything goes through `crate::quit`'s gate, the same one ⌘Q uses: a straight
+  / `close` on `quit-confirmation`). Everything goes through `quit`'s gate, the same one ⌘Q uses: a straight
   `app.exit(0)` here killed a running transfer with no prompt and no warning, where a person pressing ⌘Q gets a dialog
   and 15 seconds, and an agent must not have a quieter, more destructive exit than the keyboard. Adapter shape, like
   `conflicts.rs` and the crate's `queue`: no FE action to dispatch, so no ack to invent, and the verdict is read
@@ -67,9 +67,9 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
   though the journal row says `opId`.
 - **`photos.rs`**: `search_photos` (`ReadContents`). Shapes the `media_index` read API (`search_semantic` / `search_ocr`
   / `images_with_tag`) into a TEXT-ONLY DTO (no image bytes), resolves the mode like the search UI (Auto composes
-  semantic + OCR, degrades to OCR with no CLIP model), reuses `crate::media_index_state::volume_state` for coverage
-  honesty, and returns a typed status (`imageIndexingOff` / `semanticModelNotInstalled` / `ok`). Pure mode resolution,
-  hit merging, coverage derivation, and the no-bytes property are unit-tested in-file.
+  semantic + OCR, degrades to OCR with no CLIP model), reuses `media_index_state::volume_state` for coverage honesty,
+  and returns a typed status (`imageIndexingOff` / `semanticModelNotInstalled` / `ok`). Pure mode resolution, hit
+  merging, coverage derivation, and the no-bytes property are unit-tested in-file.
 - **`image_facts.rs`**: `image_facts` (`ReadContents`), the LOOKUP direction of the same index that `search_photos`
   queries: the caller already has the paths and needs to know what's IN each image (a natural-language bulk rename).
   Shapes `MediaIndex::facts_for_paths` into the same kind of TEXT-ONLY DTO, and imports `photos.rs`'s
@@ -407,12 +407,12 @@ The semantic tools, grouped by category:
   lock refuses every write, a `DisallowedValues` lock only its values, so `ai.provider: "local"` still goes through
   under `DisableCloudAI`). Every other setting, hidden ones included, stays settable.
 - Indexing (1): `indexing` (`action` = `enable` | `disable` | `rescan` | `forget`, `volumeId`). A thin adapter over
-  `crate::drive_indexing` (`enable_drive_index` / `disable_drive_index` / `rescan_drive_index` / `forget_drive_index`) —
-  no FE dispatch, no invented ack (the `connect_to_server` precedent). `enable`/`rescan` map the typed
-  `EnableIndexingOutcome` to honest text and carry the ordering contract (below); `disable`/`forget` map
-  `Result<(), String>` directly. Either deferral (`DeferredUntilSearchEnds`, `DeferredUntilScanEnds`) returns straight
-  away, saying which holder the scan is waiting on: the index remembers the request and runs it when that holder ends
-  (model: `crates/cmdr-index/src/indexing/lifecycle/DETAILS.md` § The one walk a volume remembers), so the freshness the
+  `drive_indexing` (`enable_drive_index` / `disable_drive_index` / `rescan_drive_index` / `forget_drive_index`) — no FE
+  dispatch, no invented ack (the `connect_to_server` precedent). `enable`/`rescan` map the typed `EnableIndexingOutcome`
+  to honest text and carry the ordering contract (below); `disable`/`forget` map `Result<(), String>` directly. Either
+  deferral (`DeferredUntilSearchEnds`, `DeferredUntilScanEnds`) returns straight away, saying which holder the scan is
+  waiting on: the index remembers the request and runs it when that holder ends (model:
+  `crates/cmdr-index/src/indexing/lifecycle/DETAILS.md` § The one walk a volume remembers), so the freshness the
   ordering contract waits for isn't going to move yet and waiting for it would just burn the budget and then lie.
   `DriveLeaving` (an unmount of the drive was under way, so the drive-release gate ran no start) and `IndexingDisabled`
   (the master switch) are tool errors. A `rescan` whose freshness never moved answers `outcome_unknown`, ❌ never `OK`.
@@ -451,7 +451,7 @@ The semantic tools, grouped by category:
   below for the discovery block, the two modes, and why it may hand over a password but never start the write.
 - Favorites (1): `favorites` (`action` = `add` | `rename` | `remove` | `reorder`; `path` (+ optional `name`) for add,
   `id` for rename/remove, `name` for rename, `orderedIds` (the COMPLETE new ordering) for reorder). A thin adapter over
-  `crate::favorite_gate` (`add_favorite` / `rename_favorite` / `remove_favorite` / `reorder_favorites`), which persist
+  `favorite_gate` (`add_favorite` / `rename_favorite` / `remove_favorite` / `reorder_favorites`), which persist
   `favorites.json` and re-emit `volumes-changed` themselves, so the switcher refreshes live — no FE dispatch, no
   invented ack (the `indexing` precedent). `add` maps the gate's two refusals to `invalid_params` with words naming the
   rule: `NotAPlace` (favorites point at folders on disks, shares, servers, and phones) and `PlaceNotConnected` (connect

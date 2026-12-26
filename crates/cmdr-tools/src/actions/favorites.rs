@@ -1,7 +1,7 @@
 //! The `favorites` tool: manage the user's favorites (add / rename / remove /
 //! reorder).
 //!
-//! Thin adapter over the typed edits of `crate::favorite_gate` (smart backend
+//! Thin adapter over the typed edits of `favorite_gate` (smart backend
 //! / thin frontend). Each mutation persists `favorites.json` and re-emits
 //! `volumes-changed` itself, so every surface listing favorites refreshes live. The handler
 //! invents no ack and returns the backend result directly (the `indexing` /

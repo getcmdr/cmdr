@@ -6,7 +6,7 @@
 //! only for what it uses, and `use_tool` runs one.
 //!
 //! **`use_tool` never runs here.** The runtime unwraps a well-formed call before anything reads it
-//! ([`AgentToolCall::effective`](crate::agent::llm::types::AgentToolCall::effective)), so `admit`, the
+//! (the app's `AgentToolCall::effective`), so `admit`, the
 //! schema gate, Stop, the repeat breaker, the evidence ledgers, and the rail all see the tool it names.
 //! What reaches [`execute_use_tool`] is a call that didn't unwrap, and all it can do is say why.
 //!

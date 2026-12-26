@@ -10,7 +10,7 @@
 //! about its panes and its index, never about its own memory.
 //!
 //! How to read the payload, and which VM tags hold the Rust heap under each allocator:
-//! `crate::system_memory::platform::diagnostics` module docs and `docs/tooling/memory-debugging.md`.
+//! `system_memory::platform::diagnostics` module docs and `docs/tooling/memory-debugging.md`.
 
 use serde_json::Value;
 

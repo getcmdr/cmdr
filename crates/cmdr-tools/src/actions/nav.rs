@@ -325,7 +325,7 @@ pub enum GoToFailure {
     NotPointed(ToolError),
 }
 
-// Gated like its one reader, `crate::reveal`'s delivery: on Linux it has nobody, and `-D unused`.
+// Gated like its one reader, `reveal`'s delivery: on Linux it has nobody, and `-D unused`.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 impl GoToFailure {
     /// Whether the folder's server or drive stopped answering, read off the typed
@@ -365,7 +365,7 @@ impl GoToFailure {
 ///
 /// The one implementation of "go there and show me that", shared by the
 /// `go_to_latest_download` tool, the OS reveal handler, and the `cmdr` terminal command
-/// (both `crate::reveal`). They all drive the same frontend events, and a second copy
+/// (both `reveal`). They all drive the same frontend events, and a second copy
 /// would drift on the parts that are easy to get wrong: the typed landing check that stops
 /// a cursor move in the wrong directory, and the pane the move applies to.
 ///

@@ -8,7 +8,7 @@
 //! as a wrong zero. A folder one side couldn't read is `unknown`, never empty, and is counted in
 //! `unreadable`.
 //!
-//! Each place is `path` + optional `volumeId` in, `location` out, placed by `crate::location`
+//! Each place is `path` + optional `volumeId` in, `location` out, placed by `cmdr_agent_tools::place`
 //! (`crates/cmdr-tools/DETAILS.md` § The location contract). A place that doesn't resolve, or whose folder can't be
 //! listed, is a typed miss with a `side`, an `Ok` result.
 

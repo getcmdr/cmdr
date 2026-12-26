@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use serde_json::json;
+#[cfg(all(test, unix))] // For the cells that place real links.
 use tokio_util::sync::CancellationToken;
 
 use cmdr_agent_tools::ContentTool;

@@ -424,8 +424,8 @@ or a handler reads it. Handlers keep reading strings; the strings are the resolv
 - **A resource query passes it too**: `cmdr://importance`'s `path` and `under` go through `read_path` (the `Use::Read`
   door) in `resources/importance.rs::typed_query`, so a refusal is the same typed tool error, `field` naming the query
   key.
-- **Inside a handler, path arithmetic is the app path's** (`crate::wire_path::read_on_volume`, then `parent`,
-  `file_name`, `join`): a rename proposal's sources (`multi_rename`, `propose/rename`'s plan, preflight, and the spine's
+- **Inside a handler, path arithmetic is the app path's** (`wire_path::read_on_volume`, then `parent`, `file_name`,
+  `join`): a rename proposal's sources (`multi_rename`, `propose/rename`'s plan, preflight, and the spine's
   `shared_parent`) join and split by `/` on every OS. A `Path` join gave `C:/x\a.jpg` on Windows, a source the approval
   couldn't find and a swap preflight couldn't see. A name the folder can't hold as one name (a `\` under a drive folder)
   refuses typed (`nameNotJoinable`, a preflight `NameNotAllowed`), ❌ never dropped. The engines take the typed path:
@@ -1186,9 +1186,9 @@ core, and returns a typed serde shape as the tool-result JSON the model reads.
 
 The agent's door to the card (`apps/desktop/src-tauri/src/about/DETAILS.md` § The agent's lookup holds the mechanism).
 The handler is the crate's (`crates/cmdr-agent-tools/src/read/about.rs`, a typed `Tool` run with `host_params`) and only
-shapes: the app answers the crate's `About` seam (`about/agent_tool.rs`) with `crate::about::lookup::look_up`, which
-gathers with the card's own plan, jobs, pool, and budgets, and hands back the one projection
-(`about::model::for_model`), so the card and the tool can't disagree, and nothing here serializes a fact.
+shapes: the app answers the crate's `About` seam (`about/agent_tool.rs`) with `about::lookup::look_up`, which gathers
+with the card's own plan, jobs, pool, and budgets, and hands back the one projection (`about::model::for_model`), so the
+card and the tool can't disagree, and nothing here serializes a fact.
 
 - **`about` is the projection**: each row `{ state, value }`, a pending one `{ state: "pending" }`, a protected path's
   rows `unknown: protected` beside `contentsStayHome`. Sizes and dates arrive spoken; the removal row comes along.
@@ -1859,18 +1859,18 @@ double-counting its bytes.
 
 Every tool that takes a place speaks one shape, placed by one resolver (`crates/cmdr-agent-tools/src/place/resolve.rs`,
 Tauri-free and pure over `VolumeFacts`; table tests beside it, the prod story in `transcript_179_tests.rs`). The app
-reaches the vocabulary under its old paths (`crate::location::{resolve, miss, same_share, share_identity}` re-export
-it), gathers the facts in `location/facts.rs` (`facts::now`), and hands them to crate handlers through the host's
-`VolumeFacts` seam (`hosted/volume_facts.rs`). `list_dir`, `important_folders`, `folder_importance`, `search`, and
-`inspect_file` speak it, `list_pane_files` echoes its folder as a `location`, and `propose_suggestions` places every
+reaches the vocabulary under its old paths (`cmdr_agent_tools::place::{resolve, miss, same_share, share_identity}`
+re-export it), gathers the facts in `location/facts.rs` (`facts::now`), and hands them to crate handlers through the
+host's `VolumeFacts` seam (`hosted/volume_facts.rs`). `list_dir`, `important_folders`, `folder_importance`, `search`,
+and `inspect_file` speak it, `list_pane_files` echoes its folder as a `location`, and `propose_suggestions` places every
 destination, selector root, and hand-listed source through it, refusing the call in the miss shape and re-addressing a
 write only onto a redirectable sibling (`suggestions/DETAILS.md` § Where a proposal may point).
 
 **Shapes.** An INPUT is the flat pair `path` + optional `volumeId` (`LocationInput`): flat so an AI client's schema
 stays two strings, `volumeId` optional so `~/Downloads` or `/Volumes/testshare-1/documents` simply works. An OUTPUT
 carries `location`, the wire shape of `Location` (`cmdr_agent_tools::place`, re-exported as
-`crate::location::Location`), `{ "volumeId", "path" }`, so a result's two fields are a valid next input. `path` is
-always the APP path: the string the panes, `search` rows, `inspect_file`, and `propose_suggestions` use. ❌ Never a
+`cmdr_agent_tools::place::Location`), `{ "volumeId", "path" }`, so a result's two fields are a valid next input. `path`
+is always the APP path: the string the panes, `search` rows, `inspect_file`, and `propose_suggestions` use. ❌ Never a
 share-relative path on the wire; translating into a store's own path space (index-relative, importance-relative) happens
 inside the tool.
 
@@ -2257,7 +2257,7 @@ makes a rename plan's content claim checkable; the guardrail, its refusal shape,
 
 - `Index::list_children` / `dir_stats` / `dir_stats_batch` — volume-keyed: the caller names the volume the resolver
   placed, so a path can't pick a second index (`crates/cmdr-index/src/indexing/read/DETAILS.md`).
-- `crate::location` — the resolver every location-taking tool shares (§ The location contract).
+- `cmdr_agent_tools::place` — the resolver every location-taking tool shares (§ The location contract).
 - `resources::volumes::VolumeKind::token`: the volume mapper reuses the one kind→token mapping.
 - The crate's root exports `Access`, `execute_tool`, `tool_access`, `ToolError`, and `ToolResult` for the agent runtime
   and the transport.

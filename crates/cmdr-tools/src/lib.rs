@@ -69,12 +69,12 @@ pub(crate) use actions::{fit_to_result_budget, is_virtual_path};
 
 // "Go there and point at that" is this module's frontend protocol (`mcp-tab` +
 // `mcp-nav-to-path` + `mcp-move-cursor` + `mcp-select-names`), but it isn't only an
-// agent's move: an OS reveal and the `cmdr` terminal command (`crate::reveal`,
-// `crate::cli`) make exactly the same one. Exported as a named seam rather than by
+// agent's move: an OS reveal and the `cmdr` terminal command (`reveal`,
+// `cli`) make exactly the same one. Exported as a named seam rather than by
 // opening `actions` up, so the rest of the crate reaches this and nothing else.
 //
-// Gated because `crate::reveal`'s delivery (macOS, and Windows' `crate::shell_open`) and
-// `crate::cli` are the seam's only users: the in-module caller (`actions::downloads`)
+// Gated because `reveal`'s delivery (macOS, and Windows' `shell_open`) and
+// `cli` are the seam's only users: the in-module caller (`actions::downloads`)
 // reaches `nav` directly, so on Linux this re-export has nobody, and `-D unused` is an
 // error. CI lints on Linux and we lint on macOS, so a missing gate here compiles clean
 // locally and breaks the whole build there.

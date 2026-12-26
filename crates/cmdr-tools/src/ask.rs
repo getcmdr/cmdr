@@ -574,7 +574,7 @@ where
 }
 
 /// What a tool that needs the main window answers while Cmdr runs with none (background mode,
-/// `crate::background`): the same typed `noWindow` refusal a question gets, since nothing
+/// `background`): the same typed `noWindow` refusal a question gets, since nothing
 /// reached a window either way. `cmdr://state`'s `window:` line says the same up front.
 pub(crate) fn no_window() -> ToolError {
     ToolError::refused(

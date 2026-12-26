@@ -4,7 +4,7 @@
 //! (`cmdr_tools::resources::importance::snapshot_*`), which already handles the headline
 //! behaviors: answering OFFLINE for an unmounted-but-scored drive (the importance
 //! stores outlive the mount) and the floored-vs-unscored derivation. This file
-//! places each call on volumes through `crate::location`'s resolver, translates
+//! places each call on volumes through `cmdr_agent_tools::place`'s resolver, translates
 //! between app paths and each store's own path space through
 //! `cmdr_agent_tools::place` (shared with the visit recorder), shapes the typed snapshots into the
 //! agent's JSON, and adds the staleness comparison (`asOfGeneration` vs the

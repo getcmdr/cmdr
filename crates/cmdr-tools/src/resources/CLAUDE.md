@@ -23,7 +23,7 @@ independently-evolving builders sit in `logs.rs`, `indexing.rs`, `importance.rs`
   that reads as a full disk.
 - **The user's paths and names render verbatim; raw diagnostic text is redacted.** The caller is trusted and must name
   the user's files to serve them, so panes, `volumes:` `mountPath`, `favorites:`, and every `operations:` field stay
-  as-is. `recentErrors` and `cmdr://logs` go through unsalted `crate::redact::redact_line` (bare tokens, ❌ never a
+  as-is. `recentErrors` and `cmdr://logs` go through unsalted `redact::redact_line` (bare tokens, ❌ never a
   `RedactionContext`), then `without_folders`; `logs` `filter` matches the REDACTED line, ❌ never the raw one (a raw
   match lets a caller probe for a path by line count). Why: `DETAILS.md` § "What renders verbatim".
 - **Under a grant a view is put together from the parts that were judged** (`granted.rs`), ❌ never cut out of the whole

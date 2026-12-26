@@ -7,9 +7,11 @@ use cmdr_main_db::types::{ProposalStatus, ProposalVerb};
 use cmdr_main_db::{MIGRATIONS, run_migrations};
 use cmdr_multi_rename::plan::{Compiled, MultiRenameSpec, NameEdits, NoMedia, PreviewRow, RowStatus, preview_names};
 use cmdr_operation_log::types::Initiator;
+#[cfg(all(test, unix))] // For the cells that place real links.
 use cmdr_tools::testing::actions::multi_rename::granted::{loader_for, without_what_links_lead_to};
 use cmdr_tools::testing::actions::multi_rename::*;
 use cmdr_tools::testing::policy::{Caller, ToolCtx};
+#[cfg(all(test, unix))] // For the cells that place real links.
 use cmdr_tools::testing::read::inspect::Held;
 use cmdr_tools::testing::sensitive::Protected;
 use serde_json::{Value, json};

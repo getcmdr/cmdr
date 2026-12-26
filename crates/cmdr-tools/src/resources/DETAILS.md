@@ -19,12 +19,12 @@ below).
 
 - `cmdr://state`: Complete app state in YAML (both panes, volumes, dialogs, active `listings` cache, `recentErrors`).
   Right after `focused` / `showHidden` it says `window: open` or `window: none  # …` and `backgroundMode: on|off`
-  (`background_yaml`, from `crate::background::status`): with no window, the panes are the last ones shown and every
-  tool that needs the window refuses with `noWindow` (`crates/cmdr-tools/DETAILS.md`), so an agent learns that before it
-  tries. Every `volumes:` entry is a VOLUME, ❌ never a favorite: a favorite is a folder on a volume, listed in
-  `favorites:` below, and as a row here it read as `kind: local` (the phone favorite included), so a client saw each one
-  twice (`a_favorite_never_appears_in_volumes_and_every_other_row_renders_as_before`; `snapshot_volumes_from` drops them
-  for every consumer: this resource, `list_volumes`, the chat envelope, and error-report state history). Every entry is
+  (`background_yaml`, from `background::status`): with no window, the panes are the last ones shown and every tool that
+  needs the window refuses with `noWindow` (`crates/cmdr-tools/DETAILS.md`), so an agent learns that before it tries.
+  Every `volumes:` entry is a VOLUME, ❌ never a favorite: a favorite is a folder on a volume, listed in `favorites:`
+  below, and as a row here it read as `kind: local` (the phone favorite included), so a client saw each one twice
+  (`a_favorite_never_appears_in_volumes_and_every_other_row_renders_as_before`; `snapshot_volumes_from` drops them for
+  every consumer: this resource, `list_volumes`, the chat envelope, and error-report state history). Every entry is
   uniformly structured (`resources/volumes.rs`, pure `build_volumes_yaml` over a snapshot so it's unit-tested off
   fixtures): `name`, `id`, and `kind` (`local` | `smb` | `sftp` | `webdav` | `s3` | `mtp` | `adb` | `network` |
   `virtual`, where `network` is an OS-mounted NFS, AFP, or FTP share with no dedicated backend; derived from the row's
@@ -72,7 +72,7 @@ below).
   entry in the listing cache (volumeId, path, entry count), by path, ❌ never since when (`build_listings_yaml`: no age,
   no order by it, and no listing id, which the log's own lines would date); `recentErrors` is the last 20
   directory-listing failures with `atUnixMs`, `listingId`, `volumeId`, `path`, `message` (see `listing_errors.rs` and
-  the freshness contract below); the `path` and `message` fields are run through `crate::redact::redact_line` and
+  the freshness contract below); the `path` and `message` fields are run through `redact::redact_line` and
   `without_folders` before serialization, since failed-listing errors can carry SMB URIs / home paths the user never saw
   rendered. The `favorites:` section (`resources/favorites.rs`) lists the user's favorites (`id`, `name`, `path`, plus
   `volume`, `volumeName`, and `reach` (`ready` | `connects` | `unplugged` | `access_off` | `forgotten` | `not_found`,
@@ -225,16 +225,15 @@ by the manager until the user dismisses it, so it keeps appearing here as a `fai
   substring match (no regex dep); `since` drops lines whose ISO-8601 timestamp prefix is ≤ the given value (lines
   without a timestamp prefix, like a Rust panic, are kept). Reads the last ~5 MB of the file from the end so a 50 MB
   rotated log doesn't blow up MCP memory. Returns oldest-first. **Each returned line is run through unsalted
-  `crate::redact::redact_line`** (in the pure, unit-tested `select_log_lines` helper). It runs the same policy as
-  uploaded crash/error reports (complete remote references, structured identities, derived IDs, external-text fields
-  capped at 200 chars) with bare tokens instead of report-local ones; `apps/desktop/src-tauri/src/redact/DETAILS.md`.
-  The `filter` substring matches against the REDACTED line, never the raw one: matching raw text would let a caller
-  probe whether a path appears in the log by watching the line count. So `select_log_lines` walks the window
-  newest-first, redacts each line, tests the filter, and stops at `limit` matches. A filter on a raw path or name
-  matches nothing; an agent that needs one reads the log file itself (`docs/tooling/logging.md`). **The whole window
-  passes `refuse_private_key_text` first** (`log_lines_of_window`), since a `limit` or a `since` could pick a key's body
-  and leave its armor behind; a hit answers typed `refusal: protected`, lands in the security log as `cmdr_logs`, and
-  holds until the log moves on.
+  `redact::redact_line`** (in the pure, unit-tested `select_log_lines` helper). It runs the same policy as uploaded
+  crash/error reports (complete remote references, structured identities, derived IDs, external-text fields capped at
+  200 chars) with bare tokens instead of report-local ones; `apps/desktop/src-tauri/src/redact/DETAILS.md`. The `filter`
+  substring matches against the REDACTED line, never the raw one: matching raw text would let a caller probe whether a
+  path appears in the log by watching the line count. So `select_log_lines` walks the window newest-first, redacts each
+  line, tests the filter, and stops at `limit` matches. A filter on a raw path or name matches nothing; an agent that
+  needs one reads the log file itself (`docs/tooling/logging.md`). **The whole window passes `refuse_private_key_text`
+  first** (`log_lines_of_window`), since a `limit` or a `since` could pick a key's body and leave its armor behind; a
+  hit answers typed `refusal: protected`, lands in the security log as `cmdr_logs`, and holds until the log moves on.
 
 ## The `read_resource` tool
 
@@ -305,13 +304,13 @@ call, 2026-10-14): an agent connected here is trusted with read-only access, and
 it about their files ("what is Cmdr copying right now?"). A redacted `$HOME/Documents/<file>.pdf` answers nothing, and
 it protects nothing either, since the same read lists those directories by name. The two summaries are the names the
 queue window already shows the user (`crates/cmdr-operations/src/summary.rs`: filenames, `N items`, volume names), not
-raw remote URIs. What stays redacted, through unsalted `crate::redact::redact_line`: raw diagnostic text, i.e.
-`recentErrors` (`path`, `message`) and `cmdr://logs` lines. That text can carry SMB URIs, credentials, and identities
-the user never saw rendered, and an agent reads it to diagnose, not to name things. `resource_operations_tests.rs`
-anchors the verbatim summaries and `currentFile`. One exception in the panes: a path or name holding an escape (bytes no
-text spells) shows each escape as U+FFFD and says `unaddressable: true` (`path:`, the cursor's `name:`) or
-`[unaddressable]` (a file line, a tab), since an agent can't name it back (`crates/cmdr-tools/DETAILS.md` § "An agent's
-path"; `an_escaped_pane_reads_shown_and_marked_unaddressable`).
+raw remote URIs. What stays redacted, through unsalted `redact::redact_line`: raw diagnostic text, i.e. `recentErrors`
+(`path`, `message`) and `cmdr://logs` lines. That text can carry SMB URIs, credentials, and identities the user never
+saw rendered, and an agent reads it to diagnose, not to name things. `resource_operations_tests.rs` anchors the verbatim
+summaries and `currentFile`. One exception in the panes: a path or name holding an escape (bytes no text spells) shows
+each escape as U+FFFD and says `unaddressable: true` (`path:`, the cursor's `name:`) or `[unaddressable]` (a file line,
+a tab), since an agent can't name it back (`crates/cmdr-tools/DETAILS.md` § "An agent's path";
+`an_escaped_pane_reads_shown_and_marked_unaddressable`).
 
 ### A folder in the log is only a folder
 
@@ -341,7 +340,7 @@ share, or `Servers` row while the switcher listed them all. Anchors:
 `every_drive_the_switcher_lists_is_a_volume_the_agent_sees` (Windows) and
 `every_volume_the_linux_switcher_lists_is_a_volume_the_agent_sees` (Linux). A row's `mountPath` and its path-routed
 index status key off `path_grammar::is_local_path` in the host flavor, so `C:/` and `//server/share/` count as mount
-points the way `/Volumes/X` does. `kind` asks each arm's `crate::volumes::is_smb_fs_type` / `is_network_fs_type`
+points the way `/Volumes/X` does. `kind` asks each arm's `volumes::is_smb_fs_type` / `is_network_fs_type`
 (`volumes/platform/mod.rs`). ❗ A GVFS SMB share's row carries no `fs_type` (GVFS serves every share through one FUSE
 mount, `volumes/platform/linux/network_mounts.rs`), so until it's upgraded to a direct session it reads `kind: local`,
 while the switcher, which also reads the row's `network` category, tints it SMB.
@@ -446,7 +445,7 @@ is a ~5s timeout if the frontend is unresponsive, but this avoids stale state is
 
 ## Ordinary resources share the report redaction policy, with bare tokens
 
-The ordinary MCP resources use unsalted `crate::redact::redact_line`: the same policy uploaded crash/error reports get
+The ordinary MCP resources use unsalted `redact::redact_line`: the same policy uploaded crash/error reports get
 (complete remote references, structured identities, derived IDs), with bare tokens in place of report-local ones. The
 builder seams for logs, operations, and recent listing failures pin the output. The canonical policy and rationale live
 in `apps/desktop/src-tauri/src/redact/DETAILS.md` § "Decision: one policy; the context only salts tokens".

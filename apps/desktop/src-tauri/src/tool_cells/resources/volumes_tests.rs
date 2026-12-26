@@ -1,10 +1,8 @@
 use crate::volume_listing::SERVERS_VOLUME_NAME;
 use cmdr_agent_tools::place::VolumeKind;
-use cmdr_fs::deadline::{BlockingBudget, Deadline};
 use cmdr_fs::volume::SpaceInfo;
 use cmdr_search::query::format_size;
 use cmdr_tools::testing::resources::volumes::*;
-use std::time::Duration;
 
 fn local(name: &str, id: &str) -> VolumeSummary {
     VolumeSummary {
@@ -604,6 +602,9 @@ fn mixed_fixture_keeps_every_entry_uniform_head() {
 #[cfg(target_os = "macos")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_read_stuck_on_a_dead_mount_answers_nothing_in_time_and_the_rest_still_answer() {
+    use cmdr_fs::deadline::{BlockingBudget, Deadline};
+    use std::time::Duration;
+
     static BUDGET: BlockingBudget = BlockingBudget::new(4);
     let (release, parked) = std::sync::mpsc::channel::<()>();
     let reads: Vec<Box<dyn FnOnce() -> &'static str + Send>> = vec![
@@ -633,6 +634,9 @@ async fn a_read_stuck_on_a_dead_mount_answers_nothing_in_time_and_the_rest_still
 #[cfg(target_os = "macos")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_read_queued_past_the_deadline_never_starts() {
+    use cmdr_fs::deadline::{BlockingBudget, Deadline};
+    use std::time::Duration;
+
     static ONE_AT_A_TIME: BlockingBudget = BlockingBudget::new(1);
     let (release, parked) = std::sync::mpsc::channel::<()>();
     let wedged = read_all_within(

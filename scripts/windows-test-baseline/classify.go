@@ -53,7 +53,7 @@ var namedCauses = []struct {
 	{"cmdr-index", "legacy_split", clusterOpenFile},
 	{"cmdr-index", "building_splits", clusterOpenFile},
 	{"cmdr", "data_wipe", clusterWindowsOnly},
-	{"cmdr", "tools::sensitive", clusterWindowsOnly},
+	{"cmdr-tools", "sensitive::", clusterWindowsOnly},
 	{"cmdr", "crash_reporter", clusterWindowsOnly},
 	{"cmdr", "subprocess", clusterWindowsOnly},
 	{"cmdr", "instance_lock", clusterProductGap},

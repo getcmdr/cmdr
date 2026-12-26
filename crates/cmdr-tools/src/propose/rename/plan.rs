@@ -636,7 +636,7 @@ fn is_plain(rename: &RenameInput) -> bool {
     super::rows::is_plain_path(&rename.source_path)
 }
 
-/// Where the plan's folder is: placed by the location resolver (`crate::location`), on its own
+/// Where the plan's folder is: placed by the location resolver (`cmdr_agent_tools::place`), on its own
 /// volume when that's live, else on the first live, proven sibling of the same share, else the
 /// read tools' typed miss. Any connected volume's folder qualifies; no pane has to show it.
 pub(super) fn place_folder(

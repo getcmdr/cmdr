@@ -417,7 +417,7 @@ pub async fn read_resource_as<R: Runtime>(
 
 /// Whether a window is open and whether Cmdr keeps running without one, so an agent knows up
 /// front that the panes below are the last ones shown and that window tools refuse with
-/// `noWindow` (`crate::background`).
+/// `noWindow` (`background`).
 fn background_yaml(status: crate::from_app::BackgroundStatus) -> String {
     let window = if status.window_open {
         "open"

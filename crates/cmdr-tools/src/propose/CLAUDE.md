@@ -5,8 +5,8 @@
 transaction work). The agent can propose; only the frontend can approve. Nothing here renames anything.
 
 **A plan names one folder on ANY connected volume; no pane has to show it, and a selection doesn't narrow it.** The
-folder is placed by `crate::location`'s resolver (a miss refuses in the read tools' miss shape). The user's review plus
-preflight's and apply's live re-checks are the safety; the chat defines intent.
+folder is placed by `cmdr_agent_tools::place`'s resolver (a miss refuses in the read tools' miss shape). The user's
+review plus preflight's and apply's live re-checks are the safety; the chat defines intent.
 
 **The plan's one live touch is ONE bounded stat per source** (`sources.rs`, through
 `cmdr_suggested_ops::facts::stat_sources` under one shared deadline and a PER-VOLUME in-flight cap), on every volume

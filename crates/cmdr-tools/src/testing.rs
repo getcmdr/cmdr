@@ -157,6 +157,14 @@ pub fn table_tools() -> Vec<Tool> {
 }
 pub mod resources {
     pub use crate::resources::*;
+    pub mod volumes {
+        pub use crate::resources::volumes::*;
+
+        /// Every volume as the switcher lists them, and whether that gave up waiting.
+        pub async fn current_listing() -> (Vec<cmdr_fs::volume::LocationInfo>, bool) {
+            crate::resources::volumes::current_listing().await
+        }
+    }
     pub mod indexing {
         pub use crate::resources::indexing::*;
     }

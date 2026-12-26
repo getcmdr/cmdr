@@ -10,7 +10,7 @@
 //! - The shipped `snapshot_volumes_from` core (the rows `cmdr://state`'s
 //!   `volumes:` section and the context envelope read), so the session and
 //!   freshness tokens can't drift from the rest of the app.
-//! - The location resolver's facts (`crate::location`), for what only the agent
+//! - The location resolver's facts (`cmdr_agent_tools::place`), for what only the agent
 //!   reads: each row's `root` from the one root function, the offline `asOf`, and
 //!   each favorite's `location`. So a row's `root` is exactly the root a
 //!   `list_dir` on that volume checks against.

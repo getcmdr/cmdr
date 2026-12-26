@@ -282,7 +282,7 @@ macro_rules! mcp_tools {
             /// call's name as a raw string, and a hallucinated or mistyped one has to stay representable
             /// for the transparent UI and the typed refusal. It carries no dispatch path. A name in the
             /// table parses as known whether or not the agent may run it: that's the gate's call
-            /// (`crate::agent::tool_gate`), never this parse's.
+            /// (`agent::tool_gate`), never this parse's.
             ///
             /// Serializes transparently as its wire name (a bare string), so the DB token, the genai
             /// `fn_name`, and the IPC form are one identical value. A stored name reloads through the

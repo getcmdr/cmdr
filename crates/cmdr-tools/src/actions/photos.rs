@@ -42,7 +42,7 @@ const MAX_LIMIT: usize = 200;
 const MAX_HIDING_FETCH: usize = 4 * MAX_LIMIT;
 
 /// Honest note when image indexing is off entirely.
-/// Names the settings window the way this system titles it (`crate::intl::settings_window_name_en`).
+/// Names the settings window the way this system titles it (`intl::settings_window_name_en`).
 /// Where there's no image engine (shipped Windows and Linux builds, where the scheduler never
 /// starts), there's nothing to turn on, so the note says that instead of pointing at a setting
 /// that can't help.

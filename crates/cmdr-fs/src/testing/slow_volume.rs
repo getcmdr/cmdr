@@ -9,7 +9,7 @@ use crate::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError};
 /// A volume that answers correctly, but only after a delay: on every metadata read
 /// ([`new`](Self::new)), or on the rename alone ([`renaming_slowly`](Self::renaming_slowly)).
 ///
-/// The slow-but-alive twin of [`WedgedVolume`]: a busy NAS holds one `stat` or listing for
+/// The slow-but-alive twin of [`WedgedVolume`](super::WedgedVolume): a busy NAS holds one `stat` or listing for
 /// seconds while its session stays healthy. The fixture for a bound that has to survive that
 /// without mistaking it for a dead volume. Storage and the connection state come from the wrapped
 /// `InMemoryVolume`, so a test decides whether the volume carries a live session.
