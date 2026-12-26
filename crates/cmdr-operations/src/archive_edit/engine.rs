@@ -382,15 +382,23 @@ pub(super) fn emit_archive_terminal(
     final_progress: &MutationProgress,
 ) {
     match outcome {
-        Ok(()) => events.emit_complete(WriteCompleteEvent {
-            appeared_during_move: left.appeared_during_move,
-            top_level_skipped: left.top_level_skipped,
-            left_out: left.left_out,
-            out_of_reach: left.out_of_reach,
-            asked_about_archive: left.asked_about_archive,
-            unlisted_in_archive: left.unlisted_in_source,
-            ..state.endings.completion(op_id, operation_type)
-        }),
+        Ok(()) => {
+            let said = state.endings.completion(op_id, operation_type);
+            // The record has the picked items that left before it started, of a kind nobody can tell.
+            let left_before = said.top_level_skipped.map_or(0, |top| top.kind_unknown);
+            events.emit_complete(WriteCompleteEvent {
+                appeared_during_move: left.appeared_during_move,
+                top_level_skipped: left.top_level_skipped.map(|picked| TopLevelSkipped {
+                    kind_unknown: picked.kind_unknown + left_before,
+                    ..picked
+                }),
+                left_out: left.left_out,
+                out_of_reach: left.out_of_reach,
+                asked_about_archive: left.asked_about_archive,
+                unlisted_in_archive: left.unlisted_in_source,
+                ..said
+            });
+        }
         Err(EditError::Cancelled) => events.emit_cancelled(WriteCancelledEvent {
             operation_id: op_id.to_string(),
             operation_type,

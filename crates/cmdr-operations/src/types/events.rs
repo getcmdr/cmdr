@@ -247,6 +247,10 @@ pub struct WriteCompleteEvent {
     /// counts none of them.
     #[serde(default)]
     pub folders_removed: usize,
+    /// Every item had left while the operation waited its turn, and `write-sources-gone`
+    /// (`NothingLeft`) said so already.
+    #[serde(default)]
+    pub nothing_left: bool,
 }
 
 impl WriteCompleteEvent {
@@ -281,6 +285,7 @@ impl WriteCompleteEvent {
             kept_aside: Vec::new(),
             unlisted_in_archive: 0,
             folders_removed: 0,
+            nothing_left: false,
         }
     }
 }

@@ -14,7 +14,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::wait_until_async;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
-use cmdr_operation_log::types::Initiator;
+use cmdr_operation_log::types::{Initiator, SkipReason};
 
 use crate::event_sinks::CollectorEventSink;
 use crate::host::{Grounds, OperationEventSink, ProtectedEntries};
@@ -170,6 +170,10 @@ async fn a_local_copy_with_answers_asks_nobody_and_names_each_skip() {
         SkipCause::Protected
     )));
     assert_eq!(skipped.total, 3, "{names:?}");
+    let complete = collector.complete.lock_ignore_poison()[0].clone();
+    let said: Vec<_> = complete.skip_reasons.iter().map(|r| (r.reason, r.count)).collect();
+    assert_eq!(said, [(SkipReason::Protected, 2)], "❌ never as already there");
+    assert_eq!(complete.files_skipped, 3, "the clash and the two");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -293,6 +297,9 @@ async fn a_volume_copy_with_answers_asks_nobody_and_names_each_skip() {
     );
     assert!(names.contains(&("/src/proj/.ssh".to_string(), SkipCause::Protected)));
     assert!(names.contains(&("/src/proj/notes/secret.key".to_string(), SkipCause::Protected)));
+    let complete = collector.complete.lock_ignore_poison()[0].clone();
+    let said: Vec<_> = complete.skip_reasons.iter().map(|r| (r.reason, r.count)).collect();
+    assert_eq!(said, [(SkipReason::Protected, 2)], "❌ never as already there");
     assert_eq!(skipped.total, 3, "{names:?}");
 }
 

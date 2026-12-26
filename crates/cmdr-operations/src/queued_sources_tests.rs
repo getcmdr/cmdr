@@ -14,8 +14,8 @@ use super::super::event_sinks::{CollectorEventSink, OperationEventSink};
 use super::super::manager::{OperationDescriptor, OperationSummaryText};
 use super::super::testing::{TestOperationLog, TestOperations};
 use super::super::types::{
-    LifecycleStatus, SourceItemOutcome, SourcesGoneAnswerOutcome, SourcesGoneNext, WriteOperationConfig,
-    WriteOperationError, WriteOperationType,
+    ConflictResolution, LifecycleStatus, SourceItemOutcome, SourcesGoneAnswerOutcome, SourcesGoneNext,
+    WriteOperationConfig, WriteOperationError, WriteOperationType,
 };
 use super::{kept_after_queue_local, kept_after_queue_on};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -201,6 +201,7 @@ async fn a_queued_move_whose_sources_partly_left_asks_then_moves_the_rest() {
     assert_eq!(complete.len(), 1);
     assert_eq!((complete[0].files_processed, complete[0].files_skipped), (3, 1));
     assert_eq!(reasons(&complete[0]), [(SkipReason::SourceGone, 1)], "and it's told");
+    assert!(!complete[0].nothing_left);
     let top = complete[0].top_level_skipped.expect("a tally");
     assert_eq!(
         (top.files, top.folders, top.kind_unknown),
@@ -411,6 +412,10 @@ async fn a_queued_move_whose_sources_all_left_completes_and_says_why() {
     assert_eq!(complete.len(), 1, "it completes with nothing to do");
     assert_eq!((complete[0].files_processed, complete[0].files_skipped), (2, 2));
     assert_eq!(reasons(&complete[0]), [(SkipReason::SourceGone, 2)]);
+    assert!(
+        complete[0].nothing_left,
+        "the notice above says it, so the finished message needn't"
+    );
     assert_eq!(engine.pending_sources_gone(&op_id), None, "and asks nobody anything");
 }
 
@@ -537,4 +542,102 @@ async fn a_queued_move_with_answers_carries_on_without_the_sources_that_left() {
     assert_eq!(skipped.items[0].path, sent(&fx.sources[1]));
     assert_eq!(skipped.items[0].reason, crate::types::SkipCause::SourceGone);
     drop(fx.src);
+}
+
+/// Starts a copy into an existing zip, or a compress into a new one, of every fixture source.
+async fn start_zip(
+    engine: &TestOperations,
+    collector: &Arc<CollectorEventSink>,
+    fx: &Fixture,
+    lane: &LaneKey,
+    compress: bool,
+) -> OperationId {
+    let events = Arc::clone(collector) as Arc<dyn OperationEventSink>;
+    let source: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
+        "src",
+        fx.src.to_path_buf(),
+        crate::host::testing::pane_order_host(),
+    ));
+    let archive = fx.dst.join("made.zip");
+    let parent = lane.to_string();
+    let started = if compress {
+        engine
+            .compress_start(
+                events,
+                source,
+                fx.sources.clone(),
+                archive,
+                parent,
+                ConflictResolution::Overwrite,
+                0,
+                None,
+                None,
+                Initiator::User,
+            )
+            .await
+    } else {
+        crate::archive_edit::test_support::write_multi_zip(&archive, &[("old.txt", b"old")]);
+        engine
+            .route_archive_copy_into(
+                events,
+                source,
+                fx.sources.clone(),
+                archive,
+                parent,
+                ConflictResolution::Skip,
+                0,
+                false,
+                None,
+                None,
+            )
+            .await
+    };
+    OperationId::from_wire(started.expect("it registers").operation_id)
+}
+
+/// A zip edit and a compress read their sources only once they get their turn, so what left by then is
+/// asked about and told, as for a copy. They ended on the first one that was gone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_queued_zip_edit_or_compress_tells_what_left_and_packs_the_rest() {
+    for (compress, all_left) in [(false, false), (true, false), (false, true), (true, true)] {
+        let what = format!("compress: {compress}, all left: {all_left}");
+        let engine = TestOperations::new();
+        let fx = fixture("zip", &["a.txt", "b.txt"]);
+        let lane = LaneKey::new("zip-lane");
+        let mut holder = LaneHolder::hold(&engine, &lane);
+        let collector = Arc::new(CollectorEventSink::new());
+        let op_id = start_zip(&engine, &collector, &fx, &lane, compress).await;
+        assert_eq!(
+            engine.manager().lifecycle_status(&op_id),
+            Some(LifecycleStatus::Queued),
+            "{what}"
+        );
+
+        std::fs::remove_file(&fx.sources[0]).expect("move a away");
+        if all_left {
+            std::fs::remove_file(&fx.sources[1]).expect("move b away");
+        }
+        holder.release();
+        if !all_left {
+            wait_until_async(WAIT, "it to ask about its sources", || {
+                engine.pending_sources_gone(&op_id).is_some()
+            })
+            .await;
+            engine.continue_without_gone_sources(&op_id);
+        }
+        settled(&collector).await;
+
+        let errors = collector.errors.lock_ignore_poison().clone();
+        assert!(errors.is_empty(), "{what}: {errors:?}");
+        let complete = collector.complete.lock_ignore_poison()[0].clone();
+        let gone = if all_left { 2 } else { 1 };
+        assert_eq!((complete.files_processed, complete.files_skipped), (2, gone), "{what}");
+        assert_eq!(reasons(&complete), [(SkipReason::SourceGone, gone)], "{what}");
+        assert_eq!(complete.nothing_left, all_left, "{what}");
+        assert_eq!(
+            fx.dst.join("made.zip").exists(),
+            !compress || !all_left,
+            "{what}: a compress of nothing makes no zip"
+        );
+    }
 }

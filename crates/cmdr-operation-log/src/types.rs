@@ -384,6 +384,14 @@ token_enum! {
         /// shows that the archive holds it whole. Only that removal's counts carry it, and its
         /// `appeared_during_move` says which of the two; no rollback stores it.
         OriginalKept => "original_kept",
+        /// An agent's copy, move, or compress left the item out because the host keeps it from agents:
+        /// credentials, Cmdr's own data, what starts programs. Only a transfer's
+        /// `source_item_done` and its counts carry it; no rollback stores it.
+        Protected => "protected",
+        /// An agent's copy or move left a symbolic link out: it never follows one inside a folder,
+        /// and this link couldn't land as a link. Only a transfer's `source_item_done` and its
+        /// counts carry it; no rollback stores it.
+        LinkNotFollowed => "link_not_followed",
     }
 }
 

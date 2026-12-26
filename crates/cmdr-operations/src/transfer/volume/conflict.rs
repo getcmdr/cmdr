@@ -308,6 +308,8 @@ async fn decide_volume_conflict(
         Some(targets) => targets.gate_on(&**dest_volume, dest_app, resolution).await,
         None => resolution,
     };
+    let binding_says = (state.expected_targets.as_deref()).and_then(|targets| targets.skip_reason_for(dest_app));
+    let why = binding_says.map_or(why, LeftOut::Because);
     let resolution = without_a_person(state, resolution);
 
     match resolution {
