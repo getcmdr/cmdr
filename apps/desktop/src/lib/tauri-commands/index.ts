@@ -909,6 +909,8 @@ export {
   moveBetweenVolumes,
   renameByMove,
   compressFiles,
+  extractArchive,
+  examineArchive,
   scanVolumeForConflicts,
   cancelConflictCheck,
   destinationWriteAccess,

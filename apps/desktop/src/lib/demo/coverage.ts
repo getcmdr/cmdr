@@ -262,6 +262,8 @@ export const notInDemo = {
   notifyArchivePasswordPrompt: ARCHIVES,
   notifyArchivePasswordDismissed: ARCHIVES,
   compressFiles: ARCHIVES,
+  extractArchive: ARCHIVES,
+  examineArchive: ARCHIVES,
   freeArchivePath: ARCHIVES,
   // Git
   subscribeGitState: GIT,

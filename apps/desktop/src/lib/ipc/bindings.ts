@@ -3554,6 +3554,99 @@ export const commands = {
       }),
     ),
   /**
+   *  Extracts the one archive at `archive_path` into the folder `dest_path` on `dest_volume_id`:
+   *  a copy out of the archive, as its own operation, with `copy_between_volumes`' events. Which
+   *  folder it lands in is settled when the operation gets its turn ([`ExtractLanding`]), so two
+   *  same-named archives queued together never merge. A Retry extracts again.
+   */
+  extractArchive: (
+    sourceVolumeId: string,
+    archivePath: string,
+    destVolumeId: string,
+    destPath: string,
+    landing: ExtractLanding,
+    config: {
+      // In milliseconds.
+      progressIntervalMs: number
+      conflictResolution: ConflictResolution
+      // Maximum returned in pre-flight scan.
+      maxConflictsToShow: number
+      // Preview scan ID to reuse cached scan results (from start_scan_preview).
+      previewId?: string | null
+      /**
+       *  Source filenames already known to conflict at the destination (from the
+       *  pre-flight `scan_for_conflicts` call). When `conflict_resolution == Skip`,
+       *  the copy pipeline bulk-skips these upfront so the progress bar jumps to
+       *  reflect them immediately, rather than discovering each one serially via
+       *  per-file `get_metadata` stats while non-conflict copies run in between.
+       *  Ignored for other resolution modes (Stop still prompts; Overwrite still
+       *  proceeds normally). Empty if the FE didn't pre-scan or found no
+       *  conflicts.
+       */
+      preKnownConflicts?: string[]
+      // Explicit leaf name for a single copy or move; the destination still names its parent.
+      destinationName?: string | null
+      /**
+       *  Deflate level (1..=9) for zip writes this op produces (compress, or
+       *  copy/move INTO an archive); `None` = the crate default (level 6). The
+       *  frontend reads the `behavior.archiveCompressionLevel` setting at dispatch
+       *  and passes it here; non-archive copies ignore it. The mutator clamps to
+       *  1..=9 (an out-of-range level hard-errors the edit, not clamps).
+       */
+      compressionLevel?: number | null
+      // What a copy does when the destination looks too small. See [`SpaceShortfall`].
+      spaceShortfall?: SpaceShortfall
+      /**
+       *  The top-level sources split into files and folders, for the queue row.
+       *  See [`ItemKinds`].
+       */
+      sourceKinds?: ItemKinds | null
+      /**
+       *  Whether the transfer leaves OS junk files (`cmdr_fs::os_junk_files`)
+       *  out of its destination. See `cmdr_fs::os_junk_files`.
+       */
+      osJunkFiles?: OsJunkFiles
+      /**
+       *  Compress only: remember how each source looked when it was read, so a
+       *  permanent delete of the originals can keep the ones that changed
+       *  (`WriteOperationConfig::packed_by`).
+       */
+      rememberOriginals?: boolean
+      /**
+       *  Move only: the transfer dialog's line about extra data the destination's drive can't store
+       *  (alternate data streams) was on screen when the person confirmed. Absent, or `false`, nobody
+       *  was told, and the move keeps every original that would lose some
+       *  (`appearedDuringMove.streamsKeptCount` counts them).
+       */
+      warnedOfLostStreams?: boolean
+      /**
+       *  The person was told that folders here may be links to other folders, which nobody can tell
+       *  apart on this share, and chose to go on. ❌ Never set for a share whose direct connection
+       *  is switched off: that one is refused either way.
+       */
+      acceptHiddenLinks?: boolean
+    } | null,
+    initiator: Initiator,
+  ) =>
+    typedError<WriteOperationStartResult, WriteOperationError>(
+      __TAURI_INVOKE('extract_archive', {
+        sourceVolumeId,
+        archivePath,
+        destVolumeId,
+        destPath,
+        landing,
+        config,
+        initiator,
+      }),
+    ),
+  /**
+   *  What extracting the archive at `archive_path` would do, for the transfer dialog's Extract
+   *  mode. Every outcome is an answer, bounded in time, and none of them holds up a start: the
+   *  extract reads the archive itself.
+   */
+  examineArchive: (volumeId: string, archivePath: string) =>
+    __TAURI_INVOKE<ArchiveExamination>('examine_archive', { volumeId, archivePath }),
+  /**
    *  Checks which source items already exist at the destination. Returns conflict details for UI.
    *
    *  When `source_volume_id` and `source_paths` are both provided, each item's
@@ -12632,6 +12725,45 @@ export type CompareView = {
   // Folds the person expanded, by `CompareFold::fold_id`.
   expandedFolds: number[]
 }
+
+// Where an extract puts what the archive holds.
+export type ExtractLanding =
+  /**
+   *  One folder per archive: its only top-level folder as it is, or a new folder named after the
+   *  archive. A taken name counts up ("photos (1)"), so it never merges into what's there.
+   */
+  | 'ownFolder'
+  // Its top level straight into the destination, clashes settled by the conflict policy.
+  | 'loose'
+
+// What reading an archive's top level found ([`examine_archive`]).
+export type ArchiveExamination =
+  // It can be extracted.
+  | {
+      kind: 'ready'
+      // The folder `ownFolder` lands it in, before a taken name counts up.
+      folder: string
+      // Whether `folder` is the archive's own only top-level folder.
+      hasOwnFolder: boolean
+      files: number
+      // The unpacked size, `null` when the format doesn't record it.
+      bytes: number | null
+      // Top-level links and entries with names Cmdr can't use, which stay in the archive.
+      leftOut: number
+    }
+  // It holds nothing to extract.
+  | { kind: 'empty' }
+  // Not even its names read without the password.
+  | { kind: 'locked' }
+  // Its bytes aren't an archive's, whatever its name says.
+  | { kind: 'notAnArchive' }
+  // It's an archive, and it's damaged, incomplete, too large, or in a form Cmdr can't read.
+  | { kind: 'unreadable' }
+  /**
+   *  Not known: reading it would fetch the whole file from a server (a compressed tar), it took
+   *  too long, or its drive didn't answer. The extract finds out when it starts.
+   */
+  | { kind: 'unknown' }
 
 // The volumes a clash's two files are on, by id.
 export type CompareVolumes = {
