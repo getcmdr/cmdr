@@ -340,8 +340,8 @@ Part I (2)(d), "report on possible unauthorised access". Posture:
 
 Cmdr's own state files are written temp file + fsync + rename (the settings stores through a patched
 `tauri-plugin-store`, `vendor/tauri-plugin-store/CMDR-PATCH.md`), so a crash mid-save leaves the old file or the new
-one. When one still can't be read, Cmdr says so (`apps/desktop/src-tauri/src/state_recovery/CLAUDE.md`). It answers the
-"report on corruptions" half of the CRA's Annex I Part I (2)(f). Posture:
+one. When one still can't be read, Cmdr says so (`crates/cmdr-state-recovery/CLAUDE.md`). It answers the "report on
+corruptions" half of the CRA's Annex I Part I (2)(f). Posture:
 
 - **Nothing is overwritten.** The unreadable file is kept as a timestamped copy beside it (newest three), and the person
   sees once which state reset and where the copy is. A later launch with a healthy file shows nothing.
@@ -366,7 +366,7 @@ backup privilege, unaudited by default. Mechanism and why the DACL holds nothing
   (`apps/desktop/src-tauri/src/mcp/port_file.rs`). Debug and `playwright-e2e` builds only: a release build has no HTTP
   door.
 - **`secrets.json`**, the plain secret store of dev and E2E builds, and **`credentials.enc`**, Linux's encrypted
-  fallback (`apps/desktop/src-tauri/src/secrets/CLAUDE.md`).
+  fallback (`crates/cmdr-secrets/CLAUDE.md`).
 - **The error-report preview** (`report-preview/<ERR-id>.txt`) and a **saved error report**
   (`error-report-<timestamp>.zip`), the same redacted bundle.
 - **The Multi-Rename Results file**, the user's file names (`crates/cmdr-multi-rename/src/names_file.rs`).
@@ -647,8 +647,8 @@ reach everything. The agent never gets it. The mechanism: `crates/cmdr-tools/DET
 
 The user's BYOK cloud key lives in the OS secret store (`crate::secrets`: macOS Keychain, Windows Credential Manager,
 Linux Secret Service, or Linux's encrypted-file fallback), never in `settings.json`. No OS falls back to a plaintext
-file: that store exists only for dev and E2E builds that ask for it (`secrets/CLAUDE.md` § Backend selection). On top of
-that:
+file: that store exists only for dev and E2E builds that ask for it (`crates/cmdr-secrets/CLAUDE.md` § Must-knows). On
+top of that:
 
 - **A stored key never crosses IPC into a webview.** There is deliberately no command that returns it. `configure_ai`
   and `check_ai_connection` take a PROVIDER ID and read the key in the backend; `get_ai_api_key_status` returns only

@@ -71,7 +71,7 @@
       "outsideSeam": 10
     },
     "apps/desktop/src-tauri/src/crate_deps.rs": {
-      "outsideSeam": 3
+      "outsideSeam": 1
     },
     "apps/desktop/src-tauri/src/data_wipe/mod.rs": {
       "outsideSeam": 2
@@ -230,9 +230,6 @@
     },
     "apps/desktop/src-tauri/src/reveal/mod.rs": {
       "outsideSeam": 7
-    },
-    "apps/desktop/src-tauri/src/secrets/mod.rs": {
-      "outsideSeam": 2
     },
     "apps/desktop/src-tauri/src/spotlight.rs": {
       "negated": 1,
@@ -444,6 +441,9 @@
     },
     "crates/cmdr-operations/src/transfer/mod.rs": {
       "outsideSeam": 3
+    },
+    "crates/cmdr-secrets/src/lib.rs": {
+      "outsideSeam": 2
     },
     "crates/cmdr-tools/src/actions/app.rs": {
       "outsideSeam": 2

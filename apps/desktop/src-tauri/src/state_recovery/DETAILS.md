@@ -1,17 +1,7 @@
-# State recovery: details
+# State recovery, the app's half: details
 
-Issue #461. Must-knows in `CLAUDE.md`.
-
-## Flow
-
-1. A store finds its file unreadable: it doesn't parse, or it carries a schema version this build doesn't know.
-2. It calls `set_aside(path, StateFile::…)`. The file moves to `<name>.broken-YYYY-MM-DDTHHMMSS` (local time; a second
-   one in the same second gets `-2`), and all but the newest three copies of that file go.
-3. `report` records `StateFileRecovered { file }` in the security log (`../security_log/DETAILS.md` § Event catalog)
-   and queues a `StateRecovery { file, kept_copy }`. Once `init` has run it also emits `state-recovery-queued`.
-4. The main window calls `take_state_recoveries` at start and on every nudge, and shows one toast per recovery
-   (`apps/desktop/src/lib/state-recovery/`). Taking drains, so a recovery shows once, and a later launch with a healthy
-   file finds nothing.
+Issue #461. Must-knows in `CLAUDE.md`. The flow, the unsaved-list notice, and most decisions:
+`crates/cmdr-state-recovery/DETAILS.md`. The security-log event: `../security_log/DETAILS.md` § Event catalog.
 
 ## Per store
 
@@ -28,7 +18,7 @@ Issue #461. Must-knows in `CLAUDE.md`.
   `NotADatabase` / `DatabaseCorrupt` code. The DB is set aside, its `-wal` and `-shm` removed, and a fresh one built. A
   rename that doesn't happen falls back to deleting, the only way to a working DB.
 - **Favorites, the recents lists, the saved-server lists, the multi-rename presets, the sync presets, the open rules,
-  the Send to apps** (`state_file.rs`, through `read_state_file`; `sync-presets.json` is `../sync/preset_store.rs`,
+  the Send to apps** (through `read_state_file`; `sync-presets.json` is `../sync/preset_store.rs`,
   `open-with-rules.json` `../file_system/open_rules/store.rs`, `send-to-apps.json` `../file_system/send_to/store.rs`):
   a file that
   can't be read (mode 000, `EIO`, bytes that aren't UTF-8), doesn't parse, or carries an unknown schema version is set
@@ -45,7 +35,7 @@ Issue #461. Must-knows in `CLAUDE.md`.
   The shared loader is `../network/server_list_file.rs`.
 - **`usage.json`, `ai/ai-state.json`**: through `read_state_file` like the lists above (set aside, or held when the
   rename fails), each starting from its defaults.
-- **`credentials.enc`** (`../secrets/encrypted_file.rs`, Linux without a keyring): on the first `set` or `delete` that
+- **`credentials.enc`** (`crates/cmdr-secrets/src/encrypted_file.rs`, Linux without a keyring): on the first `set` or `delete` that
   finds it undecryptable under this machine's id (a restored home folder, a cloned VM) or unparseable. The store starts
   empty; a rename that doesn't happen lets the save replace the file, which no key on this machine opens anyway. `get`
   and `keys` keep answering the error and touch nothing: a read decides nothing.
@@ -64,7 +54,7 @@ about 300 ms while Windows refuses it because another program holds the file ope
 a backup tool, an antivirus scanner; #1502). A hold that outlasts it comes back as the rename's `Err`. Where that `Err`
 goes (audited 2026-12-07):
 
-- **To the person, through the unsaved-list notice** (`unsaved.rs` `save_list`): favorites, the multi-rename and sync
+- **To the person, through the unsaved-list notice** (`unsaved::save_list`): favorites, the multi-rename and sync
   presets, and the nine saved-server and trust lists (`../network/server_list_file.rs` `save`, typed by `SavedList`).
   These hold what the person built, and each keeps its change for the session, so the notice says the change works until
   they quit, and why it didn't save (`UnsavedReason`, classified by `OsErrorClass`: `Blocked`, `DiskFull`, `NotLoaded`,
@@ -76,29 +66,6 @@ goes (audited 2026-12-07):
   history entry, a cache, a timestamp, or a default, nothing the person built.
 - **Not this path**: the plugin stores' ordinary saves (`settings.json`, `shortcuts.json`) go through the patched
   `tauri-plugin-store` (`vendor/`), which has no retry.
-
-### The unsaved-list notice
-
-- **It names the change, and only the person's.** When a save doesn't land, `save_list` compares the list on disk with
-  the one it meant to write (`person_list.rs`), so no mutator says what it did and none can forget to. One added,
-  removed, or changed entry is named; several, or a new order, read as "your changes". Each list's `person_entries`
-  leaves out what Cmdr updates by itself, so a connect time or a server saved off the mount table raises nothing: it's
-  logged, and the next save carries it. **Why**: three mounts by a test run once raised a notice about "your change",
-  and it stood for 13 hours. A file that can't be compared raises the notice without a name.
-- **Pending, not lost.** An unsaved change keeps `(path, json)` as the list's pending save; one that lands at the same
-  path clears it, since each save writes the whole list. `retry` rewrites the pending JSON under the same lock every
-  `save_list` takes (`WRITES`), so it can't land an older list over a newer one that landed meanwhile.
-- **`manual-servers.json` has no in-memory mirror, so its reads take the pending JSON first** (`pending_json`). From the
-  file alone, the next save would write the list without the change, clear the pending one, and close the notice.
-- **State, not a queue.** `get_unsaved_lists` answers what's unsaved now and `unsaved-lists-changed` says to ask again,
-  so a later save that lands closes the toast. `serial` goes up when the unsaved change differs, so a toast the person
-  closed comes back for a new change and stays closed for the same one. `NotLoaded` offers no "Try again": the path is
-  held until a later read succeeds.
-- **Leftover temps go at launch, once** (`sweep_leftover_temps_of`, after the instance lock and before anything writes).
-  A read that swept them took the temp from under a save running beside it, whose rename then answered `NotFound`.
-- **Why a notice and not each command's answer**: about 50 mutators (`remember`, `set_pinned`, `forget`, a preset's
-  save) write these lists, most from flows that already closed their dialog, some from background work (a reconnect, a
-  trust prompt). One channel covers every caller, and none can forget it.
 
 ## Decisions
 
@@ -115,20 +82,6 @@ goes (audited 2026-12-07):
   session is their answer again.
 - **`operationLog.enabled` stays on** (David, 2026-10-16): the operation log never leaves the Mac and undo depends on
   it, so it isn't a consent-type setting.
-- **A queue, not an event payload.** Most recoveries happen in `setup()`, before any window listens, so an event alone
-  would be lost. The nudge carries nothing; the drain is the one source.
-- **Timestamped copies, three kept.** A single rotating `.broken` copy would lose the first copy to the second
-  corruption, and the first is often the more telling one. Three bound the disk a file that keeps breaking can use.
-- **Its own channel, not `security_notices`.** That module's notices never carry a path; this one has to say where the
-  copy went.
-- **Set aside even when the file is only unreadable.** An unreadable file may be perfectly healthy (a root-owned
-  copy after a `sudo` run), but leaving it in place was what let the next save write the empty store over it (#506,
-  #517). The rename needs only the folder's permission, so it works on a mode-000 file, and the copy keeps the bytes.
-- **Hold, don't delete, when the rename fails.** Deleting a file nobody could read or move would be the data loss this
-  module exists to prevent; a held path costs that store's saves for one session.
-- **No `#[serde(other)]` catch-alls on the saved-server enums.** `S3ProviderChoice`, `ConnectionMode`, and `AuthOptions`
-  cross IPC as specta types, and a catch-all would both widen every frontend `switch` and write a newer build's entry
-  back without its fields. Dropping the entry and keeping the copy loses nothing.
 - **A `license.json` recovery loses the "key is in the secret store" marker**, so `recover_plugin_stores` records it
   (`license_file_recovered`) and licensing probes the secret store once at launch to restore it
   (`../licensing/DETAILS.md` § Key storage). When the probe finds nothing (or can't read), the license reads as absent

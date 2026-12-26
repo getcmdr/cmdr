@@ -52,7 +52,7 @@ of the app build.
     through `diskutil` under the eject tool's own deadline.
 - **Server identity**: `server_identity.rs`: `SmbServer` (host + port, compared with `SmbServer::is`) is the one answer to "which SMB server is this"; `same_machine` is the name equivalence under it (mDNS service name, `.local` hostname, IP, enriched from the discovery state) and only answers "which MACHINE": one machine can run several servers, so a port-blind caller is a bug. Callers that still compare machines alone, because no port exists there: the Finder system-keychain aliases, the direct-connection opt-out list (`ShareRef` has no port), the OS-mount notice ledger, and the Linux GVFS mount check. Used by the mount-path disambiguation and the already-mounted short-circuit so string-shape differences can't split one server into two.
 - **Auth** (platform-agnostic):
-  - `keychain.rs`: SMB credential management. Delegates storage to `crate::secrets::store()` (see `secrets/CLAUDE.md` for backend details)
+  - `keychain.rs`: SMB credential management. Delegates storage to `crate::secrets::store()` (see `crates/cmdr-secrets/CLAUDE.md` for backend details)
   - `system_saved_password/`: the password macOS (Finder) saved for a server, for a share list's sign-in, read only on a person's action (§ "The password macOS saved")
 - **Dialing a saved place**: `dial_flights.rs`: one dial per place, however many callers ask (the core is `apps/desktop/src-tauri/src/saved_servers/mod.rs`, under both the `connect_saved_place` command and Ask Cmdr's `connect_volume`). A caller with no typed secret joins a dial already out; one carrying a secret waits it out, then dials its own; each caller's cancel lets only that caller go, and the dial is called off once nobody waits. Why: a saved place registers only when its dial lands, so "already registered?" can't guard the 30 s a dial is out, and two dials register two volumes. The flight dials under an attempt id of its own, so a call-off can arrive before an SFTP or S3 dial (which reads the Keychain first) has filed it: `connect_wiring::call_off_early` marks the id so the attempt registers already cancelled.
 - **Server places**: `server_places.rs`: every SFTP, WebDAV, S3, and NFS place, saved or live, from the stores and the
@@ -145,7 +145,7 @@ Linux uses `gio mount` (GVFS) instead.
 Full UX control (login form appears in-pane), smart defaults (pre-fill username from connection history), and
 guest/credentials toggle. `keychain.rs` delegates to `crate::secrets::store()` for platform-agnostic credential storage
 (macOS Keychain, Linux Secret Service, encrypted file fallback). Passwords never stored in our settings file.
-`CMDR_SECRET_STORE=file` forces the plain file backend in dev and E2E builds (set by `tauri-wrapper.ts`); release builds ignore it (`secrets/CLAUDE.md`).
+`CMDR_SECRET_STORE=file` forces the plain file backend in dev and E2E builds (set by `tauri-wrapper.ts`); release builds ignore it (`crates/cmdr-secrets/CLAUDE.md`).
 
 To make this hold, every NetFS mount sets `UIOption = NoUI` (`open_option_entries` in `macos/mount.rs`). Without it, NetFS
 hands auth *failures* to NetAuthAgent even when we pass explicit credentials: the agent pops a system dialog ("You
@@ -224,7 +224,7 @@ discovery has paired the two.
 ### The password macOS saved
 
 A server Finder signed in to with "Remember this password in my keychain" has an SMB internet password in the login
-keychain, which Cmdr's own store can't see (`secrets/system_keychain_smb.rs`). Share lists used to list such a server
+keychain, which Cmdr's own store can't see (`crates/cmdr-secrets/src/system_keychain_smb.rs`). Share lists used to list such a server
 only by riding Finder's open session (`smbutil view -N`, § "smbutil / smbclient fallback"), so once Disconnect unmounted
 its shares the server asked for a sign-in with an empty username. `system_saved_password/` reads Finder's item for a
 share list:
@@ -354,7 +354,7 @@ After first credential fetch, credentials cached in `CREDENTIAL_CACHE` (LazyLock
 
 ### Credential storage via `secrets` module
 
-All credential storage backends now live in `crate::secrets` (see `secrets/CLAUDE.md`). `keychain.rs` is platform-agnostic and delegates to `crate::secrets::store()`. The `is_file_backed()` check (used by the frontend to show a one-time info toast when the store fell back to a file for lack of a keyring) delegates to `crate::secrets::is_file_backed()`.
+All credential storage backends now live in `crate::secrets` (see `crates/cmdr-secrets/CLAUDE.md`). `keychain.rs` is platform-agnostic and delegates to `crate::secrets::store()`. The `is_file_backed()` check (used by the frontend to show a one-time info toast when the store fell back to a file for lack of a keyring) delegates to `crate::secrets::is_file_backed()`.
 
 ### "Sneaky mount" for SmbVolume
 
@@ -489,7 +489,7 @@ mount-table watcher and GVFS watch), off the calling thread.
   tunnel, and running Cmdr's own checks filled the installed app's list with them (#2416). Adding one by hand or opening
   it in Cmdr still saves it. The cost: a server reached through a local tunnel and mounted in Finder needs that add.
 - **A save that doesn't land is tried twice more, then waits for the next mount or launch**, with no notice: the person
-  did nothing (`../state_recovery/DETAILS.md` § "The unsaved-list notice").
+  did nothing (`crates/cmdr-state-recovery/DETAILS.md` § "The unsaved-list notice").
 - **Memory and the mount table only**: `volumes::smb_mounts()` (❌ no `statfs` per mount, which hangs on a dead share; on
   Linux the GVFS shares its watch last saw are in it too),
   both stores, and `fresh_discovered_hosts`. A server any manual entry or share-history row already is (by

@@ -1330,7 +1330,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             // (state_recovery/).
             StateRecoveryQueued,
             // A change to a list the person built didn't save, or did since; the main window asks
-            // (state_recovery/unsaved.rs).
+            // (cmdr-state-recovery's unsaved.rs).
             UnsavedListsChanged,
             // A proxy setting Cmdr can't use stopped a connection; the main window takes the notice
             // (proxy.rs).

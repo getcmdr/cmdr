@@ -119,14 +119,14 @@ Authoritative file: `apps/desktop/src-tauri/src/window_state/mod.rs`.
 The service name (the Keychain service, the Credential Manager target prefix) becomes `Cmdr-<instance>` when the env is
 set; `Cmdr` otherwise. Cached once via `OnceLock`.
 
-Authoritative file: `apps/desktop/src-tauri/src/secrets/platform/service_name.rs`.
+Authoritative file: `crates/cmdr-secrets/src/platform/service_name.rs`.
 
 ### Secret store backend
 
 Wrapper exports `CMDR_SECRET_STORE=file` for any non-prod instance, so dev and per-worktree dev never trigger the
 Keychain password dialog. E2E forces the same path via `is_e2e_mode()`.
 
-Authoritative files: `apps/desktop/scripts/tauri-wrapper.ts`, `apps/desktop/src-tauri/src/secrets/mod.rs`.
+Authoritative files: `apps/desktop/scripts/tauri-wrapper.ts`, `apps/desktop/src-tauri/src/secrets.rs`.
 
 ### Cmdr MCP HTTP port
 
@@ -419,7 +419,7 @@ of the per-resource derivation paths. Future regressions are caught by re-runnin
   cross-references.
 - `apps/desktop/CLAUDE.md`: desktop app overview, `--worktree` flag.
 - `apps/desktop/src-tauri/src/mcp/CLAUDE.md`: server lifecycle and port-file protocol.
-- `apps/desktop/src-tauri/src/secrets/CLAUDE.md`: Keychain service-name suffix.
+- `crates/cmdr-secrets/CLAUDE.md`: Keychain service-name suffix.
 - `apps/desktop/src-tauri/src/clipboard/CLAUDE.md`: mock backend.
 - `apps/desktop/test/CLAUDE.md`: fixture cache, per-instance root.
 - `scripts/check/DETAILS.md` § Self-contained E2E checks: per-shard env composition.

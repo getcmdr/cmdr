@@ -3,7 +3,7 @@
  * removal never vanishes at the next launch without a word.
  *
  * The backend keeps the change pending and answers what's unsaved right now
- * (`src-tauri/src/state_recovery/unsaved.rs`). This module makes the toasts match that answer, at
+ * (`crates/cmdr-state-recovery/src/unsaved.rs`). This module makes the toasts match that answer, at
  * start and on every `unsaved-lists-changed`: a new change shows one, and a change that landed since
  * closes it. The toast's "Try again" writes the pending change once more.
  *

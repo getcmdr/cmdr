@@ -378,19 +378,20 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn a_settings_file_that_stays_unloaded_reads_every_consent_as_off() {
+        use cmdr_fs::testing::metadata_fixture::{LOCKED_FLAG, set_flags};
         use tauri_plugin_store::StoreExt;
         let _notices = testing::capture_recoveries();
         let dir = TestDir::new("plugin_stores_held_consent");
         let path = dir.join("settings.json");
         fs::write(&path, b"{\"analytics.enabled\": fal").expect("write");
-        testing::set_immutable(&path, true);
+        set_flags(&path, LOCKED_FLAG);
         let app = mock_app();
 
         recover_settings(app.handle(), &path);
         let frontend = app.store_builder(&path).build().expect("the frontend's load");
         let rust_side = settings_for_consent(&path);
         let saved = frontend.save();
-        testing::set_immutable(&path, false);
+        set_flags(&path, 0);
 
         for key in CONSENT_OFF_AFTER_RECOVERY {
             assert_eq!(frontend.get(key), Some(serde_json::json!(false)), "{key} in the store");

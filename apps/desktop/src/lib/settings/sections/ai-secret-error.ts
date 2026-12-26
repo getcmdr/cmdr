@@ -8,7 +8,7 @@ import { TypedFailure, failureOf } from '#lib/ipc/typed-failure.js'
  * The diagnostic carries the store's own message because no Rust path logs a save or status
  * refusal, so this is the only record of what the Keychain or keyring said. Safe to log: every
  * store builds that message from the OS error and the entry name, never from the secret
- * (`src-tauri/src/secrets/`).
+ * (`crates/cmdr-secrets/`).
  */
 export class AiSecretFailure extends TypedFailure<AiApiKeyError> {
   constructor(failure: AiApiKeyError) {

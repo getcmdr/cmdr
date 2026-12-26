@@ -1184,6 +1184,35 @@ var surfaceGuardedCrates = []struct {
 		},
 	},
 	{
+		// Measured 2026-12-26, at the extraction (#2562), and set to exactly what the crate
+		// exposes, with no headroom.
+		//
+		// The root reads, writes, and sets aside one state file, and holds what a host hears. Two
+		// public modules: the lists a person built (`unsaved`) and what changed in one
+		// (`person_list`). A new item is argued in `crates/cmdr-state-recovery/DETAILS.md` first.
+		Name: "cmdr-state-recovery",
+		Ceilings: surfaceCeilings{
+			RootPromises:   14,
+			PublicModules:  2,
+			SubsystemItems: 13,
+		},
+	},
+	{
+		// Measured 2026-12-26, at the extraction (#2562), and set to exactly what the crate
+		// exposes, with no headroom.
+		//
+		// ❗ People's passwords, so this is as narrow as its callers allow: the trait and its error, `open` with
+		// what it takes and answers, `item_name`, and on macOS the module that borrows a password Finder
+		// saved. No backend is public, so nobody can pick one past `open`. A new item is argued in
+		// `crates/cmdr-secrets/DETAILS.md` first.
+		Name: "cmdr-secrets",
+		Ceilings: surfaceCeilings{
+			RootPromises:   7,
+			PublicModules:  1,
+			SubsystemItems: 5,
+		},
+	},
+	{
 		// Measured 2026-12-26, at the extraction (#2051), and set to exactly what the crate
 		// exposes, with no headroom.
 		//

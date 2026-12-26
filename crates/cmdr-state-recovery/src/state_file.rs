@@ -334,15 +334,16 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn a_file_that_cant_be_set_aside_is_never_written_over() {
+        use cmdr_fs::testing::metadata_fixture::{LOCKED_FLAG, set_flags};
         let notices = testing::capture_recoveries();
         let dir = TestDir::new("state_file_held");
         let path = dir.join("list.json");
         fs::write(&path, b"{\"trunc").expect("write");
-        testing::set_immutable(&path, true);
+        set_flags(&path, LOCKED_FLAG);
 
         let first = read_state_file(&path, StateFile::SftpServers, parse);
         let second = read_state_file(&path, StateFile::SftpServers, parse);
-        testing::set_immutable(&path, false);
+        set_flags(&path, 0);
         let refused = write_state_file(&path, "{}");
 
         assert_eq!(first, StateRead::Held);
