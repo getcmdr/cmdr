@@ -15,7 +15,7 @@
 //!   `platform/resolve.rs`) through LaunchServices; Linux offers no rules, and Windows is #729's
 //!   O4, so both find no app and list none (`openWithRules` is off there).
 //!
-//! `file_system/DETAILS.md` § "Open rules" has the decisions.
+//! `crates/cmdr-file-tools/DETAILS.md` § "Open rules" has the decisions.
 
 pub mod host;
 pub mod platform;
@@ -36,11 +36,6 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 pub use store::OPEN_RULES;
-
-// The macOS context menu's "Cmdr rule for .ext files" is the only caller outside tests, so off macOS
-// nothing else names it.
-type SetForExtension = fn(&mut Vec<OpenRule>, &str, Option<RuleApp>) -> Result<(), OpenRuleRefusal>;
-const _: SetForExtension = rules::set_for_extension;
 
 /// What a rule's app is for: the three ways a person asks for a file in another app.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, specta::Type, PartialEq, Eq)]
@@ -101,12 +96,12 @@ pub struct RuleApp {
 
 /// A rule as Settings shows it: the rule plus where each of its apps is now, `None` exactly where
 /// the rule has no app for that role.
+#[derive(Clone, Debug, Serialize, Deserialize, specta::Type, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 #[expect(
     missing_docs,
     reason = "a doc comment here lands in `bindings.ts`, and the names say it"
 )]
-#[derive(Clone, Debug, Serialize, Deserialize, specta::Type, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
 pub struct OpenRuleView {
     pub rule: OpenRule,
     pub open: Option<RuleAppPlace>,
@@ -126,12 +121,12 @@ pub struct RuleAppPlace {
 
 /// An app that opens every extension asked about, for the Settings editor's app chooser. `app`
 /// goes into an `OpenRule` as is, for any of its roles.
+#[derive(Clone, Debug, Serialize, Deserialize, specta::Type, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 #[expect(
     missing_docs,
     reason = "a doc comment here lands in `bindings.ts`, and the names say it"
 )]
-#[derive(Clone, Debug, Serialize, Deserialize, specta::Type, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
 pub struct OpenRuleAppChoice {
     pub app: RuleApp,
     /// WebP data URL, when the bundle has a readable icon.
@@ -141,12 +136,12 @@ pub struct OpenRuleAppChoice {
 }
 
 /// Why changing the rules was refused. Nothing is written.
+#[derive(Clone, Debug, Serialize, specta::Type, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[expect(
     missing_docs,
     reason = "a doc comment here lands in `bindings.ts`, and the names say it"
 )]
-#[derive(Clone, Debug, Serialize, specta::Type, PartialEq, Eq)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum OpenRuleRefusal {
     /// The rule has no extensions.
     NoExtensions,

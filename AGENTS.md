@@ -123,9 +123,9 @@ Writing them:
   `cmdr-collation` (filename order), `cmdr-sort` (sort vocabulary), `cmdr-image-formats` (photo/RAW),
   `cmdr-brief-columns` (Brief columns), `cmdr-cli` (`cmdr`), `cmdr-explorer-command` (Explorer menu DLL), `cmdr-local`
   (local disk), `cmdr-media-meta` (media tags), `cmdr-menu` (menu bar data), `cmdr-operation-log` (mutation journal,
-  rollback planner), `cmdr-operations` (write engine), `cmdr-os-shell`, `cmdr-platform-cfg`, `cmdr-viewer`,
-  `cmdr-multi-rename` (⌃M), `cmdr-sync` (⌥⇧F5), `cmdr-about` (item facts), `cmdr-agent-tools` (agent tools),
-  `cmdr-grants`, `cmdr-main-db` (`main.db`), `cmdr-agent-memory`, `cmdr-suggested-ops`, `cmdr-saved-servers`,
+  rollback planner), `cmdr-operations` (write engine), `cmdr-os-shell`, `cmdr-file-tools`, `cmdr-platform-cfg`,
+  `cmdr-viewer`, `cmdr-multi-rename` (⌃M), `cmdr-sync` (⌥⇧F5), `cmdr-about` (item facts), `cmdr-agent-tools` (agent
+  tools), `cmdr-grants`, `cmdr-main-db` (`main.db`), `cmdr-agent-memory`, `cmdr-suggested-ops`, `cmdr-saved-servers`,
   `cmdr-ui-state`, `cmdr-visits`, `cmdr-volumes`, `cmdr-theme` (themes), `cmdr-update-trust`, `cmdr-update-manifest`,
   `cmdr-demo` (getcmdr.com/demo's engines), and two dev CLIs carry no `tauri`, enforced by `index-crate-isolation`; plus
   `cmdr-agent`, `cmdr-tools`, and `fsevent-stream` (FSEvents fork).

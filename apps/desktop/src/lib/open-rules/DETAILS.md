@@ -1,7 +1,7 @@
 # Open-with rules (frontend) details
 
 Must-knows live in `CLAUDE.md`. The rule model, the store, and the open path are the backend's:
-`apps/desktop/src-tauri/src/file_system/open_rules/` and `apps/desktop/src-tauri/src/file_system/default_app.rs`.
+`crates/cmdr-file-tools/src/open_rules/` and `crates/cmdr-file-tools/src/default_app.rs`.
 
 ## Where each piece shows
 

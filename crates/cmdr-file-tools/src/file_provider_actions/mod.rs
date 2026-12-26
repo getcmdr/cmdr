@@ -45,7 +45,7 @@ const REGISTRY_TTL: Duration = Duration::from_secs(30);
 /// right-click on 10,000 selected files mustn't send 10,000 of them.
 const MAX_SELECTION: usize = 100;
 
-/// File Provider calls stay off constrained-stack pools (`file_system/CLAUDE.md`).
+/// File Provider calls stay off constrained-stack pools (`crates/cmdr-file-tools/CLAUDE.md`).
 const THREAD_STACK_BYTES: usize = 8 * 1024 * 1024;
 
 /// What the file context menu offers for the right-clicked rows: one provider's actions

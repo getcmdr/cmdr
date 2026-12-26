@@ -123,24 +123,18 @@ pub(crate) fn extension_cache_key(path: &Path) -> Option<String> {
 
 #[cfg(target_os = "macos")]
 #[path = "open_with_macos.rs"]
-mod imp;
+pub(crate) mod imp;
 
 #[cfg(target_os = "macos")]
 pub use imp::{
     OpenWithMenu, apps_changed_generation, compute_open_with_menu, counts_as_on_this_disk, default_app_name,
     installed_app_path, open_paths_with, read_app_display_name, read_bundle_identifier, start_invalidation_observer,
 };
-#[cfg(target_os = "macos")]
-pub(crate) use imp::{
-    alias_target, app_icon_data_url, default_app_for_file, find_rule_app, installed_app_on_this_disk,
-};
 
 #[cfg(target_os = "windows")]
 #[path = "open_with_windows.rs"]
-mod windows_imp;
+pub(crate) mod windows_imp;
 
-#[cfg(target_os = "windows")]
-pub(crate) use windows_imp::shell_handlers_windows;
 #[cfg(target_os = "windows")]
 pub use windows_imp::{choose_another_app, compute_open_with_choices, open_paths_with};
 

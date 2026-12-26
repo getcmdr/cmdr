@@ -894,7 +894,7 @@ macro_rules! ipc_command_manifest {
                 dispatch_only: []
             }
             // "Open terminal here": macOS and Windows each carry a terminal table
-            // (`file_system/terminal/`); Linux has none yet. And "Open with"'s password retry,
+            // (`crates/cmdr-file-tools/src/terminal/`); Linux has none yet. And "Open with"'s password retry,
             // which re-runs the launch a locked archive's refusal parked (`menu/open_with/retry.rs`):
             // the menu it comes from is macOS and Windows only too.
             cfg(any(target_os = "macos", target_os = "windows")) {
@@ -914,7 +914,7 @@ macro_rules! ipc_command_manifest {
                 ]
                 dispatch_only: []
             }
-            // Cmdr's own "open with this app" rules (`file_system/open_rules/`). On every OS: off
+            // Cmdr's own "open with this app" rules (`crates/cmdr-file-tools/src/open_rules/`). On every OS: off
             // macOS the seam finds and lists no apps, and `openWithRules` hides the surfaces.
             cfg(all()) {
                 typed: [
@@ -926,7 +926,7 @@ macro_rules! ipc_command_manifest {
                 ]
                 dispatch_only: []
             }
-            // "Open with"'s remembered "Send to" apps (`file_system/send_to/`). On every OS like
+            // "Open with"'s remembered "Send to" apps (`crates/cmdr-file-tools/src/send_to/`). On every OS like
             // the rules: only macOS's menu ever remembers one, and `openWithRules` hides Settings'
             // card elsewhere.
             cfg(all()) {
@@ -937,7 +937,7 @@ macro_rules! ipc_command_manifest {
                 dispatch_only: []
             }
             // The text editors F4 can open a file in: LaunchServices' answer on macOS, the
-            // Shell's plain-text handlers on Windows (`file_system/text_editor/`), while
+            // Shell's plain-text handlers on Windows (`crates/cmdr-file-tools/src/text_editor/`), while
             // `open_in_editor` itself answers on every platform.
             cfg(any(target_os = "macos", target_os = "windows")) {
                 typed: [
@@ -1290,20 +1290,20 @@ pub fn builder() -> Builder<tauri::Wry> {
             // The same launch that did go ahead, on read-only copies the app got.
             OpenWithCopyLaunched,
             // An "Open with" click on a file whose volume has no macOS mount behind
-            // its paths, so no app launched (file_system/default_app.rs).
+            // its paths, so no app launched (crates/cmdr-file-tools/src/default_app.rs).
             crate::window_events::OpenWithNotOnThisMac,
             crate::window_events::OpenWithNoPlainPath,
             // "Open with > Other…"'s picker never appeared: macOS refused its panel
             // (native_picker.rs).
             crate::native_picker::NativePickerRefused,
             // Cmdr's own open rules changed: Settings and the menu read the new list
-            // (file_system/open_rules/).
+            // (crates/cmdr-file-tools/src/open_rules/).
             crate::file_system::tool_wiring::open_rules::OpenRulesChanged,
             // The context menu's "Cmdr rule for .ext files" set or stopped a rule: a toast
-            // (file_system/open_rules/platform/always.rs).
+            // (crates/cmdr-file-tools/src/open_rules/platform/always.rs).
             crate::file_system::tool_wiring::open_rules::OpenRuleSetByMenu,
             // "Open with"'s remembered "Send to" apps changed: Settings reads the new list
-            // (file_system/send_to/).
+            // (crates/cmdr-file-tools/src/send_to/).
             crate::file_system::tool_wiring::send_to::SendToChanged,
             // A question for a person, and its withdrawal (crates/cmdr-tools/src/ask.rs).
             cmdr_tools::ask::ToolAskRequested,

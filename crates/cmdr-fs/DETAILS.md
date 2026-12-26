@@ -1153,7 +1153,7 @@ none, and the column, the sort, and the warning could disagree about one name.
 - **What's a package: the list first, then macOS.** `PACKAGE_EXTENSIONS` is the free, I/O-less fast path and the
   product's ONE list: `FileEntry::new` sets `is_package` from it, `get_icon_id` gives a hit its `pkg:` key, and the
   listing's Ext sort follows. A dotted folder the list doesn't know (`Logo.sketchbundle`, any folder with the
-  `kHasBundle` bit) is asked of macOS once its row is visible (`apps/desktop/src-tauri/src/file_system/packages.rs`,
+  `kHasBundle` bit) is asked of macOS once its row is visible (`crates/cmdr-file-tools/src/packages.rs`,
   `NSURLIsPackageKey`), and a yes lands through `FileEntry::set_package` (the `pkg:` icon too) as an ordinary row
   update. Only a volume on the local filesystem asks: SMB, MTP, S3, every other backend, and Linux keep the list's
   answer. Why visible rows only: an NSURL read per dotted folder on the bulk listing would cost a 100k-entry directory,
@@ -2318,7 +2318,7 @@ tags, so FinderInfo and copy-preserving can use them later. The default is unsup
 ## Finder tag names
 
 `finder_tags.rs` is the one tag codec (the binary-plist `_kMDItemUserTags` value) and the one answer to "is this the
-same tag?", shared by the app's writers (`apps/desktop/src-tauri/src/file_system/tags_io.rs`) and the engine's rename
+same tag?", shared by the app's writers (`crates/cmdr-file-tools/src/tags_io.rs`) and the engine's rename
 (`crates/cmdr-operations/src/tag_rename/`). The frontend mirrors the key in
 `apps/desktop/src/lib/file-explorer/tags/tag-key.ts`.
 
@@ -2338,11 +2338,11 @@ same tag?", shared by the app's writers (`apps/desktop/src-tauri/src/file_system
   spelling and color.
 - **`renamed`**: the renamed tag takes the place of the file's first old spelling, and every other spelling goes.
 - **Decision: a merge takes the target's color** (`TagRename::merge_color`; the app picks it, Finder's registry first:
-  `apps/desktop/src-tauri/src/file_system/DETAILS.md` § "Named tags: the tag editor"). Renaming into a tag that already
-  exists says "these files belong to that tag", and that tag already shows one color on its other files and in Finder's
-  sidebar. Keeping the old tag's color would give one name two colors, which Finder settles arbitrarily. A file that
-  already carries the target keeps its own entry; the old one goes, so no file holds the name twice. A rename into a new
-  name keeps each file's own color. A respell (same tag, new case) never merges.
+  `crates/cmdr-file-tools/DETAILS.md` § "Named tags: the tag editor"). Renaming into a tag that already exists says
+  "these files belong to that tag", and that tag already shows one color on its other files and in Finder's sidebar.
+  Keeping the old tag's color would give one name two colors, which Finder settles arbitrarily. A file that already
+  carries the target keeps its own entry; the old one goes, so no file holds the name twice. A rename into a new name
+  keeps each file's own color. A respell (same tag, new case) never merges.
 - **`TagRename::new` is the only door**: a blank name, a line break (the `\n` before the color), or a color past 7 can't
   reach a writer.
 

@@ -10,7 +10,7 @@ each question, builds the host, and hands it to the handle's `install`.
   from a subsystem: that ties the whole app to itself again. Call the handle, or give the handle what's missing.
 - **An adapter resolves its subsystem per call, ❌ never at construction.** `listing::install` runs before
   `index::install`, so capturing `index()` there would win its slot with an unconfigured index.
-- **Startup order is a contract**: the volume routes before the app is built, then listings, volumes, the operation log, operations, then the instance lock, then visits, index. The tools, then the assistant, are connected before operations.
+- **Startup order is a contract**: the volume routes and the file tools before the app is built, then listings, volumes, the operation log, operations, then the instance lock, then visits, index. The tools, then the assistant, are connected before operations.
   `lib.rs` says why at each call. The write engine's runtime is `volume_host::host()`'s, the APP runtime: ❌ never one
   built from `Handle::current()` in `setup()`, or an admitted operation lands on a runtime that dies under it.
 - **Listing observer order is a contract**: the change watch, git arming, the restic snapshot watch, index sizes.
@@ -27,7 +27,8 @@ each question, builds the host, and hands it to the handle's `install`.
 
 - `volumes.rs`, `index.rs`: the storage backends' host and the index's, one file each. `visits.rs`: the person's visit
   store, and the counts-only view of it the folder scorer gets (`crates/cmdr-visits/CLAUDE.md`). `volume_routes.rs`: what the
-  volume registry's routes ask.
+  volume registry's routes ask. `file_tools/`: what the file tools ask
+  (`crates/cmdr-file-tools/src/from_app.rs`).
 - `tools/`: what the agents' tools need of the app (`crates/cmdr-tools/src/from_app/mod.rs`), with the seams and writes that are the app's
   own (`live_search.rs`, `disk_access.rs`, `tags/`, `app_names/`, `memory_diagnostics/`).
 - `agent/`: what the assistant needs of the app (`crates/cmdr-agent/src/from_app.rs`), with its analytics events and its

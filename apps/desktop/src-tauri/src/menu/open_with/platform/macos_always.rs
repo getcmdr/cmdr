@@ -1,7 +1,7 @@
 //! macOS: a click in "Cmdr rule for .ext files" (macOS): the files open in the picked app like a plain
 //! "Open with" pick, and Cmdr's own rule for the extension is saved (or, for "Stop", removed),
 //! after which the main window says so in a toast (`OpenRuleSetByMenu`). The submenu itself is
-//! `file_system/open_rules/platform/always.rs`'s rows, drawn in `platform/macos.rs`.
+//! `crates/cmdr-file-tools/src/open_rules/platform/always.rs`'s rows, drawn in `platform/macos.rs`.
 
 use cmdr_listing::ListingId;
 use std::path::PathBuf;

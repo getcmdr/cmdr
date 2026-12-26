@@ -9,7 +9,7 @@
 //! `CFBundleURLTypes` and no `NSServices`, verified on Drive for desktop
 //! 2025-08 / macOS 15), so these items reach Drive through its web pages, which
 //! also work in mirror mode. Drive's own File Provider actions, Share among them,
-//! come through `file_system/file_provider_actions/`, which leaves out the three
+//! come through `crates/cmdr-file-tools/src/file_provider_actions/`, which leaves out the three
 //! this module already covers.
 //!
 //! ## Where the item ID comes from

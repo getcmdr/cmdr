@@ -8,7 +8,7 @@
 //! Names are matched by `cmdr_fs::finder_tags::tag_key` (case and Unicode form folded away),
 //! so `Work` seen once and `work` seen later are one suggestion, spelled the first way Cmdr met
 //! it. Its color is the latest one seen: Finder keeps one color per tag and rewrites every
-//! file's value when a person recolors it. `file_system/DETAILS.md` § "Finder tags".
+//! file's value when a person recolors it. `crates/cmdr-file-tools/DETAILS.md` § "Finder tags".
 
 use std::collections::HashMap;
 use std::path::PathBuf;

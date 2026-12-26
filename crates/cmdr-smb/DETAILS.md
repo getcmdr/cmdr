@@ -1270,8 +1270,8 @@ attributes".
 
 `src/volume/xattrs.rs`, behind `Volume::read_xattr_many` / `write_xattr` / `remove_xattr`. An xattr is a named stream of
 the same name, stored the way macOS's own client stores it, so a mount of the same share sees it byte for byte. Finder
-tags are their one caller today (`apps/desktop/src-tauri/src/file_system/DETAILS.md` § "Finder tags"). What each server
-does, measured by smb2: `~/projects-git/vdavid/smb2/docs/notes/named-streams-and-xattrs.md`. Sweep numbers:
+tags are their one caller today (`crates/cmdr-file-tools/DETAILS.md` § "Finder tags"). What each server does, measured
+by smb2: `~/projects-git/vdavid/smb2/docs/notes/named-streams-and-xattrs.md`. Sweep numbers:
 `docs/notes/smb-finder-tags-2026-10-31.md`.
 
 - **`list_xattrs_many`** lists each path's streams, 32 at once on the main session (`xattrs.rs`): a delete of originals

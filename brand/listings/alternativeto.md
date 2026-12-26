@@ -166,7 +166,8 @@ graduates, weigh it as a fifth.
 
 Check: No registration required, Portable, Privacy focused, Lightweight, Ad-free, Works offline, Dark mode, Built-in
 viewer, Live preview, plus the three the live listing is missing: **Batch rename files** (natural-language bulk rename),
-**File tagging** (Finder tags, `file_system/tags.rs`), and **Supports zip files**. Since the v0.64.0 pass, also:
+**File tagging** (Finder tags, `crates/cmdr-file-tools/src/tags.rs`), and **Supports zip files**. Since the v0.64.0
+pass, also:
 
 - **Support for themes**: custom themes (stable since v0.64.0) are user-authored TOML files with your own colors and
   fonts, plus the built-in Retro blue and Classic gray.

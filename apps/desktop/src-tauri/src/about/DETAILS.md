@@ -154,7 +154,7 @@ start of the gathering; a row still out then lands `Unknown(TimedOut)` and its j
 The `about_facts` pool (4 target, 12 max workers) bounds how many threads a dead mount can strand. Its
 `spare_after` (250 ms) stops a worker that's slow on one job from counting toward the four, so one card's slow rows (or
 the agent's burst of lookups) can't make the next card's quick rows queue past their budget; how the pool grows:
-`apps/desktop/src-tauri/src/file_system/DETAILS.md` § Threading.
+`crates/cmdr-file-tools/DETAILS.md` § Threading.
 
 A row's job that hands work to the pool of its own (git's status walk, the digest's two arena searches) goes through
 `session::SubJobs`, never `pool::submit`: once `session::run` ends (settled, cancelled, or its future dropped by the

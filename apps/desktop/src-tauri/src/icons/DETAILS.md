@@ -138,7 +138,7 @@ lookup with no disk I/O (no `canonicalize`, which would block on a dead mount). 
 every name in it (0.2 µs per folder row against 0.02 µs, 100,000 rows, Linux x86-64 release build, 2026-12-23).
 
 `get_icons` re-keys each uncached `special:*` id to its real path, fetches via the 8 MB `fetch_path_icons` thread (the
-real folder can be iCloud-synced and descend into `fileproviderd`; see `file_system/CLAUDE.md` § Gotchas), then caches
+real folder can be iCloud-synced and descend into `fileproviderd`; see `crates/cmdr-file-tools/CLAUDE.md`), then caches
 under the bounded `special:{name}` key. The FE renders the fetched icon and falls back to the generic folder placeholder
 while the fetch is pending, FDA-gated, or timed out: purely additive. A folder placeholder on every OS, even where
 `special:*` skips the gold recolor (Windows drew a blank page there, #1479).
@@ -157,7 +157,7 @@ actually deviate, detected cheaply. Two signals with deliberately different dete
 - **Packages** (`Safari.app`, `Foo.bundle`, …): `cmdr_fs::file_extension::is_listed_package` is a pure, no-I/O suffix
   check against the product's one package list. Cheap enough to run for every entry, so `get_icon_id` routes a listed
   package straight to a `pkg:{path}` key during listing. A dotted folder the list doesn't know gets the same key once
-  macOS calls it a package on a visible row (`apps/desktop/src-tauri/src/file_system/packages.rs` → `FileEntry::set_package`), arriving as a row
+  macOS calls it a package on a visible row (`crates/cmdr-file-tools/src/packages.rs` → `FileEntry::set_package`), arriving as a row
   update. `.app` icons are per-app (each distinct), so the key carries the full path; they can't share a bounded
   `special:`-style key.
 - **Custom-icon folders**: the `kHasCustomIcon` flag (`0x0400`) in the folder's `com.apple.FinderInfo` xattr (one
@@ -216,7 +216,7 @@ detection during listing; the cost is bounded to the ~50 visible rows.
 
 **An icon that was never fetched from the OS** still reaches the frontend in the same base64 WebP form:
 `rgba_to_data_url(rgba, w, h)` encodes a raw buffer at `ICON_SIZE`. Its one caller is the "open terminal here" app list
-(`../file_system/terminal/platform/macos.rs`), which reads each app's `.icns` straight out of its bundle rather than asking NSWorkspace,
+(`crates/cmdr-file-tools/src/terminal/platform/macos.rs`), which reads each app's `.icns` straight out of its bundle rather than asking NSWorkspace,
 so it needs no TCC permission and can't descend into a FileProvider XPC chain. Nothing here caches it: that list is a
 handful of apps, rendered when the settings row opens. It's `#[cfg(target_os = "macos")]` for the same reason its caller
 is: `.app` bundles are a macOS thing, and an ungated copy is dead code in the Linux build.

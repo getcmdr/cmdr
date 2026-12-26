@@ -6,7 +6,9 @@
 mod imp;
 
 /// Every arm answers with this signature (`docs/guides/platform-seams.md` § The shape).
-const _: fn(&tauri::AppHandle) -> Option<crate::file_system::open_rules::RuleApp> = pick_rule_app;
+fn _signatures() {
+    let _: fn(&tauri::AppHandle) -> Option<crate::file_system::open_rules::RuleApp> = pick_rule_app;
+}
 
 pub(crate) use imp::pick_rule_app;
 #[cfg(target_os = "macos")]

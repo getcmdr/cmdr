@@ -9,7 +9,7 @@
  *    in the `.git` portal or a backup snapshot has no path another app can open.
  * 2. The backend's own check, inside `openFile`: a direct SMB share whose macOS mount
  *    went away still lists `/Volumes/…` rows, and only its volume knows they lead
- *    nowhere (`src-tauri/src/file_system/default_app.rs`).
+ *    nowhere (`crates/cmdr-file-tools/src/default_app.rs`).
  *
  * Either refusal gets a toast pointing at the viewer, which reads the file over Cmdr's
  * own connection. The launch itself now answers too: when macOS's opener says no, the

@@ -1,7 +1,7 @@
 # Open terminal here: details
 
 Depth behind `CLAUDE.md`. The launch table, the per-app recipes, why there's no window-vs-tab control, and what was
-deferred are `src-tauri/src/file_system/DETAILS.md` § "Open terminal here (`terminal/`)".
+deferred are `crates/cmdr-file-tools/DETAILS.md` § "Open terminal here (`terminal/`)".
 
 The whole feature sits behind the `openTerminalHere` capability (macOS and Windows), asked per surface: the palette
 entry and the shortcut come from `hasCapability` in `commands/sources/file-list.ts`, the F9 slot from
@@ -75,7 +75,7 @@ only matters once a second terminal exists, so it waits for one.
 
 Adoption is skipped when `storedChoice` isn't the registry default: the user has already answered this question in
 Settings, and a running app is a weaker signal than a choice. On Windows it never happens: the backend reports every
-`isRunning` as `false` (`src-tauri/src/file_system/terminal/platform/windows.rs` says why), so the hint shows and the
+`isRunning` as `false` (`crates/cmdr-file-tools/src/terminal/platform/windows.rs` says why), so the hint shows and the
 default launches.
 
 ## The toasts

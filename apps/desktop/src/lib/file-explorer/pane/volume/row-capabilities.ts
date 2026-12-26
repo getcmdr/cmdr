@@ -46,7 +46,7 @@ export function rowIsOsVisible(volumeId: string, rowPath: string): boolean {
  *
  * ❗ The instant half only. A direct SMB share whose macOS mount went away keeps
  * `/Volumes/…` rows and has no switcher row to classify, so it passes here; the
- * backend's `open_path` asks the volume itself (`file_system/default_app.rs`).
+ * backend's `open_path` asks the volume itself (`crates/cmdr-file-tools/src/default_app.rs`).
  */
 export function rowHasFileOnThisMac(volumeId: string, rowPath: string): boolean {
   return isPlainFilesystemPath(rowPath) && rowIsOsVisible(volumeId, rowPath)

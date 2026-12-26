@@ -8,6 +8,10 @@ use std::path::{Path, PathBuf};
 
 use super::super::{OpenRuleAppChoice, RuleApp};
 
+/// What the app answers here to `FromApp::offers_open_rules`, for this crate's own tests.
+#[cfg(test)]
+pub(crate) const OFFERED: bool = false;
+
 /// [`super::find_app`].
 pub fn find_app(_app: &RuleApp) -> Option<PathBuf> {
     None

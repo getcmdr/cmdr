@@ -248,7 +248,7 @@ the reasons; the shape:
   `.cmdr-open-with-types/`, which LaunchServices types by extension exactly as it would the real entry, with the same
   ranking and the same per-extension cache. ❌ Not `URLsForApplicationsToOpenContentType:`: it needs
   `UniformTypeIdentifiers.framework`, which dyld refuses on the 10.15 floor (the reasoning F4's editor list follows,
-  `../file_system/DETAILS.md` § "Text editor").
+  `crates/cmdr-file-tools/DETAILS.md` § "Text editor").
 - Out of scope: a file on a volume the OS can't open (a phone, SFTP). The menu context carries no volume id to pull
   through, so those still launch on the raw path and fail as before.
 

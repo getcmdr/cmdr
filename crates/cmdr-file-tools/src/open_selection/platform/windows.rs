@@ -10,7 +10,7 @@ use super::windows_programs::runs_on_windows;
 use crate::default_app::OpenPathError;
 use crate::from_app::SentPaths;
 use crate::open_rules::RuleOpen;
-use crate::open_with::shell_handlers_windows::{TypeDefault, type_default};
+use crate::open_with::windows_imp::shell_handlers_windows::{TypeDefault, type_default};
 
 struct Shell {
     sent: SentPaths,
@@ -89,7 +89,7 @@ pub(super) async fn launch_together(app: String, files: Vec<String>, sent: SentP
         .map(|file| shell_paths_of(file, sent).map(|paths| paths.item))
         .collect::<Result<Vec<_>, _>>()?;
     let wait = shell::on_shell_thread_lingering("open-selection", OPEN_TIMEOUT, HANDOFF_LINGER, move || {
-        crate::open_with::shell_handlers_windows::invoke(&extension, &app, &items)
+        crate::open_with::windows_imp::shell_handlers_windows::invoke(&extension, &app, &items)
     })
     .await;
     if !matches!(wait, shell::ShellWait::Answered(Ok(()))) {

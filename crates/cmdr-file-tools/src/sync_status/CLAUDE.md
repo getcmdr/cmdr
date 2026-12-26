@@ -18,9 +18,9 @@ Design rationale, the incident behind it, and the tuning numbers: `DETAILS.md`.
   owns this file" (kept 30 min) and "the read didn't answer" (kept 2 s); the badge collapses them, the cache must not. A
   new kind of answer earns a variant, so `Ttls::for_knowledge` has to say out loud how long it lives.
 - **The probe runs on its `../framework_pool.rs` instance and nowhere else.** Never rayon (2 MB stacks blow up on
-  provider override chains, see `file_system/CLAUDE.md`), never tokio's blocking pool (`spawn_blocking` work can't be
-  cancelled, and the runtime needs those threads). The pool is hard-capped at `max_workers` threads for the process
-  lifetime, including ones lost inside a provider that stopped answering.
+  provider override chains, see `crates/cmdr-file-tools/CLAUDE.md`), never tokio's blocking pool (`spawn_blocking` work
+  can't be cancelled, and the runtime needs those threads). The pool is hard-capped at `max_workers` threads for the
+  process lifetime, including ones lost inside a provider that stopped answering.
 - **A deadline bounds the caller's wait, never the work.** `statuses_within` returning `timed_out` means "ask again",
   not "that work is gone": the batch keeps running and caches what it learns. ❌ Don't wrap these entry points in
   `blocking_with_timeout_flag` — that throws away both the partial answer and the running batch.

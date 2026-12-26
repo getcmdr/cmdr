@@ -95,8 +95,8 @@ The holes, which `Entitlements.release.plist` and `Entitlements.plist` both leav
 
 - ❌ **Never add `com.apple.security.cs.disable-library-validation` back.** It lets a library signed by anyone load into
   Cmdr's process, which is the standard way to inject code into a signed app. Nothing needs it: the only `dlopen` in the
-  codebase is Apple's own `FileProvider.framework`
-  (`apps/desktop/src-tauri/src/file_system/file_provider_actions/objc.rs`), which library validation permits.
+  codebase is Apple's own `FileProvider.framework` (`crates/cmdr-file-tools/src/file_provider_actions/objc.rs`), which
+  library validation permits.
 - ❗ **The llama.cpp dylibs under `Resources/resources/ai/` look like a counterexample and aren't.** `ai/extract.rs`
   copies them to the AI data dir and `llama-server` runs as a CHILD PROCESS, so they load into its address space, never
   into ours, and Cmdr's library validation has no say over them. They also carry our own Team ID, which library

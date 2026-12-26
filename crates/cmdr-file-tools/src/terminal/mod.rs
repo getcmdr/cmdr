@@ -128,12 +128,12 @@ pub enum OpenTerminalOutcome {
 
 /// Why `open_terminal_here` couldn't answer at all. Distinct from
 /// [`OpenTerminalOutcome`], which reports things that DID happen.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type, thiserror::Error)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[expect(
     missing_docs,
     reason = "a doc comment here lands in `bindings.ts`, and the names say it"
 )]
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type, thiserror::Error)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum OpenTerminalError {
     /// The launch couldn't be started (`open` on macOS, `CreateProcessW` on
     /// Windows). Carries the OS error code where there is one, so nothing has to read
@@ -146,12 +146,12 @@ pub enum OpenTerminalError {
 }
 
 /// One installed terminal, as the settings dropdown needs it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
 #[expect(
     missing_docs,
     reason = "a doc comment here lands in `bindings.ts`, and the names say it"
 )]
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
 pub struct TerminalApp {
     /// Exactly what goes into the setting: a table id for a known terminal, an
     /// absolute path for a custom pick.

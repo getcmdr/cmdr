@@ -3,7 +3,7 @@
 //! asked WITHOUT prompting.
 //!
 //! Two features ask Finder for something through a spawned `osascript`: Get Info
-//! (the app's `file_system/get_info.rs`) and the last-resort trash route
+//! (the app's `crates/cmdr-file-tools/src/get_info.rs`) and the last-resort trash route
 //! (`cmdr-operations`' `delete/trash/platform/macos/finder.rs`). Once the person
 //! has said no, every later ask dies with -1743 and nothing on screen, which
 //! nothing would ever report, so both read the stored answer first and explain a

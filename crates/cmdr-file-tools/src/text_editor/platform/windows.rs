@@ -18,7 +18,7 @@ use super::super::{
 };
 use super::windows_rules::{DefaultEditor, WindowsEditor, chosen_id, default_editor, notepad_plan, resolve};
 use crate::from_app::{Icons, from_app};
-use crate::open_with::shell_handlers_windows::{self, AssocApp};
+use crate::open_with::windows_imp::shell_handlers_windows::{self, AssocApp};
 
 /// The type whose handlers F4 offers.
 const PLAIN_TEXT: &str = "txt";

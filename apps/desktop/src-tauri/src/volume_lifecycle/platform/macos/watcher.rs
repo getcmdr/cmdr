@@ -100,7 +100,7 @@ fn install_observers() {
     // SAFETY: the notification name constants are valid AppKit globals, and
     // `addObserverForName:object:queue:usingBlock:` retains the block for the
     // lifetime of the observer registration. We never remove the observer
-    // (mirrors the pattern in `file_system/open_with.rs`), so the block lives
+    // (mirrors the pattern in `crates/cmdr-file-tools/src/open_with.rs`), so the block lives
     // for the rest of the process.
     unsafe {
         center.addObserverForName_object_queue_usingBlock(

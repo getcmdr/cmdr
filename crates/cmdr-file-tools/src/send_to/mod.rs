@@ -15,7 +15,7 @@
 //!
 //! An app is the open rules' [`RuleApp`](crate::open_rules::RuleApp), and two are
 //! the same app by `rules::same_app`.
-//! `file_system/DETAILS.md` § "Send to" has the decisions.
+//! `crates/cmdr-file-tools/DETAILS.md` § "Send to" has the decisions.
 
 pub mod host;
 pub mod list;
@@ -41,30 +41,13 @@ use serde::{Deserialize, Serialize};
 use super::open_rules::RuleApp;
 pub use store::SEND_TO;
 
-// Only macOS's "Open with" menu draws the apps and remembers a pick
-// (`menu/open_with/platform/macos_send_to.rs`, `file_system/open_with_macos.rs`), so off macOS
-// nothing else names these.
-const _: fn(host::Tell, RuleApp, u64) = host::note_used_blocking;
-const _: fn(remember::PickedFrom, bool) -> bool = remember::should_remember;
-const _: [remember::PickedFrom; 3] = [
-    remember::PickedFrom::SendTo,
-    remember::PickedFrom::Listed,
-    remember::PickedFrom::Other,
-];
-const _: fn(Vec<cmdr_fs::file_extension::NameKind>) -> bool = remember::rows_hold_a_folder;
-const _: fn(&str, bool) -> cmdr_fs::file_extension::NameKind = remember::kind_by_name;
-/// `Lookup::get` with its generics filled in, to name it here.
-type PlainGet = fn(&lookup::Lookup<u32, u32>, u32, std::time::Duration, fn() -> u32) -> lookup::Answer<u32>;
-const _: PlainGet = lookup::Lookup::<u32, u32>::get::<fn() -> u32>;
-const _: fn(lookup::Answer<u32>) -> Option<u32> = lookup::Answer::latest;
-
 /// One remembered app.
+#[derive(Clone, Debug, Serialize, Deserialize, specta::Type, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 #[expect(
     missing_docs,
     reason = "a doc comment here lands in `bindings.ts`, and the names say it"
 )]
-#[derive(Clone, Debug, Serialize, Deserialize, specta::Type, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
 pub struct SendToEntry {
     pub app: RuleApp,
     /// Unix seconds of the last time it was picked from the menu.
@@ -72,12 +55,12 @@ pub struct SendToEntry {
 }
 
 /// An entry as Settings shows it.
+#[derive(Clone, Debug, Serialize, Deserialize, specta::Type, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 #[expect(
     missing_docs,
     reason = "a doc comment here lands in `bindings.ts`, and the names say it"
 )]
-#[derive(Clone, Debug, Serialize, Deserialize, specta::Type, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
 pub struct SendToView {
     pub app: RuleApp,
     /// Whether the app was found, and where.
@@ -87,12 +70,12 @@ pub struct SendToView {
 }
 
 /// What looking for a remembered app found, for Settings.
+#[derive(Clone, Debug, Serialize, Deserialize, specta::Type, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[expect(
     missing_docs,
     reason = "a doc comment here lands in `bindings.ts`, and the names say it"
 )]
-#[derive(Clone, Debug, Serialize, Deserialize, specta::Type, PartialEq, Eq)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum SendToAppStatus {
     /// Its bundle id or its saved path finds it, at `path`.
     Found { path: PathBuf },

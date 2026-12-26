@@ -35,12 +35,12 @@ pub enum EditorOpenOutcome {
 }
 
 /// The answer to one F4.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
 #[expect(
     missing_docs,
     reason = "a doc comment here lands in `bindings.ts`, and the names say it"
 )]
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
 pub struct EditorOpenReport {
     pub outcome: EditorOpenOutcome,
     /// The app that got the file, named the way Finder shows it. Filled in only when
@@ -55,12 +55,12 @@ pub struct EditorOpenReport {
 
 /// Why `open_in_editor` couldn't answer at all. Distinct from [`EditorOpenOutcome`],
 /// which reports things that DID happen.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type, thiserror::Error)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[expect(
     missing_docs,
     reason = "a doc comment here lands in `bindings.ts`, and the names say it"
 )]
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type, thiserror::Error)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum OpenInEditorError {
     /// The launcher couldn't be spawned. Carries the OS errno where there is one, so
     /// nothing has to read a message.
@@ -105,12 +105,12 @@ pub struct TextEditorApp {
 // DEFAULT-OK: an empty list with no default and nothing chosen is what the command's
 // deadline has to answer with, and it claims nothing about which editors exist. The
 // `TimedOut` flag beside it says which case it was.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
 #[expect(
     missing_docs,
     reason = "a doc comment here lands in `bindings.ts`, and the names say it"
 )]
-#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
 pub struct TextEditorList {
     /// What the system default is called, for the "System default (…)" row. `None`
     /// when nothing on this Mac claims plain text.
