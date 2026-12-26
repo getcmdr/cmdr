@@ -529,6 +529,7 @@ function operation(row: Partial<OperationRow> & Pick<OperationRow, 'opId' | 'kin
     startedAt: hoursAgo(1),
     endedAt: hoursAgo(1),
     itemsDone: row.itemCount,
+    itemsSkipped: 0,
     bytesTotal: 1_048_576,
     searchCoverage: 'full',
     searchCoverageReason: null,

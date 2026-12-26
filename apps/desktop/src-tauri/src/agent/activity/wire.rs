@@ -167,7 +167,7 @@ pub enum ActivityDetail {
         decided_at_ms: Option<i64>,
     },
     /// A file change in the operation log. Carries what the operation log's own one-line summary
-    /// is made of (`archive_subkind`, `items_done`), so the view words it the way that dialog does.
+    /// is made of (`archive_subkind`, `items_done`, `items_skipped`), so the view words it the way that dialog does.
     FileChange {
         op_id: String,
         op_kind: OpKind,
@@ -177,6 +177,7 @@ pub enum ActivityDetail {
         nothing_rolled_back: bool,
         item_count: u64,
         items_done: u64,
+        items_skipped: Option<u64>,
     },
     Security {
         event: SecurityActivity,

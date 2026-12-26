@@ -9592,7 +9592,7 @@ export type ActivityDetail =
     }
   /**
    *  A file change in the operation log. Carries what the operation log's own one-line summary
-   *  is made of (`archive_subkind`, `items_done`), so the view words it the way that dialog does.
+   *  is made of (`archive_subkind`, `items_done`, `items_skipped`), so the view words it the way that dialog does.
    */
   | {
       kind: 'fileChange'
@@ -9604,6 +9604,7 @@ export type ActivityDetail =
       nothingRolledBack: boolean
       itemCount: number
       itemsDone: number
+      itemsSkipped: number | null
     }
   | { kind: 'security'; event: SecurityActivity }
 
@@ -10888,13 +10889,15 @@ export type AskFacts =
       archiveSubkind: ArchiveSubkind | null
       // Who the journal credits with starting it.
       startedBy: Initiator
-      // How many items it planned.
+      // How many items it planned, or did once it finished.
       itemCount: number
       /**
        *  How many it finished, and how it ended: with `item_count`, what the history view says
        *  ("Copied 2 items, then canceled (3 planned)"), so the person agrees to what happened.
        */
       itemsDone: number
+      // How many it left out, where the history knows (`OperationRow::items_skipped`).
+      itemsSkipped: number | null
       executionStatus: ExecutionStatus
       // Part of it came back before, so this run picks up the rest.
       rest: boolean
@@ -22035,6 +22038,12 @@ export type OperationRow = {
   endedAt: number | null
   itemCount: number
   itemsDone: number
+  /**
+   *  How many items it left out. `None` where that isn't known: one still running, one a
+   *  crash cut off, and one from before the log kept it, whose `items_done` may have
+   *  counted them.
+   */
+  itemsSkipped: number | null
   bytesTotal: number
   searchCoverage: SearchCoverage
   searchCoverageReason: SearchCoverageReason | null

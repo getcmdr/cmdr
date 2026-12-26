@@ -332,6 +332,10 @@
   "@operationLog.summary.stopped": {
     "sourceHash": "8bf635d"
   },
+  "operationLog.summary.withSkipped": "{summary} (přeskočeno: {skippedText})",
+  "@operationLog.summary.withSkipped": {
+    "sourceHash": "765c9a2"
+  },
   "operationLog.summary.copy": "{count, plural, one {Zkopírována {countText} položka} few {Zkopírovány {countText} položky} many {Zkopírováno {countText} položky} other {Zkopírováno {countText} položek}}",
   "@operationLog.summary.copy": {
     "sourceHash": "c296979"

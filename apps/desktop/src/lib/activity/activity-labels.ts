@@ -242,6 +242,7 @@ function fileChangeWords(detail: FileChangeDetail): Omit<ActivityRowView, 'sourc
       archiveSubkind: detail.archiveSubkind,
       itemCount: detail.itemCount,
       itemsDone: detail.itemsDone,
+      itemsSkipped: detail.itemsSkipped,
       executionStatus: detail.executionStatus,
     }),
     tags,

@@ -217,7 +217,7 @@ impl WireRefusal for LogRefusal {
 }
 
 /// How many of an operation's items its `operations_list` row names. `itemCount` says how many
-/// there are, and `operations_get` has them all.
+/// it did, and `operations_get` has them all.
 const NAMED_ITEMS: u32 = 3;
 
 /// One operation as `operations_list` answers it: the journal's row, its first items, and the

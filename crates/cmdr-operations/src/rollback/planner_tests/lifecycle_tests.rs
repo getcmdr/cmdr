@@ -46,6 +46,7 @@ fn check_rollbackable_gates_state_and_connectivity() {
         ended_at: Some(2),
         item_count: 1,
         items_done: 1,
+        items_skipped: None,
         bytes_total: 0,
         search_coverage: SearchCoverage::Full,
         search_coverage_reason: None,

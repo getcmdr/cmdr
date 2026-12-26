@@ -598,6 +598,7 @@ pub(super) fn finalize_op_recorded(
     let HeaderCounts {
         item_count,
         items_done,
+        items_skipped,
         bytes_total,
     } = endings.header(execution_status);
     journal_finalize(
@@ -610,6 +611,7 @@ pub(super) fn finalize_op_recorded(
             ended_at: now_secs(),
             item_count,
             items_done,
+            items_skipped: Some(items_skipped),
             landed: endings.took_effect() as u64,
             bytes_total,
             dev_summary: None,

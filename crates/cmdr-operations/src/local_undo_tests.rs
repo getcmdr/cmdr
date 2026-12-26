@@ -224,3 +224,55 @@ async fn undoing_a_move_to_another_drive_brings_links_home_as_links() {
     }
     assert!(!rig.at("to/album").exists(), "nothing stays: {report:?}");
 }
+
+/// Undo reads the items, ❌ never the header's count (#2549): a transfer that skipped some comes back
+/// alike whether its header counts what it did or, like one from before, the skipped ones too.
+#[tokio::test]
+async fn an_undo_does_the_same_whatever_the_header_counts() {
+    for is_move in [false, true] {
+        let mut reports = Vec::new();
+        for old_count in [false, true] {
+            let rig = Rig::new();
+            let names = ["a", "b", "c", "d", "e", "f"];
+            for name in names {
+                rig.write(&format!("from/{name}"), "ours");
+            }
+            for name in &names[2..] {
+                rig.write(&format!("to/{name}"), "theirs, and longer");
+            }
+            let sources = names.map(|name| app_path_of(&rig.at("from").join(name))).to_vec();
+            let into = app_path_of(&rig.at("to"));
+            let route = Route::on_the_disk(is_move);
+            let sink = rig.engine.events.clone();
+            let id = rig
+                .engine
+                .transfer(route, sources, &into, ConflictResolution::Skip, sink)
+                .await;
+            let row = rig.engine.row(&id);
+            assert_eq!((row.item_count, row.items_done, row.items_skipped), (2, 2, Some(4)));
+            assert_eq!(rig.engine.items(&id).len(), 2, "the list under the title has as many");
+            if old_count {
+                let conn = cmdr_fs::sqlite_util::open(rig.engine.log.db()).expect("a second connection");
+                conn.execute_batch("UPDATE operations SET item_count = 6, items_done = 6, items_skipped = NULL;")
+                    .expect("the header an older build wrote");
+            }
+
+            let report = rig.engine.undo(&id).await;
+
+            for name in names {
+                let ours = std::fs::read_to_string(rig.at("from").join(name)).expect("the original is home");
+                assert_eq!(ours, "ours", "{name}");
+            }
+            for name in &names[..2] {
+                assert!(!rig.at("to").join(name).exists(), "{name} is gone from there");
+            }
+            for name in &names[2..] {
+                let theirs = std::fs::read_to_string(rig.at("to").join(name)).expect("what was there stays");
+                assert_eq!(theirs, "theirs, and longer", "{name}");
+            }
+            reports.push((report.restored, report.skipped, rig.engine.row(&id).rollback_state));
+        }
+        assert_eq!(reports[0], reports[1], "is_move: {is_move}");
+        assert_eq!((reports[0].0, reports[0].1), (2, 0), "is_move: {is_move}");
+    }
+}

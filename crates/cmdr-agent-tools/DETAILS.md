@@ -191,11 +191,14 @@ is the crate's, so the app's callers read `crate::location::facts::now()` until 
   (`apps/desktop/src-tauri/src/tools/tests/operation_log_golden_tests.rs`).
 - **An `operations_list` row says what it worked on**: `from`, `to`, and up to three `names` (`newNames` when they
   changed) from its first items by `seq`, one paged `get_operation` per row. They're examples: `itemCount` says how many
-  there are, and `operations_get` lists them all. An operation that journaled no items has none of the four. Its times
-  and bytes are spoken beside the raw ones, on the host's calendar.
+  it did (`itemsSkipped` how many it left out, `null` where the journal doesn't know), and `operations_get` lists them
+  all. An operation that journaled no items has none of the four. Its times and bytes are spoken beside the raw ones, on
+  the host's calendar.
 - **The journal's times are Unix SECONDS**: `startedAt` / `endedAt` in every job answer, and `since` / `until`, so a
   row's `startedAt` goes straight back in as a filter. The engine's live rows (`OperationRow.startedAt` over IPC) are
   milliseconds. ❌ Test these with a real date: `1_000` reads as 1970 either way.
+- **`filesDone` is what an operation did, `filesSkipped` what it left out**, ❌ never one inside the other, from the
+  settled record and the journal alike. A journal row that doesn't know what was skipped leaves `filesSkipped` out.
 - **`operation_status`** reads three sources per call, in this order: the settled record (just finished), the engine's
   live snapshot (queued, running, paused, or a retained failure), the journal (finished long ago). An id in none, or
   journaled as still running with the engine holding nothing, is `unknown`, ❌ never "running".

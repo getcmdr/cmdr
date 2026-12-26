@@ -734,9 +734,17 @@
   "@fileOperations.transferProgress.canceledAlertTitle": {
     "sourceHash": "6ed4f5c"
   },
-  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Du har avbrutit den här kopieringen. Filerna som kopierats hittills ligger kvar där de är.} compress {Du har avbrutit den här komprimeringen.} sync {Du har avbrutit den här synkroniseringen. Ändringarna som gjorts hittills är kvar som de är.} trash {Du har avbrutit den här flytten till Papperskorgen. Filerna som flyttats hittills ligger kvar i Papperskorgen och resten ligger kvar där de var.} attributes {Du har avbrutit den här ändringen. Objekten som ändrats hittills behåller sina nya attribut och resten är som de var.} other {Du har avbrutit den här åtgärden.}}} other {{type, select, copy {Du har avbrutit den här kopieringen. Filerna som kopierats hittills ligger kvar där de är.} compress {Du har avbrutit den här komprimeringen.} sync {Du har avbrutit den här synkroniseringen. Ändringarna som gjorts hittills är kvar som de är.} trash {Du har avbrutit den här flytten till papperskorgen. Filerna som flyttats hittills ligger kvar i papperskorgen och resten ligger kvar där de var.} attributes {Du har avbrutit den här ändringen. Objekten som ändrats hittills behåller sina nya attribut och resten är som de var.} other {Du har avbrutit den här åtgärden.}}}}",
+  "fileOperations.transferProgress.canceledAlertMessage": "{type, select, compress {Du har avbrutit den här komprimeringen.} sync {Du har avbrutit den här synkroniseringen. Ändringarna som gjorts hittills är kvar som de är.} attributes {Du har avbrutit den här ändringen. Objekten som ändrats hittills behåller sina nya attribut och resten är som de var.} other {Du har avbrutit den här åtgärden.}}",
   "@fileOperations.transferProgress.canceledAlertMessage": {
-    "sourceHash": "79a6700"
+    "sourceHash": "ff1cda0"
+  },
+  "fileOperations.transferProgress.canceledCopyMessage": "{count, plural, =0 {Du har avbrutit den här kopieringen. Inga filer kopierades.} one {Du har avbrutit den här kopieringen. {countText} fil är redan kopierad och ligger kvar där den är.} other {Du har avbrutit den här kopieringen. {countText} filer är redan kopierade och ligger kvar där de är.}}",
+  "@fileOperations.transferProgress.canceledCopyMessage": {
+    "sourceHash": "08160ed"
+  },
+  "fileOperations.transferProgress.canceledTrashMessage": "{platform, select, windows {{count, plural, =0 {Du har avbrutit den här flytten till Papperskorgen. Ingenting flyttades.} one {Du har avbrutit den här flytten till Papperskorgen. {countText} objekt ligger redan i Papperskorgen och resten ligger kvar där de var.} other {Du har avbrutit den här flytten till Papperskorgen. {countText} objekt ligger redan i Papperskorgen och resten ligger kvar där de var.}}} other {{count, plural, =0 {Du har avbrutit den här flytten till papperskorgen. Ingenting flyttades.} one {Du har avbrutit den här flytten till papperskorgen. {countText} objekt ligger redan i papperskorgen och resten ligger kvar där de var.} other {Du har avbrutit den här flytten till papperskorgen. {countText} objekt ligger redan i papperskorgen och resten ligger kvar där de var.}}}}",
+  "@fileOperations.transferProgress.canceledTrashMessage": {
+    "sourceHash": "78a59c0"
   },
   "fileOperations.transferProgress.canceledDeleteMessage": "{count, plural, =0 {Du har avbrutit den här raderingen. Inga filer raderades.} one {Du har avbrutit den här raderingen. {countText} fil är redan borta och resten finns kvar.} other {Du har avbrutit den här raderingen. {countText} filer är redan borta och resten finns kvar.}}",
   "@fileOperations.transferProgress.canceledDeleteMessage": {

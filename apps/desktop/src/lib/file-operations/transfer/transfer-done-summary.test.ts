@@ -57,6 +57,24 @@ describe('canceledMessage', () => {
     )
   })
 
+  it('says how many files a stopped copy had copied, which stay', () => {
+    const said = (filesProcessed: number) => canceledMessage({ operationType: 'copy', filesProcessed })
+    expect(said(0)).toBe('You’ve canceled this copy. No files were copied.')
+    expect(said(1)).toBe('You’ve canceled this copy. 1 file is already copied and stays where it is.')
+    expect(said(1_234)).toBe('You’ve canceled this copy. 1,234 files are already copied and stay where they are.')
+  })
+
+  it('says how many items a stopped trash took', () => {
+    const said = (filesProcessed: number) => canceledMessage({ operationType: 'trash', filesProcessed })
+    expect(said(0)).toBe('You’ve canceled this move to trash. Nothing was moved.')
+    expect(said(1)).toBe(
+      'You’ve canceled this move to trash. 1 item is already in the trash, and the rest are where they were.',
+    )
+    expect(said(1_234)).toBe(
+      'You’ve canceled this move to trash. 1,234 items are already in the trash, and the rest are where they were.',
+    )
+  })
+
   it('leaves the others without a count', () => {
     expect(canceledMessage({ operationType: 'compress', filesProcessed: 3 })).toBe('You’ve canceled this compression.')
   })

@@ -235,6 +235,7 @@ function rollbackSentence(facts: Extract<AskFacts, { kind: 'rollback' }>): AskSe
     archiveSubkind: facts.archiveSubkind,
     itemCount: facts.itemCount,
     itemsDone: facts.itemsDone,
+    itemsSkipped: facts.itemsSkipped,
     executionStatus: facts.executionStatus,
   })
   const notes = [tString('ui.toolAsk.rollback.startedBy', { who: initiatorLabel(facts.startedBy) })]

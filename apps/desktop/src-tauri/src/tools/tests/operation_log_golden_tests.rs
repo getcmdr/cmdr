@@ -146,6 +146,7 @@ fn seed_with(data_dir: &TestDir, ops: &[Op], names_of: impl Fn(&Op) -> Vec<Strin
                 ended_at: op.started_at + 10,
                 item_count: None,
                 items_done: names.len() as u64,
+                items_skipped: None,
                 bytes_total: 10 * names.len() as u64,
                 dev_summary: None,
             })
@@ -196,6 +197,7 @@ fn row(id: &str) -> Value {
         "endedAt": op.started_at + 10,
         "itemCount": count,
         "itemsDone": count,
+        "itemsSkipped": null,
         "bytesTotal": 10 * count,
         "searchCoverage": "full",
         "searchCoverageReason": null,

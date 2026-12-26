@@ -207,6 +207,7 @@ fn journal(writer: &OperationLogWriter, op_id: &str, initiator: Initiator, start
             ended_at: started_at + 1,
             item_count: None,
             items_done: 1,
+            items_skipped: None,
             bytes_total: 0,
             dev_summary: None,
         })

@@ -28,9 +28,9 @@ pub struct SettledOp {
     pub operation_type: WriteOperationType,
     /// Completed, cancelled, or failed.
     pub ending: SettledEnding,
-    /// Files it considered (done plus skipped), when its ending reports them.
+    /// Files it did, ❌ never the skipped ones too, when its ending reports them.
     pub files_done: Option<u64>,
-    /// Files it skipped on a clash, when its ending reports them.
+    /// Files it left out, whyever, when its ending reports them.
     pub files_skipped: Option<u64>,
     /// Bytes it wrote, when its ending reports them.
     pub bytes_done: Option<u64>,

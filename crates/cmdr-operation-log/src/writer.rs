@@ -169,6 +169,8 @@ pub struct FinalizeOperation {
     pub item_count: Option<u64>,
     /// Items the operation finished.
     pub items_done: u64,
+    /// Items it left out, or `None` when nobody counted them, which the log then doesn't claim.
+    pub items_skipped: Option<u64>,
     /// Bytes it moved or wrote.
     pub bytes_total: u64,
     /// An optional dev-only summary for the Debug panel / dump bin. NEVER shown

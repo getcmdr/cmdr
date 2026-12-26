@@ -731,9 +731,17 @@
   "@fileOperations.transferProgress.canceledAlertTitle": {
     "sourceHash": "6ed4f5c"
   },
-  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {你已取消这次拷贝。目前已拷贝的文件会留在原处。} compress {你已取消这次压缩。} sync {你已取消这次同步。目前已做的更改会保持原样。} trash {你已取消这次移到回收站的操作。目前已移走的文件会留在回收站中，其余文件仍在原处。} attributes {你已取消这次更改。目前已更改的项目会保留新的属性，其余项目保持原样。} other {你已取消这项操作。}}} other {{type, select, copy {你已取消这次拷贝。目前已拷贝的文件会留在原处。} compress {你已取消这次压缩。} sync {你已取消这次同步。目前已做的更改会保持原样。} trash {你已取消这次移到废纸篓的操作。目前已移走的文件会留在废纸篓中，其余文件仍在原处。} attributes {你已取消这次更改。目前已更改的项目会保留新的属性，其余项目保持原样。} other {你已取消这项操作。}}}}",
+  "fileOperations.transferProgress.canceledAlertMessage": "{type, select, compress {你已取消这次压缩。} sync {你已取消这次同步。目前已做的更改会保持原样。} attributes {你已取消这次更改。目前已更改的项目会保留新的属性，其余项目保持原样。} other {你已取消这项操作。}}",
   "@fileOperations.transferProgress.canceledAlertMessage": {
-    "sourceHash": "79a6700"
+    "sourceHash": "ff1cda0"
+  },
+  "fileOperations.transferProgress.canceledCopyMessage": "{count, plural, =0 {你已取消这次拷贝。没有拷贝任何文件。} other {你已取消这次拷贝。{countText} 个文件已经拷贝，会留在新位置。}}",
+  "@fileOperations.transferProgress.canceledCopyMessage": {
+    "sourceHash": "08160ed"
+  },
+  "fileOperations.transferProgress.canceledTrashMessage": "{platform, select, windows {{count, plural, =0 {你已取消这次移到回收站的操作。没有移动任何项目。} other {你已取消这次移到回收站的操作。{countText} 个项目已经在回收站中，其余项目仍在原处。}}} other {{count, plural, =0 {你已取消这次移到废纸篓的操作。没有移动任何项目。} other {你已取消这次移到废纸篓的操作。{countText} 个项目已经在废纸篓中，其余项目仍在原处。}}}}",
+  "@fileOperations.transferProgress.canceledTrashMessage": {
+    "sourceHash": "78a59c0"
   },
   "fileOperations.transferProgress.canceledDeleteMessage": "{count, plural, =0 {你已取消这次删除。没有删除任何文件。} other {你已取消这次删除。{countText} 个文件已经删除，其余文件仍在原处。}}",
   "@fileOperations.transferProgress.canceledDeleteMessage": {

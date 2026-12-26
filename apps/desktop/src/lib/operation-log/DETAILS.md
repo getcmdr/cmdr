@@ -33,14 +33,16 @@ Depth behind `CLAUDE.md`. The durable journal, its schema, and the rollback engi
   select-all box, the cursor row's story under the tree, ← / → through `#lib/ui/tree-cursor.ts`, the tree's registry
   keys (§ "Keyboard"), and the blank states (loading, backfilling, indexes building, a running operation, gone).
 - `operation-tree-source.svelte.ts`: § "The tree source" below.
-- `operation-log-labels.ts`: pure, no I/O. Summary formatting (ICU plural over `kind` + a count: the planned
-  `itemCount`, or for a canceled or stopped operation the `itemsDone` it got to, wrapped in "then canceled (N planned)",
-  since the planned count there claimed a whole copy that never happened; an edit inside an archive that ended early
-  says only that, never that the archive was edited), the enum label mappings, the action bar (`rollbackAction`,
-  `rollbackActionLabel`, `selectedCountText`), the standing notices (`rowStandingNotice`, `partiallyRolledBackSummary`),
-  and `rollbackRefusalNotice`. `rollbackConfirmVariant` is NOT here: it lives in
-  `#lib/file-operations/reversal-wording.ts` with the type it returns, so `queue/` and `#lib/status-corner/` (which name
-  the running reversal off the same variant) can reach it without depending on this module, which depends on that one.
+- `operation-log-labels.ts`: pure, no I/O. Summary formatting (ICU plural over `kind` + a count: what a finished
+  operation did, with "(4 skipped)" beside it when it left some out; a row that can't tell, `itemsSkipped: null`, keeps
+  its `itemCount` and says no more; the plan of a running one; or for a canceled or stopped one the `itemsDone` it got
+  to, wrapped in "then canceled (N planned)", since the planned count there claimed a whole copy that never happened; an
+  edit inside an archive that ended early says only that, never that the archive was edited), the enum label mappings,
+  the action bar (`rollbackAction`, `rollbackActionLabel`, `selectedCountText`), the standing notices
+  (`rowStandingNotice`, `partiallyRolledBackSummary`), and `rollbackRefusalNotice`. `rollbackConfirmVariant` is NOT
+  here: it lives in `#lib/file-operations/reversal-wording.ts` with the type it returns, so `queue/` and
+  `#lib/status-corner/` (which name the running reversal off the same variant) can reach it without depending on this
+  module, which depends on that one.
 - `operation-tree-labels.ts`: pure. A row's status (kind-aware: "Removed", "Moved back", "Renamed back", "Tags
   restored", "Skipped", "Didn't finish", a folder's "3 rolled back, 2 skipped"), its story (`treeRowTips`: skip reason,
   "comes back with its folder", why a folder won't unfold, the other end), the route line, and the blank notices.

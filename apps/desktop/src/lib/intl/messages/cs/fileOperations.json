@@ -733,9 +733,17 @@
   "@fileOperations.transferProgress.canceledAlertTitle": {
     "sourceHash": "6ed4f5c"
   },
-  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Kopírování je zrušené. Soubory, které se už zkopírovaly, zůstávají, kde jsou.} compress {Komprimování je zrušené.} sync {Synchronizace je zrušená. Změny, které už proběhly, zůstávají, jak jsou.} trash {Přesun do koše je zrušený. Soubory, které se už přesunuly, zůstávají v koši, a zbytek je tam, kde byl.} attributes {Změna atributů je zrušená. Položky, které se už změnily, si ponechají nové atributy, a zbytek zůstává, jak byl.} other {Operace je zrušená.}}} other {{type, select, copy {Kopírování je zrušené. Soubory, které se už zkopírovaly, zůstávají, kde jsou.} compress {Komprimování je zrušené.} sync {Synchronizace je zrušená. Změny, které už proběhly, zůstávají, jak jsou.} trash {Přesun do koše je zrušený. Soubory, které se už přesunuly, zůstávají v koši, a zbytek je tam, kde byl.} attributes {Změna atributů je zrušená. Položky, které se už změnily, si ponechají nové atributy, a zbytek zůstává, jak byl.} other {Operace je zrušená.}}}}",
+  "fileOperations.transferProgress.canceledAlertMessage": "{type, select, compress {Komprimování je zrušené.} sync {Synchronizace je zrušená. Změny, které už proběhly, zůstávají, jak jsou.} attributes {Změna atributů je zrušená. Položky, které se už změnily, si ponechají nové atributy, a zbytek zůstává, jak byl.} other {Operace je zrušená.}}",
   "@fileOperations.transferProgress.canceledAlertMessage": {
-    "sourceHash": "79a6700"
+    "sourceHash": "ff1cda0"
+  },
+  "fileOperations.transferProgress.canceledCopyMessage": "{count, plural, =0 {Kopírování je zrušené. Žádný soubor se nezkopíroval.} one {Kopírování je zrušené. {countText} soubor je už zkopírovaný a zůstává, kde je.} few {Kopírování je zrušené. {countText} soubory jsou už zkopírované a zůstávají, kde jsou.} many {Kopírování je zrušené. {countText} souboru je už zkopírováno a zůstává, kde je.} other {Kopírování je zrušené. {countText} souborů je už zkopírováno a zůstává, kde je.}}",
+  "@fileOperations.transferProgress.canceledCopyMessage": {
+    "sourceHash": "08160ed"
+  },
+  "fileOperations.transferProgress.canceledTrashMessage": "{platform, select, windows {{count, plural, =0 {Přesun do koše je zrušený. Nic se nepřesunulo.} one {Přesun do koše je zrušený. {countText} položka už je v koši a zbytek zůstal, kde byl.} few {Přesun do koše je zrušený. {countText} položky už jsou v koši a zbytek zůstal, kde byl.} many {Přesun do koše je zrušený. {countText} položky už je v koši a zbytek zůstal, kde byl.} other {Přesun do koše je zrušený. {countText} položek už je v koši a zbytek zůstal, kde byl.}}} other {{count, plural, =0 {Přesun do koše je zrušený. Nic se nepřesunulo.} one {Přesun do koše je zrušený. {countText} položka už je v koši a zbytek zůstal, kde byl.} few {Přesun do koše je zrušený. {countText} položky už jsou v koši a zbytek zůstal, kde byl.} many {Přesun do koše je zrušený. {countText} položky už je v koši a zbytek zůstal, kde byl.} other {Přesun do koše je zrušený. {countText} položek už je v koši a zbytek zůstal, kde byl.}}}}",
+  "@fileOperations.transferProgress.canceledTrashMessage": {
+    "sourceHash": "78a59c0"
   },
   "fileOperations.transferProgress.canceledDeleteMessage": "{count, plural, =0 {Mazání je zrušené. Žádný soubor se nesmazal.} one {Mazání je zrušené. {countText} soubor je už smazaný a zbytek je pořád na místě.} few {Mazání je zrušené. {countText} soubory jsou už smazané a zbytek je pořád na místě.} many {Mazání je zrušené. {countText} souboru je už smazáno a zbytek je pořád na místě.} other {Mazání je zrušené. {countText} souborů je už smazáno a zbytek je pořád na místě.}}",
   "@fileOperations.transferProgress.canceledDeleteMessage": {

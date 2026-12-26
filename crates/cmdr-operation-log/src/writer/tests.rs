@@ -111,6 +111,7 @@ fn open_record_finalize_round_trips_one_operation() {
             ended_at: 200,
             item_count: None,
             items_done: 3,
+            items_skipped: None,
             bytes_total: 2048,
             dev_summary: Some("Copy 3 items".to_string()),
         })
@@ -256,6 +257,7 @@ fn finalize_counts_split_by_row_role() {
             ended_at: 20,
             item_count: None,
             items_done: 1,
+            items_skipped: None,
             bytes_total: 0,
             dev_summary: None,
         })
@@ -438,6 +440,7 @@ fn set_rollback_state_and_item_outcomes_persist() {
             ended_at: 2,
             item_count: None,
             items_done: 2,
+            items_skipped: None,
             bytes_total: 0,
             dev_summary: None,
         })
@@ -702,6 +705,7 @@ fn finalize_done(writer: &OperationLogWriter, op_id: &str) -> FinalizeOutcome {
             ended_at: 200,
             item_count: None,
             items_done: 0,
+            items_skipped: None,
             bytes_total: 0,
             dev_summary: None,
         })

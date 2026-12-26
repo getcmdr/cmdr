@@ -270,6 +270,7 @@ pub(super) fn finalize_inverse(
         ended_at: super::super::now_secs(),
         item_count: Some(totals.item_count),
         items_done: totals.items_done,
+        items_skipped: Some(totals.item_count.saturating_sub(totals.items_done)),
         bytes_total: 0,
         dev_summary: None,
     }) {

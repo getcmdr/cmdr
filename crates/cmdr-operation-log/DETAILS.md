@@ -228,12 +228,12 @@ fifth, `operation_originals`, § "A compress's originals must still be there", a
     `a_drive_or_unc_path_is_one_root_name_on_windows` (on every OS, through `intern_dir_as`) and its POSIX twin.
 - **`operations` — one row per batch.** `op_id` (the pipeline UUID), typed `kind` + nullable `archive_subkind`,
   `initiator`, the two-axis status (`execution_status` + `rollback_state` + nullable `not_rollbackable_reason`),
-  `rolls_back_op_id` (the rollback linkage), source/dest volume ids, timestamps, `item_count` (the **planned** total,
-  informational — NOT the completeness yardstick), `items_done`, `bytes_total`, `search_coverage` +
-  `search_coverage_reason`, and an optional dev-only `dev_summary`. **No stored rendered summary**: the UI label is
-  formatted client-side from the typed fields so it localizes per viewer; `dev_summary` is dev-only and never shown in
-  the alpha dialog. Two v6 columns serve the item tree (§ "Tree summary"): the nullable `tree_summary`
-  (`TreeSummaryState`, `built` or NULL) and `outcome_generation`.
+  `rolls_back_op_id` (the rollback linkage), source/dest volume ids, timestamps, `item_count` (the **planned** total, or
+  what it did once finished; informational — NOT the completeness yardstick), `items_done`, `items_skipped` (v13),
+  `bytes_total`, `search_coverage` + `search_coverage_reason`, and an optional dev-only `dev_summary`. **No stored
+  rendered summary**: the UI label is formatted client-side from the typed fields so it localizes per viewer;
+  `dev_summary` is dev-only and never shown in the alpha dialog. Two v6 columns serve the item tree (§ "Tree summary"):
+  the nullable `tree_summary` (`TreeSummaryState`, `built` or NULL) and `outcome_generation`.
 - **`OperationRow.inverse_op_id` is read-side only, and every reader fills it.** It's the mirror of the stored
   `rolls_back_op_id` (the newest operation reversing THIS one), resolved through the partial `operations_rolls_back`
   index by `store::fill_beside_the_row` right after the mapper runs, because the mapper holds a `Row` and not the
@@ -339,8 +339,14 @@ it in the operation's scope (`OpScope`, `crates/cmdr-operations/src/scope.rs`) f
   header also names the SOURCE volume (`open_compress_op`), where an in-ZIP edit names the archive's volume on both
   sides. **The unit differs by kind, matching that kind's row granularity**: a copy or cross-FS move reports scanned
   LEAF files, a same-FS move reports top-level ITEMS (one rename-back reverses a whole subtree, so that's what its rows
-  count). These fields are informational (the alpha dialog renders "Copy N items" from `item_count`), NOT the rollback
-  yardstick — completeness still compares ISSUED vs written per `row_role` (above).
+  count). These fields are informational (the dialog's title words them, `operation-log-labels.ts::operationSummary`),
+  NOT the rollback yardstick — completeness still compares ISSUED vs written per `row_role` (above).
+- **A finished op counts what it did, and `items_skipped` says what it left out** (schema v13, #2549). `item_count` and
+  `items_done` agree there. An undo is the exception: its `item_count` keeps the items it left alone, and the title
+  reads `items_done`. ❗ **NULL means "not known"**, ❌ never 0: a row still running, one a crash cut off, a Finder tag
+  edit, and every row from before v13, whose counts held the skipped ones too. Nothing in such a row says how many those
+  were, so it keeps its count and claims nothing. Undo reads the items, ❌ never these numbers for what to take back
+  (`an_undo_does_the_same_whatever_the_header_counts`).
 
 ### The decisions the capture layer owns (the writer doesn't)
 
@@ -374,11 +380,11 @@ it in the operation's scope (`OpScope`, `crates/cmdr-operations/src/scope.rs`) f
   the engine's ending record says took effect) picks the reason: nothing landed ⇒ `nothing_to_undo` (stopped or refused
   before its first item, or every item left out), something did ⇒ `journal_incomplete`, since the rows miss it. A batch
   rename that copies, cancelled between a landed copy and its original, is one. ❌ Never `items_done`: a finished op's
-  counts what it skipped. Any other state, and its reason, stands. Last, after completeness.
+  counts what was in place already. Any other state, and its reason, stands. Last, after completeness.
 - **`nothing_to_undo` is stored as NULL** (`NotRollbackableReason::stored` / `as_read`): an ended operation, no undo
-  itself, that's `not_rollbackable` with no reason. **Why:** 0.66.0 has this same schema version, so it opens the log
-  after someone goes back to it, and one row with a token it doesn't know fails its whole History list. NULL reads there
-  as "no Roll back button". ❗ So a new token in a column an earlier version reads is a schema step, or it's stored as
+  itself, that's `not_rollbackable` with no reason. **Why:** an earlier version with the same schema opens the log after
+  someone goes back to it, and one row with a token it doesn't know fails its whole History list. NULL reads there as
+  "no Roll back button". ❗ So a new token in a column an earlier version reads is a schema step, or it's stored as
   something that version knows.
 
 The `WriterJournal` also **batches** rows and **auto-assigns `seq`** in recording order, so record points never track it

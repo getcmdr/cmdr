@@ -104,7 +104,7 @@
       "bytesTotal": 18,
       "destVolume": "root",
       "initiator": "User",
-      "itemCount": 4,
+      "itemCount": 3,
       "items": [
         {
           "dest": "a.txt",
@@ -139,7 +139,7 @@
           "source": "note.md"
         }
       ],
-      "itemsDone": 4,
+      "itemsDone": 3,
       "kind": "Copy",
       "notRollbackable": null,
       "reverses": false,

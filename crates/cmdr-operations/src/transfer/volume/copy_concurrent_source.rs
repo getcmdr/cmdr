@@ -375,7 +375,7 @@ impl ConcurrentCopy<'_> {
         let leaves = SourceHint::leaves_of(self.source_hints.get(source_path).copied());
         self.state
             .endings
-            .source_left_out_whole(why, leaves.is_folder, leaves.files, leaves.bytes);
+            .source_left_out_whole(why, leaves.is_folder, leaves.bytes);
         // Through the ledger, which bumps `files_done` too: the tasks already in
         // the window report into it from other threads, and only its ordered
         // emit keeps this tick from landing behind theirs.

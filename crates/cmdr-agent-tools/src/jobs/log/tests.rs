@@ -156,6 +156,7 @@ fn logged_row() -> OperationRow {
         ended_at: Some(1),
         item_count: 1,
         items_done: 1,
+        items_skipped: None,
         bytes_total: 0,
         search_coverage: SearchCoverage::Full,
         search_coverage_reason: None,

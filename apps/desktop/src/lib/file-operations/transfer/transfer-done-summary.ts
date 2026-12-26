@@ -8,6 +8,7 @@
 
 import type { WriteCancelledEvent, WriteCompleteEvent } from '#lib/ipc/bindings.js'
 import type { TransferOperationType } from '#lib/file-explorer/types.js'
+import type { MessageKey } from '#lib/intl/keys.gen.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { formatInteger } from '#lib/intl/number-format.js'
 import { joinSentences } from '#lib/intl/sentence-join.js'
@@ -55,23 +56,23 @@ export function doneTitle(
 export type CancelAcknowledgement = Pick<WriteCancelledEvent, 'operationType' | 'filesProcessed'> &
   Partial<Pick<WriteCancelledEvent['rollback'], 'originalsStillInPlace'>>
 
-/** What the alert after a cancel says became of the items. What a delete took can't come back, and what a
- *  move took stays in its new place, so both say how many: the number the operation log has too.
+/** The operations whose alert after a cancel says how many items it had done, and the text each has. */
+const COUNTED_CANCEL_KEYS: Partial<Record<CancelAcknowledgement['operationType'], MessageKey>> = {
+  copy: 'fileOperations.transferProgress.canceledCopyMessage',
+  move: 'fileOperations.transferProgress.canceledMoveMessage',
+  trash: 'fileOperations.transferProgress.canceledTrashMessage',
+  delete: 'fileOperations.transferProgress.canceledDeleteMessage',
+}
+
+/** What the alert after a cancel says became of the items. What a copy, a move, a trash, or a delete did
+ *  stays done, so each says how many: the number the operation log has too.
  *  ❗ A move that copies first and stopped while clearing its originals has items in BOTH places, so
  *  "the rest are where they were" would hide them: it says how many originals are left instead. */
 export function canceledMessage(event: CancelAcknowledgement): string {
   if (event.originalsStillInPlace) return landedMoveHeadline(event.originalsStillInPlace.count)
-  if (event.operationType === 'delete') {
-    return tString('fileOperations.transferProgress.canceledDeleteMessage', {
-      count: event.filesProcessed,
-      countText: formatInteger(event.filesProcessed),
-    })
-  }
-  if (event.operationType === 'move') {
-    return tString('fileOperations.transferProgress.canceledMoveMessage', {
-      count: event.filesProcessed,
-      countText: formatInteger(event.filesProcessed),
-    })
+  const counted = COUNTED_CANCEL_KEYS[event.operationType]
+  if (counted !== undefined) {
+    return tString(counted, { count: event.filesProcessed, countText: formatInteger(event.filesProcessed) })
   }
   return tString('fileOperations.transferProgress.canceledAlertMessage', { type: event.operationType })
 }

@@ -63,7 +63,10 @@ function summaryKey(kind: OpKind, subkind: ArchiveSubkind | null): MessageKey {
 }
 
 /** The journal facts a summary is made of, all typed fields of `OperationRow`. */
-export type SummaryFacts = Pick<OperationRow, 'kind' | 'archiveSubkind' | 'itemCount' | 'itemsDone' | 'executionStatus'>
+export type SummaryFacts = Pick<
+  OperationRow,
+  'kind' | 'archiveSubkind' | 'itemCount' | 'itemsDone' | 'itemsSkipped' | 'executionStatus'
+>
 
 /**
  * The one-line summary of an operation ("Moved 214 items"), formatted from the
@@ -73,8 +76,12 @@ export type SummaryFacts = Pick<OperationRow, 'kind' | 'archiveSubkind' | 'itemC
  * An operation that ended early (canceled, or stopped on a problem) counts what it
  * got done (`itemsDone`) and says it ended early, with the plan beside it: "Copied
  * 30 items, then canceled (1,200 planned)". Reading the planned `itemCount` there
- * claimed a whole copy that never happened. A finished or still-running one counts
- * its plan. An edit inside an archive says only that it was canceled or didn't finish,
+ * claimed a whole copy that never happened. A still-running one counts its plan.
+ *
+ * A finished one counts what it did, with what it left out beside it: "Copied 2 items
+ * (4 skipped)". ❗ A row whose `itemsSkipped` is `null` can't tell (it's from before the
+ * log kept it, and its count may hold the skipped ones), so it says `itemCount` and no more.
+ * ❌ Never guess the difference: an old row's `itemsDone` isn't reliable either. An edit inside an archive says only that it was canceled or didn't finish,
  * ❌ never "Edited an archive, then canceled".
  */
 export function operationSummary(op: SummaryFacts): string {
@@ -83,8 +90,13 @@ export function operationSummary(op: SummaryFacts): string {
   switch (op.executionStatus) {
     case 'queued':
     case 'running':
-    case 'done':
       return counted(op.itemCount)
+    case 'done': {
+      if (op.itemsSkipped === null) return counted(op.itemCount)
+      const summary = counted(op.itemsDone)
+      if (op.itemsSkipped === 0) return summary
+      return tString('operationLog.summary.withSkipped', { summary, skippedText: formatInteger(op.itemsSkipped) })
+    }
     case 'canceled':
     case 'failed': {
       // One that ended early usually left the zip as it was, so there's nothing to count.

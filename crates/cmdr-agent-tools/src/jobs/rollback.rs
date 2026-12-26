@@ -81,7 +81,7 @@ pub struct RollbackPlan {
     pub started_by: Initiator,
     /// Part of it was taken back before: this run picks up the rest.
     pub rest: bool,
-    /// How many items it planned.
+    /// How many items it planned, or did once it finished.
     pub item_count: u64,
     /// How it ended (done, canceled, or stopped on a problem): with `items_done`, what its
     /// one-line summary says, so the question describes what happened, not what was planned.
@@ -92,6 +92,8 @@ pub struct RollbackPlan {
     /// How many items it journaled as done (an upper bound on what comes back: undo skips what
     /// changed since).
     pub items: u64,
+    /// How many it left out, where the journal knows.
+    pub items_skipped: Option<u64>,
 }
 
 /// The missing volume of [`RollbackToolRefusal::VolumeUnavailable`], shaped as the journal's own
@@ -300,6 +302,7 @@ async fn plan_for(
         execution_status: row.execution_status,
         cautions,
         items: row.items_done,
+        items_skipped: row.items_skipped,
     })
 }
 

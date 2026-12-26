@@ -36,7 +36,14 @@ import {
 
 /** A finished operation that did everything it planned. */
 function summaryOf(kind: OpKind, archiveSubkind: ArchiveSubkind | null, itemCount: number): string {
-  return operationSummary({ kind, archiveSubkind, itemCount, itemsDone: itemCount, executionStatus: 'done' })
+  return operationSummary({
+    kind,
+    archiveSubkind,
+    itemCount,
+    itemsDone: itemCount,
+    itemsSkipped: 0,
+    executionStatus: 'done',
+  })
 }
 
 /** An operation in `rollbackState`, with something back if it's a partial one. */
@@ -48,6 +55,24 @@ const notable = (rollbackState: RollbackState, notRollbackableReason: NotRollbac
 })
 
 describe('operationSummary', () => {
+  it('counts what a finished operation did, and says the skipped ones beside it', () => {
+    const copy = { kind: 'copy', archiveSubkind: null, itemCount: 2, itemsDone: 2, executionStatus: 'done' } as const
+    expect(operationSummary({ ...copy, itemsSkipped: 4 })).toBe('Copied 2 items (4 skipped)')
+    expect(operationSummary({ ...copy, itemsSkipped: 1_234 })).toBe('Copied 2 items (1,234 skipped)')
+    expect(operationSummary({ ...copy, itemsSkipped: 0 })).toBe('Copied 2 items')
+  })
+
+  it('counts what an undo brought back, whose planned count has the ones it left alone too', () => {
+    const undo = { kind: 'move', archiveSubkind: null, itemCount: 5, itemsDone: 3, executionStatus: 'done' } as const
+    expect(operationSummary({ ...undo, itemsSkipped: 2 })).toBe('Moved 3 items (2 skipped)')
+  })
+
+  it('keeps the count of a row from before the log knew what was skipped, and claims nothing', () => {
+    // Its `itemsDone` can't be trusted either: a finished delete once wrote 0.
+    const old = { kind: 'delete', archiveSubkind: null, itemCount: 6, itemsDone: 0, executionStatus: 'done' } as const
+    expect(operationSummary({ ...old, itemsSkipped: null })).toBe('Deleted 6 items')
+  })
+
   it('reports what a canceled copy actually copied, and that it was canceled', () => {
     // Regression: a copy canceled about 30 items in read "Copied 1,200 items", the planned count.
     const summary = operationSummary({
@@ -55,6 +80,7 @@ describe('operationSummary', () => {
       archiveSubkind: null,
       itemCount: 1_200,
       itemsDone: 30,
+      itemsSkipped: 7,
       executionStatus: 'canceled',
     })
     expect(summary).toBe('Copied 30 items, then canceled (1,200 planned)')
@@ -66,6 +92,7 @@ describe('operationSummary', () => {
       archiveSubkind: null,
       itemCount: 1_200,
       itemsDone: 1,
+      itemsSkipped: null,
       executionStatus: 'failed',
     })
     expect(summary).toBe('Moved 1 item, then stopped (1,200 planned)')
@@ -75,7 +102,14 @@ describe('operationSummary', () => {
     // An edit rewrites the zip in one go at its end, so a delete canceled inside one changed nothing.
     // It read "Edited an archive, then canceled (0 planned)".
     const summary = (executionStatus: ExecutionStatus) =>
-      operationSummary({ kind: 'archiveEdit', archiveSubkind: 'edit', itemCount: 0, itemsDone: 0, executionStatus })
+      operationSummary({
+        kind: 'archiveEdit',
+        archiveSubkind: 'edit',
+        itemCount: 0,
+        itemsDone: 0,
+        itemsSkipped: 0,
+        executionStatus,
+      })
     expect(summary('canceled')).toBe('Canceled editing an archive')
     expect(summary('failed')).toBe('Couldn’t finish editing an archive')
     expect(summary('done')).toBe('Edited an archive')
@@ -88,6 +122,7 @@ describe('operationSummary', () => {
         archiveSubkind: null,
         itemCount: 5,
         itemsDone: 2,
+        itemsSkipped: null,
         executionStatus,
       })
       expect(summary).toBe('Copied 5 items')

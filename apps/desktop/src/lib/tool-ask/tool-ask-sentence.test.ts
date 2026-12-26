@@ -320,6 +320,7 @@ describe('askSentence', () => {
         startedBy: 'aiClient',
         itemCount: 3,
         itemsDone: 3,
+        itemsSkipped: 0,
         executionStatus: 'done',
         rest: false,
         cautions: [],

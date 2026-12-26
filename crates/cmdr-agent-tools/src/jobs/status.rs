@@ -220,7 +220,8 @@ impl Outcome {
         }
     }
 
-    /// From the journal, which keeps how many items it did but not what it skipped or wrote.
+    /// From the journal, which keeps how many items it did and left out, but not which, nor what it wrote. A row
+    /// that doesn't know what it left out says nothing of it: its count may hold those too.
     fn from_journal(row: &OperationRow) -> Option<Self> {
         let ending = match row.execution_status {
             ExecutionStatus::Done => SettledEnding::Completed,
@@ -231,7 +232,7 @@ impl Outcome {
         Some(Self {
             ending,
             files_done: Some(row.items_done),
-            files_skipped: None,
+            files_skipped: row.items_skipped,
             bytes_done: None,
             error: None,
             skipped: SkipList::Unrecorded,

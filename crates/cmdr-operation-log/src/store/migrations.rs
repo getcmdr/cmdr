@@ -108,6 +108,11 @@ pub const MIGRATIONS: &[Migration] = &[
         description: "operation_items.outcome may read pending: a metadata write recorded before it happens",
         up: migrate_v12_pending_outcome,
     },
+    Migration {
+        version: 13,
+        description: "operations.items_skipped: what an operation left out, beside what it did",
+        up: migrate_v13_items_skipped,
+    },
 ];
 
 /// The meta key holding the integer schema version (as text). Absent ⇒ 0 (a
@@ -488,4 +493,14 @@ fn migrate_v11_operation_agents(tx: &Transaction<'_>) -> rusqlite::Result<()> {
 /// has to refuse the file.
 fn migrate_v12_pending_outcome(_tx: &Transaction<'_>) -> rusqlite::Result<()> {
     Ok(())
+}
+
+/// Version 13: record how many items an operation left out, beside `items_done` (#2549).
+///
+/// Until here a finished operation's `item_count` and `items_done` counted the skipped ones too.
+/// Nullable, no default, and **no backfill**: nothing in an older row says how many of its items
+/// those were, so NULL reads as "not known" and the row keeps the count it has. No index: read
+/// with the row, never filtered on. Constant-time on any journal.
+fn migrate_v13_items_skipped(tx: &Transaction<'_>) -> rusqlite::Result<()> {
+    tx.execute_batch("ALTER TABLE operations ADD COLUMN items_skipped INTEGER;")
 }

@@ -331,6 +331,10 @@
   "@operationLog.summary.stopped": {
     "sourceHash": "8bf635d"
   },
+  "operationLog.summary.withSkipped": "{summary}（已略過 {skippedText} 個）",
+  "@operationLog.summary.withSkipped": {
+    "sourceHash": "765c9a2"
+  },
   "operationLog.summary.copy": "{count, plural, other {已複製 {countText} 個項目}}",
   "@operationLog.summary.copy": {
     "sourceHash": "c296979"
