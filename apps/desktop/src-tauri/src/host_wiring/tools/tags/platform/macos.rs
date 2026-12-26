@@ -162,6 +162,7 @@ mod tests {
     /// can't be read whole is left alone and named, its bytes untouched.
     #[tokio::test]
     async fn the_seam_writes_counts_and_skips_as_the_tool_answers() {
+        crate::host_wiring::file_tools::connect();
         const DISK: &str = "hosted-tags-test-disk";
         let disk =
             cmdr_local::LocalPosixVolume::local_folder("Disk", "/", cmdr_fs::volume::host::VolumeHost::detached());

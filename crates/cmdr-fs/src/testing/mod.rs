@@ -33,6 +33,8 @@
 //! [`WedgedVolume`] is a volume that never answers: the fixture for every bound
 //! that exists to survive a wedged mount.
 //!
+//! [`CapabilityStub`] answers capability flags and refuses every read.
+//!
 //! [`hide_links_under`] makes a folder play an OS-mounted Samba share, whose listings call a
 //! link the folder it points to. [`mount_showing_links_under`] plays a mount that shows them.
 //!
@@ -46,6 +48,7 @@
 
 pub mod alloc_count;
 mod app_paths;
+mod capability_stub;
 #[cfg(target_os = "macos")]
 pub mod disk_images;
 #[cfg(target_os = "macos")]
@@ -68,6 +71,7 @@ pub use crate::file_identity::{HiddenIdentities, hide_identity_of};
 #[cfg(cmdr_host)]
 pub use app_paths::app_path_of_native;
 pub use app_paths::app_path_of_wire;
+pub use capability_stub::CapabilityStub;
 #[cfg(cmdr_host)]
 pub use platform::*;
 pub use played_twin::{PlayedTwin, plays_twins_in};

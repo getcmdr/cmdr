@@ -22,6 +22,7 @@ const TAGS: &str = "com.apple.metadata:_kMDItemUserTags";
 const EMPTY_PLIST: &str = "62706c6973743030a0080000000000000101000000000000000100000000000000000000000000000009";
 
 async fn connect() -> (VolumeId, Arc<SmbVolume>) {
+    crate::host_wiring::file_tools::connect();
     let var = |name: &str| std::env::var(format!("CMDR_TAGS_NAS_{name}")).ok();
     let port = if var("HOST").is_some() {
         445
