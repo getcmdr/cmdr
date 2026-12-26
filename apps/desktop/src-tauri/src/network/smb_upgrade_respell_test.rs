@@ -29,7 +29,8 @@ const PAYLOAD: &[u8] = b"a photo the upgrade must not strand";
 async fn smb_integration_a_pane_in_an_accented_folder_survives_the_upgrade_to_a_direct_connection() {
     // The respelled listing asks the file tools for its rows' tags and badges.
     crate::host_wiring::file_tools::connect();
-    let own = OwnNetwork::new();
+    // The pane is in the app's listings, which only the app's own news reaches.
+    let own = OwnNetwork::beside_the_app();
     use crate::test_support::wait_until_async;
 
     let seeder = make_docker_volume().await;
