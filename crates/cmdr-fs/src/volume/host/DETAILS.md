@@ -196,8 +196,8 @@ wrapper handing out a secret has to disarm itself when the attempt ends; the app
 
 ⇐ nothing that existed before: SFTP is the first backend whose security depends on recognizing a server across sessions,
 and SMB had no equivalent. The app answers it from a durably-written `known-sftp-hosts.json`
-(`network::sftp_host_keys::AppHostKeys`), mirroring `CredentialStore`'s shape for the same reason —
-`config::durable_write_json` is app-side, and `index-crate-isolation` forbids naming `cmdr` from a guarded crate.
+(`network::sftp_host_keys::AppHostKeys`), mirroring `CredentialStore`'s shape for the same reason: the file and the data
+dir it sits in are the app's, and `index-crate-isolation` forbids naming `cmdr` from a guarded crate.
 
 **Why the lookup is keyed by `(host, port, algorithm)`, and why that alone would be a hole.** A healthy server may hold
 several host keys and present whichever the negotiation lands on, so a store keyed by host alone reports a CHANGED key

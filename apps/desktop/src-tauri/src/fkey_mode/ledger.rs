@@ -40,7 +40,7 @@ impl FlipLedger for FileLedger {
             std::fs::create_dir_all(parent)?;
         }
         let json = serde_json::to_string(record).map_err(io::Error::other)?;
-        crate::config::durable_write_json(&self.path, &self.temp_path(), &json)
+        cmdr_fs::durable::durable_write_json(&self.path, &self.temp_path(), &json)
     }
 
     fn clear(&self) -> io::Result<()> {

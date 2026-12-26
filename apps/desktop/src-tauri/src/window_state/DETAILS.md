@@ -90,7 +90,7 @@ makes the code correct regardless of which thread a future caller arrives on.
 than polling, so an idle app does no work. `RunEvent::Exit` and `CloseRequested` write synchronously, so the last
 adjustment isn't lost to the debounce window.
 
-The write goes through `config::durable_write_json` (temp + fsync + rename + parent fsync), same as the favorites and
+The write goes through `cmdr_fs::durable::durable_write_json` (temp + fsync + rename + parent fsync), same as the favorites and
 known-shares stores. A torn write here would lose the user's window position, which is small but annoying.
 
 ## Restore

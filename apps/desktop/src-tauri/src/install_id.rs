@@ -74,7 +74,7 @@ fn write_to_disk(path: &Path, ids: &InstallIds) {
         return;
     };
     let tmp = path.with_extension("json.tmp");
-    if let Err(e) = config::durable_write_json(path, &tmp, &content) {
+    if let Err(e) = cmdr_fs::durable::durable_write_json(path, &tmp, &content) {
         log::warn!(target: "install_id", "Couldn't persist install ids: {e}");
     }
 }

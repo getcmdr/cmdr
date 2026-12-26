@@ -33,6 +33,9 @@ use crate::os_error::OsErrorClass;
 pub const BARRIER_INTERVAL: Duration = Duration::from_secs(2);
 
 mod platform;
+mod small_file;
+
+pub use small_file::durable_write_json;
 
 use platform::NEEDS_DEVICE_BARRIER;
 

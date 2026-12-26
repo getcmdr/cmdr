@@ -11,7 +11,7 @@
 //! lands both types in `bindings.ts`. Distinct from `volumes::LocationInfo`,
 //! which describes a volume/favorite, not a navigable destination.
 //!
-//! `Location` and the tools' location resolver live Tauri-free in `cmdr-agent-tools`
+//! `Location` is `cmdr-fs`'; the tools' location resolver lives Tauri-free in `cmdr-agent-tools`
 //! (`src/place/`), so a core-only host places a path the same way; `resolve.rs`, `miss.rs`,
 //! `same_share.rs`, and `share_identity.rs` re-export them under their old paths. The app
 //! keeps what reads its own state: `facts.rs` (the in-memory volume facts the resolver
@@ -34,7 +34,7 @@ pub(crate) mod share_identity;
 pub(crate) mod store_path;
 
 /// A navigable destination: a path together with the volume it lives on.
-pub use cmdr_agent_tools::place::Location;
+pub use cmdr_fs::location::Location;
 
 /// Result of resolving a bare path into a `Location` via `resolve_location`.
 ///

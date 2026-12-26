@@ -4,7 +4,7 @@
 //! - **[`Location`]**: a `(volume_id, path)` pair, navigation's currency. A bare path is
 //!   ambiguous (the same text can name a folder on the local disk, an SMB share, or an
 //!   MTP device), so pairing it with a mandatory `volume_id` makes "a path without a
-//!   volume" unrepresentable.
+//!   volume" unrepresentable. It lives in `cmdr-fs`, since `main.db` stores places too.
 //! - **`resolve.rs`**: [`resolve()`] places a [`LocationInput`] on a volume over
 //!   [`VolumeFacts`], the in-memory snapshot a host gathers (the app's
 //!   `location/facts.rs`, through the `VolumeFacts` seam), plus [`volume_root`], the one
@@ -17,8 +17,6 @@
 //! - **`kind.rs`**: [`VolumeKind`] and [`connection_state_token`], the wire words.
 //!
 //! The contract: `apps/desktop/src-tauri/src/tools/DETAILS.md` § The location contract.
-
-use serde::{Deserialize, Serialize};
 
 mod kind;
 mod miss;
@@ -37,12 +35,4 @@ pub use same_share::Via;
 pub use share_identity::{ServerGuidFact, ShareIdentity};
 pub use walk::{PlaceStop, RequestSteps, physical_place, request_steps};
 
-/// A navigable destination: a path together with the volume it lives on.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct Location {
-    /// The volume the path lives on, as `list_volumes` names it.
-    pub volume_id: String,
-    /// The app path on that volume.
-    pub path: String,
-}
+pub use cmdr_fs::location::Location;

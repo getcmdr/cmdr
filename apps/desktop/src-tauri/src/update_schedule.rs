@@ -90,7 +90,7 @@ fn save(path: &Path, record: &SendRecord) {
         return;
     };
     let tmp = path.with_extension("json.tmp");
-    if let Err(e) = crate::config::durable_write_json(path, &tmp, &content) {
+    if let Err(e) = cmdr_fs::durable::durable_write_json(path, &tmp, &content) {
         log::debug!(target: "updater", "Couldn't persist the update schedule: {e}");
     }
 }

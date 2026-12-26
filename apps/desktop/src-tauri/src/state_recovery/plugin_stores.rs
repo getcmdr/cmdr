@@ -147,7 +147,7 @@ fn recover(path: &Path, file: StateFile) -> bool {
 fn write_fresh_settings(path: &Path) {
     let written = serde_json::to_string_pretty(&consents_off())
         .map_err(std::io::Error::other)
-        .and_then(|json| crate::config::durable_write_json(path, &temp_path(path, "recovery"), &json));
+        .and_then(|json| cmdr_fs::durable::durable_write_json(path, &temp_path(path, "recovery"), &json));
     if let Err(e) = written {
         log::warn!(
             target: LOG_TARGET,
