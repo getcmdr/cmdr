@@ -18,7 +18,7 @@ use std::path::Path;
 use rusqlite::{Connection, TransactionBehavior};
 
 use super::OperationLogStoreError;
-use super::migrations::{MIGRATIONS, run_migrations};
+use super::migrations::migrate_to_current;
 
 /// Apply pragmas. Write connections enable WAL + incremental auto-vacuum (the
 /// auto-vacuum mode must be set before the first table is created, so it runs
@@ -52,7 +52,7 @@ pub(crate) fn open_write_connection(db_path: &Path) -> Result<Connection, Operat
     // with no wait, and a batch then loses its rows.
     conn.set_transaction_behavior(TransactionBehavior::Immediate);
     apply_pragmas(&conn, false)?;
-    run_migrations(&conn, MIGRATIONS)?;
+    migrate_to_current(&conn)?;
     super::escape_mark::stamp_escape_mark(&conn, cmdr_fs::app_path::ESCAPES_LIVE)?;
     Ok(conn)
 }

@@ -1,7 +1,7 @@
 //! The `operation_agents` step on people's real history: from the version before with rows in
 //! it, cut off halfway, on a second start, and opened by an older build.
 
-use super::migrations::read_schema_version;
+use super::migrations::{migrate_to_current, read_schema_version};
 use super::*;
 use crate::types::test_op_id;
 
@@ -285,7 +285,7 @@ fn an_older_build_refuses_the_new_file_and_leaves_every_byte() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = operation_log_db_path(dir.path());
     let conn = seed_history(&path);
-    run_migrations(&conn, MIGRATIONS).expect("migrate");
+    migrate_to_current(&conn).expect("migrate");
     agents::insert(&conn, &test_op_id("made"), &agent()).expect("a credit");
     let flush = || {
         conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
@@ -301,7 +301,7 @@ fn an_older_build_refuses_the_new_file_and_leaves_every_byte() {
         "{refused:?}"
     );
     assert!(flush() == bytes, "the older build changes nothing in the file");
-    run_migrations(&conn, MIGRATIONS).expect("the newer build opens it again");
+    migrate_to_current(&conn).expect("the newer build opens it again");
     let made = read_operation(&conn, &test_op_id("made"))
         .expect("read")
         .expect("the create");

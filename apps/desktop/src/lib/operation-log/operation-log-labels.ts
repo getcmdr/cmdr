@@ -81,7 +81,9 @@ export type SummaryFacts = Pick<
  * A finished one counts what it did, with what it left out beside it: "Copied 2 items
  * (4 skipped)". ❗ A row whose `itemsSkipped` is `null` can't tell (it's from before the
  * log kept it, and its count may hold the skipped ones), so it says `itemCount` and no more.
- * ❌ Never guess the difference: an old row's `itemsDone` isn't reliable either. An edit inside an archive says only that it was canceled or didn't finish,
+ * ❌ Never guess the difference: an old row's `itemsDone` isn't reliable either.
+ *
+ * An edit inside an archive that ended early says only that it was canceled or didn't finish,
  * ❌ never "Edited an archive, then canceled".
  */
 export function operationSummary(op: SummaryFacts): string {

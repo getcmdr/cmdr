@@ -407,8 +407,8 @@ impl Endings {
     }
 
     /// A picked item landed nothing, and its engine counts it as ONE item however many `files` of
-    /// the plan it held: nobody walked it. `bytes` is a
-    /// file's; a folder's were never looked at, so they're nobody's.
+    /// the plan it held: nobody walked it. `bytes` is a file's; a folder's were never looked at, so they're
+    /// nobody's.
     pub(crate) fn source_left_out_whole(&self, why: NotLanded, is_folder: bool, bytes: u64) {
         self.record(why.ending(if is_folder { 0 } else { bytes }), 1);
         self.source_left_out(is_folder);

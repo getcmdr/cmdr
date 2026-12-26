@@ -139,12 +139,12 @@ pub(crate) fn stored_path_reading(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::store::migrations::{MIGRATIONS, run_migrations};
+    use crate::store::migrations::migrate_to_current;
     use crate::types::test_op_id;
 
     fn db() -> Connection {
         let conn = cmdr_fs::sqlite_util::open_in_memory().expect("in memory");
-        run_migrations(&conn, MIGRATIONS).expect("migrates");
+        migrate_to_current(&conn).expect("migrates");
         conn
     }
 

@@ -110,6 +110,13 @@ backfilling is the decision, not a shortcut: a v1 row's skip has no recorded rea
 a fabricated fact in the user's own history. NULL reads as "reason not recorded" everywhere (`Option<SkipReason>` on the
 read side), which is what actually happened.
 
+**One column is outside the ladder**: `operations.items_skipped` (`migrations.rs::add_items_skipped`, Decision/Why).
+0.66.0 is on v12 and refuses a newer number, so a v13 for it would hide the whole history after going back. It's added
+at open where it's missing, with no version: 0.66.0 names its columns, so it skips this one, and leaves it NULL ("not
+known") on rows it writes. The number can't come from the rows instead: an item the operation left out has none.
+(Verified on a log this build wrote, read and written by the code at tag `v0.66.0`, 2026-12-26.) ❗ Only a nullable
+column that no earlier version has to understand may go this way.
+
 **Why no delete-and-recreate here** (the whole point): the index/importance caches wipe on a `SCHEMA_VERSION` mismatch
 because their data is regenerable derived state. The operation log's data is the user's history — wiping it loses
 undo-ability, which is exactly what makes the log valuable. So it migrates.
@@ -229,9 +236,9 @@ fifth, `operation_originals`, § "A compress's originals must still be there", a
 - **`operations` — one row per batch.** `op_id` (the pipeline UUID), typed `kind` + nullable `archive_subkind`,
   `initiator`, the two-axis status (`execution_status` + `rollback_state` + nullable `not_rollbackable_reason`),
   `rolls_back_op_id` (the rollback linkage), source/dest volume ids, timestamps, `item_count` (the **planned** total, or
-  what it did once finished; informational — NOT the completeness yardstick), `items_done`, `items_skipped` (v13),
-  `bytes_total`, `search_coverage` + `search_coverage_reason`, and an optional dev-only `dev_summary`. **No stored
-  rendered summary**: the UI label is formatted client-side from the typed fields so it localizes per viewer;
+  what it did once finished; informational — NOT the completeness yardstick), `items_done`, `items_skipped` (outside the
+  ladder), `bytes_total`, `search_coverage` + `search_coverage_reason`, and an optional dev-only `dev_summary`. **No
+  stored rendered summary**: the UI label is formatted client-side from the typed fields so it localizes per viewer;
   `dev_summary` is dev-only and never shown in the alpha dialog. Two v6 columns serve the item tree (§ "Tree summary"):
   the nullable `tree_summary` (`TreeSummaryState`, `built` or NULL) and `outcome_generation`.
 - **`OperationRow.inverse_op_id` is read-side only, and every reader fills it.** It's the mirror of the stored
@@ -341,10 +348,10 @@ it in the operation's scope (`OpScope`, `crates/cmdr-operations/src/scope.rs`) f
   LEAF files, a same-FS move reports top-level ITEMS (one rename-back reverses a whole subtree, so that's what its rows
   count). These fields are informational (the dialog's title words them, `operation-log-labels.ts::operationSummary`),
   NOT the rollback yardstick — completeness still compares ISSUED vs written per `row_role` (above).
-- **A finished op counts what it did, and `items_skipped` says what it left out** (schema v13, #2549). `item_count` and
-  `items_done` agree there. An undo is the exception: its `item_count` keeps the items it left alone, and the title
-  reads `items_done`. ❗ **NULL means "not known"**, ❌ never 0: a row still running, one a crash cut off, a Finder tag
-  edit, and every row from before v13, whose counts held the skipped ones too. Nothing in such a row says how many those
+- **A finished op counts what it did, and `items_skipped` says what it left out** (#2549). `item_count` and `items_done`
+  agree there. An undo is the exception: its `item_count` keeps the items it left alone, and the title reads
+  `items_done`. ❗ **NULL means "not known"**, ❌ never 0: a row still running, one a crash cut off, a Finder tag edit,
+  and every row by 0.66 or earlier, whose counts held the skipped ones too. Nothing in such a row says how many those
   were, so it keeps its count and claims nothing. Undo reads the items, ❌ never these numbers for what to take back
   (`an_undo_does_the_same_whatever_the_header_counts`).
 
