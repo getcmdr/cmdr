@@ -31,8 +31,8 @@ use crate::mcp::auth::{TOKEN_TEST_LOCK, current_mcp_token, set_mcp_token};
 use crate::mcp::config::McpConfig;
 use crate::security_log::{McpRejection, SecurityEvent, testing as security_log_testing};
 use crate::test_support::{capture_logs, isolate_secrets, wait_until_async};
-use crate::ui_state::dialog_state::SoftDialogTracker;
-use crate::ui_state::pane_state::{PaneState, PaneStateStore};
+use cmdr_ui_state::dialog_state::SoftDialogTracker;
+use cmdr_ui_state::pane_state::{PaneState, PaneStateStore};
 
 const TOKEN: &str = "transport-characterization-token";
 const INVALID_REQUEST: i64 = -32600;

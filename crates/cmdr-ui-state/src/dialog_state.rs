@@ -8,17 +8,18 @@
 //! `register_known_dialogs` (`commands/known_dialogs.rs`), so the MCP "available dialogs" resource
 //! stays in sync with the actual Svelte components automatically.
 
-use crate::ignore_poison::RwLockIgnorePoison;
+use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use serde::Deserialize;
 use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::{AppHandle, Manager};
 
 /// A dialog type registered by the frontend at startup.
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct KnownDialog {
+    /// The dialog's id in `dialog-registry.ts`.
     pub id: String,
+    /// What it is for, as `cmdr://dialogs/available` says it.
     pub description: Option<String>,
     /// Whether an MCP tool that would START a file operation is refused while this
     /// dialog is open. Declared per dialog in the frontend's `dialog-registry.ts`,
@@ -44,10 +45,12 @@ pub struct SoftDialogTracker {
 }
 
 impl SoftDialogTracker {
+    /// Nothing open, nothing registered.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// A dialog opened. Opening one twice counts once.
     pub fn open(&self, dialog_type: String) {
         let mut open = self.open.write_ignore_poison();
         if !open.contains(&dialog_type) {
@@ -55,10 +58,12 @@ impl SoftDialogTracker {
         }
     }
 
+    /// A dialog closed.
     pub fn close(&self, dialog_type: &str) {
         self.open.write_ignore_poison().retain(|d| d != dialog_type);
     }
 
+    /// The open dialogs, in mount order.
     pub fn get_open_types(&self) -> Vec<String> {
         self.open.read_ignore_poison().clone()
     }
@@ -87,6 +92,7 @@ impl SoftDialogTracker {
             .cloned()
     }
 
+    /// What the frontend knows, which also says it has mounted.
     pub fn register_known(&self, dialogs: Vec<KnownDialog>) {
         *self.known.write_ignore_poison() = dialogs;
         self.registered.store(true, Ordering::SeqCst);
@@ -102,32 +108,13 @@ impl SoftDialogTracker {
     /// screen, and nothing listens until a rebuilt window's frontend registers again, so a
     /// question asked meanwhile answers `noWindow` at once.
     pub fn forget_frontend(&self) {
-        #[cfg(test)]
-        crate::test_support::note_effect("dialogs forgotten");
         self.forget_open();
         self.registered.store(false, Ordering::SeqCst);
     }
 
+    /// The registered dialogs.
     pub fn get_known_dialogs(&self) -> Vec<KnownDialog> {
         self.known.read_ignore_poison().clone()
-    }
-}
-
-/// Tauri command: frontend notifies that a soft dialog opened.
-#[tauri::command]
-#[specta::specta]
-pub fn notify_dialog_opened(app: AppHandle, dialog_type: String) {
-    if let Some(tracker) = app.try_state::<SoftDialogTracker>() {
-        SoftDialogTracker::open(&tracker, dialog_type);
-    }
-}
-
-/// Tauri command: frontend notifies that a soft dialog closed.
-#[tauri::command]
-#[specta::specta]
-pub fn notify_dialog_closed(app: AppHandle, dialog_type: String) {
-    if let Some(tracker) = app.try_state::<SoftDialogTracker>() {
-        SoftDialogTracker::close(&tracker, &dialog_type);
     }
 }
 

@@ -24,8 +24,8 @@ use crate::test_support::{TestDir, capture_logs, ensure_system_drive_root_volume
 use crate::tools::resources::get_all_resources;
 use crate::tools::table_tools;
 use crate::tools::{Access, Caller, ToolCtx, agent_tool_declarations, execute_tool, tool_access, tool_schema};
-use crate::ui_state::PaneStateStore;
 use cmdr_main_db::types::TurnOrigin;
+use cmdr_ui_state::PaneStateStore;
 
 /// A count no other number in an answer looks like.
 const VISITS: u32 = 48_211;

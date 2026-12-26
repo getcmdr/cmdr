@@ -9,11 +9,11 @@ use crate::tools::policy::{Refusal, ToolCtx};
 use crate::tools::refusal_tokens;
 use crate::tools::resources::granted::GrantedViews;
 use crate::tools::resources::indexing::freshness_token;
-use crate::ui_state::pane_state::{PaneListing, PaneState};
-use crate::ui_state::terminal_ops;
 use cmdr_agent_tools::SettledEnding;
 use cmdr_index::Freshness;
 use cmdr_operations::{LifecycleStatus, OperationSnapshot, Operations, WriteOperationType};
+use cmdr_ui_state::pane_state::{PaneListing, PaneState};
+use cmdr_ui_state::terminal_ops;
 
 /// Execute the `await` tool: poll until a condition is met. Pane conditions
 /// watch `PaneStateStore`; `index_status` watches a volume's indexing freshness.
@@ -505,7 +505,7 @@ fn describe_operations(snapshot: &[(String, LifecycleStatus)]) -> String {
 #[cfg(test)]
 mod pane_condition_tests {
     use super::*;
-    use crate::ui_state::pane_state::{PaneFileEntry, PaneListing, PaneState};
+    use cmdr_ui_state::pane_state::{PaneFileEntry, PaneListing, PaneState};
 
     fn pane(listing: PaneListing, files: &[&str]) -> PaneState {
         PaneState {

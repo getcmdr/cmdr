@@ -11,7 +11,7 @@ use super::tests::{row, stand};
 use crate::tools::grant_rig::{Given, Rig, rig, rig_with, token};
 use crate::tools::resources::read_resource_as;
 use crate::tools::{Caller, ToolCtx, execute_tool};
-use crate::ui_state::pane_state::{PaneFileEntry, PaneSelection};
+use cmdr_ui_state::pane_state::{PaneFileEntry, PaneSelection};
 
 /// A pane at home, its rows in `order` as a sort by size leaves them, all of them loaded. `documents` is how big and
 /// how new Documents is.
@@ -107,7 +107,7 @@ async fn a_panes_listing_gives_no_size_or_date_of_an_entry_outside() {
         for sort in ["size", "name"] {
             let _listing = home_sorted(&rig, sort, &order, documents);
             use tauri::Manager;
-            let store = rig.app.state::<crate::ui_state::PaneStateStore>();
+            let store = rig.app.state::<cmdr_ui_state::PaneStateStore>();
             let mut left = store.get_left();
             left.selection = PaneSelection::rows([]);
             store.set_left(left);
@@ -201,7 +201,7 @@ async fn a_pane_thats_only_partly_loaded_says_nothing_by_the_rows_it_holds() {
         (["Work", "notes.txt", "plan.txt", "Documents"], 5),
     ] {
         let _listing = home_sorted(&rig, "size", &order, documents);
-        let store = rig.app.state::<crate::ui_state::PaneStateStore>();
+        let store = rig.app.state::<cmdr_ui_state::PaneStateStore>();
         let mut left = store.get_left();
         left.files.truncate(3);
         left.loaded_end = 3;
@@ -317,7 +317,7 @@ async fn a_rename_preview_gives_no_date_of_an_entry_outside_and_no_place_in_the_
         let _listing = home_sorted(&rig, "size", &order, documents);
         let dated = json!({ "pane": "left", "names": ["Documents", "Work"], "nameMask": "[N] [YMD]" });
         let dated = rig.call("multi_rename", dated).await.expect("a preview");
-        let store = rig.app.state::<crate::ui_state::PaneStateStore>();
+        let store = rig.app.state::<cmdr_ui_state::PaneStateStore>();
         let mut left = store.get_left();
         left.selection = PaneSelection::rows(0..order.len());
         store.set_left(left);

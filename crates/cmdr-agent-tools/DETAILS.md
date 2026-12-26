@@ -55,7 +55,7 @@ what the app must answer as a trait (`Arc<dyn Seam>`, one per file under `src/ho
   `operations_rollback`, still app-side, reads through the same function.
 - **`SettledOps`** (seam): how a recently settled op ended (`SettledOp`: kind, `SettledEnding`, the terminal event's
   counts, the typed error), plus one `watch` signal that changes on every settle AND every park on a question. The app
-  answers it from its terminal ring (`ui_state/terminal_ops.rs`, via
+  answers it from its terminal ring (`crates/cmdr-ui-state/src/terminal_ops.rs`, via
   `apps/desktop/src-tauri/src/tools/hosted/settled_ops.rs`); the ring stores `SettledOp` itself, so there's one outcome
   type, not a mirror.
 

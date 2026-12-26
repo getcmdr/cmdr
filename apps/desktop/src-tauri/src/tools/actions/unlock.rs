@@ -36,8 +36,8 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio_util::sync::CancellationToken;
 
 use crate::file_system::volume::unlock::{UnlockError, unlock_within};
-use crate::ui_state::archive_password::{ArchivePasswordPrompt, ArchivePasswordPromptStore, ArchivePromptMode};
 use cmdr_fs::volume::UnlockOutcome;
+use cmdr_ui_state::archive_password::{ArchivePasswordPrompt, ArchivePasswordPromptStore, ArchivePromptMode};
 
 use super::{AckSignal, DEFAULT_ACK_TIMEOUT, ToolError, ToolResult, expand_user_path, wait_for_ack};
 use crate::tools::refusal_tokens;
@@ -241,7 +241,7 @@ fn report(prompt: &ArchivePasswordPrompt, unlock: UnlockOutcome) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui_state::archive_password::LockedContainer;
+    use cmdr_ui_state::archive_password::LockedContainer;
 
     fn prompt(mode: ArchivePromptMode) -> ArchivePasswordPrompt {
         ArchivePasswordPrompt {

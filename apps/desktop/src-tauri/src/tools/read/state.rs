@@ -18,8 +18,8 @@ use super::holds_escape;
 use super::volumes::{VolumeSnapshot, snapshot_volume_map, snapshot_volume_map_inside};
 use crate::tools::resources::granted::{GrantedViews, SeenPane};
 use crate::tools::{ToolCtx, ToolError, ToolResult, refusal_tokens};
-use crate::ui_state::PaneStateStore;
-use crate::ui_state::pane_state::PaneState;
+use cmdr_ui_state::PaneStateStore;
+use cmdr_ui_state::pane_state::PaneState;
 
 /// One pane, flattened for the model.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -227,7 +227,7 @@ fn seen_pane(pane: SeenPane) -> ToolResult {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui_state::pane_state::PaneFileEntry;
+    use cmdr_ui_state::pane_state::PaneFileEntry;
 
     fn file(name: &str) -> PaneFileEntry {
         PaneFileEntry {
@@ -245,7 +245,7 @@ mod tests {
             volume_name: Some("Macintosh HD".to_string()),
             files: vec![file("a"), file("2024"), file("c")],
             cursor_index: 1,
-            selection: crate::ui_state::pane_state::PaneSelection::rows(vec![0, 2]),
+            selection: cmdr_ui_state::pane_state::PaneSelection::rows(vec![0, 2]),
             total_files: 3,
             view_mode: "brief".to_string(),
             ..Default::default()
@@ -274,7 +274,7 @@ mod tests {
                 file("plain"),
             ],
             cursor_index: 0,
-            selection: crate::ui_state::pane_state::PaneSelection::rows(vec![0, 1]),
+            selection: cmdr_ui_state::pane_state::PaneSelection::rows(vec![0, 1]),
             total_files: 2,
             ..Default::default()
         };
@@ -307,7 +307,7 @@ mod tests {
         let state = PaneState {
             path: "/big".to_string(),
             files: vec![file("only-loaded")],
-            selection: crate::ui_state::pane_state::PaneSelection::rows(vec![0, 5_000]),
+            selection: cmdr_ui_state::pane_state::PaneSelection::rows(vec![0, 5_000]),
             total_files: 1_000_000,
             ..Default::default()
         };
@@ -320,7 +320,7 @@ mod tests {
 
     #[test]
     fn a_select_all_range_counts_honestly_and_lists_only_when_it_fits_the_window() {
-        use crate::ui_state::pane_state::PaneSelection;
+        use cmdr_ui_state::pane_state::PaneSelection;
         // ⌘A over 200k rows arrives as a range, never as 200k indices.
         let big = PaneState {
             path: "/big".to_string(),
@@ -365,7 +365,7 @@ mod tests {
             .collect();
         let state = PaneState {
             path: "/shots".to_string(),
-            selection: crate::ui_state::pane_state::PaneSelection::rows(0..20_000),
+            selection: cmdr_ui_state::pane_state::PaneSelection::rows(0..20_000),
             total_files: files.len(),
             files,
             ..Default::default()
@@ -382,7 +382,7 @@ mod tests {
         let state = PaneState {
             path: "/shots".to_string(),
             files: vec![file("a"), file("b")],
-            selection: crate::ui_state::pane_state::PaneSelection::rows(vec![0, 1]),
+            selection: cmdr_ui_state::pane_state::PaneSelection::rows(vec![0, 1]),
             total_files: 2,
             ..Default::default()
         };
@@ -406,7 +406,7 @@ mod tests {
             loaded_start: 10,
             loaded_end: 14,
             cursor_index: 12,
-            selection: crate::ui_state::pane_state::PaneSelection::rows(vec![11, 13]),
+            selection: cmdr_ui_state::pane_state::PaneSelection::rows(vec![11, 13]),
             total_files: 5_000,
             ..Default::default()
         };

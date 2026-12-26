@@ -127,7 +127,7 @@ values through `Deref`. Why this is a type and not a rule: § Authentication.
 ### Tests (`tests/`)
 
 Directory module split by test category. Tool, resource, and store tests live with their code (`../tools/tests/`,
-`../ui_state/pane_state_tests.rs`).
+`crates/cmdr-ui-state/src/pane_state_tests.rs`).
 
 - `protocol_tests.rs`: tool name validation, schema checks, tool count
 - `security_tests.rs`: shell injection, forbidden tool patterns, input injection

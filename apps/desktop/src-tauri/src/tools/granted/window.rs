@@ -13,8 +13,8 @@ use crate::tools::ToolError;
 use crate::tools::actions::{ROUND_TRIP_TIMEOUT_SECS, mcp_round_trip_parsed};
 use crate::tools::policy::{CallFacts, Refusal, ToolCtx};
 use crate::tools::registry::{Access, Reach};
-use crate::ui_state::PaneStateStore;
-use crate::ui_state::pane_state::PaneState;
+use cmdr_ui_state::PaneStateStore;
+use cmdr_ui_state::pane_state::PaneState;
 
 /// Both panes as the window has them, and which one it acts on when a tool names none.
 pub(super) struct Panes {

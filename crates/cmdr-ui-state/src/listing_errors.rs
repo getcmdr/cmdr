@@ -8,7 +8,7 @@
 //! Ring-buffered to 20 entries: enough to triage a problem, small enough that
 //! every `cmdr://state` read pays a bounded YAML cost.
 
-use crate::file_system::volume::friendly_error::{ErrorCategory, ListingError, ListingErrorReason};
+use cmdr_fs::volume::friendly_error::{ErrorCategory, ListingError, ListingErrorReason};
 use cmdr_listing::ListingId;
 use std::collections::VecDeque;
 use std::sync::{LazyLock, Mutex};
@@ -19,14 +19,18 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub struct RecentListingError {
     /// Wall-clock millis since UNIX epoch; matches the format used by JS `Date.now()`.
     pub at_unix_ms: u64,
+    /// The listing that ended.
     pub listing_id: ListingId,
+    /// The volume it read.
     pub volume_id: String,
+    /// The folder it read.
     pub path: String,
     /// Raw error text. Matches what the FE sees on the `listing-error` event.
     pub message: String,
     /// The typed classification the FE rendered from, when the emitter had one. Error
     /// reports read these instead of `message`.
     pub reason: Option<ListingErrorReason>,
+    /// How the frontend grouped it, when the emitter had a class.
     pub category: Option<ErrorCategory>,
 }
 
@@ -74,22 +78,22 @@ pub fn snapshot() -> Vec<RecentListingError> {
 /// want to assert "no errors since I started this scenario." Kept under
 /// `#[cfg(test)]` until a production caller needs it; the unit tests below
 /// pin the semantics.
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 pub fn snapshot_since(since_ms: u64) -> Vec<RecentListingError> {
     snapshot().into_iter().filter(|e| e.at_unix_ms > since_ms).collect()
 }
 
-#[cfg(test)]
+/// Empties the ring.
+#[cfg(any(test, feature = "testing"))]
 pub fn clear_for_test() {
-    if let Ok(mut buf) = BUFFER.lock() {
-        buf.clear();
-    }
+    use cmdr_fs::ignore_poison::IgnorePoison;
+    BUFFER.lock_ignore_poison().clear();
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ignore_poison::IgnorePoison;
+    use cmdr_fs::ignore_poison::IgnorePoison;
     use cmdr_listing::testing::test_listing_id;
 
     /// `BUFFER` is process-global, so these tests can't run concurrently: each one clears it

@@ -2197,7 +2197,7 @@ each settle and on each conflict, sources-gone, or Locked-items park, lets `oper
 has to tap these terminal events specifically: `operations-changed` fires AFTER removal-on-terminal, so a completed or
 cancelled op leaves the snapshot entirely. A FAILED op is the one exception — it stays on the snapshot as a retained row
 (see [Retained failures](#retained-failures)) — but the ring still owns `Completed` / `Cancelled`. See
-`apps/desktop/src-tauri/src/ui_state/DETAILS.md` § State stores.
+`crates/cmdr-ui-state/DETAILS.md` § State stores.
 
 ## Operation manager
 

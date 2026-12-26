@@ -7,7 +7,7 @@ use tauri::test::{MockRuntime, mock_app};
 
 use super::*;
 use crate::tools::ToolCtx;
-use crate::ui_state::pane_state::PaneSelection;
+use cmdr_ui_state::pane_state::PaneSelection;
 
 type Heard = Arc<Mutex<Vec<(String, Value)>>>;
 

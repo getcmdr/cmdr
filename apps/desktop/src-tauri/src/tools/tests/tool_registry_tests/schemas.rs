@@ -524,3 +524,15 @@ fn test_eject_tool_schema() {
         &[json!("volumeId")]
     );
 }
+
+#[test]
+fn test_tool_names_are_case_sensitive() {
+    let tools = every_listed_tool();
+
+    // Should find move_cursor
+    assert!(tools.iter().any(|t| t.name == "move_cursor"));
+
+    // Should NOT find MOVE_CURSOR or Move_Cursor
+    assert!(!tools.iter().any(|t| t.name == "MOVE_CURSOR"));
+    assert!(!tools.iter().any(|t| t.name == "Move_Cursor"));
+}

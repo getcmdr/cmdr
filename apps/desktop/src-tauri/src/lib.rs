@@ -853,10 +853,10 @@ pub fn run() {
             updater::handoff::sweep_at_launch();
 
             // The UI state mirror that tools and `cmdr://` resources read.
-            app.manage(ui_state::PaneStateStore::new());
-            app.manage(ui_state::SoftDialogTracker::new());
+            app.manage(cmdr_ui_state::PaneStateStore::new());
+            app.manage(cmdr_ui_state::SoftDialogTracker::new());
             app.manage(tools::ask::ToolAskRegistry::default());
-            app.manage(ui_state::ArchivePasswordPromptStore::new());
+            app.manage(cmdr_ui_state::ArchivePasswordPromptStore::new());
 
             // Start MCP server for AI agent integration
             // Use settings from user preferences, with env vars as override for dev

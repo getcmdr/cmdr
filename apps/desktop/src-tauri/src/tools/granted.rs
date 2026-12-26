@@ -27,7 +27,7 @@ use super::registry::{Access, Reach};
 use super::resources::granted::GrantedViews;
 use super::sensitive::kind_token;
 use super::{ToolError, agent_path, hosted};
-use crate::ui_state::pane_state::{PaneState, TabInfo};
+use cmdr_ui_state::pane_state::{PaneState, TabInfo};
 use window::Panes;
 pub(super) use window::pane_turn;
 

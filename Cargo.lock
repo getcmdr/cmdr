@@ -1433,6 +1433,7 @@ dependencies = [
  "cmdr-suggested-ops",
  "cmdr-sync",
  "cmdr-theme",
+ "cmdr-ui-state",
  "cmdr-update-manifest",
  "cmdr-update-trust",
  "cmdr-viewer",
@@ -2290,6 +2291,22 @@ dependencies = [
  "serde_json",
  "specta",
  "toml",
+]
+
+[[package]]
+name = "cmdr-ui-state"
+version = "0.0.0"
+dependencies = [
+ "cmdr-agent-tools",
+ "cmdr-fs",
+ "cmdr-grants",
+ "cmdr-listing",
+ "cmdr-menu",
+ "cmdr-operations",
+ "serde",
+ "serde_json",
+ "specta",
+ "tokio",
 ]
 
 [[package]]

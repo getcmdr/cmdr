@@ -8,13 +8,13 @@ use crate::tools::resources::panes::{
 use crate::tools::resources::{
     StateOptions, build_listings_yaml, build_recent_errors_yaml, parse_state_options, split_uri,
 };
-use crate::ui_state::listing_errors::RecentListingError;
-use crate::ui_state::pane_state::{DisplayedDate, MountErrorInfo, PaneFileEntry, PaneListing, PaneState, TabInfo};
 use cmdr_agent_tools::zone::format_local_datetime;
 use cmdr_fs::app_path::AppPath;
 use cmdr_listing::ListingSummary;
 use cmdr_listing::testing::test_listing_id;
 use cmdr_search::query::format_size;
+use cmdr_ui_state::listing_errors::RecentListingError;
+use cmdr_ui_state::pane_state::{DisplayedDate, MountErrorInfo, PaneFileEntry, PaneListing, PaneState, TabInfo};
 
 /// 2024-01-15 12:00 UTC.
 const JAN_15_NOON: u64 = 1_705_320_000;
@@ -346,7 +346,7 @@ fn test_build_pane_yaml() {
         ],
         cursor_index: 0,
         view_mode: "brief".to_string(),
-        selection: crate::ui_state::pane_state::PaneSelection::rows(vec![1]),
+        selection: cmdr_ui_state::pane_state::PaneSelection::rows(vec![1]),
         sort_field: "name".to_string(),
         sort_order: "asc".to_string(),
         sort_fallback: None,
@@ -488,7 +488,7 @@ fn test_brief_cursor_detail_respects_loaded_window() {
         ],
         cursor_index: 101, // global; window-relative index 1
         view_mode: "brief".to_string(),
-        selection: crate::ui_state::pane_state::PaneSelection::rows(vec![]),
+        selection: cmdr_ui_state::pane_state::PaneSelection::rows(vec![]),
         sort_field: "name".to_string(),
         sort_order: "asc".to_string(),
         sort_fallback: None,
@@ -627,7 +627,7 @@ fn test_format_tab_compact_names_columns_only_off_the_default() {
 
 #[test]
 fn test_format_tab_compact_adds_a_custom_column_order() {
-    use crate::ui_state::pane_state::ColumnTrack;
+    use cmdr_ui_state::pane_state::ColumnTrack;
     let tab = TabInfo {
         id: "t8".to_string(),
         path: "/Users/foo/Music".to_string(),

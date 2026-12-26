@@ -10,7 +10,6 @@ use std::time::Duration;
 use super::analytics::{CompletionCategory, completion_category};
 use super::terminal_effects::{self, AppTerminalEffects, TerminalEffects};
 use crate::test_support::wait_until_async;
-use crate::ui_state::terminal_ops;
 use cmdr_agent_tools::{SettledEnding, SettledOp};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operations::host::testing::{FakeVolumes, RecordingEngineEvents};
@@ -19,6 +18,7 @@ use cmdr_operations::{
     LifecycleStatus, OperationSnapshot, Operations, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent,
     WriteOperationError, WriteOperationType, WriteSettledEvent,
 };
+use cmdr_ui_state::terminal_ops;
 
 /// One thing a terminal event did, as the recorder saw it.
 #[derive(Debug, Clone, PartialEq, Eq)]

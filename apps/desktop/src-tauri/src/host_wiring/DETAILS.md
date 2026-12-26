@@ -23,7 +23,7 @@ before `host_wiring::index::install`, and capturing `index()` would win its slot
   `finished(Failed)` classifies the error into the typed `listing-error` (with the damaged-archive, password, and
   cloud-provider readings; only bytes or a format the archive itself decided read as a damaged archive, a failed read
   never does: `reads_as_unreadable_archive`, getcmdr/cmdr#1934), computes the PII-free analytics category, records into the MCP recent-errors ring
-  (`ui_state/DETAILS.md`), records a TCC denial, and asks `note_root_failure` whether the mount went stale.
+  (`crates/cmdr-ui-state/DETAILS.md`), records a TCC denial, and asks `note_root_failure` whether the mount went stale.
   `stalled` turns the engine's cloud-only file into the wire's `cloudDownload` (`stalled_event`: the file's name, its
   size, and the provider named off its folder under the home folder, `cmdr_fs::cloud_files::CloudDownload`, the same
   facts the viewer's `viewer-cloud-download` carries, so both say it alike; getcmdr/cmdr#1934).

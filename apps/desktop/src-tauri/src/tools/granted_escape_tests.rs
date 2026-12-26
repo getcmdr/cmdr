@@ -14,8 +14,8 @@ use super::*;
 use crate::tools::ToolError;
 use crate::tools::ask::ToolAskResponse;
 use crate::tools::grant_rig::{Given, Rig, Shown, Window, rig, rig_with, token};
-use crate::ui_state::PaneStateStore;
-use crate::ui_state::pane_state::TabHistory;
+use cmdr_ui_state::PaneStateStore;
+use cmdr_ui_state::pane_state::TabHistory;
 
 /// What `Documents/guess` can be while an agent asks: not there, a file, a folder.
 async fn answers_while_guess_is(rig: &Rig, tool: &str, params: Value) -> Vec<Result<Value, ToolError>> {

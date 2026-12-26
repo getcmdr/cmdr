@@ -2,21 +2,24 @@
 //!
 //! Stores the current state of both panes so MCP tools can access it.
 
-use crate::ignore_poison::RwLockIgnorePoison;
+use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 pub use cmdr_listing::PaneSelection;
 use cmdr_menu::columns::FullColumnSet;
 use serde::{Deserialize, Serialize};
 use std::sync::RwLock;
 use std::sync::atomic::{AtomicU64, Ordering};
-use tauri::{AppHandle, Manager};
 
 /// Represents a tab in a pane (for MCP state reporting).
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct TabInfo {
+    /// The tab's id in the frontend.
     pub id: String,
+    /// The folder it shows.
     pub path: String,
+    /// Whether it is pinned.
     pub pinned: bool,
+    /// Whether it is its pane's shown tab.
     pub active: bool,
     /// The tab's Full-view columns keep the widths the user dragged ("Automatic column widths" is
     /// off). Absent from an older frontend's push, which reads as auto.
@@ -58,11 +61,17 @@ fn default_visible_columns() -> FullColumnSet {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum ColumnTrack {
+    /// The git status column.
     Git,
+    /// The extension column.
     Ext,
+    /// The tags column.
     Tags,
+    /// The size column.
     Size,
+    /// The date column.
     Date,
+    /// The attributes column.
     Attributes,
 }
 
@@ -95,13 +104,18 @@ impl ColumnTrack {
 /// `Default` exists for tests only: its zero is a file nobody looked at, claiming
 /// `is_directory: false`. Production rows always arrive whole from the frontend.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[cfg_attr(test, derive(Default))]
+#[cfg_attr(any(test, feature = "testing"), derive(Default))]
 #[serde(rename_all = "camelCase")]
 pub struct PaneFileEntry {
+    /// The name the pane shows.
     pub name: String,
+    /// The full path.
     pub path: String,
+    /// Whether it is a folder.
     pub is_directory: bool,
+    /// A file's size in bytes.
     pub size: Option<u64>,
+    /// A folder's size with all it holds, when known.
     pub recursive_size: Option<u64>,
     /// Last modified, seconds since the Unix epoch. Raw seconds rather than a string
     /// so `cmdr://state` renders every date through the one formatter, in the user's
@@ -172,18 +186,25 @@ impl PaneFileEntry {
 #[derive(Debug, Clone, Serialize, Deserialize, Default, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PaneState {
+    /// The folder it shows.
     pub path: String,
+    /// The volume that folder is on.
     pub volume_id: Option<String>,
+    /// That volume's name.
     pub volume_name: Option<String>,
+    /// The loaded rows: the window from `loaded_start` to `loaded_end`.
     pub files: Vec<PaneFileEntry>,
     /// 0-based.
     pub cursor_index: usize,
+    /// `brief` or `full`.
     pub view_mode: String,
     /// The selected rows, in the shape the frontend found shorter (`cmdr_listing::PaneSelection`).
     #[serde(default)]
     pub selection: PaneSelection,
+    /// The column the user sorts by.
     #[serde(default)]
     pub sort_field: String,
+    /// `asc` or `desc`.
     #[serde(default)]
     pub sort_order: String,
     /// The column the rows really follow, set only when it isn't `sort_field`: a
@@ -195,6 +216,7 @@ pub struct PaneState {
     /// answer, pushed as is so the row lines never derive it a second way.
     #[serde(default)]
     pub displayed_date: DisplayedDate,
+    /// Every row the pane counts, loaded or not.
     #[serde(default)]
     pub total_files: usize,
     /// Whether the pane renders a `..` row, which `total_files` counts. Without
@@ -205,12 +227,16 @@ pub struct PaneState {
     /// two apart instead of guessing from the count.
     #[serde(default)]
     pub has_parent_row: bool,
+    /// The first loaded row, among all rows.
     #[serde(default)]
     pub loaded_start: usize,
+    /// One past the last loaded row.
     #[serde(default)]
     pub loaded_end: usize,
+    /// Whether hidden files show.
     #[serde(default)]
     pub show_hidden: bool,
+    /// The pane's tabs.
     #[serde(default)]
     pub tabs: Vec<TabInfo>,
     /// Type-to-jump state mirror. `None` when no buffer is active; populated
@@ -272,9 +298,12 @@ impl PaneState {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum DisplayedDate {
+    /// The Modified date.
     #[default]
     Modified,
+    /// The Created date.
     Created,
+    /// The Added date.
     Added,
 }
 
@@ -339,8 +368,11 @@ pub struct TypeToJumpInfo {
 /// Shared state for both panes.
 #[derive(Debug)]
 pub struct PaneStateStore {
+    /// The left pane.
     pub left: RwLock<PaneState>,
+    /// The right pane.
     pub right: RwLock<PaneState>,
+    /// `left` or `right`.
     pub focused_pane: RwLock<String>,
     /// Monotonically increasing counter, bumped on every pane state update.
     /// Used by the `await` tool to detect stale state.
@@ -359,6 +391,7 @@ impl Default for PaneStateStore {
 }
 
 impl PaneStateStore {
+    /// Two unpushed panes, the left one focused.
     pub fn new() -> Self {
         Self {
             left: RwLock::new(PaneState::default()),
@@ -368,23 +401,38 @@ impl PaneStateStore {
         }
     }
 
+    /// The left pane, cloned.
     pub fn get_left(&self) -> PaneState {
         self.left.read_ignore_poison().clone()
     }
 
+    /// The right pane, cloned.
     pub fn get_right(&self) -> PaneState {
         self.right.read_ignore_poison().clone()
     }
 
+    /// `left` or `right`.
     pub fn get_focused_pane(&self) -> String {
         self.focused_pane.read_ignore_poison().clone()
     }
 
+    /// The frontend's push for the left pane: it carries no tabs (`set_tabs` does), so the held ones stay.
+    pub fn push_left(&self, state: PaneState) {
+        self.set_left(pushed(state, &self.left));
+    }
+
+    /// [`push_left`](Self::push_left), for the right pane.
+    pub fn push_right(&self, state: PaneState) {
+        self.set_right(pushed(state, &self.right));
+    }
+
+    /// Replaces the left pane, tabs included.
     pub fn set_left(&self, state: PaneState) {
         *self.left.write_ignore_poison() = state;
         self.generation.fetch_add(1, Ordering::Relaxed);
     }
 
+    /// Replaces the right pane, tabs included.
     pub fn set_right(&self, state: PaneState) {
         *self.right.write_ignore_poison() = state;
         self.generation.fetch_add(1, Ordering::Relaxed);
@@ -406,10 +454,12 @@ impl PaneStateStore {
         true
     }
 
+    /// Moves with every push of a pane or its tabs.
     pub fn get_generation(&self) -> u64 {
         self.generation.load(Ordering::Relaxed)
     }
 
+    /// Focus moved to `left` or `right`.
     pub fn set_focused_pane(&self, pane: String) {
         *self.focused_pane.write_ignore_poison() = pane;
     }
@@ -421,10 +471,7 @@ impl PaneStateStore {
     /// menu reads this from AppKit's `applicationDockMenu:`, which runs on the main
     /// thread while the Dock is blocked on the answer, so a `read()` queued behind a
     /// pane push would stall the Dock itself. A menu that lists no tabs once costs
-    /// nothing. Full contract: `dock/menu/DETAILS.md`. That menu is the only caller, and
-    /// only macOS has a Dock, so this is gated the same way `mod dock` is: without the
-    /// gate it's dead code on Linux and `-D unused` fails the build there.
-    #[cfg(target_os = "macos")]
+    /// nothing. Full contract: `apps/desktop/src-tauri/src/dock/menu/DETAILS.md`. That menu is the only caller.
     pub fn tabs_focused_first(&self) -> Option<Vec<TabInfo>> {
         let focused_is_right = *try_read(&self.focused_pane)? == "right";
         let (first, second) = if focused_is_right {
@@ -438,70 +485,23 @@ impl PaneStateStore {
     }
 }
 
+/// `state` as the frontend sent it, keeping the tabs `held` has, its selection normalized.
+fn pushed(mut state: PaneState, held: &RwLock<PaneState>) -> PaneState {
+    state.tabs = held.read_ignore_poison().tabs.clone();
+    state.selection = state.selection.normalized();
+    state
+}
+
 /// A read guard if one is free this instant, `None` if a writer holds the lock.
 ///
 /// Poison is ignored rather than propagated, matching `read_ignore_poison` above: a
 /// `PaneState` is a plain mirror of what the frontend last pushed, so the value a
 /// panicking thread left behind is still the best answer available.
-///
-/// Gated with its only caller, [`PaneStateStore::tabs_focused_first`].
-#[cfg(target_os = "macos")]
 fn try_read<T>(lock: &RwLock<T>) -> Option<std::sync::RwLockReadGuard<'_, T>> {
     match lock.try_read() {
         Ok(guard) => Some(guard),
         Err(std::sync::TryLockError::Poisoned(poisoned)) => Some(poisoned.into_inner()),
         Err(std::sync::TryLockError::WouldBlock) => None,
-    }
-}
-
-/// Tauri command to update left pane state from frontend.
-/// Preserves `tabs` (those are synced separately via `update_pane_tabs`).
-#[tauri::command]
-#[specta::specta]
-pub fn update_left_pane_state(app: AppHandle, state: PaneState) {
-    if let Some(store) = app.try_state::<PaneStateStore>() {
-        let tabs = store.left.read_ignore_poison().tabs.clone();
-        let mut state = state;
-        state.tabs = tabs;
-        state.selection = state.selection.normalized();
-        store.set_left(state);
-    }
-}
-
-/// Tauri command to update right pane state from frontend.
-/// Preserves `tabs` (those are synced separately via `update_pane_tabs`).
-#[tauri::command]
-#[specta::specta]
-pub fn update_right_pane_state(app: AppHandle, state: PaneState) {
-    if let Some(store) = app.try_state::<PaneStateStore>() {
-        let tabs = store.right.read_ignore_poison().tabs.clone();
-        let mut state = state;
-        state.tabs = tabs;
-        state.selection = state.selection.normalized();
-        store.set_right(state);
-    }
-}
-
-/// Tauri command to update focused pane from frontend.
-#[tauri::command]
-#[specta::specta]
-pub fn update_focused_pane(app: AppHandle, pane: String) {
-    if let Some(store) = app.try_state::<PaneStateStore>() {
-        store.set_focused_pane(pane);
-    }
-}
-
-/// Tauri command to update tab list for a pane from frontend (for MCP state reporting).
-///
-/// Delegates to `PaneStateStore::set_tabs`, which bumps the generation counter so the
-/// MCP `tab` action tool's ack signal (`GenerationAdvanced`) fires when the FE confirms
-/// a tab change. Without that bump the tab tool would time out on every call: tab
-/// pushes bypass `set_left`/`set_right`.
-#[tauri::command]
-#[specta::specta]
-pub fn update_pane_tabs(app: AppHandle, pane: String, tabs: Vec<TabInfo>) {
-    if let Some(store) = app.try_state::<PaneStateStore>() {
-        store.set_tabs(pane.as_str(), tabs);
     }
 }
 

@@ -126,8 +126,9 @@ Writing them:
   rollback planner), `cmdr-operations` (write engine), `cmdr-platform-cfg` (platform cfgs), `cmdr-viewer`,
   `cmdr-multi-rename` (⌃M), `cmdr-sync` (⌥⇧F5), `cmdr-about` (item facts), `cmdr-agent-tools` (agent tools),
   `cmdr-grants`, `cmdr-main-db` (`main.db`), `cmdr-agent-memory`, `cmdr-suggested-ops`, `cmdr-saved-servers`,
-  `cmdr-theme` (themes), `cmdr-update-trust`, `cmdr-update-manifest`, `cmdr-demo` (getcmdr.com/demo's engines), and two
-  dev CLIs carry no `tauri`, enforced by `index-crate-isolation`; plus `fsevent-stream` (our FSEvents fork).
+  `cmdr-ui-state`, `cmdr-theme` (themes), `cmdr-update-trust`, `cmdr-update-manifest`, `cmdr-demo` (getcmdr.com/demo's
+  engines), and two dev CLIs carry no `tauri`, enforced by `index-crate-isolation`; plus `fsevent-stream` (our FSEvents
+  fork).
 - `brand/`: brand and press-kit assets.
 - `docs/`: `docs/architecture.md` (the map), `docs/guides/` (how-tos), `tooling/` (service and workflow references),
   `docs/business/README.md` (pricing, licensing, product facts), `docs/specs/DETAILS.md` (big design docs; open work is

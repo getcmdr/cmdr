@@ -52,7 +52,7 @@ pub(super) async fn open_dialog<R: Runtime>(
 async fn fresh_pane_state<R: Runtime>(
     app: &AppHandle<R>,
     params: &Value,
-) -> Result<(String, crate::ui_state::pane_state::PaneState), ToolError> {
+) -> Result<(String, cmdr_ui_state::pane_state::PaneState), ToolError> {
     let pane = required_pane_param(params)?;
     super::flush_pane_state(app, pane).await?;
     target_pane_state(app, params)
@@ -109,7 +109,7 @@ async fn open_transfer_dialog<R: Runtime>(
 /// Pure decision core of `check_operation_has_target`. Returns the rejection message
 /// for an operation that can't possibly have a target, or `None` to proceed.
 pub(super) fn empty_operation_error(
-    state: &crate::ui_state::pane_state::PaneState,
+    state: &cmdr_ui_state::pane_state::PaneState,
     pane: &str,
     verb: &str,
 ) -> Option<String> {
@@ -320,7 +320,7 @@ pub(super) fn refuse_portal_rename(from: &str, to: &str) -> Result<(), ToolError
 /// by the caller's cursor move), so a name not in the listing, or a cursor outside
 /// the loaded window / on `..`, is an honest error.
 pub(super) fn resolve_rename_target(
-    state: &crate::ui_state::pane_state::PaneState,
+    state: &cmdr_ui_state::pane_state::PaneState,
     name: Option<&str>,
 ) -> Result<(String, String), ToolError> {
     if let Some(name) = name {

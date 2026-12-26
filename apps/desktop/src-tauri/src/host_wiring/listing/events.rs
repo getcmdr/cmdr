@@ -18,18 +18,15 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use serde::{Deserialize, Serialize};
 use tauri_specta::Event;
 
-use cmdr_fs::cloud_files::CloudDownload;
-use cmdr_fs::cloud_files::OnlineOnlyFile;
+use cmdr_fs::cloud_files::{CloudDownload, OnlineOnlyFile};
 use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::volume::friendly_error::{
     ListingError, archive_needs_password_listing_error, archive_unreadable_listing_error, enrich_with_provider_at,
     listing_error_at, listing_error_for_restricted_empty_root_at,
 };
 use cmdr_fs::volume::{ListingPhase, ListingProgress, VolumeError, VolumeId};
-use cmdr_listing::ListingId;
-use cmdr_listing::StalledOn;
 use cmdr_listing::host::{ListingEnd, ListingEvents};
-use cmdr_listing::{DirectoryDiffBatch, SortColumn};
+use cmdr_listing::{DirectoryDiffBatch, ListingId, SortColumn, StalledOn};
 
 use crate::network::share_list_volume::ShareListAccount;
 use crate::network::smb_share_parent::ShareParent;
@@ -350,7 +347,7 @@ impl ListingEndEffects for AppListingEndEffects {
         message: &str,
         error: &ListingError,
     ) {
-        crate::ui_state::listing_errors::record(listing_id, volume_id.as_str(), &path.wire(), message, Some(error));
+        cmdr_ui_state::listing_errors::record(listing_id, volume_id.as_str(), &path.wire(), message, Some(error));
     }
 
     // The TCC-restricted set is the OS's, keyed by native paths: a path with no

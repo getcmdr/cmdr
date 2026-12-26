@@ -6,7 +6,7 @@ use tauri::Emitter;
 /// A mock app carrying the two stores the ack signals read.
 fn app_with_stores() -> tauri::App<tauri::test::MockRuntime> {
     let app = tauri::test::mock_app();
-    app.manage(crate::ui_state::pane_state::PaneStateStore::new());
+    app.manage(cmdr_ui_state::pane_state::PaneStateStore::new());
     app.manage(SoftDialogTracker::new());
     app
 }

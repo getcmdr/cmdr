@@ -10466,7 +10466,9 @@ export type ArchivePasswordPrompt = {
    *  caller: an answer names the archive, and the backend supplies the rest.
    */
   parentVolumeId: string
+  // What is locked: an archive or a restic repo.
   container: LockedContainer
+  // Which flow raised it.
   mode: ArchivePromptMode
   /**
    *  Whether a stored password was just rejected. The only thing that makes
@@ -12185,7 +12187,19 @@ export type CmdrThemeChanged = {
  *  (`apps/desktop/src/lib/file-explorer/views/full-list-column-model.ts`, which owns the order).
  *  Here only to report a tab's order in `cmdr://state`.
  */
-export type ColumnTrack = 'git' | 'ext' | 'tags' | 'size' | 'date' | 'attributes'
+export type ColumnTrack =
+  // The git status column.
+  | 'git'
+  // The extension column.
+  | 'ext'
+  // The tags column.
+  | 'tags'
+  // The size column.
+  | 'size'
+  // The date column.
+  | 'date'
+  // The attributes column.
+  | 'attributes'
 
 /**
  *  Who asked through MCP, where the tool's event said (`tools/DETAILS.md` § Who's calling): the
@@ -13952,7 +13966,13 @@ export type DisplayAccessibilityChanged = {
 }
 
 // Which date a pane's file list shows (`displayed-date.ts`'s `DateColumn`).
-export type DisplayedDate = 'modified' | 'created' | 'added'
+export type DisplayedDate =
+  // The Modified date.
+  | 'modified'
+  // The Created date.
+  | 'created'
+  // The Added date.
+  | 'added'
 
 // Why we won't offer, or why a pin can't go ahead.
 export type DockPinBlocker =
@@ -17367,7 +17387,9 @@ export type KnownClash = {
 
 // A dialog type registered by the frontend at startup.
 export type KnownDialog = {
+  // The dialog's id in `dialog-registry.ts`.
   id: string
+  // What it is for, as `cmdr://dialogs/available` says it.
   description: string | null
   /**
    *  Whether an MCP tool that would START a file operation is refused while this
@@ -22490,15 +22512,20 @@ export type PaneContextMenuFacts = {
  *  `is_directory: false`. Production rows always arrive whole from the frontend.
  */
 export type PaneFileEntry = {
+  // The name the pane shows.
   name: string
+  // The full path.
   path: string
+  // Whether it is a folder.
   isDirectory: boolean
+  // A file's size in bytes.
   size: number | null
+  // A folder's size with all it holds, when known.
   recursiveSize: number | null
   /**
    *  Last modified, seconds since the Unix epoch. Raw seconds rather than a string
    *  so `cmdr://state` renders every date through the one formatter, in the user's
-   *  zone (`search::format_local_datetime`).
+   *  zone (`cmdr_agent_tools::zone::format_local_datetime`).
    */
   modified: number | null
   // When the item was made, seconds since the Unix epoch, if its volume records it.
@@ -22622,16 +22649,23 @@ export type PaneSide = 'left' | 'right'
 
 // State of a single pane.
 export type PaneState = {
+  // The folder it shows.
   path: string
+  // The volume that folder is on.
   volumeId: string | null
+  // That volume's name.
   volumeName: string | null
+  // The loaded rows: the window from `loaded_start` to `loaded_end`.
   files: PaneFileEntry[]
   // 0-based.
   cursorIndex: number
+  // `brief` or `full`.
   viewMode: string
   // The selected rows, in the shape the frontend found shorter (`cmdr_listing::PaneSelection`).
   selection?: PaneSelection
+  // The column the user sorts by.
   sortField?: string
+  // `asc` or `desc`.
   sortOrder?: string
   /**
    *  The column the rows really follow, set only when it isn't `sort_field`: a
@@ -22644,6 +22678,7 @@ export type PaneState = {
    *  answer, pushed as is so the row lines never derive it a second way.
    */
   displayedDate?: DisplayedDate
+  // Every row the pane counts, loaded or not.
   totalFiles?: number
   /**
    *  Whether the pane renders a `..` row, which `total_files` counts. Without
@@ -22654,9 +22689,13 @@ export type PaneState = {
    *  two apart instead of guessing from the count.
    */
   hasParentRow?: boolean
+  // The first loaded row, among all rows.
   loadedStart?: number
+  // One past the last loaded row.
   loadedEnd?: number
+  // Whether hidden files show.
   showHidden?: boolean
+  // The pane's tabs.
   tabs?: TabInfo[]
   /**
    *  Type-to-jump state mirror. `None` when no buffer is active; populated
@@ -30121,9 +30160,13 @@ export type TabHistory = {
 
 // Represents a tab in a pane (for MCP state reporting).
 export type TabInfo = {
+  // The tab's id in the frontend.
   id: string
+  // The folder it shows.
   path: string
+  // Whether it is pinned.
   pinned: boolean
+  // Whether it is its pane's shown tab.
   active: boolean
   /**
    *  The tab's Full-view columns keep the widths the user dragged ("Automatic column widths" is

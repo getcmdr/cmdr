@@ -15,16 +15,15 @@
 //! (`file_system::volume::unlock`), so nothing a resource renders has ever
 //! seen it.
 
-use crate::ignore_poison::RwLockIgnorePoison;
+use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use serde::{Deserialize, Serialize};
 use std::sync::RwLock;
 use std::sync::atomic::{AtomicU64, Ordering};
-use tauri::{AppHandle, Manager};
 
 /// What kind of container the prompt is for, as the `NeedsPassword` that
 /// raised it said. Rendered in `cmdr://state` so an agent knows what it is
 /// answering.
-pub use crate::file_system::volume::LockedContainer;
+pub use cmdr_fs::volume::LockedContainer;
 
 /// Which flow raised the prompt. The two are genuinely different situations for
 /// a caller: unlocking a browse completes it (a listing is a read), while
@@ -63,7 +62,9 @@ pub struct ArchivePasswordPrompt {
     /// The drive the archive lives on. Supplied by the frontend and never by a
     /// caller: an answer names the archive, and the backend supplies the rest.
     pub parent_volume_id: String,
+    /// What is locked: an archive or a restic repo.
     pub container: LockedContainer,
+    /// Which flow raised it.
     pub mode: ArchivePromptMode,
     /// Whether a stored password was just rejected. The only thing that makes
     /// the loop closeable from outside: an agent can tell a rejected attempt
@@ -86,10 +87,12 @@ pub struct ArchivePasswordPromptStore {
 }
 
 impl ArchivePasswordPromptStore {
+    /// No prompt up.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// The live prompt.
     pub fn get(&self) -> Option<ArchivePasswordPrompt> {
         self.prompt.read_ignore_poison().clone()
     }
@@ -106,34 +109,16 @@ impl ArchivePasswordPromptStore {
         self.generation.load(Ordering::SeqCst)
     }
 
+    /// The prompt was raised, or raised again.
     pub fn set(&self, prompt: ArchivePasswordPrompt) {
         *self.prompt.write_ignore_poison() = Some(prompt);
         self.generation.fetch_add(1, Ordering::SeqCst);
     }
 
+    /// The prompt is gone.
     pub fn clear(&self) {
-        #[cfg(test)]
-        crate::test_support::note_effect("password prompt cleared");
         *self.prompt.write_ignore_poison() = None;
         self.generation.fetch_add(1, Ordering::SeqCst);
-    }
-}
-
-/// Tauri command: the frontend raised (or re-raised) the prompt.
-#[tauri::command]
-#[specta::specta]
-pub fn notify_archive_password_prompt(app: AppHandle, prompt: ArchivePasswordPrompt) {
-    if let Some(store) = app.try_state::<ArchivePasswordPromptStore>() {
-        store.set(prompt);
-    }
-}
-
-/// Tauri command: the prompt is gone (answered, cancelled, or swept).
-#[tauri::command]
-#[specta::specta]
-pub fn notify_archive_password_dismissed(app: AppHandle) {
-    if let Some(store) = app.try_state::<ArchivePasswordPromptStore>() {
-        store.clear();
     }
 }
 

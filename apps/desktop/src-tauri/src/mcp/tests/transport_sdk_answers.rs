@@ -9,8 +9,8 @@ use tauri::Manager;
 use super::{INVALID_PARAMS, METHOD_NOT_FOUND, TOKEN, TestServer, app_with_stores};
 use crate::mcp::auth::TOKEN_TEST_LOCK;
 use crate::test_support::wait_until_async;
-use crate::ui_state::dialog_state::SoftDialogTracker;
-use crate::ui_state::pane_state::{PaneState, PaneStateStore};
+use cmdr_ui_state::dialog_state::SoftDialogTracker;
+use cmdr_ui_state::pane_state::{PaneState, PaneStateStore};
 
 /// A JSON-RPC error the SDK answers at HTTP 400 for a body it can't take as a request: -32700 for
 /// one that isn't JSON, -32600 for an envelope it doesn't recognize.

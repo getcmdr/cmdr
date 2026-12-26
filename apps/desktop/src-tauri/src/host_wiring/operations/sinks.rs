@@ -111,7 +111,7 @@ impl OperationEventSink for TauriEventSink {
         self.flush_items();
         let _ = wire::WriteConflict(event.into_event()).emit(&self.app);
         // Parked on a question: a waiting `operation_status` wakes and reads it.
-        crate::ui_state::terminal_ops::note_parked();
+        cmdr_ui_state::terminal_ops::note_parked();
     }
     fn emit_conflict_resolved(&self, event: WriteConflictResolvedEvent) {
         self.flush_items();
@@ -133,17 +133,17 @@ impl OperationEventSink for TauriEventSink {
     fn emit_sources_gone(&self, event: WriteSourcesGoneEvent) {
         self.flush_items();
         let _ = wire::WriteSourcesGone(event).emit(&self.app);
-        crate::ui_state::terminal_ops::note_parked();
+        cmdr_ui_state::terminal_ops::note_parked();
     }
     fn emit_locked_sources(&self, event: WriteLockedSourcesEvent) {
         self.flush_items();
         let _ = wire::WriteLockedSources(event).emit(&self.app);
-        crate::ui_state::terminal_ops::note_parked();
+        cmdr_ui_state::terminal_ops::note_parked();
     }
     fn emit_unopenable_archive(&self, event: WriteUnopenableArchiveEvent) {
         self.flush_items();
         let _ = wire::WriteUnopenableArchive(event).emit(&self.app);
-        crate::ui_state::terminal_ops::note_parked();
+        cmdr_ui_state::terminal_ops::note_parked();
     }
     fn emit_scan_progress(&self, event: ScanProgressEvent) {
         self.flush_items();

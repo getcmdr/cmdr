@@ -3,7 +3,6 @@
   "files": {
     "apps/desktop/src-tauri/src/about/route.rs": 2,
     "apps/desktop/src-tauri/src/agent/line/subject.rs": 1,
-    "apps/desktop/src-tauri/src/app_text.rs": 3,
     "apps/desktop/src-tauri/src/clipboard/platform/mod.rs": 1,
     "apps/desktop/src-tauri/src/clipboard/platform/windows.rs": 1,
     "apps/desktop/src-tauri/src/commands/clipboard.rs": 8,

@@ -238,10 +238,10 @@ pub(super) const PRIVACY_TEST_EXTERNAL_PROSE: &str = "PRIVATE-EXTERNAL-PROSE-SEN
 #[cfg(test)]
 pub(super) fn privacy_fixture_for_test(redaction: &RedactionContext) -> Vec<DiagnosticStateSnapshot> {
     use crate::report_state::{capture_listing_failure, capture_pane};
-    use crate::ui_state::listing_errors::RecentListingError;
-    use crate::ui_state::pane_state::{MountErrorInfo, PaneFileEntry, PaneState, TabInfo, TypeToJumpInfo};
     use cmdr_fs::volume::friendly_error::{ErrorCategory, ListingErrorReason};
     use cmdr_operations::{LifecycleStatus, WriteOperationPhase, WriteOperationType};
+    use cmdr_ui_state::listing_errors::RecentListingError;
+    use cmdr_ui_state::pane_state::{MountErrorInfo, PaneFileEntry, PaneState, TabInfo, TypeToJumpInfo};
 
     let pane = PaneState {
         path: PRIVACY_TEST_RAW_PATH.to_string(),
@@ -262,7 +262,7 @@ pub(super) fn privacy_fixture_for_test(redaction: &RedactionContext) -> Vec<Diag
         ],
         cursor_index: 0,
         view_mode: "full".to_string(),
-        selection: crate::ui_state::pane_state::PaneSelection::rows(vec![0, 1]),
+        selection: cmdr_ui_state::pane_state::PaneSelection::rows(vec![0, 1]),
         sort_field: "size".to_string(),
         sort_order: "desc".to_string(),
         total_files: 91,

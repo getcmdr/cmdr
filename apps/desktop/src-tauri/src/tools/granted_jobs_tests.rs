@@ -112,8 +112,8 @@ async fn anothers_operation_reads_like_one_that_never_was() {
         error: None,
         skipped: SkipList::Unrecorded,
     };
-    crate::ui_state::terminal_ops::record(&over, ended.clone());
-    crate::ui_state::terminal_ops::record("a-persons-op", ended);
+    cmdr_ui_state::terminal_ops::record(&over, ended.clone());
+    cmdr_ui_state::terminal_ops::record("a-persons-op", ended);
     let live = QueuedOperationFixture::park_on(rig.engine(), "jobs-unknown");
     let (holder, queued) = (live.holder_id().to_string(), live.queued_id().to_string());
     rig.credit(OTHER, &queued);

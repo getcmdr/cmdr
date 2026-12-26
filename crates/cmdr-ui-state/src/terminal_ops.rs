@@ -46,6 +46,7 @@ use tokio::sync::watch;
 /// One settled operation: how it ended, as its terminal event said.
 #[derive(Debug, Clone)]
 pub struct TerminalOp {
+    /// The operation.
     pub operation_id: String,
     /// The kind, the ending (a typed enum mapped one-to-one from the terminal
     /// event, never a message substring), and the counts that event carried.
@@ -67,7 +68,7 @@ static CHANGES: LazyLock<watch::Sender<u64>> = LazyLock::new(|| watch::channel(0
 
 /// Record a settled operation and wake waiters, as the entry stands (tests only: the app records
 /// through [`record_quietly`] and [`settle`]).
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 pub fn record(operation_id: &str, outcome: SettledOp) {
     record_quietly(operation_id, outcome, None);
     bump();
@@ -148,18 +149,18 @@ pub fn lookup(operation_id: &str) -> Option<TerminalOp> {
     buf.iter().rev().find(|op| op.operation_id == operation_id).cloned()
 }
 
-#[cfg(test)]
+/// Empties the ring.
+#[cfg(any(test, feature = "testing"))]
 pub fn clear_for_test() {
-    if let Ok(mut buf) = BUFFER.lock() {
-        buf.clear();
-    }
+    use cmdr_fs::ignore_poison::IgnorePoison;
+    BUFFER.lock_ignore_poison().clear();
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ignore_poison::IgnorePoison;
     use cmdr_agent_tools::SettledEnding;
+    use cmdr_fs::ignore_poison::IgnorePoison;
     use cmdr_operations::WriteOperationType;
 
     fn record_as(operation_id: &str, operation_type: WriteOperationType, ending: SettledEnding) {

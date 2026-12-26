@@ -28,8 +28,8 @@ use crate::grants::scope::AgentScope;
 use crate::tools::agent_path::scoped::ScopedDoor;
 use crate::tools::policy::Refusal;
 use crate::tools::{ToolCtx, ToolError, hosted, refusal_tokens};
-use crate::ui_state::dialog_state::SoftDialogTracker;
-use crate::ui_state::pane_state::{PaneFileEntry, PaneSelection, PaneState, PaneStateStore, TabInfo};
+use cmdr_ui_state::dialog_state::SoftDialogTracker;
+use cmdr_ui_state::pane_state::{PaneFileEntry, PaneSelection, PaneState, PaneStateStore, TabInfo};
 
 /// The dialogs that ask the person about an agent. None is an agent's to open or close, so the list of the ones
 /// it can use leaves them out; an open one is said like any other ([`open_dialogs`]).
@@ -465,7 +465,7 @@ async fn open_dialogs<R: Runtime>(app: &AppHandle<R>, views: &GrantedViews<'_>) 
     };
     for dialog in tracker.get_open_types() {
         let prompt = app
-            .try_state::<crate::ui_state::ArchivePasswordPromptStore>()
+            .try_state::<cmdr_ui_state::ArchivePasswordPromptStore>()
             .and_then(|store| store.get())
             .filter(|_| dialog == "archive-password");
         let Some(mut prompt) = prompt else {

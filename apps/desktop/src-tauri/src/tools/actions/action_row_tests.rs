@@ -2,7 +2,7 @@
 //! the MCP pane state: no file tool ever takes it as a source or target, by cursor or by name.
 
 use super::*;
-use crate::ui_state::pane_state::PaneFileEntry;
+use cmdr_ui_state::pane_state::PaneFileEntry;
 
 /// One server, then the "Add server…" row, with the cursor at `cursor_index`.
 fn servers_with_action_row(cursor_index: usize) -> PaneState {

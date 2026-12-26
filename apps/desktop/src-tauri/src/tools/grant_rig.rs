@@ -37,9 +37,9 @@ use crate::grants::scope::{AgentScope, HostFacts, KnownFolders, carve_outs, lent
 use crate::grants::{AgentCall, Lookup};
 use crate::test_support::TestDir;
 use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
-use crate::ui_state::PaneStateStore;
-use crate::ui_state::dialog_state::SoftDialogTracker;
-use crate::ui_state::pane_state::PaneState;
+use cmdr_ui_state::PaneStateStore;
+use cmdr_ui_state::dialog_state::SoftDialogTracker;
+use cmdr_ui_state::pane_state::PaneState;
 
 /// Every place a walk was about to look at, in order.
 #[derive(Clone, Default)]

@@ -13,8 +13,8 @@ use super::test_support::*;
 use super::*;
 use crate::tools::ask::{ToolAskRegistry, ToolAskResponse};
 use crate::tools::{Access, tool_access};
-use crate::ui_state::dialog_state::SoftDialogTracker;
-use crate::ui_state::pane_state::{PaneFileEntry, PaneState, PaneStateStore};
+use cmdr_ui_state::dialog_state::SoftDialogTracker;
+use cmdr_ui_state::pane_state::{PaneFileEntry, PaneState, PaneStateStore};
 
 /// Everything a tool can say to the frontend. `every_event_a_tool_can_emit_is_watched` keeps this whole,
 /// so "no event" below can't quietly stop meaning it.
@@ -106,7 +106,7 @@ fn pane_holding(dir: &str, names: &[&str]) -> PaneState {
     PaneState {
         path: dir.to_string(),
         files: names.iter().map(|name| file(dir, name)).collect(),
-        selection: crate::ui_state::pane_state::PaneSelection::rows(vec![0]),
+        selection: cmdr_ui_state::pane_state::PaneSelection::rows(vec![0]),
         ..Default::default()
     }
 }

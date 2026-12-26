@@ -9,7 +9,7 @@ use tauri::{AppHandle, Runtime};
 
 use super::{ROUND_TRIP_TIMEOUT_SECS, ToolError, mcp_round_trip_parsed, parse_mcp_ack, resolve_pane_target_paths};
 use crate::tools::refusal_tokens;
-use crate::ui_state::pane_state::PaneState;
+use cmdr_ui_state::pane_state::PaneState;
 
 /// The scheme of a search-results pane's path (`snapshot-store.svelte.ts`'s `SEARCH_RESULTS_PREFIX`).
 const SEARCH_RESULTS_SCHEME: &str = "search-results://";

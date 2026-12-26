@@ -10,8 +10,8 @@ use crate::listing_host::listings;
 use crate::listing_host::tests::support::record_lifecycle_of;
 use crate::main_window_visibility::set_windowless;
 use crate::test_support::{EFFECT, capture_logs};
-use crate::ui_state::{ArchivePasswordPromptStore, SoftDialogTracker};
 use cmdr_listing::testing::TestListing;
+use cmdr_ui_state::{ArchivePasswordPromptStore, SoftDialogTracker};
 
 /// An app holding what `setup` manages for the main window's frontend.
 fn app() -> tauri::App<MockRuntime> {

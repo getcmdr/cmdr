@@ -12,11 +12,11 @@ use super::tests::{row, stand, tab};
 use crate::tools::grant_rig::{Given, Rig, rig, token};
 use crate::tools::resources::read_resource_as;
 use crate::tools::{Caller, ToolCtx};
-use crate::ui_state::archive_password::{
+use cmdr_ui_state::archive_password::{
     ArchivePasswordPrompt, ArchivePasswordPromptStore, ArchivePromptMode, LockedContainer,
 };
-use crate::ui_state::dialog_state::{KnownDialog, SoftDialogTracker};
-use crate::ui_state::pane_state::{MountErrorInfo, PaneSelection, PaneState, TypeToJumpInfo};
+use cmdr_ui_state::dialog_state::{KnownDialog, SoftDialogTracker};
+use cmdr_ui_state::pane_state::{MountErrorInfo, PaneSelection, PaneState, TypeToJumpInfo};
 
 /// `uri` as an outside client's `resources/read` gets it, which the `read_resource` tool has to match.
 async fn read(rig: &Rig, uri: &str) -> String {
@@ -128,7 +128,7 @@ async fn a_row_in_a_pane_inside_says_nothing_of_whats_outside() {
             left.view_mode = "full".into();
             left.cursor_index = 7;
             left.files = ["Documents", "Work"]
-                .map(|name| crate::ui_state::pane_state::PaneFileEntry {
+                .map(|name| cmdr_ui_state::pane_state::PaneFileEntry {
                     is_directory: true,
                     recursive_size: Some(size),
                     recursive_physical_size: Some(size * 3),
@@ -198,7 +198,7 @@ async fn the_state_says_nothing_of_how_many_folders_outside_didnt_list() {
     stand(&rig, |_, _| {});
     let went_wrong = |folder: &str| {
         let listing = cmdr_listing::ListingId::from_wire("listing-1");
-        crate::ui_state::listing_errors::record(&listing, "root", &rig.text(folder), "gone", None);
+        cmdr_ui_state::listing_errors::record(&listing, "root", &rig.text(folder), "gone", None);
     };
     went_wrong("Work/reports");
     let before = read(&rig, "cmdr://state").await;

@@ -6,9 +6,9 @@ use cmdr_menu::columns::{FullColumn, FullColumnSet};
 
 use super::StateOptions;
 use crate::tools::read::holds_escape;
-use crate::ui_state::pane_state::{ColumnTrack, DisplayedDate, PaneFileEntry, PaneListing, PaneState, TabInfo};
 use cmdr_agent_tools::zone::format_local_datetime;
 use cmdr_search::query::format_size;
+use cmdr_ui_state::pane_state::{ColumnTrack, DisplayedDate, PaneFileEntry, PaneListing, PaneState, TabInfo};
 
 /// The `listing:` value for a pane whose listing isn't settled, or `None` for one that is.
 pub(crate) fn listing_marker(listing: PaneListing) -> Option<&'static str> {

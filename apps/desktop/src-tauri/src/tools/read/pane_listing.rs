@@ -10,9 +10,9 @@ use tauri::{AppHandle, Manager, Runtime};
 
 use crate::tools::resources::granted::GrantedViews;
 use crate::tools::{ToolCtx, ToolError, ToolResult};
-use crate::ui_state::PaneStateStore;
-use crate::ui_state::pane_state::PaneState;
 use cmdr_fs::location::Location;
+use cmdr_ui_state::PaneStateStore;
+use cmdr_ui_state::pane_state::PaneState;
 
 /// The most rows one listing returns, before the size cut in [`build_pane_listing`]. Both
 /// cuts report through `total` / `returned` / `truncated`, never silently.
@@ -213,7 +213,7 @@ pub async fn execute_list_pane_files<R: Runtime>(app: &AppHandle<R>, ctx: &ToolC
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui_state::pane_state::PaneFileEntry;
+    use cmdr_ui_state::pane_state::PaneFileEntry;
 
     fn source(index: usize) -> PaneListingSource {
         PaneListingSource {
@@ -345,7 +345,7 @@ mod tests {
             path: "/shots".to_string(),
             volume_id: Some("root".to_string()),
             files: (0..5).map(pane_file).collect(),
-            selection: crate::ui_state::pane_state::PaneSelection::rows(vec![1, 3]),
+            selection: cmdr_ui_state::pane_state::PaneSelection::rows(vec![1, 3]),
             ..Default::default()
         };
         let result = build_pane_listing("left".to_string(), &state, (0..5).map(source).collect()).unwrap();
@@ -372,7 +372,7 @@ mod tests {
             files: (100..104).map(pane_file).collect(),
             loaded_start: 100,
             loaded_end: 104,
-            selection: crate::ui_state::pane_state::PaneSelection::rows(vec![101, 103]),
+            selection: cmdr_ui_state::pane_state::PaneSelection::rows(vec![101, 103]),
             total_files: 5_000,
             ..Default::default()
         };
@@ -394,7 +394,7 @@ mod tests {
             path: "/shots".to_string(),
             volume_id: Some("root".to_string()),
             files: (0..5).map(pane_file).collect(),
-            selection: crate::ui_state::pane_state::PaneSelection::rows(vec![1, 3]),
+            selection: cmdr_ui_state::pane_state::PaneSelection::rows(vec![1, 3]),
             ..Default::default()
         };
         assert!(build_pane_listing("left".to_string(), &state, vec![source(1)]).is_err());

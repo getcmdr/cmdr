@@ -29,7 +29,7 @@ use super::{
 };
 use crate::tools::ask::{TOOL_ASK_DIALOG, ToolAskRegistry, ToolAskResponse};
 use crate::tools::refusal_tokens;
-use crate::ui_state::dialog_state::SoftDialogTracker;
+use cmdr_ui_state::dialog_state::SoftDialogTracker;
 
 /// The inline rename editor's id in `SoftDialogTracker`, and in the frontend's `dialog-registry.ts`.
 pub(super) const RENAME_EDITOR: &str = "rename";

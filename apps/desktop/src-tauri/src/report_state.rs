@@ -19,10 +19,10 @@ use crate::error_reporter::state_history::{
     ReportState, StateNow,
 };
 use crate::tools::resources::volumes::{VolumeSummary, snapshot_volumes};
-use crate::ui_state::PaneStateStore;
-use crate::ui_state::listing_errors::{self, RecentListingError};
-use crate::ui_state::pane_state::PaneState;
 use crate::volume_registry::get_volume_manager;
+use cmdr_ui_state::PaneStateStore;
+use cmdr_ui_state::listing_errors::{self, RecentListingError};
+use cmdr_ui_state::pane_state::PaneState;
 
 /// The newest listing failures each capture keeps (the MCP ring holds 20).
 const LISTING_FAILURES_PER_CAPTURE: usize = 5;

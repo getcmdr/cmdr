@@ -288,8 +288,7 @@ All under `apps/desktop/src-tauri/src/`.
 - `tools/`: every AI-callable tool, for both callers: the one table, the handlers, the sensitive-content gate, and the
   `cmdr://` resources. Path-addressed handlers live in `crates/cmdr-agent-tools/`, hosted from `tools/hosted/`. See
   `apps/desktop/src-tauri/src/tools/CLAUDE.md`
-- `ui_state/`: a mirror of what the UI knows (panes, soft dialogs, the archive password prompt, recent listing and write
-  outcomes). See `apps/desktop/src-tauri/src/ui_state/CLAUDE.md`
+- `ui_state.rs`: the commands the frontend mirrors its state through, into `cmdr-ui-state`'s stores
 - `ai/`: llama-server lifecycle, model download, inference client
 - `analytics/`: Anonymous beta usage analytics: a `/heartbeat` at most every 3 h (true DAU, uptime, a PII-free
   config-shape snapshot built by allowlist, and the spooled feature events), tri-state consent gate, dev/CI suppression.
@@ -539,8 +538,8 @@ that against the `cargo metadata` graph, and caps the public surface of `cmdr-in
 `cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-operation-log`,
 `cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-scope`, `cmdr-multi-rename`, `cmdr-sync`,
 `cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`, `cmdr-agent-memory`, `cmdr-main-db`,
-`cmdr-suggested-ops`, `cmdr-saved-servers`, `cmdr-cli`, `cmdr-explorer-command`, and `cmdr-update-manifest` at the
-numbers their audits landed on. The vendored fork is an ordinary member.
+`cmdr-suggested-ops`, `cmdr-saved-servers`, `cmdr-ui-state`, `cmdr-cli`, `cmdr-explorer-command`, and
+`cmdr-update-manifest` at the numbers their audits landed on. The vendored fork is an ordinary member.
 
 - `crates/cmdr-cli/`: the `cmdr` command (shipped as `Cmdr.app/Contents/Helpers/cmdr`): `cmdr mcp` forwards an agent's
   stdio to the agent socket, starting Cmdr with no window when nothing listens; everything else goes to the bundled
@@ -633,6 +632,8 @@ numbers their audits landed on. The vendored fork is an ordinary member.
 - `crates/cmdr-saved-servers/`: the vocabulary of the servers a person saved: which server to dial, a Servers list row,
   an S3 place's provider and ids, and the name and start-folder rules. Types and pure functions; the stores and the
   dials are the app's. See `crates/cmdr-saved-servers/CLAUDE.md`
+- `crates/cmdr-ui-state/`: a mirror of what the UI knows, which the tools read: panes, soft dialogs, the archive
+  password prompt, and recent listing and write outcomes. See `crates/cmdr-ui-state/CLAUDE.md`
 - `crates/cmdr-suggested-ops/`: proposing over `cmdr-main-db`'s spine, below the app's `tools/`, whose propose tools
   call it: selector resolution against the drive index, the facts about a group's sources, a server card's checks, and
   the pending set's moves. See `crates/cmdr-suggested-ops/CLAUDE.md`
