@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 pub use cmdr_agent_tools::{ContentTool, ProtectedContent};
 
-use crate::state_recovery::StateFile;
+use cmdr_state_recovery::StateFile;
 
 /// The format version written as `v` on every line. 2: the SMB signature events carry `scope`
 /// (`{"volume": …}` or `{"host": …}`) where 1 carried `volume_id` (#1000). 3: they also carry

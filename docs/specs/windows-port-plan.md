@@ -276,13 +276,14 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
     Left: the real-desktop check with a signed-in OneDrive (badges per state, a sync root's own folder carrying the
     cloud tag, nothing hydrating on list, sort, or F8), and no uploading or downloading badge on Windows.
 38. [S] Windows. Identity and system bundle. **Done** (2026-11-18), each behind its seam: the device id (`MachineGuid`,
-    hashed like Linux's machine id), secrets in Credential Manager with no file fallback on any OS (`secrets/DETAILS.md`
-    § Windows), the OS version and memory, the "already running" `MessageBoxW`, managed policy from the registry with a
-    live watch (D7), the Windows half of `/trust` (drafted, hidden until a release carries a Windows download), and the
-    Group Policy template (`apps/desktop/packaging/group-policy/DETAILS.md`). Gotcha: the Credential Manager round trips
-    fail over SSH with `ERROR_NO_SUCH_LOGON_SESSION` (a key-based OpenSSH logon gets no credential vault) and pass as
-    SYSTEM from a scheduled task. Left: the instance lock's holder pid reads as unknown on Windows (`LockFileEx` locks
-    the bytes the pid sits in), and the template isn't yet loaded in the Group Policy editor or Intune (task 55).
+    hashed like Linux's machine id), secrets in Credential Manager with no file fallback on any OS
+    (`crates/cmdr-secrets/DETAILS.md` § Windows), the OS version and memory, the "already running" `MessageBoxW`,
+    managed policy from the registry with a live watch (D7), the Windows half of `/trust` (drafted, hidden until a
+    release carries a Windows download), and the Group Policy template
+    (`apps/desktop/packaging/group-policy/DETAILS.md`). Gotcha: the Credential Manager round trips fail over SSH with
+    `ERROR_NO_SUCH_LOGON_SESSION` (a key-based OpenSSH logon gets no credential vault) and pass as SYSTEM from a
+    scheduled task. Left: the instance lock's holder pid reads as unknown on Windows (`LockFileEx` locks the bytes the
+    pid sits in), and the template isn't yet loaded in the Group Policy editor or Intune (task 55).
 39. [M] Windows. Drives: drive letters and labels, the device-arrival watcher (`CM_Register_Notification`), mapped and
     UNC drives, eject. Needs 20, 34. **Eject seam in place** (2026-11-18): eject is every-OS code, and what differs sits
     in `volume_lifecycle/eject/platform/` (the tool, ejectability, whether an SMB disconnect unmounts). The Windows arm

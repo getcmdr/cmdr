@@ -12,7 +12,7 @@
 //! state reset and where the old copy went. The CRA's Annex I Part I (2)(f) asks to "report on
 //! corruptions"; this is that report.
 //!
-//! Every store that recovers calls [`set_aside`] (or [`report`] when nothing could be kept). That
+//! Every store that recovers calls [`set_aside`] (or `report` when nothing could be kept). That
 //! tells the host once ([`RecoveryHost::file_recovered`], the app's security log) and queues one
 //! [`StateRecovery`] for the main window, which drains the queue ([`take_queued`]) at start and on
 //! every [`RecoveryHost::recovery_queued`] nudge. Cmdr's own JSON stores read and write through
@@ -60,7 +60,7 @@ pub struct StateRecovery {
 static QUEUE: Mutex<Vec<StateRecovery>> = Mutex::new(Vec::new());
 
 /// Moves the unreadable `path` to a timestamped sibling (`settings.json.broken-2026-10-16T101500`),
-/// keeps the newest [`KEPT_COPIES`], and reports the recovery. Returns where the copy went, or
+/// keeps the newest `KEPT_COPIES`, and reports the recovery. Returns where the copy went, or
 /// `None` when the rename didn't happen, which leaves the file where it was for the caller to
 /// deal with.
 pub fn set_aside(path: &Path, file: StateFile) -> Option<PathBuf> {
@@ -96,7 +96,7 @@ pub fn set_aside(path: &Path, file: StateFile) -> Option<PathBuf> {
 /// A copy of these exact bytes already there (an earlier launch made it, and nothing has saved over
 /// the file since) is the answer as it is: a second one would push an older, different copy out
 /// of the newest [`KEPT_COPIES`], and the person already heard about this one.
-pub fn keep_copy(path: &Path, file: StateFile) -> Option<PathBuf> {
+pub(crate) fn keep_copy(path: &Path, file: StateFile) -> Option<PathBuf> {
     if let Some(existing) = identical_copy(path) {
         log::debug!(
             target: LOG_TARGET,
@@ -132,7 +132,7 @@ pub fn keep_copy(path: &Path, file: StateFile) -> Option<PathBuf> {
 
 /// Records that `file` started fresh: one word to the host and one queued notice. Use
 /// [`set_aside`] when there's a file to keep; this is for the case where nothing could be kept.
-pub fn report(file: StateFile, kept_copy: Option<&Path>) {
+pub(crate) fn report(file: StateFile, kept_copy: Option<&Path>) {
     host::tell(|host| (host.file_recovered)(file));
     let recovery = StateRecovery {
         file,
@@ -237,19 +237,6 @@ pub mod testing {
     use std::path::{Path, PathBuf};
 
     use super::StateRecovery;
-
-    /// Sets or clears macOS's immutable flag on `path`. An immutable file refuses a rename, which
-    /// is how a test reaches the path where a set-aside can't happen.
-    #[cfg(target_os = "macos")]
-    pub fn set_immutable(path: &Path, on: bool) {
-        use std::os::unix::ffi::OsStrExt;
-        let c_path = std::ffi::CString::new(path.as_os_str().as_bytes()).expect("no NUL in a temp path");
-        let flags = if on { libc::UF_IMMUTABLE } else { 0 };
-        // SAFETY: (test) `c_path` is a valid NUL-terminated string that outlives the call, and
-        // `chflags` only reads it.
-        let status = unsafe { libc::chflags(c_path.as_ptr(), flags) };
-        assert_eq!(status, 0, "chflags on {path:?}");
-    }
 
     /// The set-aside copies of `path`, oldest first.
     pub fn kept_copies(path: &Path) -> Vec<PathBuf> {

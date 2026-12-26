@@ -3,7 +3,7 @@
  * CRA's "report on corruptions"): which state reset, and where the old copy went.
  *
  * The backend sets the file aside and queues one `StateRecovery` per event
- * (`src-tauri/src/state_recovery/`). Most are found during launch, before this window exists, so
+ * (`crates/cmdr-state-recovery/`). Most are found during launch, before this window exists, so
  * the queue holds them; this module drains it once at start and again on every
  * `state-recovery-queued` nudge. Draining is what makes it once: a recovery taken is gone, so a
  * later launch with a healthy file shows nothing.

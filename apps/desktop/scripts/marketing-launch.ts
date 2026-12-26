@@ -329,7 +329,7 @@ export async function launchCaptureApp(options: {
       CMDR_CACHE_DIR: instance.cacheDir,
       // Keeps a Keychain approval dialog from landing over a shot. Without E2E mode
       // the app would otherwise talk to the REAL macOS Keychain
-      // (`secrets/mod.rs:103-120`), and this override is checked before that branch.
+      // (`open` in `crates/cmdr-secrets/src/lib.rs`), and this override is checked before that branch.
       CMDR_SECRET_STORE: 'file',
       // The chat shot runs off a seeded thread, so no provider is ever called. This
       // keeps the composer from rendering its "provider off" hint over the shot.

@@ -25,7 +25,7 @@ fn wide(s: &str) -> Vec<u16> {
 
 /// Saves `username` and `password` as Windows' sign-in for `target`, replacing what was there.
 /// `CRED_PERSIST_LOCAL_MACHINE`: it stays on this PC and never roams with a domain profile,
-/// like the rest of Cmdr's secrets (`secrets/DETAILS.md` § Windows). Answers the Win32 code
+/// like the rest of Cmdr's secrets (`crates/cmdr-secrets/DETAILS.md` § Windows). Answers the Win32 code
 /// on a refusal.
 pub(crate) fn save(target: &str, username: &str, password: &str) -> Result<(), u32> {
     let mut target_w = wide(target);

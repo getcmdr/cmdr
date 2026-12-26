@@ -15,7 +15,7 @@ workspace = true
 # "This is a test build." The app turns it on through a dev-dependency, which keeps it
 # off in every shipped build. It publishes `testing`: a thread's own capture of what
 # recovered, and the copies a file left.
-testing = ["cmdr-fs/testing", "dep:libc"]
+testing = ["cmdr-fs/testing"]
 
 [dependencies]
 # The durable write, the folder reads, the OS error classes, and the private log forms.
@@ -30,10 +30,6 @@ serde_json = "1"
 # satisfying `tauri-specta`.
 specta = { version = "=2.0.0-rc.24", features = ["derive"] }
 thiserror.workspace = true
-
-[target.'cfg(target_os = "macos")'.dependencies]
-# `testing` alone: the immutable flag, for a file that refuses to be moved.
-libc = { version = "0.2", optional = true }
 
 [dev-dependencies]
 cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }

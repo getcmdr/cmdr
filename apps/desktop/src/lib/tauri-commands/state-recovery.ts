@@ -1,5 +1,5 @@
 // The notice for a state file Cmdr couldn't read and started fresh (#461): the backend queues one
-// per recovery (`src-tauri/src/state_recovery/`), and the main window drains the queue.
+// per recovery (`crates/cmdr-state-recovery/`), and the main window drains the queue.
 
 import { commands, events } from '#lib/ipc/bindings.js'
 import { forwardIpc, listenVoidEvent } from './ipc-types'

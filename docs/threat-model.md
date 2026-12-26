@@ -27,8 +27,7 @@ Ranked by what losing them costs a user.
    aimed) and confidentiality (nothing leaves the Mac unless the user sends it). With Full Disk Access this is the whole
    home folder.
 2. **Credentials**: SMB, SFTP, WebDAV, and S3 passwords and keys, the user's cloud AI API key, and the license key. All
-   live in the macOS Keychain (`apps/desktop/src-tauri/src/secrets/CLAUDE.md`); SFTP can also use the user's SSH agent
-   and key files.
+   live in the macOS Keychain (`crates/cmdr-secrets/CLAUDE.md`); SFTP can also use the user's SSH agent and key files.
 3. **The code that runs**: the signed app bundle, the update chain that replaces it (minisign key, Apple Developer ID
    certificate, notarization credentials, the release workflow, `latest.json`), and helper binaries the app starts
    (`llama-server`, `adb`).
@@ -501,9 +500,9 @@ risk.
     accounts can't list or read anything Cmdr keeps there (verified on macOS 27.0.1 with `stat -f "%Sp %Lp"`,
     2026-10-16).
   - **Secrets** are kept apart from all this: SMB, SFTP, WebDAV, and S3 passwords, cloud AI API keys, and the license
-    key are in the Keychain (`apps/desktop/src-tauri/src/secrets/CLAUDE.md`,
-    `apps/desktop/src-tauri/src/licensing/DETAILS.md` § Key storage), and the MCP token is an owner-only file (`0600`,
-    or a user-only DACL on Windows: `docs/security.md` § Files only the user can open).
+    key are in the Keychain (`crates/cmdr-secrets/CLAUDE.md`, `apps/desktop/src-tauri/src/licensing/DETAILS.md` § Key
+    storage), and the MCP token is an owner-only file (`0600`, or a user-only DACL on Windows: `docs/security.md` §
+    Files only the user can open).
   - **A macOS release build owns one keychain access group, `83H6YAQMNP.com.veszelovszki.cmdr.grants`**, in the data
     protection keychain, for the agent grant store (the one item it holds: `docs/specs/agent-grants-plan.md` § 7).
     Another process running as the user can't read, write, or delete an item there: macOS kills at launch any binary

@@ -252,8 +252,7 @@ All under `apps/desktop/src-tauri/src/`.
 - `drop_in/`: drops from other apps with no file URLs (a browser image, a Mail attachment): what a drag carries, file
   promises received into a per-drop folder, and that folder's lifetime. See
   `apps/desktop/src-tauri/src/drop_in/CLAUDE.md`
-- `secrets/`: Pluggable secret storage: Keychain (macOS), Credential Manager (Windows), Secret Service (Linux) with an
-  encrypted-file fallback. Server passwords, AI keys, and the license key
+- `secrets.rs`: the one secret store (`store()`), which `crates/cmdr-secrets` opens, and the one every test gets instead
 - `data_wipe/`: "Delete all Cmdr data" (Settings › Updates & privacy): every folder, file, and secret-store item this
   instance keeps, removed crash-safely before the app quits. See `apps/desktop/src-tauri/src/data_wipe/CLAUDE.md`
 - `mtp/`: the app-side half of the MTP backend (`crates/cmdr-mtp/`): the USB hotplug task with its enabled gate and
@@ -352,9 +351,8 @@ All under `apps/desktop/src-tauri/src/`.
 - `proxy.rs`: the launch's PAC warm-up, and the once-per-launch notice that a proxy setting Cmdr can't use is why it
   isn't connecting; what counts as one is `crates/cmdr-http/DETAILS.md` § "Telling the person why", the words are
   `apps/desktop/src/lib/refused-proxy/refused-proxy-notice.ts`
-- `state_recovery/`: a state file Cmdr can't read (a plugin store, a recents list, a saved-server list, a database) is
-  set aside as a timestamped copy, recorded in the security log, and queued as a one-time notice, and is never saved
-  over; the plugin stores are checked in `setup()` before anything loads them. See its
+- `state_recovery/`: `crates/cmdr-state-recovery` in the app: each recovery goes into the security log and nudges the
+  main window, and the plugin stores are checked in `setup()` before anything loads them. See its
   `apps/desktop/src-tauri/src/state_recovery/CLAUDE.md`
 - `suggested_ops/`: the app's half of `cmdr-suggested-ops`: the index and volumes it reads, the acceptance-rate metric,
   the `suggestions-changed` event, and reading the saved servers a card is checked against. See its
@@ -523,15 +521,16 @@ All under `crates/`, alongside the four apps. `cmdr-fs`, `cmdr-index`, `cmdr-arc
 `cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-media-meta`, `cmdr-menu`,
 `cmdr-operation-log`, `cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-scope`, `cmdr-viewer`,
 `cmdr-multi-rename`, `cmdr-sync`, `cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`,
-`cmdr-main-db`, `cmdr-visits`, `cmdr-volumes`, `cmdr-cli`, `cmdr-explorer-command`, `cmdr-update-trust`, and
-`cmdr-update-manifest` carry no `tauri` dependency and no reach into the app, and neither do `cmdr-demo` and the two dev
-CLIs; `index-crate-isolation` enforces that against the `cargo metadata` graph, and caps the public surface of
-`cmdr-index`, `cmdr-archive`, `cmdr-smb`, `cmdr-sftp`, `cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`, `cmdr-mtp`, `cmdr-git`,
-`cmdr-restic`, `cmdr-listing`, `cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`,
-`cmdr-operation-log`, `cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-scope`,
-`cmdr-multi-rename`, `cmdr-sync`, `cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`,
-`cmdr-agent-memory`, `cmdr-main-db`, `cmdr-suggested-ops`, `cmdr-saved-servers`, `cmdr-ui-state`, `cmdr-visits`,
-`cmdr-volumes`, `cmdr-tools`, `cmdr-agent`, `cmdr-cli`, `cmdr-explorer-command`, and `cmdr-update-manifest` at the
+`cmdr-main-db`, `cmdr-visits`, `cmdr-volumes`, `cmdr-state-recovery`, `cmdr-secrets`, `cmdr-cli`,
+`cmdr-explorer-command`, `cmdr-update-trust`, and `cmdr-update-manifest` carry no `tauri` dependency and no reach into
+the app, and neither do `cmdr-demo` and the two dev CLIs; `index-crate-isolation` enforces that against the
+`cargo metadata` graph, and caps the public surface of `cmdr-index`, `cmdr-archive`, `cmdr-smb`, `cmdr-sftp`,
+`cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`, `cmdr-mtp`, `cmdr-git`, `cmdr-restic`, `cmdr-listing`, `cmdr-collation`,
+`cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-operation-log`, `cmdr-operations`,
+`cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-scope`, `cmdr-multi-rename`, `cmdr-sync`, `cmdr-platform-cfg`,
+`cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`, `cmdr-agent-memory`, `cmdr-main-db`,
+`cmdr-suggested-ops`, `cmdr-saved-servers`, `cmdr-ui-state`, `cmdr-visits`, `cmdr-volumes`, `cmdr-state-recovery`,
+`cmdr-secrets`, `cmdr-tools`, `cmdr-agent`, `cmdr-cli`, `cmdr-explorer-command`, and `cmdr-update-manifest` at the
 numbers their audits landed on. The vendored fork is an ordinary member.
 
 - `crates/cmdr-cli/`: the `cmdr` command (shipped as `Cmdr.app/Contents/Helpers/cmdr`): `cmdr mcp` forwards an agent's
@@ -652,6 +651,11 @@ numbers their audits landed on. The vendored fork is an ordinary member.
   (Linux reads `/proc/mounts` and GVFS). `src/registry/`, the volume registry, `VolumeManager`: volumes by id, their
   mount roots, arrivals, and the git, restic, and archive routes a path can take. The app holds the one instance. See
   `crates/cmdr-volumes/CLAUDE.md`
+- `crates/cmdr-state-recovery/`: a state file Cmdr can't read (a recents list, a saved-server list, a database) is set
+  aside as a timestamped copy, told once, and never saved over; and a list the person built whose save didn't land. See
+  `crates/cmdr-state-recovery/CLAUDE.md`
+- `crates/cmdr-secrets/`: server passwords, AI keys, and the license key, in the Keychain (macOS), Credential Manager
+  (Windows), or the Secret Service (Linux, else an encrypted file). See `crates/cmdr-secrets/CLAUDE.md`
 - `crates/cmdr-main-db/`: `main.db`, the durable database `cmdr-agent`, `cmdr-tools`, and the app's `ai/` share, below
   all three: the migration ladder, the connections, the consent records, and in `src/proposals/` the proposal spine
   (sweeps, reviewable groups, ops, and the claim transaction that binds an approval to what the user saw). See
