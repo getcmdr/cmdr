@@ -419,7 +419,9 @@ left while an operation queued".
   `not_asking` / `unknown_operation` means the operation moved on without us); only a call that never landed leaves it
   up.
 - **All gone (`nothing_left`)**: an info toast saying there was nothing left to do and why. The operation already
-  completed; ❌ no error tone, nothing is retained as a failure.
+  completed; ❌ no error tone, nothing is retained as a failure. ❌ No finished message beside it either:
+  `WriteCompleteEvent.nothingLeft` keeps the completion toast quiet, and closes a progress dialog that would stay on its
+  done state.
 - **It waits for the window to be free**, the late-dialog rule a background job's password prompt follows
   (`#lib/file-explorer/pane/dialogs/when-dialogs-clear.svelte.ts`): a queued job is a background job by nature, and a
   prompt stacked over the dialog the person is typing in steals their keys. Busy means any OTHER soft dialog is open
@@ -453,8 +455,8 @@ half (what counts, when it asks, what each answer does): `crates/cmdr-operations
   dialog.
 - **It pauses nothing**, and drops the question of a move that ended some other way once its row has been seen live
   (`reconcileLockedSourcesPrompts`), both like the sources-gone host.
-- **What stayed is said on completion**: `lockedKept` on `write-complete` adds a sentence to the completion toast
-  (`transfer/transfer-complete-toast.ts`).
+- **What stayed is said on completion**: `lockedKept` on `write-complete` adds a sentence per kind to the completion
+  toast and to the done state (`transfer/locked-kept.ts`).
 
 Pinned by `locked-sources.svelte.test.ts` and `LockedSourcesDialog.svelte.test.ts`.
 

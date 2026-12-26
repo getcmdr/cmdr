@@ -2255,41 +2255,46 @@ Who has a comparison of their own, and why:
 
 ### One ending per item
 
-Every engine is to say how each item ended once, and nobody counts beside it (#2528). `endings.rs` holds both halves:
+Every engine says how each item ended once, and nobody counts beside it (#2528). `endings.rs` holds both halves:
 `ItemEnding` (landed, and whether its original stayed; in place already; left out, and why; out of reach; removed) and
 `Endings`, the record on `WriteOperationState` that sums them. `Endings::completion` makes the completion event's
-counts, reasons, and top-level tally, and `Endings::header` the history's three totals. ❌ Never from the progress
-status: it moves on throttled frames, and shows a staged move files that never arrive.
+counts, reasons, and top-level tally, `Endings::landed` and `removed` what a stopped one says it did, and
+`Endings::header` the history's three totals. ❌ Never from the progress status: it moves on throttled frames, and shows
+a staged move files that never arrive.
 
 - **A skip has to name its reason to compile.** `LeftOut::AlreadyThere` is the clash, the one reason the event leaves
   out of `skip_reasons` (the frontend words the rest of `files_skipped` as "already existed"); anything else is
   `LeftOut::Because(SkipReason)`. A step deep in an engine answers a `NotLanded`, which its caller settles with the
-  bytes.
+  bytes. A clash that a synchronize's review holds back has the target binding's reason (`transfer/volume/conflict.rs`),
+  and what an agent's transfer may not take has its own two (`Protected`, `LinkNotFollowed`).
 - **Totals only.** 200,000 files are a few counters; which files they were is the journal's and the skip list's.
 - **Units are the engine's own**: files for a copy and a staged move, picked items (plus one per skip inside a merge)
-  for a rename move. `Endings::plan` says how many there are, in the same unit.
+  for a rename move. `Endings::plan` says how many there are, in the same unit. A folder a rename move couldn't take
+  whole counts as the items of it that moved: one that was merging when the move stopped (`merge_broke_off`), and one
+  that something in it kept.
+- **A folder that something in it kept isn't one that moved** (`TopLevelSkipped::folders_kept`): part of it landed, and
+  it still stands, for a reason of its own (a link the destination can't hold, a Locked file). A clash doesn't count:
+  "skipped N" says it.
 - **A stopped operation's history counts what landed**, less what its own rollback took back (`taken_back`), ❌ never
   what it skipped or found in place already (`ItemEnding::InPlace`). A finished one counts every item it settled, up to
-  its plan.
+  its plan. A rollback that comes after the last item ends as canceled too, on every engine.
+- **A delete counts files.** One that only took empty folders counts those (`folders_removed`), or it would say 0.
 - **A staged move settles after Phase 3**, when each file is where it stays. Before that, a stop landed nothing.
 
-Every engine but delete and trash reports through it. A driver that runs as one step of a compound operation speaks for
-that call alone: a synchronize part's state starts its record over for each (`Endings::start_over`), a move out of a zip
-passes on its extract's completion (`Endings::said_by`), and a remote source's pull into a zip records nothing and hands
-back what it left out (`pull_path_to_local`). **To change an engine over**, in its own files only:
+A driver that runs as one step of a compound operation speaks for that call alone: a synchronize part's state starts its
+record over for each (`Endings::start_over`), a move out of a zip passes on its extract's completion
+(`Endings::said_by`), and a remote source's pull into a zip records nothing and hands back what it left out
+(`pull_path_to_local`). **A new engine**:
 
-1. `state.endings.plan(items, bytes)` once it knows its totals.
+1. `state.endings.plan(items, bytes)` once it knows its totals (`plan_removal` for one that takes items away).
 2. `state.settle(ending, items)` where an item ends (it keeps the out-of-reach count in step), and
    `state.endings.sources_left_out` for picked items that landed nothing.
 3. Emit `WriteCompleteEvent { what only it knows, ..state.endings.completion(id, kind) }`.
-4. Finalize with `journal::finalize_op_recorded`.
+4. Finalize with `journal::finalize_op_recorded`. An operation of one item with no engine state (a rename, a new file or
+   folder, a single trash) says its ending to `journal::finalize_one_item` instead.
 
-**What's left** is delete and trash: `src/delete/{completed,trash,packed_sweep,already_gone}.rs` (completions),
-`walker.rs`, `volume_walker.rs`, `volume_start.rs`, and the `_` arm of `src/local_start.rs` that still reads the status.
-
-With them go `WriteCompleteEvent::all_skipped` in `src/queued_sources.rs` and `src/source_binding.rs` (every source gone
-or changed before the engine ran; its event names no reason), and `header_totals_from_status`. Pinned by
-`src/transfer/endings_tests.rs` and `src/finished_header_tests.rs`.
+Pinned by `src/transfer/endings_tests.rs`, `src/transfer/volume/endings_tests.rs`, `src/delete/endings_tests.rs`,
+`src/archive_edit/endings_tests.rs`, and `src/finished_header_tests.rs`.
 
 **MCP consumer note**: the MCP server records each op's terminal outcome into a bounded ring (`ui_state::terminal_ops`)
 at the `TauriEventSink` emit sites for `write-complete` / `write-cancelled` / `write-error`, so its
@@ -3521,8 +3526,9 @@ job still had plans for those files.
   ago, and keeps the engine's own typed refusal (`a_move_admitted_at_once_is_not_checked`).
 - **It rides the binding's seam.** `retain_bound_sources*` already sits at the top of every starter, after admission, so
   an UNBOUND operation runs the queue check there (`kept_after_queue_local` / `kept_after_queue_on`); a bound one
-  already drops a changed or vanished source on its own terms. Archive-edit routes (copy into a zip, extract, compress)
-  don't pass through it, so they keep the plain refusal.
+  already drops a changed or vanished source on its own terms. A copy or move into a zip, a move out of one, and a
+  compress ask it through `archive_edit/sources_left.rs`. A zip edit with no sources outside the zip (a delete, a
+  rename, a new folder) has nothing to check.
 - **One probe per top-level source, ❌ never a walk**, through the source `Volume` on a volume route. Only a POSITIVE
   absence counts (`symlink_metadata` NotFound locally, `VolumeError::NotFound` on a volume, ❌ never `Volume::exists`,
   which says `false` for an unreachable source too): a dead connection must never read as "all your files were moved". A
@@ -3537,6 +3543,8 @@ job still had plans for those files.
   learns why, and the empty batch's `write-complete`. ❌ Not a `write-error`: nothing went wrong, so nothing is retained
   as a failure. One cancelled while its sources were looked at says `write-cancelled` instead, with no notice, and so
   does a bound operation whose binding kept nothing.
+- **When all had left, the notice is the whole story**: the completion carries `nothing_left`, and the frontend shows no
+  finished message beside it.
 - **It's told at the end too.** Each one is recorded as `SkipReason::SourceGone` (`Endings::source_never_started`; a
   bound source that changed as `Drift`), so the completion says "1 item was gone by the time this started." and the
   counts leave it out. The history's header doesn't count it at all, not even in the plan of an operation whose every

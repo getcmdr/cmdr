@@ -27,7 +27,7 @@ use cmdr_operation_log::writer::OperationLogWriter;
 
 /// An engine journaling into a fresh temp-DB log, and the log (kept alive by
 /// the caller, `log.db()` to read rows back). Reads after
-/// `journal::finalize_op` don't need an explicit clear first: finalize is a
+/// `journal::finalize_op_recorded` don't need an explicit clear first: finalize is a
 /// synchronous round-trip through the writer thread, so every prior row is
 /// committed by the time it returns.
 fn journaled() -> (TestOperations, TestOperationLog) {

@@ -75,9 +75,9 @@
   "@transfer.skipReason.unverifiable": {
     "sourceHash": "257a2f9"
   },
-  "transfer.skipReason.unfinished": "{count, plural, one {Cmdr no pudo terminar con {countText} elemento.} many {Cmdr no pudo terminar con {countText} elementos.} other {Cmdr no pudo terminar con {countText} elementos.}}",
+  "transfer.skipReason.unfinished": "{count, plural, one {Cmdr no pudo completar {countText} elemento.} many {Cmdr no pudo completar {countText} elementos.} other {Cmdr no pudo completar {countText} elementos.}}",
   "@transfer.skipReason.unfinished": {
-    "sourceHash": "52c89ba"
+    "sourceHash": "774812f"
   },
   "transfer.skipReason.nameRefused": "{count, plural, one {Se omitió {countText} elemento por un nombre que el destino no puede guardar.} many {Se omitieron {countText} elementos por nombres que el destino no puede guardar.} other {Se omitieron {countText} elementos por nombres que el destino no puede guardar.}}",
   "@transfer.skipReason.nameRefused": {

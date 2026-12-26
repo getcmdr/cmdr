@@ -88,6 +88,8 @@ pub(super) fn roll_back_and_report(
         files_total,
         bytes_total,
     );
+    // Before any is taken back: `rollback` says what became of those.
+    let landed = state.endings.landed();
     let made: HashSet<PathBuf> = transaction.created_dirs.iter().cloned().collect();
     let recovered = stop_keeping_displaced_aside(transaction, state, operation_id);
     let (outcome, decided) = (reversal.outcome(), reversal.take_decided());
@@ -100,7 +102,7 @@ pub(super) fn roll_back_and_report(
     events.emit_cancelled(WriteCancelledEvent {
         operation_id: operation_id.to_string(),
         operation_type: WriteOperationType::Copy,
-        files_processed: files_done,
+        files_processed: landed,
         rollback: reversal.into_cancel_rollback().with_recovered(recovered),
     });
 }
