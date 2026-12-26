@@ -3227,8 +3227,11 @@ A link beside the only folder is something else: it needs a place too, and it ma
   destination that can't say whether a name is taken ends the operation. The serial driver counts the name up in its own
   look (`landing.rs::name_at_destination`), so no clash comes up and no policy is asked. A scan, a space check, or a
   pause can still pass between that look and the walk's create, so a create that answers "already there" for that folder
-  ends the walk before its first write (`CreatedPaths::root_is_taken`), and the driver walks again under the next free
-  name. A folder of its own that a dropped server made without saying so counts as taken as well, and stays there empty.
+  ends the walk before its first write (`CreatedPaths::take_root_is_taken`), and the driver walks again under the next
+  free name. Only while something is there, and for 100 names at most: a WebDAV server that makes no folders answers
+  MKCOL with the 405 of a taken name every time, and then the create's own answer ends the extract. A drop that runs the
+  level's prepare again finds the folder this walk made (`CreatedPaths::made_folder`) and carries on in it. One that a
+  dropped server made without saying so counts as taken, and stays there empty.
 - **An own folder whose name the destination refuses lands under the archive's name** (`Trip: Rome/` out of `trip.zip`,
   onto a stick that takes no `:`). With that one refused too, the person is asked, as about any refused name (§ "A name
   the destination refuses").

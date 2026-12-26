@@ -1378,6 +1378,9 @@ mod merge_placeholder_tests;
 #[path = "copy_native_delegation_tests.rs"]
 mod native_delegation_tests;
 #[cfg(test)]
+#[path = "copy_new_root_tests.rs"]
+mod new_root_tests;
+#[cfg(test)]
 #[path = "copy_outage_tests.rs"]
 mod outage_tests;
 #[cfg(test)]

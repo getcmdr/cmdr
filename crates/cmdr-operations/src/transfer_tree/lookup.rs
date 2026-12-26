@@ -17,7 +17,7 @@ impl TreeModel {
     /// destination-side one, read in the tree's space: its source's row (by the
     /// source's own path, or by where it lands), then down one name per
     /// component. `None` for a path the tree never held (an operation-wide
-    /// refusal, a renamed landing). O(sources + depth × siblings), for the rare
+    /// refusal, a landing renamed on a clash). O(sources + depth × siblings), for the rare
     /// caller with nothing but a path (a failure), ❌ never per file.
     pub(crate) fn node_at_failure(&self, text: &str) -> Option<NodeId> {
         match &self.sources {

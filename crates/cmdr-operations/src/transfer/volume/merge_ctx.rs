@@ -289,9 +289,15 @@ impl CreatedPaths {
     }
 
     /// Whether the walk ended before its first write, on a name taken since the driver looked
-    /// (`free_folder_name.rs`).
-    pub(super) fn root_is_taken(&self) -> bool {
-        self.root_is_taken.load(std::sync::atomic::Ordering::Relaxed)
+    /// (`free_folder_name.rs`). Asked once per walk: the next one starts with "no", and with
+    /// everything else this ledger holds.
+    pub(super) fn take_root_is_taken(&self) -> bool {
+        self.root_is_taken.swap(false, std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Whether this source's walk made the folder at `path`.
+    pub(super) fn made_folder(&self, path: &AppPath) -> bool {
+        (self.dirs.lock_ignore_poison().iter()).any(|made| **made == *path)
     }
 
     /// Notes a link the copy makes at the end.

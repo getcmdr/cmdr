@@ -331,7 +331,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                     // Per-source rollback ledger: the files this transfer
                     // streams and the dirs it newly creates inside a
                     // directory source.
-                    let mut created = super::merge_ctx::CreatedPaths::default();
+                    let created = super::merge_ctx::CreatedPaths::default();
 
                     // This source's row in the in-flight table, and the number
                     // every row below it hangs off.
@@ -398,7 +398,11 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                         .as_ref()
                         .map(super::super::transfer_probe::TaskProbeHandle::probe);
 
+                    let mut names_taken = 0;
                     let copy_result = loop {
+                        if state.root_must_be_new() {
+                            state.transfer_tree.reporter().only_source_lands_at(&dest_item_path);
+                        }
                         if dest_name_refused {
                             break Err(name_refused_at(&dest_item_path));
                         }
@@ -426,13 +430,16 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                             }
                             None => copy_fut.await,
                         };
-                        if !created.root_is_taken() {
+                        if !created.take_root_is_taken() {
                             break copied;
                         }
                         // Somebody took the name of a folder that must be new since the
                         // driver looked, and nothing was written yet.
-                        dest_item_path = next_free_folder_name(&state, &dest_volume, &dest_item_path).await?;
-                        created = super::merge_ctx::CreatedPaths::default();
+                        names_taken += 1;
+                        match next_free_folder_name(&state, &dest_volume, &dest_item_path, names_taken).await? {
+                            Some(next) => dest_item_path = next,
+                            None => break copied,
+                        }
                     };
                     match copy_result {
                         Ok(bytes_copied) => {
