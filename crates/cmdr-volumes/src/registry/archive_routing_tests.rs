@@ -4,7 +4,7 @@
 //! tested in its `boundary_on_parent_test.rs`. Paths are app paths over an
 //! `AppTestDir`, so a Windows run hands the route `C:/…`, as a pane does.
 
-use super::super::test_routes::test_registry;
+use super::super::test_routes::{TestRoutes, test_registry};
 use super::*;
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::RelativeAppPath;
@@ -12,6 +12,8 @@ use cmdr_fs::testing::AppTestDir;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::InMemoryVolume;
 use cmdr_fs::volume::VolumeError;
+use std::sync::atomic::Ordering;
+use std::time::Duration;
 
 const ZIP_MAGIC: &[u8] = b"PK\x03\x04not-a-real-archive-body";
 
@@ -418,4 +420,41 @@ fn the_archive_below_a_view_skips_archive_names_at_and_above_its_root() {
         ),
         None
     );
+}
+
+/// The watch starts on the volume host's runtime, so a route asked from a plain thread (a scan
+/// walker, or launch) arms it too, and it goes with the archive. A test build's watch is scripted:
+/// no OS stream.
+#[test]
+fn a_content_watch_starts_from_a_thread_with_no_runtime_and_goes_with_its_archive() {
+    let (_dir, zip) = dir_with_zip("bundle.zip");
+    let routes = TestRoutes::new();
+    routes.panes_can_refresh.store(true, Ordering::Relaxed);
+    let manager = VolumeManager::new(routes);
+    manager.register(
+        &test_volume_id("root"),
+        Arc::new(InMemoryVolume::new("Root").with_local_fs_access()),
+    );
+    assert!(
+        tokio::runtime::Handle::try_current().is_err(),
+        "nothing async runs here"
+    );
+
+    let inner = at(&zip, "docs");
+    let archive = manager
+        .resolve_local_only("root", &inner)
+        .volume
+        .expect("the archive's volume");
+    cmdr_fs::testing::wait_until(Duration::from_secs(10), "the content watch to arm", || {
+        archive.listing_watch_coverage(&inner) != WatchCoverage::None
+    });
+
+    let archive_id = archive_volume_id_over(VolumeRoute::Archive, &zip, |native| std::fs::canonicalize(native).ok());
+    let left = Arc::downgrade(&archive);
+    drop(archive);
+    manager.unregister(&archive_id);
+    // The arming task holds the volume until it returns.
+    cmdr_fs::testing::wait_until(Duration::from_secs(10), "the archive and its watch to go", || {
+        left.upgrade().is_none()
+    });
 }

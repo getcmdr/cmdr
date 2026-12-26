@@ -12,13 +12,15 @@ use cmdr_restic::ResticRepos;
 use super::{RouteSources, VolumeManager};
 
 /// The answers one test's registry gets: the portal switched on, a scripted git watcher, a hub
-/// that has met no repo, and no panes, so no archive starts a real OS watch.
+/// that has met no repo, and no panes, so no archive starts a content watch.
 pub(super) struct TestRoutes {
     host: VolumeHost,
     /// The portal switch, for a cell that flips it as the setting does while the app runs.
     pub(super) git_portal_enabled: AtomicBool,
     git_portal: Arc<GitPortal>,
     restic_repos: Arc<ResticRepos>,
+    /// Whether there are panes, for a cell that wants an archive's content watch.
+    pub(super) panes_can_refresh: AtomicBool,
     /// Where an archive inside an archive unpacks.
     _scratch: TestDir,
 }
@@ -40,6 +42,7 @@ impl TestRoutes {
             )),
             restic_repos: Arc::new(ResticRepos::new(host.clone())),
             host,
+            panes_can_refresh: AtomicBool::new(false),
             _scratch: scratch,
         })
     }
@@ -63,7 +66,7 @@ impl RouteSources for TestRoutes {
     }
 
     fn panes_can_refresh(&self) -> bool {
-        false
+        self.panes_can_refresh.load(Ordering::Relaxed)
     }
 }
 

@@ -275,8 +275,8 @@ pub fn run() {
     // `crash_reporter::init` resolves the data dir; see `crash_reporter/CLAUDE.md`.
     crash_reporter::install_panic_hook();
 
-    // Before anything can ask which volume serves a path: a route asked earlier ends the app
-    // (`crates/cmdr-volumes/src/registry/route_sources.rs`). It keeps nothing, so it needs no running app.
+    // Before anything can use the volume registry: a use earlier than this ends the app
+    // (`volume_registry.rs`). It keeps nothing, so it needs no running app.
     host_wiring::volume_routes::install();
 
     // Before anything opens a file: a Dock-launched macOS app's soft open-file limit is
