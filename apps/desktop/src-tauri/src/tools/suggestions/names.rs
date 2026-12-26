@@ -16,8 +16,8 @@ use cmdr_operations::{LandingClash, TransferLeaves};
 
 use super::problem::{GroupProblem, NameRule, PHONE_NAME_UNITS};
 use crate::file_system::volume::Volume;
-use crate::main_db::proposals::TransferOp;
 use crate::tools::resources::volumes::VolumeKind;
+use cmdr_main_db::proposals::TransferOp;
 
 /// The characters Android's shared storage refuses in a name, FAT's reserved set.
 const PHONE_RESERVED: [char; 8] = ['"', '*', ':', '<', '>', '?', '\\', '|'];

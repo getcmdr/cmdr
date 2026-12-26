@@ -7,9 +7,9 @@
 
 use std::collections::BTreeSet;
 
-use crate::main_db::types::TurnOrigin;
 use crate::tools::policy::{CallFacts, Caller, Refusal, Verdict, admit};
 use crate::tools::{Access, Load, ToolId, every_listed_tool, tool_access, tool_load};
+use cmdr_main_db::types::TurnOrigin;
 
 const USER_TURN: Caller = Caller::Agent {
     origin: TurnOrigin::Text,

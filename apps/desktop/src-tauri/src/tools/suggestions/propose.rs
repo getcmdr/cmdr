@@ -33,18 +33,16 @@ use super::input::{
 use super::problem::PlaceField;
 use crate::location::miss::LocationMissResult;
 use crate::location::same_share::Via;
-use crate::main_db::AgentDb;
-use crate::main_db::AgentStoreError;
-use crate::main_db::proposals::{
-    GroupIntent, NewGroup, NewSweep, ReproposeOutcome, create_sweep, get_group, get_sweep,
-};
-use crate::main_db::types::{ProposalStatus, ProposalVerb};
 use crate::suggested_ops::{
     DriveIndex, OpSelector, SelectorIndex, SelectorOps, SelectorRefusal, SleepingIndex, resolve_selector_ops,
     selector_group,
 };
 use crate::tools::policy::ToolCtx;
 use crate::tools::{ToolError, ToolResult};
+use cmdr_main_db::AgentDb;
+use cmdr_main_db::AgentStoreError;
+use cmdr_main_db::proposals::{GroupIntent, NewGroup, NewSweep, ReproposeOutcome, create_sweep, get_group, get_sweep};
+use cmdr_main_db::types::{ProposalStatus, ProposalVerb};
 use cmdr_operation_log::types::Initiator;
 
 // ── The tool boundary ─────────────────────────────────────────────────────────
@@ -173,7 +171,7 @@ pub(crate) async fn propose_in_thread<R: Runtime>(
         .to_path_buf();
 
     let outcome = tokio::task::spawn_blocking(move || {
-        let conn = crate::main_db::open_write_connection(&db_path).map_err(ApplyRefusal::Store)?;
+        let conn = cmdr_main_db::open_write_connection(&db_path).map_err(ApplyRefusal::Store)?;
         apply_planned_sweep(&conn, &DriveIndex, planned, conversation_id, proposer, now)
     })
     .await

@@ -26,9 +26,9 @@ use serde::Serialize;
 
 use crate::file_system::volume::VolumeError;
 use crate::ignore_poison::IgnorePoison;
-use crate::main_db::proposals::ProposalGroup;
-use crate::main_db::types::ProposalVerb;
 use crate::tools::agent_path::Landing;
+use cmdr_main_db::proposals::ProposalGroup;
+use cmdr_main_db::types::ProposalVerb;
 
 /// How long the destination check may take on a local disk or a kernel mount before the row
 /// says it doesn't know; a volume with a live session gets `io_budget`'s longer wait. A dead

@@ -14,10 +14,10 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, 
 
 use crate::agent::store::events::{ConversationEvent, EVENT_ROLE_TOKEN};
 use crate::agent::store::rows::insert_message_row_in;
-use crate::main_db::AgentStoreError;
-use crate::main_db::proposals::read_server_proposal;
-use crate::main_db::proposals::{ProposalGroup, decode_token};
-use crate::main_db::types::{
+use cmdr_main_db::AgentStoreError;
+use cmdr_main_db::proposals::read_server_proposal;
+use cmdr_main_db::proposals::{ProposalGroup, decode_token};
+use cmdr_main_db::types::{
     DECISION_FILE_NAME_MAX_CHARS, DECISION_FILES_MAX, OpStatus, ProposalDecision, ProposalOutcomeKind, ProposalStatus,
 };
 

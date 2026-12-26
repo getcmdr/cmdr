@@ -184,7 +184,7 @@ pub enum AskCmdrStreamEvent {
     ProposalDecided {
         message_id: i64,
         seq: i64,
-        decision: crate::main_db::types::ProposalDecision,
+        decision: cmdr_main_db::types::ProposalDecision,
     },
     /// The thread this turn ran in is GONE: a wake looked, found nothing worth raising, and
     /// took its thread with it (`agent/wake/quiet.rs`).

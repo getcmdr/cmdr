@@ -1,0 +1,47 @@
+[package]
+name = "cmdr-main-db"
+version = "0.0.0"
+edition = "2024"
+license = "LicenseRef-BSL-1.1"
+publish = false
+
+# The house lint set lives in the workspace root's `[workspace.lints]`, so this
+# crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
+# one lint that stays at the crate root instead (it's judged per compilation unit).
+[lints]
+workspace = true
+
+[features]
+# "This is a test build." Consumers turn it on through a dev-dependency, which
+# keeps it off in every shipped build. It widens what a host's tests reach from
+# `#[cfg(test)]` to `pub`: the migration ladder over a connection of their own,
+# the live op binding, the legacy consent record, and the token round trip.
+testing = ["cmdr-fs/testing"]
+
+[dependencies]
+# `Location` and the app path types a destination is stored as, and the SQLite
+# connection factory every durable store opens through.
+cmdr-fs = { path = "../cmdr-fs" }
+# `Initiator`: who proposed a group, in the operation log's own word, since the
+# approval credits it there.
+cmdr-operation-log = { path = "../cmdr-operation-log" }
+log = "0.4"
+# The features match every other copy in the workspace (`bundled` most of all,
+# which is what compiles FTS5 in), so the graph links one SQLite.
+rusqlite = { version = "0.44", features = ["bundled", "collation", "fallible_uint"] }
+# The typed words cross IPC, and a server group's draft is stored as JSON.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The digest an approval binds a group's live op set with.
+sha2 = "0.11"
+# Type export for the Rust↔TS bindings. Pinned to the EXACT same version the app
+# uses: two `specta` crates in one graph would make these `Type` impls stop
+# satisfying `tauri-specta`.
+specta = { version = "=2.0.0-rc.24", features = ["derive"] }
+thiserror.workspace = true
+
+[dev-dependencies]
+# `sqlite_util::open_in_memory`, which only a test build exposes.
+cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
+# Scratch directories for the lifecycle cells' databases.
+tempfile = "3"

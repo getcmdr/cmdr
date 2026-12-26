@@ -10,14 +10,14 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 
 use super::migrated_conn;
-use crate::main_db::proposals::{ServerDraft, get_group, read_server_proposal};
-use crate::main_db::types::{DraftProtocol, ProposalStatus, ProposalVerb, TurnOrigin};
 use crate::network::ssh_config::{SshHost, SshProxy};
 use crate::suggested_ops::server::test_fixtures::{
     NFS_ID, S3_ACCOUNT, S3_BUCKET_ID, SFTP_ID, SMB_SHARE, WEBDAV_ID, saved, sftp_saved, smb_saved,
 };
 use crate::tools::suggestions::server::{ServerRefusal, apply_server, problem_content};
 use crate::tools::suggestions::server_plan::{FieldRule, Known, PlannedServer, ServerProblem, SshNames, plan_server};
+use cmdr_main_db::proposals::{ServerDraft, get_group, read_server_proposal};
+use cmdr_main_db::types::{DraftProtocol, ProposalStatus, ProposalVerb, TurnOrigin};
 
 /// What each alias stands for. Every value is one no call and no other fixture spells, so a leak into
 /// an answer is a plain substring.
@@ -667,7 +667,7 @@ fn assert_tells_nothing(answer: &Value) {
 
 #[test]
 fn an_ssh_name_stages_what_it_stands_for_and_tells_the_model_only_the_name() {
-    use crate::main_db::proposals::{GroupSummary, list_groups};
+    use cmdr_main_db::proposals::{GroupSummary, list_groups};
 
     let conn = migrated_conn();
     let report = stage(&conn, json!({ "protocol": "sftp", "sshHost": "testbox" })).expect("staged");

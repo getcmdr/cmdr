@@ -1,6 +1,5 @@
 //! Thread history: read one conversation, list them, search them, rename, archive.
 
-use crate::main_db;
 use rusqlite::Connection;
 use tauri::{AppHandle, Manager};
 
@@ -12,7 +11,7 @@ use crate::agent::chat::message_view::about_card::AboutCardView;
 use crate::agent::chat::message_view::thread::{PageContext, project_page, tool_result_detail};
 use crate::agent::chat::runtime::ChatRuntime;
 use crate::agent::store::{self, ConversationDetail, ConversationRow, ConversationSearchHit, TurnContext};
-use crate::main_db::AgentStoreError;
+use cmdr_main_db::AgentStoreError;
 
 /// One conversation's header plus a page of its display messages (oldest first). `None`
 /// when the thread is absent or the store never opened.
@@ -107,7 +106,7 @@ pub async fn ask_cmdr_tool_result(
         return Err(AskCmdrToolResultError::StoreUnavailable);
     };
     let read = tauri::async_runtime::spawn_blocking(move || {
-        let conn = main_db::open_read_connection(&db_path)?;
+        let conn = cmdr_main_db::open_read_connection(&db_path)?;
         store::row_and_rest_of_turn(&conn, conversation_id, message_id)
     })
     .await;

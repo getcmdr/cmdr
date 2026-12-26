@@ -12,13 +12,13 @@ use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::audience::Audience;
-use crate::main_db::AgentDb;
-use crate::main_db::AgentStoreError;
-use crate::main_db::proposals::{GroupSummary, ProposalSweep, ServerDraft, get_sweep, list_groups};
-use crate::main_db::types::{ProposalStatus, ProposalVerb, Reversibility};
 use crate::search::format_local_date;
 use crate::suggested_ops::facts::{RunsAs, source_runs_as};
 use crate::tools::{ToolCtx, ToolError, ToolResult};
+use cmdr_main_db::AgentDb;
+use cmdr_main_db::AgentStoreError;
+use cmdr_main_db::proposals::{GroupSummary, ProposalSweep, ServerDraft, get_sweep, list_groups};
+use cmdr_main_db::types::{ProposalStatus, ProposalVerb, Reversibility};
 
 /// Which groups to list. Defaults to `pending` — what's waiting on the user is the question
 /// nearly every call is asking.
@@ -187,7 +187,7 @@ pub async fn execute_list_suggestions<R: Runtime>(app: &AppHandle<R>, ctx: &Tool
         .to_path_buf();
 
     let (fitted, sweeps) = tokio::task::spawn_blocking(move || {
-        let conn = crate::main_db::open_read_connection(&db_path)?;
+        let conn = cmdr_main_db::open_read_connection(&db_path)?;
         let groups: Vec<GroupSummaryOut> = groups_for(&conn, filter.status(), audience)?
             .into_iter()
             .map(to_group_summary)

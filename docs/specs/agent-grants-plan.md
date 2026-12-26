@@ -123,11 +123,11 @@ From the card and David's comments on it (2026-12-15 and 2026-12-19). A builder 
   it" (`approved_op_parity_tests.rs`).
 - **The journal** (`crates/cmdr-operation-log/`): `operations.initiator` (user, aiClient, agent, agentEdited), no "which
   agent" column, migrations at v7.
-- **The proposal spine** (`apps/desktop/src-tauri/src/main_db/proposals/`, `suggested_ops/`): `NewGroup` with
-  `proposer: Initiator` (TC4a), `GroupIntent` for move, copy, extract, compress, rename, trash, delete, and save-server
-  (no create, no tag), the store ladder at v18. Validation lives inside the propose tool
-  (`tools/suggestions/propose.rs::propose_in_thread`, JSON in). Groups sit with no window and never expire; approve and
-  reject need the window. `SuggestedGroupView` doesn't carry the proposer.
+- **The proposal spine** (`crates/cmdr-main-db/src/proposals/`, `suggested_ops/`): `NewGroup` with `proposer: Initiator`
+  (TC4a), `GroupIntent` for move, copy, extract, compress, rename, trash, delete, and save-server (no create, no tag),
+  the store ladder at v18. Validation lives inside the propose tool (`tools/suggestions/propose.rs::propose_in_thread`,
+  JSON in). Groups sit with no window and never expire; approve and reject need the window. `SuggestedGroupView` doesn't
+  carry the proposer.
 - **The activity view** (#198, `agent/activity/`, `apps/desktop/src/lib/activity/`): sources AskCmdr,
   `OutsideClient { client_name }`, Person, Unattributed; `client_name` is always `None`.
 - **Background mode** (`apps/desktop/src-tauri/src/background/`): the window is destroyed with no window open, the tray
@@ -1232,9 +1232,10 @@ stored or shown as the agent's name.
   self-declared name as the agent's own claim, and a weak agent's name marked unverified) and words its header for any
   proposer, since "The agent suggested…" assumes the built-in agent (copy lead-approved). Socket agents can propose
   today, so this lands ahead of the queue (G9a).
-- **Files**: `main_db/migrations.rs`, `main_db/proposals/`, `tools/suggestions/`, `tools/propose/`,
-  `agent/suggestion_answers/bridge/`, `commands/agent/suggested_ops.rs`, `apps/desktop/src/lib/suggested-ops/`,
-  `en/suggestedOps.json`; docs: `agent/store/CLAUDE.md` + `DETAILS.md`, `suggested_ops/DETAILS.md`.
+- **Files**: `crates/cmdr-main-db/src/migrations.rs`, `crates/cmdr-main-db/src/proposals/`, `tools/suggestions/`,
+  `tools/propose/`, `agent/suggestion_answers/bridge/`, `commands/agent/suggested_ops.rs`,
+  `apps/desktop/src/lib/suggested-ops/`, `en/suggestedOps.json`; docs: `agent/store/CLAUDE.md` + `DETAILS.md`,
+  `suggested_ops/DETAILS.md`.
 - **Landmines**: a store row from before v19 reads as no agent.
 - **Test plan** (red first): migration v18 to v19; a proposal by a socket caller stores and reads its agent; the dialog
   marks a socket agent's group and not Ask Cmdr's.

@@ -10,12 +10,12 @@ use std::collections::HashMap;
 
 use tauri::{AppHandle, Manager};
 
-use crate::main_db::AgentDb;
-use crate::main_db::proposals::ClaimOutcome;
 use crate::tools::propose::rename::{
     AcceptedRenamePreflights, BulkRenamePreflight, BulkRenamePreflightStatus, PreflightStopped, RenameChecks,
     RenameSourceFingerprint, ReviseRefusal,
 };
+use cmdr_main_db::AgentDb;
+use cmdr_main_db::proposals::ClaimOutcome;
 /// Why a rename review couldn't be checked or applied.
 ///
 /// ❌ Not prose: the review dialog words each variant from the catalog
@@ -369,7 +369,7 @@ pub async fn cancel_bulk_rename_proposal(app: AppHandle, proposal_id: String) {
     };
     // Off the IPC thread, like every other command that opens `main.db`.
     let _ = tauri::async_runtime::spawn_blocking(move || {
-        let Ok(conn) = crate::main_db::open_write_connection(&db_path) else {
+        let Ok(conn) = cmdr_main_db::open_write_connection(&db_path) else {
             return;
         };
         // ⚠️ **A dismissal, ❌ not a rejection.** The group needs an answer and gets one, but

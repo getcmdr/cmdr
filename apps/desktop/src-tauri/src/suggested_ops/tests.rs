@@ -8,7 +8,7 @@ use super::selector::mount_root_to_join;
 use super::test_support::{FakeIndex, downloads_dmgs, migrated_conn};
 use super::*;
 use crate::location::Location;
-use crate::main_db::proposals::{GroupIntent, NewSweep, get_group};
+use cmdr_main_db::proposals::{GroupIntent, NewSweep, get_group};
 
 /// The index snapshot rides onto the op rows, so the executor can tell at apply time whether
 /// the file is still the one the user reviewed.

@@ -3,7 +3,6 @@
 //! It goes through `ChatRuntime` exactly as a rail send does, and these tests are what pin
 //! that. The fixtures come from the sibling module.
 
-use crate::main_db;
 use futures_util::future::{BoxFuture, FutureExt};
 use serde_json::json;
 use std::sync::Mutex;
@@ -26,7 +25,7 @@ use crate::tools::{AgentToolResult, ToolId};
 async fn a_wake_runs_its_turn_in_the_thread_it_was_handed() {
     let (_dir, runtime, _stamped) = runtime_with_stamped_conversation();
     // A thread with no completed turn yet, the way the prepare step hands one over.
-    let conn = main_db::open_write_connection(&runtime.db_path).expect("open");
+    let conn = cmdr_main_db::open_write_connection(&runtime.db_path).expect("open");
     let id = store::create_conversation(&conn, "Downloads", 100, None).expect("create");
     drop(conn);
     let llm = FakeAgentLlm::script(vec![ScriptedTurn::Say(vec!["Four files arrived.".to_string()])]);
@@ -46,7 +45,7 @@ async fn a_wake_runs_its_turn_in_the_thread_it_was_handed() {
         .expect("the store took the turn");
 
     assert!(matches!(result, TurnResult::Answered { .. }), "{result:?}");
-    let conn = main_db::open_read_connection(&runtime.db_path).expect("open read");
+    let conn = cmdr_main_db::open_read_connection(&runtime.db_path).expect("open read");
     let rows = store::list_messages(&conn, id, 10, 0).expect("list");
     assert_eq!(rows.len(), 2, "the digest and the answer");
 }
@@ -114,7 +113,7 @@ async fn a_running_turn_marks_its_thread_in_flight_since_its_last_row() {
     }
 
     let (_dir, runtime, _stamped) = runtime_with_stamped_conversation();
-    let conn = main_db::open_write_connection(&runtime.db_path).expect("open");
+    let conn = cmdr_main_db::open_write_connection(&runtime.db_path).expect("open");
     let id = store::create_conversation(&conn, "Downloads", 100, None).expect("create");
     let event = store::ConversationEvent::ModelChanged { model: "m".into() };
     store::append_event(&conn, id, &event, 100).expect("an earlier row");

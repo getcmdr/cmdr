@@ -19,8 +19,8 @@ use rusqlite::Connection;
 use crate::agent::chat::runtime::now_secs;
 use crate::agent_memory::MemoryStore;
 use crate::ignore_poison::IgnorePoison;
-use crate::main_db::proposals::{mark_group_completed, record_op_outcome};
-use crate::main_db::types::OpStatus;
+use cmdr_main_db::proposals::{mark_group_completed, record_op_outcome};
+use cmdr_main_db::types::OpStatus;
 use cmdr_operations::{
     ArmedConflict, ConflictInfo, DryRunResult, OperationEventSink, ScanProgressEvent, SourceItemOutcome,
     WriteCancelledEvent, WriteCompleteEvent, WriteConflictResolvedEvent, WriteErrorEvent, WriteLockedSourcesEvent,

@@ -1,18 +1,18 @@
 //! The two read shapers, and the store's sweep reader they lean on.
 
 use super::{NOW, migrated_conn};
-use crate::main_db::proposals::{
-    GroupIntent, GroupSummary, NewGroup, NewOp, NewSweep, ProposalOp, ProposalSweep, create_group, create_sweep,
-};
-use crate::main_db::types::{OpStatus, ProposalStatus, ProposalVerb, Reversibility};
 use crate::tools::suggestions::group::shape_group;
 use crate::tools::suggestions::list::{shape_list, to_group_summary};
+use cmdr_main_db::proposals::{
+    GroupIntent, GroupSummary, NewGroup, NewOp, NewSweep, ProposalOp, ProposalSweep, create_group, create_sweep,
+};
+use cmdr_main_db::types::{OpStatus, ProposalStatus, ProposalVerb, Reversibility};
 
 // ── The read shapers ──────────────────────────────────────────────────────────
 
 fn summary(group_id: i64, set_id: i64, live: u64, total: u64, selector: Option<&str>) -> GroupSummary {
     GroupSummary {
-        group: crate::main_db::proposals::ProposalGroup {
+        group: cmdr_main_db::proposals::ProposalGroup {
             proposer: cmdr_operation_log::types::Initiator::Agent,
             id: group_id,
             set_id,
@@ -190,14 +190,14 @@ fn the_stores_sweep_reader_answers_for_a_sweep_and_for_no_sweep() {
     )
     .expect("group");
 
-    let read = crate::main_db::proposals::get_sweep(&conn, set_id)
+    let read = cmdr_main_db::proposals::get_sweep(&conn, set_id)
         .expect("read")
         .expect("exists");
     assert_eq!(read.id, set_id);
     assert_eq!(read.rationale.as_deref(), Some("because"));
     assert_eq!(read.created_by_model.as_deref(), Some("test-model"));
     assert!(
-        crate::main_db::proposals::get_sweep(&conn, set_id + 999)
+        cmdr_main_db::proposals::get_sweep(&conn, set_id + 999)
             .expect("read")
             .is_none()
     );

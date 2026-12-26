@@ -9,8 +9,8 @@
 use serde::Serialize;
 
 use super::saved::SavedServers;
-use crate::main_db::proposals::{ServerDraft, ServerProposal};
-use crate::main_db::types::DraftProtocol;
+use cmdr_main_db::proposals::{ServerDraft, ServerProposal};
+use cmdr_main_db::types::DraftProtocol;
 
 /// One field a server card shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]

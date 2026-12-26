@@ -11,10 +11,10 @@ use crate::agent::chat::cancel::{CancelRegistration, register_cancel, stops_seen
 use crate::ai::cloud_consent::{CLOUD_AI_CONSENT_VERSION, CloudAiConsentChanged, CloudAiConsentWriteError};
 use crate::ai::cloud_consent::{cloud_consent_from_app, withdraw_for_test};
 use crate::ai::stream_registry::register_stream;
-use crate::main_db::{self, AgentDb};
 use crate::managed_policy::ManagedPolicy;
 use crate::managed_policy::testing::{DISABLE_CLOUD_AI, forcing};
 use crate::test_support::{capture_logs, isolate_secrets, place_in_lib_rs as place};
+use cmdr_main_db::{self, AgentDb};
 
 const TIMELINE: &str = "withdrawal_test";
 
@@ -109,9 +109,9 @@ fn a_withdrawal_stops_every_running_call_before_anyone_hears() {
     let _data = data_dir();
     let app = connected_app();
     let db = tempfile::tempdir().expect("temp dir");
-    let path = main_db::main_db_path(db.path());
-    let conn = main_db::open_write_connection(&path).expect("open");
-    main_db::set_cloud_ai_consent(&conn, CLOUD_AI_CONSENT_VERSION, 1_780_000_000).expect("consent");
+    let path = cmdr_main_db::main_db_path(db.path());
+    let conn = cmdr_main_db::open_write_connection(&path).expect("open");
+    cmdr_main_db::set_cloud_ai_consent(&conn, CLOUD_AI_CONSENT_VERSION, 1_780_000_000).expect("consent");
     tauri::Manager::manage(app.handle(), AgentDb::new(path));
     assert!(cloud_consent_from_app(app.handle()), "test setup: cloud AI is allowed");
 

@@ -196,7 +196,7 @@ pub(crate) fn tool_error(failure: ToolFailure) -> ToolError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::main_db::types::TurnOrigin;
+    use cmdr_main_db::types::TurnOrigin;
     use cmdr_operation_log::types::Initiator;
     use serde_json::json;
     use tokio_util::sync::CancellationToken;

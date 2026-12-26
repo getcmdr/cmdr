@@ -23,10 +23,10 @@ The backend modules:
   `llm/DETAILS.md`.
 - `store/`: the assistant's own tables in `main.db`: conversations, FTS5 over message text, and a per-day cost meter.
   Depth: `store/DETAILS.md`.
-- `../main_db/`: the database itself, below this module because `tools/` and `ai/` use it too: the forward-migration
+- `crates/cmdr-main-db/`: the database itself, below this module because `tools/` and `ai/` use it too: the forward-migration
   ladder (mirroring `crates/cmdr-operation-log/src/store/`), the consent records, and the durable proposal spine.
   `agent::start(app)` opens it, registers the `AgentDb` handle, and runs the interrupted-proposal sweep once, modeled on
-  `operation_log_host::start`. Depth: `../main_db/DETAILS.md`, `../main_db/proposals/DETAILS.md`.
+  `operation_log_host::start`. Depth: `crates/cmdr-main-db/DETAILS.md`, `crates/cmdr-main-db/src/proposals/DETAILS.md`.
 - `suggestion_answers/`: what the user's answer to a suggestion does: wrapping the store's claim, the approval bridge,
   a server card's save, and the rejection. Depth: `suggestion_answers/DETAILS.md`.
 - `../suggested_ops/`: the half below, which `tools/` calls: resolving a selector to a frozen op list against the drive
@@ -121,7 +121,7 @@ place, by volume id, with STORED credentials only. It can't add a host, type a p
 exactly what an injected filename would want. `connect_volume` and `upgrade_smb_to_direct` are on the allowlist
 (`../tools/DETAILS.md` § Connecting a saved place). No egress moves, so consent doesn't either (invariant 8).
 
-**Where a proposal LIVES.** `../main_db/proposals/`, the durable spine in `main.db`, for every verb including rename. Its
+**Where a proposal LIVES.** `crates/cmdr-main-db/src/proposals/`, the durable spine in `main.db`, for every verb including rename. Its
 claim transaction binds an approval to a server-owned acceptance record rather than to the client's word. Proposals have
 no expiry; the one thing deliberately held in memory instead is a rename's ACCEPTED preflight, so a restart forces a
 fresh one (`../tools/propose/DETAILS.md`).
@@ -187,7 +187,7 @@ Each line is a pointer, not a restatement: the mechanism lives in the doc named 
     accepted preflight so no name reaches the filesystem unchecked. `../tools/propose/CLAUDE.md`,
     `../tools/propose/DETAILS.md` § Revising one row.
 11. **Every row that reaches the filesystem was preflighted with a fingerprint the writer rechecks.** No path around the
-    proposal may skip it. `../main_db/proposals/CLAUDE.md`, `suggestion_answers/DETAILS.md` § The approval bridge. Compress is the
+    proposal may skip it. `crates/cmdr-main-db/src/proposals/CLAUDE.md`, `suggestion_answers/DETAILS.md` § The approval bridge. Compress is the
     documented single exception, and that `DETAILS.md` says what would make it stop being safe.
 12. **Evidence validation proves the model READ something, never that the name is right.** So the review surface must
     show how thin a match is, and the offline eval targets the genuine-quote-wrong-name case rather than asserting a
@@ -294,13 +294,13 @@ Vocabulary: "the agent" is this feature; external MCP clients are "outside clien
   defense. Built, with two written exceptions: `LightWrite` and the memory folder. `dialog_confirm` is the one way past a
   person, and it's `DevOnly`.
 - **D27**: A proposal freezes at creation: a pattern resolves to a concrete op list, and the pattern survives only as
-  display text. Why: no drift between what was shown and what runs. Built (`../main_db/proposals/DETAILS.md`).
+  display text. Why: no drift between what was shown and what runs. Built (`crates/cmdr-main-db/src/proposals/DETAILS.md`).
 - **D28**: Per-op rows with their own statuses, so partial apply is reportable. Why: "apply 11, skip 3 stale" beats
   all-or-nothing. Built.
 - **D29**: Drift detection via a per-op `(inode, size, mtime)` snapshot, rechecked at apply. Why: creation and apply
   can be days apart. Built.
 - **D30**: Trash over delete by default. Built. Its other halves (op caps per batch, proposal expiry) were decided
-  against: a suggestion waits until the user acts, and a 60,000-op group is legitimate (`../main_db/proposals/DETAILS.md`
+  against: a suggestion waits until the user acts, and a 60,000-op group is legitimate (`crates/cmdr-main-db/src/proposals/DETAILS.md`
   § DDL notes).
 - **D31**: Standing rules (live patterns that keep applying) are deferred, with their own consent UX. Why: a pattern
   that stays live indefinitely is a different, more dangerous feature than a one-shot proposal.

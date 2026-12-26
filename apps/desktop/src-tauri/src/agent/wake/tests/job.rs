@@ -10,9 +10,9 @@ use crate::agent::chat::runtime::{CallContext, ToolDispatchOutcome, ToolDispatch
 use crate::agent::llm::AgentLlm;
 use crate::agent::llm::fake::{FakeAgentLlm, ScriptedTurn};
 use crate::agent::llm::types::{AgentPart, AgentToolCall, ProviderTag};
-use crate::main_db::types::ConversationOrigin;
-use crate::main_db::{MIGRATIONS, run_migrations};
 use crate::tools::{AgentToolResult, ToolId};
+use cmdr_main_db::types::ConversationOrigin;
+use cmdr_main_db::{MIGRATIONS, run_migrations};
 
 fn migrated_conn() -> Connection {
     let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");
@@ -582,7 +582,7 @@ async fn both_turns_cmdr_starts_carry_the_persons_own_rules() {
     use crate::agent::chat::runtime::{UserTurn, run_turn};
     use crate::agent::llm::types::WakeDigest;
     use crate::agent::types::ProposalOutcomes;
-    use crate::main_db::types::TurnOrigin;
+    use cmdr_main_db::types::TurnOrigin;
 
     let digest = WakeDigest {
         folders: Vec::new(),
@@ -831,7 +831,7 @@ async fn a_rail_turn_calling_nothing_to_suggest_deletes_nothing() {
         &[],
         &TurnParams {
             conversation_id: id,
-            origin: crate::main_db::types::TurnOrigin::Text,
+            origin: cmdr_main_db::types::TurnOrigin::Text,
             user: Some(UserTurn::Text("are we good?")),
             cmdr_md: None,
             memory: &[],

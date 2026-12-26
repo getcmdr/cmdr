@@ -11,7 +11,7 @@
 use serde_json::json;
 
 use crate::analytics::item_count_bucket;
-use crate::main_db::types::ProposalVerb;
+use cmdr_main_db::types::ProposalVerb;
 
 /// A group was proposed to the user.
 pub(crate) fn group_proposed(verb: ProposalVerb, op_count: usize) {

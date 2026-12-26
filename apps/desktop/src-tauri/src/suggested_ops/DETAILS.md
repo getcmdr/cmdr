@@ -1,7 +1,7 @@
 # Suggested ops details
 
 Pull-tier docs for `suggested_ops/`. Must-knows live in `CLAUDE.md`; the persistence layer is
-`../main_db/proposals/DETAILS.md`; what the user's answer does is `../agent/suggestion_answers/DETAILS.md`; the review
+`crates/cmdr-main-db/src/proposals/DETAILS.md`; what the user's answer does is `../agent/suggestion_answers/DETAILS.md`; the review
 surface is `apps/desktop/src/lib/suggested-ops/DETAILS.md`; what wakes the agent to propose at all is
 `../agent/wake/DETAILS.md`.
 

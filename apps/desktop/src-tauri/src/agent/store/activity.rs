@@ -9,7 +9,7 @@
 use rusqlite::{Connection, Row, params};
 
 use crate::agent::types::{ActivityActor, ActivityKind, ActivityTrigger, TextReach};
-use crate::main_db::AgentStoreError;
+use cmdr_main_db::AgentStoreError;
 
 /// The most paths one row keeps. A read of 200 files is one row that names the first 50 and counts
 /// all 200, so a big `inspect_file` can't grow the table by a page of text.
@@ -199,7 +199,7 @@ pub fn prune_activity(conn: &Connection, older_than_ms: i64, keep_rows: u64) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::main_db::{MIGRATIONS, run_migrations};
+    use cmdr_main_db::{MIGRATIONS, run_migrations};
 
     fn migrated_conn() -> Connection {
         let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");

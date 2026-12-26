@@ -8,12 +8,12 @@
 //! again when the user approves it (`DETAILS.md` § Approving a server). One copy, so the two can't
 //! disagree about what "saved already" or "that name is taken" means.
 
-use crate::main_db::proposals::ServerDraft;
-use crate::main_db::types::DraftProtocol;
 use crate::network::s3_known_places::{self, S3ProviderChoice};
 use crate::network::{nfs_known_places, saved_server_fields};
 use crate::saved_servers::smb_hosts::SmbHostGroup;
 use crate::saved_servers::{SavedEntry, SavedServer, ServerNameSource, ServerProtocol};
+use cmdr_main_db::proposals::ServerDraft;
+use cmdr_main_db::types::DraftProtocol;
 
 /// Every saved server, one per saved-listing row.
 #[derive(Debug, Clone, Default)]

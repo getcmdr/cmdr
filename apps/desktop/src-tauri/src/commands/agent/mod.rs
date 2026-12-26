@@ -63,10 +63,9 @@ pub use suggested_ops_server::*;
 pub use views::*;
 pub use wake::*;
 
-use crate::main_db;
 use tauri::{AppHandle, Manager};
 
-use crate::main_db::AgentDb;
+use cmdr_main_db::AgentDb;
 
 const LOG_TARGET: &str = "agent::ipc";
 
@@ -89,13 +88,13 @@ fn now_secs() -> i64 {
 /// (agent start failed) is a silent no-op — there are no conversations to mutate.
 async fn with_write_connection<F>(app: AppHandle, write: F) -> Result<(), String>
 where
-    F: FnOnce(&rusqlite::Connection) -> Result<(), main_db::AgentStoreError> + Send + 'static,
+    F: FnOnce(&rusqlite::Connection) -> Result<(), cmdr_main_db::AgentStoreError> + Send + 'static,
 {
     let Some(db_path) = app.try_state::<AgentDb>().map(|db| db.db_path().to_path_buf()) else {
         return Ok(());
     };
     tauri::async_runtime::spawn_blocking(move || {
-        let conn = main_db::open_write_connection(&db_path).map_err(|e| e.to_string())?;
+        let conn = cmdr_main_db::open_write_connection(&db_path).map_err(|e| e.to_string())?;
         write(&conn).map_err(|e| e.to_string())
     })
     .await
@@ -108,13 +107,13 @@ where
 async fn with_read_connection<T, F>(app: AppHandle, empty: T, read: F) -> Result<T, String>
 where
     T: Send + 'static,
-    F: FnOnce(&rusqlite::Connection) -> Result<T, main_db::AgentStoreError> + Send + 'static,
+    F: FnOnce(&rusqlite::Connection) -> Result<T, cmdr_main_db::AgentStoreError> + Send + 'static,
 {
     let Some(db_path) = app.try_state::<AgentDb>().map(|db| db.db_path().to_path_buf()) else {
         return Ok(empty);
     };
     tauri::async_runtime::spawn_blocking(move || {
-        let conn = main_db::open_read_connection(&db_path).map_err(|e| e.to_string())?;
+        let conn = cmdr_main_db::open_read_connection(&db_path).map_err(|e| e.to_string())?;
         read(&conn).map_err(|e| e.to_string())
     })
     .await

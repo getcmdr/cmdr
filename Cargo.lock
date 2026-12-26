@@ -1413,6 +1413,7 @@ dependencies = [
  "cmdr-index",
  "cmdr-listing",
  "cmdr-local",
+ "cmdr-main-db",
  "cmdr-media-meta",
  "cmdr-menu",
  "cmdr-mtp",
@@ -1886,6 +1887,22 @@ dependencies = [
  "tokio",
  "windows-sys 0.61.2",
  "xattr",
+]
+
+[[package]]
+name = "cmdr-main-db"
+version = "0.0.0"
+dependencies = [
+ "cmdr-fs",
+ "cmdr-operation-log",
+ "log",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "specta",
+ "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

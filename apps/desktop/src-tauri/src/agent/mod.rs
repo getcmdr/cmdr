@@ -7,7 +7,7 @@
 //!
 //! - `llm`: the `AgentLlm` seam — the provider-agnostic trait, its
 //!   genai-backed impl, the deterministic fake, and the typed message-part model.
-//! - `store`: the conversations, messages, and spend in `crate::main_db`; `start(app)` opens it.
+//! - `store`: the conversations, messages, and spend in `cmdr_main_db`; `start(app)` opens it.
 //! - `suggestion_answers`: what the user's answer to a suggestion does (the claim, the operation or the
 //!   saved server it becomes, and what the agent learns).
 //! - `line`: what the rail's tool line says about a call.
@@ -65,7 +65,7 @@ pub fn follow_settings_move(app: &AppHandle, moved: crate::settings::store_watch
     }
 }
 
-/// Open `main.db` and register the [`AgentDb`](crate::main_db::AgentDb) handle in managed state so the chat runtime
+/// Open `main.db` and register the [`AgentDb`](cmdr_main_db::AgentDb) handle in managed state so the chat runtime
 /// can read and write. Modeled on `operation_log_host::start`: the store owns the schema
 /// lifecycle on open (migrate forward, recreate a genuinely unparseable file, or refuse a
 /// downgrade). Failure is non-fatal — the app runs without the agent store rather than
@@ -78,25 +78,25 @@ pub fn start(app: &AppHandle) {
             return;
         }
     };
-    let db_path = crate::main_db::main_db_path(&data_dir);
+    let db_path = cmdr_main_db::main_db_path(&data_dir);
 
     // Open the store to run the schema lifecycle; the returned handle is dropped (its
     // connection is only needed to migrate). The runtime opens its own connections from
     // the managed path.
-    match crate::main_db::AgentStore::open(&db_path) {
+    match store::open_main_db(&db_path) {
         Ok(store) => {
             // Exactly once per launch, before anything can read a proposal: an `approved`
             // group found on disk is one the app died mid-execution on, so it becomes
             // `interrupted` (the user's to re-approve or discard). ❌ This can't live in
             // `open_write_connection`, which runs on every connection open and would
             // reclassify a group that is genuinely executing right now.
-            if let Err(e) = crate::main_db::proposals::recover_interrupted_groups(store.conn()) {
+            if let Err(e) = cmdr_main_db::proposals::recover_interrupted_groups(store.conn()) {
                 log::warn!(target: "agent::store", "interrupted-proposal sweep didn't run: {e}");
             }
             // Right after it: a thread line still saying "running" outlived its operation, so it
             // gets the ending it had. Never "running…" forever.
             outcomes::settle_stale_thread_lines(store.conn());
-            app.manage(crate::main_db::AgentDb::new(db_path.clone()));
+            app.manage(cmdr_main_db::AgentDb::new(db_path.clone()));
             app.manage(crate::tools::propose::rename::AcceptedRenamePreflights::default());
             app.manage(crate::tools::propose::rename::RenameChecks::default());
             app.manage(crate::tools::propose::evidence::ImageFactsLedger::default());
