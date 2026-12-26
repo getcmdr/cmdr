@@ -80,8 +80,7 @@ use crate::search::live::events::{SearchCancelledEvent, SearchCompleteEvent, Sea
 use crate::security_notices::SecurityNoticeRaised;
 use crate::settings_link::OpenSettingsLink;
 use crate::space_poller::{LowDiskSpacePayload, VolumeSpaceChanged};
-use crate::state_recovery::StateRecoveryQueued;
-use crate::state_recovery::unsaved::UnsavedListsChanged;
+use crate::state_recovery::{StateRecoveryQueued, UnsavedListsChanged};
 use crate::suggested_ops::SuggestionsChanged;
 use crate::volume_broadcast::{
     ServerForgotten, ServerPlaceMoved, VolumeContextAction, VolumeMounted, VolumeRootChanged, VolumeUnmounted,

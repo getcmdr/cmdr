@@ -9,7 +9,7 @@
 //! is logged, and the next save carries it.
 //!
 //! The main window shows exactly what [`unsaved_lists`] answers, asking at start and on each
-//! [`UnsavedListsChanged`], so a later save that lands also closes the notice. "Try again" calls
+//! [`RecoveryHost::unsaved_lists_changed`](super::RecoveryHost), so a later save that lands also closes the notice. "Try again" calls
 //! [`retry`], which writes the pending JSON again.
 //!
 //! ❗ The notice is the ONE place a failed list save reaches the person. The lists' mutators
@@ -22,12 +22,10 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
-use tauri::AppHandle;
-use tauri_specta::Event;
 
 use super::person_list::{ListDiff, PersonEntry, PersonList, UnsavedChange};
-use super::{LOG_TARGET, StateWriteError};
-use crate::ignore_poison::IgnorePoison;
+use super::{LOG_TARGET, StateWriteError, host};
+use cmdr_fs::ignore_poison::IgnorePoison;
 
 /// One list the person built, as the unsaved-change notice names it. Each is one file in the
 /// app data dir, the same one a `StateFile` of the same name names in the recovery notice.
@@ -108,12 +106,6 @@ pub enum SaveRetry {
     NothingPending,
 }
 
-/// Typed `unsaved-lists-changed` event: [`unsaved_lists`] answers something new. Carries nothing on
-/// purpose: the main window asks.
-#[derive(Debug, Clone, Serialize, specta::Type, Event)]
-#[tauri_specta(event_name = "unsaved-lists-changed")]
-pub struct UnsavedListsChanged;
-
 /// What a list meant to write, by list: the path and the whole JSON.
 struct Pending {
     path: PathBuf,
@@ -124,7 +116,6 @@ struct Pending {
     serial: u32,
 }
 
-static APP: OnceLock<AppHandle> = OnceLock::new();
 static NEXT_SERIAL: AtomicU32 = AtomicU32::new(1);
 /// Held across a write and its pending bookkeeping, so a retry can't land an older JSON over a
 /// newer save that landed meanwhile.
@@ -133,11 +124,6 @@ static PENDING: OnceLock<Mutex<HashMap<SavedList, Pending>>> = OnceLock::new();
 
 fn pending() -> &'static Mutex<HashMap<SavedList, Pending>> {
     PENDING.get_or_init(|| Mutex::new(HashMap::new()))
-}
-
-/// Lets later changes nudge the windows. One before this is there when the main window first asks.
-pub fn init(app: &AppHandle) {
-    let _ = APP.set(app.clone());
 }
 
 /// Writes `value` to `path` as `list`, durably, through [`super::write_state_file`]. A write that
@@ -232,7 +218,7 @@ pub fn pending_json(path: &Path) -> Option<String> {
 fn to_json<T: Serialize>(list: SavedList, value: &T) -> Result<String, UnsavedReason> {
     serde_json::to_string_pretty(value).map_err(|e| {
         // Our own store types always serialize, so this is a bug, not the disk.
-        crate::log_error!(target: LOG_TARGET, "Couldn't serialize the {list:?} list: {e}");
+        host::tell(|host| (host.report_bug)(&format!("Couldn't serialize the {list:?} list: {e}")));
         UnsavedReason::Other
     })
 }
@@ -296,11 +282,7 @@ fn keep_pending(path: &Path, list: SavedList, json: String, reason: UnsavedReaso
 }
 
 fn nudge() {
-    if let Some(app) = APP.get()
-        && let Err(e) = UnsavedListsChanged.emit(app)
-    {
-        log::warn!(target: LOG_TARGET, "An unsaved-list notice didn't reach the windows: {e}");
-    }
+    host::tell(|host| (host.unsaved_lists_changed)());
 }
 
 #[cfg(test)]
