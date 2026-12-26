@@ -13012,6 +13012,7 @@ export type ConversationDetailView = {
  *  the column exists to hold.
  */
 export type ConversationOrigin =
+  // A thread a notification started. Nothing writes it yet.
   | 'notification'
   /**
    *  The one reserved row, created by migration v8 and never shown: it holds what
@@ -14080,7 +14081,17 @@ export type DownloadsWatcherStatus = {
 }
 
 // Which kind of server a server proposal describes, stored inside its draft.
-export type DraftProtocol = 'smb' | 'sftp' | 'webdav' | 'nfs' | 's3'
+export type DraftProtocol =
+  // A Windows or Samba share.
+  | 'smb'
+  // SFTP over SSH.
+  | 'sftp'
+  // WebDAV.
+  | 'webdav'
+  // An NFS export.
+  | 'nfs'
+  // An S3 bucket or account.
+  | 's3'
 
 /**
  *  `drag-image-size`: the OS drag image's pixel dimensions, read on drag enter
@@ -19574,13 +19585,21 @@ export type MemoryDiagnostics = {
  *  without reading the model-facing sentence.
  */
 export type MemoryRefusalKind =
+  // [`MemoryRefusal::OutsideMemory`].
   | 'outsideMemory'
+  // [`MemoryRefusal::NotMarkdown`].
   | 'notMarkdown'
+  // [`MemoryRefusal::NoPath`].
   | 'noPath'
+  // [`MemoryRefusal::DirectoryFull`].
   | 'directoryFull'
+  // [`MemoryRefusal::NoSuchFile`].
   | 'noSuchFile'
+  // [`MemoryRefusal::NoMatch`].
   | 'noMatch'
+  // [`MemoryRefusal::NotUnique`].
   | 'notUnique'
+  // [`MemoryRefusal::Unwritable`].
   | 'unwritable'
   // The memory folder couldn't be reached this session (the data dir didn't resolve).
   | 'unavailable'
@@ -21412,15 +21431,29 @@ export type OpKind =
  */
 export type OpSelection =
   // Every op the group offers, except these.
-  | { mode: 'allExcept'; opIds: number[] }
+  | {
+      mode: 'allExcept'
+      // The ops left out.
+      opIds: number[]
+    }
   // Only these ops. Empty is refused as [`AcceptanceOutcome::NothingSelected`], never run.
-  | { mode: 'only'; opIds: number[] }
+  | {
+      mode: 'only'
+      // The ops picked.
+      opIds: number[]
+    }
   /**
    *  What the last review left (an earlier "no" stays `excluded`, which `SuggestedOpView.status`
    *  shows), with these flipped: the form for a review that seeded its ticks from the stored
    *  statuses, so it never has to name an op it didn't load.
    */
-  | { mode: 'fromStored'; excludeOpIds: number[]; includeOpIds: number[] }
+  | {
+      mode: 'fromStored'
+      // Offered ops to leave out now.
+      excludeOpIds: number[]
+      // Left-out ops to take back in.
+      includeOpIds: number[]
+    }
 
 /**
  *  Where one op sits, stored in `proposal_ops.status`. Per-op statuses are what make a
@@ -23390,6 +23423,7 @@ export type PromiseDropStarted = {
  *  are written by the user or the disk, never by us: [`ProposalDecision::render`] quotes them.
  */
 export type ProposalDecision = {
+  // What the group asked to do.
   verb: ProposalVerb
   /**
    *  The group's display name: a path, a pattern, or a server's name, so data rather than copy.
@@ -23398,6 +23432,7 @@ export type ProposalDecision = {
   what: string
   // The live op count the user was answering about. 0 for a server group, which has none.
   ops: number
+  // What became of it.
   outcome: ProposalOutcomeKind
   /**
    *  The kind of server a server group proposed; absent for a file group. Optional on disk
@@ -23433,7 +23468,15 @@ export type ProposalOutcomeKind =
   // The user said no in the review.
   | { kind: 'rejected' }
   // The user approved it and the operation has since finished, however it finished.
-  | { kind: 'ran'; done: number; skipped: number; failed: number }
+  | {
+      kind: 'ran'
+      // Sources it changed.
+      done: number
+      // Sources it passed over.
+      skipped: number
+      // Sources it couldn't change.
+      failed: number
+    }
   /**
    *  The user approved it and the operation is running. The thread line is rewritten in
    *  place when it settles.
@@ -23448,7 +23491,11 @@ export type ProposalOutcomeKind =
    *  The user approved a server proposal and Cmdr saved it: all of it, unless `note` says
    *  what it left undone. A server group has no ops, so there are no tallies.
    */
-  | { kind: 'saved'; note: ServerSaveNote | null }
+  | {
+      kind: 'saved'
+      // What the save left undone.
+      note: ServerSaveNote | null
+    }
 
 /**
  *  Where a group sits in its lifecycle, stored in `proposals.status`.
@@ -23482,7 +23529,7 @@ export type ProposalStatus =
    *  Nothing left to offer: every op it named was taken over by a newer suggestion
    *  (`OpStatus::Superseded`) or already changed by another one that ran
    *  (`OpStatus::HandledElsewhere`). Nobody answered it, so it teaches the agent nothing
-   *  and counts in no metric (`main_db/proposals/DETAILS.md` § Two groups naming one
+   *  and counts in no metric (`crates/cmdr-main-db/src/proposals/DETAILS.md` § Two groups naming one
    *  file).
    */
   | 'retired'
@@ -23493,20 +23540,27 @@ export type ProposalStatus =
  *  A group is exactly ONE call to ONE executor, so the verb decides which executor runs it,
  *  what the group binds besides its ops, whether its ops carry their own destinations, and
  *  how far an approved group can be taken back. All three ride on `GroupIntent`
- *  (`main_db/proposals/`), which pairs the verb with them so a wrong combination can't
+ *  (`crates/cmdr-main-db/src/proposals/`), which pairs the verb with them so a wrong combination can't
  *  be built.
  */
 export type ProposalVerb =
+  // Move into one folder.
   | 'move'
+  // Copy into one folder.
   | 'copy'
+  // Move to the trash.
   | 'trash'
+  // Delete for good.
   | 'delete'
+  // Rename in place.
   | 'rename'
+  // Compress into one archive.
   | 'compress'
+  // Extract out of an archive.
   | 'extract'
   /**
    *  Save a new server. Zero ops: the group's server draft is the whole proposal
-   *  (`main_db/proposals/DETAILS.md` § A server group).
+   *  (`crates/cmdr-main-db/src/proposals/DETAILS.md` § A server group).
    */
   | 'addServer'
   // Change a saved server's editable fields. Zero ops, like `AddServer`.

@@ -21,7 +21,7 @@ use crate::location::Location;
 use crate::location::miss::{LocationMissResult, volume_not_connected};
 use crate::location::resolve::{LocationInput, ResolvedLocation, VolumeFacts, resolve};
 use crate::location::same_share::Via;
-use crate::suggested_ops::SleepingIndex;
+use cmdr_suggested_ops::SleepingIndex;
 
 /// Places one group's locations, remembering what it re-addressed so [`GroupPlacer::finish`]
 /// can hold the group to one `via`.

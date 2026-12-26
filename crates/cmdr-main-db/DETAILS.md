@@ -95,7 +95,8 @@ Bumped by every amend, so an approval binds the version of a group the user read
 
 The folder every op of a group sits directly in, NULL when they span folders, written with the op list. The step
 backfills existing groups once by streaming their paths, with the rule COPIED into the step so it keeps doing what it
-shipped doing. Why a column: `apps/desktop/src-tauri/src/suggested_ops/DETAILS.md` § Header facts.
+shipped doing. Why a column: `apps/desktop/src-tauri/src/suggested_ops/DETAILS.md` § What the review reads beside the
+agent's words.
 
 ## v13: `proposal_server_drafts`
 

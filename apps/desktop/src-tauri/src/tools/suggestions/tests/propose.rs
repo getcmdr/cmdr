@@ -7,10 +7,10 @@ use rusqlite::Connection;
 use serde_json::json;
 
 use super::{FakeIndex, apply, apply_over, boot_disk_facts, indexed, migrated_conn, selector_call, trash_call};
-use crate::suggested_ops::SelectorRefusal;
 use crate::tools::suggestions::propose::{ApplyRefusal, GroupOutcome};
 use cmdr_main_db::proposals::{count_ops, get_group, page_ops};
 use cmdr_main_db::types::{OpStatus, ProposalStatus, ProposalVerb, Reversibility};
+use cmdr_suggested_ops::SelectorRefusal;
 
 // ── The write path ────────────────────────────────────────────────────────────
 

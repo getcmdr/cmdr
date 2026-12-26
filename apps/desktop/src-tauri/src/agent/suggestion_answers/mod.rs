@@ -1,12 +1,12 @@
 //! What the user's answer to a suggestion does: the claim that starts it, the operation it becomes, the
 //! server it saves, and what the agent learns from it either way.
 //!
-//! The rows and the claim transaction are `crates/cmdr-main-db/src/proposals/`'s, and proposing is `suggested_ops/`'s,
+//! The rows and the claim transaction are `crates/cmdr-main-db/src/proposals/`'s, and proposing is `crates/cmdr-suggested-ops/`'s,
 //! both below this module and below `tools/`. This half sits in `agent/` because every answer ends in
 //! the assistant's own memory, thread, and wake loop (`../outcomes.rs`).
 //!
 //! ❌ **No agent-specific safety behaviour on this path.** Once the user approves, it is exactly as if
-//! they started the action, because they did. The principle: `suggested_ops/mod.rs`.
+//! they started the action, because they did. The principle: `crates/cmdr-suggested-ops/src/lib.rs`.
 //!
 //! Depth: `DETAILS.md`.
 
@@ -19,7 +19,7 @@ mod tests;
 use rusqlite::Connection;
 
 use super::outcomes::{self, ReasonLeftOut, RejectSource, RejectedCard};
-use crate::suggested_ops::{SuggestionChange, analytics, announce};
+use crate::suggested_ops::analytics;
 use cmdr_agent_memory::MemoryStore;
 use cmdr_main_db::AgentStoreError;
 use cmdr_main_db::proposals::{
@@ -27,6 +27,7 @@ use cmdr_main_db::proposals::{
     get_group, read_server_proposal, reject_group, release_claim, retire_handled_elsewhere,
 };
 use cmdr_main_db::types::OpStatus;
+use cmdr_suggested_ops::{SuggestionChange, announce};
 
 /// Claim a group for execution on the user's say-so, and announce that it left the pending set.
 ///

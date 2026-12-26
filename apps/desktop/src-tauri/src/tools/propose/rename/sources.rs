@@ -1,7 +1,7 @@
 //! The one live check a plan gets before it's staged: is each source there, and is it a file?
 //!
 //! Every source is stat'ed ONCE through the plan's volume, local disk and remote alike, under
-//! one shared deadline (`suggested_ops::facts::stat_sources`: bounded, detached, capped
+//! one shared deadline (`cmdr_suggested_ops::facts::stat_sources`: bounded, detached, capped
 //! in flight PER VOLUME, so a dead share's stragglers never starve a plan on another volume).
 //! That one answer does two jobs:
 //!
@@ -19,7 +19,7 @@ use cmdr_fs::deadline::Deadline;
 use super::rows::{RowProblem, RowRejection, looks_like_a_snapshot_view};
 use super::store::RenameDraftRow;
 use crate::file_system::volume::Volume;
-use crate::suggested_ops::facts::{SourceStat, stat_sources};
+use cmdr_suggested_ops::facts::{SourceStat, stat_sources};
 
 /// Stat every row's source on `volume` within `deadline`, freezing each present file's snapshot
 /// in place, and answer every row that can't be staged (empty: all of them can). A link to a folder

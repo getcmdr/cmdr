@@ -13,7 +13,6 @@ use crate::location::resolve::{VolumeFact, VolumeFacts};
 use crate::location::same_share::Via;
 use crate::location::share_identity;
 use crate::network::server_guid::GuidProof;
-use crate::suggested_ops::{DriveIndex, SelectorRefusal};
 use crate::tools::resources::volumes::VolumeKind;
 use crate::tools::suggestions::input::{GroupProblem, PlannedOps, PlannedSources, plan_sweep};
 use crate::tools::suggestions::problem::PlaceField;
@@ -22,6 +21,7 @@ use crate::tools::transcript_179_tests::{
     INVOICES, LAN, TAILSCALE, TAILSCALE_AS_OF, conversation_179, conversation_179_with, tailscale_index_on_disk,
 };
 use cmdr_main_db::proposals::{get_group, page_ops};
+use cmdr_suggested_ops::SelectorRefusal;
 
 const BOX: &str = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
 const OTHER_BOX: &str = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0";
@@ -633,7 +633,7 @@ fn conversation_179_resolves_a_selector_over_the_tailscale_index_on_disk() {
     }] });
 
     let conn = migrated_conn();
-    let report = apply_over(&conn, &DriveIndex, &call, &conversation_179()).expect("staged");
+    let report = apply_over(&conn, &crate::suggested_ops::drive_index(), &call, &conversation_179()).expect("staged");
 
     let ops = page_ops(&conn, report.groups[0].group_id, 10, 0).expect("ops");
     assert_eq!(

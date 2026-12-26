@@ -1,7 +1,7 @@
 # AI suggestions details
 
 Pull-tier docs for `lib/suggested-ops/`. Must-knows live in `CLAUDE.md`. The backend service:
-`apps/desktop/src-tauri/src/suggested_ops/DETAILS.md`.
+`crates/cmdr-suggested-ops/DETAILS.md` and `apps/desktop/src-tauri/src/suggested_ops/DETAILS.md`.
 
 ## Why the disclosure is shaped this way
 

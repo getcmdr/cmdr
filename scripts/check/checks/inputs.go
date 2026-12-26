@@ -155,6 +155,7 @@ var rustMemberTrees = []rustMemberTree{
 	{Pkg: "cmdr-sftp", Kind: KindApp, Glob: "crates/cmdr-sftp/**"},
 	{Pkg: "cmdr-smb", Kind: KindApp, Glob: "crates/cmdr-smb/**"},
 	{Pkg: "cmdr-sort", Kind: KindApp, Glob: "crates/cmdr-sort/**"},
+	{Pkg: "cmdr-suggested-ops", Kind: KindApp, Glob: "crates/cmdr-suggested-ops/**"},
 	{Pkg: "cmdr-sync", Kind: KindApp, Glob: "crates/cmdr-sync/**"},
 	{Pkg: "cmdr-theme", Kind: KindApp, Glob: "crates/cmdr-theme/**"},
 	{Pkg: "cmdr-update-manifest", Kind: KindApp, Glob: "crates/cmdr-update-manifest/**"},

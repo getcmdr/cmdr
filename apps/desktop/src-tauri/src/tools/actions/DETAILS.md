@@ -99,7 +99,7 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
   with progress. A dropped call (the client hung up) cancels the read (`CancelOnDrop`). No progress is reported.
   `dryRun` (default true) pages the rows with `start` / `limit` (max 200, then `fit_to_result_budget`) and an
   `all` / `problems` filter, with counts over every row. `dryRun: false` stages ONLY the ready rows as one rename group
-  on the suggested-ops spine (`suggested_ops::propose`, no conversation), each op carrying its listing size,
+  on the suggested-ops spine (`cmdr_suggested_ops::propose`, no conversation), each op carrying its listing size,
   mtime, and inode for the bridge's drift check; nothing ready or more than 10,000 ready is a typed refusal
   (`data.refusal`). It flushes the pane state first, like `tag`, so an older push can't stand in for the selection.
   Paging params beside a proposal are refused, since they'd read as proposing a slice. It never

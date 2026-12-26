@@ -13,12 +13,13 @@ use tauri::{AppHandle, Manager, Runtime};
 
 use super::audience::Audience;
 use crate::search::format_local_date;
-use crate::suggested_ops::facts::{RunsAs, source_runs_as};
+use crate::suggested_ops::source_runs_as;
 use crate::tools::{ToolCtx, ToolError, ToolResult};
 use cmdr_main_db::AgentDb;
 use cmdr_main_db::AgentStoreError;
 use cmdr_main_db::proposals::{GroupSummary, ProposalSweep, ServerDraft, get_sweep, list_groups};
 use cmdr_main_db::types::{ProposalStatus, ProposalVerb, Reversibility};
+use cmdr_suggested_ops::facts::RunsAs;
 
 /// Which groups to list. Defaults to `pending` — what's waiting on the user is the question
 /// nearly every call is asking.
@@ -79,7 +80,7 @@ pub(super) struct GroupSummaryOut {
     /// What this group would run as if the user approves it, when that isn't its verb, read now
     /// from its source volume (`permanentDelete`: a trash group on a volume with no Trash, which
     /// the user approves as a permanent delete). The same answer the review dialog shows
-    /// (`suggested_ops::facts`).
+    /// (`cmdr_suggested_ops::facts`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub runs_as: Option<RunsAs>,
     /// Ops in the live set. This is what would run.

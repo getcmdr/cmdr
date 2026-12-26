@@ -1,7 +1,7 @@
 //! What a group's files are like on disk NOW, a window at a time, beside the creation snapshot
 //! `suggested_ops_page` carries. Its own file because it's the one suggested-ops read that
 //! touches the source volume per row; the deadline and the shared stat budget live in
-//! `suggested_ops/facts.rs`.
+//! `crates/cmdr-suggested-ops/src/facts.rs`.
 
 use std::sync::Arc;
 
@@ -12,9 +12,9 @@ use tauri::AppHandle;
 
 use super::suggested_ops::op_window;
 use crate::file_system::volume::Volume;
-use crate::suggested_ops::facts::{SourceStat, stat_deadline, stat_sources};
 use cmdr_main_db::proposals::{ProposalGroup, ProposalOp, get_group, page_ops};
 use cmdr_main_db::types::ProposalVerb;
+use cmdr_suggested_ops::facts::{SourceStat, stat_deadline, stat_sources};
 
 /// What one op's source is like on disk right now, beside its creation snapshot.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]

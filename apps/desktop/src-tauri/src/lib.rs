@@ -554,7 +554,7 @@ pub fn run() {
             volume_lifecycle::eject::init_ejecting_volume_emitter(app.handle());
 
             // The status-corner indicator subscribes to this rather than polling `main.db`.
-            suggested_ops::init_suggestions_event_emitter(app.handle(), agent::activity::on_suggestions_moved);
+            suggested_ops::connect(app.handle(), agent::activity::on_suggestions_moved);
             // Every Ask Cmdr turn — a rail send or a wake — streams over this one event, keyed
             // by conversation. Before the agent starts, since a wake can fire from launch replay.
             agent::chat::stream::init_turn_event_emitter(app.handle());

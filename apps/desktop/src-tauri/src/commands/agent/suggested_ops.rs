@@ -12,7 +12,7 @@
 //!   shows both when they differ.
 //! - **What a group would run as is read NOW from its source volume** (`runsAs`): a trash group
 //!   on a volume with no Trash is offered, and approved, as a permanent delete
-//!   (`suggested_ops/facts.rs`).
+//!   (`crates/cmdr-suggested-ops/src/facts.rs`).
 //! - **Reversibility and "the target folder will be created" are DISCLOSED, never blocking.**
 //!   Once the user approves, it is exactly as if they started the action.
 //!
@@ -29,7 +29,6 @@ use super::suggested_ops_checks::{destination_lands_on, destination_state, with_
 use super::{now_secs, with_read_connection};
 use crate::agent::suggestion_answers::bridge::{ApprovalOutcome, ApprovalRefusal, NothingLeft};
 use crate::file_system::volume::Volume;
-use crate::suggested_ops::facts::{RunsAs, runs_as};
 use crate::suggested_ops::server::{SavedServers, ServerProposalView, server_card};
 use cmdr_main_db::proposals::{AcceptanceOutcome, ClaimRefusal, OpSelection};
 use cmdr_main_db::proposals::{
@@ -37,6 +36,7 @@ use cmdr_main_db::proposals::{
 };
 use cmdr_main_db::types::{OpStatus, ProposalStatus, ProposalVerb, Reversibility};
 use cmdr_operations::{RenameStartError, WriteOperationError};
+use cmdr_suggested_ops::facts::{RunsAs, runs_as};
 /// Why a suggested-ops read or answer didn't happen.
 ///
 /// ❌ Not prose: the review dialog shows its own translated notice

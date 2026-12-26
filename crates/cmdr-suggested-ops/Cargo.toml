@@ -1,0 +1,55 @@
+[package]
+name = "cmdr-suggested-ops"
+version = "0.0.0"
+edition = "2024"
+license = "LicenseRef-BSL-1.1"
+publish = false
+
+# The house lint set lives in the workspace root's `[workspace.lints]`, so this
+# crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
+# one lint that stays at the crate root instead (it's judged per compilation unit).
+[lints]
+workspace = true
+
+[features]
+# "This is a test build." Consumers turn it on through a dev-dependency, which
+# keeps it off in every shipped build. It publishes `testing`: the counting fake
+# index and the selector the app's suggestion tests share with this crate's.
+testing = ["cmdr-fs/testing", "cmdr-main-db/testing"]
+
+[dependencies]
+# `Volume`, which a group's sources are statted through, the deadlines around each
+# stat, and `Location`.
+cmdr-fs = { path = "../cmdr-fs" }
+# The drive index a selector resolves against (`Index`, its store's reads).
+cmdr-index = { path = "../cmdr-index" }
+# The proposal spine.
+cmdr-main-db = { path = "../cmdr-main-db" }
+# `Initiator`: who proposes.
+cmdr-operation-log = { path = "../cmdr-operation-log" }
+# The search box's matcher, so a selector and a search agree about `*.dmg`.
+cmdr-search = { path = "../cmdr-search" }
+# `buffered`, which keeps a batch of stats in the order asked.
+futures-util = "0.3"
+log = "0.4"
+# The features match every other copy in the workspace, so the graph links one SQLite.
+rusqlite = { version = "0.44", features = ["bundled", "collation", "fallible_uint"] }
+# A selector is stored as JSON beside the group it froze.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Type export for the Rust↔TS bindings. Pinned to the EXACT same version the app
+# uses: two `specta` crates in one graph would make these `Type` impls stop
+# satisfying `tauri-specta`.
+specta = { version = "=2.0.0-rc.24", features = ["derive"] }
+# The per-volume stat budget (`Semaphore`) and the blocking pool a stat runs on.
+tokio = { version = "1", features = ["rt", "sync", "time"] }
+
+[dev-dependencies]
+# `InMemoryVolume`'s failing and dated entries.
+cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
+# A real root index for the resolver's cells (`test_install_root_read_pool`).
+cmdr-index = { path = "../cmdr-index", features = ["testing"] }
+# The migration ladder over an in-memory connection.
+cmdr-main-db = { path = "../cmdr-main-db", features = ["testing"] }
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

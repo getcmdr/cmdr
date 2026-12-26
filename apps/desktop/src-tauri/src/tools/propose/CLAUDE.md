@@ -8,7 +8,7 @@ The agent can propose; only the frontend can approve. Nothing here renames anyth
 folder is placed by `crate::location`'s resolver (a miss refuses in the read tools' miss shape). The user's review plus
 preflight's and apply's live re-checks are the safety; the chat defines intent.
 
-**The plan's one live touch is ONE bounded stat per source** (`sources.rs`, through `suggested_ops::facts::stat_sources`
+**The plan's one live touch is ONE bounded stat per source** (`sources.rs`, through `cmdr_suggested_ops::facts::stat_sources`
 under one shared deadline and a PER-VOLUME in-flight cap), on every volume alike. Missing → a "(doesn't exist)" row, not
 a refusal (unless no row is a file); folder or unanswered → that row refuses. ❌ Never an unbounded stat, a bare
 `std::fs` call, or a cap shared across volumes here: the deadline plus the per-volume cap IS the dead-mount guarantee.
