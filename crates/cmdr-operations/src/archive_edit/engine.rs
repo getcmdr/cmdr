@@ -22,9 +22,10 @@ use super::super::state::WriteOperationState;
 use super::super::transfer::leftover_cleanup::{LeftBehind, finish_in_background};
 use super::super::transfer::recovered_name::{KeptNewData, take_kept_originals, with_originals_kept};
 use super::super::types::{
-    AppearedDuringMove, AskedAboutArchive, CancelRollback, LeftOutOfArchive, OutOfReach, ProgressStep,
-    RecoveredOriginal, StagedLeftoverFate, StagedLeftovers, TopLevelSkipped, WriteCancelledEvent, WriteCompleteEvent,
-    WriteErrorEvent, WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent,
+    AppearedDuringMove, AskedAboutArchive, CancelRollback, LeftOutOfArchive, OriginalsStillInPlace, OutOfReach,
+    ProgressStep, RecoveredOriginal, StagedLeftoverFate, StagedLeftovers, TopLevelSkipped, WriteCancelledEvent,
+    WriteCompleteEvent, WriteErrorEvent, WriteOperationError, WriteOperationPhase, WriteOperationType,
+    WriteProgressEvent,
 };
 use super::edit_error::EditError;
 use super::left_out::LeftOut;
@@ -145,10 +146,10 @@ where
 pub(super) struct EditLeftovers {
     /// What a move INTO an archive left in its source (`copy_into.rs`), `None` otherwise.
     appeared_during_move: Option<AppearedDuringMove>,
-    /// How many originals a move INTO an archive hadn't removed when it was
+    /// The originals a move INTO an archive hadn't removed when it was
     /// cancelled, the archive written by then. `write-cancelled` counts them, which
     /// is what tells the person the archive isn't as it was.
-    still_in_place: Option<u32>,
+    still_in_place: Option<OriginalsStillInPlace>,
     /// Complete archives a remote edit's swap, or a compress's publish, kept
     /// when it stopped after the way was cleared: left recorded for the drive's
     /// next arrival, or saved under a ` (recovered)` name (`KeptNewData`).
@@ -197,8 +198,8 @@ impl EditLeftovers {
     /// new archives it kept.
     pub(super) fn on_cancel(self) -> CancelRollback {
         let mut rollback = CancelRollback::none();
-        if let Some(count) = self.still_in_place {
-            rollback = rollback.with_originals_still_in_place(count);
+        if let Some(originals) = self.still_in_place {
+            rollback = rollback.with_originals_still_in_place(originals);
         }
         rollback
             .with_staged_leftovers(
@@ -211,7 +212,7 @@ impl EditLeftovers {
     }
 
     /// These, with the originals a cancelled move into an archive left in place.
-    pub(super) fn with_originals(mut self, still_in_place: Option<u32>) -> Self {
+    pub(super) fn with_originals(mut self, still_in_place: Option<OriginalsStillInPlace>) -> Self {
         self.still_in_place = still_in_place;
         self
     }
@@ -402,7 +403,10 @@ pub(super) fn emit_archive_terminal(
         Err(EditError::Cancelled) => events.emit_cancelled(WriteCancelledEvent {
             operation_id: op_id.to_string(),
             operation_type,
-            files_processed: final_progress.entries_done,
+            files_processed: match left.still_in_place {
+                Some(_) => state.endings.moved(),
+                None => final_progress.entries_done,
+            },
             rollback: left.on_cancel(),
         }),
         Err(EditError::Op(err)) => {

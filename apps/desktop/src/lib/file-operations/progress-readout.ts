@@ -28,7 +28,6 @@
 import { bytes, bytesPerSecond, seconds, type ByteCount, type BytesPerSecond, type Seconds } from '#lib/units/index.js'
 import type { OpKind, ProgressStep, WriteOperationPhase } from '#lib/ipc/bindings.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
-import { isRemovingOriginals } from './op-kind'
 
 /** Phases with active work but no honest denominator. Every progress surface
  * uses this one classifier so none falls back to a stale 100% bar. */
@@ -122,10 +121,7 @@ export function transferReadout(event: {
 /**
  * The noun the count bar counts, which is not "files" everywhere.
  *
- * A trash moves ITEMS, and so does the last stage of a move that copies first: that
- * stage removes the originals one TOP-LEVEL source at a time (`remove_dir_all`
- * takes a whole subtree in one call and reports nothing from inside it), so its
- * denominator is the selection, not the leaf count the copy stage counted.
+ * A trash moves ITEMS: its denominator is the selection.
  * The start's check of the sources (`preparing`) counts the selection too, and an
  * undo's check of what a compress packed (`checking_originals`) counts files and folders.
  * Both surfaces that render the readout ask this, so neither can label the same
@@ -136,7 +132,7 @@ export function progressCountKind(kind: OpKind, phase: WriteOperationPhase | nul
   // AND folder changed in place.
   if (kind === 'trash' || kind === 'attributes') return 'items'
   if (phase === 'preparing' || phase === 'checking_originals') return 'items'
-  return isRemovingOriginals(kind, phase) ? 'items' : 'files'
+  return 'files'
 }
 
 /** What a bar tops out at while work is left. The Dock and taskbar bar holds the same line (`shell_progress/aggregate.rs`). */

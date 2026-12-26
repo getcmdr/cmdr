@@ -1467,6 +1467,10 @@
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
     "sourceHash": "fb35f64"
   },
+  "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {Cmdr is gestopt voordat er een bestand van zijn oude plek weg was.} one {Cmdr heeft {movedText} bestand verplaatst en is toen gestopt.} other {Cmdr heeft {movedText} bestanden verplaatst en is toen gestopt.}} {staying, plural, one {{stayingText} bestand staat nog op de oude plek.} other {{stayingText} bestanden staan nog op hun oude plek.}} Kopieën die al op de bestemming staan, blijven daar.",
+  "@fileOperations.cancelRollback.moveStopped": {
+    "sourceHash": "4d58773"
+  },
   "fileOperations.cancelRollback.leftBehind": "Cmdr slaat alles over waar het niet zeker van is, dus deze zijn blijven staan:",
   "@fileOperations.cancelRollback.leftBehind": {
     "sourceHash": "bab6eb4"

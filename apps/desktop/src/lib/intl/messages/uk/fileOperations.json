@@ -1465,6 +1465,10 @@
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
     "sourceHash": "fb35f64"
   },
+  "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {Cmdr зупинився, перш ніж хоч один файл залишив старе місце.} one {Cmdr перемістив {movedText} файл і зупинився.} few {Cmdr перемістив {movedText} файли і зупинився.} many {Cmdr перемістив {movedText} файлів і зупинився.} other {Cmdr перемістив {movedText} файлу і зупинився.}} {staying, plural, one {{stayingText} файл досі на старому місці.} few {{stayingText} файли досі на старому місці.} many {{stayingText} файлів досі на старому місці.} other {{stayingText} файлу досі на старому місці.}} Копії, які вже потрапили в місце призначення, там і залишаться.",
+  "@fileOperations.cancelRollback.moveStopped": {
+    "sourceHash": "4d58773"
+  },
   "fileOperations.cancelRollback.leftBehind": "Cmdr пропускає все, у чому не впевнений, тож ці елементи залишилися там, де були:",
   "@fileOperations.cancelRollback.leftBehind": {
     "sourceHash": "bab6eb4"

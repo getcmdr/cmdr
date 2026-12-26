@@ -51,9 +51,27 @@ describe('canceledMessage', () => {
   })
 
   it('says that originals are still in place when a move stopped while clearing them, which “the rest” would hide', () => {
-    const originalsStillInPlace = { count: 3_000 }
+    const originalsStillInPlace = { count: 3_000, files: null }
     expect(canceledMessage({ operationType: 'move', filesProcessed: 3_000, originalsStillInPlace })).toBe(
       'Cmdr stopped before all the originals were gone. Everything it moved is at the destination and stays there. 3,000 originals are still in place, in whole or in part.',
+    )
+  })
+
+  it('counts files where the backend did, the moved ones as the operation log does', () => {
+    const said = (moved: number, left: number) =>
+      canceledMessage({
+        operationType: 'move',
+        filesProcessed: moved,
+        originalsStillInPlace: { count: 1, files: { moved, left } },
+      })
+    expect(said(30, 1_270)).toBe(
+      'Cmdr moved 30 files, then stopped. 1,270 files are still in their old place. Copies that already reached the destination stay there.',
+    )
+    expect(said(1, 1)).toBe(
+      'Cmdr moved 1 file, then stopped. 1 file is still in its old place. Copies that already reached the destination stay there.',
+    )
+    expect(said(0, 300)).toBe(
+      'Cmdr stopped before any file was moved. 300 files are still in their old place. Copies that already reached the destination stay there.',
     )
   })
 

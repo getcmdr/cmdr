@@ -345,10 +345,10 @@ reads each file once; a Rollback drops its failure, so its summary keeps them al
 `RemovedWhenBack`) stay off a failure: the cause is the news there, and the background pass removes them. Pinned by
 `volume/kept_new_data_tests.rs`.
 
-`originals_still_in_place` is the third, an `OriginalsStillInPlace { count }` set by the three moves that copy before
-they delete: `move_op/source_sweep.rs`'s phase-4 cancel, the cross-volume move's (`volume/move_cross.rs`), and a move
-into a zip's (`../archive_edit/DETAILS.md`). It counts the user's own originals, not Cmdr's leavings, and it is the one
-place `NotRolledBack` carries real news. Why the state needs a field rather than an `outcome` variant, and what the
+`originals_still_in_place` is the third, an `OriginalsStillInPlace { count, files }` set by the three moves that copy
+before they delete: `move_op/source_sweep.rs`'s phase-4 cancel, the cross-volume move's (`volume/move_cross.rs`), and a
+move into a zip's (`../archive_edit/DETAILS.md`). It counts the user's own originals, not Cmdr's leavings, and it is the
+one place `NotRolledBack` carries real news. Why the state needs a field rather than an `outcome` variant, and what the
 count includes: the "A stop in the source sweep says where the files are" block below.
 
 `recovered` is the fourth: exact old and new paths for an original displaced by a cross-type Overwrite that could not
@@ -428,11 +428,11 @@ pressed Pause here (the loop parks at its item boundary) got "Paused" over a ful
 still ahead. The sweep is real, unbounded work — however many files and directories the move carried, over however large
 a tree — so it owes a bar of its own.
 
-The denominator is the TOP-LEVEL sources, not the leaves Phase 2 counted: the sweep's own unit of work is one source's
-ledger, and a leaf-granular bar would re-count what Phase 2 already showed. A source SKIPPED at Phase 3 counts too — the
-sweep is as finished with it as with a deleted one, and leaving it out would strand the bar short of full. Bytes stay
-zero throughout, which is how the readout knows to drop its size bar instead of freezing it at whatever the copy left.
-The frontend titles the phase "Removing the originals..." rather than "Deleting"
+The denominator is the files the sweep may remove, and it ticks from inside a folder: over the picked items, moving one
+folder of 300 files sat at "0 / 1" to the end (#2570). A file it looks at and keeps counts as done with; one SKIPPED
+earlier isn't in the ledger, so it's no part of the total. A move of empty folders alone has no file to count. Bytes
+stay zero throughout, which is how the readout knows to drop its size bar instead of freezing it at whatever the copy
+left. The frontend titles the phase "Removing the originals..." rather than "Deleting"
 (`apps/desktop/src/lib/file-operations/transfer/DETAILS.md` § "Removing the originals"). Same-FS moves have no Phase 4
 at all. Pinned by `move_progress_tests.rs::cross_fs_local_move_reports_the_source_deletion_instead_of_sitting_at_full`.
 
@@ -536,15 +536,19 @@ told nothing at all.
   stopped the reversal partway" (§ "Naming what a cancel left behind"), and every outcome that fits this state either
   carries that inference or is a lie. The field mirrors `staged_leftovers` exactly: independent of `outcome`, additive
   on the wire, and it obliges the readout to speak where `outcome` alone would stay quiet.
-- **What the count counts.** Top-level sources, the same unit as the sweep's own bar: the ones the loop never reached
-  PLUS the ones it went past that still stand (a Skip, a changed file, a newcomer, an original that would lose its
-  streams), all of which the user still has in the source folder. A move between volumes can stop while it still copies,
-  and counts the items it never got to as well: whatever isn't gone (`volume/held_sweeps.rs::still_in_place`), once at
-  least one landed original was kept. Never zero — a stop is asked about right before a file goes, so it always leaves
-  at least the item it was about to take. The already-deleted ones are deliberately absent: they aren't actionable
-  (their content is whole at the destination), and a second number would need its own wording for the
+- **What the count counts.** `files` is what the message says: how many files the move took out of their old place, and
+  how many still stand in it, a Skip and the ones it never got to included. The moved number is `Endings::moved`, which
+  the history's header and an agent's `filesDone` have too. A move out of a zip has none (nobody counts the entries),
+  and nor has one that left only empty folders. `count` is the top-level sources: the ones the loop never reached PLUS
+  the ones it went past that still stand (a Skip, a changed file, a newcomer, an original that would lose its streams),
+  all of which the user still has in the source folder. A move between volumes can stop while it still copies, and
+  counts the items it never got to as well: whatever isn't gone (`volume/held_sweeps.rs::still_in_place`), once at least
+  one landed original was kept. Never zero — a stop is asked about right before a file goes, so it always leaves at
+  least the item it was about to take. The already-deleted ones are deliberately absent: they aren't actionable (their
+  content is whole at the destination), and a second number would need its own wording for the
   stop-before-the-first-delete case.
-- **What it reads as.** `fileOperations.cancelRollback.moveAlreadyLanded`, at `info` level, in the order what-happened →
+- **What it reads as.** `fileOperations.cancelRollback.moveStopped` with the two numbers: moved, still there, and that
+  the copies stay. Without `files`, `moveAlreadyLanded`, at `info` level too, in the order what-happened →
   why-that's-fine → the number: Cmdr stopped before all the originals were gone (so the user reads that some may be,
   rather than inferring it from the count, and nothing claims WHEN it stopped), everything it moved is at the
   destination and stays there, then how many originals are still in their old place. It claims nothing about an undo,

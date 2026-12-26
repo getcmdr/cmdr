@@ -5,6 +5,7 @@
 //! Each cell runs over a local source and a remote one, and picks its moment by what the source
 //! was just asked (`WatchedSource`), ❌ never by the clock.
 
+use crate::types::{OriginalsStillInPlace, StoppedMoveFiles};
 use cmdr_fs::testing::test_volume_id;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -181,13 +182,25 @@ impl Move {
 
     /// It ended as ONE cancel that says how many originals are still in place, and the history
     /// says cancelled.
-    fn assert_cancelled_with(&self, still_in_place: u32, what: &str) {
+    async fn assert_cancelled_with(&self, still_in_place: u32, what: &str) {
+        let files_left = self.still_there().await.len();
         let cancelled = self.events().cancelled.lock_ignore_poison();
         assert_eq!(cancelled.len(), 1, "{what}: one `write-cancelled`");
         assert_eq!(
-            cancelled[0].rollback.originals_still_in_place.map(|kept| kept.count),
-            Some(still_in_place),
+            cancelled[0].rollback.originals_still_in_place,
+            Some(OriginalsStillInPlace {
+                count: still_in_place,
+                files: Some(StoppedMoveFiles {
+                    moved: (FILES.len() - files_left) as u32,
+                    left: files_left as u32,
+                }),
+            }),
             "{what}: the count is of what's still in place"
+        );
+        assert_eq!(
+            cancelled[0].files_processed,
+            FILES.len() - files_left,
+            "{what}: what left"
         );
         assert!(
             self.events().complete.lock_ignore_poison().is_empty(),
@@ -202,6 +215,7 @@ impl Move {
             .expect("read")
             .expect("the move is in the history");
         assert_eq!(row.execution_status, ExecutionStatus::Canceled, "{what}");
+        assert_eq!(row.items_done, (FILES.len() - files_left) as u64, "{what}");
         // A zip edit has no undo, stopped or not, and the history never offers one.
         assert_eq!(row.rollback_state, RollbackState::NotRollbackable, "{what}");
         assert_eq!(
@@ -223,7 +237,7 @@ async fn a_cancel_before_the_first_original_keeps_them_all() {
         assert_eq!(run.source.removed(), Vec::<String>::new(), "{kind:?}: nothing goes");
         assert_eq!(run.still_there().await.len(), FILES.len(), "{kind:?}");
         run.assert_the_zip_is_whole(&format!("{kind:?}"));
-        run.assert_cancelled_with(3, &format!("{kind:?}"));
+        run.assert_cancelled_with(3, &format!("{kind:?}")).await;
     }
 }
 
@@ -252,7 +266,7 @@ async fn a_cancel_between_two_originals_keeps_the_rest() {
             "{kind:?}"
         );
         run.assert_the_zip_is_whole(&format!("{kind:?}"));
-        run.assert_cancelled_with(2, &format!("{kind:?}"));
+        run.assert_cancelled_with(2, &format!("{kind:?}")).await;
     }
 }
 
@@ -282,12 +296,12 @@ async fn a_cancel_deep_inside_a_folder_stops_right_there() {
                 assert!(nth >= 5, "{what}: the folder took several removals");
                 break;
             }
-            run.assert_cancelled_with(1, &what);
+            run.assert_cancelled_with(1, &what).await;
         }
     }
 }
 
-/// Removing the originals is a stage of its own, over the picked items: the rewrite left the bar
+/// Removing the originals is a stage of its own, over their files: the rewrite left the bar
 /// full, and this is still ahead.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn removing_the_originals_is_a_stage_of_its_own() {
@@ -306,8 +320,12 @@ async fn removing_the_originals_is_a_stage_of_its_own() {
                 (event.files_done, event.files_total)
             })
             .collect();
-        assert_eq!(told.first(), Some(&(0, 3)), "{kind:?}: it opens at zero");
-        assert_eq!(told.last(), Some(&(3, 3)), "{kind:?}: and ends full");
+        assert_eq!(
+            told.first(),
+            Some(&(0, 6)),
+            "{kind:?}: it opens at zero, counting files"
+        );
+        assert_eq!(told.last(), Some(&(6, 6)), "{kind:?}: and ends full");
     }
 }
 
@@ -346,7 +364,8 @@ async fn the_count_includes_an_original_that_had_to_stay() {
     run.settle().await;
 
     assert_eq!(run.source.removed(), ["/b.txt"]);
-    run.assert_cancelled_with(2, "`a.txt` stayed, and `d` was never reached");
+    run.assert_cancelled_with(2, "`a.txt` stayed, and `d` was never reached")
+        .await;
 }
 
 /// So does one that stays because the zip has no place for what it wears (#2311).
@@ -369,7 +388,8 @@ async fn the_count_includes_an_original_the_zip_doesnt_hold_all_of() {
 
     assert_eq!(run.source.removed(), ["/b.txt"]);
     run.assert_the_zip_is_whole("one is hidden");
-    run.assert_cancelled_with(2, "`a.txt` stayed, and `d` was never reached");
+    run.assert_cancelled_with(2, "`a.txt` stayed, and `d` was never reached")
+        .await;
 }
 
 /// Asking a server what an original wears takes a request of its own, right before the one that

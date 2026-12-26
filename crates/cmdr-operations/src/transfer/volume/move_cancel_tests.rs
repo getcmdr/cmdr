@@ -169,6 +169,7 @@ async fn cross_volume_move_cancel_mid_batch_keeps_the_held_originals() {
         Some(5),
         "all five are still in place, whether their copy landed or not"
     );
+    assert_eq!(cancelled[0].files_processed, 0, "so none of them moved");
 }
 
 /// A Cancel while the move is still copying, with no landed original waiting for its sweep: a

@@ -22280,6 +22280,11 @@ export type OriginalsStillInPlace = {
    *  least the item it was about to take.
    */
   count: number
+  /**
+   *  The same in files, which is what the message says. `None` where nobody counted them (a move
+   *  out of a zip) or none is left (empty folders).
+   */
+  files: StoppedMoveFiles | null
 }
 
 // Whether a transfer writes OS junk files to its destination.
@@ -29370,6 +29375,17 @@ export type StepsAheadMs = {
  *  `Other` string is not surfaced).
  */
 export type StopReasonView = 'completed' | 'toolCall' | 'maxTokens' | 'contentFilter' | 'stopSequence' | 'other'
+
+// Where the files of a move that stopped are.
+export type StoppedMoveFiles = {
+  // Out of their old place, and at the destination: the number the history says.
+  moved: number
+  /**
+   *  Still in their old place, a copy of some at the destination too. The ones the move left out or
+   *  never got to count. Never zero.
+   */
+  left: number
+}
 
 // Result of starting a streaming directory listing
 export type StreamingListingStartResult = {

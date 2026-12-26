@@ -22,8 +22,8 @@ use super::super::summary::volume_items_at;
 use super::super::transfer::original_look::OriginalLook;
 use super::super::types::ReadOnlySide;
 use super::super::types::{
-    CancelRollback, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationError,
-    WriteOperationStartResult, WriteOperationType,
+    CancelRollback, OriginalsStillInPlace, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent,
+    WriteOperationError, WriteOperationStartResult, WriteOperationType,
 };
 use super::edit_error::{EditError, changed_meanwhile};
 use super::engine::{EditLeftovers, MutatorHooks, run_managed_edit};
@@ -308,15 +308,16 @@ impl crate::Operations {
                     // The archive keeps every entry on a cancel, what is out included, so the
                     // message must not say that only "the rest" is still in it.
                     let still_in_archive =
-                        (moved.landed() > 0).then(|| u32::try_from(inner_by_source.len()).unwrap_or(u32::MAX));
+                        (moved.landed() > 0).then(|| OriginalsStillInPlace::counted(inner_by_source.len(), 0, None));
                     if cancelled {
+                        moved.only_went(0);
                         let rollback = CancelRollback::none();
                         events.emit_cancelled(WriteCancelledEvent {
                             operation_id: op_id.to_string(),
                             operation_type: WriteOperationType::Move,
-                            files_processed: moved.landed(),
+                            files_processed: moved.moved(),
                             rollback: match still_in_archive {
-                                Some(count) => rollback.with_originals_still_in_place(count),
+                                Some(originals) => rollback.with_originals_still_in_place(originals),
                                 None => rollback,
                             },
                         });
@@ -451,18 +452,20 @@ impl crate::Operations {
                             }
                         },
                         Err(EditError::Cancelled) => {
+                            moved.only_went(0);
                             // Cancelled during the archive rewrite: the extract already
                             // landed and the archive is intact (temp abandoned) —
                             // effectively a completed copy.
                             events.emit_cancelled(WriteCancelledEvent {
                                 operation_id: op_id.to_string(),
                                 operation_type: WriteOperationType::Move,
-                                files_processed: moved.landed(),
+                                files_processed: moved.moved(),
                                 rollback: left.with_originals(still_in_archive).on_cancel(),
                             });
                             ExecutionStatus::Canceled
                         }
                         Err(EditError::Op(err)) => {
+                            moved.only_went(0);
                             // The extract landed but the archive couldn't be rewritten: the
                             // entries are intact and the copies are at the destination (no
                             // data loss), a move whose sources couldn't be removed. Reported

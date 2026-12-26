@@ -856,6 +856,8 @@ mod move_vanished_tests;
 mod journal_tests;
 #[cfg(test)]
 mod move_empty_folder_tests;
+#[cfg(test)]
+mod move_stopped_count_tests;
 
 /// An agent's local move: a rename refuses to carry protected entries, a staged move leaves them out (#1993 M8b1).
 #[cfg(test)]

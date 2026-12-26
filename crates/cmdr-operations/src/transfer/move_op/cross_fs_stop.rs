@@ -30,7 +30,8 @@ use crate::scan_source_tracker::count_left_behind;
 use crate::state::{OperationIntent, WriteOperationState};
 use crate::transfer_sides::transfer_stop_event;
 use crate::types::{
-    CancelRollback, CancelRollbackOutcome, WriteCancelledEvent, WriteOperationError, WriteOperationType,
+    CancelRollback, CancelRollbackOutcome, OriginalsStillInPlace, WriteCancelledEvent, WriteOperationError,
+    WriteOperationType,
 };
 use crate::validation::path_exists_or_is_symlink;
 
@@ -221,7 +222,7 @@ impl StagedMove<'_> {
     }
 
     /// Ends the move on `error`, with every original in place, and answers what to hand back: the
-    /// rows of what never arrived come out of the history, and its count is of what did. Call it
+    /// rows of what never arrived come out of the history, and it says that nothing moved. Call it
     /// while the staged tree still stands.
     ///
     /// A cancel is a cancel, ❌ never a `write-error`: the person asked for it.
@@ -230,17 +231,16 @@ impl StagedMove<'_> {
             // They may still be there, naming what never arrived.
             journal::note_not_rollbackable(self.state.scope(), NotRollbackableReason::StagedConflictResolved);
         }
-        let landed_files = match reached {
-            Reached::Staging { .. } => 0,
+        match reached {
+            Reached::Staging { .. } => {}
             Reached::Landing(unlanded) => {
                 let stayed = count_left_behind(&self.scan.files, self.sources, &unlanded.paths);
                 let landed = self.scan.file_count.saturating_sub(stayed.files);
                 let bytes = self.scan.total_bytes.saturating_sub(stayed.bytes());
                 let stayed = Stayed::Original;
                 self.state.settle(ItemEnding::Landed { bytes, stayed }, landed);
-                landed
             }
-        };
+        }
 
         // A cancel says where an original it set aside had to stay. ❗ Taken before the event is made:
         // that wraps what's left around the error, and the cancel would end as a failure.
@@ -260,7 +260,7 @@ impl StagedMove<'_> {
             self.events.emit_cancelled(WriteCancelledEvent {
                 operation_id: self.operation_id.to_string(),
                 operation_type: WriteOperationType::Move,
-                files_processed: landed_files,
+                files_processed: self.state.endings.moved(),
                 rollback: account.with_recovered(kept),
             });
         } else {
@@ -278,7 +278,11 @@ impl StagedMove<'_> {
             Reached::Landing(unlanded) => self.sources.iter().any(|source| !unlanded.paths.contains_key(source)),
         };
         if landed_any {
-            return account.with_originals_still_in_place(u32::try_from(self.sources.len()).unwrap_or(u32::MAX));
+            return account.with_originals_still_in_place(OriginalsStillInPlace::counted(
+                self.sources.len(),
+                self.state.endings.moved(),
+                self.state.endings.files_still_in_place(),
+            ));
         }
         if self.state.intent().load() == OperationIntent::RollingBack {
             account.outcome = CancelRollbackOutcome::RolledBack;

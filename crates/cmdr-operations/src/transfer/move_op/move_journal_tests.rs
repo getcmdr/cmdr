@@ -190,7 +190,7 @@ impl MoveLoop {
     }
 
     /// [`Self::move_cross_fs_reporting_to`] on a state the caller holds, asking about each clash.
-    fn move_cross_fs_on(
+    pub(super) fn move_cross_fs_on(
         &self,
         state: &Arc<WriteOperationState>,
         events: &dyn OperationEventSink,
@@ -989,13 +989,18 @@ fn a_cross_fs_move_stopped_while_it_lands_keeps_only_the_rows_of_what_landed() {
         .rollback
         .originals_still_in_place
         .expect("one is in both places");
-    assert_eq!(still.count, 3, "no original went");
+    let files = still.files.expect("they were counted");
+    assert_eq!((still.count, files.moved, files.left), (3, 0, 3), "no original went");
+    assert_eq!(
+        cancelled[0].files_processed, 0,
+        "so nothing moved, though one copy landed"
+    );
     assert_eq!(fixture.read("dst/a.txt"), "a.txt");
     assert_eq!(fixture.read("dst/b.txt"), "the user's own");
     assert!(!fixture.exists("dst/c.txt"));
     let landed: Vec<Option<String>> = fixture.items().into_iter().map(|item| item.dest_path).collect();
     assert_eq!(landed, [Some(app_text(&fixture.path("dst/a.txt")))]);
-    assert_eq!(fixture.op_row().items_done, 1);
+    assert_eq!(fixture.op_row().items_done, 0);
 }
 
 /// A cancel stays a cancel when an original the move set aside couldn't take its name back: the
@@ -1049,8 +1054,8 @@ impl SinkDecorator for CancelsAtTheClash<'_> {
 }
 
 /// Stopped halfway through a folder that merges into one that's there: the history lists the files
-/// that got there and none of the others, counts them the same way, and an undo leaves every file
-/// where it is, the person's own above all.
+/// that got there and none of the others, counts none as moved since every original stands, and an undo
+/// leaves every file where it is, the person's own above all.
 #[test]
 fn a_cross_fs_move_stopped_while_a_folder_merges_keeps_only_the_rows_of_what_landed() {
     let fixture = MoveLoop::new("op-stop-merging");
@@ -1097,8 +1102,8 @@ fn a_cross_fs_move_stopped_while_a_folder_merges_keeps_only_the_rows_of_what_lan
     listed.sort();
     assert_eq!(listed, arrived, "the history lists what arrived");
     let cancelled = events.inner.cancelled.lock_ignore_poison()[0].clone();
-    assert_eq!(cancelled.files_processed, arrived.len());
-    assert_eq!(fixture.op_row().items_done, arrived.len() as u64);
+    assert_eq!(cancelled.files_processed, 0);
+    assert_eq!(fixture.op_row().items_done, 0);
 
     assert!(!arrived.is_empty() && arrived.len() < names.len(), "stopped halfway");
     let undo = tokio::runtime::Runtime::new()
@@ -1146,5 +1151,5 @@ fn a_cross_fs_move_of_many_files_stopped_early_lists_the_few_that_landed() {
     let landed = ["000.txt", "001.txt"].map(|name| app_text(&fixture.path(&format!("dst/{name}"))));
     assert_eq!(listed, landed);
     let row = fixture.op_row();
-    assert_eq!((row.items_done, row.rollback_state), (2, RollbackState::Rollbackable));
+    assert_eq!((row.items_done, row.rollback_state), (0, RollbackState::Rollbackable));
 }

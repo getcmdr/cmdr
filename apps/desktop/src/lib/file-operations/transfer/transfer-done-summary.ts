@@ -69,7 +69,7 @@ const COUNTED_CANCEL_KEYS: Partial<Record<CancelAcknowledgement['operationType']
  *  ❗ A move that copies first and stopped while clearing its originals has items in BOTH places, so
  *  "the rest are where they were" would hide them: it says how many originals are left instead. */
 export function canceledMessage(event: CancelAcknowledgement): string {
-  if (event.originalsStillInPlace) return landedMoveHeadline(event.originalsStillInPlace.count)
+  if (event.originalsStillInPlace) return landedMoveHeadline(event.originalsStillInPlace)
   const counted = COUNTED_CANCEL_KEYS[event.operationType]
   if (counted !== undefined) {
     return tString(counted, { count: event.filesProcessed, countText: formatInteger(event.filesProcessed) })

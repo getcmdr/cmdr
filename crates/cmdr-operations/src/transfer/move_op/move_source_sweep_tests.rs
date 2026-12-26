@@ -16,7 +16,7 @@ use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::state::{CachedScanResult, FileInfo};
 use crate::testing::TestOperations;
-use crate::types::ConflictResolution;
+use crate::types::{ConflictResolution, OriginalsStillInPlace, StoppedMoveFiles, WriteOperationPhase};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::CopyScanResult;
@@ -602,9 +602,19 @@ fn a_cancel_inside_a_folder_stops_at_the_next_file() {
     let cancelled = events.cancelled.lock_ignore_poison();
     assert_eq!(cancelled.len(), 1);
     assert_eq!(
-        cancelled[0].rollback.originals_still_in_place.map(|kept| kept.count),
-        Some(1)
+        cancelled[0].rollback.originals_still_in_place,
+        Some(OriginalsStillInPlace {
+            count: 1,
+            files: Some(StoppedMoveFiles { moved: 3, left: 2 })
+        }),
+        "one folder, with two of its files"
     );
+    assert_eq!(cancelled[0].files_processed, 3, "what left its old place");
+    let bar: Vec<_> = (events.progress.lock_ignore_poison().iter())
+        .filter(|event| event.phase == WriteOperationPhase::Deleting)
+        .map(|event| (event.files_done, event.files_total))
+        .collect();
+    assert_eq!(bar, [(0, 5), (1, 5), (2, 5), (3, 5)], "the bar counts files");
 }
 
 /// What a file is, is looked at after the stop is asked about, which is where a Pause waits: a

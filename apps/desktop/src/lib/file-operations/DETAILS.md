@@ -239,9 +239,9 @@ catalog keys.
 - **"N left" starts the time-left line** ("1,312 files left", or items, by the same noun), opposite the ETA. It shows
   only with a real total and while anything is left, and it shares the line the ETA already reserved, so it costs no
   height on either surface.
-- **The count row's noun comes from `progressCountKind`**, not from the operation type alone: a trash moves ITEMS, and
-  so does the closing stage of a cross-disk move, whose bar runs over the top-level sources rather than the leaves the
-  copy stage counted; that stage is `transfer/DETAILS.md` § "Removing the originals".
+- **The count row's noun comes from `progressCountKind`**, not from the operation type alone: a trash moves ITEMS, while
+  the closing stage of a cross-disk move counts files, as its copy did (`transfer/DETAILS.md` § "Removing the
+  originals").
 - **The time left has its own row**, spanning the grid and right-aligned. It keeps the bars wide, and lets an estimate
   firm up from "1h 8m left" to "56m 24s left" without moving anything above it. The row renders even while empty (a
   `:empty::before` no-break space), so the estimator warming up doesn't shove the rest of the dialog down.

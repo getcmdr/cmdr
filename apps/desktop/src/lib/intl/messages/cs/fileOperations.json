@@ -1466,6 +1466,10 @@
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
     "sourceHash": "fb35f64"
   },
+  "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {Cmdr se zastavil dřív, než jakýkoli soubor opustil své původní místo.} one {Cmdr přesunul {movedText} soubor a pak se zastavil.} few {Cmdr přesunul {movedText} soubory a pak se zastavil.} many {Cmdr přesunul {movedText} souboru a pak se zastavil.} other {Cmdr přesunul {movedText} souborů a pak se zastavil.}} {staying, plural, one {{stayingText} soubor je pořád na svém původním místě.} few {{stayingText} soubory jsou pořád na svém původním místě.} many {{stayingText} souboru je pořád na svém původním místě.} other {{stayingText} souborů je pořád na svém původním místě.}} Kopie, které už dorazily do cíle, tam zůstanou.",
+  "@fileOperations.cancelRollback.moveStopped": {
+    "sourceHash": "4d58773"
+  },
   "fileOperations.cancelRollback.leftBehind": "Cmdr přeskočí vše, čím si není jistý, takže tyto položky zůstaly tam, kde jsou:",
   "@fileOperations.cancelRollback.leftBehind": {
     "sourceHash": "bab6eb4"

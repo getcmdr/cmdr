@@ -351,12 +351,11 @@ destinations".
      flush actually does.
    - **Removing the originals** (`phase === 'deleting'` on a MOVE): the closing stage of a move that copies first and
      only then removes the sources: between disks or volumes, or into a zip (`isRemovingOriginals`, `../op-kind.ts`).
-     The title reads "Removing the originals..."; the readout counts ITEMS over the top-level sources
-     (`progressCountKind`), because `remove_dir_all` takes a whole subtree in one call and reports nothing from inside
-     it, and the size bar drops out since no bytes move. ❌ Don't fold this into `titleActive`'s `delete` arm:
-     "Deleting..." over a move the user asked for reads as their files being destroyed. A move WITHIN one disk never
-     reaches it (a rename leaves no originals), and a real `delete` operation keeps "Deleting...", which is what its
-     `deleting` phase actually is. Why the backend emits it at all, and what the dialog looked like when it didn't:
+     The title reads "Removing the originals..."; the readout counts files, from inside a picked folder too, and the
+     size bar drops out since no bytes move. ❌ Don't fold this into `titleActive`'s `delete` arm: "Deleting..." over a
+     move the user asked for reads as their files being destroyed. A move WITHIN one disk never reaches it (a rename
+     leaves no originals), and a real `delete` operation keeps "Deleting...", which is what its `deleting` phase
+     actually is. Why the backend emits it at all, and what the dialog looked like when it didn't:
      `crates/cmdr-operations/src/transfer/DETAILS.md` § "The source sweep reports itself". Pinned by
      `TransferProgressDialog.flushing.test.ts`.
    - **Scanning-phase UI** (`phase === 'scanning'`, the one path there is now): rendered via `ScanPhaseBody`. Shows
@@ -1495,15 +1494,16 @@ LEDGER alone, and Cmdr's own scratch can outlive a perfect reversal. `originalsS
 the same reason and is the sharper case: a cross-filesystem move stopped on its last step (deleting the originals, after
 every file has already arrived) has some of the user's originals gone for good and no reversal coming for them, yet its
 `outcome` is a truthful `notRolledBack`. Silence there tells a user who pressed Rollback that nothing happened. So
-`moveAlreadyLanded` says that Cmdr stopped before all the originals were gone, that everything it moved is at the
-destination and staying there, and how many originals are still in the folder the move started from ("in whole or in
-part": the stop can land halfway through a folder). ❌ It never says "while removing the originals": a move between
-volumes removes them in batches while it still copies, and most cancels land in the copying, where the count includes
-what it never got to. A move into a zip says the same once the zip is written — at `info`, because nothing went wrong,
-and claiming no undo, because none is coming. The removal clause earns its length: without it the user has to infer from
-a bare count that some originals went, which is the one fact they can't check by looking at the toast. Why the backend
-spends a field on this instead of an outcome: `crates/cmdr-operations/src/transfer/DETAILS.md` § "A stop in the source
-sweep says where the files are".
+`moveStopped` says how many files moved, how many are still in their old place, and that the copies stay. Where nobody
+counted files (a move out of a zip), `moveAlreadyLanded` says that Cmdr stopped before all the originals were gone, that
+everything it moved is at the destination and staying there, and how many originals are still in the folder the move
+started from ("in whole or in part": the stop can land halfway through a folder). ❌ It never says "while removing the
+originals": a move between volumes removes them in batches while it still copies, and most cancels land in the copying,
+where the count includes what it never got to. A move into a zip says the same once the zip is written — at `info`,
+because nothing went wrong, and claiming no undo, because none is coming. The removal clause earns its length: without
+it the user has to infer from a bare count that some originals went, which is the one fact they can't check by looking
+at the toast. Why the backend spends a field on this instead of an outcome:
+`crates/cmdr-operations/src/transfer/DETAILS.md` § "A stop in the source sweep says where the files are".
 
 `recovered` breaks both silences too. It names each original that an Overwrite displaced and the exact ` (recovered)`
 path where Cmdr preserved it when its old name stayed occupied, and what a synchronize run kept of a type replacement
@@ -1521,9 +1521,9 @@ overclaim.
 
 **The verb comes off the EVENT's operation type, never a view's config.** Only a same-volume move carries items home;
 every other in-flight reversal deletes what the transfer wrote, and a cross-drive move can't be reversed at all
-(`notRolledBack`, so it never picks a verb — its own line is `moveAlreadyLanded`). A dialog that ADOPTED a running
-operation was handed no birth context, so its config's operation type is inert there — reading it would word a move's
-reversal as a delete on exactly the path where nobody could see it coming.
+(`notRolledBack`, so it never picks a verb — its own line is `moveStopped`, or `moveAlreadyLanded`). A dialog that
+ADOPTED a running operation was handed no birth context, so its config's operation type is inert there — reading it
+would word a move's reversal as a delete on exactly the path where nobody could see it coming.
 
 **Level is decided by whether Cmdr CHOSE the leftover.** Drift, an unverifiable snapshot, an occupied spot, and a
 non-empty folder are all Cmdr protecting something, which is `info`. `failed`, `locked`, and `inUse` are the undo being

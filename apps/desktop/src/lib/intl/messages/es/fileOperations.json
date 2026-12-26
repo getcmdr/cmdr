@@ -1466,6 +1466,10 @@
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
     "sourceHash": "fb35f64"
   },
+  "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {Cmdr se ha detenido antes de que ningún archivo saliera de su sitio.} one {Cmdr ha movido {movedText} archivo y se ha detenido.} many {Cmdr ha movido {movedText} archivos y se ha detenido.} other {Cmdr ha movido {movedText} archivos y se ha detenido.}} {staying, plural, one {{stayingText} archivo sigue donde estaba.} many {{stayingText} archivos siguen donde estaban.} other {{stayingText} archivos siguen donde estaban.}} Las copias que ya han llegado al destino se quedan ahí.",
+  "@fileOperations.cancelRollback.moveStopped": {
+    "sourceHash": "4d58773"
+  },
   "fileOperations.cancelRollback.leftBehind": "Cmdr omite todo aquello de lo que no está seguro, así que estos elementos se han quedado donde están:",
   "@fileOperations.cancelRollback.leftBehind": {
     "sourceHash": "bab6eb4"

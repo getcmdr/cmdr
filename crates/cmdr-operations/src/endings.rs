@@ -237,6 +237,11 @@ impl Totals {
         self.landed + self.in_place + self.removed + self.skipped()
     }
 
+    /// What landed and left its old place, for a move. A copy's originals are never said to stay.
+    fn moved(&self) -> usize {
+        self.landed.saturating_sub(self.originals_stayed)
+    }
+
     /// What a finished operation did: every item it settled, less what it left out. 0 when all of them
     /// stayed or were as asked already, since the history says beside it that nothing changed. One that
     /// only took empty folders counts those, or its history would say 0.
@@ -363,6 +368,27 @@ impl Endings {
     pub(crate) fn taken_back(&self, items: usize) {
         let mut totals = self.0.lock_ignore_poison();
         totals.landed = totals.landed.saturating_sub(items);
+    }
+
+    /// A move that copies first stopped, or never got to its originals: only `gone` of the items that
+    /// landed have left their old place, and the rest are in both. ❗ Said before the event is made
+    /// and the history written, which count what moved.
+    pub(crate) fn only_went(&self, gone: usize) {
+        let mut totals = self.0.lock_ignore_poison();
+        totals.originals_stayed = totals.landed.saturating_sub(gone);
+    }
+
+    /// How many items a stopped move took out of their old place: what its event and its history say.
+    pub(crate) fn moved(&self) -> usize {
+        self.0.lock_ignore_poison().moved()
+    }
+
+    /// How many of a stopped move's files are still in their old place, the ones it left out or never
+    /// got to included. `None` where that isn't known: no plan, or folders with no file in them.
+    pub(crate) fn files_still_in_place(&self) -> Option<usize> {
+        let totals = self.0.lock_ignore_poison();
+        let (planned, _) = totals.planned?;
+        Some(planned.max(totals.settled()).saturating_sub(totals.moved()))
     }
 
     /// How many items landed so far.
@@ -514,7 +540,7 @@ impl Endings {
     /// The history's header. A finished operation counts what it did, the number its message says, ❌
     /// never what it left out: `items_skipped` says that beside it. One that stopped says how many it
     /// carried out of its plan, ❌ never the ones it found in place as well ("Copied 30 items, then
-    /// canceled").
+    /// canceled"), nor, for a move, one that landed and still stands in its old place too.
     pub(crate) fn header(&self, execution_status: ExecutionStatus) -> HeaderCounts {
         let totals = self.0.lock_ignore_poison();
         let items_skipped = totals.skipped() as u64;
@@ -533,7 +559,7 @@ impl Endings {
                 },
             };
         }
-        let done = totals.landed + totals.removed;
+        let done = totals.moved() + totals.removed;
         if planned_items == 0 {
             return HeaderCounts {
                 item_count: None,
@@ -652,6 +678,24 @@ mod tests {
         assert_eq!(endings.header(ExecutionStatus::Canceled), header(4, 2));
         endings.taken_back(2);
         assert_eq!(endings.header(ExecutionStatus::Canceled), header(4, 0));
+    }
+
+    /// A move that copies first: what landed and still stands in its old place hasn't moved.
+    #[test]
+    fn a_stopped_move_counts_only_what_left_its_old_place() {
+        let endings = Endings::default();
+        endings.plan(300, 3_000);
+        endings.record(landed(3_000), 300);
+        assert_eq!((endings.moved(), endings.files_still_in_place()), (300, Some(0)));
+
+        endings.only_went(30);
+        let header = endings.header(ExecutionStatus::Canceled);
+        assert_eq!((header.item_count, header.items_done), (Some(300), 30));
+        assert_eq!((endings.moved(), endings.files_still_in_place()), (30, Some(270)));
+        assert_eq!(endings.took_effect(), 300, "the copies are there all the same");
+
+        endings.only_went(0);
+        assert_eq!(endings.header(ExecutionStatus::Failed).items_done, 0);
     }
 
     #[test]
