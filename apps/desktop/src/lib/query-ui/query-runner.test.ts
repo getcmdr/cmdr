@@ -386,6 +386,8 @@ describe('runAiSearch', () => {
     expect(calls.runQuery).toBe(0)
     // The prompt stays on screen so the user sees what they asked.
     expect(config.state.getLastAiPrompt()).toBe('big photos')
+    // Nothing was searched, so an empty list mustn't read as "No files match".
+    expect(runner.hasSearched).toBe(false)
   })
 
   // Turning "Allow cloud AI" off drops a translation that's out. The person did it, so nothing is said,
