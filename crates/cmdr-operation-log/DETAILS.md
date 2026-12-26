@@ -332,17 +332,15 @@ it in the operation's scope (`OpScope`, `crates/cmdr-operations/src/scope.rs`) f
   removes the per-op accumulator.
 - **Header aggregates (`item_count` / `items_done` / `bytes_total`).** `open` writes a provisional `item_count` (the
   top-level source count, known before the scan) plus the destination volume; finalizing then refines the three
-  aggregates: an engine that records how each item ended from that record (`finalize_op_recorded`,
-  `crates/cmdr-operations/DETAILS.md` § "One ending per item"), every other op from the live `OperationStatus` cache
-  (the same one the queue UI drives — `header_totals_from_status`), so a finished op carries the scanned leaf total and
-  completed count, not zeros. When no status row exists (an instant create, or a direct-call test), `item_count` stays
-  at the open value and `items_done`/`bytes_total` stay 0. An archive op reports entries (`finalize_archive_op`), and a
-  compress that stopped reports none done, since no archive holds them. A compress's header also names the SOURCE volume
-  (`open_compress_op`), where an in-ZIP edit names the archive's volume on both sides. **The unit differs by kind,
-  matching that kind's row granularity**: a copy or cross-FS move reports scanned LEAF files, a same-FS move reports
-  top-level ITEMS (one rename-back reverses a whole subtree, so that's what its rows count). These fields are
-  informational (the alpha dialog renders "Copy N items" from `item_count`), NOT the rollback yardstick — completeness
-  still compares ISSUED vs written per `row_role` (above).
+  aggregates from the engine's record of how each item ended (`finalize_op_recorded`,
+  `crates/cmdr-operations/DETAILS.md` § "One ending per item"), ❌ never from the live status the queue UI drives. An op
+  that stopped before it knew its totals keeps the open value of `item_count`. An archive op reports entries
+  (`finalize_archive_op`), and a compress that stopped reports none done, since no archive holds them. A compress's
+  header also names the SOURCE volume (`open_compress_op`), where an in-ZIP edit names the archive's volume on both
+  sides. **The unit differs by kind, matching that kind's row granularity**: a copy or cross-FS move reports scanned
+  LEAF files, a same-FS move reports top-level ITEMS (one rename-back reverses a whole subtree, so that's what its rows
+  count). These fields are informational (the alpha dialog renders "Copy N items" from `item_count`), NOT the rollback
+  yardstick — completeness still compares ISSUED vs written per `row_role` (above).
 
 ### The decisions the capture layer owns (the writer doesn't)
 

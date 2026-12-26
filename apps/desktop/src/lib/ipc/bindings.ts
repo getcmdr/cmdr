@@ -34225,8 +34225,8 @@ export type WriteCancelledEvent = {
  *  LEAVES for a copy or move (a folder's files each count, never the folder as one), so the
  *  done dialog's "N / total" meets the scan's file total. `files_skipped` is the subset that was skipped via
  *  conflict resolution (bulk pre-known-conflict skip, per-iter Skip from the resolver, or
- *  closure-side Skip such as same-inode self-copy). For delete/trash, skipping isn't a
- *  concept and the field is always 0. The FE uses both to compose user-facing summaries
+ *  closure-side Skip such as same-inode self-copy), or left out for a reason of its own
+ *  (`skip_reasons`), a delete's or trash's included. The FE uses both to compose user-facing summaries
  *  like "Copy complete: 3 copied, 2 skipped" instead of the misleading "0 files".
  */
 export type WriteCompleteEvent = {

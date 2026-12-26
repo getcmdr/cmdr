@@ -27,6 +27,7 @@
             "lockedKept": null,
             "mayBeDeleted": null,
             "metadataLeftBehind": null,
+            "nothingLeft": false,
             "operationId": "<volatile>",
             "operationType": "move",
             "outOfReach": null,
