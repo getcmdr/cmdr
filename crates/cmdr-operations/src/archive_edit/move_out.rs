@@ -373,6 +373,8 @@ impl crate::Operations {
                                 ExecutionStatus::Done
                             }
                             Some(err) => {
+                                // What had landed of a broken-off source is in the zip too.
+                                moved.only_went(0);
                                 events.emit_error(WriteErrorEvent::new(&op_id, WriteOperationType::Move, err));
                                 ExecutionStatus::Failed
                             }
@@ -443,6 +445,8 @@ impl crate::Operations {
                             // extract — surface the failure. A retry moves the rest (it
                             // CONVERGES: the prefix is already gone from the archive).
                             Some(err) => {
+                                // What the later source had landed is in the zip too.
+                                moved.only_went(hooks.latest_progress().entries_changed);
                                 events.emit_error(WriteErrorEvent::new(
                                     &op_id,
                                     WriteOperationType::Move,

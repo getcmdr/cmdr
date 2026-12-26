@@ -737,34 +737,35 @@ The readers are a setting (`SidecarReaders`), so tests run on any system.
   `move_into_stop_tests.rs`.
 - **Move OUT of a zip is a compound op** (`route_archive_move_out`), NOT a per-file `Volume::delete` (the
   `ArchiveVolume` is read-only). It takes its caller's `Initiator` and journals one `archive_edit` row (subkind `Edit`,
-  `not_rollbackable`) under it, finalized at the op's terminal with the extract's file and byte totals: the row is the
-  credit for who started the move (`../../../cmdr-operation-log/DETAILS.md` § Archive move-OUT). One managed Move op
-  runs two phases on ONE lifecycle: (1) extract the selected entries to the destination through the ordinary
-  cross-volume copy engine (`copy_volumes_with_progress`, wrapped in a `SuppressTerminalsSink` that withholds the copy's
-  terminal event so the compound op emits the single Move terminal, reads `files_skipped`, and collects the
-  fully-extracted sources via `note_source_landed_clean`); (2) a batch `{ delete }` archive rewrite via the mutator.
-  **MOVE INVARIANT**: an entry is deleted ONLY after its destination copy is durably committed (the copy engine syncs
-  each file, and the destination's `Volume::flush_writes` barrier confirms them before the delete; a refusal deletes
-  nothing, and a clean extract then completes with `durability_unconfirmed`) AND won't be rolled back, so a crash or
-  cancel never loses both copies. **Partial-move policy: per-source convergence.** The batch drops exactly the top-level
-  sources that extracted with nothing left out (`CreatedPaths::left_anything_out`, ❌ never a zero file count: an empty
-  folder left out for its name holds no file): a source with a skipped child stays in the archive (deleting its subtree
-  would drop the un-landed child — the partial-merge-skip hazard); a HARD error deletes the durable PREFIX so a retry
-  moves only the remainder; CANCEL and ROLLBACK delete nothing (cancel matches the plain cross-volume move, whose
-  source-delete never runs on cancel; rollback removes the dest copies, so nothing durable remains). The delete stays
-  ONE atomic O(archive) rewrite over the converged subset, never n per-entry rewrites. It sets
-  `Changeset::deletes_spare_hidden`, so a dir source takes only the entries the reader's tree SHOWED under it, which are
-  exactly what extracted: a raw entry the tree hides (a `..` component, a file under a file, a file at a folder's path)
-  never landed, so a raw-name prefix match would have deleted its only copy (#525, pinned by
-  `move_out_of_a_folder_keeps_the_entries_the_reader_hid_under_it`). An F8 of a FOLDER takes an older version of a file
-  too, and leaves the files the pane counts as not listed (mutation DETAILS § "no edit ever deletes"). A FILE, F8'd or
-  moved, takes its entry alone, so what's stored hidden under it stays and shows as a folder of that name (mutation
-  DETAILS § "a delete or Overwrite of a FILE takes that entry alone"). **The deep-skip count is load-bearing**: a merge
-  child resolved to Skip is invisible to the driver's top-level accounting, so the copy engine folds each source's deep
-  skips into its verdict (`CreatedPaths::left_anything_out`); without that fold a directory source with a deep skip
-  would report zero skips and the delete would drop its whole subtree (data loss). Progress is two honest phases
-  (extract bytes, then rewrite bytes). Pinned by the `move_out_*` tests (incl. the deep-skipped-child, partial-converge,
-  durable-prefix-on-error, and rollback pins).
+  `not_rollbackable`) under it, finalized at the op's terminal with the extract's file and byte totals. One that stopped
+  or failed counts only what left the zip (`Endings::only_went`), with what the rewrite says it dropped, folder entries
+  included, after a failure that still took out the sources before it. The row is the credit for who started the move
+  (`../../../cmdr-operation-log/DETAILS.md` § Archive move-OUT). One managed Move op runs two phases on ONE lifecycle:
+  (1) extract the selected entries to the destination through the ordinary cross-volume copy engine
+  (`copy_volumes_with_progress`, wrapped in a `SuppressTerminalsSink` that withholds the copy's terminal event so the
+  compound op emits the single Move terminal, reads `files_skipped`, and collects the fully-extracted sources via
+  `note_source_landed_clean`); (2) a batch `{ delete }` archive rewrite via the mutator. **MOVE INVARIANT**: an entry is
+  deleted ONLY after its destination copy is durably committed (the copy engine syncs each file, and the destination's
+  `Volume::flush_writes` barrier confirms them before the delete; a refusal deletes nothing, and a clean extract then
+  completes with `durability_unconfirmed`) AND won't be rolled back, so a crash or cancel never loses both copies.
+  **Partial-move policy: per-source convergence.** The batch drops exactly the top-level sources that extracted with
+  nothing left out (`CreatedPaths::left_anything_out`, ❌ never a zero file count: an empty folder left out for its name
+  holds no file): a source with a skipped child stays in the archive (deleting its subtree would drop the un-landed
+  child — the partial-merge-skip hazard); a HARD error deletes the durable PREFIX so a retry moves only the remainder;
+  CANCEL and ROLLBACK delete nothing (cancel matches the plain cross-volume move, whose source-delete never runs on
+  cancel; rollback removes the dest copies, so nothing durable remains). The delete stays ONE atomic O(archive) rewrite
+  over the converged subset, never n per-entry rewrites. It sets `Changeset::deletes_spare_hidden`, so a dir source
+  takes only the entries the reader's tree SHOWED under it, which are exactly what extracted: a raw entry the tree hides
+  (a `..` component, a file under a file, a file at a folder's path) never landed, so a raw-name prefix match would have
+  deleted its only copy (#525, pinned by `move_out_of_a_folder_keeps_the_entries_the_reader_hid_under_it`). An F8 of a
+  FOLDER takes an older version of a file too, and leaves the files the pane counts as not listed (mutation DETAILS §
+  "no edit ever deletes"). A FILE, F8'd or moved, takes its entry alone, so what's stored hidden under it stays and
+  shows as a folder of that name (mutation DETAILS § "a delete or Overwrite of a FILE takes that entry alone"). **The
+  deep-skip count is load-bearing**: a merge child resolved to Skip is invisible to the driver's top-level accounting,
+  so the copy engine folds each source's deep skips into its verdict (`CreatedPaths::left_anything_out`); without that
+  fold a directory source with a deep skip would report zero skips and the delete would drop its whole subtree (data
+  loss). Progress is two honest phases (extract bytes, then rewrite bytes). Pinned by the `move_out_*` tests (incl. the
+  deep-skipped-child, partial-converge, durable-prefix-on-error, and rollback pins).
 - **Onto its own archive** (`own_archive.rs`). A copy or move out of a zip whose destination is the archive's own drive
   (`lane_key`, the parent's) is refused whole at the routed start, before anything is read or written
   (`WriteOperationError::LandsOnItsOwnArchive`), when a top-level source would land on an archive its read goes through:
