@@ -3,7 +3,7 @@
 
 mod keyring;
 
-use crate::secrets::engine::{OpenedStore, encrypted_file};
+use crate::{OpenedStore, encrypted_file};
 use log::info;
 use std::path::PathBuf;
 

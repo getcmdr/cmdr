@@ -218,6 +218,9 @@ cmdr-volumes = { path = "../../../crates/cmdr-volumes" }
 # A state file Cmdr can't read, kept aside and told once, and the reads and writes that never save
 # over one. No `tauri` in its tree; `src/state_recovery/` listens to it.
 cmdr-state-recovery = { path = "../../../crates/cmdr-state-recovery" }
+# Passwords, API keys, and the license key, in each OS's own secret store. No `tauri` in its tree;
+# `src/secrets/` holds the one store.
+cmdr-secrets = { path = "../../../crates/cmdr-secrets" }
 tauri = { version = "2.13.1", features = ["macos-private-api", "tray-icon"] }
 tauri-plugin-opener = "2"
 tauri-plugin-mcp-bridge = "0.13"
@@ -385,15 +388,6 @@ libc = "0.2"
 xattr = "1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-# Credential storage via Linux secret service (GNOME Keyring / KDE Wallet).
-# `keyring` 4.0 was a full architectural rewrite; the cross-platform API moved to
-# `keyring-core` and each backend (Secret Service, etc.) is a separate crate. Picking
-# the zbus-based backend keeps everything pure-Rust and matches our existing tokio +
-# zbus + RustCrypto stack; no system libdbus needed at build time.
-keyring-core = "1.1.0"
-zbus-secret-service-keyring-store = { version = "1", features = ["rt-tokio-crypto-rust"] }
-# Encrypted file-based credential storage fallback when no secret service is available
-cocoon = "0.6"
 # D-Bus client for XDG Desktop Portal (accent color, appearance settings)
 zbus = "5"
 # Native file icons: XDG icon theme lookup (pure Rust, no GTK dependency)
@@ -517,10 +511,6 @@ windows = { version = "0.62", features = [
 # the crate `tauri-plugin-notification` sends through, already in the lockfile, which lets the
 # caller name the ID where the plugin always passes the bundle identifier.
 notify-rust = "4.18"
-# Secrets in Windows Credential Manager (`secrets/platform/windows/`): the `keyring-core` backend
-# from the same maintainers as the Linux Secret Service one, so both arms share one API.
-keyring-core = "1.1.0"
-windows-native-keyring-store = "1.1"
 # WebView2's own settings, reached through Tauri's `with_webview` (`platform/windows/webview.rs`):
 # the COM bindings and the `Interface::cast` they need. Pinned to the versions wry links, so the
 # controller Tauri hands over is this crate's type; both already in the lockfile through wry.
@@ -635,9 +625,8 @@ objc2-user-notifications = { version = "0.3.2", default-features = false, featur
 # `OSX_10_15` turns on the data protection keychain (`use_protected_keychain`) the grant store's item lives in
 # (`grants/store/keychain_group.rs`).
 security-framework = { version = "3.2", features = ["OSX_10_15"] }
-# Raw `SecItemCopyMatching` + keychain query constants, for reading SMB passwords that
-# Finder/macOS saved (internet-password items the high-level crate can't filter by
-# server/protocol). Already in the lockfile as a transitive dep of `security-framework`.
+# `SecStaticCodeCheckValidity` with no requirement, where the high-level crate always takes one
+# (`about/platform/macos/signature.rs`).
 security-framework-sys = "2.17"
 # `CFUserNotification` (+ its `CFDate` / `CFURL` prerequisites) powers the instance-lock refusal
 # alert: it's the one alert API that doesn't pump our run loop (see `instance_lock.rs`).
@@ -675,9 +664,6 @@ memmap2 = "0.9.11"
 # The Store build's Explorer handler, a DLL the app never links: only the test that holds its
 # command line to the one `shell_open/platform/request.rs` reads.
 cmdr-explorer-command = { path = "../../../crates/cmdr-explorer-command" }
-# The Linux-only `cocoon` above, again for every platform's tests, so the encrypted credential
-# store's recovery cells (`secrets/encrypted_file.rs`) run on a Mac too. Same package, no new one.
-cocoon = "0.6"
 # Tauri's no-window mock runtime for real HTTP-boundary tests of the MCP router.
 # This is the same package as the production dependency; the feature only publishes
 # `tauri::test` helpers to dev targets and adds no package to the graph.
@@ -789,6 +775,8 @@ cmdr-restic = { path = "../../../crates/cmdr-restic", features = ["testing"] }
 cmdr-volumes = { path = "../../../crates/cmdr-volumes", features = ["testing"] }
 # Same for state recovery: a test's own capture of what recovered, and the copies it kept.
 cmdr-state-recovery = { path = "../../../crates/cmdr-state-recovery", features = ["testing"] }
+# Same for secrets: the file store every test keeps its own secrets in.
+cmdr-secrets = { path = "../../../crates/cmdr-secrets", features = ["testing"] }
 # SMB integration tests hash source and destination bytes to catch pipeline
 # corruption (dropped/duplicated chunks, concurrency bleed) that a simple
 # size-check or `Vec<u8>` equality would either miss or report uselessly

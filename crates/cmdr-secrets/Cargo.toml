@@ -1,0 +1,64 @@
+[package]
+name = "cmdr-secrets"
+version = "0.0.0"
+edition = "2024"
+license = "LicenseRef-BSL-1.1"
+publish = false
+
+# The house lint set lives in the workspace root's `[workspace.lints]`, so this
+# crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
+# one lint that stays at the crate root instead (it's judged per compilation unit).
+[lints]
+workspace = true
+
+[features]
+# "This is a test build." The app turns it on through a dev-dependency, which keeps it
+# off in every shipped build. It publishes `testing::file_store` and changes nothing else:
+# ❌ never which store `open` picks.
+testing = ["cmdr-fs/testing"]
+
+[dependencies]
+# The owner-only file write and the private log forms.
+cmdr-fs = { path = "../cmdr-fs" }
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# A `credentials.enc` this machine can't open is set aside, and the person hears of it.
+cmdr-state-recovery = { path = "../cmdr-state-recovery" }
+# Credential storage via Linux secret service (GNOME Keyring / KDE Wallet).
+# `keyring` 4.0 was a full architectural rewrite; the cross-platform API moved to
+# `keyring-core` and each backend (Secret Service, etc.) is a separate crate. Picking
+# the zbus-based backend keeps everything pure-Rust and matches our existing tokio +
+# zbus + RustCrypto stack; no system libdbus needed at build time.
+keyring-core = "1.1.0"
+zbus-secret-service-keyring-store = { version = "1", features = ["rt-tokio-crypto-rust"] }
+# Encrypted file-based credential storage fallback when no secret service is available
+cocoon = "0.6"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+# Secrets in Windows Credential Manager (`platform/windows/`): the `keyring-core` backend
+# from the same maintainers as the Linux Secret Service one, so both arms share one API.
+keyring-core = "1.1.0"
+windows-native-keyring-store = "1.1"
+# The listing's prefix pattern.
+regex = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "0.10.1"
+# The feature the app's own copy has, so both build one library.
+security-framework = { version = "3.2", features = ["OSX_10_15"] }
+# Raw `SecItemCopyMatching` + keychain query constants, for reading SMB passwords that
+# Finder/macOS saved (internet-password items the high-level crate can't filter by
+# server/protocol). Already in the lockfile as a transitive dep of `security-framework`.
+security-framework-sys = "2.17"
+
+[dev-dependencies]
+cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
+
+[target.'cfg(unix)'.dev-dependencies]
+cmdr-state-recovery = { path = "../cmdr-state-recovery", features = ["testing"] }
+# The Linux-only `cocoon` above, again, so the encrypted store's recovery cells run on a Mac too.
+cocoon = "0.6"

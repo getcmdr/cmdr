@@ -5,7 +5,7 @@
 mod credential_manager;
 
 use super::service_name::service_name;
-use crate::secrets::engine::OpenedStore;
+use crate::OpenedStore;
 use log::info;
 use std::path::PathBuf;
 

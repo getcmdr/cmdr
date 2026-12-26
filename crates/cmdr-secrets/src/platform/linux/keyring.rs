@@ -2,7 +2,7 @@
 //! Secret Service store. Replaced the legacy `keyring = "3"` crate during the v4
 //! ecosystem split (see `Cargo.toml` for context).
 
-use crate::secrets::engine::{SecretStore, SecretStoreError};
+use crate::{SecretStore, SecretStoreError};
 use cmdr_fs::log_private::LogPrivate;
 use log::{debug, warn};
 use std::sync::Once;
@@ -27,13 +27,13 @@ fn ensure_default_store() {
 }
 
 /// Stores secrets via the Linux Secret Service (GNOME Keyring, KDE Wallet).
-pub struct KeyringStore;
+pub(crate) struct KeyringStore;
 
 impl KeyringStore {
     /// Checks whether a secret service is reachable and functional on this system.
     /// Does a real write-read-delete round-trip to catch locked keyrings that silently
     /// accept writes without persisting (a known issue on some GNOME/KDE setups).
-    pub fn is_available() -> bool {
+    pub(crate) fn is_available() -> bool {
         ensure_default_store();
         let entry = match keyring_core::Entry::new(SERVICE_NAME, "cmdr-probe") {
             Ok(e) => e,

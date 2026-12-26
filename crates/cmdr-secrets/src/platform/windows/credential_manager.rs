@@ -6,7 +6,7 @@
 //! prefix finds them all. Persisted `CRED_PERSIST_LOCAL_MACHINE`: the secret stays on this PC and
 //! never roams with a domain profile, like the macOS login Keychain item.
 
-use crate::secrets::engine::{SecretStore, SecretStoreError};
+use crate::{SecretStore, SecretStoreError};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use keyring_core::api::CredentialStoreApi;

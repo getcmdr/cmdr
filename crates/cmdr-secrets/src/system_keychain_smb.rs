@@ -73,7 +73,9 @@ enum ItemPassword {
 /// Credentials read from another app's keychain item.
 #[derive(PartialEq, Eq)]
 pub struct SmbSavedCredentials {
+    /// The account the item names.
     pub username: String,
+    /// ❌ Never logged.
     pub password: String,
 }
 
