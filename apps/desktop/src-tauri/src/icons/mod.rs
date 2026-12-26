@@ -112,7 +112,7 @@ pub(crate) fn rgba_to_png(rgba: &[u8], width: u32, height: u32) -> Option<Vec<u8
 
 /// The icon of the place at a native path, as a base64 data URL: a mount point's or a favorite's
 /// row.
-pub(crate) fn get_icon_for_native(path: &std::path::Path) -> Option<String> {
+pub fn get_icon_for_native(path: &std::path::Path) -> Option<String> {
     fetch_icon_for_path(path)
 }
 

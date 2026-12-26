@@ -627,7 +627,7 @@ An unreadable `onboarding.fullDiskAccessChoice` in `settings.json` falls back to
 pending. `settings/loader.rs::read_fda_choice` separates that from an absent key so the loader can warn: the fallback is
 the safe one, but a silently lost `Deny` defers the launch work with no trace anywhere.
 
-See `src-tauri/src/fda_gate.rs`, `crates/cmdr-volumes/src/discovery/CLAUDE.md` § "FDA gate", and
+See `src-tauri/src/fda_gate.rs`, `crates/cmdr-volumes/src/discovery/DETAILS.md` § "Key decisions", and
 `crates/cmdr-index/src/indexing/lifecycle/DETAILS.md` § "FDA-deferred root auto-start".
 
 A third thing reads the permission at launch without being part of that gate: the one-shot first-run pane layout, which
