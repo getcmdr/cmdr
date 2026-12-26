@@ -100,11 +100,6 @@ pub(crate) struct StackUse {
     pub(crate) reserve: usize,
 }
 
-/// The Linux distribution, for package-manager install hints. Linux-only by nature, so only Linux
-/// code reaches it.
-#[cfg(target_os = "linux")]
-pub(crate) use imp::distro::LinuxDistro;
-
 /// Registry reads in the 64-bit view, for the Windows arms of other seams (managed policy).
 #[cfg(target_os = "windows")]
 pub(crate) use imp::registry;

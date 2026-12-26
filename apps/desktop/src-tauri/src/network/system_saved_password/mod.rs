@@ -7,7 +7,7 @@
 //!   sign-in sheet pre-fills it and decides whether to offer "Use the password macOS saved".
 //! - **The password** ([`read_once`]): a data read, which raises macOS's consent dialog
 //!   (`crates/cmdr-secrets/src/system_keychain_smb.rs`). ❗ It takes a [`PersonAsked`], which only an IPC command
-//!   a person's action sent can mint (`commands.rs` here), so a background thread, prefetch,
+//!   a person's action sent makes (`person_asked.rs`), so a background thread, prefetch,
 //!   upgrade sweep, or launch path has none to pass: a surprise Keychain prompt there would be
 //!   awkward. ❗ At most once per server per run, a denial included (`SYSTEM_READS`), the rule
 //!   Cmdr's own store keeps (`keychain_session.rs`).
@@ -28,8 +28,8 @@ use crate::network::NetworkHost;
 use crate::network::keychain::SmbCredentials;
 use crate::network::keychain_session::ReadOnce;
 
-pub(crate) mod commands;
-use commands::PersonAsked;
+mod person_asked;
+pub use person_asked::PersonAsked;
 
 mod platform;
 use platform::{READS_PASSWORD, candidates, saved_account, saved_password};

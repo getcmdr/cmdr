@@ -222,7 +222,7 @@ async fn connect_and_register_with(
         // across for a server that is already saved, so a reconnect can't re-pin
         // one the user unpinned.
         pinned: true,
-        last_connected_at: crate::timestamps::now_rfc3339(),
+        last_connected_at: cmdr_fs::timestamps::now_rfc3339(),
     });
     log::info!(target: "volume", "registered WebDAV volume {volume_id}");
     WebdavConnection::Connected { volume_id }

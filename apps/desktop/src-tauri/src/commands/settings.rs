@@ -175,6 +175,7 @@ pub fn set_smb_in_app_only(enabled: bool) {
 pub fn set_require_smb_encryption(value: bool) {
     crate::network::smb_encryption::set_user_choice(
         value,
+        crate::network::smb_encryption::PolicyRequires(crate::managed_policy::current().smb_encryption_required()),
         &crate::network_host::network().host,
         &crate::network_host::network().live,
     );

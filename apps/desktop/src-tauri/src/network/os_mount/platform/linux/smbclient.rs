@@ -76,7 +76,8 @@ pub async fn run_smbclient_list(
         })
         .map_err(|e| {
             if e.kind() == std::io::ErrorKind::NotFound {
-                let install_command = super::distro::smbclient_install_command();
+                let install_command =
+                    super::distro::LinuxDistro::detect().and_then(|distro| distro.install_command("smbclient"));
 
                 ShareListError::MissingDependency {
                     message: "smbclient is not installed. It's needed to connect to this server.".to_string(),

@@ -86,6 +86,7 @@ pub async fn add_favorite(path: String, name: Option<String>) -> Result<(), AddF
                 &volume.root,
                 &volume.id,
                 &crate::volume_host::host().runtime(),
+                crate::network_host::network().run,
             );
         }
         store::add(&path, name, volume);

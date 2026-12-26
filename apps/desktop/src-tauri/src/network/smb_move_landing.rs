@@ -5,10 +5,10 @@
 
 use cmdr_fs::log_private::LogPrivate;
 
-use crate::favorites::store::FavoriteVolume;
+use crate::network::from_app::FavoritesFollow;
 use crate::network::known_shares::CompletedMove;
 use crate::network::live_volumes::{LiveVolumes, MovedShare};
-use cmdr_fs::volume::ConnectionState;
+use cmdr_fs::volume::{ConnectionState, FavoriteVolume};
 
 /// Completes a share's pending move at its first mount at the new address: favorites
 /// re-key to the id the mount reported, and the panes follow (`ServerPlaceMoved`).
@@ -16,7 +16,7 @@ use cmdr_fs::volume::ConnectionState;
 /// ❗ The new id is LIVE (it just mounted), so the event carries its state: a pane
 /// following it to a `saved` row would dial a share that's already up. Go to path's
 /// recents hold OS paths under the mount, which name no server, so they stay.
-pub(crate) async fn complete(moved: CompletedMove, live: &LiveVolumes) {
+pub(crate) async fn complete(moved: CompletedMove, live: &LiveVolumes, favorites_follow: FavoritesFollow) {
     let name = share_label(&moved.share_name, &moved.server_name);
     let volume = FavoriteVolume {
         id: moved.new_volume_id.clone(),
@@ -24,8 +24,8 @@ pub(crate) async fn complete(moved: CompletedMove, live: &LiveVolumes) {
         name: name.clone(),
     };
     let old_id = moved.old_volume_id.clone();
-    let followed =
-        tokio::task::spawn_blocking(move || crate::favorites::store::follow_share_move(&old_id, &volume)).await;
+    // Waited for: a pane that followed first would show an id no favorite has yet.
+    let followed = tokio::task::spawn_blocking(move || favorites_follow(&old_id, &volume)).await;
     if followed.is_err() {
         log::warn!(target: "volume", "following a moved share's favorites broke down");
     }
@@ -55,3 +55,7 @@ pub(crate) async fn complete(moved: CompletedMove, live: &LiveVolumes) {
 pub(crate) fn share_label(share: &str, server: &str) -> String {
     crate::network::smb_share_label::filed(share, server, None, None)
 }
+
+#[cfg(test)]
+#[path = "smb_move_landing_test.rs"]
+mod tests;

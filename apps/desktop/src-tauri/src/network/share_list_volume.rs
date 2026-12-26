@@ -86,6 +86,12 @@ pub(crate) trait ServerShares: Send + Sync {
     /// in as): the Servers list re-lists if a pane shows it.
     fn rows_may_have_changed(&self) {}
 
+    /// The refusal a spec put in place of a person's listing.
+    #[cfg(feature = "playwright-e2e")]
+    fn stubbed_refusal(&self) -> Option<ShareListError> {
+        None
+    }
+
     /// What the share cache holds for `host`, by the cache rule a listing with no
     /// credentials follows. ❌ Never a dial, ❌ never the Keychain.
     fn cached(&self, host: &NetworkHost) -> Option<ShareListResult>;
@@ -302,7 +308,7 @@ impl SmbServerVolume {
         // The i18n capture's seam: a person's listing refused as the test said, with no lookup or dial.
         #[cfg(feature = "playwright-e2e")]
         if !matches!(reader, Reader::Other)
-            && let Some(error) = crate::test_mode::stubbed_ipc::stubbed_share_list_refusal()
+            && let Some(error) = self.shares.stubbed_refusal()
         {
             return Err(VolumeError::ShareListRefused(Box::new(ShareListRefusal {
                 server: address.key,
@@ -621,6 +627,11 @@ impl ServerShares for AppServerShares {
         (self.rows_changed)();
     }
 
+    #[cfg(feature = "playwright-e2e")]
+    fn stubbed_refusal(&self) -> Option<ShareListError> {
+        (self.app.run.stubbed_share_list_refusal)()
+    }
+
     fn cached(&self, host: &NetworkHost) -> Option<ShareListResult> {
         let hostname = Self::hostname_of(host);
         let guest = crate::network::smb_account_ladder::guest_attempt_for(
@@ -645,8 +656,13 @@ impl ServerShares for AppServerShares {
             if freshness == Freshness::Fresh {
                 crate::network::smb_client::invalidate_cache(&host.id);
             }
-            crate::network::share_list_sign_in::list_for_pane(&self.app.secrets, self.app.data_dir.as_deref(), host)
-                .await
+            crate::network::share_list_sign_in::list_for_pane(
+                &self.app.secrets,
+                self.app.data_dir.as_deref(),
+                host,
+                &*self.app.events,
+            )
+            .await
         })
     }
 }

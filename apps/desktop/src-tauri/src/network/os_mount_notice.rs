@@ -32,6 +32,7 @@
 use crate::ignore_poison::IgnorePoison;
 use crate::network::NetworkHost;
 use crate::network::events::{NetworkEvents, OsMountFallback};
+use crate::network::from_app::FromApp;
 use crate::network::server_identity::same_machine;
 use crate::network::smb_connect_failure::CredentialsNeededReason;
 use crate::network::smb_connect_failure::UpgradeFailure;
@@ -82,14 +83,6 @@ pub(crate) fn notice_for_lookup(
         (CredentialLookup::SessionOnly, false) => FallbackNotice::StayQuiet,
         _ => notice,
     }
-}
-
-/// Whether this launch being the first after an update explains a blocked dial: only
-/// where the OS has a Local Network permission to leave pinned to the replaced binary
-/// (macOS, #1019). Elsewhere a block right after an update is a firewall like any
-/// other day, so nothing is promoted and no notice names the update.
-fn update_explains_a_block(first_run_after_update: bool, has_local_network_permission: bool) -> bool {
-    first_run_after_update && has_local_network_permission
 }
 
 /// A server the user was told is on the slow path, and the share the notice named.
@@ -168,12 +161,9 @@ pub(crate) fn announce_os_mount_fallback(
     reason: UpgradeFailure,
     sign_in: Option<CredentialsNeededReason>,
     notice: FallbackNotice,
-    events: &dyn NetworkEvents,
+    app: &FromApp,
 ) {
-    let after_update = update_explains_a_block(
-        crate::after_update::is_first_run_after_update(),
-        crate::platform::capabilities().local_network_permission,
-    );
+    let after_update = (app.run.update_explains_a_block)();
     let notice = effective_notice(notice, reason, after_update);
     let hosts = crate::network::fresh_discovered_hosts();
     if !OS_MOUNT_NOTICES
@@ -195,7 +185,7 @@ pub(crate) fn announce_os_mount_fallback(
         share = LogPrivate::volume(share),
     );
     let blocked_after_update = reason == UpgradeFailure::BlockedByThisMac && after_update;
-    events.fell_back_to_os_mount(OsMountFallback {
+    app.events.fell_back_to_os_mount(OsMountFallback {
         volume_id: volume_id.to_string(),
         share: share.to_string(),
         reason,

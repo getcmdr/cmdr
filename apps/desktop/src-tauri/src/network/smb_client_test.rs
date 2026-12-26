@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::network::smb_cache::cache_shares;
+use crate::network::testing::{Heard, RecordedEvents};
 
 fn listing(auth_mode: AuthMode) -> ShareListResult {
     ShareListResult {
@@ -31,6 +32,7 @@ async fn a_host_that_wants_an_account_asks_for_one_instead_of_listing_as_guest()
         GuestAttempt::Skip,
         Some(2_000),
         Some(0),
+        &RecordedEvents::default(),
     )
     .await;
 
@@ -56,6 +58,7 @@ async fn a_name_that_does_not_resolve_is_resolution_failed_without_a_cli_fallbac
             GuestAttempt::Try,
             Some(5_000),
             Some(0),
+            &RecordedEvents::default(),
         )
         .await;
 
@@ -231,6 +234,7 @@ async fn an_account_listing_in_the_cache_still_answers_a_host_that_wants_one() {
         GuestAttempt::Skip,
         Some(2_000),
         Some(0),
+        &RecordedEvents::default(),
     )
     .await
     .expect("the cached account listing");
@@ -350,6 +354,7 @@ async fn smb_integration_required_encryption_sends_a_guest_listing_to_sign_in() 
         GuestAttempt::Try,
         None,
         Some(0),
+        &RecordedEvents::default(),
     )
     .await;
     assert!(
@@ -366,55 +371,55 @@ async fn smb_integration_required_encryption_sends_a_guest_listing_to_sign_in() 
         GuestAttempt::Try,
         None,
         Some(0),
+        &RecordedEvents::default(),
     )
     .await
     .expect("an account's listing encrypts");
     assert!(!account.shares.is_empty());
 }
 
-/// A share listing whose reply was refused for its signature reaches the security log under the
-/// host, like a share's own refusal does under its volume (#1000).
+/// A share listing whose reply was refused for its signature is told to the app under the
+/// host, like a share's own refusal is under its volume (#1000).
 #[test]
-fn a_refused_signature_on_a_listing_reaches_the_security_log() {
-    use crate::security_log::{SecurityEvent, SmbScope, SmbSignatureSource, testing};
-    let capture = testing::capture_events();
+fn a_refused_signature_on_a_listing_is_told_as_a_tampering_signal() {
+    let events = RecordedEvents::default();
     let refused: Result<ShareListResult, ShareListError> = Err(ShareListError::SignatureInvalid {
         message: "the reply's signature didn't match".to_string(),
     });
-    record_security_refusal("testnas", &refused);
-    record_security_refusal("testnas", &refused);
+    tell_security_refusal("testnas", &refused, &events);
     assert_eq!(
-        capture.events(),
-        vec![SecurityEvent::SmbSignatureRejectionsStarted {
-            scope: SmbScope::Host("testnas".into()),
-            source: SmbSignatureSource::ShareListing,
-        }]
+        events.heard(),
+        [Heard::ListingRefused(
+            "testnas".into(),
+            SecurityRefusal::ReplySignatureInvalid
+        )]
     );
 }
 
-/// A share listing the server didn't confirm the negotiation for reaches the security log under
-/// the host, like a share's own refusal does under its volume (#931). Any other listing outcome
-/// records nothing.
+/// A share listing the server didn't confirm the negotiation for is told to the app under
+/// the host, like a share's own refusal is under its volume (#931). Any other listing outcome
+/// tells nothing.
 #[test]
-fn an_unconfirmed_negotiation_on_a_listing_reaches_the_security_log() {
-    use crate::security_log::{SecurityEvent, SmbScope, testing};
-    let capture = testing::capture_events();
+fn an_unconfirmed_negotiation_on_a_listing_is_told_as_a_tampering_signal() {
+    let events = RecordedEvents::default();
     let unconfirmed: Result<ShareListResult, ShareListError> = Err(ShareListError::NegotiationInvalid {
         message: "the server answered a different dialect".to_string(),
     });
-    record_security_refusal("testnas", &unconfirmed);
-    record_security_refusal(
+    tell_security_refusal("testnas", &unconfirmed, &events);
+    tell_security_refusal(
         "testnas",
         &Err(ShareListError::Timeout {
             message: "slow".to_string(),
         }),
+        &events,
     );
-    record_security_refusal("testnas", &Ok(listing(AuthMode::GuestAllowed)));
+    tell_security_refusal("testnas", &Ok(listing(AuthMode::GuestAllowed)), &events);
     assert_eq!(
-        capture.events(),
-        vec![SecurityEvent::SmbNegotiationRejectionsStarted {
-            scope: SmbScope::Host("testnas".into())
-        }]
+        events.heard(),
+        [Heard::ListingRefused(
+            "testnas".into(),
+            SecurityRefusal::NegotiationInvalid
+        )]
     );
 }
 

@@ -1,7 +1,6 @@
 //! The Linux arm of the platform-identity seam.
 
 mod desktop;
-pub(crate) mod distro;
 
 use super::PlatformCapabilities;
 use super::PlatformConventions;

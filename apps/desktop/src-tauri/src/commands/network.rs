@@ -114,7 +114,7 @@ pub fn update_known_share(
         server_name,
         share_name,
         protocol: "smb".to_string(),
-        last_connected_at: crate::timestamps::now_rfc3339(),
+        last_connected_at: cmdr_fs::timestamps::now_rfc3339(),
         last_connection_mode,
         last_known_auth_options,
         username,
@@ -244,6 +244,7 @@ pub async fn list_shares_with_credentials(
         smb_account_ladder::guest_attempt_for(data_dir, &hostname, ip_address.as_deref(), port),
         timeout_ms,
         cache_ttl_ms,
+        &*crate::network_host::network().events,
     )
     .await;
     log_sign_in_refusal(&hostname, port, credentials, credential_source, &result);
@@ -551,21 +552,6 @@ pub async fn upgrade_to_smb_volume_with_credentials(
 #[specta::specta]
 pub async fn system_has_saved_smb_password(volume_id: String) -> Result<bool, String> {
     Ok(smb_connect_directly::system_has_saved_password(crate::network_host::network().live.registry, &volume_id).await)
-}
-
-/// Upgrades an OS-mounted SMB volume to a direct smb2 connection using the password
-/// another app (Finder) already saved in the login keychain, so the user doesn't retype
-/// it. Reading it raises the macOS consent dialog, so this is **user-initiated only**:
-/// never call it at startup. Where there's no system keychain, it asks for the password.
-#[tauri::command]
-#[specta::specta]
-pub async fn upgrade_to_smb_volume_using_saved_password(volume_id: String) -> UpgradeResult {
-    // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
-    Box::pin(smb_connect_directly::connect_directly_with_system_saved_password(
-        crate::network_host::network(),
-        &volume_id,
-    ))
-    .await
 }
 
 // --- Disconnect Command ---

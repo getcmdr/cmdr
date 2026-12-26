@@ -3,7 +3,9 @@
 //! Uses the `smb2` crate to list shares on network hosts.
 //! Implements caching and authentication handling.
 
+use crate::network::events::NetworkEvents;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::host::events::SecurityRefusal;
 use log::{debug, warn};
 use std::time::Duration;
 
@@ -57,6 +59,7 @@ impl GuestAttempt {
 /// * `guest` - Whether guest access may be tried at all
 /// * `timeout_ms` - Timeout in milliseconds for the operation (default: the `network.timeout` setting)
 /// * `cache_ttl_ms` - Cache TTL in milliseconds (default: the `network.shareCacheDuration` setting)
+/// * `events` - Who hears that the listing was refused as a tampering signal
 #[allow(
     clippy::too_many_arguments,
     reason = "Mirrors the Tauri commands' top-level parameters, which call it one to one"
@@ -70,6 +73,7 @@ pub async fn list_shares(
     guest: GuestAttempt,
     timeout_ms: Option<u64>,
     cache_ttl_ms: Option<u64>,
+    events: &dyn NetworkEvents,
 ) -> Result<ShareListResult, ShareListError> {
     // Only use cache for non-authenticated requests.
     // When credentials are provided, the user is explicitly authenticating
@@ -86,7 +90,7 @@ pub async fn list_shares(
 
     let budget = listing_budget(timeout_ms, cache_ttl_ms);
     let listed = list_shares_uncached(hostname, ip_address, port, credentials, guest, budget.timeout).await;
-    record_security_refusal(host_id, &listed);
+    tell_security_refusal(host_id, &listed, events);
     let result = with_unique_share_names(listed?);
     cache_shares(host_id, &result, budget.cache_ttl_ms);
 
@@ -120,16 +124,15 @@ pub fn cached_listing(host_id: &str, guest: GuestAttempt) -> Option<ShareListRes
 }
 
 /// A listing whose reply was refused for its signature, or whose negotiation the server didn't
-/// confirm, is a tampering signal, so it reaches the security log under `host_id` (no share is open
-/// yet, so there's no volume to name). Read by the typed variant, ❌ never the message.
-fn record_security_refusal(host_id: &str, listed: &Result<ShareListResult, ShareListError>) {
-    let scope = || crate::security_log::SmbScope::Host(host_id.to_string());
+/// confirm, is a tampering signal, so the app hears of it (its security log keeps it). Read by the typed variant, ❌ never the message.
+fn tell_security_refusal(host_id: &str, listed: &Result<ShareListResult, ShareListError>, events: &dyn NetworkEvents) {
     match listed {
-        Err(ShareListError::SignatureInvalid { .. }) => crate::security_log::note_smb_signature_rejection(
-            scope(),
-            crate::security_log::SmbSignatureSource::ShareListing,
-        ),
-        Err(ShareListError::NegotiationInvalid { .. }) => crate::security_log::note_smb_negotiation_rejection(scope()),
+        Err(ShareListError::SignatureInvalid { .. }) => {
+            events.share_listing_refused(host_id, SecurityRefusal::ReplySignatureInvalid);
+        }
+        Err(ShareListError::NegotiationInvalid { .. }) => {
+            events.share_listing_refused(host_id, SecurityRefusal::NegotiationInvalid);
+        }
         _ => {}
     }
 }
@@ -554,6 +557,7 @@ mod integration_tests {
             GuestAttempt::Try,
             None,    // the `network.timeout` setting
             Some(0), // no caching: force a live round-trip
+            &crate::network::testing::RecordedEvents::default(),
         )
         .await
         .expect("listing 50 shares as guest should succeed via smb2");

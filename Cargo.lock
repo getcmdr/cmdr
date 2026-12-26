@@ -1822,6 +1822,7 @@ dependencies = [
  "dirs 7.0.0",
  "exacl",
  "futures-util",
+ "jiff 1.1.1",
  "libc",
  "libmimalloc-sys",
  "log",

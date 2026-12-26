@@ -88,7 +88,7 @@ impl SyncSessions {
         let (cancel, seq) = session.begin_job()?;
         let aside = set_aside_folder(&set_aside_stamp(
             jiff::Timestamp::now(),
-            crate::timestamps::local_offset_now(),
+            cmdr_fs::timestamps::local_offset_now(),
         ));
         let bound = bind_sources(drafts, &left, &right, review.deletes, &aside, &self.runtime, &cancel).await;
         let Some((steps, changed_since_comparison)) = bound else {

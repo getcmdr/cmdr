@@ -9,6 +9,7 @@
 //! ❗ A struct name kebab-cases to its wire event name, so renaming one here
 //! silently renames the event the frontend listens for.
 
+use cmdr_fs::volume::host::events::SecurityRefusal;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Listener, Runtime};
 use tauri_specta::Event;
@@ -16,6 +17,7 @@ use tauri_specta::Event;
 use crate::network::events::{NetworkEvents, OsMountFallback};
 use crate::network::smb_connect_failure;
 use crate::network::{DiscoveryState, NetworkHost};
+use crate::security_log::{SmbScope, SmbSignatureSource};
 use crate::volume_broadcast::VolumesChanged;
 
 /// Whose words the notice's log lines are: past reports and filters know them by this target.
@@ -81,6 +83,46 @@ impl<R: Runtime> NetworkEvents for TauriNetworkEvents<R> {
         {
             log::warn!(target: NOTICE_LOG_TARGET, "Failed to emit smb-os-mount-notice-withdrawn: {}", e);
         }
+    }
+
+    fn share_listing_refused(&self, host_id: &str, refusal: SecurityRefusal) {
+        record_share_listing_refusal(host_id, refusal);
+    }
+
+    fn direct_connection_refused(&self, volume_id: &str, refusal: SecurityRefusal) {
+        record_direct_connection_refusal(volume_id, refusal);
+    }
+}
+
+/// A refused share listing goes to the security log under its host: no share is open yet, so
+/// there's no volume to name.
+pub(crate) fn record_share_listing_refusal(host_id: &str, refusal: SecurityRefusal) {
+    record_smb_refusal(
+        SmbScope::Host(host_id.to_string()),
+        SmbSignatureSource::ShareListing,
+        refusal,
+    );
+}
+
+/// A refused direct connection goes to the security log under its share, marked as one, so its
+/// notice offers no Reconnect: the share stays on the kernel mount (#1007).
+pub(crate) fn record_direct_connection_refusal(volume_id: &str, refusal: SecurityRefusal) {
+    record_smb_refusal(
+        SmbScope::Volume(volume_id.to_string()),
+        SmbSignatureSource::DirectConnection,
+        refusal,
+    );
+}
+
+/// The one way an SMB refusal reaches the security log, coalesced per episode there.
+pub(super) fn record_smb_refusal(scope: SmbScope, met_through: SmbSignatureSource, refusal: SecurityRefusal) {
+    // `SecurityRefusal` is `#[non_exhaustive]`: a refusal this build doesn't know yet records nothing.
+    match refusal {
+        SecurityRefusal::ReplySignatureInvalid => {
+            crate::security_log::note_smb_signature_rejection(scope, met_through);
+        }
+        SecurityRefusal::NegotiationInvalid => crate::security_log::note_smb_negotiation_rejection(scope),
+        _ => {}
     }
 }
 
@@ -267,4 +309,53 @@ pub struct SmbFellBackToOsMount {
 pub struct SmbOsMountNoticeWithdrawn {
     /// The volume the withdrawn notice named, matching its `SmbFellBackToOsMount::volume_id`.
     pub volume_id: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::security_log::{SecurityEvent, testing};
+
+    /// The two refusals `network` tells of, each under its own scope and source: the source decides
+    /// whether the notice may offer a reconnect (#1000, #1007). Repeats are one episode.
+    #[test]
+    fn a_refused_signature_reaches_the_security_log_by_where_it_was_met() {
+        let capture = testing::capture_events();
+        for _ in 0..2 {
+            record_share_listing_refusal("testnas", SecurityRefusal::ReplySignatureInvalid);
+            record_direct_connection_refusal("smb-nas-share", SecurityRefusal::ReplySignatureInvalid);
+        }
+        assert_eq!(
+            capture.events(),
+            vec![
+                SecurityEvent::SmbSignatureRejectionsStarted {
+                    scope: SmbScope::Host("testnas".into()),
+                    source: SmbSignatureSource::ShareListing,
+                },
+                SecurityEvent::SmbSignatureRejectionsStarted {
+                    scope: SmbScope::Volume("smb-nas-share".into()),
+                    source: SmbSignatureSource::DirectConnection,
+                },
+            ]
+        );
+    }
+
+    /// The same for a server that didn't confirm the negotiation (#931).
+    #[test]
+    fn an_unconfirmed_negotiation_reaches_the_security_log_under_its_own_scope() {
+        let capture = testing::capture_events();
+        record_share_listing_refusal("testnas", SecurityRefusal::NegotiationInvalid);
+        record_direct_connection_refusal("smb-nas-share", SecurityRefusal::NegotiationInvalid);
+        assert_eq!(
+            capture.events(),
+            vec![
+                SecurityEvent::SmbNegotiationRejectionsStarted {
+                    scope: SmbScope::Host("testnas".into())
+                },
+                SecurityEvent::SmbNegotiationRejectionsStarted {
+                    scope: SmbScope::Volume("smb-nas-share".into())
+                },
+            ]
+        );
+    }
 }

@@ -118,7 +118,7 @@ fn keys(value: &Value) -> Vec<&str> {
 /// A moment only has to be one: the report stamps it as it runs.
 fn assert_is_a_moment(value: &Value) {
     let text = value.as_str().expect("a time");
-    assert!(crate::timestamps::parse_rfc3339(text).is_some(), "{text}");
+    assert!(cmdr_fs::timestamps::parse_rfc3339(text).is_some(), "{text}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

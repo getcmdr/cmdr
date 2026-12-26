@@ -1,5 +1,6 @@
 use super::*;
 use crate::network::known_shares::{AuthOptions, ConnectionMode};
+use crate::network::testing::OwnNetwork;
 
 const BOX: &str = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
 
@@ -194,6 +195,7 @@ fn a_session_proves_a_rows_guid_only_signed_in_as_its_account() {
 /// only when that session signed in as the row's account.
 #[test]
 fn an_adopted_guid_is_proven_only_for_the_rows_own_account() {
+    let own = OwnNetwork::new();
     let place = saved_row("10.9.0.2");
     let live = |username: &str| LiveShare {
         server_guid: guid(),
@@ -203,11 +205,11 @@ fn an_adopted_guid_is_proven_only_for_the_rows_own_account() {
     };
 
     LIVE.lock_ignore_poison().insert(place.clone(), live("test_user_7"));
-    adopt_live_guid(&place, &crate::volume_host::host().runtime());
+    adopt_live_guid(&place, &own.host.runtime(), own.run);
     assert_eq!(proof_of(&place), GuidProof::Unauthenticated);
 
     LIVE.lock_ignore_poison().insert(place.clone(), live("Test_user_3"));
-    adopt_live_guid(&place, &crate::volume_host::host().runtime());
+    adopt_live_guid(&place, &own.host.runtime(), own.run);
     assert_eq!(proof_of(&place), GuidProof::Authenticated, "the same account, folded");
 }
 

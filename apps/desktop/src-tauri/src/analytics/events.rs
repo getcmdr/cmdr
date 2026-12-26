@@ -57,7 +57,7 @@ impl EventStamp {
     /// `2026-09-24T10:00:00.123Z`), a fresh v4 id, and this build's version.
     fn now() -> Self {
         Self {
-            timestamp: crate::timestamps::now_rfc3339_millis_z(),
+            timestamp: cmdr_fs::timestamps::now_rfc3339_millis_z(),
             id: uuid::Uuid::new_v4().to_string(),
             app_version: env!("CARGO_PKG_VERSION"),
         }
@@ -214,9 +214,9 @@ mod tests {
         let now = EventStamp::now().timestamp;
         assert!(now.ends_with('Z'), "{now}");
         assert_eq!(now.len(), AT.len(), "{now}");
-        let parsed = crate::timestamps::parse_rfc3339(&now).expect("parses");
+        let parsed = cmdr_fs::timestamps::parse_rfc3339(&now).expect("parses");
         assert_eq!(
-            crate::timestamps::rfc3339_millis_z(parsed),
+            cmdr_fs::timestamps::rfc3339_millis_z(parsed),
             now,
             "always three digits and `Z`"
         );

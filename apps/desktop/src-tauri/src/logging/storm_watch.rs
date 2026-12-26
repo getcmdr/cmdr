@@ -506,7 +506,7 @@ impl StormWatch {
                 site: s.name(),
                 level: level_name(s.level.load(Relaxed)).to_string(),
                 per_minute_at_trip: s.per_minute_at_trip.load(Relaxed),
-                tripped_at: crate::timestamps::rfc3339(
+                tripped_at: cmdr_fs::timestamps::rfc3339(
                     jiff::Timestamp::from_second(self.started_unix + i64::from(s.first_trip_minute.load(Relaxed)) * 60)
                         .unwrap_or(jiff::Timestamp::UNIX_EPOCH),
                 ),

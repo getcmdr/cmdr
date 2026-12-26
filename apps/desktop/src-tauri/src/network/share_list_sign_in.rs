@@ -17,6 +17,7 @@
 //! pane listing and a person's mount reach it: every non-pane reader stays on the share
 //! cache (memory only).
 
+use crate::network::events::NetworkEvents;
 use cmdr_secrets::SecretStore;
 use std::future::Future;
 use std::path::Path;
@@ -331,6 +332,7 @@ pub(crate) async fn list_for_pane(
     secrets: &Arc<dyn SecretStore>,
     data_dir: Option<&Path>,
     host: &crate::network::NetworkHost,
+    events: &dyn NetworkEvents,
 ) -> Listed {
     use crate::network::smb_sign_in_diagnostics::{CredentialSource, log_sign_in_refusal};
 
@@ -363,6 +365,7 @@ pub(crate) async fn list_for_pane(
                 guest,
                 None,
                 None,
+                events,
             )
             .await;
             // The password is this session's copy of a saved entry or a sheet's answer.
@@ -380,8 +383,9 @@ pub(crate) async fn list_for_pane(
 /// after it sign in with it; one the server turned down stops being offered.
 pub(crate) async fn list_with_system_saved_password(
     data_dir: Option<&Path>,
-    asked: &crate::network::system_saved_password::commands::PersonAsked,
+    asked: &crate::network::system_saved_password::PersonAsked,
     host: &crate::network::NetworkHost,
+    events: &dyn NetworkEvents,
 ) -> Result<Option<ShareListResult>, ShareListError> {
     use crate::network::smb_sign_in_diagnostics::{CredentialSource, log_sign_in_refusal};
     use crate::network::system_saved_password::{account_for, drop_rejected, list_with, read_once};
@@ -421,6 +425,7 @@ pub(crate) async fn list_with_system_saved_password(
                 GuestAttempt::Skip,
                 None,
                 None,
+                events,
             )
             .await;
             log_sign_in_refusal(&dial_host, host.port, offered, CredentialSource::Saved, &result);

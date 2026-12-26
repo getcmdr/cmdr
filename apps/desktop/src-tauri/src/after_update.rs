@@ -54,9 +54,19 @@ pub(crate) fn init<R: Runtime>(app: &AppHandle<R>) -> LaunchKind {
     kind
 }
 
-/// Whether this run is the first one after the app's version changed. `false` before [`init`].
-pub(crate) fn is_first_run_after_update() -> bool {
-    LAUNCH_KIND.get() == Some(&LaunchKind::FirstAfterUpdate)
+/// Whether this launch being the first after an update explains a dial this computer blocked: only
+/// where the OS has a Local Network permission to leave pinned to the replaced binary (macOS,
+/// #1019). Elsewhere a block right after an update is a firewall like any other day, so the share
+/// notices promote nothing and name no update.
+pub(crate) fn update_explains_a_block() -> bool {
+    explains_a_block(
+        LAUNCH_KIND.get().copied(),
+        crate::platform::capabilities().local_network_permission,
+    )
+}
+
+fn explains_a_block(launch: Option<LaunchKind>, has_local_network_permission: bool) -> bool {
+    launch == Some(LaunchKind::FirstAfterUpdate) && has_local_network_permission
 }
 
 fn classify_and_stamp(data_dir: &Path, running: &str) -> LaunchKind {

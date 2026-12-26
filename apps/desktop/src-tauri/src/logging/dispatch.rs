@@ -76,7 +76,7 @@ pub(crate) fn file_timestamp() -> String {
 /// [`file_timestamp`] for any instant, at this machine's offset then. Tests write log lines with
 /// it, so they produce exactly the stamp the parser reads (`error_reporter::tail_walker`).
 pub(crate) fn file_timestamp_at(at: Timestamp) -> String {
-    crate::timestamps::log_file_stamp(at, TimeZone::system().to_offset(at))
+    cmdr_fs::timestamps::log_file_stamp(at, TimeZone::system().to_offset(at))
 }
 
 fn level_filter_from_u8(v: u8) -> log::LevelFilter {

@@ -17,7 +17,9 @@
 //! password over and over (ERR-SHUSC). [`RefusedAt::of`] reads the status AND the
 //! command, ❌ never the message text.
 
+use crate::network::events::NetworkEvents;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::host::events::SecurityRefusal;
 use smb2::ErrorKind;
 use smb2::types::Command;
 
@@ -368,25 +370,22 @@ pub(crate) enum DirectConnectOutcome {
 }
 
 /// A direct connection the server didn't confirm the negotiation for, or whose sign-in reply was
-/// refused for its signature, is a tampering signal, so it reaches the security log under the
-/// share's `volume_id`, beside a reconnect's (which the backend reports through the volume host).
-/// A refused signature is marked [`SmbSignatureSource::DirectConnection`], so its notice offers no
-/// Reconnect: the share stays on the kernel mount (#1007). Both upgrade paths call it on a failed
-/// dial. Read by kind, ❌ never the message.
-///
-/// [`SmbSignatureSource::DirectConnection`]: crate::security_log::SmbSignatureSource::DirectConnection
-pub(crate) fn record_security_refusal(volume_id: &str, dial: &FailedDial) -> SecurityRecord {
-    use crate::security_log::{SmbScope, SmbSignatureSource};
+/// refused for its signature, is a tampering signal, so the app hears of it under the share's
+/// `volume_id`, beside a reconnect's (which the backend reports through the volume host). It has a
+/// method of its own, so the app's notice offers no Reconnect: the share stays on the kernel mount
+/// (#1007). Both upgrade paths call it on a failed dial. Read by kind, ❌ never the message.
+pub(crate) fn record_security_refusal(
+    volume_id: &str,
+    dial: &FailedDial,
+    events: &dyn NetworkEvents,
+) -> SecurityRecord {
     match dial.error.kind() {
         ErrorKind::NegotiateValidationFailed => {
-            crate::security_log::note_smb_negotiation_rejection(SmbScope::Volume(volume_id.to_string()));
+            events.direct_connection_refused(volume_id, SecurityRefusal::NegotiationInvalid);
             SecurityRecord::RecordOnly
         }
         ErrorKind::SignatureInvalid => {
-            crate::security_log::note_smb_signature_rejection(
-                SmbScope::Volume(volume_id.to_string()),
-                SmbSignatureSource::DirectConnection,
-            );
+            events.direct_connection_refused(volume_id, SecurityRefusal::ReplySignatureInvalid);
             SecurityRecord::RaisesNotice
         }
         _ => SecurityRecord::NotASecurityRefusal,

@@ -8,11 +8,12 @@ use std::sync::{Arc, Mutex};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::VolumeId;
+use cmdr_fs::volume::host::events::SecurityRefusal;
 use cmdr_secrets::SecretStore;
 
 use super::credential_store::KeychainCredentials;
 use super::events::{NetworkEvents, OsMountFallback};
-use super::from_app::FromApp;
+use super::from_app::{FromApp, ThisRun};
 use super::live_volumes::{EditedRoot, LiveVolumes, MovedShare, VolumeNews};
 use super::{DiscoveryState, NetworkHost};
 use crate::test_support::TestDir;
@@ -61,6 +62,13 @@ impl OwnNetwork {
             events: Arc::clone(&events) as Arc<dyn NetworkEvents>,
             secrets,
             data_dir: Some(dir.to_path_buf()),
+            run: ThisRun {
+                is_e2e: || false,
+                update_explains_a_block: || false,
+                #[cfg(feature = "playwright-e2e")]
+                stubbed_share_list_refusal: || None,
+            },
+            favorites_follow: |_, _| {},
         };
         Self {
             app,
@@ -128,8 +136,8 @@ impl VolumeNews for RecordedNews {
     }
 }
 
-/// One thing the network said about a host or a share left on the kernel mount.
-#[derive(Debug, Clone)]
+/// One thing the network said about a host or a share.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Heard {
     /// By the host's id.
     HostFound(String),
@@ -138,6 +146,10 @@ pub(crate) enum Heard {
     DiscoveryChanged,
     FellBack(OsMountFallback),
     NoticeWithdrawn(String),
+    /// The host's id, and what was refused.
+    ListingRefused(String, SecurityRefusal),
+    /// The volume's id, and what was refused.
+    DirectConnectionRefused(String, SecurityRefusal),
 }
 
 /// Everything heard, in order.
@@ -177,5 +189,13 @@ impl NetworkEvents for RecordedEvents {
 
     fn os_mount_notice_withdrawn(&self, volume_id: &str) {
         self.note(Heard::NoticeWithdrawn(volume_id.to_string()));
+    }
+
+    fn share_listing_refused(&self, host_id: &str, refusal: SecurityRefusal) {
+        self.note(Heard::ListingRefused(host_id.to_string(), refusal));
+    }
+
+    fn direct_connection_refused(&self, volume_id: &str, refusal: SecurityRefusal) {
+        self.note(Heard::DirectConnectionRefused(volume_id.to_string(), refusal));
     }
 }

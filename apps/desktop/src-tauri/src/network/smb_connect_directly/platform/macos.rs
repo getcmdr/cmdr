@@ -10,6 +10,7 @@ use crate::network::keychain;
 use crate::network::smb_connect_failure::UpgradeError;
 use crate::network::smb_server_address::{discover_server, friendly_server_name};
 use crate::network::smb_upgrade::{MOUNT_READ_LIMIT, try_smb_upgrade};
+use crate::network::system_saved_password::PersonAsked;
 use cmdr_volumes::VolumeManager;
 
 /// Finds the OS-mounted SMB share behind `volume_id`, or the answer to give
@@ -28,10 +29,14 @@ async fn find_mounted_share(volumes: &VolumeManager, volume_id: &str) -> Result<
 /// the next reconnect is silent.
 ///
 /// Reading it raises the macOS consent dialog (the frontend primes the user first;
-/// the dialog's own text can't be customized), so this is user-initiated only: ❌
-/// never call it at startup. Nothing readable, or access denied, answers
+/// the dialog's own text can't be customized), so it takes the proof that a
+/// person asked. Nothing readable, or access denied, answers
 /// `CredentialsNeeded`, which falls back to the sign-in sheet.
-pub(crate) async fn connect_directly_with_system_saved_password(app: &FromApp, volume_id: &str) -> UpgradeResult {
+pub(crate) async fn connect_directly_with_system_saved_password(
+    app: &FromApp,
+    volume_id: &str,
+    _asked: &PersonAsked,
+) -> UpgradeResult {
     use crate::network::smb_server_address::system_keychain_aliases;
     use cmdr_secrets::system_keychain_smb::{self, SavedPassword};
 
@@ -56,10 +61,7 @@ pub(crate) async fn connect_directly_with_system_saved_password(app: &FromApp, v
 
     // The read raises the consent dialog and blocks on the user: keep it off the
     // async worker pool.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the person pressed \"Use saved password\" (`upgrade_to_smb_volume_using_saved_password`)"
-    )]
+    #[expect(clippy::disallowed_methods, reason = "this function takes a `PersonAsked`")]
     let saved = tokio::task::spawn_blocking(move || system_keychain_smb::read_password(&candidates)).await;
     // A no and a miss both lead to the sign-in sheet, which asks for the password itself.
     let Ok(SavedPassword::Found(creds)) = saved else {

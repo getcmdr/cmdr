@@ -142,7 +142,7 @@ fn redact_snapshots(snapshots: &[ReportState], redaction: &RedactionContext) -> 
     snapshots
         .iter()
         .map(|snapshot| DiagnosticStateSnapshot {
-            captured_at: crate::timestamps::rfc3339(snapshot.captured_at),
+            captured_at: cmdr_fs::timestamps::rfc3339(snapshot.captured_at),
             generation: snapshot.generation,
             focused: snapshot.focused,
             show_hidden: snapshot.show_hidden,
@@ -216,7 +216,7 @@ fn redact_snapshots(snapshots: &[ReportState], redaction: &RedactionContext) -> 
                 .recent_listing_failures
                 .iter()
                 .map(|failure| DiagnosticListingFailure {
-                    at: failure.at.map(crate::timestamps::rfc3339),
+                    at: failure.at.map(cmdr_fs::timestamps::rfc3339),
                     volume_id: redaction.redact_volume_id(&failure.volume_id),
                     backend: failure.backend,
                     reason: failure.reason.clone(),
@@ -302,7 +302,7 @@ pub(super) fn privacy_fixture_for_test(redaction: &RedactionContext) -> Vec<Diag
     raw_pane.connection = Some(ReportConnectionState::NeedsSignIn);
 
     let raw = ReportState {
-        captured_at: crate::timestamps::parse_rfc3339("2027-01-15T08:00:00+00:00").expect("test timestamp is valid"),
+        captured_at: cmdr_fs::timestamps::parse_rfc3339("2027-01-15T08:00:00+00:00").expect("test timestamp is valid"),
         generation: 73,
         focused: Some(PaneSide::Right),
         show_hidden: true,

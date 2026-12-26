@@ -134,6 +134,7 @@ async fn the_first_mount_at_the_new_address_re_keys_favorites_and_panes() {
             server_name: "198.18.0.21".to_string(),
         },
         &crate::network_host::network().live,
+        crate::network_host::network().favorites_follow,
     )
     .await;
 

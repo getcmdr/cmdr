@@ -127,7 +127,7 @@ async fn switching_off_withdraws_the_shares_slow_connection_notice() {
         UpgradeFailure::Unreachable,
         None,
         FallbackNotice::Announce,
-        &*own.events,
+        &own,
     );
 
     let on = set_direct_connection_within(&own, &volume.0, true, limit, share_on(server, share)).await;

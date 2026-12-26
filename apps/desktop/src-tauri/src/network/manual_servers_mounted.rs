@@ -163,7 +163,7 @@ pub(super) fn save_at_path(path: &Path, servers: &[SmbServer], hosts: &[NetworkH
             display_name: String::new(),
             address: server.host().to_string(),
             port: server.port(),
-            added_at: crate::timestamps::now_rfc3339(),
+            added_at: cmdr_fs::timestamps::now_rfc3339(),
             username: None,
             awaiting_first_connect: false,
             saved_from_mount: true,

@@ -240,7 +240,7 @@ impl LogLine {
     pub fn now(event: SecurityEvent) -> Self {
         Self {
             v: FORMAT_VERSION,
-            at: crate::timestamps::now_rfc3339_millis_z(),
+            at: cmdr_fs::timestamps::now_rfc3339_millis_z(),
             event,
         }
     }
@@ -452,9 +452,9 @@ mod tests {
             "{json}"
         );
         assert!(line.at.ends_with('Z'), "UTC, not local time: {}", line.at);
-        let parsed = crate::timestamps::parse_rfc3339(&line.at).expect("parses");
+        let parsed = cmdr_fs::timestamps::parse_rfc3339(&line.at).expect("parses");
         assert_eq!(
-            crate::timestamps::rfc3339_millis_z(parsed),
+            cmdr_fs::timestamps::rfc3339_millis_z(parsed),
             line.at,
             "always three digits and `Z`"
         );

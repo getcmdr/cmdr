@@ -395,7 +395,7 @@ pub(crate) async fn register_smb_volume(app: &FromApp, mount: MountToUpgrade<'_>
             reason,
             None,
             notice,
-            &*app.events,
+            app,
         );
         return;
     };
@@ -448,7 +448,7 @@ pub(crate) async fn register_smb_volume(app: &FromApp, mount: MountToUpgrade<'_>
             app.host.indexing().resume_after_reconnect(&volume_id);
         }
         Err(dial) => {
-            let security = record_security_refusal(volume_id.as_str(), &dial);
+            let security = record_security_refusal(volume_id.as_str(), &dial, &*app.events);
             let reason = UpgradeFailure::of_dial(&dial, mount);
             // A refusal says the share needs an account, which the notice offers to sign in with.
             let sign_in = CredentialsNeededReason::of_refused_dial(&dial.error, username);
@@ -500,7 +500,7 @@ pub(crate) async fn register_smb_volume(app: &FromApp, mount: MountToUpgrade<'_>
                     reason,
                     sign_in,
                     notice,
-                    &*app.events,
+                    app,
                 );
             }
         }
@@ -702,7 +702,7 @@ pub(crate) async fn try_smb_upgrade(
         Err(dial) => {
             // Its `SecurityRecord` goes unread: the manual path has no fallback notice to quiet,
             // and the caller surfaces the typed `UpgradeError` itself.
-            record_security_refusal(volume_id.as_str(), &dial);
+            record_security_refusal(volume_id.as_str(), &dial, &*app.events);
             // `info` IS the caller's answered read of the mount, under
             // `MOUNT_READ_LIMIT`: there's no `SmbMountInfo` without one.
             let mount = MountEvidence::Answered;

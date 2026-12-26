@@ -77,6 +77,8 @@ pub mod volumes;
 pub mod webdav;
 pub mod whats_new;
 pub mod window_ordering;
+// "Use the password macOS saved": the one file that says a person asked for it.
+pub mod system_saved_password;
 // The command edge's door for a path the frontend sends (`from_wire`).
 pub(crate) mod wire_path;
 

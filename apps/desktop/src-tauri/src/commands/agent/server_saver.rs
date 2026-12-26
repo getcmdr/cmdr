@@ -20,7 +20,9 @@ impl ServerSaver for AppSaver {
     }
 
     fn ssh_host(&self, alias: &str) -> Option<SshHost> {
-        ssh_hosts_blocking().into_iter().find(|host| host.alias == alias)
+        ssh_hosts_blocking(crate::network_host::network().run)
+            .into_iter()
+            .find(|host| host.alias == alias)
     }
 
     fn save(&self, save: ServerSave) -> BoxFuture<'static, SaveResult> {

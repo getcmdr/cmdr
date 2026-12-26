@@ -37,8 +37,7 @@ const LOG_TARGET: &str = "cmdr_lib::file_system";
 ///
 /// Returns silently when:
 /// - the run may not adopt pre-existing network mounts (an E2E run: the only
-///   mounts here are the developer's own — see
-///   `test_mode::may_adopt_preexisting_network_mounts`),
+///   mounts here are the developer's own),
 /// - direct-SMB is disabled (`network.directSmbConnection`),
 /// - or the mount table lists no SMB share left to upgrade (no scan cost, no prompt),
 ///   counting a share this pass already tried this run as done: each gets one try
@@ -48,7 +47,7 @@ const LOG_TARGET: &str = "cmdr_lib::file_system";
 pub fn upgrade_existing_smb_mounts(app: &FromApp, let_go_if_unmounted: fn(&str)) {
     // Before the scan, not after: an E2E run must not so much as look at what the
     // developer has mounted, let alone connect to it or speak about it.
-    if !crate::test_mode::may_adopt_preexisting_network_mounts() {
+    if (app.run.is_e2e)() {
         log::debug!(target: LOG_TARGET, "Under an E2E run; not adopting the machine's pre-existing SMB mounts");
         return;
     }

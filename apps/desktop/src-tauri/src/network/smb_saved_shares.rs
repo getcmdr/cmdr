@@ -13,6 +13,7 @@
 //! on a share nothing saved ([`remember_favorited_share`]).
 
 use crate::network::from_app::FromApp;
+use crate::network::from_app::ThisRun;
 use crate::network::live_volumes::LiveVolumes;
 use crate::network::live_volumes::VolumeNews;
 use cmdr_secrets::SecretStore;
@@ -86,7 +87,7 @@ pub async fn remember_mount(app: &FromApp, mounted: MountedShare<'_>) -> Option<
         server_name: mounted.host_name.to_string(),
         share_name: mounted.share.to_string(),
         protocol: "smb".to_string(),
-        last_connected_at: crate::timestamps::now_rfc3339(),
+        last_connected_at: cmdr_fs::timestamps::now_rfc3339(),
         last_connection_mode: if mounted.username.is_some() {
             ConnectionMode::Credentials
         } else {
@@ -105,7 +106,7 @@ pub async fn remember_mount(app: &FromApp, mounted: MountedShare<'_>) -> Option<
         server_guid_proof: crate::network::server_guid::GuidProof::Unauthenticated,
     });
     if let Some(completed) = completed {
-        crate::network::smb_move_landing::complete(completed, &app.live).await;
+        crate::network::smb_move_landing::complete(completed, &app.live, app.favorites_follow).await;
     }
     // A host saved without contact is connected now, so it may join the discovery list.
     crate::network::manual_servers::note_first_connect(
@@ -113,7 +114,7 @@ pub async fn remember_mount(app: &FromApp, mounted: MountedShare<'_>) -> Option<
         app.data_dir.as_deref(),
     );
     if let Some(id) = &volume_id {
-        crate::network::smb_server_guid::adopt_live_guid(id.as_str(), &app.host.runtime());
+        crate::network::smb_server_guid::adopt_live_guid(id.as_str(), &app.host.runtime(), app.run);
     }
     volume_id
 }
@@ -185,7 +186,7 @@ pub fn remember_named_share(news: &dyn VolumeNews, host_name: &str, share: &str,
 /// the add command's blocking, deadline-bound write. ❗ The cached table on macOS, ❌ never a
 /// `statfs` on the share: that waits on the server, and a slow one ran the add out of time
 /// (cmdr-reports#40).
-pub fn remember_favorited_share(mount_path: &str, volume_id: &str, runtime: &Runtime) {
+pub fn remember_favorited_share(mount_path: &str, volume_id: &str, runtime: &Runtime, run: ThisRun) {
     let info = crate::volumes::smb_mount_info_at(mount_path);
     let Some(info) = info else {
         // A non-SMB mount has no source to read.
@@ -204,7 +205,7 @@ pub fn remember_favorited_share(mount_path: &str, volume_id: &str, runtime: &Run
         volume_id,
     );
     if known_shares::remember_share_unless_saved(row) {
-        crate::network::smb_server_guid::adopt_live_guid(volume_id, runtime);
+        crate::network::smb_server_guid::adopt_live_guid(volume_id, runtime, run);
         log::info!(
             "Saved the share {:?} on {:?} for a favorite",
             LogPrivate::volume(&info.share),
@@ -226,7 +227,7 @@ fn favorited_share_row(
         server_name: crate::network::manual_servers::discovery_name(server, port),
         share_name: share.to_string(),
         protocol: "smb".to_string(),
-        last_connected_at: crate::timestamps::now_rfc3339(),
+        last_connected_at: cmdr_fs::timestamps::now_rfc3339(),
         last_connection_mode: if username.is_some() {
             ConnectionMode::Credentials
         } else {

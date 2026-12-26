@@ -10,6 +10,7 @@
 use tauri::{AppHandle, Runtime};
 
 use crate::managed_policy::{PolicyApplied, PolicyChange};
+use crate::network::smb_encryption::PolicyRequires;
 
 /// The effects over `app`, for `managed_policy::init`.
 pub(crate) fn for_app<R: Runtime>(app: &AppHandle<R>) -> impl Fn(PolicyApplied) + Send + Sync + 'static + use<R> {
@@ -43,7 +44,7 @@ fn stop_and_tell<R: Runtime>(app: &AppHandle<R>, change: &PolicyChange) {
 pub(crate) fn stop_what_needs_no_app(change: &PolicyChange) {
     crate::security_log::on_policy_applied(Some(&change.old), &change.new);
     crate::network::smb_encryption::on_policy_applied(
-        &change.new,
+        PolicyRequires(change.new.smb_encryption_required()),
         &crate::network_host::network().host,
         &crate::network_host::network().live,
     );

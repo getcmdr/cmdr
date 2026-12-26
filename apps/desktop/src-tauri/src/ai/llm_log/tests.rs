@@ -263,8 +263,8 @@ fn disabled_logging_records_nothing() {
 fn the_log_timestamp_is_millis_utc_with_z() {
     let stamp = now_iso8601();
     assert!(stamp.ends_with('Z'), "{stamp}");
-    let parsed = crate::timestamps::parse_rfc3339(&stamp).expect("parses");
-    assert_eq!(crate::timestamps::rfc3339_millis_z(parsed), stamp);
+    let parsed = cmdr_fs::timestamps::parse_rfc3339(&stamp).expect("parses");
+    assert_eq!(cmdr_fs::timestamps::rfc3339_millis_z(parsed), stamp);
 }
 
 #[test]

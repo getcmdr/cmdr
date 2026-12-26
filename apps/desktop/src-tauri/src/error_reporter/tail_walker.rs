@@ -411,7 +411,7 @@ mod tests {
         ] {
             let offset = jiff::tz::Offset::from_seconds(offset_secs).expect("valid offset");
             // The writer `logging::dispatch::file_timestamp_at` hands its offset to.
-            let stamp = crate::timestamps::log_file_stamp(at, offset);
+            let stamp = cmdr_fs::timestamps::log_file_stamp(at, offset);
             assert_eq!(stamp, expected);
             let line = format!("{stamp} INFO  · cmdr_lib::x: hello");
             let parsed = parse_leading_iso8601(&line).expect("our own stamp parses");

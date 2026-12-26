@@ -214,7 +214,8 @@ fn the_reason_crosses_ipc_as_a_tag() {
 #[tokio::test]
 async fn the_saved_password_door_answers_volume_gone_too() {
     let own = OwnNetwork::new();
-    let answer = connect_directly_with_system_saved_password(&own, NEVER_REGISTERED).await;
+    let asked = crate::network::system_saved_password::PersonAsked::in_a_test();
+    let answer = connect_directly_with_system_saved_password(&own, NEVER_REGISTERED, &asked).await;
 
     assert!(matches!(answer, UpgradeResult::VolumeGone), "got {answer:?}");
 }

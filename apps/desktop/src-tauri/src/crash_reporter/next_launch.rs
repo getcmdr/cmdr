@@ -10,7 +10,7 @@
 //! a field, the question is which side of that line it belongs on, and anything that reads the
 //! filesystem or allocates belongs on this one.
 
-use crate::timestamps;
+use cmdr_fs::timestamps;
 use jiff::Timestamp;
 use std::path::Path;
 

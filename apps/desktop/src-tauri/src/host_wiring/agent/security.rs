@@ -13,7 +13,7 @@ use cmdr_agent::from_app::SecurityLine;
 pub(super) fn read_line(line: &str) -> Option<SecurityLine> {
     let parsed = serde_json::from_str::<LogLine>(line).ok()?;
     let (source, event) = security_activity(&parsed.event)?;
-    let at_ms = crate::timestamps::parse_rfc3339(&parsed.at)?.as_millisecond();
+    let at_ms = cmdr_fs::timestamps::parse_rfc3339(&parsed.at)?.as_millisecond();
     Some(SecurityLine { at_ms, source, event })
 }
 

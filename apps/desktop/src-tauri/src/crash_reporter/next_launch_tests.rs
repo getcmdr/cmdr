@@ -86,8 +86,8 @@ fn a_crash_time_past_year_9999_is_stamped_now() {
 fn a_fresh_crash_stamp_is_canonical_utc() {
     let stamp = now_iso8601();
     assert!(stamp.ends_with("+00:00"), "{stamp}");
-    let parsed = crate::timestamps::parse_rfc3339(&stamp).expect("parses");
-    assert_eq!(crate::timestamps::rfc3339(parsed), stamp);
+    let parsed = cmdr_fs::timestamps::parse_rfc3339(&stamp).expect("parses");
+    assert_eq!(cmdr_fs::timestamps::rfc3339(parsed), stamp);
 }
 
 /// The raw crash files waiting in `dir`, by name.

@@ -209,7 +209,6 @@ mod tool_cells;
 // Custom themes: the themes folder, safe reads, the last good theme, the commands, the event.
 mod themes;
 // The exact timestamp bytes Cmdr writes (RFC 3339, the log stamp) and the one RFC 3339 parser.
-mod timestamps;
 mod ui_state;
 /// Why a volume id has no registered volume: not connected yet, or gone.
 mod unregistered_volumes;
@@ -694,7 +693,7 @@ pub fn run() {
             }
             // "Always require SMB encryption", for the same reason: the first session a
             // launch builds (a saved share's upgrade) must already honor it.
-            network::smb_encryption::init(saved_settings.require_smb_encryption, &network_host::network().host, &network_host::network().live);
+            network::smb_encryption::init(saved_settings.require_smb_encryption, network::smb_encryption::PolicyRequires(managed_policy::current().smb_encryption_required()), &network_host::network().host, &network_host::network().live);
             if let Some(data_dir) = &data_dir {
                 network::load_sftp_stores(data_dir);
                 // And the WebDAV server list, for the same picker.
@@ -709,7 +708,7 @@ pub fn run() {
             location::facts::start_root_history();
             // Saved shares recorded before Cmdr kept server GUIDs get one from a
             // credential-free probe, in the background once startup settles.
-            network::smb_server_guid::schedule_startup_probe(&volume_host::host().runtime());
+            network::smb_server_guid::schedule_startup_probe(&volume_host::host().runtime(), network_host::network().run);
 
             // Load persisted recent search history into the in-memory cache.
             search::history::RECENT_SEARCHES.load(app.handle());

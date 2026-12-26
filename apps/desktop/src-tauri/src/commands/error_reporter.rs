@@ -332,7 +332,7 @@ fn crash_log_note(crash_short_id: &str) -> String {
 /// doesn't parse. The fallback is deliberately still a send: a bundle scoped slightly wrong is
 /// worth more than a button that quietly does nothing.
 fn crash_log_scope(crash_timestamp: &str) -> BundleScope {
-    match crate::timestamps::parse_rfc3339(crash_timestamp) {
+    match cmdr_fs::timestamps::parse_rfc3339(crash_timestamp) {
         Some(first_error_at) => BundleScope::Window { first_error_at },
         None => {
             log::warn!("Crash log report: couldn't read the crash timestamp, falling back to the recent window");

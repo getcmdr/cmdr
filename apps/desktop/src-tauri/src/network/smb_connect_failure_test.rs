@@ -2,49 +2,57 @@
 //! and what each refusal says about who was turned away.
 
 use super::*;
+use crate::network::testing::{Heard, RecordedEvents};
 
-/// A direct connection the server didn't confirm the negotiation for reaches the security log
-/// under the share's volume, like a refused signature does (#931); any other failure doesn't.
+/// A direct connection the server didn't confirm the negotiation for is told to the app
+/// under the share's volume, like a refused signature is (#931); any other failure isn't.
 #[test]
-fn an_unconfirmed_negotiation_on_a_direct_connection_reaches_the_security_log() {
-    use crate::security_log::{SecurityEvent, SmbScope, testing};
-    let capture = testing::capture_events();
+fn an_unconfirmed_negotiation_on_a_direct_connection_is_told_as_a_tampering_signal() {
+    let events = RecordedEvents::default();
     let unconfirmed = smb2::Error::NegotiateValidationFailed {
         reason: "the server answered a different dialect".to_string(),
     };
-    record_security_refusal("smb-nas-share", &dial(unconfirmed, std::time::Duration::from_secs(1)));
+    record_security_refusal(
+        "smb-nas-share",
+        &dial(unconfirmed, std::time::Duration::from_secs(1)),
+        &events,
+    );
     record_security_refusal(
         "smb-nas-share",
         &dial(smb2::Error::Timeout, std::time::Duration::from_secs(1)),
+        &events,
     );
     assert_eq!(
-        capture.events(),
-        vec![SecurityEvent::SmbNegotiationRejectionsStarted {
-            scope: SmbScope::Volume("smb-nas-share".into())
-        }]
+        events.heard(),
+        [Heard::DirectConnectionRefused(
+            "smb-nas-share".into(),
+            SecurityRefusal::NegotiationInvalid
+        )]
     );
 }
 
-/// A direct connection whose sign-in reply was refused for its signature reaches the security log
-/// under the share's volume, marked as a direct connection so its notice offers no Reconnect: the
-/// share stays on the kernel mount, with no Cmdr session to reconnect (#1007).
+/// A direct connection whose sign-in reply was refused for its signature is told to the app
+/// under the share's volume, as a direct connection's so its notice offers no Reconnect: the share
+/// stays on the kernel mount, with no Cmdr session to reconnect (#1007).
 #[test]
-fn a_refused_signature_on_a_direct_connection_reaches_the_security_log() {
-    use crate::security_log::{SecurityEvent, SmbScope, SmbSignatureSource, testing};
-    let capture = testing::capture_events();
+fn a_refused_signature_on_a_direct_connection_is_told_as_a_tampering_signal() {
+    let events = RecordedEvents::default();
     let refused = || smb2::Error::SignatureInvalid {
         command: Command::SessionSetup,
         message_id: smb2::types::MessageId(3),
         reason: smb2::error::SignatureFailure::Mismatch,
     };
-    record_security_refusal("smb-nas-share", &dial(refused(), std::time::Duration::from_secs(1)));
-    record_security_refusal("smb-nas-share", &dial(refused(), std::time::Duration::from_secs(1)));
+    record_security_refusal(
+        "smb-nas-share",
+        &dial(refused(), std::time::Duration::from_secs(1)),
+        &events,
+    );
     assert_eq!(
-        capture.events(),
-        vec![SecurityEvent::SmbSignatureRejectionsStarted {
-            scope: SmbScope::Volume("smb-nas-share".into()),
-            source: SmbSignatureSource::DirectConnection,
-        }]
+        events.heard(),
+        [Heard::DirectConnectionRefused(
+            "smb-nas-share".into(),
+            SecurityRefusal::ReplySignatureInvalid
+        )]
     );
 }
 
@@ -54,7 +62,7 @@ fn a_refused_signature_on_a_direct_connection_reaches_the_security_log() {
 /// record-only, so the fallback's own sentence is what tells the person.
 #[test]
 fn only_a_refused_signature_hands_the_fallback_notice_to_the_security_notice() {
-    let _capture = crate::security_log::testing::capture_events();
+    let events = RecordedEvents::default();
     let second = std::time::Duration::from_secs(1);
     let refused = smb2::Error::SignatureInvalid {
         command: Command::SessionSetup,
@@ -65,15 +73,15 @@ fn only_a_refused_signature_hands_the_fallback_notice_to_the_security_notice() {
         reason: "the server answered a different dialect".to_string(),
     };
     assert_eq!(
-        record_security_refusal("smb-nas-share", &dial(refused, second)),
+        record_security_refusal("smb-nas-share", &dial(refused, second), &events),
         SecurityRecord::RaisesNotice
     );
     assert_eq!(
-        record_security_refusal("smb-nas-share", &dial(unconfirmed, second)),
+        record_security_refusal("smb-nas-share", &dial(unconfirmed, second), &events),
         SecurityRecord::RecordOnly
     );
     assert_eq!(
-        record_security_refusal("smb-nas-share", &dial(smb2::Error::Timeout, second)),
+        record_security_refusal("smb-nas-share", &dial(smb2::Error::Timeout, second), &events),
         SecurityRecord::NotASecurityRefusal
     );
 }

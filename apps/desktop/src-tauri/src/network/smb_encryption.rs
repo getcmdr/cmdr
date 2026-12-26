@@ -10,35 +10,39 @@
 use crate::network::live_volumes::LiveVolumes;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::managed_policy::ManagedPolicy;
 use cmdr_fs::volume::host::VolumeHost;
+
+/// Whether the organization's policy in force requires encryption. The app reads it at every call,
+/// ❌ never kept here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PolicyRequires(pub bool);
 
 static USER_CHOICE: AtomicBool = AtomicBool::new(false);
 
 /// Whether sessions must be encrypted: the person asked, or the organization requires it.
-pub(crate) fn effective(user_choice: bool, policy: &ManagedPolicy) -> bool {
-    user_choice || policy.smb_encryption_required()
+fn effective(user_choice: bool, policy: PolicyRequires) -> bool {
+    user_choice || policy.0
 }
 
 /// At launch, from the setting as stored (absent reads as off, its default), ❗ before any SMB
 /// volume is built: a launch-time upgrade would otherwise open its sessions in the clear.
-pub fn init(stored_choice: Option<bool>, host: &VolumeHost, live: &LiveVolumes) {
+pub fn init(stored_choice: Option<bool>, policy: PolicyRequires, host: &VolumeHost, live: &LiveVolumes) {
     USER_CHOICE.store(stored_choice.unwrap_or(false), Ordering::Release);
-    apply(&crate::managed_policy::current(), host, live);
+    apply(policy, host, live);
 }
 
 /// The person's switch, pushed live by the settings applier.
-pub fn set_user_choice(required: bool, host: &VolumeHost, live: &LiveVolumes) {
+pub fn set_user_choice(required: bool, policy: PolicyRequires, host: &VolumeHost, live: &LiveVolumes) {
     USER_CHOICE.store(required, Ordering::Release);
-    apply(&crate::managed_policy::current(), host, live);
+    apply(policy, host, live);
 }
 
-/// The organization's policy changed (`crate::policy_effects`).
-pub fn on_policy_applied(new: &ManagedPolicy, host: &VolumeHost, live: &LiveVolumes) {
+/// The organization's policy changed.
+pub fn on_policy_applied(new: PolicyRequires, host: &VolumeHost, live: &LiveVolumes) {
     apply(new, host, live);
 }
 
-fn apply(policy: &ManagedPolicy, host: &VolumeHost, live: &LiveVolumes) {
+fn apply(policy: PolicyRequires, host: &VolumeHost, live: &LiveVolumes) {
     let required = effective(USER_CHOICE.load(Ordering::Acquire), policy);
     let changed = required != cmdr_smb::SmbEncryption::is_required();
     if changed {
@@ -62,33 +66,33 @@ fn apply(policy: &ManagedPolicy, host: &VolumeHost, live: &LiveVolumes) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::managed_policy::testing::{REQUIRE_SMB_ENCRYPTION, forcing};
+    use crate::network::testing::OwnNetwork;
 
     #[test]
     fn either_the_person_or_the_organization_requires_it() {
-        let none = ManagedPolicy::default();
-        let required = forcing(&[REQUIRE_SMB_ENCRYPTION]);
-        assert!(!effective(false, &none));
-        assert!(effective(true, &none));
-        assert!(effective(false, &required), "the policy forces it on");
-        assert!(effective(true, &required));
+        let (none, required) = (PolicyRequires(false), PolicyRequires(true));
+        assert!(!effective(false, none));
+        assert!(effective(true, none));
+        assert!(effective(false, required), "the policy forces it on");
+        assert!(effective(true, required));
     }
 
     /// The switch the sessions read follows both inputs live. Nextest runs each test in its own
     /// process, so the global flips here reach no other test.
     #[test]
     fn the_session_switch_follows_the_setting_and_the_policy() {
-        let app = crate::network_host::network();
-        let (host, live) = (&app.host, &app.live);
-        init(None, host, live);
+        let own = OwnNetwork::new();
+        let (host, live) = (&own.host, &own.live);
+        let none = PolicyRequires(false);
+        init(None, none, host, live);
         assert!(!cmdr_smb::SmbEncryption::is_required(), "off by default");
-        set_user_choice(true, host, live);
+        set_user_choice(true, none, host, live);
         assert!(cmdr_smb::SmbEncryption::is_required());
-        set_user_choice(false, host, live);
+        set_user_choice(false, none, host, live);
         assert!(!cmdr_smb::SmbEncryption::is_required());
-        on_policy_applied(&forcing(&[REQUIRE_SMB_ENCRYPTION]), host, live);
+        on_policy_applied(PolicyRequires(true), host, live);
         assert!(cmdr_smb::SmbEncryption::is_required(), "the policy alone requires it");
-        on_policy_applied(&ManagedPolicy::default(), host, live);
+        on_policy_applied(none, host, live);
         assert!(!cmdr_smb::SmbEncryption::is_required());
         cmdr_smb::SmbEncryption::set_required(false);
     }

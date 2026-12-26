@@ -69,17 +69,11 @@ impl VolumeEventSink for TauriVolumeEvents {
 
 /// Where a backend's security refusal goes: the security event log, coalesced per episode.
 fn record_security_refusal(volume_id: &str, refusal: SecurityRefusal) {
-    // `SecurityRefusal` is `#[non_exhaustive]`: a refusal this build doesn't know yet records nothing.
-    match refusal {
-        SecurityRefusal::ReplySignatureInvalid => crate::security_log::note_smb_signature_rejection(
-            crate::security_log::SmbScope::Volume(volume_id.to_string()),
-            crate::security_log::SmbSignatureSource::Session,
-        ),
-        SecurityRefusal::NegotiationInvalid => crate::security_log::note_smb_negotiation_rejection(
-            crate::security_log::SmbScope::Volume(volume_id.to_string()),
-        ),
-        _ => {}
-    }
+    super::network_mapping::record_smb_refusal(
+        crate::security_log::SmbScope::Volume(volume_id.to_string()),
+        crate::security_log::SmbSignatureSource::Session,
+        refusal,
+    );
 }
 
 #[cfg(test)]

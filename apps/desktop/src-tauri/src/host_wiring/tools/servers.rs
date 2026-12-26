@@ -56,7 +56,7 @@ pub(super) fn answers<R: Runtime>(app: &AppHandle<R>) -> Servers {
         },
         last_connected_at: |volume_id| known_shares::share_by_volume_id(volume_id).map(|row| row.last_connected_at),
         connect_directly: |volume_id| async move { connect_directly(&volume_id).await }.boxed(),
-        ssh_hosts: || ssh_config::ssh_hosts_now().boxed(),
+        ssh_hosts: || ssh_config::ssh_hosts_now(crate::network_host::network().run).boxed(),
         dial: |ask| {
             async move {
                 crate::saved_servers::connect_saved_place(ask.volume_id.as_str(), &ask.attempt_id, None, None).await

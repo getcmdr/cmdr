@@ -144,7 +144,7 @@ pub async fn build_bundle<R: tauri::Runtime>(
             Ok(dir) => crate::diagnostics_snapshot::SystemSnapshot::collect_full(&dir),
             Err(_) => crate::diagnostics_snapshot::SystemSnapshot::collect_full(Path::new("")),
         },
-        generated_at: crate::timestamps::rfc3339(now_utc),
+        generated_at: cmdr_fs::timestamps::rfc3339(now_utc),
     };
 
     match scope {

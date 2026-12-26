@@ -23,10 +23,19 @@ is where the app keeps the one it built (`host_wiring/network.rs`).
   because every connect, disconnect, and edit needs both.
 - **`host`**: the `VolumeHost`. Also the way to the open listings (`listings()`), the drive index (`indexing()`), and the
   runtime (`runtime()`), so none of the three is a field.
-- **`events`**: `NetworkEvents`, hosts and the kernel-mount notice.
+- **`events`**: `NetworkEvents`, hosts, the kernel-mount notice, and the two refusals that point at tampering (a share
+  listing's, a direct connection's), which the app files in its security log.
 - **`secrets`**: the store passwords are in. The app's is asked per call: the first read opens the system keyring, which
   must wait for the first password anyone needs.
 - **`data_dir`**: `None` when the folder couldn't be made, and then nothing is saved.
+- **`run`** (`ThisRun`): whether it's an E2E run, and whether an update explains a blocked dial. Functions, asked per
+  call: the app learns the second one only after it handed this over.
+- **`favorites_follow`**: re-keys the favorites on a moved share. ❗ Waited for, and ❌ not part of
+  `VolumeNews::share_moved`: a pane that followed first would show an id no favorite has yet
+  (`smb_move_landing_test.rs`).
+
+The organization's policy on encryption comes as an argument (`smb_encryption::PolicyRequires`) at each of the three
+calls that decide it, read right there.
 
 **Decision/Why: the struct is for the border.** A function the app calls takes `&FromApp` when it uses most of it;
 inside, one takes the field it uses (`&VolumeManager`, `&LiveVolumes`, `&dyn SecretStore`, the folder). A function that
@@ -49,7 +58,7 @@ process each, which nextest gives them. A test whose subject is a pane, a runnin
 - **Share listing**: Split across multiple files:
   - `smb_client.rs`: Top-level share-listing entry point; orchestrates guest -> stored password -> sheet auth flow; tries smb2 first, then the OS's own share-list tool (`os_mount::list_shares_cli_*`)
   - `smb_cache.rs`: in-memory cache for share lists, keyed by server address, plus the listing budget a caller that names none gets: the person's `network.timeout` (default 15 s) and `network.shareCacheDuration` (default 30 s), read from `settings.json` at launch and pushed live by `settings-applier.ts`
-  - The OS's share-list tools, one per arm of `os_mount/platform/`: `macos/smbutil.rs` (`smbutil view -G`, for older Samba/NAS servers; its output parser is `smbutil_output.rs`, compiled for the tests everywhere), `linux/smbclient.rs` (`smbclient -L`, needs the `samba-client` package; `linux/distro.rs` turns `crate::platform::LinuxDistro` into its install hint), and none on Windows yet. Only Linux's takes a password (`list_shares_cli_with_password` answers `None` on macOS)
+  - The OS's share-list tools, one per arm of `os_mount/platform/`: `macos/smbutil.rs` (`smbutil view -G`, for older Samba/NAS servers; its output parser is `smbutil_output.rs`, compiled for the tests everywhere), `linux/smbclient.rs` (`smbclient -L`, needs the `samba-client` package; `linux/distro.rs` knows the distribution's command to install it), and none on Windows yet. Only Linux's takes a password (`list_shares_cli_with_password` answers `None` on macOS)
   - The protocol layer under all of them is the `cmdr-smb` crate: the addr builder, the guest / authenticated `smb2::SmbClient` listing calls, the `classify_*` / `is_auth_error` classification, and the `ShareInfo` / `AuthMode` / `ShareListResult` / `ShareListError` vocabulary. `crates/cmdr-smb/DETAILS.md` says what belongs there and what stays here
   - `smb_upgrade.rs`: Upgrade OS-mounted SMB volumes to direct smb2 connections. Shared by four upgrade paths (startup, mount-time watcher, pane-open, manual "Connect directly"). Contains `register_smb_volume`, `resolve_and_register_smb_volume` (the shared resolve+creds+register used by all three fire-and-forget auto-upgrade paths, which signs in per `smb_server_address::auto_sign_in`), `try_smb_upgrade`, the per-volume upgrade lock, and the bounded mount-identity read (`smb_mount_identity.rs`, a seam: each OS reads which share a mount is its own way).
   - `smb_pane_upgrade.rs`: the pane-open upgrade. A pane landing on an OS-mounted share Cmdr hasn't upgraded tries the direct connection for that one share, behind a per-share cooldown (§ "A pane on an OS-mounted share tries the direct connection").
@@ -260,9 +269,10 @@ share list:
   offered: ❗ `false` once this run asked macOS and got nothing usable, so the button is never inert.
 - **The password, a consent-dialog read** (`read_once`, through `share_list_sign_in::list_with_system_saved_password`,
   the `list_shares_with_system_saved_password` command). ❗ **Only a person's action reaches it**: it takes a
-  `PersonAsked`, whose field is private to `system_saved_password/commands.rs`, a leaf file, so only the IPC command
-  there can mint one (❌ not its parent module, ❌ not a test) and a background thread, prefetch, upgrade sweep, or
-  launch path has none to pass. **Decision** (David, 2026-11-27): a surprise Keychain prompt off a person's action
+  `PersonAsked` (`system_saved_password/person_asked.rs`), whose one constructor the root `clippy.toml` refuses
+  everywhere but in the app's `commands/system_saved_password.rs`, with a reason per command. So a background thread,
+  prefetch, upgrade sweep, or launch path has none to pass, and one that made its own would fail clippy, whatever name
+  it imported it under. **Decision** (David, 2026-11-27): a surprise Keychain prompt off a person's action
   "would be awkward", so ❌ the pane listing's ladder never tries it on
   its own: `list_directory_for_pane` also runs for a restored tab at launch. The frontend calls the command where the
   sheet would open (the listing a person started, the error screen's Sign in, the sheet's button).
@@ -278,7 +288,7 @@ share list:
 Pinned by `system_saved_password/tests.rs` (the one ask, a miss remembered, another account never read). On Windows the account comes from
 Credential Manager (`saved_account`) and `can_try` is always `false` (`READS_PASSWORD`): Windows keeps the password for
 its own sign-in. On Linux both answer nothing. The Finder read in `smb_connect_directly` (the "Connect directly" upgrade) is a separate door with its
-own priming dialog.
+own priming dialog, and takes a `PersonAsked` too.
 
 ### smbutil / smbclient fallback
 
@@ -506,7 +516,7 @@ launch and on every network action) leaves it out of the list too.
 
 `remember_mounted_servers` (`manual_servers_mounted.rs`) saves the SERVER of every SMB share the kernel has mounted
 (Finder's, `mount_smbfs`'s, anyone's) that no store knows yet, so it shows in the Servers list and stays there after the
-share unmounts. It runs at launch (not under E2E: `may_adopt_preexisting_network_mounts`; on Linux once more when the
+share unmounts. It runs at launch (not under E2E: `ThisRun::is_e2e`; on Linux once more when the
 GVFS shares are known) and on every mount event (the macOS and Windows `lifecycle::handle_volume_mounted`, Linux's
 mount-table watcher and GVFS watch), off the calling thread.
 
@@ -981,9 +991,9 @@ Network rule on the replaced binary's UUID (#1019, `../updater/DETAILS.md` § Lo
 launch after an update re-announces the bundle, which fixes it; when a dial is still blocked on that launch,
 `os_mount_notice::effective_notice` turns even the launch sweep's `StayQuiet` into `Announce`, and the event's
 `after_update` makes the notice name the update and the switch. Only on that launch: a fresh install's first dial is
-refused the same way while macOS's prompt is still up, so `crate::after_update` tells an update from a first install
+refused the same way while macOS's prompt is still up, so the app's `after_update.rs` tells an update from a first install
 (its version stamp, else an update check on record). And only where the OS has the permission
-(`os_mount_notice::update_explains_a_block` asks `PlatformCapabilities::local_network_permission`): `of_dial` reads the
+(`after_update::update_explains_a_block` asks `PlatformCapabilities::local_network_permission`): `of_dial` reads the
 same evidence on Linux and Windows, where the blocker is a firewall whichever launch it is, so nothing is promoted and
 `after_update` stays `false` there.
 
@@ -1201,7 +1211,7 @@ name look like two servers, so the worst case is two notices rather than one, ne
 
 **An E2E run never gets here at all.** The notice's one trigger is the auto-upgrade of a mount the app didn't make, and
 under E2E every such mount is the developer's own, on this machine reliably `/Volumes/testshare`. So the startup adopter
-returns early (`test_mode::may_adopt_preexisting_network_mounts`, checked in
+returns early (`ThisRun::is_e2e`, checked in
 `network::smb_launch_upgrade::upgrade_existing_smb_mounts` BEFORE the scan), and no E2E run waits on mDNS for a real NAS, reaches for
 its Keychain entry, opens a session to it, or raises a toast about it that then fails whichever spec is running. The
 FSEvents mount-time path is deliberately NOT gated: a mount that appears DURING a run is the test's own fixture.

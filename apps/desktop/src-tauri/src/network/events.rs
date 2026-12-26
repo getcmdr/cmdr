@@ -1,9 +1,10 @@
-//! What the network tells the app about: hosts coming and going, the discovery state, and the
-//! "still on the macOS connection" notice. The app answers with its frontend events
+//! What the network tells the app about: hosts coming and going, the discovery state, the
+//! "still on the macOS connection" notice, and the refusals that point at tampering. The app answers with its frontend events
 //! (`crate::events::network_mapping`); nothing here knows how they travel.
 
 use super::smb_connect_failure::{CredentialsNeededReason, UpgradeFailure};
 use super::{DiscoveryState, NetworkHost};
+use cmdr_fs::volume::host::events::SecurityRefusal;
 
 /// Where the network's news goes, one method per event. Called from any thread, a discovery
 /// thread with no runtime included, and ❌ never waited for.
@@ -20,6 +21,12 @@ pub trait NetworkEvents: Send + Sync {
     fn fell_back_to_os_mount(&self, fallback: OsMountFallback);
     /// The notice naming `volume_id` has nothing left to offer.
     fn os_mount_notice_withdrawn(&self, volume_id: &str);
+    /// The share listing of the host `host_id` was refused as a tampering signal. No share is open
+    /// yet, so there's no volume to name.
+    fn share_listing_refused(&self, host_id: &str, refusal: SecurityRefusal);
+    /// A direct connection to the share `volume_id` was refused as a tampering signal. The share
+    /// has no session of Cmdr's own, so nothing about it may offer a reconnect.
+    fn direct_connection_refused(&self, volume_id: &str, refusal: SecurityRefusal);
 }
 
 /// A share Cmdr couldn't take over with its own session, as the notice about it needs it. What

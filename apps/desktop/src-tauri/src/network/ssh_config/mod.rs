@@ -18,6 +18,7 @@ use std::time::Duration;
 use cmdr_fs::validation::validate_plain_leaf;
 pub(crate) use cmdr_saved_servers::{SshHost, SshProxy};
 
+use crate::network::from_app::ThisRun;
 use parse::{Block, Setting};
 
 /// The most aliases one config answers. A person's config holds dozens.
@@ -56,9 +57,9 @@ impl SshConfigSource {
 ///
 /// ❌ Nothing here logs a name, an address, or a path: a log line can reach an AI
 /// (`cmdr://logs`), and these are what `list_ssh_hosts` and `propose_server` keep from one.
-pub(crate) async fn ssh_hosts_now() -> Vec<SshHost> {
-    let read = async {
-        Ok(tokio::task::spawn_blocking(ssh_hosts_blocking)
+pub(crate) async fn ssh_hosts_now(run: ThisRun) -> Vec<SshHost> {
+    let read = async move {
+        Ok(tokio::task::spawn_blocking(move || ssh_hosts_blocking(run))
             .await
             .unwrap_or_default())
     };
@@ -76,10 +77,10 @@ pub(crate) async fn ssh_hosts_now() -> Vec<SshHost> {
 }
 
 /// [`ssh_hosts_now`] for a caller already on a blocking thread.
-pub(crate) fn ssh_hosts_blocking() -> Vec<SshHost> {
+pub(crate) fn ssh_hosts_blocking(run: ThisRun) -> Vec<SshHost> {
     // No test reads the developer's own config: an E2E spec would pass or fail by whose machine it ran
     // on, and a captured screenshot would show their servers. `read_ssh_hosts` takes a home folder.
-    if cfg!(test) || crate::test_mode::is_e2e_mode() {
+    if cfg!(test) || (run.is_e2e)() {
         return Vec::new();
     }
     SshConfigSource::of_this_person()

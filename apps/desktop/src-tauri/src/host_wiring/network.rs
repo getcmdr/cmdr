@@ -1,16 +1,21 @@
 //! What `network` needs of the app, answered: the registry and the broadcasts, the volume host,
-//! the frontend events, the secret store, and the data folder. `network_host` keeps it.
+//! the frontend events, the secret store, the data folder, and what this run is. `network_host`
+//! keeps it.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use cmdr_fs::volume::VolumeId;
+#[cfg(test)]
+use cmdr_fs::volume::host::events::SecurityRefusal;
 use cmdr_secrets::{SecretStore, SecretStoreError};
 use tauri::AppHandle;
 
 use crate::events::network_mapping::TauriNetworkEvents;
+#[cfg(test)]
+use crate::events::network_mapping::{record_direct_connection_refusal, record_share_listing_refusal};
 use crate::network::events::NetworkEvents;
-use crate::network::from_app::FromApp;
+use crate::network::from_app::{FromApp, ThisRun};
 use crate::network::live_volumes::{EditedRoot, LiveVolumes, MovedShare, VolumeNews};
 use crate::volume_broadcast::{self, MovedPlace, RootChangeKind, ServerPlaceMoved, VolumeRootChanged};
 
@@ -32,6 +37,13 @@ fn wire(events: Arc<dyn NetworkEvents>, data_dir: Option<PathBuf>) -> FromApp {
         events,
         secrets: Arc::new(AppSecrets),
         data_dir,
+        run: ThisRun {
+            is_e2e: crate::test_mode::is_e2e_mode,
+            update_explains_a_block: crate::after_update::update_explains_a_block,
+            #[cfg(feature = "playwright-e2e")]
+            stubbed_share_list_refusal: crate::test_mode::stubbed_ipc::stubbed_share_list_refusal,
+        },
+        favorites_follow: crate::favorites::store::follow_share_move,
     }
 }
 
@@ -102,7 +114,7 @@ impl SecretStore for AppSecrets {
     }
 }
 
-/// What a test binary's callers hand the network: the same answers, with nobody to hear of
+/// What a test binary's callers hand the network: the same answers, with no window to hear of
 /// hosts, and a data folder that's never the developer's own (`config::standalone_app_data_dir`).
 #[cfg(test)]
 pub(crate) fn without_an_app() -> FromApp {
@@ -121,4 +133,10 @@ impl NetworkEvents for Unheard {
     fn discovery_state_changed(&self, _state: crate::network::DiscoveryState) {}
     fn fell_back_to_os_mount(&self, _fallback: crate::network::events::OsMountFallback) {}
     fn os_mount_notice_withdrawn(&self, _volume_id: &str) {}
+    fn share_listing_refused(&self, host_id: &str, refusal: SecurityRefusal) {
+        record_share_listing_refusal(host_id, refusal);
+    }
+    fn direct_connection_refused(&self, volume_id: &str, refusal: SecurityRefusal) {
+        record_direct_connection_refusal(volume_id, refusal);
+    }
 }

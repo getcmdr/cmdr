@@ -40,3 +40,18 @@ fn a_garbled_stamp_reads_as_missing() {
     std::fs::write(dir.join(STAMP_FILE_NAME), "not json").expect("write");
     assert_eq!(classify_and_stamp(&dir, "0.60.0"), LaunchKind::FirstEver);
 }
+
+/// The update only explains a block where the OS has a Local Network permission to
+/// leave pinned to the old binary (macOS). Elsewhere a blocked dial right after an
+/// update is a firewall like any other day, so no quiet caller speaks up and no
+/// notice blames the update for it.
+#[test]
+fn an_update_explains_a_block_only_where_the_os_has_a_local_network_permission() {
+    let updated = Some(LaunchKind::FirstAfterUpdate);
+    assert!(explains_a_block(updated, true));
+    assert!(!explains_a_block(updated, false), "no permission to be stuck");
+    for ordinary in [Some(LaunchKind::SameVersion), Some(LaunchKind::FirstEver), None] {
+        assert!(!explains_a_block(ordinary, true), "an ordinary launch: {ordinary:?}");
+        assert!(!explains_a_block(ordinary, false));
+    }
+}

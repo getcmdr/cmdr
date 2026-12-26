@@ -274,7 +274,7 @@ pub(crate) async fn register_smb_volume_in_app_only(
             Ok((volume_id, served))
         }
         Err(dial) => {
-            record_security_refusal(volume_id.as_str(), &dial);
+            record_security_refusal(volume_id.as_str(), &dial, &*app.events);
             let reason = UpgradeFailure::of_dial(&dial, MountEvidence::NoAnswer);
             log_direct_connect_failure(
                 &resolved_server,

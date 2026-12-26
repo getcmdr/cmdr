@@ -133,7 +133,7 @@ pub(crate) fn server_entry(row: ServerRow) -> Option<FileEntry> {
     let modified_at = row
         .last_connected_at
         .as_deref()
-        .and_then(crate::timestamps::parse_rfc3339)
+        .and_then(cmdr_fs::timestamps::parse_rfc3339)
         .and_then(|at| u64::try_from(at.as_second()).ok());
     let row_entry = FileEntry::labeled_or_skipped(row.name, &row.path, true, false)?;
     Some(FileEntry {

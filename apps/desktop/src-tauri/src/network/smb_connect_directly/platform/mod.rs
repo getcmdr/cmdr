@@ -5,6 +5,7 @@ use crate::network::from_app::FromApp;
 use std::future::Future;
 
 use super::UpgradeResult;
+use crate::network::system_saved_password::PersonAsked;
 
 #[cfg_attr(target_os = "macos", path = "macos.rs")]
 #[cfg_attr(target_os = "linux", path = "linux.rs")]
@@ -17,10 +18,10 @@ mod unsupported;
 fn _signatures() {
     // An `async fn` doesn't coerce to a fn pointer, so this pin names each one's argument and the
     // output its future resolves to.
-    let _: fn(&FromApp, &str) = |app, volume_id| {
+    let _: fn(&FromApp, &str, &PersonAsked) = |app, volume_id, asked| {
         fn resolves_to<T, F: Future<Output = T>>(_: F) {}
         resolves_to::<bool, _>(system_has_saved_password(app.live.registry, volume_id));
-        resolves_to::<UpgradeResult, _>(connect_directly_with_system_saved_password(app, volume_id));
+        resolves_to::<UpgradeResult, _>(connect_directly_with_system_saved_password(app, volume_id, asked));
     };
 }
 
@@ -29,6 +30,6 @@ fn _signatures() {
 /// offer it. `false` where the OS keeps none Cmdr reads.
 pub(crate) use imp::system_has_saved_password;
 
-/// Upgrades `volume_id` with that saved password, raising the consent dialog to read it, so it's
-/// user-initiated only. Nothing saved answers `CredentialsNeeded`, which opens the sign-in sheet.
+/// Upgrades `volume_id` with that saved password, raising the consent dialog to read it, so it takes
+/// the proof that a person asked. Nothing saved answers `CredentialsNeeded`, which opens the sign-in sheet.
 pub(crate) use imp::connect_directly_with_system_saved_password;

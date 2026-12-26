@@ -1196,6 +1196,7 @@ async fn smb_integration_a_share_list_of_the_fixture_lists_through_the_engine() 
                     crate::network::smb_client::GuestAttempt::Try,
                     None,
                     Some(0),
+                    &crate::network::testing::RecordedEvents::default(),
                 )
                 .await;
                 Listed { result, account: None }

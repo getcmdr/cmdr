@@ -399,7 +399,7 @@ fn leading_seq(name: &str) -> Option<u32> {
 }
 
 fn now_iso8601() -> String {
-    crate::timestamps::now_rfc3339_millis_z()
+    cmdr_fs::timestamps::now_rfc3339_millis_z()
 }
 
 // endregion: --- Pure helpers

@@ -346,7 +346,7 @@ pub fn get_known_sftp_servers() -> Vec<KnownSftpServer> {
 #[tauri::command]
 #[specta::specta]
 pub async fn list_ssh_config_hosts() -> Vec<SshConfigHost> {
-    ssh_config::ssh_hosts_now()
+    ssh_config::ssh_hosts_now(crate::network_host::network().run)
         .await
         .into_iter()
         .map(SshConfigHost::from)
