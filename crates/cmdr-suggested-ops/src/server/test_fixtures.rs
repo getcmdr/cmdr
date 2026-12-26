@@ -7,16 +7,23 @@ use cmdr_main_db::proposals::{ServerDraft, ServerEdit};
 use cmdr_main_db::types::DraftProtocol;
 use cmdr_saved_servers::S3ProviderChoice;
 
-pub(crate) const SFTP_ID: &str = "sftp-build-box";
-pub(crate) const WEBDAV_ID: &str = "webdav-photos";
-pub(crate) const NFS_ID: &str = "nfs-public";
-pub(crate) const S3_ACCOUNT: &str = "s3-account";
-pub(crate) const S3_BUCKET_ID: &str = "s3-invoices";
-pub(crate) const SMB_SHARE: &str = "smb-testnas-media";
+/// The SFTP build box.
+pub const SFTP_ID: &str = "sftp-build-box";
+/// The WebDAV account.
+pub const WEBDAV_ID: &str = "webdav-photos";
+/// The NFS export.
+pub const NFS_ID: &str = "nfs-public";
+/// The S3 account's row id.
+pub const S3_ACCOUNT: &str = "s3-account";
+/// The one bucket saved under it.
+pub const S3_BUCKET_ID: &str = "s3-invoices";
+/// The first share saved under the SMB host.
+pub const SMB_SHARE: &str = "smb-testnas-media";
 /// The SMB host's row id.
-pub(crate) const SMB_HOST: &str = "testnas.local";
+pub const SMB_HOST: &str = "testnas.local";
 
-pub(crate) fn row(id: &str, name: &str, protocol: DraftProtocol, places: Vec<(&str, ServerDraft)>) -> SavedRow {
+/// A saved row over its places.
+pub fn row(id: &str, name: &str, protocol: DraftProtocol, places: Vec<(&str, ServerDraft)>) -> SavedRow {
     SavedRow {
         id: id.to_string(),
         name: name.to_string(),
@@ -33,7 +40,8 @@ pub(crate) fn row(id: &str, name: &str, protocol: DraftProtocol, places: Vec<(&s
     }
 }
 
-pub(crate) fn sftp_saved() -> ServerDraft {
+/// What is saved for the build box.
+pub fn sftp_saved() -> ServerDraft {
     ServerDraft {
         display_name: Some("Build box".into()),
         host: Some("build.lan".into()),
@@ -44,7 +52,8 @@ pub(crate) fn sftp_saved() -> ServerDraft {
     }
 }
 
-pub(crate) fn smb_saved() -> ServerDraft {
+/// What is saved for Testnas.
+pub fn smb_saved() -> ServerDraft {
     ServerDraft {
         display_name: Some("Testnas".into()),
         host: Some("testnas.local".into()),
@@ -55,7 +64,8 @@ pub(crate) fn smb_saved() -> ServerDraft {
     }
 }
 
-pub(crate) fn saved() -> SavedServers {
+/// Everything saved, with real ids beside the aliases above.
+pub fn saved() -> SavedServers {
     // Real ids from the id funnel, so an add of the same address meets the saved one.
     let sftp_id = cmdr_fs::volume::sftp_volume_id("build.lan", 22, "test_user_13").into_unswept();
     let webdav_id = cmdr_fs::volume::webdav_volume_id("dav.example.com", 443, "test_user_1").into_unswept();
@@ -161,7 +171,7 @@ pub(crate) fn saved() -> SavedServers {
 }
 
 /// A draft for a server nothing in the fixture has.
-pub(crate) fn new_sftp() -> ServerDraft {
+pub fn new_sftp() -> ServerDraft {
     ServerDraft {
         display_name: Some("Render farm".into()),
         host: Some("render.lan".into()),
@@ -173,7 +183,7 @@ pub(crate) fn new_sftp() -> ServerDraft {
 }
 
 /// The draft `propose_server` makes of it.
-pub(crate) fn from_ssh_box() -> ServerDraft {
+pub fn from_ssh_box() -> ServerDraft {
     ServerDraft {
         host: Some("box.example.com".into()),
         port: Some(2222),
@@ -185,14 +195,16 @@ pub(crate) fn from_ssh_box() -> ServerDraft {
     }
 }
 
-pub(crate) fn sftp_edit(previous: ServerDraft) -> ServerEdit {
+/// An edit of the build box, over what was saved before.
+pub fn sftp_edit(previous: ServerDraft) -> ServerEdit {
     ServerEdit {
         editing: SFTP_ID.into(),
         previous,
     }
 }
 
-pub(crate) fn renamed_sftp() -> ServerDraft {
+/// The build box under a new name.
+pub fn renamed_sftp() -> ServerDraft {
     ServerDraft {
         display_name: Some("Builds".into()),
         ..sftp_saved()

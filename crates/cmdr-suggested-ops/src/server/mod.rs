@@ -9,14 +9,11 @@ mod card;
 mod placement;
 mod saved;
 
-#[cfg(test)]
-pub(crate) mod test_fixtures;
+#[cfg(any(test, feature = "testing"))]
+pub mod test_fixtures;
 #[cfg(test)]
 mod tests;
 
-pub use card::ServerProposalView;
-pub(crate) use card::server_card;
-#[cfg(test)]
-use card::{ServerField, ServerFieldView};
-pub(crate) use placement::{AddClash, SFTP_PORT, SMB_PORT};
-pub(crate) use saved::SavedServers;
+pub use card::{ServerField, ServerFieldView, ServerProposalView, server_card};
+pub use placement::{AddClash, PlacedAdd, SFTP_PORT, SMB_PORT};
+pub use saved::{SavedPlaceDraft, SavedRow, SavedServers};

@@ -4,9 +4,12 @@
 
 pub(crate) mod analytics;
 mod changed;
-pub mod server;
+mod saved_servers;
 
 pub use changed::SuggestionsChanged;
+#[cfg(test)]
+pub(crate) use saved_servers::from_listing;
+pub(crate) use saved_servers::saved_servers_now;
 
 use cmdr_main_db::types::ProposalVerb;
 use cmdr_suggested_ops::facts::RunsAs;

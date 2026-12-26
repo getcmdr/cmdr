@@ -1,4 +1,4 @@
-//! A server card's approve: the user's click, handed to `suggested_ops::server`, which
+//! A server card's approve: the user's click, handed to `cmdr_suggested_ops::server`, which
 //! claims the card, checks it again against what's saved, and saves it through the cores the
 //! add and edit server sheets run. This file only bridges it and words the answer for the dialog.
 

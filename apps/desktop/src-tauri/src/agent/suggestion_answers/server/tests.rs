@@ -14,10 +14,6 @@ use super::*;
 use crate::agent::store::{ConversationEvent, StoredContent, create_conversation, list_messages};
 use crate::ignore_poison::IgnorePoison;
 use crate::network::ssh_config::SshProxy;
-use crate::suggested_ops::server::test_fixtures::{
-    NFS_ID, S3_ACCOUNT, SFTP_ID, SMB_HOST, SMB_SHARE, from_ssh_box, new_sftp, renamed_sftp, saved, sftp_edit,
-    sftp_saved, smb_saved,
-};
 use cmdr_main_db::proposals::{
     GroupIntent, NewGroup, NewSweep, ServerEdit, create_group, create_sweep, get_group, recover_interrupted_groups,
     repropose_group,
@@ -25,6 +21,10 @@ use cmdr_main_db::proposals::{
 use cmdr_main_db::types::{ProposalOutcomeKind, ProposalStatus};
 use cmdr_main_db::{MIGRATIONS, run_migrations};
 use cmdr_saved_servers::server_fields::SavedServerOutcome;
+use cmdr_suggested_ops::server::test_fixtures::{
+    NFS_ID, S3_ACCOUNT, SFTP_ID, SMB_HOST, SMB_SHARE, from_ssh_box, new_sftp, renamed_sftp, saved, sftp_edit,
+    sftp_saved, smb_saved,
+};
 
 fn migrated_conn() -> Connection {
     let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");
@@ -625,7 +625,7 @@ struct CoreSaver;
 impl ServerSaver for CoreSaver {
     fn saved(&self) -> SavedServers {
         let listing = crate::saved_servers::listing(Vec::new(), Vec::new(), &[]);
-        SavedServers::from_listing(listing, Vec::new(), crate::saved_servers::saved_by_id)
+        crate::suggested_ops::from_listing(listing, Vec::new(), crate::saved_servers::saved_by_id)
     }
 
     fn ssh_host(&self, _alias: &str) -> Option<SshHost> {

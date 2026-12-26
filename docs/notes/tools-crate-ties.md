@@ -25,7 +25,7 @@ Each module, with its references at the start of step 2 → now:
 - `config` (16 → 16): handed in: the data folder
 - `wire_path` (15 → 15): down: `cmdr-fs`
 - `volume_registry` (15 → 15): handed in: a volume by id, the routing question, connection news
-- `network` (14 → 14): down: `saved_server_fields`; handed in: the rest
+- `network` (14 → 14): handed in
 - `index_host` (11 → 11): handed in: the `Index`
 - `security_log` (10 → 10): down: the event types; handed in: `record`
 - `operations_host` (9 → 9): handed in: the `Operations`
@@ -37,7 +37,7 @@ Each module, with its references at the start of step 2 → now:
 - `listing_host` (6 → 6): handed in: the `Listings`
 - `volumes` (5 → 5): with `volume_listing`
 - `favorite_gate` (5 → 5): handed in
-- `suggested_ops` (4 → 4): down: `server/`; handed in: the index and the source lookup
+- `suggested_ops` (4 → 3): handed in: the index, the source lookup, and what servers are saved
 - `quit`, `go_to_path`, `downloads`, `ai` (4 each → 4 each): handed in
 - `volume_host` (3 → 3): handed in: the `VolumeHost`
 - `saved_servers` (3 → 3): down: the outcomes; handed in: the dial

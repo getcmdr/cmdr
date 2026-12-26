@@ -17467,10 +17467,10 @@ export type KnownSftpServer = {
   /**
    *  Where a pane lands when the place itself is opened: an absolute,
    *  normalized server-side path at or under `remote_root`. `None` is the account's
-   *  home folder (`saved_server_fields::landing_folder`), ❌ never written here.
+   *  home folder (`server_fields::landing_folder`), ❌ never written here.
    *
    *  ❗ Every writer runs it through
-   *  `saved_server_fields::sftp_start_folder_under_root` first, so a stored value
+   *  `server_fields::sftp_start_folder_under_root` first, so a stored value
    *  never sits outside the root it belongs to, and the root itself stays when a
    *  person typed it: `None` would open home. `serde(default)` reads a server saved
    *  before the field existed as having none.
@@ -17583,7 +17583,7 @@ export type KnownWebdavServer = {
    *  the same space as `remote_root`, at or under it. `None` is the root.
    *
    *  ❗ Every writer runs it through
-   *  `saved_server_fields::start_folder_under_root` first, so a stored value
+   *  `server_fields::start_folder_under_root` first, so a stored value
    *  never sits outside the root it belongs to, and the root itself stores as
    *  `None`. `serde(default)` lets a server saved before the field existed land
    *  at its root, the way it always has.
@@ -25709,10 +25709,8 @@ export type SavedServer = {
   /**
    *  The "Reconnect automatically" switch: redial on its own when a session
    *  DROPS (never a connect at startup). `None` for SMB, which has no such
-   *  switch. What the row menus' checkbox shows; [`set_place_auto_reconnect`]
+   *  switch. What the row menus' checkbox shows; `set_place_auto_reconnect`
    *  moves it.
-   *
-   *  [`set_place_auto_reconnect`]: crate::commands::servers::set_place_auto_reconnect
    */
   autoReconnect: boolean | null
   /**
@@ -27106,6 +27104,7 @@ export type ServerField =
   | 'name'
   // The host, or WebDAV's URL.
   | 'address'
+  // The port, when the draft names one.
   | 'port'
   // The account it signs in as: SFTP, WebDAV, or SMB's username, or the S3 account's name.
   | 'account'
@@ -27121,12 +27120,14 @@ export type ServerField =
   | 'startFolder'
   // SFTP: the private key it signs in with, from the user's SSH config.
   | 'keyFile'
-  // NFS: the user and group ids every request acts as.
+  // NFS: the user id every request acts as.
   | 'uid'
+  // NFS: the group id every request acts as.
   | 'gid'
 
 // One field's row on the card.
 export type ServerFieldView = {
+  // Which field it is.
   field: ServerField
   // What the click saves. `None` when an edit clears it (a start folder back to the root).
   value: string | null
@@ -27238,6 +27239,7 @@ export type ServerPlaceMoved = {
 
 // A server card's whole content, beside the group's own header and rationale.
 export type ServerProposalView = {
+  // The protocol it speaks.
   protocol: DraftProtocol
   // In the order the card lists them. A field neither side has is left out.
   fields: ServerFieldView[]

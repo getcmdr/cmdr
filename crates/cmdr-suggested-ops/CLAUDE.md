@@ -3,8 +3,8 @@
 The service over the proposal spine for whoever PROPOSES: the app's propose tools, for Ask Cmdr and outside clients
 alike. It can name neither `tools` nor `agent` (`index-crate-isolation`). The rows, the lifecycle machine, and the claim
 transaction are `crates/cmdr-main-db/src/proposals/CLAUDE.md`'s; what the user's answer does is
-`apps/desktop/src-tauri/src/agent/suggestion_answers/CLAUDE.md`'s; the metric, the event, and the saved servers are
-`apps/desktop/src-tauri/src/suggested_ops/CLAUDE.md`'s. Depth: `DETAILS.md`.
+`apps/desktop/src-tauri/src/agent/suggestion_answers/CLAUDE.md`'s; the metric, the event, and reading the saved servers
+are `apps/desktop/src-tauri/src/suggested_ops/CLAUDE.md`'s. Depth: `DETAILS.md`.
 
 ## Module map
 
@@ -13,6 +13,8 @@ transaction are `crates/cmdr-main-db/src/proposals/CLAUDE.md`'s; what the user's
 - `facts.rs`: a source's stat, bounded per volume, and what a group would run as (`runs_as`).
 - `changed.rs`: `announce`, the pending set moved. `host.rs`: `connect`, what the host does about it. `pending_move.rs`:
   the shape both name, apart so they don't form a module cycle.
+- `server/`: where a server card lands among what's saved (`placement.rs`), and the card's fields (`card.rs`), over
+  `SavedServers`, the facts the app reads from its stores.
 - `testing.rs` (behind `testing`): the counting fake index.
 
 ## Must-knows
@@ -31,6 +33,8 @@ transaction are `crates/cmdr-main-db/src/proposals/CLAUDE.md`'s; what the user's
   from "nothing matched". Branch on the variant.
 - **Every path that moves the pending set announces it** (`changed.rs`), so surfaces subscribe rather than poll. An
   amend emits no ANALYTICS (one decision, counted once) but still announces.
+- **The server checks run twice, through the same functions**: when `propose_server` stages a card, and when the user
+  approves it. ❌ No second copy, or the two could disagree about what's saved already.
 - **Symlinks are skipped during resolution**: their indexed size and date describe the LINK, not the file.
 
 The review dialog: `apps/desktop/src/lib/suggested-ops/CLAUDE.md`. What wakes the agent:

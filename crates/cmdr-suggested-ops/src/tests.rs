@@ -330,3 +330,42 @@ fn a_root_the_index_doesnt_hold_refuses_rather_than_matching_nothing() {
         "{resolved:?}"
     );
 }
+
+// ── The host ─────────────────────────────────────────────────────────────────
+
+/// Keeps every error line, by target.
+struct KeepingLogger(std::sync::Mutex<Vec<String>>);
+
+impl log::Log for KeepingLogger {
+    fn enabled(&self, metadata: &log::Metadata<'_>) -> bool {
+        metadata.level() == log::Level::Error
+    }
+
+    fn log(&self, record: &log::Record<'_>) {
+        if self.enabled(record.metadata()) {
+            let line = format!("{}: {}", record.target(), record.args());
+            self.0.lock().expect("an unpoisoned test log").push(line);
+        }
+    }
+
+    fn flush(&self) {}
+}
+
+static LOGGED: KeepingLogger = KeepingLogger(std::sync::Mutex::new(Vec::new()));
+
+/// A launch that forgot `connect` loses the count and the badge, so it says so. No cell here connects.
+#[test]
+fn a_proposal_with_no_host_connected_is_logged_as_an_error() {
+    log::set_logger(&LOGGED).expect("no other logger in this test binary");
+    log::set_max_level(log::LevelFilter::Error);
+
+    announce(&migrated_conn(), SuggestionChange::Proposed, None);
+
+    let logged = LOGGED.0.lock().expect("an unpoisoned test log");
+    assert!(
+        logged
+            .iter()
+            .any(|line| line.starts_with("agent::suggested_ops: nothing connected")),
+        "logged: {logged:?}"
+    );
+}

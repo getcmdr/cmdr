@@ -20,6 +20,7 @@ pub enum ServerField {
     Name,
     /// The host, or WebDAV's URL.
     Address,
+    /// The port, when the draft names one.
     Port,
     /// The account it signs in as: SFTP, WebDAV, or SMB's username, or the S3 account's name.
     Account,
@@ -35,8 +36,9 @@ pub enum ServerField {
     StartFolder,
     /// SFTP: the private key it signs in with, from the user's SSH config.
     KeyFile,
-    /// NFS: the user and group ids every request acts as.
+    /// NFS: the user id every request acts as.
     Uid,
+    /// NFS: the group id every request acts as.
     Gid,
 }
 
@@ -44,6 +46,7 @@ pub enum ServerField {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerFieldView {
+    /// Which field it is.
     pub field: ServerField,
     /// What the click saves. `None` when an edit clears it (a start folder back to the root).
     pub value: Option<String>,
@@ -57,6 +60,7 @@ pub struct ServerFieldView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerProposalView {
+    /// The protocol it speaks.
     pub protocol: DraftProtocol,
     /// In the order the card lists them. A field neither side has is left out.
     pub fields: Vec<ServerFieldView>,
@@ -75,7 +79,7 @@ pub struct ServerProposalView {
 }
 
 /// The card for a stored server proposal, against what's saved now.
-pub(crate) fn server_card(proposal: &ServerProposal, saved: &SavedServers) -> ServerProposalView {
+pub fn server_card(proposal: &ServerProposal, saved: &SavedServers) -> ServerProposalView {
     let draft = &proposal.draft;
     let new = field_values(draft, saved);
     let fields = match &proposal.edit {

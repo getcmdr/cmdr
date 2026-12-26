@@ -2247,7 +2247,9 @@ dependencies = [
  "cmdr-fs",
  "cmdr-index",
  "cmdr-main-db",
+ "cmdr-nfs",
  "cmdr-operation-log",
+ "cmdr-saved-servers",
  "cmdr-search",
  "futures-util",
  "log",
@@ -2257,6 +2259,7 @@ dependencies = [
  "specta",
  "tempfile",
  "tokio",
+ "url",
 ]
 
 [[package]]

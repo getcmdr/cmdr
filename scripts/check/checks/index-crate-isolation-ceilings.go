@@ -1130,14 +1130,17 @@ var surfaceGuardedCrates = []struct {
 		//
 		// The root holds proposing (`propose`, `add_group`, `repropose`, a selector's freeze and
 		// the group it makes), the selector with its resolver seam, the pending set's moves, and
-		// what the host connects. One public module, `facts`: a source's stat and what a group
+		// what the host connects. Two public modules. `facts`: a source's stat and what a group
 		// would really run as, which the review and the approval both read. A new item is argued in
 		// `crates/cmdr-suggested-ops/DETAILS.md` first.
+		//
+		// Raised the same day for the second, `server` (11 items): a server card's checks and
+		// fields, which the propose tool, the review, and the approval all read.
 		Name: "cmdr-suggested-ops",
 		Ceilings: surfaceCeilings{
-			RootPromises:   19,
-			PublicModules:  1,
-			SubsystemItems: 7,
+			RootPromises:   20,
+			PublicModules:  2,
+			SubsystemItems: 18,
 		},
 	},
 	{
