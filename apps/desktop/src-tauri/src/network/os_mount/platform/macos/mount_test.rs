@@ -913,6 +913,7 @@ async fn smb_integration_a_saved_share_connects_on_its_stored_password_and_asks_
         None,
         None,
         Some(secrets.as_ref()),
+        &crate::volume_host::host().runtime(),
     )
     .await;
     assert!(
@@ -933,6 +934,7 @@ async fn smb_integration_a_saved_share_connects_on_its_stored_password_and_asks_
         None,
         None,
         Some(secrets.as_ref()),
+        &crate::volume_host::host().runtime(),
     )
     .await;
     if let ServerConnectOutcome::Connected { volume_id } = &stored

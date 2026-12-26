@@ -357,9 +357,12 @@ fn register_volume_with_manager(volume_path: &str) {
     };
 
     let mount = crate::volumes::mount_class_at(crate::volumes::os_mount_path(volume_path));
-    let Some(volume) =
-        crate::network::smb_mount_gate::mount_volume(&name, crate::volumes::os_mount_path(volume_path), mount)
-    else {
+    let Some(volume) = crate::network::smb_mount_gate::mount_volume(
+        &name,
+        crate::volumes::os_mount_path(volume_path),
+        mount,
+        &crate::volume_host::host(),
+    ) else {
         return;
     };
     // ❌ Never `register`: the share's direct session may already serve this root (Cmdr's own

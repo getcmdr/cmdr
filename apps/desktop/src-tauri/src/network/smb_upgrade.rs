@@ -656,7 +656,7 @@ pub(crate) fn os_mount_at(
 ) -> Option<std::sync::Arc<dyn cmdr_fs::volume::Volume>> {
     // The OS path the registry read the mount's root from.
     let mount_root = root.to_native_row().ok()?;
-    crate::network::smb_mount_gate::os_mount_volume(name, &mount_root)
+    crate::network::smb_mount_gate::os_mount_volume(name, &mount_root, &crate::volume_host::host())
 }
 
 /// Attempts the smb2 connection for the mount `info` describes, and registers the

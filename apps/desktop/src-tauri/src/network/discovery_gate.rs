@@ -11,6 +11,7 @@
 //! it says through `mdns_discovery`.
 
 use crate::ignore_poison::IgnorePoison;
+use cmdr_fs::rt::Runtime;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -154,9 +155,9 @@ pub fn hold() -> DiscoveryLease {
 }
 
 /// Holds the browse for `duration`, for a need with no scope to tie a lease to.
-pub fn hold_for(duration: Duration) {
+pub fn hold_for(duration: Duration, runtime: &Runtime) {
     let lease = hold();
-    tauri::async_runtime::spawn(async move {
+    runtime.spawn(async move {
         tokio::time::sleep(duration).await;
         drop(lease);
     });
@@ -190,7 +191,11 @@ fn carry_out(step: GateStep, gate: &mut BrowseGate) {
         }
         GateStep::Stop => super::mdns_discovery::stop_browse(),
         GateStep::StopAt(at) => {
-            tauri::async_runtime::spawn(async move {
+            // Only a browse that started lingers, and only an installed discovery starts one.
+            let Some(runtime) = super::mdns_discovery::runtime() else {
+                return;
+            };
+            runtime.spawn(async move {
                 tokio::time::sleep_until(at.into()).await;
                 linger_ran_out();
             });

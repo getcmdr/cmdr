@@ -171,7 +171,7 @@ async fn a_connection_that_did_not_come_up_is_not_waited_for_again_soon() {
                     None => std::future::pending().await,
                 }
             };
-            connect_soon_within(&id, limit, connect).await;
+            connect_soon_within(&id, limit, &crate::volume_host::host().runtime(), connect).await;
         }
     };
     let tried = || tries.swap(0, std::sync::atomic::Ordering::Relaxed);
@@ -201,7 +201,7 @@ async fn a_file_anywhere_else_waits_for_nothing() {
         "sftp://test_user_1@testnas.local",
         "smb://nobody.testnas.local/registered",
     ] {
-        connect_soon(id).await;
+        connect_soon(id, &crate::volume_host::host().runtime()).await;
         assert!(!LATELY_NOT.lock_ignore_poison().contains_key(id), "{id}");
     }
 }

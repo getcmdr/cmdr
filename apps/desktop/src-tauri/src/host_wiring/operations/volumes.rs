@@ -135,7 +135,10 @@ impl OperationVolumes for AppOperationVolumes {
     }
 
     fn connect_share_soon<'a>(&'a self, volume_id: &'a VolumeId) -> VolumeAnswer<'a, ()> {
-        Box::pin(crate::network::smb_link_doubt::connect_soon(volume_id.as_str()))
+        Box::pin(async move {
+            crate::network::smb_link_doubt::connect_soon(volume_id.as_str(), &crate::volume_host::host().runtime())
+                .await
+        })
     }
 
     /// Cmdr's own eject in flight (the ejecting set, every adopted sibling and a timeout's hold

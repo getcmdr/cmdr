@@ -24,6 +24,7 @@ use std::time::Duration;
 
 use crate::network::server_guid::ServerGuid;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::rt::Runtime;
 
 use crate::ignore_poison::IgnorePoison;
 use crate::network::known_shares::{self, KnownNetworkShare};
@@ -105,14 +106,14 @@ fn record_negotiated_guid(volume_id: &str, share_name: &str, server_guid: Server
 /// A share row was just saved for `volume_id`: give it the GUID its live session
 /// already answered (the upgrade can land before the mount's row does), then
 /// probe whatever rows still lack one.
-pub(crate) fn adopt_live_guid(volume_id: &str) {
+pub(crate) fn adopt_live_guid(volume_id: &str, runtime: &Runtime) {
     if let Some(live) = live_share(volume_id) {
         // The row's own account decides the proof: a session signed in as someone
         // else, or a guest, only fills.
         let saved = known_shares::record_server_guid(volume_id, &live.server_guid, live.username.as_deref());
         log::debug!(target: "smb_server_guid", "{volume_id}: adopted its live session's GUID (saved row: {saved})");
     }
-    schedule_probe(Duration::ZERO);
+    schedule_probe(Duration::ZERO, runtime);
 }
 
 /// The saved shares a probe pass dials: rows with no GUID whose share name another
@@ -146,7 +147,7 @@ static PROBING: AtomicBool = AtomicBool::new(false);
 /// Starts a background probe pass after `delay`, unless one is already running or
 /// nothing qualifies. Startup calls it once ([`schedule_startup_probe`]); a saved
 /// share row calls it through [`adopt_live_guid`].
-pub(crate) fn schedule_probe(delay: Duration) {
+pub(crate) fn schedule_probe(delay: Duration, runtime: &Runtime) {
     if !crate::network::is_network_enabled() || !crate::test_mode::may_adopt_preexisting_network_mounts() {
         return;
     }
@@ -156,7 +157,7 @@ pub(crate) fn schedule_probe(delay: Duration) {
     if PROBING.swap(true, Ordering::AcqRel) {
         return;
     }
-    tauri::async_runtime::spawn(async move {
+    runtime.spawn(async move {
         tokio::time::sleep(delay).await;
         probe_pass().await;
         PROBING.store(false, Ordering::Release);
@@ -164,8 +165,8 @@ pub(crate) fn schedule_probe(delay: Duration) {
 }
 
 /// The startup pass, once the startup listing and the mount upgrades settled.
-pub(crate) fn schedule_startup_probe() {
-    schedule_probe(STARTUP_SETTLE);
+pub(crate) fn schedule_startup_probe(runtime: &Runtime) {
+    schedule_probe(STARTUP_SETTLE, runtime);
 }
 
 /// A probe's answer, onto the saved row: no session signed in, so it only fills.

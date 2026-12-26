@@ -19,6 +19,7 @@ use crate::volume_registry::get_volume_manager;
 use crate::volumes::{SmbMountInfo, get_smb_mount_info};
 use cmdr_fs::app_path::{AppPath, PathArithmetic as _};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::{BackendKind, ConnectionState, VolumeId, VolumeScheme};
 use cmdr_operations::LinkDoubt;
 use std::collections::HashMap;
@@ -113,14 +114,20 @@ static LATELY_NOT: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(Mut
 /// where the switches allow it, and only if it comes up [`SOON`]; one that didn't isn't tried again
 /// for as long as a pane leaves such a share alone ([`RETRY_COOLDOWN`]). It says nothing and refuses
 /// nothing. Free for a share that's connected, and for any other volume.
-pub(crate) async fn connect_soon(volume_id: &str) {
+pub(crate) async fn connect_soon(volume_id: &str, runtime: &Runtime) {
     if VolumeScheme::of(volume_id) != VolumeScheme::Smb || !is_direct_smb_enabled() {
         return;
     }
     let on_its_mount = (get_volume_manager().get(volume_id)).is_some_and(|v| v.backend_kind() != BackendKind::Smb);
     if on_its_mount {
         let share = volume_id.to_string();
-        connect_soon_within(volume_id, SOON, async move { connect_to_see_links(&share).await }).await;
+        connect_soon_within(
+            volume_id,
+            SOON,
+            runtime,
+            async move { connect_to_see_links(&share).await },
+        )
+        .await;
     }
 }
 
@@ -128,6 +135,7 @@ pub(crate) async fn connect_soon(volume_id: &str) {
 async fn connect_soon_within(
     volume_id: &str,
     limit: Duration,
+    runtime: &Runtime,
     connect: impl Future<Output = Result<(), LinkDoubt>> + Send + 'static,
 ) {
     let lately = |at: &Instant| at.elapsed() < RETRY_COOLDOWN;
@@ -135,7 +143,7 @@ async fn connect_soon_within(
         return;
     }
     // On a task of its own: a dial that takes longer still lands, for the next one to find.
-    let connected = tokio::time::timeout(limit, tauri::async_runtime::spawn(connect)).await;
+    let connected = tokio::time::timeout(limit, runtime.spawn(connect)).await;
     match connected {
         Ok(Ok(Ok(()))) => {}
         // The person's switch costs nothing to read, and counts the moment they flip it back.
