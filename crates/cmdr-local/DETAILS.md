@@ -43,7 +43,7 @@ they're the same OS-probe code the backend's own answers need (the `getfsstat` s
 them knows the app. The platform-free classification they feed (`FilesystemKind`, `MaxFileSize`, `mount_is_local_disk`)
 is `cmdr_fs::filesystem_kind`. What stays app-side is policy over the snapshot: which rows the switcher shows, and whose
 mount is another account's own
-(`apps/desktop/src-tauri/src/volumes/platform/macos/mounts.rs::mount_is_private_to_another_user`).
+(`crates/cmdr-volumes/src/discovery/platform/macos/mounts.rs::mount_is_private_to_another_user`).
 
 **Decision**: `write_from_stream` hands each file to its drive (`cmdr_fs::durable::sync_to_drive`, a plain `fsync` on
 macOS) and notes it and its parent directory in the volume's `DeviceBarriers`; `Volume::flush_writes` runs the closing

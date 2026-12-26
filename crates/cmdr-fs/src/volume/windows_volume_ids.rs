@@ -1,6 +1,6 @@
 //! Which id a Windows drive, folder mount, or UNC share gets (plan D8): the macOS and Linux
 //! ladder, fed what Windows reports. Pure, so it's tested on every OS; the Win32 reads that
-//! gather the facts live in the app's `volumes/platform/windows/` arm.
+//! gather the facts live in the app's `crates/cmdr-volumes/src/discovery/platform/windows/` arm.
 //!
 //! A volume's id is the disk's identity and its root is only its address:
 //!

@@ -8,7 +8,7 @@
 //! the flight bounds it (`drive_flight::REQUEST_DEADLINE`).
 //!
 //! - **`RemoveDevice`**: `CM_Request_Device_EjectW` on the unit's removable device node
-//!   (`volumes/platform/windows/device_tree.rs` finds it and every volume under it), with a veto
+//!   (`crates/cmdr-volumes/src/discovery/platform/windows/device_tree.rs` finds it and every volume under it), with a veto
 //!   buffer, which tells Windows not to show its own message (learn.microsoft.com
 //!   `CM_Request_Device_EjectW`, read 2026-11-25): Cmdr words the outcome itself.
 //! - **`EjectMedia`** (a disc): `FSCTL_LOCK_VOLUME` (refused while anyone holds a file there,
@@ -328,7 +328,7 @@ fn not_possible(detail: impl Into<String>) -> RequestAnswer {
 // ── RemoveDevice ──────────────────────────────────────────────────────
 
 /// Asks Windows to remove the device at `node` (the unit's removable ancestor,
-/// `volumes/platform/windows/device_tree.rs`).
+/// `crates/cmdr-volumes/src/discovery/platform/windows/device_tree.rs`).
 fn remove_device(node: u32) -> RequestAnswer {
     let mut veto_type = 0;
     let mut veto_name = [0u16; MAX_PATH as usize];

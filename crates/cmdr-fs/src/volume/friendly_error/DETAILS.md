@@ -148,7 +148,7 @@ Then add the FE factory case and confirm the style + parity tests cover it.
 3. Add the detection unit test in `provider.rs::tests`.
 4. Add the provider's `(provider, category)` suggestions + display / app names to the FE `provider-error-messages.ts`,
    and add it to the FE parity + style test matrices.
-5. Update the `volumes/CLAUDE.md` provider table to keep the two lists in sync.
+5. Update the `crates/cmdr-volumes/src/discovery/CLAUDE.md` provider table to keep the two lists in sync.
 
 ## Provider detection strategies
 

@@ -28,7 +28,11 @@ cmdr-git = { path = "../cmdr-git" }
 cmdr-local = { path = "../cmdr-local" }
 # The restic route: the hub that confirms a repo and the `Volume` over its snapshots.
 cmdr-restic = { path = "../cmdr-restic" }
+# The home folder, where the sync clients keep their folders.
+dirs = "7"
 log = "0.4"
+# The watch on the folder macOS keeps cloud drives in, with its bursts settled.
+notify-debouncer-full = "0.8.0"
 # `ArchiveWritability` crosses IPC.
 serde = { version = "1", features = ["derive"] }
 # Type export for the Rust↔TS bindings. Pinned to the EXACT same version the app
@@ -40,6 +44,53 @@ tokio = { version = "1", features = ["macros", "sync", "time"] }
 # `CancellationToken`: a person calling off an `.exe` probe.
 tokio-util = { version = "0.7.18", features = ["rt"] }
 
+[target.'cfg(unix)'.dependencies]
+# `statfs`, and which account this is.
+libc = "0.2"
+# A mount source's escaped server and share names.
+urlencoding = "2.1.3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Which process serves a GVFS share, from its mount tracker on the session bus.
+zbus = "5"
+
+# The versions and the family the app uses, so no second copy is linked.
+[target.'cfg(target_os = "macos")'.dependencies]
+# Whether a mount is a disk image, over DiskArbitration's C calls.
+core-foundation = "0.10.1"
+objc2 = { version = "0.6", features = ["std"] }
+objc2-core-foundation = { version = "0.3.2", features = [
+  "CFBase",
+  "CFDictionary",
+  "CFNumber",
+  "CFString",
+  "CFURL",
+  "CFUUID",
+] }
+# Which mounted volumes are on one disk.
+objc2-disk-arbitration = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "DADisk",
+  "DASession",
+  "libc",
+] }
+objc2-foundation = { version = "0.3", features = ["NSString", "NSURL"] }
+# The physical disk under a volume: `IOKitLib`'s registry walk, which `libc` carries.
+objc2-io-kit = { version = "0.3.2", default-features = false, features = ["std", "libc"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+# The drive table, what a drive's bus says about ejecting it, and the device tree above it.
+windows-sys = { version = "0.61", features = [
+  "Win32_Devices_DeviceAndDriverInstallation",
+  "Win32_Devices_Properties",
+  "Win32_Foundation",
+  "Win32_NetworkManagement_WNet",
+  "Win32_Security",
+  "Win32_Storage_FileSystem",
+  "Win32_System_IO",
+  "Win32_System_Ioctl",
+] }
+
 [dev-dependencies]
 # Each backend's fixture files and repos.
 cmdr-archive = { path = "../cmdr-archive", features = ["testing"] }
@@ -50,7 +101,3 @@ cmdr-restic = { path = "../cmdr-restic", features = ["testing"] }
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 zip = { version = "9.10.0", default-features = false, features = ["deflate"] }
-
-[target.'cfg(unix)'.dev-dependencies]
-# The errnos a mount that went away answers with.
-libc = "0.2"

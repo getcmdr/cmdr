@@ -12,7 +12,7 @@ import { visitorPlatform } from './platform.js'
 /**
  * The main volume as the desktop names it on each OS: the Mac's startup disk; the system drive as
  * `WindowsDrive::display_name` reads an unlabeled one (`crates/cmdr-fs/src/volume/windows_volume_ids.rs`,
- * `C:`); Linux's root row (`get_main_volume` in `src-tauri/src/volumes/platform/linux/mod.rs`,
+ * `C:`); Linux's root row (`get_main_volume` in `crates/cmdr-volumes/src/discovery/platform/linux/mod.rs`,
  * `Root`). Its file system too, which Settings and the volume's tooltip name. The demo's paths
  * stay POSIX for every visitor (`docs/specs/windows-port-plan.md`, task 63 step 11).
  */

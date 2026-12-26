@@ -162,7 +162,7 @@ export function applyServerPlaceMoved(moved: ServerPlaceMoved): void {
  * nothing on screen to escape from.
  *
  * The backend already publishes one location per ID (a filesystem mounted twice
- * collapses to its canonical root, `volumes/DETAILS.md` § "One volume ID
+ * collapses to its canonical root, `crates/cmdr-volumes/src/discovery/DETAILS.md` § "One volume ID
  * publishes one mount root"). This is the second line of defense, at the ONE
  * place the frontend's volume list is built, so no consumer has to repeat it.
  */

@@ -59,6 +59,8 @@ pub mod testing;
 
 #[cfg(test)]
 mod test_routes;
+#[cfg(test)]
+pub(crate) use test_routes::test_registry;
 
 /// Manages registered volumes and provides access to them.
 ///

@@ -420,7 +420,7 @@ arboard = { version = "3.7", default-features = false }
 # (`updater/platform/windows.rs`: `GetCurrentPackageFullName`), and the crash reporter's native-crash
 # capture (`crash_reporter/platform/exception_filter.rs`: the unhandled-exception filter, the stack walk,
 # `VirtualQuery`, `NtQueryVirtualMemory` for an image's name, `WriteFile` to the pre-opened record, and the
-# Toolhelp thread count), and Cmdr's own drive eject (`volumes/platform/windows/storage.rs` and
+# Toolhelp thread count), and Cmdr's own drive eject (`crates/cmdr-volumes/src/discovery/platform/windows/storage.rs` and
 # `volume_lifecycle/eject/platform/windows.rs`: storage IOCTLs, cfgmgr32's device tree and
 # `CM_Request_Device_EjectW`, and virtdisk's detach). Already in the lockfile through the
 # workspace crates.

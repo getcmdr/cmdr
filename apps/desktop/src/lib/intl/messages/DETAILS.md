@@ -411,9 +411,10 @@ its own mounted shares and cloud drives. The PNGs stay local, but `ocr-text.json
 capture and the coupling, and a local external disk's name all get through both. Read the diff of `ocr-text.json` before
 committing a capture.
 
-**Why the app still lists the real drives**: `list_locations` (`src-tauri/src/volumes/platform/macos/mod.rs`) doesn't
-gate mounts or cloud folders on an automated run. Gating them on `AutomatedRun::Capture` would close the gap above, but
-the chooser would lose its cloud group, whose texts couple to that picture, unless sample rows take their place.
+**Why the app still lists the real drives**: `list_locations`
+(`crates/cmdr-volumes/src/discovery/platform/macos/mod.rs`) doesn't gate mounts or cloud folders on an automated run.
+Gating them on `AutomatedRun::Capture` would close the gap above, but the chooser would lose its cloud group, whose
+texts couple to that picture, unless sample rows take their place.
 
 ### Another system's pictures
 

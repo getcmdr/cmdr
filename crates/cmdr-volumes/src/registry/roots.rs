@@ -192,7 +192,7 @@ impl Registration {
     /// No I/O: a promotion is a pure registry swap plus whatever the backend's
     /// `rerooted` costs (for a path-addressed backend, one allocation). ❌ Never
     /// add a liveness probe here — an NSURL/`statfs` round trip on a dead network
-    /// mount blocks 30–120 s, which is the whole point of `volumes/DETAILS.md`
+    /// mount blocks 30–120 s, which is the whole point of `crates/cmdr-volumes/src/discovery/DETAILS.md`
     /// § "Hung mounts". A root that is still dead simply proves it again on the
     /// next failure and gets marked in turn.
     pub(super) fn promote_to_best_root(&mut self) -> Promotion {

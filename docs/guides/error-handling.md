@@ -198,7 +198,7 @@ Both sides change together, in one commit. The per-side recipes are canonical in
    union, and add the reason to the STYLE matrix.
 
 A new provider additionally needs its detection arm in `detect_provider`, its suggestions in
-`provider-error-messages.ts`, and a row in the `volumes/CLAUDE.md` provider table.
+`provider-error-messages.ts`, and a row in the `crates/cmdr-volumes/src/discovery/CLAUDE.md` provider table.
 
 A new **eject refusal** is the same two-sided move again: add the `EjectError` variant, return it from `eject/mod.rs`,
 add the `errors.eject.<variant>` key with its `@key` description, run `pnpm intl:keys` +

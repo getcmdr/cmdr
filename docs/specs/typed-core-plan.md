@@ -674,7 +674,7 @@ TC1 before #1993's Wave 2 goes on; TC1b before M3b; TC2a before M9a and M10a; TC
   command), `crates/cmdr-operations/DETAILS.md` and `src/transfer/volume/DETAILS.md` (the scan preview picks its routed
   volume), `src/delete/DETAILS.md` (trash checks once), `crates/cmdr-demo/DETAILS.md` (the demo's preview routes), and
   every other doc naming `scan_preview_source_volume`, `reject_if_routed_over_a_parent`, or `local_volume_id_for_path`
-  (`file_system/volume/DETAILS.md`, `file_system/restic/DETAILS.md`, `volumes/DETAILS.md`,
+  (`file_system/volume/DETAILS.md`, `file_system/restic/DETAILS.md`, `crates/cmdr-volumes/src/discovery/DETAILS.md`,
   `lib/file-operations/transfer/DETAILS.md` on 2026-12-19).
 - **DONE**: each named item moved into its engine start with a cell, or `commands/DETAILS.md` lists it with why it's the
   caller's.

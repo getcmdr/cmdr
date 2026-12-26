@@ -1,7 +1,7 @@
 //! Windows: the drive table's row for a letter mapped to a whole share (no call on the share: the
 //! redirector's own table), keyed by the id the table gives it, so the direct session lands on the
 //! drive's own volume. A drive mapped to a folder below a share is a volume of its own
-//! (`volumes/DETAILS.md` § "Windows: a volume per drive"), which no upgrade takes over: `None`.
+//! (`crates/cmdr-volumes/src/discovery/DETAILS.md` § "Windows: a volume per drive"), which no upgrade takes over: `None`.
 
 use super::MountIdentity;
 

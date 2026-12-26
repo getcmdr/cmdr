@@ -17,7 +17,7 @@ before `host_wiring::index::install`, and capturing `index()` would win its slot
 - `volumes.rs`, `AppVolumes`: the `VolumeManager`'s `get` / `resolve_to_list` / `resolve_local_only` (the listing's resolve enters a snapshot zip's root, `crates/cmdr-volumes/src/registry/DETAILS.md` § "Resolving a path: the three routes"). `unregistered` first
   tries to adopt the mount under the path when it derives exactly that id (a cloud drive mounted into the home folder
   posts no `NSWorkspace` notification, and the startup sweep can lose the race to a restored tab), or a cloud drive's plain
-  folder with that id (`volumes/cloud_drives.rs`), bounded at 2 s, then
+  folder with that id (`crates/cmdr-volumes/src/discovery/cloud_drives.rs`), bounded at 2 s, then
   asks `unregistered_volumes::why_unregistered`.
 - `events.rs`, `TauriListingEvents`: the only place the engine's facts become wire events, and every policy on them.
   `finished(Failed)` classifies the error into the typed `listing-error` (with the damaged-archive, password, and

@@ -1,0 +1,176 @@
+//! Cloud-drive discovery: enumerating iCloud Drive and `~/Library/CloudStorage`
+//! providers into switcher entries, and resolving an arbitrary path to the
+//! cloud drive that contains it.
+
+use super::{LocationCategory, LocationInfo, VolumeInfo, get_fs_type, get_icon_for_path, supports_trash_for_mount};
+use crate::discovery::RowSources;
+use crate::discovery::cloud_drives::CloudDriveFolder;
+use cmdr_fs::volume::VolumeId;
+use std::path::{Path, PathBuf};
+
+/// Get cloud drives (Dropbox, iCloud, Google Drive, etc.).
+pub fn get_cloud_drives(sources: RowSources) -> Vec<LocationInfo> {
+    // Skip during FDA-pending onboarding: enumerating `~/Library/CloudStorage`
+    // touches an FDA-gated path. The list re-emits via `volumes-changed`
+    // once the gate clears (see `start_indexing_after_fda_decision`).
+    if sources.fda_pending {
+        return Vec::new();
+    }
+
+    let mut drives: Vec<LocationInfo> = cloud_drive_folders()
+        .into_iter()
+        .map(|drive| cloud_volume_info(drive.id, drive.name, &drive.root, sources))
+        .collect();
+
+    // Sort alphabetically
+    drives.sort_by_key(|a| a.name.to_lowercase());
+    drives
+}
+
+/// iCloud Drive and each account's folder in `~/Library/CloudStorage`.
+pub fn cloud_drive_folders() -> Vec<CloudDriveFolder> {
+    cmdr_fs::cloud_provider::drives_in(&dirs::home_dir().unwrap_or_default())
+        .into_iter()
+        .map(|found| CloudDriveFolder {
+            id: found.drive.volume_id(),
+            name: found.drive.name(),
+            root: found.root,
+        })
+        .collect()
+}
+
+/// `~/Library/CloudStorage`.
+pub fn cloud_storage_folder() -> Option<PathBuf> {
+    Some(dirs::home_dir()?.join(cmdr_fs::cloud_provider::CLOUD_STORAGE_SUBPATH))
+}
+
+/// Build a `CloudDrive` [`LocationInfo`] for a cloud-drive root folder. Shared
+/// by [`get_cloud_drives`] (the switcher list) and [`resolve_cloud_drive_for_path`]
+/// (the per-path resolver) so the two can't drift on ID, category, or fields.
+fn cloud_volume_info(id: VolumeId, name: String, root: &Path, sources: RowSources) -> LocationInfo {
+    let path = root.to_string_lossy().to_string();
+    let fs_type = get_fs_type(&path);
+    // A cloud folder sits on the boot disk, whose type the rule knows without its source.
+    let supports_trash = supports_trash_for_mount(None, fs_type.as_deref());
+    LocationInfo {
+        id,
+        name,
+        icon: get_icon_for_path(&path, sources),
+        path,
+        category: LocationCategory::CloudDrive,
+        is_ejectable: false,
+        fs_type,
+        supports_trash,
+        mount_is_read_only: false,
+        is_disk_image: false,
+        shares_disk_with_others: false,
+        is_cloud_mount: false,
+        case_sensitive: crate::discovery::LOCAL_DISK_CASE_SENSITIVE,
+        connection_state: None,
+        pinned: None,
+        landing_path: None,
+        device_readiness: None,
+        usb_speed: None,
+        capabilities: None,
+        favorite_target: None,
+        root_label: None,
+        mount_account: None,
+        alias_roots: Vec::new(),
+    }
+}
+
+/// Resolve a path to its containing cloud drive, if any. Returns the same
+/// `VolumeInfo` shape [`get_cloud_drives`] would for that drive, so the volume
+/// switcher's checkmark (matched by `id`) lands on it.
+pub(crate) fn resolve_cloud_drive_for_path(path: &str, sources: RowSources) -> Option<VolumeInfo> {
+    let home = dirs::home_dir()?;
+    let (id, name, root) = match_cloud_drive_root(&home, path)?;
+    Some(cloud_volume_info(id, name, &root, sources))
+}
+
+/// If `path` is the root of, or anywhere inside, a known cloud-drive folder,
+/// return `(volume_id, display_name, cloud_root)`.
+///
+/// Cloud drives (iCloud Drive, Dropbox, Google Drive, …) are plain folders on
+/// the data volume, so `statfs` resolves any path inside them to `/`. Without
+/// this match, the volume switcher would highlight "Macintosh HD" instead of
+/// the cloud drive whenever the user is anywhere inside one.
+///
+/// Pure (no I/O, matches by path prefix only) so it's unit-testable and cheap
+/// to call on every navigation. The I/O wrapper is [`resolve_cloud_drive_for_path`].
+fn match_cloud_drive_root(home: &Path, path: &str) -> Option<(VolumeId, String, PathBuf)> {
+    let found = cmdr_fs::cloud_provider::locate(home, crate::discovery::os_mount_path(path))?;
+    Some((found.drive.volume_id(), found.drive.name(), found.root))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cmdr_fs::cloud_provider::CloudDrive;
+
+    /// The list and the per-path resolver must name one drive alike, or the checkmark
+    /// lands on no row; two accounts of one provider are two rows.
+    #[test]
+    fn a_path_resolves_to_its_own_accounts_row() {
+        let home = Path::new("/Users/test");
+        let row_of = |folder: &str| {
+            let drive = CloudDrive::from_cloud_storage_dir(folder).expect("a cloud folder");
+            (drive.volume_id(), drive.name())
+        };
+        for folder in [
+            "OneDrive-Personal",
+            "OneDrive-Test Org AB",
+            "GoogleDrive-test_user_1@example.com",
+        ] {
+            let path = format!("/Users/test/Library/CloudStorage/{folder}/Documents/x.txt");
+            let (id, name, _root) = match_cloud_drive_root(home, &path).expect("a cloud path");
+            assert_eq!((id, name), row_of(folder), "{folder}");
+        }
+        assert_ne!(row_of("OneDrive-Personal").0, row_of("OneDrive-Test Org AB").0);
+    }
+
+    #[test]
+    fn test_match_cloud_drive_root() {
+        let home = Path::new("/Users/test");
+        let id = |p: &str| match_cloud_drive_root(home, p).map(|(id, ..)| id.to_string());
+
+        // iCloud Drive: root and any descendant resolve to the iCloud volume.
+        let icloud = "/Users/test/Library/Mobile Documents/com~apple~CloudDocs";
+        assert_eq!(id(icloud).as_deref(), Some("cloud-icloud"));
+        assert_eq!(
+            id(&format!("{icloud}/Projects/notes.md")).as_deref(),
+            Some("cloud-icloud")
+        );
+
+        // Dropbox: the bug repro. A deep subfolder must still highlight Dropbox.
+        let dropbox = "/Users/test/Library/CloudStorage/Dropbox";
+        assert_eq!(id(dropbox).as_deref(), Some("cloud-dropbox"));
+        assert_eq!(
+            id(&format!("{dropbox}/Work/2026/Q2/report.pdf")).as_deref(),
+            Some("cloud-dropbox")
+        );
+
+        // Google Drive: the CloudStorage dir carries the account, which is its own drive.
+        let google = id("/Users/test/Library/CloudStorage/GoogleDrive-test_user_1@example.com/My Drive/x")
+            .expect("a Google Drive match");
+        assert!(google.starts_with("cloud-googledrive-test-user-1"), "{google}");
+
+        // Non-cloud paths resolve to no cloud drive (statfs handles them).
+        assert_eq!(id("/"), None);
+        assert_eq!(id("/Users/test/Documents"), None);
+        assert_eq!(id("/Volumes/External/photos"), None);
+        // The CloudStorage container itself isn't a cloud drive.
+        assert_eq!(id("/Users/test/Library/CloudStorage"), None);
+        // A sibling that merely shares a name prefix must not match (component-wise).
+        assert_eq!(
+            id("/Users/test/Library/Mobile Documents/com~apple~CloudDocsBackup"),
+            None
+        );
+
+        // The full tuple carries name and the cloud root (not the navigated subpath).
+        let (id, name, root) = match_cloud_drive_root(home, &format!("{dropbox}/Work")).expect("Dropbox match");
+        assert_eq!(id.as_str(), "cloud-dropbox");
+        assert_eq!(name, "Dropbox");
+        assert_eq!(root, PathBuf::from(dropbox));
+    }
+}

@@ -849,7 +849,7 @@ exactly, on two shares alike, and a Samba `msdfs root = yes` share reports plain
 so the nested mount and the namespace root share one ID, one session, one index, and one set of saved paths, and a
 redundant upgrade attempt short-circuits on `is_already_direct` rather than opening a second connection. Where the
 anchor is read off the mount: `apps/desktop/src-tauri/src/network/DETAILS.md`. How a mount source is parsed into share
-plus subpath, on both platform twins: `apps/desktop/src-tauri/src/volumes/DETAILS.md`.
+plus subpath, on both platform twins: `crates/cmdr-volumes/src/discovery/DETAILS.md`.
 
 ## A share that is a DFS namespace root
 

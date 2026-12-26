@@ -1,6 +1,6 @@
 //! A favorite as it's stored, and where its row points and whether a pick gets there, as a
 //! [`LocationInfo`] carries it. Vocabulary alone: how the two stages of the listing fill the row
-//! in is theirs (`apps/desktop/src-tauri/src/volumes/favorite_probe.rs`), and the store is the
+//! in is theirs (`crates/cmdr-volumes/src/discovery/favorite_probe.rs`), and the store is the
 //! app's (`favorites/store.rs`).
 //!
 //! ❗ The doc comments on the serialized types reach `bindings.ts`, so editing one is a bindings
