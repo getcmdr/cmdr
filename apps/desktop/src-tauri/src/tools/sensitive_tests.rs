@@ -313,7 +313,7 @@ fn prose_about_keys_and_public_keys_pass() {
 fn a_whole_disk_as_the_data_dir_refuses_every_place() {
     let whole_disk = (crate::tools::from_app::unconnected().data_dir_place)();
     let whole_disk = whole_disk.as_deref();
-    let dir = crate::test_support::TestDir::new("gate-whole-disk");
+    let dir = TestDir::new("gate-whole-disk");
     let text = cmdr_fs::app_path::app_text::of_native(&dir).expect("plain text");
     let file = format!("{text}/notes.txt");
 
