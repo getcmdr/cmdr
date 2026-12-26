@@ -29,6 +29,7 @@ use std::sync::Arc;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::MountClass;
+use cmdr_fs::volume::host::VolumeHost;
 use tokio::sync::OnceCell;
 
 use cmdr_fs::volume::{ListingProgress, Volume, VolumeError};
@@ -58,28 +59,29 @@ pub(crate) enum MountEncryption {
 ///
 /// `None` for a root the local volume refuses (empty, or holding a `..`): the registry drops it
 /// (`crate::volumes::local_volume_on_mount` logs why).
-pub(crate) fn os_mount_volume(name: &str, root: &Path) -> Option<Arc<dyn Volume>> {
-    let mount = crate::volumes::local_volume_on_mount(name, root, MountClass::SmbShare, crate::volume_host::host())?;
+pub(crate) fn os_mount_volume(name: &str, root: &Path, host: &VolumeHost) -> Option<Arc<dyn Volume>> {
+    let mount = crate::volumes::local_volume_on_mount(name, root, MountClass::SmbShare, host.clone())?;
     if !cmdr_smb::SmbEncryption::is_required() {
         return Some(mount);
     }
-    let gate = Arc::new(UnverifiedSmbMount::new(mount, root.to_path_buf()));
+    let gate = Arc::new(UnverifiedSmbMount::new(mount, root.to_path_buf(), host.clone()));
     // Verify in the background, and hand the share to the plain mount once it proves
-    // encrypted, so the gate stands only where it has to. The spawn is the app's
-    // runtime, which a sync registration site (the FSEvents thread) can reach.
+    // encrypted, so the gate stands only where it has to. It goes on the
+    // host's runtime, which a sync registration site (the FSEvents thread) can reach.
     let verifying = Arc::clone(&gate);
-    tauri::async_runtime::spawn(async move { verifying.step_aside_if_encrypted().await });
+    host.runtime()
+        .spawn(async move { verifying.step_aside_if_encrypted().await });
     Some(gate)
 }
 
 /// Builds a volume for `root` with the mount class registration probed: an SMB
 /// share through [`os_mount_volume`], anything else as the plain mount. `None` for a root
 /// the local volume refuses, as [`os_mount_volume`].
-pub(crate) fn mount_volume(name: &str, root: &Path, mount: MountClass) -> Option<Arc<dyn Volume>> {
+pub(crate) fn mount_volume(name: &str, root: &Path, mount: MountClass, host: &VolumeHost) -> Option<Arc<dyn Volume>> {
     match mount {
-        MountClass::SmbShare => os_mount_volume(name, root),
+        MountClass::SmbShare => os_mount_volume(name, root, host),
         MountClass::LocalDisk | MountClass::OtherNetwork => {
-            crate::volumes::local_volume_on_mount(name, root, mount, crate::volume_host::host())
+            crate::volumes::local_volume_on_mount(name, root, mount, host.clone())
         }
     }
 }
@@ -91,7 +93,7 @@ pub(crate) fn mount_volume(name: &str, root: &Path, mount: MountClass) -> Option
 /// Each swap goes through `smb_upgrade::register_replacing_predecessor`, so the
 /// replaced volume is superseded (work running on it finishes) and open panes
 /// re-list through the new one.
-pub(crate) async fn follow_requirement() {
+pub(crate) async fn follow_requirement(host: &VolumeHost) {
     let required = cmdr_smb::SmbEncryption::is_required();
     let manager = crate::volume_registry::get_volume_manager();
     for (volume_id, volume) in manager.list_volumes_with_handles() {
@@ -110,7 +112,7 @@ pub(crate) async fn follow_requirement() {
             );
             // A registered volume's root was accepted when it was built, so this only skips
             // what `os_mount_volume` refused and logged.
-            let Some(replacement) = os_mount_volume(volume.name(), &mount_root) else {
+            let Some(replacement) = os_mount_volume(volume.name(), &mount_root, host) else {
                 continue;
             };
             crate::network::smb_upgrade::register_replacing_predecessor(&volume_id, replacement).await;
@@ -147,6 +149,8 @@ pub(crate) struct UnverifiedSmbMount {
     /// The mount's root as the OS spells it, crossed once: what the probe, the log,
     /// the refusal, and the plain mount that takes over read.
     native_root: PathBuf,
+    /// What the plain mount that takes over, or a gate at another root, is built with.
+    host: VolumeHost,
     verdict: Arc<OnceCell<MountEncryption>>,
 }
 
@@ -157,10 +161,11 @@ const STATSHARES_LIMIT: std::time::Duration = std::time::Duration::from_secs(5);
 
 impl UnverifiedSmbMount {
     /// The gate over `mount`, whose root the OS spelled `native_root`.
-    fn new(mount: Arc<dyn Volume>, native_root: PathBuf) -> Self {
+    fn new(mount: Arc<dyn Volume>, native_root: PathBuf, host: VolumeHost) -> Self {
         Self {
             native_root,
             mount,
+            host,
             verdict: Arc::new(OnceCell::new()),
         }
     }
@@ -198,7 +203,7 @@ impl UnverifiedSmbMount {
                 self.mount.name(),
                 &self.native_root,
                 MountClass::SmbShare,
-                crate::volume_host::host(),
+                self.host.clone(),
             )
         {
             crate::network::smb_upgrade::register_replacing_predecessor(&volume_id, plain).await;
@@ -225,7 +230,7 @@ impl Volume for UnverifiedSmbMount {
     fn rerooted(&self, new_root: &AppPath) -> Option<Arc<dyn Volume>> {
         // The registry promotes between OS mount points it holds at the row door.
         let new_root = new_root.to_native_row().ok()?;
-        os_mount_volume(self.mount.name(), &new_root)
+        os_mount_volume(self.mount.name(), &new_root, &self.host)
     }
 
     fn as_any(&self) -> &dyn std::any::Any {

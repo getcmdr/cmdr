@@ -92,13 +92,14 @@ impl<R: Runtime> NetworkEvents for TauriNetworkEvents<R> {
 /// changed", so it never parses the payload, and a payload it can't read still re-lists.
 /// tauri-specta's typed listeners are banned in `clippy.toml` (`src-tauri/DETAILS.md`
 /// § "Typed events from Rust").
-pub fn relist_servers_on_changes(app: &AppHandle, relist: fn()) {
+pub fn relist_servers_on_changes(app: &AppHandle, relist: impl Fn() + Clone + Send + 'static) {
     for name in [
         NetworkHostFound::NAME,
         NetworkHostLost::NAME,
         NetworkHostResolved::NAME,
         VolumesChanged::NAME,
     ] {
+        let relist = relist.clone();
         app.listen_any(name, move |_| relist());
     }
 }

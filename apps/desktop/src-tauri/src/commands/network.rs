@@ -441,6 +441,7 @@ pub async fn mount_network_share(
         },
         set_out,
         data_dir.as_deref(),
+        &crate::volume_host::host().runtime(),
     )
     .await;
 
@@ -711,7 +712,10 @@ pub fn note_network_action(app_handle: tauri::AppHandle) {
         crate::config::resolved_app_data_dir(&app_handle).ok().as_deref(),
         &crate::events::network_mapping::TauriNetworkEvents::new(app_handle.clone()),
     );
-    crate::network::smb_launch_upgrade::upgrade_existing_smb_mounts(crate::volume_lifecycle::let_go_if_unmounted);
+    crate::network::smb_launch_upgrade::upgrade_existing_smb_mounts(
+        crate::volume_lifecycle::let_go_if_unmounted,
+        &crate::volume_host::host().runtime(),
+    );
 
     #[cfg(feature = "smb-e2e")]
     crate::network::virtual_smb_hosts::setup_virtual_smb_hosts(

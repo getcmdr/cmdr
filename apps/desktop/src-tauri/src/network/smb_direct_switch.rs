@@ -24,6 +24,7 @@ use crate::volume_registry::get_volume_manager;
 use crate::volumes::{SmbMountInfo, get_smb_mount_info};
 use cmdr_fs::deadline::blocking_with_timeout;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::ConnectionState;
 use std::collections::BTreeSet;
 use std::time::Duration;
@@ -190,12 +191,12 @@ pub(crate) fn allow_direct_connection(server: &str, share: &str) {
 /// After it, a direct session under a switched-off setting is one a person clicked for
 /// ("Connect directly now"), so reconnecting it is theirs too. ❗ That's why only the flip
 /// closes anything: the frontend may push "off" again.
-pub(crate) fn set_direct_connections_enabled(enabled: bool) {
+pub(crate) fn set_direct_connections_enabled(enabled: bool, runtime: &Runtime) {
     // ❗ Stored BEFORE the sessions are collected: a dial that lands after that reads the
     // setting off, and one that landed earlier is on the list.
     let was_enabled = crate::network::smb_switches::replace_direct_smb_enabled(enabled);
     if was_enabled && !enabled {
-        tauri::async_runtime::spawn(serve_everything_without_direct_connections(
+        runtime.spawn(serve_everything_without_direct_connections(
             smb_direct_off::close_every_session(),
         ));
     }

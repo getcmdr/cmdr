@@ -10,6 +10,7 @@ use crate::network::smb_upgrade::{self, UpgradePass};
 use crate::network::{DiscoveryState, discovery_gate, get_discovery_state_value, is_network_enabled};
 use crate::volume_registry::get_volume_manager;
 use crate::volumes::{SmbMountInfo, smb_mounts};
+use cmdr_fs::rt::Runtime;
 
 /// The target these lines have always had: filters and past reports know it.
 const LOG_TARGET: &str = "cmdr_lib::file_system";
@@ -43,7 +44,7 @@ const LOG_TARGET: &str = "cmdr_lib::file_system";
 ///   from here per run (`smb_upgrade::AdopterTries`).
 ///
 /// `let_go_if_unmounted` is `smb_upgrade::resolve_and_register_smb_volume`'s.
-pub fn upgrade_existing_smb_mounts(let_go_if_unmounted: fn(&str)) {
+pub fn upgrade_existing_smb_mounts(let_go_if_unmounted: fn(&str), runtime: &Runtime) {
     // Before the scan, not after: an E2E run must not so much as look at what the
     // developer has mounted, let alone connect to it or speak about it.
     if !crate::test_mode::may_adopt_preexisting_network_mounts() {
@@ -86,10 +87,11 @@ pub fn upgrade_existing_smb_mounts(let_go_if_unmounted: fn(&str)) {
     // below. `None` with networking off, and the pass goes ahead on IPs alone.
     let browse = is_network_enabled().then(discovery_gate::hold);
 
-    // Use tauri's runtime spawn (this runs during setup() before Tokio is fully available).
+    // On the runtime handed in, ❌ never `tokio::spawn`: this runs during `setup()`, on a thread
+    // with no runtime of its own.
     // Wait for mDNS discovery to reach Active state (initial burst complete) so hostname
     // resolution is available for the credential lookup.
-    tauri::async_runtime::spawn(async move {
+    runtime.spawn(async move {
         let _pass = pass; // released when this task ends, whatever the outcome
         let _browse = browse;
         if _browse.is_some() {

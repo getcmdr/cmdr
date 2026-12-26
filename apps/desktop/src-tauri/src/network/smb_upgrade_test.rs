@@ -868,7 +868,7 @@ async fn switching_the_setting_off_leaves_no_share_on_a_direct_session() {
     drop(lock_volume_upgrade(in_app).await);
 
     set_direct_smb_enabled(true);
-    set_direct_connections_enabled(false);
+    set_direct_connections_enabled(false, &crate::volume_host::host().runtime());
     let kind_of = |id: &str| manager.get(id).map(|v| v.backend_kind());
     crate::test_support::wait_until_async(Duration::from_secs(5), "both shares go back to their OS mount", || {
         shares.iter().all(|(id, ..)| kind_of(id) == Some(BackendKind::Local))
@@ -982,9 +982,9 @@ async fn a_dial_that_ends_after_the_flip_raises_no_notice() {
         tried_volume_ids().contains(&volume_id)
     })
     .await;
-    set_direct_connections_enabled(false);
+    set_direct_connections_enabled(false, &crate::volume_host::host().runtime());
     dial.await.expect("no panic");
-    set_direct_connections_enabled(true);
+    set_direct_connections_enabled(true, &crate::volume_host::host().runtime());
 
     assert!(!crate::network::os_mount_notice::server_is_told("127.0.0.1"));
 }
