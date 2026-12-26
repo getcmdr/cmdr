@@ -592,10 +592,17 @@ It replaced a full reload, and the numbers are why: on a boot disk nearly every 
 of all 6.3 M rows and a peak ~450 MiB higher, where the catch-up reads 0–2,400 rows in under a millisecond
 (`docs/notes/performance/search-arena-reload-2026-09-27.md`). Why it's enough:
 
-- **Created rows are exactly the ones past the arena's highest id.** Ids come from the writer's one counter, which only
-  climbs within a process; the coverage token rests on the same property, with the same restart edge (`cmdr-index`'s
-  `read/DETAILS.md` § "The freshness token"). A process restart drops every arena, and an in-process destructive forget
-  drops the affected one before any replacement database can be searched.
+- **Outside a scan, created rows are exactly the ones past the arena's highest id.** The writer's one counter only climbs
+  within a process, and the writer saves a live change's row as it takes the id. A process restart drops every arena, and
+  an in-process destructive forget drops the affected one before any replacement database can be searched.
+- **A scan breaks that, so an arena it was topped up over is read again whole, once, when the scan is over**
+  (`volumes::owes_a_whole_read`, #2571). Its parallel walkers take ids before their rows are saved, so a lower id can land
+  after a higher one, and no later catch-up ever looks there: on a new drive of 36,000 files, searches after the scan
+  found 8 to 11 fewer and called themselves complete. The index counts such arrivals in the transaction that saves the
+  rows, and the coverage token carries the count (`CoverageToken::only_grew_upward_since`), so this asks what happened,
+  ❌ never whether a walk was running: a walk whose rows came in order costs nothing. ❌ Not while the scan runs, or
+  every key typed would read the whole drive: until then a search goes on with the catch-up. A scan judged over too early
+  (its last rows still queued) heals itself, since those rows count again.
 - **Created rows are the half the promise needs.** A row the index DELETED or UPDATED stays as the arena read it: a stale
   extra result or a stale size, never a missing one, which is the lag background indexing leaves in any warm arena
   (Accepted difference 6). The background refresh in `get_loaded` still rebuilds a stale arena whole, 30 s apart, while

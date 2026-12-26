@@ -2,8 +2,8 @@
 //! `clear_all`. Pure code movement from the former monolithic `store.rs`.
 
 use super::{
-    CURRENT_EPOCH_KEY, INDEX_NEEDS_REBUILD_KEY, IndexStore, IndexStoreError, LEDGER_HEAL_KEY, RESCAN_IN_PLACE_KEY,
-    UnreadableCause, with_savepoint,
+    CURRENT_EPOCH_KEY, INDEX_NEEDS_REBUILD_KEY, IndexStore, IndexStoreError, LATE_ROWS_KEY, LEDGER_HEAL_KEY,
+    RESCAN_IN_PLACE_KEY, UnreadableCause, with_savepoint,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -236,6 +236,19 @@ impl IndexStore {
             .prepare_cached("SELECT MAX(id) FROM entries")?
             .query_row([], |row| row.get::<_, Option<i64>>(0))?;
         Ok(max.unwrap_or(0))
+    }
+
+    /// How often rows arrived below the highest id already there (`LATE_ROWS_KEY`).
+    pub(crate) fn read_late_rows(conn: &Connection) -> Result<u64, IndexStoreError> {
+        let raw = Self::read_meta_value(conn, LATE_ROWS_KEY)?;
+        Ok(raw.and_then(|v| v.parse::<u64>().ok()).unwrap_or(0))
+    }
+
+    /// Count one more such arrival. ❗ In one transaction with the rows, or after them: a copy
+    /// read in between has to look older than it is, ❌ never newer.
+    pub(crate) fn note_late_rows(conn: &Connection) -> Result<(), IndexStoreError> {
+        let next = Self::read_late_rows(conn)?.saturating_add(1);
+        Self::update_meta(conn, LATE_ROWS_KEY, &next.to_string())
     }
 
     /// Read an entry's `listed_epoch` by id. `None` if the entry doesn't exist.

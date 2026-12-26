@@ -660,6 +660,20 @@ fn truncate_drops_the_replay_point_with_the_rows() {
     writer.shutdown();
 }
 
+/// A truncate starts the ids over, so whoever read the rows before it finds none of the new ones
+/// past its highest id.
+#[test]
+fn a_truncate_says_that_ids_start_over() {
+    let (db_path, _dir) = setup_db();
+    let writer = IndexWriter::spawn(&db_path, crate::NoopEventSink::shared()).unwrap();
+    let token = || crate::CoverageToken::read(open_read(&db_path).read_conn()).unwrap();
+    let before = token();
+    writer.send(WriteMessage::TruncateData).unwrap();
+    writer.flush_blocking().unwrap();
+    assert!(!token().only_grew_upward_since(&before));
+    writer.shutdown();
+}
+
 #[test]
 fn db_path_is_available() {
     let (db_path, _dir) = setup_db();

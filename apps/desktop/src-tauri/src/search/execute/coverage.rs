@@ -136,7 +136,7 @@ pub(super) fn coverage_kind(frontier: &[String], scopes: &[String]) -> CoverageK
 /// AND either the search is limited to a folder (`from_scope`, and the scope isn't
 /// the volume's own root), where a file made a moment ago has to be found, or the index has
 /// listed a folder in this scope that it didn't cover when the arena was read or a search showed it ([`volumes::was_taken_over`]). Without the freshness test,
-/// every such query would pay a catch-up. A search of a whole drive leaves the rest to
+/// every such query would pay a catch-up. An arena that [`volumes::owes_a_whole_read`] never serves. A search of a whole drive leaves the rest to
 /// ordinary index lag: a boot disk's background indexer moves the token several times a
 /// second, so it would catch up in front of nearly every search.
 pub(super) fn arena_for_coverage(volume_id: &str, from_scope: bool, question: &CoverageQuestion) -> VolumeLoad {
@@ -144,14 +144,15 @@ pub(super) fn arena_for_coverage(volume_id: &str, from_scope: bool, question: &C
     let VolumeLoad::Loaded(ref loaded) = load else {
         return load;
     };
-    if loaded.honors(question.answered_at, &question.tokens) {
+    let owes_a_whole_read = volumes::owes_a_whole_read(volume_id, loaded, &question.tokens);
+    if !owes_a_whole_read && loaded.honors(question.answered_at, &question.tokens) {
         // Either the rows the answer was computed against, or a superset of them
         // read after it.
         volumes::note_in_step(volume_id, &question.scopes, &question.frontier);
         return load;
     }
     let in_a_folder = from_scope && !loaded.is_whole(question.scopes.iter().map(String::as_str));
-    if !in_a_folder && !volumes::was_taken_over(volume_id, &question.scopes, &question.frontier) {
+    if !owes_a_whole_read && !in_a_folder && !volumes::was_taken_over(volume_id, &question.scopes, &question.frontier) {
         return load;
     }
     // Caught up strictly after the coverage answer was taken, so it holds every
@@ -184,6 +185,10 @@ pub(super) fn arena_for_index_only(target: &Target) -> VolumeLoad {
     let VolumeLoad::Loaded(ref loaded) = load else {
         return load;
     };
+    if volumes::owes_a_whole_read(volume_id, loaded, &[token]) {
+        drop(load);
+        return volumes::catch_up_volume(volume_id, asked_at);
+    }
     if loaded.honors(asked_at, &[token]) {
         return load;
     }

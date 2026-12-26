@@ -27,6 +27,14 @@ pub(super) const SCHEMA_VERSION: &str = "17";
 /// "Honest sizes" model in `indexing/DETAILS.md`.
 pub(crate) const CURRENT_EPOCH_KEY: &str = "current_epoch";
 
+/// Meta key counting how often rows arrived BELOW the highest id already in the table, or the
+/// ids started over (TEXT, like all meta values; absent ⇒ never).
+///
+/// Whoever holds a copy of the rows tops it up with the ids past its highest, which misses
+/// exactly those rows. Parallel walkers take ids before their rows are saved, so a scan makes
+/// such rows all the time. Read through `CoverageToken`.
+pub(crate) const LATE_ROWS_KEY: &str = "late_rows";
+
 /// Meta key recording that the user turned drive indexing ON for this volume.
 ///
 /// The positive half of per-drive intent, and the reason a drive interrupted part

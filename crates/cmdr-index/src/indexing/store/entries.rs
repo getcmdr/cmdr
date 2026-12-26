@@ -570,6 +570,8 @@ impl IndexStore {
                 "INSERT OR IGNORE INTO entries (id, parent_id, name, name_folded, is_directory, is_symlink, logical_size, physical_size, modified_at, inode, tags)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             )?;
+            let highest_before = Self::read_high_water_id(conn)?;
+            let mut below_it = false;
             let mut inserted = Vec::with_capacity(entries.len());
             for e in entries {
                 let name_folded = normalize_for_comparison(&e.name);
@@ -587,6 +589,10 @@ impl IndexStore {
                     tags_to_sql(&e.tags),
                 ])?;
                 inserted.push(rows == 1);
+                below_it |= rows == 1 && e.id < highest_before;
+            }
+            if below_it {
+                Self::note_late_rows(conn)?;
             }
             Ok(inserted)
         })

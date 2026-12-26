@@ -92,9 +92,9 @@ pub enum CoverageDimension {
 /// with its coverage answer, and re-reads when the two stop matching. Two answers
 /// carrying equal tokens were computed against the same rows.
 ///
-/// It's the volume's epoch paired with the highest entry id the database has
-/// handed out. Ids come from one monotonic per-volume counter, so any walk that
-/// writes rows moves the pair, and both halves cost an index seek rather than a
+/// It's the volume's epoch, the highest entry id in the database, and how often rows
+/// arrived below it. Ids come from one monotonic per-volume counter, so any walk that
+/// writes rows moves one of them, and each costs an index seek rather than a
 /// scan. A volume with no index at all reports [`CoverageToken::UNINDEXED`].
 ///
 /// **It's a watermark, not a version.** Deleting the highest-id row lowers it, so
@@ -106,6 +106,8 @@ pub enum CoverageDimension {
 pub struct CoverageToken {
     epoch: u64,
     high_water_id: i64,
+    /// How often rows arrived below the highest id already there.
+    late_rows: u64,
 }
 
 impl CoverageToken {
@@ -114,6 +116,7 @@ impl CoverageToken {
     pub const UNINDEXED: Self = Self {
         epoch: 0,
         high_water_id: 0,
+        late_rows: 0,
     };
 
     /// Read the current token off an open index connection.
@@ -121,7 +124,18 @@ impl CoverageToken {
         Ok(Self {
             epoch: IndexStore::read_current_epoch(conn)?,
             high_water_id: IndexStore::read_high_water_id(conn)?,
+            late_rows: IndexStore::read_late_rows(conn)?,
         })
+    }
+
+    /// Whether every row created since `earlier` was read has an id past the highest there was,
+    /// so a copy of the rows from then is made whole by the ids past its own highest.
+    ///
+    /// Not so while a scan writes: its parallel walkers take ids before their rows are saved, so
+    /// a lower one can land after a higher one. A copy topped up over that lacks the row for good
+    /// and has to be read again whole. True of a volume with no index now: there's nothing to read.
+    pub fn only_grew_upward_since(&self, earlier: &Self) -> bool {
+        *self == Self::UNINDEXED || self.late_rows == earlier.late_rows
     }
 }
 

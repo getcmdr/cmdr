@@ -848,6 +848,10 @@ pub(super) fn handle_truncate_data(
             // Root sentinel is id=1, so next assignable ID is 2
             next_id.store(2, Ordering::Relaxed);
             tag_ledger.start_over(conn, signal);
+            // The next rows get ids a reader's copy is past already.
+            if let Err(e) = IndexStore::note_late_rows(conn) {
+                signal.note(&e, "note that the ids start over");
+            }
             log::info!(
                 "Writer: truncated entries + dir_stats, dropped the replay point ({}ms)",
                 t.elapsed().as_millis(),
