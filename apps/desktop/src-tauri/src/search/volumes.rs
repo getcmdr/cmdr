@@ -37,7 +37,7 @@ mod live_arenas;
 use live_arenas::LiveArena;
 
 mod shown_beyond;
-pub(crate) use shown_beyond::{mark_shown_beyond, note_in_step, was_taken_over};
+pub(crate) use shown_beyond::{mark_shown_beyond, may_lack_a_folder, note_in_step, was_taken_over, whole_volume};
 
 mod weights;
 use weights::{load_weights, store_weights};
@@ -502,6 +502,9 @@ fn load_volume_blocking(volume_id: &str, dirs: &SearchDirs, cancel: &AtomicBool)
         let mount_root = read_mount_root(&pool, volume_id);
         (pool, mount_root, 0)
     };
+
+    // Before the rows, like the token.
+    shown_beyond::mark_unlisted(volume_id);
 
     // The weights are a second database, so reading them on the line after the arena
     // put their whole cost on the critical path: `ERR-S76V3` measured 2.84 s of cold

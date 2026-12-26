@@ -84,7 +84,7 @@ pub(super) fn coverage_of(volume_id: &str, scopes: &[String]) -> CoverageQuestio
 /// when the query has no scope.
 pub(super) fn coverage_scopes(target: &Target) -> Vec<String> {
     if target.include_paths.is_empty() {
-        return vec![volumes::registry_mount_root(&target.volume_id).unwrap_or_else(|| "/".to_string())];
+        return vec![volumes::whole_volume(&target.volume_id)];
     }
     target
         .include_paths
@@ -123,8 +123,8 @@ pub(super) fn coverage_kind(frontier: &[String], scopes: &[String]) -> CoverageK
 /// since it was read) when it can't honor the answer
 /// ([`LoadedVolume::honors`](crate::search::volumes::LoadedVolume::honors))
 /// AND either the search is limited to a folder (`from_scope`, and the scope isn't
-/// the volume's own root), where a file made a moment ago has to be found, or a search has shown a folder in this scope that the
-/// index has listed since ([`volumes::was_taken_over`]). Without the freshness test,
+/// the volume's own root), where a file made a moment ago has to be found, or the index has
+/// listed a folder in this scope that it didn't cover when the arena was read or a search showed it ([`volumes::was_taken_over`]). Without the freshness test,
 /// every such query would pay a catch-up. A search of a whole drive leaves the rest to
 /// ordinary index lag: a boot disk's background indexer moves the token several times a
 /// second, so it would catch up in front of nearly every search.

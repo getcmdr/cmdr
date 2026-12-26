@@ -125,6 +125,27 @@ fn a_search_of_a_part_doesnt_cost_the_whole_its_rows() {
     );
 }
 
+/// An arena read while the index had listed one folder knows nothing of the rest, and no search has shown
+/// the rest either: the one before it was limited to that folder. The drive's own root is no folder to
+/// catch up for, so what the arena lacks has to be known from when it was read.
+#[test]
+fn a_drive_indexed_after_a_search_in_a_folder_is_searched_whole() {
+    let whole = ["a", "a/a", "a/a/fa", "a/b/fa"];
+    let indexed_since = || {
+        let bench = Bench::with(&drive_of(&[("a/a/fa", 1), ("a/b/fa", 2)]));
+        bench.index_folder("a/b");
+        assert_eq!(below_root(&enter("a/b", "a").paths), ["a/b/fa"]);
+        bench.index_folder("");
+        bench
+    };
+    {
+        let _bench = indexed_since();
+        assert_eq!(below_root(&enter("", "a").paths), whole, "on Enter");
+    }
+    let _bench = indexed_since();
+    assert_eq!(found(&typed(query("", "a"))), whole, "typed");
+}
+
 // ── A volume that won't be read ──────────────────────────────────────
 
 /// A read of one folder is going on, and by the time a search wants another one too the drive can't be read.
