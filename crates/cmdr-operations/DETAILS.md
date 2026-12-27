@@ -291,19 +291,20 @@ The full top-level inventory is here:
   (`crates/cmdr-operation-log/DETAILS.md` § "The selection").
 - Vocabulary and edges: `types.rs` (+ `types/events.rs`, every event payload the app broadcasts, and `types/errors.rs`,
   `WriteOperationError` with the typed payloads its variants carry, and `types/kept_aside.rs`, `RecoveredOriginal` and
-  its `KeptAsideReason`, `src/types/trashed_items.rs`, what a trash couldn't take and what it may have deleted for good,
-  `src/types/kept_leftovers.rs`, the sweep's notice, and `src/types/conflict_compare.rs`, what comparing a clash's files
-  puts on the wire — all re-exported through `types`), `event_sinks.rs` (the collector sinks and the event builders),
-  `host/` (the seams the app answers, § "The engine's host"), `error_classification.rs`, `transfer_sides.rs` (the two
-  volumes a transfer runs between, the mount-table question, and the one boundary that words a stop; tests in
-  `transfer_sides_tests.rs`), `carry.rs` (moving one entry on its own volume, file by file where the volume renames no
-  folder: the asides' and the sweep's), `target_names.rs` (the new NAME a renamed source takes in a move, § "Renames
-  that run as moves"), `mutation_error.rs` (the typed refusal an instant mutation returns), `instant_outage.rs` (an
-  instant op's wait for a share that drops under its call, § "Managed instant ops"), `name_rules.rs` (which names a
-  folder's filesystem takes, and the create and rename check by it, § "Names the destination takes"),
-  `mutation_reply.rs` (its reply within the deadline, and the late settle, § "A slow instant mutation says it is still
-  running"), `validation.rs` (+ `validation_path_length.rs`, the path and name length limits, and
-  `validation_identity.rs`, whether two paths are one item), `leaf_validation.rs` (the one check of a transfer's
+  its `KeptAsideReason`, `src/types/activity.rs`, what a running transfer waits on, `src/types/questions.rs`, what a
+  person is asked and what became of the answer, `src/types/trashed_items.rs`, what a trash couldn't take and what it
+  may have deleted for good, `src/types/kept_leftovers.rs`, the sweep's notice, and `src/types/conflict_compare.rs`,
+  what comparing a clash's files puts on the wire — all re-exported through `types`), `event_sinks.rs` (the collector
+  sinks and the event builders), `host/` (the seams the app answers, § "The engine's host"), `error_classification.rs`,
+  `transfer_sides.rs` (the two volumes a transfer runs between, the mount-table question, and the one boundary that
+  words a stop; tests in `transfer_sides_tests.rs`), `carry.rs` (moving one entry on its own volume, file by file where
+  the volume renames no folder: the asides' and the sweep's), `target_names.rs` (the new NAME a renamed source takes in
+  a move, § "Renames that run as moves"), `mutation_error.rs` (the typed refusal an instant mutation returns),
+  `instant_outage.rs` (an instant op's wait for a share that drops under its call, § "Managed instant ops"),
+  `name_rules.rs` (which names a folder's filesystem takes, and the create and rename check by it, § "Names the
+  destination takes"), `mutation_reply.rs` (its reply within the deadline, and the late settle, § "A slow instant
+  mutation says it is still running"), `validation.rs` (+ `validation_path_length.rs`, the path and name length limits,
+  and `validation_identity.rs`, whether two paths are one item), `leaf_validation.rs` (the one check of a transfer's
   `TransferLeaves`, `src/transfer/DETAILS.md` § "Named destinations"), `free_space.rs` (the copy's free-space
   pre-flight, § "The free-space pre-flight"), `eta.rs` (+ `eta_cost_model.rs`), `raised_totals.rs` (§ "A total never
   sits below what's done"). Journaling: `journal.rs` (with a volume transfer's rows in `journal_volume_transfer.rs`, and
@@ -369,8 +370,8 @@ decisions"; the estimator in § "ETA + throughput"; `WriteSettledGuard` in § "S
   collector sinks.
 - **What splits `types.rs` from `types/events.rs` is one rule**: a struct the app broadcasts as an event payload goes in
   `events.rs`, and so does an enum whose only carrier is one of them (`SourceItemOutcome`, `CancelRollbackOutcome`). A
-  name two homes speak stays in `types.rs`, which is why `TransferActivity` sits there: `WriteProgressEvent` carries it
-  AND so does `OperationStatus`, a snapshot nobody emits.
+  name two homes speak stays out of it, which is why `TransferActivity` has `types/activity.rs`: `WriteProgressEvent`
+  carries it AND so does `OperationStatus`, a snapshot nobody emits.
 - **`types/errors.rs` splits the same way**: `WriteOperationError` and the types that exist only as one of its variants'
   payloads (`ReadOnlySide`, `TransferRole`, `DisconnectedSide`, `TrashRefusalKind`, `RecoveredOriginal`,
   `OversizedFile`). `RecoveredOriginal` itself sits in `types.rs`, and its `new` is `pub(crate)`: its callers are the
@@ -800,7 +801,8 @@ behind a busy lane.
 **Decision: each variant names the QUESTION, never who may answer it.** `Conflict`, not `You`. Who can answer is a
 property of which surfaces exist, and it moves underneath the enum every time one ships: `resolve_conflict` made the
 same park agent-answerable without the operation changing at all, and a name written from the dialog's point of view was
-wrong the day that landed. The rule lives on the enum itself (`types.rs`), where somebody adding a variant will read it.
+wrong the day that landed. The rule lives on the enum itself (`types/activity.rs`), where somebody adding a variant will
+read it.
 
 **`Conflict` covers every question a RUNNING operation asks**, a move's Locked items and an archive Cmdr couldn't open
 included: `WriteOperationState::is_asking` reads each question's slot, and a new question joins there. To a view they're

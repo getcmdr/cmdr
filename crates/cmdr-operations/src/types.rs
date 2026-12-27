@@ -8,7 +8,9 @@
 //! The event payloads, the error family, the queue row's summary, `KnownSize`,
 //! where a transfer's sources land, and what a stopped write left behind live
 //! one level down in `types/events.rs`, `types/errors.rs`, `types/queue_row.rs`,
-//! `types/known_size.rs`, `types/transfer_leaves.rs`, `types/scan_preview.rs` (what a
+//! `types/known_size.rs`, `types/transfer_leaves.rs`, `types/activity.rs` (what a
+//! running transfer waits on), `types/questions.rs` (what a person is asked, and what
+//! became of the answer), `types/scan_preview.rs` (what a
 //! scan preview walks for, and its start answers), `types/archive_password.rs`
 //! (a compress's level and redacted password), `types/kept_aside.rs` (an
 //! original left off its name, and why), `types/kept_leftovers.rs` (what the
@@ -19,10 +21,10 @@
 //! every caller keeps its `types::WriteProgressEvent` / `types::WriteOperationError`
 //! path.
 
-use cmdr_operation_log::rollback::ItemsInUse;
 use cmdr_operation_log::types::OpKind;
 use serde::{Deserialize, Serialize};
 
+mod activity;
 mod archive_password;
 mod attribute_skips;
 mod conflict_compare;
@@ -36,6 +38,7 @@ mod left_out;
 mod leftovers;
 mod link_doubt;
 mod out_of_reach;
+mod questions;
 mod queue_row;
 mod scan_preview;
 mod skipped;
@@ -44,6 +47,7 @@ mod start_answers;
 mod transfer_leaves;
 mod trashed_items;
 mod unopenable_archive;
+pub use activity::{TransferActivity, TransferWaitReason};
 pub use archive_password::{ArchivePassword, CompressEncryption};
 pub(crate) use archive_password::{CompressFormat, CompressSettings, ReadLimits, SidecarReaders};
 pub(crate) use attribute_skips::{AttributeSkip, AttributeSkips};
@@ -58,6 +62,7 @@ pub(crate) use left_out::{LeftOutOfArchive, LeftOutReason, Unpackable};
 pub(crate) use leftovers::*;
 pub use link_doubt::LinkDoubt;
 pub(crate) use out_of_reach::*;
+pub use questions::*;
 pub use queue_row::*;
 pub use scan_preview::*;
 pub(crate) use skipped::*;
@@ -311,246 +316,6 @@ pub struct OperationSnapshot {
     /// manager admitted it, the same clock as [`OperationStatus::started_at`].
     /// `None` while it waits in the queue, and on a retained failure.
     pub started_at: Option<u64>,
-}
-
-// ============================================================================
-// Conflict resolution
-// ============================================================================
-
-/// How to handle conflicts when destination files already exist.
-// DEFAULT-OK: the zero value is `Stop`, the most conservative policy there is — it asks
-// the user instead of deciding for them.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default, specta::Type)]
-#[serde(rename_all = "snake_case")]
-pub enum ConflictResolution {
-    /// Stop operation on first conflict (default behavior)
-    #[default]
-    Stop,
-    /// Skip conflicting files, continue with others
-    Skip,
-    /// Overwrite all conflicts
-    Overwrite,
-    /// Rename conflicting files (append " (1)", " (2)", etc.)
-    Rename,
-    /// Overwrite only when the destination is strictly smaller than the source.
-    /// All other conflicts (equal or larger destination, or unknown sizes) are skipped.
-    OverwriteSmaller,
-    /// Overwrite only when the destination is strictly older than the source.
-    /// All other conflicts (equal or newer destination, or unknown timestamps) are skipped.
-    OverwriteOlder,
-}
-
-/// What a copy does when the destination looks too small for it.
-///
-/// The pre-flight's figure is an upper bound: files already at the destination
-/// can make a copy need less than it says (`free_space.rs`). So a shortfall is
-/// the person's call, ❌ never a verdict. `Refuse` stops with `InsufficientSpace`
-/// before anything is written, and the error dialog's "Copy anyway" starts the
-/// same copy again with `Proceed`. A destination that really fills up mid-copy
-/// still stops it, as `DestinationFull`.
-// DEFAULT-OK: the zero value is `Refuse`, which asks the person rather than
-// starting a copy the destination may not hold.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default, specta::Type)]
-#[serde(rename_all = "snake_case")]
-pub enum SpaceShortfall {
-    /// Stop before writing anything, with `InsufficientSpace`.
-    #[default]
-    Refuse,
-    /// Skip the check: the person chose to copy anyway.
-    Proceed,
-}
-
-/// Which clash an answer is for.
-///
-/// An operation raises many Stop-mode clashes over its life, one at a time, and
-/// the answer to each one travels out through a broadcast event, past a person,
-/// and back through IPC. That round trip can outlast the clash: by the time the
-/// answer arrives the operation may already be parked on the NEXT one. Without
-/// an identity the two are indistinguishable and the late answer silently
-/// decides a question nobody was shown.
-///
-/// So every clash carries one. `ConflictSlot` mints it as it arms, the
-/// `write-conflict` event carries it to every surface, and
-/// `resolve_write_conflict` requires it back. Ids count from 1 per operation;
-/// an answer is only ever matched against the slot of the operation it names.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(transparent)]
-pub struct ConflictId(pub u64);
-
-/// What the backend did with one answer to a Stop-mode conflict. Produced by
-/// `conflict_slot::ConflictSlot::answer`.
-///
-/// `write-conflict` broadcasts to every webview, so several surfaces can render
-/// the same prompt and each of them can be answered. Exactly one answer reaches
-/// the parked operation (the slot hands out its sender once, under its lock);
-/// this is how the surfaces that lost learn they lost, and can take their own
-/// prompt down instead of believing they did something.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
-#[serde(rename_all = "snake_case")]
-pub enum ConflictResolutionOutcome {
-    /// This answer reached the parked operation, which carried on with it.
-    Resolved,
-    /// Somebody answered this conflict first. The operation carried on with
-    /// THEIR answer; this one changed nothing.
-    AlreadyResolved,
-    /// This answer names a clash the operation has left behind. It was raised,
-    /// it was settled (by an answer, an apply-to-all latch, or a cancel), and
-    /// the operation has moved on — possibly onto a different clash, which this
-    /// answer must NOT decide. Nothing changed.
-    StaleAnswer,
-    /// The operation is live but isn't waiting on a conflict: it hasn't raised
-    /// one, or a cancel took the pending one away.
-    NoPendingConflict,
-    /// Nothing is registered under this operation id. It settled, it was
-    /// cancelled, or it never existed.
-    UnknownOperation,
-}
-
-/// What the backend did with an answer to "these items are Locked, move them
-/// anyway?". Produced by `locked_sources::answer_locked_sources`.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
-#[serde(rename_all = "snake_case")]
-pub enum LockedSourcesAnswerOutcome {
-    /// The move was waiting on this question and carries on with the answer.
-    Answered,
-    /// The operation is live but isn't asking: somebody answered first, or a
-    /// cancel took the question away.
-    NotAsking,
-    /// Nothing is registered under this operation id.
-    UnknownOperation,
-}
-
-/// What the backend did with "carry on without the sources that left".
-/// Produced by `queued_sources::continue_without_gone_sources`.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
-#[serde(rename_all = "snake_case")]
-pub enum SourcesGoneAnswerOutcome {
-    /// The operation was waiting on this question and carries on with the
-    /// sources that are still there.
-    Continued,
-    /// The operation is live but isn't asking: somebody answered first, or a
-    /// cancel took the question away.
-    NotAsking,
-    /// Nothing is registered under this operation id.
-    UnknownOperation,
-}
-
-// ============================================================================
-// Transfer activity
-// ============================================================================
-
-/// What a transfer is waiting on right now, derived from the live in-flight
-/// table in `transfer::transfer_probe`.
-///
-/// The distinction that matters: parked ON PURPOSE (a user pause, a foreground
-/// yield so the app stays responsive) is not the same as stuck, and calling a
-/// deliberate yield a stall would train people to ignore the warning. The
-/// backend classifies; the UI decides how long to wait before speaking.
-///
-/// Each variant names the QUESTION the operation is stuck on, ❌ never who may
-/// answer it: who can answer is a property of which surfaces exist, and it
-/// changes underneath this enum every time one ships (`resolve_conflict` made
-/// [`Conflict`](Self::Conflict) agent-answerable without the operation changing
-/// at all). `crates/cmdr-operations/DETAILS.md` § "Naming a wait".
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub enum TransferWaitReason {
-    /// Bytes are moving.
-    Moving,
-    /// Paused by the user.
-    Paused,
-    /// Every in-flight task is parked waiting for the DESTINATION to accept
-    /// writes (a busy share, a device doing foreground work).
-    Destination,
-    /// Every in-flight task is parked waiting for the SOURCE to produce bytes.
-    Source,
-    /// A question is open and unanswered, and the operation is parked until
-    /// somebody decides. Nearly always a clash (skip / overwrite / rename); a
-    /// move's Locked items and an archive Cmdr couldn't open read the same, and
-    /// `cmdr://state` names those in `pendingLockedSources` and
-    /// `pendingUnopenableArchive`. The clash itself, with the
-    /// `ConflictId` an answer must name, rides `cmdr://state`'s
-    /// `pendingConflict` block and `WriteConflictEvent`; a hand answers through
-    /// the dialog, an agent through `resolve_conflict`, and the operation is
-    /// indifferent to which.
-    Conflict,
-    /// Nothing is moving and no task explains why. This is the shape the
-    /// 2026-07-31 wedge took.
-    Unknown,
-    /// A volume the transfer runs on went away (a share dropped off the
-    /// network) and the operation is waiting for it to come back, reconnecting
-    /// on its own, for a bounded time (`transfer/volume_outage.rs`).
-    /// [`TransferActivity::reconnecting_volume`] names which one.
-    Reconnecting,
-    /// An undo met an item something else holds (another app has it open, a
-    /// server is still closing it) and gives it a moment before trying again.
-    /// Seconds at most. [`TransferActivity::items_in_use`] says which one, or
-    /// how many.
-    InUse,
-}
-
-/// The live shape of a running transfer, on every progress event AND on
-/// [`OperationStatus`], so both windows and an agent polling `cmdr://state` can
-/// answer "why isn't this moving?" and "why does the counter say fewer files
-/// than I can see at the destination?" from whichever one they hold.
-///
-/// Built from the in-flight table where there is one. An operation without one
-/// still answers for the wait on a DECISION, off its own pause gate and question
-/// slots (`WriteOperationState::activity`), with no count to report and no
-/// stillness that isn't the answerer's.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct TransferActivity {
-    /// Files open in the concurrency window right now. These have bytes on the
-    /// destination but aren't counted in `files_done` yet, which is why the
-    /// counter can honestly read lower than what a user sees on the share.
-    pub in_flight: u32,
-    /// Whole seconds since the operation's aggregate byte counter last moved.
-    /// `0` while bytes flow and while paused (a pause isn't time spent stalled).
-    pub still_for_seconds: u32,
-    /// What it's waiting on. See [`TransferWaitReason`].
-    pub waiting_on: TransferWaitReason,
-    /// Nothing has landed yet and every file in flight is still being opened on
-    /// the source: the request is out, and no byte of any file has come back.
-    ///
-    /// Before the first byte there's no ETA to protect, so the UI says this
-    /// straight away rather than waiting out the stall notice's threshold.
-    pub opening_source: bool,
-    /// How fast the SOURCE's connection is receiving, in bytes per second, while
-    /// the byte counter above stands still: a response on its way that hasn't
-    /// finished arriving. `None` while bytes land (the ordinary rate says it
-    /// all), while paused or asking a person, and whenever the source has no
-    /// connection to count or nothing is arriving.
-    ///
-    /// Two caveats, both load-bearing. It's CONNECTION-wide, so a listing on the
-    /// same share adds to it. And it's never progress: those bytes are unverified
-    /// until their response completes, so ❌ never add them to a byte bar.
-    pub source_inbound_bytes_per_second: Option<u64>,
-    /// The display name of the volume the operation is waiting on to come
-    /// back, while [`waiting_on`](Self::waiting_on) is
-    /// [`Reconnecting`](TransferWaitReason::Reconnecting), and `None` otherwise.
-    /// Carried here rather than looked up by the view: the queue window knows
-    /// an operation's paths, not its volumes.
-    pub reconnecting_volume: Option<String>,
-    /// While [`reconnecting_volume`](Self::reconnecting_volume) is named: its share isn't mounted
-    /// any more and Cmdr doesn't open it again by itself, so the view says that the person can.
-    /// The wait goes on either way, and carries on once the share is open.
-    pub reopen_by_hand: bool,
-    /// What an undo is giving a moment, while [`waiting_on`](Self::waiting_on)
-    /// is [`InUse`](TransferWaitReason::InUse), and `None` otherwise.
-    pub items_in_use: Option<ItemsInUse>,
-}
-
-impl TransferActivity {
-    /// The operation is held by a PERSON: paused, or parked on an unanswered
-    /// conflict. A stall on a slow volume, a reconnect, or an unexplained wait
-    /// is not: nobody can resume those by acting.
-    pub fn is_held_by_a_person(&self) -> bool {
-        matches!(
-            self.waiting_on,
-            TransferWaitReason::Paused | TransferWaitReason::Conflict
-        )
-    }
 }
 
 // ============================================================================

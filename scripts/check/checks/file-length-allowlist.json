@@ -177,10 +177,6 @@
       "lines": 994,
       "reason": "One serial driver for the cross-volume move pipeline (staging, journaling, stall registration, source sweep). Its length is load-bearing why-comments on data-safety paths, which a split across files would scatter rather than shorten. The typed reason on each skip (#2210) and the look that leaves an agent's folder where a same-named one is (#2164) sit in the same per-source closure, since both decide whether the copy starts at all. About 100 lines are the test modules it declares."
     },
-    "crates/cmdr-operations/src/types.rs": {
-      "lines": 898,
-      "reason": "TODO: the engine's wire vocabulary in one file, crossing 800 by the `WriteOperationType::Tag` arm. Move the conflict answers (`ConflictResolution`, `ConflictId`, `ConflictResolutionOutcome`, `LockedSourcesAnswerOutcome`, `SourcesGoneAnswerOutcome`, about 130 lines) into `types/conflict.rs`, leaving the operation, phase, lifecycle, and config types here."
-    },
     "crates/cmdr-operations/src/types/errors.rs": {
       "lines": 920,
       "reason": "TODO: `WriteOperationError` is one wire enum (every variant reaches `bindings.ts`), crossing 800 by the `LandsOnItsOwnArchive` variant. Move its accessors (`item_path_of!`, `item_path`, `on_item_instead`, `with_new_files_kept`, and the other `impl WriteOperationError` helpers below the enum, about 150 lines) into `types/errors/accessors.rs` beside `payloads.rs`, leaving the enum and its docs here."

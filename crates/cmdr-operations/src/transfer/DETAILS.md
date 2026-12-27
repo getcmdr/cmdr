@@ -2398,7 +2398,7 @@ healthy transfer over exactly that (`ERR-AYVM4`).
 
 ## The stall signal
 
-`TransferActivity` (`types.rs`) rides on every `write-progress` event: `in_flight`, `still_for_seconds`, and
+`TransferActivity` (`types/activity.rs`) rides on every `write-progress` event: `in_flight`, `still_for_seconds`, and
 `waiting_on`. It is attached in `state.rs::enrich_progress`, the one place every emit site already routes through, so no
 signature grows and no caller has to remember.
 
