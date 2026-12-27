@@ -663,6 +663,14 @@
   "@queryUi.scope.toggle.caseSensitiveAria": {
     "sourceHash": "2700434"
   },
+  "queryUi.scope.toggle.skipIndex": "Använd inte indexet",
+  "@queryUi.scope.toggle.skipIndex": {
+    "sourceHash": "c4222ee"
+  },
+  "queryUi.scope.toggle.skipIndexTooltip": "Använd inte indexet: sök direkt på disken, vilket tar längre tid. Det här är en reservlösning om något är fel med indexet. Om du någon gång behöver den, skicka gärna en felrapport.",
+  "@queryUi.scope.toggle.skipIndexTooltip": {
+    "sourceHash": "42b4786"
+  },
   "queryUi.scope.useCurrentFolder": "Använd aktuell mapp",
   "@queryUi.scope.useCurrentFolder": {
     "sourceHash": "3df292c"

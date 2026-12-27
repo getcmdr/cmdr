@@ -25,6 +25,7 @@ import IconCircleSlash from '~icons/lucide/circle-slash'
 import IconCircleX from '~icons/lucide/circle-x'
 import IconClock from '~icons/lucide/clock'
 import IconCopy from '~icons/lucide/copy'
+import IconDatabaseX from '~icons/lucide/database-x'
 import IconDot from '~icons/lucide/dot'
 import IconEllipsis from '~icons/lucide/ellipsis'
 import IconEqual from '~icons/lucide/equal'
@@ -135,6 +136,7 @@ export const ICON_COMPONENTS = {
   'circle-x': IconCircleX,
   clock: IconClock,
   copy: IconCopy,
+  'database-x': IconDatabaseX,
   dot: IconDot,
   'corner-down-left': IconCornerDownLeft,
   eject: EjectIcon,

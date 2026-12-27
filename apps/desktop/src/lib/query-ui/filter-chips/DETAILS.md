@@ -22,7 +22,8 @@ cross-consumer state factory.
   `buildDatePresets`-derived list + first-match selection keys, custom-input flags, `pickDate*` handlers
 - **`ScopeFilterPopover.svelte`**: Search-in popover body: the scope field (the house `#lib/ui/TextArea`, `radius="sm"`
   to sit in a dense popover, placeholder = `defaultScopePath`, the path an empty box actually searches), "Hide boring
-  folders" / "Case-sensitive" toggles, and the ⌥C "Use current folder" / ⌥V "This volume" footer buttons
+  folders" / "Case-sensitive" toggles, the "Don't use the index" icon (only where `onToggleSkipIndex` is passed), and
+  the ⌥C "Use current folder" / ⌥V "This volume" footer buttons
 - **`filter-popover.css`**: Shared global styles for the popover bodies: `.popover-section`, `.popover-label`, the
   `.list-grid` / `.list-cell` / `.list-col` grid, `.popover-input`, plus the `.size-grid-section` / `.scope-popover`
   section widths (`FilterPopover` renders those wrapper elements). Imported by all three popover bodies and

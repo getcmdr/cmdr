@@ -496,6 +496,19 @@ current folder, or the volume root when the pane has no real folder behind it. F
   you're standing in then. It also keeps the history dedupe key meaningful — one "report" entry, not one per folder
   visited. A scope the user typed or clicked in IS persisted, because that was a choice.
 
+### "Don't use the index"
+
+An icon without a label at the end of the toggles, on purpose: a backup for when the index is wrong, which most people
+never need. What it does to a search: `src-tauri/src/search/DETAILS.md` § "One search can leave the index out".
+
+- **It lasts one stay in the dialog.** `SearchDialog` turns it off as it's created, before anything can run a search. ❌
+  Never in `RunInputs`, so no recent search or snapshot has it, and an agent's prefill turns it off
+  (`applySearchPrefill`).
+- **Only Enter runs a query while it's on** (`scheduleSearch`): a debounced one doesn't walk, so its answer would be the
+  index's, under a switch that says otherwise.
+- **It asks for all 10,000 rows at once** (`build-search-query.ts`), since a later page may have nothing to answer from.
+- **It doesn't wait for the index to load** (`isIndexReady`).
+
 ### Where the presets come from
 
 - `getFocusedPaneSearchScope()` in `lib/file-explorer/pane/focused-pane-reads.ts` reads the focused pane's path,

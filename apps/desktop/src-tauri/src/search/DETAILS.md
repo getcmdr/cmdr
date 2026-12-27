@@ -696,6 +696,24 @@ index only" mode. A half-answer behind a preference is the confident-looking wro
 remove. Neither indexing switch is that setting either: both govern BACKGROUND work only, so a search walks a drive
 whose indexing the user turned off (`lifecycle/cover/DETAILS.md`, `src/lib/settings/sections/DETAILS.md`).
 
+### One search can leave the index out (`SearchQuery::skip_index`)
+
+The dialog's "Don't use the index", a backup for an index that's wrong (#1662). ❌ Not a mode: it's one search's, and
+nothing saves it.
+
+- **It's the walk of a drive nothing has indexed**, ❌ not a walk of its own: `coverage_without_index` calls every scope
+  frontier and no arena is loaded, so the plan, the reads, the broad-query guard, and the endings are the ones above. A
+  volume no index can serve isn't walked, and one in a full scan or unplugged refuses the read (`Interrupted`, no rows).
+- **A scope Cmdr reads by no walk stays unread** (`declined`): a read takes the folder it's asked for as it is, so only
+  the coverage answer knows. The index's other reasons (refused, gave up) are asked of the disk again.
+- **What an earlier search read on the disk still answers**, as for any folder in `ground.rs`.
+- **`run_blocking` with it answers from memory alone** (the next page, "Show all"), ❌ never the index, or its rows would
+  come in beside the disk's. A read too big to keep has no more to give, which is why the dialog asks for every row up
+  front.
+- **It marks nothing as shown beyond the index** (Decision 12): the index is what the person doubts, so the next search
+  owes this one nothing.
+- **Agents don't get it**: their tools build the query with it off.
+
 ### The accepted differences: where indexed and live still diverge
 
 The governing principle: **a drive being indexed or not must not produce a behavioral difference, only a speed one.**

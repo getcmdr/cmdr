@@ -186,6 +186,10 @@ export const getCountOnly = (): boolean => extras.getCountOnly()
 export const setCountOnly = (v: boolean): void => {
   extras.setCountOnly(v)
 }
+export const getSkipIndex = (): boolean => extras.getSkipIndex()
+export const setSkipIndex = (v: boolean): void => {
+  extras.setSkipIndex(v)
+}
 export const getExcludeSystemDirs = (): boolean => extras.getExcludeSystemDirs()
 export const setExcludeSystemDirs = (v: boolean): void => {
   extras.setExcludeSystemDirs(v)
@@ -293,6 +297,8 @@ export function applySearchPrefill(prefill: SearchPrefill): void {
   if (prefill.scope !== undefined) extras.setScope(prefill.scope)
   if (prefill.caseSensitive !== undefined) core.setCaseSensitive(prefill.caseSensitive)
   if (prefill.excludeSystemDirs !== undefined) extras.setExcludeSystemDirs(prefill.excludeSystemDirs)
+  // A person's switch, for the search in front of them: an agent's never runs with it.
+  extras.setSkipIndex(false)
 
   // `applyHistoryFilters` resets size, date, and type, so we batch them into one call.
   const touchesSize = prefill.sizeMin !== undefined || prefill.sizeMax !== undefined

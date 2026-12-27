@@ -661,6 +661,14 @@
   "@queryUi.scope.toggle.caseSensitiveAria": {
     "sourceHash": "2700434"
   },
+  "queryUi.scope.toggle.skipIndex": "No usar el índice",
+  "@queryUi.scope.toggle.skipIndex": {
+    "sourceHash": "c4222ee"
+  },
+  "queryUi.scope.toggle.skipIndexTooltip": "No usar el índice: leer directamente el disco, lo que tarda más. Es una alternativa por si algo va mal con el índice. Si alguna vez la necesitas, envía un informe de error, por favor.",
+  "@queryUi.scope.toggle.skipIndexTooltip": {
+    "sourceHash": "42b4786"
+  },
   "queryUi.scope.useCurrentFolder": "Usar la carpeta actual",
   "@queryUi.scope.useCurrentFolder": {
     "sourceHash": "3df292c"

@@ -33,6 +33,7 @@
         'circle-x': 'Unreachable-host status marker in the network (SMB) browser, and the "could not be indexed" (failed) file-icon image-index overlay.',
         clock: 'Timed-out-host status marker in the network (SMB) browser.',
         copy: 'Type marker for a copy operation row in the operation queue window.',
+        'database-x': '"Don\'t use the index" toggle in the Search-in popover, an icon without a label.',
         dot: 'A Synchronize folders row the run leaves alone (nothing to do, or skipped).',
         'corner-down-left': 'Back-to-presets button in the settings custom-value input (returns to the preset dropdown).',
         download: 'Download button for the on-device CLIP semantic-search model in the Image search settings card.',

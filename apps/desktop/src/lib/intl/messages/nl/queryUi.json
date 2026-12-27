@@ -665,6 +665,14 @@
   "@queryUi.scope.toggle.caseSensitiveAria": {
     "sourceHash": "2700434"
   },
+  "queryUi.scope.toggle.skipIndex": "Index niet gebruiken",
+  "@queryUi.scope.toggle.skipIndex": {
+    "sourceHash": "c4222ee"
+  },
+  "queryUi.scope.toggle.skipIndexTooltip": "Index niet gebruiken: rechtstreeks op de schijf zoeken, wat langer duurt. Dit is een noodoplossing voor als er iets mis is met de index. Heb je dit ooit nodig, verstuur dan een foutrapport.",
+  "@queryUi.scope.toggle.skipIndexTooltip": {
+    "sourceHash": "42b4786"
+  },
   "queryUi.scope.useCurrentFolder": "Gebruik huidige map",
   "@queryUi.scope.useCurrentFolder": {
     "sourceHash": "3df292c"

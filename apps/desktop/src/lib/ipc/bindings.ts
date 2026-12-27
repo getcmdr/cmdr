@@ -27222,6 +27222,11 @@ export type SearchQuery = {
    */
   countOnly?: boolean
   /**
+   *  Leave the drive's index out and read the disk itself: the dialog's "Don't use the index", a
+   *  backup for an index that's wrong. ❌ Never set for an agent, whose tools don't offer it.
+   */
+  skipIndex?: boolean
+  /**
    *  Finder tags, by name: a match carries ANY of them. Empty asks nothing of the tags.
    *
    *  Judged beside the per-entry predicates ([`crate::matcher::CompiledQuery`]), since a

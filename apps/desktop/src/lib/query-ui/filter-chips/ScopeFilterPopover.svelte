@@ -1,7 +1,7 @@
 <script lang="ts">
     /**
      * Scope ("Search in") popover body: a paths textarea plus the "Hide boring folders" /
-     * "Case-sensitive" toggles and the ⌥C "Use current folder" / ⌥V "This volume" footer buttons.
+     * "Case-sensitive" toggles, the "Don't use the index" icon, and the ⌥C "Use current folder" / ⌥V "This volume" footer buttons.
      *
      * A search covers at most one volume, so those two buttons are the whole ladder: the
      * current folder (also what an EMPTY box means, shown as the placeholder) and the volume
@@ -16,6 +16,8 @@
     import TextArea from '#lib/ui/TextArea.svelte'
     import FilterPopover from '#lib/ui/FilterPopover.svelte'
     import Button from '#lib/ui/Button.svelte'
+    import Chip from '#lib/ui/Chip.svelte'
+    import Icon from '#lib/ui/Icon.svelte'
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import Trans from '#lib/intl/Trans.svelte'
@@ -46,6 +48,9 @@
         onSetScope: (path: string) => void
         onToggleCaseSensitive: () => void
         onToggleExcludeSystemDirs: () => void
+        skipIndex: boolean
+        /** No toggle without it. */
+        onToggleSkipIndex?: () => void
         scheduleSearch: () => void
     }
 
@@ -63,6 +68,8 @@
         onSetScope,
         onToggleCaseSensitive,
         onToggleExcludeSystemDirs,
+        skipIndex,
+        onToggleSkipIndex,
         scheduleSearch,
     }: Props = $props()
 </script>
@@ -127,6 +134,21 @@
             >
                 {tString('queryUi.scope.toggle.caseSensitive')}
             </Checkbox>
+            {#if onToggleSkipIndex}
+                <!-- An icon alone, on purpose: a backup most people never need to notice. -->
+                <span class="skip-index">
+                    <Chip
+                        variant="toggle"
+                        label=""
+                        ariaLabel={tString('queryUi.scope.toggle.skipIndex')}
+                        pressed={skipIndex}
+                        tooltipContent={tString('queryUi.scope.toggle.skipIndexTooltip')}
+                        onActivate={onToggleSkipIndex}
+                    >
+                        {#snippet leading()}<Icon name="database-x" size={14} />{/snippet}
+                    </Chip>
+                </span>
+            {/if}
         </div>
         <!-- D9: scope shortcuts live inside the popover. ⌥C "Use current
              folder", ⌥V "This volume". Only active while the popover is open
@@ -189,6 +211,10 @@
     .scope-toggles {
         flex-wrap: wrap;
         gap: var(--spacing-md);
+    }
+
+    .skip-index {
+        margin-inline-start: auto;
     }
 
     .popover-row {

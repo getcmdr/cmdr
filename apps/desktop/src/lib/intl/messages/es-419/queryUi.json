@@ -38,5 +38,9 @@
   "queryUi.dialog.runQueryToast": "No se pudo completar esa búsqueda. {message}",
   "@queryUi.dialog.runQueryToast": {
     "sourceHash": "784a38f"
+  },
+  "queryUi.scope.toggle.skipIndexTooltip": "No usar el índice: leer directamente el disco, lo que tarda más. Es una alternativa por si algo va mal con el índice. Si alguna vez la necesitas, envía un reporte de error, por favor.",
+  "@queryUi.scope.toggle.skipIndexTooltip": {
+    "sourceHash": "0fc9a08"
   }
 }
