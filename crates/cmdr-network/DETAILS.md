@@ -174,9 +174,10 @@ compile without was opened. Argue a new public item here first.
   `connect_volume`). A caller with no typed secret joins a dial already out; one carrying a secret waits it out, then
   dials its own; each caller's cancel lets only that caller go, and the dial is called off once nobody waits. Why: a
   saved place registers only when its dial lands, so "already registered?" can't guard the 30 s a dial is out, and two
-  dials register two volumes. The flight dials under an attempt id of its own, so a call-off can arrive before an SFTP
-  or S3 dial (which reads the Keychain first) has filed it: `connect_wiring::call_off_early` marks the id so the attempt
-  registers already cancelled.
+  dials register two volumes. The dial runs on the app's runtime, ❌ never its first caller's: an Ask Cmdr turn's ends
+  with the turn, under whoever joined. The flight dials under an attempt id of its own, so a call-off can arrive before
+  an SFTP or S3 dial (which reads the Keychain first) has filed it: `connect_wiring::call_off_early` marks the id so the
+  attempt registers already cancelled.
 - **Server places**: `server_places.rs`: every SFTP, WebDAV, S3, and NFS place, saved or live, from the stores and the
   volume registry, ❌ never the wire (`server_places`), a place's name and root (`saved_place_name`, `place_root`), and
   the one way its session goes (`disconnect_place_inner`). `server_volumes.rs` turns them into rows of the volume list.
@@ -1297,7 +1298,8 @@ line then tells. Nothing else calls it: with no operation waiting, a dropped sha
   (`smb_top_folder.rs`). That tells another box under the same name, and a NAS whose disks aren't mounted yet, which
   serves the empty folder underneath. It's no refusal: the line asks for the person, and the next tick looks again. An
   empty top folder with a number every file system gives (2, 256) proves nothing, so there only a minted GUID counts.
-  Residual: two servers cloned from one image, down to the file numbers.
+  Residual: two servers cloned from one image, down to the file numbers. A look a drop cut off never replaces a whole
+  one (`TopFolder::is_whole`), or the share could never prove to be itself again.
 - **A direct connection that comes back is held to the same comparison** while an operation needs it
   (`smb_same_share.rs`, the backend's `SamePlace` seam), with the GUID required to match too. When and on what:
   `crates/cmdr-smb/DETAILS.md` § "Is it still the same share?".
