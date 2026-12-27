@@ -655,14 +655,18 @@ impl WriteOperationState {
     }
 
     /// Notes who asked for this operation (see [`started_by_a_person`](Self::started_by_a_person)).
-    /// Chained before wrapping the state in an `Arc`.
-    pub(crate) fn started_by(mut self, initiator: cmdr_operation_log::types::Initiator) -> Self {
-        self.started_by_a_person = initiator == cmdr_operation_log::types::Initiator::User;
+    /// `first_by_agent`: it repeats a start that an agent made ([`VolumeCopyConfig::first_started_by_agent`]),
+    /// which a person's Retry doesn't make theirs. Chained before wrapping the state in an `Arc`.
+    ///
+    /// [`VolumeCopyConfig::first_started_by_agent`]: super::types::VolumeCopyConfig::first_started_by_agent
+    pub(crate) fn started_by(mut self, initiator: cmdr_operation_log::types::Initiator, first_by_agent: bool) -> Self {
+        self.started_by_a_person = initiator == cmdr_operation_log::types::Initiator::User && !first_by_agent;
         self
     }
 
     /// Whether a person started this operation and is there to decide about it: ❌ not an agent's, one it
-    /// proposed and a person approved included, and not one that brought its answers along.
+    /// proposed and a person approved included, ❌ nor a Retry of one, and not one that brought its answers
+    /// along.
     pub(crate) fn started_by_a_person(&self) -> bool {
         self.started_by_a_person && self.answers.is_none()
     }

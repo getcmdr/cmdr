@@ -131,6 +131,9 @@ export interface VolumeCopyConfig {
   /** Move only: the person confirmed with the dialog's line about extra data the destination can't
    *  store on screen. Absent, the move keeps every original that would lose some. */
   warnedOfLostStreams?: boolean
+  /** Move only: this repeats a start that an agent made, so the backend asks about undated originals
+   *  whatever the setting says. */
+  firstStartedByAgent?: boolean
   /** The person was told folders here may be links to other folders, and chose to go on. */
   acceptHiddenLinks?: boolean
 }

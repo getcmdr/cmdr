@@ -491,6 +491,7 @@ impl crate::Operations {
             dest_volume_id: dest_volume_id.clone(),
             dest_path: dest_path.clone(),
             config: config.clone(),
+            initiator,
         };
         let started = self
             .route_volume_copy(
@@ -550,6 +551,7 @@ impl crate::Operations {
             dest_volume_id: dest_volume_id.clone(),
             dest_path: dest_path.clone(),
             config: config.clone(),
+            initiator,
         };
         #[cfg(not(target_family = "wasm"))]
         clock.lap("collapsing repeats and the retry recipe");

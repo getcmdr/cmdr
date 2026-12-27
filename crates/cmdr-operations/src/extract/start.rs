@@ -71,6 +71,7 @@ impl Operations {
             dest_volume_id: dest_volume_id.clone(),
             dest_path: dest_path.clone(),
             config: config.clone(),
+            initiator,
         };
         let ResolvedDestination {
             volume: dest_volume,

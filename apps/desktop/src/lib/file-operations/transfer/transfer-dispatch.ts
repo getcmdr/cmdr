@@ -73,6 +73,9 @@ export interface TransferDispatchConfig {
   /** Move only: the person confirmed with the line about what the move loses on screen. Absent, the
    *  backend keeps every original that would lose extra data at the destination. */
   warnedOfLostStreams?: boolean
+  /** Move only: a Retry of a move that an agent started. The backend then asks about undated originals
+   *  whatever the setting says. */
+  firstStartedByAgent?: boolean
   /** Copy only: `proceed` when the person chose "Copy anyway" after a space shortfall. */
   spaceShortfall?: SpaceShortfall
   /** Compress only: the password the new zip is locked with; absent means unencrypted.
@@ -293,6 +296,7 @@ export function dispatchTransferOperation(config: TransferDispatchConfig): Promi
       sourceKinds,
       osJunkFiles,
       warnedOfLostStreams: config.warnedOfLostStreams ?? false,
+      firstStartedByAgent: config.firstStartedByAgent ?? false,
       acceptHiddenLinks: config.acceptHiddenLinks,
     }
     // A rename that copies, confirmed in the Move dialog: one source, one volume.

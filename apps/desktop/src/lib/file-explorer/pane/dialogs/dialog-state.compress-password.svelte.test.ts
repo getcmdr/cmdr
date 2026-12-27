@@ -130,6 +130,16 @@ describe('retry props for a move', () => {
     const retry = retryPropsFrom(compressProps({ operationType: 'move', warnedOfLostStreams: true }))
     expect(retry?.warnedOfLostStreams).toBeUndefined()
   })
+
+  it('say that an agent started it first, on a second Retry too', () => {
+    const own = retryPropsFrom(compressProps({ operationType: 'move', initiator: 'user' }))
+    expect(own?.firstStartedByAgent).toBe(false)
+    for (const initiator of ['aiClient', 'agent', 'agentEdited'] as const) {
+      const retry = retryPropsFrom(compressProps({ operationType: 'move', initiator }))
+      expect(retry).toMatchObject({ initiator: 'user', firstStartedByAgent: true })
+      expect(retry && retryPropsFrom(retry)).toMatchObject({ initiator: 'user', firstStartedByAgent: true })
+    }
+  })
 })
 
 describe('a protected compress that fails in the foreground', () => {

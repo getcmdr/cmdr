@@ -670,6 +670,11 @@ pub struct VolumeCopyConfig {
     /// is switched off: that one is refused either way.
     #[serde(default)]
     pub accept_hidden_links: bool,
+    /// Move only: this start repeats one that an agent made (a Retry, which is a person's click), or one
+    /// that did. ❗ It only ever takes away: `fileOperations.undatedOriginals` on "Delete" isn't read as
+    /// the person's word for such a move's originals, so they're asked.
+    #[serde(default)]
+    pub first_started_by_agent: bool,
     /// The answers an operation nobody is watching starts with, so it never
     /// parks on a person. ❌ Never on the wire. See [`StartAnswers`].
     #[serde(skip)]
@@ -708,6 +713,7 @@ impl Default for VolumeCopyConfig {
             remember_originals: false,
             warned_of_lost_streams: false,
             accept_hidden_links: false,
+            first_started_by_agent: false,
             answers: None,
         }
     }
@@ -731,6 +737,7 @@ impl From<&WriteOperationConfig> for VolumeCopyConfig {
             remember_originals: false,
             warned_of_lost_streams: config.warned_of_lost_streams,
             accept_hidden_links: false,
+            first_started_by_agent: false,
             answers: config.answers.clone(),
         }
     }

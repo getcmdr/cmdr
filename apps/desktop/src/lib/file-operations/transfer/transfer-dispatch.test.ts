@@ -98,6 +98,7 @@ describe('dispatchTransferOperation: routing', () => {
         compressionLevel: 6,
         osJunkFiles: 'include',
         warnedOfLostStreams: false,
+        firstStartedByAgent: false,
       },
       'user',
     )
@@ -390,6 +391,16 @@ describe('dispatchTransferOperation: extra data the destination can’t store (#
 
   it('tells a move that the person was warned only when they were', async () => {
     await dispatchTransferOperation(makeConfig({ operationType: 'move', warnedOfLostStreams: true }))
+    expect(sent()).toBe(true)
+    await dispatchTransferOperation(makeConfig({ operationType: 'move' }))
+    expect(sent()).toBe(false)
+  })
+})
+
+describe('dispatchTransferOperation: a Retry of an agent’s move (#2552)', () => {
+  it('tells the backend that an agent started it first', async () => {
+    const sent = () => vi.mocked(moveBetweenVolumes).mock.lastCall?.[4]?.firstStartedByAgent
+    await dispatchTransferOperation(makeConfig({ operationType: 'move', firstStartedByAgent: true }))
     expect(sent()).toBe(true)
     await dispatchTransferOperation(makeConfig({ operationType: 'move' }))
     expect(sent()).toBe(false)

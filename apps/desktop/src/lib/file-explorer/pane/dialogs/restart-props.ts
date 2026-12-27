@@ -10,7 +10,9 @@ import type { TransferProgressPropsData } from './dialog-props'
  * on one preview. `preKnownConflicts`: the failed run may have landed files, so
  * the old pre-flight's list is stale, and the backend finds conflicts itself
  * without one. `mcpRequestId` and `initiator`: the click is the user's, and an
- * MCP round-trip that already got its answer mustn't get a second one.
+ * MCP round-trip that already got its answer mustn't get a second one. What an
+ * agent started stays marked `firstStartedByAgent`, though: a Retry isn't the
+ * person's word for deleting undated originals.
  *
  * `null` for a password-protected compress: the password is never kept for a
  * second run, and a retry without it would quietly write an UNPROTECTED zip. So
@@ -25,6 +27,7 @@ export function retryPropsFrom(props: TransferProgressPropsData): TransferProgre
     warnedOfLostStreams: undefined,
     mcpRequestId: undefined,
     initiator: 'user',
+    firstStartedByAgent: props.initiator !== 'user' || props.firstStartedByAgent === true,
   }
 }
 

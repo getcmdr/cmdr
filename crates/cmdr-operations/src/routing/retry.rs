@@ -21,7 +21,8 @@
 //! - **No pre-known conflicts**: the failed run may have landed files, so the
 //!   old pre-flight's list is stale; the backend finds conflicts itself.
 //! - **The initiator is the user**: the click is theirs, whoever started the
-//!   original (an agent, a drag).
+//!   original (an agent, a drag). ❗ What an agent started stays marked as such
+//!   (`first_started_by_agent`): a Retry isn't the person's word for a delete.
 //! - **No source binding**: the binding is a promise to whoever started the
 //!   original (`source_binding.rs`), and the person clicking Retry is looking at
 //!   the row, not at that promise.
@@ -68,6 +69,8 @@ pub(crate) struct RetryRecipe {
     pub dest_volume_id: VolumeId,
     pub dest_path: String,
     pub config: VolumeCopyConfig,
+    /// Who started the original.
+    pub initiator: Initiator,
 }
 
 impl std::fmt::Debug for RetryRecipe {
@@ -89,6 +92,7 @@ impl RetryRecipe {
             preview_id: None,
             pre_known_conflicts: Vec::new(),
             warned_of_lost_streams: false,
+            first_started_by_agent: self.config.first_started_by_agent || self.initiator != Initiator::User,
             ..self.config.clone()
         }
     }
@@ -218,6 +222,7 @@ mod tests {
             dest_volume_id: test_volume_id("smb-nas"),
             dest_path: "/share".into(),
             config: original,
+            initiator: Initiator::User,
         };
 
         let retry = recipe.retry_config();
@@ -227,6 +232,21 @@ mod tests {
         assert!(!retry.warned_of_lost_streams, "no warning is on screen at a Retry");
         assert_eq!(retry.leaves, crate::types::TransferLeaves::single("renamed.txt"));
         assert_eq!(retry.conflict_resolution, crate::types::ConflictResolution::Skip);
+        assert!(!retry.first_started_by_agent, "the person's own");
+
+        let of_an_agents = RetryRecipe {
+            initiator: Initiator::Agent,
+            ..recipe.clone()
+        };
+        assert!(of_an_agents.retry_config().first_started_by_agent);
+        let of_that_retry = RetryRecipe {
+            config: of_an_agents.retry_config(),
+            ..recipe
+        };
+        assert!(
+            of_that_retry.retry_config().first_started_by_agent,
+            "a second Retry too"
+        );
     }
 
     /// A retry names each item exactly as the first run did.
@@ -251,6 +271,7 @@ mod tests {
                 leaves: leaves.clone(),
                 ..VolumeCopyConfig::default()
             },
+            initiator: Initiator::User,
         };
 
         assert_eq!(recipe.retry_config().leaves, leaves);

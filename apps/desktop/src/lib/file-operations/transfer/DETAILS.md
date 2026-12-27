@@ -462,9 +462,9 @@ destinations".
      retry: `DialogManager` passes `onRetry` only when `TransferErrorPropsData.retry` holds the failed operation's birth
      context. Retry settles the failure like Close, then starts that context again through `startBirthOperation` as a
      NEW operation (`retryPropsFrom`: fresh preview, no stale pre-known conflicts, no warning about lost data, no MCP
-     round-trip, initiated by the user). An adopted failure has no birth context, so no Retry. ❌ Don't drop the
-     `onRetry` wiring: without it the whole meta table is decoration (it was, until cmdr-reports#17). Pinned by
-     `DialogManager.svelte.test.ts`.
+     round-trip, initiated by the user, and marked `firstStartedByAgent` when an agent made the first start). An adopted
+     failure has no birth context, so no Retry. ❌ Don't drop the `onRetry` wiring: without it the whole meta table is
+     decoration (it was, until cmdr-reports#17). Pinned by `DialogManager.svelte.test.ts`.
    - `getErrorDisplayMeta` mirrors the category/retryHint the Rust write-error mapper assigned per variant; keep the two
      in step if a `WriteOperationError` variant is added.
    - **A refused trash words itself from its typed `TrashRefusalKind`, and says "try again" only where a fix made

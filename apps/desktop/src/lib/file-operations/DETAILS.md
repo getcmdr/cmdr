@@ -498,8 +498,8 @@ date".
 - **❗ Closing keeps.** Escape, ×, and a dialog that broke all answer `keep` and store nothing. Only a pressed button
   stores the setting, with the box ticked. "Keep them" is the default and has the focus, so Return never deletes.
 - **The setting's `delete` is sent as `delete_as_always`**, ❌ never as `delete`: the backend refuses it for a move that
-  no person started (`askThePerson`), and then the question comes up. The setting is `mcpSettable: false` for the same
-  reason.
+  no person started (`askThePerson`), and then the question comes up. A Retry of an agent's move counts as one of those
+  (`firstStartedByAgent`, set by `retryPropsFrom`). The setting is `mcpSettable: false` for the same reason.
 - **The delete ends in a toast** with what went and what stayed. The move's own message counts these originals only with
   the setting on `keep`, since otherwise the question or that toast says it.
 

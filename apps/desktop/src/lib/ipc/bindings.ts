@@ -3363,6 +3363,12 @@ export const commands = {
        *  is switched off: that one is refused either way.
        */
       acceptHiddenLinks?: boolean
+      /**
+       *  Move only: this start repeats one that an agent made (a Retry, which is a person's click), or one
+       *  that did. ❗ It only ever takes away: `fileOperations.undatedOriginals` on "Delete" isn't read as
+       *  the person's word for such a move's originals, so they're asked.
+       */
+      firstStartedByAgent?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -3447,6 +3453,12 @@ export const commands = {
        *  is switched off: that one is refused either way.
        */
       acceptHiddenLinks?: boolean
+      /**
+       *  Move only: this start repeats one that an agent made (a Retry, which is a person's click), or one
+       *  that did. ❗ It only ever takes away: `fileOperations.undatedOriginals` on "Delete" isn't read as
+       *  the person's word for such a move's originals, so they're asked.
+       */
+      firstStartedByAgent?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -3531,6 +3543,12 @@ export const commands = {
        *  is switched off: that one is refused either way.
        */
       acceptHiddenLinks?: boolean
+      /**
+       *  Move only: this start repeats one that an agent made (a Retry, which is a person's click), or one
+       *  that did. ❗ It only ever takes away: `fileOperations.undatedOriginals` on "Delete" isn't read as
+       *  the person's word for such a move's originals, so they're asked.
+       */
+      firstStartedByAgent?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -3611,6 +3629,12 @@ export const commands = {
        *  is switched off: that one is refused either way.
        */
       acceptHiddenLinks?: boolean
+      /**
+       *  Move only: this start repeats one that an agent made (a Retry, which is a person's click), or one
+       *  that did. ❗ It only ever takes away: `fileOperations.undatedOriginals` on "Delete" isn't read as
+       *  the person's word for such a move's originals, so they're asked.
+       */
+      firstStartedByAgent?: boolean
     } | null,
     encryption: {
       // Encrypts every entry with AES-256 (WinZip AES in a zip, 7-Zip's own in a 7z). Never empty.
@@ -3706,6 +3730,12 @@ export const commands = {
        *  is switched off: that one is refused either way.
        */
       acceptHiddenLinks?: boolean
+      /**
+       *  Move only: this start repeats one that an agent made (a Retry, which is a person's click), or one
+       *  that did. ❗ It only ever takes away: `fileOperations.undatedOriginals` on "Delete" isn't read as
+       *  the person's word for such a move's originals, so they're asked.
+       */
+      firstStartedByAgent?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -34372,6 +34402,12 @@ export type VolumeCopyConfig = {
    *  is switched off: that one is refused either way.
    */
   acceptHiddenLinks?: boolean
+  /**
+   *  Move only: this start repeats one that an agent made (a Retry, which is a person's click), or one
+   *  that did. ❗ It only ever takes away: `fileOperations.undatedOriginals` on "Delete" isn't read as
+   *  the person's word for such a move's originals, so they're asked.
+   */
+  firstStartedByAgent?: boolean
 }
 
 /**

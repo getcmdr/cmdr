@@ -273,6 +273,9 @@ export interface TransferProgressPropsData {
   /** Move only: the person was told what the move loses (`TransferConfirmPayload`). ❌ Never
    *  reaches a retry, where no line is on screen (`restart-props.ts::retryPropsFrom`). */
   warnedOfLostStreams?: boolean
+  /** Move only, set by a Retry: an agent made the first start (`restart-props.ts::retryPropsFrom`), so the
+   *  person's "Delete" setting for undated originals isn't their word for this move. */
+  firstStartedByAgent?: boolean
   /** Set on the delete (or trash) of a moving compress's originals: that compress's operation
    *  id. Both then keep every original that changed since it was packed. */
   packedBy?: string
