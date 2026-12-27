@@ -1320,6 +1320,9 @@ original is there, a file, at the recorded size and date.
   saved in still reads as unchanged.
 - **An original a later logged operation MOVED counts as gone.** The journal isn't consulted: a copy is only ever
   removed against an original seen in place, and a skip is the safe answer.
+- **A copied link's original may be a link to a folder**, which a disk lists as a folder too. The original counts as
+  there while both ends are links and the row recorded no size; a real folder there, or a link where the copy is a file,
+  is still `OriginalGone`.
 - **Order.** The copy is checked first, so a copy already gone stays an idempotent `AlreadyGone` whatever happened to
   its original. The skip is stored like any other, so "Roll back the rest" rechecks it, and an original that came back
   since lets the copy go.
@@ -1357,6 +1360,12 @@ place.
 
 Pinned by `crates/cmdr-operations/src/copy_original_undo_tests.rs` (real copies on a disk) and `copy_original_tests.rs`
 (within a server whose stat follows links, both directions).
+
+**An item put back goes home by the same rule** (`LinksSinceCopy::lead_home`): a link on the way, dated no earlier than
+the operation's start, has a folder's name now, so the item stays where it is as `RestoreTargetOccupied`. Going through
+it would land the item wherever the link leads. ❗ The very second of the start counts as after it: a synchronize's
+parts share one start, and the link that replaced a folder can land within it. An older link is how the item left, so
+it's gone through. Pinned by `crates/cmdr-operations/src/synchronize/one_drive_link_tests.rs`.
 
 ### A compress's originals must still be there
 

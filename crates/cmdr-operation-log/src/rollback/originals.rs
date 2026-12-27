@@ -31,6 +31,8 @@ use crate::types::OperationId;
 /// them there, and the copy is the only one left. Save the original again, even at the
 /// same size, and the copy holds the only bytes from before (#2222).
 ///
+/// `landed` is the copy as it is now, already verified against the row.
+///
 /// Fails safe on doubt: gone, a directory now, or a different size or date is
 /// [`SkipReason::OriginalGone`]; a source volume that isn't registered, a stat that
 /// errors for another reason, a size or a recorded date the backend can't report now, or a
@@ -45,13 +47,16 @@ use crate::types::OperationId;
 pub(super) async fn original_stays(
     volumes: &dyn VolumeLookup,
     unit: &RollbackUnit,
-    copy_modified: Option<u64>,
+    landed: &FileEntry,
     links: &mut LinksSinceCopy,
 ) -> Result<(), SkipReason> {
     let (volume, original) = stat_original(volumes, &unit.source_volume_id, &unit.source_path).await?;
-    if original.is_directory {
+    // A disk lists a link to a folder as both. It's the original only of a copy that is a link too.
+    let is_copied_link = unit.size.is_none() && original.is_symlink && landed.is_symlink;
+    if original.is_directory && !is_copied_link {
         return Err(SkipReason::OriginalGone);
     }
+    let copy_modified = landed.modified_at;
     match (unit.size, original.size) {
         (None, _) => {}
         // A route's volume (an archive) may list an entry with no size (a bare `.gz`, a solid
