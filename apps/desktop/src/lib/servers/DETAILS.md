@@ -333,10 +333,12 @@ menu carries the same switch, with the same two keys as its label and tooltip, s
 an SSH host key, or a TLS certificate macOS refused (a self-signed NAS over WebDAV), and `HostKeyStep.svelte` renders
 both with each subject's own words. First contact is routine and gets a plain primary button; a changed key or
 certificate is the shape a man-in-the-middle takes, so it carries the red weight, says what else it can mean, and puts
-its trust button behind a disclosure. A `superseded` host-key approval starts the step over on the key the server REALLY
-presents rather than silently trusting the one on screen; an `unreachable` one records nothing, because approving is a
-live question and an unanswered one is not a yes. A certificate is pinned as shown (`approveWebdavCertificate`) and the
-round dials again, which answers a certificate that changed meanwhile with the `changed` face.
+its trust button behind a disclosure. The focus starts on Cancel, for both faces and again for each new prompt, ❌ never
+on the trust button: a Return meant for the form would trust a key nobody read. A `superseded` host-key approval starts
+the step over on the key the server REALLY presents rather than silently trusting the one on screen; an `unreachable`
+one records nothing, because approving is a live question and an unanswered one is not a yes. A certificate is pinned as
+shown (`approveWebdavCertificate`) and the round dials again, which answers a certificate that changed meanwhile with
+the `changed` face.
 
 ❗ **A changed host key on a REGISTERED volume has no fingerprint to show.** No backend command hands the PENDING
 host-key prompt back for one, so the banner's "Check the key" drops the session and redials, and the sheet shows that

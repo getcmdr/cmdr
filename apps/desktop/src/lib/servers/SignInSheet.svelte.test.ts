@@ -290,6 +290,58 @@ const hostKey = (fingerprint: string) =>
   }) as const
 
 describe('SignInSheet: the host-key step', () => {
+  // Nothing had focus there, so the first key press went nowhere. ❗ Never on "Trust": a Return on its way to
+  // the form's button would trust a key nobody read.
+  it('puts the focus on Cancel, each time it asks about a key', async () => {
+    const { approveSftpHostKey } = await import('#lib/tauri-commands/index.js')
+    vi.mocked(approveSftpHostKey).mockResolvedValueOnce({
+      outcome: 'superseded',
+      ...hostKey('SHA256:THE-REAL-ONE').prompt,
+      kind: 'changed',
+    })
+    const rounds: SignInAttemptOutcome[] = [{ kind: 'needs_host_key', prompt: hostKey('SHA256:FIRST').prompt }]
+    await renderSheet({
+      mode: 'sign-in',
+      remembered: false,
+      endpoint,
+      shape: { kind: 'password' },
+      attempt: () => Promise.resolve(rounds.shift() ?? { kind: 'cancelled' }),
+    })
+    const secret = document.body.querySelector<HTMLInputElement>('#sign-in-secret')
+    if (!secret) throw new Error('no password field')
+    typeInto(secret, 'hunter2')
+    await tick()
+    buttonSaying('Sign in').click()
+    await flush()
+    expect(document.body.textContent).toContain('SHA256:FIRST')
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(exactButton('Cancel'))
+    })
+
+    const trust = buttonSaying('Trust and connect')
+    trust.focus()
+    trust.click()
+    await flush()
+    expect(document.body.textContent).toContain('SHA256:THE-REAL-ONE')
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(exactButton('Cancel'))
+    })
+  })
+
+  it('opens with the focus on Cancel when the key is the first thing it asks about', async () => {
+    await renderSheet({
+      mode: 'sign-in',
+      remembered: false,
+      endpoint,
+      shape: { kind: 'password' },
+      trust: hostKey('SHA256:NEW'),
+      attempt: () => Promise.resolve({ kind: 'cancelled' }),
+    })
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(exactButton('Cancel'))
+    })
+  })
+
   it('starts over on the key the server really presents when the approval is superseded', async () => {
     const { approveSftpHostKey } = await import('#lib/tauri-commands/index.js')
     const approve = vi.mocked(approveSftpHostKey)
