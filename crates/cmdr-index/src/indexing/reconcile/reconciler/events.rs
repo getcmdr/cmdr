@@ -511,7 +511,7 @@ fn handle_creation_or_modification(
     // whenever its contents arrive in later batches, under a parent that resolves,
     // where nothing escalates. The settle delay holds a brand-new anchor back, so
     // short-lived build trees walk to a clean no-op.
-    if is_dir && !holds_directory_row(conn, parent_id, &name) {
+    if is_dir && (is_another_folder(event) || !holds_directory_row(conn, parent_id, &name)) {
         *escalation = Some(path.to_path_buf());
     }
 
@@ -538,6 +538,17 @@ fn handle_creation_or_modification(
     }
 
     Some(origins.clone())
+}
+
+/// Whether `event`, about a folder that's there, says it isn't the one its row stands for: it was
+/// deleted and made again within one batch, so the row stayed, still marked listed.
+///
+/// Linux only, where it matters and the word can be trusted. inotify reports no file written before
+/// the new folder's watch is up, so only a walk finds those (`watch/DETAILS.md` § "Platform split").
+/// The other two watch the volume's root, which misses none, and FSEvents repeats "created" and
+/// "removed" for a folder that stayed.
+fn is_another_folder(event: &FsChangeEvent) -> bool {
+    cfg!(target_os = "linux") && (event.flags.item_created || event.flags.item_removed)
 }
 
 /// Whether `parent_id` already holds a DIRECTORY row named `name`. A miss, a
