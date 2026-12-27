@@ -1314,29 +1314,27 @@ var surfaceGuardedCrates = []struct {
 		},
 	},
 	{
-		// Measured 2026-12-26, the day `agent` left the app (#2051): what the app names, as the
-		// compiler listed it, less what only the app's test cells call (`testing` hands them that), with no
-		// headroom. It links `tauri`, so it's capped without being on the app-free list. It should
-		// fall; what the numbers hold is in `crates/cmdr-agent/DETAILS.md` under "The public surface is
+		// Exactly what the app names, methods included, as the compiler listed it on 2026-12-27
+		// (#2560), with no headroom. It links `tauri`, so it's capped without being on the app-free
+		// list. It should fall; what the numbers hold is in `crates/cmdr-agent/DETAILS.md` under "The public surface is
 		// capped".
 		Name: "cmdr-agent",
 		Ceilings: surfaceCeilings{
 			RootPromises:   13,
 			PublicModules:  31,
-			SubsystemItems: 263,
+			SubsystemItems: 234,
 		},
 	},
 	{
-		// Measured 2026-12-26, the day `tools` left the app (#2051): what the app names, as the
-		// compiler listed it, less what only the app's test cells called (`testing` hands them that), with
-		// no headroom. It links `tauri`, so it's capped without being on
-		// the app-free list. It should fall; what the numbers hold is in
+		// Exactly what the app and `cmdr-agent` name, methods included, as the compiler listed it on
+		// 2026-12-27 (#2560), with no headroom. It links `tauri`, so it's capped without being on the
+		// app-free list. It should fall; what the numbers hold is in
 		// `crates/cmdr-tools/DETAILS.md` under "The public surface is capped".
 		Name: "cmdr-tools",
 		Ceilings: surfaceCeilings{
-			RootPromises:   41,
+			RootPromises:   39,
 			PublicModules:  24,
-			SubsystemItems: 283,
+			SubsystemItems: 230,
 		},
 	},
 	{
