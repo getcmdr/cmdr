@@ -124,6 +124,32 @@ fn a_parent_that_lists_still_sweeps_a_child_that_went_away() {
     remove_read_pool();
 }
 
+/// The same for a folder whose name the index spells with an escape (#2037): it's read by the name
+/// the disk has. A literal escape-range character, since macOS makes no other one.
+#[test]
+fn a_parent_whose_name_the_index_escapes_is_diffed_too() {
+    let _guard = READ_POOL_TEST_MUTEX.lock_ignore_poison();
+    let tree = test_tempdir();
+    let folder = tree.path().join("d\u{10FEE9}t");
+    fs::create_dir_all(&folder).unwrap();
+    write_files(&folder, &["removed"]);
+    let (writer, db_path, _db_dir) = setup_writer();
+    let folder_id = ensure_path_in_db(&db_path, &folder, &writer);
+    insert_children_from_disk(&writer, folder_id, &folder);
+    writer.flush_blocking().unwrap();
+    install_read_pool(&db_path);
+    fs::remove_file(folder.join("removed")).unwrap();
+    write_files(&folder, &["added"]);
+
+    let affected: HashSet<String> = [native_text(&folder).to_string()].into_iter().collect();
+    verify_affected_dirs_with(&affected, &writer, 100);
+    writer.flush_blocking().unwrap();
+
+    let names: Vec<String> = db_children(&db_path, folder_id).into_iter().map(|e| e.name).collect();
+    assert_eq!(names, ["added"]);
+    remove_read_pool();
+}
+
 /// Insert the directory chain for `path` and return the deepest dir's id.
 fn ensure_path_in_db(db_path: &Path, path: &Path, writer: &IndexWriter) -> i64 {
     let conn = IndexStore::open_write_connection(db_path).unwrap();

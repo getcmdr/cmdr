@@ -208,13 +208,13 @@ and `Path::file_name` split on one).
   name (`..`, empty, `a/b`) gives `None`, and the folder is indexed as a row, never descended: the reconcile walk used
   to ask the volume to list `dir/..`.
 - **Stored text → local walker**: `local_path`, the ONE way stored text reaches an OS call on a local volume: the cover
-  walk and its stat, the stitch's read, the verifier's and background verification's subtree scans, the pseudo-fs stat,
-  replay's and the live loop's rescan roots, a live event's stat, and every branch handed the OS watcher. A row's name
-  in a folder held as a native path takes `native_child`, the inverse of `native_name`. ❌ Never `Path::new` on stored
-  text elsewhere, nor `folder.join(name)`: an escape names no file on disk, so the stat says "not found", and the live
-  path and the rescans delete the rows of what's not found. `caf\xE9.txt` on Linux left the index that way with its
-  first event (#2037, pinned by `../reconcile/reconciler/tests/non_utf8_names.rs`). Text holding no escape is
-  `Path::new` over the text, borrowed (Windows opens `D:/x` as it opens `D:\x`; pinned by
+  walk and its stat, the stitch's read, the verifier's and background verification's folder reads and subtree scans, the
+  pseudo-fs stat, replay's and the live loop's rescan roots, a live event's stat, and every branch handed the OS
+  watcher. A row's name in a folder held as a native path takes `native_child`, the inverse of `native_name`. ❌ Never
+  `Path::new` on stored text elsewhere, nor `folder.join(name)`: an escape names no file on disk, so the stat says "not
+  found", and the live path and the rescans delete the rows of what's not found. `caf\xE9.txt` on Linux left the index
+  that way with its first event (#2037, pinned by `../reconcile/reconciler/tests/non_utf8_names.rs`). Text holding no
+  escape is `Path::new` over the text, borrowed (Windows opens `D:/x` as it opens `D:\x`; pinned by
   `stored_local_text_without_an_escape_is_its_own_native_path`). Text holding an escape crosses through
   `AppPath::to_native`, which decodes it to the byte or unit the walk met
   (`stored_local_text_holding_an_escape_opens_the_native_name_it_stands_for`); `None` (not canonical, or the other OS's

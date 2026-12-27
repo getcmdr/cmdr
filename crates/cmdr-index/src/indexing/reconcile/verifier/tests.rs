@@ -942,3 +942,33 @@ fn opening_a_folder_on_a_share_reads_no_tags() {
         assert_eq!(row.tags, [], "{}", row.name);
     }
 }
+
+/// Opening a folder whose name the index spells with an escape heals it like any other (#2037): it's
+/// read by the name the disk has. A literal escape-range character, since macOS makes no other one.
+#[test]
+fn verify_reads_a_folder_whose_name_the_index_escapes() {
+    let _pool_guard = READ_POOL_TEST_MUTEX.lock().unwrap();
+    let fs_root = test_tempdir();
+    let folder = fs_root.path().join("d\u{10FEE9}t");
+    fs::create_dir(&folder).unwrap();
+    fs::write(folder.join("gone.txt"), "x").unwrap();
+    let (writer, db_path, _db_dir) = setup_writer();
+    let folder_id = ensure_path_in_db(&db_path, &folder, &writer);
+    insert_children_from_disk(&writer, folder_id, &folder);
+    install_read_pool(&db_path);
+    fs::remove_file(folder.join("gone.txt")).unwrap();
+    fs::write(folder.join("new.txt"), "x").unwrap();
+
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    rt.block_on(verify_root(&folder, &writer));
+
+    writer.flush_blocking().unwrap();
+    let names: Vec<String> = list_db_children_on(&db_path, folder_id)
+        .into_iter()
+        .map(|row| row.name)
+        .collect();
+    assert_eq!(names, ["new.txt"]);
+
+    remove_read_pool();
+    writer.shutdown();
+}

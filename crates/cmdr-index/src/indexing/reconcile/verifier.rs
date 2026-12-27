@@ -290,7 +290,7 @@ async fn verify_and_correct(
         // children are stale").
         let joined = tokio::task::spawn_blocking(move || {
             let _read_share = read_share;
-            let disk_entries = cmdr_fs::dir_read::read_dir(&scan_path).ok()?;
+            let disk_entries = cmdr_fs::dir_read::read_dir(&app_text::local_path(&scan_path)?).ok()?;
             let mut disk_map: HashMap<String, DiskEntry> = HashMap::new();
             // Whether this read saw every child. A stat answering "gone" is a real
             // removal and leaves the listing whole; anything else means we never got
