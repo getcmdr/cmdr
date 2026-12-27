@@ -202,16 +202,25 @@ The plan's checks, before the confirmation (each refusal and warning is document
   after the Files filter and hidden files. 100 turns it off.
   - **Decision/Why**: ❌ never the whole walked tree. With `*.jpg` and no jpgs on the left, a mirror's deletes of every
     jpg on the right read as a small share of a tree mostly made of files the filter skips, so the limit never fired.
-  - **A very small side is let past it** (`SMALL_SIDE_MAX_ENTRIES`, ten compared entries): two deletes of three files
-    pass any percentage. ❌ Only while the other side compares a file or a link (`Tally::outside_the_limit`). With none,
-    the limit holds whatever the size, since it's all that stops a filter matching nothing on the source, or a drive
-    missing one level down (its mount point an empty folder). Decision/Why folders don't count: they pass every name
-    filter, so a `photos/` both sides have would let `*.jpg` empty the right one.
+  - **A very small side is let past it** (`SMALL_SIDE_MAX_ENTRIES`, ten entries): two deletes of three files pass any
+    percentage. All of these have to hold, else the limit does:
+    - **The side's TREE holds ten or fewer** (`is_very_small`), ❌ not its rows: a filter that leaves ten of 10,000
+      files makes no small folder. Decision/Why hidden entries the walk left out don't count against it: nearly every
+      Mac folder has a `.DS_Store`, and no run touches one.
+    - **Both sides were read whole.** A folder that failed to list is a drive or a share on its way out. On the losing
+      side a folder nobody opened (Subfolders off) or a listing cut short may hold any number too.
+    - **The other side compares a file or a link** (`Tally::compares_a_file`): with none, the limit is all that stops a
+      filter matching nothing on the source, or a drive missing one level down (its mount point an empty folder).
+      Decision/Why folders don't count: they pass every name filter, so a `photos/` both sides have would let `*.jpg`
+      empty the right one.
+  - **What earlier runs set aside counts as nothing** (`is_set_aside_folder`, `.cmdr-sync/` at any depth), in the rows,
+    the size, and the two root checks. No run touches it, so as "kept" entries it would carry any delete under the
+    limit, and as the source's only content it would pass for a source.
   - **A person's word lifts it, for one plan** (`apps/desktop/src-tauri/src/sync/DETAILS.md` § "Deletes past the
     limit"). It's the only refusal that has such an answer.
-- A mirror from an empty root, or one whose listing failed, against a right side with entries is refused: the classic
-  unplugged-drive accident. It looks at the trees, not the plan, so a filter that matches nothing isn't refused here
-  (the removal limit catches that, on a small side too).
+- A mirror from an empty root (or one holding only `.cmdr-sync/`), or one whose listing failed, against a right side
+  with entries is refused: the classic unplugged-drive accident. It looks at the trees, not the plan, so a filter that
+  matches nothing isn't refused here (the removal limit catches that, on a small side too).
 - No writes to a read-only side, or into an archive, `.git` trees, or a restic snapshot, judged by what the plan
   actually writes: a compare, or an update with nothing to copy, passes against a read-only target.
 - Warnings, in the confirmation's order: the person's changes past the mode's promise (`ModeDeviation`), older copies

@@ -12,6 +12,8 @@ pub(crate) enum Spec {
     Locked(String),
     /// A folder the walk listed but left some entries of out (hidden ones, junk).
     Hiding(String, Vec<Spec>),
+    /// A folder the walk didn't open (Subfolders is off).
+    Unopened(String),
     /// An item its folder lists and no path reaches.
     Unreached(SyncNode),
 }
@@ -54,6 +56,10 @@ pub(crate) fn locked(name: &str) -> Spec {
     Spec::Locked(name.to_string())
 }
 
+pub(crate) fn unopened(name: &str) -> Spec {
+    Spec::Unopened(name.to_string())
+}
+
 fn dir_node(name: &str) -> SyncNode {
     SyncNode {
         name: name.to_string(),
@@ -93,7 +99,7 @@ fn add(builder: &mut SyncTreeBuilder, parent: NodeId, children: Vec<Spec>) {
         .iter()
         .map(|spec| match spec {
             Spec::Entry(node) | Spec::Unreached(node) => node.clone(),
-            Spec::Dir(name, _) | Spec::Hiding(name, _) | Spec::Locked(name) => dir_node(name),
+            Spec::Dir(name, _) | Spec::Hiding(name, _) | Spec::Locked(name) | Spec::Unopened(name) => dir_node(name),
         })
         .collect();
     let ids: Vec<NodeId> = builder
@@ -102,7 +108,7 @@ fn add(builder: &mut SyncTreeBuilder, parent: NodeId, children: Vec<Spec>) {
         .collect();
     for (id, spec) in ids.into_iter().zip(children) {
         match spec {
-            Spec::Entry(_) => {}
+            Spec::Entry(_) | Spec::Unopened(_) => {}
             Spec::Dir(_, grandchildren) => add(builder, id, grandchildren),
             Spec::Hiding(_, grandchildren) => {
                 add(builder, id, grandchildren);

@@ -15,19 +15,21 @@
 //!
 //! What each refusal and warning counts, and over what: `DETAILS.md` § "Guards".
 
+use cmdr_fs::staging::SYNC_SET_ASIDE_ROOT;
 use serde::{Deserialize, Serialize};
 
-use crate::model::{ChildState, NodeKind, PlanAction, SyncMode, SyncPairs, SyncSide, SyncTree, Verdict};
+use crate::model::{ChildState, NodeId, NodeKind, PlanAction, SyncMode, SyncPairs, SyncSide, SyncTree, Verdict};
 use crate::plan::ModeDeviation;
 
 /// The share of a target's entries a run may delete before it's refused, in
 /// percent: [`GuardLimits::max_removal_percent`]'s default.
 pub const DEFAULT_MAX_REMOVAL_PERCENT: u8 = 50;
 
-/// A side with at most this many compared entries isn't held to
+/// A side holding at most this many entries isn't held to
 /// [`GuardLimits::max_removal_percent`]: two deletes of three files pass any
-/// percentage and say nothing about an accident. Only while the other side
-/// compares a file or a link (`Tally::outside_the_limit`).
+/// percentage and say nothing about an accident. Counted before the filter, and only
+/// while both sides were read whole and the other compares a file or a link
+/// ([`is_very_small`], `Tally::compares_a_file`).
 const SMALL_SIDE_MAX_ENTRIES: u64 = 10;
 
 /// The limits a plan is held to.
@@ -96,7 +98,8 @@ pub enum GuardRefusal {
         limit_percent: u8,
     },
     /// A mirror from an empty root would delete everything on the other side,
-    /// the classic unplugged-drive accident.
+    /// the classic unplugged-drive accident. A root holding only what earlier runs
+    /// set aside is empty too.
     EmptySideWouldMirror {
         /// The empty side.
         side: SyncSide,
@@ -179,10 +182,10 @@ pub struct GuardOutcome {
 /// mirror source against a target with entries; a written
 /// side that's read-only or inside a route; a side losing more than the limit
 /// (deletes, plus copies that replace an entry of another kind, against that
-/// side's compared entries; a very small side is let past it). Warnings, in the confirmation's order: the person's
-/// changes past the mode's promise, older copies over newer ones, permanent deletes
-/// per side, unreadable folders, and S3's upload-time
-/// dates (only when a pair was told apart by date).
+/// side's compared entries; a very small side is let past it). Warnings, in the
+/// confirmation's order: the person's changes past the mode's promise, older copies
+/// over newer ones, permanent deletes per side, unreadable folders, and S3's
+/// upload-time dates (only when a pair was told apart by date).
 pub fn check(
     pairs: &SyncPairs,
     left: &SyncTree,
@@ -193,6 +196,7 @@ pub fn check(
     limits: GuardLimits,
 ) -> GuardOutcome {
     let tally = Tally::of(pairs, left, right);
+    let unreadable = unreadable_folders(left) + unreadable_folders(right);
     let mut outcome = GuardOutcome::default();
 
     if left_facts.overlaps_other_root || right_facts.overlaps_other_root {
@@ -205,12 +209,15 @@ pub fn check(
             .push(GuardRefusal::ActionOutsideMode { count: outside });
     }
 
-    if mode == SyncMode::MirrorRight && has_entries(right) && !has_readable_entries(left) {
+    if mode == SyncMode::MirrorRight && has_entries(right) && !has_entries(left) {
         outcome
             .refusals
             .push(GuardRefusal::EmptySideWouldMirror { side: SyncSide::Left });
     }
-    for (side, facts) in [(SyncSide::Left, left_facts), (SyncSide::Right, right_facts)] {
+    for (side, facts, tree) in [
+        (SyncSide::Left, left_facts, left),
+        (SyncSide::Right, right_facts, right),
+    ] {
         let at = side_index(side);
         if !tally.writes[at] {
             continue;
@@ -225,8 +232,12 @@ pub fn check(
         let removing = tally.removals[at];
         if limits.max_removal_percent < 100
             && removing > 0
-            && !tally.outside_the_limit(side)
             && u128::from(removing) * 100 > u128::from(total) * u128::from(limits.max_removal_percent)
+            // ❌ Never let past while the other side compares no file: then "everything goes" is a
+            // filter that matches nothing there, or a drive missing one level down (its mount point
+            // is an empty folder), and `EmptySideWouldMirror` sees neither. Nor while a folder on
+            // either side didn't list: that's a drive or a share on its way out.
+            && !(is_very_small(tree) && tally.compares_a_file[1 - at] && unreadable == 0)
         {
             outcome.refusals.push(GuardRefusal::TooManyRemovals {
                 side,
@@ -251,7 +262,6 @@ pub fn check(
             outcome.warnings.push(SyncWarning::PermanentDeletes { side, count });
         }
     }
-    let unreadable = unreadable_folders(left) + unreadable_folders(right);
     if unreadable > 0 {
         outcome
             .warnings
@@ -287,13 +297,15 @@ struct Tally {
     /// Entries each side loses: deletes, plus copies that replace another kind.
     removals: [u64; 2],
     /// Entries each side has in the rows: what the comparison covered, after the
-    /// name filter and hidden files. The removal limit's denominator, ❌ never the
+    /// name filter and hidden files, and without what earlier runs set aside
+    /// ([`is_set_aside_folder`]: no run touches it, so it isn't "kept"). The removal limit's denominator, ❌ never the
     /// whole walked tree: a filter would leave the files it skips counting as
     /// "kept", and a mirror could delete every file it does match under the limit.
     compared: [u64; 2],
     /// Whether each side has a file or a link in the rows that was told apart from the
     /// other side's. ❌ Not a folder: folders pass any name filter, and an empty mount
-    /// point is one, so a side of folders alone says nothing about what's gone.
+    /// point is one, so a side of folders alone says nothing about what's gone. ❌ Nor a
+    /// set-aside file.
     compares_a_file: [bool; 2],
     older_overwrites_newer: u64,
     /// A pair was told apart by date, so the dates mattered.
@@ -310,12 +322,18 @@ impl Tally {
             older_overwrites_newer: 0,
             dated: false,
         };
-        for (_, row) in pairs.iter() {
-            tally.compared[0] += u64::from(row.left.is_some());
-            tally.compared[1] += u64::from(row.right.is_some());
+        // Rows come parent first, so one pass finds every row under a set-aside folder.
+        let mut set_aside = vec![false; pairs.item_count()];
+        for (id, row) in pairs.iter() {
+            set_aside[id.index()] = row.parent.is_some_and(|folder| set_aside[folder.index()])
+                || row.left.is_some_and(|node| is_set_aside_folder(left, node))
+                || row.right.is_some_and(|node| is_set_aside_folder(right, node));
             for (at, tree, node) in [(0, left, row.left), (1, right, row.right)] {
-                tally.compares_a_file[at] |=
-                    row.verdict != Verdict::Unknown && node.is_some_and(|id| tree.node(id).kind != NodeKind::Dir);
+                let Some(node) = node.filter(|_| !set_aside[id.index()]) else {
+                    continue;
+                };
+                tally.compared[at] += 1;
+                tally.compares_a_file[at] |= row.verdict != Verdict::Unknown && tree.node(node).kind != NodeKind::Dir;
             }
             // Told apart by date: a newer side, or a differing pair whose times
             // picked update's default (`plan::default_action`).
@@ -340,16 +358,6 @@ impl Tally {
         }
         tally
     }
-
-    /// Whether `side` is too small for a percentage to mean anything. ❌ Never while the
-    /// other side compares no file: then "everything goes" is a filter that matches
-    /// nothing there, or a drive missing one level down (its mount point is an empty
-    /// folder), and [`GuardRefusal::EmptySideWouldMirror`] sees neither. The limit is
-    /// what stops them.
-    fn outside_the_limit(&self, side: SyncSide) -> bool {
-        let at = side_index(side);
-        self.compared[at] <= SMALL_SIDE_MAX_ENTRIES && self.compares_a_file[1 - at]
-    }
 }
 
 fn side_index(side: SyncSide) -> usize {
@@ -359,14 +367,42 @@ fn side_index(side: SyncSide) -> usize {
     }
 }
 
-fn has_entries(tree: &SyncTree) -> bool {
-    tree.node_count() > 1
+/// Whether `node` is a folder a run keeps its set-aside deletes in. No run touches one or
+/// anything under it, at any depth (the app plans those rows `Nothing`).
+fn is_set_aside_folder(tree: &SyncTree, node: NodeId) -> bool {
+    let node = tree.node(node);
+    node.kind == NodeKind::Dir && node.name == SYNC_SET_ASIDE_ROOT
 }
 
-/// The root was read and holds something. An unreadable root counts as empty
+/// The root was read and holds something of its own. An unreadable root counts as empty
 /// here: a mirror from it is the unplugged-drive accident too.
-fn has_readable_entries(tree: &SyncTree) -> bool {
-    tree.child_state(tree.root()) == ChildState::Read && has_entries(tree)
+fn has_entries(tree: &SyncTree) -> bool {
+    tree.children(tree.root())
+        .any(|child| !is_set_aside_folder(tree, child))
+}
+
+/// Whether `tree`'s side is known whole and holds at most [`SMALL_SIDE_MAX_ENTRIES`].
+/// Counts the tree, ❌ never the rows: a filter that leaves ten of 10,000 files makes no
+/// small folder. A folder nobody opened (Subfolders is off, or its listing failed) or a
+/// listing cut short may hold any number, so such a side isn't small.
+fn is_very_small(tree: &SyncTree) -> bool {
+    let mut held = 0;
+    let mut waiting = vec![tree.root()];
+    while let Some(folder) = waiting.pop() {
+        if tree.child_state(folder) != ChildState::Read {
+            return false;
+        }
+        for child in tree.children(folder).filter(|&child| !is_set_aside_folder(tree, child)) {
+            held += 1;
+            if held > SMALL_SIDE_MAX_ENTRIES {
+                return false;
+            }
+            if tree.node(child).kind == NodeKind::Dir {
+                waiting.push(child);
+            }
+        }
+    }
+    !tree.may_hold_more()
 }
 
 fn unreadable_folders(tree: &SyncTree) -> u64 {

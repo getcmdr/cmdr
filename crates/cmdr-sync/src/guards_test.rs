@@ -4,7 +4,7 @@ use crate::classify::classify;
 use crate::guards::{GuardLimits, GuardOutcome, GuardRefusal, SideFacts, SyncRoute, SyncWarning, check};
 use crate::model::{CompareOptions, NameFilter, PlanAction, SyncMode, SyncPairs, SyncSide, SyncTree};
 use crate::plan::{ModeDeviation, plan, set_action};
-use crate::test_trees::{Spec, d, f, locked, row_at, tree, unreadable_root};
+use crate::test_trees::{Spec, cut_off, d, f, locked, row_at, tree, unopened, unreadable_root};
 
 const PLAIN: SideFacts = SideFacts {
     read_only: false,
@@ -182,6 +182,154 @@ fn a_small_side_keeps_the_limit_when_the_other_compares_no_file() {
         refused(&hollow, &tree(vec![d("photos", jpgs())]), &CompareOptions::default()),
         [too_many(9, 10)]
     );
+}
+
+/// A mirror's refusals over `left` and `right` as `options` compare them, with every
+/// `.cmdr-sync` row left alone, as the app plans it.
+fn mirrored(left: &SyncTree, right: &SyncTree, options: &CompareOptions) -> Vec<GuardRefusal> {
+    let mut pairs = classify(left, right, options);
+    plan(&mut pairs, SyncMode::MirrorRight);
+    let ids: Vec<_> = pairs.iter().map(|(id, _)| id).collect();
+    let mut reserved = vec![false; ids.len()];
+    for id in ids {
+        let row = *pairs.get(id);
+        reserved[id.index()] = row.parent.is_some_and(|up| reserved[up.index()])
+            || row.left.is_some_and(|node| left.node(node).name == ".cmdr-sync")
+            || row.right.is_some_and(|node| right.node(node).name == ".cmdr-sync");
+        if reserved[id.index()] {
+            let row = pairs.get_mut(id);
+            row.default_action = PlanAction::Nothing;
+            row.action = PlanAction::Nothing;
+        }
+    }
+    check(
+        &pairs,
+        left,
+        right,
+        SyncMode::MirrorRight,
+        PLAIN,
+        PLAIN,
+        GuardLimits::default(),
+    )
+    .refusals
+}
+
+fn with_hidden() -> CompareOptions {
+    CompareOptions {
+        include_hidden: true,
+        ..CompareOptions::default()
+    }
+}
+
+/// What earlier runs set aside: `count` files under `.cmdr-sync/deleted/<stamp>`.
+fn set_aside(count: u64) -> Spec {
+    d(
+        ".cmdr-sync",
+        vec![d("deleted", vec![d("2026-12-01 100000", extras(count))])],
+    )
+}
+
+// Ten jpgs in a folder of fifty files: small is what the folder is, ❌ never what a filter left of it.
+#[test]
+fn a_filter_never_makes_a_big_side_a_small_one() {
+    let jpgs = CompareOptions {
+        filter: NameFilter {
+            include: vec!["*.jpg".to_owned()],
+            exclude: Vec::new(),
+        },
+        ..CompareOptions::default()
+    };
+    let left = tree(vec![f("a.jpg", 1, 1)]);
+    let right = |others: u64| {
+        let photos = (0..5).map(|n| f(&format!("p{n}.jpg"), 1, 1));
+        tree(
+            [f("a.jpg", 1, 1)]
+                .into_iter()
+                .chain(photos)
+                .chain(extras(others))
+                .collect(),
+        )
+    };
+    assert_eq!(mirrored(&left, &right(4), &jpgs), [], "ten items in all");
+    assert_eq!(mirrored(&left, &right(5), &jpgs), [too_many(5, 6)], "eleven in all");
+}
+
+// With Subfolders off nobody knows what a folder holds, so nobody can call its side very small.
+#[test]
+fn a_side_with_a_folder_nobody_opened_keeps_the_limit() {
+    let flat = CompareOptions {
+        subfolders: false,
+        ..CompareOptions::default()
+    };
+    let left = tree(vec![f("a", 1, 1)]);
+    let right = |more: Vec<Spec>| tree([f("a", 1, 1)].into_iter().chain(extras(2)).chain(more).collect());
+    assert_eq!(mirrored(&left, &right(vec![]), &flat), []);
+    assert_eq!(
+        mirrored(&left, &right(vec![unopened("photos")]), &flat),
+        [too_many(2, 3)]
+    );
+}
+
+// A folder that didn't list, on either side, is a drive or a share on its way out; a listing cut
+// short says nothing about how much there is.
+#[test]
+fn a_side_that_was_read_in_part_keeps_the_limit_on_both() {
+    let options = CompareOptions::default();
+    let small = || [f("a", 1, 1)].into_iter().chain(extras(3));
+    let left = tree(vec![f("a", 1, 1)]);
+    assert_eq!(mirrored(&left, &tree(small().collect()), &options), []);
+
+    let half_read = tree(vec![f("a", 1, 1), locked("docs")]);
+    assert_eq!(
+        mirrored(&half_read, &tree(small().collect()), &options),
+        [too_many(3, 4)],
+        "the source"
+    );
+    let locked_target = tree(small().chain([locked("docs")]).collect());
+    assert_eq!(
+        mirrored(&left, &locked_target, &options),
+        [too_many(3, 5)],
+        "the target"
+    );
+    assert_eq!(
+        mirrored(&left, &cut_off(small().collect()), &options),
+        [too_many(3, 4)],
+        "a target cut short"
+    );
+}
+
+// What a side set aside in earlier runs is no file of its own: a source with nothing else is the empty
+// one, whatever the switch or the limit say.
+#[test]
+fn a_source_holding_only_its_set_aside_folder_is_empty() {
+    let source = tree(vec![set_aside(3)]);
+    let empty = GuardRefusal::EmptySideWouldMirror { side: SyncSide::Left };
+    assert_eq!(
+        mirrored(&source, &tree(extras(9)), &with_hidden()),
+        [empty.clone(), too_many(9, 9)]
+    );
+    assert_eq!(
+        mirrored(&source, &tree(extras(12)), &with_hidden()),
+        [empty, too_many(12, 12)]
+    );
+    // One level down it's a folder with no file to compare.
+    let deeper = tree(vec![d("photos", vec![set_aside(3)])]);
+    assert_eq!(
+        mirrored(&deeper, &tree(vec![d("photos", extras(9))]), &with_hidden()),
+        [too_many(9, 10)]
+    );
+    // A target with nothing else has nothing to lose.
+    assert_eq!(mirrored(&tree(vec![]), &tree(vec![set_aside(3)]), &with_hidden()), []);
+}
+
+// The run never touches them, so counted as "kept" they'd carry any delete under the limit.
+#[test]
+fn set_aside_files_count_on_neither_side_of_the_limit() {
+    let left = tree(vec![f("a", 1, 1)]);
+    let right = |own: u64| tree([f("a", 1, 1), set_aside(40)].into_iter().chain(extras(own)).collect());
+    assert_eq!(mirrored(&left, &right(12), &with_hidden()), [too_many(12, 13)]);
+    // Nor do they make a small folder a big one.
+    assert_eq!(mirrored(&left, &right(9), &with_hidden()), []);
 }
 
 #[test]
