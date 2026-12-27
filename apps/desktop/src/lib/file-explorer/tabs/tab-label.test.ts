@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { NetworkHost } from '../types'
+import { getOrCreate, type SearchSnapshot } from '#lib/search/snapshot-store.svelte.js'
 import { deriveTabLabel, tabLabelFor } from './tab-label'
 
 const network = vi.hoisted(() => ({ hosts: [] as NetworkHost[] }))
@@ -22,6 +23,25 @@ describe("tabLabelFor: a server's share list", () => {
   it('leaves the Servers list and every other tab to `deriveTabLabel`', () => {
     expect(tabLabelFor({ volumeId: 'network', path: 'smb://' })).toBe('Servers')
     expect(tabLabelFor({ volumeId: 'root', path: '/Users/test_user_1/Documents' })).toBe('Documents')
+  })
+})
+
+describe('tabLabelFor: a search results pane', () => {
+  /** ❗ Its path ends in the snapshot's id, which titled every results tab `sr-1`, `sr-2`, … */
+  it('is called what the search asked for, ❌ not its snapshot id', () => {
+    getOrCreate('sr-900', {
+      id: 'sr-900',
+      label: 'holiday*.jpg',
+      query: { mode: 'filename' },
+      entries: [],
+      totalCount: 0,
+      createdAt: 0,
+    } as unknown as SearchSnapshot)
+    expect(tabLabelFor({ volumeId: 'search-results', path: 'search-results://sr-900' })).toBe('holiday*.jpg')
+  })
+
+  it('says “Search results” once the results are gone', () => {
+    expect(tabLabelFor({ volumeId: 'search-results', path: 'search-results://sr-901' })).toBe('Search results')
   })
 })
 

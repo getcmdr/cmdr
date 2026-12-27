@@ -11,7 +11,8 @@ tabs.
 - **`TabBar.svelte`**: Tab bar UI (always visible, Chrome-style shrinking tabs, pins, close buttons, context menu)
 - **`tab-drag-controller.svelte.ts`**: drag a tab to reorder it or move it to the other pane (the shared drag:
   `../reorder-drag/CLAUDE.md`)
-- **`tab-label.ts`**: `tabLabelFor(tab, volume)`, the tab title (a share list's is its server's name)
+- **`tab-label.ts`**: `tabLabelFor(tab, volume)`, the tab title (a share list's is its server's name, a results tab's is
+  its search)
 - **`open-folder-in-tab.ts`**: a folder row in a new tab; DETAILS § Opening a folder
 - **`tab-analytics.ts`**: the event vocabulary, emitted from the operations modules, ❌ never from the pure state
   manager (unit tests drive it directly).

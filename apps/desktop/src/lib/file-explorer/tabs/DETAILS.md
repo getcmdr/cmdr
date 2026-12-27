@@ -12,7 +12,8 @@ here.
 - `tab-drag-controller.svelte.ts`: dragging a tab (§ Moving a tab), on the shared gesture, slot math, and overlay in
   `../reorder-drag/CLAUDE.md`
 - `tab-label.ts`: `tabLabelFor(tab, volume)` is a tab's title: a server's share list (the `share-list` kind) reads the
-  server's friendly name (`../network/share-list-label.ts`), ❌ never its path's host key; everything else goes to
+  server's friendly name (`../network/share-list-label.ts`), ❌ never its path's host key; a search results tab reads
+  its snapshot's label (what the search asked for), ❌ never the snapshot id; everything else goes to
   `deriveTabLabel(path, volume)` (see `tab-label.test.ts`). At a volume root carrying a `rootLabel` (an SMB share, whose
   mount dir may be a disambiguated `/Volumes/public-1`) the label is that name, the one the header shows. It
   special-cases only the MTP scheme: an `mtp://…` path derives from the within-storage path (`getMtpDisplayPath`), so
