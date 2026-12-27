@@ -43,12 +43,17 @@ pub struct SettledOp {
 
 impl SettledOp {
     /// How many of its items a copy or move didn't do, where it knows.
-    #[must_use]
-    pub fn not_done(&self) -> Option<u64> {
+    fn not_done(&self) -> Option<u64> {
         match &self.skipped {
             SkipList::Known(skipped) => skipped.not_done,
             SkipList::Pending | SkipList::Unrecorded => None,
         }
+    }
+
+    /// Whether it left a whole folder out without counting its files, so the counts say less than stayed.
+    fn has_uncounted_folder(&self) -> bool {
+        matches!(&self.skipped, SkipList::Known(skipped)
+            if skipped.items.iter().any(|item| item.whole_folder && item.files_inside.is_none()))
     }
 
     /// What an agent has to know and do when an operation did less than it was asked: exact
@@ -100,7 +105,11 @@ impl SettledOp {
             }
             false => " leftOut says which and why. Tell the user.",
         };
-        Some(format!("{counts}{where_left}{next}"))
+        let uncounted = match self.has_uncounted_folder() {
+            true => " A folder with filesInside null counts as 1, however many files it holds.",
+            false => "",
+        };
+        Some(format!("{counts}{uncounted}{where_left}{next}"))
     }
 
     /// [`Self::left_behind`] for the kinds that keep no list: only how many, as their ending says.

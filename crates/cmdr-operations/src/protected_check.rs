@@ -5,7 +5,7 @@
 //! ground), so it can't be made while the share it's on is gone. "Can't tell" was once answered
 //! as "private": a move whose share dropped then said it was done, with whole folders left out.
 //!
-//! - **A walk that can wait, waits**: [`through_outages`] takes the wait every step on a volume
+//! - **A walk that can wait, waits**: `through_outages` takes the wait every step on a volume
 //!   takes (`transfer/volume_outage.rs`), so a Cancel, a switched-off connection, and a server
 //!   that's lost for good end it.
 //! - ❗ **No answer never lets an entry through.** The operation stops there and says why, and the

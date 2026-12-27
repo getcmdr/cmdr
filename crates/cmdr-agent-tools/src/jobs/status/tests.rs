@@ -666,6 +666,22 @@ async fn a_move_that_did_less_than_asked_says_how_much_and_what_to_do() {
 }
 
 #[test]
+fn a_folder_nobody_counted_is_said_to_count_as_one() {
+    let folder = |files_inside| SkippedItem {
+        path: "/trip/private".to_string(),
+        reason: SkipCause::Protected,
+        whole_folder: true,
+        files_inside,
+    };
+    let note = |files_inside| {
+        moved(SettledEnding::Completed, 9, 1, vec![folder(files_inside)])
+            .left_behind()
+            .expect("a note")
+    };
+    assert_ne!(note(None), note(Some(1)), "a count that's too low says so");
+}
+
+#[test]
 fn a_trash_or_delete_that_did_less_than_asked_says_so() {
     let trash = |ending, left| SettledOp {
         operation_type: WriteOperationType::Trash,
