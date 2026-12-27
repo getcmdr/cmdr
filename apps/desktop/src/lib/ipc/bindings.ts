@@ -1690,9 +1690,17 @@ export const commands = {
        *  A permanent delete would have stopped partway: a non-empty folder in the selection takes no
        *  changes from us, so nothing can be removed from it. Refused whole, before anything is removed
        *  (`delete/unwritable_folders.rs`). `path` is a selected item it's true of, one with another
-       *  user's folder if there is one; the counts are of selected items.
+       *  user's folder if there is one; the counts are of selected items, and `named` holds the first three
+       *  of each kind, in the order picked, so the message can say which they are.
        */
-      | { type: 'folders_not_writable'; path: string; itemCount: number; ownedByAnotherUser: number; readOnly: number }
+      | {
+          type: 'folders_not_writable'
+          path: string
+          itemCount: number
+          ownedByAnotherUser: number
+          readOnly: number
+          named: BlockedDeleteSource[]
+        }
       /**
        *  A new or edited ZIP would hold an entry the archive reader quarantines: a name
        *  that climbs out of the archive (a macOS `..\notes.txt` reads as
@@ -2471,9 +2479,17 @@ export const commands = {
        *  A permanent delete would have stopped partway: a non-empty folder in the selection takes no
        *  changes from us, so nothing can be removed from it. Refused whole, before anything is removed
        *  (`delete/unwritable_folders.rs`). `path` is a selected item it's true of, one with another
-       *  user's folder if there is one; the counts are of selected items.
+       *  user's folder if there is one; the counts are of selected items, and `named` holds the first three
+       *  of each kind, in the order picked, so the message can say which they are.
        */
-      | { type: 'folders_not_writable'; path: string; itemCount: number; ownedByAnotherUser: number; readOnly: number }
+      | {
+          type: 'folders_not_writable'
+          path: string
+          itemCount: number
+          ownedByAnotherUser: number
+          readOnly: number
+          named: BlockedDeleteSource[]
+        }
       /**
        *  A new or edited ZIP would hold an entry the archive reader quarantines: a name
        *  that climbs out of the archive (a macOS `..\notes.txt` reads as
@@ -35270,9 +35286,17 @@ export type WriteOperationError =
    *  A permanent delete would have stopped partway: a non-empty folder in the selection takes no
    *  changes from us, so nothing can be removed from it. Refused whole, before anything is removed
    *  (`delete/unwritable_folders.rs`). `path` is a selected item it's true of, one with another
-   *  user's folder if there is one; the counts are of selected items.
+   *  user's folder if there is one; the counts are of selected items, and `named` holds the first three
+   *  of each kind, in the order picked, so the message can say which they are.
    */
-  | { type: 'folders_not_writable'; path: string; itemCount: number; ownedByAnotherUser: number; readOnly: number }
+  | {
+      type: 'folders_not_writable'
+      path: string
+      itemCount: number
+      ownedByAnotherUser: number
+      readOnly: number
+      named: BlockedDeleteSource[]
+    }
   /**
    *  A new or edited ZIP would hold an entry the archive reader quarantines: a name
    *  that climbs out of the archive (a macOS `..\notes.txt` reads as

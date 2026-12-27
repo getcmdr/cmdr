@@ -2480,13 +2480,13 @@
   "@errors.write.foldersNotWritable.message.readOnlyOne": {
     "sourceHash": "4a7bdc7"
   },
-  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, other {# 个项目属于另一个用户，或者包含属于那个用户的文件夹。}}",
+  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, other {# 个项目属于另一个用户，或者包含属于那个用户的文件夹：{names}。}}",
   "@errors.write.foldersNotWritable.message.ownedByAnotherUserSome": {
-    "sourceHash": "244fca8"
+    "sourceHash": "2e04b38"
   },
-  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, other {# 个项目是只读的，或者包含只读的文件夹。}}",
+  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, other {# 个项目是只读的，或者包含只读的文件夹：{names}。}}",
   "@errors.write.foldersNotWritable.message.readOnlySome": {
-    "sourceHash": "4b8c859"
+    "sourceHash": "e183f8d"
   },
   "errors.write.foldersNotWritable.message.nothingDeleted": "什么都没有删除。",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {

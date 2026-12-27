@@ -2481,13 +2481,13 @@
   "@errors.write.foldersNotWritable.message.readOnlyOne": {
     "sourceHash": "4a7bdc7"
   },
-  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# položka patří jinému uživateli nebo obsahuje složku, která mu patří.} few {# položky patří jinému uživateli nebo obsahují složku, která mu patří.} many {# položky patří jinému uživateli nebo obsahuje složku, která mu patří.} other {# položek patří jinému uživateli nebo obsahuje složku, která mu patří.}}",
+  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# položka patří jinému uživateli nebo obsahuje složku, která mu patří: {names}.} few {# položky patří jinému uživateli nebo obsahují složku, která mu patří: {names}.} many {# položky patří jinému uživateli nebo obsahuje složku, která mu patří: {names}.} other {# položek patří jinému uživateli nebo obsahuje složku, která mu patří: {names}.}}",
   "@errors.write.foldersNotWritable.message.ownedByAnotherUserSome": {
-    "sourceHash": "244fca8"
+    "sourceHash": "2e04b38"
   },
-  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# položka je jen pro čtení nebo obsahuje složku, která je jen pro čtení.} few {# položky jsou jen pro čtení nebo obsahují složku, která je jen pro čtení.} many {# položky je jen pro čtení nebo obsahuje složku, která je jen pro čtení.} other {# položek je jen pro čtení nebo obsahuje složku, která je jen pro čtení.}}",
+  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# položka je jen pro čtení nebo obsahuje složku, která je jen pro čtení: {names}.} few {# položky jsou jen pro čtení nebo obsahují složku, která je jen pro čtení: {names}.} many {# položky je jen pro čtení nebo obsahuje složku, která je jen pro čtení: {names}.} other {# položek je jen pro čtení nebo obsahuje složku, která je jen pro čtení: {names}.}}",
   "@errors.write.foldersNotWritable.message.readOnlySome": {
-    "sourceHash": "4b8c859"
+    "sourceHash": "e183f8d"
   },
   "errors.write.foldersNotWritable.message.nothingDeleted": "Nic nebylo smazáno.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {

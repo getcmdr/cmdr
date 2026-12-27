@@ -2481,13 +2481,13 @@
   "@errors.write.foldersNotWritable.message.readOnlyOne": {
     "sourceHash": "4a7bdc7"
   },
-  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# объект принадлежит другому пользователю или содержит его папку.} few {# объекта принадлежат другому пользователю или содержат его папку.} many {# объектов принадлежат другому пользователю или содержат его папку.} other {# объекта принадлежат другому пользователю или содержат его папку.}}",
+  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# объект принадлежит другому пользователю или содержит его папку: {names}.} few {# объекта принадлежат другому пользователю или содержат его папку: {names}.} many {# объектов принадлежат другому пользователю или содержат его папку: {names}.} other {# объекта принадлежат другому пользователю или содержат его папку: {names}.}}",
   "@errors.write.foldersNotWritable.message.ownedByAnotherUserSome": {
-    "sourceHash": "244fca8"
+    "sourceHash": "2e04b38"
   },
-  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# объект доступен только для чтения или содержит такую папку.} few {# объекта доступны только для чтения или содержат такую папку.} many {# объектов доступны только для чтения или содержат такую папку.} other {# объекта доступны только для чтения или содержат такую папку.}}",
+  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# объект доступен только для чтения или содержит такую папку: {names}.} few {# объекта доступны только для чтения или содержат такую папку: {names}.} many {# объектов доступны только для чтения или содержат такую папку: {names}.} other {# объекта доступны только для чтения или содержат такую папку: {names}.}}",
   "@errors.write.foldersNotWritable.message.readOnlySome": {
-    "sourceHash": "4b8c859"
+    "sourceHash": "e183f8d"
   },
   "errors.write.foldersNotWritable.message.nothingDeleted": "Ничего не удалено.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {

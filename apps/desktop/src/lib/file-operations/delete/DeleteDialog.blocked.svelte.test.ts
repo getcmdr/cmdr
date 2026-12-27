@@ -151,6 +151,22 @@ describe('DeleteDialog over items it can’t delete whole', () => {
     expect(onConfirm).not.toHaveBeenCalled()
   })
 
+  // "Can’t delete 1 of 2 items" alone left the person to find out which one.
+  it('names the items it can’t delete, the first three of many', async () => {
+    const one = await open(['/work/a', '/work/app'], [{ path: '/work/app', block: 'readOnly' }])
+    expect(one.target.querySelector('[data-test="delete-blocked"]')?.textContent).toContain(
+      '1 item is read-only, or holds a folder that is: app.',
+    )
+    if (mounted) await unmount(mounted)
+
+    const paths = ['a', 'b', 'c', 'd', 'e'].map((name) => `/work/${name}`)
+    const many = await open(
+      ['/work/free', ...paths],
+      paths.map((path) => ({ path, block: 'readOnly' as const })),
+    )
+    expect(many.target.querySelector('[data-test="delete-blocked"]')?.textContent).toContain('a, b, c, and 2 more')
+  })
+
   // Deleting "the others" of a selection that doesn't name the blocked item would delete that one too.
   it('offers no others when a blocked item isn’t among the selected paths', async () => {
     const { target } = await open(['/work/a', '/work/b'], [{ path: '/private/work/b', block: 'readOnly' }])

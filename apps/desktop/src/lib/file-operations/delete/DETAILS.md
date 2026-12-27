@@ -141,6 +141,8 @@ The walk's completion names the selected items holding a folder Cmdr can't chang
 mode the dialog then shows why in place of the confirm UI (`foldersNotWritableMessage`, the words the error dialog has
 too).
 
+- **It names the items**: the first three of each kind and "and N more", since "Can’t delete 1 of 2 items" alone leaves
+  the person to find out which one. Names over 40 characters lose their middle (`../transfer/short-item-name.ts`).
 - **Cancel is the default button**, so a Return meant for the Delete that was there a moment ago deletes nothing.
 - **"Delete the other 2"** starts a delete of exactly the paths left (`onDeleteOthers`), with no preview: that one
   walked them all. ❗ It's offered only when every blocked path is found among `sourcePaths` (`blockedDelete`): one that

@@ -105,6 +105,27 @@ fn a_mixed_selection_splits_per_item() {
     assert_eq!(answers, [(app("ours"), ReadOnly), (app("both"), OwnedByAnotherUser)]);
 }
 
+/// The message names three of each kind, so the refusal carries no more, however many were picked.
+#[test]
+fn the_refusal_names_the_first_three_of_each_kind() {
+    let one = |path: &str, block| BlockedDeleteSource {
+        path: path.to_string(),
+        block,
+    };
+    let blocked = [
+        one("/w/a", ReadOnly),
+        one("/w/b", OwnedByAnotherUser),
+        one("/w/c", ReadOnly),
+        one("/w/d", ReadOnly),
+        one("/w/e", ReadOnly),
+        one("/w/f", OwnedByAnotherUser),
+    ];
+
+    let named: Vec<_> = super::named_items(&blocked).into_iter().map(|one| one.path).collect();
+
+    assert_eq!(named, ["/w/a", "/w/b", "/w/c", "/w/d", "/w/f"]);
+}
+
 /// On a share a question can be a round trip: an item is asked about only where its folder says no, and
 /// goes if the server would let it.
 #[test]
@@ -229,12 +250,20 @@ mod on_disk {
             item_count,
             owned_by_another_user,
             read_only,
+            named,
         } = &event.error
         else {
             panic!("the typed refusal, got {:?}", event.error);
         };
         assert_eq!(*path, crate::wire_paths::engine_text(&holds_closed));
         assert_eq!((*item_count, *owned_by_another_user, *read_only), (2, 0, 1));
+        assert_eq!(
+            *named,
+            [BlockedDeleteSource {
+                path: path.clone(),
+                block: ReadOnly
+            }]
+        );
     }
 
     /// The dialog hears of it before anybody presses Delete, per selected item. A copy's walk doesn't

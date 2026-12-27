@@ -2481,13 +2481,13 @@
   "@errors.write.foldersNotWritable.message.readOnlyOne": {
     "sourceHash": "4a7bdc7"
   },
-  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, other {# mục thuộc về người dùng khác hoặc chứa thư mục của người đó.}}",
+  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, other {# mục thuộc về người dùng khác hoặc chứa thư mục của người đó: {names}.}}",
   "@errors.write.foldersNotWritable.message.ownedByAnotherUserSome": {
-    "sourceHash": "244fca8"
+    "sourceHash": "2e04b38"
   },
-  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, other {# mục chỉ đọc hoặc chứa thư mục chỉ đọc.}}",
+  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, other {# mục chỉ đọc hoặc chứa thư mục chỉ đọc: {names}.}}",
   "@errors.write.foldersNotWritable.message.readOnlySome": {
-    "sourceHash": "4b8c859"
+    "sourceHash": "e183f8d"
   },
   "errors.write.foldersNotWritable.message.nothingDeleted": "Chưa có gì bị xóa.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {

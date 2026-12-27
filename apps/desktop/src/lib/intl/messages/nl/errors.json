@@ -2481,13 +2481,13 @@
   "@errors.write.foldersNotWritable.message.readOnlyOne": {
     "sourceHash": "4a7bdc7"
   },
-  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# onderdeel is van een andere gebruiker of bevat een map die dat is.} other {# onderdelen zijn van een andere gebruiker of bevatten een map die dat is.}}",
+  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# onderdeel is van een andere gebruiker of bevat een map die dat is: {names}.} other {# onderdelen zijn van een andere gebruiker of bevatten een map die dat is: {names}.}}",
   "@errors.write.foldersNotWritable.message.ownedByAnotherUserSome": {
-    "sourceHash": "244fca8"
+    "sourceHash": "2e04b38"
   },
-  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# onderdeel is alleen-lezen of bevat een map die dat is.} other {# onderdelen zijn alleen-lezen of bevatten een map die dat is.}}",
+  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# onderdeel is alleen-lezen of bevat een map die dat is: {names}.} other {# onderdelen zijn alleen-lezen of bevatten een map die dat is: {names}.}}",
   "@errors.write.foldersNotWritable.message.readOnlySome": {
-    "sourceHash": "4b8c859"
+    "sourceHash": "e183f8d"
   },
   "errors.write.foldersNotWritable.message.nothingDeleted": "Er is niets verwijderd.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {

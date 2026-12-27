@@ -162,8 +162,9 @@ Both walkers now ask about the finished list first, and refuse whole.
   has the last word.
 - **What it answers**: a folder in the selection that takes no writes is `FoldersNotWritable`, by its owner (another
   account's, or ours with write access off: `write_block`), counted per picked item. It counts for EVERY picked item
-  above it, since search results can pick a folder and something in it. Any other refusal (a lock, a protected item, the
-  folder HOLDING the selection, a read-only disk) is the error the delete would have met there, with nothing gone.
+  above it, since search results can pick a folder and something in it. The refusal carries the paths of the first three
+  of each kind (`named`), for the message. Any other refusal (a lock, a protected item, the folder HOLDING the
+  selection, a read-only disk) is the error the delete would have met there, with nothing gone.
 - **When**: the delete preview, once its walk is done (`ScanPreviewCompleteEvent::blocked_sources`, so the dialog can
   offer the others), and each walker right before its first removal, since a preview can be minutes old. ❌ No second
   walk. The preview names only the first kind, and only on the startup disk; the rest is refused at the start.

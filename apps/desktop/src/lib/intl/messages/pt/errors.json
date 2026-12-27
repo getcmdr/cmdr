@@ -2481,13 +2481,13 @@
   "@errors.write.foldersNotWritable.message.readOnlyOne": {
     "sourceHash": "4a7bdc7"
   },
-  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# item é de outro usuário ou contém uma pasta de outro usuário.} many {# itens são de outro usuário ou contêm uma pasta de outro usuário.} other {# itens são de outro usuário ou contêm uma pasta de outro usuário.}}",
+  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# item é de outro usuário ou contém uma pasta de outro usuário: {names}.} many {# itens são de outro usuário ou contêm uma pasta de outro usuário: {names}.} other {# itens são de outro usuário ou contêm uma pasta de outro usuário: {names}.}}",
   "@errors.write.foldersNotWritable.message.ownedByAnotherUserSome": {
-    "sourceHash": "244fca8"
+    "sourceHash": "2e04b38"
   },
-  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# item é somente leitura ou contém uma pasta somente leitura.} many {# itens são somente leitura ou contêm uma pasta somente leitura.} other {# itens são somente leitura ou contêm uma pasta somente leitura.}}",
+  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# item é somente leitura ou contém uma pasta somente leitura: {names}.} many {# itens são somente leitura ou contêm uma pasta somente leitura: {names}.} other {# itens são somente leitura ou contêm uma pasta somente leitura: {names}.}}",
   "@errors.write.foldersNotWritable.message.readOnlySome": {
-    "sourceHash": "4b8c859"
+    "sourceHash": "e183f8d"
   },
   "errors.write.foldersNotWritable.message.nothingDeleted": "Nada foi apagado.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {
