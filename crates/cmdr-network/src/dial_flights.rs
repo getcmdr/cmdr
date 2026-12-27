@@ -26,6 +26,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use tokio::runtime::Handle;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
@@ -90,9 +91,17 @@ impl<T: Clone + Send + Sync + 'static> DialFlights<T> {
     /// that caller called itself off ([`Self::cancel`]). `dial` runs only when this
     /// caller starts the flight; it gets the token that fires once nobody waits.
     ///
-    /// ❗ The dial runs on its own task, so dropping this future (Stop on an Ask
+    /// ❗ The dial runs on its own task on `runtime`, the app's: others may join it,
+    /// and an Ask Cmdr turn's own runtime ends with the turn. So dropping this future (Stop on an Ask
     /// Cmdr turn) only stops this caller waiting; the flight decides the dial.
-    pub async fn dial<F, Fut>(&'static self, place: &str, attempt_id: &str, share: Share, dial: F) -> Option<T>
+    pub async fn dial<F, Fut>(
+        &'static self,
+        runtime: Handle,
+        place: &str,
+        attempt_id: &str,
+        share: Share,
+        dial: F,
+    ) -> Option<T>
     where
         F: FnOnce(CancellationToken) -> Fut,
         Fut: Future<Output = T> + Send + 'static,
@@ -128,7 +137,7 @@ impl<T: Clone + Send + Sync + 'static> DialFlights<T> {
                             },
                         );
                         let place = place.to_string();
-                        tokio::spawn(async move {
+                        runtime.spawn(async move {
                             let answer = running.await;
                             sender.send_replace(Some(answer));
                             self.land(&place, serial);

@@ -147,9 +147,13 @@ pub(crate) async fn learn_top_folder(volumes: &VolumeManager, volume_id: VolumeI
     let Some(share) = volume.as_any().downcast_ref::<SmbVolume>() else {
         return;
     };
-    let top = TopFolder::of(share).await;
-    if let Some((_, marks)) = MOUNTED.lock_ignore_poison().get_mut(&volume_id) {
-        marks.top = top;
+    let look = TopFolder::of(share).await;
+    if let Some((_, marks)) = MOUNTED.lock_ignore_poison().get_mut(&volume_id)
+        // ❗ A look the drop cut off, before or after the listing, never replaces a whole one:
+        // the share could never prove to be itself again. The next mount starts with none.
+        && (marks.top.is_none() || look.as_ref().is_some_and(TopFolder::is_whole))
+    {
+        marks.top = look;
     }
 }
 
@@ -250,7 +254,7 @@ pub async fn reopen(app: &FromApp, volume: &Arc<dyn Volume>) -> bool {
     let place = volume_id.to_string();
     let app = app.clone();
     let answer = ATTEMPTS
-        .dial(&place, &waiter, Share::Plain, move |call_off| {
+        .dial(app.host.runtime(), &place, &waiter, Share::Plain, move |call_off| {
             open(volume_id, call_off, |order| async move {
                 mount_and_serve(&app, order).await
             })

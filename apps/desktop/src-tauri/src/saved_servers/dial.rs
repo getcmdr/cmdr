@@ -52,7 +52,13 @@ pub(crate) async fn sign_in_to_saved_place(
     let place = volume_id.clone();
     let dial = move |call_off: CancellationToken| dial_saved_place(place, secret, username, ssh, call_off);
     SAVED_PLACE_DIALS
-        .dial(volume_id.as_str(), attempt_id, share, dial)
+        .dial(
+            tauri::async_runtime::handle().inner().clone(),
+            volume_id.as_str(),
+            attempt_id,
+            share,
+            dial,
+        )
         .await
         .unwrap_or(Ok(ServerConnectOutcome::Cancelled))
 }

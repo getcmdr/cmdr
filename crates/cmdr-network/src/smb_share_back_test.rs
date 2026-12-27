@@ -146,6 +146,21 @@ async fn a_mount_that_goes_right_after_the_connection_came_back_is_a_drop() {
     assert_eq!(mounts.load(Ordering::SeqCst), 1);
 }
 
+/// Cmdr looks at the top folder again now and then, and a look the drop cuts off says nothing. It
+/// must not cost what an earlier one learned, or the share never proves to be itself again.
+#[tokio::test]
+async fn a_look_the_drop_cut_off_keeps_what_was_known() {
+    let share = Fixture::start().await;
+    share.end_the_session().await;
+    share.learn().await;
+    assert!(
+        MOUNTED
+            .lock_ignore_poison()
+            .get(&share.volume_id)
+            .is_some_and(|(_, marks)| marks.top.is_some())
+    );
+}
+
 /// The person's ask stands there too.
 #[tokio::test]
 async fn an_eject_right_after_the_connection_came_back_is_no_drop() {

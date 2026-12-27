@@ -63,9 +63,15 @@ async fn two_plain_callers_share_one_dial_and_its_outcome() {
     let flights = flights();
     let script = Script::new();
 
-    let first = tokio::spawn(flights.dial("nas", "pane", Share::Plain, script.dial("connected")));
+    let first = tokio::spawn(flights.dial(Handle::current(), "nas", "pane", Share::Plain, script.dial("connected")));
     until("the first dial set out", || script.dials() == 1).await;
-    let second = tokio::spawn(flights.dial("nas", "agent", Share::Plain, script.dial("a second dial")));
+    let second = tokio::spawn(flights.dial(
+        Handle::current(),
+        "nas",
+        "agent",
+        Share::Plain,
+        script.dial("a second dial"),
+    ));
     until("the agent joined", || flights.waiting_on("nas") == 2).await;
     script.release.notify_waiters();
 
@@ -81,9 +87,21 @@ async fn a_caller_with_a_secret_waits_for_the_plain_dial_then_dials_its_own() {
     let flights = flights();
     let script = Script::new();
 
-    let plain = tokio::spawn(flights.dial("nas", "agent", Share::Plain, script.dial("needs credentials")));
+    let plain = tokio::spawn(flights.dial(
+        Handle::current(),
+        "nas",
+        "agent",
+        Share::Plain,
+        script.dial("needs credentials"),
+    ));
     until("the plain dial set out", || script.dials() == 1).await;
-    let sheet = tokio::spawn(flights.dial("nas", "sheet", Share::Never, script.dial("connected")));
+    let sheet = tokio::spawn(flights.dial(
+        Handle::current(),
+        "nas",
+        "sheet",
+        Share::Never,
+        script.dial("connected"),
+    ));
     tokio::task::yield_now().await;
     assert_eq!(script.dials(), 1, "the sheet's dial waits for the one out");
 
@@ -100,9 +118,9 @@ async fn one_caller_calling_off_leaves_the_dial_to_the_others() {
     let flights = flights();
     let script = Script::new();
 
-    let pane = tokio::spawn(flights.dial("nas", "pane", Share::Plain, script.dial("connected")));
+    let pane = tokio::spawn(flights.dial(Handle::current(), "nas", "pane", Share::Plain, script.dial("connected")));
     until("the dial set out", || script.dials() == 1).await;
-    let agent = tokio::spawn(flights.dial("nas", "agent", Share::Plain, script.dial("unused")));
+    let agent = tokio::spawn(flights.dial(Handle::current(), "nas", "agent", Share::Plain, script.dial("unused")));
     until("the agent joined", || flights.waiting_on("nas") == 2).await;
 
     assert!(flights.cancel("pane"));
@@ -119,7 +137,13 @@ async fn the_last_caller_leaving_calls_the_dial_off() {
     let flights = flights();
     let script = Script::new();
 
-    let agent = tokio::spawn(flights.dial("nas", "agent", Share::Plain, script.dial("connected")));
+    let agent = tokio::spawn(flights.dial(
+        Handle::current(),
+        "nas",
+        "agent",
+        Share::Plain,
+        script.dial("connected"),
+    ));
     until("the dial set out", || script.dials() == 1).await;
     agent.abort();
     let _ = agent.await;
@@ -132,4 +156,39 @@ async fn the_last_caller_leaving_calls_the_dial_off() {
 #[tokio::test]
 async fn a_cancel_for_an_attempt_nobody_runs_is_a_plain_no() {
     assert!(!flights().cancel("never-filed"));
+}
+
+/// An Ask Cmdr turn dials on a runtime of its own. The pane that joined its dial
+/// still gets the answer once the turn is over, and the place is free again.
+#[test]
+fn a_dial_outlives_the_runtime_of_the_caller_that_started_it() {
+    let build = || tokio::runtime::Runtime::new().expect("a runtime builds");
+    let app = build();
+    let flights = flights();
+    let script = Script::new();
+
+    let turn = build();
+    turn.spawn(flights.dial(
+        app.handle().clone(),
+        "nas",
+        "agent",
+        Share::Plain,
+        script.dial("connected"),
+    ));
+    app.block_on(until("the dial set out", || script.dials() == 1));
+    let pane = app.spawn(flights.dial(
+        app.handle().clone(),
+        "nas",
+        "pane",
+        Share::Plain,
+        script.dial("a second dial"),
+    ));
+    app.block_on(until("the pane joined", || flights.waiting_on("nas") == 2));
+    drop(turn);
+
+    script.release.notify_waiters();
+    assert_eq!(app.block_on(pane).expect("joins"), Some("connected"));
+    app.block_on(until("the place is free again", || {
+        !flights.state.lock_ignore_poison().flights.contains_key("nas")
+    }));
 }

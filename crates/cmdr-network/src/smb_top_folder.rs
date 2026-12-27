@@ -63,6 +63,11 @@ impl TopFolder {
         }
     }
 
+    /// Whether the folder's own number is known, which every comparison starts with.
+    pub(super) fn is_whole(&self) -> bool {
+        self.own.is_some()
+    }
+
     /// The top folder of `share`, over the session it has. `None` when it won't list.
     pub(super) async fn of(share: &SmbVolume) -> Option<Self> {
         let rows = share.list_directory(share.root(), None).await.ok()?;
