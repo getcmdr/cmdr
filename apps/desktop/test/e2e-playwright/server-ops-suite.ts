@@ -19,9 +19,11 @@ import { restoreFixtureTree } from '../e2e-shared/fixture-manifest.js'
 import { initMcpClient } from '../e2e-shared/mcp-client.js'
 import { serverFixture, uniqueScratchDir, type ServerProtocol } from '../e2e-shared/server-fixtures.js'
 import {
+  CTRL_OR_META,
   dismissAllToasts,
   drainOperations,
   ensureAppReady,
+  expectAndDismissToast,
   getFixtureRoot,
   moveCursorToFile,
   pointerClick,
@@ -243,6 +245,38 @@ export function defineServerOpsSuite(protocol: ServerProtocol): void {
       await expect
         .poll(async () => paneLists(tauriPage, 'right', 'move-home.txt'), { timeout: waitBudget(10000) })
         .toBeFalsy()
+    })
+
+    test('⌘V on the server copies what ⌘C took and moves what ⌘X took', async ({ tauriPage }) => {
+      // The other OSes have no file clipboard in E2E: `duplicate-in-place.spec.ts` says why.
+      test.skip(process.platform !== 'darwin', 'Clipboard file operations run on macOS only here.')
+      const volumeId = await ensureServer(tauriPage)
+      const fixtureRoot = getFixtureRoot()
+      const copied = payload(`${protocol} pasted copy`)
+      const cut = payload(`${protocol} pasted cut`)
+      fs.writeFileSync(path.join(fixtureRoot, 'left', 'paste-copy.txt'), copied)
+      fs.writeFileSync(path.join(fixtureRoot, 'left', 'paste-cut.txt'), cut)
+      await ensureAppReady(tauriPage, { leftPane: ['paste-copy.txt', 'paste-cut.txt'] })
+      await openServerInPane(tauriPage, 'right', volumeId, LANDMARK)
+
+      const pasteOnServer = async (name: string, takeKey: 'c' | 'x', taken: string, done: string) => {
+        await focusSide(tauriPage, 'left')
+        expect(await moveCursorToFile(tauriPage, name)).toBe(true)
+        await press(tauriPage, `${CTRL_OR_META}+${takeKey}`)
+        await expectAndDismissToast(tauriPage, taken, { timeout: waitBudget(5000) })
+        await focusSide(tauriPage, 'right')
+        await press(tauriPage, `${CTRL_OR_META}+v`)
+        await expectAndDismissToast(tauriPage, done, { timeout: waitBudget(30000) })
+        await waitForTransferUiToSettle(tauriPage)
+      }
+
+      await pasteOnServer('paste-copy.txt', 'c', 'Copied 1 item', 'Copied 1 file.')
+      expect(fixture.readFile(`${dir}/paste-copy.txt`)).toEqual(copied)
+      expect(readLocal(path.join(fixtureRoot, 'left', 'paste-copy.txt')), 'a copy leaves the source').toEqual(copied)
+
+      await pasteOnServer('paste-cut.txt', 'x', '1 item ready to move', 'Moved 1 file.')
+      expect(fixture.readFile(`${dir}/paste-cut.txt`)).toEqual(cut)
+      expect(readLocal(path.join(fixtureRoot, 'left', 'paste-cut.txt')), 'a move takes the source').toBeNull()
     })
 
     test('renames a file on the server in place', async ({ tauriPage }) => {

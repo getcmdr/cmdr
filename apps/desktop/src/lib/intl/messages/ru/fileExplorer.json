@@ -919,22 +919,6 @@
   "@fileExplorer.edit.timedOut": {
     "sourceHash": "70d283f"
   },
-  "fileExplorer.clipboard.copyToDevice": "Для копирования файлов на это устройство используйте {copyKey}.",
-  "@fileExplorer.clipboard.copyToDevice": {
-    "sourceHash": "f56d0c4"
-  },
-  "fileExplorer.clipboard.copyToDeviceWithoutKey": "Для копирования файлов на это устройство используйте команду «Скопировать».",
-  "@fileExplorer.clipboard.copyToDeviceWithoutKey": {
-    "sourceHash": "06a1d58"
-  },
-  "fileExplorer.clipboard.copyToServer": "Для копирования файлов на этот сервер используйте {copyKey}.",
-  "@fileExplorer.clipboard.copyToServer": {
-    "sourceHash": "f6002a0"
-  },
-  "fileExplorer.clipboard.copyToServerWithoutKey": "Для копирования файлов на этот сервер используйте команду «Скопировать».",
-  "@fileExplorer.clipboard.copyToServerWithoutKey": {
-    "sourceHash": "1229e3a"
-  },
   "fileExplorer.clipboard.noFilesWithKey": "В буфере обмена нет файлов. Сначала скопируйте файлы, нажав {combo}.",
   "@fileExplorer.clipboard.noFilesWithKey": {
     "sourceHash": "1eb6ea9"

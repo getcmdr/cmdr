@@ -1497,28 +1497,6 @@
   "@fileExplorer.edit.timedOut": {
     "description": "Toast shown after F4 when the editor launch outlived the few seconds Cmdr waits for it. Honest about not knowing: the editor may well appear a moment later. Conversational; avoid the words \"error\" and \"failed\"."
   },
-  "fileExplorer.clipboard.copyToDevice": "Use {copyKey} to copy files onto this device.",
-  "@fileExplorer.clipboard.copyToDevice": {
-    "description": "Info toast shown when the user pastes onto a pane showing a connected phone, e-reader, or camera. Cmdr can't paste there, so the toast names the command that does the job. Unlike its copy-from sibling it doesn't explain why, because the reason is about Cmdr's own paste and helps nobody. \"device\" is deliberately broader than \"phone\": the same message covers e-readers and cameras. When no key runs that command (the user removed it), the text reads \"fileExplorer.clipboard.copyToDeviceWithoutKey\" instead.",
-    "placeholders": {
-      "copyKey": "the key currently bound to Cmdr's copy command, e.g. \"F5\". The user can rebind it, so it isn't always F5."
-    }
-  },
-  "fileExplorer.clipboard.copyToDeviceWithoutKey": "Copy files onto this device with the Copy command.",
-  "@fileExplorer.clipboard.copyToDeviceWithoutKey": {
-    "description": "Info toast shown when the user presses the paste shortcut on a connected phone, e-reader, or camera, and no key runs the Cmdr command it points at (the user removed it), so it names the command instead of a key. The keyless sibling of fileExplorer.clipboard.copyToDevice; keep the two worded alike. \"Copy\" is the name of Cmdr’s file copy command as the command palette and the menu show it (commands.fileCopy.label); use the same name."
-  },
-  "fileExplorer.clipboard.copyToServer": "Use {copyKey} to copy files onto this server.",
-  "@fileExplorer.clipboard.copyToServer": {
-    "description": "Info toast shown when the user pastes onto a pane showing a server reached over SFTP or WebDAV. Same sentence as fileExplorer.clipboard.copyToDevice with \"server\" in place of \"device\"; keep the pair worded alike. When no key runs that command (the user removed it), the text reads \"fileExplorer.clipboard.copyToServerWithoutKey\" instead.",
-    "placeholders": {
-      "copyKey": "the key currently bound to Cmdr's copy command, e.g. \"F5\". The user can rebind it, so it isn't always F5."
-    }
-  },
-  "fileExplorer.clipboard.copyToServerWithoutKey": "Copy files onto this server with the Copy command.",
-  "@fileExplorer.clipboard.copyToServerWithoutKey": {
-    "description": "Info toast shown when the user presses the paste shortcut on a server reached over SFTP or WebDAV, and no key runs the Cmdr command it points at (the user removed it), so it names the command instead of a key. The keyless sibling of fileExplorer.clipboard.copyToServer; keep the two worded alike. \"Copy\" is the name of Cmdr’s file copy command as the command palette and the menu show it (commands.fileCopy.label); use the same name."
-  },
   "fileExplorer.clipboard.noFilesWithKey": "No files on the clipboard. Copy files first with {combo}.",
   "@fileExplorer.clipboard.noFilesWithKey": {
     "description": "Warning toast when the user pastes in the file list but the clipboard holds no files, naming the key that copies files. When no key copies files, the toast reads \"fileExplorer.clipboard.noFiles\" instead.",

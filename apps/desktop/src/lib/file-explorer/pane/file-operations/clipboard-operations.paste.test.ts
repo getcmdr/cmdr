@@ -1,7 +1,6 @@
-/** Paste: what the clipboard holds, and where it lands. */
+/** Paste: what the clipboard holds, and where it lands. Into a phone or server pane: `clipboard-operations.paste-remote.test.ts`. */
 
 import { describe, it, expect } from 'vitest'
-import type { VolumeInfo } from '#lib/file-explorer/types.js'
 import type { PaneAccess } from '../pane-access'
 import { createPendingPressKeys } from './pending-press-keys'
 import {
@@ -18,7 +17,6 @@ import {
   readClipboardFilesSpy,
   resolvePathVolumeSpy,
   storedSpellingsSpy,
-  volumeStore,
 } from './test-clipboard-operations-harness'
 
 describe('clipboard refusals a person can act on', () => {
@@ -36,48 +34,6 @@ describe('clipboard refusals a person can act on', () => {
 })
 
 describe('pasteFromClipboard', () => {
-  it('refuses pasting onto an MTP pane before reading the clipboard', async () => {
-    const access = buildAccess({ volumeId: 'mtp-device-1' })
-
-    await createClipboardOperations(access, buildDialogs()).pasteFromClipboard(false)
-
-    expect(addToastSpy).toHaveBeenCalledWith('Use F5 to copy files onto this device.', {
-      level: 'info',
-      id: 'clipboard-paste-refused',
-    })
-    expect(readClipboardFilesSpy).not.toHaveBeenCalled()
-    expect(dialogsStub.startTransferProgress).not.toHaveBeenCalled()
-  })
-
-  it('names the Copy command for a refused paste once no key runs it', async () => {
-    getLiveShortcutsSpy.mockReturnValue([])
-    const access = buildAccess({ volumeId: 'mtp-device-1' })
-
-    await createClipboardOperations(access, buildDialogs()).pasteFromClipboard(false)
-
-    expect(addToastSpy).toHaveBeenCalledWith('Copy files onto this device with the Copy command.', {
-      level: 'info',
-      id: 'clipboard-paste-refused',
-    })
-  })
-
-  it('refuses pasting onto an SFTP pane as a SERVER, before reading the clipboard', async () => {
-    const access = buildAccess({
-      volumeId: 'sftp-nas-22-test_user_1',
-      volumes: [{ id: 'sftp-nas-22-test_user_1', name: 'photos' }],
-    })
-    volumeStore.list = [{ id: 'sftp-nas-22-test_user_1', fsType: 'sftp', category: 'network' } as unknown as VolumeInfo]
-
-    await createClipboardOperations(access, buildDialogs()).pasteFromClipboard(false)
-
-    expect(addToastSpy).toHaveBeenCalledWith('Use F5 to copy files onto this server.', {
-      level: 'info',
-      id: 'clipboard-paste-refused',
-    })
-    expect(readClipboardFilesSpy).not.toHaveBeenCalled()
-    expect(dialogsStub.startTransferProgress).not.toHaveBeenCalled()
-  })
-
   it('allows pasting into a zip destination and starts a transfer', async () => {
     // A zip is a writable destination now: ⌘V into it passes the shared guard and
     // starts a transfer (the backend routes it into the archive-edit flow).

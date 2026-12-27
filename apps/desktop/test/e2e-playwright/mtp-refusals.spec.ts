@@ -1,5 +1,5 @@
 /**
- * E2E tests for what an MTP device refuses: the clipboard (⌘C / ⌘X / ⌘V), which
+ * E2E tests for what an MTP device refuses: the clipboard (⌘C / ⌘X), which
  * can't carry files off a device, opening a file in another app, which has no path
  * to hand over, and a read-only storage, which turns every write away.
  *
@@ -22,7 +22,6 @@ import {
 } from '../e2e-shared/mcp-client.js'
 import {
   clearOpenedPaths,
-  clickEntryInPane,
   dismissOverlay,
   ensureAppReady,
   expectAndDismissToast,
@@ -90,42 +89,6 @@ test.describe('MTP clipboard rejection', () => {
     await expectAndDismissToast(tauriPage, 'The clipboard can’t carry files from this device. Use F6 to move them.', {
       timeout: waitBudget(5000),
     })
-  })
-
-  test('Cmd+V into MTP folder shows rejection toast', async ({ tauriPage }) => {
-    await ensureAppReady(tauriPage)
-
-    // Switch right pane to MTP
-    await mcpOpenMtpStorageRoot('right', INTERNAL_STORAGE)
-    await mcpAwaitItem('right', 'Documents')
-
-    // Switch focus to right pane (paste targets the focused pane).
-    // Click on the right pane to ensure DOM focus matches app state.
-    await clickEntryInPane(tauriPage, 1)
-    // Wait for the right pane to be the focused pane.
-    await expect
-      .poll(
-        async () =>
-          tauriPage.evaluate<boolean>(
-            `document.querySelectorAll('.file-pane')[1]?.classList.contains('is-focused') === true`,
-          ),
-        { timeout: waitBudget(3000) },
-      )
-      .toBeTruthy()
-
-    // Verify right pane is focused (has MTP volume)
-    const rightFocused = await tauriPage.evaluate<boolean>(`(function(){
-            var pane = document.querySelectorAll('.file-pane')[1];
-            return pane ? pane.classList.contains('is-focused') : false;
-        })()`)
-    expect(rightFocused).toBe(true)
-
-    // Dispatch Cmd+V (macOS) / Ctrl+V (Linux) via trusted keyboard events,
-    // then assert+dismiss the rejection toast.
-    await tauriPage.keyboard.down(CTRL_OR_META)
-    await tauriPage.keyboard.press('v')
-    await tauriPage.keyboard.up(CTRL_OR_META)
-    await expectAndDismissToast(tauriPage, 'Use F5 to copy files onto this device.', { timeout: waitBudget(5000) })
   })
 })
 

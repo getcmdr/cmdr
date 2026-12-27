@@ -920,22 +920,6 @@
   "@fileExplorer.edit.timedOut": {
     "sourceHash": "70d283f"
   },
-  "fileExplorer.clipboard.copyToDevice": "Använd {copyKey} för att kopiera filer till den här enheten.",
-  "@fileExplorer.clipboard.copyToDevice": {
-    "sourceHash": "f56d0c4"
-  },
-  "fileExplorer.clipboard.copyToDeviceWithoutKey": "Kopiera filer till den här enheten med kommandot Kopiera.",
-  "@fileExplorer.clipboard.copyToDeviceWithoutKey": {
-    "sourceHash": "06a1d58"
-  },
-  "fileExplorer.clipboard.copyToServer": "Använd {copyKey} för att kopiera filer till den här servern.",
-  "@fileExplorer.clipboard.copyToServer": {
-    "sourceHash": "f6002a0"
-  },
-  "fileExplorer.clipboard.copyToServerWithoutKey": "Kopiera filer till den här servern med kommandot Kopiera.",
-  "@fileExplorer.clipboard.copyToServerWithoutKey": {
-    "sourceHash": "1229e3a"
-  },
   "fileExplorer.clipboard.noFilesWithKey": "Inga filer i urklipp. Kopiera filer först med {combo}.",
   "@fileExplorer.clipboard.noFilesWithKey": {
     "sourceHash": "1eb6ea9"

@@ -1,6 +1,7 @@
 /**
  * E2E tests for moving and copying bytes between an MTP device and local disk:
- * cross-storage moves both ways, and 50 MB copies both ways.
+ * cross-storage moves both ways, a clipboard paste onto the device, and 50 MB
+ * copies both ways.
  *
  * Requires the app to be built with `--features playwright-e2e,virtual-mtp`.
  * Shared setup and vocabulary: `mtp-helpers.ts`.
@@ -21,7 +22,15 @@ import {
   mcpConfirmedCopy,
   mcpConfirmedMove,
 } from '../e2e-shared/mcp-client.js'
-import { ensureAppReady, expectAndDismissToast, getFixtureRoot } from './helpers.js'
+import {
+  CTRL_OR_META,
+  ensureAppReady,
+  expectAndDismissToast,
+  focusPane,
+  getFixtureRoot,
+  moveCursorToFile,
+  pressKey,
+} from './helpers.js'
 import { INTERNAL_STORAGE, installMtpSpecSetup, safeFileSize } from './mtp-helpers.js'
 
 installMtpSpecSetup()
@@ -101,6 +110,30 @@ test.describe('MTP cross-storage move', () => {
     // Transfer fires a "Moved 1 file." toast on success; assert + dismiss
     // pins the user-facing confirmation and clears the leak guard.
     await expectAndDismissToast(tauriPage, 'Moved 1 file.', { timeout: waitBudget(30000) })
+  })
+})
+
+test.describe('MTP clipboard paste', () => {
+  test('⌘V on a phone copies the files ⌘C took from a local pane', async ({ tauriPage }) => {
+    // The other OSes have no file clipboard in E2E: `duplicate-in-place.spec.ts` says why.
+    test.skip(process.platform !== 'darwin', 'Clipboard file operations run on macOS only here.')
+    await ensureAppReady(tauriPage)
+    const source = path.join(getFixtureRoot(), 'left', 'file-a.txt')
+    await mcpOpenMtpStorageRoot('right', INTERNAL_STORAGE)
+    await mcpAwaitItem('right', 'Documents')
+
+    await focusPane(tauriPage, 0)
+    expect(await moveCursorToFile(tauriPage, 'file-a.txt')).toBe(true)
+    await pressKey(tauriPage, `${CTRL_OR_META}+c`)
+    await expectAndDismissToast(tauriPage, 'Copied 1 item', { timeout: waitBudget(5000) })
+
+    await focusPane(tauriPage, 1)
+    await pressKey(tauriPage, `${CTRL_OR_META}+v`)
+    await expectAndDismissToast(tauriPage, 'Copied 1 file.', { timeout: waitBudget(30000) })
+
+    const landed = path.join(MTP_FIXTURE_ROOT, 'internal', 'file-a.txt')
+    expect(fs.readFileSync(landed)).toEqual(fs.readFileSync(source))
+    await mcpAwaitItem('right', 'file-a.txt', 30)
   })
 })
 

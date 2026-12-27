@@ -920,22 +920,6 @@
   "@fileExplorer.edit.timedOut": {
     "sourceHash": "70d283f"
   },
-  "fileExplorer.clipboard.copyToDevice": "Dùng {copyKey} để sao chép tệp vào thiết bị này.",
-  "@fileExplorer.clipboard.copyToDevice": {
-    "sourceHash": "f56d0c4"
-  },
-  "fileExplorer.clipboard.copyToDeviceWithoutKey": "Dùng lệnh Sao chép để sao chép tệp vào thiết bị này.",
-  "@fileExplorer.clipboard.copyToDeviceWithoutKey": {
-    "sourceHash": "06a1d58"
-  },
-  "fileExplorer.clipboard.copyToServer": "Dùng {copyKey} để sao chép tệp vào máy chủ này.",
-  "@fileExplorer.clipboard.copyToServer": {
-    "sourceHash": "f6002a0"
-  },
-  "fileExplorer.clipboard.copyToServerWithoutKey": "Dùng lệnh Sao chép để sao chép tệp vào máy chủ này.",
-  "@fileExplorer.clipboard.copyToServerWithoutKey": {
-    "sourceHash": "1229e3a"
-  },
   "fileExplorer.clipboard.noFilesWithKey": "Bảng nhớ tạm không có tệp nào. Hãy sao chép tệp trước bằng {combo}.",
   "@fileExplorer.clipboard.noFilesWithKey": {
     "sourceHash": "1eb6ea9"

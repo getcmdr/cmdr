@@ -920,22 +920,6 @@
   "@fileExplorer.edit.timedOut": {
     "sourceHash": "70d283f"
   },
-  "fileExplorer.clipboard.copyToDevice": "Utilisez {copyKey} pour copier des fichiers vers cet appareil.",
-  "@fileExplorer.clipboard.copyToDevice": {
-    "sourceHash": "f56d0c4"
-  },
-  "fileExplorer.clipboard.copyToDeviceWithoutKey": "Copiez des fichiers vers cet appareil avec la commande « Copier ».",
-  "@fileExplorer.clipboard.copyToDeviceWithoutKey": {
-    "sourceHash": "06a1d58"
-  },
-  "fileExplorer.clipboard.copyToServer": "Utilisez {copyKey} pour copier des fichiers vers ce serveur.",
-  "@fileExplorer.clipboard.copyToServer": {
-    "sourceHash": "f6002a0"
-  },
-  "fileExplorer.clipboard.copyToServerWithoutKey": "Copiez des fichiers vers ce serveur avec la commande « Copier ».",
-  "@fileExplorer.clipboard.copyToServerWithoutKey": {
-    "sourceHash": "1229e3a"
-  },
   "fileExplorer.clipboard.noFilesWithKey": "Aucun fichier dans le presse-papiers. Copiez d’abord des fichiers avec {combo}.",
   "@fileExplorer.clipboard.noFilesWithKey": {
     "sourceHash": "1eb6ea9"

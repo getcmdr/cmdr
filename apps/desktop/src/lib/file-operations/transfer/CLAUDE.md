@@ -22,7 +22,7 @@ Copy (F5), move (F6), compress (⌥F5), extract (⌥F9). Delete/trash reuse the 
   in the background"). ❌ `backgrounded` and `destroyed` stay plain `let`s: teardown reads them mid-disposal, where a
   rune goes stale (a just-queued transfer once got cancelled).
 - **One transfer entry seam**: F5/F6, drag-and-drop, and paste all prepare through
-  `pane/file-operations/transfer-entry.ts`. Paste's scheme-path refusal stays SEPARATE and BEFORE the shared guard.
+  `pane/file-operations/transfer-entry.ts`.
 - **Single Copy/Move names its leaf; a trailing slash means "into"**. Forward `destinationName`. DETAILS § "Single-item
   destinations".
 - **An extract is a COPY carrying `extract`.** ❌ Never re-dispatch without it: that copies the archive FILE. DETAILS §

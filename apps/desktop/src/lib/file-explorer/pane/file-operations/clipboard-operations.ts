@@ -39,21 +39,21 @@ type DialogState = ReturnType<typeof createDialogState>
  * Two families, because that's where the right word splits: MTP covers phones,
  * e-readers, and cameras, so "device" is the only honest noun for it, while SFTP,
  * WebDAV, and S3 are all a "server". ❌ Don't collapse them back into one word: the
- * three toasts said "MTP devices" for every kind once, and an SFTP user read a
+ * toasts said "MTP devices" for every kind once, and an SFTP user read a
  * phone message and reported it as a bug (ERR-HGGU3).
  */
 type ClipboardRefusalFamily = 'device' | 'server'
 
 /**
- * The family whose paths can't go on the system clipboard — the copy/cut/paste
+ * The family whose paths can't go on the system clipboard — the copy/cut
  * refusal that points the user at the copy/move keys instead — or `null` when
- * this volume has no such trouble.
+ * this volume has no such trouble. ❌ Never asked of a paste: what's on the
+ * clipboard is a local file, and Cmdr writes it to any of these itself.
  *
- * Five kinds qualify, and every one of them hands out a scheme path no other app
- * can open: `mtp://`, `adb://`, `sftp://`, `webdav://`, `s3://`. ❌ Don't generalize this
- * to a "no system clipboard" capability: `network` and `search-results` lack one
- * too, and a device-worded toast firing on a reachable network paste would be a
- * new, mis-worded toast.
+ * Six kinds qualify, and every one of them hands out a scheme path no other app
+ * can open: `mtp://`, `adb://`, `sftp://`, `webdav://`, `s3://`, `nfs://`. ❌ Don't
+ * generalize this to a "no system clipboard" capability: `network` and
+ * `search-results` lack one too, and their panes answer with words of their own.
  *
  * ❗ A positive list, and the union it reads from doesn't check it: a new
  * scheme-path kind that isn't added here silently puts an unusable path on the
@@ -78,8 +78,7 @@ function schemePathClipboardFamily(volumeId: string): ClipboardRefusalFamily | n
  *
  * `schemePathClipboardFamily` plus the one share its kind can't tell apart: an SMB share
  * kept inside Cmdr (`network.smbInAppOnly`) is an ordinary `smb` volume with no macOS
- * mount, so only its `smb-in-app://` path says so. ❌ Don't ask this on the PASTE side:
- * pasting INTO such a share works, since Cmdr writes over its own session.
+ * mount, so only its `smb-in-app://` path says so.
  */
 function copyOutRefusalFamily(volumeId: string, path: string): ClipboardRefusalFamily | null {
   const family = schemePathClipboardFamily(volumeId)
@@ -122,24 +121,6 @@ function copyOutRefusalToast(family: ClipboardRefusalFamily | null): string {
   if (family === 'device') return tString('fileExplorer.clipboard.copyFromDevice', { copyKey })
   if (family === 'server') return tString('fileExplorer.clipboard.copyFromServer', { copyKey })
   return tString('fileExplorer.clipboard.copyFromUnknown', { copyKey })
-}
-
-/**
- * The "use the copy key instead" toast for a destination-side (⌘V) refusal.
- *
- * Takes a family, never `null`: a paste is refused off the FOCUSED pane's own
- * volume, which is the thing that classified in the first place.
- */
-function copyInRefusalToast(family: ClipboardRefusalFamily): string {
-  const copyKey = transferShortcut('file.copy')
-  if (copyKey === undefined) {
-    return family === 'device'
-      ? tString('fileExplorer.clipboard.copyToDeviceWithoutKey')
-      : tString('fileExplorer.clipboard.copyToServerWithoutKey')
-  }
-  return family === 'device'
-    ? tString('fileExplorer.clipboard.copyToDevice', { copyKey })
-    : tString('fileExplorer.clipboard.copyToServer', { copyKey })
 }
 
 /** The "use the move key instead" toast for a source-side (⌘X) refusal. */
@@ -524,24 +505,13 @@ export function createClipboardOperations(
 
   /** Whether the pane can't take a paste, after saying why. */
   function refusesPaste(focused: 'left' | 'right', destPath: string): boolean {
-    // Check the scheme-path kinds before reading the clipboard; a paste onto
-    // one is always rejected, so there's no point reading the system clipboard
-    // just to reject it. The capability decides the refusal, not a
-    // `startsWith('mtp-')` string. Its copy stays separate from the shared
-    // guard because it points the user at the copy flow this paste lacks.
-    const volumeId = access.getPaneVolumeId(focused)
-    const destFamily = schemePathClipboardFamily(volumeId)
-    if (destFamily) {
-      addToastForPane(focused, copyInRefusalToast(destFamily), { level: 'info', id: PASTE_TOAST_ID })
-      return true
-    }
-
     // Shared destination guard (search-results refusal + archive/read-only
     // alert) — the same chain F5/F6 and drag-and-drop run, so pasting into a
     // read-only or archive destination gets the same alert instead of silently
     // queueing a transfer the backend would reject. The dest path drives the
-    // archive kind-from-path check.
-    const guard = checkTransferDestinationGuard(volumeId, access.getVolumes(), destPath)
+    // archive kind-from-path check. Before the clipboard is read: nothing on it
+    // could change the answer.
+    const guard = checkTransferDestinationGuard(access.getPaneVolumeId(focused), access.getVolumes(), destPath)
     if (!guard.ok) {
       if (guard.toast) {
         addToastForPane(focused, guard.toast.message, { level: guard.toast.level, id: PASTE_TOAST_ID })

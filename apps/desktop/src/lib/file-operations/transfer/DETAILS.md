@@ -602,10 +602,17 @@ can't drift:
   snapshot's paths came out of ONE volume's index. Clipboard paths carry no such guarantee (they can come from Finder or
   any other app), so the `resolve_path_volume` fallback is exactly what they need.
 
-The paste path keeps its scheme-path refusal ("Use F5 to copy files onto this device.", or the server wording) SEPARATE
-and BEFORE the shared guard, because that toast points the user at the copy flow paste lacks; the shared guard then
-handles read-only / search-results destinations uniformly. The key it names is read live off `file.copy`, never spelled
-`F5` in the catalog: both transfer keys are rebindable.
+**What a paste leaves to the backend.** With no dialog, a paste has none of F5's early warnings (free space, a folder
+that takes no writes, S3's cost line), and it names no conflict policy, so the progress dialog asks on each clash, as
+"Ask for each" does. The start and the engine refuse what F5's would: the person's home folder, a volume that isn't
+connected, a folder that takes no writes, no room for a copy. A phone or a server is a destination like any other here;
+the pane's path goes whole (`sftp://…/inbox`), and `resolve_dest_path` anchors it as it does the dialog's
+volume-relative one.
+
+**Cmdr's own cut state goes once the move is handed over, not once it lands** (`clearClipboardCutState`). So on macOS,
+after a move that failed or was canceled, ⌘V copies what's still on the clipboard rather than moving it. On Windows the
+clipboard's own mark stays until the whole move lands (`src-tauri/src/clipboard/DETAILS.md` § Windows). The move itself
+keeps every original whose copy didn't land; ❌ nothing in the paste path removes files.
 
 **Folder-targeted transfers into the source folder are asymmetric between Copy and Move.** Copy duplicates each item
 under a free ` (N)` name. Move is already done, so the batch validator rejects it, and
