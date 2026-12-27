@@ -45,6 +45,29 @@ fn it_answers_with_what_the_disk_holds_and_nothing_of_the_index() {
     assert_eq!(found(&typed(query("s", "txt"))), stale);
 }
 
+/// A file made since shows up, whichever search read the folder before: an ordinary one, or one like this.
+#[test]
+fn every_search_reads_the_disk_anew() {
+    let bench = Bench::with(&drive_of(&[("s/a/one.txt", 1)]));
+    assert_eq!(below_root(&enter("s", "txt").paths), ["s/a/one.txt"]);
+    let mut there = vec!["s/a/one.txt".to_string()];
+    for new in ["s/a/three.txt", "s/a/two.txt"] {
+        tauri::async_runtime::block_on(
+            bench
+                .drive
+                .inner
+                .create_file(&AppPathBuf::from_wire(&at(new)).expect("a path"), b"x"),
+        )
+        .expect("a new file");
+        there.push(new.to_string());
+        bench.drive.listed();
+        assert_eq!(hear(skipping("s", "txt")).0, there);
+        assert_eq!(bench.drive.listed(), ["s", "s/a"]);
+        // The rest of its rows are that read's too.
+        assert_eq!(found(&typed(skipping("s", "txt"))), there);
+    }
+}
+
 /// The next page and "Show all" ask the same question again, without reading.
 #[test]
 fn more_of_its_rows_come_from_what_it_read() {

@@ -352,6 +352,8 @@ fn groundwork(
     let volume_id = &target.volume_id;
     let (question, load) = if query.skip_index {
         log::info!("Live search: leaving the index of '{volume_id}' out, as asked");
+        // Rows an earlier search read can be as old as the index's, and it's the disk that's asked now.
+        ground::forget_the_finished_of(volume_id);
         (coverage_without_index(volume_id, scopes), VolumeLoad::NotIndexed)
     } else {
         let question = coverage_of(volume_id, scopes);

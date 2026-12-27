@@ -162,6 +162,12 @@ pub(super) fn forget_the_finished() {
     forget(Ground::is_over);
 }
 
+/// Forget a volume's reads that are over or stopping, for a search that wants the disk's word as of now.
+/// It joins one that's still going.
+pub(super) fn forget_the_finished_of(volume_id: &VolumeId) {
+    forget(|ground| ground.volume_id == *volume_id && (ground.is_over() || ground.cancel.is_cancelled()));
+}
+
 fn forget(which: impl Fn(&Ground) -> bool) {
     let gone: Vec<Arc<Ground>> = GROUNDS
         .lock_ignore_poison()
