@@ -205,6 +205,45 @@ export function createTransferDialogOpener(
   }
 
   /**
+   * Selected row numbers only mean something against settled rows, and the rows can move under the
+   * build (a listing reload, a resort, a watcher diff). Either way the press used to vanish: F5 did
+   * nothing. So wait for the rows (`whenRowStateReady` is event-driven) and rebuild if they moved
+   * meanwhile, within one budget. Past it, the user hears why nothing started, never silence.
+   */
+  async function openOnceRowsSettle(
+    operationType: DialogOperation,
+    ref: FilePaneAPI,
+    pane: 'left' | 'right',
+    trigger: OpenTransferDialogArgs,
+    waiting: WaitingPress,
+  ): Promise<boolean> {
+    const { mcpRequestId } = trigger
+    const press = {
+      onSelection: ref.getSelectedIndices().length > 0,
+      listingId: ref.getListingId(),
+      deadline: Date.now() + ROW_SETTLE_BUDGET_MS,
+      mcpRequestId,
+      isCalledOff: waiting.isCalledOff,
+    }
+    for (;;) {
+      if (!(await rowsSettled(ref, press))) return false
+      const built = await buildListingProps(operationType, ref, pane, press)
+      if (!built) return false
+      const { props, listingId, generation } = built
+      if (transferSourceIsCurrent({ ref, pane, listingId, generation })) {
+        return showWithTrigger(props, trigger, waiting)
+      }
+      // The pane itself was swapped out (a tab switch), so the press belonged to rows that
+      // are gone: dropping it is right. Otherwise the same rows moved; build again.
+      if (access.getPaneRef(pane) !== ref) return false
+      if (Date.now() >= press.deadline) {
+        if (!press.isCalledOff()) announceRowsStillSettling(mcpRequestId)
+        return false
+      }
+    }
+  }
+
+  /**
    * Opens the unified transfer dialog for all volume types (local, MTP, search-results, etc.).
    * Answers whether it did: a `false` may already have told the user, and any MCP caller, why.
    */
@@ -242,34 +281,7 @@ export function createTransferDialogOpener(
     )
     if (operationType === 'extract' && pressedRows.length === 0) return refuseNoArchive(mcpRequestId)
 
-    // Selected row numbers only mean something against settled rows, and the rows can move
-    // under the build (a listing reload, a resort, a watcher diff). Either way the press
-    // used to vanish: F5 did nothing. So wait for the rows (`whenRowStateReady` is
-    // event-driven) and rebuild if they moved meanwhile, within one budget. Past it, the
-    // user hears why nothing started, never silence.
-    const press = {
-      onSelection: sourcePaneRef.getSelectedIndices().length > 0,
-      listingId: sourcePaneRef.getListingId(),
-      deadline: Date.now() + ROW_SETTLE_BUDGET_MS,
-      mcpRequestId,
-      isCalledOff: waiting.isCalledOff,
-    }
-    for (;;) {
-      if (!(await rowsSettled(sourcePaneRef, press))) return false
-      const built = await buildListingProps(operationType, sourcePaneRef, pane, press)
-      if (!built) return false
-      const { props, listingId, generation } = built
-      if (transferSourceIsCurrent({ ref: sourcePaneRef, pane, listingId, generation })) {
-        return showWithTrigger(props, trigger, waiting)
-      }
-      // The pane itself was swapped out (a tab switch), so the press belonged to rows that
-      // are gone: dropping it is right. Otherwise the same rows moved; build again.
-      if (access.getPaneRef(pane) !== sourcePaneRef) return false
-      if (Date.now() >= press.deadline) {
-        if (!press.isCalledOff()) announceRowsStillSettling(mcpRequestId)
-        return false
-      }
-    }
+    return openOnceRowsSettle(operationType, sourcePaneRef, pane, trigger, waiting)
   }
 
   return { openUnifiedTransferDialog }
