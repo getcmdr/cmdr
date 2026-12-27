@@ -532,9 +532,13 @@
   "@sync.review.nothing": {
     "sourceHash": "3a8485e"
   },
-  "sync.guard.tooManyRemovals": "{side, select, left {Слева} other {Справа}} будет удалено сравненных объектов: {removingText} из {totalText}, а это больше ограничения в {limitText} %. Измените план или увеличьте ограничение в настройках.",
+  "sync.guard.tooManyRemovals": "{side, select, left {Слева} other {Справа}} будет удалено сравненных объектов: {removingText} из {totalText}, а это больше ограничения в {limitText} %. Прежде чем начать, проверьте, что будет удалено.",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "72b3210"
+    "sourceHash": "eca2e9c"
+  },
+  "sync.guard.deleteAnyway": "{count, plural, one {Все равно удалить {countText} объект} few {Все равно удалить {countText} объекта} many {Все равно удалить {countText} объектов} other {Все равно удалить {countText} объекта}}",
+  "@sync.guard.deleteAnyway": {
+    "sourceHash": "09f7376"
   },
   "sync.guard.emptySideWouldMirror": "{side, select, left {Левая} other {Правая}} папка пуста, и зеркало из нее удалит все объекты на другой стороне. Проверьте, что подключен нужный диск.",
   "@sync.guard.emptySideWouldMirror": {

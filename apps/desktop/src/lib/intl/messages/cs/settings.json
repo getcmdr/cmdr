@@ -2352,9 +2352,9 @@
   "@settings.sync.maxRemovalPercent.label": {
     "sourceHash": "e4af404"
   },
-  "settings.sync.maxRemovalPercent.description": "Funkce Synchronizovat složky se nespustí, když by smazala víc než tento podíl položek na jedné straně. Zachytí tak zrcadlení z prázdné nebo špatné složky dřív, než vyprázdní tu druhou. Hodnota 100 kontrolu vypne.",
+  "settings.sync.maxRemovalPercent.description": "Funkce Synchronizovat složky se nejdřív zeptá, když by smazala víc než tento podíl položek na jedné straně. Zachytí tak zrcadlení z prázdné nebo špatné složky dřív, než vyprázdní tu druhou. Složky s nejvýš deseti položkami obvykle projdou. Hodnota 100 kontrolu vypne.",
   "@settings.sync.maxRemovalPercent.description": {
-    "sourceHash": "602e864"
+    "sourceHash": "772fbf9"
   },
   "settings.sync.maxRemovalPercent.keywords": "synchronizace, synchronizovat, zrcadlo, zrcadlit, mazání, odstranit, limit, bezpečnost, pojistka, procenta, ochrana",
   "@settings.sync.maxRemovalPercent.keywords": {

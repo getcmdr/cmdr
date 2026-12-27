@@ -533,9 +533,13 @@
   "@sync.review.nothing": {
     "sourceHash": "3a8485e"
   },
-  "sync.guard.tooManyRemovals": "Tímto by se {side, select, left {vlevo} other {vpravo}} smazalo {removingText} z {totalText} porovnaných položek, víc než limit {limitText} %. Změňte plán, nebo zvyšte limit v Nastavení.",
+  "sync.guard.tooManyRemovals": "Tímto by se {side, select, left {vlevo} other {vpravo}} smazalo {removingText} z {totalText} porovnaných položek, víc než limit {limitText} %. Než začnete, zkontrolujte, co by se smazalo.",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "72b3210"
+    "sourceHash": "eca2e9c"
+  },
+  "sync.guard.deleteAnyway": "{count, plural, one {Přesto smazat {countText} položku} few {Přesto smazat {countText} položky} many {Přesto smazat {countText} položky} other {Přesto smazat {countText} položek}}",
+  "@sync.guard.deleteAnyway": {
+    "sourceHash": "09f7376"
   },
   "sync.guard.emptySideWouldMirror": "{side, select, left {Levá} other {Pravá}} složka je prázdná, takže zrcadlení z ní by smazalo všechno na druhé straně. Zkontrolujte, že je připojený správný disk.",
   "@sync.guard.emptySideWouldMirror": {

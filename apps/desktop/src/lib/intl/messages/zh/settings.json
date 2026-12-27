@@ -2352,9 +2352,9 @@
   "@settings.sync.maxRemovalPercent.label": {
     "sourceHash": "e4af404"
   },
-  "settings.sync.maxRemovalPercent.description": "如果一次同步要删除某一侧超过这个比例的项目，“同步文件夹”就不会运行。这样能在从空的或选错的文件夹做镜像、把另一侧清空之前及时拦住。设为 100 会关闭这项检查。",
+  "settings.sync.maxRemovalPercent.description": "如果一次同步要删除某一侧超过这个比例的项目，“同步文件夹”会先询问。这样能在从空的或选错的文件夹做镜像、把另一侧清空之前及时拦住。不超过十个项目的文件夹通常可以通过。设为 100 会关闭这项检查。",
   "@settings.sync.maxRemovalPercent.description": {
-    "sourceHash": "602e864"
+    "sourceHash": "772fbf9"
   },
   "settings.sync.maxRemovalPercent.keywords": "同步、镜像、删掉、移除、上限、限制、安全、保护、百分比、比例",
   "@settings.sync.maxRemovalPercent.keywords": {

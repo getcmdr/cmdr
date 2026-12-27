@@ -433,6 +433,38 @@ export function syncReviewWarnings(page: PageLike): Promise<string[]> {
   )
 }
 
+/** Presses the review step's Back and gives the list the keyboard. */
+export async function backToSyncList(page: PageLike): Promise<void> {
+  await clickButtonByText(page, `${SYNC_DIALOG} button`, 'Back')
+  await focusSyncGrid(page)
+}
+
+/** The switch in the review's red box ("Delete 12 items anyway"): its label and state, or `null` without one. */
+export function deleteAnywaySwitch(page: PageLike): Promise<{ label: string; on: boolean } | null> {
+  return page.evaluate<{ label: string; on: boolean } | null>(`(function() {
+    var input = document.querySelector('${SYNC_DIALOG} .review .refused [role="switch"]');
+    if (!input) return null;
+    return { label: (input.closest('.switch-root').textContent || '').trim(), on: input.checked };
+  })()`)
+}
+
+/** Presses the review's "Delete … anyway" switch with a pointer. */
+export async function pressDeleteAnyway(page: PageLike): Promise<void> {
+  // The hidden input is what a press reaches: Ark's track is decoration (`ui/Switch.svelte`).
+  const input = `document.querySelector('${SYNC_DIALOG} .review .refused [role="switch"]')`
+  expect(await pointerClick(page, input)).toBe('clicked')
+}
+
+/** Whether the review's Start button takes a press. */
+export function syncStartEnabled(page: PageLike): Promise<boolean> {
+  return page.evaluate<boolean>(`(function() {
+    var start = [...document.querySelectorAll('${SYNC_DIALOG} button')].find(function(b) {
+      return (b.textContent || '').trim() === 'Start';
+    });
+    return !!start && !start.disabled;
+  })()`)
+}
+
 /**
  * Presses Enter on the review step, which starts the run and closes the dialog, then waits until the run is
  * over on both sides of the IPC boundary (the progress dialog takes over from the dialog).

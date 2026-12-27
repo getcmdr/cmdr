@@ -535,9 +535,13 @@
   "@sync.review.nothing": {
     "sourceHash": "3a8485e"
   },
-  "sync.guard.tooManyRemovals": "Éléments supprimés {side, select, left {à gauche} other {à droite}} : {removingText} sur {totalText} comparés, au-delà de la limite de {limitText} %. Modifiez les actions prévues ou augmentez la limite dans les Réglages.",
+  "sync.guard.tooManyRemovals": "Éléments supprimés {side, select, left {à gauche} other {à droite}} : {removingText} sur {totalText} comparés, au-delà de la limite de {limitText} %. Vérifiez ce qui serait supprimé avant de démarrer.",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "72b3210"
+    "sourceHash": "eca2e9c"
+  },
+  "sync.guard.deleteAnyway": "{count, plural, one {Supprimer quand même {countText} élément} many {Supprimer quand même {countText} éléments} other {Supprimer quand même {countText} éléments}}",
+  "@sync.guard.deleteAnyway": {
+    "sourceHash": "09f7376"
   },
   "sync.guard.emptySideWouldMirror": "Le dossier {side, select, left {de gauche} other {de droite}} est vide : un miroir depuis ce dossier supprimerait tout de l’autre côté. Vérifiez que le bon disque est connecté.",
   "@sync.guard.emptySideWouldMirror": {

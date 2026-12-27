@@ -532,9 +532,13 @@
   "@sync.review.nothing": {
     "sourceHash": "3a8485e"
   },
-  "sync.guard.tooManyRemovals": "Lần đồng bộ hóa này sẽ xóa {removingText} trên {totalText} mục được so sánh ở bên {side, select, left {trái} other {phải}}, vượt giới hạn {limitText}%. Hãy đổi kế hoạch, hoặc tăng giới hạn trong Cài đặt.",
+  "sync.guard.tooManyRemovals": "Lần đồng bộ hóa này sẽ xóa {removingText} trên {totalText} mục được so sánh ở bên {side, select, left {trái} other {phải}}, vượt giới hạn {limitText}%. Hãy kiểm tra những gì sẽ bị xóa trước khi bắt đầu.",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "72b3210"
+    "sourceHash": "eca2e9c"
+  },
+  "sync.guard.deleteAnyway": "{count, plural, other {Vẫn xóa {countText} mục}}",
+  "@sync.guard.deleteAnyway": {
+    "sourceHash": "09f7376"
   },
   "sync.guard.emptySideWouldMirror": "Thư mục bên {side, select, left {trái} other {phải}} đang trống, nên việc phản chiếu nó sẽ xóa mọi thứ ở bên kia. Hãy kiểm tra xem đã kết nối đúng ổ đĩa chưa.",
   "@sync.guard.emptySideWouldMirror": {

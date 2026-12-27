@@ -114,6 +114,7 @@ export const REVIEW: SyncReview = {
     warnings: [{ type: 'unreadableFolders', count: 1 }],
   },
   deletes: { left: 'trash', right: 'permanent' },
+  planRevision: 1,
 }
 
 const COUNTS = { leftToRight: 2, equal: 0, differs: 0, rightToLeft: 1, duplicates: 3, singles: 2, contentPending: 0 }

@@ -531,9 +531,13 @@
   "@sync.review.nothing": {
     "sourceHash": "3a8485e"
   },
-  "sync.guard.tooManyRemovals": "這會刪除{side, select, left {左側} other {右側}}比對過的 {totalText} 個項目中的 {removingText} 個，超過 {limitText}% 的上限。請更改規劃，或到「設定」調高上限。",
+  "sync.guard.tooManyRemovals": "這會刪除{side, select, left {左側} other {右側}}比對過的 {totalText} 個項目中的 {removingText} 個，超過 {limitText}% 的上限。開始之前，請檢查會刪除哪些項目。",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "72b3210"
+    "sourceHash": "eca2e9c"
+  },
+  "sync.guard.deleteAnyway": "{count, plural, other {仍要刪除 {countText} 個項目}}",
+  "@sync.guard.deleteAnyway": {
+    "sourceHash": "09f7376"
   },
   "sync.guard.emptySideWouldMirror": "{side, select, left {左側} other {右側}}資料夾是空的，用它做鏡像會刪除另一側的所有項目。請確認連接的是正確的磁碟機。",
   "@sync.guard.emptySideWouldMirror": {

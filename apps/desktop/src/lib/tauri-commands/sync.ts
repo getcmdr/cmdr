@@ -206,13 +206,16 @@ export async function syncSummary(sessionId: string): Promise<SyncResult<SyncRev
  * the session says: the person, or the proposer (mixed when the plan changed since). `guardRefused`
  * while the guards refuse it; copies whose source changed since the comparison are left out and counted.
  * `acceptHiddenLinks`: the person chose to go on where nobody can tell a share's links from its folders.
+ * `acceptedRemovalsPlan`: the `planRevision` of the review whose deletes past the limit the person
+ * accepted, for this start alone (`null`: nothing accepted). A plan changed since answers `reviewChanged`.
  */
 export async function syncStart(
   sessionId: string,
   progressIntervalMs: number,
   acceptHiddenLinks: boolean,
+  acceptedRemovalsPlan: number | null,
 ): Promise<SyncResult<SyncStartedAnswer>> {
-  return result(await commands.syncStart(sessionId, progressIntervalMs, acceptHiddenLinks))
+  return result(await commands.syncStart(sessionId, progressIntervalMs, acceptHiddenLinks, acceptedRemovalsPlan))
 }
 
 /** A session's walk moved on: one side's totals, at most every 100 ms per side. */

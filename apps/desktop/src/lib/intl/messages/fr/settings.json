@@ -2360,9 +2360,9 @@
   "@settings.sync.maxRemovalPercent.label": {
     "sourceHash": "e4af404"
   },
-  "settings.sync.maxRemovalPercent.description": "La synchronisation ne démarre pas si elle doit supprimer plus que cette part des éléments d’un côté. Cela évite qu’un miroir depuis un dossier vide ou erroné vide l’autre dossier. La valeur 100 désactive cette vérification.",
+  "settings.sync.maxRemovalPercent.description": "La synchronisation demande d’abord votre accord si elle doit supprimer plus que cette part des éléments d’un côté. Cela évite qu’un miroir depuis un dossier vide ou erroné vide l’autre dossier. Les dossiers de dix éléments ou moins passent en général. La valeur 100 désactive cette vérification.",
   "@settings.sync.maxRemovalPercent.description": {
-    "sourceHash": "602e864"
+    "sourceHash": "772fbf9"
   },
   "settings.sync.maxRemovalPercent.keywords": "synchro, synchronisation, miroir, effacer, limite, plafond, seuil, sécurité, protection, garde-fou, pourcentage",
   "@settings.sync.maxRemovalPercent.keywords": {

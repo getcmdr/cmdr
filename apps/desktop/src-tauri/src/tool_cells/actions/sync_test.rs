@@ -124,6 +124,51 @@ async fn mode_defaults_to_compare_only_and_options_stay_empty_when_none_are_name
     assert_eq!(payload["options"], json!({}));
 }
 
+// Deletes past the limit are the person's to accept, on the dialog's own review step.
+#[tokio::test]
+async fn a_caller_s_word_for_the_deletes_goes_nowhere() {
+    let (l, r) = (Disk::new("pw-l"), Disk::new("pw-r"));
+    l.dir("/l").await;
+    r.dir("/r").await;
+    let webview = Webview::new(true);
+
+    webview
+        .call(
+            json!({
+                "left": place(&l, "/l"), "right": place(&r, "/r"), "mode": "mirrorRight",
+                "acceptedRemovalsPlan": 1, "acceptRemovals": true
+            }),
+            Caller::Agent {
+                origin: TurnOrigin::Text,
+            },
+        )
+        .await
+        .expect("an answer");
+
+    let payload = webview.heard().remove(0);
+    let mut keys: Vec<&str> = payload
+        .as_object()
+        .expect("an object")
+        .keys()
+        .map(String::as_str)
+        .collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        [
+            "guard",
+            "initiator",
+            "left",
+            "mode",
+            "options",
+            "proposal",
+            "requestId",
+            "right"
+        ]
+    );
+    assert_eq!(payload["options"], json!({}));
+}
+
 #[tokio::test]
 async fn a_place_that_doesnt_resolve_is_refused_before_anything_is_emitted() {
     let l = Disk::new("pm-l");

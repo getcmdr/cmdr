@@ -47,7 +47,8 @@
     import { openFileViewer } from '#lib/file-viewer/open-viewer.js'
     import { openCompareWindow } from '#lib/file-compare/open-compare.js'
     import type { CompareBy, SyncCounts, SyncLocation, SyncMode, SyncShowFilters, SyncSide, SyncStartedAnswer } from '#lib/tauri-commands/sync.js'
-    import { createSyncState, type RowActionKind } from './sync-state.svelte'
+    import type { RowActionKind } from './row-actions'
+    import { createSyncState } from './sync-state.svelte'
     import { closeSyncDialog, type SyncDialogHost, type SyncDialogRequest } from './sync-trigger.svelte'
     import { syncKeyOf, FILTER_COMMANDS, type SyncKeyIntent } from './sync-keys'
     import { actionWords, deviationText, isSideProblem, problemText } from './sync-labels'
@@ -151,7 +152,7 @@
     )
     const canReview = $derived(tool.phase === 'ready' && tool.mode !== 'compareOnly')
     const canStart = $derived(
-        onReview && tool.phase === 'ready' && !tool.starting && (tool.review?.guards.refusals.length ?? 1) === 0 && copies + deletes > 0,
+        onReview && tool.phase === 'ready' && !tool.starting && !tool.acceptance.blocked && copies + deletes > 0,
     )
     const blank = $derived.by((): string | null => {
         if (tool.phase === 'failed' && tool.failure !== null) return problemText(tool.failure)
@@ -311,11 +312,17 @@
     async function goToReview(): Promise<void> {
         if (!canReview) return
         await tool.goToReview()
+        await keepKeys()
+    }
+
+    /**
+     * What held focus may be gone (the list on the way to the review; the switch with its refusal), which
+     * drops it to <body>, where Enter (Start) and Escape (Back) reach nothing. The scrim takes it, as on open.
+     */
+    async function keepKeys(): Promise<void> {
         await tick()
-        // The list held focus and is gone now, which drops it to <body>, out of the dialog's key
-        // handler: Enter (Start) and Escape (Back) would reach nothing. The scrim is the dialog's own
-        // key target (`ModalDialog`), as on open.
-        if (onReview && !bodyEl?.contains(document.activeElement)) bodyEl?.closest<HTMLElement>('.modal-overlay')?.focus()
+        const overlay = bodyEl?.closest<HTMLElement>('.modal-overlay')
+        if (onReview && !overlay?.contains(document.activeElement)) overlay?.focus()
     }
 
     async function backToGrid(): Promise<void> {
@@ -339,6 +346,7 @@
         const answer = await tool.start(acceptHiddenLinks)
         if (answer === null) {
             if (tool.notice !== null) announcer?.announce(tool.notice)
+            await keepKeys()
             return
         }
         toastsFor(answer)
@@ -560,7 +568,7 @@
         {/if}
 
         {#if onReview && tool.review !== null}
-            <SyncReview review={tool.review} />
+            <SyncReview review={tool.review} acceptance={tool.acceptance} busy={tool.phase !== 'ready' || tool.starting} onAccept={tool.acceptRemovals} />
         {:else if !onReview}
             <div class="well">
                 {#if blank !== null}

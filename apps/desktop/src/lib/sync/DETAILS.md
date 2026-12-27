@@ -202,6 +202,19 @@ unreadable folders) follow. Start calls `sync_start` with `fileOperations.progre
 updates the list in place, and a `reviewChanged` answer (a side's trash, writability, route, or a setting changed since)
 swaps in the new review and stays on the review step with `sync.problem.reviewChanged`, never starting.
 
+**Deletes past the limit**: where `tooManyRemovals` is all the guards refuse (`removalsToAcceptOf`), the red box carries
+a switch, "Delete 12 items anyway", one for both sides with their counts added up. On, it makes Start work and sends the
+review's `planRevision` with it, which the backend holds the start to (`src-tauri/src/sync/DETAILS.md` § "Deletes past
+the limit"). `shown-review.svelte.ts` holds the word beside the review it's for.
+
+- It's off on open and after every change: `takeBack()` runs before the change goes out (a pick, the mode, the options,
+  a show filter, a preset, Refresh, swapping sides, the way back to the list, and the Filter's keystroke, ❌ not its
+  debounce), and every review that arrives resets it. The dialog's own keys work on the review step too, which is why
+  each change does it, not the step alone.
+- A show filter pressed on the review step reads the review again, since it moved the plan's revision.
+- A press while the dialog works takes no word, and the switch shows the word held (a function binding), never the
+  press.
+
 A start refused because a side's folders may be links (`folders_may_be_links`, `crates/cmdr-operations/DETAILS.md` §
 "Links a share hides") keeps `hiddenLinks` and shows the reason with its buttons: "Go on anyway" starts with the
 person's word, and "Connect directly" / "Turn on direct connection" connects, then reads both folders again and comes
@@ -235,12 +248,13 @@ fresh session on them.
 
 ## Tests
 
-`sync-state.svelte.test.ts` (the session against a mocked IPC, the last settings included), `sync-grid.svelte.test.ts`
-(paging across a new view and a close), the pure modules' own tests, `SyncDialog.a11y.test.ts` (the list and review
-steps under axe), and `routes/(main)/mcp-listeners.test.ts` (`mcp-sync`). End to end, through the real app and real
-files: `test/e2e-playwright/sync-*.spec.ts` over `sync-helpers.ts` (a Mirror → run and its undo from History, a pick
-past the mode, a refused key, the last settings and presets, and, on the Linux Docker lane only, a target with no Trash
-on the SMB fixture).
+`sync-state.svelte.test.ts` (the session against a mocked IPC, the last settings included),
+`sync-accepted-removals.svelte.test.ts` (the switch for deletes past the limit: each change that turns it off),
+`sync-grid.svelte.test.ts` (paging across a new view and a close), the pure modules' own tests,
+`SyncDialog.a11y.test.ts` (the list and review steps under axe), and `routes/(main)/mcp-listeners.test.ts` (`mcp-sync`).
+End to end, through the real app and real files: `test/e2e-playwright/sync-*.spec.ts` over `sync-helpers.ts` (a Mirror →
+run and its undo from History, a run past the deletion limit, a pick past the mode, a refused key, the last settings and
+presets, and, on the Linux Docker lane only, a target with no Trash on the SMB fixture).
 
 ## Who a run credits
 

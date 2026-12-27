@@ -202,9 +202,16 @@ The plan's checks, before the confirmation (each refusal and warning is document
   after the Files filter and hidden files. 100 turns it off.
   - **Decision/Why**: ❌ never the whole walked tree. With `*.jpg` and no jpgs on the left, a mirror's deletes of every
     jpg on the right read as a small share of a tree mostly made of files the filter skips, so the limit never fired.
+  - **A very small side is let past it** (`SMALL_SIDE_MAX_ENTRIES`, ten compared entries): two deletes of three files
+    pass any percentage. ❌ Only while the other side compares a file or a link (`Tally::outside_the_limit`). With none,
+    the limit holds whatever the size, since it's all that stops a filter matching nothing on the source, or a drive
+    missing one level down (its mount point an empty folder). Decision/Why folders don't count: they pass every name
+    filter, so a `photos/` both sides have would let `*.jpg` empty the right one.
+  - **A person's word lifts it, for one plan** (`apps/desktop/src-tauri/src/sync/DETAILS.md` § "Deletes past the
+    limit"). It's the only refusal that has such an answer.
 - A mirror from an empty root, or one whose listing failed, against a right side with entries is refused: the classic
   unplugged-drive accident. It looks at the trees, not the plan, so a filter that matches nothing isn't refused here
-  (the removal limit catches that).
+  (the removal limit catches that, on a small side too).
 - No writes to a read-only side, or into an archive, `.git` trees, or a restic snapshot, judged by what the plan
   actually writes: a compare, or an update with nothing to copy, passes against a read-only target.
 - Warnings, in the confirmation's order: the person's changes past the mode's promise (`ModeDeviation`), older copies

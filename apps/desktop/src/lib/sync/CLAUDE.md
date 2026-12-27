@@ -7,11 +7,11 @@ in `routes/(main)/+page.svelte`.
 - `SyncDialog.svelte` the dialog (options, show filters, status, the two steps, footer); `SyncGrid.svelte` the treegrid;
   `SyncReview.svelte` the review step; `SyncStatusSlot.svelte` the Show row's status; `presets-host.ts` its side of the
   shared Presets control (`#lib/presets/CLAUDE.md`).
-- `sync-state.svelte.ts` the session; `sync-grid.svelte.ts` the paged rows, cursor, and selection; `sync-options.ts` the
-  defaults and the last settings.
-- Pure: `sync-labels.ts` (every word and glyph), `sync-keys.ts` (keys to intents), `name-filter.ts` (the Filter field's
-  syntax), `sync-request.ts` (⌥⇧F5 to a request), `sync-ask.ts` (the `mcp-sync` payload), `preset-match.ts`,
-  `row-menu.ts`.
+- `sync-state.svelte.ts` the session; `shown-review.svelte.ts` the review on screen and the word for its deletes;
+  `sync-grid.svelte.ts` the paged rows, cursor, and selection; `sync-options.ts` the defaults and the last settings.
+- Pure: `sync-labels.ts` (every word and glyph), `row-actions.ts` (a row key to each row's action), `sync-keys.ts` (keys
+  to intents), `name-filter.ts` (the Filter field's syntax), `sync-request.ts` (⌥⇧F5 to a request), `sync-ask.ts` (the
+  `mcp-sync` payload), `preset-match.ts`, `row-menu.ts`.
 
 ## Must-knows
 
@@ -28,6 +28,9 @@ in `routes/(main)/+page.svelte`.
 - **A refused press shows on the row, a lasting problem in the status slot.** `act` / `setExpanded` return a refusal's
   words for the dialog's `refuse` (a transient warning tooltip on the cursor row, said aloud); ❌ never write them to
   `notice`, which stays until cleared. Inventory: `DETAILS.md` § The session.
+- **"Delete 12 items anyway" is for the plan on screen**: whatever changes the plan, the folders, or a filter calls
+  `shown.takeBack()` before it goes out, and a review only arrives through `shown.show()`. ❌ Never in a preset, the
+  last settings, or a request. DETAILS § "The review step".
 - **Selection is visible indexes**; any new view (filters, a folder opened, a re-compare) clears it.
 - **The knobs are remembered** (mode, options, Filter, show filters; never the folders) in `sync-last.json`, saved on
   close only once the person changed one: a tool's `propose_sync` merges its mode and options over them and, untouched,

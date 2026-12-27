@@ -4185,11 +4185,19 @@ export const commands = {
    *  when the plan changed since), reporting progress every `progressIntervalMs` (the transfer dialogs'
    *  setting). `reviewChanged` (with the new review) when anything it depends on
    *  changed since the last `sync_summary`; `guardRefused` while the guards refuse it.
+   *  `acceptedRemovalsPlan` is the `planRevision` of the review where the person switched on
+   *  "delete anyway": it lifts the removal limit for that one plan and no other refusal, and one that
+   *  isn't the plan's now answers `reviewChanged`. `null` accepts nothing.
    *  Copies whose source changed since the comparison are left out, and counted.
    */
-  syncStart: (sessionId: string, progressIntervalMs: number, acceptHiddenLinks: boolean) =>
+  syncStart: (
+    sessionId: string,
+    progressIntervalMs: number,
+    acceptHiddenLinks: boolean,
+    acceptedRemovalsPlan: number | null,
+  ) =>
     typedError<SyncStartedAnswer, SyncError>(
-      __TAURI_INVOKE('sync_start', { sessionId, progressIntervalMs, acceptHiddenLinks }),
+      __TAURI_INVOKE('sync_start', { sessionId, progressIntervalMs, acceptHiddenLinks, acceptedRemovalsPlan }),
     ),
   // The saved presets, top to bottom.
   getSyncPresets: () => __TAURI_INVOKE<SyncPreset[]>('get_sync_presets'),
@@ -30264,6 +30272,11 @@ export type SyncReview = {
   guards: GuardOutcome
   // How each side's deletes go.
   deletes: SyncDeleteRoutes
+  /**
+   *  Which plan this review is of. A person's word for removals past the limit names
+   *  it (`sync_start`'s `accepted_removals_plan`), and any change since makes it another plan.
+   */
+  planRevision: number
 }
 
 /**

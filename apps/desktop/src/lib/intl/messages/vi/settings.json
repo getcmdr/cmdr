@@ -2351,9 +2351,9 @@
   "@settings.sync.maxRemovalPercent.label": {
     "sourceHash": "e4af404"
   },
-  "settings.sync.maxRemovalPercent.description": "“Đồng bộ hóa thư mục” sẽ không chạy nếu phải xóa nhiều hơn tỷ lệ này trong số các mục ở một bên. Nhờ vậy, việc phản chiếu từ một thư mục trống hoặc chọn nhầm sẽ bị chặn trước khi làm trống thư mục kia. Giá trị 100 sẽ tắt kiểm tra này.",
+  "settings.sync.maxRemovalPercent.description": "“Đồng bộ hóa thư mục” sẽ hỏi trước nếu phải xóa nhiều hơn tỷ lệ này trong số các mục ở một bên. Nhờ vậy, việc phản chiếu từ một thư mục trống hoặc chọn nhầm sẽ bị chặn trước khi làm trống thư mục kia. Thư mục có từ mười mục trở xuống thường được cho qua. Giá trị 100 sẽ tắt kiểm tra này.",
   "@settings.sync.maxRemovalPercent.description": {
-    "sourceHash": "602e864"
+    "sourceHash": "772fbf9"
   },
   "settings.sync.maxRemovalPercent.keywords": "đồng bộ, phản chiếu, xóa, gỡ, giới hạn, an toàn, bảo vệ, phần trăm, tỷ lệ, chặn",
   "@settings.sync.maxRemovalPercent.keywords": {

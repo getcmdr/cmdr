@@ -8,6 +8,7 @@ import { mount, tick, unmount } from 'svelte'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 import type { SyncReview as SyncReviewData } from '#lib/tauri-commands/sync.js'
 import SyncReview from './SyncReview.svelte'
+import { createShownReview } from './shown-review.svelte'
 import { REVIEW } from './sync-a11y-fixtures'
 
 let cleanup: (() => void) | undefined
@@ -20,7 +21,17 @@ afterEach(() => {
 async function mountReview(review: SyncReviewData): Promise<HTMLElement> {
   const target = document.createElement('div')
   document.body.appendChild(target)
-  const component = mount(SyncReview, { target, props: { review } })
+  const acceptance = createShownReview()
+  acceptance.show(review)
+  const props = {
+    review,
+    acceptance,
+    busy: false,
+    onAccept: (on: boolean) => {
+      acceptance.accept(on)
+    },
+  }
+  const component = mount(SyncReview, { target, props })
   cleanup = () => {
     void unmount(component)
   }
@@ -32,8 +43,21 @@ describe('SyncReview a11y', () => {
   it('a guard refusal, a caution, and a permanent delete have no violations', async () => {
     const target = await mountReview(REVIEW)
     expect(target.querySelector('.refusals')?.textContent).toContain('more than the 50% limit')
+    const accept = target.querySelector<HTMLInputElement>('.refused [role="switch"]')
+    expect(accept?.checked).toBe(false)
+    expect(target.querySelector('.refused .switch-label')?.textContent).toBe('Delete 2 items anyway')
     expect(target.textContent).toContain('Older files replace newer ones')
     expect(target.textContent).toContain('That folder has no Trash')
+    await expectNoA11yViolations(target)
+  })
+
+  it('offers no switch where something else stops the run too', async () => {
+    const target = await mountReview({
+      ...REVIEW,
+      guards: { ...REVIEW.guards, refusals: [{ type: 'readOnlyTarget', side: 'right' }, ...REVIEW.guards.refusals] },
+    })
+    expect(target.querySelectorAll('.refusal')).toHaveLength(2)
+    expect(target.querySelector('[role="switch"]')).toBeNull()
     await expectNoA11yViolations(target)
   })
 

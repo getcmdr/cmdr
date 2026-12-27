@@ -17,8 +17,7 @@ Process feedback (a translator's homemade scripts and workarounds) goes under it
 - `sync.warning.s3DatesAreUploadTimes` recommends "Size only", which the Compare by option now calls "Compare size"; and
   `sync.deviation.removes` names `{mode}` unquoted, where the refusals quote mode names. (zh-Hant)
 - `sync.content.progress` and `sync.guard.tooManyRemovals` have no plural driver for their totals ("of 1 pairs"); add a
-  `{total}` count. `sync.guard.tooManyRemovals` also writes "{limitText} %" spaced and points to "Settings" in a plain
-  value, so Windows and Linux read the macOS word; make it per-OS. (de, es, fr, pt, ru, uk)
+  `{total}` count. `sync.guard.tooManyRemovals` also writes "{limitText} %" spaced. (de, es, fr, pt, ru, uk)
 - `sync.column.side`: `{column}` arrives lowercased, wrong for German nouns and odd sentence-initially; pass the header
   as displayed, or say in the description whether case matters. (de, es, vi)
 - `sync.filter.label` asks for a noun ("Filter"), but `term-consistency` pulls it to the quick filter's verb (de, sv).

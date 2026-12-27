@@ -145,6 +145,7 @@ const REVIEW: SyncReview = {
     warnings: [{ type: 'unreadableFolders', count: 1 }],
   },
   deletes: { left: 'trash', right: 'permanent' },
+  planRevision: 1,
 }
 
 const COUNTS = { leftToRight: 2, equal: 1, differs: 1, rightToLeft: 1, duplicates: 3, singles: 2, contentPending: 0 }
@@ -290,6 +291,44 @@ describe('SyncDialog', () => {
     const start = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Start')
     expect(start?.disabled).toBe(true)
     await expectNoA11yViolations(target)
+    close()
+  })
+
+  it('Start works while “Delete 2 items anyway” is on, for the plan shown, and a new review turns it off', async () => {
+    const { target, close } = await mountDialog()
+    const button = (words: string) =>
+      [...document.querySelectorAll('button')].find((b) => b.textContent.trim().includes(words))
+    button('Synchronize…')?.click()
+    await settle()
+    const accept = () => document.querySelector<HTMLInputElement>('.refused [role="switch"]')
+    expect(accept()?.checked).toBe(false)
+
+    accept()?.click()
+    await settle()
+    expect(accept()?.checked).toBe(true)
+    expect(button('Start')?.disabled).toBe(false)
+    await expectNoA11yViolations(target)
+
+    ipc.syncStart.mockResolvedValue({
+      ok: false,
+      error: { type: 'reviewChanged', review: { ...REVIEW, planRevision: 2 } },
+    })
+    button('Start')?.click()
+    await settle()
+    expect(ipc.syncStart).toHaveBeenCalledWith('S', expect.any(Number), false, 1)
+    expect(accept()?.checked).toBe(false)
+    expect(button('Start')?.disabled).toBe(true)
+
+    // Off again after a change made from the review step: the show filters' keys work there too.
+    accept()?.click()
+    await settle()
+    expect(accept()?.checked).toBe(true)
+    ipc.syncSetFilters.mockResolvedValue({ ok: true, value: { totalRows: 6, counts: COUNTS } })
+    ipc.syncSummary.mockResolvedValue({ ok: true, value: { ...REVIEW, planRevision: 3 } })
+    press(document.querySelector('.modal-overlay') as HTMLElement, { key: '2', code: 'Digit2', ctrlKey: true })
+    await settle()
+    expect(ipc.syncSetFilters).toHaveBeenCalled()
+    expect(accept()?.checked).toBe(false)
     close()
   })
 })

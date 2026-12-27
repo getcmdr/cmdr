@@ -27,6 +27,8 @@ plan an action per pair, check the plan, and keep saved presets. Tauri-free. The
   and compare-only refuse a pick, ❌ never the mode; `ModeDeviation` counts what broke the promise. A DEFAULT action
   outside the promise (`keeps_promise`) is a planner bug the guards refuse (`ActionOutsideMode`). DETAILS § "Picking
   across modes".
+- **The removal limit lets a side of ten or fewer items pass, ❌ never while the other side compares no file**: it's
+  what stops a filter that matches nothing on the source. DETAILS § "Guards".
 - **Sized for 1M+ entries per side.** ❌ No `String` path or `FileEntry` per pair: a row is 16 bytes and names its
   parent row; a folder's children are one contiguous id run, so a folder is listed (`add_children`) exactly once.
   DETAILS § "Memory layout".

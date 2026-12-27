@@ -59,10 +59,6 @@
   "@sync.review.permanentNote": {
     "sourceHash": "46826fd"
   },
-  "sync.guard.tooManyRemovals": "Esto eliminaría {removingText} de los {totalText} elementos comparados del lado {side, select, left {izquierdo} other {derecho}}, por encima del límite del {limitText}%. Cambia el plan o sube el límite en Configuración.",
-  "@sync.guard.tooManyRemovals": {
-    "sourceHash": "9716088"
-  },
   "sync.guard.rootInsideRoute": "La carpeta {side, select, left {izquierda} other {derecha}} está dentro de {route, select, archive {un archivo comprimido} git {el historial de un repositorio Git} other {un respaldo de restic}}, donde una sincronización nunca escribe.",
   "@sync.guard.rootInsideRoute": {
     "sourceHash": "52f9f08"

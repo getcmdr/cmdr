@@ -131,9 +131,9 @@
   "@settings.sync.noTrashTarget.keywords": {
     "sourceHash": "4108d15"
   },
-  "settings.sync.maxRemovalPercent.description": "Synchronise folders won’t run when it would delete more than this share of the items on one side. It catches a mirror from an empty or wrong folder before it empties the other one. 100 turns the check off.",
+  "settings.sync.maxRemovalPercent.description": "Synchronise folders asks first when it would delete more than this share of the items on one side. It catches a mirror from an empty or wrong folder before it empties the other one. Folders with ten or fewer items usually pass. 100 turns the check off.",
   "@settings.sync.maxRemovalPercent.description": {
-    "sourceHash": "602e864"
+    "sourceHash": "772fbf9"
   },
   "settings.sync.maxRemovalPercent.keywords": "sync, synchronise, mirror, delete, remove, limit, safety, guard, per cent, protect",
   "@settings.sync.maxRemovalPercent.keywords": {

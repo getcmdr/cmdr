@@ -11,7 +11,7 @@
 import type { CommandId } from '#lib/commands/index.js'
 import { eventMatchesCommand } from '#lib/shortcuts/index.js'
 import type { SyncShowFilters, SyncSide } from '#lib/tauri-commands/sync.js'
-import type { RowActionKind } from './sync-state.svelte'
+import type { RowActionKind } from './row-actions'
 
 export type SyncKeyIntent =
   /** A row key; `lead` is the row whose own choice it takes (a click on a selected row's arrow), else the cursor's. */

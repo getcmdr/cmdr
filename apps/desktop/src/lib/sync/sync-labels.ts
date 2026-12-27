@@ -184,6 +184,21 @@ export function modeDeviationOf(review: SyncReview | null): ModeDeviation | null
   return warning?.type === 'modeDeviation' ? warning : null
 }
 
+/**
+ * How many deletes past the limit a person may accept for this plan, both sides together, or `null`
+ * where their word wouldn't let it start: nothing is refused, or something else is too. Which
+ * refusals a word lifts is the backend's rule (`session_start.rs`); this is what the switch offers.
+ */
+export function removalsToAcceptOf(review: SyncReview | null): number | null {
+  const refusals = review?.guards.refusals ?? []
+  let count = 0
+  for (const refusal of refusals) {
+    if (refusal.type !== 'tooManyRemovals') return null
+    count += refusal.removing
+  }
+  return refusals.length === 0 ? null : count
+}
+
 /** A command's typed answer as the line above the list (or in place of it, for a side that can't open). */
 export function problemText(error: SyncError): string {
   if (isSideProblem(error)) return sideProblemText(error)
