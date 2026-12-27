@@ -321,6 +321,17 @@ pub trait RollbackRunner: Sync {
         Box::pin(std::future::ready(true))
     }
 
+    /// When the link at `path` was last put there, in Unix seconds: made, renamed, or moved in,
+    /// which its own date doesn't say. Asked only on this computer's disks. Defaults to `None`,
+    /// nobody can say, which leaves the link's date.
+    fn link_placed_at<'a>(
+        &'a self,
+        _volume: &'a dyn Volume,
+        _path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Option<i64>> + Send + 'a>> {
+        Box::pin(std::future::ready(None))
+    }
+
     /// `item` is about to go onto its private name: write down where it belongs, so an app that
     /// dies before it's off again can give it a name at the next launch. ❗ `false` when that
     /// couldn't be written down, and then the item must stay where it is. A runner that performs

@@ -220,6 +220,8 @@ mod broken_link_tests;
 mod control_tests;
 #[cfg(test)]
 mod dead_link_tests;
+#[cfg(all(test, unix))] // Real symlinks through the local disk.
+mod link_swap_tests;
 #[cfg(test)]
 mod look_alike_tests;
 #[cfg(all(test, unix))] // Real symlinks through the local disk.

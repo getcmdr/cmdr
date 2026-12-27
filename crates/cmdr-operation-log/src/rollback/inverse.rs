@@ -334,7 +334,8 @@ async fn restore_move(
         }
     }
     // A link in the place of a folder on the way home would take the item to wherever it leads.
-    if let Err(reason) = links.lead_home(&*to_volume, to_app).await {
+    let beside = same_volume.then_some(from_app);
+    if let Err(reason) = links.lead_home(runner, &*to_volume, to_app, beside).await {
         return ItemResult::Skipped(reason);
     }
 

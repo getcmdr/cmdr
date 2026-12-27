@@ -1368,9 +1368,10 @@ through a local helper, a fully-qualified call inline in an expression, a `use` 
   make `cmdr-agent` and `operation_log/` depend on the index for connection plumbing, and there is only one
   `SQLITE_CONFIG_PAGECACHE` slab per process, so it genuinely has to be one instance both sides see.
 - **`staging`.** The two file markers, the `.cmdr-staging-<op>` directory prefix, the `<name>.cmdr-deleting-<uuid>`
-  folder a WebDAV delete moves aside, the `StagingTemp` mint, and the in-flight registry. `is_staging_dir_name` and
-  `is_deleting_aside_name` are STRICT parses (the marker plus exactly a hyphenated UUID) because a sweep or a tidy acts
-  on their answer, where `is_staging_temp_name` is a substring test on a name whose answer only hides a row;
+  folder a WebDAV delete moves aside, the `StagingTemp` mint, and the in-flight registry. Also `SYNC_SET_ASIDE_ROOT`
+  (`.cmdr-sync`), which holds a person's own files and which ❌ no sweep or hiding rule may match. `is_staging_dir_name`
+  and `is_deleting_aside_name` are STRICT parses (the marker plus exactly a hyphenated UUID) because a sweep or a tidy
+  acts on their answer, where `is_staging_temp_name` is a substring test on a name whose answer only hides a row;
   `is_cmdr_scratch_name` is the union the listing gate asks. A mutating backend has to be able to stage a write, and the
   archive mutator already does; leaving the mint in the app would mean the first backend crate either reaches upward for
   it or grows a seam for something with no per-backend variation. The mint's only tie to write-op state is an

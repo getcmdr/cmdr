@@ -48,7 +48,7 @@ use super::facts::Side;
 use super::wire::{SyncDeleteRoutes, SyncDeleteVia};
 
 /// The folder under each root a sync keeps set-aside deletes in, and never acts on.
-pub(crate) const SET_ASIDE_ROOT: &str = ".cmdr-sync";
+pub(crate) const SET_ASIDE_ROOT: &str = cmdr_fs::staging::SYNC_SET_ASIDE_ROOT;
 
 /// Where a run's set-aside deletes go under `SET_ASIDE_ROOT`.
 const SET_ASIDE_DELETED: &str = "deleted";

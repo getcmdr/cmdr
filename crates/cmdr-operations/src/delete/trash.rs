@@ -72,6 +72,13 @@ fn sticky_rule_refuses(facts: StickyFacts) -> bool {
     facts.folder_mode & S_ISVTX != 0 && facts.us != 0 && facts.item_owner != facts.us && facts.folder_owner != facts.us
 }
 
+/// The size a trashed item's row records: `counted`, or its own. None for a link, which a listing
+/// gives no size either: the undo would read one as a change, and its date and node prove it.
+fn trashed_size(item: &fs::Metadata, counted: Option<u64>) -> Option<i64> {
+    let size = (!item.is_symlink()).then(|| counted.unwrap_or(item.len()));
+    size.and_then(|size| i64::try_from(size).ok())
+}
+
 impl super::super::Operations {
     /// Trash ONE item and journal it as a one-item trash operation — the
     /// single-trash path (`commands/rename.rs::move_to_trash`), which bypasses the
@@ -133,7 +140,7 @@ impl super::super::Operations {
                     entry_type,
                     source,
                     &landing,
-                    Some(source_meta.len() as i64),
+                    trashed_size(&source_meta, None),
                     super::super::journal::mtime_secs(&source_meta),
                 );
                 if let Some(buffered) = &buffered {
@@ -397,7 +404,7 @@ pub(super) fn trash_files_through(
                     entry_type,
                     source,
                     &landing,
-                    item_size.map(|s| s as i64).or(Some(source_meta.len() as i64)),
+                    trashed_size(&source_meta, item_size),
                     super::super::journal::mtime_secs(&source_meta),
                 );
 

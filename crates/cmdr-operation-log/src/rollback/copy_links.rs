@@ -11,10 +11,12 @@ use std::time::Duration;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::staging::SYNC_SET_ASIDE_ROOT;
 use cmdr_fs::volume::{BackendKind, EntryKind, Volume, VolumeError};
 
 use super::super::store::RollbackUnit;
 use super::super::types::SkipReason;
+use super::runner::RollbackRunner;
 use super::target::removal_target;
 use crate::rt::Instant;
 
@@ -39,6 +41,20 @@ pub(super) struct LinksSinceCopy {
 struct Checked {
     folder: AppPathBuf,
     at: Instant,
+    /// How many folders from the top weren't asked about ([`LinksSinceCopy::lead_home`]).
+    unasked: usize,
+    /// The newest link date that passed.
+    passes: i64,
+}
+
+/// What a way is checked by, beyond the links' own dates.
+// DEFAULT-OK: every folder, by its date alone.
+#[derive(Clone, Copy, Default)]
+struct Asking<'a> {
+    /// How many folders from the top need no question.
+    unasked: usize,
+    /// Who says when a link was last put where it is, on this computer's disks.
+    placed: Option<&'a dyn RollbackRunner>,
 }
 
 impl LinksSinceCopy {
@@ -59,8 +75,9 @@ impl LinksSinceCopy {
     /// moved into place keeps its old date, and a server's clock isn't this computer's.
     pub(super) async fn none_leads_to(volume: &dyn Volume, path: &AppPath) -> Result<(), SkipReason> {
         let any = Self::new(i64::MIN);
-        any.made_before(volume, path, SkipReason::Drift).await?;
-        any.way_made_before(volume, path, None, SkipReason::Drift)
+        any.made_before(volume, path, SkipReason::Drift, Asking::default())
+            .await?;
+        any.way_made_before(volume, path, None, SkipReason::Drift, Asking::default())
             .await
             .map(|_way| ())
     }
@@ -101,16 +118,23 @@ impl LinksSinceCopy {
     ) -> Result<(), SkipReason> {
         if can_lead_to(source, dest) {
             let original: &AppPath = &unit.source_path;
-            self.made_before(source, original, SkipReason::OriginalGone).await?;
+            let gone = SkipReason::OriginalGone;
+            self.made_before(source, original, gone, Asking::default()).await?;
             self.to_originals = self
-                .way_made_before(source, original, self.to_originals.as_ref(), SkipReason::OriginalGone)
+                .way_made_before(source, original, self.to_originals.as_ref(), gone, Asking::default())
                 .await?;
         }
         // A row that names the node it landed as was already checked against it. A link AT the
         // copy's own place is fine: a removal takes the link, never what it leads to.
         if unit.dest_identity.is_none() && can_lead_to(dest, source) {
             self.to_copies = self
-                .way_made_before(dest, removal_target(unit).1, self.to_copies.as_ref(), SkipReason::Drift)
+                .way_made_before(
+                    dest,
+                    removal_target(unit).1,
+                    self.to_copies.as_ref(),
+                    SkipReason::Drift,
+                    Asking::default(),
+                )
                 .await?;
         }
         Ok(())
@@ -134,66 +158,126 @@ impl LinksSinceCopy {
             Err(_) => return Err(SkipReason::UnverifiablePrecondition),
         }
         self.to_copies = self
-            .way_made_before(volume, folder, self.to_copies.as_ref(), SkipReason::Drift)
+            .way_made_before(
+                volume,
+                folder,
+                self.to_copies.as_ref(),
+                SkipReason::Drift,
+                Asking::default(),
+            )
             .await?;
         Ok(())
     }
 
     /// `Ok` when an item put back at `home` lands in the folder it left: no link made since the
     /// operation started stands on the way. One is [`SkipReason::RestoreTargetOccupied`], since it
-    /// has the name of a folder the item needs.
+    /// has the name of a folder the item needs. `from` is where the item is now, where that's on
+    /// the same volume.
     ///
-    /// ❗ A link dated the very second the operation started counts as newer: a synchronize's
-    /// parts share one start, and the link that replaced a folder can land within it.
-    pub(super) async fn lead_home(&mut self, volume: &dyn Volume, home: &AppPath) -> Result<(), SkipReason> {
+    /// The folders tell before any date does:
+    /// - **One that `from` lies in too** is no question. The item was found through it, so going
+    ///   home through it stays where the item is.
+    /// - **One a synchronize kept above the item it set aside** (`photos/one.jpg`, under its dated
+    ///   folder) was a folder when the item left, since a walk goes through no link. So a link
+    ///   there is newer, whatever its date or a server's clock says. ❌ Not for a person's own move,
+    ///   which can go through a link: `Dropbox/x` moved to `backup/Dropbox/x` comes home.
+    ///
+    /// Any other link goes by its date, and on this computer's disks by when it was put there as
+    /// well (`RollbackRunner::link_placed_at`): one moved into place keeps an older date. ❗ The very
+    /// second the operation started counts as newer: a synchronize's parts share one start, and the
+    /// link that replaced a folder can land within it.
+    pub(super) async fn lead_home(
+        &mut self,
+        runner: &dyn RollbackRunner,
+        volume: &dyn Volume,
+        home: &AppPath,
+        from: Option<&AppPath>,
+    ) -> Result<(), SkipReason> {
         if !can_lead_to(volume, volume) {
             return Ok(());
         }
-        let before_the_start = Self::new(self.copied_at.saturating_sub(1));
-        self.to_homes = before_the_start
-            .way_made_before(volume, home, self.to_homes.as_ref(), SkipReason::RestoreTargetOccupied)
+        let shared = from.map_or(0, |from| shared_folders(from, home));
+        let passes = if from.is_some_and(|from| set_aside_whole(from, home, shared)) {
+            i64::MIN
+        } else {
+            self.copied_at.saturating_sub(1)
+        };
+        let asking = Asking {
+            unasked: shared,
+            placed: Some(runner),
+        };
+        self.to_homes = Self::new(passes)
+            .way_made_before(
+                volume,
+                home,
+                self.to_homes.as_ref(),
+                SkipReason::RestoreTargetOccupied,
+                asking,
+            )
             .await?;
         Ok(())
     }
 
-    /// Checks every folder above `path`, up to the volume's root or to one under `known`, and
-    /// answers what's known now.
+    /// Checks every folder above `path`, up to the volume's root, to the first one `asking` leaves
+    /// out, or to one under `known`, and answers what's known now.
     async fn way_made_before(
         &self,
         volume: &dyn Volume,
         path: &AppPath,
         known: Option<&Checked>,
         newer: SkipReason,
+        asking: Asking<'_>,
     ) -> Result<Option<Checked>, SkipReason> {
         let Some(folder) = path.parent() else {
             return Ok(None);
         };
         let mut seen_at = crate::rt::now();
-        let known = known.filter(|known| seen_at.duration_since(known.at) < CHECKED_HOLDS);
+        let known = known.filter(|known| {
+            seen_at.duration_since(known.at) < CHECKED_HOLDS
+                && known.unasked <= asking.unasked
+                && known.passes <= self.copied_at
+        });
         let mut next = Some(folder);
-        while let Some(above) = next.filter(|above| *above != volume.root()) {
+        while let Some(above) = next.filter(|above| *above != volume.root() && above.names().count() > asking.unasked) {
             if let Some(known) = known.filter(|known| known.folder.starts_with(above)) {
                 // As old as its oldest part.
                 seen_at = known.at;
                 break;
             }
-            self.made_before(volume, above, newer).await?;
+            self.made_before(volume, above, newer, asking).await?;
             next = above.parent();
         }
         Ok(Some(Checked {
             folder: folder.to_owned(),
             at: seen_at,
+            unasked: asking.unasked,
+            passes: self.copied_at,
         }))
     }
 
     /// `Ok` unless `path` is a link made since the copy (`newer`), or one that can't be told.
-    async fn made_before(&self, volume: &dyn Volume, path: &AppPath, newer: SkipReason) -> Result<(), SkipReason> {
+    async fn made_before(
+        &self,
+        volume: &dyn Volume,
+        path: &AppPath,
+        newer: SkipReason,
+        asking: Asking<'_>,
+    ) -> Result<(), SkipReason> {
         match volume.entry_kind(path).await {
             Ok(EntryKind::Symlink) if self.made.contains(path) => return Err(newer),
             Ok(EntryKind::Symlink) => {}
             // What's below it answered, so a folder the volume has no row for is no link.
             Ok(_) | Err(VolumeError::NotFound(_)) => return Ok(()),
             Err(_) => return Err(SkipReason::UnverifiablePrecondition),
+        }
+        if let Some(runner) = asking.placed
+            && volume.backend_kind() == BackendKind::Local
+            && runner
+                .link_placed_at(volume, path)
+                .await
+                .is_some_and(|placed| placed > self.copied_at)
+        {
+            return Err(newer);
         }
         match link_modified(volume, path).await {
             Ok(Some(made)) if made as i64 <= self.copied_at => Ok(()),
@@ -218,6 +302,35 @@ async fn link_modified(volume: &dyn Volume, path: &AppPath) -> Result<Option<u64
         .iter()
         .find(|entry| entry.is_symlink && entry.path.as_app_path() == path);
     Ok(link.and_then(|link| link.modified_at))
+}
+
+/// How many folders above `home`, from the top, `from` lies in too.
+fn shared_folders(from: &AppPath, home: &AppPath) -> usize {
+    let (Some(from), Some(home)) = (from.parent(), home.parent()) else {
+        return 0;
+    };
+    if !from.same_root(home) {
+        return 0;
+    }
+    from.names().zip(home.names()).take_while(|(a, b)| a == b).count()
+}
+
+/// Whether a synchronize set `home` aside at `from`, below the `shared` folders of both, with every
+/// folder above it kept.
+fn set_aside_whole(from: &AppPath, home: &AppPath, shared: usize) -> bool {
+    let mut below = from.names().skip(shared);
+    if !below
+        .next()
+        .is_some_and(|name| name.eq_ignore_ascii_case(SYNC_SET_ASIDE_ROOT))
+    {
+        return false;
+    }
+    let (left, kept) = (below.count(), home.names().count() - shared);
+    left > kept
+        && from
+            .names()
+            .skip(shared + 1 + left - kept)
+            .eq(home.names().skip(shared))
 }
 
 /// Whether a link on `from` could lead to something on `to` at all, so that an undo asks only

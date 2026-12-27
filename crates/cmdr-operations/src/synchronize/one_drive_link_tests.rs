@@ -242,13 +242,13 @@ async fn an_undo_brings_nothing_home_through_a_link_that_stays() {
     assert_eq!(undo.skipped, 2, "the link and the file: {undo:?}");
 }
 
-/// A link the sync itself went through (a folder kept on another drive) is older than the run, and
-/// the way home for what it set aside. One that's newer isn't.
+/// A link the sync itself went through (a folder kept on another drive) is the way home for what it
+/// set aside, however the link is dated: the file was found through it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_undo_goes_home_through_an_older_link_only() {
-    for (dated, comes_home) in [("202001010000", true), ("203501010000", false)] {
+async fn an_undo_goes_home_through_the_link_the_sync_went_through() {
+    for dated in ["202001010000", "203501010000"] {
         let mut rig = both_on_this_machine(false).await;
-        rig.file(Right, "x.txt", b"set aside").await;
+        rig.file(Right, "in/x.txt", b"set aside").await;
         let link = rig.native(Left, "").parent().expect("a scratch folder").join("way");
         symlink(rig.native(Right, ""), &link).expect("a link to the right side");
         let touched = std::process::Command::new("touch")
@@ -261,7 +261,7 @@ async fn an_undo_goes_home_through_an_older_link_only() {
         let aside = SyncDeleteHow::MoveAside {
             folder_rel_path: ".cmdr-sync/deleted/2026-12-27 120000".into(),
         };
-        let (events, started) = rig.run(vec![rig.delete(Right, "x.txt", aside).await]).await;
+        let (events, started) = rig.run(vec![rig.delete(Right, "in/x.txt", aside).await]).await;
         completed(&events, dated);
         rig.log.writer().flush_blocking().expect("the journal flushes");
 
@@ -272,8 +272,8 @@ async fn an_undo_goes_home_through_an_older_link_only() {
             .await;
 
         assert_eq!(
-            rig.read(Right, "x.txt").await.is_some(),
-            comes_home,
+            rig.read(Right, "in/x.txt").await.as_deref(),
+            Some(&b"set aside"[..]),
             "{dated}: {undo:?}"
         );
     }

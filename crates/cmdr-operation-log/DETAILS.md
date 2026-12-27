@@ -587,11 +587,12 @@ The per-kind record points:
 - **same-FS move + trash** — the **top-level** `rollback_unit` row (one rename-back / one restore reverses the whole
   subtree) at `transfer/move_op/` / `delete/trash.rs`. A move records where the item LANDED (a conflict can send it
   aside to a fresh `name (N)`), for the unit row and the search-leaf rebase alike; recording the name that was taken
-  aims the reversal at a file the operation never touched. A moved or copied LINK's row has no size, since a volume
-  lists none for a link and the undo's recheck would read one as a change; its date and node still prove it. A merge is
-  not reversible at all — see § "Why a directory merge isn't reversible". Trash also captures the OS `resultingItemURL`
-  (the in-trash location) as the row's dest, so the rollback restore knows where to move it back from. The subtree's
-  `search_only` leaves come from the **drive index**, not a filesystem walk — see § Search-leaf enumeration.
+  aims the reversal at a file the operation never touched. A moved, copied, or trashed LINK's row has no size, since a
+  volume lists none for a link and the undo's recheck would read one as a change; its date and node still prove it. A
+  merge is not reversible at all — see § "Why a directory merge isn't reversible". Trash also captures the OS
+  `resultingItemURL` (the in-trash location) as the row's dest, so the rollback restore knows where to move it back
+  from. The subtree's `search_only` leaves come from the **drive index**, not a filesystem walk — see § Search-leaf
+  enumeration.
 - **cross-FS move** — per-leaf via `copy_single_item` (it stages a copy), same as copy; the op's `kind` is `move`. The
   rows name the FINAL destination, never the staging path, and a phase-3 conflict makes the op not-rollbackable — see §
   "A staged write records where the file will LIVE". It records **created-directory rows** too, rebased through the same
@@ -1361,11 +1362,22 @@ place.
 Pinned by `crates/cmdr-operations/src/copy_original_undo_tests.rs` (real copies on a disk) and `copy_original_tests.rs`
 (within a server whose stat follows links, both directions).
 
-**An item put back goes home by the same rule** (`LinksSinceCopy::lead_home`): a link on the way, dated no earlier than
-the operation's start, has a folder's name now, so the item stays where it is as `RestoreTargetOccupied`. Going through
-it would land the item wherever the link leads. ❗ The very second of the start counts as after it: a synchronize's
-parts share one start, and the link that replaced a folder can land within it. An older link is how the item left, so
-it's gone through. Pinned by `crates/cmdr-operations/src/synchronize/one_drive_link_tests.rs`.
+**An item put back goes home through no newer link either** (`LinksSinceCopy::lead_home`): one on the way has a folder's
+name now, so the item stays where it is as `RestoreTargetOccupied`. Going through it would land the item wherever the
+link leads. The folders tell first, then the dates:
+
+- **A folder the item still lies in is no question**: it was found through that one.
+- **Below a synchronize's `.cmdr-sync` folder, any link on the rest of the way is newer.** A set-aside item keeps the
+  folders it had, and the walk that found them goes through no link. No clock is asked, so an old link moved there and a
+  server whose clock is behind are both caught. ❌ Not for a person's own move, which can go through a link.
+- **Any other link goes by its date**, and on this computer's disks by its change time too
+  (`RollbackRunner::link_placed_at`), which a rename sets and `touch` can't fake. ❗ The very second of the start counts
+  as after it: a synchronize's parts share one start, and the link that replaced a folder can land within it.
+- **Residual**: after a move on a server, an old link moved into a folder's place, or a new one under a clock that's
+  behind, still reads as older. So does a real folder that holds an old link, moved into place whole. The item then
+  lands in the folder the link leads to, where nothing is overwritten.
+
+Pinned by `crates/cmdr-operations/src/synchronize/link_swap_tests.rs` and `one_drive_link_tests.rs` beside it.
 
 ### A compress's originals must still be there
 

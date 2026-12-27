@@ -61,17 +61,16 @@ use super::transfer::volume::{
 use super::types::{DEFAULT_PROGRESS_INTERVAL_MS, WriteOperationPhase, WriteOperationType, WriteProgressEvent};
 use super::unblocked_removal::{NodeKind, RemovalRefused};
 
-#[path = "rollback/empty_folder.rs"]
 mod empty_folder;
 
-#[path = "rollback/hidden_item.rs"]
 mod hidden_item;
 use hidden_item::HiddenItems;
 
-#[path = "rollback/in_place_acts.rs"]
 mod in_place_acts;
 pub(crate) use in_place_acts::notify_modified;
 use in_place_acts::{write_attributes, write_xattr};
+
+mod link_placed;
 
 #[path = "rollback/operation_lookup.rs"]
 mod operation_lookup;
@@ -251,6 +250,14 @@ impl ReversalRunner {
 }
 
 impl RollbackRunner for ReversalRunner {
+    fn link_placed_at<'a>(
+        &'a self,
+        volume: &'a dyn Volume,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Option<i64>> + Send + 'a>> {
+        Box::pin(link_placed::link_placed_at(&self.state, volume, path))
+    }
+
     fn perform<'a>(&'a self, act: InverseAct<'a>) -> Pin<Box<dyn Future<Output = Result<(), ActRefusal>> + Send + 'a>> {
         Box::pin(async move {
             self.leave_the_check();

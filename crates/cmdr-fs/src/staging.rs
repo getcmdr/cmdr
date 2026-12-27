@@ -111,6 +111,11 @@ pub const STAGING_ASIDE_MARKER: &str = ".cmdr-temp-";
 /// user-chosen name to keep legible, only the operation's own id.
 pub const STAGING_DIR_PREFIX: &str = ".cmdr-staging-";
 
+/// The folder under each side a synchronize keeps its set-aside items in, each with the folders it
+/// had. Nothing scratch: no sweep touches it, and an undo reads the way home by it
+/// (`crates/cmdr-operation-log/src/rollback/copy_links.rs`).
+pub const SYNC_SET_ASIDE_ROOT: &str = ".cmdr-sync";
+
 /// Marks a FOLDER a delete moved aside to count it where nobody else can write,
 /// before deleting it or moving it back (`crates/cmdr-webdav/DETAILS.md`
 /// § "A folder's DELETE"). An infix like the file markers, so a leftover still

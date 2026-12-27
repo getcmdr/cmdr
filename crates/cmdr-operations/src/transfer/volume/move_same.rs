@@ -302,6 +302,14 @@ async fn moves_by_copy(
     Ok(false)
 }
 
+/// The date of a moved link, for its row: a listing gives it no size, so nothing else there says
+/// it's still the link that moved. `None` for anything else, and on a server whose stat answers for
+/// what a link leads to.
+async fn moved_link_date(volume: &dyn Volume, link: &AppPath) -> Option<i64> {
+    let entry = volume.get_metadata(link).await.ok().filter(|entry| entry.is_symlink)?;
+    entry.modified_at.and_then(|secs| i64::try_from(secs).ok())
+}
+
 /// Journal one moved top-level item of a same-volume move: the `rollback_unit`
 /// row (one rename-back reverses the whole subtree) plus the buffered `search_only`
 /// leaves. `overwrote` is the OR of the top-level file→file overwrite (recorded in
@@ -317,7 +325,7 @@ fn journal_same_volume_moved_item(
     entry_type: cmdr_operation_log::types::EntryType,
     source: &AppPath,
     dest: &AppPath,
-    size: Option<i64>,
+    (size, date): (Option<i64>, Option<i64>),
     buffered: Option<&super::super::super::journal_search::BufferedLeaves>,
 ) {
     let Some((src_vol, dst_vol)) = journal_volumes else {
@@ -334,7 +342,7 @@ fn journal_same_volume_moved_item(
         source,
         Some((dst_vol, dest)),
         size,
-        None,
+        date,
         overwrote,
         cmdr_operation_log::types::ItemOutcome::Done,
     );
@@ -895,7 +903,7 @@ pub async fn move_within_same_volume_with_progress(
                                 entry_type,
                                 &source_app,
                                 &dest_item_app,
-                                row_size,
+                                (row_size, None),
                                 buffered_leaves.as_ref(),
                             );
                             // Only a NotFound says it's gone: `exists` reads any
@@ -957,6 +965,12 @@ pub async fn move_within_same_volume_with_progress(
                             displaced.discard(&volume).await;
                         }
 
+                        let row_date = match row_size {
+                            None if !source_is_dir && journal_volumes.is_some() => {
+                                moved_link_date(&*volume, &dest_item_app).await
+                            }
+                            _ => None,
+                        };
                         journal_same_volume_moved_item(
                             state.scope(),
                             journal_volumes.as_ref(),
@@ -965,7 +979,7 @@ pub async fn move_within_same_volume_with_progress(
                             entry_type,
                             &source_app,
                             &dest_item_app,
-                            row_size,
+                            (row_size, row_date),
                             buffered_leaves.as_ref(),
                         );
 
