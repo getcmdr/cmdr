@@ -503,6 +503,9 @@ impl Client<'_> {
         if std::mem::replace(&mut handle.listed, true) {
             return Reply::refused(NtStatus::NO_MORE_FILES);
         }
+        if handle.path.is_empty() {
+            self.shared.top_listings.fetch_add(1, Ordering::SeqCst);
+        }
         let shares = self.shared.shares.lock_ignore_poison();
         let row = |name: &str, node: &Node| DirectoryInfoEntry {
             creation_time: node.created,

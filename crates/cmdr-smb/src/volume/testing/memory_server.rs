@@ -136,6 +136,27 @@ struct Shared {
     guid: AtomicU32,
     connections_opened: AtomicUsize,
     open: tokio::sync::watch::Sender<usize>,
+    /// Ends every connection there is; a restart leaves a fresh one for those to come.
+    running: Mutex<tokio_util::sync::CancellationToken>,
+    /// Taken by a restart, so nobody new gets in before it's over.
+    door: tokio::sync::Mutex<()>,
+    top_listings: AtomicUsize,
+}
+
+/// What a share serves: a disk with files on it, or the empty folder it'd be mounted on
+/// ([`MemorySmbServer::restart_serving`]).
+pub struct Disk(Tree);
+
+impl Disk {
+    /// Every path on it, folders included, in order.
+    pub fn paths(&self) -> Vec<String> {
+        self.0.keys().filter(|path| !path.is_empty()).cloned().collect()
+    }
+
+    /// The bytes of the file at `path`, or `None` when no file is there.
+    pub fn file(&self, path: &str) -> Option<Vec<u8>> {
+        self.0.get(path)?.data.clone()
+    }
 }
 
 /// The server. Dropping it stops the listener; connections close with their clients.
@@ -156,6 +177,9 @@ impl MemorySmbServer {
             guid: AtomicU32::new(0),
             connections_opened: AtomicUsize::new(0),
             open: tokio::sync::watch::Sender::new(0),
+            running: Mutex::default(),
+            door: tokio::sync::Mutex::default(),
+            top_listings: AtomicUsize::new(0),
         });
         for share in shares {
             let root = shared.node(None);
@@ -169,11 +193,14 @@ impl MemorySmbServer {
         let accepting = Arc::clone(&shared);
         let listener = tokio::spawn(async move {
             while let Ok((stream, _)) = listener.accept().await {
+                let _open_door = accepting.door.lock().await;
                 accepting.connections_opened.fetch_add(1, Ordering::SeqCst);
                 accepting.open.send_modify(|open| *open += 1);
                 let shared = Arc::clone(&accepting);
+                let running = shared.running.lock_ignore_poison().clone();
                 tokio::spawn(async move {
-                    client::serve(&shared, stream).await;
+                    // allowed-discarded-outcome: a restart and a client leaving end it alike
+                    let _ = running.run_until_cancelled(client::serve(&shared, stream)).await;
                     shared.open.send_modify(|open| *open -= 1);
                 });
             }
@@ -233,6 +260,41 @@ impl MemorySmbServer {
     /// Names itself with a GUID of its own from the next NEGOTIATE on, as every real server does.
     pub fn identify_as(&self, guid: u32) {
         self.shared.guid.store(guid, Ordering::SeqCst);
+    }
+
+    /// Restarts: every connection ends, and `share` serves `disk` from then on. Answers what it
+    /// served before. The address, the name, and the GUID stay, as a NAS's do.
+    pub async fn restart_serving(&self, share: &str, disk: Disk) -> Disk {
+        let _closed_door = self.end_every_connection().await;
+        let mut shares = self.shared.shares.lock_ignore_poison();
+        Disk(
+            shares
+                .insert(share.to_string(), disk.0)
+                .expect("a share this server offers"),
+        )
+    }
+
+    /// ❗ Waits them out, so none of them answers from what the server has after the restart.
+    async fn end_every_connection(&self) -> tokio::sync::MutexGuard<'_, ()> {
+        let closed_door = self.shared.door.lock().await;
+        std::mem::take(&mut *self.shared.running.lock_ignore_poison()).cancel();
+        let _ = self.shared.open.subscribe().wait_for(|open| *open == 0).await;
+        closed_door
+    }
+
+    /// The empty folder a share's disk is mounted on, which is what a NAS serves until then.
+    pub fn empty_disk(&self) -> Disk {
+        Disk(Tree::from([(String::new(), self.shared.node(None))]))
+    }
+
+    /// Restarts with everything as it was.
+    pub async fn restart(&self) {
+        drop(self.end_every_connection().await);
+    }
+
+    /// How many times a client listed the top folder of any share.
+    pub fn top_listings(&self) -> usize {
+        self.shared.top_listings.load(Ordering::SeqCst)
     }
 
     /// Refuses every FLUSH from now on, as a server whose disk is full does.
