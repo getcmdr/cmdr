@@ -328,6 +328,36 @@ describe('SignInSheet: the host-key step', () => {
     })
   })
 
+  // An open disclosure would put the red button on screen for a key the person hasn't looked at.
+  it('closes the disclosure again when yet another changed key comes up', async () => {
+    const { approveSftpHostKey } = await import('#lib/tauri-commands/index.js')
+    vi.mocked(approveSftpHostKey).mockResolvedValueOnce({
+      outcome: 'superseded',
+      ...hostKey('SHA256:SECOND').prompt,
+      kind: 'changed',
+    })
+    const first = hostKey('SHA256:FIRST')
+    await renderSheet({
+      mode: 'sign-in',
+      remembered: false,
+      endpoint,
+      shape: { kind: 'password' },
+      trust: { ...first, prompt: { ...first.prompt, kind: 'changed' } },
+      attempt: () => Promise.resolve({ kind: 'cancelled' }),
+    })
+    const disclosure = () => document.body.querySelector<HTMLDetailsElement>('.trust-disclosure')
+    const opened = disclosure()
+    if (!opened) throw new Error('no disclosure')
+    opened.open = true
+    opened.dispatchEvent(new Event('toggle'))
+    await tick()
+
+    opened.querySelector('button')?.click()
+    await flush()
+    expect(document.body.textContent).toContain('SHA256:SECOND')
+    expect(disclosure()?.open).toBe(false)
+  })
+
   it('opens with the focus on Cancel when the key is the first thing it asks about', async () => {
     await renderSheet({
       mode: 'sign-in',

@@ -506,7 +506,10 @@
 
     <div class="sheet-body" bind:this={sheetBody}>
         {#if rounds.step === 'trust' && rounds.trustPrompt}
-            <HostKeyStep trust={rounds.trustPrompt} onTrust={() => void rounds.trustServer()} {busy} />
+            <!-- A step of its own per key, so the disclosure over "Trust" starts closed for each. -->
+            {#key rounds.trustPrompt}
+                <HostKeyStep trust={rounds.trustPrompt} onTrust={() => void rounds.trustServer()} {busy} />
+            {/key}
         {:else if rounds.step === 'saved' && rounds.savedMatch}
             <SavedServerStep name={rounds.savedMatch.name} />
         {:else if rounds.step === 'revoked'}
