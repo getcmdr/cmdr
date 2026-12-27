@@ -295,6 +295,7 @@ interface MountOpts {
   /** The destination volume the dialog starts on (= `selectedVolumeId`). */
   currentVolumeId?: string
   sourceFolderPath?: string
+  isWholeFolder?: boolean
   destinationPath?: string
   /** Rename mode (F2 on a big S3 folder): one source, renamed in place. */
   newName?: string
@@ -328,6 +329,7 @@ export function mountDialog(opts: MountOpts = {}): HTMLDivElement {
       fileCount: opts.fileCount ?? 1,
       folderCount: opts.folderCount ?? 1,
       sourceFolderPath: opts.sourceFolderPath ?? '/Users/test',
+      isWholeFolder: opts.isWholeFolder,
       sourceVolumeId: opts.sourceVolumeId ?? 'root',
       destVolumeId: opts.currentVolumeId ?? 'root',
       presetOnConflict: opts.presetOnConflict,

@@ -488,6 +488,14 @@
   "@fileOperations.transferDialog.mergeInfoSingle": {
     "sourceHash": "8331da7"
   },
+  "fileOperations.transferDialog.syncOffer": "Vous voulez une copie exacte, sans anciens fichiers à cet emplacement ?",
+  "@fileOperations.transferDialog.syncOffer": {
+    "sourceHash": "d8b30dc"
+  },
+  "fileOperations.transferDialog.syncOfferButton": "Synchroniser à la place…",
+  "@fileOperations.transferDialog.syncOfferButton": {
+    "sourceHash": "f430b9a"
+  },
   "fileOperations.transferDialog.namedFolderHint": "{platform, select, windows {« {target} » est un dossier existant, donc « {name} » prendrait le nom de ce dossier. Pour placer « {name} » dans ce dossier, terminez le chemin par « \\ ».} other {« {target} » est un dossier existant, donc « {name} » prendrait le nom de ce dossier. Pour placer « {name} » dans ce dossier, terminez le chemin par « / ».}}",
   "@fileOperations.transferDialog.namedFolderHint": {
     "sourceHash": "aaa65e6"

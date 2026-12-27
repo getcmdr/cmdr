@@ -486,6 +486,14 @@
   "@fileOperations.transferDialog.mergeInfoSingle": {
     "sourceHash": "8331da7"
   },
+  "fileOperations.transferDialog.syncOffer": "Möchtest du eine exakte Kopie, ohne alte Dateien am Ziel?",
+  "@fileOperations.transferDialog.syncOffer": {
+    "sourceHash": "d8b30dc"
+  },
+  "fileOperations.transferDialog.syncOfferButton": "Stattdessen synchronisieren …",
+  "@fileOperations.transferDialog.syncOfferButton": {
+    "sourceHash": "f430b9a"
+  },
   "fileOperations.transferDialog.namedFolderHint": "{platform, select, windows {„{target}“ ist ein bestehender Ordner, also bekäme „{name}“ den Namen dieses Ordners. Um „{name}“ in den Ordner zu legen, lass den Pfad auf „\\“ enden.} other {„{target}“ ist ein bestehender Ordner, also bekäme „{name}“ den Namen dieses Ordners. Um „{name}“ in den Ordner zu legen, lass den Pfad auf „/“ enden.}}",
   "@fileOperations.transferDialog.namedFolderHint": {
     "sourceHash": "aaa65e6"

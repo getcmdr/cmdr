@@ -483,6 +483,14 @@
   "@fileOperations.transferDialog.mergeInfoSingle": {
     "sourceHash": "8331da7"
   },
+  "fileOperations.transferDialog.syncOffer": "想要完全一样的副本，不留下那里的旧文件？",
+  "@fileOperations.transferDialog.syncOffer": {
+    "sourceHash": "d8b30dc"
+  },
+  "fileOperations.transferDialog.syncOfferButton": "改为同步…",
+  "@fileOperations.transferDialog.syncOfferButton": {
+    "sourceHash": "f430b9a"
+  },
   "fileOperations.transferDialog.namedFolderHint": "{platform, select, windows {“{target}”是现有文件夹，所以“{name}”会改用这个文件夹的名称。要把“{name}”放进这个文件夹，请在路径末尾加上“\\”。} other {“{target}”是现有文件夹，所以“{name}”会改用这个文件夹的名称。要把“{name}”放进这个文件夹，请在路径末尾加上“/”。}}",
   "@fileOperations.transferDialog.namedFolderHint": {
     "sourceHash": "aaa65e6"

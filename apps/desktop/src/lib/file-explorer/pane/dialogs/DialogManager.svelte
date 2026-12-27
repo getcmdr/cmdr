@@ -200,6 +200,7 @@
                     fileCount={shownTransfer.current.fileCount}
                     folderCount={shownTransfer.current.folderCount}
                     sourceFolderPath={shownTransfer.current.sourceFolderPath}
+                    isWholeFolder={shownTransfer.current.isWholeFolder}
                     sourceDisplay={shownTransfer.current.sourceDisplay}
                     sourceVolumeId={shownTransfer.current.sourceVolumeId}
                     destVolumeId={shownTransfer.current.destVolumeId}

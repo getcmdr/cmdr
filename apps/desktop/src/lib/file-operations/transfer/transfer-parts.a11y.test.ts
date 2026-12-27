@@ -623,6 +623,7 @@ describe('TransferConflictsSection a11y', () => {
     onRememberChange: () => {},
     rememberedOverwriteReach: 'all' as const,
     overwriteNoteIsPreset: false,
+    onSynchronize: () => {},
   }
 
   it('the full card has no a11y violations', async () => {

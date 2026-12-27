@@ -484,6 +484,14 @@
   "@fileOperations.transferDialog.mergeInfoSingle": {
     "sourceHash": "8331da7"
   },
+  "fileOperations.transferDialog.syncOffer": "¿Quieres una copia exacta, sin archivos antiguos en el destino?",
+  "@fileOperations.transferDialog.syncOffer": {
+    "sourceHash": "d8b30dc"
+  },
+  "fileOperations.transferDialog.syncOfferButton": "Sincronizar en su lugar…",
+  "@fileOperations.transferDialog.syncOfferButton": {
+    "sourceHash": "f430b9a"
+  },
   "fileOperations.transferDialog.namedFolderHint": "{platform, select, windows {“{target}” es una carpeta existente, así que “{name}” tomaría el nombre de esa carpeta. Para poner “{name}” dentro de la carpeta, termina la ruta con “\\”.} other {“{target}” es una carpeta existente, así que “{name}” tomaría el nombre de esa carpeta. Para poner “{name}” dentro de la carpeta, termina la ruta con “/”.}}",
   "@fileOperations.transferDialog.namedFolderHint": {
     "sourceHash": "aaa65e6"

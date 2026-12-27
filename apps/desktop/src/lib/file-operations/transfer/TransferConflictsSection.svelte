@@ -16,6 +16,7 @@
     import SectionCard from '#lib/ui/SectionCard.svelte'
     import Checkbox from '#lib/ui/Checkbox.svelte'
     import InfoTip from '#lib/ui/InfoTip.svelte'
+    import LinkButton from '#lib/ui/LinkButton.svelte'
     import Icon from '#lib/ui/Icon.svelte'
     import { t, tString } from '#lib/intl/messages.svelte.js'
     import type { OverwriteNoteReach } from './remembered-conflict-policy'
@@ -43,6 +44,8 @@
         rememberedOverwriteReach: OverwriteNoteReach | null
         /** The note's policy is the one an MCP caller opened the dialog on, not the person's saved one. */
         overwriteNoteIsPreset: boolean
+        /** Goes to Synchronize folders in place of this copy. Set only where that compares what was picked. */
+        onSynchronize?: () => void
     }
 
     const {
@@ -59,6 +62,7 @@
         onRememberChange,
         rememberedOverwriteReach,
         overwriteNoteIsPreset,
+        onSynchronize,
     }: Props = $props()
 
     // File-conflict policy options for `RadioGroup`, from the list the progress
@@ -111,6 +115,14 @@
                           count: mergeFolderCount,
                       })}
             </p>
+            {#if onSynchronize}
+                <p class="sync-offer type-caption">
+                    {tString('fileOperations.transferDialog.syncOffer')}
+                    <LinkButton onclick={onSynchronize}>
+                        {tString('fileOperations.transferDialog.syncOfferButton')}
+                    </LinkButton>
+                </p>
+            {/if}
         {/if}
         {#if totalConflictCount > 0}
             <p class="conflicts-summary type-field-label">
@@ -219,7 +231,8 @@
     /* Folder-merge info line: neutral, not a warning. Folders always merge, so
        this is a heads-up, not a question. */
     .named-folder-hint,
-    .merge-info {
+    .merge-info,
+    .sync-offer {
         margin: 0 0 var(--spacing-md);
     }
 
