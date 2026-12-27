@@ -195,17 +195,12 @@ interface DragFingerprint {
 }
 
 let selfDragFingerprint: DragFingerprint | null = null
-/** File info stored from self-drag for overlay icon rendering. */
-let selfDragFileInfos: DragFileInfo[] | null = null
 
 /** Stores a fingerprint from the current drag's paths for re-entry detection. */
-export function storeSelfDragFingerprint(paths: string[], fileInfos?: DragFileInfo[]): void {
+export function storeSelfDragFingerprint(paths: string[]): void {
   selfDragFingerprint = {
     count: paths.length,
     samplePaths: paths.slice(0, 5),
-  }
-  if (fileInfos) {
-    selfDragFileInfos = fileInfos
   }
 }
 
@@ -216,15 +211,9 @@ export function matchesSelfDragFingerprint(paths: string[]): boolean {
   return selfDragFingerprint.samplePaths.every((p, i) => paths[i] === p)
 }
 
-/** Returns stored file infos from self-drag (for overlay icons), or null. */
-export function getSelfDragFileInfos(): DragFileInfo[] | null {
-  return selfDragFileInfos
-}
-
-/** Clears both the fingerprint and stored file infos. Call on drop completion. */
+/** Clears the fingerprint. Call on drop completion. */
 export function clearSelfDragFingerprint(): void {
   selfDragFingerprint = null
-  selfDragFileInfos = null
 }
 
 /**
@@ -253,6 +242,11 @@ export interface SelfDragIdentity {
   sourceVolumeId: string
   /** The source paths AS THE VOLUME KNOWS THEM (volume-relative for MTP). */
   sourcePaths: string[]
+  /**
+   * What the pane knew of its rows on the press, for the overlay's icons. ❗ Never the dragged
+   * set: rows it hasn't loaded are missing, and a row may have moved since.
+   */
+  fileInfos?: DragFileInfo[]
   /** Drag-start timestamp (epoch ms). Diagnostic only; staleness is gated by the self-drag flag, not by time. */
   startedAt: number
 }
@@ -260,8 +254,12 @@ export interface SelfDragIdentity {
 let selfDragIdentity: SelfDragIdentity | null = null
 
 /** Records the in-flight self-drag's true identity. Called once per drag start. */
-export function recordSelfDragIdentity(sourceVolumeId: string, sourcePaths: string[]): void {
-  selfDragIdentity = { sourceVolumeId, sourcePaths, startedAt: Date.now() }
+export function recordSelfDragIdentity(
+  sourceVolumeId: string,
+  sourcePaths: string[],
+  fileInfos?: DragFileInfo[],
+): void {
+  selfDragIdentity = { sourceVolumeId, sourcePaths, fileInfos, startedAt: Date.now() }
 }
 
 /** Returns the recorded self-drag identity, or null if none is in flight. */
@@ -588,7 +586,7 @@ async function performSingleFileDrag(
   // Record the true identity so our own drop builds the transfer from the source
   // volume + path, not the lossy pasteboard round-trip. The single path IS the
   // path as the source volume knows it (volume-relative for MTP).
-  recordSelfDragIdentity(sourceVolumeId, [filePath])
+  recordSelfDragIdentity(sourceVolumeId, [filePath], fileInfos)
 
   // Store rich image path so native swizzle can swap to it on window exit
   await prepareSelfDragOverlay(iconPath)
@@ -629,7 +627,7 @@ async function performSelectionDrag(context: SelectionDragContext): Promise<void
 
   // The recorded identity is the dragged set itself: the paths as the source
   // volume knows them, for our own drop to build its transfer from.
-  recordSelfDragIdentity(context.sourceVolumeId, sourcePaths)
+  recordSelfDragIdentity(context.sourceVolumeId, sourcePaths, context.fileInfos)
 
   // Store rich image path so native swizzle can swap to it on window exit
   await prepareSelfDragOverlay(iconPath)
@@ -655,7 +653,7 @@ async function performPathsDrag(context: PathsDragContext): Promise<void> {
 
   // The FE already holds the resolved paths (search-results snapshot), so the
   // recorded identity carries them verbatim.
-  recordSelfDragIdentity(context.sourceVolumeId, context.paths)
+  recordSelfDragIdentity(context.sourceVolumeId, context.paths, context.fileInfos)
 
   await prepareSelfDragOverlay(iconPath)
   await setSelfDragResolvedOperation('move')

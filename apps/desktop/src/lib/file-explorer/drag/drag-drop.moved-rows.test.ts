@@ -51,6 +51,9 @@ import {
   selectionSnapshot,
 } from '../pane/listing/moved-listing.test-fixtures'
 
+/** What the pane knew of its rows on the press, for the drag label's icons. */
+const PANE_ROWS = [{ name: 'photos', isDirectory: true, iconId: 'dir' }]
+
 /** Presses on a selected row and moves past the drag threshold. */
 function dragSelection(pane: ReturnType<typeof createMovedPane>) {
   startSelectionDragTracking(new MouseEvent('mousedown', { clientX: 0, clientY: 0 }), {
@@ -60,6 +63,7 @@ function dragSelection(pane: ReturnType<typeof createMovedPane>) {
     sourceVolumeId: 'root',
     sourcePath: '/Users/test_user_1',
     iconId: 'ext:txt',
+    fileInfos: PANE_ROWS,
   })
   document.dispatchEvent(new MouseEvent('mousemove', { clientX: 50, clientY: 0 }))
 }
@@ -84,6 +88,7 @@ describe('a selection drag when the rows moved under the press', () => {
       expect(dragged).toEqual([SELECTED_PATH])
     })
     expect(getSelfDragIdentity()?.sourcePaths).toEqual([SELECTED_PATH])
+    expect(getSelfDragIdentity()?.fileInfos).toEqual(PANE_ROWS)
     expect(addToastSpy).not.toHaveBeenCalled()
   })
 

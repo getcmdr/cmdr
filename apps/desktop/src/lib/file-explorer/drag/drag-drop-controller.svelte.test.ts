@@ -45,11 +45,11 @@ import {
 const {
   resolveDropTargetSpy,
   getIsDraggingFromSelfSpy,
-  getSelfDragFileInfosSpy,
   getSelfDragIdentitySpy,
   clearSelfDragIdentitySpy,
   setSelfDragResolvedOperationSpy,
   getCachedIconSpy,
+  getCachedCustomFolderIconSpy,
   showOverlaySpy,
   updateOverlaySpy,
   hideOverlaySpy,
@@ -68,13 +68,20 @@ const {
   askDropChoiceSpy: vi.fn<(at: { x: number; y: number }, suggested: 'copy' | 'move') => Promise<unknown>>(),
   resolveDropTargetSpy: vi.fn<() => DropTarget | null>(),
   getIsDraggingFromSelfSpy: vi.fn<() => boolean>(),
-  getSelfDragFileInfosSpy: vi.fn<() => DragFileInfo[] | null>(),
-  getSelfDragIdentitySpy: vi.fn<() => { sourceVolumeId: string; sourcePaths: string[]; startedAt: number } | null>(),
+  getSelfDragIdentitySpy: vi.fn<
+    () => {
+      sourceVolumeId: string
+      sourcePaths: string[]
+      fileInfos?: DragFileInfo[]
+      startedAt: number
+    } | null
+  >(),
   clearSelfDragIdentitySpy: vi.fn(),
   setSelfDragResolvedOperationSpy: vi.fn<() => Promise<void>>(),
   statPathsKindsSpy: vi.fn<(paths: string[]) => Promise<(boolean | null)[]>>(),
   storedSpellingsSpy: vi.fn<(volumeId: string, paths: string[]) => Promise<string[]>>(),
   getCachedIconSpy: vi.fn<(iconId: string) => string | undefined>(),
+  getCachedCustomFolderIconSpy: vi.fn<(path: string) => string | undefined>(),
   showOverlaySpy: vi.fn(),
   updateOverlaySpy: vi.fn(),
   hideOverlaySpy: vi.fn(),
@@ -149,7 +156,6 @@ vi.mock('./drag-drop', () => ({
   markAsSelfDrag: vi.fn(),
   storeSelfDragFingerprint: vi.fn(),
   clearSelfDragFingerprint: vi.fn(),
-  getSelfDragFileInfos: getSelfDragFileInfosSpy,
   getSelfDragIdentity: getSelfDragIdentitySpy,
   clearSelfDragIdentity: clearSelfDragIdentitySpy,
   endSelfDragSession: vi.fn(() => Promise.resolve()),
@@ -161,7 +167,10 @@ vi.mock('./drag-overlay.svelte.js', () => ({
   hideOverlay: hideOverlaySpy,
 }))
 
-vi.mock('#lib/icon-cache.js', () => ({ getCachedIcon: getCachedIconSpy, getCachedCustomFolderIcon: () => undefined }))
+vi.mock('#lib/icon-cache.js', () => ({
+  getCachedIcon: getCachedIconSpy,
+  getCachedCustomFolderIcon: getCachedCustomFolderIconSpy,
+}))
 
 vi.mock('../modifier-key-tracker.svelte', () => ({
   startModifierTracking: startModifierTrackingSpy,
@@ -230,9 +239,9 @@ describe('drag-drop-controller', () => {
     dragDropHandlerRef.current = null
     getModifierStateSpy.mockReturnValue({ altHeld: false, cmdHeld: false, ctrlHeld: false, shiftHeld: false })
     getIsDraggingFromSelfSpy.mockReturnValue(false)
-    getSelfDragFileInfosSpy.mockReturnValue(null)
     getSelfDragIdentitySpy.mockReturnValue(null)
     getCachedIconSpy.mockReturnValue(undefined)
+    getCachedCustomFolderIconSpy.mockReturnValue(undefined)
     operationStartIsBlockedSpy.mockReturnValue(false)
     // Default: kinds unknown so the props builder uses today's approximate
     // shape unless a test opts into a specific split.
@@ -260,27 +269,48 @@ describe('drag-drop-controller', () => {
   })
 
   describe('buildOverlayFileInfos', () => {
-    it('uses stored self-drag infos (with cached icons) when dragging from self', () => {
+    function dragOwn(sourcePaths: string[], fileInfos: DragFileInfo[]) {
       getIsDraggingFromSelfSpy.mockReturnValue(true)
-      getSelfDragFileInfosSpy.mockReturnValue([
-        { name: 'a.txt', isDirectory: false, iconId: 'ext:txt' },
-        { name: 'sub', isDirectory: true, iconId: 'folder' },
-      ])
+      getSelfDragIdentitySpy.mockReturnValue({ sourceVolumeId: 'root', sourcePaths, fileInfos, startedAt: 1 })
       getCachedIconSpy.mockImplementation((id) => `icon:${id}`)
-      const { controller } = create()
+    }
 
-      const infos = controller.buildOverlayFileInfos(['/ignored'])
-      expect(infos).toEqual([
-        { name: 'a.txt', iconUrl: 'icon:ext:txt', isDirectory: false },
-        { name: 'sub', iconUrl: 'icon:folder', isDirectory: true },
+    it('shows the rows of our own drag with the icons the pane shows', () => {
+      const paths = ['/a/a.txt', '/a/sub', '/a/painted']
+      dragOwn(paths, [
+        { name: 'a.txt', isDirectory: false, iconId: 'ext:txt' },
+        { name: 'sub', isDirectory: true, iconId: 'dir' },
+        { name: 'painted', isDirectory: true, iconId: 'dir' },
       ])
+      getCachedCustomFolderIconSpy.mockImplementation((path) => (path === '/a/painted' ? 'icon:custom' : undefined))
+      const { controller } = create()
+      expect(controller.buildOverlayFileInfos(paths)).toEqual([
+        { name: 'a.txt', iconUrl: 'icon:ext:txt', isDirectory: false },
+        { name: 'sub', iconUrl: 'icon:dir', isDirectory: true },
+        { name: 'painted', iconUrl: 'icon:custom', isDirectory: true },
+      ])
+    })
+
+    // The pane knows only the rows it has loaded, and it read them on the press.
+    it('names what is dragged, never a row the pane noted that is not in the drag', () => {
+      dragOwn(['/a/not-loaded.png'], [{ name: 'gone', isDirectory: true, iconId: 'dir' }])
+      const { controller } = create()
+      expect(controller.buildOverlayFileInfos(['/a/not-loaded.png'])).toEqual([
+        { name: 'not-loaded.png', iconUrl: 'icon:ext:png', isDirectory: false },
+      ])
+    })
+
+    it("ignores our last drag's rows when another app drags the same name in", () => {
+      dragOwn(['/a/sub'], [{ name: 'sub', isDirectory: true, iconId: 'dir' }])
+      getIsDraggingFromSelfSpy.mockReturnValue(false)
+      const { controller } = create()
+      expect(controller.buildOverlayFileInfos(['/b/sub'])[0].isDirectory).toBe(false)
     })
 
     it('derives names and extension icons from raw paths for external drags', () => {
       getIsDraggingFromSelfSpy.mockReturnValue(false)
       getCachedIconSpy.mockImplementation((id) => `icon:${id}`)
       const { controller } = create()
-
       const infos = controller.buildOverlayFileInfos(['/a/photo.png', '/a/noext'])
       expect(infos).toEqual([
         { name: 'photo.png', iconUrl: 'icon:ext:png', isDirectory: false },

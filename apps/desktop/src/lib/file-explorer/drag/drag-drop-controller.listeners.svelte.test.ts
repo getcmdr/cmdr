@@ -26,7 +26,6 @@ import { withConventions } from '#lib/platform/test-platform.js'
 // Finder's keys: these cells hold Option for a forced copy.
 beforeEach(() => withConventions('macos'))
 import type { DropTarget } from './drop-target-hit-testing'
-import type { DragFileInfo } from './drag-drop'
 import {
   type DragDropPayload,
   type AccessConfig,
@@ -40,7 +39,6 @@ import {
 const {
   resolveDropTargetSpy,
   getIsDraggingFromSelfSpy,
-  getSelfDragFileInfosSpy,
   getSelfDragIdentitySpy,
   setSelfDragResolvedOperationSpy,
   getCachedIconSpy,
@@ -60,7 +58,6 @@ const {
 } = vi.hoisted(() => ({
   resolveDropTargetSpy: vi.fn<() => DropTarget | null>(),
   getIsDraggingFromSelfSpy: vi.fn<() => boolean>(),
-  getSelfDragFileInfosSpy: vi.fn<() => DragFileInfo[] | null>(),
   getSelfDragIdentitySpy: vi.fn<() => { sourceVolumeId: string; sourcePaths: string[]; startedAt: number } | null>(),
   clearSelfDragIdentitySpy: vi.fn(),
   setSelfDragResolvedOperationSpy: vi.fn<() => Promise<void>>(),
@@ -169,7 +166,6 @@ vi.mock('./drag-drop', () => ({
   markAsSelfDrag: vi.fn(),
   storeSelfDragFingerprint: vi.fn(),
   clearSelfDragFingerprint: vi.fn(),
-  getSelfDragFileInfos: getSelfDragFileInfosSpy,
   getSelfDragIdentity: getSelfDragIdentitySpy,
   clearSelfDragIdentity: vi.fn(),
   endSelfDragSession: vi.fn(() => Promise.resolve()),
@@ -249,7 +245,6 @@ describe('drag-drop-controller — native listeners', () => {
     dragDropHandlerRef.current = null
     getModifierStateSpy.mockReturnValue({ altHeld: false, cmdHeld: false, ctrlHeld: false, shiftHeld: false })
     getIsDraggingFromSelfSpy.mockReturnValue(false)
-    getSelfDragFileInfosSpy.mockReturnValue(null)
     getSelfDragIdentitySpy.mockReturnValue(null)
     getCachedIconSpy.mockReturnValue(undefined)
     // Default: kinds unknown so the props builder uses today's approximate

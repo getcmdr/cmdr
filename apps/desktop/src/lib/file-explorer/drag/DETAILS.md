@@ -138,11 +138,11 @@ The fix: record the drag's **true identity** at drag start and consume it on our
 round-trip entirely.
 
 - **Record (drag start).** Each `perform{SingleFile,Selection,Paths}Drag` in `drag-drop.ts` calls
-  `recordSelfDragIdentity(sourceVolumeId, sourcePaths)`, storing `{ sourceVolumeId, sourcePaths, startedAt }` in module
-  state. `sourcePaths` are the paths AS THE SOURCE VOLUME KNOWS THEM: the single path for a `single` drag, the
-  FE-resolved paths for a `paths` drag, and the revision-checked snapshot's paths (the SAME set the drag itself carries)
-  for a `selection` drag. `sourceVolumeId` is threaded as a prop into `FullList` / `BriefList` (`'root'` for a local
-  pane, the `mtp-*` / SMB id for a virtual one, `'search-results'` for a snapshot pane).
+  `recordSelfDragIdentity(sourceVolumeId, sourcePaths, fileInfos)`, storing them with `startedAt` in module state.
+  `sourcePaths` are the paths AS THE SOURCE VOLUME KNOWS THEM: the single path for a `single` drag, the FE-resolved
+  paths for a `paths` drag, and the revision-checked snapshot's paths (the SAME set the drag itself carries) for a
+  `selection` drag. `sourceVolumeId` is threaded as a prop into `FullList` / `BriefList` (`'root'` for a local pane, the
+  `mtp-*` / SMB id for a virtual one, `'search-results'` for a snapshot pane).
 - **Consume (drop).** `drag-drop-controller.svelte.ts::handleDrop` reads the recorded identity via
   `consumableSelfDragIdentity()` — but ONLY when `getIsDraggingFromSelf()` is true (the existing self-drag detection,
   NOT a parallel one) AND the recorded `sourceVolumeId` is a REGISTERED backend-real volume (present in `getVolumes()`).
@@ -153,6 +153,8 @@ round-trip entirely.
 - **Why the registry-membership gate.** It's what makes a `search-results` self-drag (virtual `'search-results'` id, but
   real ABSOLUTE paths that span volumes, with no single dispatchable source id) fall through to the resolver — which
   matches each absolute path to its real volume. That's a membership check, not a virtual-id string compare.
+- **Overlay icons.** `buildOverlayFileInfos` takes each row's kind and icon from the identity's `fileInfos`, matched by
+  name, and the names from the dragged paths: the infos cover only the rows the pane had loaded on the press.
 - **Clear (every termination).** `clearSelfDragIdentity()` runs on `cancelDragTracking` (ESC / mouseup-before-threshold)
   and on the webview 'drop' branch. It does NOT run on 'leave': the self-drag flag is reset there, so a lingering record
   can't be consumed unless re-entry restores the flag via the fingerprint — same lifecycle as the fingerprint, which

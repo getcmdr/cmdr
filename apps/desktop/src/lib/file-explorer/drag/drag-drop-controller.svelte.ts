@@ -16,7 +16,6 @@ import {
   markAsSelfDrag,
   storeSelfDragFingerprint,
   clearSelfDragFingerprint,
-  getSelfDragFileInfos,
   getSelfDragIdentity,
   clearSelfDragIdentity,
   endSelfDragSession,
@@ -29,7 +28,7 @@ import { reportDropReceived, type DropOutcome } from './drag-analytics'
 import { askDropChoice } from '#lib/context-menu/window-context-menu.js'
 import { convention } from '#lib/platform/index.js'
 import { showOverlay, updateOverlay, hideOverlay, type OverlayFileInfo } from './drag-overlay.svelte.js'
-import { getCachedIcon } from '#lib/icon-cache.js'
+import { getCachedCustomFolderIcon, getCachedIcon } from '#lib/icon-cache.js'
 import {
   startModifierTracking,
   stopModifierTracking,
@@ -349,21 +348,25 @@ export function createDragDropController(deps: DragDropControllerDeps) {
     return lastName(path) || path
   }
 
-  /** Builds overlay file infos from drag paths, using self-drag data when available for proper icons. */
+  /**
+   * Builds overlay file infos from drag paths. For a drag of ours, a row's kind and icon come from
+   * what the pane recorded at drag start; the names are always the dragged paths' own.
+   */
   function buildOverlayFileInfos(paths: string[]): OverlayFileInfo[] {
-    // For self-drags, use stored file infos with proper icon IDs
-    const selfInfos = getIsDraggingFromSelf() ? getSelfDragFileInfos() : null
-    if (selfInfos && selfInfos.length > 0) {
-      return selfInfos.map((info) => ({
-        name: shownName(info.name),
-        iconUrl: getCachedIcon(info.iconId),
-        isDirectory: info.isDirectory,
-      }))
-    }
+    const ownInfos = getIsDraggingFromSelf() ? (getSelfDragIdentity()?.fileInfos ?? []) : []
 
-    // For external drags, extract names and try extension-based icon lookup
     return paths.slice(0, 20).map((p) => {
       const name = p.split('/').pop() || p
+      const own = ownInfos.find((info) => info.name === name)
+      if (own) {
+        const customIcon = own.isDirectory ? getCachedCustomFolderIcon(p) : undefined
+        return {
+          name: shownName(name),
+          iconUrl: customIcon ?? getCachedIcon(own.iconId),
+          isDirectory: own.isDirectory,
+        }
+      }
+      // Another app's file, or a row the pane hadn't loaded: the name is all there is.
       const ext = name.includes('.') ? name.split('.').pop() || '' : ''
       const iconUrl = ext ? getCachedIcon(`ext:${ext}`) : undefined
       return { name, iconUrl, isDirectory: false }
