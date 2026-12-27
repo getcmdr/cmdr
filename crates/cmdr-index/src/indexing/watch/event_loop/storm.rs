@@ -14,7 +14,7 @@
 //! read the reconciler's active-rescan scopes, drop + re-queue) lives in
 //! `event_loop::process_live_batch`.
 
-use crate::indexing::paths::app_text::native_text;
+use crate::indexing::paths::app_text::{local_path, native_text};
 use crate::indexing::paths::path_prefix;
 use crate::indexing::watch::watcher::FsChangeEvent;
 use std::collections::{HashMap, HashSet};
@@ -101,10 +101,11 @@ fn cluster_anchors(members: &[&str], out: &mut Vec<StormAnchor>) {
     per_file += quiet.iter().map(Vec::len).sum::<usize>();
 
     if storms.is_empty() || per_file > REMOVAL_STORM_THRESHOLD {
-        out.push(StormAnchor {
-            path: PathBuf::from(common),
+        // Without a path to walk, the removals go per-file.
+        out.extend(local_path(&common).map(|path| StormAnchor {
+            path: path.into_owned(),
             removals: members.len(),
-        });
+        }));
         return;
     }
     for storm in storms {
@@ -203,6 +204,20 @@ mod tests {
         let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
 
         assert_eq!(anchor_paths(&refs), vec![base.to_string()]);
+    }
+
+    /// The anchor is walked, so it's the path the disk opens, ❌ not the index's spelling of it.
+    #[test]
+    #[cfg(target_os = "linux")] // Only Linux makes a non-UTF-8 name
+    fn a_storm_in_a_folder_that_is_not_utf8_anchors_at_the_folder_itself() {
+        use std::os::unix::ffi::OsStrExt;
+        let base = std::path::Path::new("/a/b/c/d/e/f/g").join(std::ffi::OsStr::from_bytes(b"d\xe9"));
+        let owned = removals_under(&native_text(&base), REMOVAL_STORM_THRESHOLD + 1);
+        let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
+
+        let anchors: Vec<PathBuf> = detect_storm_anchors(&refs).into_iter().map(|a| a.path).collect();
+
+        assert_eq!(anchors, [base]);
     }
 
     #[test]

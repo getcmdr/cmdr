@@ -209,15 +209,19 @@ and `Path::file_name` split on one).
   to ask the volume to list `dir/..`.
 - **Stored text → local walker**: `local_path`, the ONE way stored text reaches an OS call on a local volume: the cover
   walk and its stat, the stitch's read, the verifier's and background verification's subtree scans, the pseudo-fs stat,
-  replay's and the live loop's rescan roots, and every branch handed the OS watcher. ❌ Never `Path::new` on stored text
-  elsewhere. Text holding no escape is `Path::new` over the text, borrowed (Windows opens `D:/x` as it opens `D:\x`;
-  pinned by `stored_local_text_without_an_escape_is_its_own_native_path`). Text holding an escape crosses through
+  replay's and the live loop's rescan roots, a live event's stat, and every branch handed the OS watcher. A row's name
+  in a folder held as a native path takes `native_child`, the inverse of `native_name`. ❌ Never `Path::new` on stored
+  text elsewhere, nor `folder.join(name)`: an escape names no file on disk, so the stat says "not found", and the live
+  path and the rescans delete the rows of what's not found. `caf\xE9.txt` on Linux left the index that way with its
+  first event (#2037, pinned by `../reconcile/reconciler/tests/non_utf8_names.rs`). Text holding no escape is
+  `Path::new` over the text, borrowed (Windows opens `D:/x` as it opens `D:\x`; pinned by
+  `stored_local_text_without_an_escape_is_its_own_native_path`). Text holding an escape crosses through
   `AppPath::to_native`, which decodes it to the byte or unit the walk met
   (`stored_local_text_holding_an_escape_opens_the_native_name_it_stands_for`); `None` (not canonical, or the other OS's
-  alphabet, which the local pipeline never writes) and each caller skips it as unreadable. The local scanner,
-  reconciler, watcher, and phase machine stay native inside. A cover root's own `CoveredEntry` takes `local_path` on
-  local ground and `carried_path` (the text in a `PathBuf`, never opened) on a trait-scanned volume, as that walk's rows
-  carry theirs, until `CoveredEntry.path` goes typed with the listing host seam.
+  alphabet, which the local pipeline never writes) and each caller skips it as unreadable. The local scanner, reconciler
+  (its rescan anchors included), watcher, and phase machine stay native inside. A cover root's own `CoveredEntry` takes
+  `local_path` on local ground and `carried_path` (the text in a `PathBuf`, never opened) on a trait-scanned volume, as
+  that walk's rows carry theirs, until `CoveredEntry.path` goes typed with the listing host seam.
 - **Native → stored text, the local pipeline's way up**: `native_text` for a path (a walked child, a watcher event, a
   scan or rescan root, a path set's key), `native_name` for a walked child's name. ❌ Never `to_string_lossy` on a path
   headed for index text: on Windows it spells `D:\x`, which no root, strip, or `resolve_path` (all splitting on `/`)

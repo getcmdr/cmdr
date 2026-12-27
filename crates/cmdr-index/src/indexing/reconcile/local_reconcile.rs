@@ -45,7 +45,7 @@
 //! `ComputeAllAggregates`) runs IN-THREAD, exactly as `scan_volume` does its
 //! marks + aggregate before the thread joins.
 
-use crate::indexing::paths::app_text::native_text;
+use crate::indexing::paths::app_text::{native_child, native_text};
 use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -436,7 +436,7 @@ fn queue_new_dirs(
         log::warn!("local reconcile: flush before resolving new dirs failed: {e}");
     }
     for (parent_path, parent_id, child_name, child_anchorage) in new_dirs.drain(..) {
-        let child_path = parent_path.join(&child_name);
+        let child_path = native_child(&parent_path, &child_name);
         // Resolve by `(parent_id, name)`: single-component lookup under the id we
         // already hold, robust to any root.
         match IndexStore::resolve_component(conn, parent_id, &child_name) {
@@ -737,12 +737,12 @@ fn run_local_reconcile(
         progress.changes.record(diff.added, diff.removed, diff.updated);
         // Recurse into EVERY matched child dir (changed or not).
         for (child_id, child_name) in diff.matched_child_dirs {
-            let child_path = dir_path.join(child_name);
+            let child_path = native_child(&dir_path, &child_name);
             let child_anchorage = cost_budget.child(&anchorage, &child_path);
             queue.push_back((child_path, child_id, child_anchorage));
         }
         for child_name in diff.new_child_dir_names {
-            let child_anchorage = cost_budget.child(&anchorage, &dir_path.join(&child_name));
+            let child_anchorage = cost_budget.child(&anchorage, &native_child(&dir_path, &child_name));
             new_dirs.push((dir_path.clone(), dir_id, child_name, child_anchorage));
         }
     }

@@ -65,6 +65,28 @@ fn stored_local_text_holding_an_escape_opens_the_native_name_it_stands_for() {
     assert_eq!(local_path("/Volumes/x\u{10E800}"), None, "the other OS's alphabet");
 }
 
+// `native_name` and `native_child` are each other's inverse, so a row's name leads back to the
+// file it was read from (#2037).
+#[cfg(any(unix, windows))]
+#[test]
+fn a_rows_name_leads_back_to_the_child_it_was_read_from() {
+    #[cfg(unix)]
+    let odd = {
+        use std::os::unix::ffi::OsStringExt;
+        std::ffi::OsString::from_vec(b"caf\xe9.txt".to_vec())
+    };
+    #[cfg(windows)]
+    let odd = {
+        use std::os::windows::ffi::OsStringExt;
+        std::ffi::OsString::from_wide(&[0x61, 0xD800, 0x62])
+    };
+    let folder = Path::new("folder");
+    // The last is a literal escape-range character, which is a name of its own.
+    for name in [odd, "caf\u{e9}.txt".into(), "x\u{10FEE9}".into()] {
+        assert_eq!(native_child(folder, &native_name(&name)), folder.join(&name));
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn a_local_root_crosses_to_its_native_bytes_and_a_device_root_to_none() {

@@ -383,7 +383,11 @@ fn verify_affected_dirs_with(affected_paths: &HashSet<String>, writer: &IndexWri
             // Errno-typed, ❌ never `Path::exists()`, which collapses every error to
             // `false`: only a child that is really absent may be swept, and a
             // permission wall or an I/O error means we never got to look.
-            match std::fs::symlink_metadata(&child_path) {
+            // By the disk's own name: an escape in the row's names no file.
+            let Some(native) = app_text::local_path(&child_path) else {
+                continue;
+            };
+            match std::fs::symlink_metadata(&native) {
                 Ok(_) => continue,
                 Err(e) if !reconciler::child_is_absent(&e) => continue,
                 Err(_) => {}

@@ -63,9 +63,8 @@ pub(crate) fn child_is_absent(err: &std::io::Error) -> bool {
 ///   (`scanner::run_scan`); a reconcile that DIDN'T would find them absent from the
 ///   DB and re-add them every pass, diverging from the fresh-scan tree.
 ///   Skipping here keeps fresh and reconcile in lock-step.
-fn child_is_indexable(dir_path: &Path, name: &str, space: &IndexPathSpace) -> bool {
-    let child_path = dir_path.join(name);
-    let child_path_str = native_text(&child_path);
+fn child_is_indexable(child_path: &Path, space: &IndexPathSpace) -> bool {
+    let child_path_str = native_text(child_path);
     // The canonical absolute child path (firmlink-normalized only for the boot
     // disk); the scope comes from the volume kind so a mount-rooted drive skips
     // only junk basenames, not its own `/Volumes/X` subtree.
@@ -100,7 +99,7 @@ pub(crate) fn read_fs_children(dir_path: &Path, space: &IndexPathSpace) -> Optio
             // complete way instead.
             Ok(read) => match read.doubt() {
                 Some(doubt) => scanner::log_bulk_reread("reconcile", dir_path, doubt),
-                None => return Some(bulk_children(dir_path, space, read)),
+                None => return Some(bulk_children(space, read)),
             },
             Err(e) => {
                 // TRACE: this is the EXPECTED race with whatever is writing the
@@ -121,21 +120,19 @@ pub(crate) fn read_fs_children(dir_path: &Path, space: &IndexPathSpace) -> Optio
 /// entry that vanished between the read and its fallback stat is dropped, exactly
 /// as `read_dir`'s own stat-failure branch drops it.
 #[cfg(target_os = "macos")]
-fn bulk_children(dir_path: &Path, space: &IndexPathSpace, read: scanner::BulkDirRead) -> Listing {
+fn bulk_children(space: &IndexPathSpace, read: scanner::BulkDirRead) -> Listing {
     let mut children = Vec::with_capacity(read.entries.len());
     let mut complete = true;
     for entry in read.entries {
-        // Name it exactly as the `read_dir` path does — lossily, from the path — so
-        // the two reads agree on a non-UTF-8 name instead of one of them indexing a
-        // child the other can't.
+        if !child_is_indexable(&entry.path, space) {
+            continue;
+        }
+        // Named as the `read_dir` path names it, so the two reads agree on every name.
         let name = entry
             .path
             .file_name()
             .map(|n| native_name(n).into_owned())
             .unwrap_or_default();
-        if !child_is_indexable(dir_path, &name, space) {
-            continue;
-        }
         let (is_dir, is_symlink, snap) = match entry.stat {
             Some(s) => {
                 let is_dir = entry.file_type == scanner::RawFileType::Dir;
@@ -157,7 +154,7 @@ fn bulk_children(dir_path: &Path, space: &IndexPathSpace, read: scanner::BulkDir
             // read — the same "the stat is the observation" rule the `read_dir`
             // path follows, so a type that changed between the two can't leave the
             // snapshot and the flags describing different things.
-            None => match lstat_listed(&dir_path.join(&name)) {
+            None => match lstat_listed(&entry.path) {
                 Ok(stat) => {
                     let (is_dir, is_symlink) = (stat.metadata().is_dir(), stat.metadata().is_symlink());
                     (is_dir, is_symlink, extract_metadata(&stat, is_dir, is_symlink))
@@ -208,11 +205,14 @@ pub(super) fn read_fs_children_via_read_dir(dir_path: &Path, space: &IndexPathSp
                 continue;
             }
         };
-        let name = native_name(&entry.file_name()).into_owned();
-        if !child_is_indexable(dir_path, &name, space) {
+        // ❗ Stated by its own path, ❌ never by the row's name: an escape in one names no file, and
+        // a child that stats as absent loses its row (#2037).
+        let child_path = entry.path();
+        if !child_is_indexable(&child_path, space) {
             continue;
         }
-        match lstat_listed(&dir_path.join(&name)) {
+        let name = native_name(&entry.file_name()).into_owned();
+        match lstat_listed(&child_path) {
             Ok(stat) => {
                 let (is_dir, is_symlink) = (stat.metadata().is_dir(), stat.metadata().is_symlink());
                 children.push(FsChild {

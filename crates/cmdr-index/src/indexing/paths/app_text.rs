@@ -98,11 +98,38 @@ pub(crate) fn local_path(text: &str) -> Option<Cow<'_, Path>> {
     path.to_native().ok().map(Cow::Owned)
 }
 
+/// The path of the child of `folder` a row names `name`: [`local_path`] for one name, and the
+/// inverse of [`native_name`]. ❌ Never `folder.join(name)` with a row's name: joined as text, an
+/// escape names no file, so one that's there stats as deleted and its row goes (#2037).
+///
+/// A name no OS name spells here (the other OS's alphabet, which the local pipeline never
+/// writes) is joined as its text.
+pub(crate) fn native_child(folder: &Path, name: &str) -> PathBuf {
+    if !holds_escape(name) {
+        return folder.join(name);
+    }
+    match AppName::from_app_spelling(name).ok().and_then(native_os_name) {
+        Some(native) => folder.join(native),
+        None => folder.join(name),
+    }
+}
+
+#[cfg(unix)]
+fn native_os_name(name: &AppName) -> Option<std::ffi::OsString> {
+    use std::os::unix::ffi::OsStringExt;
+    Some(std::ffi::OsString::from_vec(name.to_native_bytes().ok()?.into_owned()))
+}
+
+#[cfg(windows)]
+fn native_os_name(name: &AppName) -> Option<std::ffi::OsString> {
+    use std::os::windows::ffi::OsStringExt;
+    Some(std::ffi::OsString::from_wide(&name.to_native_units().ok()?))
+}
+
 /// What a discovered entry carries in `CoveredEntry.path` for stored `text` on a volume the
-/// index reaches only through its `Volume` (a share, a phone): the app text itself, held in
-/// a `PathBuf` the way every row of that walk carries it (`network_scanner::cover_scan`).
-/// Text in a carrier, ❌ never opened: no OS path names a trait-scanned row. It stays while
-/// `CoveredEntry.path` is a `PathBuf`.
+/// index reaches only through its `Volume` (a share, a phone), and in everything a ground read
+/// hands a search: the app text itself, held in a `PathBuf`. Text in a carrier, ❌ never opened.
+/// It stays while `CoveredEntry.path` is a `PathBuf`.
 pub(crate) fn carried_path(text: &str) -> PathBuf {
     PathBuf::from(text)
 }

@@ -9,11 +9,13 @@
 //! and stamps coverage via `MarkDirsListed`).
 
 use rusqlite::Connection;
+use std::borrow::Cow;
 use std::path::PathBuf;
 
 use crate::indexing::IndexPathSpace;
 use crate::indexing::store::IndexStore;
 
+use crate::indexing::paths::app_text::local_path;
 use crate::indexing::paths::path_prefix::compute_parent_path;
 
 /// Resolve the escalation anchor for a `target_path` whose chain is (partly)
@@ -84,19 +86,21 @@ pub(super) fn resolve_escalation_anchor(
     }
 
     let idx = deepest_dir_idx?;
-    if gap_is_file {
+    let anchor = if gap_is_file {
         // ❌ Never the boot disk's `/`: that's a walk of the whole disk on the throttled
         // drain (#2020), for a top-level row the daily sweep heals.
         if idx == 0 && space.is_boot_disk() {
             return None;
         }
         // Re-list the deepest existing dir to heal the stale file→dir type change.
-        Some(PathBuf::from(&chain[idx]))
+        &chain[idx]
     } else if idx + 1 < chain.len() {
         // Highest missing dir: the child right below the deepest existing dir.
-        Some(PathBuf::from(&chain[idx + 1]))
+        &chain[idx + 1]
     } else {
         // The whole chain resolves as directories — nothing to escalate.
-        None
-    }
+        return None;
+    };
+    // The walk opens it, so it's the disk's path, ❌ not the index's spelling.
+    local_path(anchor).map(Cow::into_owned)
 }
