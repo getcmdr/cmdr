@@ -3819,7 +3819,7 @@ before any policy dispatch.
 (`conflict_responder_test_support.rs`): it wraps a `CollectorEventSink`, forwards every event, and the instant it
 observes a `write-conflict` it answers `state.conflict_slot` with the scripted response, or
 (`ConflictResponderSink::cancelling`) refuses the prompt by cancelling the operation, the dialog's Cancel. This works
-because the Stop branch arms the slot BEFORE emitting the event (`volume/conflict.rs`), so the answer can't miss.
+because the Stop branch arms the slot BEFORE emitting the event (`volume/conflict_prompt.rs`), so the answer can't miss.
 Assertions derive the prompt count from the recorded conflicts via the shared counters in
 `conflict_responder_test_support.rs` — `file_conflict_count`, plus `folder_conflict_count_both_dirs` (source AND dest
 are dirs; pins the copy-side "dirs never prompt" contract) and `folder_conflict_count_any_dir` (source OR dest is a dir;

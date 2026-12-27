@@ -14,6 +14,7 @@
 mod cleanup;
 mod conflict;
 mod conflict_conditional;
+mod conflict_prompt;
 mod copy;
 mod copy_concurrent;
 mod copy_concurrent_context;

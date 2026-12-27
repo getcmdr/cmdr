@@ -611,8 +611,8 @@ fn decide_conflict(
             // the `blocking_recv` below would hang. Arming first makes the
             // sender available the instant the event is in the responder's
             // hands. The slot's lock is released inside `arm` — never held
-            // across the emit or the recv. Mirrors the volume-side Stop branch
-            // in `transfer/volume/conflict.rs`.
+            // across the emit or the recv. Mirrors the volume side's
+            // `transfer/volume/conflict_prompt.rs`.
             //
             // Arming also mints this clash's id and builds the event around it,
             // so the question the slot holds and the one on the wire are the
@@ -648,7 +648,7 @@ fn decide_conflict(
             // safety net; sender-drop is strictly better).
             // `blocking_recv` because this local-FS conflict path is synchronous
             // and runs inside `spawn_blocking`, so it blocks its blocking-pool
-            // thread on the oneshot. The async volume path (`transfer/volume/conflict.rs`)
+            // thread on the oneshot. The async volume path (`transfer/volume/conflict_prompt.rs`)
             // uses `rx.await` instead.
             match rx.blocking_recv() {
                 Ok(response) => {
@@ -662,7 +662,7 @@ fn decide_conflict(
                     // showing the same prompt (the queue window, the main
                     // window's host, anything watching after an agent answered
                     // over MCP) would keep asking a question with no answer left
-                    // to give. Volume twin: `transfer/volume/conflict.rs`.
+                    // to give. Volume twin: `transfer/volume/conflict_prompt.rs`.
                     events.emit_conflict_resolved(WriteConflictResolvedEvent {
                         operation_id: operation_id.to_string(),
                         conflict_id: event_conflict_id,

@@ -765,10 +765,11 @@ on screen over a copy that has stopped. Two pieces close that, and both live on 
   reads it.
 - **Both edges of the wait re-send the last tick.** `announce_human_wait(sink)` re-emits `last_progress` (§ below),
   counters untouched because nothing moved, and `enrich_progress` re-classifies it on the way out. Called from every
-  Stop-mode dispatcher (`conflict.rs`, `transfer/volume/conflict.rs`, and the two archive prompts in `archive_edit/`)
-  right after `arm` and right after the answer lands. It sends nothing before the operation's first tick, so a planning
-  walk that can ask owes one first. ❌ Arm first, then announce, then prompt: a surface can answer synchronously from
-  inside `emit_conflict`, and an announcement after the emit would describe a wait that is already over.
+  Stop-mode dispatcher (`conflict.rs`, `transfer/volume/conflict_prompt.rs`, and the two archive prompts in
+  `archive_edit/`) right after `arm` and right after the answer lands. It sends nothing before the operation's first
+  tick, so a planning walk that can ask owes one first. ❌ Arm first, then announce, then prompt: a surface can answer
+  synchronously from inside `emit_conflict`, and an announcement after the emit would describe a wait that is already
+  over.
 - **A stopped operation asks nothing.** Whoever arms the conflict slot asks `state.withdraw_question_if_stopped()` next,
   before the emit; the Locked, sources-gone, and unopenable-archive questions make the same check against their own
   slots (`locked_sources.rs`, `queued_sources.rs`, `unopenable_archive.rs`), and hand back the dead receiver so the wait
@@ -1157,7 +1158,7 @@ variant**, not the reduced one — subsequent conflicts re-run the comparison ag
 FILES. Across types the act is a different one — replacing a folder with a file discards the folder, replacing a file
 with a folder discards the file — so `conflict::resolution_for_clash` reduces any of the three to `Skip` unless somebody
 was actually asked, and the item reports as an ordinary skip. All three engines call it, so the rule is one rule: local
-(`conflict.rs`), cross-volume (`transfer/volume/conflict.rs`, both the up-front lookup and the Stop arm's under-the-lock
+(`conflict.rs`), cross-volume (`transfer/volume/conflict.rs`'s up-front lookup and `conflict_prompt.rs`'s under-the-lock
 re-check), and in-archive (`archive_edit/conflicts.rs`, both `ConflictMode` arms).
 
 What counts as consent, and what doesn't:

@@ -90,13 +90,14 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
 - **`refused_item.rs` turns a failure into the refused-name question** for the item its caller owns (a merge walker's
   leaf, or a top-level source), through `../../refused_name.rs`. `../../../DETAILS.md` § "A name the destination
   refuses".
-- **`conflict.rs` DECIDES; two thin siblings act and answer.** The resolver keeps the policy (`resolve_volume_conflict`,
-  `apply_volume_conflict_resolution`) and says where an item lands or why it stays (`ClashOutcome`);
-  `conflict_conditional.rs` compares the two sides for "overwrite smaller" and "older". `top_level_conflict.rs` is the
-  serial copy's and cross-volume move's top-level resolver closure, built from ONE capture set (`TopLevelConflicts`) so
-  the two drivers can't drift on what it reads. `landing.rs` answers where a name lands before any of that (§
-  "Look-alike names and new-name spelling"). A file Overwrite's swap is no resolver's business either: the resolver
-  answers `Replaces::Swap`, and the write's own landing makes it (`../staged_write.rs`,
+- **`conflict.rs` DECIDES; its siblings ask, compare, and answer.** The resolver keeps the policy
+  (`resolve_volume_conflict`, `apply_volume_conflict_resolution`) and says where an item lands or why it stays
+  (`ClashOutcome`); `conflict_prompt.rs` puts a Stop clash to a person and waits for the answer, under the dispatch lock
+  its caller holds; `conflict_conditional.rs` compares the two sides for "overwrite smaller" and "older".
+  `top_level_conflict.rs` is the serial copy's and cross-volume move's top-level resolver closure, built from ONE
+  capture set (`TopLevelConflicts`) so the two drivers can't drift on what it reads. `landing.rs` answers where a name
+  lands before any of that (§ "Look-alike names and new-name spelling"). A file Overwrite's swap is no resolver's
+  business either: the resolver answers `Replaces::Swap`, and the write's own landing makes it (`../staged_write.rs`,
   `WriteStaging::StageOverOriginal`), at every write site alike. `item_identity.rs` holds `is_the_same_item` /
   `is_the_same_volume_path`, asked by three callers that resolve no conflict at all (`copy.rs`'s bulk skip,
   `move_same.rs`, `../../routing/landing.rs`'s pre-flight). Neither belongs behind a policy module the callers don't

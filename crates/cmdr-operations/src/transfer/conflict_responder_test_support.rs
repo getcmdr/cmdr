@@ -6,7 +6,7 @@
 //! A Stop-mode clash emits a `write-conflict` event and then blocks the
 //! operation on a `tokio::sync::oneshot` receiver until something answers
 //! `state.conflict_slot`. The merge engine ARMS that slot BEFORE emitting the
-//! event (see `volume/conflict.rs`'s Stop branch), so by the time any sink
+//! event (see `volume/conflict_prompt.rs`), so by the time any sink
 //! observes the `emit_conflict` call the sender is already in the slot.
 //! [`ConflictResponderSink`] exploits exactly that: it wraps an inner
 //! [`CollectorEventSink`], forwards every event, and — the instant it sees a
