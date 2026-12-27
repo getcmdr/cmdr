@@ -278,7 +278,7 @@ async fn a_folder_that_lands_but_for_a_file_no_path_reaches_replaces_the_file() 
 
 /// What a link leads to is asked at the start of the run, and its replacement may come hours
 /// later. By then the folder it led to is a link to the old one: following it would lose the photos
-/// for nothing, and storing it for a link that leads to itself.
+/// for nothing, and storing it would, for a link that leads to itself.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_link_that_leads_to_the_old_folder_by_the_time_its_turn_comes_keeps_it() {
     for apart in [false, true] {
@@ -290,7 +290,7 @@ async fn a_link_that_leads_to_the_old_folder_by_the_time_its_turn_comes_keeps_it
         };
         let (left_root, right_root) = (under("l"), under("r"));
         (rig.left_root, rig.right_root) = (left_root, right_root);
-        // Two volumes store the link as a link, one follows it.
+        // The link is stored as a link either way.
         rig.right = crate::host::testing::scratch_disk_root();
         rig.engine
             .volumes()

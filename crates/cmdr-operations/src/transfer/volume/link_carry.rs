@@ -55,7 +55,7 @@ const SELECTED_READS_AT_ONCE: usize = 16;
 #[derive(Default)]
 pub(super) struct LinkCarry {
     /// `false` when nothing can come of asking: a destination backend with no
-    /// links, or a copy inside one volume, whose behavior this leaves alone.
+    /// links, or a copy no agent may make links in ([`Self::for_copy`]).
     possible: bool,
     /// Where the destination proves itself, once a link turns up. `None` for the default
     /// carry, which never asks.
@@ -102,12 +102,13 @@ impl LinkCarry {
         dest_volume: &Arc<dyn Volume>,
         dest_root: &AppPath,
     ) -> Self {
+        // An agent never makes a link out of a stranger's archive: it can't follow
+        // one either, so the person would get a door nobody agreed to. Inside one
+        // volume it makes none either: a link in a folder stays, counted.
+        let not_an_agents_to_make =
+            state.is_an_agents() && (source_volume.links_land_last() || Arc::ptr_eq(source_volume, dest_volume));
         let mut carry = Self {
-            // An agent never makes a link out of a stranger's archive: it can't follow
-            // one either, so the person would get a door nobody agreed to.
-            possible: !Arc::ptr_eq(source_volume, dest_volume)
-                && dest_volume.can_hold_links()
-                && !(state.is_an_agents() && source_volume.links_land_last()),
+            possible: dest_volume.can_hold_links() && !not_an_agents_to_make,
             dest_root: Some(dest_root.to_owned()),
             ..Self::default()
         };

@@ -28,22 +28,23 @@ pub(crate) fn share_one_namespace(a: &Arc<dyn Volume>, b: &Arc<dyn Volume>) -> b
 /// Why an Overwrite of `place` by `source` leaves both sides, for the skip list and for the
 /// completion, or `None` when it goes ahead.
 ///
-/// A link that leads somewhere on another server can't lead to `place` from there, so only one that
-/// lands as the link, with `lands_with_target`, is asked about: where it leads once it stands here.
+/// A link that lands as the link, with `lands_with_target`, is asked where it leads once it stands
+/// here: a relative one may lead elsewhere from where it is, and to `place` from `place`. Where both
+/// paths share a namespace, so is any link from where it is now; one on another server can't lead to
+/// `place` from there.
 pub(super) async fn overwrite_keeps_both(
     state: &Arc<WriteOperationState>,
     (source_volume, source, lands_with_target): (&Arc<dyn Volume>, &AppPath, Option<&Path>),
     dest: (&Arc<dyn Volume>, &AppPath),
 ) -> Result<Option<(SkipCause, LeftOut)>, PathedVolumeError> {
     let (dest_volume, place) = dest;
-    let replacing = if share_one_namespace(source_volume, dest_volume) {
-        where_it_is(state, (source_volume, source), dest).await?
-    } else {
-        match lands_with_target {
-            Some(target) => where_it_lands(state, target, dest).await?,
-            None => Replacing::Unrelated,
-        }
-    };
+    let mut replacing = Replacing::Unrelated;
+    if share_one_namespace(source_volume, dest_volume) {
+        replacing = where_it_is(state, (source_volume, source), dest).await?;
+    }
+    if let (Replacing::Unrelated, Some(target)) = (replacing, lands_with_target) {
+        replacing = where_it_lands(state, target, dest).await?;
+    }
     let Some((cause, reason)) = replacing.kept_both() else {
         return Ok(None);
     };

@@ -328,6 +328,52 @@ async fn sftp_integration_a_same_server_copy_streams_where_the_server_cant_copy(
     a_same_server_copy_duplicates_a_tree(remote, dir).await;
 }
 
+/// A copy between two folders of one server keeps every link a link, picked and in a folder: to a
+/// file, to a folder, to nowhere, and to the folder around the copy (#2338).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
+async fn sftp_integration_a_same_server_copy_keeps_links_links() {
+    let sftp = connect(SftpFixture::Stock).await;
+    let dir = PathBuf::from(scratch_dir("same-copy-links"));
+    seed(&sftp, &dir, &[("from/tree/a.txt", b"alpha"), ("to/marker.txt", b"m")]).await;
+    let remote: Arc<dyn Volume> = Arc::new(sftp);
+    let links = [
+        ("alone", "tree"),
+        ("tree/to-file", "a.txt"),
+        ("tree/to-nowhere", "no-such-target"),
+        ("tree/around", "../.."),
+    ];
+    for (rel, target) in links {
+        let link = cmdr_operations::testing::app_path_of(&dir.join("from").join(rel));
+        remote
+            .create_symlink(&link, Path::new(target))
+            .await
+            .expect("the fixture makes links");
+    }
+    let sources = ["tree", "alone"].map(|name| dir.join("from").join(name));
+
+    let result = copy_volumes_with_progress(
+        Arc::new(CollectorEventSink::new()),
+        &OperationId::from_wire("same-copy-links"),
+        &Arc::new(new_operation_state(suite_engine(), Duration::from_millis(200))),
+        Arc::clone(&remote),
+        &cmdr_operations::testing::app_paths_of(&sources),
+        Arc::clone(&remote),
+        &cmdr_operations::testing::app_path_of(&dir.join("to")),
+        &VolumeCopyConfig::default(),
+    )
+    .await;
+
+    assert!(result.is_ok(), "{result:?}");
+    for (rel, target) in links {
+        let landed = cmdr_operations::testing::app_path_of(&dir.join("to").join(rel));
+        let held = remote.read_link_target(&landed).await.expect("a link");
+        assert_eq!(held.as_deref(), Some(Path::new(target)), "{rel}");
+    }
+
+    clean_deep(remote.as_ref(), &dir).await;
+}
+
 // ── Destinations, sizes, and load ────────────────────────────────────
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
