@@ -42,7 +42,7 @@ use super::super::transfer_driver::{
 use super::super::volume_outage::through_outages;
 use super::conflict::{ClashOutcome, resolve_volume_conflict};
 use super::cut_off_rename::moved_source_is_a_folder;
-use super::displaced_destination::{DisplacedDestination, displace_destination};
+use super::displaced_destination::DisplacedDestination;
 use super::item_identity::is_already_at;
 use super::listed_name::{TopLevel, top_level};
 use super::move_hints::{move_sources_in_order, top_level_move_hints};
@@ -465,7 +465,10 @@ pub async fn move_within_same_volume_with_progress(
     let journal_volumes = state.journal_volumes.clone();
     let overwritten_sources: Arc<std::sync::Mutex<HashSet<AppPathBuf>>> =
         Arc::new(std::sync::Mutex::new(HashSet::new()));
-    // Its twin, and for the same reason: a file→file Overwrite renames the
+    // The sources that replace a FILE, which the transfer closure does whole: in
+    // one step, or through an aside (`one_step_replace.rs`).
+    let replacing_files: Arc<std::sync::Mutex<HashSet<AppPathBuf>>> = Arc::new(std::sync::Mutex::new(HashSet::new()));
+    // Its twin, and for the same reason: a cross-type Overwrite renames the
     // destination ASIDE in the resolver, and the rename that replaces it happens
     // in the transfer closure, so the entry has to cross between them. Keyed by
     // SOURCE path, which is one per item. Whatever is still in here after the
@@ -533,6 +536,7 @@ pub async fn move_within_same_volume_with_progress(
             let operation_id = operation_id_owned.clone();
             let overwritten_sources = Arc::clone(&overwritten_sources);
             let displaced_dests = Arc::clone(&displaced_dests);
+            let replacing_files = Arc::clone(&replacing_files);
             move |input: ConflictDecisionInput<'_>| -> ResolveFut<'_> {
                 let volume = Arc::clone(&volume);
                 let state = Arc::clone(&state);
@@ -542,6 +546,7 @@ pub async fn move_within_same_volume_with_progress(
                 let config = config.clone();
                 let overwritten_sources = Arc::clone(&overwritten_sources);
                 let displaced_dests = Arc::clone(&displaced_dests);
+                let replacing_files = Arc::clone(&replacing_files);
                 let operation_id = operation_id.clone();
                 let (source_app, initial_dest_app) = (input.source_path.to_owned(), input.initial_dest_path.to_owned());
                 let dest_size_hint = input.dest_size_hint;
@@ -594,33 +599,18 @@ pub async fn move_within_same_volume_with_progress(
                         ClashOutcome::Land(rc) => {
                             // Same-volume move replaces by renaming the SOURCE
                             // onto the name, so it never needs the cross-volume
-                            // temp for the new bytes. It does need the name free:
-                            // `rename(force=false)` can't replace, and MTP's
-                            // `force = true` doesn't delete an existing dest
-                            // either. When the resolver hands back a
-                            // file→file Overwrite (`Replaces::replaced_file`) the
-                            // original goes ASIDE here and the rename lands in the
-                            // closure. For dir-merge / Rename there's none and the
-                            // resolved path is used as-is.
+                            // temp for the new bytes. A file→file Overwrite
+                            // (`Replaces::replaced_file`) is the closure's, start
+                            // to end, so nothing is touched here. For dir-merge /
+                            // Rename there's none and the resolved path is used
+                            // as-is.
                             match rc.replaces.replaced_file(&rc.write_path) {
                                 Some(orig) => {
                                     // A file→file overwrite: record it so the journal
                                     // finalizes this move `not_rollbackable` (the
                                     // replaced original is gone).
                                     overwritten_sources.lock_ignore_poison().insert(source_app.clone());
-                                    // ❗ Renamed ASIDE, never deleted. The rename
-                                    // that replaces it is a separate call the
-                                    // backend can refuse, and a delete makes that
-                                    // refusal fatal to the user's file.
-                                    if let Some(displaced) =
-                                        displace_destination(&state, &volume, &rc.write_path, false)
-                                            .await
-                                            .map_err(|e| e.into_write_error())?
-                                    {
-                                        displaced_dests
-                                            .lock_ignore_poison()
-                                            .insert(source_app.clone(), displaced);
-                                    }
+                                    replacing_files.lock_ignore_poison().insert(source_app.clone());
                                     ConflictDecision::Proceed {
                                         dest_path: orig,
                                         replaces: Replaces::Nothing,
@@ -674,6 +664,7 @@ pub async fn move_within_same_volume_with_progress(
             let journal_volumes = journal_volumes.clone();
             let overwritten_sources = Arc::clone(&overwritten_sources);
             let displaced_dests = Arc::clone(&displaced_dests);
+            let replacing_files = Arc::clone(&replacing_files);
             move |ctx: TransferContext<'_, AppPath>| -> TransferFut<'_> {
                 let volume = Arc::clone(&volume);
                 let source_hints = Arc::clone(&source_hints);
@@ -685,6 +676,7 @@ pub async fn move_within_same_volume_with_progress(
                 let journal_volumes = journal_volumes.clone();
                 let overwritten_sources = Arc::clone(&overwritten_sources);
                 let displaced_dests = Arc::clone(&displaced_dests);
+                let replacing_files = Arc::clone(&replacing_files);
                 // Both item paths as the driver hands them.
                 let source_app = ctx.source_path.to_owned();
                 let dest_item_app = ctx
@@ -704,6 +696,7 @@ pub async fn move_within_same_volume_with_progress(
                     journal_volumes,
                     overwritten_sources,
                     displaced_dests,
+                    replacing_files,
                     source_app,
                     dest_item_app,
                     dest_name_refused,

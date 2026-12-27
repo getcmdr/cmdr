@@ -571,6 +571,61 @@ pub(super) async fn a_same_server_move_merges_without_a_folder_prompt(remote: Ar
     clean_deep(remote.as_ref(), &dir).await;
 }
 
+/// A SAME-SERVER move under Overwrite, of a file and of a folder that merges: each clash is the
+/// moved file, the dest-only files stay, both sources are gone, and no scratch name is left. The
+/// moved file keeps its node, which is how a lost reply is settled (`one_step_replace.rs`).
+pub(super) async fn a_same_server_move_replaces_the_clashing_files(remote: Arc<dyn Volume>, dir: PathBuf) {
+    let src = dir.join("src");
+    let dst = dir.join("dst");
+    seed(remote.as_ref(), &src.join("album"), &SOURCE_ALBUM).await;
+    seed(remote.as_ref(), &src, &[("top.txt", b"SRC-top")]).await;
+    seed(remote.as_ref(), &dst.join("album"), &DEST_ALBUM).await;
+    seed(remote.as_ref(), &dst, &[("top.txt", b"DEST-top-longer")]).await;
+    let node_at = |path: PathBuf| {
+        let remote = Arc::clone(&remote);
+        async move { remote.reached_node(&place_on(remote.as_ref(), &path)).await }
+    };
+    let moved = node_at(src.join("top.txt")).await;
+    assert!(moved.is_some(), "the server names a file's node");
+    assert_ne!(moved, node_at(dst.join("top.txt")).await, "two files, two nodes");
+
+    transfer(
+        "same-server-move-overwrite",
+        Transfer::MoveWithinOneVolume,
+        &remote,
+        &[src.join("top.txt"), src.join("album")],
+        &remote,
+        &dst,
+        ConflictResolution::Overwrite,
+    )
+    .await;
+
+    for (path, bytes) in [
+        ("top.txt", &b"SRC-top"[..]),
+        ("album/clash.txt", b"SRC-clash-larger"),
+        ("album/fresh.txt", b"SRC-fresh"),
+        ("album/sub/fresh2.txt", b"SRC-fresh2"),
+        ("album/keep.txt", b"DEST-keep"),
+        ("album/sub/keep2.txt", b"DEST-keep2"),
+    ] {
+        let found = try_read(remote.as_ref(), &dst.join(path)).await;
+        assert_eq!(found.as_deref(), Some(bytes), "{path}");
+    }
+    assert_eq!(node_at(dst.join("top.txt")).await, moved, "a rename keeps the node");
+    assert_eq!(
+        names_in(remote.as_ref(), &src).await,
+        Vec::<String>::new(),
+        "both sources moved"
+    );
+    assert_eq!(names_in(remote.as_ref(), &dst).await, ["album", "top.txt"]);
+    assert_eq!(
+        names_in(remote.as_ref(), &dst.join("album")).await,
+        ["clash.txt", "fresh.txt", "keep.txt", "sub"]
+    );
+
+    clean_deep(remote.as_ref(), &dir).await;
+}
+
 /// A SAME-SERVER move with nothing in the way moves the folder whole, deep
 /// contents included, and the source is gone afterwards.
 pub(super) async fn a_same_server_move_without_a_clash_moves_the_folder_whole(remote: Arc<dyn Volume>, dir: PathBuf) {

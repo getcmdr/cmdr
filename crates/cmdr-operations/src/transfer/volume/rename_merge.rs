@@ -73,6 +73,7 @@ use super::conflict::{ClashOutcome, ResolvedConflict, resolve_volume_conflict};
 use super::cut_off_rename::rename_riding_out_drops;
 use super::displaced_destination::{DisplacedDestination, displace_destination};
 use super::listed_name::{ListedName, listed_path};
+use super::one_step_replace::{FileReplaced, replace_file};
 use super::preflight::entry_kind_through_outages;
 use super::strategy::Replaces;
 use super::transfer_error::{FailedAt, PathRole, PathedVolumeError, failed_path_text, map_volume_error};
@@ -575,10 +576,9 @@ async fn resolve_child(
 
 /// Applies a resolved child decision via renames (the same-volume move never
 /// streams bytes): Skip leaves both sides; Proceed renames the source onto the
-/// resolved path. A file→file safe-replace sets the original ASIDE and renames
-/// onto the freed slot — `rename(force=false)` can't replace an existing dest,
-/// and MTP's `rename(force=true)` wouldn't delete it either — mirroring the
-/// top-level same-volume overwrite shape.
+/// resolved path. A file→file safe-replace is one forced rename where the server
+/// replaces in one step, and otherwise sets the original ASIDE and renames onto
+/// the freed slot (`one_step_replace.rs`), as the top-level Overwrite does.
 ///
 /// `Some`: the child merges as a folder into that destination, which the walk
 /// opens next.
@@ -653,22 +653,28 @@ async fn apply_child_decision(
             .map(|()| None);
     }
 
-    // File child. For a file→file safe-replace (Overwrite), set the original
-    // aside, then rename onto its name (the rename is the commit). For Rename /
-    // a fresh path, rename straight across — clearing a reserved placeholder
-    // first.
+    // File child. For a file→file safe-replace (Overwrite), one replacing rename,
+    // or the original aside and then a rename onto its name (the rename is the
+    // commit). For Rename / a fresh path, rename straight across — clearing a
+    // reserved placeholder first.
     let (target, displaced) = match replace {
-        // Overwrite: `orig` is the existing dest, and the name has to be free
-        // before the source can be renamed onto it (`rename(force=false)` can't
-        // replace, and MTP's `rename(force=true)` wouldn't delete it either).
+        // Overwrite: `orig` is the existing dest. Where one rename can't replace it,
+        // the name has to be free first (`rename(force=false)` can't replace, and
+        // MTP's `rename(force=true)` wouldn't delete it either).
         // ❗ Free it by renaming the file ASIDE, never by deleting it: the
         // replacing rename is a separate call, and a backend that refuses it
         // after a delete leaves the user with neither copy.
         Some(orig) => {
             // `orig` is the resolved name itself (`Replaces::replaced_file`), as the volume spells it.
-            let displaced = displace_destination(ctx.state, ctx.volume, &write_path, false)
-                .await
-                .map_err(|e| e.into_write_error())?;
+            note_both_halves(child_source, &write_path);
+            let displaced = match replace_file(ctx.state, ctx.volume, child_source, &write_path).await? {
+                FileReplaced::Landed => {
+                    ctx.overwrote.store(true, std::sync::atomic::Ordering::Relaxed);
+                    ctx.child_renamed();
+                    return Ok(None);
+                }
+                FileReplaced::SetAside(displaced) => displaced,
+            };
             // A file→file safe-replace: mark the op as having overwritten (not
             // rollbackable).
             if displaced.is_some() {

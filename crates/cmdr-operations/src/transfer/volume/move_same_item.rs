@@ -15,6 +15,7 @@ use super::super::transfer_driver::{SourceLeaves, SourceVerdict, TransferOutcome
 use super::super::volume_outage::OutageFailure;
 use super::cut_off_rename::{moved_source_is_a_folder, name_an_item_already_moved, rename_riding_out_drops};
 use super::displaced_destination::DisplacedDestination;
+use super::one_step_replace::{FileReplaced, replace_file};
 use super::preflight::{SourceHint, entry_kind_through_outages};
 use super::rename_merge::{RenameMergeCtx, rename_merge_directory};
 use super::transfer_error::PathRole;
@@ -123,6 +124,8 @@ pub(super) struct SameVolumeItem {
     pub(super) overwritten_sources: Arc<std::sync::Mutex<HashSet<AppPathBuf>>>,
     /// What the resolver renamed aside, by source, waiting for the rename that replaces it.
     pub(super) displaced_dests: Arc<std::sync::Mutex<BTreeMap<AppPathBuf, DisplacedDestination>>>,
+    /// The sources that replace a file, which this does whole (`one_step_replace.rs`).
+    pub(super) replacing_files: Arc<std::sync::Mutex<HashSet<AppPathBuf>>>,
     pub(super) source_app: AppPathBuf,
     pub(super) dest_item_app: AppPathBuf,
     pub(super) dest_name_refused: bool,
@@ -142,6 +145,7 @@ pub(super) async fn move_same_volume_item(item: SameVolumeItem) -> Result<Transf
         journal_volumes,
         overwritten_sources,
         displaced_dests,
+        replacing_files,
         source_app,
         dest_item_app,
         dest_name_refused,
@@ -312,14 +316,30 @@ pub(super) async fn move_same_volume_item(item: SameVolumeItem) -> Result<Transf
     state.scope().host().announce_app_on(&*volume, &source_app);
     state.scope().host().announce_app_on(&*volume, &dest_item_app);
 
-    // The file this rename is replacing, if any, is sitting
+    // The entry this rename is replacing, if any, is sitting
     // under its `.cmdr-temp-<uuid>` aside waiting to hear whether
-    // the rename landed.
-    let displaced = displaced_dests.lock_ignore_poison().remove(&source_app);
+    // the rename landed. A file goes there only when one rename
+    // can't replace it. ❗ A folder that took the file's name since
+    // the resolver looked was never agreed to, so nothing moves it
+    // and the rename below refuses the name.
+    let replaces_a_file =
+        replacing_files.lock_ignore_poison().remove(&source_app) && !source_is_dir && !dest_item_is_dir;
+    let mut landed_in_one_step = false;
+    let displaced = if replaces_a_file {
+        match replace_file(&state, &volume, &source_app, &dest_item_app).await? {
+            FileReplaced::Landed => {
+                landed_in_one_step = true;
+                None
+            }
+            FileReplaced::SetAside(displaced) => displaced,
+        }
+    } else {
+        displaced_dests.lock_ignore_poison().remove(&source_app)
+    };
     // A rename whose reply a dropped session swallowed is
     // settled from both ends once the share is back
     // (`cut_off_rename.rs`, ERR-QYM6X), ❌ never failed blind.
-    if let Err(e) = rename_riding_out_drops(&state, &volume, &source_app, &dest_item_app).await {
+    if !landed_in_one_step && let Err(e) = rename_riding_out_drops(&state, &volume, &source_app, &dest_item_app).await {
         let cause = name_an_item_already_moved(&*volume, &source_app, &dest_item_app, e.into_write_error()).await;
         let Some(displaced) = displaced else { return Err(cause) };
         return Err(match displaced.restore(&volume).await {

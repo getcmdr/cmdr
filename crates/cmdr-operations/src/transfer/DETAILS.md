@@ -3005,7 +3005,8 @@ again:
   ends it, a cut-off waits and then asks a look whether the call landed): a rename the transport cut off waits, then
   looks at both ends. Source gone and something at the destination is the rename landing (the name was free, and a
   rename is atomic); anything else runs it again, which a `force = false` rename makes safe. A look the share refuses
-  ends the item with that answer, and a give-up reads as "Lost the connection". A NAS stalling 30 s on a folder rename
+  ends the item with that answer, and a give-up reads as "Lost the connection". A forced rename over a file runs on the
+  same loop, settled by which file is at the name (`volume/one_step_replace.rs`). A NAS stalling 30 s on a folder rename
   used to report a move that had landed as `device_disconnected` (ERR-QYM6X, cmdr-reports#131). Pinned by
   `volume/move_same_outage_tests.rs`.
 - Outside the transfer engine, the archive edits take the same wait and settle: a remote zip edit's pull, upload, and

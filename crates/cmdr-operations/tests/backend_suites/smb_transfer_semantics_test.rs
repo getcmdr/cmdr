@@ -30,8 +30,8 @@ use super::network_semantics_test_support::{
     a_folder_moved_onto_the_server_leaves_no_source, a_move_merge_onto_the_server_spares_what_it_skipped,
     a_multi_megabyte_file_round_trips_byte_exact, a_rename_policy_lands_the_clash_beside_the_users_file,
     a_same_server_copy_duplicates_a_tree, a_same_server_move_merges_without_a_folder_prompt,
-    a_same_server_move_without_a_clash_moves_the_folder_whole, many_files_at_full_concurrency_land_intact,
-    overwrite_smaller_replaces_only_the_smaller_destination,
+    a_same_server_move_replaces_the_clashing_files, a_same_server_move_without_a_clash_moves_the_folder_whole,
+    many_files_at_full_concurrency_land_intact, overwrite_smaller_replaces_only_the_smaller_destination,
 };
 use super::smb_test_support::*;
 use super::suite_host::suite_engine;
@@ -106,6 +106,13 @@ async fn smb_integration_a_file_added_mid_move_off_the_share_stays() {
 async fn smb_integration_same_share_move_merges_with_no_folder_prompt() {
     let (remote, dir) = fixture().await;
     a_same_server_move_merges_without_a_folder_prompt(remote, dir).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
+async fn smb_integration_a_same_share_move_replaces_the_clashing_files() {
+    let (remote, dir) = fixture().await;
+    a_same_server_move_replaces_the_clashing_files(remote, dir).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

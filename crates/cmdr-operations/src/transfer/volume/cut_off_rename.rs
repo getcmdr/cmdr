@@ -11,7 +11,8 @@
 //! same wait every transfer step takes, then a look), whose look here is one
 //! stat at each end, the way a cut-off Overwrite aside is settled
 //! (`displaced_destination.rs`). An instant rename settles by the same look
-//! (`../../instant_outage.rs`):
+//! (`../../instant_outage.rs`). A FORCED one, over a file, settles by which file is at the name
+//! (`one_step_replace.rs`):
 //!
 //! - **Source gone, and an entry at the destination**: the rename landed. The
 //!   destination name was free when the move checked it (a `force = false`
@@ -71,21 +72,26 @@ pub(super) async fn rename_riding_out_drops(
         || rename_settled(volume.as_ref(), source, dest),
     )
     .await;
-    let CutOff { error, ended } = match ridden {
-        Ok(()) => {
-            state.placed.note_app(dest);
-            return Ok(());
-        }
-        Err(cut_off) => cut_off,
-    };
+    ridden.map_err(|cut_off| rename_failure(volume, source, cut_off))?;
+    state.placed.note_app(dest);
+    Ok(())
+}
+
+/// A rename of `source` that ended without landing, as the item's failure: a stop, the lost
+/// connection a wait gave up on, or the refusal itself.
+pub(super) fn rename_failure(
+    volume: &Arc<dyn Volume>,
+    source: &AppPath,
+    CutOff { error, ended }: CutOff,
+) -> PathedVolumeError {
     let failure = PathedVolumeError::new(PathRole::Source, source, error);
-    Err(match ended {
+    match ended {
         OutageEnd::Cancelled => failure.into_cancelled(),
         _ => {
             let lost = lost_connection(ended, failure.volume_error(), &[volume]);
             failure.with_lost_connection(lost)
         }
-    })
+    }
 }
 
 /// `error` as the person should read it about a move of `source` onto `dest`:

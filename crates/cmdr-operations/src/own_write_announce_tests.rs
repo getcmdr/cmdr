@@ -240,7 +240,7 @@ async fn an_overwrite_in_two_steps_announces_its_aside_before_moving_the_origina
     let rig = Rig::new("announce_copy_aside");
     let dest = rig.join("dst/a.txt");
     fs::write(&dest, b"old").expect("existing");
-    let state = Arc::new(rig.engine.new_operation_state(std::time::Duration::from_millis(50)));
+    let state = Arc::new(rig.engine.new_operation_state(Duration::from_millis(50)));
     state.scope().replace_hook().refuse();
     stage_and_land_file(&state, Announced::assumed(&dest), true, PostLanding::Apply, |temp| {
         fs::write(temp, b"new").expect("write");
