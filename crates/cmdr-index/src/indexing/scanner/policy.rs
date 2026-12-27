@@ -95,7 +95,7 @@ pub(super) struct WalkPolicy {
     /// The WALK's root, deliberately, not the volume's: a walk whose root is
     /// itself on a foreign device would otherwise cut away every one of its own
     /// children, list the root, and read as fully covered while holding nothing —
-    /// the silent false-complete [`ExclusionTier`](super::exclusions::ExclusionTier) exists to prevent.
+    /// the silent false-complete [`ExclusionTier`] exists to prevent.
     pub(super) device: Option<u64>,
     /// How a path's device is read. Injected so a test can simulate a mount
     /// without one, the same way [`RootProbes`](super::exclusions::RootProbes) injects its two.

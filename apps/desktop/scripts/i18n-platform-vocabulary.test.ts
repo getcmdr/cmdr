@@ -218,6 +218,7 @@ const MAC_ONLY_PLAIN_VALUES: Readonly<Record<string, string>> = {
   'fileExplorer.navigation.useSavedPasswordMessage': 'offered only when the macOS Keychain holds a saved password',
   'servers.sheet.useMacosSavedPassword':
     'offered only when the macOS Keychain holds a saved password (`system_saved_smb_account` answers nothing elsewhere)',
+  'fileExplorer.openWithMenu.': '`openWithRules`: the “Open with” menu’s command needs the capability',
   'fileExplorer.quickLookHint.': '`quickLook`: the hint shows only where Quick Look exists',
   'settings.fileExplorer.suppressQuickLookHint.': '`quickLook`: the setting needs the capability',
   'settings.advanced.quickLookSizeLimitMb.': '`quickLook`: the setting needs the capability',
