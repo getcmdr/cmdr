@@ -84,7 +84,7 @@ pub struct SideFacts {
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum GuardRefusal {
     /// The run would delete more of one side than the limit allows. The one refusal
-    /// a person may answer ([`Self::person_may_accept`]).
+    /// a person's word for the plan shown lifts; the host takes it.
     TooManyRemovals {
         /// The side losing entries.
         side: SyncSide,
@@ -126,21 +126,6 @@ pub enum GuardRefusal {
         /// What serves that root.
         route: SyncRoute,
     },
-}
-
-impl GuardRefusal {
-    /// Whether a person's word for the plan shown lifts this refusal. Exhaustive, so a
-    /// new refusal is decided here; every other one stands whatever anybody says.
-    pub fn person_may_accept(&self) -> bool {
-        match self {
-            Self::TooManyRemovals { .. } => true,
-            Self::EmptySideWouldMirror { .. }
-            | Self::ReadOnlyTarget { .. }
-            | Self::RootsOverlap
-            | Self::ActionOutsideMode { .. }
-            | Self::RootInsideRoute { .. } => false,
-        }
-    }
 }
 
 /// Something the confirmation shows before a run, which doesn't stop it.
@@ -358,8 +343,9 @@ impl Tally {
 
     /// Whether `side` is too small for a percentage to mean anything. ❌ Never while the
     /// other side compares no file: then "everything goes" is a filter that matches
-    /// nothing there, or an unplugged drive whose mount point holds a hidden file, and
-    /// [`GuardRefusal::EmptySideWouldMirror`] sees neither. The limit is what stops them.
+    /// nothing there, or a drive missing one level down (its mount point is an empty
+    /// folder), and [`GuardRefusal::EmptySideWouldMirror`] sees neither. The limit is
+    /// what stops them.
     fn outside_the_limit(&self, side: SyncSide) -> bool {
         let at = side_index(side);
         self.compared[at] <= SMALL_SIDE_MAX_ENTRIES && self.compares_a_file[1 - at]

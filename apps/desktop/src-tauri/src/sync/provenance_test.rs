@@ -13,7 +13,7 @@ use cmdr_operations::testing::{CollectorEventSink, TestOperationLog};
 use cmdr_sync::model::{CompareOptions, PlanAction, SyncMode, SyncSide};
 use cmdr_sync::presets::SyncLocation;
 
-use super::session::{NamedKeys, Proposal, SyncSessions, resolve_side};
+use super::session::{NamedKeys, Proposal, StartConsent, SyncSessions, resolve_side};
 use super::test_support::{Disk, generation, opened_as, options, store};
 use crate::settings::SyncSettings;
 use crate::test_support::wait_until_async;
@@ -93,7 +93,7 @@ async fn credited(sessions: &SyncSessions, id: &str) -> Initiator {
             &engine,
             Arc::new(CollectorEventSink::new()),
             100,
-            false,
+            StartConsent::default(),
         )
         .await
         .expect("the run starts");

@@ -8,7 +8,7 @@ use cmdr_sync::plan::set_action;
 use super::super::error::SyncError;
 use super::super::steps::is_reserved;
 use super::super::wire::SyncActionChanged;
-use super::{State, SyncSessions};
+use super::{State, SyncSessions, next_plan_revision};
 use crate::ignore_poison::IgnorePoison;
 
 impl SyncSessions {
@@ -28,6 +28,7 @@ impl SyncSessions {
             compared,
             mode,
             generation: current,
+            plan_revision,
             ..
         } = &mut *guard;
         if compared.is_some() && *current != generation {
@@ -41,6 +42,7 @@ impl SyncSessions {
         let action = action.unwrap_or(c.pairs.get(item).default_action);
         let ancestors = ancestors(&c.pairs, item);
         let before: Vec<PlanAction> = ancestors.iter().map(|&a| c.pairs.get(a).action).collect();
+        *plan_revision = next_plan_revision();
         set_action(&mut c.pairs, *mode, item, action).map_err(|refusal| SyncError::ActionRefused { refusal })?;
         // The highest folder a copy pulled along, else the row itself.
         let top = ancestors

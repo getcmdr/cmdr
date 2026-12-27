@@ -13,7 +13,7 @@ use cmdr_sync::plan::{ActionRefusal, ModeDeviation};
 use cmdr_sync::view::SyncShowFilters;
 
 use super::error::SyncError;
-use super::session::{SyncSessions, resolve_side, resolve_sides};
+use super::session::{StartConsent, SyncSessions, resolve_side, resolve_sides};
 use super::test_support::{Disk, Heard, generation, opened, options, store};
 use super::wire::{SyncDeleteVia, SyncEvent};
 use crate::settings::{NoTrashTarget, SyncSettings};
@@ -368,7 +368,7 @@ async fn a_mirror_from_an_empty_folder_is_refused_and_won_t_start() {
             crate::operations_host::app_engine(),
             events,
             500,
-            false,
+            StartConsent::default(),
         )
         .await;
     assert!(matches!(started, Err(SyncError::GuardRefused { .. })));
@@ -407,6 +407,12 @@ async fn the_review_follows_the_no_trash_setting() {
 #[tokio::test]
 async fn the_removal_limit_comes_from_the_settings() {
     let (left, right) = pair().await;
+    // Past a small side's ten items, which no percentage holds.
+    for n in 0..8 {
+        let same = format!("same{n}.txt");
+        left.file(&format!("/L/{same}"), b"same", 100).await;
+        right.file(&format!("/R/{same}"), b"same", 100).await;
+    }
     let sessions = store();
     let (id, ready) = opened(
         &sessions,
@@ -589,7 +595,7 @@ async fn a_start_after_the_delete_route_changed_answers_the_new_review_instead()
             crate::operations_host::app_engine(),
             Arc::clone(&events),
             100,
-            false,
+            StartConsent::default(),
         )
     };
     match start().await {

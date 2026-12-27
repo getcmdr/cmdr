@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use cmdr_operations::{OperationEventSink, Operations, SyncRun};
-use cmdr_sync::guards::{GuardLimits, check};
+use cmdr_sync::guards::{GuardLimits, GuardRefusal, check};
 use cmdr_sync::plan::summarize;
 
 use super::super::error::SyncError;
@@ -15,6 +15,33 @@ use super::super::wire::{SyncDeleteRoutes, SyncReview, SyncStartedAnswer};
 use super::{Session, SyncSessions};
 use crate::ignore_poison::IgnorePoison;
 use crate::settings::SyncSettings;
+
+/// Whether the person's word for a plan's removals answers all of `refusals`. Exhaustive,
+/// so a new refusal is decided here; every one but the limit stands whatever anybody says.
+fn only_the_removal_limit(refusals: &[GuardRefusal]) -> bool {
+    refusals.iter().all(|refusal| match refusal {
+        GuardRefusal::TooManyRemovals { .. } => true,
+        GuardRefusal::EmptySideWouldMirror { .. }
+        | GuardRefusal::ReadOnlyTarget { .. }
+        | GuardRefusal::RootsOverlap
+        | GuardRefusal::ActionOutsideMode { .. }
+        | GuardRefusal::RootInsideRoute { .. } => false,
+    })
+}
+
+/// What the person agreed to for this one start, each a question the dialog asked them.
+/// The session never keeps it: the next start needs it again.
+// DEFAULT-OK: nothing agreed to, which every refusal stands against.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct StartConsent {
+    /// Go on where nobody can tell a share's links from its folders
+    /// (`SyncRun::accept_hidden_links`).
+    pub hidden_links: bool,
+    /// The plan (`SyncReview::plan_revision`) whose removals past the limit they
+    /// accepted. It answers `TooManyRemovals` of that one plan, ❌ never another plan and
+    /// never another refusal.
+    pub removals_of_plan: Option<u64>,
+}
 
 impl SyncSessions {
     /// What a run would do and what the guards say, with each side's facts read now
@@ -28,9 +55,10 @@ impl SyncSessions {
     }
 
     /// Hands the reviewed plan to the write engine as one Sync operation. Refuses
-    /// while the guards do; copies whose source changed since the comparison are
-    /// left out (counted in the answer). `accept_hidden_links`: the person chose to go on where
-    /// nobody can tell a share's links from its folders (`SyncRun::accept_hidden_links`).
+    /// while the guards do, bar a removal limit the person's word lifts for this very
+    /// plan; copies whose source changed since the comparison are
+    /// left out (counted in the answer). `consent` is what the person agreed to for this
+    /// start alone.
     #[allow(
         clippy::too_many_arguments,
         reason = "the session's start and what the command read for it, each from its own place"
@@ -42,7 +70,7 @@ impl SyncSessions {
         engine: &Operations,
         events: Arc<dyn OperationEventSink>,
         progress_interval_ms: u64,
-        accept_hidden_links: bool,
+        consent: StartConsent,
     ) -> Result<SyncStartedAnswer, SyncError> {
         let session = self.get(id)?;
         // The facts and settings again, now: a route, a writable side, or a trash
@@ -51,31 +79,50 @@ impl SyncSessions {
         let review = read_review(&session, settings).await?;
         {
             let mut state = session.state.lock_ignore_poison();
-            if state.shown_review.as_ref() != Some(&review) {
+            let shown = state
+                .shown_review
+                .as_ref()
+                .is_some_and(|shown| shown.tells_the_same_as(&review));
+            // A word given for another plan is as stale as another review, even where
+            // the two read the same: other files go.
+            let stale_word = consent
+                .removals_of_plan
+                .is_some_and(|accepted| accepted != review.plan_revision);
+            if !shown || stale_word {
                 state.shown_review = Some(review.clone());
                 return Err(SyncError::ReviewChanged {
                     review: Box::new(review),
                 });
             }
         }
-        if !review.guards.refusals.is_empty() {
+        let accepted =
+            consent.removals_of_plan == Some(review.plan_revision) && only_the_removal_limit(&review.guards.refusals);
+        if !review.guards.refusals.is_empty() && !accepted {
             return Err(SyncError::GuardRefused {
                 refusals: review.guards.refusals,
             });
         }
-        let (drafts, left, right, initiator) = {
+        let drafted = {
             let state = session.state.lock_ignore_poison();
             let c = state.compared.as_ref().ok_or(SyncError::NotReady)?;
-            (
-                draft(&c.pairs, &c.left, &c.right, state.mode),
-                state.left.clone(),
-                state.right.clone(),
-                state.credited(),
-            )
+            // Only the plan the guards checked, ❌ never one a pick made since.
+            (state.plan_revision == review.plan_revision).then(|| {
+                (
+                    draft(&c.pairs, &c.left, &c.right, state.mode),
+                    state.left.clone(),
+                    state.right.clone(),
+                    state.credited(),
+                )
+            })
+        };
+        let Some((drafts, left, right, initiator)) = drafted else {
+            return Err(SyncError::ReviewChanged {
+                review: Box::new(self.review(id, settings).await?),
+            });
         };
         if drafts.outside_mode > 0 {
             return Err(SyncError::GuardRefused {
-                refusals: vec![cmdr_sync::guards::GuardRefusal::ActionOutsideMode {
+                refusals: vec![GuardRefusal::ActionOutsideMode {
                     count: u64::from(drafts.outside_mode),
                 }],
             });
@@ -109,7 +156,7 @@ impl SyncSessions {
             // `SpaceShortfall` isn't on its public list yet, so a "copy anyway" can't
             // be passed in.)
             space_shortfall: Default::default(),
-            accept_hidden_links,
+            accept_hidden_links: consent.hidden_links,
         };
         let started = engine
             .start_sync(events, run, initiator)
@@ -136,14 +183,16 @@ async fn read_review(session: &Session, settings: SyncSettings) -> Result<SyncRe
     let limits = GuardLimits {
         max_removal_percent: settings.max_removal_percent,
     };
-    session.with_compared(|c, mode| {
-        Ok(SyncReview {
-            summary: summarize(&c.pairs, &c.left, &c.right, left_facts.has_trash, right_facts.has_trash),
-            guards: check(&c.pairs, &c.left, &c.right, mode, left_facts, right_facts, limits),
-            deletes: SyncDeleteRoutes {
-                left: left_via,
-                right: right_via,
-            },
-        })
+    let state = session.state.lock_ignore_poison();
+    let (mode, plan_revision) = (state.mode, state.plan_revision);
+    let c = state.compared.as_ref().ok_or(SyncError::NotReady)?;
+    Ok(SyncReview {
+        summary: summarize(&c.pairs, &c.left, &c.right, left_facts.has_trash, right_facts.has_trash),
+        guards: check(&c.pairs, &c.left, &c.right, mode, left_facts, right_facts, limits),
+        deletes: SyncDeleteRoutes {
+            left: left_via,
+            right: right_via,
+        },
+        plan_revision,
     })
 }

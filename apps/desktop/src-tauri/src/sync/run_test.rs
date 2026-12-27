@@ -10,7 +10,7 @@ use cmdr_operations::testing::CollectorEventSink;
 use cmdr_sync::model::{PlanAction, SyncMode};
 
 use super::error::SyncError;
-use super::session::SyncSessions;
+use super::session::{StartConsent, SyncSessions};
 use super::test_support::{Disk, generation, opened, options, store};
 use super::wire::SyncStartedAnswer;
 use crate::ignore_poison::IgnorePoison;
@@ -33,7 +33,7 @@ pub(super) async fn run(
             crate::operations_host::app_engine(),
             Arc::clone(&events) as Arc<dyn cmdr_operations::OperationEventSink>,
             100,
-            false,
+            StartConsent::default(),
         )
         .await;
     if started.is_ok() {

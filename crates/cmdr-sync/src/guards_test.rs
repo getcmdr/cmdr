@@ -522,21 +522,3 @@ fn a_forced_copy_over_a_newer_file_that_differs_by_content_counts_as_older_over_
         "the times picked the default, so S3's dates matter"
     );
 }
-
-#[test]
-fn a_person_s_word_lifts_the_removal_limit_and_nothing_else() {
-    let side = SyncSide::Right;
-    assert!(too_many(12, 15).person_may_accept());
-    for refusal in [
-        GuardRefusal::EmptySideWouldMirror { side },
-        GuardRefusal::ReadOnlyTarget { side },
-        GuardRefusal::RootsOverlap,
-        GuardRefusal::ActionOutsideMode { count: 1 },
-        GuardRefusal::RootInsideRoute {
-            side,
-            route: SyncRoute::Git,
-        },
-    ] {
-        assert!(!refusal.person_may_accept(), "{refusal:?}");
-    }
-}
