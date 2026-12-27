@@ -200,6 +200,13 @@
         }
     }
 
+    /** Says what a row's Start now did, which the list shows without a word. */
+    async function announce(text: string): Promise<void> {
+        announcement = ''
+        await tick()
+        announcement = text
+    }
+
     // ── Dragging to reorder (DETAILS § "Dragging to reorder") ───────────────
     // The mouse half of ⌥↑ / ⌥↓: a waiting row's grip drags it among the waiting
     // rows, and the drop puts it at a place in line in one backend call.
@@ -284,6 +291,7 @@
                 return true
             case 'show':
             case 'pauseOrResume':
+            case 'startNow':
             case 'cancelOrDismiss':
             case 'cancel':
             case 'rollback':
@@ -304,6 +312,8 @@
                 return api.show()
             case 'pauseOrResume':
                 return api.pauseOrResume()
+            case 'startNow':
+                return api.startNow()
             case 'cancelOrDismiss':
                 return api.cancelOrDismiss()
             case 'cancel':
@@ -605,6 +615,7 @@
                         }}
                         onContextMenu={() => void openRowMenu(id)}
                         onDismiss={() => void dismissRow(id)}
+                        onAnnounce={(text: string) => void announce(text)}
                         gripColumn={reorderable}
                         draggable={reorderable && row.snapshot.status === 'queued'}
                         onGripPointerDown={(event: PointerEvent) => {

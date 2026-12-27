@@ -59,6 +59,7 @@ describe('queueKeyAction', () => {
     [{ key: 'Escape', code: 'Escape' }, { kind: 'close' }],
     [{ key: 's', code: 'KeyS' }, { kind: 'show' }],
     [{ key: 'p', code: 'KeyP' }, { kind: 'pauseOrResume' }],
+    [{ key: 'n', code: 'KeyN' }, { kind: 'startNow' }],
     [{ key: 'c', code: 'KeyC' }, { kind: 'cancel' }],
     [{ key: 'b', code: 'KeyB' }, { kind: 'rollback' }],
     // A Russian layout's B key types "и": the physical key answers, as on the decision prompts.

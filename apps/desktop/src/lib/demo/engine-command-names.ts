@@ -158,6 +158,7 @@ export const LISTING_ENGINE_COMMANDS = [
   'resume_all',
   'move_queued_operation',
   'place_queued_operation',
+  'start_queued_operation_now',
   'dismiss_failed_operation',
   'retry_failed_operation',
   'dismiss_all_failed_operations',

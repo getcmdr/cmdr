@@ -688,6 +688,10 @@
   "@commands.queuePauseOrResume.label": {
     "sourceHash": "3fa23cb"
   },
+  "commands.queueStartNow.label": "Spustit čekající operaci hned",
+  "@commands.queueStartNow.label": {
+    "sourceHash": "e8a78e4"
+  },
   "commands.queueCancel.label": "Zrušit operaci",
   "@commands.queueCancel.label": {
     "sourceHash": "5dcca55"

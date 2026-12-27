@@ -92,6 +92,10 @@
   "@queue.row.resume": {
     "sourceHash": "d640c74"
   },
+  "queue.row.startNow": "Démarrer maintenant",
+  "@queue.row.startNow": {
+    "sourceHash": "9ff3a61"
+  },
   "queue.row.foreground": "Afficher",
   "@queue.row.foreground": {
     "sourceHash": "0df6f1c"
@@ -147,6 +151,26 @@
   "queue.reorder.notQueued": "Seules les opérations en attente peuvent changer de place.",
   "@queue.reorder.notQueued": {
     "sourceHash": "8097038"
+  },
+  "queue.startNow.title": "Démarrer maintenant ?",
+  "@queue.startNow.title": {
+    "sourceHash": "71f50b7"
+  },
+  "queue.startNow.body": "Cette opération utilise les mêmes fichiers ou le même dossier qu’une opération placée avant elle : elles risquent de se gêner.",
+  "@queue.startNow.body": {
+    "sourceHash": "9ee8dae"
+  },
+  "queue.startNow.keepWaiting": "Continuer d’attendre",
+  "@queue.startNow.keepWaiting": {
+    "sourceHash": "b9ad2e4"
+  },
+  "queue.startNow.started": "Démarrée.",
+  "@queue.startNow.started": {
+    "sourceHash": "2e7a0f1"
+  },
+  "queue.startNow.driveEjecting": "Toujours en attente : le disque est en cours d’éjection.",
+  "@queue.startNow.driveEjecting": {
+    "sourceHash": "60fa3b8"
   },
   "queue.toolbar.pauseAll": "Tout mettre en pause",
   "@queue.toolbar.pauseAll": {

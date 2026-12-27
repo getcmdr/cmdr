@@ -4488,5 +4488,10 @@
     "confidence": "high",
     "sources": "Microsoft terminology and GNOME pt-BR: configuration → configuração; macOS System Settings: Perfil de Configuração",
     "forms": "na sua configuração SSH; proxy command → comando de proxy (no pile hit; proxy plus the comando ruling)"
+  },
+  "start-now": {
+    "chosen": "Iniciar agora",
+    "confidence": "high",
+    "sources": "Microsoft, Nautilus, Double Commander Iniciar"
   }
 }

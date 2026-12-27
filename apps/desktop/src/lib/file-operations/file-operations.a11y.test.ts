@@ -87,6 +87,7 @@ vi.mock('#lib/settings/reactive-settings.svelte.js', async (importOriginal) => (
 
 import ScanTallies from './ScanTallies.svelte'
 import OperationConflictDialog from './OperationConflictDialog.svelte'
+import StartNowConfirmDialog from './StartNowConfirmDialog.svelte'
 import RollbackConfirmDialog from './RollbackConfirmDialog.svelte'
 import SourcesGoneDialog from './SourcesGoneDialog.svelte'
 import SourcesGonePrompt from './SourcesGonePrompt.svelte'
@@ -222,6 +223,21 @@ describe('RollbackConfirmDialog a11y', () => {
     const dialog = target.querySelector('[role="dialog"]')
     expect(dialog?.getAttribute('aria-describedby')).toBe('rollback-confirmation-body')
     expect(target.querySelector('#rollback-confirmation-body')?.textContent).toContain('won’t come back')
+  })
+})
+
+/** Tier 3 a11y test for `StartNowConfirmDialog.svelte`, the question about order. */
+describe('StartNowConfirmDialog a11y', () => {
+  it('has no a11y violations, and its sentence describes it', async () => {
+    document.body.innerHTML = ''
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    mount(StartNowConfirmDialog, { target, props: { onConfirm: () => {}, onCancel: () => {} } })
+    await tick()
+    await expectNoA11yViolations(target)
+    expect(target.querySelector('[role="dialog"]')?.getAttribute('aria-describedby')).toBe(
+      'start-now-confirmation-body',
+    )
   })
 })
 

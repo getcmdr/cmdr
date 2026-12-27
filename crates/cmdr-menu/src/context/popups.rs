@@ -290,6 +290,7 @@ pub fn date_sort_pick(menu_id: &str) -> Option<(PaneSide, SortColumn)> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum QueueRowMenuAction {
+    StartNow,
     MoveEarlier,
     MoveLater,
     Select,
@@ -302,7 +303,8 @@ pub enum QueueRowMenuAction {
 }
 
 impl QueueRowMenuAction {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
+        Self::StartNow,
         Self::MoveEarlier,
         Self::MoveLater,
         Self::Select,
@@ -317,6 +319,7 @@ impl QueueRowMenuAction {
     /// Its menu id. ❗ Its own, ❌ never a bar id: `menu_id_to_command` knows none of these.
     pub const fn menu_id(self) -> &'static str {
         match self {
+            Self::StartNow => "queue_row_start_now",
             Self::MoveEarlier => "queue_row_move_earlier",
             Self::MoveLater => "queue_row_move_later",
             Self::Select => "queue_row_select",
@@ -335,6 +338,7 @@ impl QueueRowMenuAction {
 
     const fn label_key(self) -> &'static str {
         match self {
+            Self::StartNow => "menu.queue.startNow",
             Self::MoveEarlier => "menu.queue.moveUp",
             Self::MoveLater => "menu.queue.moveDown",
             Self::Select => "menu.queue.select",
@@ -351,6 +355,7 @@ impl QueueRowMenuAction {
     /// menu-bar twin to map through, so they bind their own.
     pub const fn command_id(self) -> &'static str {
         match self {
+            Self::StartNow => "queue.startNow",
             Self::MoveEarlier => "queue.moveEarlier",
             Self::MoveLater => "queue.moveLater",
             Self::Select => "queue.toggleSelected",

@@ -6,10 +6,9 @@ operation is now plus what you can do to it. Views bind and command through it; 
 ## Module map
 
 - `operation-event-fanout.ts` demultiplexes ten broadcast streams; `operation-session.svelte.ts` +
-  `operation-session-commands.svelte.ts` hold the read state and the five commands,
-  `operation-session-compare.svelte.ts` a clash's comparison; `operation-session-registry.ts` refcounts them,
-  `bind-operation-session.svelte.ts` attaches a view, `window-operation-sessions.svelte.ts` is this window's instance.
-  DETAILS § File map.
+  `operation-session-commands.svelte.ts` hold the read state and the six commands, `operation-session-compare.svelte.ts`
+  a clash's comparison; `operation-session-registry.ts` refcounts them, `bind-operation-session.svelte.ts` attaches a
+  view, `window-operation-sessions.svelte.ts` is this window's instance. DETAILS § File map.
 
 ## Must-knows
 

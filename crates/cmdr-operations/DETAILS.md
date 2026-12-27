@@ -49,6 +49,7 @@ Pre-flight scans reuse cached listings when the source volume reports `WatchCove
 - **An instant op emits no `WriteCompleteEvent`** (analytics WRAPS its driver): ❌ never emit inside one, or the
   in-archive early return drops in-zip ops. It refuses with a typed `MutationError`, ❌ never a sentence.
 - **A spawned op reserves every lane it touches or waits Queued**; the next admits on `on_settled`, ❌ never `Drop`.
+  "Start now" skips the wait, ❌ never the reserving (§ "Starting one now").
 - **The intent's writers are `IntentCell`'s** (`operation_intent.rs`). Cancel keeps copied files; Rollback removes what
   it still recognizes, VERIFYING before each destructive act (❌ never a batch or a fork; only the `Drop` net is
   unconditional). Pause is orthogonal, cancel wins. A wind-down reversal sees its op only as a `WindDown`.
@@ -164,30 +165,30 @@ The full top-level inventory is here:
   `rt.rs` (the clocks, timers, and yields, over `cmdr_fs::rt`; `host/DETAILS.md`), `handle.rs` (building an `Operations`
   and reaching its parts), `scope.rs` (`OpScope`, what one operation reaches its engine through), `host/` (what the
   engine needs from the app: the runtime, the volumes, the engine-wide events, and the optional seams, § "The engine's
-  host"), `manager.rs` (registry + lane admission; what an op brings to it in `manager/descriptor.rs`, what it answers
-  about the ops it holds in `manager/lookups.rs`, the snapshot and broadcast in `manager/snapshots.rs`, the failures it
-  keeps in `manager/failures.rs`, what the queue window asks in `manager/queue_api.rs`, its request answers in
-  `manager/wire.rs`, reordering the line in `manager/reorder.rs`, a task's safety nets in `manager/guards.rs`, and a
-  retained failure's way to start again in `manager/retry.rs`, § "Retained failures"), `state.rs`
-  (`WriteOperationState`, plus `state/settled_guard.rs`: the settle guard, `state/registry.rs`: `WriteOperationRegistry`
-  and its walks, and `state/controls.rs`: the by-id cancel / abort / pause / resume / conflict-answer entry points,
-  re-exported through `state`, and `state/activity.rs`: the one wait classifier, § "Naming a wait"), `outage_slot.rs`
-  (which volume the operation waits on to come back, and how patiently: `src/transfer/DETAILS.md` § "Waiting out a
-  volume that went away"), `status_cache.rs` (the status cache, the busy-volumes set it derives, the external drag-out
-  seam, and `get_operation_status`), `summary.rs` (what the queue row says an operation acts on, § "What a row says it
-  acts on"), `operation_intent.rs` (`OperationIntent`, `PauseGate`), `sync_primitives.rs` (std's sync primitives, or
-  Shuttle's under `--features shuttle`, § "Thread interleavings (Shuttle)"), `human_wait.rs` (how long a person, or a
-  volume that left, has kept the operation waiting), `stream_losses.rs` (the extra data streams a FAT or exFAT
-  destination drops, § "Extra data streams" in `src/transfer/DETAILS.md`), `metadata_losses.rs` (per-class counts of the
-  metadata a destination couldn't keep, for the completion's note: `src/transfer/volume/DETAILS.md` § "Copies keep the
-  source's metadata"), `metadata_walk.rs` (what Change attributes and Tag rename share: the walk's `Stop`, the
-  ChangingAttributes progress frame, and the terminal event), `mounted_walk.rs` (keeps a walk over a volume out of a
-  link back up its own path on a share the OS mounted), `mount_boundary.rs` (where a delete's walk stops:
-  `src/delete/DETAILS.md` § "A mount is a wall"; a Change attributes walk steps around one instead), `home_folder.rs`
-  (the home folder no delete, trash, move, or rename touches: `src/delete/DETAILS.md` § "The home folder stays"),
-  `archive_edit/` (the zip-edit driver), `attributes/` (Change attributes, the recursive mode, flags, and DOS change:
-  `src/attributes/DETAILS.md`), `tag_rename/` (renaming a Finder tag across files, and the dialog's count:
-  `src/tag_rename/CLAUDE.md`).
+  host"), `manager.rs` (registry; the admission pass in `src/manager/admission.rs`, "Start now" in
+  `src/manager/start_now.rs`; what an op brings to it in `manager/descriptor.rs`, what it answers about the ops it holds
+  in `manager/lookups.rs`, the snapshot and broadcast in `manager/snapshots.rs`, the failures it keeps in
+  `manager/failures.rs`, what the queue window asks in `manager/queue_api.rs`, its request answers in `manager/wire.rs`,
+  reordering the line in `manager/reorder.rs`, a task's safety nets in `manager/guards.rs`, and a retained failure's way
+  to start again in `manager/retry.rs`, § "Retained failures"), `state.rs` (`WriteOperationState`, plus
+  `state/settled_guard.rs`: the settle guard, `state/registry.rs`: `WriteOperationRegistry` and its walks, and
+  `state/controls.rs`: the by-id cancel / abort / pause / resume / conflict-answer entry points, re-exported through
+  `state`, and `state/activity.rs`: the one wait classifier, § "Naming a wait"), `outage_slot.rs` (which volume the
+  operation waits on to come back, and how patiently: `src/transfer/DETAILS.md` § "Waiting out a volume that went
+  away"), `status_cache.rs` (the status cache, the busy-volumes set it derives, the external drag-out seam, and
+  `get_operation_status`), `summary.rs` (what the queue row says an operation acts on, § "What a row says it acts on"),
+  `operation_intent.rs` (`OperationIntent`, `PauseGate`), `sync_primitives.rs` (std's sync primitives, or Shuttle's
+  under `--features shuttle`, § "Thread interleavings (Shuttle)"), `human_wait.rs` (how long a person, or a volume that
+  left, has kept the operation waiting), `stream_losses.rs` (the extra data streams a FAT or exFAT destination drops, §
+  "Extra data streams" in `src/transfer/DETAILS.md`), `metadata_losses.rs` (per-class counts of the metadata a
+  destination couldn't keep, for the completion's note: `src/transfer/volume/DETAILS.md` § "Copies keep the source's
+  metadata"), `metadata_walk.rs` (what Change attributes and Tag rename share: the walk's `Stop`, the ChangingAttributes
+  progress frame, and the terminal event), `mounted_walk.rs` (keeps a walk over a volume out of a link back up its own
+  path on a share the OS mounted), `mount_boundary.rs` (where a delete's walk stops: `src/delete/DETAILS.md` § "A mount
+  is a wall"; a Change attributes walk steps around one instead), `home_folder.rs` (the home folder no delete, trash,
+  move, or rename touches: `src/delete/DETAILS.md` § "The home folder stays"), `archive_edit/` (the zip-edit driver),
+  `attributes/` (Change attributes, the recursive mode, flags, and DOS change: `src/attributes/DETAILS.md`),
+  `tag_rename/` (renaming a Finder tag across files, and the dialog's count: `src/tag_rename/CLAUDE.md`).
 - What a moving compress packed, for the delete of its originals: `packed_originals.rs`, `packed_attributes.rs` for what
   a server's file wears, `held_by_archive.rs` for the same question about a move into a zip
   (`src/archive_edit/DETAILS.md` § "The driver, op by op"), and `sidecar_pairs.rs` for the `._name` files that go along
@@ -1880,12 +1881,12 @@ the optional seams), what each seam's contract is, and where Cmdr answers it: `s
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to 139 root promises, 75 `Operations` methods, one public module (`host`), and
+`index-crate-isolation` holds this crate to 142 root promises, 79 `Operations` methods, one public module (`host`), and
 27 public items inside it (`scripts/check/checks/index-crate-isolation-ceilings.go`). The numbers are exactly what the
 crate exposes, measured with no headroom, so an addition has to be argued for. Everything counted exists for a named
 caller.
 
-Root promises (139), by who needs them:
+Root promises (142), by who needs them:
 
 - **The handle** (3): `Operations`, `OperationsBuilder` (from `Operations::builder`), and `AlreadyClaimed` (a second
   `claim_ledger`'s refusal).
@@ -1893,9 +1894,10 @@ Root promises (139), by who needs them:
   crate reads its answers, so they sit beside the `OperationSnapshot` they carry.
 - **The event sinks** (3): `OperationEventSink` and `ScanPreviewEventSink`, which the app's Tauri sinks implement
   (`host_wiring/operations/sinks.rs`), and `ArmedConflict`, the only thing `emit_conflict` takes.
-- **The queue** (6): `OperationSnapshot` and `OperationsChanged` (`operations-changed`'s payload, which the app wraps
-  for the wire and the MCP state resource reads), and `PauseOutcome`, `PauseAllOutcome`, `QueueMoveDirection`, and
-  `QueueMoveOutcome`, the queue controls' typed answers the IPC commands and the MCP `queue` tool return.
+- **The queue** (7): `OperationSnapshot` and `OperationsChanged` (`operations-changed`'s payload, which the app wraps
+  for the wire and the MCP state resource reads), and `PauseOutcome`, `PauseAllOutcome`, `QueueMoveDirection`,
+  `QueueMoveOutcome`, and `StartNowOutcome`, the queue controls' typed answers the IPC commands and the MCP `queue` tool
+  return.
 - **The transfer tree's window** (6): `TransferTreeView`, `TransferTreeViewRequest`, `TransferTreeRow`, `TreeRowKind`,
   `TreeRowState`, and `TransferTreeViewError`, for `get_transfer_tree_view` and `cmdr://state`.
 - **Instant mutations** (12): `MutationError` (the typed refusal every instant command returns), the
@@ -2000,11 +2002,11 @@ verbs read one-to-one:
   the list a moment after its end is announced: `operations_rollback` waits for it), `latest_operation_progress`,
   `get_operation_status`, `operations_need_volume`, `cancel_operation`, `cancel_operations`, `cancel_write_operation`,
   `pause_operation`, `resume_operation`, `pause_all`, `resume_all`, `move_queued_operation`, `place_queued_operation`,
-  `retry_failed_operation`, `dismiss_failed_operation`, `dismiss_all_failed_operations`, `resolve_write_conflict`,
-  `pending_write_conflict`, `retry_conflict_compare`, `continue_without_gone_sources`, `pending_sources_gone`,
-  `answer_locked_sources`, `pending_locked_sources`, `answer_unopenable_archive`, `pending_unopenable_archive` (the
-  three parked questions, each an answer plus a read for a surface that arrives late), and `transfer_trees` (a facade:
-  `view` a window, `release` a settled one's kept tree).
+  `start_queued_operation_now`, `retry_failed_operation`, `dismiss_failed_operation`, `dismiss_all_failed_operations`,
+  `resolve_write_conflict`, `pending_write_conflict`, `retry_conflict_compare`, `continue_without_gone_sources`,
+  `pending_sources_gone`, `answer_locked_sources`, `pending_locked_sources`, `answer_unopenable_archive`,
+  `pending_unopenable_archive` (the three parked questions, each an answer plus a read for a surface that arrives late),
+  and `transfer_trees` (a facade: `view` a window, `release` a settled one's kept tree).
 - **Busy volumes and the sink adapter**: `busy_volume_ids` (Eject's guard), `register_external_volume_op` /
   `release_external_volume_op` (drag-out's busy volume, macOS), and `retain_failure` (the app's sink adapter keeps a
   failed op on the queue).
@@ -2421,6 +2423,48 @@ admission order rather than strictly registration order.
 - Tests run on an engine they own (`TestOperations`): "the nearest waiting op" is a question about the WHOLE line, which
   only a line no other test queues on answers.
 
+### Starting one now (`start_queued_now`)
+
+A person can start a WAITING op past the lane rule (the queue window's "Start now", N,
+`start_queued_operation_now(id, confirmed)`): it runs beside whatever runs or is paused on its drives, as many of them
+as asked for. Nothing else is paused or canceled. `src/manager/start_now.rs`.
+
+- **It reserves its lanes like any admitted op**, so a lane's count passes 1 and stays above 0 until its LAST holder
+  settles. ❗ That's what keeps the next in line waiting when only the started one ends, and when only the first one
+  ends
+  (`manager::tests::start_now::{a_third_op_does_not_start_when_the_one_started_now_ends, a_third_op_waits_for_the_one_started_now_too}`).
+  No admission pass: a start frees nothing.
+- **The line keeps its order**: the started op keeps its slot, like one admitted from it.
+- **Nothing starts under an eject**, asked for or not: `DriveEjecting`, through the same second look after the busy mark
+  that admission takes (`launch`, shared by both).
+- **It waited, so it looks at its sources again** (`queued_sources.rs`), like any op that left the line.
+- **In the log it's a running operation**, with nothing about how it started; after a restart there's nothing to undo.
+
+**Order can matter for files, so it asks first.** Each descriptor carries a `Footprint` (`src/manager/footprint.rs`):
+what the op reads, whether it changes that, and where it writes. Unconfirmed, a start answers `SharesFiles` and changes
+nothing when the op depends on its order with an unfinished one ahead of it (running, paused, or waiting in front): one
+writes where the other reads, both write to one folder or file, or one changes what the other reads. Two that only read
+the same files don't ask. The caller asks a person and sends it again `confirmed`; the MCP `queue` tool never confirms.
+
+- **Text only, no I/O**: case and Unicode form fold, a link that leads into the other's folder isn't seen. The compare
+  costs both lists' length, ❌ never their product, and runs outside the manager's lock and off the main thread.
+- **A reversal is `Footprint::untold`**: its places are in its journal rows, so it never asks. An instant op is too, and
+  never waits.
+- **A new spawn path states its footprint** (a struct literal), as it states its rollback verdict.
+
+**Two ops on one drive never take each other's new name.** Each streams into a `.cmdr-tmp-<uuid>` of its own and lands
+with a rename that refuses a taken name, whatever the policy: Overwrite consents to what was there when the op looked.
+The later one stops with the clash and leaves the first one's file (`transfer/volume/started_beside_tests.rs`). The
+stale-temp reap skips what the ledger records, so a long-paused op's temp survives a started one.
+
+**What a paused op holds, and whether a started one waits on it.** Locks are per call, not per op, and a streamed
+transfer parks between chunks, so a paused one holds up nobody on a local disk, SMB (writers and downloads multiplex
+over one transfer session), SFTP (one channel, windows per stream), S3, WebDAV, NFS, or ADB (a socket per op): read off
+the backends' code and docs, and pinned over in-memory volumes. ❗ **A phone over MTP is the exception**: one upload, or
+one read the device can't split, holds the phone's lock for its whole file. A started op waits there between the other's
+files, and one that meets the same lock for 300 s (`DEVICE_LOCK_WAIT_SECS`, a copy TO the phone paused mid-file, or one
+huge file) stops with a timeout.
+
 ### Deferred start, not "spawn then block on a semaphore"
 
 A queued op holds only DATA describing how to begin: a boxed `FnOnce(Operations) -> Pin<Box<dyn Future + Send>>`
@@ -2738,9 +2782,10 @@ rides out through `bindings.ts` ([Pause / resume](#pause--resume)). Plus `dismis
 `dismiss_all_failed_operations()`, which drop retained failures and re-emit, and `retry_failed_operation(id)`, which
 starts one again and answers a `RetryOutcome` ([Retained failures](#retained-failures)). And
 `move_queued_operation(id, direction)`, which reorders the line and returns a `QueueMoveOutcome`
-([Reordering the line](#reordering-the-line-move_queued)). And `latest_operation_progress()`, the newest
-`write-progress` tick of every live operation that has emitted one (`state/registry.rs`), its wait classified at read
-time: a queue window that opens while an operation is paused seeds its rows from it, since a parked operation emits
+([Reordering the line](#reordering-the-line-move_queued)). And `start_queued_operation_now(id, confirmed)`, answering a
+`StartNowOutcome` ([Starting one now](#starting-one-now-start_queued_now)). And `latest_operation_progress()`, the
+newest `write-progress` tick of every live operation that has emitted one (`state/registry.rs`), its wait classified at
+read time: a queue window that opens while an operation is paused seeds its rows from it, since a parked operation emits
 nothing. Registered in the `ipc.rs` manifest; `OperationSnapshot` / `LifecycleStatus` / `OperationsChanged` ride into
 `bindings.ts`. No capability change: manager commands go through the invoke handler, not the ACL.
 
@@ -2793,9 +2838,10 @@ mid-`Copying`).
   call `pause_gate.wake()`, so a paused, parked op unblocks, observes the non-`Running` intent, and bails through the
   existing keep-partials path (keeping already-copied files, deleting only the last partial). Without that wake a paused
   op parked on the condvar would never see the cancel.
-- **A paused Running op keeps its lane slots** (`set_paused` never touches lanes), so a same-lane Queued op can't start
-  and then fight it on resume. Resume runs NO admission pass (the op never freed its lanes). Pausing a Queued op is a v1
-  no-op (it isn't touching a device yet; it stays Queued and admits normally when its lanes free). Pinned by
+- **A paused Running op keeps its lane slots** (`set_paused` never touches lanes), so a same-lane Queued op isn't
+  admitted and then fights it on resume; only a person's "Start now" runs one beside it. Resume runs NO admission pass
+  (the op never freed its lanes). Pausing a Queued op is a v1 no-op (it isn't touching a device yet; it stays Queued and
+  admits normally when its lanes free). Pinned by
   `manager::tests::{set_paused_flips_running_op_to_paused_and_keeps_its_lane, paused_running_op_does_not_admit_a_queued_same_lane_op}`.
 - **The request reports what it did**, as a `PauseOutcome`: `Applied` (the record flipped), `AlreadyInState` (asked for
   what it already is, so the caller's intent holds and a retry isn't a refusal), `NotApplicable` (queued, over, or

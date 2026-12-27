@@ -688,6 +688,10 @@
   "@commands.queuePauseOrResume.label": {
     "sourceHash": "3fa23cb"
   },
+  "commands.queueStartNow.label": "立即開始等待中的操作",
+  "@commands.queueStartNow.label": {
+    "sourceHash": "e8a78e4"
+  },
   "commands.queueCancel.label": "取消這項操作",
   "@commands.queueCancel.label": {
     "sourceHash": "5dcca55"

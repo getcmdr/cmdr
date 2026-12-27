@@ -60,6 +60,49 @@ async fn pausing_a_queued_operation_is_never_reported_as_paused() {
     assert!(answer.is_err(), "a pause that didn't happen is a refusal: {answer:?}");
 }
 
+/// A queued operation starts beside the one that holds its drive, once: then it isn't waiting.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_queued_operation_starts_now_and_a_running_one_is_refused() {
+    let (host, engine) = host_with_engine();
+    let fixture = QueuedOperationFixture::park_on(&engine, "crate-queue-start-now");
+    let status = |id: &OperationId| {
+        let rows = engine.list_operations();
+        rows.iter()
+            .find(|op| op.operation_id == id.as_str())
+            .map(|op| op.status)
+    };
+    let id = fixture.queued_id();
+    let params = json!({ "action": "start_now", "operationId": id.as_str() });
+
+    let answer = queue(&host, &agent_call(), &params).await;
+    assert_eq!(
+        text(answer),
+        format!("OK: Started operation {id}, beside whatever else is on its drives.")
+    );
+    assert_eq!(status(id), Some(LifecycleStatus::Running));
+    assert_eq!(status(fixture.holder_id()), Some(LifecycleStatus::Running));
+
+    let again = queue(&host, &agent_call(), &params).await.expect_err("it runs already");
+    assert_eq!(
+        again.data,
+        Some(json!({ "refusal": "notWaiting", "operationId": id.as_str() }))
+    );
+}
+
+/// Only `Started` is an `OK`; the question about order goes to a person.
+#[test]
+fn a_start_that_did_not_happen_is_a_refusal() {
+    let id = || OperationId::from_wire("op-1");
+    assert!(start_now_answer(id(), StartNowOutcome::Started).is_ok());
+    for outcome in [
+        StartNowOutcome::SharesFiles,
+        StartNowOutcome::DriveEjecting,
+        StartNowOutcome::NotQueued,
+    ] {
+        assert!(start_now_answer(id(), outcome).is_err(), "{outcome:?}");
+    }
+}
+
 /// Carrying on and the Locked-items answers are answers to a question, so asking an operation
 /// that isn't asking one is refused, ❌ never an `OK` an agent would act on.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -143,7 +186,14 @@ async fn with_no_engine_the_queue_answers_as_empty() {
             "Unknown operationId 'op-1': it isn't a currently queued, running, or paused operation. See cmdr://state operations.",
         )
     };
-    for action in ["pause", "resume", "cancel", "continue_without_gone", "skip_locked"] {
+    for action in [
+        "pause",
+        "resume",
+        "cancel",
+        "start_now",
+        "continue_without_gone",
+        "skip_locked",
+    ] {
         let answer = queue(&host, &call, &json!({ "action": action, "operationId": "op-1" })).await;
         assert_eq!(answer, Err(unknown.clone()), "{action}");
     }
@@ -365,6 +415,18 @@ fn every_queue_refusal_has_its_token_its_fields_and_its_sentence() {
             "Operation op-1 isn't paused, so there's nothing to resume: it's queued or already over. See cmdr://state operations for its current status.",
         ),
         (
+            json!({ "refusal": "notWaiting", "operationId": "op-1" }),
+            "Operation op-1 isn't waiting, so there's nothing to start: it's already running, paused, or over. See cmdr://state operations for its current status.",
+        ),
+        (
+            json!({ "refusal": "orderMatters", "operationId": "op-1" }),
+            "Operation op-1 works with the same files or folder as an operation ahead of it, so it keeps waiting for its turn. A person can start it anyway in Cmdr's operation queue.",
+        ),
+        (
+            json!({ "refusal": "driveEjecting", "operationId": "op-1" }),
+            "Operation op-1 is still waiting: one of its drives is being ejected.",
+        ),
+        (
             json!({ "refusal": "notAsking", "operationId": "op-1", "question": "sourcesGone" }),
             "Operation op-1 isn't asking about sources that left, so there's nothing to carry on: someone answered first, or it never asked. See pendingSourcesGone in cmdr://state operations.",
         ),
@@ -389,6 +451,9 @@ fn every_queue_refusal_has_its_token_its_fields_and_its_sentence() {
             | QueueRefusal::NotPaused { .. }
             | QueueRefusal::NotAsking { .. }
             | QueueRefusal::NotControllable { .. }
+            | QueueRefusal::NotWaiting { .. }
+            | QueueRefusal::OrderMatters { .. }
+            | QueueRefusal::DriveEjecting { .. }
             | QueueRefusal::SettledMeanwhile { .. } => {}
         }
     }

@@ -5065,5 +5065,10 @@
     "confidence": "high",
     "sources": "Microsoft terminology: configuration → konfiguráció; macOS System Settings: Configuration Profile → Konfigurációs profil",
     "forms": "az SSH-konfigurációdban (article az); proxy command → proxyparancs (no pile hit; proxy plus the parancs ruling)"
+  },
+  "start-now": {
+    "chosen": "Indítás most",
+    "confidence": "high",
+    "sources": "macOS felvétel indítása; Nautilus, Double Commander Indítás"
   }
 }

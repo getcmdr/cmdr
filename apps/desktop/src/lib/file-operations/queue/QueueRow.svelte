@@ -11,6 +11,7 @@
     import { failureIncidentFor, failureReasonFor } from './failure-reason'
     import ReportOffer from '#lib/error-reporter/ReportOffer.svelte'
     import TransferProgressReadout from '../TransferProgressReadout.svelte'
+    import StartNowConfirmDialog from '../StartNowConfirmDialog.svelte'
     import RollbackConfirmDialog from '../RollbackConfirmDialog.svelte'
     import ScanPhaseBody from '../transfer/ScanPhaseBody.svelte'
     import { checkingFilesText, scanFileTotal } from '../scan-progress'
@@ -59,6 +60,8 @@
          *  way one leaves the list — no timer, no window close, no next
          *  operation. */
         onDismiss: () => void
+        /** Says something in the page's live region (what Start now did). */
+        onAnnounce?: (text: string) => void
         /** Rows reserve the grip's column while ANY row can be dragged, so the
          *  checkboxes stay in one line. The page decides: it's a question about the list. */
         gripColumn?: boolean
@@ -84,6 +87,7 @@
         onToggleSelect,
         onContextMenu,
         onDismiss,
+        onAnnounce,
         gripColumn = false,
         draggable = false,
         onGripPointerDown,
@@ -331,6 +335,34 @@
      *  "Rollback asks first". */
     let rollbackAsked = $state(false)
 
+    /** The backend said this waiting operation works with the same files as one
+     *  ahead of it, so Start now asks before it goes. DETAILS § "Start now". */
+    let startNowAsked = $state(false)
+
+    // Its turn came (or it left) while the question was up: a later wait, if an
+    // eject sends it back in line, starts with no question on screen.
+    $effect(() => {
+        if (!isQueued) startNowAsked = false
+    })
+
+    async function sendStartNow(confirmed: boolean): Promise<void> {
+        const outcome = await op?.startNow(confirmed)
+        switch (outcome) {
+            case 'started':
+                onAnnounce?.(tString('queue.startNow.started'))
+                return
+            case 'shares_files':
+                startNowAsked = true
+                return
+            case 'drive_ejecting':
+                onAnnounce?.(tString('queue.startNow.driveEjecting'))
+                return
+            // `not_queued`: it started or ended on its own, and the row says which.
+            default:
+                return
+        }
+    }
+
     /** What rolling THIS operation back would do to the files. Same picker the
      *  progress dialog uses on the same operation, so the two windows can't ask
      *  the question in different words. `../reversal-wording.ts`. */
@@ -358,6 +390,13 @@
     export function pauseOrResume(): boolean {
         if (!isRunning && !isPaused) return false
         void op?.togglePause()
+        return true
+    }
+
+    /** N: the Start now button's action, on a waiting row. */
+    export function startNow(): boolean {
+        if (!isQueued) return false
+        void sendStartNow(false)
         return true
     }
 
@@ -395,6 +434,7 @@
             canShow: canForeground,
             canRollback,
             canCancel: isActionable,
+            canStartNow: isQueued,
             canDismiss: isFailed,
         }
     }
@@ -522,7 +562,7 @@
         <span class="status-text">{statusLabel}</span>
     </span>
 
-    <!-- A keyed button (Show, Pause / Resume, Cancel, Rollback) has no `aria-label`: its name
+    <!-- A keyed button (Show, Pause / Resume, Start now, Cancel, Rollback) has no `aria-label`: its name
          is the visible word (WCAG 2.5.3, label in name; axe counts the `aria-hidden` key chip as
          visible text, so no longer sentence could hold it), the key rides `aria-keyshortcuts`,
          and Show's tooltip says where it goes. -->
@@ -562,6 +602,21 @@
                 <span class="btn-inner">
                     <Icon name={isPaused ? 'play' : 'pause'} size={13} />
                     {pauseResumeLabel}
+                </span>
+            </Button>
+        {/if}
+        {#if isQueued}
+            <Button
+                variant="secondary"
+                size="mini"
+                onclick={() => void sendStartNow(false)}
+                keyHint={QUEUE_ROW_KEYS.startNow}
+                aria-keyshortcuts={QUEUE_ROW_KEYS.startNow}
+                tabindex={-1}
+            >
+                <span class="btn-inner">
+                    <Icon name="play" size={13} />
+                    {tString('queue.row.startNow')}
                 </span>
             </Button>
         {/if}
@@ -652,6 +707,17 @@
                     <Icon name={treeOpen ? 'chevron-down' : 'chevron-right'} size={13} />
                 </span>
             </Button>
+        {/if}
+        {#if startNowAsked && isQueued}
+            <StartNowConfirmDialog
+                onConfirm={() => {
+                    startNowAsked = false
+                    void sendStartNow(true)
+                }}
+                onCancel={() => {
+                    startNowAsked = false
+                }}
+            />
         {/if}
         <!-- Gated on `canRollback` as well, so an operation that finishes while
              the question is up takes the question with it: there is nothing

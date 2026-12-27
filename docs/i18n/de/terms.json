@@ -5050,5 +5050,10 @@
     "confidence": "high",
     "forms": "in deiner SSH-Konfiguration; proxy command → Proxy-Befehl (no pile hit; Proxy plus the Befehl ruling)",
     "sources": "Microsoft terminology: configuration file → Konfigurationsdatei, SSH key → SSH-Schlüssel (same compound)"
+  },
+  "start-now": {
+    "chosen": "Jetzt starten",
+    "confidence": "high",
+    "sources": "macOS Diktat starten; Nautilus, Double Commander Starten"
   }
 }

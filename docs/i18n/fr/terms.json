@@ -4836,5 +4836,10 @@
     "confidence": "high",
     "forms": "dans votre configuration SSH; proxy command → commande proxy (no pile hit; proxy plus the commande ruling)",
     "sources": "Microsoft terminology: configuration file → fichier de configuration, SSH key → clé SSH"
+  },
+  "start-now": {
+    "chosen": "Démarrer maintenant",
+    "confidence": "high",
+    "sources": "macOS Démarrer Dictée; Nautilus, Double Commander Démarrer"
   }
 }

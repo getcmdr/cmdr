@@ -5382,5 +5382,10 @@
     "confidence": "high",
     "sources": "Microsoft terminology: configuration file → файл конфігурації; the catalog's профіль конфігурації",
     "forms": "у вашій конфігурації SSH; one name in it, as a subject → запис «{alias}»; proxy command → проксі-команда"
+  },
+  "start-now": {
+    "chosen": "Запустити зараз",
+    "confidence": "tentative",
+    "sources": "the catalog says Хто запустив for an operation"
   }
 }

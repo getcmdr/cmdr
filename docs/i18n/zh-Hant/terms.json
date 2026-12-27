@@ -5289,5 +5289,10 @@
         "why": "the Simplified word"
       }
     ]
+  },
+  "start-now": {
+    "chosen": "立即開始",
+    "confidence": "tentative",
+    "sources": "the catalog says 尚未開始 for not started"
   }
 }

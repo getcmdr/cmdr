@@ -54,6 +54,13 @@ export const queueWindowCommands: CommandSource[] = [
     shortcuts: sameOnAll(QUEUE_ROW_KEYS.pauseOrResume),
     ...queueWindowKey,
   },
+  // Asks first where the backend says the order may matter, as the button does.
+  {
+    id: 'queue.startNow',
+    nameKey: 'commands.queueStartNow.label',
+    shortcuts: sameOnAll(QUEUE_ROW_KEYS.startNow),
+    ...queueWindowKey,
+  },
   {
     id: 'queue.cancelOrDismiss',
     nameKey: 'commands.queueCancelOrDismiss.label',

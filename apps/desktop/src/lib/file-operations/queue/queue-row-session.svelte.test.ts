@@ -26,7 +26,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, unmount, flushSync } from 'svelte'
-import type { OperationSnapshot, WriteProgressEvent } from '#lib/ipc/bindings.js'
+import type { OperationSnapshot, StartNowOutcome, WriteProgressEvent } from '#lib/ipc/bindings.js'
 import type { TransferTreeAnswer, TransferTreeViewRequest } from '#lib/tauri-commands/index.js'
 import { oneCopyingFile } from '../transfer-tree/fixtures/one-copying-file'
 
@@ -36,6 +36,9 @@ const { commandMocks } = vi.hoisted(() => ({
     resumeOperation: vi.fn<(id: string) => Promise<void>>(() => Promise.resolve()),
     cancelOperation: vi.fn<(id: string) => Promise<void>>(() => Promise.resolve()),
     cancelWriteOperation: vi.fn<(id: string, rollback: boolean) => Promise<void>>(() => Promise.resolve()),
+    startQueuedOperationNow: vi.fn<(id: string, confirmed: boolean) => Promise<StartNowOutcome>>(() =>
+      Promise.resolve('started'),
+    ),
     resolveWriteConflict: vi.fn(() => Promise.resolve('resolved')),
     // A running copy's row pulls its live tree, on mount and on every tick.
     getTransferTreeView: vi.fn<(id: string, request: TransferTreeViewRequest) => Promise<TransferTreeAnswer>>(() =>
@@ -150,12 +153,13 @@ function emitProgress(event: WriteProgressEvent): void {
 
 /** Mounts the queue window's row for an operation, which is what claims the
  *  session for it. */
-function mountRow(operationId: string): void {
+function mountRow(operationId: string, onAnnounce: (text: string) => void = () => {}): void {
   const props = $state({
     row: rowFor(operationId),
     selected: false,
     onToggleSelect: () => {},
     onDismiss: () => {},
+    onAnnounce,
   })
   views.push({ operationId, props, instance: mount(QueueRow, { target, props }) })
   flushSync()
@@ -532,5 +536,71 @@ describe('a running row’s tree', () => {
     await vi.waitFor(() => {
       expect(commandMocks.getTransferTreeView.mock.calls.length).toBeGreaterThan(before)
     })
+  })
+})
+
+describe('Start now', () => {
+  const question = () => target.querySelector('[data-dialog-id="start-now-confirmation"]')
+  const answer = (word: string) =>
+    [...(question()?.querySelectorAll('button') ?? [])].find((b) => b.textContent.trim() === word)
+
+  /** The row waits behind `op-busy`, and Start now is pressed on it. */
+  async function press(outcome: StartNowOutcome, onAnnounce?: (text: string) => void): Promise<void> {
+    commandMocks.startQueuedOperationNow.mockResolvedValueOnce(outcome)
+    emitSnapshot([snapshot('op-busy'), snapshot('op-1', 'queued')])
+    mountRow('op-1', onAnnounce)
+    button('Start now').click()
+    await vi.waitFor(() => {
+      expect(commandMocks.startQueuedOperationNow).toHaveBeenCalledWith('op-1', false)
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+    flushSync()
+  }
+
+  it('starts at once, asks nothing, and says so', async () => {
+    const said = vi.fn()
+    await press('started', said)
+    expect(question()).toBeNull()
+    expect(said).toHaveBeenCalledWith('Started.')
+    expect(commandMocks.startQueuedOperationNow).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks first where the order may matter, and Keep waiting sends nothing', async () => {
+    await press('shares_files')
+    expect(question()?.textContent).toContain('ahead of it')
+    answer('Keep waiting')?.click()
+    flushSync()
+    expect(question()).toBeNull()
+    expect(commandMocks.startQueuedOperationNow).toHaveBeenCalledTimes(1)
+  })
+
+  it('makes Keep waiting the default answer', async () => {
+    await press('shares_files')
+    expect(answer('Keep waiting')?.hasAttribute('data-dialog-default')).toBe(true)
+    expect(answer('Start now')?.hasAttribute('data-dialog-default')).toBe(false)
+  })
+
+  it('starts it on the yes', async () => {
+    await press('shares_files')
+    answer('Start now')?.click()
+    flushSync()
+    expect(question()).toBeNull()
+    await vi.waitFor(() => {
+      expect(commandMocks.startQueuedOperationNow).toHaveBeenLastCalledWith('op-1', true)
+    })
+  })
+
+  it('takes the question down when its turn comes meanwhile', async () => {
+    await press('shares_files')
+    emitSnapshot([snapshot('op-1', 'running')])
+    expect(question()).toBeNull()
+  })
+
+  it('says why it keeps waiting during an eject', async () => {
+    const said = vi.fn()
+    await press('drive_ejecting', said)
+    expect(question()).toBeNull()
+    expect(said).toHaveBeenCalledWith('Still waiting: its drive is being ejected.')
   })
 })

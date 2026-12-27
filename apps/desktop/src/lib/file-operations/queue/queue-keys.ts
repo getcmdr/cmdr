@@ -18,6 +18,7 @@ export type QueueKeyAction =
   | { kind: 'selectAll' }
   | { kind: 'show' }
   | { kind: 'pauseOrResume' }
+  | { kind: 'startNow' }
   | { kind: 'cancelOrDismiss' }
   | { kind: 'cancel' }
   | { kind: 'rollback' }
@@ -28,7 +29,7 @@ export type QueueKeyAction =
 /** The keys that act on the cursor row's own operation, through `QueueRowApi`. */
 export type QueueRowAction = Extract<
   QueueKeyAction,
-  { kind: 'show' | 'pauseOrResume' | 'cancelOrDismiss' | 'cancel' | 'rollback' | 'control' }
+  { kind: 'show' | 'pauseOrResume' | 'startNow' | 'cancelOrDismiss' | 'cancel' | 'rollback' | 'control' }
 >
 
 /** What a key does to ONE row's operation, exported by `QueueRow.svelte` next to the
@@ -40,6 +41,8 @@ export interface QueueRowApi {
   show: () => boolean
   /** P: Pause, or Resume on a paused row. */
   pauseOrResume: () => boolean
+  /** N: Start now, on a waiting row. */
+  startNow: () => boolean
   /** ⌫: Cancel, or Dismiss on a failure. */
   cancelOrDismiss: () => boolean
   /** C: Cancel. */
@@ -63,6 +66,7 @@ const KEY_ACTIONS: readonly (readonly [CommandId, QueueKeyAction])[] = [
   ['queue.selectAll', { kind: 'selectAll' }],
   ['queue.showInMainWindow', { kind: 'show' }],
   ['queue.pauseOrResume', { kind: 'pauseOrResume' }],
+  ['queue.startNow', { kind: 'startNow' }],
   ['queue.cancelOrDismiss', { kind: 'cancelOrDismiss' }],
   ['queue.cancel', { kind: 'cancel' }],
   ['queue.rollback', { kind: 'rollback' }],

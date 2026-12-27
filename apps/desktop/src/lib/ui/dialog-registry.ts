@@ -101,6 +101,12 @@ export const SOFT_DIALOG_REGISTRY = [
     whileOpen: BLOCKS_OPERATIONS,
   },
   {
+    id: 'start-now-confirmation',
+    description:
+      'Asks before a waiting operation starts early when it works with the same files as one ahead of it. In the operation queue window',
+    whileOpen: BLOCKS_OPERATIONS,
+  },
+  {
     id: 'operation-conflict',
     description: 'Asks how to handle a name clash in an operation running with no progress dialog in front of it',
     whileOpen: BLOCKS_OPERATIONS,

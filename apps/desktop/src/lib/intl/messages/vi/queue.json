@@ -91,6 +91,10 @@
   "@queue.row.resume": {
     "sourceHash": "d640c74"
   },
+  "queue.row.startNow": "Bắt đầu ngay",
+  "@queue.row.startNow": {
+    "sourceHash": "9ff3a61"
+  },
   "queue.row.foreground": "Hiển thị",
   "@queue.row.foreground": {
     "sourceHash": "0df6f1c"
@@ -146,6 +150,26 @@
   "queue.reorder.notQueued": "Chỉ có thể đổi thứ tự các thao tác đang chờ.",
   "@queue.reorder.notQueued": {
     "sourceHash": "8097038"
+  },
+  "queue.startNow.title": "Bắt đầu ngay?",
+  "@queue.startNow.title": {
+    "sourceHash": "71f50b7"
+  },
+  "queue.startNow.body": "Thao tác này dùng cùng tệp hoặc thư mục với một thao tác đứng trước, nên hai bên có thể cản trở nhau.",
+  "@queue.startNow.body": {
+    "sourceHash": "9ee8dae"
+  },
+  "queue.startNow.keepWaiting": "Tiếp tục chờ",
+  "@queue.startNow.keepWaiting": {
+    "sourceHash": "b9ad2e4"
+  },
+  "queue.startNow.started": "Đã bắt đầu.",
+  "@queue.startNow.started": {
+    "sourceHash": "2e7a0f1"
+  },
+  "queue.startNow.driveEjecting": "Vẫn đang chờ: ổ đĩa đang được tháo.",
+  "@queue.startNow.driveEjecting": {
+    "sourceHash": "60fa3b8"
   },
   "queue.toolbar.pauseAll": "Tạm dừng tất cả",
   "@queue.toolbar.pauseAll": {

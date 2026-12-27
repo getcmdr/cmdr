@@ -1,10 +1,10 @@
 /**
- * What you can DO to an operation: pause, resume, cancel, roll back, and answer
- * the clash it is parked on.
+ * What you can DO to an operation: pause, resume, start one that waits, cancel,
+ * roll back, and answer the clash it is parked on.
  *
  * An operation doesn't care where a command came from. A queue row, the main
  * window's conflict prompt, the progress dialog, and later an MCP call all issue
- * the same five against the same guards — and because the in-flight flags live
+ * the same six against the same guards — and because the in-flight flags live
  * on the shared session, every surface watching that operation sees the press.
  * Two views of one transfer can't offer a Cancel button that one of them has
  * already used.
@@ -33,8 +33,10 @@ import {
   pauseOperation,
   resolveWriteConflict,
   resumeOperation,
+  startQueuedOperationNow,
   type ConflictId,
   type ConflictResolutionOutcome,
+  type StartNowOutcome,
 } from '#lib/tauri-commands/index.js'
 import type { ConflictResolution } from '#lib/file-explorer/types.js'
 import { getAppLogger } from '#lib/logging/logger.js'
@@ -49,6 +51,10 @@ export interface OperationSessionCommands {
    *  decided from the registry snapshot, never from the caller's idea of the
    *  state. */
   togglePause: () => Promise<boolean>
+  /** Start a waiting operation without waiting for its turn. Returns what the
+   *  backend did: `shares_files` means nothing changed and a person should be
+   *  asked, whose yes goes back as `confirmed`. `null` when nothing was sent. */
+  startNow: (confirmed: boolean) => Promise<StartNowOutcome | null>
   /** Stop, keeping what has already been written. Goes through the manager, so
    *  an operation still queued behind a busy lane is dropped before it spawns. */
   cancel: () => Promise<boolean>
@@ -87,6 +93,8 @@ export interface OperationSessionCommands {
  */
 export function createOperationSessionCommands(operationId: string, isPaused: () => boolean): OperationSessionCommands {
   let pauseInFlight = $state(false)
+  /** Guards a double click only, so no view needs to see it. */
+  let startInFlight = false
   let cancelling = $state(false)
   let rollingBack = $state(false)
   let resolvingConflict = $state(false)
@@ -114,6 +122,19 @@ export function createOperationSessionCommands(operationId: string, isPaused: ()
     pause: () => setPaused(true),
     resume: () => setPaused(false),
     togglePause: () => setPaused(!isPaused()),
+
+    async startNow(confirmed: boolean): Promise<StartNowOutcome | null> {
+      if (startInFlight || cancelling) return null
+      startInFlight = true
+      try {
+        return await startQueuedOperationNow(operationId, confirmed)
+      } catch (error) {
+        log.warn('Failed to start op={operationId} now: {error}', { operationId, error })
+        return null
+      } finally {
+        startInFlight = false
+      }
+    },
 
     async cancel(): Promise<boolean> {
       if (cancelling) return false

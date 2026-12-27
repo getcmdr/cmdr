@@ -109,6 +109,7 @@ export const EXEMPT_IDS = [
   'queue.selectAll',
   'queue.showInMainWindow',
   'queue.pauseOrResume',
+  'queue.startNow',
   'queue.cancelOrDismiss',
   'queue.cancel',
   'queue.rollback',

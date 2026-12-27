@@ -180,6 +180,7 @@ export const FIXED_KEY_COMMAND_IDS = [
   'queue.selectAll',
   'queue.showInMainWindow',
   'queue.pauseOrResume',
+  'queue.startNow',
   'queue.cancelOrDismiss',
   'queue.cancel',
   'queue.rollback',

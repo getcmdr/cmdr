@@ -125,6 +125,7 @@ export type DispatchExemptId =
   | 'queue.selectAll'
   | 'queue.showInMainWindow'
   | 'queue.pauseOrResume'
+  | 'queue.startNow'
   | 'queue.cancelOrDismiss'
   | 'queue.cancel'
   | 'queue.rollback'

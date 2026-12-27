@@ -373,7 +373,15 @@ fn test_queue_tool_schema() {
     assert!(props.get("rollback").is_none());
     assert_eq!(schema["additionalProperties"], json!(false));
     let actions = props.get("action").unwrap().get("enum").unwrap().as_array().unwrap();
-    for action in ["pause", "resume", "cancel", "skip_locked", "pause_all", "resume_all"] {
+    for action in [
+        "pause",
+        "resume",
+        "cancel",
+        "start_now",
+        "skip_locked",
+        "pause_all",
+        "resume_all",
+    ] {
         assert!(actions.contains(&json!(action)), "missing action '{action}'");
     }
     assert!(!actions.contains(&json!("move_locked")), "move_locked is its own tool");

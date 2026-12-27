@@ -244,6 +244,15 @@ pub(crate) const NOT_CONTROLLABLE: RefusalToken = RefusalToken("notControllable"
 /// `notEjectable`: An eject: the volume can't be ejected.
 pub(crate) const NOT_EJECTABLE: RefusalToken = RefusalToken("notEjectable");
 
+/// `notWaiting` (from `queue`): `start_now`, and the operation isn't waiting in the queue.
+pub(crate) const NOT_WAITING: RefusalToken = RefusalToken("notWaiting");
+
+/// `orderMatters` (from `queue`): `start_now`, and the operation works with the same files as an unfinished one ahead of it; only a person can start it early.
+pub(crate) const ORDER_MATTERS: RefusalToken = RefusalToken("orderMatters");
+
+/// `driveEjecting` (from `queue`): `start_now`, and one of the operation's drives is being ejected.
+pub(crate) const DRIVE_EJECTING: RefusalToken = RefusalToken("driveEjecting");
+
 /// `notPaused` (from `queue`): `resume` found an operation that isn't paused (queued, or already over).
 pub(crate) const NOT_PAUSED: RefusalToken = RefusalToken("notPaused");
 
@@ -505,6 +514,7 @@ pub(crate) const ALL: &[RefusalToken] = &[
     DIFFERENT_CONTAINER,
     DIRECT_CONNECTION_OFF,
     DIRECT_MODE_OFF,
+    DRIVE_EJECTING,
     EMPTY_ARCHIVE,
     ENCRYPTED,
     ENGINE_REFUSED,
@@ -550,6 +560,7 @@ pub(crate) const ALL: &[RefusalToken] = &[
     NOT_SETTABLE_OVER_MCP,
     NOT_STARTED,
     NOT_UNDOABLE,
+    NOT_WAITING,
     NOT_LOCKED,
     NOTHING_OPENED,
     NOTHING_READY,
@@ -558,6 +569,7 @@ pub(crate) const ALL: &[RefusalToken] = &[
     ONBOARDING_NEEDS_PERSON,
     ONLY_OFF_OVER_MCP,
     ONLY_TAB,
+    ORDER_MATTERS,
     OS_DECLINED,
     OUTSIDE_GRANT,
     PANE_MOVED,

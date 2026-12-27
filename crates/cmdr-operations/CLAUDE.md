@@ -1,17 +1,17 @@
 # Write operations (`cmdr-operations`)
 
-Copy, move, delete, trash, rename, create, and zip edits as managed ops behind one `Operations` handle. Tauri-free;
-hosted in `apps/desktop/src-tauri/src/host_wiring/operations/`.
+Copy, move, delete, trash, rename, create, and zip edits behind one `Operations` handle. Tauri-free; hosted in
+`apps/desktop/src-tauri/src/host_wiring/operations/`.
 
 ## Module map
 
-`lib.rs` (handle, public list), `handle.rs` (builder), `src/host/` (seams), `manager.rs` (lanes, admission), `state.rs`,
-`scope.rs` (`OpScope`), `ledger.rs` + `reversal.rs`, `types.rs`, `testing/`, `tests/backend_suites/` (server cells).
-Rest: DETAILS § "Files (top level)".
+`lib.rs` (handle, public list), `handle.rs` (builder), `src/host/` (seams), `manager.rs` (lanes), `state.rs`, `scope.rs`
+(`OpScope`), `ledger.rs` + `reversal.rs`, `types.rs`, `testing/`, `tests/backend_suites/` (server cells). Rest: DETAILS
+§ "Files (top level)".
 
 ## Must-knows
 
-In full: DETAILS § "Must-knows, in full".
+Full: DETAILS § "Must-knows, in full".
 
 - **The host is a value**: seams and the `VolumeHost` come through `Operations::builder`, an op reaches its engine
   through its `OpScope`, and nothing here names the app. ❌ No `static` engine state; a test owns its engine
@@ -21,6 +21,7 @@ In full: DETAILS § "Must-knows, in full".
 - **`spawn_managed` for copy/move/delete/trash, `run_instant` for rename/mkdir/mkfile.** An instant op emits no
   `WriteCompleteEvent` (analytics WRAPS its driver) and refuses with a typed `MutationError`, ❌ never a sentence.
 - **A spawned op reserves every lane it touches or waits Queued**; the next admits on `on_settled`, ❌ never `Drop`.
+  "Start now" skips the wait, ❌ never the reserving.
 - **The intent's writers are `IntentCell`'s.** Cancel keeps copied files; Rollback VERIFIES before each destructive act
   (❌ never a batch); cancel beats Pause. A wind-down reversal sees only a `WindDown`.
 - **A loop parks where it checks cancel** (`stop_or_park_*`, a scan's `ScanPause`), ❌ never hand-rolled. Parking on a
@@ -43,11 +44,11 @@ In full: DETAILS § "Must-knows, in full".
   `requires_rollbackable`, every `note_not_rollbackable` site refuses BEFORE the act.
 - **What removes a folder asks `share_links.rs`; every start, `serving_root.rs`.**
 - **Emit through `OperationEventSink`**; `write-settled` fires once, AFTER the terminal event.
-- **EVERY local write lands via `overwrite::stage_and_land_file`**, its destination announced (`host::Announced`). ❌
-  Only a `temp` leftover goes on sight.
+- **EVERY local write lands via `overwrite::stage_and_land_file`**, announced (`host::Announced`). ❌ Only a `temp`
+  leftover goes on sight.
 - **Every mutation journals through its `OpScope`**, a VOLUME op with its REAL volume id. ❌ No rotation temp as
   `ItemKind::Temp`. A landed row's node (`journal_landed.rs`) is read AFTER the item's last date write.
-- **A drive that LEFT is the mount table's answer**, ❌ no errno.
+- **A drive that LEFT: ask the mount table**, ❌ no errno.
 - **Copy reserves `total_bytes`**, ❌ never `dedup_bytes`; NSURL only on a `statvfs` shortfall.
 - **❌ The `types` floor `use`s no sibling.** `LifecycleStatus` is the ONE lifecycle answer.
 - **A local start reads each source ONCE** (`preflight.rs`: cancellable, reporting `Preparing`); ❌ no second per-source
@@ -55,4 +56,4 @@ In full: DETAILS § "Must-knows, in full".
 - **Every preview runs under a `ScanWatchdog`**; whoever settles it CLAIMS the outcome.
 - **A FAILED op is retained out-of-band**; `retain_failure` emits only after the record is GONE.
 
-Depth: `DETAILS.md`.
+Depth: `DETAILS.md`

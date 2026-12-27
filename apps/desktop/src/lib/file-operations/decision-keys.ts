@@ -67,6 +67,7 @@ export const ERROR_KEYS = {
 export const QUEUE_ROW_KEYS = {
   show: 'S',
   pauseOrResume: 'P',
+  startNow: 'N',
   cancel: 'C',
   rollback: 'B',
 } as const

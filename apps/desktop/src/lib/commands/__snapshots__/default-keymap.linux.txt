@@ -234,6 +234,7 @@ queue.toggleSelected	Space
 queue.selectAll	Ctrl+A
 queue.showInMainWindow	Enter, S
 queue.pauseOrResume	P
+queue.startNow	N
 queue.cancelOrDismiss	Backspace, Delete
 queue.cancel	C
 queue.rollback	B

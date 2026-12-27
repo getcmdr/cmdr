@@ -4715,5 +4715,10 @@
     "confidence": "high",
     "sources": "Microsoft terminology, GNOME, Double Commander: configuration file → 配置文件",
     "forms": "你 SSH 配置里的名称; a proxy command → ProxyCommand 命令, the setting's own name, because 代理 (proxy) is taken by the AI agent"
+  },
+  "start-now": {
+    "chosen": "立即开始",
+    "confidence": "tentative",
+    "sources": "the catalog says 未开始 for not started"
   }
 }

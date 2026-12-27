@@ -479,9 +479,10 @@ mcp_tools! {
     // ── Queue ───────────────────────────────────────────────────────────────
     "queue" => {
         id: Queue,
-        brief: "Pause, resume, or cancel running operations, or answer what they wait on.",
+        brief: "Pause, resume, or cancel operations, start a queued one now, or answer what they wait on.",
         desc: "Control the operation queue: pause / resume / cancel one operationId, or \
-               pause_all / resume_all. cancel keeps what's written, and also takes operationIds \
+               pause_all / resume_all. start_now starts a queued operationId \
+               without waiting for its turn. cancel keeps what's written, and also takes operationIds \
                (array) for several; operations_rollback asks a person to undo it instead. \
                continue_without_gone answers a pendingSourcesGone question; skip_locked answers a \
                pendingLockedSources one. See cmdr://state operations for ids.",

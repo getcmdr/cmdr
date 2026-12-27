@@ -7,7 +7,8 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::types::OperationId;
 
 use super::super::types::LifecycleStatus;
-use super::{Launch, ManagerInner, OperationManager, StartNowOutcome};
+use super::admission::Launch;
+use super::{ManagerInner, OperationManager, StartNowOutcome};
 
 impl OperationManager {
     /// Starts a waiting op without waiting for its lanes. It still RESERVES them:

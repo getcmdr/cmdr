@@ -422,9 +422,9 @@ copy, and ↓ must walk the files, not the rows. So:
 
 The list is one Tab stop with a row cursor, so the window works without the mouse (#397). The page owns the cursor and
 the keys (`routes/queue/+page.svelte`); `queue-cursor.svelte.ts` is the bookkeeping, `queue-keys.ts` reads a keypress,
-and each `QueueRow` exports what a key does to ITS operation (`QueueRowApi`: `show`, `pauseOrResume`, `cancel`,
-`rollback`, `cancelOrDismiss`, `focusControl`, `focusRow`), next to the buttons that do the same. Each returns `false`
-where the row doesn't offer that button, so its key does nothing there.
+and each `QueueRow` exports what a key does to ITS operation (`QueueRowApi`: `show`, `pauseOrResume`, `startNow`,
+`cancel`, `rollback`, `cancelOrDismiss`, `focusControl`, `focusRow`), next to the buttons that do the same. Each returns
+`false` where the row doesn't offer that button, so its key does nothing there.
 
 - **The keys** are fixed-key registry commands in the `Operation queue window` scope
   (`../../commands/sources/queue-window.ts`), matched whole through `comboMatchesCommand`, so Settings and the Help
@@ -438,13 +438,13 @@ where the row doesn't offer that button, so its key does nothing there.
   - Enter is the row's Show; ⌫ (or ⌦) is the row's own Cancel, or Dismiss on a failure. ← / → walk the row's buttons and
     back out. ⌥↑ / ⌥↓ reorder (below). Escape closes the window.
   - **A letter per row button**, shown as its `keyHint` chip and acting on the cursor row from anywhere in it (the row,
-    or a button → reached): S Show, P Pause / Resume, C Cancel, B Rollback (`QUEUE_ROW_KEYS` in `../decision-keys.ts`).
-    B is the clash prompt's own; C stays here although the prompt cancels with Escape, since Escape closes this window.
-    The letters read the prompts' way (`decisionKeyOf`): bare, never a held key's repeat (a held P would pause and
-    resume in turn), and the physical key on a non-Latin layout; `queue-keys.ts::queueCombo` drops a bare letter that
-    reading refuses. They stay clear of the window's other keys, of Retry and Dismiss (no letter; ⌫ dismisses), and of
-    F, which the row forwards to its live tree (§ "The inline tree"); inside the tree the grid hears no letter at all.
-    Untranslated, like every decision letter.
+    or a button → reached): S Show, P Pause / Resume, N Start now, C Cancel, B Rollback (`QUEUE_ROW_KEYS` in
+    `../decision-keys.ts`). B is the clash prompt's own; C stays here although the prompt cancels with Escape, since
+    Escape closes this window. The letters read the prompts' way (`decisionKeyOf`): bare, never a held key's repeat (a
+    held P would pause and resume in turn), and the physical key on a non-Latin layout; `queue-keys.ts::queueCombo`
+    drops a bare letter that reading refuses. They stay clear of the window's other keys, of Retry and Dismiss (no
+    letter; ⌫ dismisses), and of F, which the row forwards to its live tree (§ "The inline tree"); inside the tree the
+    grid hears no letter at all. Untranslated, like every decision letter.
   - Tab from the cursor row enters its live tree, where the tree owns the keys and Escape comes back (§ "The inline
     tree").
 - **⌘A arrives as a menu event, not a keydown.** The Edit > Select all accelerator fires before the webview sees the
@@ -485,11 +485,11 @@ The issue left it open: a listbox whose buttons only have keys, or a grid whose 
   named by its summary and status cells (`aria-labelledby`), described by its failure reason, and carries
   `aria-selected` for "Cancel selected" (`aria-multiselectable` on the grid). Each button's letter (plus Enter on Show
   and ⌫ on Cancel) rides `aria-keyshortcuts`, since the chip itself is `aria-hidden`.
-- **A keyed button is named by its visible word alone** (Show, Pause, Resume, Cancel, Rollback), ❌ no `aria-label`.
-  WCAG 2.5.3 (label in name) wants the visible text inside the name, and axe counts the `aria-hidden` key chip as
-  visible text, so "Pause this operation" fails against "Pause P" while "Pause" is never checked. The row already says
-  which operation, and Show's tooltip says where it goes. Retry and Dismiss have no chip, so their "… this operation"
-  labels pass.
+- **A keyed button is named by its visible word alone** (Show, Pause, Resume, Start now, Cancel, Rollback), ❌ no
+  `aria-label`. WCAG 2.5.3 (label in name) wants the visible text inside the name, and axe counts the `aria-hidden` key
+  chip as visible text, so "Pause this operation" fails against "Pause P" while "Pause" is never checked. The row
+  already says which operation, and Show's tooltip says where it goes. Retry and Dismiss have no chip, so their "… this
+  operation" labels pass.
 - **The checkbox stays for the pointer** but leaves the Tab order and the → walk: Space does its job from the row, and
   the row's `aria-selected` already says it.
 
@@ -533,12 +533,27 @@ A waiting row's grip (`grip-vertical`, left of its checkbox) drags it among the 
   clears, so the dropped row would slide from the wrong place and jump. The same FLIP slides rows on ⌥↑ / ⌥↓ and when a
   row finishes. `prefers-reduced-motion` skips the slide.
 
+## Start now
+
+A waiting row's own way past the line: the button, N, and the menu's first item start it beside whatever runs or is
+paused on its drives (`crates/cmdr-operations/DETAILS.md` § "Starting one now"). It goes through the row's session
+(`startNow(confirmed)`), like Pause and Cancel, and a row that runs, is paused, or stopped doesn't offer it.
+
+- **It asks only when the backend says so.** `shares_files` means an operation ahead works with the same files, so the
+  row raises `../StartNowConfirmDialog.svelte`; the yes sends it again confirmed. Keep waiting is the default button and
+  what Escape does. ❌ Never guess from the row's paths here.
+- **The question goes when the row stops waiting**: its turn came, and there's nothing left to ask.
+- **The answer is announced** in the page's live region, since the row changes without a word: started, or still waiting
+  while its drive is being ejected. `not_queued` says nothing; the row's status does.
+- The progress dialog has no Start now: an operation that has to wait leaves it for the queue at once.
+
 ## The row's right-click menu
 
 A native muda menu (its rows are `crates/cmdr-menu/src/context/popups.rs`'s `queue_row_menu`), per
 `docs/guides/building-ui.md` § Building a menu: plain rows, opened by a right-click on a backend object. Right-clicking
 puts the cursor on the row first, as in any list.
 
+- **A waiting row** leads with Start now (N) and a divider.
 - **Every row**: Move up (⌥↑), Move down (⌥↓), divider, Select (Space, ticked while the row is selected), divider,
   Cancel (C), or Dismiss (⌫) on a failure. **A running or paused row** leads with Show (↩) and Pause or Resume (P), then
   a divider, and puts Rollback… (B) beside Cancel: the two ways to stop it, at the bottom. Items that don't apply are

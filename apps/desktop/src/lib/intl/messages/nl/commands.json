@@ -691,6 +691,10 @@
   "@commands.queuePauseOrResume.label": {
     "sourceHash": "3fa23cb"
   },
+  "commands.queueStartNow.label": "Start de wachtende bewerking nu",
+  "@commands.queueStartNow.label": {
+    "sourceHash": "e8a78e4"
+  },
   "commands.queueCancel.label": "Annuleer de bewerking",
   "@commands.queueCancel.label": {
     "sourceHash": "5dcca55"

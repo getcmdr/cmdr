@@ -620,6 +620,7 @@ export function createOperationSession(operationId: string, fanout: OperationEve
     pause: commands.pause,
     resume: commands.resume,
     togglePause: commands.togglePause,
+    startNow: commands.startNow,
     cancel: commands.cancel,
     rollback: commands.rollback,
     /** Answers the clash named by `conflictId` and lets go of THAT clash. Any

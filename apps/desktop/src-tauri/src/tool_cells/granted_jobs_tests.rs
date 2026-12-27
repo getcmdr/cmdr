@@ -59,8 +59,15 @@ fn asks(id: &str) -> Vec<(&'static str, Value)> {
         ("queue", json!({ "action": "cancel", "operationIds": [id] })),
     ];
     asks.extend(
-        ["pause", "resume", "cancel", "continue_without_gone", "skip_locked"]
-            .map(|action| ("queue", json!({ "action": action, "operationId": id }))),
+        [
+            "pause",
+            "resume",
+            "cancel",
+            "start_now",
+            "continue_without_gone",
+            "skip_locked",
+        ]
+        .map(|action| ("queue", json!({ "action": action, "operationId": id }))),
     );
     asks
 }

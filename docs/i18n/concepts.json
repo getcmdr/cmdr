@@ -5089,5 +5089,12 @@
     "match": ["ssh config"],
     "sense": "The person's own SSH settings file (~/.ssh/config), which gives servers short names and says how to reach them.",
     "distinct": ["host-key", "key-file"]
+  },
+  "start-now": {
+    "en": "Start now",
+    "match": ["start now"],
+    "sense": "Starting an operation that waits in the queue right away, beside the one it waited for. Distinct from resuming a paused one.",
+    "distinct": ["waiting", "operation-queue"],
+    "notMatch": ["you can start now"]
   }
 }

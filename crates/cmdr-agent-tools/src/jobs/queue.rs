@@ -1,4 +1,4 @@
-//! The `queue` tool: control the operation queue (pause / resume / cancel, and
+//! The `queue` tool: control the operation queue (pause / resume / cancel / start now, and
 //! the global pause-all / resume-all).
 //!
 //! Thin adapter over the typed `cmdr-operations` manager functions (smart
@@ -20,7 +20,7 @@ use cmdr_fs::pluralize::pluralize;
 use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{
     LifecycleStatus, LockedSourcesAnswer, LockedSourcesAnswerOutcome, OperationSnapshot, Operations, PauseAllOutcome,
-    PauseOutcome, SourcesGoneAnswerOutcome,
+    PauseOutcome, SourcesGoneAnswerOutcome, StartNowOutcome,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -40,6 +40,7 @@ pub(crate) enum QueueAction {
     Pause,
     Resume,
     Cancel,
+    StartNow,
     ContinueWithoutGone,
     SkipLocked,
     PauseAll,
@@ -51,16 +52,18 @@ pub(crate) enum QueueAction {
 #[derive(Deserialize, JsonSchema, Debug)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct QueueRequest {
-    /// pause | resume | cancel | continue_without_gone | skip_locked | pause_all | resume_all.
+    /// pause | resume | cancel | start_now | continue_without_gone | skip_locked | pause_all | resume_all.
     /// pause acts on a running operation; a queued one isn't touching a device yet, so pausing
     /// it is refused rather than silently ignored. cancel keeps what's already written.
+    /// start_now starts a queued operation beside whatever runs or is paused on its drives; it's
+    /// refused when the operation works with the same files as one ahead of it.
     /// continue_without_gone answers an operation's pendingSourcesGone question by carrying on
     /// with the sources still there (cancel is the other answer). skip_locked answers a move's
     /// pendingLockedSources question by leaving the Locked items where they are and moving the
     /// rest (cancel is another answer).
     pub(crate) action: QueueAction,
-    /// Operation to act on (required for pause / resume / cancel / continue_without_gone /
-    /// skip_locked unless operationIds is given). See cmdr://state operations.
+    /// Operation to act on (required for pause / resume / cancel / start_now /
+    /// continue_without_gone / skip_locked unless operationIds is given). See cmdr://state operations.
     pub(crate) operation_id: Option<String>,
     /// For cancel only: several operations to cancel at once.
     #[schemars(length(min = 1))]
@@ -93,6 +96,13 @@ pub(crate) enum QueueRefusal {
     NotRunning { operation_id: String },
     /// `resume`, and the engine said `NotApplicable`: the operation isn't paused.
     NotPaused { operation_id: String },
+    /// `start_now`, and the operation isn't waiting in the queue.
+    NotWaiting { operation_id: String },
+    /// `start_now`, and an unfinished operation ahead works with the same files, so only a
+    /// person may start it early.
+    OrderMatters { operation_id: String },
+    /// `start_now`, and one of its drives is being ejected.
+    DriveEjecting { operation_id: String },
     /// An answer to a question the operation isn't asking.
     NotAsking {
         operation_id: String,
@@ -113,6 +123,16 @@ impl WireRefusal for QueueRefusal {
             Self::NotPaused { operation_id } => format!(
                 "Operation {operation_id} isn't paused, so there's nothing to resume: it's queued or already over. See cmdr://state operations for its current status."
             ),
+            Self::NotWaiting { operation_id } => format!(
+                "Operation {operation_id} isn't waiting, so there's nothing to start: it's already running, paused, or over. See cmdr://state operations for its current status."
+            ),
+            Self::OrderMatters { operation_id } => format!(
+                // allowed-pluralize-noun: an operation id, no count
+                "Operation {operation_id} works with the same files or folder as an operation ahead of it, so it keeps waiting for its turn. A person can start it anyway in Cmdr's operation queue."
+            ),
+            Self::DriveEjecting { operation_id } => {
+                format!("Operation {operation_id} is still waiting: one of its drives is being ejected.")
+            }
             Self::NotAsking {
                 operation_id,
                 question: AskedQuestion::SourcesGone,
@@ -143,6 +163,15 @@ impl WireRefusal for QueueRefusal {
             Self::NotPaused {
                 operation_id: operation_id(),
             },
+            Self::NotWaiting {
+                operation_id: operation_id(),
+            },
+            Self::OrderMatters {
+                operation_id: operation_id(),
+            },
+            Self::DriveEjecting {
+                operation_id: operation_id(),
+            },
             Self::NotAsking {
                 operation_id: operation_id(),
                 question: AskedQuestion::SourcesGone,
@@ -169,6 +198,7 @@ pub(crate) enum QueueOutcome {
     Resumed(OperationId),
     AlreadyRunning(OperationId),
     Cancelled(OperationId),
+    StartedNow(OperationId),
     CancelledSeveral(usize),
     Continued(OperationId),
     LockedAnswered(OperationId, LockedSourcesAnswer),
@@ -186,6 +216,7 @@ impl QueueOutcome {
             Self::Resumed(id) => format!("OK: Resumed operation {id}."),
             Self::AlreadyRunning(id) => format!("OK: Operation {id} was already running."),
             Self::Cancelled(id) => format!("OK: Cancelled operation {id} (kept already-copied files)."),
+            Self::StartedNow(id) => format!("OK: Started operation {id}, beside whatever else is on its drives."),
             Self::CancelledSeveral(count) => format!(
                 "OK: Cancelled {} (kept already-copied files).",
                 pluralize(*count as u64, "operation")
@@ -308,6 +339,15 @@ fn steer(
             resume_answer(id, outcome)
         }
         (QueueAction::Cancel, _) => cancel(engine, request, own),
+        (QueueAction::StartNow, _) => {
+            let id = by_id()?;
+            require_controllable(engine, &id)?;
+            // ❌ Never confirmed from here: the question about order is a person's.
+            let outcome = engine.map_or(StartNowOutcome::NotQueued, |ops| {
+                ops.start_queued_operation_now(&id, false)
+            });
+            start_now_answer(id, outcome)
+        }
         (QueueAction::ContinueWithoutGone, _) => {
             let id = by_id()?;
             require_controllable(engine, &id)?;
@@ -351,6 +391,17 @@ fn resume_answer(id: OperationId, outcome: PauseOutcome) -> Result<QueueOutcome,
             operation_id: id.to_string(),
         })),
     }
+}
+
+/// What a `start_now` earned: `OK` only when the operation runs.
+fn start_now_answer(id: OperationId, outcome: StartNowOutcome) -> Result<QueueOutcome, Failure<QueueRefusal>> {
+    let operation_id = id.to_string();
+    Err(Failure::Tool(match outcome {
+        StartNowOutcome::Started => return Ok(QueueOutcome::StartedNow(id)),
+        StartNowOutcome::NotQueued => QueueRefusal::NotWaiting { operation_id },
+        StartNowOutcome::SharesFiles => QueueRefusal::OrderMatters { operation_id },
+        StartNowOutcome::DriveEjecting => QueueRefusal::DriveEjecting { operation_id },
+    }))
 }
 
 fn answer_locked(

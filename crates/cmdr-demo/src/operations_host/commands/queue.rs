@@ -3,7 +3,8 @@
 
 use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{
-    PauseOutcome, QueueMoveDirection, QueueMoveOutcome, RetryOutcome, TransferTreeViewError, TransferTreeViewRequest,
+    PauseOutcome, QueueMoveDirection, QueueMoveOutcome, RetryOutcome, StartNowOutcome, TransferTreeViewError,
+    TransferTreeViewRequest,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -25,6 +26,7 @@ pub(super) const NAMES: &[&str] = &[
     "resume_all",
     "move_queued_operation",
     "place_queued_operation",
+    "start_queued_operation_now",
     "dismiss_failed_operation",
     "retry_failed_operation",
     "dismiss_all_failed_operations",
@@ -83,6 +85,12 @@ impl DemoOperations {
                     e.place_queued_operation(&OperationId::from_wire(a.operation_id), a.position);
                 ok(outcome)
             }
+            "start_queued_operation_now" => {
+                let a: StartNowArgs = parse(command, args)?;
+                let outcome: StartNowOutcome =
+                    e.start_queued_operation_now(&OperationId::from_wire(a.operation_id), a.confirmed);
+                ok(outcome)
+            }
             "dismiss_failed_operation" => {
                 let a: OperationIdArgs = parse(command, args)?;
                 e.dismiss_failed_operation(&OperationId::from_wire(a.operation_id));
@@ -122,4 +130,11 @@ struct QueueMoveArgs {
 struct QueuePlaceArgs {
     operation_id: String,
     position: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StartNowArgs {
+    operation_id: String,
+    confirmed: bool,
 }

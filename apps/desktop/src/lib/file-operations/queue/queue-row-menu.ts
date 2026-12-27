@@ -19,6 +19,8 @@ export interface QueueRowMenuFacts {
   canRollback: boolean
   /** The row offers its Cancel button: it's running, paused, or waiting. */
   canCancel: boolean
+  /** The row offers its Start now button: it's waiting. */
+  canStartNow: boolean
   /** The row offers its Dismiss button: a retained failure. Dismiss takes Cancel's place. */
   canDismiss: boolean
   /** The row has a checkbox for "Cancel selected" (a settled failure has none). */
@@ -33,7 +35,7 @@ export interface QueueRowMenuFacts {
  *  (`QueueRow`'s `menuFacts`); the page adds the selection and the line's order. */
 export type QueueRowOwnMenuFacts = Pick<
   QueueRowMenuFacts,
-  'active' | 'paused' | 'canShow' | 'canRollback' | 'canCancel' | 'canDismiss'
+  'active' | 'paused' | 'canShow' | 'canRollback' | 'canCancel' | 'canStartNow' | 'canDismiss'
 >
 
 /** The row's export the menu reads, beside its keyboard half (`QueueRowApi`). */
@@ -54,7 +56,7 @@ const separator: QueueRowMenuEntry = { kind: 'separator' }
 
 /**
  * The menu for one row. Every row lists Move up / Move down, Select, and Cancel, in that
- * order, greying what doesn't apply. A running or paused row leads with what only it
+ * order, greying what doesn't apply. A waiting row leads with Start now. A running or paused row leads with what only it
  * offers (Show, Pause or Resume), and puts Rollback beside Cancel: the two ways to stop
  * it, grouped at the bottom where the irreversible end of a menu sits.
  */
@@ -67,6 +69,7 @@ export function queueRowMenuEntries(facts: QueueRowMenuFacts): QueueRowMenuEntry
     separator,
     facts.canDismiss ? item('dismiss', true) : item('cancel', facts.canCancel),
   ]
+  if (facts.canStartNow) return [item('startNow', true), separator, ...middle]
   if (!facts.active) return middle
   return [
     item('show', facts.canShow),
@@ -91,6 +94,8 @@ export function queueRowMenuOffers(facts: QueueRowMenuFacts, action: QueueRowMen
 /** The window's keyboard action a pick runs: the same one as the item's key. */
 export function queueRowMenuKeyAction(action: QueueRowMenuAction): QueueKeyAction {
   switch (action) {
+    case 'startNow':
+      return { kind: 'startNow' }
     case 'moveEarlier':
       return { kind: 'move', direction: 'earlier' }
     case 'moveLater':

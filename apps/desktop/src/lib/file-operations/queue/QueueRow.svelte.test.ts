@@ -177,6 +177,19 @@ describe('QueueRow', () => {
     ])
   })
 
+  it('only a waiting op has Start now, with its letter', () => {
+    render({ row: buildRow('queued') })
+    const start = rowButton('Start now')
+    expect(start?.querySelector('kbd')?.textContent).toBe('N')
+    expect(start?.getAttribute('aria-keyshortcuts')).toBe('N')
+    for (const status of ['running', 'paused', 'failed'] as const) {
+      if (instance) void unmount(instance)
+      document.body.innerHTML = ''
+      render({ row: buildRow(status) })
+      expect(rowButton('Start now'), status).toBeNull()
+    }
+  })
+
   it('a queued op has Cancel but no Pause/Resume', () => {
     render({ row: buildRow('queued') })
     expect(rowButton('Cancel')).not.toBeNull()
@@ -570,6 +583,7 @@ describe('QueueRow right-click menu', () => {
       canShow: true,
       canRollback: true,
       canCancel: true,
+      canStartNow: false,
       canDismiss: false,
     })
   })
@@ -579,7 +593,7 @@ describe('QueueRow right-click menu', () => {
     expect(menuFacts()).toMatchObject({ active: true, paused: true })
   })
 
-  it('offers only Cancel on a waiting row', () => {
+  it('offers Start now and Cancel on a waiting row', () => {
     render({ row: buildRow('queued', 'copy', null, true) })
     expect(menuFacts()).toEqual({
       active: false,
@@ -587,6 +601,7 @@ describe('QueueRow right-click menu', () => {
       canShow: false,
       canRollback: false,
       canCancel: true,
+      canStartNow: true,
       canDismiss: false,
     })
   })
@@ -599,6 +614,7 @@ describe('QueueRow right-click menu', () => {
       canShow: false,
       canRollback: false,
       canCancel: false,
+      canStartNow: false,
       canDismiss: true,
     })
   })
