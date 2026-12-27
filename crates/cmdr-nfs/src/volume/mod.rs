@@ -16,9 +16,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
-use cmdr_fs::volume::host::VolumeHost;
-use cmdr_fs::volume::host::runtime::run_on;
 use cmdr_fs::volume::host::settings::BackendName;
+use cmdr_fs::volume::host::{VolumeHost, runtime::run_on};
 use cmdr_fs::volume::http_session::{HttpBackend, HttpSession};
 use cmdr_fs::volume::remote_paths::RemoteRoot;
 use cmdr_fs::volume::{VolumeError, VolumeId};
