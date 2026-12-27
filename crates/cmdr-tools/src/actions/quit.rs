@@ -20,7 +20,7 @@ use crate::from_app::from_app;
 use serde_json::json;
 use tauri::{AppHandle, Runtime};
 
-use cmdr_operations::{OperationSnapshot, QuitAnswer, QuitOutcome};
+use cmdr_operations::{OperationSnapshot, QuitAnswer, QuitOutcome, WriteOperationType};
 
 use super::{ToolError, ToolResult};
 use crate::refusal_tokens::{self, RefusalToken};
@@ -81,7 +81,16 @@ enum Answer {
 /// branches on; the sentence is what stops it from treating a held quit as a
 /// finished one and wandering off, because an unanswered countdown ends with the
 /// app quitting and these operations stopped.
-fn held_report(operations: Vec<OperationSnapshot>, unsent_edits: u32, countdown_ms: u32) -> ToolResult {
+fn held_report(mut operations: Vec<OperationSnapshot>, unsent_edits: u32, countdown_ms: u32) -> ToolResult {
+    // A zip's jobs spell out their items for the queue window's rows; `source` names them here.
+    for operation in &mut operations {
+        if matches!(
+            operation.operation_type,
+            WriteOperationType::ArchiveEdit | WriteOperationType::Compress
+        ) {
+            operation.items = None;
+        }
+    }
     let fitted = super::fit_to_result_budget(operations);
     let (total, returned, truncated) = (fitted.total, fitted.items.len(), fitted.truncated);
     let rows = serde_json::to_value(&fitted.items).map_err(|e| ToolError::internal(e.to_string()))?;
@@ -166,7 +175,7 @@ fn no_quit_pending_token() -> RefusalToken {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cmdr_operations::{LifecycleStatus, WriteOperationType};
+    use cmdr_operations::LifecycleStatus;
 
     fn operation(operation_type: WriteOperationType) -> OperationSnapshot {
         OperationSnapshot {
@@ -205,6 +214,38 @@ mod tests {
         let operations = report["operations"].as_array().expect("the operations are a list");
         assert_eq!(operations.len(), 2);
         assert_eq!(operations[0]["operationType"], "copy");
+    }
+
+    /// The queue window's rows name a zip's entries and where they go. An agent asking to quit gets what it got.
+    #[test]
+    fn a_held_quit_keeps_the_queue_rows_names_of_a_zips_jobs_out() {
+        let named = |operation_type| OperationSnapshot {
+            // By the wire: the engine keeps the type to itself.
+            items: serde_json::from_value(json!({
+                "count": 2,
+                "kinds": null,
+                "names": ["Holiday.mov", "test_file_2.txt"],
+                "from": "~/test_folder_1",
+                "to": null,
+                "zipEdit": "delete",
+            }))
+            .expect("a row's items"),
+            ..operation(operation_type)
+        };
+        let report = held_report(
+            vec![
+                named(WriteOperationType::ArchiveEdit),
+                named(WriteOperationType::Compress),
+            ],
+            0,
+            15_000,
+        )
+        .expect("a held quit reports");
+
+        for operation in report["operations"].as_array().expect("the operations are a list") {
+            assert_eq!(operation["source"], "Holiday.mov");
+            assert!(operation["items"].is_null(), "{operation}");
+        }
     }
 
     #[test]
