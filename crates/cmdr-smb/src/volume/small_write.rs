@@ -38,20 +38,28 @@ use std::sync::{Arc, Mutex};
 /// How a write hears about its progress, and answers with a cancel.
 pub(super) type OnProgress<'a> = &'a (dyn Fn(StreamWriteProgress) -> ControlFlow<()> + Sync);
 
-/// The shares that refused a staged small file and then took it unstaged: they let
-/// people add files, not rename or delete them. Per share, and a DFS link's target
-/// is one of its own, named by its link folder (`""` for the share itself).
+/// The folders that refused a staged small file and then took it unstaged: they let
+/// people add files, not rename or delete them. By share path (`""` for the share's
+/// top), a DFS link's like any other.
+///
+/// ❗ Per folder, ❌ never per share: rights are a folder's own, and one drop folder
+/// would end the staging that protects every other folder's files.
 #[derive(Default)]
 pub(super) struct StagingRefused(Mutex<HashSet<String>>);
 
+/// The folder `smb_path` is in, as [`StagingRefused`] names it.
+fn folder_of(smb_path: &str) -> &str {
+    smb_path.rsplit_once('/').map_or("", |(folder, _)| folder)
+}
+
 impl StagingRefused {
-    fn by(&self, share: &str) -> bool {
-        self.0.lock_ignore_poison().contains(share)
+    fn beside(&self, smb_path: &str) -> bool {
+        self.0.lock_ignore_poison().contains(folder_of(smb_path))
     }
 
-    /// Remembers it. `true` the first time.
-    fn note(&self, share: String) -> bool {
-        self.0.lock_ignore_poison().insert(share)
+    /// Remembers `smb_path`'s folder. `true` the first time.
+    fn note_beside(&self, smb_path: &str) -> bool {
+        self.0.lock_ignore_poison().insert(folder_of(smb_path).to_owned())
     }
 }
 
@@ -122,7 +130,7 @@ pub(super) async fn drained(
 /// Whether the server turned the staged way down for want of rights: it won't open
 /// a file with the right to delete it, which a rename takes, or it won't rename.
 /// ❗ A folder nobody may write to answers the same, so this alone proves nothing
-/// about the share ([`StagingRefused`]).
+/// about staging ([`StagingRefused`]).
 fn refuses_staging(outcome: WriteThenRenameOutcome, source: &Error) -> bool {
     let at_the_door = matches!(
         source,
@@ -257,11 +265,6 @@ impl SmbVolume {
         })
     }
 
-    /// The share `smb_path` is on, as [`StagingRefused`] names it.
-    fn share_of(&self, smb_path: &str) -> String {
-        self.inner.link_paths.root_for(smb_path).unwrap_or_default()
-    }
-
     /// Inherent body for the `write_and_land` trait method.
     pub(super) fn write_and_land_impl<'a>(
         &'a self,
@@ -307,7 +310,7 @@ impl SmbVolume {
                 carried: &carried,
                 modified_at,
             };
-            if self.inner.staging_refused.by(&self.share_of(&name)) {
+            if self.inner.staging_refused.beside(&name) {
                 return self.write_unstaged(ride, &mut conn, unstaged, false).await;
             }
 
@@ -344,7 +347,7 @@ impl SmbVolume {
 
             if refuses_staging(outcome, &source) {
                 info!(
-                    "SmbVolume: the share won't let path={:?} be renamed into place; writing it at its name",
+                    "SmbVolume: the server won't let path={:?} be renamed into place; writing it at its name",
                     LogPrivate::file_path(&name)
                 );
                 let temp_left = outcome == WriteThenRenameOutcome::RenameRefused;
@@ -378,12 +381,12 @@ impl SmbVolume {
         })
     }
 
-    /// The way a share that won't rename gets its small files: one frame at the
+    /// The way a folder that won't rename gets its small files: one frame at the
     /// final name, which has to be free. A cut inside that frame can leave a short
-    /// file there, which nothing on such a share could prevent.
+    /// file there, which nothing in such a folder could prevent.
     ///
-    /// The share is remembered only once this worked, so a folder nobody may write
-    /// to doesn't end the staging everywhere.
+    /// The folder is remembered only once this worked: one nobody may write to
+    /// refuses the same way, and says nothing about staging.
     async fn write_unstaged(
         &self,
         ride: Ride<'_>,
@@ -402,12 +405,10 @@ impl SmbVolume {
             }
             Err(refused) => return Err(refused),
         };
-        let share = self.share_of(file.name);
-        // A link nobody noted has no name of its own to remember.
-        if through_link != share.is_empty() && self.inner.staging_refused.note(share) {
+        if self.inner.staging_refused.note_beside(file.name) {
             warn!(
-                "SmbVolume: share={:?} takes new files but won't rename or delete them, so small ones go straight to their names from now on",
-                LogPrivate::volume(&self.inner.share_name)
+                "SmbVolume: folder={:?} takes new files but won't rename or delete them, so small ones go straight to their names there from now on",
+                LogPrivate::dir_path(folder_of(file.name))
             );
         }
         self.changed_on_share(file.name);

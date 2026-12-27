@@ -79,6 +79,104 @@ async fn a_small_upload_lands_in_two_frames() {
     assert_eq!((frames_after - frames, requests_after - requests), (3, 10));
 }
 
+/// A folder people may only add files to (a drop folder) says nothing about the folder beside
+/// it, whose small files keep the staging that protects them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_folder_that_refuses_staging_doesnt_end_it_next_door() {
+    let (server, share) = docs().await;
+    server.put_folder("docs", "drop");
+    server.put_folder("docs", "mine");
+    let go_on = |_: cmdr_fs::volume::StreamWriteProgress| std::ops::ControlFlow::Continue(());
+    let send = async |name: &str| {
+        let (temp, to) = (at(&format!("{name}.cmdr-tmp-x")), at(name));
+        let length = StreamLength::Known(BYTES.len() as u64);
+        let landed = share
+            .write_and_land(&temp, &to, length, inline_read_stream(BYTES.to_vec()), &go_on)
+            .await;
+        assert_eq!(server.file("docs", name).as_deref(), Some(BYTES), "{name}: {landed:?}");
+        matches!(landed, Ok(LandedWrite::Unstaged(_)))
+    };
+
+    server.now(Rule::NoDeleteRights);
+    assert!(send("drop/one.txt").await, "it can't be staged there");
+    server.no_longer(Rule::NoDeleteRights);
+
+    assert!(send("drop/two.txt").await, "the folder is remembered");
+    assert!(!send("mine/three.txt").await, "the one beside it isn't");
+    assert!(!send("top.txt").await, "nor is the one above");
+}
+
+/// Only a server that won't open a file with the right to delete it, or won't rename it, may
+/// send a small file straight to its name. A full disk, a quota, a lock, a temp name that's too
+/// long, or a refused WRITE never does.
+#[test]
+fn only_missing_rights_at_the_create_or_the_rename_refuse_staging() {
+    use super::refuses_staging;
+    use smb2::WriteThenRenameOutcome::{BeforeRename, NameTaken, RenameRefused, RenameUnanswered};
+    use smb2::types::Command::{self, Create, Flush, SetInfo, Write};
+    use smb2::types::status::NtStatus;
+
+    let answers =
+        |outcome, command: Command, status| refuses_staging(outcome, &smb2::Error::Protocol { status, command });
+    assert!(answers(BeforeRename, Create, NtStatus::ACCESS_DENIED));
+    assert!(answers(RenameRefused, SetInfo, NtStatus::ACCESS_DENIED));
+
+    for command in [Write, Flush] {
+        assert!(!answers(BeforeRename, command, NtStatus::ACCESS_DENIED), "{command:?}");
+    }
+    for outcome in [NameTaken, RenameUnanswered] {
+        assert!(!answers(outcome, SetInfo, NtStatus::ACCESS_DENIED), "{outcome:?}");
+    }
+    for status in [
+        NtStatus::DISK_FULL,
+        NtStatus::SHARING_VIOLATION,
+        NtStatus::FILE_LOCK_CONFLICT,
+        NtStatus::DELETE_PENDING,
+        NtStatus::CANNOT_DELETE,
+        NtStatus::OBJECT_NAME_INVALID,
+        NtStatus::OBJECT_NAME_COLLISION,
+        NtStatus::OBJECT_PATH_NOT_FOUND,
+        NtStatus::LOGON_FAILURE,
+    ] {
+        assert!(!answers(BeforeRename, Create, status), "{status:?} at the CREATE");
+        assert!(!answers(RenameRefused, SetInfo, status), "{status:?} at the rename");
+    }
+}
+
+/// An upload called off between its frames closes its temp on the server, also when the runtime
+/// that called it (an Ask Cmdr turn's) is gone by the time the server answers.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_upload_called_off_between_its_frames_still_closes_its_temp() {
+    const TEMP: &str = "note.txt.cmdr-tmp-off";
+    let (server, share) = docs().await;
+    let written = server.hold(HeldRequest::Write, TEMP, 0, HoldAt::BeforeTheAnswer);
+    let closing = server.hold(HeldRequest::Close, TEMP, 0, HoldAt::BeforeItHappens);
+    let (call_off, called_off) = tokio::sync::oneshot::channel::<()>();
+    let turn = tokio::task::spawn_blocking(move || {
+        let runtime = tokio::runtime::Runtime::new().expect("a runtime of its own");
+        runtime.block_on(async {
+            let (temp, to) = (at(TEMP), at(NAME));
+            let length = StreamLength::Known(BYTES.len() as u64);
+            let source = inline_read_stream(BYTES.to_vec());
+            let go_on = |_: cmdr_fs::volume::StreamWriteProgress| std::ops::ControlFlow::Continue(());
+            tokio::select! {
+                landed = share.write_and_land(&temp, &to, length, source, &go_on) => panic!("{landed:?}"),
+                _ = called_off => {}
+            }
+        });
+        share
+    });
+    written.reached().await;
+    call_off.send(()).expect("the upload is on its way");
+    let _share = turn.await.expect("no panic");
+    written.release();
+
+    tokio::time::timeout(Duration::from_secs(5), closing.reached())
+        .await
+        .expect("the server hears a CLOSE");
+    assert_eq!(server.paths("docs"), [TEMP], "nothing at its name");
+}
+
 /// `Removed`: smb2 took the file back, so what's at the name a moment later is someone else's.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn after_removed_whatever_is_at_the_name_stays() {

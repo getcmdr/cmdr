@@ -384,7 +384,7 @@ struct SmbVolumeInner {
     /// The checkpoints failed uploads left in their temps, each waiting for its
     /// continuation (`checkpointed_write.rs`).
     write_checkpoints: checkpointed_write::WriteCheckpoints,
-    /// Whether this share turned a staged small file down (`small_write.rs`).
+    /// The folders that turned a staged small file down (`small_write.rs`).
     staging_refused: small_write::StagingRefused,
     /// The connection the current `client` owns, readable without the client
     /// mutex, so the transfer watchdog can ask whether the server is still talking

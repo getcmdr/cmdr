@@ -2254,13 +2254,14 @@ doesn't replace. smb2 says how far it got, and each answer maps to one `LandedWr
 over any set earlier, and smb2 sends both frames in one call with no room for a step between them. A connection lost
 there is `CutOff` too, and the engine puts them on again.
 
-**Decision**: a share that refuses the staging still gets its small files, at their final names (`write_unstaged`).
-**Why**: a share can let people add files and not rename or delete them (a drop folder). The CREATE is refused (a rename
-needs DELETE access) or the rename is. Only an `ACCESS_DENIED` for one of those two counts, the name has to be free
-(`write_file_compound_exclusive`), and `StagingRefused` remembers the share, or the DFS link's target, only once the
-unstaged write worked: a folder nobody may write to refuses the same way and says nothing about the rest. ❗ On such a
-share a cut can leave a short file at a real name, and nothing on the client's side can prevent it. ❗ It's remembered
-for the whole share until the volume goes, so one drop folder ends the staging in its neighbors too.
+**Decision**: a folder that refuses the staging still gets its small files, at their final names (`write_unstaged`).
+**Why**: a folder can let people add files and not rename or delete them (a drop folder). The CREATE is refused (a
+rename needs DELETE access) or the rename is. Only an `ACCESS_DENIED` for one of those two counts (`refuses_staging`),
+the name has to be free (`write_file_compound_exclusive`), and `StagingRefused` remembers the folder only once the
+unstaged write worked: one nobody may write to refuses the same way and says nothing about staging. ❗ In such a folder
+a cut can leave a short file at a real name, and nothing on the client's side can prevent it. So it's remembered per
+folder, ❌ never per share, at the cost of one refused frame for each such folder: the folders beside it keep the
+staging.
 
 **Decision**: a failed new file is deleted by NAME only on `Leftover::Kept` (`settle_frame`). **Why**: smb2 takes the
 file back through its own open handle, which shares nothing, so it can't hit anybody else's. After `Removed`, what's at
