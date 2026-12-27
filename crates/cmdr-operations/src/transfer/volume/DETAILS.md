@@ -99,7 +99,8 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   answers `Replaces::Swap`, and the write's own landing makes it (`../staged_write.rs`,
   `WriteStaging::StageOverOriginal`), at every write site alike. `item_identity.rs` holds `is_the_same_item` /
   `is_the_same_volume_path`, asked by three callers that resolve no conflict at all (`copy.rs`'s bulk skip,
-  `move_same.rs`, `../../routing.rs`'s pre-flight). Neither belongs behind a policy module the callers don't want.
+  `move_same.rs`, `../../routing/landing.rs`'s pre-flight). Neither belongs behind a policy module the callers don't
+  want.
 - **`conflict.rs`'s tests are three `#[path]` children, one per question the resolver answers**: `conflict_tests.rs`
   (merge safety, what a file Overwrite resolves to), `conflict_conditional_tests.rs` (`OverwriteSmaller` /
   `OverwriteOlder`, on hints and on `get_metadata`), and `conflict_cross_type_tests.rs` (a blanket policy never crosses
