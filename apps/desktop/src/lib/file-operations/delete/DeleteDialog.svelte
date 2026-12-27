@@ -89,8 +89,9 @@
         /** `origin` names the MCP `dialog_confirm` that pressed it, whose round-trip
          *  the start answers with the operation's id. */
         onConfirm: (previewId: string | null, isPermanent: boolean, origin?: ConfirmOrigin) => void
-        /** "Delete the other 2": a permanent delete of `paths` alone, part of `sourcePaths`. */
-        onDeleteOthers?: (paths: string[]) => void
+        /** "Delete the other 2": a permanent delete of `paths` alone, part of `sourcePaths`, of what this
+         *  dialog's walk found in them. */
+        onDeleteOthers?: (paths: string[], previewId: string | null) => void
         /** F2 or the Background button: TRASH with no progress dialog. No mode
          *  rides along, so this can't start a permanent delete; the dialog offers
          *  it only while it would trash. Absent, the dialog offers no background
@@ -388,13 +389,13 @@
         return true
     }
 
-    /** Deletes what can go whole. The walk was over everything, so the operation counts its own again. */
+    /** Deletes what can go whole. The walk goes along: the backend takes the others' part of it, so a file that
+     *  landed in one of their folders since stays. */
     function handleDeleteOthers() {
         if (!blocked || !offersOthers || confirmed || cancelled) return
         confirmed = true
         log.info('Delete confirmed without the {count} that can’t go', { count: scan.blockedSources.length })
-        scan.freePreview()
-        onDeleteOthers?.(blocked.others)
+        onDeleteOthers?.(blocked.others, scan.previewId)
     }
 
     // An MCP `dialog_confirm` is the Confirm button: same preview, same mode.

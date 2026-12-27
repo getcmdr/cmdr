@@ -146,12 +146,14 @@ too).
 - **Cancel is the default button**, so a Return meant for the Delete that was there a moment ago deletes nothing.
 - **One locked item alone** is named with its path instead, the error dialog's words (`lockedItemMessage`): the lock can
   sit deep inside the picked folder (`BlockedDeleteSource.lock`), which is also what "Show in Finder" shows.
-- **"Delete the other 2"** starts a delete of exactly the paths left (`onDeleteOthers`), with no preview: that one
-  walked them all. The backend asks about each item again right before it removes the first, so one locked since then
-  stops the delete whole. ❗ It's offered only when every blocked path is found among `sourcePaths` (`blockedDelete`):
-  one that isn't would be deleted as one of "the others".
-- **The selection stays** after Cancel: nothing started. A Delete pressed before the walk's answer does start, and its
-  refusal opens the error dialog, which offers no others.
+- **"Delete the other 2"** starts a delete of exactly the paths left (`onDeleteOthers`), with the dialog's own preview:
+  the backend takes the others' part of that walk, so a file that landed in one of their folders since stays. It asks
+  about each item again right before it removes the first, so one locked since then stops the delete whole. ❗ It's
+  offered only when every blocked path is found among `sourcePaths` (`blockedDelete`): one that isn't would be deleted
+  as one of "the others".
+- **The selection stays** after Cancel: nothing started. A delete on another drive, or one pressed before the walk's
+  answer, does start, and its refusal opens the error dialog, which offers no others. The selection stays there too
+  (`wasRefusedWhole`), so the person can take the named items out of it.
 - **The trash switch stays**, since a trash takes such a folder along (a Locked item it refuses, by name). Flipping it
   brings the confirm UI back.
 - An agent's press goes through to the start, whose refusal tells it why.

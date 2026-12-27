@@ -1028,8 +1028,9 @@ Two mechanisms close it at the choke point, and both live in the preview store (
 - `CachedScanResult::sources` records what the preview was asked to walk, and
   `take_cached_scan_result(preview_id, requested_sources)` compares it SET-wise against the operation's own list. A
   mismatch is a cache miss: the entry is dropped, a warn names both lists, and the caller takes the fresh-scan fallback
-  it already had. The comparison normalizes nothing on purpose. A path that differs only by a trailing separator is an
-  IPC-edge bug; a lenient comparison here would just be another belief.
+  it already had. The local delete walker alone also takes PART of what was walked ("Delete the others"), and gets the
+  lists cut down to it (`Taken::walked_more`, `ScanResult::only`). The comparison normalizes nothing on purpose. A path
+  that differs only by a trailing separator is an IPC-edge bug; a lenient comparison here would just be another belief.
 - `settle_preview` carries a coherence canary: a completed walk with `file_count > 0` and an empty `per_path` warns and
   trips a `debug_assert!`. That's the shape that let a LOCAL preview hand the copy drivers an empty `source_hints` map,
   which they read as a confident `is_directory: false`. It's one-directional (a volume batch legitimately caches empty

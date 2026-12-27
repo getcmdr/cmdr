@@ -1855,7 +1855,7 @@
     onDeleteConfirm={(previewId: string | null, isPermanent: boolean, origin?: ConfirmOrigin) => {
         dialogs.handleDeleteConfirm(previewId, isPermanent, origin)
     }}
-    onDeleteOthers={(paths: string[]) => { dialogs.handleDeleteConfirm(null, true, undefined, paths) }}
+    onDeleteOthers={(paths: string[], previewId: string | null) => { dialogs.handleDeleteConfirm(previewId, true, undefined, paths) }}
     onTrashInBackground={(previewId: string | null, origin?: ConfirmOrigin) => { dialogs.handleTrashInBackground(previewId, origin); }}
     onDeleteCancel={() => {
         dialogs.handleDeleteCancel()

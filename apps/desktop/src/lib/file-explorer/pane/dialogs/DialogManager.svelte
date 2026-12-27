@@ -159,7 +159,7 @@
         onAlertClose: () => void
         onDeleteConfirm: (previewId: string | null, isPermanent: boolean, origin?: ConfirmOrigin) => void
         /** "Delete the other 2" in the delete dialog: the paths that can go whole. */
-        onDeleteOthers: (paths: string[]) => void
+        onDeleteOthers: (paths: string[], previewId: string | null) => void
         /** The delete dialog's F2 / Background button: always a trash, never a delete. */
         onTrashInBackground: (previewId: string | null, origin?: ConfirmOrigin) => void
         onDeleteCancel: () => void

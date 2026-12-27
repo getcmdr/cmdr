@@ -44,7 +44,7 @@ vi.mock('#lib/settings/reactive-settings.svelte.js', () => ({
 }))
 
 import DeleteDialog from './DeleteDialog.svelte'
-import { startScanPreview } from '#lib/tauri-commands/index.js'
+import { cancelScanPreview, startScanPreview } from '#lib/tauri-commands/index.js'
 
 let mounted: ReturnType<typeof mount> | null = null
 
@@ -86,11 +86,13 @@ async function open(
     },
   })
   await settle()
-  const previewId = vi.mocked(startScanPreview).mock.lastCall?.[0]
-  h.complete?.({ previewId, filesTotal: 3, dirsTotal: 3, bytesTotal: 3, dedupBytesTotal: 3, blockedSources })
+  h.complete?.({ previewId: walkId(), filesTotal: 3, dirsTotal: 3, bytesTotal: 3, dedupBytesTotal: 3, blockedSources })
   await settle()
   return { target, ...callbacks }
 }
+
+/** The id of the dialog's own walk. */
+const walkId = () => vi.mocked(startScanPreview).mock.lastCall?.[0]
 
 function footerButtons(target: HTMLElement): string[] {
   const labels = [...target.querySelectorAll('button')].map((b) => b.textContent.trim())
@@ -147,7 +149,7 @@ describe('DeleteDialog over items it can’t delete whole', () => {
 
     expect(target.textContent).toContain('Can’t delete 2 of 5 items')
     press(target, 'Delete the other 3')
-    expect(onDeleteOthers).toHaveBeenCalledExactlyOnceWith(['/work/a', '/work/b', '/work/c'])
+    expect(onDeleteOthers).toHaveBeenCalledExactlyOnceWith(['/work/a', '/work/b', '/work/c'], walkId())
     expect(onConfirm).not.toHaveBeenCalled()
   })
 
@@ -188,8 +190,22 @@ describe('DeleteDialog over items it can’t delete whole', () => {
     press(target, tString('commands.fileShowInFileManager.label'))
     expect(h.showInFinder).toHaveBeenCalledExactlyOnceWith(locked[0])
     press(target, 'Delete the other 2')
-    expect(onDeleteOthers).toHaveBeenCalledExactlyOnceWith(['/work/a', '/work/b'])
+    expect(onDeleteOthers).toHaveBeenCalledExactlyOnceWith(['/work/a', '/work/b'], walkId())
+    expect(cancelScanPreview).not.toHaveBeenCalled()
     expect(onConfirm).not.toHaveBeenCalled()
+  })
+
+  // One letter off, and the locked one would go as one of "the others".
+  it('tells look-alike names apart', async () => {
+    const [composed, decomposed] = ['/work/r\u00e9sum\u00e9', '/work/re\u0301sume\u0301']
+    const others = [decomposed, '/work/Notes', '/work/notes ', '/work/notes/inside', '/work/notes.txt']
+    const { target, onDeleteOthers } = await open(
+      [composed, ...others, '/work/notes'],
+      [composed, '/work/notes'].map((path) => ({ path, block: 'locked' as const, lock: path })),
+    )
+
+    press(target, 'Delete the other 5')
+    expect(onDeleteOthers).toHaveBeenCalledExactlyOnceWith(others, walkId())
   })
 
   it('says where the lock is for one item, which can hold it deep inside', async () => {

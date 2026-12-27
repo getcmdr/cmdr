@@ -50,6 +50,12 @@ fn refuse_below_a_given_link(
     Ok(())
 }
 
+/// Whether every folder a preview walked is still one, or gone. Where a link took its place, the
+/// list's paths are files of the folder it leads to.
+fn still_folders(dirs: &[PathBuf]) -> bool {
+    !(dirs.iter()).any(|dir| fs::symlink_metadata(dir).is_ok_and(|now| !now.is_dir()))
+}
+
 /// Removes one leaf of a local delete (a file, or a link as itself) and journals it. An item
 /// already gone counts as done; a refusal is the delete's error.
 fn remove_one_leaf(
@@ -111,13 +117,13 @@ pub(crate) fn delete_files_with_progress_inner(
     crate::share_links::still_as_asked_on_disk(state, sources)?;
     // Phase 1: Scan (or reuse cached preview results)
     let scan_result = if let Some(preview_id) = &config.preview_id {
-        // Volume scans cache aggregate stats with an empty `files` list; the
-        // per-file delete loop needs the file list, so treat an empty-files
-        // cache hit the same as a miss and fall through to a fresh local scan.
+        // Volume scans cache aggregate stats and list nothing; the per-file
+        // delete loop needs the lists, so treat one as a miss and fall through to
+        // a fresh local scan. So is a list that would lead through a link by now.
         let previews = state.scope().stores().previews();
         if let Some(cached) = previews
             .take_cached_delete_scan(preview_id, sources)
-            .filter(|c| !c.files.is_empty())
+            .filter(|c| !(c.files.is_empty() && c.dirs.is_empty()) && still_folders(&c.dirs))
         {
             log::debug!(
                 "delete_files_with_progress: reusing cached scan for operation_id={}, preview_id={}, files={}, bytes={}",

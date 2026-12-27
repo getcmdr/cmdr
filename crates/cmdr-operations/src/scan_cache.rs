@@ -29,7 +29,7 @@
 //! from TTL eviction while its owner waits behind a busy lane, and what stops a
 //! dialog teardown from freeing a result an operation is about to read.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
@@ -216,6 +216,21 @@ impl CachedScanResult {
             out_of_reach: Vec::new(),
         }
     }
+
+    /// What an operation reads of it.
+    fn into_scan(self) -> ScanResult<AppPathBuf> {
+        ScanResult {
+            files: self.files,
+            dirs: self.dirs,
+            file_count: self.file_count,
+            total_bytes: self.total_bytes,
+            dedup_bytes: self.dedup_bytes,
+            per_path: self.per_path,
+            tree: self.tree,
+            loops_left_out: self.loops_left_out,
+            out_of_reach: self.out_of_reach,
+        }
+    }
 }
 
 /// What a cost estimate reads off a settled preview.
@@ -369,6 +384,30 @@ impl ScanResult<AppPathBuf> {
     }
 }
 
+/// A settled preview's result, taken from the store.
+struct Taken {
+    scan: ScanResult<AppPathBuf>,
+    /// It covers more than was asked for. ❗ Its lists name items nobody asked for, until [`ScanResult::only`].
+    walked_more: bool,
+}
+
+/// Whether `walked` holds every one of `requested`.
+fn holds_all(walked: &[AppPathBuf], requested: &[AppPathBuf]) -> bool {
+    let walked: HashSet<&AppPath> = walked.iter().map(|path| &**path).collect();
+    requested.iter().all(|path| walked.contains(&**path))
+}
+
+/// Whether two path lists hold the same paths, ignoring order and duplicates.
+fn same_path_set(a: &[AppPathBuf], b: &[AppPathBuf]) -> bool {
+    // The usual case, and hashing 200,000 paths twice took 200 ms no cancel could stop.
+    if a == b {
+        return true;
+    }
+    let left: HashSet<&AppPath> = a.iter().map(|path| &**path).collect();
+    let right: HashSet<&AppPath> = b.iter().map(|path| &**path).collect();
+    left == right
+}
+
 /// Which of `sources` each key stands for, `keys` naming them by position: the first, for one
 /// asked twice. Hashed, ❌ never a search per key: that's the square of a big selection (#2462).
 fn first_asked<'a>(keys: &'a [AppPathBuf], sources: &'a [PathBuf]) -> HashMap<&'a AppPath, &'a PathBuf> {
@@ -380,6 +419,22 @@ fn first_asked<'a>(keys: &'a [AppPathBuf], sources: &'a [PathBuf]) -> HashMap<&'
 }
 
 impl ScanResult {
+    /// What a delete's walk found at and under `sources`, part of what was walked: "Delete the others" takes
+    /// exactly what the dialog's walk found there. A file whose other name isn't in here frees nothing, and the
+    /// totals say so.
+    fn only(mut self, sources: &[PathBuf]) -> Self {
+        let kept: HashSet<&Path> = sources.iter().map(PathBuf::as_path).collect();
+        let under = |path: &Path| path.ancestors().any(|above| kept.contains(above));
+        self.files.retain(|file| under(&file.path));
+        self.dirs.retain(|dir| under(dir));
+        self.loops_left_out.retain(|link| under(link));
+        self.out_of_reach.retain(|path| under(path));
+        self.file_count = self.files.len();
+        self.total_bytes = self.files.iter().map(|file| file.size).sum();
+        self.dedup_bytes = self.files.iter().map(|file| file.progress_bytes).sum();
+        self
+    }
+
     /// Names each link the walk left out in the operation's skip list, and says
     /// how many there are: a transfer settles each as `SkipReason::LinkLoop`. ❌ Not the whole
     /// operation state, which is built on this module.

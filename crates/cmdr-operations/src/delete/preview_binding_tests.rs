@@ -10,19 +10,20 @@
 
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
-use cmdr_operation_log::types::OperationId;
+use cmdr_fs::ignore_poison::IgnorePoison as _;
+use cmdr_operation_log::types::{Initiator, OperationId};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::super::event_sinks::CollectorEventSink;
+use super::super::event_sinks::{CollectorEventSink, CollectorScanPreviewSink};
 use super::super::state::{CachedScanResult, FileInfo, WriteOperationState};
 use super::super::testing::TestOperations;
-use super::super::types::{ScanPreviewPurpose, WriteOperationConfig};
+use super::super::types::{ScanPreviewPurpose, WriteOperationConfig, WriteOperationError};
 use super::volume_walker::delete_volume_files_with_progress_inner;
 use super::walker::delete_files_with_progress_inner;
-use cmdr_fs::testing::{TestDir, test_volume_id};
+use cmdr_fs::testing::{TestDir, test_volume_id, wait_until_async};
 use cmdr_fs::volume::{CopyScanResult, InMemoryVolume, Volume};
 
 fn unique(tag: &str) -> String {
@@ -359,4 +360,150 @@ fn a_local_delete_never_acts_on_a_preview_walked_for_a_copy() {
         "a copy's preview must never authorize deleting what a link points at"
     );
     assert!(!selected.exists(), "the selected folder, link and all, is deleted");
+}
+
+/// A delete of `walked` that goes with the preview its dialog had, once `then` changed the disk.
+fn delete_after_a_preview(
+    root: &std::path::Path,
+    walked: &PathBuf,
+    files: &[PathBuf],
+    then: impl FnOnce(),
+) -> Result<(), WriteOperationError> {
+    let engine = TestOperations::new();
+    let preview_id = unique("dialog-preview");
+    engine.stores().previews().insert_scan_result(
+        preview_id.clone(),
+        local_preview_of(ScanPreviewPurpose::Delete, root, std::slice::from_ref(walked), &[files]),
+    );
+    then();
+    let op_id = unique("op");
+    let op = engine.register_state(&op_id, make_state(&engine));
+    let config = WriteOperationConfig {
+        preview_id: Some(preview_id),
+        ..WriteOperationConfig::default()
+    };
+    delete_files_with_progress_inner(
+        &CollectorEventSink::new(),
+        &OperationId::from_wire(&op_id),
+        op.state(),
+        std::slice::from_ref(walked),
+        &config,
+    )
+}
+
+/// A folder under `root` holding one file, and that file.
+fn folder_with_a_file(root: &std::path::Path, name: &str) -> (PathBuf, PathBuf) {
+    let folder = root.join(name);
+    fs::create_dir_all(&folder).expect("create the folder");
+    let file = folder.join("1.txt");
+    fs::write(&file, b"walked").expect("write the file");
+    (folder, file)
+}
+
+/// "Delete the others" takes what the dialog walked in the others, and nothing else: a file that landed in one of
+/// them since stays, with its folder, and the delete says so. Look-alike names and the items left out stay too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_delete_of_the_others_leaves_what_arrived_since_the_preview() {
+    let root = TestDir::new(&unique("others-arrival"));
+    let (locked, locked_file) = folder_with_a_file(&root, "photos");
+    let (other, other_file) = folder_with_a_file(&root, "photos 2");
+    let (_, look_alike) = folder_with_a_file(&root, "photos 22");
+    let engine = TestOperations::new();
+    let preview = Arc::new(CollectorScanPreviewSink::new());
+    let preview_id = unique("dialog-preview");
+    let app = |path: &PathBuf| crate::testing::app_path_of(path);
+    engine
+        .start_scan_preview(
+            Arc::clone(&preview) as Arc<_>,
+            preview_id.clone(),
+            vec![app(&locked), app(&other)],
+            cmdr_fs::volume::root_volume_id(),
+            50,
+            ScanPreviewPurpose::Delete,
+            cmdr_fs::os_junk_files::OsJunkFiles::Include,
+        )
+        .await
+        .expect("the preview starts");
+    wait_until_async(Duration::from_secs(5), "the preview", || {
+        !preview.complete.lock_ignore_poison().is_empty()
+    })
+    .await;
+    let arrived = other.join("arrived.txt");
+    fs::write(&arrived, b"nobody saw this one").expect("write the arrival");
+
+    let events = Arc::new(CollectorEventSink::new());
+    let config = WriteOperationConfig {
+        preview_id: Some(preview_id),
+        ..WriteOperationConfig::default()
+    };
+    engine
+        .delete_files_start(
+            Arc::clone(&events) as Arc<_>,
+            vec![app(&other)],
+            config,
+            None,
+            Initiator::User,
+            None,
+        )
+        .await
+        .expect("the delete starts");
+    wait_until_async(Duration::from_secs(5), "the delete to settle", || {
+        !events.settled.lock_ignore_poison().is_empty()
+    })
+    .await;
+
+    assert!(arrived.exists(), "the dialog never counted it");
+    assert!(!other_file.exists(), "what it counted goes");
+    assert!(locked_file.exists() && look_alike.exists());
+    let errors = events.errors.lock_ignore_poison();
+    let Some(WriteOperationError::FolderStayed { path, holds_items, .. }) = errors.first().map(|event| &event.error)
+    else {
+        panic!("it says the folder stayed: {errors:?}");
+    };
+    assert_eq!((path, *holds_items), (&crate::wire_paths::engine_text(&other), true));
+    let stopped = errors[0].progress_at_stop.as_ref().expect("how far it got");
+    assert_eq!(
+        (stopped.files_done, stopped.files_total),
+        (1, 1),
+        "its own count, not the dialog's"
+    );
+}
+
+/// The same for a selection of empty folders alone, whose preview lists no file.
+#[test]
+fn a_file_that_landed_in_a_folder_the_dialog_saw_empty_stays() {
+    let root = TestDir::new(&unique("empty-arrival"));
+    let empty = root.join("empty");
+    fs::create_dir_all(&empty).expect("create the folder");
+    let arrived = empty.join("arrived.txt");
+
+    let ended = delete_after_a_preview(&root, &empty, &[], || {
+        fs::write(&arrived, b"nobody saw this one").expect("write the arrival")
+    });
+
+    assert!(arrived.exists(), "the dialog said the folder was empty");
+    assert!(
+        matches!(ended, Err(WriteOperationError::FolderStayed { .. })),
+        "{ended:?}"
+    );
+}
+
+/// A walked folder that a link took the place of since: the list's paths now lead into the folder it points to.
+#[test]
+fn a_folder_replaced_by_a_link_since_the_preview_goes_as_the_link() {
+    if cmdr_fs::testing::skip_without_symlinks() {
+        return;
+    }
+    let root = TestDir::new(&unique("link-swap"));
+    let (picked, picked_file) = folder_with_a_file(&root, "picked");
+    let (elsewhere, precious) = folder_with_a_file(&root, "elsewhere");
+
+    let ended = delete_after_a_preview(&root, &picked, std::slice::from_ref(&picked_file), || {
+        fs::remove_dir_all(&picked).expect("take the folder away");
+        cmdr_fs::testing::symlink(&elsewhere, &picked).expect("a link in its place");
+    });
+
+    assert!(precious.exists(), "never through the link");
+    assert!(ended.is_ok(), "{ended:?}");
+    assert!(fs::symlink_metadata(&picked).is_err(), "the link itself went");
 }

@@ -8,10 +8,10 @@
 
 use crate::rt::Instant;
 use cmdr_fs::os_junk_files::OsJunkFiles;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::app_path::AppPathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::time::Duration;
@@ -19,7 +19,7 @@ use std::time::Duration;
 use tokio::sync::Notify;
 
 use super::super::types::{ScanPreviewPurpose, WriteOperationError};
-use super::{CachedScanResult, ScanCostFacts, ScanResult, first_asked};
+use super::{CachedScanResult, ScanCostFacts, ScanResult, Taken, first_asked, holds_all, same_path_set};
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::ScannedFile;
@@ -427,7 +427,8 @@ impl ScanPreviews {
         preview_id: &str,
         requested_sources: &[AppPathBuf],
     ) -> Option<ScanResult<AppPathBuf>> {
-        self.take_settled(preview_id, requested_sources, None, OsJunkFiles::Include)
+        let taken = self.take_settled(preview_id, requested_sources, None, OsJunkFiles::Include)?;
+        Some(taken.scan)
     }
 
     /// [`Self::take_cached_scan_result`] for a caller that DELETES the cached
@@ -435,7 +436,7 @@ impl ScanPreviews {
     /// but a delete isn't a hit. A copy's walk lists what a copy reads, and
     /// only a delete's walk stops at a mount and counts a selected link as the
     /// link, so another purpose's list could name files a delete must not
-    /// touch. The entry is dropped either way.
+    /// touch. Part of what was walked is a hit, cut down to that part. The entry is dropped either way.
     pub(crate) fn take_cached_delete_scan(
         &self,
         preview_id: &str,
@@ -472,7 +473,7 @@ impl ScanPreviews {
         requested_sources: &[AppPathBuf],
         os_junk: OsJunkFiles,
     ) -> Option<ScanResult<AppPathBuf>> {
-        self.take_settled(preview_id, requested_sources, None, os_junk)
+        Some(self.take_settled(preview_id, requested_sources, None, os_junk)?.scan)
     }
 
     /// A native door's take: `requested_sources` read back as the store keys them, and the
@@ -490,11 +491,15 @@ impl ScanPreviews {
         let go_on = || (!stopped()).then_some(());
         let keys = stored_keys(requested_sources)?;
         go_on()?;
-        let typed = self.take_settled(preview_id, &keys, walked_for, leaving_out)?;
+        let taken = self.take_settled(preview_id, &keys, walked_for, leaving_out)?;
         go_on()?;
         let asked = first_asked(&keys, requested_sources);
         go_on()?;
-        Some(typed.filed_as(&asked))
+        let scan = taken.scan.filed_as(&asked);
+        Some(match taken.walked_more {
+            true => scan.only(requested_sources),
+            false => scan,
+        })
     }
 
     fn take_settled(
@@ -503,7 +508,7 @@ impl ScanPreviews {
         requested_sources: &[AppPathBuf],
         walked_for: Option<ScanPreviewPurpose>,
         leaving_out: OsJunkFiles,
-    ) -> Option<ScanResult<AppPathBuf>> {
+    ) -> Option<Taken> {
         let mut previews = self.write();
         let entry = previews.remove(preview_id)?;
         let PreviewPhase::Settled {
@@ -522,7 +527,11 @@ impl ScanPreviews {
         // claim, poll, and settle waits on this lock.
         drop(previews);
         let cached = *cached;
-        if !same_path_set(&cached.sources, requested_sources) {
+        let walked_more = !same_path_set(&cached.sources, requested_sources);
+        // A delete may take part of what its dialog walked ("Delete the others").
+        let is_part =
+            || walked_for == Some(ScanPreviewPurpose::Delete) && holds_all(&cached.sources, requested_sources);
+        if walked_more && !is_part() {
             log::warn!(
                 target: "cmdr_operations",
                 "scan preview {} describes {}, but the operation asked for {}; ignoring the cache and rescanning",
@@ -554,17 +563,8 @@ impl ScanPreviews {
             );
             return None;
         }
-        Some(ScanResult {
-            files: cached.files,
-            dirs: cached.dirs,
-            file_count: cached.file_count,
-            total_bytes: cached.total_bytes,
-            dedup_bytes: cached.dedup_bytes,
-            per_path: cached.per_path,
-            tree: cached.tree,
-            loops_left_out: cached.loops_left_out,
-            out_of_reach: cached.out_of_reach,
-        })
+        let scan = cached.into_scan();
+        Some(Taken { scan, walked_more })
     }
 }
 
@@ -581,17 +581,6 @@ pub(in crate::scan_cache) fn stored_key(path: &Path) -> Option<AppPathBuf> {
 /// [`stored_key`] over a list: `None` when any one has no key.
 pub(in crate::scan_cache) fn stored_keys(paths: &[PathBuf]) -> Option<Vec<AppPathBuf>> {
     paths.iter().map(|path| stored_key(path)).collect()
-}
-
-/// Whether two path lists hold the same paths, ignoring order and duplicates.
-fn same_path_set(a: &[AppPathBuf], b: &[AppPathBuf]) -> bool {
-    // The usual case, and hashing 200,000 paths twice took 200 ms no cancel could stop.
-    if a == b {
-        return true;
-    }
-    let left: HashSet<&AppPath> = a.iter().map(|path| &**path).collect();
-    let right: HashSet<&AppPath> = b.iter().map(|path| &**path).collect();
-    left == right
 }
 
 /// The result a settled preview still holds.

@@ -2,8 +2,8 @@
 //!
 //! Taking an item out of a folder needs write access to that folder, so a permanent delete stops at the
 //! first non-empty folder without it, with every file it met before already gone. The delete preview
-//! names the picked items holding such a folder or a locked item, and both walkers ask again right before they remove
-//! anything ([`refuse_what_cannot_go`]), so the delete refuses whole.
+//! names the picked items holding such a folder or a locked item, and both walkers ask again right before
+//! they remove anything ([`refuse_what_cannot_go`]), so the delete refuses whole.
 //!
 //! The trash asks the same question about the item itself: moving a folder to another parent rewrites
 //! its `..` entry, which needs write access to the folder (`trash/platform/macos/mod.rs`).
@@ -269,8 +269,8 @@ fn what_cannot_go<'a>(
 }
 
 /// Refuses a delete that would stop partway, while everything is still there: with the folders we can't
-/// change and the locked items if there are any, else with what the OS would have said at the item. Asked right before the
-/// first removal: a preview's answer can be minutes old, and "Delete the others" has none. Blocking.
+/// change and the locked items if there are any, else with what the OS would have said at the item. Asked
+/// right before the first removal: a preview's answer can be minutes old. Blocking.
 pub(super) fn refuse_what_cannot_go<'a>(
     sources: &'a [PathBuf],
     items: impl Iterator<Item = &'a Path>,

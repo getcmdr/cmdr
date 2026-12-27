@@ -100,7 +100,11 @@ subtree and reporting it as left behind would be a delete that quietly did less 
   is the phase's own length.
 - **The local walker trusts only a delete's preview** (`ScanPreviews::take_cached_delete_scan`): every cached preview
   records its `ScanPreviewPurpose`, and a list walked for a copy or a compress (which didn't stop at a mount and may
-  have followed a selected link) is dropped for a fresh scan.
+  have followed a selected link) is dropped for a fresh scan. So is one with a folder that something else took the place
+  of: past a link, its paths are another folder's files.
+- **"Delete the others" goes with the dialog's walk too**, cut down to the sources left (`ScanResult::only`), so it
+  takes what the dialog counted in them: a file that landed there since stays, with its folder (§ "A folder that
+  stays").
 - **Copies don't stop at a mount**: the context field is `None` for every non-delete walk. An Overwrite that REPLACES a
   folder does refuse one (`mount_boundary::refuse_a_mount_inside`, read off the mount table without walking the tree),
   and so does a move onto another volume, for its sources: `../transfer/DETAILS.md` § "An Overwrite or a move never
