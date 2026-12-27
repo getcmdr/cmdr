@@ -21,28 +21,31 @@ const AHEAD_PINNED: usize = 4;
 /// stream has somewhere to read ahead to. ❗ No bigger than that: the fixture
 /// backs this file up in a debug build, and at 12 MiB the suite under load
 /// pushed these cells past their deadline.
-const SIZE: usize = (AHEAD_PINNED + 2) * super::CHUNK_SIZE;
+const READ_AHEAD_SIZE: usize = (AHEAD_PINNED + 2) * super::CHUNK_SIZE;
+/// Three chunks with a short last one: enough for a chunk to overtake the one
+/// before it, and the least a debug build has to back up for that.
+const IN_ORDER_SIZE: usize = 2 * super::CHUNK_SIZE + 1;
 
 /// Deterministic, incompressible bytes, so the backup chunks the same way on
 /// every run. Eight bytes per xorshift step keeps it cheap in a debug build.
-fn noise() -> Vec<u8> {
+fn noise(size: usize) -> Vec<u8> {
     let mut state: u64 = 0x9e37_79b9_7f4a_7c15;
-    let mut bytes = Vec::with_capacity(SIZE);
-    while bytes.len() < SIZE {
+    let mut bytes = Vec::with_capacity(size);
+    while bytes.len() < size {
         state ^= state << 13;
         state ^= state >> 7;
         state ^= state << 17;
         bytes.extend_from_slice(&state.to_le_bytes());
     }
-    bytes.truncate(SIZE);
+    bytes.truncate(size);
     bytes
 }
 
-/// A repo holding `big.bin` on a remote-style parent, unlocked, and the file's
+/// A repo holding a `size`-byte `big.bin` on a remote-style parent, unlocked, and the file's
 /// path in `latest`.
-async fn big_file() -> (TestDir, Arc<InMemoryVolume>, ResticVolume, AppPathBuf) {
+async fn big_file(size: usize) -> (TestDir, Arc<InMemoryVolume>, ResticVolume, AppPathBuf) {
     let source = TestDir::new("restic_read_ahead_source");
-    std::fs::write(source.join("big.bin"), noise()).expect("source file");
+    std::fs::write(source.join("big.bin"), noise(size)).expect("source file");
     let fixture = FixtureRepo::init(PASSWORD);
     fixture.backup(&source, SystemTime::now());
     let parent = Arc::new(InMemoryVolume::new("share"));
@@ -75,7 +78,7 @@ async fn big_file() -> (TestDir, Arc<InMemoryVolume>, ResticVolume, AppPathBuf) 
 /// asked for: a copy over a slow link never waits on one blob at a time.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_stream_reads_the_next_chunks_before_they_are_asked_for() {
-    let (_source, parent, volume, path) = big_file().await;
+    let (_source, parent, volume, path) = big_file(READ_AHEAD_SIZE).await;
     let mut stream = volume.open_read_stream(&path).await.expect("opens");
     let before = parent.read_range_log().len();
 
@@ -99,11 +102,11 @@ async fn the_stream_reads_the_next_chunks_before_they_are_asked_for() {
 /// Read ahead or not, the bytes come out whole and in order.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_chunks_come_out_in_order() {
-    let (_source, _parent, volume, path) = big_file().await;
+    let (_source, _parent, volume, path) = big_file(IN_ORDER_SIZE).await;
     let mut stream = volume.open_read_stream(&path).await.expect("opens");
     let mut out = Vec::new();
     while let Some(chunk) = stream.next_chunk().await {
         out.extend_from_slice(&chunk.expect("a chunk"));
     }
-    assert_eq!(out, noise());
+    assert_eq!(out, noise(IN_ORDER_SIZE));
 }
