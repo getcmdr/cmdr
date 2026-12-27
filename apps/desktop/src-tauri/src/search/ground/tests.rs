@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 use std::sync::atomic::AtomicBool;
 
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::{BackendKind, InMemoryVolume, ListingProgress, VolumeError};

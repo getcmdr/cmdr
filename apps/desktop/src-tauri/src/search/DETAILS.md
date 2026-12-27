@@ -706,7 +706,9 @@ nothing saves it.
   volume no index can serve isn't walked, and one in a full scan or unplugged refuses the read (`Interrupted`, no rows).
 - **A scope Cmdr reads by no walk stays unread** (`declined`): a read takes the folder it's asked for as it is, so only
   the coverage answer knows. The index's other reasons (refused, gave up) are asked of the disk again.
-- **What an earlier search read on the disk still answers**, as for any folder in `ground.rs`.
+- **Each one reads the disk anew**: it forgets the volume's finished and stopped reads first
+  (`ground::forget_the_finished_of`), whichever search made them, since nothing watches those folders and a new file in
+  them would stay missing. ❌ Not a read that's still going: it joins that one.
 - **`run_blocking` with it answers from memory alone** (the next page, "Show all"), ❌ never the index, or its rows would
   come in beside the disk's. A read too big to keep has no more to give, which is why the dialog asks for every row up
   front.
