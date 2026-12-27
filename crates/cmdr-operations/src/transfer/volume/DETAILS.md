@@ -1421,10 +1421,14 @@ the temp; on a failure INSIDE it the original goes back to its name, and only wh
   rename between two names of one file (a hard link) does nothing on a POSIX server and answers success, so without the
   proof the move would count with its source still there. A lost reply is settled by the node at the destination, which
   a rename keeps: the source's means it landed, the old file's means run it again, another one means somebody's new
-  file, which stays. ❌ Never by "the source is gone and something is at the name" (`cut_off_rename.rs`'s rule for a
-  FREE name): something was there all along. A refusal that may be about the replacing takes the two steps of the next
-  bullet; the source gone, a full disk, or a wait that gave up doesn't, with nothing set aside. Pinned by
-  `one_step_replace_tests.rs` and, on real servers, `a_same_server_move_replaces_the_clashing_files`.
+  file, which stays. ❗ The old file's node counts only while size and date are what they were: a server gives a deleted
+  file's number to the next new one (ext4 at once), and a program can save into the old file, so by the number alone the
+  second run replaced what somebody saved during the outage. ❌ Never by "the source is gone and something is at the
+  name" (`cut_off_rename.rs`'s rule for a FREE name): something was there all along. A refusal that may be about the
+  replacing takes the two steps of the next bullet; the source gone, a full disk, or a wait that gave up doesn't, with
+  nothing set aside. Pinned by `one_step_replace_tests.rs`, by `smb_same_share_move_test.rs` (the SMB backend against
+  `cmdr-smb`'s in-memory server, cut off on either side of the rename), and, on real servers,
+  `a_same_server_move_replaces_the_clashing_files`.
 - **Any other same-volume Overwrite renames the destination ASIDE, it does not delete it.** A same-volume move replaces
   by renaming the SOURCE onto the name, so the name has to be free first (`rename(force=false)` can't replace, and MTP's
   `force = true` doesn't delete an existing dest either). There is no stream here, so no temp dance is needed for the

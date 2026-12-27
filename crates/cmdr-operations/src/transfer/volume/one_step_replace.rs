@@ -14,11 +14,13 @@
 //! A rename keeps the node, so the destination says which it is:
 //!
 //! - **The source's node**: it landed.
-//! - **The old file's node**: it never happened. The forced rename runs again.
+//! - **The old file's node, and the file is as it was** ([`Stamp`]): it never happened. The forced
+//!   rename runs again. ❗ The node alone doesn't say so: a server hands a deleted file's number out
+//!   again (ext4 at once), and a program can save into the old file.
 //! - **Nothing at the name**: the old file went meanwhile. An UNFORCED rename runs, so whatever
 //!   comes to the name after the look is refused, not replaced.
-//! - **Another node**: somebody else's new file, which nobody agreed to replace. The item fails
-//!   as a taken name.
+//! - **Anything else**: somebody's new file, or a link or a folder, which nobody agreed to replace.
+//!   The item fails as a taken name.
 //! - **No answer**: the item fails, ❌ never a guess.
 //!
 //! **A refusal** is read against the destination too, since a rename whose reply was lost can go
@@ -36,6 +38,7 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{DosAttributes, ListedFlags, UserFlags};
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 
+use super::super::super::removal::{Stamp, StillThe};
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::WriteOperationError;
 use super::super::cut_off_call::{CutOff, Settled, ride_out_drops};
@@ -82,11 +85,12 @@ pub(super) async fn replace_file(
         .map_err(|e| e.into_write_error())
 }
 
-/// The nodes at the two names, proven to be two files.
+/// The nodes at the two names, proven to be two files, and how the one to be replaced looks.
 #[derive(Clone, Copy)]
 struct Ends {
     source: FileId,
     dest: FileId,
+    dest_was: Stamp,
 }
 
 impl Ends {
@@ -104,7 +108,8 @@ impl Ends {
             volume.reached_node(dest),
         );
         let files = matches!((source_kind, dest_kind), (Ok(EntryKind::File), Ok(EntryKind::File)));
-        let locked = match dest_entry.ok()?.listed_flags {
+        let dest_entry = dest_entry.ok()?;
+        let locked = match dest_entry.listed_flags {
             Some(ListedFlags::Dos(attributes)) => attributes.contains(DosAttributes::READ_ONLY),
             Some(ListedFlags::User(flags)) => flags.contains(UserFlags::LOCKED),
             None => false,
@@ -112,6 +117,7 @@ impl Ends {
         let ends = Self {
             source: source_node?,
             dest: dest_node?,
+            dest_was: Stamp::of_listed(&dest_entry),
         };
         (files && !locked && ends.source != ends.dest).then_some(ends)
     }
@@ -181,26 +187,37 @@ async fn in_one_step(
 
 /// What a drop left at `dest`, and what that says about the rename (module docs).
 async fn look_after_a_drop(volume: &dyn Volume, dest: &AppPath, ends: Ends) -> (Look, Result<Settled, VolumeError>) {
+    let run_again = |found| (found, Ok(Settled::RunAgain));
+    let hands_off = |error| (Look::HandsOff, Err(error));
+    let taken = || hands_off(VolumeError::AlreadyExists(failed_path_text(dest)));
     match volume.entry_kind(dest).await {
-        Ok(_) => {}
-        Err(VolumeError::NotFound(_)) => return (Look::NameFree, Ok(Settled::RunAgain)),
-        Err(error) => return (Look::HandsOff, Err(error)),
+        Ok(EntryKind::File) => {}
+        // ❗ A link's node is that of the file it leads to, which can be the source.
+        Ok(_) => return taken(),
+        Err(VolumeError::NotFound(_)) => return run_again(Look::NameFree),
+        Err(error) => return hands_off(error),
     }
     match volume.reached_node(dest).await {
-        Some(node) if node == ends.source => (Look::OldFile, Ok(Settled::Landed)),
-        Some(node) if node == ends.dest => (Look::OldFile, Ok(Settled::RunAgain)),
-        Some(_) => (Look::HandsOff, Err(VolumeError::AlreadyExists(failed_path_text(dest)))),
+        Some(node) if node == ends.source => return (Look::OldFile, Ok(Settled::Landed)),
+        Some(node) if node == ends.dest => {}
+        Some(_) => return taken(),
         // It named the node before. A share that dropped again says so here, and is waited for.
-        None => match volume.entry_kind(dest).await {
-            Err(error) if error.transport_fault().is_some() => (Look::HandsOff, Err(error)),
-            _ => (
-                Look::HandsOff,
-                Err(VolumeError::IoError {
+        None => {
+            return hands_off(match volume.entry_kind(dest).await {
+                Err(error) if error.transport_fault().is_some() => error,
+                _ => VolumeError::IoError {
                     message: "the server no longer says which file is at the destination".into(),
                     raw_os_error: None,
-                }),
-            ),
-        },
+                },
+            });
+        }
+    }
+    match volume.get_metadata(dest).await {
+        Ok(entry) if ends.dest_was.compare(&Stamp::of_listed(&entry)) == StillThe::Same => run_again(Look::OldFile),
+        // ❗ Without a size or a date nothing says it's untouched, so it stays, too.
+        Ok(_) => taken(),
+        Err(VolumeError::NotFound(_)) => run_again(Look::NameFree),
+        Err(error) => hands_off(error),
     }
 }
 

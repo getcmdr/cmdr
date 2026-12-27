@@ -11,7 +11,7 @@ use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::metadata::DosAttributes;
 use cmdr_fs::testing::wait_until_async;
-use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
+use cmdr_fs::volume::{EntryKind, InMemoryVolume, Volume, VolumeError};
 use cmdr_operation_log::types::OperationId;
 
 use super::super::faulty_volume::{FaultyOp, FaultyVolume};
@@ -465,6 +465,34 @@ async fn a_new_file_at_the_name_after_the_outage_stays() {
     assert_eq!(bytes_at(&outage.store, TOP.0).await.as_deref(), Some(NEW));
 }
 
+/// ❗ A server hands a deleted file's node number out again, ext4 at once, and a save can write into
+/// the old file: the old file's number alone doesn't say that nothing new is there.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_new_file_under_the_old_ones_node_number_stays() {
+    for shape in [TOP, CHILD] {
+        let outage = Outage::at_the_rename(shape, RenameDrop::BeforeTheServerSeesIt, Duration::from_secs(30)).await;
+        let node = outage.store.reached_node(at(shape.1)).await;
+        let saved = async {
+            outage
+                .store
+                .replace_file_from_outside(at(shape.1), b"theirs".to_vec(), 1_700_000_000);
+            outage.share.become_reachable();
+        };
+        let failed = outage.moved_while(shape.2, saved).await.expect_err("the name is taken");
+        assert_eq!(
+            outage.store.reached_node(at(shape.1)).await,
+            node,
+            "one number, two files"
+        );
+        assert!(
+            matches!(failed, WriteOperationError::DestinationExists { .. }),
+            "{failed:?}"
+        );
+        assert_eq!(bytes_at(&outage.store, shape.1).await.as_deref(), Some(&b"theirs"[..]));
+        assert_eq!(bytes_at(&outage.store, shape.0).await.as_deref(), Some(NEW));
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_name_that_came_free_during_the_outage_takes_the_file() {
     let outage = Outage::at_the_rename(TOP, RenameDrop::BeforeTheServerSeesIt, Duration::from_secs(30)).await;
@@ -474,4 +502,47 @@ async fn a_name_that_came_free_during_the_outage_takes_the_file() {
     };
     outage.moved_while(TOP.2, freed).await.expect("lands");
     assert_moved(&outage.store, TOP).await;
+}
+
+/// Every link names the node of the file it leads to, as Samba and an NFS client following it do.
+struct NamesWhereLinksLead {
+    inner: Arc<InMemoryVolume>,
+    leads_to: &'static str,
+}
+
+crate::forward_volume_methods!(impl Volume for NamesWhereLinksLead, inner => every_other_method {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+    fn reached_node<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Option<cmdr_fs::file_identity::FileId>> + Send + 'a>> {
+        Box::pin(async move {
+            match self.inner.entry_kind(path).await.ok()? {
+                EntryKind::Symlink => self.inner.reached_node(at(self.leads_to)).await,
+                _ => self.inner.reached_node(path).await,
+            }
+        })
+    }
+});
+
+/// ❗ Somebody put a link to the source at the name: the node says "the source", and it never moved.
+#[tokio::test]
+async fn a_link_to_the_source_after_the_drop_is_no_landing() {
+    let store = server(|store| one_step(store).with_links()).await;
+    let volume = NamesWhereLinksLead {
+        inner: Arc::clone(&store),
+        leads_to: TOP.0,
+    };
+    let ends = super::Ends::proven(&volume, at(TOP.0), at(TOP.1))
+        .await
+        .expect("two files");
+    store.delete(at(TOP.1)).await.unwrap();
+    store.create_symlink(at(TOP.1), Path::new(TOP.0)).await.unwrap();
+    assert_eq!(volume.reached_node(at(TOP.1)).await, Some(ends.source));
+
+    let (found, settled) = super::look_after_a_drop(&volume, at(TOP.1), ends).await;
+    assert!(found == super::Look::HandsOff);
+    assert!(matches!(settled, Err(VolumeError::AlreadyExists(_))), "{settled:?}");
 }

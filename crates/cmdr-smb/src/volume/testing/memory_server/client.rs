@@ -559,12 +559,13 @@ impl Client<'_> {
 
     fn query(&mut self, id: u64, request: &QueryInfoRequest) -> Reply {
         let (kind, class) = (request.info_type, request.file_info_class);
+        let numbers_files = !self.shared.goes_by(Rule::NumbersNoFiles);
         self.on_node(id, |node| {
             let mut out = WriteCursor::new();
             match (kind, class) {
                 (InfoType::File, 4) => basic_info(node, &mut out),
                 (InfoType::File, 5) => standard_info(node, &mut out),
-                (InfoType::File, 6) => out.write_u64_le(node.id),
+                (InfoType::File, 6) => out.write_u64_le(if numbers_files { node.id } else { 0 }),
                 (InfoType::File, 35) => {
                     out.write_u32_le(node.attributes());
                     out.write_u32_le(0);

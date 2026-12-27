@@ -69,6 +69,8 @@ pub enum Rule {
     /// It hasn't noticed yet that a client went, and keeps that client's files open: an open that
     /// asks for the right to delete is told the file is in use.
     KeepsLostFilesOpen,
+    /// It answers 0 for every file's index number.
+    NumbersNoFiles,
 }
 
 /// Which side of a held request the server stops on.
