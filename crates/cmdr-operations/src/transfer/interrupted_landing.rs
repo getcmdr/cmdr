@@ -299,6 +299,26 @@ async fn open_once_let_go(
     dest_volume.open_read_stream(final_path).await
 }
 
+/// A landing's first rename: `temp` onto `final_path`, which has to be free. For a landing that was
+/// cut off and is run again (`resumed`), it asks again while the temp is in use, for
+/// [`open_once_let_go`]'s reason: a small upload's rename goes out on the handle that wrote the temp,
+/// so the session that was lost before it ran can still have it open. Read as a refusal, a whole temp
+/// went and the copy failed.
+pub(super) async fn rename_onto_a_free_name(
+    dest_volume: &Arc<dyn Volume>,
+    temp: &AppPath,
+    final_path: &AppPath,
+    resumed: bool,
+) -> Result<(), VolumeError> {
+    for wait in HELD_WAITS.into_iter().filter(|_| resumed) {
+        match dest_volume.rename(temp, final_path, false).await {
+            Err(held) if held.is_in_use() => crate::rt::time::sleep(wait).await,
+            renamed => return renamed,
+        }
+    }
+    dest_volume.rename(temp, final_path, false).await
+}
+
 /// Whether two streams yield the same bytes, whatever their chunking. A read
 /// either side refuses is "can't prove it", so `false`.
 async fn same_bytes(mut a: Box<dyn VolumeReadStream>, mut b: Box<dyn VolumeReadStream>) -> Result<bool, VolumeError> {

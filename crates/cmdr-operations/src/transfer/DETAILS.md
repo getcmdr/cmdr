@@ -3054,7 +3054,9 @@ destination shows (`CutOffLanding::resume`):
   again. After the rename onto the vacated name, the rename again (`rename(force = false)`; a refusal puts the original
   back). A first rename that's asked again and refused looks once more: the one that timed out may have gone through
   right after the settle looked (a WebDAV server that takes a minute to move a big file), and "the name is taken" is our
-  own file then. Same proof as below (`Landing::resumed`).
+  own file then. Same proof as below (`Landing::resumed`). One that's told the temp is in use asks again, for up to
+  eight seconds (`interrupted_landing::rename_onto_a_free_name`): a small upload is renamed through the handle that
+  wrote it, and a server that fell silent keeps the lost session's files open for a moment after Cmdr has a new session.
 - **The temp is gone**: the landing counts as DONE only on proof, all three of: nothing of ours discarded it (the
   landing notes every discard it asks for, which is why `land` never discards after a transport fault: on a late error
   the delete would reach a sibling's fresh session, find the landed temp gone, and the re-run would meet our own file as

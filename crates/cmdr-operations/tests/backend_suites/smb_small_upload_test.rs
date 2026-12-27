@@ -206,6 +206,29 @@ async fn a_cut_after_the_first_frame_leaves_nothing_at_the_name() {
     upload.has_the_note_and_nothing_else();
 }
 
+/// The server had given nothing up yet when the client came back: the lost session still has the
+/// temp open, and a rename by path is told it's in use. That passes, so the copy asks again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_temp_the_lost_session_still_holds_open_lands_once_its_let_go() {
+    let upload = Upload::onto_an_empty_share().await;
+    let hold = upload
+        .server
+        .hold(HeldRequest::Rename, NAME, 0, HoldAt::BeforeItHappens);
+    let copy = upload.start(&[NAME]);
+    reached(&hold, "its rename").await;
+    upload.server.now(Rule::KeepsLostFilesOpen);
+    upload.server.restart().await;
+    drop(hold);
+    cmdr_fs::testing::wait_until_async(WAIT, "a rename the server turns down", || {
+        upload.server.refused_opens() > 0
+    })
+    .await;
+    upload.server.no_longer(Rule::KeepsLostFilesOpen);
+
+    ends(copy).await.expect("the temp was whole all along");
+    upload.has_the_note_and_nothing_else();
+}
+
 /// The file is whole at its name and nobody heard. The copy finds that out, and puts the
 /// date on, which goes on after the rename.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

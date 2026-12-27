@@ -66,6 +66,9 @@ pub enum Rule {
     KeepsFailedFiles,
     /// It takes that delete, then refuses the CLOSE that carries it out.
     RefusesToCloseADelete,
+    /// It hasn't noticed yet that a client went, and keeps that client's files open: an open that
+    /// asks for the right to delete is told the file is in use.
+    KeepsLostFilesOpen,
 }
 
 /// Which side of a held request the server stops on.
@@ -152,7 +155,7 @@ struct Shared {
     holds: Mutex<Vec<Arc<HoldPoint>>>,
     refuses_flushes: AtomicBool,
     rules: Mutex<HashSet<Rule>>,
-    /// How many opens [`Rule::NoDeleteRights`] and [`Rule::ReadOnly`] refused.
+    /// How many opens a [`Rule`] refused.
     refused_opens: AtomicUsize,
     /// The first field of the GUID NEGOTIATE answers with; `0` is no GUID at all.
     guid: AtomicU32,

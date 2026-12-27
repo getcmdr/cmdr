@@ -353,6 +353,10 @@ impl Client<'_> {
             self.shared.refused_opens.fetch_add(1, Ordering::SeqCst);
             return Reply::refused(NtStatus::ACCESS_DENIED);
         }
+        if may_delete && !creates && self.shared.goes_by(Rule::KeepsLostFilesOpen) {
+            self.shared.refused_opens.fetch_add(1, Ordering::SeqCst);
+            return Reply::refused(NtStatus::SHARING_VIOLATION);
+        }
         let has_parent = tree.contains_key(parent_of(path));
         let action = match tree.get_mut(path) {
             Some(_) if request.create_disposition == CreateDisposition::FileCreate => {

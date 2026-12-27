@@ -12,7 +12,7 @@ use std::sync::Arc;
 use super::super::super::in_flight_temps::{self, TrackedRecord};
 use super::super::super::journal;
 use super::super::super::state::WriteOperationState;
-use super::super::interrupted_landing::{NameHeld, unless_cut_off};
+use super::super::interrupted_landing::{NameHeld, rename_onto_a_free_name, unless_cut_off};
 use super::super::original_look::OriginalLook;
 use super::super::recovered_name::{
     AfterARefusedDelete, FinalizeFailure, LandingAftermath, discard_unplaced_temp, rescue_out_of_temp_space,
@@ -496,11 +496,11 @@ pub(super) async fn land(dest_volume: &Arc<dyn Volume>, mut landing: Landing) ->
         }
         return swap_through_an_aside(dest_volume, landing).await;
     }
-    let Err(first) = dest_volume.rename(landing.temp.app(), &landing.final_path, false).await else {
-        landing.settled();
-        return Ok(());
-    };
-    after_the_first_rename(dest_volume, landing, first).await
+    match rename_onto_a_free_name(dest_volume, landing.temp(), &landing.final_path, landing.resumed).await {
+        Ok(()) => landing.settled(),
+        Err(first) => return after_the_first_rename(dest_volume, landing, first).await,
+    }
+    Ok(())
 }
 
 /// [`land`] from the answer `first` to its first rename, which a write that asked
