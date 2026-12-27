@@ -6,7 +6,7 @@ import {
   toggleTags,
 } from '#lib/tauri-commands/index.js'
 import { addToast } from '#lib/ui/toast/index.js'
-import { resolveSnapshotPaths, snapshotIdFromPanePath } from '#lib/search/snapshot-store.svelte.js'
+import { NO_LISTING, resolveSnapshotPaths, snapshotIdFromPanePath } from '#lib/search/snapshot-store.svelte.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import type { McpSelectMode, McpSelectRows, ConfirmDialogType } from '#lib/commands/index.js'
 import type { CursorItemDescription, ToolOpenAnswer, ToolOpenGate } from './opening/entry-activation'
@@ -42,9 +42,6 @@ import { verdictForNamePress, type ProgrammaticConfirmVerdict } from './dialogs/
 import type { PaneAccess } from './pane-access'
 import { announceRowsStillSettling } from './file-operations/operation-start-gate'
 import { toBackendSelectionOrCursor } from '#lib/file-operations/transfer/transfer-dialog-utils.js'
-
-/** What `toggle_tags` takes for rows no listing holds: the volume is then found by each row's path. */
-const NO_LISTING = ''
 
 type DialogState = ReturnType<typeof createDialogState>
 

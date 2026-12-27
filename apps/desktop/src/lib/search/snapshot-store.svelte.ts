@@ -547,6 +547,9 @@ export function resolveSnapshotEntries(
   return entries
 }
 
+/** What the tag commands take for a snapshot's rows, which no listing holds: the volume is then found by each row's path. */
+export const NO_LISTING = ''
+
 /** [`resolveSnapshotEntries`] narrowed to absolute paths, for the ops that only need those. */
 export function resolveSnapshotPaths(snapshotId: string, selectedIndices: number[], cursorIndex: number): string[] {
   return resolveSnapshotEntries(snapshotId, selectedIndices, cursorIndex).map((e) => e.path)

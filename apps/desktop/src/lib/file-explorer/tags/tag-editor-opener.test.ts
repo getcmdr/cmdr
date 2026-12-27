@@ -5,6 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { openTagEditor as open } from './tag-editor-opener'
 import { createPendingPressKeys } from '../pane/file-operations/pending-press-keys'
+import { getOrCreate, nextSnapshotId, type SearchSnapshot } from '#lib/search/snapshot-store.svelte.js'
 import type { PaneAccess } from '../pane/pane-access'
 import type { createDialogState } from '../pane/dialogs/dialog-state.svelte'
 
@@ -20,6 +21,25 @@ const openTagEditor = (
   state: ReturnType<typeof createDialogState>,
   keys = createPendingPressKeys(),
 ) => open(panes, state, keys)
+
+function snapshot(id: string, volumeId: string, paths: string[]): SearchSnapshot {
+  const entries = paths.map((path) => ({ name: path.slice(path.lastIndexOf('/') + 1), path }))
+  return {
+    id,
+    query: '',
+    mode: 'filename',
+    filters: {},
+    scope: '',
+    volumeId,
+    caseSensitive: false,
+    excludeSystemDirs: false,
+    entries: entries as SearchSnapshot['entries'],
+    totalCount: entries.length,
+    createdAt: 0,
+    label: 'Results',
+    sort: null,
+  }
+}
 
 interface FakePane {
   getListingId: () => string
@@ -104,6 +124,43 @@ describe('openTagEditor', () => {
     await openTagEditor(access(pane(), { getPaneVolumeId: () => 'network' }), state)
     await openTagEditor(access(pane(), { getPanePath: () => '/work/bundle.zip/inner' }), state)
     expect(showTagEditor).not.toHaveBeenCalled()
+    expect(getSelectionSnapshot).not.toHaveBeenCalled()
+  })
+
+  // The pane there is virtual and stores nothing, so asking it kept the editor shut, without a word.
+  it('opens in a search results pane, on the rows, by the drive the files are on', async () => {
+    const inResults = (volumeId: string) => {
+      const id = nextSnapshotId()
+      const rows = ['/work/in/a.txt', '/work/old.zip/b.txt', '/other/c.txt']
+      getOrCreate(id, snapshot(id, volumeId, rows))
+      return {
+        getPaneVolumeId: () => 'search-results',
+        getPanePath: () => `search-results://${id}`,
+      }
+    }
+    const noListing = (selected: number[]) => pane({ getListingId: () => '', getSelectedIndices: () => selected })
+    const { state, showTagEditor } = dialogs()
+
+    await openTagEditor(access(noListing([0, 1, 2]), inResults('root')), state)
+    expect(showTagEditor).toHaveBeenLastCalledWith({
+      anchor: row,
+      listingId: '',
+      paths: ['/work/in/a.txt', '/other/c.txt'],
+      itemName: null,
+      volumeId: 'root',
+      folderPath: '/work/in',
+      sourcePaneSide: 'left',
+    })
+
+    await openTagEditor(access(pane({ getListingId: () => '', getCursorIndex: () => 2 }), inResults('root')), state)
+    expect(showTagEditor).toHaveBeenLastCalledWith(
+      expect.objectContaining({ paths: ['/other/c.txt'], itemName: 'c.txt', folderPath: '/other' }),
+    )
+    expect(showTagEditor).toHaveBeenCalledTimes(2)
+
+    // A phone's files take no tags, wherever they're listed.
+    await openTagEditor(access(noListing([0]), inResults('mtp-1')), state)
+    expect(showTagEditor).toHaveBeenCalledTimes(2)
     expect(getSelectionSnapshot).not.toHaveBeenCalled()
   })
 
