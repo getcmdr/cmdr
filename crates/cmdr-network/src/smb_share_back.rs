@@ -5,8 +5,8 @@
 //! § "Opening a dropped share again" has the why of each rule:
 //!
 //! - **Only a share that went by itself.** [`note_left`] files one only when nobody asked the OS
-//!   to unmount it AND its connection was lost by then. Anything else ("ejected", "can't tell") has
-//!   no entry in `DROPPED`, and no entry means the person opens it.
+//!   to unmount it AND its connection was lost by then, or had only just come back. Anything else
+//!   ("ejected", "can't tell") has no entry in `DROPPED`, and no entry means the person opens it.
 //! - **Only as whoever was signed in**: the lost session's own account, and the mount's was the
 //!   same. ❌ The Keychain is never read here, and nothing asks for a password.
 //! - **One refused sign-in is the last.** The server is asked over smb2 first, so a password it
@@ -46,6 +46,10 @@ use crate::smb_upgrade::MountToUpgrade;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_volumes::discovery::SmbMountInfo;
 
+/// How long after its connection came back a share's mount can still go because of the outage. macOS
+/// keeps a dead mount until the server answers, and drops it 30 ms to 12 s later (measured on 27.2.0,
+/// Docker Samba, 2026-12-27), when Cmdr's own connection is often back already.
+const DROPS_LATE_WITHIN: Duration = Duration::from_secs(60);
 /// How long the server gets to say who it is, per step. A tick that finds nobody costs this.
 const PROBE_LIMIT: Duration = Duration::from_secs(3);
 /// How long the sign-in check gets, per step.
@@ -152,8 +156,9 @@ pub(crate) async fn learn_top_folder(volumes: &VolumeManager, volume_id: VolumeI
 /// The last mount of `volume_id`, at `path`, went away. `asked` is whether somebody asked for it.
 ///
 /// ❗ Before `on_unmount`, which leaves every session reading as lost. A connection that was
-/// still up says the server was fine, so what took the mount was no drop, and nobody can say what
-/// it was (a raw `umount` reaches no one).
+/// up all along says the server was fine, so what took the mount was no drop, and nobody can say
+/// what it was (a raw `umount` reaches no one). One that only just came back says nothing of the kind
+/// ([`DROPS_LATE_WITHIN`]).
 pub fn note_left(volume_id: &VolumeId, volume: &dyn Volume, path: &str, asked: bool) {
     if asked {
         // Whatever served it: a dropped share opened by hand may have no direct session.
@@ -166,10 +171,10 @@ pub fn note_left(volume_id: &VolumeId, volume: &dyn Volume, path: &str, asked: b
     };
     // Off the socket, ❌ not the volume's state: macOS can drop the mount within milliseconds of
     // the server hanging up, before any call has failed and moved the state.
-    let lost = share.lost_sign_in();
+    let lost = share.lost_sign_in(DROPS_LATE_WITHIN);
     log::info!(
         target: "volume",
-        "{volume_id} unmounted (asked for: {asked}, connection lost: {})",
+        "{volume_id} unmounted (asked for: {asked}, connection lost or only just back: {})",
         lost.is_some(),
     );
     let known = MOUNTED

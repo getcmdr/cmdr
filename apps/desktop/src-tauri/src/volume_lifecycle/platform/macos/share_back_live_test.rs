@@ -99,7 +99,7 @@ impl MountedShare {
             direct
                 .as_any()
                 .downcast_ref::<cmdr_smb::volume::SmbVolume>()
-                .is_some_and(|share| share.lost_sign_in().is_some())
+                .is_some_and(|share| share.lost_sign_in(Duration::ZERO).is_some())
         })
         .await;
         force_unmount(&self.path);

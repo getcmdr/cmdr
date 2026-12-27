@@ -133,6 +133,7 @@ fn make_test_volume_from(
             space_refusals: space_refusal::SpaceRefusals::new(),
             write_checkpoints: checkpointed_write::WriteCheckpoints::default(),
             live_connection: liveness::LiveConnection::new(None),
+            came_back_at: std::sync::Mutex::new(None),
             transfer,
             active_mount_path: Arc::new(StdRwLock::new(mount_path)),
             host,

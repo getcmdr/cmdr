@@ -73,6 +73,14 @@ impl Fixture {
             .expect("it ends");
     }
 
+    async fn loses_the_connection_and_gets_it_back(&self) {
+        let smb = self.volume.as_any().downcast_ref::<SmbVolume>().expect("an SMB share");
+        smb.lose_session_for_test().await;
+        assert!(smb.lost_sign_in(Duration::ZERO).is_some(), "it's lost");
+        self.volume.attempt_reconnect().await.expect("the server is there");
+        assert!(smb.lost_sign_in(Duration::ZERO).is_none(), "it's back");
+    }
+
     async fn open_as(
         &self,
         account: SmbConnectionParams,
@@ -120,6 +128,31 @@ async fn a_dropped_share_is_mounted_once_its_server_lets_the_session_in() {
         ShareReopening::Opened
     );
     assert_eq!(mounts.load(Ordering::SeqCst), 1);
+}
+
+/// macOS keeps a dead mount until the server answers, and drops it then: often after Cmdr's own
+/// connection is back, so the connection reads as fine when the mount goes.
+#[tokio::test]
+async fn a_mount_that_goes_right_after_the_connection_came_back_is_a_drop() {
+    let share = Fixture::start().await;
+    share.loses_the_connection_and_gets_it_back().await;
+    note_left(&share.volume_id, share.volume.as_ref(), PATH, false);
+    share.end_the_session().await;
+    let mounts = AtomicUsize::new(0);
+    assert_eq!(
+        share.open_as(share.guest(), &mounts, ShareReopening::Opened).await,
+        ShareReopening::Opened
+    );
+    assert_eq!(mounts.load(Ordering::SeqCst), 1);
+}
+
+/// The person's ask stands there too.
+#[tokio::test]
+async fn an_eject_right_after_the_connection_came_back_is_no_drop() {
+    let share = Fixture::start().await;
+    share.loses_the_connection_and_gets_it_back().await;
+    note_left(&share.volume_id, share.volume.as_ref(), PATH, true);
+    assert!(dropped(&share.volume_id).is_none());
 }
 
 /// Each one leaves the share to the person, with nothing sent to the server.

@@ -180,8 +180,9 @@ in rather than an item of its own: it's one more query on a session that's up, a
 rows. The live side of that comparison needs nothing here, since `list_directory` and `reached_node` answer it.
 
 `SmbVolume::lost_sign_in` is one item for two answers, whether the connection is lost and who it was signed in as, so
-the app can't take a share's password while its session is up. It's for the one caller that opens a dropped share again
-(`crates/cmdr-network/DETAILS.md` § "Opening a dropped share again").
+the app can't take a share's password while its session is up, save for the moment after an outage that the caller names
+(`lately`): macOS drops a dead mount only once the server answers. It's for the one caller that opens a dropped share
+again (`crates/cmdr-network/DETAILS.md` § "Opening a dropped share again").
 
 ## Layout
 
