@@ -123,7 +123,7 @@ pub struct HandedTake {
 
 impl AboutCardPart {
     /// The message's share of the search index: where the item is, and what the take said.
-    pub fn search_text(&self) -> String {
+    pub(crate) fn search_text(&self) -> String {
         let take = self.card.take.as_ref().map_or("", |take| take.text.as_str());
         format!("{} {take}", self.card.item.path).trim_end().to_string()
     }

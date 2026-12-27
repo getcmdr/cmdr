@@ -103,7 +103,11 @@ pub(crate) const WAKE_WINDOW: std::time::Duration = std::time::Duration::from_se
 /// mean more to the agent than churn (a file written to again), which is what [`interest()`]
 /// weighs them by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ChangeKind {
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the cells build single changes; the tap hands over rollups")
+)]
+pub(crate) enum ChangeKind {
     /// A file or folder appeared.
     Created,
     /// Existing content changed.
@@ -146,7 +150,7 @@ pub struct ChangeCounters {
 impl ChangeCounters {
     /// Count one more change of `kind`. Saturating, because a counter that wrapped would turn
     /// the noisiest folder on the disk into the quietest.
-    pub fn record(&mut self, kind: ChangeKind) {
+    pub(crate) fn record(&mut self, kind: ChangeKind) {
         let slot = match kind {
             ChangeKind::Created => &mut self.created,
             ChangeKind::Modified => &mut self.modified,
@@ -157,12 +161,12 @@ impl ChangeCounters {
     }
 
     /// Every change this bundle saw.
-    pub fn total(&self) -> u64 {
+    pub(crate) fn total(&self) -> u64 {
         u64::from(self.created) + u64::from(self.modified) + u64::from(self.removed) + u64::from(self.renamed)
     }
 
     /// Fold another set of counters in — what a rollup line does to its members.
-    pub fn merge(&mut self, other: &ChangeCounters) {
+    pub(crate) fn merge(&mut self, other: &ChangeCounters) {
         self.created = self.created.saturating_add(other.created);
         self.modified = self.modified.saturating_add(other.modified);
         self.removed = self.removed.saturating_add(other.removed);
@@ -171,7 +175,7 @@ impl ChangeCounters {
 
     /// The share of changes carrying INTENT (something appeared or was renamed) rather than
     /// churn (something written to again). `0.0` when nothing happened.
-    pub fn intent_share(&self) -> f64 {
+    pub(crate) fn intent_share(&self) -> f64 {
         let total = self.total();
         if total == 0 {
             return 0.0;

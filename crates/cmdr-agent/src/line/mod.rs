@@ -61,7 +61,7 @@ impl LinePath {
     }
 
     /// The path only when it's a place to go: a preview row has its name for the text.
-    pub fn linkable_text(path: &str) -> Option<String> {
+    pub(crate) fn linkable_text(path: &str) -> Option<String> {
         let line_path = Self::of(path);
         line_path.linkable.then_some(line_path.text)
     }
@@ -251,7 +251,8 @@ impl ToolOutcome {
     /// `dispatch_ok` except where that one reads a typed answer without a `problem` key as ok: a
     /// memory refusal, a rename plan whose evidence was rejected, a location miss, and a connect
     /// that didn't connect.
-    pub fn ok(&self) -> bool {
+    #[cfg(test)]
+    pub(crate) fn ok(&self) -> bool {
         match self {
             ToolOutcome::Refused { .. }
             | ToolOutcome::NotStaged

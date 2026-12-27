@@ -36,7 +36,7 @@ impl AgentRole {
     /// The stable DB token for the `messages.role` column. Snake_case, the
     /// one place the enum ↔ storage mapping lives; renaming a token is a schema
     /// change, renaming a variant is free.
-    pub fn as_token(self) -> &'static str {
+    pub(crate) fn as_token(self) -> &'static str {
         match self {
             AgentRole::System => "system",
             AgentRole::User => "user",
@@ -48,7 +48,7 @@ impl AgentRole {
     /// Parse a stored token back to the variant, or `None` if unknown (a row
     /// written by a newer schema, or corruption — the reader surfaces a typed
     /// store error rather than guessing).
-    pub fn from_token(token: &str) -> Option<Self> {
+    pub(crate) fn from_token(token: &str) -> Option<Self> {
         match token {
             "system" => Some(AgentRole::System),
             "user" => Some(AgentRole::User),
@@ -94,7 +94,7 @@ impl ProviderTag {
     /// The stable snake_case DB token for the `cost_meter.provider` column. The one
     /// place enum ↔ storage mapping lives; separate from the camelCase serde wire
     /// form so neither can drift the other.
-    pub fn as_token(self) -> &'static str {
+    pub(crate) fn as_token(self) -> &'static str {
         match self {
             ProviderTag::Anthropic => "anthropic",
             ProviderTag::OpenAi => "openai",
@@ -105,7 +105,7 @@ impl ProviderTag {
     }
 
     /// Parse a stored token back to the variant, or `None` if unknown.
-    pub fn from_token(token: &str) -> Option<Self> {
+    pub(crate) fn from_token(token: &str) -> Option<Self> {
         match token {
             "anthropic" => Some(ProviderTag::Anthropic),
             "openai" => Some(ProviderTag::OpenAi),
@@ -223,7 +223,7 @@ impl AgentToolCall {
     /// thing render the same bytes whatever order the provider emitted their keys in. The call id
     /// is NOT part of it (ids collide across rounds). One definition for the repeat breaker
     /// (`chat/runtime/repeats.rs`) and the rail's repeat mark (`crates/cmdr-agent/src/line/`).
-    pub fn identity_key(&self) -> String {
+    pub(crate) fn identity_key(&self) -> String {
         // A unit separator, so no tool name plus arguments can collide with another pair.
         format!("{}\u{1f}{}", self.tool.as_wire_name(), canonical_json(&self.arguments))
     }
@@ -288,7 +288,7 @@ pub struct WakeDigestRollup {
 impl WakeDigest {
     /// The path a wake thread is named after: the first folder the digest names, else the first
     /// rollup's ancestor. `None` for an empty digest.
-    pub fn place(&self) -> Option<&str> {
+    pub(crate) fn place(&self) -> Option<&str> {
         self.folders
             .first()
             .map(|folder| folder.folder.as_str())
@@ -297,7 +297,7 @@ impl WakeDigest {
 
     /// The thread title a wake gives the place at `path`: its last component. Data, not voice:
     /// a backend English sentence would be untranslated copy frozen into `main.db`.
-    pub fn title_for(path: &str) -> &str {
+    pub(crate) fn title_for(path: &str) -> &str {
         let trimmed = path.trim_end_matches('/');
         match trimmed.rfind('/') {
             Some(cut) => &trimmed[cut + 1..],
@@ -306,7 +306,7 @@ impl WakeDigest {
     }
 
     /// Every folder the digest covers, the rolled-up ones included.
-    pub fn folder_count(&self) -> u64 {
+    pub(crate) fn folder_count(&self) -> u64 {
         self.folders.len() as u64 + self.rollups.iter().map(|rollup| u64::from(rollup.folders)).sum::<u64>()
     }
 
@@ -329,7 +329,7 @@ impl WakeDigest {
     /// Every path the digest mentions, in the order it mentions them. The message's FTS
     /// text: paths are the user's own data rather than authored copy, so they are the one
     /// part of a wake's first message that belongs in a search index.
-    pub fn paths(&self) -> Vec<&str> {
+    pub(crate) fn paths(&self) -> Vec<&str> {
         self.folders
             .iter()
             .map(|folder| folder.folder.as_str())
@@ -559,7 +559,7 @@ impl AgentLlmError {
     /// The provider-authored detail, where the variant carries one. The UI shows it
     /// under the typed headline so the user sees what to fix (a retired model slug, a
     /// quota reset time); it never drives control flow.
-    pub fn detail(&self) -> Option<&str> {
+    pub(crate) fn detail(&self) -> Option<&str> {
         match self {
             Self::AuthFailed(detail)
             | Self::RateLimited(detail)

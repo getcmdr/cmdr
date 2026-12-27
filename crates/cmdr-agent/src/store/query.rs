@@ -519,7 +519,7 @@ pub fn conversation_context_usage(
 }
 
 /// Record what a completed turn's prompt cost against its budget, for the thread's gauge.
-pub fn set_conversation_context_usage(
+pub(crate) fn set_conversation_context_usage(
     conn: &Connection,
     conversation_id: i64,
     prompt_tokens: usize,
