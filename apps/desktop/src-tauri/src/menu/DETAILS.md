@@ -60,11 +60,14 @@ display-only keys, swaps) are the native bar's, so macOS's; the rows themselves 
   the explorer items answer to), and the macOS-only `swap_to_main_menu` / `swap_to_viewer_menu` (the app-level menu-bar
   swap). They're called from `commands::menu_state::activate_window_menu` and the other menu-state IPC commands.
 - `menu_handlers.rs`: `handle_menu_event`, the `.on_menu_event` dispatcher (a bar row's view-mode and sort lanes come
-  from `cmdr_menu::click::bar_click`), plus the macOS
-  post-construction wrappers `cleanup_macos_menus` / `set_macos_menu_icons` and
-  `edit_road` (where an Edit row's pick goes: the main window's command, the queue's rows, or the focused field;
-  macOS runs a field's edit through `focused_field_edit/`, a page bar gets it back as `BarPickOutcome::TextEdit`)
-  and `focused_viewer_label` / `viewer_edit_action_for`, which route the viewer bar's own items to the viewer in front.
+  from `cmdr_menu::click::bar_click`), and `focused_viewer_label` / `viewer_edit_action_for`, which route the viewer
+  bar's own items to the viewer in front.
+- `edit_road.rs`: where an Edit row's pick goes: the main window's command, the queue's rows, or the focused field
+  (macOS runs a field's edit through `focused_field_edit/`, a page bar gets it back as `BarPickOutcome::TextEdit`).
+- `native_edit.rs`: `NativeEditSelector`, and `native_edit_selector_for`, both bars' ids to it.
+- `macos_passes.rs` (macOS): what the app asks of AppKit for the installed bar: `cleanup_macos_menus`,
+  `set_macos_menu_icons`, and `set_display_accelerators`, each with its `*_from_command` main-thread hop, and
+  `send_native_edit_selector`, which sends an Edit row's selector down the responder chain.
 - `accelerators.rs`: `frontend_shortcut_to_accelerator` (the crate's bar conversion for
   this platform), `update_menu_item_accelerator` (swapping one on a live item), and the muda-parsing tests.
 - `view_mode_items.rs`: `rebuild_view_mode_items` (full remove/recreate/reinsert when the active pane
@@ -1510,7 +1513,7 @@ class of bug.
   Select all. In `handle_menu_event`, these are handled specially: if the main window is focused,
   they route through `execute-command` so the frontend can decide between file and text semantics
   (via `document.activeElement` check). If a non-main window is focused,
-  `edit_road` in `menu_handlers.rs` sends the text edit to that window's focused field: on macOS the native
+  `edit_road` (`edit_road.rs`) sends the text edit to that window's focused field: on macOS the native
   `copy:`/`cut:`/`paste:`/`selectAll:` selector through the responder chain via `NSApplication.sendAction:to:from:`
   (`focused_field_edit/`), replicating what PredefinedMenuItems do internally. Off macOS no native bar takes a key, so
   the browser edits a field itself, and a page bar's pick of an Edit row comes back as `BarPickOutcome::TextEdit` for
