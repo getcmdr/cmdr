@@ -190,6 +190,42 @@ describe('FullList column widths', () => {
     expect(list.target.querySelector<HTMLElement>('.header-row')?.style.transform).toBe('translateX(-90px)')
   })
 
+  // Each press pushed the border further past the pane's edge, so you couldn't see what you were doing.
+  it('the divider keys scroll along, so the border they move stays in view', async () => {
+    withPlatform('macos')
+    const manual: ColumnWidthsState = { mode: 'manual', widths: { name: 180, ext: 40, size: 70, date: 120 } }
+    const { list } = await mountWith(250, manual)
+    const scroller = list.target.querySelector<HTMLElement>('.full-list')
+    if (!scroller) throw new Error('no scroller')
+    const press = async (column: string, key: string) => {
+      list.target
+        .querySelector(`button[data-column="${column}"]`)
+        ?.dispatchEvent(
+          new KeyboardEvent('keydown', { key, ctrlKey: true, altKey: true, bubbles: true, cancelable: true }),
+        )
+      await tick()
+      await tick()
+    }
+    const border = (column: string) =>
+      parseFloat(handles(list.target).find((h) => h.dataset.column === column)?.style.left ?? 'NaN')
+    const inView = (column: string) =>
+      border(column) >= scroller.scrollLeft && border(column) <= scroller.scrollLeft + 250
+
+    await press('name', 'ArrowRight')
+    expect(inView('name')).toBe(true)
+    expect(scroller.scrollLeft, 'nothing scrolls while the border is in view').toBe(0)
+    for (let i = 0; i < 12; i++) await press('name', 'ArrowRight')
+    expect(border('name')).toBeGreaterThan(250)
+    expect(inView('name')).toBe(true)
+    expect(list.target.querySelector<HTMLElement>('.header-row')?.style.transform).toBe(
+      `translateX(${String(-scroller.scrollLeft)}px)`,
+    )
+
+    // And back: narrowing walks the border left, out of the other side.
+    for (let i = 0; i < 28; i++) await press('name', 'ArrowLeft')
+    expect(inView('name')).toBe(true)
+  })
+
   it('"Automatic column widths" goes back to auto, and leaves it from what’s on screen', async () => {
     const manual: ColumnWidthsState = { mode: 'manual', widths: { name: 300, ext: 40, size: 70, date: 120 } }
     const { list, live } = await mountWith(800, manual)

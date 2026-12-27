@@ -17,6 +17,7 @@ import {
   storedWidths,
   withColumnWidth,
   withLegacyTracks,
+  scrollLeftToShowBorder,
 } from './full-list-column-widths'
 import type { ColumnId } from './full-list-column-model'
 
@@ -320,5 +321,17 @@ describe('resizing', () => {
     expect(dragColumnWidth({ startWidth: 100, startX: 50, x: 52, min: 20 })).toBeNull()
     expect(dragColumnWidth({ startWidth: 100, startX: 50, x: 80, min: 20 })).toBe(130)
     expect(dragColumnWidth({ startWidth: 100, startX: 50, x: -200, min: 20 })).toBe(20)
+  })
+})
+
+describe('scrollLeftToShowBorder', () => {
+  const at = (x: number, scrollLeft: number) => scrollLeftToShowBorder({ x, scrollLeft, viewportWidth: 250 })
+
+  it('leaves a border in view alone, and moves no further than it takes', () => {
+    expect(at(100, 0)).toBe(0)
+    expect(at(400, 200)).toBe(200)
+    expect(at(400, 0)).toBe(162)
+    expect(at(100, 300)).toBe(88)
+    expect(at(5, 300)).toBe(0)
   })
 })

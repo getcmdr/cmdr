@@ -183,6 +183,24 @@ export function columnBorders(layout: ColumnLayout, iconWidth: number): ColumnBo
   })
 }
 
+/** How far inside the pane a border the keys move stays, so it isn't flush with the edge. */
+const BORDER_VIEW_MARGIN = 12
+
+/** Where the rows have to be scrolled for the border at `x` to show, moving them no further than it takes. */
+export function scrollLeftToShowBorder({
+  x,
+  scrollLeft,
+  viewportWidth,
+}: {
+  x: number
+  scrollLeft: number
+  viewportWidth: number
+}): number {
+  const furthest = Math.max(0, x - BORDER_VIEW_MARGIN)
+  const nearest = Math.min(furthest, Math.max(0, x + BORDER_VIEW_MARGIN - viewportWidth))
+  return Math.min(furthest, Math.max(nearest, scrollLeft))
+}
+
 /**
  * `widths` with every `LEGACY_REQUIRED` track filled from `auto` where it's missing,
  * so a build from before toggleable columns still reads the layout as manual. Every

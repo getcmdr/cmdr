@@ -6,6 +6,7 @@
  * - double-clicking a border fits that column to the rows on screen (the tab stays manual),
  * - the "Toggle automatic column widths" command returns the tab to auto,
  * - tracks wider than the pane scroll horizontally, the header following the rows,
+ * - the keys that widen a column scroll along with its border,
  * - a new tab inherits the active tab's column widths (read back through `cmdr://state`).
  *
  * The drag is synthetic pointer events: this harness has no real mouse, and the resize
@@ -260,6 +261,29 @@ test.describe('Full view resizable columns', () => {
     await expect
       .poll(async () => (await readColumns(tauriPage)).headerTransform, { timeout: waitBudget(5000) })
       .toBe('translateX(-100px)')
+  })
+
+  test('widening a column with the keys scrolls along, so its border stays in the pane', async ({ tauriPage }) => {
+    // The divider key's default: ⌃⌥→ on macOS, Alt+Shift+→ elsewhere.
+    const held = process.platform === 'darwin' ? 'ctrlKey: true, altKey: true' : 'altKey: true, shiftKey: true'
+    await tauriPage.evaluate(`(function () {
+        var button = document.querySelector(${JSON.stringify(`${HEADER} button[data-column="name"]`)});
+        for (var i = 0; i < 80; i++) {
+            button.dispatchEvent(new KeyboardEvent('keydown', {
+                key: 'ArrowRight', code: 'ArrowRight', ${held}, bubbles: true, cancelable: true
+            }));
+        }
+    })()`)
+    await expect
+      .poll(async () => (await readColumns(tauriPage)).headerTransform, { timeout: waitBudget(5000) })
+      .toMatch(/^translateX\(-\d/)
+
+    const past = await tauriPage.evaluate<number>(`(function () {
+        var border = document.querySelector(${JSON.stringify(`${HEADER} .column-resize-handle[data-column="name"]`)});
+        var pane = document.querySelector(${JSON.stringify(SCROLLER)});
+        return border.getBoundingClientRect().right - pane.getBoundingClientRect().right;
+    })()`)
+    expect(past).toBeLessThanOrEqual(0)
   })
 
   test('a new tab inherits the active tab`s column widths', async ({ tauriPage }) => {
