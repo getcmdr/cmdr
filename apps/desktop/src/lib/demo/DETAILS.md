@@ -4,8 +4,8 @@
 
 A playable demo on getcmdr.com/demo: the real Svelte frontend on a mocked backend, so a visitor tries the keyboard flow
 without installing anything. Issue #302 holds the research and David's decisions (option (b): the real listing engine in
-WASM; lives at `/demo`; phones get the same page; placeholders for the file tree and shortcut map until David reworks
-them; a later landing-page embed in an iframe, loaded on click).
+WASM; lives at `/demo`; phones get the same page; a placeholder shortcut map until David reworks it; a later
+landing-page embed in an iframe, loaded on click).
 
 Every IPC call goes through `invoke()` from `@tauri-apps/api/core`, which talks to `window.__TAURI_INTERNALS__`. The
 demo replaces that object (Tauri's own `mockIPC` and `mockWindows`, without their event emulation), and nothing in the
@@ -377,13 +377,13 @@ origin) from framing `localhost`; serve the parent page from a real loopback ser
 ## Tests
 
 - One colocated `*.test.ts` per module. They pin what breaks the demo silently: the tree's parents and its 1,200 photos
-  (the engine refuses a bad tree at boot), the browser-safe map (real command ids, the canonical combo vocabulary, no
-  clash in an overlapping scope, no browser-reserved combo left), every bindings command answered or left out with a
-  reason (`coverage.test.ts`), every raw `invoke` and Tauri API the app sources use the same (`ipc-calls.test.ts`), no
-  TS answer for an engine command (`engine-commands.test.ts`), the backend's routing order (TS tables, then `handles()`,
-  then `unanswered`), the webview's JSON wire and event targets, the window panels' open/close/raise/refuse/zoom, the
-  traffic lights' actions and key-window state, the Cmdr gold seed, and the boot role pick. The lights' look is QA'd
-  against AppKit's renders in a real browser (§ Traffic lights).
+  (the engine refuses a bad tree at boot), the sample files' rules (§ The sample home folder), the browser-safe map
+  (real command ids, the canonical combo vocabulary, no clash in an overlapping scope, no browser-reserved combo left),
+  every bindings command answered or left out with a reason (`coverage.test.ts`), every raw `invoke` and Tauri API the
+  app sources use the same (`ipc-calls.test.ts`), no TS answer for an engine command (`engine-commands.test.ts`), the
+  backend's routing order (TS tables, then `handles()`, then `unanswered`), the webview's JSON wire and event targets,
+  the window panels' open/close/raise/refuse/zoom, the traffic lights' actions and key-window state, the Cmdr gold seed,
+  and the boot role pick. The lights' look is QA'd against AppKit's renders in a real browser (§ Traffic lights).
 - vitest aliases `#lib/demo/boot.js` to `boot-absent.ts`, `$app/paths` to `apps/desktop/src/test-app-paths-shim.ts`, and
   `virtual:cmdr-demo` to `apps/desktop/src/test-demo-wasm-shim.ts`; `listing.test.ts` mocks the last with a fake engine.
   `test-setup.ts` stubs `@tauri-apps/api/event` app-wide, so `webview.test.ts` unmocks it to test the real one.
@@ -634,20 +634,53 @@ visitor with one notice, `ui.demoArchive.notBrowsable`, whichever way they try:
   "Opening…" beside the launch, once its app-name lookup answers (microtasks here), and the notice has to replace it,
   never be replaced by it.
 
-## Placeholders David decides
+## The sample home folder
 
-- `demo-tree.ts`: the home folder. Today a generic `/Users/you` with documents, downloads, a 1,200-photo folder to feel
-  scrolling and sorting, dotfiles to try hidden files, and a fixed "now" (2026-10-01) so dates read the same for every
-  visitor.
-- **Sample PDFs** (`assets/sample-*.pdf`): made-up one-pagers with a "FAKE" watermark, one per kind of document in the
-  tree (an annual report, a lease, a tax return, a boarding pass, and an invoice the five invoices share), mapped by
-  path in `demo-contents.ts`. Chrome prints each from its `sample-*.html` source in `scripts/demo-sample-docs/`, which
-  share `sample-docs.css` there. The sources live outside `src/` because `css-unused` reads `src/`'s `.css` but not
-  `.html`, so it would call every class in them unused. After editing one, regenerate them all from `apps/website`
+One invented person, Alex Example, and a few running threads that cross folders: a trip to Lisbon, a flat with no
+heating, a plant app that's half finished, a kitchen band, and a cat that isn't theirs. It should read like a real,
+slightly messy home, and give each feature something to do:
+
+- **Search**: `cat` turns up in five folders. By filename only: neither the app nor the demo searches contents yet.
+- **Sizes**: `Documents/Old laptop/…/Sort this later/old-laptop-disk.img` (14.6 GB) sits at the end of a deep folder, a
+  4.2 GB rehearsal recording in `Music/Kitchen band`.
+- **Compare folders** (⇧F2): `Projects/plant-watcher` against `Backups/plant-watcher 2026-09`, with files newer, missing
+  on either side, and one the same (`Cargo.toml`: same bytes and date, since the compare goes by date).
+- **Multi-Rename**: `Music/Kitchen band/Takes`. **Scrolling**: `Pictures/Camera roll`, 1,200 photos. **Hidden files**:
+  the dotfiles and `.config`. **Duplicates**: `IMG_4417 (1).heic` and its like in Downloads. **Versions**: the letters
+  in `Documents/Flat/Letters`. **Brief's column widths**: `旅行の計画.txt`.
+- **The viewer**: Markdown whose links lead on, CSV, JSON, a log, code, SVG, PDF, and the repo's screenshots.
+- **An archive**: `Taxes 2025/Receipts.zip` is a real zip, though the demo can only show its raw bytes (§ Archives), so
+  `notes.md` doesn't mention archives.
+
+Rules, most of them pinned by `demo-tree.test.ts` and `demo-contents.test.ts`:
+
+- **Invented through and through**: no real people, brands, products, songs, or recipe texts, and mail only at
+  `example.com`. Whatever looks official says FAKE in its real bytes; generated filler isn't enough, since a filename
+  alone (`Tax return 2025.pdf`) would pass for a real one. A new kind of document needs its word in the test's pattern.
+- **`notes.md` is the start page**, the file a visitor opens first: it promises only what works in the demo. Try each
+  line in a browser after changing one.
+- **A text type gets real words** (`.txt`, `.csv`, `.json`, …): the filler is random bytes, which reads as junk in the
+  viewer. A big file therefore takes a type nobody expects to read (`.sqlite`, `.img`, `.wav`).
+- **A fixed "now"** (`DEMO_NOW`, 2026-11-20), so dates read the same for every visitor. The story's dates hang on it, as
+  do the assets' (the boarding pass is for 2026-10-14, the newest invoice from 2026-11-01).
+- **The website's E2E reaches some rows by position** (`apps/website/e2e/demo.spec.ts`), so `notes.md` is the home
+  folder's only visible file, and Downloads starts with `Cmdr.dmg`, then a big file, with no folders.
+- **Small to download**: the words and `demo-bytes.ts`'s documents ship in the page's JS, under a budget the test holds.
+  A new document is better off as `fakePdf(…)` (its text plus about half a kilobyte, made in the page) than as an asset
+  (about 50 KB). `fakePdf` stamps FAKE itself and takes ASCII only.
+- **Sample PDFs** (`assets/sample-*.pdf`): made-up one-pagers with a "FAKE" watermark (an annual report, a lease, a tax
+  return, a boarding pass, and the newest invoice, which the copy in Downloads shares), mapped by path in
+  `demo-contents.ts`. Their pages are compressed, so the stamp is only readable in the source, which
+  `demo-contents.test.ts` checks. Chrome prints each from its `sample-*.html` source in `scripts/demo-sample-docs/`,
+  which share `sample-docs.css` there. The sources live outside `src/` because `css-unused` reads `src/`'s `.css` but
+  not `.html`, so it would call every class in them unused. After editing one, regenerate them all from `apps/website`
   (which has Playwright):
   `node -e "const {chromium}=require('@playwright/test'),path=require('path'),fs=require('fs'),s=path.resolve('../desktop/scripts/demo-sample-docs'),o=path.resolve('../desktop/src/lib/demo/assets');(async()=>{const b=await chromium.launch(),p=await b.newPage();for(const f of fs.readdirSync(s).filter(f=>/^sample-.*\.html$/.test(f))){await p.goto('file://'+path.join(s,f));await p.pdf({path:path.join(o,f.replace(/\.html$/,'.pdf')),format:'A4',printBackground:true})}await b.close()})()"`.
   The viewer shows each as a `blob:` `<embed>`, which the demo's CSP allows in both `object-src` and `frame-src`
   (`apps/website/nginx-demo-security-headers.conf` says why).
+
+## Placeholders David decides
+
 - `browser-shortcuts.ts`: the browser-safe shortcut maps, one arm per visitor OS (§ Platform picks it). On macOS the
   browser takes ⌘T, ⌘W, ⌘⇧T, ⌘N, and ⌘1–⌘9 before the page sees them, so those commands move to ⌃ (a placeholder map),
   the search dialog's new query (⌃N) and numbered modes (⌃1–⌃3) too. On Windows and Linux the arm is computed: the

@@ -396,7 +396,7 @@ test.describe('Browser demo', () => {
     test('the operation queue pauses a running copy', async ({ page }) => {
       const errors = collectPageErrors(page)
       await openDemo(page)
-      // `dataset.csv` (120 MB) copies at the demo device's pace, so it's still running.
+      // `every tram stop in Europe.sqlite` (120 MB) copies at the demo device's pace, so it's still running.
       await page.keyboard.press('Tab')
       await page.keyboard.press('ArrowDown')
       await page.keyboard.press('ArrowDown')
@@ -483,14 +483,14 @@ test.describe('Browser demo', () => {
       const errors = collectPageErrors(page)
       await openDemo(page)
       await enterFolder(page, 'Documents', 'Annual report')
-      // Select `Annual report.pdf` and `Budget 2026.xlsx` (Insert toggles a row and moves down).
+      // Select `Annual report.pdf` and `Budget 2026.csv` (Insert toggles a row and moves down).
       await row(left(page), 'Annual report').click()
       await page.keyboard.press('Insert')
       await page.keyboard.press('Insert')
       await pressUntil(page, 'Control+m', multiRename(page))
       await typeMask(page, '[N]_[C:2]')
       await expect(multiRename(page).getByText('Annual report_01.pdf')).toBeVisible()
-      await expect(multiRename(page).getByText('Budget 2026_02.xlsx')).toBeVisible()
+      await expect(multiRename(page).getByText('Budget 2026_02.csv')).toBeVisible()
       await multiRename(page)
         .getByRole('button', { name: /^Rename 2 files/ })
         .click()
@@ -601,7 +601,7 @@ test.describe('Browser demo', () => {
 
     test('a copy onto a full disk stays in the queue, and Retry lands it once there is room', async ({ page }) => {
       const errors = collectPageErrors(page)
-      // `?free=100` leaves 100 bytes on the disk, too little for `notes.md` (its 372 real bytes).
+      // `?free=100` leaves 100 bytes on the disk, too little for `notes.md`.
       await openDemo(page, '?free=100')
       await page.keyboard.press('End')
       await page.keyboard.press('F5')

@@ -273,7 +273,9 @@ describe('demo backend', () => {
     const main = fakeWebview('main')
     backend.attach(main.webview)
     try {
-      expect(await backend.invoke('open_path', { path: '~/Downloads/font-pack.zip', volumeId: 'root' })).toBeNull()
+      expect(
+        await backend.invoke('open_path', { path: '~/Documents/Taxes 2025/Receipts.zip', volumeId: 'root' }),
+      ).toBeNull()
       expect(main.heard).toEqual([])
       // A task later, so it lands after the app's own "Opening…" toast and replaces it.
       expect(getToasts()).toEqual([])
@@ -292,8 +294,13 @@ describe('demo backend', () => {
     const main = fakeWebview('main')
     backend.attach(main.webview)
     const path = `${DEMO_HOME}/Documents/Meeting notes.docx`
-    expect(await backend.invoke('open_path', { path, volumeId: 'root' })).toBeNull()
-    expect(main.heard).toEqual([['open-file-viewer', { path }, { kind: 'label', label: 'main' }]])
+    engine.volumeFiles.add(path)
+    try {
+      expect(await backend.invoke('open_path', { path, volumeId: 'root' })).toBeNull()
+      expect(main.heard).toEqual([['open-file-viewer', { path }, { kind: 'label', label: 'main' }]])
+    } finally {
+      engine.volumeFiles.delete(path)
+    }
   })
 
   it('says the same when the engine refused to list an archive, and keeps the notice from the app', () => {
@@ -302,7 +309,10 @@ describe('demo backend', () => {
     const main = fakeWebview('main')
     backend.attach(main.webview)
     try {
-      engine.sink?.({ name: 'demo://archive-refused', payload: { path: `${DEMO_HOME}/Downloads/font-pack.zip` } })
+      engine.sink?.({
+        name: 'demo://archive-refused',
+        payload: { path: `${DEMO_HOME}/Documents/Taxes 2025/Receipts.zip` },
+      })
       expect(main.heard).toEqual([])
       expect(getToasts()).toMatchObject([{ level: 'info', content: tString('ui.demoArchive.notBrowsable') }])
     } finally {
