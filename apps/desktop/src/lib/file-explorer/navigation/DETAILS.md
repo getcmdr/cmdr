@@ -70,10 +70,10 @@ HistoryCursor = { index: number, rowPath?: string }
 PushResult = { history: NavigationHistory, droppedEntries: HistoryEntry[] }
 ```
 
-Key functions: `createHistory`, `push`, `pushPath`, `back`, `forward`, `getCurrentEntry`, `getCurrentPath`, `canGoBack`,
-`canGoForward`, `setCurrentIndex`, `getEntryAt`. Plus the constant `MAX_HISTORY_PER_TAB = 100`, which applies to every
-volume uniformly. ❗ Don't tighten it (deep navigators lean on `⌘[` for orientation) or raise it: 100 entries × 10 tabs
-× 2 panes is three string fields apiece, so memory is not what the cap is buying.
+Key functions: `createHistory`, `push`, `pushPath`, `back`, `forward`, `getCurrentEntry`, `canGoBack`, `canGoForward`,
+`setCurrentIndex`, `getEntryAt`. Plus the constant `MAX_HISTORY_PER_TAB = 100`, which applies to every volume uniformly.
+❗ Don't tighten it (deep navigators lean on `⌘[` for orientation) or raise it: 100 entries × 10 tabs × 2 panes is three
+string fields apiece, so memory is not what the cap is buying.
 
 `push` returns `{ history, droppedEntries }`. `history` is the new stack; `droppedEntries` aggregates every entry the
 push removed: the truncated-forward tail (when pushing after `back()`) and the oldest entries evicted to honor

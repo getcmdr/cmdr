@@ -71,8 +71,3 @@ export function startClickToRename(event: MouseEvent, onActivate: () => void): v
 
   current = state
 }
-
-/** @public */
-export function isClickToRenamePending(): boolean {
-  return current !== null && current.timer !== null
-}

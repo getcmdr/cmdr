@@ -631,9 +631,9 @@ Brief view is unaffected (it already renders `file.name` whole). The inline rena
 **Decision**: one registry (`full-list-column-model.ts`) names Full's tracks (`ColumnId`: Name, Git, Ext, Tags, Size,
 date, Attributes, in their default order `COLUMN_ORDER`; a tab's own order is § Reordering columns), which the user
 toggles (`TOGGLEABLE_COLUMNS`: Tags, Size, Date, Attributes, as `ToggleableColumn`, generated from Rust's
-`cmdr_menu::columns::FullColumn`), what a narrow pane drops first (`FIT_DROP_ORDER`), and what each header sorts by
-(`sortColumnOf`). Every layout function and width record iterates it. **Why**: a new column is then a registry entry
-plus a cell, with no ladder of per-column branches to keep in step.
+`cmdr_menu::columns::FullColumn`), and what a narrow pane drops first (`FIT_DROP_ORDER`). Every layout function and
+width record iterates it. **Why**: a new column is then a registry entry plus a cell, with no ladder of per-column
+branches to keep in step.
 
 - **What a row draws** is three narrowings, in `full-list-columns.svelte.ts`: the tab's `visibleColumns`
   (`TabState.visibleColumns`, default Size and Date, so tabs saved before this keep their look), then what the rows can

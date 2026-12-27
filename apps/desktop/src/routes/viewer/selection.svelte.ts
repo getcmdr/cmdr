@@ -91,16 +91,6 @@ export function isEmpty(sel: Selection | null): boolean {
 }
 
 /**
- * Returns `true` if `rowNumber` falls anywhere inside the selection (start
- * row, end row, or any intermediate row). Empty selections return `false`.
- */
-export function isRowInRange(sel: Selection | null, rowNumber: number): boolean {
-  if (isEmpty(sel)) return false
-  const { start, end } = normaliseSelection(sel as Selection)
-  return rowNumber >= start.row && rowNumber <= end.row
-}
-
-/**
  * Returns the `[selStart, selEnd)` UTF-16 offset bounds for `rowNumber` inside
  * the selection, given the row's `rowLength` (UTF-16 units). Returns `null`
  * if the row isn't selected, or if the bounds collapse to zero on this row
@@ -352,22 +342,6 @@ export function describeSelectionForAt(sel: Selection | null, getRow: (row: numb
     endLine: String(endLine + 1),
     chars: totalChars,
   })
-}
-
-/**
- * Shift-click extension: returns a new selection that runs from the current selection's
- * anchor (or `point` if there's no current selection) to `point`. Caller-owned
- * `anchor` is preserved; only the focus changes. This is the gesture-correct shape:
- * the user clicked a new endpoint; the anchor (where the original gesture started)
- * stays put.
- *
- * Pure: no DOM, no state. The composable just sets `selection = extendSelection(...)`.
- */
-export function extendSelection(current: Selection | null, point: RowOffset): Selection {
-  if (current === null) {
-    return { anchor: point, focus: point }
-  }
-  return { anchor: current.anchor, focus: point }
 }
 
 /**

@@ -2,12 +2,7 @@ import { describe, it, expect, vi, afterEach, onTestFinished } from 'vitest'
 import { mount, tick } from 'svelte'
 import { withConventions, withPlatform } from '#lib/platform/test-platform.js'
 import { ALL_CONVENTION_DESKTOPS, pressReturnOnFooterButtons } from '#lib/ui/test-return-safety.js'
-import {
-  getSettingDefinition,
-  getDefaultValue,
-  validateSettingValue,
-  getSettingsInSection,
-} from '#lib/settings/settings-registry.js'
+import { getSettingDefinition, getDefaultValue, validateSettingValue } from '#lib/settings/settings-registry.js'
 import { SOFT_DIALOG_REGISTRY } from '#lib/ui/dialog-registry.js'
 import RenameConflictDialog from './RenameConflictDialog.svelte'
 import ExtensionChangeDialog from './ExtensionChangeDialog.svelte'
@@ -44,12 +39,6 @@ describe('allowFileExtensionChanges setting', () => {
   it('should be in the Navigation & file ops section', () => {
     const def = getSettingDefinition('fileOperations.allowFileExtensionChanges')
     expect(def?.section).toEqual(['Behavior', 'Navigation & file ops'])
-  })
-
-  it('should appear in Navigation & file ops section listing', () => {
-    const settings = getSettingsInSection(['Behavior', 'Navigation & file ops'])
-    const ids = settings.map((s) => s.id)
-    expect(ids).toContain('fileOperations.allowFileExtensionChanges')
   })
 
   it('should validate valid enum values', () => {

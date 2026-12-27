@@ -725,9 +725,6 @@ export function createViewerScroll(deps: ScrollDeps) {
     get rowsOffset() {
       return rowsOffset
     },
-    get heightMapReady() {
-      return heightMap.ready
-    },
     cacheRows,
     clearCache,
     estimatedTotalRows,

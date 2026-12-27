@@ -96,11 +96,6 @@ export function createAdoptedOperation(deps: AdoptedOperationDeps) {
       return adoptedProps
     },
 
-    /** Whether an adopted operation occupies the progress dialog. */
-    isShowing(): boolean {
-      return adoptedProps !== null
-    },
-
     /**
      * Shows an operation that is already running (the queue row's Show button).
      *

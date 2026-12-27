@@ -9,8 +9,6 @@
  * Pure, so the tab state, the view, the menus, and the tests share one answer.
  */
 
-import { dateHeaderSortColumn } from '../displayed-date'
-import type { SortColumn } from '../types'
 import type { FullColumn } from '#lib/ipc/bindings.js'
 
 /** Every Full-view track after the icon. */
@@ -47,25 +45,6 @@ export const FIT_DROP_ORDER: readonly OptionalColumn[] = ['attributes', 'tags', 
 
 export function isToggleableColumn(value: unknown): value is ToggleableColumn {
   return typeof value === 'string' && (TOGGLEABLE_COLUMNS as readonly string[]).includes(value)
-}
-
-/**
- * The sort a column's header clicks to, or `null` for one that doesn't sort. The date
- * header sorts by the REQUESTED date (`dateHeaderSortColumn`), so it needs the live sort.
- */
-export function sortColumnOf(column: ColumnId, requested: SortColumn | null): SortColumn | null {
-  if (column === 'date') return dateHeaderSortColumn(requested)
-  return COLUMN_SORTS[column]
-}
-
-/** The fixed sorts. Git alone has none. */
-const COLUMN_SORTS: Record<Exclude<ColumnId, 'date'>, SortColumn | null> = {
-  name: 'name',
-  git: null,
-  ext: 'extension',
-  tags: 'tags',
-  size: 'size',
-  attributes: 'attributes',
 }
 
 /**

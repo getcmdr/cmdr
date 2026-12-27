@@ -14,7 +14,6 @@ import {
   parseVisibleColumns,
   renameSlotCovers,
   serializeVisibleColumns,
-  sortColumnOf,
   TOGGLEABLE_COLUMNS,
   withColumnVisible,
 } from './full-list-column-model'
@@ -68,17 +67,6 @@ describe('the registry', () => {
 
   it('drops only droppable columns, never Name, Git, or Size', () => {
     expect(FIT_DROP_ORDER).toEqual(['attributes', 'tags', 'date', 'ext'])
-  })
-
-  it('maps each header to its sort, the date one to the requested date', () => {
-    expect(sortColumnOf('name', null)).toBe('name')
-    expect(sortColumnOf('ext', null)).toBe('extension')
-    expect(sortColumnOf('size', 'name')).toBe('size')
-    expect(sortColumnOf('date', 'created')).toBe('created')
-    expect(sortColumnOf('date', 'name')).toBe('modified')
-    expect(sortColumnOf('tags', null)).toBe('tags')
-    expect(sortColumnOf('attributes', null)).toBe('attributes')
-    expect(sortColumnOf('git', 'name')).toBeNull()
   })
 })
 

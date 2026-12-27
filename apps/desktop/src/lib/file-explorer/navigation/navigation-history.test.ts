@@ -5,7 +5,6 @@ import {
   pushPath,
   back,
   forward,
-  getCurrentPath,
   getCurrentEntry,
   canGoBack,
   canGoForward,
@@ -71,7 +70,7 @@ describe('NavigationHistory', () => {
 
       expect(result.history.stack.map((e) => e.path)).toEqual(['/a', '/b', '/d'])
       expect(result.history.currentIndex).toBe(2)
-      expect(getCurrentPath(result.history)).toBe('/d')
+      expect(getCurrentEntry(result.history).path).toBe('/d')
       // The truncated `/c` is reported in droppedEntries.
       expect(result.droppedEntries).toEqual([{ volumeId: ROOT_VOLUME, path: '/c' }])
     })
@@ -91,7 +90,7 @@ describe('NavigationHistory', () => {
       history = pushH(history, { volumeId: ROOT_VOLUME, path: '/b' })
       history = back(history)
       expect(history.currentIndex).toBe(0)
-      expect(getCurrentPath(history)).toBe('/a')
+      expect(getCurrentEntry(history).path).toBe('/a')
     })
 
     it('returns unchanged when at oldest entry', () => {
@@ -109,7 +108,7 @@ describe('NavigationHistory', () => {
       history = back(history) // at /a
       history = forward(history) // at /b
       expect(history.currentIndex).toBe(1)
-      expect(getCurrentPath(history)).toBe('/b')
+      expect(getCurrentEntry(history).path).toBe('/b')
     })
 
     it('returns unchanged when at newest entry', () => {
@@ -148,17 +147,6 @@ describe('NavigationHistory', () => {
     })
   })
 
-  describe('getCurrentPath', () => {
-    it('returns the path at currentIndex', () => {
-      let history = createHistory(ROOT_VOLUME, '/a')
-      history = pushH(history, { volumeId: ROOT_VOLUME, path: '/b' })
-      history = pushH(history, { volumeId: ROOT_VOLUME, path: '/c' })
-      expect(getCurrentPath(history)).toBe('/c')
-      history = back(history)
-      expect(getCurrentPath(history)).toBe('/b')
-    })
-  })
-
   describe('getCurrentEntry', () => {
     it('returns the full entry at currentIndex', () => {
       let history = createHistory(ROOT_VOLUME, '/a')
@@ -189,7 +177,7 @@ describe('NavigationHistory', () => {
       history = pushH(history, { volumeId: ROOT_VOLUME, path: '/c' })
       history = setCurrentIndex(history, 0)
       expect(history.currentIndex).toBe(0)
-      expect(getCurrentPath(history)).toBe('/a')
+      expect(getCurrentEntry(history).path).toBe('/a')
     })
 
     it('clamps to valid range', () => {
@@ -220,7 +208,7 @@ describe('NavigationHistory', () => {
       h = back(h)
       h = back(h)
       expect(getCurrentEntry(h).volumeId).toBe(ROOT_VOLUME)
-      expect(getCurrentPath(h)).toBe('/home/docs')
+      expect(getCurrentEntry(h).path).toBe('/home/docs')
     })
 
     it('preserves volume info after going back and forward', () => {
@@ -264,11 +252,11 @@ describe('NavigationHistory', () => {
 
       h = back(h) // /c
       h = back(h) // /b
-      expect(getCurrentPath(h)).toBe('/b')
+      expect(getCurrentEntry(h).path).toBe('/b')
 
       h = pushH(h, { volumeId: ROOT_VOLUME, path: '/e' })
       expect(h.stack.map((e) => e.path)).toEqual(['/a', '/b', '/e'])
-      expect(getCurrentPath(h)).toBe('/e')
+      expect(getCurrentEntry(h).path).toBe('/e')
       expect(canGoForward(h)).toBe(false)
     })
 
@@ -278,11 +266,11 @@ describe('NavigationHistory', () => {
 
       // Cycle multiple times
       h = back(h)
-      expect(getCurrentPath(h)).toBe('/a')
+      expect(getCurrentEntry(h).path).toBe('/a')
       h = forward(h)
-      expect(getCurrentPath(h)).toBe('/b')
+      expect(getCurrentEntry(h).path).toBe('/b')
       h = back(h)
-      expect(getCurrentPath(h)).toBe('/a')
+      expect(getCurrentEntry(h).path).toBe('/a')
 
       // Stack should be unchanged
       expect(h.stack.map((e) => e.path)).toEqual(['/a', '/b'])

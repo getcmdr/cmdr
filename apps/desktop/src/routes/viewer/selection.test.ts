@@ -6,10 +6,8 @@ import {
   describeSelectionForAt,
   EOF_ROW,
   estimateSelectionBytes,
-  extendSelection,
   getRowSegmentBounds,
   isEmpty,
-  isRowInRange,
   selectionBytesFromFileSize,
   rowOffsetEquals,
   makeSelectAll,
@@ -85,38 +83,6 @@ describe('isEmpty', () => {
   })
 })
 
-describe('isRowInRange', () => {
-  const sel: Selection = { anchor: { row: 2, offset: 3 }, focus: { row: 5, offset: 7 } }
-
-  it('returns false for lines before the start', () => {
-    expect(isRowInRange(sel, 0)).toBe(false)
-    expect(isRowInRange(sel, 1)).toBe(false)
-  })
-
-  it('returns true for start line, end line, and intermediate lines', () => {
-    expect(isRowInRange(sel, 2)).toBe(true)
-    expect(isRowInRange(sel, 3)).toBe(true)
-    expect(isRowInRange(sel, 4)).toBe(true)
-    expect(isRowInRange(sel, 5)).toBe(true)
-  })
-
-  it('returns false for lines after the end', () => {
-    expect(isRowInRange(sel, 6)).toBe(false)
-    expect(isRowInRange(sel, 100)).toBe(false)
-  })
-
-  it('returns false for empty selections', () => {
-    expect(isRowInRange(null, 5)).toBe(false)
-    expect(isRowInRange({ anchor: { row: 5, offset: 0 }, focus: { row: 5, offset: 0 } }, 5)).toBe(false)
-  })
-
-  it('works with reversed selections (anchor below focus)', () => {
-    const reversed: Selection = { anchor: { row: 5, offset: 0 }, focus: { row: 2, offset: 0 } }
-    expect(isRowInRange(reversed, 3)).toBe(true)
-    expect(isRowInRange(reversed, 1)).toBe(false)
-  })
-})
-
 describe('getRowSegmentBounds', () => {
   it('returns null for empty selections', () => {
     expect(getRowSegmentBounds(null, 0, 10)).toBeNull()
@@ -174,40 +140,6 @@ describe('getRowSegmentBounds', () => {
     const sel: Selection = { anchor: { row: 0, offset: 1 }, focus: { row: 0, offset: 3 } }
     // "👋hello".length === 7 (2 for the emoji + 5 for "hello").
     expect(getRowSegmentBounds(sel, 0, 7)).toEqual({ selStart: 1, selEnd: 3 })
-  })
-})
-
-describe('extendSelection (shift-click)', () => {
-  it('no current selection: anchor = focus = point', () => {
-    const point = { row: 5, offset: 2 }
-    expect(extendSelection(null, point)).toEqual({ anchor: point, focus: point })
-  })
-
-  it('preserves existing anchor, moves focus to the new point', () => {
-    const current: Selection = { anchor: { row: 2, offset: 3 }, focus: { row: 5, offset: 7 } }
-    const newPoint = { row: 8, offset: 1 }
-    expect(extendSelection(current, newPoint)).toEqual({
-      anchor: { row: 2, offset: 3 },
-      focus: { row: 8, offset: 1 },
-    })
-  })
-
-  it('can shrink the selection (new focus before the anchor)', () => {
-    const current: Selection = { anchor: { row: 5, offset: 0 }, focus: { row: 10, offset: 0 } }
-    const newPoint = { row: 7, offset: 2 }
-    expect(extendSelection(current, newPoint)).toEqual({
-      anchor: { row: 5, offset: 0 },
-      focus: { row: 7, offset: 2 },
-    })
-  })
-
-  it('can flip the selection direction (new focus before the original anchor)', () => {
-    const current: Selection = { anchor: { row: 5, offset: 0 }, focus: { row: 10, offset: 0 } }
-    const newPoint = { row: 2, offset: 0 }
-    expect(extendSelection(current, newPoint)).toEqual({
-      anchor: { row: 5, offset: 0 },
-      focus: { row: 2, offset: 0 },
-    })
   })
 })
 

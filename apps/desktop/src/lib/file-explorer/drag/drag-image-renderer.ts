@@ -36,11 +36,6 @@ const fadeRight = 6
 const fallbackFileColor = 'rgba(255, 255, 255, 0.35)'
 const fallbackFolderColor = 'rgba(255, 255, 255, 0.40)'
 
-/** Returns an emoji prefix for a filename (folder vs file heuristic). */
-export function getEntryEmoji(name: string, isDirectory: boolean): string {
-  return isDirectory ? '\uD83D\uDCC1 ' : '\uD83D\uDCC4 '
-}
-
 /**
  * Middle-truncates a filename, preserving the extension.
  * For example, "very-long-filename.txt" becomes "very-long\u2026me.txt".
@@ -82,31 +77,6 @@ interface DisplayLine {
   isSummary: boolean
   /** Whether this is the count badge (rendered below a separator). */
   isCountBadge: boolean
-}
-
-/** Builds the list of display lines for the drag image. */
-export function buildDisplayLines(names: string[], isDirectoryFlags: boolean[]): { text: string; isMuted: boolean }[] {
-  const lines: { text: string; isMuted: boolean }[] = []
-  const total = names.length
-
-  if (total <= maxVisibleNames) {
-    for (let i = 0; i < total; i++) {
-      const emoji = getEntryEmoji(names[i], isDirectoryFlags[i] ?? false)
-      lines.push({ text: emoji + truncateMiddle(names[i], maxNameChars), isMuted: false })
-    }
-  } else {
-    for (let i = 0; i < firstNamesWhenTruncated; i++) {
-      const emoji = getEntryEmoji(names[i], isDirectoryFlags[i] ?? false)
-      lines.push({ text: emoji + truncateMiddle(names[i], maxNameChars), isMuted: false })
-    }
-    const remaining = total - firstNamesWhenTruncated
-    lines.push({ text: `and ${String(remaining)} more`, isMuted: true })
-  }
-
-  // Count badge at the bottom
-  lines.push({ text: formatFileCount(total), isMuted: true })
-
-  return lines
 }
 
 /** Builds rich display lines with file index references for icon rendering. */

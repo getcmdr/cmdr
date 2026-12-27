@@ -1,15 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { truncateMiddle, formatFileCount, buildDisplayLines, getEntryEmoji } from './drag-image-renderer'
-
-describe('getEntryEmoji', () => {
-  it('returns folder emoji for directories', () => {
-    expect(getEntryEmoji('Documents', true)).toBe('\uD83D\uDCC1 ')
-  })
-
-  it('returns file emoji for files', () => {
-    expect(getEntryEmoji('readme.txt', false)).toBe('\uD83D\uDCC4 ')
-  })
-})
+import { truncateMiddle, formatFileCount } from './drag-image-renderer'
 
 describe('truncateMiddle', () => {
   it('returns the name unchanged if shorter than max', () => {
@@ -65,61 +55,5 @@ describe('formatFileCount', () => {
 
   it('formats large count', () => {
     expect(formatFileCount(1234)).toBe('1234 files')
-  })
-})
-
-describe('buildDisplayLines', () => {
-  it('shows all names when 12 or fewer', () => {
-    const names = ['a.txt', 'b.txt', 'c.txt']
-    const flags = [false, false, false]
-    const lines = buildDisplayLines(names, flags)
-
-    // 3 name lines + 1 count line
-    expect(lines).toHaveLength(4)
-    expect(lines[0].text).toContain('a.txt')
-    expect(lines[0].isMuted).toBe(false)
-    expect(lines[3].text).toBe('3 files')
-    expect(lines[3].isMuted).toBe(true)
-  })
-
-  it('shows all 12 names when exactly 12', () => {
-    const names = Array.from({ length: 12 }, (_, i) => `file${String(i)}.txt`)
-    const flags = names.map(() => false)
-    const lines = buildDisplayLines(names, flags)
-
-    // 12 name lines + 1 count line
-    expect(lines).toHaveLength(13)
-    expect(lines[11].text).toContain('file11.txt')
-    expect(lines[12].text).toBe('12 files')
-  })
-
-  it('truncates to first 8 + "and N more" for more than 12', () => {
-    const names = Array.from({ length: 20 }, (_, i) => `file${String(i)}.txt`)
-    const flags = names.map(() => false)
-    const lines = buildDisplayLines(names, flags)
-
-    // 8 name lines + "and 12 more" + count line
-    expect(lines).toHaveLength(10)
-    expect(lines[7].text).toContain('file7.txt')
-    expect(lines[8].text).toBe('and 12 more')
-    expect(lines[8].isMuted).toBe(true)
-    expect(lines[9].text).toBe('20 files')
-  })
-
-  it('uses folder emoji for directories', () => {
-    const names = ['Documents', 'readme.txt']
-    const flags = [true, false]
-    const lines = buildDisplayLines(names, flags)
-
-    expect(lines[0].text).toMatch(/^\uD83D\uDCC1/)
-    expect(lines[1].text).toMatch(/^\uD83D\uDCC4/)
-  })
-
-  it('handles single file', () => {
-    const lines = buildDisplayLines(['hello.txt'], [false])
-
-    expect(lines).toHaveLength(2)
-    expect(lines[0].text).toContain('hello.txt')
-    expect(lines[1].text).toBe('1 file')
   })
 })

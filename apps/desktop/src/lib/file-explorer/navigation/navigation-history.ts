@@ -188,13 +188,6 @@ export function getCurrentEntry(history: NavigationHistory): HistoryEntry {
 }
 
 /**
- * Gets the current path in the history (for backwards compatibility).
- */
-export function getCurrentPath(history: NavigationHistory): string {
-  return history.stack[history.currentIndex].path
-}
-
-/**
  * Gets the entry at a specific index in the history.
  * Returns undefined if index is out of bounds.
  */
