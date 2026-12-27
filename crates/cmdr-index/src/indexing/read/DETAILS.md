@@ -197,6 +197,26 @@ registered index, so an unindexed SMB share or a mounted-but-unindexed external 
 why such a drive reports `off` rather than inheriting `root`'s freshness. The MCP server consumes these read APIs too
 (`cmdr://indexing`, the `await index_status` condition), never re-deriving freshness.
 
+## Every file under a folder (`files_below.rs`)
+
+`Index::read_files_below` streams a subtree's files (name, and the bytes each adds to the folder's recursive size) to a
+caller that sums them up itself, for a question `dir_stats` can't answer: which kinds hold most of a folder's bytes, on
+the "Tell me about this" card.
+
+- **Two queries a folder, both `INDEXED BY`**: its children through `idx_parent_name_folded`, its folders through
+  `idx_child_dirs` (covering). Left to choose, SQLite picked a plan for this walk that ran for minutes (#1180). The
+  files query returns the folders too and skips them in Rust: skipped in SQL, a folder of a million folders is one step
+  nobody can stop. A stopped drive's older database without `idx_child_dirs` answers an SQL failure, ❌ never the slow
+  plan.
+- **The caller holds the reins**: `go_on` is asked before every row and once at the end, and its reason to stop comes
+  back typed. That covers the cap, the deadline, and a closed card, and ends a `parent_id` cycle.
+- **What it holds meanwhile**: each query is its own read, so no WAL snapshot outlives a folder and the writer never
+  waits; the thread's cached connection is held throughout, and turning off or ejecting that drive waits for it
+  (`ThreadConnCache`). Hence the caller's deadline, and ❌ no index read from inside a closure.
+- **A missing size is one of two things**: a link or a hard-linked file's later name adds nothing (`Some(0)`, so the sum
+  equals the folder's own), told by `is_symlink` or an inode on the row; without either the index doesn't know it
+  (`None`).
+
 ## Expected totals (`expected_totals.rs`)
 
 `expected_totals_for_sources()` returns the index-derived `(file count, byte total)` for a set of source paths so a

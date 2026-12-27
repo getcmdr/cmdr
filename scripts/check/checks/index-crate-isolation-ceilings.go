@@ -169,9 +169,14 @@ var surfaceGuardedCrates = []struct {
 		//
 		// Lowered on 2026-12-26 (#2177), `SubsystemItems` 158 -> 157: visits left the crate, so
 		// only passes write through `ImportanceScheduler::writer_for`, which is private now.
+		//
+		// Raised on 2026-12-27, `HandleMethods` 44 -> 45, for ONE method and no root promise:
+		// `Index::read_files_below`, a folder's files at any depth handed to a caller that can
+		// stop at any row, so the About card can say which kinds hold most of a folder's bytes
+		// (#1180). Why no other call fits, in the audit doc below under "Every file below a folder".
 		Ceilings: surfaceCeilings{
 			RootPromises:   62,
-			HandleMethods:  44,
+			HandleMethods:  45,
 			PublicModules:  17,
 			SubsystemItems: 157,
 		},
@@ -1611,11 +1616,14 @@ var surfaceGuardedCrates = []struct {
 		//
 		// 157 → 158 (2026-12-02, a tool's folder in home, #1179): `owner::HomeTool`,
 		// the wire token naming the tool, argued in that section.
+		//
+		// 158 → 160 (2026-12-27, a folder's main kinds, #1180): `digest::MainKinds`, a wire
+		// type, and `MainKinds::of`, which kinds a line names, argued in that section.
 		Name: "cmdr-about",
 		Ceilings: surfaceCeilings{
 			RootPromises:   13,
 			PublicModules:  13,
-			SubsystemItems: 158,
+			SubsystemItems: 160,
 		},
 	},
 	{
