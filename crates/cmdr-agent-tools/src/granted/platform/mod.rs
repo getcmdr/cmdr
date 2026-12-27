@@ -9,10 +9,6 @@ mod imp;
 
 /// An OS, for the rules that differ per OS: a value, so every OS's rules run in every OS's tests.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[allow(
-    dead_code,
-    reason = "a build runs on one OS, and only macOS and Linux tests name the others"
-)]
 pub enum Os {
     /// A Mac.
     Macos,

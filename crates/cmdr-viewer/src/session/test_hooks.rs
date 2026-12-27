@@ -48,7 +48,6 @@ impl Viewer {
 
     /// Test-only hook: reads the current `pending_grew` queue value.
     #[cfg(any(test, feature = "testing"))]
-    #[allow(dead_code, reason = "consumed by session_tail_test race-coverage tests")]
     pub fn test_only_pending_grew(&self, session_id: &str) -> Option<u64> {
         let sessions = self.sessions();
         sessions
@@ -93,7 +92,6 @@ impl Viewer {
     /// store-vs-discard. Returns `true` if the store was applied (snapshot still
     /// current), `false` if the extend was discarded.
     #[cfg(any(test, feature = "testing"))]
-    #[allow(dead_code, reason = "consumed by session_tail_test tail-extend clobber-race test")]
     pub fn test_only_run_tail_extend_with_swap(
         &self,
         session_id: &str,
@@ -127,10 +125,6 @@ impl Viewer {
 
     /// Test-only helper: returns the current tail-mode flag.
     #[cfg(any(test, feature = "testing"))]
-    #[allow(
-        dead_code,
-        reason = "consumed by session_tail_test::tail_mode_toggle_persists_on_session"
-    )]
     pub fn test_only_tail_mode(&self, session_id: &str) -> bool {
         let sessions = self.sessions();
         sessions

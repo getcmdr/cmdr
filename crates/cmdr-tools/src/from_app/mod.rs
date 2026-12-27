@@ -63,10 +63,6 @@ pub struct FromApp {
     /// Temp copies of files the OS can't open where they are.
     pub previews: Previews,
     /// Finder tags.
-    #[allow(
-        dead_code,
-        reason = "off macOS only the seam is read: the pane `tag` tool is macOS's"
-    )]
     pub tags: Tags,
     /// The apps files open in, by the names a person knows.
     pub apps: Apps,
@@ -85,7 +81,6 @@ pub struct FromApp {
     /// Whether the organization's policy refuses a setting this value.
     pub policy_refuses_setting: fn(&str, &serde_json::Value) -> bool,
     /// Where Cmdr's memory goes, with so many region sizes per kind. An error in words where nothing measures it.
-    #[allow(dead_code, reason = "`memory_diagnostics` is macOS's")]
     pub memory_diagnostics: fn(u32) -> BoxFuture<'static, Result<serde_json::Value, String>>,
     /// Whether macOS privacy stands between Cmdr and a place.
     pub disk_access: fn() -> Option<Arc<dyn DiskAccess>>,
@@ -153,7 +148,6 @@ pub struct Volumes {
     /// The app path sent text names, `None` for text that names none. A `..` in it is logged as the sender's bug.
     pub sent_path: fn(&str) -> Option<AppPathBuf>,
     /// Every volume and favorite, as the switcher lists them.
-    #[allow(dead_code, reason = "only macOS's `select_volume` picks by name")]
     pub list: fn() -> BoxFuture<'static, Vec<LocationInfo>>,
     /// The same, giving up on discovery after a while; `true` when it did.
     pub list_within: fn(Duration) -> BoxFuture<'static, (Vec<LocationInfo>, bool)>,
@@ -186,10 +180,6 @@ pub struct UnlockAsk {
 
 /// Finder tags: macOS writes them, every other OS answers nothing.
 #[derive(Clone, Copy)]
-#[allow(
-    dead_code,
-    reason = "off macOS only the seam is read: the pane `tag` tool is macOS's"
-)]
 pub struct Tags {
     /// The agents' own tag write, `None` where there are no Finder tags.
     pub seam: fn() -> Option<Arc<dyn cmdr_agent_tools::Tags>>,
@@ -202,7 +192,6 @@ pub struct Tags {
 }
 
 /// One tag write.
-#[allow(dead_code, reason = "off macOS nothing reads one")]
 pub struct TagWriteAsk {
     /// The volume the paths are on, `None` for the main drive.
     pub volume_id: Option<VolumeId>,
@@ -213,7 +202,6 @@ pub struct TagWriteAsk {
 }
 
 /// What a tag write does to each file. Colors are Finder's indexes, 1 to 7.
-#[allow(dead_code, reason = "off macOS nothing builds one")]
 pub enum TagEdits {
     /// Exactly these colors, keeping every colorless tag.
     Set(Vec<u8>),
@@ -226,7 +214,6 @@ pub enum TagEdits {
 }
 
 /// What a tag write came to.
-#[allow(dead_code, reason = "off macOS nothing reads one")]
 pub struct TagsWritten {
     /// What landed, or why it stopped.
     pub applied: Result<TagsApplied, String>,
@@ -245,7 +232,6 @@ impl TagsWritten {
 }
 
 /// The files a tag write covered.
-#[allow(dead_code, reason = "off macOS nothing reads one")]
 pub struct TagsApplied {
     /// Each file's tags now, by path.
     pub updates: Vec<(String, Vec<TagRef>)>,
@@ -253,14 +239,12 @@ pub struct TagsApplied {
 }
 
 /// A file whose own tags couldn't be read, so they weren't replaced.
-#[allow(dead_code, reason = "off macOS nothing reads one")]
 pub struct TagsLeftAlone {
     pub path: String,
     pub why: String,
 }
 
 /// A tag renamed across a folder.
-#[allow(dead_code, reason = "off macOS nothing reads one")]
 pub struct TagRenameAsk {
     pub volume_id: VolumeId,
     pub from: String,
@@ -282,7 +266,6 @@ impl TagRenameAsk {
 }
 
 /// Which files a tag rename looks at.
-#[allow(dead_code, reason = "off macOS nothing builds one")]
 pub enum TagRenameWhere {
     ThisFolder,
     FolderAndInside,
