@@ -111,7 +111,8 @@ Three pieces of state are QueryDialog's alone; the consumer's callbacks MUST NOT
    answer lands (and after a failed one), and the strip shows the prompt alone meanwhile. Why: the "what the agent did"
    summary is built from the live chips, which still hold the PREVIOUS query until the answer applies, so a plain
    "invoice" search's glob read as this query's step (#762). The runner's `aiRunSeq` drops a translation that answers
-   after a newer run started, so it can't write a filter, caveat, flash, or vouch for the newer strip.
+   after a newer run started, so it can't write a filter, caveat, flash, or vouch for the newer strip. Emptying the bar
+   in AI mode (⌘N included) bumps it too, filter standing or not, and takes the spinner and the prompt strip down.
 3. **`state.results` / `state.totalCount` / `state.cursorIndex`** are QueryDialog's after `runQuery` resolves. The
    consumer's `runQuery` returns `{ entries, totalCount }` and never touches the state.
 

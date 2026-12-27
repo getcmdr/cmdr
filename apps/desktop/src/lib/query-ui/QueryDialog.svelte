@@ -487,8 +487,8 @@
 
     /**
      * ⌘N: consumer's reset hook (Search clears core + extras via its facade;
-     * Selection can omit and inherit the core reset). We also clear the core's
-     * `lastRunQuery` so the "Press Enter to search" hint resets cleanly.
+     * Selection can omit and inherit the core reset). The runner then drops what was still
+     * out, so no late answer lands in the dialog that was just cleared.
      */
     function clearAndRefocus(): void {
         if (config.onClearState) {
@@ -496,8 +496,7 @@
         } else {
             config.state.clearCore()
         }
-        config.state.setLastRunQuery(null)
-        runner.setHasSearched(false)
+        runner.resetToEmptyState()
         void tick().then(() => { focusInput(); })
     }
 
