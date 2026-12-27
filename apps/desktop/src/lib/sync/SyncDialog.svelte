@@ -1,11 +1,9 @@
 <script lang="ts">
     /**
      * Synchronize folders (⌥⇧F5), Total Commander's "Synchronize dirs": the two panes' folders,
-     * compared down through their subfolders. The two paths come first, read-only, drawn as the
-     * location bar draws them (`BreadcrumbPath.svelte`). The options sit under them (mode, compare by,
-     * subfolders, hidden files, a name filter, and the rare ones behind More options); under them
-     * the show filters with their counts, then the list (`SyncGrid.svelte`), one row per pair
-     * with an arrow for what the run does. Synchronize… opens the review step
+     * compared down through their subfolders. The two paths come first, read-only, then the options,
+     * the show filters with their counts, and the list (`SyncGrid.svelte`), one row per pair with an
+     * arrow for what the run does (`DETAILS.md`). Synchronize… opens the review step
      * (`SyncReview.svelte`) in the same dialog, and Start there hands the plan to the write
      * engine: the dialog closes and the progress dialog takes the run.
      *
@@ -315,10 +313,8 @@
         await keepKeys()
     }
 
-    /**
-     * What held focus may be gone (the list on the way to the review; the switch with its refusal), which
-     * drops it to <body>, where Enter (Start) and Escape (Back) reach nothing. The scrim takes it, as on open.
-     */
+    /** What held focus may be gone (the list, or the review's switch), which drops it to <body>, where Enter
+     *  (Start) and Escape (Back) reach nothing. The scrim is the dialog's own key target, as on open. */
     async function keepKeys(): Promise<void> {
         await tick()
         const overlay = bodyEl?.closest<HTMLElement>('.modal-overlay')
@@ -568,7 +564,7 @@
         {/if}
 
         {#if onReview && tool.review !== null}
-            <SyncReview review={tool.review} acceptance={tool.acceptance} busy={tool.phase !== 'ready' || tool.starting} onAccept={tool.acceptRemovals} />
+            <SyncReview review={tool.review} acceptance={tool.acceptance} busy={tool.phase !== 'ready' || tool.starting} onAccept={(on: boolean) => { tool.acceptRemovals(on) }} />
         {:else if !onReview}
             <div class="well">
                 {#if blank !== null}
