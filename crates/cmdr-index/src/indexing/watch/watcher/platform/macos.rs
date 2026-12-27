@@ -28,6 +28,10 @@ pub(crate) const SUPPORTS_EVENT_REPLAY: bool = true;
 /// An FSEvents start doesn't fail on a root that answers later.
 pub(crate) const A_FAILED_START_IS_A_LOST_WATCH: bool = false;
 
+/// One stream over the volume's root hears every folder in it, and FSEvents repeats "created" and
+/// "removed" for a folder that stayed.
+pub(crate) const A_REMADE_FOLDER_HIDES_FILES: bool = false;
+
 /// Start watching `root`; `since_when` is the FSEvents event ID to replay from (`0` for "since
 /// now"). A root on the test-only fake journal gets that backend instead of a stream.
 pub(crate) fn start(

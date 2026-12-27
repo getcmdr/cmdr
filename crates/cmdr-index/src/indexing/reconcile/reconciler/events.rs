@@ -17,7 +17,7 @@ use crate::indexing::metadata::extract_metadata;
 use crate::indexing::paths::path_prefix::compute_parent_path;
 use crate::indexing::scanner;
 use crate::indexing::store::IndexStore;
-use crate::indexing::watch::watcher::FsChangeEvent;
+use crate::indexing::watch::watcher::{FsChangeEvent, a_remade_folder_hides_files};
 use crate::indexing::writer::{IndexWriter, WriteMessage};
 use cmdr_fs::dir_read::lstat_listed;
 
@@ -541,14 +541,10 @@ fn handle_creation_or_modification(
 }
 
 /// Whether `event`, about a folder that's there, says it isn't the one its row stands for: it was
-/// deleted and made again within one batch, so the row stayed, still marked listed.
-///
-/// Linux only, where it matters and the word can be trusted. inotify reports no file written before
-/// the new folder's watch is up, so only a walk finds those (`watch/DETAILS.md` § "Platform split").
-/// The other two watch the volume's root, which misses none, and FSEvents repeats "created" and
-/// "removed" for a folder that stayed.
+/// deleted and made again within one batch, so the row stayed, still marked listed. Asked only where
+/// that leaves files nobody reports (`watch/DETAILS.md` § "Platform split").
 fn is_another_folder(event: &FsChangeEvent) -> bool {
-    cfg!(target_os = "linux") && (event.flags.item_created || event.flags.item_removed)
+    a_remade_folder_hides_files() && (event.flags.item_created || event.flags.item_removed)
 }
 
 /// Whether `parent_id` already holds a DIRECTORY row named `name`. A miss, a
