@@ -2317,6 +2317,10 @@
   "@errors.write.fileLocked.message": {
     "sourceHash": "84925b0"
   },
+  "errors.write.fileLocked.itemLocked": "Položka {path} je zamčená.",
+  "@errors.write.fileLocked.itemLocked": {
+    "sourceHash": "9a9549c"
+  },
   "errors.write.fileLocked.suggestion": "{platform, select, macos {Odemkněte ho ve Finderu (Informace > zrušte zaškrtnutí políčka Zamčeno) a zkuste to znovu.} windows {Soubor může být jen pro čtení. V Průzkumníku souborů otevřete jeho Vlastnosti, zrušte zaškrtnutí políčka „Jen pro čtení“ a zkuste to znovu.} other {Soubor může být chráněný. Zkontrolujte jeho oprávnění (např. příkazem chmod nebo ve správci souborů) a zkuste to znovu.}}",
   "@errors.write.fileLocked.suggestion": {
     "sourceHash": "2e9f5c6"
@@ -2465,9 +2469,9 @@
   "@errors.write.cantTellIfArchiveIsASource.suggestion": {
     "sourceHash": "2945bff"
   },
-  "errors.write.foldersNotWritable.title.one": "{name}: nelze smazat",
+  "errors.write.foldersNotWritable.title.one": "„{name}“: nelze smazat",
   "@errors.write.foldersNotWritable.title.one": {
-    "sourceHash": "814580f"
+    "sourceHash": "32252ce"
   },
   "errors.write.foldersNotWritable.title.some": "Nelze smazat {blockedText} z {totalText} položek",
   "@errors.write.foldersNotWritable.title.some": {

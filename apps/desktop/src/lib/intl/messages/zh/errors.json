@@ -2316,6 +2316,10 @@
   "@errors.write.fileLocked.message": {
     "sourceHash": "84925b0"
   },
+  "errors.write.fileLocked.itemLocked": "{path} 已锁定。",
+  "@errors.write.fileLocked.itemLocked": {
+    "sourceHash": "9a9549c"
+  },
   "errors.write.fileLocked.suggestion": "{platform, select, macos {在 Finder 里解锁它（显示简介 > 取消勾选“已锁定”），然后重试。} windows {文件可能是只读的。在文件资源管理器里打开它的“属性”，取消勾选“只读”，然后重试。} other {文件可能受保护。检查它的权限（比如通过 chmod 或你的文件管理器），然后重试。}}",
   "@errors.write.fileLocked.suggestion": {
     "sourceHash": "2e9f5c6"
@@ -2464,9 +2468,9 @@
   "@errors.write.cantTellIfArchiveIsASource.suggestion": {
     "sourceHash": "2945bff"
   },
-  "errors.write.foldersNotWritable.title.one": "无法删除 {name}",
+  "errors.write.foldersNotWritable.title.one": "无法删除“{name}”",
   "@errors.write.foldersNotWritable.title.one": {
-    "sourceHash": "814580f"
+    "sourceHash": "32252ce"
   },
   "errors.write.foldersNotWritable.title.some": "{totalText} 个项目中有 {blockedText} 个无法删除",
   "@errors.write.foldersNotWritable.title.some": {

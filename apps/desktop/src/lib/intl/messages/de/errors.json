@@ -2317,6 +2317,10 @@
   "@errors.write.fileLocked.message": {
     "sourceHash": "84925b0"
   },
+  "errors.write.fileLocked.itemLocked": "{path} ist geschützt.",
+  "@errors.write.fileLocked.itemLocked": {
+    "sourceHash": "9a9549c"
+  },
   "errors.write.fileLocked.suggestion": "{platform, select, macos {Hebe den Schutz im Finder auf („Informationen“ > Häkchen bei „Geschützt“ entfernen) und versuche es erneut.} windows {Die Datei ist vielleicht schreibgeschützt. Öffne im Datei-Explorer die Eigenschaften der Datei, entferne das Häkchen bei „Schreibgeschützt“ und versuche es erneut.} other {Die Datei ist vielleicht geschützt. Prüfe ihre Zugriffsrechte (z. B. per chmod oder über deinen Dateimanager) und versuche es erneut.}}",
   "@errors.write.fileLocked.suggestion": {
     "sourceHash": "2e9f5c6"
@@ -2465,9 +2469,9 @@
   "@errors.write.cantTellIfArchiveIsASource.suggestion": {
     "sourceHash": "2945bff"
   },
-  "errors.write.foldersNotWritable.title.one": "{name} kann nicht gelöscht werden",
+  "errors.write.foldersNotWritable.title.one": "„{name}“ kann nicht gelöscht werden",
   "@errors.write.foldersNotWritable.title.one": {
-    "sourceHash": "814580f"
+    "sourceHash": "32252ce"
   },
   "errors.write.foldersNotWritable.title.some": "Cmdr kann {blockedText} von {totalText} Objekten nicht löschen",
   "@errors.write.foldersNotWritable.title.some": {

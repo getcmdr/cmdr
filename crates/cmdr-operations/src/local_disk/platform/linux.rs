@@ -18,6 +18,11 @@ pub(crate) fn is_locked_item(_path: &Path) -> bool {
     false
 }
 
+/// Taking `chattr +i` off needs root.
+pub(crate) fn has_owner_lock(_path: &Path) -> bool {
+    false
+}
+
 /// Linux refuses its own locks (`chattr +i`), so nothing needs refusing up front.
 pub(crate) fn locked_against_removal(_path: &Path) -> bool {
     false

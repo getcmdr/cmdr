@@ -820,6 +820,22 @@ describe('getUserFriendlyMessage: delete operation', () => {
     expect(result.suggestion).toContain('Finder')
   })
 
+  it('says for a locked file how much was deleted before it, if anything was', () => {
+    const error: WriteOperationError = { type: 'file_locked', path: '/work/app/locked.txt' }
+    const at = (filesDone: number): ProgressAtStop => ({
+      filesDone,
+      filesTotal: 9,
+      bytesDone: 0,
+      bytesTotal: 0,
+      sourcesRemoved: null,
+      sourcesLeft: null,
+    })
+    expect(getUserFriendlyMessage(error, 'delete', at(0)).message).toBe('/work/app/locked.txt is locked.')
+    expect(getUserFriendlyMessage(error, 'delete', at(4)).message).toBe(
+      '/work/app/locked.txt is locked. Cmdr had already deleted 4 of 9 files when it stopped.',
+    )
+  })
+
   it('gives Linux-specific suggestion for file_locked on delete', () => {
     setMacOS(false)
     const error: WriteOperationError = { type: 'file_locked', path: '/path/to/locked.txt' }

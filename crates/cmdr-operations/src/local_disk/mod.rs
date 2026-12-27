@@ -30,8 +30,8 @@ pub(crate) use platform::{
 #[cfg(target_os = "macos")]
 pub(crate) use platform::{BsdFlags, bsd_flags, folder_removal_probe, read_xattr};
 pub(crate) use platform::{
-    RemovalProbe, WriteProbe, change_time, create_dir_with_mode, free_bytes, important_free_bytes, is_locked_item,
-    is_ours, mode_of, removal_probe, remove_leaf, set_mode, with_mode, write_probe,
+    RemovalProbe, WriteProbe, change_time, create_dir_with_mode, free_bytes, has_owner_lock, important_free_bytes,
+    is_locked_item, is_ours, mode_of, removal_probe, remove_leaf, set_mode, with_mode, write_probe,
 };
 
 /// `rename(2)` that fails with `AlreadyExists` instead of clobbering `destination`

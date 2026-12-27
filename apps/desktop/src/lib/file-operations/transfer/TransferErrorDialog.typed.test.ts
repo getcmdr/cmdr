@@ -13,6 +13,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { mount, tick } from 'svelte'
 import TransferErrorDialog from './TransferErrorDialog.svelte'
 import type { WriteOperationError } from '#lib/file-explorer/types.js'
+import { tString } from '#lib/intl/messages.svelte.js'
 import { buttonLabel } from '../test-button-label'
 
 vi.mock('#lib/tauri-commands/index.js', () => ({
@@ -51,6 +52,20 @@ describe('TransferErrorDialog: typed-error rendering', () => {
     const target = mountDialog({ error: { type: 'source_not_found', path: '/p' } })
     await tick()
     expect(target.textContent).toContain('Couldn’t find the file')
+  })
+
+  // The lock is taken off in the file manager, and the file can sit deep inside the picked folder.
+  it('shows a locked file that stopped a delete in the file manager', async () => {
+    const label = tString('commands.fileShowInFileManager.label')
+    const error: WriteOperationError = { type: 'file_locked', path: '/work/app/locked.txt' }
+    const offered = (target: HTMLElement) =>
+      [...target.querySelectorAll('button')].some((button) => button.textContent.trim() === label)
+
+    const target = mountDialog({ error, operationType: 'delete' })
+    await tick()
+    expect(target.textContent).toContain('Can’t delete “locked.txt”')
+    expect(offered(target)).toBe(true)
+    expect(offered(mountDialog({ error, operationType: 'copy' }))).toBe(false)
   })
 
   it('renders message and suggestion from the typed error', async () => {

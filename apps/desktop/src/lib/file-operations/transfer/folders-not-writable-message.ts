@@ -36,16 +36,20 @@ export function foldersNotWritableMessage(
   return { title, message: joinSentences([message, w('foldersNotWritable.message.nothingDeleted')]), suggestion }
 }
 
+/** "Can’t delete “name”", for whatever keeps one item from going. Plain text, like every title. */
+export function cantDeleteTitle(path: string): string {
+  return w('foldersNotWritable.title.one', { name: shortItemName(path) })
+}
+
 function reasonFor(selection: UnwritableSelection): FriendlyErrorMessage {
   const { path, itemCount, ownedByAnotherUser, readOnly, named } = selection
   // Turning on write access alone wouldn't get past another user's folder, so that one leads.
   const reason = ownedByAnotherUser > 0 ? 'ownedByAnotherUser' : 'readOnly'
   const suggestion = w(`foldersNotWritable.suggestion.${reason}`)
   if (itemCount === 1) {
-    const name = shortItemName(path)
     return {
-      title: w('foldersNotWritable.title.one', { name }),
-      message: w(`foldersNotWritable.message.${reason}One`, { name: escapeHtml(name) }),
+      title: cantDeleteTitle(path),
+      message: w(`foldersNotWritable.message.${reason}One`, { name: escapeHtml(shortItemName(path)) }),
       suggestion,
     }
   }

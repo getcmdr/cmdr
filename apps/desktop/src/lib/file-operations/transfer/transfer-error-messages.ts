@@ -30,6 +30,7 @@ import { tString } from '#lib/intl/messages.svelte.js'
 import { volumeGoneMessage } from './transfer-error-volume-gone'
 import { keptAsideSentences, offTheirNames, replacementSentences } from './kept-aside-sentences'
 import { joinSentences } from '#lib/intl/sentence-join.js'
+import { cantDeleteTitle } from './folders-not-writable-message'
 import { deletedSoFar, movedSoFar } from './transfer-error-so-far'
 import { colorizeSize } from '#lib/file-explorer/selection/selection-info-utils.js'
 import { escapeHtml } from '#lib/tooltip/tooltip.js'
@@ -170,11 +171,24 @@ const simpleMessageFactories: Partial<
     message: forOperation('ioError.message', op),
     suggestion: w('ioError.suggestion'),
   }),
-  file_locked: () => ({
-    title: w('fileLocked.title'),
-    message: w('fileLocked.message'),
-    suggestion: w('fileLocked.suggestion'),
-  }),
+}
+
+/**
+ * A lock stopped it. A delete names the item and where it is, since it can sit deep inside the folder
+ * picked. An Overwrite, a move, and a synchronize keep the general words.
+ */
+function fileLockedMessage(
+  path: string,
+  op: TransferOperationType,
+  progress: ProgressAtStop | null,
+): FriendlyErrorMessage {
+  const suggestion = w('fileLocked.suggestion')
+  if (op !== 'delete') return { title: w('fileLocked.title'), message: w('fileLocked.message'), suggestion }
+  return {
+    title: cantDeleteTitle(path),
+    message: joinSentences([w('fileLocked.itemLocked', { path: pathHtml(path) }), ...deletedSoFar(op, progress)]),
+    suggestion,
+  }
 }
 
 /**
@@ -269,7 +283,7 @@ function permissionDeniedMessage(
     ? w('permissionDenied.message.named', { folder: pathHtml(error.refusedFolder) })
     : unnamed
   return {
-    title: w('permissionDenied.title'),
+    title: op === 'delete' ? cantDeleteTitle(error.path) : w('permissionDenied.title'),
     message: joinSentences([refused, ...deletedSoFar(op, progress)]),
     suggestion: w(`permissionDenied.suggestion.${permissionSuggestionKey(error.refusal, op, sourceSide)}`),
   }
@@ -685,6 +699,8 @@ function friendlyMessageFor(
   switch (error.type) {
     case 'destination_exists':
       return destinationExistsMessage(error.path, operationType)
+    case 'file_locked':
+      return fileLockedMessage(error.path, operationType, progressAtStop)
     case 'permission_denied':
       return permissionDeniedMessage(error, operationType, progressAtStop)
     // The move kept every original, which is the whole message. Named when the

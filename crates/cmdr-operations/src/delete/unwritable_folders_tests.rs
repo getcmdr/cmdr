@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 
 use super::{Ask, FolderFacts, what_cannot_go, write_block};
 use crate::local_disk::RemovalProbe;
-use crate::types::BlockedDeleteSource;
 use crate::types::FolderWriteBlock::{self, OwnedByAnotherUser, ReadOnly};
+use crate::types::{BlockedDeleteSource, WriteOperationError};
 
 const EPERM: i32 = 1;
 const EACCES: i32 = 13;
@@ -66,6 +66,7 @@ fn blocked_by_folder(
         folder: &|folder| block_at(folder).map(|_| EACCES),
         block: block_at,
         on_own_disk: &|_| true,
+        locked: &|_| false,
     };
     what_cannot_go(sources, items.iter().map(PathBuf::as_path), &ask, &|| false).blocked
 }
@@ -149,6 +150,7 @@ fn a_share_is_asked_per_folder_and_the_item_has_the_last_word() {
         },
         block: &|_| Some(ReadOnly),
         on_own_disk: &|_| false,
+        locked: &|_| false,
     };
     let sources = [root.clone()];
 
@@ -157,6 +159,40 @@ fn a_share_is_asked_per_folder_and_the_item_has_the_last_word() {
     assert_eq!(found.blocked.len(), 1);
     let expected = ["open", "closed", "closed/1", "lenient", "lenient/1", "lenient/2"].map(|name| root.join(name));
     assert_eq!(*asked.borrow(), expected);
+}
+
+/// A lock is told apart from every other refusal and names what wears it, so the message can say what to
+/// unlock. A folder's lock keeps what's in it, and the folder holding the selection isn't being deleted.
+#[test]
+fn a_locked_item_is_named_and_so_is_a_locked_folder_in_the_selection() {
+    let sources = [PathBuf::from("/disk/picked")];
+    let item = sources[0].join("inner/2.txt");
+    let refused_over = |lock: Option<&str>| {
+        let ask = Ask {
+            item: &|_| RemovalProbe::Refused(EPERM),
+            folder: &|_| None,
+            block: &|_| None,
+            on_own_disk: &|_| true,
+            locked: &|path| lock.is_some_and(|lock| path == Path::new(lock)),
+        };
+        let found = what_cannot_go(&sources, [item.as_path()].into_iter(), &ask, &|| false);
+        found.other.expect("the item is refused").into_error()
+    };
+
+    for lock in ["/disk/picked/inner/2.txt", "/disk/picked/inner"] {
+        let error = refused_over(Some(lock));
+        assert!(
+            matches!(&error, WriteOperationError::FileLocked { path } if path == lock),
+            "{lock}: {error:?}"
+        );
+    }
+    for lock in [None, Some("/disk")] {
+        let error = refused_over(lock);
+        assert!(
+            matches!(&error, WriteOperationError::PermissionDenied { errno: Some(EPERM), .. }),
+            "{lock:?}: {error:?}"
+        );
+    }
 }
 
 /// Cancel ends the questions at the next item.
@@ -173,6 +209,7 @@ fn a_cancel_ends_the_questions() {
         folder: &|_| None,
         block: &|_| None,
         on_own_disk: &|_| true,
+        locked: &|_| false,
     };
 
     let found = what_cannot_go(&sources, items.iter().map(PathBuf::as_path), &ask, &|| asked.get() == 3);
@@ -195,7 +232,7 @@ mod on_disk {
     use super::*;
     use crate::event_sinks::{CollectorEventSink, CollectorScanPreviewSink, OperationEventSink};
     use crate::testing::TestOperations;
-    use crate::types::{ScanPreviewPurpose, WriteOperationConfig, WriteOperationError};
+    use crate::types::{ScanPreviewPurpose, WriteOperationConfig};
 
     fn set_mode(folder: &Path, mode: u32) {
         fs::set_permissions(folder, fs::Permissions::from_mode(mode)).expect("chmod");
@@ -408,7 +445,22 @@ mod on_disk {
             let (whole, gone) = (tree.is_whole(), !tree.picked.exists());
             undo(&tree);
             assert_eq!((whole, gone), (stays, !stays), "{what}");
-            assert_eq!(events.errors.lock_ignore_poison().len(), usize::from(stays), "{what}");
+            let errors = events.errors.lock_ignore_poison();
+            assert_eq!(errors.len(), usize::from(stays), "{what}");
+            let locked = match what {
+                "a locked folder" => Some(tree.inner.clone()),
+                "a locked file" => Some(tree.inner.join("2.txt")),
+                _ => None,
+            };
+            let named = errors.iter().find_map(|event| match &event.error {
+                WriteOperationError::FileLocked { path } => Some(path.clone()),
+                _ => None,
+            });
+            assert_eq!(
+                named,
+                locked.map(|path| crate::wire_paths::engine_text(&path)),
+                "{what}"
+            );
         }
 
         let tree = Tree::new("unwritable_folder_granted");
