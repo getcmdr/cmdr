@@ -19,6 +19,10 @@
   "@fileOperations.delete.alreadyInTrashWarning": {
     "sourceHash": "c4999ca"
   },
+  "fileOperations.transferDialog.syncOfferButton": "Synchronise instead…",
+  "@fileOperations.transferDialog.syncOfferButton": {
+    "sourceHash": "f430b9a"
+  },
   "fileOperations.transferProgress.scanTitleSync": "Verifying before synchronising…",
   "@fileOperations.transferProgress.scanTitleSync": {
     "sourceHash": "8003247"

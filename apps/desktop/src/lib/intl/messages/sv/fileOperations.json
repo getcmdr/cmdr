@@ -486,6 +486,14 @@
   "@fileOperations.transferDialog.mergeInfoSingle": {
     "sourceHash": "8331da7"
   },
+  "fileOperations.transferDialog.syncOffer": "Vill du ha en exakt kopia, utan gamla filer på målplatsen?",
+  "@fileOperations.transferDialog.syncOffer": {
+    "sourceHash": "d8b30dc"
+  },
+  "fileOperations.transferDialog.syncOfferButton": "Synkronisera i stället…",
+  "@fileOperations.transferDialog.syncOfferButton": {
+    "sourceHash": "f430b9a"
+  },
   "fileOperations.transferDialog.namedFolderHint": "{platform, select, windows {”{target}” är en befintlig mapp, så ”{name}” skulle få mappens namn. Vill du lägga ”{name}” i mappen avslutar du sökvägen med ”\\”.} other {”{target}” är en befintlig mapp, så ”{name}” skulle få mappens namn. Vill du lägga ”{name}” i mappen avslutar du sökvägen med ”/”.}}",
   "@fileOperations.transferDialog.namedFolderHint": {
     "sourceHash": "aaa65e6"

@@ -485,6 +485,14 @@
   "@fileOperations.transferDialog.mergeInfoSingle": {
     "sourceHash": "8331da7"
   },
+  "fileOperations.transferDialog.syncOffer": "Pontos másolatot szeretnél, régi fájlok nélkül a célhelyen?",
+  "@fileOperations.transferDialog.syncOffer": {
+    "sourceHash": "d8b30dc"
+  },
+  "fileOperations.transferDialog.syncOfferButton": "Inkább szinkronizálás…",
+  "@fileOperations.transferDialog.syncOfferButton": {
+    "sourceHash": "f430b9a"
+  },
   "fileOperations.transferDialog.namedFolderHint": "{platform, select, windows {„{target}” egy meglévő mappa, így „{name}” a mappa nevét kapná. Ha a mappába szeretnéd tenni, az útvonal végére írj egy „\\” jelet.} other {„{target}” egy meglévő mappa, így „{name}” a mappa nevét kapná. Ha a mappába szeretnéd tenni, az útvonal végére írj egy „/” jelet.}}",
   "@fileOperations.transferDialog.namedFolderHint": {
     "sourceHash": "aaa65e6"

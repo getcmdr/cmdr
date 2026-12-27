@@ -484,6 +484,14 @@
   "@fileOperations.transferDialog.mergeInfoSingle": {
     "sourceHash": "8331da7"
   },
+  "fileOperations.transferDialog.syncOffer": "Bạn muốn một bản sao y hệt, không còn tệp cũ ở đó?",
+  "@fileOperations.transferDialog.syncOffer": {
+    "sourceHash": "d8b30dc"
+  },
+  "fileOperations.transferDialog.syncOfferButton": "Đồng bộ hóa thay vào đó…",
+  "@fileOperations.transferDialog.syncOfferButton": {
+    "sourceHash": "f430b9a"
+  },
   "fileOperations.transferDialog.namedFolderHint": "{platform, select, windows {“{target}” là một thư mục hiện có, nên “{name}” sẽ mang tên của thư mục này. Để đặt “{name}” vào trong thư mục, hãy kết thúc đường dẫn bằng “\\”.} other {“{target}” là một thư mục hiện có, nên “{name}” sẽ mang tên của thư mục này. Để đặt “{name}” vào trong thư mục, hãy kết thúc đường dẫn bằng “/”.}}",
   "@fileOperations.transferDialog.namedFolderHint": {
     "sourceHash": "aaa65e6"

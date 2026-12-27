@@ -76,6 +76,9 @@
     import { getPathValidationError, formatSpaceInfo } from './transfer-dialog-logic'
     import { createTransferScanState } from './transfer-scan-state.svelte'
     import { createTransferRenameProbe } from './transfer-rename-probe.svelte'
+    import { syncOfferFor } from './transfer-sync-offer'
+    import { openSyncDialog } from '#lib/sync/sync-trigger.svelte.js'
+    import { getShowHiddenFiles } from '#lib/settings/reactive-settings.svelte.js'
     import { createTransferConflictCheck } from './transfer-conflict-check.svelte'
     import { getVolumes } from '#lib/stores/volume-store.svelte.js'
     import { capabilitiesFor } from '#lib/file-explorer/pane/volume/volume-capabilities.js'
@@ -110,6 +113,8 @@
         fileCount: number
         folderCount: number
         sourceFolderPath: string
+        /** The pick is everything in `sourceFolderPath` (`TransferDialogPropsData`). */
+        isWholeFolder?: boolean
         /** Shown in place of `sourceFolderPath` when that path means nothing to the user (a drop from another app). */
         sourceDisplay?: string
         /** Source volume ID (like "root", "mtp-336592896:65537") */
@@ -152,6 +157,7 @@
         fileCount,
         folderCount,
         sourceFolderPath,
+        isWholeFolder = false,
         sourceDisplay,
         sourceVolumeId,
         // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Part of Props interface, used by parent
@@ -679,6 +685,27 @@
     } as const
     const targetRefusal = $derived(pathError || !destExists.refusal ? null : tString(REFUSAL_KEY[destExists.refusal]))
 
+    /** Synchronize folders on the same two folders, for a copy that merges (`transfer-sync-offer.ts`).
+     *  Never for files another app handed over, whose folder goes away with the drop. */
+    const syncOffer = $derived(
+        pathError || targetRefusal || isRenameMode || sourceDisplay !== undefined
+            ? null
+            : syncOfferFor({
+                  mode: activeMode,
+                  mergeFolderCount,
+                  isWholeFolder,
+                  sourcePaths,
+                  sourceFolderPath,
+                  sourceVolumeId,
+                  target: namedTarget
+                      ? { volumeId: namedTarget.volumeId, path: namedTarget.fullPath }
+                      : folderTarget,
+                  volumes,
+                  homePath: userHomePath,
+                  includeHidden: getShowHiddenFiles(),
+              }),
+    )
+
     /** The line about extra data the destination can't store, as it's on screen. */
     const streamsLine = $derived(pathError || targetRefusal ? null : leftBehindStreams.warning)
     /** What the person was told a move loses. A copy's line says nothing about losing anything. */
@@ -1018,6 +1045,16 @@
         onCancel()
     }
 
+    /** Closes this dialog the way Cancel does, then opens Synchronize folders, which starts nothing by itself. */
+    async function synchronizeInstead() {
+        const request = syncOffer
+        if (!request || dispatched || cancelled) return
+        handleCancel()
+        // Once this dialog is gone, so its focus restore can't land after the next one took focus.
+        await tick()
+        openSyncDialog(request)
+    }
+
     /**
      * A person's confirm: the button or Enter. Refused while the destination
      * refuses writes, where the button reads disabled. ❌ Not in `handleConfirm`:
@@ -1316,6 +1353,7 @@
             }}
             {rememberedOverwriteReach}
             overwriteNoteIsPreset={conflictPolicySource === 'preset'}
+            onSynchronize={syncOffer ? () => void synchronizeInstead() : undefined}
         />
     </div>
 

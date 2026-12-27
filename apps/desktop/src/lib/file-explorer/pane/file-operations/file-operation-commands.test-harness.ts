@@ -59,6 +59,8 @@ export function buildPaneRef(
     volumeId: string
     hasParent: boolean
     selectedIndices: number[]
+    allSelected: boolean
+    quickFilterActive: boolean
     cursorIndex: number
     currentPath: string
     pathUnderCursor: string
@@ -85,6 +87,8 @@ export function buildPaneRef(
     getVolumeId: () => overrides.volumeId ?? 'root',
     hasParentEntry: () => overrides.hasParent ?? false,
     getSelectedIndices: () => overrides.selectedIndices ?? [],
+    isAllSelected: () => overrides.allSelected ?? false,
+    isQuickFilterActive: () => overrides.quickFilterActive ?? false,
     getCursorIndex: () => overrides.cursorIndex ?? 0,
     getCurrentPath: () => overrides.currentPath ?? '/Users/x/dir',
     getPathUnderCursor: () => overrides.pathUnderCursor,

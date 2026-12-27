@@ -716,6 +716,14 @@
     "description": "Informational line in the transfer dialog when exactly one of the folders being copied or moved already exists at the destination. Its contents merge into the existing folder; the folder itself is never replaced. 'there' is the destination folder. Neutral, not a warning.",
     "screenshot": "transfer-confirmation-copy-single.png"
   },
+  "fileOperations.transferDialog.syncOffer": "Want an exact copy, without the old files there?",
+  "@fileOperations.transferDialog.syncOffer": {
+    "description": "Quiet line in the copy dialog, right after “1 folder already exists there, so its contents will merge.”, with the link fileOperations.transferDialog.syncOfferButton after it on the same line. Copying into an existing folder keeps the files that are only there; this asks whether the person wants those gone, so the destination matches the source exactly. 'there' is the destination folder."
+  },
+  "fileOperations.transferDialog.syncOfferButton": "Synchronize instead…",
+  "@fileOperations.transferDialog.syncOfferButton": {
+    "description": "Link in the copy dialog, right after fileOperations.transferDialog.syncOffer. It closes the copy dialog without copying and opens the “Synchronize folders” dialog on the same two folders, where the person reviews what would change before anything runs. Use the same verb as commands.fileSynchronizeFolders.label."
+  },
   "fileOperations.transferDialog.namedFolderHint": "{platform, select, windows {“{target}” is an existing folder, so “{name}” would take its name. To put “{name}” inside it, end the path with “\\”.} other {“{target}” is an existing folder, so “{name}” would take its name. To put “{name}” inside it, end the path with “/”.}}",
   "@fileOperations.transferDialog.namedFolderHint": {
     "description": "Hint in the copy/move dialog when a single item's destination path ends in an existing folder under a different name, which usually means the user pasted a folder path meaning 'into this folder'. Keep the slash character as is.",
