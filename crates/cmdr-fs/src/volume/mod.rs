@@ -2516,35 +2516,24 @@ pub trait Volume: Send + Sync {
         Box::pin(async {})
     }
 
-    /// Whether a write of exactly `size` bytes to this volume lands in ONE
-    /// all-or-nothing shot: either every byte arrives at the destination path or
-    /// nothing does, with no window in which the path holds a byte-incomplete
-    /// file — not even if the process is killed mid-transfer.
+    /// Whether a write of exactly `length` to this volume sends all its bytes in
+    /// ONE request, after the source stream has drained. On a share, a small
+    /// upload.
     ///
-    /// The transfer layer stages every write on a `.cmdr-tmp-*` sibling exactly
-    /// to keep a half-written file from wearing the user's real filename. A
-    /// single-shot write can't produce one, so it skips the staging and the
-    /// rename round trip that lands it.
+    /// ❌ A `true` answer promises that no write handle is open on the far side
+    /// while the source stream drains, so buffer the bytes first and commit in the
+    /// one operation. The transfer layer leans on it twice: its foreground yield
+    /// lets such an upload stand aside mid-drain, and its stall watchdog leaves
+    /// the one request alone
+    /// (`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Small uploads").
     ///
-    /// ❌ Answer `true` ONLY for writes this backend performs as one indivisible
-    /// operation, and answer with the SAME condition
-    /// [`write_from_stream`](Self::write_from_stream) branches on. Size is the
-    /// shape the guarantee happens to take (an SMB compound frame carries at most
-    /// `max_write_size` bytes), never the reason for it: a "small files are fine"
-    /// answer silently brings back truncated files at real names.
+    /// ❗ It says nothing about what a failure leaves: a server can carry such a
+    /// request out in part, so the write is staged like any other, and
+    /// [`write_and_land`](Self::write_and_land) saves it the landing's round trips.
+    /// Only [`publishes_writes_whole`](Self::publishes_writes_whole) spares a write
+    /// its staging.
     ///
-    /// ❌ A `true` answer promises a SECOND property: no write handle is open on
-    /// the far side while the source stream drains, so buffer the bytes first and
-    /// commit in the one operation. Opening a handle up front and streaming chunks
-    /// into it still lands all-or-nothing, and breaks this. The transfer layer's
-    /// foreground yield leans on it to let a small upload stand aside mid-drain;
-    /// `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "The single-shot exemption".
-    ///
-    /// ❌ And a THIRD: a single-shot write has no staged landing to refuse a name
-    /// someone took mid-upload, so its [`WriteMode::CreateNew`] refusal must be
-    /// atomic (SMB's `FileCreate`), never a check before the write.
-    ///
-    /// `false` (the default): every write to this volume stages.
+    /// Answer with the SAME condition the write branches on. Default `false`.
     fn write_is_single_shot<'a>(&'a self, length: StreamLength) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         let _ = length;
         Box::pin(async { false })
@@ -2563,10 +2552,10 @@ pub trait Volume: Send + Sync {
     /// server-side copy plus a delete (`crates/cmdr-operations/src/transfer/volume/DETAILS.md`
     /// § "Whole-publish destinations").
     ///
-    /// It promises less than [`write_is_single_shot`](Self::write_is_single_shot),
-    /// and that's why it's a separate answer: a request stays open on the server
-    /// while the source drains, and the [`WriteMode::CreateNew`] refusal may be
-    /// a check just before the write where the server has no atomic primitive.
+    /// It isn't [`write_is_single_shot`](Self::write_is_single_shot): a request
+    /// stays open on the server while the source drains, and the
+    /// [`WriteMode::CreateNew`] refusal may be a check just before the write where
+    /// the server has no atomic primitive.
     /// So the destination-side foreground yield and the stall watchdog keep
     /// reading `write_is_single_shot` alone.
     ///
@@ -2607,9 +2596,9 @@ pub trait Volume: Send + Sync {
     /// Under [`WriteMode::CreateNew`] a file at `dest` is refused with
     /// `VolumeError::AlreadyExists` and left byte for byte, however late it
     /// arrived: the caller found the name free, and a file there now is another
-    /// writer's. This matters most for a [`write_is_single_shot`](Self::write_is_single_shot)
-    /// write, which goes straight to the final name with no staged landing to
-    /// refuse for it. Enforced by `conformance::assert_write_from_stream_create_new_refuses_to_clobber`.
+    /// writer's. This matters most for a write that goes straight to the final
+    /// name ([`publishes_writes_whole`](Self::publishes_writes_whole)), with no
+    /// staged landing to refuse for it. Enforced by `conformance::assert_write_from_stream_create_new_refuses_to_clobber`.
     ///
     /// A refusal must also leave the backend's own cleanup alone: nothing at
     /// `dest` is ours, so a "delete the partial" arm must not fire on it.
@@ -2652,6 +2641,35 @@ pub trait Volume: Send + Sync {
     ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
         let _ = (dest, mode, length, stream, on_progress);
         Box::pin(async { Err(VolumeError::NotSupported) })
+    }
+
+    /// Writes `stream` to `temp`, a name the caller minted, and gives the file its
+    /// `final_path`, which must be free, in as few round trips as the server
+    /// allows. The caller asks it only about a write of known `length` that
+    /// [`write_is_single_shot`](Self::write_is_single_shot) said yes to.
+    ///
+    /// ❗ `final_path` never holds part of the file, and nothing there is ever
+    /// replaced. The one exception is a server that refuses the staged way
+    /// because it lets nobody rename or delete: there the write goes to
+    /// `final_path` itself under [`WriteMode::CreateNew`]'s rules
+    /// ([`LandedWrite::Unstaged`]).
+    ///
+    /// Default: [`write_from_stream`](Self::write_from_stream) onto `temp`, for
+    /// the caller to land.
+    fn write_and_land<'a>(
+        &'a self,
+        temp: &'a AppPath,
+        final_path: &'a AppPath,
+        length: StreamLength,
+        stream: Box<dyn VolumeReadStream>,
+        on_progress: &'a (dyn Fn(StreamWriteProgress) -> std::ops::ControlFlow<()> + Sync),
+    ) -> Pin<Box<dyn Future<Output = Result<LandedWrite, VolumeError>> + Send + 'a>> {
+        let _ = final_path;
+        Box::pin(async move {
+            self.write_from_stream(temp, WriteMode::CreateOrReplace, length, stream, on_progress)
+                .await
+                .map(LandedWrite::OnTemp)
+        })
     }
 
     /// Whether [`continue_write_from_stream`](Self::continue_write_from_stream)
@@ -2727,10 +2745,8 @@ pub trait Volume: Send + Sync {
     /// - **`to` is created, or TRUNCATED if it exists**, exactly like
     ///   `write_from_stream`'s destination, so the caller's staging and
     ///   conflict-resolution temps work unchanged.
-    /// - ❗ **Never single-shot.** The destination genuinely holds a
-    ///   byte-incomplete file while this runs, so the caller must stage it the way
-    ///   it stages a streamed write. ❌ A backend may not answer here in a way
-    ///   that contradicts [`write_is_single_shot`](Self::write_is_single_shot).
+    /// - ❗ **The destination genuinely holds a byte-incomplete file while this
+    ///   runs**, so the caller must stage it the way it stages a streamed write.
     /// - **Cancellation arrives as `ControlFlow::Break` from `on_progress`**, and
     ///   the implementation removes its partial before returning
     ///   [`VolumeError::Cancelled`].
@@ -3004,6 +3020,7 @@ mod flushed;
 pub mod http_session;
 mod ids;
 mod in_memory;
+mod landed_write;
 pub mod link_walk;
 pub mod listing_progress;
 mod listing_tally;
@@ -3094,6 +3111,7 @@ pub use supported_dates::SupportedDates;
 // The app-path schemes live beside the translation they feed; re-exported here
 // so callers keep `volume::sftp_app_root` and friends.
 pub use in_memory::{AttributeWriteLie, HeldAt, InMemoryContent, InMemoryVolume, RandomReaderLog, SubtreeTotals};
+pub use landed_write::{LandedWrite, UnstagedWrite};
 pub use listing_tally::{ListingPhase, ListingProgress};
 pub use location::{LocationCategory, LocationInfo, SERVERS_VOLUME_NAME};
 pub use locked_container::LockedContainer;

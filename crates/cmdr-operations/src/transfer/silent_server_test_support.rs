@@ -97,7 +97,7 @@ pub(crate) struct SilentServer {
     creep: Mutex<Option<(u64, Duration)>>,
     break_after: Mutex<Option<(String, u64)>>,
     refuse_writes: Mutex<Option<VolumeError>>,
-    single_shot: AtomicBool,
+    whole_publish: AtomicBool,
     /// The write the server gets to late: which one, and how long it's silent first.
     late_write: Mutex<Option<(usize, Duration)>>,
     /// How many more opens for reading meet a file somebody still holds.
@@ -127,7 +127,7 @@ impl SilentServer {
             creep: Mutex::new(None),
             break_after: Mutex::new(None),
             refuse_writes: Mutex::new(None),
-            single_shot: AtomicBool::new(false),
+            whole_publish: AtomicBool::new(false),
             late_write: Mutex::new(None),
             held_open: AtomicUsize::new(0),
             turns_up: Mutex::new(None),
@@ -189,9 +189,9 @@ impl SilentServer {
         *self.refuse_writes.lock_ignore_poison() = Some(error);
     }
 
-    /// Every write goes to its final name in one frame (SMB's small file).
-    pub(crate) fn write_in_one_shot(&self) {
-        self.single_shot.store(true, Ordering::SeqCst);
+    /// Every write is published whole at its final name, as an object store does.
+    pub(crate) fn publish_whole(&self) {
+        self.whole_publish.store(true, Ordering::SeqCst);
     }
 
     pub(crate) fn writes(&self) -> usize {
@@ -315,8 +315,8 @@ crate::forward_volume_methods!(impl Volume for SilentServer, inner => every_othe
     fn connection_generation(&self) -> Option<u64> {
         Some(self.shared.generation.load(Ordering::SeqCst))
     }
-    fn write_is_single_shot(&self, _length: StreamLength) -> Fut<'_, bool> {
-        Box::pin(async { self.single_shot.load(Ordering::SeqCst) })
+    fn publishes_writes_whole(&self) -> bool {
+        self.whole_publish.load(Ordering::SeqCst)
     }
     fn list_directory<'a>(
         &'a self,

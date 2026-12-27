@@ -252,8 +252,9 @@ impl VolumeReadStream for CutShort {
     }
 }
 
-/// ❗ A single-shot write lands whole or not at all, so even a double that
-/// keeps a failed write's partial (a disk's) keeps none of a single-shot one.
+/// ❗ A single-shot write opens nothing until its source has drained, so a source
+/// that fails leaves nothing, even on a double that keeps a failed write's partial
+/// (a disk's).
 #[tokio::test]
 async fn a_failed_single_shot_write_leaves_nothing_at_the_name() {
     let volume = InMemoryVolume::new("share")

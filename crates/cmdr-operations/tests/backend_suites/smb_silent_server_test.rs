@@ -163,7 +163,7 @@ async fn transfer_through(struggle: Struggle, moves: bool, after_bytes: u64) {
     ensure_clean(&direct, &base).await;
 }
 
-/// The silence falls among the small files, most of them single-shot writes.
+/// The silence falls among the small files, most of them written in one frame and renamed in the next.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
 async fn smb_integration_a_copy_waits_out_a_share_that_stops_answering() {

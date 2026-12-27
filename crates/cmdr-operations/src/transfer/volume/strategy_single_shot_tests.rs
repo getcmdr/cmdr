@@ -1,13 +1,9 @@
-//! A write the destination lands in ONE shot needs no `.cmdr-tmp-*` staging.
+//! Which writes go through a `.cmdr-tmp-*`, by what the destination says of itself.
 //!
 //! Staging exists so a killed transfer can't leave a byte-incomplete file at the
-//! user's real filename (`volume/copy_staged_write_tests.rs`). A write that goes
-//! out as a single indivisible frame has no such moment, so it skips the staging
-//! and the extra rename round trip that lands it.
-//!
-//! These tests pin BOTH directions: the destination's answer is what decides,
-//! and a `false` answer (too big, or a backend with no such guarantee) still
-//! stages. ❌ The condition must never become "the file is small".
+//! user's real filename (`volume/copy_staged_write_tests.rs`). A destination that
+//! publishes every write whole (an object store) has no such moment, so it skips the
+//! staging. ❌ Neither a small file nor one that goes out in one request does.
 
 use super::test_support::make_state;
 use super::*;
@@ -227,33 +223,28 @@ fn is_temp(path: &Path) -> bool {
     path.to_string_lossy().contains(".cmdr-tmp-")
 }
 
-/// The exemption: a destination that lands this write in one shot gets the bytes
-/// at the file's FINAL name, with no temp and no landing rename. That rename is
-/// a whole extra round trip per file on SMB, which roughly doubles the wire cost
-/// of a file the compound fast path would otherwise finish in one.
+/// A small file's one request can still stop halfway on the server, so its bytes go
+/// to a temp like any other's. ❌ Never to the file's name.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_single_shot_write_skips_staging_entirely() {
+async fn a_single_shot_write_is_staged() {
     let engine = TestOperations::new();
     let (writes, renames, state) =
         copy_one(&engine, 100, Some(1024), WriteStaging::Stage, Path::new("/notes.txt")).await;
 
+    assert_eq!(writes.len(), 1, "one write attempt; got {writes:?}");
+    assert!(is_temp(&writes[0]), "it goes to a .cmdr-tmp-* sibling; got {writes:?}");
     assert_eq!(
-        writes,
-        vec![PathBuf::from("/notes.txt")],
-        "a single-shot write must go straight to the final name; got {writes:?}"
-    );
-    assert!(
-        renames.is_empty(),
-        "nothing was staged, so nothing needs landing; got {renames:?}"
+        renames,
+        vec![(writes[0].clone(), PathBuf::from("/notes.txt"))],
+        "this destination leaves the landing to the engine; got {renames:?}"
     );
     assert!(
         state.in_flight_temps.lock_ignore_poison().is_empty(),
-        "an unstaged write owns no partial to track"
+        "landed, so nothing is left to track"
     );
 }
 
-/// The other direction: too big for the destination's one-shot guarantee, so the
-/// bytes land on a `.cmdr-tmp-*` and take the final name only after the last one
+/// Too big for one request, so the bytes land on a `.cmdr-tmp-*` and take the final name only after the last one
 /// — the invariant the 2026-07-31 wedge cost us.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_write_the_destination_cant_do_in_one_shot_still_stages() {
@@ -275,7 +266,7 @@ async fn a_write_the_destination_cant_do_in_one_shot_still_stages() {
 
 /// A backend that makes no single-shot promise (the trait default: MTP, local FS,
 /// archives, in-memory) stages every write, however small the file is. Smallness
-/// is NOT what buys the exemption.
+/// buys nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_tiny_write_to_a_backend_without_the_guarantee_still_stages() {
     let engine = TestOperations::new();
@@ -294,8 +285,8 @@ async fn a_tiny_write_to_a_backend_without_the_guarantee_still_stages() {
 }
 
 /// A write over the user's original (a safe-replace) stays staged even when
-/// the destination could do it in one shot: the staging keeps the ORIGINAL in
-/// place until the temp is complete, which is the stronger guarantee.
+/// the destination sends it in one request: the staging keeps the ORIGINAL in
+/// place until the temp is complete.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_write_over_an_original_is_never_turned_into_a_single_shot() {
     let engine = TestOperations::new();

@@ -4444,10 +4444,10 @@ can reach: both directions of an actual copy were once broken while `cmdr-sftp`'
   - `network_safety_test_support.rs`: a failed merge copy or move onto the user's folder, a delete bound to a
     local-shaped preview, a recursive delete that takes exactly the selection, an unanswerable source-type probe, a
     download cancelled mid-file, and a name another writer takes mid-upload (never replaced, never deleted by the failed
-    copy's cleanup; SMB's single-shot size is a known red gap, `src/transfer/volume/DETAILS.md` § "The single-shot
-    exemption"). Faults go on the LOCAL side (`FaultyVolume`); the server is what users run. `Registered` puts a volume
-    in the suites' registry for the ops that look it up, and cleans BEFORE unregistering, because unregistering retires
-    the volume and a retired network volume drops its session.
+    copy's cleanup), at a streamed size and at SMB's small one (`src/transfer/volume/DETAILS.md` § "Small uploads").
+    Faults go on the LOCAL side (`FaultyVolume`); the server is what users run. `Registered` puts a volume in the
+    suites' registry for the ops that look it up, and cleans BEFORE unregistering, because unregistering retires the
+    volume and a retired network volume drops its session.
   - `network_look_alike_test_support.rs`: an NFD name onto its NFC twin (Skip, Overwrite, folder merge, same-server
     move, bulk rename), new names landing composed, an existing decomposed entry read, downloaded, overwritten, and
     deleted under its own bytes, and an inline rename that never lands on a taken name or its other spelling.

@@ -216,12 +216,12 @@ pub async fn assert_create_file_refuses_to_clobber(volume: &dyn Volume, path: &A
 ///
 /// `path` must already exist on `volume` and hold a different number of bytes
 /// than `content`; `free` must not exist. `content` should be small enough for
-/// the backend's single-shot path when it has one (SMB's compound write), since
-/// that is the path with no staged landing to refuse on its behalf.
+/// the backend's single-shot path when it has one (SMB's compound write), which
+/// creates the file with a request of its own.
 ///
 /// **Why this one is worth a shared assertion.** A copy that found a name free
-/// passes `CreateNew`, and on a backend that writes it single-shot (straight to
-/// the final name) nothing else stands between that write and a file another
+/// passes `CreateNew`, and on a backend that writes it straight to the final name
+/// (an object store, or a share that won't have it staged) nothing else stands between that write and a file another
 /// writer put there mid-upload. A backend that replaced instead reports success
 /// with the other writer's file gone.
 pub async fn assert_write_from_stream_create_new_refuses_to_clobber(

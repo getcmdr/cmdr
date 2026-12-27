@@ -1,23 +1,22 @@
 //! Writing a stream into an SMB file: the inherent `write_from_stream_impl` body
-//! the `write_from_stream` trait method in `volume_impl` delegates to (one
-//! compound CREATE+WRITE+FLUSH frame for a write that fits it, an owned
-//! `FileWriter` streaming anything bigger), and the single-shot promise that
-//! frame lets the transfer layer rely on (`write_is_single_shot_impl`). Reading
-//! a file as a stream is `read_stream`.
+//! the `write_from_stream` trait method in `volume_impl` delegates to. A write
+//! that fits one frame goes to `small_write.rs`; an owned `FileWriter` streams
+//! anything bigger. The size limit between the two is here, with the answer the
+//! transfer layer asks about it (`write_is_single_shot_impl`). Reading a file as a
+//! stream is `read_stream`.
 
 use super::SmbVolume;
 use super::checkpointed_write::{Kept, Streamed};
 use super::dfs_links::is_behind_dfs_link;
 use super::session::{LeaseOn, SessionLease, TransferLease};
+use super::small_write::{OnProgress, Ride, drained};
 use super::stamping::{source_times, stamped};
 use super::state::RanOn;
 use super::write_carries::{CarriedForWrite, ClosedWriter, WriteCarries};
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::app_path::PathArithmetic;
-use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{MetadataClasses, Xattr};
-use cmdr_fs::pluralize::pluralize_grouped;
 use cmdr_fs::volume::{MutationEvent, StreamLength, StreamWritten, Volume, VolumeError, VolumeReadStream, WriteMode};
 use log::debug;
 use std::pin::Pin;
@@ -28,17 +27,12 @@ use std::sync::Arc;
 /// the conservative floor rather than a guess.
 pub(super) const ASSUMED_MAX_WRITE: u64 = 65536;
 
-/// THE condition for the one-frame write fast path (CREATE+WRITE+FLUSH in one
-/// compound, then a standalone CLOSE): the write
-/// fits `limit`, and an empty file has no WRITE to compound with, so it goes to
-/// the streaming writer.
+/// THE condition for the one-frame write (CREATE+WRITE+FLUSH in one compound, then
+/// a standalone CLOSE): the write fits `limit`, and an empty file has no WRITE to
+/// compound with, so it goes to the streaming writer.
 ///
-/// One definition on purpose. `write_is_single_shot` (the transfer layer's
-/// staging exemption) answers with it on smb2's `quick_write_limit`, and
-/// `write_from_stream_impl` branches on it with [`one_frame_write_limit`]. If a
-/// promised write could ever take the streaming path, a force-quit mid-write
-/// would leave a truncated file at the user's real filename — the 2026-07-31
-/// wedge over again (`docs/notes/incidents/2026-07-31-transfer-wedge/README.md`).
+/// One definition on purpose: `write_is_single_shot` answers with it on smb2's
+/// `quick_write_limit`, and the writes branch on it.
 ///
 /// The limit is what the uplink moves in 250 ms, a fixed budget for how long a
 /// listing may wait behind one frame (apart from the headroom smb2's adaptive
@@ -55,21 +49,14 @@ pub(super) fn fits_one_compound_write(limit: u64, size: u64) -> bool {
     size > 0 && size <= limit
 }
 
-/// The limit `write_from_stream` sends one compound frame up to, which must
-/// cover every size `write_is_single_shot` promised.
+/// The limit `write_from_stream` sends one compound frame up to.
 ///
-/// The promise reads smb2's `quick_write_limit`, which moves between the promise
-/// and the write: the upload rate it's built on changes with every upload on the
-/// connection and expires after 30 s, and the credit window can shrink under it.
-/// So re-reading it here could send a promised write down the streaming path.
-/// Only a promised write targets the user's real name, though (every other one
-/// lands on a `.cmdr-tmp-*`), which splits it cleanly:
-///
-/// - A staging temp takes today's limit: anything bigger streams, which is safe
-///   on a temp, and a frame the window refuses streams too.
-/// - The real name keeps `max_write`, the most any promise could have covered
-///   (`quick_write_limit` never exceeds it). A frame the window refuses there
-///   fails the write with nothing on the wire, and nothing at the name.
+/// - A staging temp takes today's `quick_write_limit`: anything bigger streams,
+///   which is safe on a temp, and a frame the window refuses streams too.
+/// - A real name keeps `max_write`: a small file never streams there, since a
+///   drop mid-stream leaves part of a file at the person's filename, for far
+///   longer than one frame takes. A frame the window refuses fails the write with
+///   nothing on the wire, and nothing at the name.
 pub(super) fn one_frame_write_limit(dest_is_scratch: bool, max_write: u64, quick_write_limit: u64) -> u64 {
     if dest_is_scratch {
         quick_write_limit.min(max_write)
@@ -78,54 +65,11 @@ pub(super) fn one_frame_write_limit(dest_is_scratch: bool, max_write: u64, quick
     }
 }
 
-/// A source that yielded `got` bytes after declaring `StreamLength::Known(declared)`,
-/// refused the way the other backends' uploads refuse it. The copy engine holds
-/// its streams to the same promise before this sees them
-/// (`crates/cmdr-operations/src/transfer/volume/source_reads.rs`); this is the
-/// backend's own guard for every other caller.
-fn source_broke_its_length(smb_path: &str, got: u64, declared: u64) -> VolumeError {
-    VolumeError::IoError {
-        message: ErrorDetail::path_then(
-            smb_path,
-            format!(
-                ": the source declared {} and yielded {}",
-                pluralize_grouped(declared, "byte"),
-                pluralize_grouped(got, "byte")
-            ),
-        ),
-        raw_os_error: None,
-    }
-}
-
 /// Whether `dest` is one of Cmdr's scratch names (a `.cmdr-tmp-*` staging
 /// temp), which a partial write can never make look like the user's file.
 fn is_scratch_name(dest: &AppPath) -> bool {
     dest.file_name()
         .is_some_and(|name| cmdr_fs::staging::is_staging_temp_name(&name.wire()))
-}
-
-/// Whether `result` PROVES the compound write's CREATE went through, so the
-/// file at the name is ours: new, or emptied by us.
-///
-/// smb2 names the command the server refused. A refused WRITE or FLUSH comes
-/// after a CREATE that landed, truncating the name to whatever the server
-/// accepted. A refused `Create` means nothing of ours reached the path, and any
-/// file already there is untouched. ❌ Only those two commands count, never
-/// "anything but `Create`": the caller deletes by name on a yes.
-///
-/// Everything else proves nothing, so it counts as "not ours to clean up": a
-/// transport error, and `InvalidData`, which is a WRITE the server cut short
-/// (smb2 0.45.0) but also a reply smb2 couldn't read, a refused CREATE's
-/// included, and only the message says which.
-fn create_succeeded_but_write_failed<T>(result: &Result<T, smb2::Error>) -> bool {
-    use smb2::types::Command;
-    matches!(
-        result,
-        Err(smb2::Error::Protocol {
-            command: Command::Write | Command::Flush,
-            ..
-        })
-    )
 }
 
 /// Opens the streaming writer `mode` asks for: `FileCreate` for a name that
@@ -354,15 +298,53 @@ impl SmbVolume {
     }
 
     /// Inherent body for the `write_is_single_shot` trait method (thin delegator
-    /// in `volume_impl`): whether a write of `size` bytes takes the compound
-    /// fast path below, which is what makes it all-or-nothing.
+    /// in `volume_impl`): whether a write of `size` bytes goes out in one frame.
     pub(super) async fn write_is_single_shot_impl(&self, size: u64) -> bool {
         match self.quick_write_limit().await {
             Some(limit) => fits_one_compound_write(limit, size),
-            // No live session: no promise. The transfer stages, as it would for
-            // any backend without the guarantee.
+            // No live session: no promise.
             None => false,
         }
+    }
+
+    /// Streams an already drained file onto a staging temp, for a frame the credit
+    /// window couldn't fund. One frame's worth, so there's no checkpoint to keep.
+    pub(super) async fn stream_drained(
+        &self,
+        ride: Ride<'_>,
+        conn: smb2::client::Connection,
+        temp: &str,
+        bytes: &[u8],
+        carried: &CarriedForWrite,
+    ) -> Result<ClosedWriter, VolumeError> {
+        debug!(
+            "SmbVolume: the credit window can't fund one compound write; streaming the drained {} bytes to the staging temp instead",
+            bytes.len()
+        );
+        let Ride { tree, ran_on, on } = ride;
+        let delete_partial = self.partial_deleter(temp);
+        // For the xattrs beside the writer, which owns `conn`.
+        let mut side_conn = conn.clone();
+        let opened = Box::pin(self.open_writer(tree, conn, (ran_on, on), temp, WriteMode::CreateOrReplace)).await;
+        let mut writer = self.handle_smb_result("write_from_stream(open)", temp, ran_on, opened)?;
+        let write_result = writer.write_chunk(bytes).await;
+        if let Err(ve) = self.handle_smb_result("write_from_stream(write_chunk)", temp, ran_on, write_result) {
+            // Writer still owned: abort (closes the leaked handle), then delete
+            // the partial, then propagate the original error.
+            let _ = writer.abort().await;
+            delete_partial().await;
+            return Err(ve);
+        }
+        let carries = WriteCarries {
+            tree,
+            side_conn: &mut side_conn,
+            carried,
+        };
+        let closed = Box::pin(self.close_writer(writer, temp, ran_on, carries, None, &delete_partial)).await?;
+        Ok(ClosedWriter {
+            confirmed: bytes.len() as u64,
+            ..closed
+        })
     }
 
     /// Inherent body for the `write_from_stream` trait method (thin delegator in `volume_impl`).
@@ -372,7 +354,7 @@ impl SmbVolume {
         mode: WriteMode,
         length: StreamLength,
         mut stream: Box<dyn VolumeReadStream>,
-        on_progress: &'a (dyn Fn(cmdr_fs::volume::StreamWriteProgress) -> std::ops::ControlFlow<()> + Sync),
+        on_progress: OnProgress<'a>,
     ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
         // Lock-free streaming write path.
         //
@@ -416,30 +398,10 @@ impl SmbVolume {
             // didn't reach, and carried on past one (`checkpointed_write.rs`).
             self.inner.write_checkpoints.forget(&smb_path);
 
-            // Compound fast-path: when the caller promised a size that fits
-            // in one WRITE, drain the source stream into a buffer and send
-            // CREATE+WRITE+FLUSH as a single compound frame, then a standalone
-            // CLOSE (2 RTTs instead of 4; smb2 keeps the FLUSH last in its
-            // chain because servers may fail an async op mid-chain, and Samba
-            // before 4.18 crashes on it). Small files are the hot case; we
-            // fall through to the streaming writer for anything larger.
-            //
-            // The frame is also what makes this write ALL-OR-NOTHING, which is
-            // why `write_is_single_shot` lets the transfer layer skip its
-            // `.cmdr-tmp-*` staging for exactly these writes: the server either
-            // gets the whole length-prefixed frame (every byte of the file) and
-            // runs it, or discards it and creates nothing. The CLOSE only
-            // releases the handle, which the server also does when the session
-            // dies, so a force-quit between the two can't truncate anything.
-            // ❌ So keep the drained buffer on
-            // this path whenever it still fits one WRITE — dropping into the
-            // multi-round-trip streaming writer after promising one shot is what
-            // would put a truncated file at the user's real filename.
-            //
-            // Which limit applies depends on the destination
-            // (`one_frame_write_limit`): a staging temp follows the quick-write
-            // limit as it is now, the user's real name keeps the limit any
-            // promise could have been made under.
+            // One frame for a write that fits it: drain the source, then send
+            // CREATE+WRITE+FLUSH as one compound, then a standalone CLOSE (2 RTTs
+            // instead of 4; smb2 keeps the FLUSH last in its chain because servers
+            // may fail an async op mid-chain, and Samba before 4.18 crashes on it).
             let dest_is_scratch = is_scratch_name(dest);
             let closed = 'write: {
                 let max_write = conn
@@ -449,173 +411,32 @@ impl SmbVolume {
                 let limit = one_frame_write_limit(dest_is_scratch, max_write, conn.quick_write_limit());
                 if length.known().is_some_and(|size| fits_one_compound_write(limit, size)) {
                     let size = length.known().expect("the compound branch requires a known length");
-                    let mut buffer = Vec::with_capacity(size as usize);
-                    while let Some(chunk_result) = stream.next_chunk().await {
-                        // Compound drain buffers in memory; no writer/handle
-                        // is open yet, so a source error here can't leave a
-                        // partial on the server. Just propagate.
-                        let chunk = chunk_result?;
-                        buffer.extend_from_slice(&chunk);
-                        // A source still growing (a log, a download finishing)
-                        // is refused the moment it outruns its promise, before
-                        // anything is opened and without buffering the rest.
-                        if buffer.len() as u64 > size {
-                            return Err(source_broke_its_length(&smb_path, buffer.len() as u64, size));
-                        }
-                        // Fire progress per chunk AND honor cancellation, so
-                        // the fast-path has the same cancel/progress contract
-                        // as the streaming fallback below. Cancel here aborts
-                        // before the compound WRITE touches the wire: the
-                        // destination never sees a partial file.
-                        if on_progress(cmdr_fs::volume::StreamWriteProgress::new(buffer.len() as u64, length))
-                            .is_break()
-                        {
-                            return Err(VolumeError::Cancelled("Operation cancelled by user".into()));
-                        }
-                    }
-                    // A source that came up short is refused too: `Known(size)`
-                    // promises exactly `size` bytes, and the frame below is
-                    // the file the user gets under that name (#520).
-                    if buffer.len() as u64 != size {
-                        return Err(source_broke_its_length(&smb_path, buffer.len() as u64, size));
-                    }
+                    let buffer = drained(&mut *stream, size, &smb_path, on_progress).await?;
                     debug!(
                         "SmbVolume::write_from_stream: using compound fast-path ({} bytes)",
                         buffer.len()
                     );
-                    // `CreateNew` asks the server for `FileCreate`, so a name
-                    // someone else took while we drained is refused whole
-                    // (`STATUS_OBJECT_NAME_COLLISION` on the CREATE, nothing
-                    // opened, nothing written) and never replaced. That
-                    // refusal is a CREATE failure, so the cleanup below leaves
-                    // their file alone.
-                    let mut write_result = match mode {
-                        WriteMode::CreateNew | WriteMode::CreateNewInFreshFolder => {
-                            tree.write_file_compound_exclusive(&mut conn, &smb_path, &buffer).await
-                        }
-                        WriteMode::CreateOrReplace => tree.write_file_compound(&mut conn, &smb_path, &buffer).await,
+                    let ride = Ride {
+                        tree: &tree,
+                        ran_on,
+                        on: &on,
                     };
-                    // Behind a DFS link the CREATE was refused and nothing was
-                    // written, so the same frame goes to the link's target.
-                    let through_link = matches!(&write_result, Err(e) if is_behind_dfs_link(e));
-                    if through_link
-                        && let Some(linked) = self
-                            .inner
-                            .link_write_compound(ran_on, &on, &tree, &smb_path, &buffer, mode)
-                            .await
-                    {
-                        write_result = linked;
-                    }
-                    if !(dest_is_scratch && matches!(write_result, Err(smb2::Error::CreditStarvation { .. }))) {
-                        if create_succeeded_but_write_failed(&write_result) {
-                            // The server created (hence truncated) the file and
-                            // then refused the bytes: out of space, over quota,
-                            // a lost lease. What's left is a 0-byte file that
-                            // may be wearing the user's real filename, since
-                            // this write was allowed to skip staging. Take it
-                            // away. A CREATE failure needs no cleanup: nothing
-                            // was created, and any existing file at that name
-                            // is still untouched, so a delete there would be
-                            // data loss.
-                            if through_link {
-                                // On the client that wrote it: a link can lead to
-                                // several servers, each client remembers its own
-                                // pick, and another server's file at this name
-                                // isn't ours.
-                                let _ = self.inner.link_delete_file(ran_on, &on, &tree, &smb_path).await;
-                            } else {
-                                delete_partial().await;
-                            }
-                        }
-                        let written =
-                            self.handle_smb_result("write_from_stream(compound)", &smb_path, ran_on, write_result)?;
+                    let answer = self.send_one_frame(ride, &mut conn, &smb_path, &buffer, mode).await;
+                    if !(dest_is_scratch && matches!(answer.result, Err(smb2::Error::CreditStarvation { .. }))) {
+                        let through_link = answer.through_link;
+                        let confirmed = self.settle_frame(ride, &smb_path, answer).await?;
                         self.changed_on_share(&smb_path);
-                        // Before the dates: a stream write moves the file's
-                        // date on `streams_xattr`. A lost connection fails the
-                        // write with no cleanup, as the stamp's does below.
-                        let xattrs_kept = self
-                            .put_copied_xattrs(
-                                &tree,
-                                &mut conn,
-                                &smb_path,
-                                ran_on,
-                                &carried.carried.xattrs,
-                                through_link,
-                            )
+                        break 'write self
+                            .put_metadata_by_path(ride, &mut conn, &smb_path, &carried, (confirmed, through_link))
                             .await?;
-                        let mut times_refused = false;
-                        // The frame's CLOSE already stamped the server's own
-                        // dates, so these go by path, after it. A refusal
-                        // keeps the server's; a lost connection fails the
-                        // write (`stamp_taken`). ❌ No cleanup on that: the
-                        // CLOSE already ran and the name may be the user's
-                        // real one, so the transfer settles it
-                        // (`settle_unanswered_create`).
-                        if let Some(times) = carried.times {
-                            let stamp = match through_link {
-                                false => tree.set_times(&mut conn, &smb_path, times).await,
-                                true => match self.inner.link_set_times(ran_on, &on, &tree, &smb_path, times).await {
-                                    Some(stamp) => stamp,
-                                    // The lease's session was replaced: the
-                                    // path's own refusal, which keeps the
-                                    // server's dates.
-                                    None => tree.set_times(&mut conn, &smb_path, times).await,
-                                },
-                            };
-                            times_refused = !self.stamp_taken(&smb_path, ran_on, stamp)?;
-                        }
-                        break 'write ClosedWriter {
-                            xattrs_kept,
-                            times_refused,
-                            confirmed: written,
-                        };
                     }
                     // The window shrank after the limit was read, and smb2
                     // refused the frame before anything reached the wire. A
-                    // staging temp can take the bytes streamed (the streaming
-                    // writer below honors `mode` too); the real name can't, so
-                    // that one surfaced the error above with nothing written,
-                    // whichever `mode`. ❌ This is the ONLY way a drained
-                    // buffer reaches the streaming writer: a real name never
-                    // streams, or a drop mid-stream leaves a truncated file
-                    // wearing the user's filename.
-                    debug!(
-                        "SmbVolume::write_from_stream: the credit window can't fund one compound write; streaming the drained {} bytes to the staging temp instead",
-                        buffer.len()
-                    );
-                    // For the xattrs beside the writer, which owns `conn`.
-                    let mut side_conn = conn.clone();
-                    let writer_result = Box::pin(self.open_writer(&tree, conn, (ran_on, &on), &smb_path, mode)).await;
-                    let mut writer =
-                        self.handle_smb_result("write_from_stream(open)", &smb_path, ran_on, writer_result)?;
-                    if !buffer.is_empty() {
-                        let write_result = writer.write_chunk(&buffer).await;
-                        if let Err(ve) =
-                            self.handle_smb_result("write_from_stream(write_chunk)", &smb_path, ran_on, write_result)
-                        {
-                            // Writer still owned: abort (closes the leaked
-                            // handle) then delete the partial, mirroring the
-                            // cancel branch, then propagate the original error.
-                            let _ = writer.abort().await;
-                            delete_partial().await;
-                            return Err(ve);
-                        }
-                    }
-                    // The source signalled end-of-stream by returning None
-                    // above (we exited the drain loop). No further chunks.
-                    // One frame's worth: no checkpoint to keep, so nothing
-                    // for a continuation.
-                    let carries = WriteCarries {
-                        tree: &tree,
-                        side_conn: &mut side_conn,
-                        carried: &carried,
-                    };
-                    let closed =
-                        Box::pin(self.close_writer(writer, &smb_path, ran_on, carries, None, &delete_partial)).await?;
-                    break 'write ClosedWriter {
-                        confirmed: buffer.len() as u64,
-                        ..closed
-                    };
+                    // staging temp can take the bytes streamed; a real name can't,
+                    // so that one surfaced the error above with nothing written,
+                    // whichever `mode`. ❌ This is the ONLY way a drained buffer
+                    // reaches the streaming writer here.
+                    break 'write self.stream_drained(ride, conn, &smb_path, &buffer, &carried).await?;
                 }
 
                 // Streaming path for large / unknown-size writes. Drives the

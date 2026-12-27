@@ -509,6 +509,21 @@ impl SmbVolumeInner {
         })
     }
 
+    /// Writes `data` under the first of `names` and renames it to the second, through
+    /// the DFS link they sit behind. Takes the share's own tree and paths: smb2
+    /// follows the link with both ends, as for a rename ([`LinkRoute::ShareTree`]).
+    pub(super) async fn link_write_then_rename(
+        &self,
+        ran_on: RanOn,
+        on: &LeaseOn,
+        tree: &Tree,
+        (temp, to): (&str, &str),
+        data: &[u8],
+    ) -> Option<Result<u64, smb2::Error>> {
+        let mut client = self.link_client(ran_on, on).await?;
+        Some(client.client().write_file_then_rename(tree, temp, to, data).await)
+    }
+
     /// Sets `times` by path through the DFS link `smb_path` sits behind.
     pub(super) async fn link_set_times(
         &self,

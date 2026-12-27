@@ -1,12 +1,12 @@
 //! A one-frame write the server takes only PART of, and what stays at the
 //! user's filename afterwards (requires Docker SMB containers).
 //!
-//! smb2 reports a cut-short WRITE as `Error::InvalidData`, the same error a
-//! reply it can't make sense of gives. One proves our CREATE emptied the name,
-//! the other proves nothing, and only the message says which. So the backend
-//! cleans up after neither (`write_stream.rs::create_succeeded_but_write_failed`),
-//! and these cells hold both halves: the short file is reported and left, and
-//! somebody else's file survives the look-alike error.
+//! A cut-short WRITE is `smb2::Error::ShortWrite`. When the write had to make a
+//! new file, smb2 takes it back through its own open handle and says how that went
+//! (`smb2::Leftover`), and Cmdr deletes by name only when it was kept
+//! (`small_write.rs::settle_frame`). A write that may replace says nothing about
+//! whose file is left, so its short file stays. A reply that makes no sense
+//! (`InvalidData`) proves nothing either, so somebody else's file survives it.
 //!
 //! No fixture is such a server, so [`FrameProxy`] sits in front of the guest
 //! one and rewrites the messages in between.
@@ -35,8 +35,8 @@ async fn volume_through(proxy: &FrameProxy) -> SmbVolume {
     .expect("connecting through the frame proxy")
 }
 
-/// Writes `data` to the real name `path` the way the transfer layer does on a
-/// single-shot promise: unstaged, in one frame.
+/// Writes `data` to the real name `path` in one frame, as a caller that doesn't
+/// stage does.
 async fn write_in_one_frame(
     vol: &SmbVolume,
     path: &str,
@@ -60,10 +60,10 @@ async fn write_in_one_frame(
 
 /// The server stores half of the bytes and says so. That must fail the write,
 /// so the copy reports the file and a move keeps its source, ❌ never count as
-/// done. What was stored stays: `InvalidData` can't prove the file is ours.
+/// done. A new file goes; one that may have replaced somebody's stays.
 #[tokio::test]
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
-async fn smb_integration_a_small_upload_the_server_cuts_short_fails_and_stays_put() {
+async fn smb_integration_a_small_write_the_server_cuts_short_takes_only_a_new_file_away() {
     // The WRITE asks for half of what it carries, so Samba stores half and
     // answers with that count: a server taking only part, played for real.
     let proxy = FrameProxy::start(guest_port(), || {
@@ -82,9 +82,10 @@ async fn smb_integration_a_small_upload_the_server_cuts_short_fails_and_stays_pu
     direct.create_directory(&app_at(direct.root(), &dir)).await.unwrap();
     let data: Vec<u8> = (0..=250u8).cycle().take(4096).collect();
 
-    for (name, mode) in [
-        ("new.bin", WriteMode::CreateNew),
-        ("claimed.bin", WriteMode::CreateOrReplace),
+    let half = &data[..data.len() / 2];
+    for (name, mode, left) in [
+        ("new.bin", WriteMode::CreateNew, None),
+        ("claimed.bin", WriteMode::CreateOrReplace, Some(half)),
     ] {
         let path = format!("{dir}/{name}");
         let result = write_in_one_frame(&vol, &path, mode, &data).await;
@@ -93,11 +94,12 @@ async fn smb_integration_a_small_upload_the_server_cuts_short_fails_and_stays_pu
             matches!(result, Err(VolumeError::IoError { .. })),
             "{mode:?}: half a file is not a written file, got {result:?}"
         );
-        assert_eq!(
-            drain(direct.open_read_stream(&app_at(direct.root(), &path)).await.unwrap()).await,
-            data[..data.len() / 2],
-            "{mode:?}: an error that proves nothing deletes nothing"
-        );
+        let there = match direct.open_read_stream(&app_at(direct.root(), &path)).await {
+            Ok(stream) => Some(drain(stream).await),
+            Err(VolumeError::NotFound(_)) => None,
+            Err(other) => panic!("{mode:?}: {other:?}"),
+        };
+        assert_eq!(there.as_deref(), left, "{mode:?}");
         assert_eq!(
             vol.session_state(),
             ConnectionState::Direct,
@@ -108,10 +110,9 @@ async fn smb_integration_a_small_upload_the_server_cuts_short_fails_and_stays_pu
     ensure_clean(&direct, &dir).await;
 }
 
-/// The reason nobody may match `InvalidData` in the cleanup: here the server
-/// REFUSED the CREATE because another writer has the name, the answer arrives
-/// unreadable, and smb2 reports the very same variant. A delete on it would
-/// take their file.
+/// The server REFUSED the CREATE because another writer has the name, and the
+/// answer arrives unreadable. Nothing says whose file is there, so a delete would
+/// take theirs.
 #[tokio::test]
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
 async fn smb_integration_an_unreadable_refusal_never_deletes_another_writers_file() {
@@ -141,7 +142,7 @@ async fn smb_integration_an_unreadable_refusal_never_deletes_another_writers_fil
 
     assert!(
         matches!(result, Err(VolumeError::IoError { .. })),
-        "the relabeled refusal must reach us as the look-alike error, ❌ not as `AlreadyExists`: {result:?}"
+        "the relabeled refusal must reach us unreadable, ❌ not as `AlreadyExists`: {result:?}"
     );
     assert_eq!(
         drain(direct.open_read_stream(&app_at(direct.root(), &path)).await.unwrap()).await,

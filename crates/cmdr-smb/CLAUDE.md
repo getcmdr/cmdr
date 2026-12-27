@@ -23,8 +23,8 @@ keychain, mounts, and human-facing words are `crates/cmdr-network`'s.
 - **`paths_are_os_visible()` tracks the MOUNT**. ❌ Never hardcode `true`.
 - **The write path** (DETAILS § Decisions): an OWNED `FileWriter` on a cloned `Connection` (❌ never under the session
   mutex: the QNAP deadlock); dates on the writer's own handle before `finish()`, ❌ never by path; a carry-on point is a
-  FLUSH checkpoint, ❌ never `bytes_written`; a refused one-frame write to a non-scratch name ❌ never streams, its
-  cleanup ❌ never deletes on `InvalidData`; a forced rename is one `ReplaceIfExists` swap.
+  FLUSH checkpoint, ❌ never `bytes_written`; a refused one-frame write to a real name ❌ never streams, a failed one
+  goes by name only on `Leftover::Kept`; a forced rename is one `ReplaceIfExists` swap.
 - ❌ **Never turn on `one_frame_small_writes`**: older Samba (NAS firmware) drops the connection, Windows refuses.
 - **Cross-share copychunk rides the DESTINATION's session** (`copy.rs`).
 - **A streamed read ends at its last byte**: ❌ don't wait for `None` to drop `chunk_tx`.

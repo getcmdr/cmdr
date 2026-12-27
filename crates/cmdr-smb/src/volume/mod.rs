@@ -56,6 +56,7 @@ mod session;
 mod session_build;
 mod sibling_trees;
 mod slow_calls;
+mod small_write;
 mod space_refusal;
 mod spelling;
 mod stamping;
@@ -383,6 +384,8 @@ struct SmbVolumeInner {
     /// The checkpoints failed uploads left in their temps, each waiting for its
     /// continuation (`checkpointed_write.rs`).
     write_checkpoints: checkpointed_write::WriteCheckpoints,
+    /// Whether this share turned a staged small file down (`small_write.rs`).
+    staging_refused: small_write::StagingRefused,
     /// The connection the current `client` owns, readable without the client
     /// mutex, so the transfer watchdog can ask whether the server is still talking
     /// (`Volume::connection_liveness`) and how many bytes it has sent. Swapped in
@@ -482,6 +485,7 @@ impl SmbVolume {
                 sidecars: apple_double::Sidecars::default(),
                 space_refusals: space_refusal::SpaceRefusals::new(),
                 write_checkpoints: checkpointed_write::WriteCheckpoints::default(),
+                staging_refused: small_write::StagingRefused::default(),
                 live_connection,
                 same_share: same_share::SameShare::default(),
                 came_back_at: std::sync::Mutex::new(None),

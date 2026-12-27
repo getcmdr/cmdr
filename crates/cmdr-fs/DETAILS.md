@@ -2229,8 +2229,7 @@ and `UploadPartCopy`, SMB's `FSCTL_SRV_COPYCHUNK` within one share). Contract po
 - **`to` is written under `mode`, as `write_from_stream` writes it.** A whole-publishing backend
   (`publishes_writes_whole`) publishes the copy whole too, so the caller writes its final name, `CreateNew` when it
   expected the name free; every other backend's destination holds a byte-incomplete file while the copy runs, so the
-  caller stages it exactly like a streamed write, ❌ never single-shot. The default refuses `CreateNew`, because
-  `copy_within` truncates.
+  caller stages it exactly like a streamed write. The default refuses `CreateNew`, because `copy_within` truncates.
 - **Cancel and pause arrive through `ServerCopyProgress`**: `advanced` answers `Break` to stop (the backend removes its
   partial, then answers `Cancelled`), and `checkpoint` is where a backend that copies in pieces (S3's parts, SMB's
   copychunk slices) waits out a pause before starting each one.
@@ -2652,10 +2651,17 @@ read (a local `stat`, an S3 GET's headers), so a destination that stores dates a
 it without a second request. A required method, so no backend skips it by omission; `None` means "store no date", ❌
 never a made-up one; a wrapper stream (`CheckpointStream`) forwards its inner stream's answer.
 
-`Volume::publishes_writes_whole` is the third write promise beside single-shot and atomic replacement: the protocol
-publishes every write whole (an object store's PUT). Only the transfer engine's staging decision reads it; the contract
-and what it does NOT promise are on the trait method, the engine side in
-`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Whole-publish destinations".
+`Volume::write_is_single_shot` says that a write goes out in ONE request after its source drained, ❌ not that a failed
+one leaves nothing. The engine stages it all the same and asks `Volume::write_and_land` for it, which may give the file
+its final name along with its bytes; what it answers is `LandedWrite` (`src/volume/landed_write.rs`), and the engine
+side is `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Small uploads". The default writes the temp and
+leaves the landing to the caller. ❗ A wrapper that intercepts `write_from_stream` over a volume with a `write_and_land`
+of its own has to intercept that too.
+
+`Volume::publishes_writes_whole` is the promise that spares a write its staging: the protocol publishes every write
+whole (an object store's PUT). Only the transfer engine's staging decision reads it; the contract and what it does NOT
+promise are on the trait method, the engine side in `crates/cmdr-operations/src/transfer/volume/DETAILS.md` §
+"Whole-publish destinations".
 
 Write callbacks receive one `StreamWriteProgress` value (`src/volume/write_progress.rs`, beside `StreamLength`). The
 structured payload keeps cumulative progress and its denominator named rather than relying on two confusable positional
@@ -2730,9 +2736,9 @@ off by default:
 - **`with_copy_within()`**: `supports_copy_within` answers `true` and `copy_within` copies a file inside this very
   instance (SMB, SFTP, WebDAV, ADB), creating or replacing `to` whole once progress lets it go on, so a cancel leaves no
   partial. It passes `conformance::assert_copy_within_matches_what_is_offered`; `server_copies()` counts its copies.
-- **`with_single_shot_writes()`**: `write_is_single_shot` answers `true` for a known length (SMB's compound write).
-  Honest: the double lands a write only at its stream's end, and a failed one leaves nothing at the name even with
-  `with_continuable_writes`.
+- **`with_single_shot_writes()`**: `write_is_single_shot` answers `true` for a known length (a small upload to a share).
+  Honest: the double stores a write only at its stream's end, and a source that failed before that leaves nothing at the
+  name even with `with_continuable_writes`.
 - **`with_remote_window(n)`**: `operations_are_local` answers `false` and `max_concurrent_ops` answers `n`: one is MTP's
   serial transport, more is SMB's `network.smbConcurrency`.
 - **`with_object_store_renames()`**: renames as S3 does (`cmdr-s3`'s `mutation.rs::rename_impl`): a file in one call, a

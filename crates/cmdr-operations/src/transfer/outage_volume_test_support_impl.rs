@@ -577,8 +577,8 @@ impl Volume for OutageVolume {
             Ok(written)
         })
     }
-    fn write_is_single_shot<'a>(&'a self, _length: StreamLength) -> Fut<'a, bool> {
-        Box::pin(async move { self.single_shot.load(Ordering::SeqCst) })
+    fn publishes_writes_whole(&self) -> bool {
+        self.whole_publish.load(Ordering::SeqCst)
     }
     fn apply_metadata<'a>(
         &'a self,

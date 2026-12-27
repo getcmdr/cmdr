@@ -5,12 +5,16 @@
 //! trace is its global count, and the trace's [`CallHook`] (the interrupt
 //! script, `interrupt.rs`) fires a step's interrupt at the call its `k` names.
 
+use std::ops::ControlFlow;
+use std::pin::Pin;
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::ThreadId;
 
-use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{
+    LandedWrite, StreamLength, StreamWriteProgress, Volume, VolumeError, VolumeReadStream, WriteMode,
+};
 
 use crate::transfer::volume::Firing;
 
@@ -236,6 +240,23 @@ impl ScriptedVolume {
 crate::forward_volume_methods!(impl Volume for ScriptedVolume, inner => every_other_method; traced by trace {
     fn as_any(&self) -> &dyn std::any::Any {
         self
+    }
+
+    /// A double's `write_and_land` is its `write_from_stream` onto the temp, and
+    /// the call to trace is that one.
+    fn write_and_land<'a>(
+        &'a self,
+        temp: &'a AppPath,
+        _final_path: &'a AppPath,
+        length: StreamLength,
+        stream: Box<dyn VolumeReadStream>,
+        on_progress: &'a (dyn Fn(StreamWriteProgress) -> ControlFlow<()> + Sync),
+    ) -> Pin<Box<dyn Future<Output = Result<LandedWrite, VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            self.write_from_stream(temp, WriteMode::CreateOrReplace, length, stream, on_progress)
+                .await
+                .map(LandedWrite::OnTemp)
+        })
     }
 });
 

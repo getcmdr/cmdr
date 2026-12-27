@@ -137,6 +137,7 @@ fn make_test_volume_from(
             sidecars: apple_double::Sidecars::default(),
             space_refusals: space_refusal::SpaceRefusals::new(),
             write_checkpoints: checkpointed_write::WriteCheckpoints::default(),
+            staging_refused: small_write::StagingRefused::default(),
             live_connection: liveness::LiveConnection::new(None),
             same_share: same_share::SameShare::default(),
             came_back_at: std::sync::Mutex::new(None),

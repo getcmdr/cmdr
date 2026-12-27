@@ -109,9 +109,9 @@ pub(super) struct CheckpointStream {
     /// `volume::stream_pipe`). ❌ Don't turn this into an unbounded wait; see
     /// `Volume::supports_foreground_yield_as_destination`.
     dest_yield_hard_cap: Duration,
-    /// Whether the destination lands THIS file in one indivisible shot
+    /// Whether the destination takes THIS file in one request
     /// (`Volume::write_is_single_shot`, probed once in `stream_pipe_file` and
-    /// shared with the staging decision). Such a write buffers the whole source
+    /// shared with the write itself). Such a write buffers the whole source
     /// before it opens anything on the server, so no handle is at stake across a
     /// checkpoint and the min-progress floor has nothing to protect: the
     /// destination arm skips the floor here, which is the only way a file smaller
@@ -207,7 +207,7 @@ impl CheckpointStream {
     /// `min_progress_floor`, and `dest_yield_hard_cap` come from
     /// `volume::strategy::auto_yield_tuning()` (the production constants, or a test
     /// override); `dest_write_is_single_shot` is the destination's own answer for
-    /// this file, probed once alongside the staging decision; `bytes_yielded` and
+    /// this file, probed once; `bytes_yielded` and
     /// `last_resume_offset` start at 0 (a fresh open at offset 0).
     #[allow(
         clippy::too_many_arguments,

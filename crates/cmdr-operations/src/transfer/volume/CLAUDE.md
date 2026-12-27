@@ -28,7 +28,7 @@ File map: `DETAILS.md` § Files. Shared: `../CLAUDE.md`.
 ## Staging and cleanup
 
 - **A cross-volume file write stages on `.cmdr-tmp-<uuid>`**, renamed in after its last byte. Ask
-  `../staged_write.rs::resolve_staging`; ❌ only single-shot or whole-publish earns an exemption, NEVER smallness.
+  `../staged_write.rs::resolve_staging`; ❌ only whole-publish is exempt, NEVER smallness (§ "Small uploads").
 - **What a file carries rides its stream** (`VolumeReadStream::metadata`); the DESTINATION puts it on the temp. ❌ No
   engine-side `chmod` or xattr write; wrappers forward `metadata`. Extract quarantine: a stream decorator, and folders
   at creation, ❌ never in `folder_metadata.rs`. § "Copies keep the source's metadata".

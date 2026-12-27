@@ -23,7 +23,7 @@ use cmdr_fs::metadata::{
 };
 use cmdr_fs::volume::RealPath;
 use cmdr_fs::volume::host::runtime::run_on;
-use cmdr_fs::volume::{Answering, Flushed, FolderTwins, FoldersGo, NodeIdentity};
+use cmdr_fs::volume::{Answering, Flushed, FolderTwins, FoldersGo, LandedWrite, NodeIdentity};
 
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{
@@ -842,11 +842,7 @@ impl Volume for SmbVolume {
         self.guarded(async move { self.open_random_reader_impl(path).await })
     }
 
-    /// A write that fits one compound CREATE+WRITE+FLUSH+CLOSE frame is
-    /// all-or-nothing, so the transfer layer may write it straight to the file's
-    /// final name instead of staging it on a `.cmdr-tmp-*`. Answers with the
-    /// SAME condition `write_from_stream_impl`'s fast path branches on
-    /// (`write_stream::fits_one_compound_write`); the two must never drift apart.
+    /// On the SAME condition the writes branch on (`write_stream::fits_one_compound_write`).
     fn write_is_single_shot<'a>(&'a self, length: StreamLength) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         let Some(size) = length.known() else {
             return Box::pin(async { false });
@@ -862,10 +858,18 @@ impl Volume for SmbVolume {
         stream: Box<dyn VolumeReadStream>,
         on_progress: &'a (dyn Fn(StreamWriteProgress) -> std::ops::ControlFlow<()> + Sync),
     ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
-        self.guarded(async move {
-            self.write_from_stream_impl(dest, mode, length, stream, on_progress)
-                .await
-        })
+        self.guarded(self.write_from_stream_impl(dest, mode, length, stream, on_progress))
+    }
+
+    fn write_and_land<'a>(
+        &'a self,
+        temp: &'a AppPath,
+        final_path: &'a AppPath,
+        length: StreamLength,
+        stream: Box<dyn VolumeReadStream>,
+        on_progress: &'a (dyn Fn(StreamWriteProgress) -> std::ops::ControlFlow<()> + Sync),
+    ) -> Pin<Box<dyn Future<Output = Result<LandedWrite, VolumeError>> + Send + 'a>> {
+        self.guarded(self.write_and_land_impl(temp, final_path, length, stream, on_progress))
     }
 
     /// Every write ends in a FLUSH (`FileWriter::finish`, a one-frame write's own, and the one

@@ -67,7 +67,7 @@ A side's 16 input bits, low to high:
 - **0–2 backend**: Local, SMB, SFTP, WebDAV, S3, NFS, MTP, ADB (`Backend::ALL`'s order is the encoding).
 - **3–4 window**: an index into `WINDOWS` (1, 2, 4, 10), read only on a row whose window is its concurrency setting
   (`RowWindow::Setting`: every remote row but MTP, which is fixed at one).
-- **5 single-shot writes**: SMB only (its compound write for a small file).
+- **5 single-shot writes**: SMB only (a small file in one request; it stages all the same).
 - **6 outage**: `OutageVolume::forwarding` over the store, on a row that holds a session.
 - **7 starts down**: with bit 6, the session starts dropped and the server reachable, so the first reconnect succeeds.
 - **8 deletes fail**: `with_delete_failing`, any row (a share that refuses every delete).
@@ -460,7 +460,7 @@ seeds to all of them. What picks each:
   `transfer_concurrency(source, dest)` is past one (both sides local: the smaller `max_concurrent_ops()`; one remote:
   its cap), else the serial one. A folder onto a folder merges.
 - **Per file**: a server copy when `may_copy_on_server_from` says yes (the same instance and `supports_copy_within`),
-  else a stream, staged to a scratch name unless the destination writes single-shot or publishes whole (in place).
+  else a stream, staged to a scratch name unless the destination publishes whole (in place).
 - **Landing an Overwrite**: one forced rename when `supports_atomic_replace_rename`, else a swap through an aside.
 - **Moves**: one `Arc` on both sides renames within the volume, or copies then deletes when a source's `rename_work`
   says `CopyThenDelete`; across volumes, a copy whose ledger the source sweep deletes, a folder's files side by side on

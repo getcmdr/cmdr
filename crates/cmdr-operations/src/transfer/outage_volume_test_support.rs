@@ -109,8 +109,8 @@ pub(crate) struct OutageVolume {
     /// The write `drop_after_write` names lands its bytes, but not the source's
     /// date: the drop cut off the stamp that follows the bytes.
     drop_cuts_the_stamp: AtomicBool,
-    /// Promise single-shot writes (`Volume::write_is_single_shot`).
-    single_shot: AtomicBool,
+    /// Publish every write whole (`Volume::publishes_writes_whole`).
+    whole_publish: AtomicBool,
     /// Promise a forced rename replaces a file in one step
     /// (`Volume::supports_atomic_replace_rename`), as SMB's `ReplaceIfExists`.
     replaces_atomically: AtomicBool,
@@ -216,7 +216,7 @@ impl OutageVolume {
             drop_at_write: Mutex::new(None),
             drop_after_write: Mutex::new(None),
             drop_cuts_the_stamp: AtomicBool::new(false),
-            single_shot: AtomicBool::new(false),
+            whole_publish: AtomicBool::new(false),
             replaces_atomically: AtomicBool::new(false),
             renames: AtomicUsize::new(0),
             drop_at_rename: Mutex::new(None),
@@ -378,11 +378,11 @@ impl OutageVolume {
         self.drop_cuts_the_stamp.store(true, Ordering::SeqCst);
     }
 
-    /// Lands every write in one indivisible shot, as SMB's compound write does
-    /// for a small file, so the transfer writes straight to the final name.
-    pub(crate) fn write_single_shot(&self) {
-        self.arms_its_own_shape("write_single_shot");
-        self.single_shot.store(true, Ordering::SeqCst);
+    /// Publishes every write whole or not at all, as an object store does, so the
+    /// transfer writes straight to the final name.
+    pub(crate) fn publish_whole(&self) {
+        self.arms_its_own_shape("publish_whole");
+        self.whole_publish.store(true, Ordering::SeqCst);
     }
 
     /// Replaces a file in one forced rename, as SMB's `ReplaceIfExists` does,

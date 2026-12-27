@@ -8,10 +8,10 @@
 //! frame stops paying off, the connection's `quick_read_limit`), and the
 //! streamed read for ending at its last byte rather than a round trip later,
 //! while the hinted read's size-drift behavior stays in
-//! `read_stream_integration_test.rs`, and the single-shot write promise is here (both the wire proof and the
-//! `write_is_single_shot` predicate the transfer layer skips its `.cmdr-tmp-*`
-//! staging on), while everything else `write_from_stream` does stays in
-//! `write_stream_integration_test.rs`.
+//! `read_stream_integration_test.rs`, and the one-frame write is here (both the wire
+//! proof and the `write_is_single_shot` predicate), while everything else
+//! `write_from_stream` does stays in `write_stream_integration_test.rs`, and the
+//! engine's small upload in `small_write_integration_test.rs`.
 //!
 //! The copy-concurrency cell asserts neither byte path: its subject is the
 //! credit window, which the sized read and the slot clamp are the two halves of
@@ -253,12 +253,12 @@ async fn smb_integration_a_streamed_read_ends_before_the_close_is_answered() {
     ensure_clean(&vol, &dir).await;
 }
 
-// ── The single-shot write promise (staging exemption) ──────────
+// ── The one-frame write ────────────────────────────────────────
 
-/// The transfer layer skips its `.cmdr-tmp-*` staging for a write this backend
-/// promises to land in ONE shot, so the promise has to hold against a real
-/// server: a write that fits one WRITE must leave as a single compound frame
-/// (CREATE+WRITE+FLUSH+CLOSE), which is what makes it all-or-nothing.
+/// The transfer layer lets a write this backend says goes out in ONE request
+/// stand aside for browsing and leaves it out of the stall watchdog, so that has to
+/// hold against a real server: a write that fits one WRITE must leave as a single
+/// compound frame (CREATE+WRITE+FLUSH), and its CLOSE.
 #[tokio::test]
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
 async fn smb_integration_a_single_shot_write_leaves_as_one_compound_frame() {
@@ -291,10 +291,10 @@ async fn smb_integration_a_single_shot_write_leaves_as_one_compound_frame() {
     assert_eq!(written.bytes, size);
     // TWO compound frames leave the wire (verified against Samba 4.23.8 in the
     // `smb-consumer` container, smb2 0.34.0, 2026-10-20): the write's
-    // CREATE+WRITE+FLUSH+CLOSE, then the stat every SMB write ends with to patch
+    // CREATE+WRITE+FLUSH, with a CLOSE of its own, then the stat every SMB write ends with to patch
     // the listing cache (CREATE + three QUERY_INFOs + CLOSE, the third the
     // reparse tag). What matters is that NOTHING
-    // outside a compound frame went out — a streaming write would show its
+    // else outside a compound frame went out — a streaming write would show its
     // separate CREATE, WRITE, and CLOSE round trips here.
     assert_eq!(
         (compounds_after - compounds_before, requests_after - requests_before),
@@ -302,8 +302,7 @@ async fn smb_integration_a_single_shot_write_leaves_as_one_compound_frame() {
         "the write must leave as ONE compound frame (plus the post-write stat), with no loose round trips"
     );
 
-    // The bytes are at the FINAL name the moment the write returns — no temp,
-    // nothing to land.
+    // The bytes are at the name it was given the moment the write returns.
     let mut stream = vol.open_read_stream(&app_at(vol.root(), &smb_path)).await.unwrap();
     let mut read_back = Vec::new();
     while let Some(Ok(chunk)) = stream.next_chunk().await {
@@ -372,8 +371,7 @@ async fn smb_integration_a_dated_single_shot_write_adds_one_frame_for_its_date()
 }
 
 /// The other direction against a real server: a file bigger than the uplink
-/// moves in about 250 ms gets NO promise, so the transfer layer stages it and it
-/// streams. The promise reads smb2's `quick_write_limit`, which on a connection
+/// moves in about 250 ms gets NO promise, so it streams. The promise reads smb2's `quick_write_limit`, which on a connection
 /// that hasn't measured its uplink yet is one upload chunk (512 KiB), however
 /// big the negotiated `max_write`: one frame that size queues everything else on
 /// the connection behind it with no progress (a `stat` waited 23 s behind an
@@ -399,7 +397,7 @@ async fn smb_integration_a_cold_connection_promises_one_shot_up_to_one_upload_ch
     );
     assert!(
         !vol.write_is_single_shot(StreamLength::Known(chunk + 1)).await,
-        "a cold connection streams anything over one chunk, so the transfer stages it"
+        "a cold connection streams anything over one chunk"
     );
     assert!(
         !vol.write_is_single_shot(StreamLength::Known(max_write)).await,
@@ -463,8 +461,8 @@ async fn smb_integration_a_staged_write_over_the_quick_write_limit_streams() {
 }
 
 /// Once an upload has measured a fast uplink, the promise covers what it moves
-/// in 250 ms (up to `compound_write_limit`), and a promised write to the user's
-/// real name still leaves as ONE compound frame: the promise and the write read
+/// in 250 ms (up to `compound_write_limit`), and a promised write to a
+/// real name leaves as ONE compound frame: the promise and the write read
 /// the same limit, and the real name's frame limit covers every size a promise
 /// could have been made under.
 #[tokio::test]
@@ -710,8 +708,8 @@ async fn smb_integration_a_write_the_credit_window_cant_fund_is_staged_and_strea
 }
 
 /// The one write that must NOT stream when its frame is refused: one to the
-/// user's real filename, which only a single-shot promise sends there. If the
-/// window shrank after the promise, the frame is refused before it reaches the
+/// user's real filename, which a caller that doesn't stage sends there on a
+/// one-frame promise. If the window shrank after the promise, the frame is refused before it reaches the
 /// wire, and streaming instead would leave a partial at that name through a
 /// crash. So the write fails, fast, and the name stays empty. Both modes: a
 /// promise goes out as `CreateNew` onto a name expected free (the exclusive

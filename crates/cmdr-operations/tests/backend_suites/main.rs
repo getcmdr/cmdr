@@ -77,6 +77,9 @@ mod smb_outage_test;
 // A share that stops answering for longer than smb2's own deadline, and then goes
 // on over the same connection (`#2119`).
 mod smb_silent_server_test;
+// What a small upload leaves at its final name when it's cut off, refused, or cut short,
+// against `cmdr-smb`'s in-memory server: no Docker.
+mod smb_small_upload_test;
 mod smb_soak_test;
 mod smb_stream_write_integration_test;
 mod smb_stress_test;
