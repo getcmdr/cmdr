@@ -127,7 +127,7 @@ fn share_at_root(
 fn host_for_mount(info: &SmbMountInfo, saved_server: Option<&str>, hosts: &[NetworkHost]) -> NetworkHost {
     let mounted = SmbServer::new(&info.server, info.port);
     saved_server
-        .and_then(|saved| best_host_serving(&SmbServer::new(saved, info.port), hosts))
+        .and_then(|saved| best_host_serving(&saved_server_of(saved, info), hosts))
         .or_else(|| best_host_serving(&mounted, hosts))
         .unwrap_or_else(|| made_host(info))
 }
@@ -166,13 +166,16 @@ fn made_host(info: &SmbMountInfo) -> NetworkHost {
 /// server's before the mount's own spelling.
 fn server_label(info: &SmbMountInfo, saved_server: Option<&str>) -> String {
     let mounted = SmbServer::new(&info.server, info.port);
-    let servers: Vec<SmbServer> = saved_server
-        .map(|saved| SmbServer::new(saved, info.port))
-        .into_iter()
-        .chain(std::iter::once(mounted))
-        .collect();
-    typed_name(&servers)
-        .unwrap_or_else(|| smb_server(&friendly_server_name(saved_server.unwrap_or(&info.server)), info.port))
+    let saved = saved_server.map(|saved| saved_server_of(saved, info));
+    let host = saved.as_ref().map_or(info.server.as_str(), SmbServer::host).to_string();
+    let servers: Vec<SmbServer> = saved.into_iter().chain(std::iter::once(mounted)).collect();
+    typed_name(&servers).unwrap_or_else(|| smb_server(&friendly_server_name(&host), info.port))
+}
+
+/// The saved server behind a mount. ❗ A saved row off 445 spells its server `host:port`, so the
+/// port comes off the name: put on again, `nas:11480` read as `[nas:11480]:11480`.
+fn saved_server_of(saved: &str, info: &SmbMountInfo) -> SmbServer {
+    SmbServer::new(SmbServer::from_name(saved).host(), info.port)
 }
 
 #[cfg(test)]
