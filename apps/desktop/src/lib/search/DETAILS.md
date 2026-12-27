@@ -87,7 +87,9 @@ Everything Search-specific sits in a module beside it, one per job, each unit-te
   user asked for. It also writes the coverage note on both paths, cleared before the ask and filled from the answer.
   `loadMore` is the dialog's pager (`query-ui/DETAILS.md` § Paging): it re-sends the payload the latest run SENT, with a
   larger `limit` and none of a run's side effects (no note, no analytics), so a bar edited since without re-running
-  can't splice another question's rows in. A walk adopted on reopen has no payload in this mount, and pages nothing.
+  can't splice another question's rows in. That record (`LastRun`, in the extras state) lives and goes with the results:
+  it survives a close, so a reopened dialog pages an AI search or an adopted walk too, and ⌘N, an emptied bar, a
+  prefill, and a picked recent search clear it.
 - **`search-run-tracking.ts`** — the run clock and the one `search_used` event per run, plus the two CTA events. The
   vocabulary is `search-analytics.ts`; this is the wiring.
 - **`ai-translate.ts`** — calls `translate_search_query` and returns `{ caveat, apply }` to QueryDialog; `apply()` holds
