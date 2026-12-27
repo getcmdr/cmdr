@@ -508,7 +508,8 @@ What each one touches:
 - `copy`, `move`, and `compress` need BOTH panes: their dialog writes into the other one, and what it reports names it.
 - `nav_back` and `nav_forward` read `TabInfo.history`, the two folders one step away, which the frontend pushes for
   this.
-- `open_under_cursor` is judged where the cursor's row leads; `mkdir`, `mkfile`, and `tag` by each entry they write.
+- `open_under_cursor` is judged where the cursor's row leads; `mkdir`, `mkfile`, and `tag` by each entry they write
+  (none for a `tag` with nothing named or selected, which its handler refuses).
 - `sort` and `set_view_mode` are pane tools: they name a pane, and a sort by tags reads its files.
 - `select_volume` lands on the volume's last-used folder, which only the window knows, so the whole volume has to be
   inside, and the window gets the judged volume's id alone. `tab reopen` and a folder-wide tag rename are unknown for

@@ -557,6 +557,24 @@ async fn a_volume_is_selected_only_when_all_of_it_is_inside_and_an_unknown_one_r
     }
 }
 
+/// With nothing selected and nothing named, `tag` hears just that: the file under the cursor is neither its
+/// to tag nor what the call is judged by (#2369).
+#[cfg(target_os = "macos")]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tag_with_nothing_selected_hears_that_wherever_the_cursor_is() {
+    let rig = rig("tag-nothing", Given::home(&[]));
+    for under_the_cursor in ["Work/reports", "Documents"] {
+        stand(&rig, |left, _| left.files = vec![row(&rig.text(under_the_cursor))]);
+        for params in [
+            json!({ "pane": "left", "action": "clear" }),
+            json!({ "pane": "left", "action": "add", "tags": ["Later"] }),
+        ] {
+            let refused = rig.refusal("tag", params).await;
+            assert_eq!(token(&refused), "noSelection", "{under_the_cursor}");
+        }
+    }
+}
+
 /// `tag` writes with nobody asked, on the entries themselves, so a folder outside in a listing inside
 /// isn't its to tag.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -579,7 +597,11 @@ async fn a_tag_is_judged_by_the_entries_it_writes_on() {
         inside(&rig, "tag", tag(json!({ "names": ["Work", "Documents"] }))).await,
         Some(false)
     );
-    assert_eq!(inside(&rig, "tag", tag(json!({}))).await, Some(false), "the cursor's");
+    assert_eq!(
+        inside(&rig, "tag", tag(json!({}))).await,
+        Some(true),
+        "with nothing selected it touches no entry, whatever the cursor is on"
+    );
     let rename = tag(json!({ "action": "rename", "from": "a", "to": "b" }));
     assert_eq!(inside(&rig, "tag", rename).await, None, "a rename goes through folders");
 }

@@ -605,8 +605,9 @@ fn tab_lands_in(
     }
 }
 
-/// The names of the entries `tag` writes on: the ones it was given, else the selection's, else the
-/// cursor's. A rename goes through a whole folder (`None`: nobody knows where), or with `spotlight`
+/// The names of the entries `tag` writes on: the ones it was given, else the selection's. With neither it
+/// writes on nothing, ❌ never on the cursor's row: the handler refuses `noSelection`, and holds a selection
+/// made since to having judged none (`HeldPane`). A rename goes through a whole folder (`None`: nobody knows where), or with `spotlight`
 /// through the whole disk and a person's yes.
 fn tagged(pane: &PaneState, params: &Value) -> Option<Vec<String>> {
     if params.get("action").and_then(Value::as_str) == Some("rename") {
@@ -616,7 +617,7 @@ fn tagged(pane: &PaneState, params: &Value) -> Option<Vec<String>> {
         return Some(names.iter().filter_map(Value::as_str).map(str::to_string).collect());
     }
     if pane.selection.is_empty() {
-        return cursor_place(pane).map(|place| vec![leaf_of(&place).to_string()]);
+        return Some(Vec::new());
     }
     let rows = pane.selected_window_rows()?;
     Some(rows.into_iter().map(|row| leaf_of(&row.path).to_string()).collect())
