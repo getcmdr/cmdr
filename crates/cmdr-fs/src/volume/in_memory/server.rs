@@ -163,11 +163,10 @@ impl InMemoryVolume {
     }
 
     /// Makes [`Volume::write_is_single_shot`](crate::volume::Volume::write_is_single_shot)
-    /// answer `true` for a write of known length, standing in for SMB's
-    /// compound write of a small file. Honest, since the double lands a write
-    /// only at its stream's end and refuses a taken name under the store's one
-    /// lock; and a failed one leaves nothing at the name, even with
-    /// [`Self::with_continuable_writes`].
+    /// answer `true` for a write of known length, standing in for a small upload
+    /// to a share. Honest, since the double stores a write only at its stream's
+    /// end; and a source that failed before that leaves nothing at the name, even
+    /// with [`Self::with_continuable_writes`].
     pub fn with_single_shot_writes(mut self) -> Self {
         self.server.single_shot = true;
         self

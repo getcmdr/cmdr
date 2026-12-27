@@ -290,14 +290,14 @@ async fn a_file_that_gains_bytes_each_time_outlasts_any_number_of_silences() {
     }
 }
 
-/// The server stored a small file whole and only its answer got lost. The
+/// The server published a file whole at its name and only its answer got lost (an S3 PUT). The
 /// silence outlasts the first look too, so the proof itself is cut off: asked
 /// again, ❌ never read as "somebody else's file" and failed on.
 #[tokio::test(start_paused = true)]
-async fn a_small_file_whose_answer_was_lost_counts_once_and_never_clashes_with_itself() {
+async fn a_published_file_whose_answer_was_lost_counts_once_and_never_clashes_with_itself() {
     for silence in [SECOND, MINUTE, 10 * MINUTE] {
         let nas = nas(BackendKind::Smb);
-        nas.write_in_one_shot();
+        nas.publish_whole();
         nas.fall_silent_at_write(1, silence, Falls::AfterTheCall);
         let t = Transfer::new();
 
@@ -310,14 +310,14 @@ async fn a_small_file_whose_answer_was_lost_counts_once_and_never_clashes_with_i
     }
 }
 
-/// The server gets to a small file's write only as Cmdr sends it again, so the look in between
+/// The server gets to such a write only as Cmdr sends it again, so the look in between
 /// found nothing, and the second write meets the first one's file. It's ours, byte for byte. ❌
 /// Never "already exists", which ended the whole copy on it.
 #[tokio::test(start_paused = true)]
-async fn a_small_file_the_server_gets_to_late_never_clashes_with_itself() {
+async fn a_published_file_the_server_gets_to_late_never_clashes_with_itself() {
     for silence in [MINUTE, 10 * MINUTE] {
         let nas = nas(BackendKind::Smb);
-        nas.write_in_one_shot();
+        nas.publish_whole();
         nas.finish_a_write_late(1, silence);
         let t = Transfer::new();
 
@@ -332,9 +332,9 @@ async fn a_small_file_the_server_gets_to_late_never_clashes_with_itself() {
 /// The file landed whole, and the session Cmdr gave up on still has it open as Cmdr looks: "in use"
 /// is no answer yet, ❌ never "not ours".
 #[tokio::test(start_paused = true)]
-async fn a_small_file_its_old_session_still_holds_is_asked_about_again() {
+async fn a_published_file_its_old_session_still_holds_is_asked_about_again() {
     let nas = nas(BackendKind::Smb);
-    nas.write_in_one_shot();
+    nas.publish_whole();
     nas.fall_silent_at_write(1, MINUTE, Falls::AfterTheCall);
     nas.hold_open_for(4);
     let t = Transfer::new();
@@ -350,9 +350,9 @@ async fn a_small_file_its_old_session_still_holds_is_asked_about_again() {
 /// Held for good, it can't be proven ours, so it stays and the copy ends on it, within a minute of
 /// the server being back.
 #[tokio::test(start_paused = true)]
-async fn a_small_file_held_for_good_ends_as_the_clash_it_may_be() {
+async fn a_published_file_held_for_good_ends_as_the_clash_it_may_be() {
     let nas = nas(BackendKind::Smb);
-    nas.write_in_one_shot();
+    nas.publish_whole();
     nas.fall_silent_at_write(1, MINUTE, Falls::AfterTheCall);
     nas.hold_open_for(usize::MAX);
     let t = Transfer::new();
@@ -378,9 +378,9 @@ async fn a_small_file_held_for_good_ends_as_the_clash_it_may_be() {
 /// Somebody else's file turns up there instead, as long as ours: it stays, and the copy says so,
 /// after one more look and no more.
 #[tokio::test(start_paused = true)]
-async fn a_file_somebody_saved_where_a_small_one_was_late_stays() {
+async fn a_file_somebody_saved_where_a_published_one_was_late_stays() {
     let nas = nas(BackendKind::Smb);
-    nas.write_in_one_shot();
+    nas.publish_whole();
     nas.finish_a_write_late(1, MINUTE);
     let t = Transfer::new();
     let theirs = vec![7; FILE_BYTES];

@@ -272,7 +272,7 @@ async fn a_server_that_cannot_copy_for_itself_falls_back_to_streaming() {
 /// write does.
 ///
 /// The destination genuinely holds a byte-incomplete file while a server-side
-/// copy runs, so nothing here may take the single-shot exemption: the bytes land
+/// copy runs, so a small file is no exception: the bytes land
 /// on a temp and take the user's filename at the end.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_server_side_copy_lands_on_a_temp_and_leaves_none_behind() {

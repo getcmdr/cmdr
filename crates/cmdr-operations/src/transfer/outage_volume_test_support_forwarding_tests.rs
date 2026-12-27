@@ -79,7 +79,7 @@ fn forwarding_refuses_the_smb_arming_calls() {
     let outage = OutageVolume::forwarding(Arc::new(InMemoryVolume::new("test_share_1")), "test-forwarding-arms");
     let arms: [SmbArming; 4] = [
         ("replace_atomically", |outage| outage.replace_atomically()),
-        ("write_single_shot", |outage| outage.write_single_shot()),
+        ("publish_whole", |outage| outage.publish_whole()),
         ("copy_on_the_server", |outage| outage.copy_on_the_server()),
         ("serve_as", |outage| outage.serve_as(BackendKind::Adb)),
     ];

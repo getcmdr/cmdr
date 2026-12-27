@@ -55,7 +55,7 @@ use cmdr_fs::volume::{ServerCopyProgress, Volume, VolumeError};
 /// final name (`CreateNew` when the caller expected it free) and a temp would
 /// only cost a landing rename, which there is a second full copy. Everywhere
 /// else the destination holds a byte-incomplete file while the copy runs, so
-/// it stages exactly as a streamed write does, single-shot exemption or not.
+/// it stages exactly as a streamed write does.
 ///
 /// **A pause lands at the backend's checkpoints** (between an S3 copy's
 /// parts); a backend that copies in one call (SFTP's `copy-data`) has none, so
@@ -82,7 +82,6 @@ pub(super) async fn try_server_side_copy(
     set_task_phase(TaskPhase::CopyingOnServer);
     set_task_bytes(0, 0);
     let started = crate::rt::now();
-    // ❌ Never the single-shot answer: only whole-publish holds for a copy.
     let staging = resolve_staging(staging, dest_volume.publishes_writes_whole());
     let staged = StagedWrite::begin(state, &**dest_volume, announced_dest, staging);
     log::debug!(

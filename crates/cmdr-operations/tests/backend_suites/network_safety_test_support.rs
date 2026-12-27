@@ -448,12 +448,12 @@ pub(super) async fn a_cancelled_download_leaves_nothing_behind(remote: Arc<dyn V
 
 // ── A name another writer takes mid-upload ───────────────────────────
 
-/// An upload no backend takes single-shot, so it is staged and lands through
-/// the no-replace rename: over SMB's compound limit (the negotiated
+/// An upload no backend takes in one request, so it lands through a no-replace
+/// rename of its own: over SMB's compound limit (the negotiated
 /// `max_write`, 8 MiB on the fixture's Samba).
 pub(super) const STAGED_ON_EVERY_BACKEND: usize = 12 * 1024 * 1024;
 
-/// An upload SMB lands single-shot, straight at the final name: under the 512 KiB smb2
+/// An upload SMB writes and renames in two frames: under the 512 KiB smb2
 /// sends as one frame on a connection that hasn't measured its uplink yet, and enough of
 /// the gated source's 64 KiB chunks that two of them leave it mid-body.
 pub(super) const FITS_ONE_SMB_WRITE: usize = 256 * 1024;
@@ -474,9 +474,8 @@ pub(super) const FITS_ONE_SMB_WRITE: usize = 256 * 1024;
 /// there first" is a fact the cell arranges rather than a race it hopes to win.
 ///
 /// `ours_len` picks the write path: [`STAGED_ON_EVERY_BACKEND`] is staged
-/// everywhere, which is what the landing guard covers; a size a backend lands
-/// single-shot (SMB under its negotiated `max_write`) goes straight to the
-/// final name and never meets that guard.
+/// everywhere, which is what the landing guard covers; a size SMB sends in one
+/// frame is renamed by the write itself, and meets the server's refusal there.
 pub(super) async fn a_name_taken_mid_upload_is_never_replaced(
     remote: Arc<dyn Volume>,
     dir: PathBuf,

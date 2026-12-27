@@ -18,7 +18,7 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::MetadataClasses;
 use cmdr_fs::volume::{Volume, VolumeError};
 
-/// A single-shot create whose reply never came.
+/// A create at the FINAL name whose reply never came.
 #[derive(Clone, Copy)]
 pub(super) struct UnansweredCreate {
     pub(super) size: u64,
@@ -28,7 +28,7 @@ pub(super) struct UnansweredCreate {
 }
 
 impl FileRun<'_> {
-    /// Checkpoint zero: a single-shot create whose reply the transport lost
+    /// Checkpoint zero: a create at the final name whose reply the transport lost
     /// settles BEFORE the next open. `Some` when the server had completed it;
     /// a stop during its byte compare ends the file as the stop it is.
     pub(super) async fn settle_unanswered_create(&mut self) -> Result<Option<u64>, Stop> {
@@ -65,17 +65,10 @@ impl FileRun<'_> {
         };
         log::info!(target: "copy", "stream_pipe_file: {} was written whole before the reply was lost", LogPrivate::file_path(self.dest_app));
         self.state.claimed_names.release_placeholder(self.dest_app);
-        // The write's own stamp may be what the drop cut off (SMB stamps a
-        // compound write in a later request), so it goes on again by path,
-        // idempotent. What still won't go on is counted, ❌ never dropped
-        // silently.
-        let report = self
-            .dest_volume
-            .apply_metadata(self.dest_app, &stamp.carried, stamp.modified)
-            .await;
-        self.state
-            .metadata_losses
-            .note_file(lost.union(report.refused_classes()));
+        // The write's own stamp may be what the drop cut off (SMB stamps a small
+        // write in a later request), so it goes on again by path.
+        let refused = stamp.put_on(&**self.dest_volume, self.dest_app).await;
+        self.state.metadata_losses.note_file(lost.union(refused));
         Ok(Some(size))
     }
 
@@ -124,10 +117,13 @@ impl FileRun<'_> {
             .unless_stopped_while_waiting(Box::pin(cut_off.resume(self.dest_volume, source)))
             .await;
         match resumed.unwrap_or(Resumed::Stopped) {
-            Resumed::Landed => Ok(Some(
-                self.landed(PipedFile::unreported(bytes, self.source_modified), lost, &after_landing)
-                    .await,
-            )),
+            Resumed::Landed => {
+                let lost = lost.union(self.put_the_stamp_on_again().await);
+                Ok(Some(
+                    self.landed(PipedFile::unreported(bytes, self.source_modified), lost, &after_landing)
+                        .await,
+                ))
+            }
             Resumed::RunAgain(error) => {
                 log::info!(
                     target: "copy",
@@ -150,12 +146,22 @@ impl FileRun<'_> {
         }
     }
 
+    /// What a write that lands its own file still owed it when the connection went
+    /// (`staged_write::Arrived::restamp`), now that it's at its name. Answers what
+    /// the destination refused of it.
+    async fn put_the_stamp_on_again(&mut self) -> MetadataClasses {
+        match self.restamp.take() {
+            Some(stamp) => stamp.put_on(&**self.dest_volume, self.dest_app).await,
+            None => MetadataClasses::NONE,
+        }
+    }
+
     /// A cut-off landing whose wait ended without the destination: settled by
     /// the refusal rules (`CutOffLanding::give_up`), and reported as the stop
     /// when the work `stopped`, else as the failure, carrying the server
     /// connection that ended it (`lost`) when that's what did.
     pub(super) async fn give_up_landing(
-        &self,
+        &mut self,
         landing: LandingToResume,
         stopped: bool,
         lost: Option<LostConnection>,
@@ -181,13 +187,12 @@ impl FileRun<'_> {
             last_look.await
         };
         match given_up {
-            Ok(()) => ControlFlow::Break(Ok(self
-                .landed(
-                    PipedFile::unreported(bytes, self.source_modified),
-                    lost_metadata,
-                    &after_landing,
-                )
-                .await)),
+            Ok(()) => {
+                let lost = lost_metadata.union(self.put_the_stamp_on_again().await);
+                ControlFlow::Break(Ok(self
+                    .landed(PipedFile::unreported(bytes, self.source_modified), lost, &after_landing)
+                    .await))
+            }
             Err(_) if stopped => ControlFlow::Break(Err(volume_outage::cancelled()).at_destination(self.dest_app)),
             Err(failure) => ControlFlow::Break(Err(
                 PathedVolumeError::from_landing(failure, self.dest_app).with_lost_connection(lost)

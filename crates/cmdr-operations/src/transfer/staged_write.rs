@@ -17,9 +17,9 @@
 //! any other: one replacing rename where the destination has one, else
 //! through an aside (the original renamed aside, the temp onto its name, the
 //! aside deleted last). So the temp has one owner, and `write_path` names the
-//! file the user gets on every path. A write the DESTINATION lands in one
-//! indivisible shot is
-//! [`WriteStaging::SingleShot`] and needs no temp: there is no moment at which
+//! file the user gets on every path. A write the DESTINATION publishes whole or
+//! not at all (an object store's) is [`WriteStaging::SingleShot`] and needs no
+//! temp: there is no moment at which
 //! the final name holds a partial. It has no landing either, so the no-replace
 //! rule travels with it instead: a name the caller expected free is written
 //! with [`WriteMode::CreateNew`], which the destination refuses atomically if
@@ -35,12 +35,11 @@
 //! answering for `Report.docx` with the user's `report.docx` — read as "clear
 //! the way" and replaced a file under a Skip.
 //!
-//! **Cost.** One extra rename per staged file. On SMB that is one round trip,
-//! which roughly doubles the wire cost of a file the compound
-//! CREATE+WRITE+FLUSH+CLOSE fast path would otherwise finish in one — which is
-//! why single-shot writes are exempt. That exemption is bought by
-//! single-shot-ness, ❌ NEVER by smallness: the destination is asked
-//! (`Volume::write_is_single_shot`), the caller never guesses from a size.
+//! **Cost.** One extra rename per staged file. A small upload to a share doesn't
+//! pay it: the destination renames it in the write's own last frame
+//! (`Volume::write_and_land`, `staged_write_arrival.rs`), so it costs what an
+//! unstaged one does. ❌ Never skip the staging because a file is small or goes
+//! out in one request: a server can carry such a request out in part.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::sync::Arc;
@@ -82,15 +81,14 @@ pub(super) enum WriteStaging {
     /// [`WriteStaging::Stage`], and landed over the original
     /// ([`LandingName::ReplacesOriginal`]).
     ///
-    /// ❗ Never single-shot ([`resolve_staging`] leaves it alone): the
-    /// original's survival is the stronger guarantee, and a single-shot write
-    /// replaces it before the bytes are known to be whole.
+    /// ❗ Never unstaged ([`resolve_staging`] leaves it alone): the original's
+    /// survival is the stronger guarantee.
     StageOverOriginal,
-    /// The DESTINATION lands this write in one indivisible shot (`Volume::
-    /// write_is_single_shot`), or publishes every write whole by protocol
+    /// The DESTINATION publishes every write whole by protocol
     /// (`Volume::publishes_writes_whole`, an object store), so the final name
     /// can never hold a partial and staging would buy nothing but a rename.
-    /// Write straight to the final name.
+    /// Write straight to the final name. ❌ Not what `Volume::write_is_single_shot`
+    /// answers, which says nothing about what a failure leaves.
     ///
     /// Also `stream_pipe_file`'s fallback for a destination that can't rename, and
     /// so can't land a staged write (`SingleShot(ExpectedFree)`, `NotSupported`):
@@ -280,7 +278,7 @@ impl StagedWrite {
         Self {
             temp,
             final_path: final_path.to_owned(),
-            // A single-shot write keeps the answer of the staged write it
+            // An unstaged write keeps the answer of the staged write it
             // replaced, which is what `write_mode` reads.
             landing: match staging {
                 WriteStaging::Stage => LandingName::ExpectedFree,
@@ -331,12 +329,10 @@ impl StagedWrite {
     /// there, for `Volume::write_from_stream`.
     ///
     /// ❗ `CreateNew` exactly when the bytes go straight to a FINAL name the
-    /// caller expected free: a single-shot write with nothing resolved for it.
+    /// caller expected free: an unstaged write with nothing resolved for it.
     /// With no staged landing to refuse a name someone took mid-upload, the
-    /// destination's own create has to, atomically (SMB's `FileCreate`). A
-    /// replacing write there reported success with the other writer's file
-    /// gone. Pinned on a live share by
-    /// `crates/cmdr-operations/tests/backend_suites/smb_transfer_safety_test.rs::smb_integration_a_single_shot_upload_never_replaces_a_name_taken_mid_upload`.
+    /// destination's own create has to. A replacing write there would report
+    /// success with the other writer's file gone.
     ///
     /// Everything else may replace: our own freshly minted `.cmdr-tmp-*` (a
     /// retried attempt writes over its predecessor), a final name the caller
@@ -381,27 +377,29 @@ impl StagedWrite {
     /// writing at the final name, and `land` has already taken the temp away. A
     /// WebDAV server without `MOVE` takes that branch.
     pub(crate) async fn commit(mut self, dest_volume: &Arc<dyn Volume>, size: u64) -> Result<(), LandingError> {
-        let Some(temp) = self.temp.take() else {
-            // Nothing to land: a single-shot write already sits at its final name.
+        let Some(landing) = self.landing_of(size) else {
+            // Nothing to land: an unstaged write already sits at its final name.
             return Ok(());
         };
         // Landing is a device round trip of its own; a dump has to be able to
         // name it rather than showing a task still "streaming" at EOF.
         set_task_phase(TaskPhase::Finalizing);
-        land(
-            dest_volume,
-            Landing::new(
-                &self.state,
-                temp,
-                self.final_path.clone(),
-                self.landing,
-                size,
-                self.home_volume.clone(),
-            )
-            .saving_an_edit(self.is_an_edit)
-            .only_over(self.only_over),
-        )
-        .await
+        land(dest_volume, landing).await
+    }
+
+    /// The landing of this write's temp, whole at `size` bytes. `None` for a write
+    /// that never staged.
+    fn landing_of(&mut self, size: u64) -> Option<Landing> {
+        let temp = self.temp.take()?;
+        let landing = Landing::new(
+            &self.state,
+            temp,
+            self.final_path.clone(),
+            self.landing,
+            size,
+            self.home_volume.clone(),
+        );
+        Some(landing.saving_an_edit(self.is_an_edit).only_over(self.only_over.take()))
     }
 
     /// [`commit`](Self::commit) with no outage wait, for a cell about the
@@ -427,9 +425,8 @@ impl StagedWrite {
     /// where the cut-off upload may land after the delete, the background
     /// cleanup pass asks again later (`leftover_cleanup.rs`).
     ///
-    /// A `SingleShot` write has nothing to remove: the destination promised the
-    /// bytes either all landed or none did, and cleaning up after its own failed
-    /// attempt is the backend's job (it is the only layer that can tell "the
+    /// A `SingleShot` write has nothing to remove here: cleaning up after its own
+    /// failed attempt is the backend's job (it is the only layer that can tell "the
     /// server created the file and then refused the bytes" from "the file was
     /// already there and we never touched it").
     pub(crate) async fn abandon(mut self, dest_volume: &Arc<dyn Volume>) {
@@ -558,43 +555,25 @@ pub(super) fn staging_for(replaces: &Replaces, landing: LandingName) -> WriteSta
     }
 }
 
-/// Drops the staging for a write the DESTINATION lands in one indivisible shot.
+/// Drops the staging for a write the DESTINATION publishes whole or not at all.
 ///
 /// Staging keeps a byte-incomplete file from wearing the user's real filename.
-/// A single-shot write has no in-between state to protect against — it either
-/// lands whole or leaves nothing — so the `.cmdr-tmp-*` and the rename that
-/// lands it would buy nothing and cost a round trip per file (on SMB that
-/// roughly doubles the wire cost of a file the compound fast path finishes in
-/// one frame; on a 10k-tiny-file copy to a NAS that is the whole difference).
+/// `lands_whole` is `Volume::publishes_writes_whole`: an object store's protocol
+/// has no in-between state to protect against, so the `.cmdr-tmp-*` and the rename
+/// that lands it would buy nothing (`volume/DETAILS.md` § "Whole-publish
+/// destinations").
 ///
-/// ❌ The question is single-shot-ness, never smallness, and only the
-/// destination can answer it: the caller asks `Volume::write_is_single_shot`
-/// about the same `size` `write_from_stream` gets, off the same stream, and the
-/// backend answers with the very condition its one-shot path branches on. A
-/// caller-side size threshold would drift from that condition the day a backend
-/// retunes it, and drifting apart means truncated files at real names again.
-///
-/// The answer arrives as a plain `bool` rather than being probed here, because
-/// `stream_pipe_file`'s OTHER consumer needs the raw fact: the destination-side
-/// foreground yield exempts a single-shot write from the min-progress floor, and
-/// the returned enum can't tell it apart from a staged one. ❗ Ask ONCE per
-/// write and share the answer; two probes could straddle a reconnect and
-/// disagree.
+/// ❌ Never `Volume::write_is_single_shot`: one request to a share can end with an
+/// empty or short file, so a small upload stages too, and `Volume::write_and_land`
+/// spares it the landing's round trips.
 ///
 /// `StageOverOriginal` is never touched: its staging keeps the ORIGINAL file in
-/// place until the new bytes are complete, which is a stronger guarantee than
-/// single-shot-ness.
+/// place until the new bytes are complete, which is a stronger guarantee.
 ///
-/// The single-shot answer keeps whose name it is: a `Stage` (name expected
+/// The unstaged answer keeps whose name it is: a `Stage` (name expected
 /// free) becomes `SingleShot(ExpectedFree)`, which writes with
 /// [`WriteMode::CreateNew`]; a `StageOntoClaimedName` becomes
 /// `SingleShot(ClaimedByTheCaller)`, which may replace its own placeholder.
-///
-/// `lands_whole` is `write_is_single_shot` OR `Volume::publishes_writes_whole`:
-/// an object store publishes every write whole by protocol, so it gets the same
-/// unstaged write at the final name (`volume/DETAILS.md` § "Whole-publish
-/// destinations"). Only the staging decision takes the OR; the yield floor and
-/// the stall watchdog read the single-shot answer alone.
 pub(super) fn resolve_staging(requested: WriteStaging, lands_whole: bool) -> WriteStaging {
     match requested {
         WriteStaging::Stage if lands_whole => WriteStaging::SingleShot(LandingName::ExpectedFree),
@@ -608,6 +587,10 @@ pub(super) fn resolve_staging(requested: WriteStaging, lands_whole: bool) -> Wri
 mod landing;
 pub(crate) use landing::{CutOffLanding, LandingError, LandingSource, Resumed};
 use landing::{Landing, land};
+
+#[path = "staged_write_arrival.rs"]
+mod arrival;
+pub(crate) use arrival::{Arrival, Arrived, WriteFailure};
 
 #[path = "staged_write_publish.rs"]
 mod publish;

@@ -75,12 +75,12 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
   `silent_server_test_support.rs`'s `SilentServer` is the other double: a server whose session stays live while it
   answers nothing, or drops every call, on tokio's paused clock. The operation-side slot it fills lives one level up, in
   `../outage_slot.rs`, so the activity classifier can read it without reaching into this layer. `interrupted_landing.rs`
-  holds the proofs a landing or a single-shot write the drop cut off is settled by, and
-  `staged_write_landing_cut_off.rs` the landing's settle itself, `CutOffLanding::{resume, give_up}` (§ "A landing the
-  drop cut off"). `cut_off_call.rs` is the loop for ONE call the drop cut off (call, wait, look, run again or done),
-  shared by a same-volume move's renames and the instant ops. `leftover_cleanup.rs` is the background pass that finishes
-  a stopped transfer's cleanup (§ "File writes are staged"), one level above `volume/` because its engine store
-  (`LeftoverCleanups`, in `EngineStores`) is the crate root's.
+  holds the proofs a landing or an unstaged write the drop cut off is settled by, and `staged_write_landing_cut_off.rs`
+  the landing's settle itself, `CutOffLanding::{resume, give_up}` (§ "A landing the drop cut off"). `cut_off_call.rs` is
+  the loop for ONE call the drop cut off (call, wait, look, run again or done), shared by a same-volume move's renames
+  and the instant ops. `leftover_cleanup.rs` is the background pass that finishes a stopped transfer's cleanup (§ "File
+  writes are staged"), one level above `volume/` because its engine store (`LeftoverCleanups`, in `EngineStores`) is the
+  crate root's.
 - **`transfer_probe_ends.rs` is what the probe asks the two volumes**, another `#[path]` child: `TransferEnds` (the
   source and destination, held only for their connections' liveness and the source's received-byte count) and
   `InboundWindow` (the receive rate across the last few ticks, pure and tested on its own).
@@ -1834,13 +1834,14 @@ all; see `../delete/CLAUDE.md`.
 ## File writes are staged (no byte-incomplete file at its final name)
 
 **Decision**: a cross-volume file write streams into a `.cmdr-tmp-<uuid>` sibling and is renamed onto its final name
-only after its last byte, whether or not a conflict made it a safe-replace, unless the write is structurally incapable
-of leaving a partial there (`volume/DETAILS.md` § "The single-shot exemption"). `staged_write.rs` owns it (its landing,
-`land` and the ledger hand-off, in `staged_write_landing.rs`, its aside swap in `staged_write_landing_aside.rs`, a
-cut-off landing's settle in `staged_write_landing_cut_off.rs`; the generated-file publishes in
-`staged_write_publish.rs`; its cells in `staged_write_tests.rs`, with `staged_write_ledger_tests.rs` and
-`staged_write_cut_off_tests.rs` beside it). Its write sites: `stream_pipe_file`, the sequential extractor, and the
-server-side copy here, plus a fresh compress and a remote zip edit's swap in `../archive_edit/`.
+only after its last byte, whether or not a conflict made it a safe-replace, unless the destination publishes every write
+whole (`volume/DETAILS.md` § "Whole-publish destinations"). `staged_write.rs` owns it (its landing, `land` and the
+ledger hand-off, in `staged_write_landing.rs`, its aside swap in `staged_write_landing_aside.rs`, a cut-off landing's
+settle in `staged_write_landing_cut_off.rs`; the generated-file publishes in `staged_write_publish.rs`; a write whose
+destination may land it too, in `staged_write_arrival.rs`; its cells in `staged_write_tests.rs`, with
+`staged_write_ledger_tests.rs` and `staged_write_cut_off_tests.rs` beside it). Its write sites: `stream_pipe_file`, the
+sequential extractor, and the server-side copy here, plus a fresh compress and a remote zip edit's swap in
+`../archive_edit/`.
 
 **Typed end to end**: a staged write holds its final name as an `AppPathBuf` and its temp as `Temp` (in the leaf
 `staged_paths.rs`, because `recovered_name.rs` names it too, and importing it from `staged_write` closes a cycle through
@@ -1998,11 +1999,10 @@ and `volume/merge_case_fold_tests.rs::a_name_that_fills_up_after_the_listing_is_
 ❗ **A `SingleShot` write has no landing, so the guard travels with the write instead.** `resolve_staging` keeps the
 `LandingName` on the upgrade (`WriteStaging::SingleShot(landing)`), and `StagedWrite::write_mode` turns an
 `ExpectedFree` one into `WriteMode::CreateNew`: the destination creates the file only if the name is still free and
-refuses with `AlreadyExists` otherwise, atomically on SMB (the compound write's `FileCreate`). The refusal reaches the
-driver as the same `AlreadyExists` a refused landing reports, is never retried, and cleans nothing (`abandon` is a no-op
-for single-shot, and nothing at the name is ours). A `ClaimedByTheCaller` single-shot write stays `CreateOrReplace`,
-because its placeholder sits at the name. The whole contract and its backends: `volume/DETAILS.md` § "The single-shot
-exemption".
+refuses with `AlreadyExists` otherwise. The refusal reaches the driver as the same `AlreadyExists` a refused landing
+reports, is never retried, and cleans nothing (`abandon` is a no-op for an unstaged write, and nothing at the name is
+ours). A `ClaimedByTheCaller` one stays `CreateOrReplace`, because its placeholder sits at the name. The whole contract
+and its backends: `volume/DETAILS.md` § "Whole-publish destinations".
 
 ❗ **Only `VolumeError::AlreadyExists` earns the delete.** A rename over a network backend fails for plenty of reasons
 that say nothing about the destination: a session that dropped, a server that refused, SFTP v3 folding an errno into its
@@ -2156,9 +2156,8 @@ local op's temps are recorded and retired synchronously and anything left is a t
   meets their own leftover: it is minutes old, and recorded, so the reap spares it. The ledger's reconnect sweep is what
   clears a stop's leftovers, which is why the leftover toast promises "the next time it connects", never a transfer.
 
-**Cost**: one extra rename per staged file. On SMB that is one round trip, which roughly doubles the wire cost of a file
-that would otherwise take the compound CREATE+WRITE+FLUSH+CLOSE fast path — the exemption below is what keeps a
-10k-tiny-file copy to a NAS from paying it. A destination that can't rename can't stage: a WebDAV server that answers
+**Cost**: one extra rename per staged file, which a small upload to a share doesn't pay: the write renames it itself
+(`volume/DETAILS.md` § "Small uploads"). A destination that can't rename can't stage: a WebDAV server that answers
 `MOVE` with 501 (a `NotSupported` landing). `stream_pipe_file` then re-runs the file at its final name as
 `SingleShot(ExpectedFree)`, whose `CreateNew` has the backend refuse a name taken since the copy looked and clean up
 only its own partial. ❌ Never with a write that may replace: that took a file someone saved there during the upload,
@@ -2636,21 +2635,18 @@ sleep for the quiet window's tail) are pinned against a frozen clock in `cmdr_fs
 file gets a fresh `CheckpointStream`), so a file SMALLER than the floor can never satisfy it and yields exactly zero
 times. That made the protection weakest where it is needed most: a folder of photos or documents going to a NAS stood
 aside for the user not once. The floor exists to keep an OPEN write handle warm, and a single-shot write has none while
-it matters: `crates/cmdr-smb/src/volume/write_stream.rs` drains the source fully into a buffer and only then sends
-CREATE+WRITE+FLUSH+CLOSE as one frame, so during the drain — which is where every checkpoint happens — nothing is open
-on the server. So the arm skips the floor when the destination answers `Volume::write_is_single_shot` for this file, and
-a small upload can stand aside. Pinned by
+it matters: `crates/cmdr-smb/src/volume/small_write.rs` drains the source fully into a buffer and only then sends
+CREATE+WRITE+FLUSH as one frame, so during the drain — which is where every checkpoint happens — nothing is open on the
+server. So the arm skips the floor when the destination answers `Volume::write_is_single_shot` for this file, and a
+small upload can stand aside. Pinned by
 `dest_yield_tests::single_shot_upload_stands_aside_even_below_the_min_progress_floor`, which parks a 200 KiB upload
 against the PRODUCTION floor.
 
-**Why the carrier is the raw boolean, ❌ not `WriteStaging::SingleShot`.** `resolve_staging` upgrades only a staged
-request, so a `StageOverOriginal` write (a safe-replace) reports `StageOverOriginal` however single-shot it is — the
-enum under-reports. Staging is a different question anyway: what the arm needs to know is whether a handle is open,
-which is a property of `write_from_stream`'s branch alone. `stream_pipe_file` therefore probes `write_is_single_shot`
-ONCE, hands the answer to `resolve_staging` and to `CheckpointStream::new`, and both consumers see the same answer; two
-probes could straddle a reconnect and disagree. What makes the answer trustworthy is the backend contract in
-`volume/DETAILS.md` § "The single-shot exemption": `write_is_single_shot` and `write_from_stream` branch on the same
-predicate.
+**Why the carrier is the raw boolean, ❌ not the `WriteStaging`.** Staging is a different question: what the arm needs
+to know is whether a handle is open, which is a property of the backend's own branch. `stream_pipe_file` therefore
+probes `write_is_single_shot` ONCE and hands the answer to `CheckpointStream::new` and to the write; two probes could
+straddle a reconnect and disagree. What makes the answer trustworthy is the backend contract in `volume/DETAILS.md` §
+"Small uploads": the answer and the write branch on the same predicate.
 
 **The cap still races the exempt park, and must.** The single-shot answer and the write happen at different moments; a
 reconnect in between can renegotiate `max_write_size` and put the file on the streaming path, which does hold a handle
@@ -2743,8 +2739,8 @@ which is what makes the retry safe by construction rather than by care:
 
 **Staging across an attempt boundary.** Each attempt re-derives its staging and mints its own `.cmdr-tmp-<uuid>`, so
 nothing partial survives an attempt and no byte is written twice. `StagedWrite::abandon_attempt` clears the previous
-attempt's temp first. A `SingleShot` write is left entirely to its backend. The one exception keeps the temp on purpose:
-a write that can be carried on from its last confirmed byte (§ "Carrying a file on after a long outage").
+attempt's temp first. An unstaged write is left entirely to its backend. The one exception keeps the temp on purpose: a
+write that can be carried on from its last confirmed byte (§ "Carrying a file on after a long outage").
 
 **What is retryable, and why by type.** Exactly a transport fault: `VolumeError::transport_fault`
 (`crates/cmdr-fs/src/volume/transport_fault.rs`), the ONE classifier the retry, the outage wait below, the
@@ -3071,7 +3067,7 @@ destination shows (`CutOffLanding::resume`):
   ❌ nothing counts as landed, ❌ nothing is put back or discarded, and the landing record and any aside stay for the
   volume's next arrival (pinned by
   `staged_write_cut_off_tests.rs::a_cancel_during_a_cut_off_landings_byte_compare_stops_it_and_keeps_the_landing_recorded`).
-  A single-shot create's settle (below) races it the same way.
+  An unstaged create's settle (below) races it the same way.
 - **Anything else** (a temp that isn't whole, a name that doesn't prove it) runs the file again, a swap's original put
   back at its name first (`run_again_with_the_original_home`), and a name someone else took meets the ordinary
   late-clash refusal (`DestinationExists`, their file untouched).
@@ -3123,27 +3119,25 @@ the move aside, after it, at the rename after it on either side, the temp remove
 stale error on the move aside, a give-up, and a cancel whose original the arrival sweep puts back), plus a claimed
 name's stale clearing delete there, and a server-side copy's landing in `volume/strategy_server_side_copy_tests.rs`.
 
-**A single-shot write the drop cut off.** A write with no temp (`WriteMode::CreateNew` at the final name: SMB's compound
-CREATE+WRITE+FLUSH+CLOSE, which on a fresh connection carries any file up to 512 KiB and on a measured fast link up to
-`max_write`) has the same ambiguity, and it is the live cell's commoner failure: the rerun's `CreateNew` meets the file
-the server already completed. There's no temp to read the answer from, so when an attempt's `CreateNew` fails on the
-transport (`interrupted_landing::create_went_unanswered`), the NEXT attempt (after a blip retry or an outage wait) first
-runs `settle_unanswered_create`: the file counts as done only when the name holds a file of exactly our size whose bytes
-equal the source's, compared in full by re-reading both. ❌ Never on size alone (a same-size file someone saved stays
-theirs, pinned), and never on mtime: the compound write stamps the source's dates in a separate request after the frame,
-which an unanswered write never reached. A look the transport cuts off proves nothing and is asked again after a wait
-(`Fault::Settle`). ❗ The create can also land AFTER that look (a NAS that catches up on what it was sent before it fell
-silent), and the one sent again then meets our own file: so a clash right after a look that found nothing earns one more
-look, by the same proof (`FileRun::meets_its_own_late_create`). And a file that's still "in use" is no answer yet: a
-server that fell silent keeps the session Cmdr gave up on for a moment, with the finished file open, so the look asks
-again for up to eight seconds (`interrupted_landing.rs::open_once_let_go`). Anything less runs the file again and meets
-the ordinary clash, which also covers a 0-byte file our CREATE made without its WRITE: it can't be told from someone
-else's empty file, so it's reported, never claimed. A settled create gets its stamp again: the source's date and what
-the destination keeps on a write (staged flags only) go on by path through `Volume::apply_metadata` (idempotent), read
-off the settle's own source stream, and what's refused joins the loss note, ❌ never dropped silently. The SMB write
-fails its compound path with `DeviceDisconnected` when the stamp itself met the drop (`crates/cmdr-smb/DETAILS.md` §
-"Dates on copies"), so this is the path that puts its dates on. Pinned by
-`copy_outage_tests.rs::a_settled_single_shot_write_gets_the_date_its_stamp_lost`.
+**An unstaged write the drop cut off.** A create at the FINAL name (`WriteMode::CreateNew`: an object store's upload, or
+a small file on a share that lets nobody rename or delete, `volume/DETAILS.md` § "Small uploads") has the same
+ambiguity: the rerun's `CreateNew` meets the file the server already completed. There's no temp to read the answer from,
+so when an attempt's create fails on the transport (`WriteFailure::create_unanswered`), the NEXT attempt (after a blip
+retry or an outage wait) first runs `settle_unanswered_create`: the file counts as done only when the name holds a file
+of exactly our size whose bytes equal the source's, compared in full by re-reading both. ❌ Never on size alone (a
+same-size file someone saved stays theirs, pinned), and never on mtime: a share's write stamps the source's dates in a
+separate request after the frame, which an unanswered write never reached. A look the transport cuts off proves nothing
+and is asked again after a wait (`Fault::Settle`). ❗ The create can also land AFTER that look (a NAS that catches up on
+what it was sent before it fell silent), and the one sent again then meets our own file: so a clash right after a look
+that found nothing earns one more look, by the same proof (`FileRun::meets_its_own_late_create`). And a file that's
+still "in use" is no answer yet: a server that fell silent keeps the session Cmdr gave up on for a moment, with the
+finished file open, so the look asks again for up to eight seconds (`interrupted_landing.rs::open_once_let_go`).
+Anything less runs the file again and meets the ordinary clash, which also covers a 0-byte file our CREATE made without
+its WRITE: it can't be told from someone else's empty file, so it's reported, never claimed. A settled create gets its
+stamp again: the source's date and what the destination keeps on a write (staged flags only) go on by path through
+`Volume::apply_metadata` (idempotent), read off the settle's own source stream, and what's refused joins the loss note,
+❌ never dropped silently. SMB's answers as unanswered when the stamp itself met the drop, so this is the path that puts
+its dates on. Pinned by `copy_outage_tests.rs::a_settled_whole_publish_gets_the_date_its_stamp_lost`.
 
 **Residual risk, accepted.** A byte-identical file someone else saved at the name during the outage is claimed as ours,
 so it enters the rollback ledger and an undo would remove it. Content-identical to the source and saved in the seconds
@@ -3155,12 +3149,11 @@ give-up, a Retry after one, a shared deadline, `through_outages`'s cap, a hung a
 the queued job's one look bounded too, and a late error: waited past at once on a newer generation, after a wait on the
 same one, and capped) and `volume/copy_outage_tests.rs` (the real copy pipeline: both drivers, the give-up, a cancel
 during the wait, the start gate, a landing cut off before the server saw it, after it performed it, and after it
-performed it with the name then taken by someone else, a single-shot write the drop swallowed, with the name then taken
-by a different-size and a same-size file, and a late error in the concurrent window).
-`volume/copy_landing_race_tests.rs` pins a performed landing answered by a late error landing once, in both drivers. A
-server that goes silent with its session live: `volume/silent_server_tests.rs` (in virtual time, over
-`silent_server_test_support.rs`'s `SilentServer`) and, with the real SMB client,
-`tests/backend_suites/smb_silent_server_test.rs`.
+performed it with the name then taken by someone else, an unstaged write the drop swallowed, with the name then taken by
+a different-size and a same-size file, and a late error in the concurrent window). `volume/copy_landing_race_tests.rs`
+pins a performed landing answered by a late error landing once, in both drivers. A server that goes silent with its
+session live: `volume/silent_server_tests.rs` (in virtual time, over `silent_server_test_support.rs`'s `SilentServer`)
+and, with the real SMB client, `tests/backend_suites/smb_silent_server_test.rs`.
 
 ### A direct connection switched off
 
@@ -3198,7 +3191,7 @@ running the file again from its first. Only when all three hold, else the file s
 - the source named its version (`VolumeReadStream::source_version`, asked of the stream the backend handed out, before
   any wrapper),
 - the destination continues writes (`Volume::continues_writes`), and
-- the write went to a temp of its own (`StagedWrite::writes_a_temp`: never a single-shot write at the final name).
+- the write went to a temp of its own (`StagedWrite::writes_a_temp`: never an unstaged write at the final name).
 
 **Why**: before this, a 20 GB download that met a NAS reboot at 19 GB read 19 GB twice, and a flapping link could keep a
 big file from ever finishing. The backend's own reconnect (SMB's `resume.rs`, about 15 s of tries) bridges a blip; this
@@ -3335,10 +3328,10 @@ at 45 KB/s.
   RESTARTS the clock, so parked seconds are never charged to the budget.
 - **Never once the work stopped.** Cancel, rollback, and the failure drain own their teardown via the driver's drain
   deadline; a second abort path racing them would only make the stop harder to reason about.
-- **Never for a `SingleShot` write** (the arm isn't even armed in `stream_pipe_file`). Those land in one indivisible
-  frame at the file's FINAL name, and only the backend can tell "the server created the file and then refused the bytes"
-  from "the file was already there". Aborting one from outside would add a client-initiated instance of the transport
-  hazard the single-shot exemption already documents as unfixable.
+- **Never for a small file's one request, nor a write at a FINAL name** (the arm isn't even armed in
+  `stream_pipe_file`). The backend bounds the wait for that request itself, and only it can tell "the server created the
+  file and then refused the bytes" from "the file was already there". An Overwrite's one request is watched like any
+  staged write.
 - **Re-armed per attempt** (`TaskProbe::arm_stall_abort`, which also restarts the stillness clock). One task copies one
   top-level source, which for a directory is many files with their own attempts; a token that stayed tripped would abort
   every remaining child instantly.
@@ -3445,10 +3438,9 @@ path is either a deliberate, self-limiting park (a pause, a foreground yield, a 
 short enough that the drain deadline covers it. The LANDING rename is deliberately left un-raced, so a task wedged there
 is ended by the driver's drain deadline rather than by an abort mid-rename.
 
-**Armed for a single-shot write too**, unlike the stall watchdog. The watchdog's exemption exists because an abort there
-would be a _client-initiated_ instance of the transport hazard, on a path that is otherwise fine. Tier 2 only ever fires
-when the process is seconds from exiting, so dropping one indivisible compound frame produces exactly what the process
-dying produces — the case `volume/DETAILS.md` § "The single-shot exemption" already accounts for.
+**Armed for a small file's one request too**, unlike the stall watchdog. Tier 2 only ever fires when the process is
+seconds from exiting, so dropping that request does exactly what the process dying does (`volume/DETAILS.md` § "Small
+uploads").
 
 **Cost on the happy path**: two already-live atomics polled per wakeup of the write future. No allocation, no timer, no
 syscall, no backend change, and ❌ nothing added per chunk (the `select!` wraps the whole `write_from_stream`, which the

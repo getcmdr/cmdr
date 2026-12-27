@@ -1,8 +1,8 @@
 # Cross-volume transfer details
 
 Pull-tier docs for `transfer/volume/`: the copy and move engine that spans Local ↔ MTP ↔ SMB ↔ archive backends, its
-merge and conflict semantics, the rollback ledger, the destination pre-check, the single-shot staging exemption, and how
-a failure names the item it happened on. Must-know invariants live in `CLAUDE.md`.
+merge and conflict semantics, the rollback ledger, the destination pre-check, small uploads, and how a failure names the
+item it happened on. Must-know invariants live in `CLAUDE.md`.
 
 The shared scaffolding this engine runs on is documented one level up, next to the code that owns it: staging
 (`../DETAILS.md` § "File writes are staged"), the parked-chunk pause (§ "Pause reaches between chunks"), the stall
@@ -1818,9 +1818,8 @@ and a taken name:
 server-side copy whole as well, so `resolve_staging(staging, publishes_writes_whole)` sends it to the final name, as
 `CreateNew` when the name was expected free; a temp there would only cost a landing rename, a second full copy.
 Everywhere else the destination genuinely holds a byte-incomplete file while the copy runs, so it stages exactly like a
-streamed write, ❌ never with the single-shot exemption however small the file is. The quit deadline
-(`state.backend_abort`) rides the same `select!` it rides for a streamed write, and cleans up nothing for the same
-reason.
+streamed write, however small the file is. The quit deadline (`state.backend_abort`) rides the same `select!` it rides
+for a streamed write, and cleans up nothing for the same reason.
 
 **A pause lands at the backend's checkpoints.** The engine's `ServerCopyProgress` answers `checkpoint` with the
 operation's own `stop_or_park_async`, and S3 asks it before each part, so a paused multipart copy parks between parts
@@ -1885,101 +1884,52 @@ move that forgot to route fails loudly; `crates/cmdr-operations/tests/backend_su
 against both S3 fixtures (a 1,005-object folder rename paging its deletes, a multipart-copy rename keeping the date,
 pause and cancel).
 
-## The single-shot exemption
+## Small uploads
 
-**Decision**: a write the DESTINATION performs as one indivisible operation skips the staging and goes straight to the
-file's final name (`WriteStaging::SingleShot`). The destination answers `Volume::write_is_single_shot(size)`;
-`transfer::staged_write::resolve_staging` is the only place that upgrades a staged write (`Stage` or
-`StageOntoClaimedName`) to it, and never a `StageOverOriginal` one (a safe-replace's staging keeps the ORIGINAL alive
-until the new bytes are complete, which is strictly stronger). Today SMB is the only backend that answers `true`; MTP,
-local FS, archives, and in-memory keep the trait default of `false`.
+**Decision**: a small upload to a share stages like any other write, and the DESTINATION renames it, in the write's own
+last frame (`Volume::write_and_land`). **Why**: one request isn't all or nothing. A server that dies, loses the client,
+or runs out of space between the CREATE and the WRITE leaves an empty or short file, so at the final name it would be a
+broken file wearing the user's filename. And staging with a rename of its own costs a round trip per file, which on a
+10k-tiny-file copy to a NAS is most of the wait. SMB's way costs the two round trips an unstaged write takes
+(`crates/cmdr-smb/DETAILS.md` § "Small writes").
 
-The answer has a SECOND consumer that is not about staging: the destination-side foreground yield exempts a single-shot
-write from its min-progress floor, because such a write holds nothing open on the server while it drains
-(`../DETAILS.md` § "Foreground auto-yield"). So `stream_pipe_file` probes once and passes the raw boolean to both,
-rather than reading the resolved enum — which under-reports, since it stays `StageOverOriginal` for a safe-replace
-however single-shot it is.
+**Who gets it.** `StagedWrite::write` (`../staged_write_arrival.rs`) asks for it when the destination says the write
+goes out in one request (`Volume::write_is_single_shot`) and the name is expected free. An Overwrite keeps the original
+until the new bytes are whole, and a claimed name holds a placeholder to clear, so both take the plain staged write and
+a landing of their own. A backend with no faster way inherits a default that writes the temp and leaves the landing
+here.
 
-**Why it's safe**: staging buys exactly one property — no window in which the final name holds a byte-incomplete file. A
-single SMB2 compound frame has no such window. The client sends one length-prefixed frame carrying CREATE+WRITE+FLUSH
-(the whole file); the server either receives it whole and runs it or discards it and creates nothing. The standalone
-CLOSE that follows only releases the handle, which the server also does when the session dies, so it needs nothing
-further from the client for the file to be complete. So the force-quit that started all this (kill the process
-mid-transfer, no error path, no `Drop`, no cleanup) cannot produce a truncated file on this path.
+**Every answer ends in the landing's rules** (`LandedWrite`, then `StagedWrite::arrive`):
 
-**❌ Why it is NOT "small files are fine"**: smallness merely correlates with single-shot-ness today, through
-`max_write_size`. A caller-side size threshold would go on claiming the guarantee the day a backend retuned its
-fast-path condition, and the failure is silent: truncated files at real names, discovered months later. So the condition
-is asked of the destination, and the SMB backend answers with the SAME function its fast path branches on
-(`fits_one_compound_write` in `crates/cmdr-smb/src/volume/write_stream.rs`, on the negotiated `max_write_size`, with
-`size > 0` because an empty file has no WRITE to compound with and takes the streaming writer). Two copies of that
-threshold IS the bug; don't introduce one.
+- **Landed**: the temp is retired, nothing else is asked.
+- **On the temp**: `commit`, as for any staged write.
+- **The rename was refused**: as if the landing's own first rename had been, so a taken name is the late clash, their
+  file stays, and our temp goes.
+- **Nobody answered the rename**: a cut-off landing (`CutOffLanding::resume`, `../DETAILS.md` § "A landing the drop cut
+  off"). An answer that came and made no sense is settled at once, with no wait (`CutOffLanding::can_be_settled_now`),
+  ❌ never a wrong signature. The write's date and xattrs go on by path after the rename, so the settled file gets them
+  again (`Arrived::restamp`).
+- **Unstaged**: a share that lets people add files, not rename or delete them, refuses the staging. The backend then
+  writes at the final name, which has to be free, and a lost answer is settled by comparing bytes (`../DETAILS.md` § "An
+  unstaged write the drop cut off"). ❗ Only there can a cut leave a short file at a real name. A retry meets it as a
+  clash, since nothing proves it's ours.
 
-❗ **A single-shot write refuses a taken name itself.** Staging buys a second property besides "no partial at a real
-name": the landing is a rename that must not replace, so a name another writer took mid-upload is refused
-(`staged_write.rs::land`). A single-shot write has no landing, so `SingleShot` carries the staged write's `LandingName`,
-and `StagedWrite::write_mode` passes `WriteMode::CreateNew` to `Volume::write_from_stream` for an `ExpectedFree` name.
-SMB sends that as smb2's `write_file_compound_exclusive` (CREATE with `FileCreate`), which the server refuses atomically
-with `STATUS_OBJECT_NAME_COLLISION` if the name is taken, so the other writer's file survives byte for byte and the copy
-reports `AlreadyExists`, same as a refused landing. ❌ Don't send it with `FileOverwriteIf`: under Skip, that reported
-success with the other writer's file gone (verified on the fixture's Samba, 2026-09-23). A `ClaimedByTheCaller`
-single-shot write passes `CreateOrReplace`, since the caller's `O_EXCL` placeholder sits at the name. `WriteMode` is a
-required argument, so every caller states which it means. Pinned on a live share by
-`crates/cmdr-operations/tests/backend_suites/smb_transfer_safety_test.rs::smb_integration_a_single_shot_upload_never_replaces_a_name_taken_mid_upload`,
-and per backend by `cmdr_fs::volume::conformance::assert_write_from_stream_create_new_refuses_to_clobber`.
+**`write_is_single_shot` is about the request, ❌ never about safety.** `stream_pipe_file` probes it once and hands it
+to three readers: the write above, the destination-side foreground yield (such a write holds nothing open on the server
+while its source drains, so the min-progress floor has nothing to protect: `../DETAILS.md` § "Foreground auto-yield"),
+and the stall watchdog, which leaves the one request alone unless it's an Overwrite's. The staging decision reads
+`publishes_writes_whole` alone. The backend answers with the function its own write branches on
+(`crates/cmdr-smb/src/volume/write_stream.rs::fits_one_compound_write`); ❌ never copy that threshold to the caller.
 
-**Backend obligations** taken on with a `true` answer, all in `crates/cmdr-smb/src/volume/write_stream.rs`:
+**The hard-abort tier IS armed for it**, unlike the stall watchdog: it only fires with the process seconds from exiting,
+and dropping the request then does what the process dying does. What's left is a temp, on record for the next launch.
+`../DETAILS.md` § "Two tiers of cancel".
 
-- `WriteMode::CreateNew` goes out as the exclusive compound write (and the exclusive `FileWriter` on the rare streaming
-  fallback), so the refusal is the server's, atomic, and a CREATE failure the cleanup below never touches.
-- A source that yields fewer or more bytes than it promised opens nothing (`source_broke_its_length`), so neither a
-  short frame nor the multi-round-trip streaming writer ever reaches an unstaged final name.
-- A compound that fails AFTER the server's CREATE (out of space, over quota) leaves a 0-byte file at that name, so the
-  backend deletes it (`create_succeeded_but_write_failed`, which reads smb2's typed per-command status). A CREATE
-  failure is NOT cleaned up: nothing was created, and any pre-existing file there is untouched, so deleting would be
-  data loss. `StagedWrite::abandon` is a no-op for a single-shot write for the same reason — only the backend can tell
-  those two apart.
-
-**Residual risk, accepted (transport)**: `create_succeeded_but_write_failed` reads a typed `smb2::Error::Protocol`, so
-it only fires when the SERVER answered and named the failing command. A TRANSPORT failure mid-frame (the connection
-drops before any response) is not a `Protocol` error, so nothing is cleaned up, and the server may still have processed
-the CREATE — leaving a 0-byte file at the real name. This is not fixable from here rather than merely unfixed: with the
-connection gone there is no session to delete through, and the client cannot know whether the server got the frame at
-all. It is also the narrowest window on this path (one frame, no client round trip inside it), which is exactly why the
-exemption is scoped to single-shot writes and nothing wider. Under `CreateNew` that leftover also makes the retry's
-exclusive CREATE answer `AlreadyExists`, so the file fails with a clash rather than being written over: we can't prove
-the 0-byte file is ours, and that is the same call the landing makes.
-
-**Residual risk, accepted (a write the server cut short)**: a server may store only part of a WRITE and call it a
-success. smb2 fails that write (0.45.0 and later; it used to report the smaller count as done), so the file counts as
-failed and a move keeps its source, but the SHORT file stays at the real name: the error, `Error::InvalidData`, also
-stands for replies that prove nothing about whose file is there (`crates/cmdr-smb/DETAILS.md` § Decisions). ❌ Never
-delete on it. Nobody knows of a server that does this (smb2 0.45.0's changelog, 2026-12-23). Copying that file again
-meets the leftover as a clash, so a rerun under Skip keeps the short file. The person gets the ordinary "Couldn't copy"
-dialog, with smb2's "the server wrote 2048 of the 4096 bytes" under the technical details. It doesn't warn about a
-leftover, because without a typed error the engine can't tell this case from a refusal that left nothing. ❌ Don't reuse
-`WriteNotConfirmed` for it: that one says every byte arrived.
-
-**Residual risk, accepted (the cleanup deletes by name)**: smb2 closes the handle before it reports the refused WRITE or
-FLUSH, so another writer who takes the name in the round trips before our delete loses their file. Until that CLOSE
-nobody else can open it (the CREATE shares nothing). Only a delete through the open handle, inside smb2, would close the
-gap. Behind a DFS link the delete goes out on the client that wrote (`link_delete_file` on the write's own lease), ❌
-never the main session's: a link can have several target servers, each smb2 client remembers which one it uses, and the
-same name on another server is someone else's file.
-
-**The hard-abort tier IS armed for a single-shot write**, unlike the stall watchdog (which never is — `../DETAILS.md` §
-"The guards, each load-bearing"). The difference is when each fires. An abort only ever fires with the process seconds
-from exiting, so dropping the compound frame mid-send produces exactly what the process dying produces, which is the
-transport residual risk above and nothing new. A stall abort fires on a live app, where it WOULD be a new,
-client-initiated instance of it. `../DETAILS.md` § "Two tiers of cancel".
-
-Pinned by `strategy_single_shot_tests.rs` (both directions: single-shot writes at the final name with no rename; too
-big, or a backend that makes no promise, still stages; a caller temp is never converted),
-`staged_write::tests::a_single_shot_write_targets_the_final_name_and_needs_no_landing`, `cmdr-smb`'s
-`write_stream_test.rs` (the boundary of `fits_one_compound_write`, and no promise without a live session), and — against
-real Samba — `cmdr-smb`'s
-`wire_shape_integration_test.rs::smb_integration_a_single_shot_write_leaves_as_one_compound_frame`, which counts wire
-frames to prove the promised write really is one compound frame.
+Pinned by `staged_write_arrival_tests.rs` (every answer, and who asks), `strategy_single_shot_tests.rs` (what stages),
+and `crates/cmdr-operations/tests/backend_suites/smb_small_upload_test.rs` (whole copies to an in-memory server: a cut
+on either side of each frame, a name taken in between, a short write, a share without delete rights, a one-pass
+extract). Against real Samba: `crates/cmdr-smb/src/volume/small_write_integration_test.rs` and
+`crates/cmdr-operations/tests/backend_suites/smb_transfer_safety_test.rs::smb_integration_a_single_shot_upload_never_replaces_a_name_taken_mid_upload`.
 
 ## Whole-publish destinations
 
@@ -1990,18 +1940,18 @@ original readable until the new bytes are complete), while a staged landing ther
 server-side copy plus a delete: twice the requests, a copy that fails outright past 5 GB, and no more atomic than the
 write. A failed landing would also have left committed data under a `.cmdr-tmp-*` name the hourly reap matches.
 
-- **A fresh file**: `resolve_staging` takes `write_is_single_shot || publishes_writes_whole`, so a `Stage` becomes
-  `SingleShot(ExpectedFree)` and goes out as `WriteMode::CreateNew`. The backend owns that refusal, by the provider's
-  conditional header where it's trusted, else by a check just before the write plus a check after it that reports a
-  clash it notices (`crates/cmdr-s3/DETAILS.md` § "No-overwrite writes").
+- **A fresh file**: `resolve_staging` takes `publishes_writes_whole`, so a `Stage` becomes `SingleShot(ExpectedFree)`
+  and goes out as `WriteMode::CreateNew`. The backend owns that refusal, by the provider's conditional header where it's
+  trusted, else by a check just before the write plus a check after it that reports a clash it notices
+  (`crates/cmdr-s3/DETAILS.md` § "No-overwrite writes").
 - **A file→file Overwrite**: `apply_volume_conflict_resolution` answers `Replaces::InPlace` (write path = the original)
   instead of a temp sibling. `staging_for` maps it straight to `SingleShot(ClaimedByTheCaller)`, so it goes out as
   `CreateOrReplace` with nothing to finalize. ❗ It must never fall back to a staged landing, and ❗ a failed write's
   cleanup must never touch the name: what's there is the user's original (nothing cleans a final name). Every write site
   still records the overwrite (`Replaces::overwrites`), so the op stays not-rollbackable. A same-volume move treats
   `InPlace` like a safe-replace: the original goes aside and the source is renamed onto its name.
-- **Only staging reads the OR.** The destination-side yield floor and the stall watchdog keep reading
-  `write_is_single_shot`: an upload holds a request open while the source drains, so neither exemption applies.
+- **Only staging reads it.** The destination-side yield floor reads `write_is_single_shot`: an upload holds a request
+  open while the source drains, so that exemption doesn't apply.
 
 Pinned by `strategy_single_shot_tests.rs::a_whole_publishing_destination_*`,
 `conflict_tests.rs:: file_overwrite_on_a_whole_publishing_destination_writes_in_place`, and
@@ -2129,9 +2079,9 @@ invariants, what each pair keeps, and the decisions behind both close this secti
   (`CheckpointStream`, `fresh_compress.rs`'s pause wrapper, the quarantine decorator) forwards both. `ChannelReadStream`
   takes them through `with_modified_at` and `with_metadata`.
 - **Destination half**: every destination that can store a class writes it inside `write_from_stream`, asking `metadata`
-  once, before the first chunk, for the classes it stores. So every engine path (staged, single-shot, whole-publish)
-  gets it with no engine code. A staged write sets it on the temp and the engine's final rename carries it; an in-place
-  writer sets it after the last byte.
+  once, before the first chunk, for the classes it stores. So every engine path (staged, small, whole-publish) gets it
+  with no engine code. A staged write sets it on the temp and the engine's final rename carries it; an in-place writer
+  sets it after the last byte.
 - **Locked goes on only once a file has its final name** (`landed_flags.rs`): it refuses the landing rename on local
   disk, and SMB's Read-only makes a staged temp unremovable by a cancel. The engine snapshots the source stream's flags
   before the write consumes them (`landed_flags::after_landing`), and spends one `Volume::apply_metadata` on the landed
@@ -2265,13 +2215,13 @@ every real store, so a folder dated when it's created lists "now" by the end of 
 - **SMB**: reports the server's `LastWriteTime` and `CreationTime` on both foreground read paths (streamed and one-frame
   compound), both off the read's own CREATE response; writes both in the one `FILE_BASIC_INFORMATION` it already sent
   for the date (zero new frames): on the streaming writer's own handle before it closes, or by path right after a
-  one-frame compound write. Folders by path, both times in one compound. The landing rename keeps `CreationTime`
-  (`crates/cmdr-smb/DETAILS.md` § "Dates on copies"). Hidden and Locked map to `HIDDEN` and `READONLY`: Hidden rides the
-  write's dates frame, Read-only the post-landing `apply_metadata`, one frame for a Locked file alone; a dotfile's
-  Hidden is its name's, never a flag (`crates/cmdr-smb/DETAILS.md` § "Hidden and Locked on copies"). On a share with
-  named streams (per share, from the connect probe) the xattrs too, both ways and on folders, as the streams macOS's own
-  client writes; the listing rides the read's frame and the values go on the staged temp before the dates
-  (`crates/cmdr-smb/DETAILS.md` § "Xattrs on copies").
+  one-frame write (which has its final name by then). Folders by path, both times in one compound. The landing rename
+  keeps `CreationTime` (`crates/cmdr-smb/DETAILS.md` § "Dates on copies"). Hidden and Locked map to `HIDDEN` and
+  `READONLY`: Hidden rides the write's dates frame, Read-only the post-landing `apply_metadata`, one frame for a Locked
+  file alone; a dotfile's Hidden is its name's, never a flag (`crates/cmdr-smb/DETAILS.md` § "Hidden and Locked on
+  copies"). On a share with named streams (per share, from the connect probe) the xattrs too, both ways and on folders,
+  as the streams macOS's own client writes; the listing rides the read's frame and the values go on the staged temp
+  before the dates (`crates/cmdr-smb/DETAILS.md` § "Xattrs on copies").
 - **Archive (source only)**: reports each entry's date and mode from the parsed index, and its xattrs from its
   AppleDouble sidecar (a Finder-made zip's `__MACOSX`, a macOS tar's `._name`) or pax records, on random-access reads
   and the one-pass sequential extract alike (whole seconds; zip's DOS time keeps even seconds); a folder's xattrs
@@ -2564,12 +2514,12 @@ destination's write fails, the engine drops the staged temp, and nothing lands; 
 ledger, so the source sweep keeps the original. ❌ Not retried (`retry.rs`): a log still being written fails the same
 way each time, and the dialog's "changed during the copy" plus Retry is the honest answer.
 
-**Why in the stream, not a `written.bytes != n` check after the write**: a SINGLE-SHOT write (§ "The single-shot
-exemption") lands at the user's real name in one frame, so an after-the-fact check would find the wrong-sized file
-already there. The one single-shot destination, SMB's compound write, drains its source before it sends anything, so a
-stream that fails on its last pull stops the write before any name is touched. #538: before this, an S3 body cut short
-behind a proxy, an SFTP upload of a file that shrank mid-read, and a WebDAV `200` with no `Content-Length` (then
-declared `Known(0)`) each landed as done, and a move then deleted the original.
+**Why in the stream, not a `written.bytes != n` check after the write**: a small upload (§ "Small uploads") has its
+final name by the time the write returns, so an after-the-fact check would find the wrong-sized file already there. SMB
+drains such a source before it sends anything, so a stream that fails on its last pull stops the write before any name
+is touched. #538: before this, an S3 body cut short behind a proxy, an SFTP upload of a file that shrank mid-read, and a
+WebDAV `200` with no `Content-Length` (then declared `Known(0)`) each landed as done, and a move then deleted the
+original.
 
 **The backends own the honest length**: a GET answer that names no length declares the caller's size hint (S3 and WebDAV
 override `open_read_stream_with_hint`), ❌ never `Known(0)`; a source with no length at all declares `Unknown` (§ "A

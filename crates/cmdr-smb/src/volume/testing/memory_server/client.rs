@@ -20,7 +20,7 @@ use smb2::msg::set_info::{SetInfoRequest, SetInfoResponse};
 use smb2::msg::tree_connect::{ShareType, TreeConnectRequest, TreeConnectResponse};
 use smb2::msg::write::{WriteRequest, WriteResponse};
 use smb2::pack::{FileTime, Guid, Pack, ReadCursor, Unpack, WriteCursor};
-use smb2::types::flags::{Capabilities, SecurityMode, ShareCapabilities, ShareFlags};
+use smb2::types::flags::{Capabilities, FileAccessMask, SecurityMode, ShareCapabilities, ShareFlags};
 use smb2::types::status::NtStatus;
 use smb2::types::{Command, Dialect, FileId, OplockLevel, SessionId, TreeId};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -30,7 +30,7 @@ use tokio::sync::mpsc;
 
 mod server_copy;
 
-use super::{EPOCH_2024, HeldRequest, HoldAt, Node, Shared, name_of, parent_of};
+use super::{EPOCH_2024, HeldRequest, HoldAt, Node, Rule, Shared, name_of, parent_of};
 
 const OPTION_DIRECTORY: u32 = 0x0000_0001;
 const OPTION_NON_DIRECTORY: u32 = 0x0000_0040;
@@ -348,6 +348,11 @@ impl Client<'_> {
             request.create_disposition,
             CreateDisposition::FileSupersede | CreateDisposition::FileOverwrite | CreateDisposition::FileOverwriteIf
         );
+        let may_delete = request.desired_access.0 & FileAccessMask::DELETE != 0;
+        if may_delete && self.shared.goes_by(Rule::NoDeleteRights) || creates && self.shared.goes_by(Rule::ReadOnly) {
+            self.shared.refused_opens.fetch_add(1, Ordering::SeqCst);
+            return Reply::refused(NtStatus::ACCESS_DENIED);
+        }
         let has_parent = tree.contains_key(parent_of(path));
         let action = match tree.get_mut(path) {
             Some(_) if request.create_disposition == CreateDisposition::FileCreate => {
@@ -421,6 +426,10 @@ impl Client<'_> {
     }
 
     fn close(&mut self, id: u64) -> Reply {
+        if self.shared.goes_by(Rule::RefusesToCloseADelete) && self.handles.get(&id).is_some_and(|h| h.delete_on_close)
+        {
+            return Reply::refused(NtStatus::ACCESS_DENIED);
+        }
         let Some(handle) = self.handles.remove(&id) else {
             return Reply::refused(NtStatus::FILE_CLOSED);
         };
@@ -466,6 +475,10 @@ impl Client<'_> {
     }
 
     fn write(&mut self, id: u64, offset: u64, bytes: &[u8]) -> Reply {
+        let bytes = match self.shared.goes_by(Rule::CutsWritesShort) {
+            true => &bytes[..bytes.len() / 2],
+            false => bytes,
+        };
         self.on_node(id, |node| {
             let Some(data) = &mut node.data else {
                 return Reply::refused(NtStatus::FILE_IS_A_DIRECTORY);
@@ -595,6 +608,12 @@ impl Client<'_> {
                     node.modified = stamped(modified).unwrap_or(node.modified);
                     Reply::ok(SetInfoResponse)
                 })
+            }
+            (InfoType::File, 10) if self.shared.goes_by(Rule::RefusesRenames) => {
+                Reply::refused(NtStatus::ACCESS_DENIED)
+            }
+            (InfoType::File, 13) if self.shared.goes_by(Rule::KeepsFailedFiles) => {
+                Reply::refused(NtStatus::ACCESS_DENIED)
             }
             (InfoType::File, 10) => {
                 let replaces = request.buffer.first() == Some(&1);

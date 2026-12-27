@@ -47,7 +47,7 @@
 //! guarantee is the per-park hard cap instead: every park ends, and a chunk
 //! moves between two of them. ❌ So don't cite the floor as the reason a copy
 //! can't be starved on the upload path; it isn't the one holding that end up.
-//! `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "The single-shot exemption".
+//! `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Small uploads".
 //!
 //! Both functions serve BOTH directions: a DOWNLOAD off this share (source arm)
 //! and an UPLOAD to it (destination arm, gated by

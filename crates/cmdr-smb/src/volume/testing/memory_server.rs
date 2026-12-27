@@ -16,7 +16,7 @@
 //! ❗ [`HeldRequest`] is how a test gets a moment in the middle of an operation:
 //! wait until the request is reached, act, and let it go. No sleeps.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -48,6 +48,24 @@ pub enum HeldRequest {
     Close,
     /// Opening a file or a folder, or creating one.
     Open,
+}
+
+/// A way a server treats small writes that a test turns on ([`MemorySmbServer::now`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Rule {
+    /// A folder people may add files to and nothing else: an open that asks for the right to
+    /// delete is refused.
+    NoDeleteRights,
+    /// It grants that right and then refuses the rename.
+    RefusesRenames,
+    /// It refuses every new file.
+    ReadOnly,
+    /// It stores half of each WRITE's bytes, and says so.
+    CutsWritesShort,
+    /// It refuses to delete through an open handle.
+    KeepsFailedFiles,
+    /// It takes that delete, then refuses the CLOSE that carries it out.
+    RefusesToCloseADelete,
 }
 
 /// Which side of a held request the server stops on.
@@ -133,6 +151,9 @@ struct Shared {
     next_id: AtomicU64,
     holds: Mutex<Vec<Arc<HoldPoint>>>,
     refuses_flushes: AtomicBool,
+    rules: Mutex<HashSet<Rule>>,
+    /// How many opens [`Rule::NoDeleteRights`] and [`Rule::ReadOnly`] refused.
+    refused_opens: AtomicUsize,
     /// The first field of the GUID NEGOTIATE answers with; `0` is no GUID at all.
     guid: AtomicU32,
     connections_opened: AtomicUsize,
@@ -176,6 +197,8 @@ impl MemorySmbServer {
             next_id: AtomicU64::new(1),
             holds: Mutex::new(Vec::new()),
             refuses_flushes: AtomicBool::new(false),
+            rules: Mutex::default(),
+            refused_opens: AtomicUsize::new(0),
             guid: AtomicU32::new(0),
             connections_opened: AtomicUsize::new(0),
             open: tokio::sync::watch::Sender::new(0),
@@ -312,6 +335,30 @@ impl MemorySmbServer {
         self.shared.refuses_flushes.store(true, Ordering::SeqCst);
     }
 
+    /// Goes by `rule` from now on.
+    pub fn now(&self, rule: Rule) {
+        self.shared.rules.lock_ignore_poison().insert(rule);
+    }
+
+    /// Stops going by `rule`.
+    pub fn no_longer(&self, rule: Rule) {
+        self.shared.rules.lock_ignore_poison().remove(&rule);
+    }
+
+    /// How many opens it refused because of a [`Rule`].
+    pub fn refused_opens(&self) -> usize {
+        self.shared.refused_opens.load(Ordering::SeqCst)
+    }
+
+    /// When the file at `path` on `share` says it was last changed, in whole seconds since
+    /// 1970. `None` when nothing is there.
+    pub fn modified_secs(&self, share: &str, path: &str) -> Option<u64> {
+        const SECS_1601_TO_1970: u64 = 11_644_473_600;
+        let shares = self.shared.shares.lock_ignore_poison();
+        let ticks = shares.get(share)?.get(path)?.modified.0;
+        Some(ticks / 10_000_000 - SECS_1601_TO_1970)
+    }
+
     /// Every path on `share`, folders included, in order.
     pub fn paths(&self, share: &str) -> Vec<String> {
         self.shared
@@ -363,6 +410,10 @@ impl Drop for MemorySmbServer {
 }
 
 impl Shared {
+    fn goes_by(&self, rule: Rule) -> bool {
+        self.rules.lock_ignore_poison().contains(&rule)
+    }
+
     fn node(&self, data: Option<Vec<u8>>) -> Node {
         Node {
             id: self.next_id.fetch_add(1, Ordering::Relaxed),

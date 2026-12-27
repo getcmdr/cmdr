@@ -23,7 +23,7 @@ use std::sync::{Arc, Mutex};
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::NodeId;
 use super::super::retry::WaitBudget;
-use super::super::staged_write::{LandingError, Resumed, StagedWrite, announce_app_on};
+use super::super::staged_write::{Arrival, Arrived, LandingError, Resumed, StagedWrite, announce_app_on};
 use super::super::transfer_driver::SourceProgress;
 use super::super::volume_outage::{
     self, OutageEnd, OutageFailure, StartedOn, last_look, lost_connection, run_again, wait_to_run_again,
@@ -247,14 +247,17 @@ pub(super) async fn land_members(
         };
 
         // Stage the write on a `.cmdr-tmp-*` sibling unless the destination
-        // lands this write in one shot (`resolve_staging`), so a killed extract
+        // publishes every write whole (`resolve_staging`), so a killed extract
         // leaves nothing at a final name; an overwrite's lands delete-first
         // (`Replaces::Swap`). Same contract as `stream_pipe_file`; unlike it, a sequential
         // source can't be re-read, so a destination that can't land a staged write
         // fails the extract instead of falling back.
         let length = cmdr_fs::volume::StreamLength::Known(file.size);
-        let lands_whole = dest_volume.write_is_single_shot(length).await || dest_volume.publishes_writes_whole();
-        let staging = resolve_staging(staging_for(&planned.replaces, planned.landing), lands_whole);
+        let in_one_request = dest_volume.write_is_single_shot(length).await;
+        let staging = resolve_staging(
+            staging_for(&planned.replaces, planned.landing),
+            dest_volume.publishes_writes_whole(),
+        );
         // Register the destination before the write, exactly as `stream_pipe_file`
         // does (covers a Downloads-landing local dest; a no-op for MTP/SMB).
         let announced_dest = announce_app_on(state.scope().host(), &**dest_volume, &planned.dest_path);
@@ -279,18 +282,32 @@ pub(super) async fn land_members(
         // bar while it writes, and what takes them back off if the write fails.
         let leaf = progress.begin_leaf(planned.row);
         let on_chunk = |progress: cmdr_fs::volume::StreamWriteProgress| leaf.on_chunk(progress.bytes_written);
-        let written = dest_volume
-            .write_from_stream(staged.target_app(), staged.write_mode(), length, stream, &on_chunk)
+        let arrived = staged
+            .write(&**dest_volume, in_one_request, length, stream, &on_chunk)
             .await;
-        let written = match written {
-            Ok(written) => written,
-            Err(e) => {
+        let arrived = match arrived {
+            Ok(arrived) => arrived,
+            Err(failure) => {
                 staged.abandon(dest_volume).await;
-                return Err(source_reads.label(e, member_path, dest_path));
+                return Err(source_reads.label(failure.error, member_path, dest_path));
             }
         };
-        let landed = landed_at_final_name(&written, staged.target_app(), dest_path);
-        land_member(state, dest_volume, staged, written.bytes, dest_path).await?;
+        let wrote_to = match arrived.is_landed() {
+            true => dest_path,
+            false => staged.target_app(),
+        };
+        let landed = landed_at_final_name(&arrived.written, wrote_to, dest_path);
+        let Arrived {
+            written,
+            arrival,
+            restamp,
+        } = arrived;
+        let settled_later = land_member(state, dest_volume, staged, (arrival, written.bytes), dest_path).await?;
+        // A landing settled after a cut may have come before the file's dates.
+        let lost = match restamp.filter(|_| settled_later) {
+            Some(stamp) => lost.union(stamp.put_on(&**dest_volume, dest_path).await),
+            None => lost,
+        };
         state.placed.note_app(&planned.dest_path);
         // Landed, so the ` (N)` placeholder the plan pass reserved here is filled.
         // Every one this pass never reaches (a failure, a cancel between members)
@@ -332,30 +349,35 @@ pub(super) async fn land_members(
 /// ❗ A one-pass decode can't run the member again, so whatever would run the
 /// file again fails it here instead, and with no source to compare a gone temp
 /// against, a cleared-way landing whose temp is gone ❌ never counts as landed.
+///
+/// Answers whether the landing was cut off and settled later.
 async fn land_member(
     state: &Arc<WriteOperationState>,
     dest_volume: &Arc<dyn Volume>,
     staged: StagedWrite,
-    bytes: u64,
+    (arrival, bytes): (Arrival, u64),
     dest_path: &AppPath,
-) -> Result<(), PathedVolumeError> {
+) -> Result<bool, PathedVolumeError> {
     let volumes = [dest_volume];
     let mut started_on = StartedOn::now(&volumes);
-    let mut cut_off = match staged.commit(dest_volume, bytes).await {
-        Ok(()) => return Ok(()),
+    let mut cut_off = match staged.arrive(arrival, dest_volume, bytes).await {
+        Ok(()) => return Ok(false),
         Err(LandingError::Failed(failure)) => return Err(PathedVolumeError::from_landing(failure, dest_path)),
         Err(LandingError::CutOff(cut_off)) => cut_off,
     };
     let budget = WaitBudget::new();
     loop {
-        let ended = wait_to_run_again(state, &volumes, cut_off.error(), &volumes, &started_on, &budget).await;
+        let ended = match cut_off.can_be_settled_now() {
+            true => OutageEnd::Back,
+            false => wait_to_run_again(state, &volumes, cut_off.error(), &volumes, &started_on, &budget).await,
+        };
         if ended != OutageEnd::Back {
             let lost = lost_connection(ended, cut_off.error(), &volumes);
             // Dropped, what's in the balance stays recorded for the volume's next arrival.
             let unanswered = cut_off.error().clone();
             let given_up = last_look(state, ended, cut_off.give_up(dest_volume)).await;
             return match given_up.unwrap_or_else(|| Err(unanswered.into())) {
-                Ok(()) => Ok(()),
+                Ok(()) => Ok(true),
                 Err(_) if ended == OutageEnd::Cancelled => Err(volume_outage::cancelled()).at_destination(dest_path),
                 Err(failure) => Err(PathedVolumeError::from_landing(failure, dest_path).with_lost_connection(lost)),
             };
@@ -363,7 +385,7 @@ async fn land_member(
         started_on = StartedOn::now(&volumes);
         let resumed = run_again(state, cut_off.resume(dest_volume, None)).await;
         match resumed.unwrap_or(Resumed::Stopped) {
-            Resumed::Landed => return Ok(()),
+            Resumed::Landed => return Ok(true),
             Resumed::RunAgain(error) => return Err(error).at_destination(dest_path),
             Resumed::Failed(failure) => return Err(PathedVolumeError::from_landing(failure, dest_path)),
             Resumed::Stopped => return Err(volume_outage::cancelled()).at_destination(dest_path),

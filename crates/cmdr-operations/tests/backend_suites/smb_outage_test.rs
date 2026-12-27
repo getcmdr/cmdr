@@ -53,8 +53,8 @@ use std::time::Instant;
 const FILE_COUNT: usize = 32;
 
 /// Each file's size. Small enough that a file can go out as ONE compound write
-/// at its final name (single-shot, no temp) and big enough that one can take the
-/// staged writer instead, depending on the uplink smb2 has measured by then: a
+/// with its rename right behind it, and big enough that one can take the
+/// streaming writer instead, depending on the uplink smb2 has measured by then: a
 /// drop can swallow the reply of either, and the copy has to settle both
 /// (`transfer/interrupted_landing.rs`).
 const FILE_BYTES: usize = 256 * 1024;
@@ -698,7 +698,7 @@ fn seeded(index: usize) -> bool {
 /// The close-out soak: a multi-file copy with Overwrite onto a share that keeps
 /// going away (the `flaky` fixture, 5 s up, 5 s down), part of it landing over
 /// originals already there. The copy parks at [`SOAK_PAUSES`] and the share
-/// dies under it each time, so in-flight writes, single-shot creates, and swap
+/// dies under it each time, so in-flight writes, small uploads' renames, and swap
 /// landings all meet a dead session more than once. It ends with every file
 /// landed byte-exact, every original replaced, and nothing of ours left on the
 /// share: no `.cmdr-tmp-*`, no ` (recovered)`.

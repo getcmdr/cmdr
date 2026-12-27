@@ -355,7 +355,7 @@ through its own reconnect).
 - **The transfer session** isn't compared, but while the share is held it only opens beside a main session that was up
   before the dial and still answers after it (`TransferSession::dial`), and every reconnect, held or not, closes the one
   there was: opened before the disks were up, it leads to the empty folder for as long as it lives. ❗ A small file
-  rides it in one frame straight to its final name.
+  rides it in one frame, renamed to its final name in the next.
 - **Cost**: held, one open, query, and close per main reconnect, and one round trip per transfer session opened. Not
   held, nothing before the share is back.
 - Pinned by `same_share_test.rs` on the in-memory server, and end to end, a move included, by the app's
@@ -633,8 +633,8 @@ smb2 session (its own `SmbClient`, so its own TCP connection), and the main sess
   `clone_session` measures it only while no transfer session is up, so a small-window server clamps the very first batch
   too.
 - **The one-frame write promise reads it.** `write_is_single_shot` asks the transfer session's `quick_write_limit` while
-  one is up, else the main one's. A promise made on main and written on a fresh transfer session is covered: the real
-  name keeps `max_write`, the same on both sessions of one server (`one_frame_write_limit`).
+  one is up, else the main one's. A promise made on main and written on a fresh transfer session is covered: a write
+  that was promised one frame goes by `max_write`, the same on both sessions of one server.
 - **Footprint**: a share holds up to three sessions during a copy (main, watcher, transfer), seven while an index scan
   runs too, plus a session per DFS link a pane shows (§ "A DFS link inside the share"). Steady state between transfers
   is unchanged.
@@ -978,8 +978,9 @@ getcmdr/cmdr#815 for the rest):
   call into a link pays one refused CREATE and the referral. A streamed read or write under a known link opens through
   the link first; the hinted compound read and the one-frame write still try the tree first, then fall through. Every
   call through a link holds the client it runs on meanwhile. A link is the rare case.
-- **Writes**: `create_file_writer[_exclusive]` and the one-frame `write_file_compound[_exclusive]` through the link,
-  then the frame's date by path through the same client; a failed write's partial goes the same way.
+- **Writes**: `create_file_writer[_exclusive]`, the one-frame `write_file_compound[_exclusive]`, and a small upload's
+  `write_file_then_rename` (both names behind the one link) through the link, then the frame's date by path through the
+  same client; a failed write's partial goes the same way.
 - **Reads**: smb2's own adaptive `FileDownload` through the link, opened by `SmbClient::open_file_download` (smb2
   0.36.1, vdavid/smb2#26), which borrows the client for the open only and owns the target's connection after. ❗ Not
   `SmbClient::download`: that one borrows the client for the download's whole life, which would hold the main session's
@@ -1202,14 +1203,13 @@ The contract: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Copies
   (`stamping.rs::stamped`) for the copy's loss note. ❗ A stamp that meets the session ending fails the write with
   `DeviceDisconnected` through the funnel (`stamping.rs::stamp_taken`): a write never reports `Ok` past its own last
   step seeing the connection die, or the transfer lands the file or starts the next one on a dead session. The compound
-  path deletes nothing on that error (its CLOSE already ran, at what may be the user's real name); the transfer settles
-  the create by comparing bytes and puts the source's dates on by path
-  (`transfer/interrupted_landing.rs::settle_unanswered_create`). The streaming path cleans up as for a failed chunk.
-  Gotcha/Why: the server rewrites a file's date when the handle that WROTE it closes, so the moment matters. The
-  streaming writer stamps its own handle before `finish()` (`stamp_writer`, which `FileWriter::set_times` orders after
-  the pending writes); the one-frame compound write has already closed its handle, so it stamps by path right after, one
-  more compound frame (CREATE+SET_INFO+CLOSE). ❌ Never stamp by path while a writer is still open: its close wins. A
-  one-shot write to the user's real name (unstaged, `write_is_single_shot`) shows the server's dates for that one frame.
+  path deletes nothing on that error (its CLOSE already ran, at what may be the user's real name); the transfer finds
+  the file at its name and puts the dates on again by path (§ "Small writes"). The streaming path cleans up as for a
+  failed chunk. Gotcha/Why: the server rewrites a file's date when the handle that WROTE it closes, so the moment
+  matters. The streaming writer stamps its own handle before `finish()` (`stamp_writer`, which `FileWriter::set_times`
+  orders after the pending writes); the one-frame compound write has already closed its handle, so it stamps by path
+  right after, one more compound frame (CREATE+SET_INFO+CLOSE). ❌ Never stamp by path while a writer is still open: its
+  close wins. A small upload has its final name by then, so it shows the server's dates for that one frame.
 - **The landing rename keeps `CreationTime`** (verified on the Docker guest share, Samba 4.20.6 with
   `store dos attributes = yes`,
   `conformance_test.rs::smb_integration_a_copy_keeps_the_creation_date_per_the_shared_contract`, 2026-10-11):
@@ -1219,8 +1219,8 @@ The contract: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Copies
   (verified on the Docker guest share, Samba 4.20.6, 2026-10-11: CREATE+WRITE+FLUSH+SET_INFO+CLOSE in one compound, five
   of five files listed the SET_INFO's dates, not the CLOSE's). Not adopted as such: a FLUSH must end its chain (Windows
   refuses one mid-chain, and Samba before 4.18 crashes on it). Since smb2 0.31.1 the CLOSE is already its own frame, so
-  the natural fold is a SET_INFO+CLOSE second frame on the open handle, which needs `smb2` to take `FileTimes` in
-  `write_file_compound`. Until then the stamp is a third frame.
+  the natural fold is one more SET_INFO in the second frame, before the rename and the CLOSE, which needs `smb2` to take
+  `FileTimes` in `write_file_then_rename`. Until then the stamp is a third frame.
 - **Pinned by** `conformance_test.rs`: `smb_integration_a_copy_keeps_the_source_date_per_the_shared_contract` and
   `smb_integration_a_copy_keeps_the_creation_date_per_the_shared_contract` (the shared assertions, compound path,
   through a staging-shaped temp and its rename), `smb_integration_a_streamed_write_keeps_the_source_date` (the writer
@@ -1412,13 +1412,14 @@ source's metadata".
   (`Tree::get_xattrs`, `(2, 7)` for one tag). Values only for a destination that keeps them; for one that can't, the
   names alone go to `metadata_outline` for the loss note (❌ never to `metadata`, where an empty value would be written
   as a real one). A read that isn't a copy's, and a file behind a DFS link, lists nothing.
-- **Destination: on the staged temp, before the dates.** `write_from_stream_impl` asks the stream for `XATTRS` on a
-  share that has them and `put_copied_xattrs` writes them overlapped (`set_xattrs_on_new_file`, one round trip for small
-  ones, no existence probe: the copy just made the file). The one-frame path writes them after its CLOSE and before the
-  path stamp; the streaming path beside the still-open writer and before `stamp_writer`. Gotcha/Why: a stream write
-  moves the file's `LastWriteTime` on `streams_xattr`, so anything after the dates would undo them. A refusal (a value
-  past the server's limit, a name that isn't UTF-8, a path behind a DFS link) is `Refused` in the write's report, a
-  counted loss; only the session ending fails the write, as `stamp_taken` does.
+- **Destination: on the staged temp (a small upload has its final name already), before the dates.**
+  `write_from_stream_impl` asks the stream for `XATTRS` on a share that has them and `put_copied_xattrs` writes them
+  overlapped (`set_xattrs_on_new_file`, one round trip for small ones, no existence probe: the copy just made the file).
+  The one-frame path writes them after its CLOSE and before the path stamp; the streaming path beside the still-open
+  writer and before `stamp_writer`. Gotcha/Why: a stream write moves the file's `LastWriteTime` on `streams_xattr`, so
+  anything after the dates would undo them. A refusal (a value past the server's limit, a name that isn't UTF-8, a path
+  behind a DFS link) is `Refused` in the write's report, a counted loss; only the session ending fails the write, as
+  `stamp_taken` does.
 - **Folders** through `apply_metadata` after their subtree lands: the xattrs through smb2's `set_xattr` (which checks
   the folder is still there), then the dates and flags in one frame. `folder_metadata` reads a source folder's with a
   listing and one overlapped read.
@@ -1654,11 +1655,11 @@ the check and the send:
   main-session streaming, like a file too big for one READ, instead of skipping the photo as unreadable.
 - **The write**: `write_is_single_shot` answers on smb2's `quick_write_limit()`, which never exceeds
   `compound_write_limit()`, so the transfer stages a write the window can't fund, and the `FileWriter` streams it in
-  chunks the window carries. `write_from_stream` branches on `write_stream::one_frame_write_limit`: a `.cmdr-tmp-*` dest
-  follows today's limit (and streams if the frame is refused), the user's real name keeps `max_write`, the most any
-  promise could have covered, and a refused frame there fails the write with nothing at the name. ❌ Never let a refused
-  frame to a non-scratch name fall back to streaming: that name only gets a frame because the transfer skipped staging
-  on a single-shot promise.
+  chunks the window carries. `write_and_land` takes the frame up to `max_write`, the most any promise could have
+  covered, and streams the drained bytes onto the temp if smb2 refuses it. `write_from_stream` branches on
+  `write_stream::one_frame_write_limit`: a `.cmdr-tmp-*` dest follows today's limit (and streams if the frame is
+  refused), a real name keeps `max_write`, and a refused frame there fails the write with nothing at the name. ❌ Never
+  let a refused frame to a non-scratch name fall back to streaming: a cut in its many round trips leaves a partial.
 - **The drained buffer must be exactly the promised size, or nothing is opened** (`source_broke_its_length`). A source
   still growing (a log, a recording, a download finishing) is refused the moment it outruns `Known(size)`, before any
   CREATE and without buffering the rest; one that came up short is refused after the drain. Before this, a buffer that
@@ -2094,10 +2095,8 @@ session); every owned-writer error site now does the same. **`abort()` before de
 so a fresh-session `delete_file` (CREATE-with-delete-on-close) hits a sharing violation against the still-open handle
 and the partial lingers. So: `write_chunk`/source-read errors `writer.abort().await` first (writer still owned), then
 `delete_partial()`. `finish()` consumes the writer, so on its failure the handle is already gone — best-effort
-`delete_partial()` only. The compound FAST-path (`write_file_compound`) carries the whole file in one CREATE+WRITE+FLUSH
-frame (smb2 closes the handle itself, on success and failure alike) and the compound DRAIN loop buffers in memory before
-any handle opens, so neither leaves a streamed partial — those propagate their error unchanged. The original error
-always propagates (never `Cancelled`); cleanup is best-effort and never masks it. Pinned by
+`delete_partial()` only. The one-frame path has rules of its own (§ "Small writes"). The original error always
+propagates (never `Cancelled`); cleanup is best-effort and never masks it. Pinned by
 `smb_integration_write_from_stream_source_error_deletes_partial` (source errors after the first chunk; asserts the
 propagated `IoError` and that no file remains at the destination). Don't refactor the owned-writer error sites into a
 post-block catch-all that loses the writer — you'd lose the `abort()` and the delete would no-op against the leaked
@@ -2128,19 +2127,18 @@ ms/file just for protocol overhead, not data). `smb2` already exposes `Tree::rea
 single compound frame = 1 RTT) and `Tree::write_file_compound` (CREATE+WRITE+FLUSH in one frame, then CLOSE = 2 RTTs),
 with `write_file_compound_exclusive` (`FileCreate`) for `WriteMode::CreateNew`, the same pair as `create_file_writer` /
 `create_file_writer_exclusive` on the streaming path, so every branch of `write_from_stream` (the frame, a staging
-temp's streamed fallback, a too-big write) honors the mode (why the mode matters:
-`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "The single-shot exemption"). The copy pipeline feeds per-file
-size hints from the pre-copy scan; when the size is known and fits the threshold, we take the compound path. The read
-side stops at what the link moves in 250 ms (smb2's `quick_read_limit`: one 512 KiB chunk until a download of two or
-more chunks has measured the link, then `rate × 250 ms`, capped at `max_read_size`; the rate expires after 30 s and a
-reconnect clears it), because a bigger compound READ carries the whole file with no progress, queued ahead of every
-listing on the connection (cmdr-reports#15: 23 s for 8 MiB at 375 KB/s), while `Tree::download` streams it through an
-adaptive read-ahead. Under the limit, the compound saves the stream's CREATE round trip. The rate is the link's capacity
-(timed from READ answers that queued behind each other), not the last download's pace, so on a fast link the limit rises
-well past what a small window's pace would give; it still errs low. The 250 ms is a fixed budget for how long a listing
-may wait behind one frame, deliberately apart from the read-ahead window's own headroom, which smb2 learns per
-connection (30–500 ms) and which shrinks to tens of milliseconds on a quiet LAN, where a cut-off tied to it would stream
-small files at an extra round trip or two each. The arithmetic stays in smb2. The numbers sit on
+temp's streamed fallback, a too-big write) honors the mode (why the mode matters: § "Small writes"). The copy pipeline
+feeds per-file size hints from the pre-copy scan; when the size is known and fits the threshold, we take the compound
+path. The read side stops at what the link moves in 250 ms (smb2's `quick_read_limit`: one 512 KiB chunk until a
+download of two or more chunks has measured the link, then `rate × 250 ms`, capped at `max_read_size`; the rate expires
+after 30 s and a reconnect clears it), because a bigger compound READ carries the whole file with no progress, queued
+ahead of every listing on the connection (cmdr-reports#15: 23 s for 8 MiB at 375 KB/s), while `Tree::download` streams
+it through an adaptive read-ahead. Under the limit, the compound saves the stream's CREATE round trip. The rate is the
+link's capacity (timed from READ answers that queued behind each other), not the last download's pace, so on a fast link
+the limit rises well past what a small window's pace would give; it still errs low. The 250 ms is a fixed budget for how
+long a listing may wait behind one frame, deliberately apart from the read-ahead window's own headroom, which smb2
+learns per connection (30–500 ms) and which shrinks to tens of milliseconds on a quiet LAN, where a cut-off tied to it
+would stream small files at an extra round trip or two each. The arithmetic stays in smb2. The numbers sit on
 `fits_one_compound_read`. The scan pool's prefetch keeps `max_read_size` on purpose (§ "SMB scan-connection pool", the
 reads bullet). Falls back cleanly to the streaming reader/writer when the hint is missing or the file is too big. Small
 compound reads return a `Vec<u8>` wrapped as a single-chunk `InlineReadStream` so the consumer API stays shaped the
@@ -2155,12 +2153,11 @@ server: smb2 ends the chain on the FLUSH and closes separately, because a server
 mid-chain (MS-SMB2 § 3.3.5.2.7; Windows answers `STATUS_INTERNAL_ERROR`), and Samba 4.4–4.17 (bug 15172, common in NAS
 firmware) then crashes its `smbd` and resets the connection (smb2 0.31.1, reproduced on Samba 4.15.13, 2026-10-19; a
 user's NAS dropped six times in 30 minutes on it). The data is flushed when the call returns, and a refused FLUSH is an
-error. The WRITE side's condition is also a DATA-SAFETY contract: `write_is_single_shot` answers with
-`fits_one_compound_write` on that limit, the fast path takes the frame for every size such a promise could cover
-(`one_frame_write_limit`: a staging temp takes today's limit, the real name keeps `max_write`, because the limit moves
-with every upload and expires after 30 s), and the transfer layer skips its `.cmdr-tmp-*` staging on the strength of
-that answer. What the backend owes in return (a source that breaks its length opens nothing, a post-CREATE failure
-cleans up after itself): `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "The single-shot exemption".
+error. The WRITE side's condition is also a promise: `write_is_single_shot` answers with `fits_one_compound_write` on
+that limit, and the fast path takes the frame for every size such an answer could cover (`one_frame_write_limit`: a
+staging temp takes today's limit, a real name keeps `max_write`, because the limit moves with every upload and expires
+after 30 s). What the transfer layer does with it: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Small
+uploads".
 
 **Decision**: `one_frame_small_writes` stays off (smb2 0.45.0's option, off by default, on `ClientConfig` and
 `Connection`) **Why**: it puts the CLOSE in the small write's frame too, one round trip instead of two, which leaves the
@@ -2168,16 +2165,6 @@ FLUSH mid-chain, exactly what the paragraph above says some servers can't take: 
 and 4.17.x) drops the connection within a file or two, and Windows refuses the write with the file already created. smb2
 offers it for a server you know, and people connect Cmdr to any NAS. (smb2 0.45.0's `ClientConfig` docs, 2026-12-23.)
 `encryption.rs::nothing_turns_on_one_frame_small_writes` scans for it, because no fixture would notice.
-
-**Decision**: a small upload the server cut short fails, and the short file stays **Why**: smb2 0.45.0 reports a WRITE
-the server only partly took as `Error::InvalidData` (it was a success with a smaller count), and that variant also
-stands for any reply smb2 couldn't read, a refused CREATE's included. Only the message tells them apart, and matching
-wording to decide on a delete is a delete on a guess, at what may be the user's real filename. So
-`create_succeeded_but_write_failed` leaves both alone; what that costs:
-`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "The single-shot exemption". Once smb2 has a typed error for
-it, it joins the refused WRITE and FLUSH there, because it proves the same thing. The STREAMED write needs none of it:
-an open `FileWriter` is the proof that the file is ours, so its failures clean up whatever the error. Pinned both ways
-by `cut_short_write_integration_test.rs`.
 
 **Decision**: a streamed read (`open_smb_download_stream`) ends the consumer's stream at its last byte, before the
 CLOSE's answer **Why**: smb2's `FileDownload::next_chunk` puts the CLOSE on the wire before it hands out the last chunk,
@@ -2211,9 +2198,8 @@ the cancel poll.
 ❗ **Size any test that means to reach this path off `negotiated_max_write()`.** A payload that fits one compound write
 silently takes the fast path instead, so the test passes without ever touching the pipelined loop it was written for.
 
-The compound fast-path reports differently on purpose: it has no acknowledgement to report until the one all-or-nothing
-frame returns, so it reports bytes buffered during the source drain. That lie is bounded by `max_write_size` and the
-frame either lands whole or creates nothing.
+The compound fast-path reports differently on purpose: it has no acknowledgement to report until the one frame returns,
+so it reports bytes buffered during the source drain. That lie is bounded by `max_write_size`.
 
 An unknown-length generated stream bypasses the compound drain. It feeds bounded chunks through the owned streaming
 writer, reports `StreamLength::Unknown` with server-confirmed bytes, and succeeds only after `FileWriter::finish` has
@@ -2248,6 +2234,45 @@ surely multi-chunk" file takes the compound path and the test silently exercises
 `smb_integration_write_progress_reports_confirmed_bytes_not_queued_ones`, which asserts the acknowledged count STALLS
 while the window fills (a strictly increasing sequence is the signature of counting queued bytes) and asserts
 `write_is_single_shot` is false up front.
+
+## Small writes
+
+`small_write.rs` owns a file that fits one frame. **One frame isn't all or nothing**: a server that dies, is cut off, or
+runs out of space inside it leaves an empty or short file. So:
+
+**Decision**: the transfer engine's small upload goes to a `.cmdr-tmp-*` and gets its final name in the next frame
+(`write_and_land_impl`, smb2's `write_file_then_rename`: CREATE+WRITE+FLUSH, then rename+CLOSE on the same handle).
+**Why**: the name never holds part of the file, for the same two round trips as writing straight to it. The rename
+doesn't replace. smb2 says how far it got, and each answer maps to one `LandedWrite`:
+
+- **`BeforeRename`**: an error, with nothing at the final name. A `CreditStarvation` streams the drained bytes onto the
+  temp (`OnTemp`).
+- **`NameTaken`, `RenameRefused`**: `RenameRefused`, and the engine takes the temp away.
+- **`RenameUnanswered`**: `CutOff`. The engine looks at both names.
+
+**Dates and xattrs go on by path after the rename**, since the CLOSE that rides with it stamps the server's own dates
+over any set earlier, and smb2 sends both frames in one call with no room for a step between them. A connection lost
+there is `CutOff` too, and the engine puts them on again.
+
+**Decision**: a share that refuses the staging still gets its small files, at their final names (`write_unstaged`).
+**Why**: a share can let people add files and not rename or delete them (a drop folder). The CREATE is refused (a rename
+needs DELETE access) or the rename is. Only an `ACCESS_DENIED` for one of those two counts, the name has to be free
+(`write_file_compound_exclusive`), and `StagingRefused` remembers the share, or the DFS link's target, only once the
+unstaged write worked: a folder nobody may write to refuses the same way and says nothing about the rest. ❗ On such a
+share a cut can leave a short file at a real name, and nothing on the client's side can prevent it. ❗ It's remembered
+for the whole share until the volume goes, so one drop folder ends the staging in its neighbors too.
+
+**Decision**: a failed new file is deleted by NAME only on `Leftover::Kept` (`settle_frame`). **Why**: smb2 takes the
+file back through its own open handle, which shares nothing, so it can't hit anybody else's. After `Removed`, what's at
+the name is someone else's; after `Unknown`, nobody can tell, so it stays, with a `warn!` and smb2's own words in the
+error. `Kept` says the file is ours and still there. A write that may replace (`write_file_compound`) says nothing about
+whose file is left, so nothing is deleted. A cut-short WRITE is `Error::ShortWrite` inside any of these;
+`Error::InvalidData` is only ever a reply smb2 couldn't read. The STREAMED write needs none of it: an open `FileWriter`
+is the proof that the file is ours, so its failures clean up whatever the error.
+
+Pinned by `small_write_test.rs` (each `Leftover`, and the cost), `cut_short_write_integration_test.rs`,
+`small_write_integration_test.rs`, and, through whole copies,
+`crates/cmdr-operations/tests/backend_suites/smb_small_upload_test.rs`.
 
 ## What a `VolumeError` payload carries
 
@@ -2328,7 +2353,7 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
   cache), `volume_impl_test.rs` (re-rooting and every capability flag), `reconnect_test.rs` (the reconnect early-exits,
   the transitions and the events they suppress, the watch-coverage gate, both retirement paths), `read_stream_test.rs`
   (the channel-backed read-stream consumer and the compound read's limit), `write_stream_test.rs` (the one-frame write's
-  limit, the single-shot write promise, and which errors let the cleanup delete), `scan_test.rs` (the progress ticker),
+  limit and the promise it makes), `small_write_test.rs` (§ "Small writes"), `scan_test.rs` (the progress ticker),
   `resume_test.rs` (when a held handle gets a try at the next session, and when it stops), `retirement_test.rs`,
   `watcher/archive_refresh_test.rs`, `switched_off_test.rs` and `same_share_test.rs` (against the in-memory server
   below), and the inline `mod tests` in `foreground_yield.rs` and `scan_pool.rs`. These run by default.
@@ -2377,8 +2402,9 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
     partial-cleanup path with the `ErroringReadStream` double. The cross-volume streaming copy is here because every
     assertion it makes is about what arrived on the share, even though its source is an `InMemoryVolume`.
   - `cut_short_write_integration_test.rs` — a one-frame write the server takes only part of, through `frame_proxy.rs`:
-    it fails and the short file stays, and another writer's file survives an unreadable refusal, which smb2 reports as
-    the same error.
+    it fails and only a new file goes, and another writer's file survives an unreadable refusal.
+  - `small_write_integration_test.rs` — the transfer engine's small upload (§ "Small writes"): its frames (`(3, 10)`,
+    and one more for a date), a name taken in between, and a connection cut inside it.
   - `checkpointed_write_integration_test.rs` — `continue_write_from_stream` (§ "Carrying an upload on"): a temp cut on
     the transport carries on from its checkpoint, or from an earlier one, byte for byte; a tail past the checkpoint is
     overwritten and trimmed; a temp past its checkpoint, truncated, replaced, reborn (same identity, another creation
@@ -2390,24 +2416,24 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
     compound frame and the `quick_read_limit` boundary where it gives way to streaming (on a cold connection `(1, 3)` at
     512 KiB, `(1, 8)` one byte over (the open is a compound carrying its version), in two chunks; after a measuring
     download, `(1, 3)` for 2 MiB), the streamed read ending at its last byte rather than at the CLOSE's answer (timed on
-    the `slow` fixture, where that answer is 200 ms away), the single-shot write promise the transfer layer skips
-    `.cmdr-tmp-*` staging on (the wire proof and the `write_is_single_shot` predicate behind it, kept together, and
-    where that promise stops: one upload chunk on a cold connection, what a measured uplink moves in 250 ms after, with
-    a staged write over it streaming and a promised one still `(2, 9)`), the copy-slot clamp, and a delete's one frame
-    (§ "Junctions and symlinks"). Its frame assertions read `test_support.rs::request_counts`, the diagnostics-metric
-    reader, on a volume with no watcher (`make_counting_volume`: a watcher stats every change on the fixture's shared
-    share over the main session, so another suite's writes landed in a count, #638). **Every cell here asserts on the
-    PAIR `(compound_requests_sent, requests_sent)`, because `requests_sent` alone reads like a frame count and is not
-    one**: smb2 ticks it once per sub-op of a chain (`allocate_msg_id` is the funnel every send path goes through),
-    while `compound_requests_sent` counts the chain, and `execute_compound` hands the whole chain to one
-    `send_and_count`. So a hinted read is `(1, 3)` for one frame carrying CREATE+READ+CLOSE, and the single-shot write
-    is `(2, 9)` for two frames, its own four ops and the post-write stat's five (CREATE, three QUERY_INFOs, the last the
-    reparse tag, CLOSE; verified against Samba 4.23.8 in the `smb-consumer` container on smb2 0.34.0, 2026-10-20).
-    Reading the second number as round trips costs an afternoon: it makes `requests == 1` look like the fast path's
-    proof, and that assertion is unsatisfiable by construction. The pair also asserts more than either half: a streaming
-    open reads as `(0, 3)`, a loose round trip beside the compound as `(1, 4)`. The copy-concurrency cell exercises
-    neither byte path; it sits here because its subject is the credit window of § "Copy concurrency and the credit
-    window", which the sized read and the slot clamp are the two halves of.
+    the `slow` fixture, where that answer is 200 ms away), the one-frame write promise (the wire proof and the
+    `write_is_single_shot` predicate behind it, kept together, and where that promise stops: one upload chunk on a cold
+    connection, what a measured uplink moves in 250 ms after, with a staged write over it streaming and a promised one
+    still `(2, 9)`), the copy-slot clamp, and a delete's one frame (§ "Junctions and symlinks"). Its frame assertions
+    read `test_support.rs::request_counts`, the diagnostics-metric reader, on a volume with no watcher
+    (`make_counting_volume`: a watcher stats every change on the fixture's shared share over the main session, so
+    another suite's writes landed in a count, #638). **Every cell here asserts on the PAIR
+    `(compound_requests_sent, requests_sent)`, because `requests_sent` alone reads like a frame count and is not one**:
+    smb2 ticks it once per sub-op of a chain (`allocate_msg_id` is the funnel every send path goes through), while
+    `compound_requests_sent` counts the chain, and `execute_compound` hands the whole chain to one `send_and_count`. So
+    a hinted read is `(1, 3)` for one frame carrying CREATE+READ+CLOSE, and the one-frame write is `(2, 9)` for two
+    frames, its own four ops and the post-write stat's five (CREATE, three QUERY_INFOs, the last the reparse tag, CLOSE;
+    verified against Samba 4.23.8 in the `smb-consumer` container on smb2 0.34.0, 2026-10-20). Reading the second number
+    as round trips costs an afternoon: it makes `requests == 1` look like the fast path's proof, and that assertion is
+    unsatisfiable by construction. The pair also asserts more than either half: a streaming open reads as `(0, 3)`, a
+    loose round trip beside the compound as `(1, 4)`. The copy-concurrency cell exercises neither byte path; it sits
+    here because its subject is the credit window of § "Copy concurrency and the credit window", which the sized read
+    and the slot clamp are the two halves of.
 - `links_integration_test.rs` — a Unix symlink made inside the guest container (`run_in_the_guest_container`): a stat
   reports it, deleting it leaves its target, a selected folder symlink scans and reads as its folder, Samba's listing
   doesn't mark it, and `entry_kind` names it without a wait (§ "Junctions and symlinks").

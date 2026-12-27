@@ -17,6 +17,7 @@ use std::time::Duration;
 use super::super::super::host::AnnouncedOnVolume;
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::SkipCause;
+use super::super::interrupted_landing::WriteStamp;
 use super::super::retry;
 use super::super::staged_write::{CutOffLanding, StagedWrite, WriteStaging, announce_app_on};
 use super::super::transfer_driver::FileProgress;
@@ -262,6 +263,7 @@ pub(super) async fn stream_pipe_source(
         unanswered_create: None,
         late_create: None,
         landing_to_resume: None,
+        restamp: None,
         write_to_continue: None,
         measured: None,
         measures_first: false,
@@ -314,6 +316,7 @@ pub(super) async fn land_link(
         unanswered_create: None,
         late_create: None,
         landing_to_resume: None,
+        restamp: None,
         write_to_continue: None,
         measured: None,
         measures_first: false,
@@ -381,7 +384,8 @@ struct FileRun<'a> {
     /// above. Nothing partial survives a run that starts over, so no byte is
     /// written twice and no ledger records a file twice.
     budget: retry::WaitBudget,
-    /// Set when an attempt's create at the FINAL name (a single-shot write)
+    /// Set when an attempt's create at the FINAL name (an object store's, or a
+    /// share's that won't have a file staged)
     /// failed on the transport: the server may have completed it, so the next
     /// pass settles that before opening the source again
     /// (`interrupted_landing.rs`).
@@ -393,6 +397,9 @@ struct FileRun<'a> {
     /// pass settles and finishes it before anything streams again
     /// (`staged_write::CutOffLanding::resume`).
     landing_to_resume: Option<LandingToResume>,
+    /// What the last write still owed its file when its landing was cut off
+    /// (`staged_write::Arrived::restamp`): that landing puts it on once it's done.
+    restamp: Option<WriteStamp>,
     /// Set when a write that failed on the transport can be carried on from
     /// the last byte its destination confirmed: the next pass does that rather
     /// than run the file again from its first byte (`steps::continue_write`).

@@ -324,6 +324,11 @@ fn cut_off(landing: Landing, at: CutOffAt, error: VolumeError) -> LandingError {
     LandingError::CutOff(Box::new(CutOffLanding { landing, at, error }))
 }
 
+/// Nobody heard what became of the first rename, whatever `error` says about why.
+pub(super) fn cut_off_at_the_first_rename(landing: Landing, error: VolumeError) -> LandingError {
+    cut_off(landing, CutOffAt::FirstRename, error)
+}
+
 /// A landing a transport fault cut off ([`LandingError::CutOff`]): the server
 /// may or may not have performed the step it was on.
 pub(crate) struct CutOffLanding {
@@ -495,6 +500,16 @@ pub(super) async fn land(dest_volume: &Arc<dyn Volume>, mut landing: Landing) ->
         landing.settled();
         return Ok(());
     };
+    after_the_first_rename(dest_volume, landing, first).await
+}
+
+/// [`land`] from the answer `first` to its first rename, which a write that asked
+/// for the rename itself comes with (`staged_write_arrival.rs`).
+pub(super) async fn after_the_first_rename(
+    dest_volume: &Arc<dyn Volume>,
+    mut landing: Landing,
+    first: VolumeError,
+) -> Result<(), LandingError> {
     if first.transport_fault().is_some() {
         return Err(cut_off(landing, CutOffAt::FirstRename, first));
     }

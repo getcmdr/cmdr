@@ -35,13 +35,10 @@ async fn smb_integration_a_name_taken_mid_upload_is_never_replaced() {
     a_name_taken_mid_upload_is_never_replaced(remote, dir, ConflictResolution::Skip, STAGED_ON_EVERY_BACKEND).await;
 }
 
-/// The same race on a file SMB lands SINGLE-SHOT, straight at its final name
-/// with no staged landing to refuse for it. The name was expected free, so the
-/// compound write goes out as `WriteMode::CreateNew` (smb2's
-/// `write_file_compound_exclusive`, `FileCreate`) and the server refuses the
-/// taken name atomically; the copy reports the clash and the other writer's
-/// file survives. Before that it went out with `FileOverwriteIf` and replaced
-/// their file under Skip, reporting success (the fixture's Samba, 2026-09-23).
+/// The same race on a small file, which SMB sends in one frame to a temp and
+/// renames in the next (`Volume::write_and_land`). That rename doesn't replace, so
+/// the server refuses the taken name atomically; the copy reports the clash, the
+/// other writer's file survives, and our temp goes.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
 async fn smb_integration_a_single_shot_upload_never_replaces_a_name_taken_mid_upload() {
@@ -50,7 +47,7 @@ async fn smb_integration_a_single_shot_upload_never_replaces_a_name_taken_mid_up
         remote
             .write_is_single_shot(StreamLength::Known(FITS_ONE_SMB_WRITE as u64))
             .await,
-        "the upload has to go out as one frame, or this cell proves the staged landing its sibling covers"
+        "the upload has to go out as one frame, or this cell proves what its sibling covers"
     );
     a_name_taken_mid_upload_is_never_replaced(remote, dir, ConflictResolution::Skip, FITS_ONE_SMB_WRITE).await;
 }

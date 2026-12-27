@@ -731,16 +731,16 @@ async fn a_name_someone_else_took_during_the_outage_stays_a_conflict() {
 enum SwallowedWrite {
     /// The bytes and the source's date both landed.
     Whole,
-    /// The bytes landed, the date stamp after them didn't (SMB stamps a
-    /// compound write by path, in a frame of its own).
+    /// The bytes landed, the date stamp after them didn't (it went by path, in a
+    /// request of its own).
     WithoutItsStamp,
 }
 
-/// Copies `/batch` (four files) onto a share that lands every write in one shot
-/// (no temp, `CreateNew` at the final name) and drops right after the server
+/// Copies `/batch` (four files) onto a store that publishes every write whole
+/// (S3: no temp, `CreateNew` at the final name) and drops right after the server
 /// completed the second file's write, before its reply arrived. With `theirs`,
 /// someone else saves that name while the share is gone.
-async fn copy_through_a_swallowed_single_shot_write(
+async fn copy_through_a_swallowed_whole_publish(
     engine: &TestOperations,
     lane: &str,
     theirs: Option<&'static [u8]>,
@@ -748,7 +748,7 @@ async fn copy_through_a_swallowed_single_shot_write(
 ) -> (Arc<InMemoryVolume>, Result<(), WriteOperationError>) {
     let source = source_with(4).await;
     let (inner, nas, dest) = nas(lane);
-    nas.write_single_shot();
+    nas.publish_whole();
     match swallowed {
         SwallowedWrite::Whole => nas.drop_after_write(1),
         SwallowedWrite::WithoutItsStamp => nas.drop_after_write_before_its_stamp(1),
@@ -795,21 +795,16 @@ async fn copy_through_a_swallowed_single_shot_write(
     (inner, outcome)
 }
 
-/// A single-shot write the server completed and the drop swallowed the reply
+/// A whole-published write the server completed and the drop swallowed the reply
 /// of: once the share is back, the file at the name is byte-for-byte the source,
 /// so the copy counts it done rather than re-creating it into its own file and
-/// failing with `DestinationExists` (SMB's compound write for a small file; the
-/// live-SMB cell's actual failure).
+/// failing with `DestinationExists` (an S3 upload whose reply got lost).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_single_shot_write_the_drop_swallowed_counts_as_landed() {
+async fn a_whole_publish_the_drop_swallowed_counts_as_landed() {
     let engine = TestOperations::new();
-    let (inner, outcome) = copy_through_a_swallowed_single_shot_write(
-        &engine,
-        "outage-single-shot-unanswered",
-        None,
-        SwallowedWrite::Whole,
-    )
-    .await;
+    let (inner, outcome) =
+        copy_through_a_swallowed_whole_publish(&engine, "outage-whole-publish-unanswered", None, SwallowedWrite::Whole)
+            .await;
 
     outcome.expect("a write the server completed is the copy's own file, not a conflict");
     for n in 0..4 {
@@ -826,11 +821,11 @@ async fn a_single_shot_write_the_drop_swallowed_counts_as_landed() {
 /// on by path once the share is back, ❌ never leaving it silently on the
 /// server's date.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_settled_single_shot_write_gets_the_date_its_stamp_lost() {
+async fn a_settled_whole_publish_gets_the_date_its_stamp_lost() {
     let engine = TestOperations::new();
-    let (inner, outcome) = copy_through_a_swallowed_single_shot_write(
+    let (inner, outcome) = copy_through_a_swallowed_whole_publish(
         &engine,
-        "outage-single-shot-unstamped",
+        "outage-whole-publish-unstamped",
         None,
         SwallowedWrite::WithoutItsStamp,
     )
@@ -852,16 +847,16 @@ async fn a_settled_single_shot_write_gets_the_date_its_stamp_lost() {
     }
 }
 
-/// The same swallowed single-shot write, but someone else saved the name while
+/// The same swallowed write, but someone else saved the name while
 /// the share was gone: their file isn't the source's bytes, so it stays a
 /// conflict and stays theirs.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_single_shot_name_someone_else_took_during_the_outage_stays_a_conflict() {
+async fn a_whole_publish_name_someone_else_took_during_the_outage_stays_a_conflict() {
     let engine = TestOperations::new();
     const THEIRS: &[u8] = b"theirs!"; // one byte longer than "file 1"
-    let (inner, outcome) = copy_through_a_swallowed_single_shot_write(
+    let (inner, outcome) = copy_through_a_swallowed_whole_publish(
         &engine,
-        "outage-single-shot-taken",
+        "outage-whole-publish-taken",
         Some(THEIRS),
         SwallowedWrite::Whole,
     )
@@ -881,12 +876,12 @@ async fn a_single_shot_name_someone_else_took_during_the_outage_stays_a_conflict
 
 /// Same size, different bytes: size alone never proves a temp-less write ours.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_single_shot_name_taken_with_the_same_size_stays_a_conflict() {
+async fn a_whole_publish_name_taken_with_the_same_size_stays_a_conflict() {
     let engine = TestOperations::new();
     const THEIRS: &[u8] = b"theirs"; // exactly as long as "file 1"
-    let (inner, outcome) = copy_through_a_swallowed_single_shot_write(
+    let (inner, outcome) = copy_through_a_swallowed_whole_publish(
         &engine,
-        "outage-single-shot-same-size",
+        "outage-whole-publish-same-size",
         Some(THEIRS),
         SwallowedWrite::Whole,
     )

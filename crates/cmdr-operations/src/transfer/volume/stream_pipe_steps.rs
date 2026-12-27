@@ -10,12 +10,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::cut_off::UnansweredCreate;
 use super::measure::Basis;
-use super::{Fault, FileRun, PipedFile, Stop, auto_yield_tuning};
+use super::{Fault, FileRun, LandingToResume, PipedFile, Stop, auto_yield_tuning};
 use crate::metadata_losses;
 use crate::transfer::checkpoint_stream::CheckpointStream;
-use crate::transfer::interrupted_landing::create_went_unanswered;
 use crate::transfer::recovered_name::FinalizeFailure;
-use crate::transfer::staged_write::{LandingError, LandingName, StagedWrite, WriteStaging, resolve_staging};
+use crate::transfer::staged_write::{
+    Arrived, LandingError, LandingName, StagedWrite, WriteFailure, WriteStaging, resolve_staging,
+};
 use crate::transfer::transfer_driver::FileProgress;
 use crate::transfer::transfer_probe::{
     TaskPhase, arm_current_task_stall_abort, note_destination_flush, set_task_bytes, set_task_phase,
@@ -116,16 +117,18 @@ struct Streaming {
     lost: MetadataClasses,
     after_landing: CarriedMetadata,
     carry: Option<CarryOn>,
-    /// What `Volume::write_is_single_shot` promised, for the yield floor.
-    single_shot_promise: bool,
-    /// The write goes to its final name in one frame: no stall watchdog.
-    single_shot_staging: bool,
+    /// What `Volume::write_is_single_shot` answered: for the yield floor, and
+    /// for a write that lands its own file (`StagedWrite::write`).
+    in_one_request: bool,
+    /// One request that isn't an Overwrite's, or a write at its final name: no
+    /// stall watchdog.
+    left_alone: bool,
 }
 
 /// The write's last byte is down: what the landing needs.
 pub(super) struct Written {
     staged: StagedWrite,
-    written: StreamWritten,
+    arrived: Arrived,
     lost: MetadataClasses,
     after_landing: CarriedMetadata,
 }
@@ -271,17 +274,12 @@ impl FileRun<'_> {
             version,
             remembered,
         } = opened;
-        // ONE probe, two consumers: the staging decision below and the
-        // destination-side foreground yield's floor exemption (handed to the
-        // `CheckpointStream`). See `resolve_staging`.
-        let write_is_single_shot = dest_volume.write_is_single_shot(length).await;
-        // A whole-publishing destination (an object store) needs no staging
-        // either, though it makes no single-shot promise: the yield floor and
-        // the stall watchdog below keep reading the single-shot answer alone.
-        let resolved_staging = resolve_staging(
-            self.staging,
-            write_is_single_shot || dest_volume.publishes_writes_whole(),
-        );
+        // ONE probe, three consumers: the write itself, the destination-side
+        // foreground yield's floor exemption (handed to the `CheckpointStream`),
+        // and the stall watchdog's. ❌ Not the staging: one request can still
+        // leave part of a file.
+        let in_one_request = dest_volume.write_is_single_shot(length).await;
+        let resolved_staging = resolve_staging(self.staging, dest_volume.publishes_writes_whole());
         let staged = StagedWrite::begin(state, &**dest_volume, self.announced_dest, resolved_staging);
         // Only a write of known length carries on: the rest of an unknown one
         // has no length to declare.
@@ -309,8 +307,9 @@ impl FileRun<'_> {
             lost,
             after_landing,
             carry,
-            single_shot_promise: write_is_single_shot,
-            single_shot_staging: matches!(resolved_staging, WriteStaging::SingleShot(_)),
+            in_one_request,
+            left_alone: matches!(resolved_staging, WriteStaging::SingleShot(_))
+                || in_one_request && resolved_staging != WriteStaging::StageOverOriginal,
         })
         .await
     }
@@ -395,8 +394,8 @@ impl FileRun<'_> {
             lost: carry.lost,
             after_landing: carry.after_landing.clone(),
             carry: Some(carry),
-            single_shot_promise: false,
-            single_shot_staging: false,
+            in_one_request: false,
+            left_alone: false,
         })
         .await
     }
@@ -416,8 +415,8 @@ impl FileRun<'_> {
             lost,
             after_landing,
             carry,
-            single_shot_promise: write_is_single_shot,
-            single_shot_staging,
+            in_one_request,
+            left_alone,
         } = streaming;
         // Wrap so a paused op parks (and a long copy yields to foreground)
         // between bounded windows. `length` is read off the raw stream first — the
@@ -435,7 +434,7 @@ impl FileRun<'_> {
             foreground_debounce,
             min_progress_floor,
             dest_yield_hard_cap,
-            write_is_single_shot,
+            in_one_request,
         ));
         set_task_phase(TaskPhase::Streaming);
         if let Some(size) = length.known() {
@@ -449,13 +448,11 @@ impl FileRun<'_> {
         // deadline anywhere and left a user force-quitting the app. Re-armed
         // per attempt.
         //
-        // ❌ Never armed for a SINGLE-SHOT write. Those land in one indivisible
-        // frame at the file's FINAL name, and only the backend can tell "the
+        // ❌ Never armed for a small file's one request, nor for a write at a FINAL
+        // name: the backend bounds that wait itself, and only it can tell "the
         // server created the file and then refused the bytes" from "the file was
         // already there and we never touched it" (`staged_write.rs` § abandon).
-        // Abandoning one from out here would add a client-initiated instance of
-        // the transport hazard that exemption already documents as unfixable.
-        let stall_abort = if single_shot_staging {
+        let stall_abort = if left_alone {
             None
         } else {
             arm_current_task_stall_abort()
@@ -465,10 +462,9 @@ impl FileRun<'_> {
         // through `on_file_progress` so the backend drops its own handle and
         // deletes its own partial, and that stays the default for every cancel.
         // This arm is the quit deadline saying it will not wait for a backend
-        // that is not answering — armed for EVERY write, single-shot included
-        // (dropping one indivisible frame is what the process dying would do
-        // anyway, which `volume/DETAILS.md` § "The single-shot exemption" already
-        // accounts for). ❌ Never fire it for anything a user clicked.
+        // that is not answering — armed for EVERY write, a small file's one
+        // request included (dropping it is what the process dying would do
+        // anyway). ❌ Never fire it for anything a user clicked.
         //
         // Cost on the happy path: two already-live atomics polled per wakeup of
         // the write future. No allocation, no timer, no syscall, and no change to
@@ -502,19 +498,28 @@ impl FileRun<'_> {
         };
         let started_on = StartedOn::now(&[source_volume, dest_volume]);
         let target_app = staged.target_app();
-        let write_fut = match at {
-            0 => dest_volume.write_from_stream(target_app, staged.write_mode(), length, stream, &write_progress),
-            at => dest_volume.continue_write_from_stream(target_app, at, length, stream, &write_progress),
+        let write_fut = async {
+            match at {
+                0 => {
+                    let writing = staged.write(&**dest_volume, in_one_request, length, stream, &write_progress);
+                    writing.await
+                }
+                at => dest_volume
+                    .continue_write_from_stream(target_app, at, length, stream, &write_progress)
+                    .await
+                    .map(Arrived::at_the_target)
+                    .map_err(WriteFailure::on_the_temp),
+            }
         };
         let outcome = tokio::select! {
             biased;
             () = state.backend_abort.cancelled() => WriteAttemptOutcome::HardAborted,
             () = cancelled_or_never(stall_abort.as_ref()) => WriteAttemptOutcome::Finished(Err(
-                VolumeError::ConnectionTimeout(cmdr_fs::error_detail::ErrorDetail::around(
+                WriteFailure::on_the_temp(VolumeError::ConnectionTimeout(cmdr_fs::error_detail::ErrorDetail::around(
                     "the write of ",
                     failed_path_text(dest_path),
                     " stopped moving and the transfer stopped waiting for it",
-                )),
+                ))),
             )),
             result = self.unless_stopped_while_waiting(write_fut) => {
                 result.map_or(WriteAttemptOutcome::Stopped, WriteAttemptOutcome::Finished)
@@ -541,21 +546,16 @@ impl FileRun<'_> {
                 // write's temp stays in `in_flight_temps` — in memory AND in the
                 // persisted log — so `in_flight_temps::init_and_sweep` removes it
                 // at the next launch, and nothing sits at a real name meanwhile.
-                // A SINGLE-SHOT write has no temp and needs none: the destination
-                // promised one indivisible frame, so dropping it leaves either the
-                // whole file or nothing, which is the same outcome the process
-                // dying produces. That holds because the frame never turns into a
-                // stream at the real name: a source that broke its length fails
-                // before anything is created (`source_reads.rs`, and SMB's own
-                // drain check, #520).
+                // A write at its FINAL name has no temp: an object store publishes
+                // it whole or not at all.
                 return Err(hard_abort_error(dest_path))
                     .at_destination(dest_path)
                     .map_err(Stop::Over);
             }
         };
-        // Only a single-shot write goes unanswered, and only a known length is one.
+        // Only a create at the final name goes unanswered like that.
         if let Some(size) = length.known()
-            && create_went_unanswered(staged.write_mode(), &write_result)
+            && matches!(&write_result, Err(failure) if failure.create_unanswered)
         {
             self.unanswered_create = Some(UnansweredCreate {
                 size,
@@ -564,8 +564,9 @@ impl FileRun<'_> {
             });
         }
         match write_result {
-            Ok(written) => {
-                self.budget.moved(written.bytes);
+            Ok(mut arrived) => {
+                self.budget.moved(arrived.written.bytes);
+                self.restamp = arrived.restamp.take();
                 let runs_again = self.budget.runs_again();
                 if runs_again > 0 {
                     log::info!(
@@ -576,14 +577,17 @@ impl FileRun<'_> {
                 }
                 Ok(Written {
                     staged,
-                    written,
+                    arrived,
                     lost,
                     after_landing,
                 })
             }
             // The destination couldn't carry its write on after all (its
             // temp is gone or short): the file runs again from its first byte.
-            Err(VolumeError::NotSupported) if at > 0 => {
+            Err(WriteFailure {
+                error: VolumeError::NotSupported,
+                ..
+            }) if at > 0 => {
                 log::info!(
                     target: "copy",
                     "stream_pipe_file: {} can't carry its write on from byte {at}; running the file again",
@@ -592,7 +596,7 @@ impl FileRun<'_> {
                 staged.abandon_attempt(dest_volume).await;
                 Err(Stop::RunAgain)
             }
-            Err(error) => Err(Stop::Faulted(Box::new(Fault::Write {
+            Err(WriteFailure { error, .. }) => Err(Stop::Faulted(Box::new(Fault::Write {
                 error,
                 started_on,
                 staged,
@@ -624,7 +628,7 @@ impl FileRun<'_> {
         match made {
             Ok(()) => Ok(Written {
                 staged,
-                written: StreamWritten::nothing_refused(0),
+                arrived: Arrived::at_the_target(StreamWritten::nothing_refused(0)),
                 lost: MetadataClasses::NONE,
                 after_landing: CarriedMetadata::default(),
             }),
@@ -650,21 +654,26 @@ impl FileRun<'_> {
         let (dest_volume, dest_path) = (self.dest_volume, self.dest_app);
         let Written {
             staged,
-            written,
+            arrived,
             lost,
             after_landing,
         } = written;
+        let wrote_to = match arrived.is_landed() {
+            true => dest_path,
+            false => staged.target_app(),
+        };
+        let written = arrived.written;
         let bytes = written.bytes;
         self.unsynced |= written.is_unsynced();
         let piped = PipedFile {
             bytes,
-            landed: landed_at_final_name(&written, staged.target_app(), dest_path),
+            landed: landed_at_final_name(&written, wrote_to, dest_path),
             source_modified: self.source_modified,
             unsynced: self.unsynced,
         };
         let lost = lost.union(written.refused());
         let started_on = StartedOn::now(&[self.source_volume, dest_volume]);
-        match staged.commit(dest_volume, bytes).await {
+        match staged.arrive(arrived.arrival, dest_volume, bytes).await {
             Ok(()) => Ok(self.landed(piped, lost, &after_landing).await),
             Err(LandingError::Failed(FinalizeFailure {
                 error: VolumeError::NotSupported,
@@ -676,6 +685,17 @@ impl FileRun<'_> {
                     LogPrivate::file_path(dest_path)
                 );
                 self.staging = WriteStaging::SingleShot(LandingName::ExpectedFree);
+                Err(Stop::RunAgain)
+            }
+            // The destination is there, and its answer made no sense: nothing to
+            // wait for, so the next pass looks at both names.
+            Err(LandingError::CutOff(cut_off)) if cut_off.can_be_settled_now() => {
+                self.landing_to_resume = Some(LandingToResume {
+                    cut_off,
+                    bytes,
+                    lost,
+                    after_landing,
+                });
                 Err(Stop::RunAgain)
             }
             // A step the transport cut off, a swap's clearing delete included:
@@ -717,7 +737,7 @@ impl FileRun<'_> {
 }
 
 /// The stall watchdog's abort for this attempt, or a future that never resolves
-/// when it isn't armed (a single-shot write).
+/// when it isn't armed (a small file's one request).
 ///
 /// One `select!` arm covers both the armed and the unarmed case without a token
 /// allocation, so an inert watchdog costs a poll of an already-live atomic.
@@ -730,8 +750,8 @@ async fn cancelled_or_never(token: Option<&tokio_util::sync::CancellationToken>)
 
 /// How one attempt at a file's write ended.
 enum WriteAttemptOutcome {
-    /// The destination's `write_from_stream` returned, one way or the other.
-    Finished(Result<StreamWritten, VolumeError>),
+    /// The destination's write returned, one way or the other.
+    Finished(Result<Arrived, WriteFailure>),
     /// The person cancelled (or a sibling failed) while a server that had let
     /// this file down still hadn't taken a byte: the write future was dropped,
     /// and its partial is left to the operation's cleanup.

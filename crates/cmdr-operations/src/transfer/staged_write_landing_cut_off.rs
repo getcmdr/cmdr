@@ -26,6 +26,13 @@ impl CutOffLanding {
         &self.error
     }
 
+    /// Whether there's no connection to wait for first: the destination answered the
+    /// step, and the answer made no sense. ❌ Not one whose signature was wrong,
+    /// which nobody may take for a hiccup.
+    pub(crate) fn can_be_settled_now(&self) -> bool {
+        matches!(self.error, VolumeError::IoError { .. }) && self.error.transport_fault().is_none()
+    }
+
     /// The destination is back: settles what the cut-off step did and lands
     /// what's still to land, without streaming the bytes again when the temp is
     /// still whole (`interrupted_landing.rs` has the proofs).
