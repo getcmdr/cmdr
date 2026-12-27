@@ -226,6 +226,26 @@ fn a_local_read_finds_everything_and_leaves_no_index() {
     );
 }
 
+/// Whoever takes these paths has only text to go by, so each is the index's spelling of the place,
+/// which leads back to the very file (#2037). The name's raw bytes read as text name no file.
+#[test]
+#[cfg(target_os = "linux")] // Only Linux makes a non-UTF-8 name
+fn a_local_read_spells_a_name_that_is_not_utf8_as_the_index_does() {
+    use std::os::unix::ffi::OsStrExt;
+    let (drive, tree) = local(test_volume_id("ground-non-utf8-test"));
+    let folder = tree.path().join(std::ffi::OsStr::from_bytes(b"d\xe9"));
+    let file = folder.join(std::ffi::OsStr::from_bytes(b"caf\xe9.txt"));
+    std::fs::create_dir(&folder).expect("dir");
+    std::fs::write(&file, "four").expect("file");
+
+    let found = drive.read(&["d\u{10FEE9}"]);
+
+    let root = found.roots[0].entry.as_ref().expect("the root says what it is");
+    assert_eq!(root.path.to_str(), Some(&*native_text(&folder)));
+    let paths: Vec<_> = found.entries.iter().map(|found| found.entry.path.to_str()).collect();
+    assert_eq!(paths, [Some(&*native_text(&file))]);
+}
+
 #[test]
 fn a_read_finds_what_a_cover_walk_would_index() {
     // One policy: an entry only one of them keeps would be a search that changes with the index.

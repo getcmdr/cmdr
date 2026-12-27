@@ -60,7 +60,8 @@ pub struct GroundEntry {
     /// Another name for a file this read already counted, on a volume where that can be told. A
     /// folder's size counts such a file once.
     pub repeats_a_hardlink: bool,
-    /// What a listing shows for it.
+    /// What a listing shows for it. Its path is the text the index would store on every volume, so a
+    /// name that isn't UTF-8 reads as text without losing its bytes.
     pub entry: CoveredEntry,
 }
 
@@ -360,23 +361,23 @@ fn read_root(
 /// The entry a listing would show for a root, or `None` when it isn't a folder the read may enter:
 /// gone, unreadable, or a link, whose contents belong to another place.
 fn stat_root(context: &GroundContext, path: &str) -> Option<CoveredEntry> {
-    let (native, modified_at) = match &context.source {
+    let modified_at = match &context.source {
         GroundSource::Local => {
-            let native = app_text::local_path(path)?.into_owned();
+            let native = app_text::local_path(path)?;
             let stat = cmdr_fs::dir_read::lstat_listed(&native).ok()?;
             if !stat.metadata().is_dir() {
                 return None;
             }
-            (native, extract_metadata(&stat, true, false).modified_at)
+            extract_metadata(&stat, true, false).modified_at
         }
         GroundSource::ViaTrait { volume, .. } => {
             let place = app_text::app_path_of(path)?.into_owned();
             let entry = runtime::block_on(stat_one_directory(Arc::clone(volume), place))?;
-            (app_text::carried_path(path), entry.modified_at)
+            entry.modified_at
         }
     };
     Some(CoveredEntry {
-        path: native,
+        path: app_text::carried_path(path),
         is_directory: true,
         is_symlink: false,
         logical_size: None,

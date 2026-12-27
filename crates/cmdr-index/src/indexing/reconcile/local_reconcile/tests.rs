@@ -891,3 +891,26 @@ fn a_reconcile_cancelled_after_discovering_a_dir_leaves_no_exact_size_lies() {
 /// pure decision is tested in `cost_budget.rs` itself).
 mod cost_budget_walk;
 mod guarded_reader;
+
+/// A rescan keeps a file and a folder whose names aren't UTF-8, and goes into the folder (#2037):
+/// every start on Linux is a rescan, so what it loses here is gone from the index.
+#[test]
+#[cfg(target_os = "linux")] // Only Linux makes a non-UTF-8 name
+fn a_rescan_keeps_names_that_are_not_utf8() {
+    use std::os::unix::ffi::OsStrExt;
+    let h = setup();
+    let tree = tree_root();
+    let folder = tree.path().join(std::ffi::OsStr::from_bytes(b"d\xe9p\xf4t"));
+    let file = folder.join(std::ffi::OsStr::from_bytes(b"caf\xe9.txt"));
+    std::fs::create_dir(&folder).unwrap();
+    std::fs::write(&file, "x").unwrap();
+    ensure_path_in_db(&h, &norm(tree.path()));
+
+    // The first meets them as new, the second as rows it has.
+    for pass in ["first", "second"] {
+        run_reconcile(&h, tree.path(), false).expect("the rescan");
+        h.writer.flush_blocking().unwrap();
+        assert!(resolve(&h, &file).is_some(), "the {pass} rescan has the file");
+    }
+    h.writer.shutdown();
+}

@@ -4,8 +4,8 @@
 //! stats the target, resolves to integer entry ids, and sends the integer-keyed
 //! write messages.
 
-use crate::indexing::paths::app_text::native_name;
-use std::path::{Path, PathBuf};
+use crate::indexing::paths::app_text::{local_path, native_name};
+use std::path::PathBuf;
 use std::time::Instant;
 
 use cmdr_fs::finder_tags;
@@ -298,8 +298,11 @@ fn handle_removal(
     deletes: &mut Vec<WriteMessage>,
 ) -> Option<Vec<String>> {
     // Check if the path actually exists on disk before deleting from the DB.
-    // `normalized` is the absolute FS path, so this stat is correct on any volume.
-    match cmdr_fs::dir_read::as_listed(Path::new(normalized)).symlink_metadata() {
+    let Some(native) = local_path(normalized) else {
+        // Text no path here spells: nothing was looked at.
+        return Some(origins);
+    };
+    match cmdr_fs::dir_read::as_listed(&native).symlink_metadata() {
         Ok(_) => {
             // Path still exists, so treat as a modification, not a removal (throttled
             // like any other in-place rewrite). Deletes themselves are never throttled.
@@ -387,8 +390,12 @@ fn handle_creation_or_modification(
     escalation: &mut Option<PathBuf>,
     deletes: &mut Vec<WriteMessage>,
 ) -> Option<Vec<String>> {
-    // Stat the file to get current metadata. `normalized` is the absolute FS path.
-    let path = Path::new(normalized);
+    // Stat the file to get current metadata, by the name the disk has: ❌ never by `normalized`
+    // itself, whose escapes name no file, so one that's there would lose its row (#2037).
+    let Some(path) = local_path(normalized) else {
+        return Some(origins.clone());
+    };
+    let path = path.as_ref();
     let stat = match lstat_listed(path) {
         Ok(m) => m,
         // We never got to look at it: ❌ not evidence that it went away.

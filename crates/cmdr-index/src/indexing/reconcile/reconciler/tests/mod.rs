@@ -24,6 +24,7 @@ mod directory_read;
 mod hardlinks;
 mod live_events;
 mod must_scan_routing;
+mod non_utf8_names;
 mod replay;
 mod subtree;
 mod vanished_roots;

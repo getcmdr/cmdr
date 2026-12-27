@@ -5,7 +5,7 @@
 //! `FullRefresh`) and the cover walk's repair path. Safe to interrupt at any point:
 //! the DB is never left in a partially-deleted state.
 
-use crate::indexing::paths::app_text::{native_name, native_text};
+use crate::indexing::paths::app_text::{native_child, native_name, native_text};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -369,7 +369,7 @@ pub(in crate::indexing) fn reconcile_subtree(
                 snap.inode = space.trust_inode(snap.inode);
                 LiveChild {
                     // Read here, unlike a full rescan: nothing goes over these rows again later.
-                    tags: finder_tags::try_read_tags(&dir_path.join(&child.name)).ok(),
+                    tags: finder_tags::try_read_tags(&native_child(&dir_path, &child.name)).ok(),
                     name: child.name,
                     is_directory: child.is_dir,
                     is_symlink: child.is_symlink,
@@ -388,10 +388,10 @@ pub(in crate::indexing) fn reconcile_subtree(
         updated += diff.updated;
         hand_rows_over(&mut emit, &dir_path, &diff.added_children);
         for (child_id, child_name) in diff.matched_child_dirs {
-            queue.push_back((dir_path.join(child_name), child_id));
+            queue.push_back((native_child(&dir_path, &child_name), child_id));
         }
         for child_name in diff.new_child_dir_names {
-            new_dir_paths.push(dir_path.join(child_name));
+            new_dir_paths.push(native_child(&dir_path, &child_name));
         }
 
         // If we found new directories and the queue is empty (current level done),
@@ -469,7 +469,7 @@ fn hand_rows_over(emit: &mut Option<&scanner::EntrySender>, dir_path: &Path, cre
         let batch: Vec<scanner::CoveredEntry> = chunk
             .iter()
             .map(|child| scanner::CoveredEntry {
-                path: dir_path.join(&child.name),
+                path: native_child(dir_path, &child.name),
                 is_directory: child.is_directory,
                 is_symlink: child.is_symlink,
                 // The sizes a LISTING shows, pre-dedup: the writer's hardlink dedup

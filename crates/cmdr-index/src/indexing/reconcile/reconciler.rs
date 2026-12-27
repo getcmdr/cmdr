@@ -25,6 +25,7 @@
 //! writes, and [`finish`] ends a full-rescan walk.
 
 use crate::indexing::paths::app_text::{local_path, native_text};
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -456,7 +457,7 @@ impl EventReconciler {
             // loop, which routes it exactly like a live one.
             if event.flags.must_scan_sub_dirs {
                 self.deferred_must_scans
-                    .insert(PathBuf::from(self.space.absolute(&event.path)));
+                    .extend(local_path(&self.space.absolute(&event.path)).map(Cow::into_owned));
                 last_event_id = event.event_id;
                 processed += 1;
                 continue;
@@ -541,7 +542,9 @@ impl EventReconciler {
             // Keep the path absolute (the reconcile walks the FS from it); the
             // mount-relative strip happens inside `reconcile_subtree`'s resolve.
             let absolute = self.space.absolute(&event.path);
-            self.admit_must_scan(PathBuf::from(&absolute), writer);
+            if let Some(anchor) = local_path(&absolute) {
+                self.admit_must_scan(anchor.into_owned(), writer);
+            }
             return Some(event.event_id);
         }
 

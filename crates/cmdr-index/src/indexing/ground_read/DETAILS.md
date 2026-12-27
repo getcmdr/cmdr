@@ -30,6 +30,9 @@ the folders that were refused, with the same four causes the index keeps (`Unrea
   until the watcher's next batch, so a search is sent there. Nothing in it can be missed, so it's no reason to call the
   answer short; it may be back by the next search, so it isn't an empty folder either. A drive that left looks the same,
   which is why `scanner::read_ground` asks whether the drive is still listed after the walk.
+- **An entry's path is the index's text for it, on every volume** (`carried_path`), ❌ never the local walker's native
+  path. Search has only text to go by, and read as text the raw bytes of a non-UTF-8 name (Linux) name no file, so
+  search took the file for deleted and left it out (#2037).
 - **The volume's own root is never asked about**: it has no name to show, and some backends have no metadata for it.
 - **`repeats_a_hardlink`** marks the second and later names of a file, on volumes whose inode numbers can be trusted.
   The entry still carries its own size, as a listing shows; a caller that adds folders up counts the file once.
