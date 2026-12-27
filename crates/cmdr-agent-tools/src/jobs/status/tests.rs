@@ -690,7 +690,7 @@ async fn a_move_off_a_device_without_dates_says_that_the_originals_stay_for_the_
     let next = outcome["next"].as_str().expect("what to do");
     assert_eq!(
         next,
-        "3 files copied, but the originals stay in the old place: the device gives no dates, so Cmdr can't tell whether they changed since. Cmdr asks the user whether to delete them, so don't delete them yourself. Tell the user."
+        "3 files copied, but the originals stay in the old place: the device gives no dates, so Cmdr can't tell whether they changed since. Only the user decides whether they go, so don't delete them yourself. Tell the user."
     );
 
     let outcome = outcome_of(only_copied(4, 3)).await;

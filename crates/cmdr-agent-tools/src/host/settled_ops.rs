@@ -77,7 +77,7 @@ impl SettledOp {
         (self.originals_kept > 0).then(|| {
             format!(
                 "{} copied, but the originals stay in the old place: the device gives no dates, so Cmdr can't tell \
-                 whether they changed since. Cmdr asks the user whether to delete them, so don't delete them yourself. \
+                 whether they changed since. Only the user decides whether they go, so don't delete them yourself. \
                  Tell the user.",
                 pluralize_grouped(self.originals_kept, "file")
             )
