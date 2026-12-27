@@ -46,7 +46,17 @@ describe('syncOfferFor', () => {
       left: { volumeId: 'root', path: '/work/dist' },
       right: { volumeId: 'web', path: 'sftp://web/www' },
       mode: 'mirrorRight',
-      options: { subfolders: true, includeHidden: false, filter: { include: [], exclude: [] } },
+      options: {
+        by: 'dateAndSize',
+        toleranceSecs: 2,
+        ignoreHourShift: false,
+        timeOffsetSecs: 0,
+        subfolders: true,
+        includeHidden: false,
+        filter: { include: [], exclude: [] },
+      },
+      // Every delete is in the list, whatever the last sync's list left out.
+      filters: { leftToRight: true, equal: true, differs: true, rightToLeft: true, duplicates: true, singles: true },
       proposal: null,
       initiator: 'user',
       guard: false,
@@ -76,7 +86,31 @@ describe('syncOfferFor', () => {
     expect(offer?.right).toEqual({ volumeId: 'root', path: '/home/test_user_1/www' })
   })
 
+  it('reads ~ on a Windows drive, and only on this machine’s own disks', () => {
+    const windows = [
+      { id: 'root', name: 'C', path: 'C:/', category: 'main_volume', isEjectable: false },
+    ] as VolumeInfo[]
+    const facts = {
+      ...wholeFolder,
+      sourceVolumeId: 'web',
+      sourceFolderPath: 'sftp://web/dist',
+      volumes: [...windows, ...volumes.slice(1)],
+      homePath: 'C:/Users/test_user_1',
+    }
+    expect(syncOfferFor({ ...facts, target: { volumeId: 'root', path: '~/www' } })?.right.path).toBe(
+      'C:/Users/test_user_1/www',
+    )
+    // On a server, `~` is a folder's name.
+    expect(syncOfferFor({ ...wholeFolder, target: { volumeId: 'web', path: '/~/www' } })?.right.path).toBe(
+      'sftp://web/~/www',
+    )
+  })
+
   it.each<[string, Partial<SyncOfferFacts>]>([
+    [
+      'the target is spelled through a `..`, which Synchronize refuses',
+      { target: { volumeId: 'web', path: '/www/../old' } },
+    ],
     ['nothing merges', { mergeFolderCount: 0 }],
     ['only some of the folder is picked', { isWholeFolder: false }],
     ['the dialog moves', { mode: 'move' }],

@@ -8,7 +8,7 @@
  * session from it (`sync-state.svelte.ts`) and ends it on close.
  */
 
-import type { CompareOptions, SyncLocation, SyncMode } from '#lib/tauri-commands/sync.js'
+import type { CompareOptions, SyncLocation, SyncMode, SyncShowFilters } from '#lib/tauri-commands/sync.js'
 import type { Initiator } from '#lib/tauri-commands/index.js'
 import type { AdoptedOperationData, ForegroundOperationVerdict } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
 
@@ -20,6 +20,8 @@ export interface SyncDialogRequest {
   mode?: SyncMode
   /** The options a tool named; the rest are the remembered ones, then the defaults. */
   options?: CompareOptions
+  /** The show filters the list opens with; the remembered ones when left out. */
+  filters?: SyncShowFilters
   /** The id the backend holds a tool's proposal under (`null` for a person's own); the backend credits the run from it. */
   proposal: string | null
   /** Who asked: `user` for ⌥⇧F5, the menu, and the palette. A Start says who started the run. */

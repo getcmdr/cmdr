@@ -326,10 +326,12 @@ destinations".
        opens the sync dialog in Mirror right on the same folders; nothing runs until its review. It shows only for a
        whole folder: one folder that merges (its full target, renamed or not), or everything in the source folder. That
        second one is the opener's word (`isWholeFolder`), and a quick filter, a drop, a paste, or a search result never
-       says it: a mirror of a partial pick would copy and delete more than was picked. It names every option that
-       decides which files are looked at, or the last sync's filter would hide the stale files. No offer into an archive
-       or a read-only place, and none where one folder holds the other, which sync refuses. ❌ No "Replace folder" here,
-       and no tip in the conflict dialog (David, 2026-12-21): that would put a recursive delete inside copy.
+       says it: a mirror of a partial pick would copy and delete more than was picked. It names every option and show
+       filter, since what it leaves out comes from the last sync: a file filter would hide the stale files, Size only
+       would skip a changed file, and a show filter would keep the deletes out of the list the person reviews. No offer
+       into an archive or a read-only place, and none where one folder holds the other, which sync refuses. ❌ No
+       "Replace folder" here, and no tip in the conflict dialog (David, 2026-12-21): that would put a recursive delete
+       inside copy.
      - **Top-level is where the check stops, deliberately.** Making it recursive means walking the whole destination
        tree before every copy, and the single listing it does today already runs for minutes on a big remote directory.
        Deep clashes are meant to surface mid-operation and get answered there, by the progress dialog or by the main

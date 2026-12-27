@@ -18,8 +18,8 @@
  * - **Closing ends the session**: a running job is cancelled, then `sync_close`. An open still on
  *   its way when the dialog closes is closed when it lands.
  * - **The knobs are remembered** (`sync-last.json`, `get/save_sync_last_settings`): the first open
- *   starts from the last settings (mode, options, show filters), a request's own mode and options
- *   on top. Closing saves them only once the person changed one (`settingsChanged`), so a tool's
+ *   starts from the last settings (mode, options, show filters), a request's own mode, options,
+ *   and show filters on top. Closing saves them only once the person changed one (`settingsChanged`), so a tool's
  *   proposal nobody touched leaves the remembered settings alone.
  */
 
@@ -184,7 +184,7 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
   let mode = $state<SyncMode>(request.mode ?? 'compareOnly')
   let options = $state.raw<Required<CompareOptions>>(openingOptions(request, includeHiddenDefault, null))
   let filterText = $state(formatNameFilter(options.filter))
-  let filters = $state.raw<SyncShowFilters>(ALL_FILTERS)
+  let filters = $state.raw<SyncShowFilters>(request.filters ?? ALL_FILTERS)
 
   let sessionId = $state<string | null>(null)
   let phase = $state<SyncPhase>('opening')
@@ -312,7 +312,7 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
   }
 
   /**
-   * The remembered knobs, under the request's own mode and options. Once, before the first walk;
+   * The remembered knobs, under the request's own. Once, before the first walk;
    * a knob the person already changed keeps their value.
    */
   async function adoptRemembered(): Promise<void> {
@@ -322,7 +322,7 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
     mode = request.mode ?? last.mode
     options = openingOptions(request, includeHiddenDefault, last)
     filterText = formatNameFilter(options.filter)
-    filters = last.filters ?? ALL_FILTERS
+    filters = request.filters ?? last.filters ?? ALL_FILTERS
   }
 
   /**

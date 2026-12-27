@@ -29,9 +29,9 @@ preset). The file is `sync-last.json`, the Multi-rename sheet's last-settings sh
 - **Saved on close, and only once the person changed a knob** (`settingsChanged`: the mode, an option, the Filter's
   text, a show filter, or a loaded preset). The Filter's text is saved as typed, so patterns still inside the debounce
   stay. Row picks aren't knobs.
-- **What opens**: the defaults, then the pane's Hidden files, then the remembered settings, then the request's own mode
-  and options. Decision/Why Hidden files is remembered apart from the pane: the box starts from the pane's "show hidden
-  files" only while nothing is remembered; once it is, the remembered value wins, as for every other knob.
+- **What opens**: the defaults, then the pane's Hidden files, then the remembered settings, then the request's own mode,
+  options, and show filters. Decision/Why Hidden files is remembered apart from the pane: the box starts from the pane's
+  "show hidden files" only while nothing is remembered; once it is, the remembered value wins, as for every other knob.
 - **Decision/Why a person gets the last mode back, not Compare only**: David's call. Opening in Compare only every time
   would make every sync of the same two folders start by re-picking the mode. The safety lives where it matters: nothing
   writes before the review step's Start. Before anything is remembered, a person's ⌥⇧F5 opens in Compare only.

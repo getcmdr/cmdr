@@ -10,7 +10,8 @@
 
 import type { VolumeInfo } from '#lib/file-explorer/types.js'
 import { capabilitiesForPane, paneRowsAreOsVisible } from '#lib/file-explorer/pane/volume/volume-capabilities.js'
-import { pathRelativeTo } from '#lib/path/grammar.js'
+import { beforeFirstDotDot, pathRelativeTo } from '#lib/path/grammar.js'
+import { ALL_FILTERS, DEFAULT_OPTIONS } from '#lib/sync/sync-options.js'
 import type { SyncDialogRequest } from '#lib/sync/sync-trigger.svelte.js'
 import type { DialogOperation } from '../write-operation-types'
 import { anchorOnVolume } from './transfer-dialog-utils'
@@ -46,15 +47,19 @@ export function syncOfferFor(facts: SyncOfferFacts): SyncDialogRequest | null {
 
   const left: Side = { volumeId: sourceVolumeId, path: isOneFolder ? sourcePaths[0] : sourceFolderPath }
   const right: Side = { volumeId: facts.target.volumeId, path: wholePath(facts.target, facts) }
+  // Synchronize takes no `..`, and `overlap` couldn't see through one.
+  if (beforeFirstDotDot(facts.target.path) !== facts.target.path) return null
   if (!takesWrites(right, facts.volumes) || overlap(left, right, facts.volumes)) return null
 
   return {
     left,
     right,
     mode: 'mirrorRight',
-    // Every option that decides which files are looked at. One left out comes from the last sync
-    // (`openingOptions`), and an old `*.jpg` filter would hide the very files this is for.
-    options: { subfolders: true, includeHidden: facts.includeHidden, filter: { include: [], exclude: [] } },
+    // Every knob, since one left out comes from the last sync: an old `*.jpg` filter would hide the
+    // very files this is for, and "Size only" would leave a changed file of the same size behind.
+    options: { ...DEFAULT_OPTIONS, includeHidden: facts.includeHidden },
+    // The whole list, or a mirror could delete files its own list doesn't show.
+    filters: ALL_FILTERS,
     proposal: null,
     initiator: 'user',
     guard: false,
@@ -68,10 +73,10 @@ function rootOf(volumeId: string, volumes: VolumeInfo[]): string {
 /** The box's spelling (on its volume, or `~/…`) as the whole path a pane there would have. */
 function wholePath(target: Side, { volumes, homePath }: SyncOfferFacts): string {
   const root = rootOf(target.volumeId, volumes)
-  if (root === '/' && homePath !== '' && (target.path === '~' || target.path.startsWith('~/'))) {
-    return homePath + target.path.slice(1)
-  }
-  return anchorOnVolume(target.path, root)
+  const isOnThisMachine = paneRowsAreOsVisible(capabilitiesForPane(target.volumeId, root).kind)
+  const isInHome = target.path === '~' || target.path.startsWith('~/')
+  const path = isOnThisMachine && isInHome && homePath !== '' ? homePath + target.path.slice(1) : target.path
+  return anchorOnVolume(path, root)
 }
 
 /** A mirror writes and deletes there, which an archive or a read-only disk refuses. */

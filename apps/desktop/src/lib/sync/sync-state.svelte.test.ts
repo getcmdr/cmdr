@@ -37,7 +37,7 @@ const { connectDirectly } = vi.hoisted(() => ({ connectDirectly: vi.fn() }))
 vi.mock('#lib/file-explorer/network/direct-connect.js', () => ({ connectDirectly }))
 
 import { FILTER_DEBOUNCE_MS, actionFor, createSyncState } from './sync-state.svelte'
-import { nextCompareBy } from './sync-options'
+import { ALL_FILTERS, nextCompareBy } from './sync-options'
 import type { SyncDialogRequest } from './sync-trigger.svelte'
 
 const group = { files: 0, folders: 0, bytes: 0 }
@@ -616,6 +616,14 @@ describe('the last settings', () => {
     ipc.syncClose.mockResolvedValue(true)
     ipc.getSyncLastSettings.mockResolvedValue(remembered)
     ipc.saveSyncLastSettings.mockResolvedValue(undefined)
+  })
+
+  it('a request that names its show filters lists every row, whatever the last sync left out', async () => {
+    ipc.getSyncLastSettings.mockResolvedValue({ ...remembered, filters: { ...ALL_FILTERS, singles: false } })
+    const tool = make({ mode: 'mirrorRight', filters: ALL_FILTERS })
+    await tool.open()
+    expect(tool.filters).toEqual(ALL_FILTERS)
+    expect(ipc.syncSetFilters).not.toHaveBeenCalled()
   })
 
   it('opens with the remembered mode, options, and show filters, over the pane’s hidden files', async () => {
