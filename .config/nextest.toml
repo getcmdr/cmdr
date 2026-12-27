@@ -799,6 +799,14 @@ filter = 'test(about::verdict::eval_test::verdict_eval)'
 slow-timeout = { period = "600s", terminate-after = 9 }
 
 [[profile.default.overrides]]
+# The cleanup eval (`agent_cells::home_eval_test::home_eval`, `#[ignore]`-gated, hand-run with
+# a provider key and a budget): whole Ask Cmdr turns, each up to dozens of model calls, two at
+# a time. Same exception and same cap as the card verdict's eval above; its own budget is what
+# holds the cost. Unmeasured: no real run has been made.
+filter = 'test(=agent_cells::home_eval_test::home_eval)'
+slow-timeout = { period = "600s", terminate-after = 9 }
+
+[[profile.default.overrides]]
 # The Compare by content bench (`crates/cmdr-viewer/src/compare/bench.rs`, `#[ignore]`d,
 # hand-run with `--release`): six cases at the text caps (1,000,000 lines, ~50 MiB a
 # side), each read, diffed, and opened end to end three times, with fixtures generated

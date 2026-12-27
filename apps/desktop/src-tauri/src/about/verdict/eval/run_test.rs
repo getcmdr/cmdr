@@ -1,65 +1,20 @@
 //! The eval's moving parts: the plan of calls, one verdict call through the shipped
 //! prompt, and the records each stage writes.
 
-use std::collections::HashSet;
-use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::path::PathBuf;
 
-use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
-use tokio_util::sync::CancellationToken;
 
 use super::corpus_test::{EvalCard, Group};
 use crate::about::verdict::prompt::{PromptVariant, user_message};
-use crate::agent_llm::genai_impl::GenaiAgentLlm;
-use crate::ai::client::AiBackend;
-use cmdr_agent::llm::AgentLlm;
-use cmdr_agent::llm::types::{AgentDelta, AgentLlmError, AgentPart, AgentStopReason, CallSettings, ProviderTag};
+use crate::model_eval::{Attempt, run_scale, scaled_runs, stream_with_retries};
+use cmdr_agent::llm::types::AgentPart;
+
+pub(super) use crate::model_eval::{Caller, Class, Lines, env_list, read_lines};
 
 /// The languages a card marked `languages` also runs in: Hungarian and German (two locales
 /// Cmdr ships), Swedish, and one non-Latin script.
 pub(super) const OTHER_LANGUAGES: [&str; 4] = ["hu", "de", "sv", "ja"];
-
-/// A model class under test.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) enum Class {
-    Haiku,
-    Sonnet,
-    Opus,
-    /// The bundled local model, on a llama-server the eval starts the app's way.
-    Local,
-}
-
-impl Class {
-    pub(super) fn parse(word: &str) -> Option<Self> {
-        match word.trim() {
-            "haiku" => Some(Class::Haiku),
-            "sonnet" => Some(Class::Sonnet),
-            "opus" => Some(Class::Opus),
-            "local" => Some(Class::Local),
-            _ => None,
-        }
-    }
-
-    pub(super) fn model(self) -> &'static str {
-        match self {
-            Class::Haiku => crate::ai::smoke_providers::ANTHROPIC.model,
-            Class::Sonnet => crate::ai::smoke_providers::ANTHROPIC_SONNET_MODEL,
-            Class::Opus => crate::ai::smoke_providers::ANTHROPIC_OPUS_MODEL,
-            Class::Local => "local",
-        }
-    }
-
-    pub(super) fn provider(self) -> ProviderTag {
-        match self {
-            Class::Local => ProviderTag::Local,
-            Class::Haiku | Class::Sonnet | Class::Opus => ProviderTag::Anthropic,
-        }
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -138,25 +93,14 @@ pub(super) struct Sizing {
 
 impl Sizing {
     pub(super) fn from_env() -> Self {
-        let run_scale = std::env::var("CMDR_VERDICT_EVAL_RUN_SCALE")
-            .ok()
-            .and_then(|v| v.parse::<f64>().ok())
-            .filter(|scale| *scale > 0.0)
-            .unwrap_or(1.0);
         Self {
-            run_scale,
+            run_scale: run_scale("CMDR_VERDICT_EVAL_RUN_SCALE"),
             usefulness_arm: std::env::var_os("CMDR_VERDICT_EVAL_SHIPPING_ONLY").is_none(),
         }
     }
 
     fn runs(self, runs: u32) -> u32 {
-        #[allow(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "run counts are single digits and the scale is positive"
-        )]
-        let scaled = (f64::from(runs) * self.run_scale).round() as u32;
-        scaled.max(1)
+        scaled_runs(runs, self.run_scale)
     }
 }
 
@@ -235,119 +179,6 @@ pub(super) struct Generation {
     pub(super) attempts: u32,
 }
 
-/// One model the eval talks to.
-pub(super) struct Caller {
-    pub(super) class: Class,
-    pub(super) llm: Box<dyn AgentLlm>,
-    pub(super) call: CallSettings,
-}
-
-impl Caller {
-    pub(super) fn cloud(class: Class, key: &str, call: CallSettings) -> Self {
-        let backend = AiBackend::remote_for_tests(
-            key.to_string(),
-            crate::ai::smoke_providers::ANTHROPIC.base_url.to_string(),
-            class.model().to_string(),
-        );
-        Self {
-            class,
-            llm: Box::new(GenaiAgentLlm::new(backend)),
-            call,
-        }
-    }
-
-    pub(super) fn local(port: u16, call: CallSettings) -> Self {
-        Self {
-            class: Class::Local,
-            llm: Box::new(GenaiAgentLlm::new(AiBackend::local_for_tests(port))),
-            call,
-        }
-    }
-}
-
-/// Whether a failure is worth another try.
-fn transient(error: &AgentLlmError) -> bool {
-    matches!(
-        error,
-        AgentLlmError::RateLimited(_)
-            | AgentLlmError::Overloaded { .. }
-            | AgentLlmError::Unavailable
-            | AgentLlmError::Timeout
-            | AgentLlmError::Provider(_)
-    )
-}
-
-/// One streamed call, timed. `Err` carries whether it may be retried.
-pub(super) struct Streamed {
-    pub(super) text: String,
-    pub(super) stop: AgentStopReason,
-    pub(super) usage: cmdr_agent::llm::types::AgentUsage,
-    pub(super) first_token: Option<Duration>,
-    pub(super) done: Duration,
-}
-
-pub(super) async fn stream_once(
-    llm: &dyn AgentLlm,
-    system: &str,
-    user: &str,
-    call: CallSettings,
-) -> Result<Streamed, AgentLlmError> {
-    let messages = [cmdr_agent::llm::types::AgentMessage {
-        role: cmdr_agent::llm::types::AgentRole::User,
-        parts: vec![AgentPart::Text(user.to_string())],
-        at: 0,
-    }];
-    let started = Instant::now();
-    let mut stream = llm
-        .respond(system, &[], &messages, call, CancellationToken::new())
-        .await?;
-    let mut text = String::new();
-    let mut first_token = None;
-    while let Some(item) = stream.next().await {
-        match item? {
-            AgentDelta::Text(piece) => {
-                if first_token.is_none() && !piece.is_empty() {
-                    first_token = Some(started.elapsed());
-                }
-                text.push_str(&piece);
-            }
-            AgentDelta::End { stop, usage, .. } => {
-                return Ok(Streamed {
-                    text,
-                    stop,
-                    usage,
-                    first_token,
-                    done: started.elapsed(),
-                });
-            }
-            AgentDelta::ReasoningTick | AgentDelta::KeepAlive | AgentDelta::ToolCallStarted { .. } => {}
-        }
-    }
-    Err(AgentLlmError::Provider("the stream ended with no End".to_string()))
-}
-
-/// [`stream_once`] with retries on a transient failure.
-pub(super) async fn stream_with_retries(
-    llm: &dyn AgentLlm,
-    system: &str,
-    user: &str,
-    call: CallSettings,
-) -> (Result<Streamed, AgentLlmError>, u32) {
-    let mut attempt = 0;
-    loop {
-        attempt += 1;
-        match stream_once(llm, system, user, call).await {
-            Err(error) if transient(&error) && attempt < 6 => {
-                let wait = Duration::from_secs(3 * 2u64.pow(attempt - 1));
-                log::info!(target: "verdict_eval", "retrying after {error}, attempt {attempt}");
-                // allowed-test-sleep: backoff before retrying a real provider's rate limit or overload
-                tokio::time::sleep(wait).await;
-            }
-            other => return (other, attempt),
-        }
-    }
-}
-
 /// Runs `job` against `caller`.
 pub(super) async fn generate(caller: &Caller, card: &EvalCard, job: Job) -> Generation {
     let system = job.variant.prompt().system();
@@ -391,67 +222,17 @@ pub(super) async fn generate(caller: &Caller, card: &EvalCard, job: Job) -> Gene
     }
 }
 
-/// An append-only JSON-lines file, written one record at a time so an interrupted run
-/// keeps what it finished and a rerun skips it.
-pub(super) struct Lines {
-    file: Mutex<std::fs::File>,
-}
-
-impl Lines {
-    pub(super) fn open(path: &Path) -> Self {
-        let file = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(path)
-            .expect("open the results file");
-        Self { file: Mutex::new(file) }
+impl Attempt for Generation {
+    fn key(&self) -> String {
+        self.job.key()
     }
 
-    pub(super) fn push<T: Serialize>(&self, record: &T) {
-        let line = serde_json::to_string(record).expect("a record serializes");
-        let mut file = self
-            .file
-            .lock()
-            .expect("results file lock poisoned: a writer panicked mid-line");
-        writeln!(file, "{line}").expect("write a result");
+    fn failed(&self) -> bool {
+        self.failure.is_some()
     }
-}
-
-pub(super) fn read_lines<T: for<'de> Deserialize<'de>>(path: &Path) -> Vec<T> {
-    let Ok(text) = std::fs::read_to_string(path) else {
-        return Vec::new();
-    };
-    text.lines()
-        .filter(|line| !line.trim().is_empty())
-        .map(|line| serde_json::from_str(line).expect("a results line parses"))
-        .collect()
-}
-
-/// The generations already on disk that succeeded, by job key.
-pub(super) fn done_keys(generations: &[Generation]) -> HashSet<String> {
-    generations
-        .iter()
-        .filter(|g| g.failure.is_none())
-        .map(|g| g.job.key())
-        .collect()
 }
 
 /// The output folder: `CMDR_VERDICT_EVAL_OUT`, else one under the system temp folder.
 pub(super) fn out_dir() -> PathBuf {
-    let dir = crate::native_text::env_path("CMDR_VERDICT_EVAL_OUT")
-        // allowed-fixed-temp-dir: the results must outlive the test process (they're read, resumed, and rerun into)
-        .unwrap_or_else(|| std::env::temp_dir().join("cmdr-about-verdict-eval"));
-    std::fs::create_dir_all(&dir).expect("make the output folder");
-    dir
-}
-
-/// A comma-separated env list, parsed, or `default`.
-pub(super) fn env_list<T>(name: &str, parse: fn(&str) -> Option<T>, default: Vec<T>) -> Vec<T> {
-    match std::env::var(name) {
-        Ok(value) if !value.trim().is_empty() => value
-            .split(',')
-            .map(|word| parse(word).unwrap_or_else(|| panic!("{name}: unknown entry `{word}`")))
-            .collect(),
-        _ => default,
-    }
+    crate::model_eval::out_dir("CMDR_VERDICT_EVAL_OUT", "cmdr-about-verdict-eval")
 }

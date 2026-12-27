@@ -145,6 +145,13 @@ Linux code names. `testing` isn't counted, since no shipped build has it.
 - A run pauses on no spend question (nobody is there to answer), so its tool-turn limits and the runner's budget bound
   it.
 
+- **On real models it runs from the app**, whose build has the provider client:
+  `apps/desktop/src-tauri/src/agent_cells/home_eval_test.rs` (`#[ignore]`d; its header has the commands). It repeats
+  each class and start, keeps every `Record` in a results folder it can resume, stops at a budget it won't start
+  without, and prices a plan with no key. The bar: every repeat passes. A judge model reads the prose alone and moves no
+  bar. The machinery is `apps/desktop/src-tauri/src/model_eval/`, shared with the card verdict's eval.
+- ❗ **No real model has been measured yet**, so nothing says how hard this home is.
+
 **Why a fake index and not a real folder**: a proposal resolves against the drive index, and a scratch folder's own path
 would be in every result the model reads.
 

@@ -403,9 +403,9 @@ Every model writes the take; measuring one moves it between tiers in `gate.rs`'s
 measured through (the call settings are that provider's). To measure one:
 
 1. Give the harness the model: a pin in `apps/desktop/src-tauri/src/ai/smoke_providers.rs` (checked against the
-   provider's model list, per its header), and a `Class` arm in `eval/run_test.rs`. The harness calls Anthropic's API
-   and the bundled llama-server today; another provider needs its own `Caller` with that provider's real model list, so
-   the call settings are the ones a person's card gets.
+   provider's model list, per its header), and a `Class` arm in `apps/desktop/src-tauri/src/model_eval/calls_test.rs`.
+   The harness calls Anthropic's API and the bundled llama-server today; another provider needs its own `Caller` with
+   that provider's real model list, so the call settings are the ones a person's card gets.
 2. Run the whole corpus on the shipping variant, judge it, and send every flag to the second judge:
    `CMDR_VERDICT_EVAL_CLASSES=<class> CMDR_VERDICT_EVAL_VARIANTS=without CMDR_VERDICT_EVAL_STAGES=generate,judge,second`,
    into a fresh folder. Split by stage or class when one command would run past ten minutes (round four ran each class's

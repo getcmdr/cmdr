@@ -4,6 +4,7 @@
 //! belongs beside its code.
 
 mod compact_tests;
+mod home_eval_test;
 mod store_tests;
 mod wake_tap_tests;
 

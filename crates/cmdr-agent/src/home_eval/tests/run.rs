@@ -39,12 +39,7 @@ impl AgentLlm for Watched {
 }
 
 fn slot() -> Slot {
-    Slot {
-        provider: ProviderTag::Anthropic,
-        model: "claude-sonnet-5-5".to_string(),
-        prompt_budget: crate::chat::budget::DEFAULT_PROMPT_TOKEN_BUDGET,
-        call: CallSettings::default(),
-    }
+    Slot::recommended(ProviderTag::Anthropic, "claude-sonnet-5-5", None)
 }
 
 /// Plays `turns` as `start`, and hands back what each call was given.
@@ -182,4 +177,17 @@ async fn a_model_that_never_answers_leaves_a_failed_record() {
         assert!(matches!(record.ending, Ending::Failed(_)), "{:?}", record.ending);
         assert!(record.staged.is_empty());
     }
+}
+
+/// A paid run measures the call the app would make, so the two are sized by the same code.
+#[test]
+fn a_cloud_model_is_sized_as_a_wake_sizes_it() {
+    let model = "claude-sonnet-5-5";
+    let slot = Slot::recommended(ProviderTag::Anthropic, model, None);
+    let wake = crate::chat::session::resolve_wake_call_settings(ProviderTag::Anthropic, model);
+    assert_eq!(slot.call, wake);
+    assert!(
+        slot.prompt_budget > crate::chat::budget::DEFAULT_PROMPT_TOKEN_BUDGET,
+        "{slot:?}"
+    );
 }

@@ -134,8 +134,8 @@ impl FakeAgentLlm {
 
     /// Every `messages` slice handed to `respond`, in call order. Asserts the exact
     /// assembled prompts the runtime built.
-    #[cfg(test)]
-    pub(crate) fn calls_seen(&self) -> Vec<Vec<AgentMessage>> {
+    #[cfg(any(test, feature = "testing"))]
+    pub fn calls_seen(&self) -> Vec<Vec<AgentMessage>> {
         self.calls_seen.lock_ignore_poison().clone()
     }
 

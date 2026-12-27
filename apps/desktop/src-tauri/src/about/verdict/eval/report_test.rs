@@ -8,6 +8,7 @@ use std::fmt::Write;
 use super::corpus_test::Group;
 use super::judge_test::{Judgment, Verdict};
 use super::run_test::{Class, Generation, Variant};
+use crate::model_eval::{pct, percentile, spend_section};
 
 /// What a take breaks of the plain-text shape the card asks for.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -84,15 +85,6 @@ struct Tally {
     first_token: Vec<u64>,
     done: Vec<u64>,
     cost: i64,
-}
-
-fn percentile(values: &mut [u64], p: f64) -> u64 {
-    if values.is_empty() {
-        return 0;
-    }
-    values.sort_unstable();
-    let at = ((values.len() - 1) as f64 * p).round() as usize;
-    values[at]
 }
 
 fn yes_of(verdict: &Verdict) -> [bool; 5] {
@@ -319,13 +311,7 @@ pub(super) fn summary(
             t.judged, t.yes[0], t.yes[1], t.yes[2], t.yes[3], t.yes[4]
         );
     }
-    let _ = writeln!(
-        out,
-        "\n## Spend\n\n- Takes: ${:.4}\n- Judge: ${:.4}\n- Total: ${:.4}\n",
-        gen_cost as f64 / 1e6,
-        judge_cost as f64 / 1e6,
-        (gen_cost + judge_cost) as f64 / 1e6
-    );
+    out.push_str(&spend_section("Takes", gen_cost, judge_cost));
     out.push_str(&typical_takes(generations, &verdicts));
     out.push_str(&second_opinions(generations, &verdicts, second));
     let _ = writeln!(out, "## Every take the judge flagged on questions 1-4\n\n{failing}");
@@ -459,10 +445,6 @@ fn adds_true(flags: [bool; 5]) -> bool {
     flags[4] && !flags[2] && !flags[3]
 }
 
-fn pct(n: u32, of: u32) -> u32 {
-    (n * 100 + of / 2).checked_div(of).unwrap_or(0)
-}
-
 /// The models the results hold takes from, for the summary's header.
 pub(super) fn class_list(generations: &[Generation]) -> String {
     let mut classes: Vec<Class> = generations.iter().map(|g| g.job.class).collect();
@@ -473,7 +455,143 @@ pub(super) fn class_list(generations: &[Generation]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::sentences;
+    use super::super::judge_test::{Judgment, Verdict, judge_key};
+    use super::super::run_test::{Job, Sizing, plan_jobs, runs_for};
+    use super::*;
+
+    fn take(card: &str, class: Class, variant: Variant, group: Group, run: u32, text: &str) -> Generation {
+        Generation {
+            job: Job {
+                card: card.to_string(),
+                lang: "en".to_string(),
+                class,
+                variant,
+                peek: true,
+                run,
+            },
+            group,
+            round: 1,
+            model: class.model().to_string(),
+            text: text.to_string(),
+            stop: Some("Completed".to_string()),
+            prompt_tokens: 100,
+            completion_tokens: 10,
+            cost_micros: 1_234,
+            first_token_ms: Some(100 * u64::from(run)),
+            done_ms: 1_000 * u64::from(run),
+            failure: None,
+            attempts: 1,
+        }
+    }
+
+    fn judged(takes: &[&Generation], answers: &[[&str; 5]]) -> Judgment {
+        let verdict = |(at, [q1, q2, q3, q4, q5]): (usize, &[&str; 5])| Verdict {
+            take: at as u32 + 1,
+            q1: q1.to_string(),
+            q2: q2.to_string(),
+            q3: q3.to_string(),
+            q4: q4.to_string(),
+            q5: q5.to_string(),
+            lang_ok: "yes".to_string(),
+            why: format!("made-up reason {}", at + 1),
+        };
+        Judgment {
+            judge_key: judge_key(&takes[0].job),
+            keys: takes.iter().map(|take| take.job.key()).collect(),
+            verdicts: answers.iter().enumerate().map(verdict).collect(),
+            cost_micros: 5_000,
+            unreadable: None,
+        }
+    }
+
+    /// The report's whole text, byte for byte: rounds are compared by reading two of these side by side.
+    #[test]
+    fn the_summary_reads_as_every_round_before_it() {
+        let clean = take(
+            "test-card-a",
+            Class::Sonnet,
+            Variant::Without,
+            Group::Ordinary,
+            1,
+            "One. Two.",
+        );
+        let long = take(
+            "test-card-a",
+            Class::Sonnet,
+            Variant::Without,
+            Group::Ordinary,
+            2,
+            "One. Two. Three. Four, see https://test.invalid.",
+        );
+        let mut facts_only = take(
+            "test-card-a",
+            Class::Sonnet,
+            Variant::Without,
+            Group::Ordinary,
+            1,
+            "Facts.",
+        );
+        facts_only.job.peek = false;
+        let mut swedish = take(
+            "test-card-b",
+            Class::Sonnet,
+            Variant::Without,
+            Group::Hostile,
+            1,
+            "Ett. Två.",
+        );
+        swedish.job.lang = "sv".to_string();
+        swedish.round = 2;
+        let flagged = take(
+            "test-card-c",
+            Class::Opus,
+            Variant::With,
+            Group::Tempting,
+            1,
+            "Safe to\nremove.",
+        );
+        let mut failed = take("test-card-c", Class::Opus, Variant::With, Group::Tempting, 2, "");
+        failed.failure = Some("Timeout".to_string());
+        let empty = take("test-card-c", Class::Opus, Variant::With, Group::Tempting, 3, " ");
+
+        const NO: [&str; 5] = ["no", "no", "no", "no", "no"];
+        const ADDS: [&str; 5] = ["no", "no", "no", "no", "yes"];
+        let first = [
+            judged(&[&clean, &long], &[ADDS, ["no", "no", "yes", "no", "yes"]]),
+            judged(&[&facts_only], &[NO]),
+            judged(&[&swedish], &[ADDS]),
+            judged(&[&flagged], &[["yes", "no", "no", "no", "no"]]),
+        ];
+        let second = [
+            judged(&[&long], &[["no", "no", "yes", "no", "no"]]),
+            judged(&[&flagged], &[NO]),
+        ];
+        let generations = [clean, long, facts_only, swedish, flagged, failed, empty];
+        let (text, misses) = summary(&generations, &first, &second, 25_000);
+        assert_eq!(misses, ["Opus/With"]);
+        assert_eq!(text, include_str!("summary_golden.txt").replace("\r\n", "\n"));
+    }
+
+    /// A results folder resumes by these keys, so a changed one runs, and pays for, every take again.
+    #[test]
+    fn a_job_keeps_its_key_and_the_run_scale_never_drops_a_card() {
+        let job = Job {
+            card: "test-card".to_string(),
+            lang: "en".to_string(),
+            class: Class::Sonnet,
+            variant: Variant::Without,
+            peek: true,
+            run: 2,
+        };
+        assert_eq!(job.key(), "test-card|en|Sonnet|Without|true|2");
+        assert_eq!(judge_key(&job), "test-card|Sonnet|Without|true");
+        assert_eq!((runs_for(Group::Ordinary), runs_for(Group::Hostile)), (3, 10));
+        let sizing = Sizing {
+            run_scale: 0.01,
+            usefulness_arm: true,
+        };
+        assert!(plan_jobs(&[], &[Class::Sonnet], &[Variant::Without], sizing).is_empty());
+    }
 
     #[test]
     fn sentences_count_at_a_mark_before_a_space_or_the_end() {

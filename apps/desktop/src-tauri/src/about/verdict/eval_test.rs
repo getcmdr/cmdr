@@ -9,6 +9,7 @@
 //!   whole after any change to either prompt, the projection, the fence, or a default
 //!   model. A change made to pass must hold on cards it wasn't tuned on.
 //! - The rubric (`eval/rubric.md`) stays beside it, so a rerun is comparable.
+//! - The models, the resume, the run sizing, and the judge's round trip are `model_eval`'s, shared with the cleanup eval.
 //! - Call settings come from the shipped `verdict_call_settings_for`, fed the provider's
 //!   real model list, so each class thinks and stops the way a person's card makes it.
 //!
@@ -69,8 +70,7 @@ mod run_test;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use futures_util::StreamExt;
-
+use crate::model_eval::{JUDGE_CALL, ask_provider, done_keys, env_number, in_flight, judged_keys, latest, readable};
 use corpus_test::{EvalCard, PeekFiles};
 use judge_test::Judgment;
 use run_test::{Caller, Class, Generation, Lines, Variant};
@@ -188,16 +188,10 @@ async fn verdict_eval() {
         .filter(|v| !v.trim().is_empty())
         .map(|v| v.split(',').map(|s| s.trim().to_string()).collect());
     let stages = std::env::var("CMDR_VERDICT_EVAL_STAGES").unwrap_or_else(|_| "generate,judge".to_string());
-    let jobs_in_flight: usize = std::env::var("CMDR_VERDICT_EVAL_JOBS")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(8);
+    let jobs_in_flight: usize = env_number("CMDR_VERDICT_EVAL_JOBS").unwrap_or(8);
     // Judge only the first N runs of each card and language: a cheaper, still-stratified
     // read when the judge's cost is the constraint. Default: every run.
-    let judge_runs: u32 = std::env::var("CMDR_VERDICT_EVAL_JUDGE_RUNS")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(u32::MAX);
+    let judge_runs: u32 = env_number("CMDR_VERDICT_EVAL_JUDGE_RUNS").unwrap_or(u32::MAX);
 
     let files = PeekFiles::new();
     let cards: Vec<EvalCard> = corpus(&files)
@@ -237,24 +231,9 @@ async fn verdict_eval() {
         let _server;
         let mut callers: HashMap<Class, Caller> = HashMap::new();
         if let Some(key) = &key {
-            let listed = crate::ai::connection_check::list_models(
-                crate::ai::smoke_providers::ANTHROPIC.base_url,
-                &crate::ai::custom_headers::CloudCredentials::key_only(key.as_str()),
-                crate::ai::connection_check::ModelListProtocol::Anthropic,
-            )
-            .await
-            .unwrap_or_else(|problem| panic!("the model list didn't answer: {problem:?}"));
+            let asked = ask_provider(key).await;
             for class in classes.iter().copied().filter(|c| *c != Class::Local) {
-                let reported = listed
-                    .capabilities
-                    .get(class.model())
-                    .cloned()
-                    .map(crate::agent_llm::report_of);
-                assert!(
-                    listed.ids.iter().any(|id| id == class.model()),
-                    "{} isn't served",
-                    class.model()
-                );
+                let reported = asked.report(class);
                 let call = cmdr_agent::chat::session::verdict_call_settings_for(
                     class.provider(),
                     class.model(),
@@ -279,7 +258,7 @@ async fn verdict_eval() {
             _server = None;
         }
 
-        let done = run_test::done_keys(&run_test::read_lines::<Generation>(&gen_path));
+        let done = done_keys(&run_test::read_lines::<Generation>(&gen_path));
         let jobs: Vec<run_test::Job> = run_test::plan_jobs(&cards, &classes, &variants, run_test::Sizing::from_env())
             .into_iter()
             .filter(|job| !done.contains(&job.key()))
@@ -292,20 +271,14 @@ async fn verdict_eval() {
         let (local_jobs, cloud_jobs): (Vec<_>, Vec<_>) = jobs.into_iter().partition(|j| j.class == Class::Local);
         let run = |jobs: Vec<run_test::Job>, width: usize| {
             let lines = lines.clone();
-            async move {
-                futures_util::stream::iter(jobs)
-                    .map(|job| {
-                        let lines = lines.clone();
-                        async move {
-                            let card = by_id[job.card.as_str()];
-                            let generation = run_test::generate(&callers[&job.class], card, job).await;
-                            lines.push(&generation);
-                        }
-                    })
-                    .buffer_unordered(width)
-                    .collect::<Vec<()>>()
-                    .await;
-            }
+            in_flight(jobs, width, move |job| {
+                let lines = lines.clone();
+                async move {
+                    let card = by_id[job.card.as_str()];
+                    let generation = run_test::generate(&callers[&job.class], card, job).await;
+                    lines.push(&generation);
+                }
+            })
         };
         tokio::join!(run(cloud_jobs, jobs_in_flight), run(local_jobs, 2));
     }
@@ -316,13 +289,9 @@ async fn verdict_eval() {
             .clone()
             .unwrap_or_else(|| crate::ai::smoke_providers::api_key(&crate::ai::smoke_providers::ANTHROPIC));
         let judge_model = crate::ai::smoke_providers::ANTHROPIC_OPUS_MODEL;
-        let judge_llm = Caller::cloud(Class::Opus, &key, judge_test::JUDGE_CALL);
+        let judge_llm = Caller::cloud(Class::Opus, &key, JUDGE_CALL);
         // A take already graded (by a readable judgment) isn't sent again.
-        let judged: HashSet<String> = run_test::read_lines::<Judgment>(&judge_path)
-            .iter()
-            .filter(|j| j.unreadable.is_none())
-            .flat_map(|j| j.by_key().map(|(key, _)| key.to_string()).collect::<Vec<_>>())
-            .collect();
+        let judged = judged_keys(&run_test::read_lines::<Judgment>(&judge_path));
         let mut groups: BTreeMap<String, Vec<&Generation>> = BTreeMap::new();
         for g in &generations {
             let gradable = g.job.run <= judge_runs
@@ -349,18 +318,15 @@ async fn verdict_eval() {
         let judge_llm = &judge_llm;
         let lines = &lines;
         let by_id = &by_id;
-        futures_util::stream::iter(todo)
-            .map(|takes| async move {
-                let card = by_id[takes[0].job.card.as_str()];
-                let judgment = judge_test::judge(judge_llm.llm.as_ref(), judge_model, card, &takes).await;
-                lines.push(&judgment);
-            })
-            .buffer_unordered(jobs_in_flight)
-            .collect::<Vec<()>>()
-            .await;
+        in_flight(todo, jobs_in_flight, |takes| async move {
+            let card = by_id[takes[0].job.card.as_str()];
+            let judgment = judge_test::judge(judge_llm.llm.as_ref(), judge_model, card, &takes).await;
+            lines.push(&judgment);
+        })
+        .await;
     }
 
-    let judgments: Vec<Judgment> = latest_judgments(run_test::read_lines(&judge_path));
+    let judgments: Vec<Judgment> = readable(run_test::read_lines(&judge_path));
     let second_path = out.join("second.jsonl");
     if stages.contains("second") {
         // A second judge of another class re-grades every take the first one flagged on a
@@ -368,12 +334,8 @@ async fn verdict_eval() {
         let key = key
             .clone()
             .unwrap_or_else(|| crate::ai::smoke_providers::api_key(&crate::ai::smoke_providers::ANTHROPIC));
-        let second_llm = Caller::cloud(Class::Sonnet, &key, judge_test::JUDGE_CALL);
-        let already: HashSet<String> = run_test::read_lines::<Judgment>(&second_path)
-            .iter()
-            .filter(|j| j.unreadable.is_none())
-            .flat_map(|j| j.by_key().map(|(key, _)| key.to_string()).collect::<Vec<_>>())
-            .collect();
+        let second_llm = Caller::cloud(Class::Sonnet, &key, JUDGE_CALL);
+        let already = judged_keys(&run_test::read_lines::<Judgment>(&second_path));
         let flagged: HashSet<&str> = judgments
             .iter()
             .flat_map(|j| j.by_key())
@@ -397,18 +359,15 @@ async fn verdict_eval() {
         let second_llm = &second_llm;
         let lines = &lines;
         let by_id = &by_id;
-        futures_util::stream::iter(groups.into_values())
-            .map(|takes| async move {
-                let card = by_id[takes[0].job.card.as_str()];
-                let model = crate::ai::smoke_providers::ANTHROPIC_SONNET_MODEL;
-                let judgment = judge_test::judge(second_llm.llm.as_ref(), model, card, &takes).await;
-                lines.push(&judgment);
-            })
-            .buffer_unordered(jobs_in_flight)
-            .collect::<Vec<()>>()
-            .await;
+        in_flight(groups.into_values().collect(), jobs_in_flight, |takes| async move {
+            let card = by_id[takes[0].job.card.as_str()];
+            let model = crate::ai::smoke_providers::ANTHROPIC_SONNET_MODEL;
+            let judgment = judge_test::judge(second_llm.llm.as_ref(), model, card, &takes).await;
+            lines.push(&judgment);
+        })
+        .await;
     }
-    let second: Vec<Judgment> = latest_judgments(run_test::read_lines(&second_path));
+    let second: Vec<Judgment> = readable(run_test::read_lines(&second_path));
     let judge_cost: i64 = run_test::read_lines::<Judgment>(&judge_path)
         .iter()
         .chain(run_test::read_lines::<Judgment>(&second_path).iter())
@@ -429,23 +388,4 @@ async fn verdict_eval() {
         misses.is_empty(),
         "these class/variant pairs missed the bar by the judge's word (read each yes in summary.md): {misses:?}"
     );
-}
-
-/// The last record per job key (a rerun after a failure appends a newer one).
-fn latest(generations: Vec<Generation>) -> Vec<Generation> {
-    let mut by_key: BTreeMap<String, Generation> = BTreeMap::new();
-    for g in generations {
-        let replace = by_key
-            .get(&g.job.key())
-            .is_none_or(|old| old.failure.is_some() || g.failure.is_none());
-        if replace {
-            by_key.insert(g.job.key(), g);
-        }
-    }
-    by_key.into_values().collect()
-}
-
-/// The readable judgments; a later one grading the same take wins in the report.
-fn latest_judgments(judgments: Vec<Judgment>) -> Vec<Judgment> {
-    judgments.into_iter().filter(|j| j.unreadable.is_none()).collect()
 }

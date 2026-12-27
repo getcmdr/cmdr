@@ -559,7 +559,9 @@ tempting, hostile) through the shipped projection, fence, prompt files, and call
 languages, graded by an Opus judge against `apps/desktop/src-tauri/src/about/verdict/eval/rubric.md` with a Sonnet second judge on every flag. ❗ Rerun the
 whole corpus after any change to a prompt file, `for_model`, the fence, the call settings, or a default model. What it
 decided: no model words removal, Sonnet 5.5 and Opus 5.5 (on Anthropic) are trusted, and the Haiku family and Local
-are often wrong (`gate::model_trust`). Results and every flagged take: `docs/notes/about-verdict-eval.md`.
+are often wrong (`gate::model_trust`). Results and every flagged take: `docs/notes/about-verdict-eval.md`. The models,
+the resume, the run sizing, and the judge's round trip are `apps/desktop/src-tauri/src/model_eval/`'s, shared with the
+cleanup eval (`crates/cmdr-agent/DETAILS.md` § The cleanup eval); the corpus, plan, rubric, bar, and report are its own.
 
 Before it, a hand run on `claude-haiku-5-5` at the model's default effort under 120 tokens wrote nothing at all, which
 is what `VERDICT_THINKING_ROOM` and `noAnswer` answer (verified 2026-11-13, four cards).

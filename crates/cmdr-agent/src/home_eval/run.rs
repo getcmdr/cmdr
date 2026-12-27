@@ -14,9 +14,10 @@ use tokio_util::sync::CancellationToken;
 use super::dispatcher::{CallLog, Called, HomeDispatcher};
 use super::ground::Ground;
 use super::tree::{Home, NOW};
-use crate::chat::budget;
 use crate::chat::context::{ContextEnvelope, EnvelopeFreshness, EnvelopeVolume};
+use crate::chat::effort::{EffortChoice, ModelReport};
 use crate::chat::runtime::{TurnParams, TurnResult, UserTurn, run_turn};
+use crate::chat::{budget, session};
 use crate::llm::types::{AgentPart, AgentRole, ProviderTag};
 use crate::llm::{AgentLlm, CallSettings};
 use crate::store::{self, StoredContent};
@@ -46,6 +47,33 @@ pub struct Slot {
     pub model: String,
     pub prompt_budget: usize,
     pub call: CallSettings,
+}
+
+impl Slot {
+    /// A cloud model as a person who changed nothing gets it: Recommended effort, Automatic chat memory, sized by what
+    /// the provider `reported` about it (`None` when its list never answered).
+    ///
+    /// # Panics
+    ///
+    /// On a local model, whose window is its server's to say.
+    pub fn recommended(provider: ProviderTag, model: &str, reported: Option<&ModelReport>) -> Self {
+        assert_ne!(provider, ProviderTag::Local, "a local model is sized by its server");
+        let call = session::call_settings_from(provider, model, reported, 0, EffortChoice::Recommended);
+        let sized = budget::resolve_prompt_budget(budget::BudgetInputs {
+            provider,
+            model,
+            user_choice: None,
+            local_context_tokens: 0,
+            reported_window_tokens: reported.and_then(|it| it.context_window_tokens).map(|it| it as usize),
+            reply_tokens: call.max_output_tokens as usize,
+        });
+        Self {
+            provider,
+            model: model.to_string(),
+            prompt_budget: sized.expect("only a local window is refused").prompt_tokens,
+            call,
+        }
+    }
 }
 
 /// How a run ended.

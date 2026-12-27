@@ -330,9 +330,27 @@ fn call_settings_for(
     }
     let provider_id = (from_app().ai.cloud_preset)();
     let reported = (from_app().ai.report)(model);
-    let options = effort::effort_options(provider, model, reported.as_ref().map(|c| &c.reasoning));
-    let choice = choice(&provider_id);
-    let resolved = effort::resolve_effort(&options, choice, reported.as_ref().and_then(|c| c.max_output_tokens));
+    let local_context_tokens = (from_app().ai.local_context_tokens)();
+    call_settings_from(
+        provider,
+        model,
+        reported.as_ref(),
+        local_context_tokens,
+        choice(&provider_id),
+    )
+}
+
+/// [`call_settings_for`] once the provider's own word on `model` (`reported`) and the person's `choice` are in hand.
+/// Pure. The cleanup eval sizes a model with it, so it measures the call the app would make.
+pub(crate) fn call_settings_from(
+    provider: ProviderTag,
+    model: &str,
+    reported: Option<&effort::ModelReport>,
+    local_context_tokens: u32,
+    choice: effort::EffortChoice,
+) -> CallSettings {
+    let options = effort::effort_options(provider, model, reported.map(|c| &c.reasoning));
+    let resolved = effort::resolve_effort(&options, choice, reported.and_then(|c| c.max_output_tokens));
     if let Some(adjusted_to) = resolved.adjusted_to {
         log::info!(
             target: LOG_TARGET,
@@ -344,7 +362,7 @@ fn call_settings_for(
     let window = budget::known_window(
         provider,
         model,
-        (from_app().ai.local_context_tokens)(),
+        local_context_tokens,
         reported.and_then(|c| c.context_window_tokens).map(|t| t as usize),
     )
     .map(|w| w.tokens);
