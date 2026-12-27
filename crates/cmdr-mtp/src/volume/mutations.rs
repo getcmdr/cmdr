@@ -1,4 +1,4 @@
-//! Removing and renaming on a phone: the bodies behind `MtpVolume`'s `Volume` methods.
+//! Creating a file, removing, and renaming on a phone: the bodies behind `MtpVolume`'s `Volume` methods.
 
 use super::cancel::MtpCancelBridge;
 use super::mapping::map_mtp_error;
@@ -6,7 +6,7 @@ use super::{MtpVolume, device_spelling, device_text};
 use crate::connection::mutation_ops::Wanted;
 use crate::connection::storage_path::{folder_or_root, storage_path};
 use cmdr_fs::app_path::{AppPath, PathArithmetic};
-use cmdr_fs::volume::{MutationEvent, Volume, VolumeError};
+use cmdr_fs::volume::{BytesReadStream, MutationEvent, StreamLength, Volume, VolumeError, WriteMode};
 use std::future::Future;
 use std::pin::Pin;
 use tokio_util::sync::CancellationToken;
@@ -44,6 +44,27 @@ impl MtpVolume {
             }
             Ok(())
         })
+    }
+
+    /// One upload under `CreateNew`: `write_from_stream` has the window that leaves and why it
+    /// stays. A failed upload takes its partial back.
+    pub(super) async fn create_file_impl(&self, path: &AppPath, content: &[u8]) -> Result<(), VolumeError> {
+        let upload = || {
+            self.write_from_stream(
+                path,
+                WriteMode::CreateNew,
+                StreamLength::Known(content.len() as u64),
+                Box::new(BytesReadStream::new(content.to_vec())),
+                &|_| std::ops::ControlFlow::Continue(()),
+            )
+        };
+        match upload().await {
+            // The device re-keyed its handles since the folder was listed. They're fresh now
+            // and nothing was written, so once more, as a copy does.
+            Err(VolumeError::StaleDestinationHandle(_)) => upload().await,
+            uploaded => uploaded,
+        }
+        .map(|_| ())
     }
 
     pub(super) fn rename_impl<'a>(

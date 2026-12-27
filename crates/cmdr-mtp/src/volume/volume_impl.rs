@@ -16,9 +16,8 @@ use cmdr_fs::volume::Presence;
 use cmdr_fs::volume::RealPath;
 use cmdr_fs::volume::{Answering, Flushed, FolderTwins, FoldersGo, NodeIdentity};
 use cmdr_fs::volume::{
-    BatchScanResult, BytesReadStream, CopyScanResult, LaneKey, MutationEvent, ScanConflict, SourceItemInfo, SpaceInfo,
-    StreamLength, StreamWriteProgress, StreamWritten, Volume, VolumeError, VolumeId, VolumeReadStream, WatchCoverage,
-    WriteMode,
+    BatchScanResult, CopyScanResult, LaneKey, MutationEvent, ScanConflict, SourceItemInfo, SpaceInfo, StreamLength,
+    StreamWriteProgress, StreamWritten, Volume, VolumeError, VolumeId, VolumeReadStream, WatchCoverage, WriteMode,
 };
 use log::debug;
 use std::future::Future;
@@ -370,31 +369,13 @@ impl Volume for MtpVolume {
         })
     }
 
-    /// One upload that refuses a taken name, as far as MTP can: `write_from_stream`'s
-    /// `CreateNew` has the window and why it stays. A failed upload takes its partial back.
+    /// Refuses a taken name as far as MTP can (`mutations.rs`).
     fn create_file<'a>(
         &'a self,
         path: &'a AppPath,
         content: &'a [u8],
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(async move {
-            let upload = || {
-                self.write_from_stream(
-                    path,
-                    WriteMode::CreateNew,
-                    StreamLength::Known(content.len() as u64),
-                    Box::new(BytesReadStream::new(content.to_vec())),
-                    &|_| std::ops::ControlFlow::Continue(()),
-                )
-            };
-            match upload().await {
-                // The device re-keyed its handles since the folder was listed. They're fresh
-                // now and nothing was written, so once more, as a copy does.
-                Err(VolumeError::StaleDestinationHandle(_)) => upload().await,
-                uploaded => uploaded,
-            }
-            .map(|_| ())
-        })
+        Box::pin(self.create_file_impl(path, content))
     }
 
     /// MTP `create_directory` does NOT error on an existing same-name dir — the
