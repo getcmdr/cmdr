@@ -426,8 +426,8 @@ busy.
   creates the file and schema, and `set_drive_index_intent` stamps `meta` rows through it), so this is a real
   connection, not a mislabelled one — but it means each volume's `index.db` costs 32 MiB of ceiling, not 16.
 - 1 per volume on `importance.db` (`ImportanceWriter`) and 1 per volume on `media.db` (`MediaWriter`), handed out by the
-  two writer registries. ⚠️ Those registries never drain — `shutdown_all` exists and nothing calls it — so these outlive
-  an unmount and only ratchet up as volumes are mounted.
+  two writer registries. ⚠️ Those registries never drain, not even at quit, so these outlive an unmount and only ratchet
+  up as volumes are mounted.
 - 1 process-wide for the operation log (`OperationLogWriter`).
 
 That is **nine connections = 144 MiB of `nMaxPage` before a single reader opens**, against a 64 MiB slab. The agent
@@ -456,8 +456,8 @@ has to open writers.
 1. **Shrink the write budget at rest.** A writer would hold a small `cache_size` and raise it to 16 MiB only while
    scanning. `PRAGMA cache_size` is per connection and settable at any time, so this is reachable, but it means the scan
    paths acquiring and releasing a budget, and it interacts with the `wal_autocheckpoint` coupling above.
-2. **Drain idle writers.** Wire the registries' `shutdown_all`, or retire a writer after an idle timeout. That is a
-   shutdown-ordering change with the usual "a late write arrives after teardown" hazards.
+2. **Drain idle writers.** Retire a registry's writer after an idle timeout. That is a shutdown-ordering change with the
+   usual "a late write arrives after teardown" hazards.
 
 **Alternative weighed and rejected: deriving the read budget from the live writer count.** It doesn't work, for three
 reasons. The slab is installed once before the first connection and can never grow, so a derived budget could only

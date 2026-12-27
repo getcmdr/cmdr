@@ -69,6 +69,7 @@ use super::ann;
 use super::coverage::accounted;
 use super::paths::parent_dir;
 use super::store::{EnrichmentState, MediaStatusRow, MediaStoreError, open_write_connection};
+#[cfg(any(test, feature = "testing"))]
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 
@@ -161,7 +162,8 @@ enum WriteMessage {
     /// Record the mount root this volume's pass runs under in `meta`, so a read can place
     /// the volume's rows against folder exclusions while it's unmounted.
     RecordMountRoot { root: String },
-    /// Shut the writer thread down.
+    /// Shut the writer thread down. Only tests ask: the app's writer ends with its last handle.
+    #[cfg(any(test, feature = "testing"))]
     Shutdown,
 }
 
@@ -169,6 +171,11 @@ enum WriteMessage {
 #[derive(Clone)]
 pub struct MediaWriter {
     sender: mpsc::SyncSender<WriteMessage>,
+    /// Joined only by the test-gated [`MediaWriter::shutdown`].
+    #[cfg_attr(
+        not(any(test, feature = "testing")),
+        allow(dead_code, reason = "read only by the test-gated shutdown")
+    )]
     thread_handle: Arc<Mutex<Option<thread::JoinHandle<()>>>>,
     /// Read only by the test-gated [`MediaWriter::db_path`].
     #[cfg_attr(not(test), allow(dead_code, reason = "read only by the test-gated accessor"))]
@@ -347,6 +354,7 @@ impl MediaWriter {
     }
 
     /// Shut the writer down and join its thread. Idempotent.
+    #[cfg(any(test, feature = "testing"))]
     pub fn shutdown(&self) {
         let _ = self.sender.send(WriteMessage::Shutdown);
         if let Some(handle) = self.thread_handle.lock_ignore_poison().take() {
@@ -374,7 +382,7 @@ fn writer_gone() -> MediaStoreError {
 }
 
 /// The writer thread's main loop: own the write connection, apply each message
-/// under a transaction, exit on `Shutdown` or when the channel closes.
+/// under a transaction, exit when the channel closes (or on a test's `Shutdown`).
 ///
 /// The loop is the ONE mutator of `media.db`, this volume's `accounted` aggregate,
 /// AND the volume's ANN index deltas (plan M6): it SEEDS the aggregate from the
@@ -522,6 +530,7 @@ fn writer_loop(mut conn: Connection, receiver: mpsc::Receiver<WriteMessage>, vol
                     log::warn!(target: "media_index", "recording mount root '{}' failed: {e}", LogPrivate::dir_path(&root));
                 }
             }
+            #[cfg(any(test, feature = "testing"))]
             WriteMessage::Shutdown => break,
         }
     }

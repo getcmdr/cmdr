@@ -552,7 +552,3 @@ invisible behind a `pub mod`:
   sender — `rename_path`'s own doc says the rename-following hook it exists for isn't wired yet, so a rename still
   manifests as GC(old) + enrich(new). Same shape as `WriteMessage::PropagateDeltaById` on the drive index: a supported
   capability, not an accident.
-- **`WriterRegistry::shutdown_all` has no caller, in either subsystem.** Its doc says "called on app teardown so the
-  writer threads join", and no teardown path calls it. Not a data-loss gap (every write is flushed as it is applied, and
-  each writer stops when its last handle drops), but the documented teardown does not happen. Wiring it is a
-  shutdown-ordering decision, not a visibility one.
