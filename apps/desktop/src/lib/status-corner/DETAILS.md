@@ -4,9 +4,8 @@ Depth for `CLAUDE.md`. Up: `apps/desktop/src/CLAUDE.md`.
 
 ## What's here
 
-- `StatusCorner.svelte`: the row. One optional `children` snippet, then `RemoteEditIndicator`, then `OperationChip`,
-  then `WakeIndicator`, then `SuggestedOpsIndicator`, then `#lib/onboarding/FdaBadge.svelte`, then
-  `IndexingStatusIndicator`.
+- `StatusCorner.svelte`: the row. `RemoteEditIndicator`, then `OperationChip`, then `WakeIndicator`, then
+  `SuggestedOpsIndicator`, then `#lib/onboarding/FdaBadge.svelte`, then `IndexingStatusIndicator`.
 - `OperationChip.svelte`: the corner chip (markup, copy, and the settle timer), in either of its two states.
 - `operation-chip.ts`: pure — what the corner has to say (`pickChipState`), which operation it previews, how full its
   bar is, and the destination name its tooltip uses.
@@ -15,7 +14,7 @@ Depth for `CLAUDE.md`. Up: `apps/desktop/src/CLAUDE.md`.
 - `OperationFailedToastContent.svelte` / `OperationFailuresToastContent.svelte`: one failure's notice, and the summary a
   burst collapses into. Both render `OperationFailureToastBody.svelte` (red-glyph title, optional body, the "Show in
   operation queue" action that also dismisses the toast).
-- `StatusCorner.svelte.test.ts`: the structural contract (always mounted, children and the chip render before the
+- `StatusCorner.svelte.test.ts`: the structural contract (always mounted, the chip and the FDA badge render before the
   hourglass).
 - `operation-chip.test.ts`: every visibility gate, the bar's metric, and the progress-beats-failure precedence, as pure
   data.
@@ -81,11 +80,9 @@ A member is a plain inline box:
 - ✅ `pointer-events: auto` comes free from the row's `> :global(*)` rule; a member that wants to stay click-through
   opts out itself.
 
-The hourglass renders last so the eye finds it in the same place regardless of what else is showing. A member this
-module owns renders inline, before it; a member owned elsewhere arrives through `children`, which keeps the corner from
-importing half the app. The two AI members and the FDA badge break that last rule on purpose and are NAMED imports,
-because each belongs somewhere between the chip and the hourglass and `children` renders left of all of them. The corner
-owns ordering, and having it visible in one file beats spreading it across the callers.
+The hourglass renders last so the eye finds it in the same place regardless of what else is showing. Every member is a
+named import, wherever it lives: the corner owns ordering, and having it visible in one file beats spreading it across
+the callers.
 
 Order among them follows one rule: **the more transient a member, the further LEFT.** The row is right-aligned and
 shrink-to-fit, so it grows leftward, and the moving edge is where something that comes and goes belongs. The wake
@@ -316,5 +313,3 @@ never lost.
 - **Why the corner is always mounted, even when empty.** Mounting the row conditionally would mean the members' own
   visibility gates and the row's gate could disagree, and a mount/unmount on every indexing run is churn for nothing.
   `pointer-events: none` makes an empty row free.
-- **Why `children` rather than a members array.** Members differ in props, gates, and lifetime; a snippet lets the host
-  compose them without the corner learning about any of them.

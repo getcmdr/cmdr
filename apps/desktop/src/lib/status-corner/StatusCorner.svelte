@@ -5,13 +5,9 @@
     // that only has to describe itself.
     //
     // The hourglass is the trailing, always-last member (it's the oldest and the
-    // most ambient); anything passed as `children` renders to its left.
-    //
-    // The suggestions indicator is a NAMED member rather than a `children` one,
-    // because David placed it between the queue chip and the hourglass and
-    // `children` renders left of both. Members stay ordered here, in the corner
-    // that owns placement, so the hourglass-stays-last rule is visible in one
-    // file rather than spread across the callers.
+    // most ambient). Members are ordered here, in the corner that owns placement,
+    // so the hourglass-stays-last rule is visible in one file rather than spread
+    // across the callers.
     //
     // The wake indicator sits immediately LEFT of the suggestions badge, so the
     // two AI glyphs read as one group. That side, not the other: the row is
@@ -25,7 +21,6 @@
     // The FDA badge is the least transient member of all (a missing grant stays
     // missing until someone goes and gives it), so it takes the one slot left of
     // the hourglass and everything that comes and goes renders further left.
-    import type { Snippet } from 'svelte'
     import WakeIndicator from '#lib/ask-cmdr/WakeIndicator.svelte'
     import IndexingStatusIndicator from '#lib/indexing/IndexingStatusIndicator.svelte'
     import RemoteEditIndicator from '#lib/remote-edit/RemoteEditIndicator.svelte'
@@ -35,8 +30,6 @@
     import { publishCornerBottom } from './toast-clearance'
 
     interface Props {
-        /** Rendered left of the indexing hourglass. */
-        children?: Snippet
         /**
          * Opens onboarding at its Full Disk Access step, for `FdaBadge`.
          *
@@ -55,7 +48,7 @@
         placement?: 'windowCorner' | 'tabRow'
     }
 
-    const { children, onOpenOnboarding, placement = 'windowCorner' }: Props = $props()
+    const { onOpenOnboarding, placement = 'windowCorner' }: Props = $props()
 
     // The top toast stack starts below this row's real bottom, so a toast never covers a member (`toast-clearance.ts`).
     let corner = $state<HTMLDivElement>()
@@ -63,7 +56,6 @@
 </script>
 
 <div class="status-corner" class:in-tab-row={placement === 'tabRow'} bind:this={corner}>
-    {@render children?.()}
     <RemoteEditIndicator />
     <OperationChip />
     <WakeIndicator />

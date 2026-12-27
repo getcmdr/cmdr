@@ -1,6 +1,6 @@
 /**
  * The status corner's structural contract: it is always mounted, it renders its
- * children BEFORE the hourglass (left of it, in a right-aligned row), and it —
+ * other members BEFORE the hourglass (left of it, in a right-aligned row), and it —
  * not the hourglass — carries the corner placement.
  *
  * The indexing state and the volume store are stubbed the same way
@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect, vi } from 'vitest'
-import { mount, tick, flushSync, createRawSnippet } from 'svelte'
+import { mount, tick, flushSync } from 'svelte'
 import StatusCorner from './StatusCorner.svelte'
 import type { VolumeIndexActivity } from '#lib/indexing/index-state.svelte.js'
 import type { OperationRow } from '#lib/file-operations/queue/operations-store.svelte.js'
@@ -107,18 +107,12 @@ function runningCopy(): OperationRow {
   }
 }
 
-function mountCorner(children?: ReturnType<typeof createRawSnippet>): HTMLElement {
+function mountCorner(): HTMLElement {
   const target = document.createElement('div')
   document.body.appendChild(target)
-  const onOpenOnboarding = () => {}
-  mount(StatusCorner, { target, props: children ? { children, onOpenOnboarding } : { onOpenOnboarding } })
+  mount(StatusCorner, { target, props: { onOpenOnboarding: () => {} } })
   return target
 }
-
-/** A minimal child to occupy the chip's future slot. */
-const chipSnippet = createRawSnippet(() => ({
-  render: () => '<button class="fake-chip" type="button">chip</button>',
-}))
 
 describe('StatusCorner', () => {
   it('mounts the row even when nothing has status to report', async () => {
@@ -127,19 +121,6 @@ describe('StatusCorner', () => {
     await tick()
     expect(target.querySelector('.status-corner')).not.toBeNull()
     expect(target.querySelector('.indexing-status')).toBeNull()
-  })
-
-  it('renders children before the hourglass, so the hourglass stays rightmost', async () => {
-    activeVolumes = [scanActivity('root')]
-    const target = mountCorner(chipSnippet)
-    await tick()
-    const corner = target.querySelector('.status-corner')
-    if (!corner) throw new Error('the status corner never mounted')
-    const chip = corner.querySelector('.fake-chip')
-    const hourglass = corner.querySelector('.indexing-status')
-    if (!chip || !hourglass) throw new Error('expected both the child and the hourglass in the corner')
-    // `DOCUMENT_POSITION_FOLLOWING` = the hourglass comes after the chip.
-    expect(chip.compareDocumentPosition(hourglass) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('puts the operation chip left of the hourglass', () => {

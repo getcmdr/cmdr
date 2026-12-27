@@ -3,9 +3,9 @@
 The main window's word on background work: the top-right row (`StatusCorner.svelte`, mounted once by
 `routes/(main)/+page.svelte`) hosting `#lib/remote-edit/RemoteEditIndicator.svelte`, `OperationChip.svelte`,
 `#lib/ask-cmdr/WakeIndicator.svelte`, `#lib/suggested-ops/SuggestedOpsIndicator.svelte`,
-`#lib/onboarding/FdaBadge.svelte`, and `#lib/indexing/IndexingStatusIndicator.svelte` (the hourglass), with any
-`children` to their left. `operation-chip.ts` holds the chip's pure pick-and-measure rules;
-`operation-failure-watch.svelte.ts` raises the failure toast.
+`#lib/onboarding/FdaBadge.svelte`, and `#lib/indexing/IndexingStatusIndicator.svelte` (the hourglass).
+`operation-chip.ts` holds the chip's pure pick-and-measure rules; `operation-failure-watch.svelte.ts` raises the failure
+toast.
 
 ## Must-knows
 

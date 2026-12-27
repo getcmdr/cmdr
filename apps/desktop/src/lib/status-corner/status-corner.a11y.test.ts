@@ -307,22 +307,4 @@ describe('StatusCorner a11y', () => {
     expect(target.querySelector('.indexing-status')).not.toBeNull()
     await expectNoA11yViolations(target)
   })
-
-  it('with a child beside the hourglass has no violations', async () => {
-    activeVolumes = [scanActivity('root')]
-    const target = document.createElement('div')
-    document.body.appendChild(target)
-    mount(StatusCorner, {
-      target,
-      props: {
-        children: createRawSnippet(() => ({
-          render: () => '<button class="fake-chip" type="button">Copying</button>',
-        })),
-        onOpenOnboarding: () => {},
-      },
-    })
-    await tick()
-    expect(target.querySelector('.fake-chip')).not.toBeNull()
-    await expectNoA11yViolations(target)
-  })
 })
