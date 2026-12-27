@@ -58,7 +58,12 @@ export interface QueryRunnerDeps<E> {
 export interface QueryRunner {
   /** Whether a run's results are the current content (vs. the empty state). */
   readonly hasSearched: boolean
-  /** Reset hook for ⌘N and the prefill path, which both go back to the empty state. */
+  /**
+   * Back to "nothing has been asked yet", for ⌘N: drops the rows and every answer still out,
+   * an AI translation's included.
+   */
+  resetToEmptyState: () => void
+  /** Reset hook for the prefill path, which goes back to the empty state until its run. */
   setHasSearched: (value: boolean) => void
   /** Filter-chip names the AI just touched, flashed for `AI_HIGHLIGHT_FLASH_MS`. */
   readonly highlightedFields: SvelteSet<string>
@@ -171,9 +176,13 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
   let autoApplyOut: Promise<void> | null = null
   /**
    * Bumped by every run the user starts (AI or not), so an AI translation that answers
-   * after a newer run began knows it's stale. Plain, not `$state`: nothing renders it.
+   * after a newer run began knows it's stale. Emptying the bar bumps it too: the question is
+   * gone, so its answer must not bring the dialog back to life. Plain, not `$state`: nothing
+   * renders it.
    */
   let aiRunSeq = 0
+  /** The `aiRunSeq` whose translation is out; it's still wanted while the two match. */
+  let translatingSeq: number | null = null
   /**
    * IME composition flag. While true, `scheduleSearch` is a no-op so we don't fire
    * mid-character on Chinese/Japanese/Korean input. On `compositionend` the bar calls
@@ -448,6 +457,21 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
   }
 
   /**
+   * The bar emptied while a translation may be out: forget the question, and stop waiting for
+   * its answer. The cloud call still finishes (and is still paid for); nobody reads it.
+   */
+  function abandonTranslation(): void {
+    const wasTranslating = translatingSeq === aiRunSeq
+    aiRunSeq += 1
+    translatingSeq = null
+    if (!wasTranslating) return
+    const config = deps.getConfig()
+    config.state.setLastAiPrompt(null)
+    config.state.setIsSearching(live?.running ?? false)
+    noteNoAnswer(config)
+  }
+
+  /**
    * Back to "nothing has been asked yet": drops the previous run's rows so they can't sit
    * there implying they still match, and puts the results area back on the empty state.
    * Called when the user empties the query with no filter left standing.
@@ -457,6 +481,7 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
     // `finally` would (dropping its subscription is the last anyone hears of it), and a
     // one-shot answer is now a superseded generation's, whose `finally` stands down. So
     // the flag clears here, or the dialog sits on "Searching…" with nothing coming.
+    abandonTranslation()
     beginRun()
     dropLiveSubscription()
     live = null
@@ -626,6 +651,7 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
     config.state.setAiTrailReady(false)
     aiRunSeq += 1
     const seq = aiRunSeq
+    translatingSeq = seq
     // Show the spinner for the slow cloud translate, not just the post-translate query.
     hasSearched = true
     config.state.setIsSearching(true)
@@ -635,6 +661,7 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
       result = await config.translateAi(trimmed)
     } catch (err) {
       if (seq !== aiRunSeq) return
+      translatingSeq = null
       // Surface WHY the translation failed (quota, key, timeout, empty answer, …) as a
       // specific toast instead of a silent no-op. Both Search and Selection route here, so
       // the error UX lives in one place. The consumer's `translateAi` lets the typed error
@@ -657,6 +684,7 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
     // write a filter, flash, caveat, or vouch for the strip the newer run owns. This is the
     // ONE guard: the consumer's writes live in `apply`, which only this line lets through.
     if (seq !== aiRunSeq) return
+    translatingSeq = null
     if (!result) {
       config.state.setIsSearching(false)
       noteNoAnswer(config)
@@ -711,7 +739,12 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
       resetToEmptyState()
       return
     }
-    if (deps.getConfig().state.getMode() === 'ai') return
+    const { state } = deps.getConfig()
+    if (state.getMode() === 'ai') {
+      // A standing filter keeps the state runnable, so gate 0 doesn't catch this one.
+      if (state.getQuery().trim() === '') abandonTranslation()
+      return
+    }
     if (!deps.isAutoApplyEnabled()) return
     if (imeComposing) return
     debounceTimer = setTimeout(() => {
@@ -737,6 +770,7 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
     get hasSearched() {
       return hasSearched
     },
+    resetToEmptyState,
     setHasSearched: (value: boolean) => {
       hasSearched = value
     },
