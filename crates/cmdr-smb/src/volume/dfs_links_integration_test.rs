@@ -28,7 +28,7 @@ use super::test_support::*;
 use super::*;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::host::listings::{ListingHost, RecordingListings};
-use cmdr_fs::volume::{DirectoryChange, StreamLength, WriteMode};
+use cmdr_fs::volume::{DirectoryChange, LandedWrite, StreamLength, WriteMode};
 use std::path::Path;
 
 const DFS_ROOT_PORT: u16 = 10456;
@@ -410,6 +410,39 @@ async fn smb_dfs_uploads_through_a_link_land_on_the_target_streamed_and_single_f
     for path in [big_path, small_path, &folder] {
         vol.delete(&app_at(vol.root(), path)).await.unwrap();
     }
+}
+
+/// The transfer engine's small upload, whose temp and final name both sit behind the link:
+/// it lands on the target, and a name taken there is refused.
+#[tokio::test]
+#[ignore = "Requires smb2's smb-dfs-root and smb-dfs-target containers and CMDR_SMB_DFS_FIXTURE=1 (see this file's header)"]
+async fn smb_dfs_a_small_upload_through_a_link_lands_and_never_replaces() {
+    if dfs_fixture_not_requested() {
+        return;
+    }
+    let vol = dfs_volume().await;
+    let folder = run_folder();
+    vol.create_directory(&app_at(vol.root(), &folder)).await.unwrap();
+    let path = app_at(vol.root(), &format!("{folder}/small.bin"));
+    let temp = app_at(vol.root(), &format!("{folder}/small.bin.cmdr-tmp-dfs"));
+    let ours = payload(4096);
+    let send = |bytes: Vec<u8>| {
+        let length = StreamLength::Known(bytes.len() as u64);
+        vol.write_and_land(&temp, &path, length, inline_read_stream(bytes), &|_| {
+            std::ops::ControlFlow::Continue(())
+        })
+    };
+
+    let landed = send(ours.clone()).await;
+    assert!(matches!(landed, Ok(LandedWrite::Landed(_))), "{landed:?}");
+    let again = send(payload(100)).await;
+    assert!(
+        matches!(again, Ok(LandedWrite::RenameRefused(VolumeError::AlreadyExists(_)))),
+        "{again:?}"
+    );
+    assert_eq!(drain(vol.open_read_stream(&path).await.unwrap()).await, ours);
+
+    ensure_clean(&vol, &folder).await;
 }
 
 /// A folder name of this run's own inside the link, so runs never collide.

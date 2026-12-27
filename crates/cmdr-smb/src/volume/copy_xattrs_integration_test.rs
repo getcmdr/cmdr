@@ -156,6 +156,44 @@ async fn smb_integration_the_landing_rename_keeps_a_copys_xattrs() {
     ensure_clean(&volume, &base).await;
 }
 
+/// The same small file by the transfer engine's own call, which renames it in the write's
+/// second frame: the streams go on by path after that, and the date last, so it's still
+/// the source's (a stream write moves it on `streams_xattr`).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
+async fn smb_integration_a_small_upload_lands_with_its_xattrs_and_date() {
+    let volume = fruit_volume().await;
+    let base = test_dir_name();
+    ensure_clean(&volume, &base).await;
+    volume.create_directory(&app_at(volume.root(), &base)).await.unwrap();
+    let path = format!("{base}/small.txt");
+    let source = TaggedSource::new(10);
+    let date = source.modified_at().expect("a dated source");
+
+    let landed = volume
+        .write_and_land(
+            &app_at(volume.root(), &format!("{path}.cmdr-tmp-xattrs")),
+            &app_at(volume.root(), &path),
+            length_for(10),
+            Box::new(source),
+            &|_| std::ops::ControlFlow::Continue(()),
+        )
+        .await;
+
+    let Ok(cmdr_fs::volume::LandedWrite::Landed(written)) = landed else {
+        panic!("{landed:?}");
+    };
+    assert!(written.refused().is_empty(), "{:?}", written.refused());
+    assert_eq!(tags_of(&volume, &path).await.as_deref(), Some(&b"a tag plist"[..]));
+    let secs = date
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .expect("after 1970")
+        .as_secs();
+    let there = volume.get_metadata(&app_at(volume.root(), &path)).await.unwrap();
+    assert_eq!(there.modified_at, Some(secs));
+    ensure_clean(&volume, &base).await;
+}
+
 /// A plain file read for a copy that keeps xattrs costs what a hinted read
 /// always cost: ONE frame, now with the stream listing inside it (`(1, 4)`:
 /// CREATE+READ+QUERY_INFO+CLOSE). A tagged file costs one frame more, its

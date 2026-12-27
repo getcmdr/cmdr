@@ -1,12 +1,15 @@
 //! An SMB-aware TCP proxy that hands every SMB2 message it forwards to a
 //! rewriter, both ways: the base for playing a server no fixture is
 //! (`credit_cap_proxy.rs`: a small credit window; `cut_short_write_integration_test.rs`:
-//! a WRITE only partly taken, a reply that makes no sense).
+//! a WRITE only partly taken, a reply that makes no sense). A rewriter that answers
+//! [`Then::Cut`] ends the connection there instead, with the frame never forwarded
+//! (`small_write_integration_test.rs`).
 //!
 //! ❗ Rewriting is only possible on unsigned, unencrypted traffic, which is what
 //! the guest fixture speaks. A signed, encrypted, or compressed frame fails the
 //! test loudly rather than passing through untouched.
 
+use std::pin::{Pin, pin};
 use std::sync::Arc;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -27,6 +30,21 @@ pub(super) enum Direction {
     Responses,
 }
 
+/// What becomes of a frame once a rewriter saw a message of it. A rewriter that
+/// answers nothing forwards it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Then {
+    Forward,
+    /// The frame goes nowhere, and both ends hear the connection close.
+    Cut,
+}
+
+impl From<()> for Then {
+    fn from((): ()) -> Self {
+        Self::Forward
+    }
+}
+
 /// A proxy from a loopback port of its own to one SMB server. Dropping it stops
 /// the listener.
 pub(super) struct FrameProxy {
@@ -39,9 +57,10 @@ impl FrameProxy {
     /// `rewriter` makes each connection its own rewriter, which gets one message
     /// at a time (header and body, a compound's parts one by one) and may change
     /// it in place.
-    pub(super) async fn start<R>(target_port: u16, rewriter: impl Fn() -> R + Send + 'static) -> Self
+    pub(super) async fn start<R, T>(target_port: u16, rewriter: impl Fn() -> R + Send + 'static) -> Self
     where
-        R: Fn(Direction, &mut [u8]) + Send + Sync + 'static,
+        R: Fn(Direction, &mut [u8]) -> T + Send + Sync + 'static,
+        T: Into<Then> + 'static,
     {
         let listener = TcpListener::bind(("127.0.0.1", 0))
             .await
@@ -67,50 +86,65 @@ impl Drop for FrameProxy {
     }
 }
 
-async fn forward<R>(client: TcpStream, target_port: u16, rewrite: Arc<R>)
+async fn forward<R, T>(client: TcpStream, target_port: u16, rewrite: Arc<R>)
 where
-    R: Fn(Direction, &mut [u8]) + Send + Sync + 'static,
+    R: Fn(Direction, &mut [u8]) -> T + Send + Sync + 'static,
+    T: Into<Then> + 'static,
 {
     let Ok(server) = TcpStream::connect(("127.0.0.1", target_port)).await else {
         return;
     };
     let (client_read, client_write) = client.into_split();
     let (server_read, server_write) = server.into_split();
-    tokio::join!(
-        pump(client_read, server_write, &*rewrite, Direction::Requests),
-        pump(server_read, client_write, &*rewrite, Direction::Responses),
-    );
+    let mut requests = pin!(pump(client_read, server_write, &*rewrite, Direction::Requests));
+    let mut responses = pin!(pump(server_read, client_write, &*rewrite, Direction::Responses));
+    // A cut returns, which drops both sockets; an end that closed lets the other
+    // direction run out.
+    let (first, other): (Then, Pin<&mut (dyn Future<Output = Then> + Send)>) = tokio::select! {
+        then = &mut requests => (then, responses),
+        then = &mut responses => (then, requests),
+    };
+    if first == Then::Forward {
+        other.await;
+    }
 }
 
 /// Copies one direction frame by frame (a 4-byte NetBIOS length, then the
-/// SMB2 message chain), rewriting each message.
-async fn pump(
+/// SMB2 message chain), rewriting each message. Answers [`Then::Cut`] when the
+/// rewriter did, [`Then::Forward`] once the direction ran out.
+async fn pump<T: Into<Then>>(
     mut from: OwnedReadHalf,
     mut to: OwnedWriteHalf,
-    rewrite: &(impl Fn(Direction, &mut [u8]) + Sync),
+    rewrite: &(impl Fn(Direction, &mut [u8]) -> T + Sync),
     direction: Direction,
-) {
+) -> Then {
     loop {
         let mut prefix = [0u8; 4];
         if from.read_exact(&mut prefix).await.is_err() {
             let _ = to.shutdown().await;
-            return;
+            return Then::Forward;
         }
         let len = u32::from_be_bytes([0, prefix[1], prefix[2], prefix[3]]) as usize;
         let mut frame = vec![0u8; len];
         if from.read_exact(&mut frame).await.is_err() {
             let _ = to.shutdown().await;
-            return;
+            return Then::Forward;
         }
-        rewrite_chain(&mut frame, rewrite, direction);
+        if rewrite_chain(&mut frame, rewrite, direction) == Then::Cut {
+            return Then::Cut;
+        }
         if to.write_all(&prefix).await.is_err() || to.write_all(&frame).await.is_err() {
-            return;
+            return Then::Forward;
         }
     }
 }
 
-/// Hands `rewrite` every message in one compound chain.
-fn rewrite_chain(frame: &mut [u8], rewrite: &impl Fn(Direction, &mut [u8]), direction: Direction) {
+/// Hands `rewrite` every message in one compound chain, up to one it cuts at.
+fn rewrite_chain<T: Into<Then>>(
+    frame: &mut [u8],
+    rewrite: &impl Fn(Direction, &mut [u8]) -> T,
+    direction: Direction,
+) -> Then {
     assert!(
         frame.len() >= HEADER_LEN && frame[..4] == SMB2_MAGIC,
         "the frame proxy only understands plain SMB2 frames; got {:02x?}",
@@ -124,11 +158,12 @@ fn rewrite_chain(frame: &mut [u8], rewrite: &impl Fn(Direction, &mut [u8]), dire
         );
         let next = u32_at(rest, NEXT_COMMAND_AT) as usize;
         if next == 0 {
-            rewrite(direction, rest);
-            return;
+            return rewrite(direction, rest).into();
         }
         let (message, others) = rest.split_at_mut(next);
-        rewrite(direction, message);
+        if rewrite(direction, message).into() == Then::Cut {
+            return Then::Cut;
+        }
         rest = others;
     }
 }
