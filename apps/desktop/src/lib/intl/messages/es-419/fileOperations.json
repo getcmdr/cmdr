@@ -187,6 +187,18 @@
   "@fileOperations.transferProgress.compareUnreadable": {
     "sourceHash": "d235a04"
   },
+  "fileOperations.undatedOriginals.message": "{count, plural, one {{countText} original sigue en {scope, select, manyFolders {“{folderName}” y en otras carpetas de origen} other {“{folderName}”}}. Este dispositivo no da la fecha de sus archivos, así que Cmdr no pudo saber si cambió mientras se movía, y solo lo copió.} many {{countText} originales siguen en {scope, select, manyFolders {“{folderName}” y en otras carpetas de origen} other {“{folderName}”}}. Este dispositivo no da la fecha de sus archivos, así que Cmdr no pudo saber si cambiaron mientras se movían, y solo los copió.} other {{countText} originales siguen en {scope, select, manyFolders {“{folderName}” y en otras carpetas de origen} other {“{folderName}”}}. Este dispositivo no da la fecha de sus archivos, así que Cmdr no pudo saber si cambiaron mientras se movían, y solo los copió.}}",
+  "@fileOperations.undatedOriginals.message": {
+    "sourceHash": "559bd48"
+  },
+  "fileOperations.undatedOriginals.settingsNote": "{platform, select, windows {Puedes cambiarlo más tarde en Configuración.} linuxGnome {Puedes cambiarlo más tarde en Preferencias.} linuxKde {Puedes cambiarlo más tarde en Configurar Cmdr.} other {Puedes cambiarlo más tarde en Configuración.}}",
+  "@fileOperations.undatedOriginals.settingsNote": {
+    "sourceHash": "9882bd8"
+  },
+  "fileOperations.undatedOriginals.stayed": "{count, plural, one {{countText} original se queda donde está: Cmdr no pudo confirmar que coincida con su copia.} many {{countText} originales se quedan donde están: Cmdr no pudo confirmar que coincidan con sus copias.} other {{countText} originales se quedan donde están: Cmdr no pudo confirmar que coincidan con sus copias.}}",
+  "@fileOperations.undatedOriginals.stayed": {
+    "sourceHash": "2e0f1ee"
+  },
   "fileOperations.transferProgress.rollbackTooltipStopAndMoveBack": "Detener y devolver a su lugar todos los archivos movidos hasta ahora",
   "@fileOperations.transferProgress.rollbackTooltipStopAndMoveBack": {
     "sourceHash": "3c227c1"

@@ -1944,6 +1944,67 @@
   "@fileOperations.unopenableArchive.heldToast": {
     "description": "Quiet toast shown when a compress running in the background needs to ask the fileOperations.unopenableArchive.title question, but the user is in another dialog right now. The question waits and appears by itself the moment that dialog closes, so the user doesn’t need to do anything; the toast only says why it isn’t up yet. Its sibling is fileOperations.lockedSources.heldToast: word the second sentence the same way."
   },
+  "fileOperations.undatedOriginals.title": "Delete the originals?",
+  "@fileOperations.undatedOriginals.title": {
+    "description": "Title of a question that appears by itself after a move from a camera, e-reader, or phone that gives no dates for its files. The move could only copy, so the original files are still on the device. The buttons are fileOperations.undatedOriginals.keep and fileOperations.undatedOriginals.delete: use the same verb for “delete” in all three, the one for deleting for good, ❌ not “move to the trash”."
+  },
+  "fileOperations.undatedOriginals.message": "{count, plural, one {{countText} original is still in {scope, select, manyFolders {“{folderName}” and other source folders} other {“{folderName}”}}. This device gives no dates for its files, so Cmdr couldn’t tell whether it changed during the move, and only copied it.} other {{countText} originals are still in {scope, select, manyFolders {“{folderName}” and other source folders} other {“{folderName}”}}. This device gives no dates for its files, so Cmdr couldn’t tell whether they changed during the move, and only copied them.}}",
+  "@fileOperations.undatedOriginals.message": {
+    "description": "First paragraph of the fileOperations.undatedOriginals.title question. “Originals” are the files on the device that the user asked to move; their copies are at the destination by now. “It changed” is about the original. Use the same words for “changed during the move” as transfer.unprovenDuringMove, which this question stands in for. Nothing went wrong, so keep it calm.",
+    "placeholders": {
+      "count": "the number of originals (decides singular or plural for the nouns, verbs, and pronouns)",
+      "countText": "the same number, ready to drop into the sentence, such as 1,234",
+      "scope": "\"manyFolders\" when several of the moved items kept something, so only the first folder is named; anything else means one folder",
+      "folderName": "the name of the folder the originals are in, such as DCIM (a name, not a path). Quote it, and don’t call it a folder: it can be a device’s name"
+    }
+  },
+  "fileOperations.undatedOriginals.permanent": "Deleting them is permanent. Cmdr checks each one again first, and keeps any that doesn’t match its copy.",
+  "@fileOperations.undatedOriginals.permanent": {
+    "description": "Second paragraph of the fileOperations.undatedOriginals.title question. “Permanent”: they don’t go to the trash and can’t be restored from there. “Checks again”: right before each file goes, Cmdr looks whether it still has the size of its copy and whether the copy is still there. “Any” is any of the originals."
+  },
+  "fileOperations.undatedOriginals.always": "Always do this",
+  "@fileOperations.undatedOriginals.always": {
+    "description": "Checkbox in the fileOperations.undatedOriginals.title question. Ticked when one of the two buttons is pressed, Cmdr remembers that button as the answer for every later move like this, and asks no more. Same words as fileOperations.askFinder.always. Short control label."
+  },
+  "fileOperations.undatedOriginals.settingsNote": "{platform, select, windows {You can change this later in Settings.} linuxGnome {You can change this later in Preferences.} linuxKde {You can change this later in Configure Cmdr.} other {You can change this later in Settings.}}",
+  "@fileOperations.undatedOriginals.settingsNote": {
+    "description": "Small note under the fileOperations.undatedOriginals.always checkbox. “This” is the remembered answer. “Settings” is the app’s Settings window. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    }
+  },
+  "fileOperations.undatedOriginals.keep": "Keep them",
+  "@fileOperations.undatedOriginals.keep": {
+    "description": "Main button of the fileOperations.undatedOriginals.title question: the originals stay on the device. “Them” is the originals. Return presses it. Short button label."
+  },
+  "fileOperations.undatedOriginals.delete": "Delete them",
+  "@fileOperations.undatedOriginals.delete": {
+    "description": "Button of the fileOperations.undatedOriginals.title question that deletes the originals from the device for good. “Them” is the originals. Short button label, with the verb fileOperations.undatedOriginals.title uses."
+  },
+  "fileOperations.undatedOriginals.heldToast": "A move has a question for you about its originals. You’ll see it as soon as the open dialog closes.",
+  "@fileOperations.undatedOriginals.heldToast": {
+    "description": "Quiet toast shown when a finished move needs to ask the fileOperations.undatedOriginals.title question, but the user is in another dialog right now. The question waits and appears by itself the moment that dialog closes, so the user doesn’t need to do anything; the toast only says why it isn’t up yet. Its sibling is fileOperations.lockedSources.heldToast: word the second sentence the same way."
+  },
+  "fileOperations.undatedOriginals.deleted": "Deleted {countText} {count, plural, one {original} other {originals}}.",
+  "@fileOperations.undatedOriginals.deleted": {
+    "description": "Toast after the user chose fileOperations.undatedOriginals.delete, or has that saved as the answer: how many of the original files on the device were deleted for good. Their copies are untouched. fileOperations.undatedOriginals.stayed can follow in the same toast.",
+    "placeholders": {
+      "count": "the number of deleted originals (decides singular or plural)",
+      "countText": "the same number, ready to drop into the sentence, such as 1,234"
+    }
+  },
+  "fileOperations.undatedOriginals.stayed": "{count, plural, one {{countText} original stays where it is: Cmdr couldn’t confirm that it matches its copy.} other {{countText} originals stay where they are: Cmdr couldn’t confirm that they match their copies.}}",
+  "@fileOperations.undatedOriginals.stayed": {
+    "description": "Toast sentence after the user chose fileOperations.undatedOriginals.delete, about the originals that were not deleted: right before its delete, each of these looked different from its copy, or its copy or the device couldn’t be checked. Nothing is lost. Follows fileOperations.undatedOriginals.deleted in the same toast, or stands alone.",
+    "placeholders": {
+      "count": "the number of originals that stay (decides singular or plural for the noun, verbs, and pronouns)",
+      "countText": "the same number, ready to drop into the sentence, such as 1,234"
+    }
+  },
+  "fileOperations.undatedOriginals.noLongerKnown": "The originals stay where they are: Cmdr can’t check them against their copies anymore.",
+  "@fileOperations.undatedOriginals.noLongerKnown": {
+    "description": "Toast after the user chose fileOperations.undatedOriginals.delete too late: the move was undone in the meantime, for example, so Cmdr no longer has what it needs to compare the originals with their copies. It deletes nothing then."
+  },
   "fileOperations.transferProgress.progressBytes": "Bytes",
   "@fileOperations.transferProgress.progressBytes": {
     "description": "Label for the bytes-progress bar in the transfer progress dialog (how many bytes are done out of the total), sitting directly above the file-count bar labeled \"Files\". \"Bytes\" is the unit of data, and pairs with that label; keep it short, it sits in a narrow column.",

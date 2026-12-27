@@ -847,6 +847,30 @@
   "@settings.fileOperations.osJunkFiles.keywords": {
     "description": "Search keywords for the junk-files setting (settings.fileOperations.osJunkFiles.label) in Settings > Behavior > Navigation & file ops. What it does: decides whether copying, moving, and compressing leaves out the clutter files that macOS, Windows, and Linux drop beside a person’s own files (the same set on every OS: Finder’s .DS_Store and the ._ files macOS writes beside items; the Thumbs.db, ehthumbs.db, and ehthumbs_vista.db thumbnail caches Windows writes; the .nfs… and .fuse_hidden… files Linux keeps for deleted files that are still open), or asks each time. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
+  "settings.fileOperations.undatedOriginals.label": "Originals without dates after a move",
+  "@settings.fileOperations.undatedOriginals.label": {
+    "description": "Settings label for a three-way choice: what happens to the original files after a move from a camera, e-reader, or phone that gives no dates for its files. Such a move can only copy, so the originals are still on the device. “Originals” are the files the user moved; “without dates”: the device doesn’t say when a file was last changed."
+  },
+  "settings.fileOperations.undatedOriginals.description": "Some cameras and e-readers give no dates for their files, so Cmdr can’t tell whether an original changed during a move, and only copies it. Choose what happens to the originals then. Deleting them is permanent, and Cmdr keeps any that doesn’t match its copy.",
+  "@settings.fileOperations.undatedOriginals.description": {
+    "description": "Help text for the settings.fileOperations.undatedOriginals.label setting. The options are Keep, Delete, and Ask. “Then” is after such a move. “Permanent”: they don’t go to the trash. Use the same words as fileOperations.undatedOriginals.message and .permanent, the question this setting answers."
+  },
+  "settings.fileOperations.undatedOriginals.opt.keep": "Keep",
+  "@settings.fileOperations.undatedOriginals.opt.keep": {
+    "description": "Option of the settings.fileOperations.undatedOriginals.label setting: the originals stay on the device, and Cmdr doesn’t ask. Segmented-control label, keep it short."
+  },
+  "settings.fileOperations.undatedOriginals.opt.delete": "Delete",
+  "@settings.fileOperations.undatedOriginals.opt.delete": {
+    "description": "Option of the settings.fileOperations.undatedOriginals.label setting: Cmdr deletes the originals for good once the move is done, without asking. Not “move to the trash”. Segmented-control label, keep it short."
+  },
+  "settings.fileOperations.undatedOriginals.opt.ask": "Ask",
+  "@settings.fileOperations.undatedOriginals.opt.ask": {
+    "description": "Option of the settings.fileOperations.undatedOriginals.label setting, and the default: Cmdr asks after each such move. Segmented-control label, keep it short."
+  },
+  "settings.fileOperations.undatedOriginals.keywords": "camera, e-reader, phone, date, timestamp, copy, leftover, duplicate, source, remove, permanent",
+  "@settings.fileOperations.undatedOriginals.keywords": {
+    "description": "Search keywords for the settings.fileOperations.undatedOriginals.label setting in Settings > Behavior > Navigation & file ops. What it does: decides whether the original files on a camera, e-reader, or phone that gives no dates for its files are kept or deleted after a move, or whether Cmdr asks. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+  },
   "settings.fileOperations.skipConfirmation.label": "{platform, select, windows {Skip confirmation for copy, move, and delete} other {Skip confirmation for copy, move, and trash}}",
   "@settings.fileOperations.skipConfirmation.label": {
     "description": "Settings switch label. When on, Copy, Move, and Move to Trash start right away without their confirmation dialog. The other branch (macOS and Linux) says \"trash\", the OS's trash (use that OS's localized name for it); the Windows branch says \"delete\", Windows' name for the F8 action. The screenshot shows the macOS wording.",

@@ -1213,6 +1213,50 @@
   "@fileOperations.unopenableArchive.heldToast": {
     "sourceHash": "d995e22"
   },
+  "fileOperations.undatedOriginals.title": "Originelen verwijderen?",
+  "@fileOperations.undatedOriginals.title": {
+    "sourceHash": "b5e19ba"
+  },
+  "fileOperations.undatedOriginals.message": "{count, plural, one {{countText} origineel staat nog in {scope, select, manyFolders {‘{folderName}’ en andere bronmappen} other {‘{folderName}’}}. Dit apparaat geeft geen datums voor zijn bestanden, dus Cmdr kon niet bepalen of het origineel tijdens het verplaatsen gewijzigd is en heeft het alleen gekopieerd.} other {{countText} originelen staan nog in {scope, select, manyFolders {‘{folderName}’ en andere bronmappen} other {‘{folderName}’}}. Dit apparaat geeft geen datums voor zijn bestanden, dus Cmdr kon niet bepalen of de originelen tijdens het verplaatsen gewijzigd zijn en heeft ze alleen gekopieerd.}}",
+  "@fileOperations.undatedOriginals.message": {
+    "sourceHash": "aef4283"
+  },
+  "fileOperations.undatedOriginals.permanent": "Dit verwijderen is definitief. Cmdr controleert elk origineel eerst nog een keer en behoudt de originelen die niet overeenkomen met hun kopie.",
+  "@fileOperations.undatedOriginals.permanent": {
+    "sourceHash": "cacc153"
+  },
+  "fileOperations.undatedOriginals.always": "Doe dit altijd",
+  "@fileOperations.undatedOriginals.always": {
+    "sourceHash": "2543e4b"
+  },
+  "fileOperations.undatedOriginals.settingsNote": "{platform, select, windows {Je kunt dit later wijzigen in Instellingen.} linuxGnome {Je kunt dit later wijzigen in Voorkeuren.} linuxKde {Je kunt dit later wijzigen in ‘Cmdr configureren’.} other {Je kunt dit later wijzigen in Instellingen.}}",
+  "@fileOperations.undatedOriginals.settingsNote": {
+    "sourceHash": "4004458"
+  },
+  "fileOperations.undatedOriginals.keep": "Behoud de bestanden",
+  "@fileOperations.undatedOriginals.keep": {
+    "sourceHash": "0d472b0"
+  },
+  "fileOperations.undatedOriginals.delete": "Verwijder de bestanden",
+  "@fileOperations.undatedOriginals.delete": {
+    "sourceHash": "25e3ed5"
+  },
+  "fileOperations.undatedOriginals.heldToast": "Er is een vraag voor je over de originelen van een verplaatsing. Je ziet de vraag zodra het geopende venster sluit.",
+  "@fileOperations.undatedOriginals.heldToast": {
+    "sourceHash": "86e5ce3"
+  },
+  "fileOperations.undatedOriginals.deleted": "{count, plural, one {{countText} origineel verwijderd.} other {{countText} originelen verwijderd.}}",
+  "@fileOperations.undatedOriginals.deleted": {
+    "sourceHash": "9733455"
+  },
+  "fileOperations.undatedOriginals.stayed": "{count, plural, one {{countText} origineel blijft staan waar het staat: Cmdr kon niet bevestigen dat het overeenkomt met de kopie.} other {{countText} originelen blijven staan waar ze staan: Cmdr kon niet bevestigen dat ze overeenkomen met hun kopieën.}}",
+  "@fileOperations.undatedOriginals.stayed": {
+    "sourceHash": "13c7936"
+  },
+  "fileOperations.undatedOriginals.noLongerKnown": "De originelen blijven staan waar ze staan: Cmdr kan ze niet meer met hun kopieën vergelijken.",
+  "@fileOperations.undatedOriginals.noLongerKnown": {
+    "sourceHash": "669b76e"
+  },
   "fileOperations.transferProgress.progressBytes": "Bytes",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003",

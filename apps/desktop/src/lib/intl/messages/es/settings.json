@@ -719,6 +719,30 @@
   "@settings.fileOperations.osJunkFiles.keywords": {
     "sourceHash": "952738c"
   },
+  "settings.fileOperations.undatedOriginals.label": "Originales sin fecha después de mover",
+  "@settings.fileOperations.undatedOriginals.label": {
+    "sourceHash": "1e70fa6"
+  },
+  "settings.fileOperations.undatedOriginals.description": "Algunas cámaras y lectores de libros electrónicos no dan la fecha de sus archivos, así que Cmdr no puede saber si un original ha cambiado mientras se movía, y solo lo copia. Elige qué pasa después con los originales. La eliminación es permanente, y Cmdr conserva los que no coinciden con su copia.",
+  "@settings.fileOperations.undatedOriginals.description": {
+    "sourceHash": "5a8c93f"
+  },
+  "settings.fileOperations.undatedOriginals.opt.keep": "Conservar",
+  "@settings.fileOperations.undatedOriginals.opt.keep": {
+    "sourceHash": "183f00f"
+  },
+  "settings.fileOperations.undatedOriginals.opt.delete": "Eliminar",
+  "@settings.fileOperations.undatedOriginals.opt.delete": {
+    "sourceHash": "e2d0a54"
+  },
+  "settings.fileOperations.undatedOriginals.opt.ask": "Preguntar",
+  "@settings.fileOperations.undatedOriginals.opt.ask": {
+    "sourceHash": "b8c209c"
+  },
+  "settings.fileOperations.undatedOriginals.keywords": "cámara, lector de libros, teléfono, móvil, marca de tiempo, copia, restos, duplicado, origen, borrar, permanente",
+  "@settings.fileOperations.undatedOriginals.keywords": {
+    "sourceHash": "a3b44c9"
+  },
   "settings.fileOperations.skipConfirmation.label": "{platform, select, windows {Omitir la confirmación al copiar, mover y eliminar} other {Omitir la confirmación al copiar, mover y mover a la papelera}}",
   "@settings.fileOperations.skipConfirmation.label": {
     "sourceHash": "f1b1b39"

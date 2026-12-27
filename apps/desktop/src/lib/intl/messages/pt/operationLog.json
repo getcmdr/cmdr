@@ -353,6 +353,10 @@
   "@operationLog.summary.withSkipped": {
     "sourceHash": "765c9a2"
   },
+  "operationLog.summary.withCopied": "{summary}, {copiedText} só copiados",
+  "@operationLog.summary.withCopied": {
+    "sourceHash": "97fe856"
+  },
   "operationLog.summary.copy": "{count, plural, one {Copiou {countText} item} many {Copiou {countText} itens} other {Copiou {countText} itens}}",
   "@operationLog.summary.copy": {
     "sourceHash": "c296979"

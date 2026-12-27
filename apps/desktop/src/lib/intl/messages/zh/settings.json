@@ -717,6 +717,30 @@
   "@settings.fileOperations.osJunkFiles.keywords": {
     "sourceHash": "952738c"
   },
+  "settings.fileOperations.undatedOriginals.label": "移动后没有日期的原文件",
+  "@settings.fileOperations.undatedOriginals.label": {
+    "sourceHash": "1e70fa6"
+  },
+  "settings.fileOperations.undatedOriginals.description": "有些相机和电子书阅读器不提供文件日期，Cmdr 无法判断原文件在移动过程中有没有改动，所以只会拷贝。选择之后如何处理原文件。删除后无法恢复，与拷贝不一致的原文件会保留。",
+  "@settings.fileOperations.undatedOriginals.description": {
+    "sourceHash": "5a8c93f"
+  },
+  "settings.fileOperations.undatedOriginals.opt.keep": "保留",
+  "@settings.fileOperations.undatedOriginals.opt.keep": {
+    "sourceHash": "183f00f"
+  },
+  "settings.fileOperations.undatedOriginals.opt.delete": "删除",
+  "@settings.fileOperations.undatedOriginals.opt.delete": {
+    "sourceHash": "e2d0a54"
+  },
+  "settings.fileOperations.undatedOriginals.opt.ask": "询问",
+  "@settings.fileOperations.undatedOriginals.opt.ask": {
+    "sourceHash": "b8c209c"
+  },
+  "settings.fileOperations.undatedOriginals.keywords": "相机、照相机、电子书、阅读器、手机、时间戳、复制、残留、重复、来源、彻底删除",
+  "@settings.fileOperations.undatedOriginals.keywords": {
+    "sourceHash": "a3b44c9"
+  },
   "settings.fileOperations.skipConfirmation.label": "{platform, select, windows {拷贝、移动和删除前跳过确认} other {拷贝、移动和移到废纸篓前跳过确认}}",
   "@settings.fileOperations.skipConfirmation.label": {
     "sourceHash": "f1b1b39"

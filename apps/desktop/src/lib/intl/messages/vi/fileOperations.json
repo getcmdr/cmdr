@@ -1212,6 +1212,50 @@
   "@fileOperations.unopenableArchive.heldToast": {
     "sourceHash": "d995e22"
   },
+  "fileOperations.undatedOriginals.title": "Xóa các bản gốc?",
+  "@fileOperations.undatedOriginals.title": {
+    "sourceHash": "b5e19ba"
+  },
+  "fileOperations.undatedOriginals.message": "{count, plural, other {{countText} bản gốc vẫn còn trong {scope, select, manyFolders {“{folderName}” và các thư mục nguồn khác} other {“{folderName}”}}. Thiết bị này không cho biết ngày của tệp, nên Cmdr không xác định được liệu có gì thay đổi trong khi di chuyển hay không và chỉ sao chép.}}",
+  "@fileOperations.undatedOriginals.message": {
+    "sourceHash": "aef4283"
+  },
+  "fileOperations.undatedOriginals.permanent": "Lần xóa này là vĩnh viễn. Trước đó, Cmdr kiểm tra lại từng bản gốc và giữ lại những bản không khớp với bản sao.",
+  "@fileOperations.undatedOriginals.permanent": {
+    "sourceHash": "cacc153"
+  },
+  "fileOperations.undatedOriginals.always": "Luôn làm vậy",
+  "@fileOperations.undatedOriginals.always": {
+    "sourceHash": "2543e4b"
+  },
+  "fileOperations.undatedOriginals.settingsNote": "{platform, select, windows {Bạn có thể thay đổi điều này sau trong Cài đặt.} linuxGnome {Bạn có thể thay đổi điều này sau trong Tùy thích.} linuxKde {Bạn có thể thay đổi điều này sau trong Cấu hình Cmdr.} other {Bạn có thể thay đổi điều này sau trong Cài đặt.}}",
+  "@fileOperations.undatedOriginals.settingsNote": {
+    "sourceHash": "4004458"
+  },
+  "fileOperations.undatedOriginals.keep": "Giữ lại",
+  "@fileOperations.undatedOriginals.keep": {
+    "sourceHash": "0d472b0"
+  },
+  "fileOperations.undatedOriginals.delete": "Xóa",
+  "@fileOperations.undatedOriginals.delete": {
+    "sourceHash": "25e3ed5"
+  },
+  "fileOperations.undatedOriginals.heldToast": "Một lần di chuyển có câu hỏi cho bạn về các bản gốc. Bạn sẽ thấy câu hỏi ngay khi hộp thoại đang mở đóng lại.",
+  "@fileOperations.undatedOriginals.heldToast": {
+    "sourceHash": "86e5ce3"
+  },
+  "fileOperations.undatedOriginals.deleted": "{count, plural, other {Đã xóa {countText} bản gốc.}}",
+  "@fileOperations.undatedOriginals.deleted": {
+    "sourceHash": "9733455"
+  },
+  "fileOperations.undatedOriginals.stayed": "{count, plural, other {{countText} bản gốc vẫn ở nguyên chỗ cũ: Cmdr chưa xác nhận được là chúng khớp với bản sao.}}",
+  "@fileOperations.undatedOriginals.stayed": {
+    "sourceHash": "13c7936"
+  },
+  "fileOperations.undatedOriginals.noLongerKnown": "Các bản gốc vẫn ở nguyên chỗ cũ: Cmdr không còn đối chiếu được chúng với bản sao.",
+  "@fileOperations.undatedOriginals.noLongerKnown": {
+    "sourceHash": "669b76e"
+  },
   "fileOperations.transferProgress.progressBytes": "Byte",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003"

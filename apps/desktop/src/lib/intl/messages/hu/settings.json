@@ -718,6 +718,30 @@
   "@settings.fileOperations.osJunkFiles.keywords": {
     "sourceHash": "952738c"
   },
+  "settings.fileOperations.undatedOriginals.label": "Dátum nélküli eredetiek áthelyezés után",
+  "@settings.fileOperations.undatedOriginals.label": {
+    "sourceHash": "1e70fa6"
+  },
+  "settings.fileOperations.undatedOriginals.description": "Néhány kamera és e-könyv-olvasó nem ad dátumot a fájljaihoz, ezért a Cmdr nem tudja megállapítani, hogy egy eredeti módosult-e az áthelyezés közben, és csak másolatot készít róla. Válaszd ki, mi legyen ezután az eredetiekkel. A törlés végleges, és a Cmdr megtartja azokat, amelyek nem egyeznek a másolatukkal.",
+  "@settings.fileOperations.undatedOriginals.description": {
+    "sourceHash": "5a8c93f"
+  },
+  "settings.fileOperations.undatedOriginals.opt.keep": "Megtartás",
+  "@settings.fileOperations.undatedOriginals.opt.keep": {
+    "sourceHash": "183f00f"
+  },
+  "settings.fileOperations.undatedOriginals.opt.delete": "Törlés",
+  "@settings.fileOperations.undatedOriginals.opt.delete": {
+    "sourceHash": "e2d0a54"
+  },
+  "settings.fileOperations.undatedOriginals.opt.ask": "Rákérdezés",
+  "@settings.fileOperations.undatedOriginals.opt.ask": {
+    "sourceHash": "b8c209c"
+  },
+  "settings.fileOperations.undatedOriginals.keywords": "fényképezőgép, kamera, e-könyv-olvasó, telefon, időbélyeg, másolat, maradék, duplikátum, forrás, eltávolítás, végleges",
+  "@settings.fileOperations.undatedOriginals.keywords": {
+    "sourceHash": "a3b44c9"
+  },
   "settings.fileOperations.skipConfirmation.label": "{platform, select, windows {Megerősítés kihagyása másoláskor, áthelyezéskor és törléskor} other {Megerősítés kihagyása másoláskor, áthelyezéskor és Kukába helyezéskor}}",
   "@settings.fileOperations.skipConfirmation.label": {
     "sourceHash": "f1b1b39"

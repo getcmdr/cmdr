@@ -592,6 +592,16 @@
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string belongs to one of its other states (loading, empty, or a load error), which render in this same dialog in place of the list."
   },
+  "operationLog.summary.withCopied": "{summary}, copied {copiedText}",
+  "@operationLog.summary.withCopied": {
+    "description": "One-line summary of a finished move in the Operation log list, for a move that only copied some of its items: their originals stayed on a device that gives no dates for its files. summary is the move’s own summary, counting the items that did move (for example “Moved 3 items”); copiedText is how many were only copied, formatted with the locale’s thousands separator. Full example: “Moved 3 items, copied 2”. “Copied” is about items. The line is short, so keep the addition as short as you can. operationLog.summary.withSkipped can wrap the whole.",
+    "placeholders": {
+      "summary": "the move’s own summary, such as “Moved 3 items”",
+      "copiedText": "the number of items that were only copied, such as “2”"
+    },
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string belongs to one of its other states (loading, empty, or a load error), which render in this same dialog in place of the list."
+  },
   "operationLog.summary.copy": "{count, plural, one {Copied {countText} item} other {Copied {countText} items}}",
   "@operationLog.summary.copy": {
     "description": "One-line summary of a copy operation. count is the number of items copied; countText is that number formatted with the locale's thousands separator. Keep the {countText} placeholder in every plural branch.",

@@ -1211,6 +1211,50 @@
   "@fileOperations.unopenableArchive.heldToast": {
     "sourceHash": "d995e22"
   },
+  "fileOperations.undatedOriginals.title": "删除原文件？",
+  "@fileOperations.undatedOriginals.title": {
+    "sourceHash": "b5e19ba"
+  },
+  "fileOperations.undatedOriginals.message": "{count, plural, other {有 {countText} 个原文件仍在{scope, select, manyFolders {“{folderName}”等源文件夹} other {“{folderName}”}}中。这台设备不提供文件日期，Cmdr 无法判断移动过程中有没有发生改动，所以只拷贝了文件。}}",
+  "@fileOperations.undatedOriginals.message": {
+    "sourceHash": "aef4283"
+  },
+  "fileOperations.undatedOriginals.permanent": "删除后无法恢复。Cmdr 会先再次检查每个原文件，与拷贝不一致的会保留。",
+  "@fileOperations.undatedOriginals.permanent": {
+    "sourceHash": "cacc153"
+  },
+  "fileOperations.undatedOriginals.always": "始终这样做",
+  "@fileOperations.undatedOriginals.always": {
+    "sourceHash": "2543e4b"
+  },
+  "fileOperations.undatedOriginals.settingsNote": "{platform, select, windows {以后可以在“设置”中更改。} linuxGnome {以后可以在“首选项”中更改。} linuxKde {以后可以在“配置 Cmdr”中更改。} other {以后可以在“设置”中更改。}}",
+  "@fileOperations.undatedOriginals.settingsNote": {
+    "sourceHash": "4004458"
+  },
+  "fileOperations.undatedOriginals.keep": "保留文件",
+  "@fileOperations.undatedOriginals.keep": {
+    "sourceHash": "0d472b0"
+  },
+  "fileOperations.undatedOriginals.delete": "删除文件",
+  "@fileOperations.undatedOriginals.delete": {
+    "sourceHash": "25e3ed5"
+  },
+  "fileOperations.undatedOriginals.heldToast": "一项移动操作有个关于原文件的问题要问你。当前打开的对话框一关闭，你就会看到。",
+  "@fileOperations.undatedOriginals.heldToast": {
+    "sourceHash": "86e5ce3"
+  },
+  "fileOperations.undatedOriginals.deleted": "{count, plural, other {已删除 {countText} 个原文件。}}",
+  "@fileOperations.undatedOriginals.deleted": {
+    "sourceHash": "9733455"
+  },
+  "fileOperations.undatedOriginals.stayed": "{count, plural, other {有 {countText} 个原文件留在原处：Cmdr 无法确认它们与拷贝一致。}}",
+  "@fileOperations.undatedOriginals.stayed": {
+    "sourceHash": "13c7936"
+  },
+  "fileOperations.undatedOriginals.noLongerKnown": "原文件留在原处：Cmdr 已无法将它们与拷贝比对。",
+  "@fileOperations.undatedOriginals.noLongerKnown": {
+    "sourceHash": "669b76e"
+  },
   "fileOperations.transferProgress.progressBytes": "字节",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003"

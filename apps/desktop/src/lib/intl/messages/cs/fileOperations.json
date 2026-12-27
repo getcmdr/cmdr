@@ -1213,6 +1213,50 @@
   "@fileOperations.unopenableArchive.heldToast": {
     "sourceHash": "d995e22"
   },
+  "fileOperations.undatedOriginals.title": "Smazat původní soubory?",
+  "@fileOperations.undatedOriginals.title": {
+    "sourceHash": "b5e19ba"
+  },
+  "fileOperations.undatedOriginals.message": "{count, plural, one {{countText} původní soubor je pořád {scope, select, manyFolders {v umístění „{folderName}“ a dalších zdrojových složkách} other {v umístění „{folderName}“}}. Toto zařízení neuvádí u souborů datum, takže Cmdr nemohl zjistit, jestli se během přesunu změnil, a jen ho zkopíroval.} few {{countText} původní soubory jsou pořád {scope, select, manyFolders {v umístění „{folderName}“ a dalších zdrojových složkách} other {v umístění „{folderName}“}}. Toto zařízení neuvádí u souborů datum, takže Cmdr nemohl zjistit, jestli se během přesunu změnily, a jen je zkopíroval.} many {{countText} původního souboru je pořád {scope, select, manyFolders {v umístění „{folderName}“ a dalších zdrojových složkách} other {v umístění „{folderName}“}}. Toto zařízení neuvádí u souborů datum, takže Cmdr nemohl zjistit, jestli se během přesunu změnily, a jen je zkopíroval.} other {{countText} původních souborů je pořád {scope, select, manyFolders {v umístění „{folderName}“ a dalších zdrojových složkách} other {v umístění „{folderName}“}}. Toto zařízení neuvádí u souborů datum, takže Cmdr nemohl zjistit, jestli se během přesunu změnily, a jen je zkopíroval.}}",
+  "@fileOperations.undatedOriginals.message": {
+    "sourceHash": "aef4283"
+  },
+  "fileOperations.undatedOriginals.permanent": "Smazání je trvalé. Cmdr předtím každý soubor ještě jednou zkontroluje a ponechá ty, které neodpovídají své kopii.",
+  "@fileOperations.undatedOriginals.permanent": {
+    "sourceHash": "cacc153"
+  },
+  "fileOperations.undatedOriginals.always": "Dělat to vždy",
+  "@fileOperations.undatedOriginals.always": {
+    "sourceHash": "2543e4b"
+  },
+  "fileOperations.undatedOriginals.settingsNote": "{platform, select, windows {Později to můžete změnit v Nastavení.} linuxGnome {Později to můžete změnit v Předvolbách.} linuxKde {Později to můžete změnit v okně Nastavit Cmdr.} other {Později to můžete změnit v Nastavení.}}",
+  "@fileOperations.undatedOriginals.settingsNote": {
+    "sourceHash": "4004458"
+  },
+  "fileOperations.undatedOriginals.keep": "Ponechat je",
+  "@fileOperations.undatedOriginals.keep": {
+    "sourceHash": "0d472b0"
+  },
+  "fileOperations.undatedOriginals.delete": "Smazat je",
+  "@fileOperations.undatedOriginals.delete": {
+    "sourceHash": "25e3ed5"
+  },
+  "fileOperations.undatedOriginals.heldToast": "Přesun se vás ptá na původní soubory. Dotaz uvidíte, jakmile se zavře otevřené dialogové okno.",
+  "@fileOperations.undatedOriginals.heldToast": {
+    "sourceHash": "86e5ce3"
+  },
+  "fileOperations.undatedOriginals.deleted": "{count, plural, one {Smazán {countText} původní soubor.} few {Smazány {countText} původní soubory.} many {Smazáno {countText} původního souboru.} other {Smazáno {countText} původních souborů.}}",
+  "@fileOperations.undatedOriginals.deleted": {
+    "sourceHash": "9733455"
+  },
+  "fileOperations.undatedOriginals.stayed": "{count, plural, one {{countText} původní soubor zůstává na místě: Cmdr nemohl potvrdit, že odpovídá své kopii.} few {{countText} původní soubory zůstávají na místě: Cmdr nemohl potvrdit, že odpovídají svým kopiím.} many {{countText} původního souboru zůstává na místě: Cmdr nemohl potvrdit, že odpovídají svým kopiím.} other {{countText} původních souborů zůstává na místě: Cmdr nemohl potvrdit, že odpovídají svým kopiím.}}",
+  "@fileOperations.undatedOriginals.stayed": {
+    "sourceHash": "13c7936"
+  },
+  "fileOperations.undatedOriginals.noLongerKnown": "Původní soubory zůstávají na místě: Cmdr už je nemůže zkontrolovat podle jejich kopií.",
+  "@fileOperations.undatedOriginals.noLongerKnown": {
+    "sourceHash": "669b76e"
+  },
   "fileOperations.transferProgress.progressBytes": "Bajty",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003"

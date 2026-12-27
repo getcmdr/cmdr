@@ -65,6 +65,7 @@ function op(opId: string, kind: OperationRow['kind']): OperationRow {
     itemCount: 2,
     itemsDone: 2,
     itemsSkipped: null,
+    originalsKept: 0,
     bytesTotal: 4096,
     searchCoverage: 'full',
     searchCoverageReason: null,

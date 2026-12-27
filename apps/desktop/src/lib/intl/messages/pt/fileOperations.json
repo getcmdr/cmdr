@@ -1213,6 +1213,50 @@
   "@fileOperations.unopenableArchive.heldToast": {
     "sourceHash": "d995e22"
   },
+  "fileOperations.undatedOriginals.title": "Apagar os originais?",
+  "@fileOperations.undatedOriginals.title": {
+    "sourceHash": "b5e19ba"
+  },
+  "fileOperations.undatedOriginals.message": "{count, plural, one {{countText} original ainda está em {scope, select, manyFolders {“{folderName}” e em outras pastas de origem} other {“{folderName}”}}. Este dispositivo não informa a data dos arquivos, então o Cmdr não conseguiu saber se ele mudou durante a movimentação e só o copiou.} many {{countText} originais ainda estão em {scope, select, manyFolders {“{folderName}” e em outras pastas de origem} other {“{folderName}”}}. Este dispositivo não informa a data dos arquivos, então o Cmdr não conseguiu saber se eles mudaram durante a movimentação e só os copiou.} other {{countText} originais ainda estão em {scope, select, manyFolders {“{folderName}” e em outras pastas de origem} other {“{folderName}”}}. Este dispositivo não informa a data dos arquivos, então o Cmdr não conseguiu saber se eles mudaram durante a movimentação e só os copiou.}}",
+  "@fileOperations.undatedOriginals.message": {
+    "sourceHash": "aef4283"
+  },
+  "fileOperations.undatedOriginals.permanent": "O apagamento é permanente. O Cmdr verifica cada original mais uma vez antes e mantém os que não correspondem à cópia.",
+  "@fileOperations.undatedOriginals.permanent": {
+    "sourceHash": "cacc153"
+  },
+  "fileOperations.undatedOriginals.always": "Sempre fazer isso",
+  "@fileOperations.undatedOriginals.always": {
+    "sourceHash": "2543e4b"
+  },
+  "fileOperations.undatedOriginals.settingsNote": "{platform, select, windows {Você pode mudar isso depois nas Configurações.} linuxGnome {Você pode mudar isso depois nas Preferências.} linuxKde {Você pode mudar isso depois em Configurar Cmdr.} other {Você pode mudar isso depois nos Ajustes.}}",
+  "@fileOperations.undatedOriginals.settingsNote": {
+    "sourceHash": "4004458"
+  },
+  "fileOperations.undatedOriginals.keep": "Manter os arquivos",
+  "@fileOperations.undatedOriginals.keep": {
+    "sourceHash": "0d472b0"
+  },
+  "fileOperations.undatedOriginals.delete": "Apagar os arquivos",
+  "@fileOperations.undatedOriginals.delete": {
+    "sourceHash": "25e3ed5"
+  },
+  "fileOperations.undatedOriginals.heldToast": "Uma movimentação tem uma pergunta para você sobre os originais. Você vai vê-la assim que a caixa de diálogo aberta fechar.",
+  "@fileOperations.undatedOriginals.heldToast": {
+    "sourceHash": "86e5ce3"
+  },
+  "fileOperations.undatedOriginals.deleted": "{count, plural, one {{countText} original apagado.} many {{countText} originais apagados.} other {{countText} originais apagados.}}",
+  "@fileOperations.undatedOriginals.deleted": {
+    "sourceHash": "9733455"
+  },
+  "fileOperations.undatedOriginals.stayed": "{count, plural, one {{countText} original continua onde está: o Cmdr não conseguiu confirmar que ele corresponde à cópia.} many {{countText} originais continuam onde estão: o Cmdr não conseguiu confirmar que eles correspondem às cópias.} other {{countText} originais continuam onde estão: o Cmdr não conseguiu confirmar que eles correspondem às cópias.}}",
+  "@fileOperations.undatedOriginals.stayed": {
+    "sourceHash": "13c7936"
+  },
+  "fileOperations.undatedOriginals.noLongerKnown": "Os originais continuam onde estão: o Cmdr não consegue mais compará-los com as cópias.",
+  "@fileOperations.undatedOriginals.noLongerKnown": {
+    "sourceHash": "669b76e"
+  },
   "fileOperations.transferProgress.progressBytes": "Bytes",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003",

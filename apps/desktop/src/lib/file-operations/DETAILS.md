@@ -54,8 +54,11 @@ Umbrella-level files:
   before any byte moves, when some of what it moves is Locked (§ "Locked items in a move").
 - `unopenable-archive.svelte.ts` + `UnopenableArchivePrompt.svelte` + `UnopenableArchiveDialog.svelte`: the question a
   compress asks, before it packs anything, when Cmdr couldn't open its archive (§ "An archive Cmdr couldn't open").
-- `parked-question.svelte.ts`: what those three hosts build on: one question per operation, one on screen at a time,
-  held while the window is busy, an answer that never landed leaving it up, and the reconcile against live rows.
+- `undated-originals.svelte.ts` + `UndatedOriginalsPrompt.svelte` + `UndatedOriginalsDialog.svelte`: the question after
+  a move off a device without dates (§ "Originals a move only copied"). `undated-originals-said.ts`: the move's own
+  message leaves those out.
+- `parked-question.svelte.ts`: what those four hosts build on: one question per operation, one on screen at a time, held
+  while the window is busy, an answer that never landed leaving it up, and the reconcile against live rows.
 - `RollbackConfirmDialog.svelte` + `reversal-wording.ts`: the question every Rollback goes through, the typed variant
   that decides what it says, and the same variant's catalog keys for the running bar (§ below).
 - `rollback-confirmers.ts`: what `dialog_confirm` presses on the question (§ "Rollback asks first").
@@ -481,6 +484,24 @@ couldn't open".
   completion toast and the done state, and a compress that ran in the background too, which is otherwise quiet.
 
 Pinned by `unopenable-archive.svelte.test.ts` and `UnopenableArchiveDialog.svelte.test.ts`.
+
+## Originals a move only copied
+
+A device that gives no dates lets a move only copy, so once it's done the person decides about the originals: Keep them,
+Delete them, and "Always do this" (`fileOperations.undatedOriginals`: `keep` / `delete` / `ask`). What may go, and every
+look before a delete, is the backend's: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Originals without a
+date".
+
+- **It rides on `write-complete`** (`appearedDuringMove.undatedCount`), which reaches the main window wherever the move
+  ran, so a queued one asks too, and each once. The operation is over by then, so the host passes `outlivesOperation`:
+  no live row is no reason to take the question down.
+- **❗ Closing keeps.** Escape, ×, and a dialog that broke all answer `keep` and store nothing. Only a pressed button
+  stores the setting, with the box ticked. "Keep them" is the default and has the focus, so Return never deletes.
+- **The setting's `delete` is sent as `delete_as_always`**, ❌ never as `delete`: the backend refuses it for a move that
+  no person started (`askThePerson`), and then the question comes up. The setting is `mcpSettable: false` for the same
+  reason.
+- **The delete ends in a toast** with what went and what stayed. The move's own message counts these originals only with
+  the setting on `keep`, since otherwise the question or that toast says it.
 
 ## Letter keys on decision prompts
 

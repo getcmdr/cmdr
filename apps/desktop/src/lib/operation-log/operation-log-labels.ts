@@ -62,7 +62,9 @@ export type SummaryFacts = Pick<
 > & {
   /** The file an `edit` is about (`OperationRow.editedFile`). Every other kind can leave it out. */
   editedFile?: string | null
-}
+} &
+  // Only the history has it: an activity row and a question count what was done.
+  Partial<Pick<OperationRow, 'originalsKept'>>
 
 /**
  * The one-line summary of an operation ("Moved 214 items"), formatted from the
@@ -81,6 +83,9 @@ export type SummaryFacts = Pick<
  *
  * A file edited in another app is named, since the count is always one.
  *
+ * A move that only copied some items (their originals stay on a device without dates) says so:
+ * "Moved 3 items, copied 2", or "Copied 5 items" for all of them, until those originals go.
+ *
  * An edit inside an archive that ended early says only that it was canceled or didn't finish,
  * ❌ never "Edited an archive, then canceled".
  */
@@ -97,7 +102,7 @@ export function operationSummary(op: SummaryFacts): string {
       return counted(op.itemCount)
     case 'done': {
       if (op.itemsSkipped === null) return counted(op.itemCount)
-      const summary = counted(op.itemsDone)
+      const summary = finishedSummary(op, counted)
       if (op.itemsSkipped === 0) return summary
       return tString('operationLog.summary.withSkipped', { summary, skippedText: formatInteger(op.itemsSkipped) })
     }
@@ -118,6 +123,14 @@ export function operationSummary(op: SummaryFacts): string {
       })
     }
   }
+}
+
+function finishedSummary(op: SummaryFacts, counted: (count: number) => string): string {
+  const copied = op.kind === 'move' ? Math.min(op.originalsKept ?? 0, op.itemsDone) : 0
+  if (copied === 0) return counted(op.itemsDone)
+  const copiedText = formatInteger(copied)
+  if (copied === op.itemsDone) return tString(summaryKey('copy', null), { count: copied, countText: copiedText })
+  return tString('operationLog.summary.withCopied', { summary: counted(op.itemsDone - copied), copiedText })
 }
 
 /**

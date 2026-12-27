@@ -1212,6 +1212,50 @@
   "@fileOperations.unopenableArchive.heldToast": {
     "sourceHash": "d995e22"
   },
+  "fileOperations.undatedOriginals.title": "Видалити оригінали?",
+  "@fileOperations.undatedOriginals.title": {
+    "sourceHash": "b5e19ba"
+  },
+  "fileOperations.undatedOriginals.message": "{count, plural, one {{countText} оригінал досі у {scope, select, manyFolders {«{folderName}» та інших вихідних папках} other {«{folderName}»}}. Цей пристрій не повідомляє дати файлів, тож Cmdr не вдалося визначити, чи змінився він під час переміщення, і його лише скопійовано.} few {{countText} оригінали досі у {scope, select, manyFolders {«{folderName}» та інших вихідних папках} other {«{folderName}»}}. Цей пристрій не повідомляє дати файлів, тож Cmdr не вдалося визначити, чи змінилися вони під час переміщення, і їх лише скопійовано.} many {{countText} оригіналів досі у {scope, select, manyFolders {«{folderName}» та інших вихідних папках} other {«{folderName}»}}. Цей пристрій не повідомляє дати файлів, тож Cmdr не вдалося визначити, чи змінилися вони під час переміщення, і їх лише скопійовано.} other {{countText} оригіналу досі у {scope, select, manyFolders {«{folderName}» та інших вихідних папках} other {«{folderName}»}}. Цей пристрій не повідомляє дати файлів, тож Cmdr не вдалося визначити, чи змінилися вони під час переміщення, і їх лише скопійовано.}}",
+  "@fileOperations.undatedOriginals.message": {
+    "sourceHash": "aef4283"
+  },
+  "fileOperations.undatedOriginals.permanent": "Видалення остаточне. Спершу Cmdr ще раз перевірить кожен оригінал і залишить ті, що не збігаються зі своєю копією.",
+  "@fileOperations.undatedOriginals.permanent": {
+    "sourceHash": "cacc153"
+  },
+  "fileOperations.undatedOriginals.always": "Завжди так робити",
+  "@fileOperations.undatedOriginals.always": {
+    "sourceHash": "2543e4b"
+  },
+  "fileOperations.undatedOriginals.settingsNote": "{platform, select, windows {Це можна змінити пізніше в Параметрах.} linuxGnome {Це можна змінити пізніше в Налаштуваннях.} linuxKde {Це можна змінити пізніше у вікні «Налаштувати Cmdr».} other {Це можна змінити пізніше в Параметрах.}}",
+  "@fileOperations.undatedOriginals.settingsNote": {
+    "sourceHash": "4004458"
+  },
+  "fileOperations.undatedOriginals.keep": "Залишити їх",
+  "@fileOperations.undatedOriginals.keep": {
+    "sourceHash": "0d472b0"
+  },
+  "fileOperations.undatedOriginals.delete": "Видалити їх",
+  "@fileOperations.undatedOriginals.delete": {
+    "sourceHash": "25e3ed5"
+  },
+  "fileOperations.undatedOriginals.heldToast": "Переміщення потребує вашої відповіді щодо оригіналів. Запитання зʼявиться, щойно закриється відкрите діалогове вікно.",
+  "@fileOperations.undatedOriginals.heldToast": {
+    "sourceHash": "86e5ce3"
+  },
+  "fileOperations.undatedOriginals.deleted": "{count, plural, one {Видалено {countText} оригінал.} few {Видалено {countText} оригінали.} many {Видалено {countText} оригіналів.} other {Видалено {countText} оригіналу.}}",
+  "@fileOperations.undatedOriginals.deleted": {
+    "sourceHash": "9733455"
+  },
+  "fileOperations.undatedOriginals.stayed": "{count, plural, one {{countText} оригінал залишається на місці: Cmdr не вдалося підтвердити, що він збігається зі своєю копією.} few {{countText} оригінали залишаються на місці: Cmdr не вдалося підтвердити, що вони збігаються зі своїми копіями.} many {{countText} оригіналів залишаються на місці: Cmdr не вдалося підтвердити, що вони збігаються зі своїми копіями.} other {{countText} оригіналу залишаються на місці: Cmdr не вдалося підтвердити, що вони збігаються зі своїми копіями.}}",
+  "@fileOperations.undatedOriginals.stayed": {
+    "sourceHash": "13c7936"
+  },
+  "fileOperations.undatedOriginals.noLongerKnown": "Оригінали залишаються на місці: Cmdr більше не може звірити їх із копіями.",
+  "@fileOperations.undatedOriginals.noLongerKnown": {
+    "sourceHash": "669b76e"
+  },
   "fileOperations.transferProgress.progressBytes": "Байти",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003"

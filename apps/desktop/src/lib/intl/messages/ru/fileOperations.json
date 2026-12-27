@@ -1212,6 +1212,50 @@
   "@fileOperations.unopenableArchive.heldToast": {
     "sourceHash": "d995e22"
   },
+  "fileOperations.undatedOriginals.title": "Удалить оригиналы?",
+  "@fileOperations.undatedOriginals.title": {
+    "sourceHash": "b5e19ba"
+  },
+  "fileOperations.undatedOriginals.message": "{count, plural, one {{countText} оригинал все еще находится в {scope, select, manyFolders {«{folderName}» и других исходных папках} other {«{folderName}»}}. Это устройство не сообщает даты файлов, поэтому Cmdr не удалось определить, изменился ли он во время перемещения, и он был только скопирован.} few {{countText} оригинала все еще находятся в {scope, select, manyFolders {«{folderName}» и других исходных папках} other {«{folderName}»}}. Это устройство не сообщает даты файлов, поэтому Cmdr не удалось определить, изменились ли они во время перемещения, и они были только скопированы.} many {{countText} оригиналов все еще находятся в {scope, select, manyFolders {«{folderName}» и других исходных папках} other {«{folderName}»}}. Это устройство не сообщает даты файлов, поэтому Cmdr не удалось определить, изменились ли они во время перемещения, и они были только скопированы.} other {{countText} оригинала все еще находятся в {scope, select, manyFolders {«{folderName}» и других исходных папках} other {«{folderName}»}}. Это устройство не сообщает даты файлов, поэтому Cmdr не удалось определить, изменились ли они во время перемещения, и они были только скопированы.}}",
+  "@fileOperations.undatedOriginals.message": {
+    "sourceHash": "aef4283"
+  },
+  "fileOperations.undatedOriginals.permanent": "Файлы удаляются безвозвратно. Перед удалением Cmdr еще раз проверит каждый оригинал и оставит те, которые не совпадают со своей копией.",
+  "@fileOperations.undatedOriginals.permanent": {
+    "sourceHash": "cacc153"
+  },
+  "fileOperations.undatedOriginals.always": "Всегда так делать",
+  "@fileOperations.undatedOriginals.always": {
+    "sourceHash": "2543e4b"
+  },
+  "fileOperations.undatedOriginals.settingsNote": "{platform, select, windows {Это можно изменить позже в параметрах.} linuxGnome {Это можно изменить позже в параметрах.} linuxKde {Это можно изменить позже в окне «Настроить Cmdr».} other {Это можно изменить позже в настройках.}}",
+  "@fileOperations.undatedOriginals.settingsNote": {
+    "sourceHash": "4004458"
+  },
+  "fileOperations.undatedOriginals.keep": "Оставить",
+  "@fileOperations.undatedOriginals.keep": {
+    "sourceHash": "0d472b0"
+  },
+  "fileOperations.undatedOriginals.delete": "Удалить",
+  "@fileOperations.undatedOriginals.delete": {
+    "sourceHash": "25e3ed5"
+  },
+  "fileOperations.undatedOriginals.heldToast": "У перемещения есть вопрос к вам об оригиналах. Вы увидите его, как только закроется открытое диалоговое окно.",
+  "@fileOperations.undatedOriginals.heldToast": {
+    "sourceHash": "86e5ce3"
+  },
+  "fileOperations.undatedOriginals.deleted": "{count, plural, one {Удален {countText} оригинал.} few {Удалены {countText} оригинала.} many {Удалено {countText} оригиналов.} other {Удалено {countText} оригинала.}}",
+  "@fileOperations.undatedOriginals.deleted": {
+    "sourceHash": "9733455"
+  },
+  "fileOperations.undatedOriginals.stayed": "{count, plural, one {{countText} оригинал остался на месте: Cmdr не удалось подтвердить, что он совпадает со своей копией.} few {{countText} оригинала остались на месте: Cmdr не удалось подтвердить, что они совпадают со своими копиями.} many {{countText} оригиналов остались на месте: Cmdr не удалось подтвердить, что они совпадают со своими копиями.} other {{countText} оригинала остались на месте: Cmdr не удалось подтвердить, что они совпадают со своими копиями.}}",
+  "@fileOperations.undatedOriginals.stayed": {
+    "sourceHash": "13c7936"
+  },
+  "fileOperations.undatedOriginals.noLongerKnown": "Оригиналы остались на месте: Cmdr больше не может сверить их с копиями.",
+  "@fileOperations.undatedOriginals.noLongerKnown": {
+    "sourceHash": "669b76e"
+  },
   "fileOperations.transferProgress.progressBytes": "Байты",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003"

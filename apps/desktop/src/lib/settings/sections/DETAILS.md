@@ -31,14 +31,16 @@ sections compose).
   `listing.spaceCalculatesFolderSize` switch), File operations (the extension-change confirmation row
   `allowFileExtensionChanges` + the `pasteClipboardAsFile` toggle group + the `skipConfirmation` switch + the
   `defaultConflictPolicy` select, the copy dialog's starting "files already exist" choice, which the dialog's "Remember
-  this choice" box also sets: `lib/file-operations/transfer/DETAILS.md` § "The remembered conflict policy"), Text editor
-  (the `behavior.textEditorApp` row) and Terminal (the `behavior.openTerminalHereApp` row), both macOS-only and
-  described below, then Show in Finder (`RevealHandlerCard`) and Operation log (the retention limits
-  `operationLog.maxAge` / `operationLog.maxSize`, plus the `settings.operationLog.intro` blurb). The conflict/progress
-  settings live ONLY in Advanced (`maxConflictsToShow`, `progressUpdateInterval` → `section: ['Advanced']`), never
-  mirrored here. The one-time-hint flags for this page's features (`behavior.doubleClickOnPaneNotificationSeen`,
-  `behavior.textEditorHintSeen`, `behavior.openTerminalHereToastSeen`, and the rest) live in Advanced's "Hints and
-  warnings" card, not here. Each card frame gated via `anyVisible(shouldShow, ...)` (the card-group pattern).
+  this choice" box also sets: `lib/file-operations/transfer/DETAILS.md` § "The remembered conflict policy", + the
+  `undatedOriginals` toggle group, which the question's "Always do this" also sets: `lib/file-operations/DETAILS.md` §
+  "Originals a move only copied"), Text editor (the `behavior.textEditorApp` row) and Terminal (the
+  `behavior.openTerminalHereApp` row), both macOS-only and described below, then Show in Finder (`RevealHandlerCard`)
+  and Operation log (the retention limits `operationLog.maxAge` / `operationLog.maxSize`, plus the
+  `settings.operationLog.intro` blurb). The conflict/progress settings live ONLY in Advanced (`maxConflictsToShow`,
+  `progressUpdateInterval` → `section: ['Advanced']`), never mirrored here. The one-time-hint flags for this page's
+  features (`behavior.doubleClickOnPaneNotificationSeen`, `behavior.textEditorHintSeen`,
+  `behavior.openTerminalHereToastSeen`, and the rest) live in Advanced's "Hints and warnings" card, not here. Each card
+  frame gated via `anyVisible(shouldShow, ...)` (the card-group pattern).
 - **`OpeningFilesSection.svelte`**: `Behavior > Opening files`, everything that decides what opening a file does. Two
   cards: "What Enter does" (the "Open all selected files" switch, `behavior.enterOpensSelection`, first because it's
   about every file, then `behavior.archiveEnter.zip` / `.ooxml` / `.bundle`, each a `SettingRow` + `SettingToggleGroup`,

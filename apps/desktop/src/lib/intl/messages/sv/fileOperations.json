@@ -1214,6 +1214,50 @@
   "@fileOperations.unopenableArchive.heldToast": {
     "sourceHash": "d995e22"
   },
+  "fileOperations.undatedOriginals.title": "Radera originalen?",
+  "@fileOperations.undatedOriginals.title": {
+    "sourceHash": "b5e19ba"
+  },
+  "fileOperations.undatedOriginals.message": "{count, plural, one {{countText} original finns kvar i {scope, select, manyFolders {”{folderName}” och andra källmappar} other {”{folderName}”}}. Den här enheten anger inga datum för sina filer, så Cmdr kunde inte avgöra om originalet ändrades under flytten och har bara kopierat det.} other {{countText} original finns kvar i {scope, select, manyFolders {”{folderName}” och andra källmappar} other {”{folderName}”}}. Den här enheten anger inga datum för sina filer, så Cmdr kunde inte avgöra om originalen ändrades under flytten och har bara kopierat dem.}}",
+  "@fileOperations.undatedOriginals.message": {
+    "sourceHash": "aef4283"
+  },
+  "fileOperations.undatedOriginals.permanent": "Raderingen är permanent. Cmdr kontrollerar varje original en gång till först och behåller dem som inte stämmer med sin kopia.",
+  "@fileOperations.undatedOriginals.permanent": {
+    "sourceHash": "cacc153"
+  },
+  "fileOperations.undatedOriginals.always": "Gör alltid så",
+  "@fileOperations.undatedOriginals.always": {
+    "sourceHash": "2543e4b"
+  },
+  "fileOperations.undatedOriginals.settingsNote": "{platform, select, windows {Du kan ändra det här senare i Inställningar.} linuxGnome {Du kan ändra det här senare i Inställningar.} linuxKde {Du kan ändra det här senare i ”Anpassa Cmdr”.} other {Du kan ändra det här senare i Inställningar.}}",
+  "@fileOperations.undatedOriginals.settingsNote": {
+    "sourceHash": "4004458"
+  },
+  "fileOperations.undatedOriginals.keep": "Behåll dem",
+  "@fileOperations.undatedOriginals.keep": {
+    "sourceHash": "0d472b0"
+  },
+  "fileOperations.undatedOriginals.delete": "Radera dem",
+  "@fileOperations.undatedOriginals.delete": {
+    "sourceHash": "25e3ed5"
+  },
+  "fileOperations.undatedOriginals.heldToast": "En flytt har en fråga till dig om originalen. Du ser den så fort den öppna dialogen stängs.",
+  "@fileOperations.undatedOriginals.heldToast": {
+    "sourceHash": "86e5ce3"
+  },
+  "fileOperations.undatedOriginals.deleted": "{count, plural, one {Raderade {countText} original.} other {Raderade {countText} original.}}",
+  "@fileOperations.undatedOriginals.deleted": {
+    "sourceHash": "9733455"
+  },
+  "fileOperations.undatedOriginals.stayed": "{count, plural, one {{countText} original blir kvar där det är: Cmdr kunde inte bekräfta att det stämmer med sin kopia.} other {{countText} original blir kvar där de är: Cmdr kunde inte bekräfta att de stämmer med sina kopior.}}",
+  "@fileOperations.undatedOriginals.stayed": {
+    "sourceHash": "13c7936"
+  },
+  "fileOperations.undatedOriginals.noLongerKnown": "Originalen blir kvar där de är: Cmdr kan inte längre jämföra dem med kopiorna.",
+  "@fileOperations.undatedOriginals.noLongerKnown": {
+    "sourceHash": "669b76e"
+  },
   "fileOperations.transferProgress.progressBytes": "Byte",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003"

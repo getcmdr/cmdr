@@ -35,6 +35,9 @@ export type PasteClipboardAsFileMode = 'doNothing' | 'createFile' | 'createFileA
  * "Don't ask again" link. The backend matches the names (`cmdr_fs::os_junk_files`).
  */
 export type OsJunkFilesPolicy = 'include' | 'skip' | 'ask'
+
+/** What happens to the originals a move left because their device gives no dates. */
+export type UndatedOriginalsPolicy = 'keep' | 'delete' | 'ask'
 /**
  * The policy the copy/move dialog's "files already exist" radios start on: the
  * dialog's own five choices, spelled as the wire `ConflictResolution` values

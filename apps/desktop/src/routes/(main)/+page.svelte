@@ -45,6 +45,7 @@
     import { cancelConflictPrompt } from '#lib/file-operations/operation-conflict.svelte.js'
     import { cancelSourcesGonePrompt } from '#lib/file-operations/sources-gone.svelte.js'
     import { cancelLockedSourcesPrompt } from '#lib/file-operations/locked-sources.svelte.js'
+    import { dismissUndatedOriginals } from '#lib/file-operations/undated-originals.svelte.js'
     import { cancelUnopenableArchivePrompt } from '#lib/file-operations/unopenable-archive.svelte.js'
     import { goToPath } from '#lib/go-to-path/go-to-path.js'
     import {
@@ -62,6 +63,7 @@
     import { answerOpenMany } from '#lib/file-explorer/pane/opening/open-many-prompt.svelte.js'
     import SourcesGonePrompt from '#lib/file-operations/SourcesGonePrompt.svelte'
     import LockedSourcesPrompt from '#lib/file-operations/LockedSourcesPrompt.svelte'
+    import UndatedOriginalsPrompt from '#lib/file-operations/UndatedOriginalsPrompt.svelte'
     import UnopenableArchivePrompt from '#lib/file-operations/UnopenableArchivePrompt.svelte'
     import StaleDriveDialog from '#lib/indexing/StaleDriveDialog.svelte'
     import { initPathLimits } from '#lib/utils/filename-validation.js'
@@ -1005,6 +1007,9 @@
             </DialogBoundary>
             <DialogBoundary name="unopenableArchive" onClose={() => void cancelUnopenableArchivePrompt()}>
                 <UnopenableArchivePrompt />
+            </DialogBoundary>
+            <DialogBoundary name="undatedOriginals" onClose={() => void dismissUndatedOriginals()}>
+                <UndatedOriginalsPrompt />
             </DialogBoundary>
         {/if}
 

@@ -353,6 +353,10 @@
   "@operationLog.summary.withSkipped": {
     "sourceHash": "765c9a2"
   },
+  "operationLog.summary.withCopied": "{summary}, kopierade {copiedText}",
+  "@operationLog.summary.withCopied": {
+    "sourceHash": "97fe856"
+  },
   "operationLog.summary.copy": "{count, plural, one {Kopierade {countText} objekt} other {Kopierade {countText} objekt}}",
   "@operationLog.summary.copy": {
     "sourceHash": "c296979"

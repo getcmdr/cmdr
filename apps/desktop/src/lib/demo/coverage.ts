@@ -256,6 +256,7 @@ export const notInDemo = {
   cancelAdbConnect: DEVICES,
   getAdbInstallStatus: DEVICES,
   recheckAdbInstall: DEVICES,
+  answerUndatedOriginals: DEVICES,
   // Archives and encrypted containers
   unlockContainer: ARCHIVES,
   forgetContainerPassword: ARCHIVES,

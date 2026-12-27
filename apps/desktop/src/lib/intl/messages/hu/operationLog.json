@@ -352,6 +352,10 @@
   "@operationLog.summary.withSkipped": {
     "sourceHash": "765c9a2"
   },
+  "operationLog.summary.withCopied": "{summary}, csak másolva: {copiedText}",
+  "@operationLog.summary.withCopied": {
+    "sourceHash": "97fe856"
+  },
   "operationLog.summary.copy": "{count, plural, one {{countText} elem másolása} other {{countText} elem másolása}}",
   "@operationLog.summary.copy": {
     "sourceHash": "c296979"

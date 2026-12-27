@@ -3,23 +3,10 @@
  * which concatenates this array into the full registry in section order.
  */
 
-import type { EnumOption, SettingDefinitionSource } from '../types'
+import type { SettingDefinitionSource } from '../types'
+import { binarySizeOption } from '../binary-size-option'
 import { platformDefault } from '../platform-default'
-import { formatRoundSize } from '#lib/units/byte-size.js'
 import { enterFormatExtensions } from '#lib/file-explorer/pane/opening/archive-enter-policy.js'
-
-/**
- * A preset size option built in base 1024, labelled with its IEC symbol in the UI
- * language ("100 MiB", "3 GiB"). A getter, so a language change relabels it live.
- */
-function binarySizeOption(byteCount: number): EnumOption {
-  return {
-    value: byteCount,
-    get label() {
-      return formatRoundSize(byteCount, 'binary')
-    },
-  }
-}
 
 export const behaviorSettings: SettingDefinitionSource[] = [
   // ========================================================================
@@ -219,6 +206,31 @@ export const behaviorSettings: SettingDefinitionSource[] = [
         { value: 'ask', labelKey: 'settings.fileOperations.osJunkFiles.opt.ask' },
       ],
     },
+  },
+  {
+    // FE-owned: what happens to the originals a move left because their device gives no dates
+    // (`file-operations/undated-originals.svelte.ts`). The question's "Always do this" sets it. The
+    // backend still asks after a move an agent started, whatever this says.
+    id: 'fileOperations.undatedOriginals',
+    section: ['Behavior', 'Navigation & file ops'],
+    cardKey: 'settings.navigationAndFileOps.card.fileOperations',
+    labelKey: 'settings.fileOperations.undatedOriginals.label',
+    descriptionKey: 'settings.fileOperations.undatedOriginals.description',
+    descriptionInTip: true,
+    keywordsKey: 'settings.fileOperations.undatedOriginals.keywords',
+    terms: ['MTP', 'F6'],
+    type: 'enum',
+    default: 'ask',
+    component: 'toggle-group',
+    constraints: {
+      options: [
+        { value: 'keep', labelKey: 'settings.fileOperations.undatedOriginals.opt.keep' },
+        { value: 'delete', labelKey: 'settings.fileOperations.undatedOriginals.opt.delete' },
+        { value: 'ask', labelKey: 'settings.fileOperations.undatedOriginals.opt.ask' },
+      ],
+    },
+    // An MCP client that could set this to Delete would have a person's next move delete for good.
+    mcpSettable: false,
   },
   {
     // FE-owned: read by `DualPaneExplorer` into the dialog state, where

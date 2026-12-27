@@ -55,6 +55,10 @@
   "@settings.listing.directorySortMode.disabledReason": {
     "sourceHash": "2d38158"
   },
+  "settings.fileOperations.undatedOriginals.description": "Algunas cámaras y lectores de libros electrónicos no dan la fecha de sus archivos, así que Cmdr no puede saber si un original cambió mientras se movía, y solo lo copia. Elige qué pasa después con los originales. La eliminación es permanente, y Cmdr conserva los que no coinciden con su copia.",
+  "@settings.fileOperations.undatedOriginals.description": {
+    "sourceHash": "9c393a2"
+  },
   "settings.fileOperations.useTrash.turnOffConfirmTitle": "{platform, select, windows {¿Desactivar la Papelera de reciclaje?} other {¿Desactivar el basurero?}}",
   "@settings.fileOperations.useTrash.turnOffConfirmTitle": {
     "sourceHash": "6e285fc"

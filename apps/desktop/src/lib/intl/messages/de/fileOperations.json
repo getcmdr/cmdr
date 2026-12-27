@@ -1215,6 +1215,50 @@
   "@fileOperations.unopenableArchive.heldToast": {
     "sourceHash": "d995e22"
   },
+  "fileOperations.undatedOriginals.title": "Originale löschen?",
+  "@fileOperations.undatedOriginals.title": {
+    "sourceHash": "b5e19ba"
+  },
+  "fileOperations.undatedOriginals.message": "{count, plural, one {{countText} Original ist noch in {scope, select, manyFolders {„{folderName}“ und weiteren Quellordnern} other {„{folderName}“}}. Dieses Gerät gibt für seine Dateien kein Datum an. Deshalb konnte Cmdr nicht feststellen, ob das Original während des Bewegens geändert wurde, und hat es nur kopiert.} other {{countText} Originale sind noch in {scope, select, manyFolders {„{folderName}“ und weiteren Quellordnern} other {„{folderName}“}}. Dieses Gerät gibt für seine Dateien kein Datum an. Deshalb konnte Cmdr nicht feststellen, ob die Originale während des Bewegens geändert wurden, und hat sie nur kopiert.}}",
+  "@fileOperations.undatedOriginals.message": {
+    "sourceHash": "aef4283"
+  },
+  "fileOperations.undatedOriginals.permanent": "Das Löschen ist endgültig. Cmdr prüft vorher jedes Original noch einmal und behält alle, die nicht zu ihrer Kopie passen.",
+  "@fileOperations.undatedOriginals.permanent": {
+    "sourceHash": "cacc153"
+  },
+  "fileOperations.undatedOriginals.always": "Immer so machen",
+  "@fileOperations.undatedOriginals.always": {
+    "sourceHash": "2543e4b"
+  },
+  "fileOperations.undatedOriginals.settingsNote": "{platform, select, windows {Du kannst das später in den Einstellungen ändern.} linuxGnome {Du kannst das später in den Einstellungen ändern.} linuxKde {Du kannst das später unter „Cmdr einrichten“ ändern.} other {Du kannst das später in den Einstellungen ändern.}}",
+  "@fileOperations.undatedOriginals.settingsNote": {
+    "sourceHash": "4004458"
+  },
+  "fileOperations.undatedOriginals.keep": "Dateien behalten",
+  "@fileOperations.undatedOriginals.keep": {
+    "sourceHash": "0d472b0"
+  },
+  "fileOperations.undatedOriginals.delete": "Dateien löschen",
+  "@fileOperations.undatedOriginals.delete": {
+    "sourceHash": "25e3ed5"
+  },
+  "fileOperations.undatedOriginals.heldToast": "Beim Bewegen ist eine Frage zu den Originalen aufgekommen. Du siehst die Frage, sobald der offene Dialog geschlossen ist.",
+  "@fileOperations.undatedOriginals.heldToast": {
+    "sourceHash": "86e5ce3"
+  },
+  "fileOperations.undatedOriginals.deleted": "{count, plural, one {{countText} Original gelöscht.} other {{countText} Originale gelöscht.}}",
+  "@fileOperations.undatedOriginals.deleted": {
+    "sourceHash": "9733455"
+  },
+  "fileOperations.undatedOriginals.stayed": "{count, plural, one {{countText} Original bleibt an seinem Ort: Cmdr konnte nicht bestätigen, dass es zu seiner Kopie passt.} other {{countText} Originale bleiben an ihrem Ort: Cmdr konnte nicht bestätigen, dass sie zu ihren Kopien passen.}}",
+  "@fileOperations.undatedOriginals.stayed": {
+    "sourceHash": "13c7936"
+  },
+  "fileOperations.undatedOriginals.noLongerKnown": "Die Originale bleiben, wo sie sind: Cmdr kann sie nicht mehr mit ihren Kopien vergleichen.",
+  "@fileOperations.undatedOriginals.noLongerKnown": {
+    "sourceHash": "669b76e"
+  },
   "fileOperations.transferProgress.progressBytes": "Bytes",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003",

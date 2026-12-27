@@ -144,6 +144,12 @@ export const SOFT_DIALOG_REGISTRY = [
     whileOpen: BLOCKS_OPERATIONS,
   },
   {
+    id: 'undated-originals',
+    description:
+      'Asks what to do with the originals a finished move left because their device gives no dates: keep them, or delete them for good. Only the person at the computer can say delete',
+    whileOpen: BLOCKS_OPERATIONS,
+  },
+  {
     id: 'open-many-files',
     description: 'Asks before Enter opens more than 20 selected files at once',
     whileOpen: BLOCKS_OPERATIONS,

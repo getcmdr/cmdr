@@ -118,6 +118,7 @@
     "fileOperations.allowFileExtensionChanges": "Allow file extension changes",
     "fileOperations.pasteClipboardAsFile": "Paste clipboard content as a file",
     "fileOperations.osJunkFiles": "Skip system clutter files",
+    "fileOperations.undatedOriginals": "Originals without dates after a move",
     "fileOperations.skipConfirmation": {
       "label": "Skip confirmation for copy, move, and trash",
       "windows": "Skip confirmation for copy, move, and delete"

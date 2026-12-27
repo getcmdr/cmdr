@@ -351,6 +351,10 @@
   "@operationLog.summary.withSkipped": {
     "sourceHash": "765c9a2"
   },
+  "operationLog.summary.withCopied": "{summary}，僅複製 {copiedText} 個",
+  "@operationLog.summary.withCopied": {
+    "sourceHash": "97fe856"
+  },
   "operationLog.summary.copy": "{count, plural, other {已複製 {countText} 個項目}}",
   "@operationLog.summary.copy": {
     "sourceHash": "c296979"

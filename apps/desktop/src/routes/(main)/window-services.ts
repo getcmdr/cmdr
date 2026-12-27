@@ -51,6 +51,7 @@ import {
   startUnopenableArchiveHost,
   stopUnopenableArchiveHost,
 } from '#lib/file-operations/unopenable-archive.svelte.js'
+import { startUndatedOriginalsHost, stopUndatedOriginalsHost } from '#lib/file-operations/undated-originals.svelte.js'
 import {
   initOperationSessions,
   destroyOperationSessions,
@@ -316,6 +317,11 @@ export async function startWindowServices(scope: MountScope, ctx: WindowServices
     async (s) => {
       s.add(stopRemoteEdits)
       await startRemoteEdits(ctx.getExplorer)
+    },
+    // What to do with the originals a finished move left because their device gives no dates.
+    async (s) => {
+      s.add(stopUndatedOriginalsHost)
+      await startUndatedOriginalsHost()
     },
     () => setupWindowFocusListener(listenerCtx),
     // Notes double-clicks and window drags, so a selection utility's synthetic ⌘C right after

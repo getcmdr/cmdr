@@ -1213,6 +1213,50 @@
   "@fileOperations.unopenableArchive.heldToast": {
     "sourceHash": "d995e22"
   },
+  "fileOperations.undatedOriginals.title": "Törlöd az eredetieket?",
+  "@fileOperations.undatedOriginals.title": {
+    "sourceHash": "b5e19ba"
+  },
+  "fileOperations.undatedOriginals.message": "{count, plural, one {{countText} eredeti még a helyén van, itt: {scope, select, manyFolders {„{folderName}” és további forrásmappák} other {„{folderName}”}}. Ez az eszköz nem ad dátumot a fájljaihoz, ezért a Cmdr nem tudta megállapítani, hogy módosult-e az áthelyezés közben, és csak másolatot készített róla.} other {{countText} eredeti még a helyén van, itt: {scope, select, manyFolders {„{folderName}” és további forrásmappák} other {„{folderName}”}}. Ez az eszköz nem ad dátumot a fájljaihoz, ezért a Cmdr nem tudta megállapítani, hogy módosultak-e az áthelyezés közben, és csak másolatot készített róluk.}}",
+  "@fileOperations.undatedOriginals.message": {
+    "sourceHash": "aef4283"
+  },
+  "fileOperations.undatedOriginals.permanent": "A törlés végleges. A Cmdr előtte mindegyiket újra ellenőrzi, és megtartja azokat, amelyek nem egyeznek a másolatukkal.",
+  "@fileOperations.undatedOriginals.permanent": {
+    "sourceHash": "cacc153"
+  },
+  "fileOperations.undatedOriginals.always": "Mindig így legyen",
+  "@fileOperations.undatedOriginals.always": {
+    "sourceHash": "2543e4b"
+  },
+  "fileOperations.undatedOriginals.settingsNote": "{platform, select, windows {Ezt később a Beállításokban módosíthatod.} linuxGnome {Ezt később a Beállításokban módosíthatod.} linuxKde {Ezt később a Cmdr beállításaiban módosíthatod.} other {Ezt később a Beállításokban módosíthatod.}}",
+  "@fileOperations.undatedOriginals.settingsNote": {
+    "sourceHash": "4004458"
+  },
+  "fileOperations.undatedOriginals.keep": "Fájlok megtartása",
+  "@fileOperations.undatedOriginals.keep": {
+    "sourceHash": "0d472b0"
+  },
+  "fileOperations.undatedOriginals.delete": "Fájlok törlése",
+  "@fileOperations.undatedOriginals.delete": {
+    "sourceHash": "25e3ed5"
+  },
+  "fileOperations.undatedOriginals.heldToast": "Egy áthelyezésnek kérdése van hozzád az eredeti fájlokkal kapcsolatban. Látni fogod, amint bezárul a nyitott párbeszédablak.",
+  "@fileOperations.undatedOriginals.heldToast": {
+    "sourceHash": "86e5ce3"
+  },
+  "fileOperations.undatedOriginals.deleted": "{count, plural, one {{countText} eredeti törölve.} other {{countText} eredeti törölve.}}",
+  "@fileOperations.undatedOriginals.deleted": {
+    "sourceHash": "9733455"
+  },
+  "fileOperations.undatedOriginals.stayed": "{count, plural, one {{countText} eredeti a helyén marad: a Cmdr nem tudta ellenőrizni, hogy egyezik-e a másolatával.} other {{countText} eredeti a helyén marad: a Cmdr nem tudta ellenőrizni, hogy egyeznek-e a másolatukkal.}}",
+  "@fileOperations.undatedOriginals.stayed": {
+    "sourceHash": "13c7936"
+  },
+  "fileOperations.undatedOriginals.noLongerKnown": "Az eredetiek a helyükön maradnak: a Cmdr már nem tudja összevetni őket a másolatukkal.",
+  "@fileOperations.undatedOriginals.noLongerKnown": {
+    "sourceHash": "669b76e"
+  },
   "fileOperations.transferProgress.progressBytes": "Bájtok",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003"
