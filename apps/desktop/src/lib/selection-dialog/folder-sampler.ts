@@ -9,7 +9,7 @@
  *     plus 20 from the end of the list.
  *
  * The sample is de-duplicated; order doesn't matter for the LLM. Output capped at
- * `max` (default 240) so a runaway sample can't blow the prompt token budget.
+ * 240 so a runaway sample can't blow the prompt token budget.
  *
  * Pure function. Deterministic: no `Math.random`, no time-based logic.
  */
@@ -19,12 +19,12 @@ const CURSOR_RADIUS = 10
 const TAIL_BUCKET = 20
 const DEFAULT_MAX = 240
 
-export function sampleFolderNames(names: string[], cursorIndex: number, max: number = DEFAULT_MAX): string[] {
+export function sampleFolderNames(names: string[], cursorIndex: number): string[] {
   if (names.length === 0) return []
 
   // Small folder: return everything (deduped, capped).
   if (names.length <= FIRST_BUCKET) {
-    return dedup(names).slice(0, max)
+    return dedup(names).slice(0, DEFAULT_MAX)
   }
 
   const picked: string[] = []
@@ -48,7 +48,7 @@ export function sampleFolderNames(names: string[], cursorIndex: number, max: num
   for (let i = tailStart; i < names.length; i++) {
     picked.push(names[i])
   }
-  return dedup(picked).slice(0, max)
+  return dedup(picked).slice(0, DEFAULT_MAX)
 }
 
 function dedup(arr: string[]): string[] {

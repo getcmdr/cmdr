@@ -73,14 +73,12 @@ describe('recent-paths-state mirror', () => {
     expect(getRecentPathsList().map((e) => e.path)).toEqual(['/a', '/b'])
   })
 
-  it('load() is idempotent unless forced', async () => {
+  it('load() is idempotent', async () => {
     store = [makeEntry('/a')]
     await loadRecentPaths()
     store = [makeEntry('/b')]
     await loadRecentPaths() // No-op: already loaded.
     expect(getRecentPathsList().map((e) => e.path)).toEqual(['/a'])
-    await loadRecentPaths(true) // Forced re-read.
-    expect(getRecentPathsList().map((e) => e.path)).toEqual(['/b'])
   })
 
   it('add reflects newest-first ordering', async () => {

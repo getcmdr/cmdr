@@ -1105,13 +1105,13 @@
         return navigateIntent(intent)
     }
 
-    export function goHome(pane?: 'left' | 'right'): Promise<void> {
-        return edgeFlow.handleOpenHome(pane ?? focusedPane)
+    export function goHome(): Promise<void> {
+        return edgeFlow.handleOpenHome(focusedPane)
     }
 
-    export function goToRoot(pane?: 'left' | 'right'): Promise<void> {
+    export function goToRoot(): Promise<void> {
         const deps = { getVolumes: () => volumes, getPaneVolumeId, getPanePath, navigate: navigateIntent }
-        return goToRootFolder(deps, pane ?? focusedPane)
+        return goToRootFolder(deps, focusedPane)
     }
 
     export function getFileAndPathUnderCursor(): Promise<{

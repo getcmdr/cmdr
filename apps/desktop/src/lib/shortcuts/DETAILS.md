@@ -428,13 +428,13 @@ either way, so a boolean has nobody to tell. `claimKey(e)` IS the claim.
 
 So local handlers don't test raw key flags; they ask the registry:
 
-- `eventMatchesCommand(event, commandId, { allowShift? })` — does this keypress match THIS command exactly? Right for a
-  handler that knows its own scope, which is most of them: `Enter` is claimed by five different scopes, so the global
+- `eventMatchesCommand(event, commandId)` — does this keypress match THIS command exactly? Right for a handler that
+  knows its own scope, which is most of them: `Enter` is claimed by five different scopes, so the global
   winner-takes-all `lookupCommand` would hand a pane the volume chooser's command.
 - `eventMatchesDefaultKey(event, commandId)`: the same for the command's DEFAULT keys, ignoring a rebind. Only for the
   OS's own key in a window the command doesn't belong to (Settings' row menu, on `file.contextMenu`'s).
-- `comboMatchesCommand(combo, commandId, …)` — the same test for an already-resolved combo, so a handler checking one
-  keypress against several commands (the file list's ten cursor commands) resolves it once. ❗ Feed it
+- `comboMatchesCommand(combo, commandId, { allowShift? })` — the same test for an already-resolved combo, so a handler
+  checking one keypress against several commands (the file list's ten cursor commands) resolves it once. ❗ Feed it
   `resolveKeyCombo(event)`, never a bare `formatKeyCombo(event)`: that skips the layout fallbacks below, so a `*`
   binding would go dead for AltGr users in that one handler.
 - `allowShift` accepts the combo with Shift held. Only the file list needs it: Shift there means "extend the selection

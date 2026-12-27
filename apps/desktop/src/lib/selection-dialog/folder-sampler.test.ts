@@ -79,10 +79,4 @@ describe('sampleFolderNames', () => {
     expect(sample).toContain('f-0.txt')
     expect(sample).toContain('f-4999.txt')
   })
-
-  it('respects a custom max cap', () => {
-    const list = names('f', 5000)
-    const sample = sampleFolderNames(list, 2500, 50)
-    expect(sample.length).toBe(50)
-  })
 })

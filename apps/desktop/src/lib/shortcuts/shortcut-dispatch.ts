@@ -83,15 +83,9 @@ export function lookupCommand(shortcutString: string): CommandId | undefined {
  * True when the keypress matches one of `commandId`'s effective shortcuts EXACTLY,
  * modifiers and all. Works for every command, Tier 1 or fixed-key, so a local handler
  * reads its keys from the registry instead of hardcoding them.
- *
- * `allowShift` accepts the same combo with Shift held, for ANY combo (`⌘⇧A` matches
- * `⌘A`, not just `⇧↓` matching `↓`). The file list uses Shift to extend the selection
- * while the cursor moves, so `⇧↓` still has to mean "move down" — while `⌘↓` (browse inside) and
- * `⌥↓` (go to end) stay different commands. Only pass it where Shift genuinely carries
- * that extra meaning.
  */
-export function eventMatchesCommand(event: KeyboardEvent, commandId: CommandId, options?: MatchOptions): boolean {
-  return comboMatchesCommand(resolveKeyCombo(event), commandId, options)
+export function eventMatchesCommand(event: KeyboardEvent, commandId: CommandId): boolean {
+  return comboMatchesCommand(resolveKeyCombo(event), commandId)
 }
 
 /**
@@ -136,20 +130,21 @@ export function isBoundByAnyCommand(combo: string): boolean {
   return commands.some((command) => getEffectiveShortcuts(command.id).includes(combo))
 }
 
-/** Options shared by the two matchers. */
-interface MatchOptions {
-  allowShift?: boolean
-}
-
 /**
  * `eventMatchesCommand` for a combo already produced by `formatKeyCombo`. Use it when
  * one keypress is tested against several commands (the file list's cursor keys), so
  * the event is formatted once.
+ *
+ * `allowShift` accepts the same combo with Shift held, for ANY combo (`⌘⇧A` matches
+ * `⌘A`, not just `⇧↓` matching `↓`). The file list uses Shift to extend the selection
+ * while the cursor moves, so `⇧↓` still has to mean "move down" — while `⌘↓` (browse inside) and
+ * `⌥↓` (go to end) stay different commands. Only pass it where Shift genuinely carries
+ * that extra meaning.
  */
 export function comboMatchesCommand(
   combo: string,
   commandId: CommandId,
-  { allowShift = false }: MatchOptions = {},
+  { allowShift = false }: { allowShift?: boolean } = {},
 ): boolean {
   const shortcuts = getEffectiveShortcuts(commandId)
   const held = (candidate: string) => shortcuts.includes(candidate) && !isShadowed(commandId, candidate)

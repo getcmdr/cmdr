@@ -173,8 +173,8 @@ function toolDoneLabel(tool: string, fallback: MessageKey): string {
   return tString(TOOL_LABEL_KEYS[tool]?.done ?? fallback)
 }
 
-function counted(key: MessageKey, count: number, extra: Record<string, string> = {}): string {
-  return tString(key, { count, countText: formatInteger(count), ...extra })
+function counted(key: MessageKey, count: number): string {
+  return tString(key, { count, countText: formatInteger(count) })
 }
 
 /** The title and notes of a security log event. */

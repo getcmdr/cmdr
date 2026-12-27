@@ -29,8 +29,6 @@ export interface DragAutoScrollConfig {
   scrollOffset: number
   maxScrollOffset: number
   elapsedMs: number
-  edgeSize?: number
-  maxSpeedPxPerSec?: number
 }
 
 export const DEFAULT_DRAG_AUTO_SCROLL_EDGE_PX = 56
@@ -48,18 +46,9 @@ function resolveEdgeIntensity(coord: number, start: number, end: number, edgeSiz
 }
 
 export function computeDragAutoScrollStep(config: DragAutoScrollConfig): DragAutoScrollStep {
-  const {
-    axis,
-    pointer,
-    rect,
-    scrollOffset,
-    maxScrollOffset,
-    elapsedMs,
-    edgeSize = DEFAULT_DRAG_AUTO_SCROLL_EDGE_PX,
-    maxSpeedPxPerSec = DEFAULT_DRAG_AUTO_SCROLL_MAX_SPEED_PX_PER_SEC,
-  } = config
+  const { axis, pointer, rect, scrollOffset, maxScrollOffset, elapsedMs } = config
 
-  if (maxScrollOffset <= 0 || edgeSize <= 0 || elapsedMs <= 0) {
+  if (maxScrollOffset <= 0 || elapsedMs <= 0) {
     return { active: false, scrolled: false, delta: 0, nextScrollOffset: scrollOffset }
   }
 
@@ -73,14 +62,14 @@ export function computeDragAutoScrollStep(config: DragAutoScrollConfig): DragAut
   const coord = axis === 'vertical' ? pointer.y : pointer.x
   const start = axis === 'vertical' ? rect.top : rect.left
   const end = axis === 'vertical' ? rect.bottom : rect.right
-  const intensity = resolveEdgeIntensity(coord, start, end, edgeSize)
+  const intensity = resolveEdgeIntensity(coord, start, end, DEFAULT_DRAG_AUTO_SCROLL_EDGE_PX)
 
   if (intensity === 0) {
     return { active: false, scrolled: false, delta: 0, nextScrollOffset: scrollOffset }
   }
 
   const direction = Math.sign(intensity)
-  const speed = maxSpeedPxPerSec * Math.abs(intensity) * Math.abs(intensity)
+  const speed = DEFAULT_DRAG_AUTO_SCROLL_MAX_SPEED_PX_PER_SEC * Math.abs(intensity) * Math.abs(intensity)
   const delta = direction * speed * (elapsedMs / 1000)
   const nextScrollOffset = clamp(scrollOffset + delta, 0, maxScrollOffset)
   const scrolled = nextScrollOffset !== scrollOffset

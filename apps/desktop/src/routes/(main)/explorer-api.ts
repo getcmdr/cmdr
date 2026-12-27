@@ -118,18 +118,18 @@ export interface ExplorerAPI {
    */
   navigate: (intent: NavigateIntent) => NavigateResult
   /**
-   * Opens the home folder in `pane` (the focused pane when omitted), resolving
-   * the default volume first and clearing any `unreachable` banner on the way.
+   * Opens the home folder in the focused pane, resolving the default volume
+   * first and clearing any `unreachable` banner on the way.
    * Shares the `handleOpenHome` edge-flow with the unreachable banner and the
    * error pane's "Go to home folder" button, so all three land identically.
    */
-  goHome: (pane?: 'left' | 'right') => Promise<void>
+  goHome: () => Promise<void>
   /**
-   * Opens the root of what `pane` shows (the focused pane when omitted): its
+   * Opens the root of what the focused pane shows: its
    * volume's root, or its archive's when it's inside one. Rules:
    * `navigation/root-folder.ts`.
    */
-  goToRoot: (pane?: 'left' | 'right') => Promise<void>
+  goToRoot: () => Promise<void>
   /**
    * The file the focused pane's cursor sits on, or null on `..` or an empty pane.
    * Async because it RE-READS the row: the displayed cursor entry is one IPC behind

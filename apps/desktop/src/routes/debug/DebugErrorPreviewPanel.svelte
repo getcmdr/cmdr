@@ -157,10 +157,10 @@
         }
     }
 
-    async function resetErrors(pane: 'left' | 'right' | 'both') {
+    async function resetErrors() {
         try {
             const { emitTo } = await import('@tauri-apps/api/event')
-            await emitTo('main', 'debug-reset-error', { pane })
+            await emitTo('main', 'debug-reset-error', { pane: 'both' })
         } catch {
             // Not in Tauri environment
         }
@@ -183,7 +183,7 @@
     <h2>Error pane preview</h2>
     <div class="error-preview-panel">
         <div class="error-preview-actions">
-            <button class="index-button" onclick={() => void resetErrors('both')}>Reset both panes</button>
+            <button class="index-button" onclick={() => void resetErrors()}>Reset both panes</button>
         </div>
 
         {#each errorGroups as group (group.label)}
@@ -211,7 +211,7 @@
         {/each}
 
         <div class="error-preview-actions">
-            <button class="index-button" onclick={() => void resetErrors('both')}>Reset both panes</button>
+            <button class="index-button" onclick={() => void resetErrors()}>Reset both panes</button>
         </div>
     </div>
 </section>

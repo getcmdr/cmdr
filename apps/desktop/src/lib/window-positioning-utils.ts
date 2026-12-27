@@ -131,10 +131,10 @@ export function centerOnMain(main: Rect, size: ChildSize): Rect {
 
 /**
  * Cascade offset for the Nth viewer opened in this session, in logical px.
- * Wraps at `wrap` so a long session doesn't march viewers off the screen.
+ * Wraps after eight so a long session doesn't march viewers off the screen.
  */
-export function cascadeOffset(index: number, step = 24, wrap = 8): number {
-  return (index % wrap) * step
+export function cascadeOffset(index: number): number {
+  return (index % 8) * 24
 }
 
 /** Position a viewer at `main`'s top-left + cascade offset. */

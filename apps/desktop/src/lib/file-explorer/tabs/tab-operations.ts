@@ -1,6 +1,6 @@
 import { confirmDialog } from '#lib/utils/confirm-dialog.js'
 import { showTabContextMenu, onTabContextAction, updatePinTabMenu } from '#lib/tauri-commands/index.js'
-import { savePaneTabs, type ViewMode } from '#lib/app-status-store.js'
+import { savePaneTabs } from '#lib/app-status-store.js'
 import {
   createTabManager,
   getActiveTab,
@@ -42,7 +42,7 @@ import {
   serializeVisibleColumns,
 } from '../views/full-list-column-model'
 import { isSnapshotPath, latestRealFolder } from '../navigation/real-folder-history'
-import { DEFAULT_SORT_BY, defaultSortOrders, type SortColumn } from '../types'
+import { DEFAULT_SORT_BY, defaultSortOrders } from '../types'
 import type { Location } from '#lib/tauri-commands/index.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { addToast } from '#lib/ui/toast/index.js'
@@ -55,20 +55,15 @@ const log = getAppLogger('fileExplorer')
 
 // --- Tab initialization helpers ---
 
-export function createInitialTabState(
-  path: string,
-  volumeId: string,
-  sortBy: SortColumn = DEFAULT_SORT_BY,
-  viewMode: ViewMode = 'full',
-): TabState {
+export function createInitialTabState(path: string, volumeId: string): TabState {
   return {
     id: crypto.randomUUID(),
     path,
     volumeId,
     history: createHistory(volumeId, path),
-    sortBy,
-    sortOrder: defaultSortOrders[sortBy],
-    viewMode,
+    sortBy: DEFAULT_SORT_BY,
+    sortOrder: defaultSortOrders[DEFAULT_SORT_BY],
+    viewMode: 'full',
     columnWidths: autoColumnWidths(),
     visibleColumns: copyVisibleColumns(DEFAULT_VISIBLE),
     columnOrder: copyColumnOrder(DEFAULT_COLUMN_ORDER),

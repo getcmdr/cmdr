@@ -35,11 +35,11 @@ export function getRecentPathsList(): RecentPathEntry[] {
 
 /**
  * Loads the persisted recent paths from the backend. Idempotent: subsequent
- * calls in the same session are no-ops unless `force` is set. The dialog calls
- * this on open so the rows render immediately.
+ * calls in the same session are no-ops. The dialog calls this on open so the
+ * rows render immediately.
  */
-export async function loadRecentPaths(force = false): Promise<void> {
-  if (loaded && !force) return
+export async function loadRecentPaths(): Promise<void> {
+  if (loaded) return
   if (loading) return
   loading = true
   try {

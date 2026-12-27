@@ -92,11 +92,7 @@ async function notifyIfUsingFileFallback(): Promise<void> {
  * account preference (❗ the choice sticks, so later listings sign in as it instead of as
  * guest), the Keychain entry when `remember`, and the known-shares store.
  */
-export async function listWithAccount(
-  server: ShareListServer,
-  answer: SmbCredentialAnswer,
-  credentialSource: 'typed' | 'saved',
-): Promise<ShareListAttempt> {
+export async function listWithAccount(server: ShareListServer, answer: SmbCredentialAnswer): Promise<ShareListAttempt> {
   const { host } = server
   const { username, password, remember } = answer
   try {
@@ -107,7 +103,7 @@ export async function listWithAccount(
       host.port,
       username,
       password,
-      credentialSource,
+      'typed',
       getNetworkTimeoutMs(),
       getShareCacheTtlMs(),
     )
@@ -172,7 +168,7 @@ async function sheetRound(
       initialUsername: options.initialUsername,
       fallbackUsername: saved?.username,
       attempt: async (answer) => {
-        const attempt = await listWithAccount(server, answer, 'typed')
+        const attempt = await listWithAccount(server, answer)
         if (attempt.kind === 'refused') return attempt
         closing = attempt
         return { kind: 'handed_off' }
@@ -283,7 +279,7 @@ export async function signInAs(
 export async function useGuest(server: ShareListServer): Promise<ShareListAttempt> {
   // ❗ The account goes FIRST: while it's set, the backend never lists this server as guest.
   await setSmbAccountPreference(server.host, null).catch(() => false)
-  return await listWithAccount(server, { username: null, password: null, remember: false }, 'typed')
+  return await listWithAccount(server, { username: null, password: null, remember: false })
 }
 
 /**

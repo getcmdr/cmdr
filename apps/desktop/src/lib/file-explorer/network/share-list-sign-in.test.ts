@@ -240,7 +240,7 @@ describe('listWithAccount: what a listing that worked leaves behind', () => {
   it('records the account everywhere the server is read from', async () => {
     h.listSharesWithCredentials.mockResolvedValue(listed('guest_allowed'))
 
-    await listWithAccount(server, { username: 'testuser', password: 'testpass', remember: false }, 'typed')
+    await listWithAccount(server, { username: 'testuser', password: 'testpass', remember: false })
 
     expect(h.setCredentialStatus).toHaveBeenCalledWith('Testnas', 'has_creds')
     expect(h.setListedAccount).toHaveBeenCalledWith('testnas-id', { kind: 'user', username: 'testuser' })
@@ -254,7 +254,7 @@ describe('listWithAccount: what a listing that worked leaves behind', () => {
     h.listSharesWithCredentials.mockResolvedValue(listed('creds_required'))
     h.isUsingCredentialFileFallback.mockResolvedValueOnce(true)
 
-    await listWithAccount(server, { username: 'testuser', password: 'testpass', remember: true }, 'typed')
+    await listWithAccount(server, { username: 'testuser', password: 'testpass', remember: true })
 
     expect(h.addToast).toHaveBeenCalledWith(expect.any(String), { level: 'info', id: 'credential-file-fallback' })
   })
