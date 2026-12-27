@@ -56,6 +56,8 @@ mod markers;
 mod markers_tests;
 mod names;
 mod path_end;
+#[cfg(test)]
+mod path_tests;
 mod paths;
 mod placeholders;
 #[cfg(test)]
