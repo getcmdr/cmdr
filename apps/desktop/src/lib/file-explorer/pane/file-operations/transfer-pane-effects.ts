@@ -98,6 +98,12 @@ export function createTransferPaneEffects(
       getSourcePaneRef()?.clearSelection()
     },
 
+    /** Lets go of the source pane's selection and leaves it as it is: the operation was refused with everything
+     *  still there, so the person can take the refused items out of it and go on. */
+    leaveSourcePaneSelection(): void {
+      if (sourcePaneStillShowsBirthFolder()) getSourcePaneRef()?.clearOperationSnapshot()
+    },
+
     /** Drops the selection a background start was pressed on. It never held it (the
      *  dialog that would have is skipped), so there's no hold to ask: ❌ not
      *  `clearSourcePaneAfterTransfer`, which reads "no hold" as "leave it alone". */

@@ -41,6 +41,12 @@ describe('a refused permanent delete', () => {
     )
   })
 
+  // A delete that walks for itself stops with its count so far as "done" and no total: "deleted 5,000 of 0 files".
+  it('says nothing about it when the files were only counted', () => {
+    const counting: ProgressAtStop = { ...progress(5000), filesTotal: 0 }
+    expect(getUserFriendlyMessage(error, 'delete', counting).message).not.toContain('already deleted')
+  })
+
   it('says nothing about it when nothing was removed, or for another operation', () => {
     expect(getUserFriendlyMessage(error, 'delete', progress(0)).message).not.toContain('already deleted')
     expect(getUserFriendlyMessage(error, 'delete').message).not.toContain('already deleted')

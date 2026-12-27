@@ -10,6 +10,7 @@ import type { DeleteDialogPropsData } from './dialog-props'
 import type { TransferDialogPropsData } from '../file-operations/transfer-operations'
 import type { WriteOperationError } from '../../types'
 import type { FilePaneAPI } from '../types'
+import type { ProgressAtStop } from '#lib/ipc/bindings.js'
 import { summarizeDeleteItems } from '#lib/file-operations/delete/delete-dialog-utils.js'
 
 vi.mock('#lib/tauri-commands/index.js', () => ({
@@ -26,11 +27,13 @@ const { connectDirectly } = vi.hoisted(() => ({
 }))
 vi.mock('../../network/direct-connect', () => ({ connectDirectly }))
 
+const clearSelection = vi.fn()
+const clearOperationSnapshot = vi.fn(() => null)
 const pane = {
-  clearSelection: vi.fn(),
+  clearSelection,
   selectAll: vi.fn(),
   snapshotSelectionForOperation: vi.fn(() => Promise.resolve()),
-  clearOperationSnapshot: vi.fn(() => null),
+  clearOperationSnapshot,
   getListingId: vi.fn(() => 'listing-1'),
   getCurrentPath: vi.fn(() => '/mnt/share'),
   refreshVolumeSpace: vi.fn(() => Promise.resolve()),
@@ -99,19 +102,63 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
+describe('the selection after a permanent delete stopped', () => {
+  const lone: WriteOperationError = { type: 'file_locked', path: '/mnt/share/album/deep.txt' }
+  const several: WriteOperationError = {
+    type: 'folders_not_writable',
+    path: '/mnt/share/album',
+    itemCount: 3,
+    ownedByAnotherUser: 0,
+    readOnly: 0,
+    locked: 1,
+    named: [{ path: '/mnt/share/album', block: 'locked', lock: '/mnt/share/album/deep.txt' }],
+  }
+  const at = (filesDone: number, filesTotal: number): ProgressAtStop => ({
+    filesDone,
+    filesTotal,
+    bytesDone: 0,
+    bytesTotal: 0,
+    sourcesRemoved: null,
+    sourcesLeft: null,
+  })
+  function stopWith(error: WriteOperationError, progress: ProgressAtStop | null) {
+    const dialogs = makeState()
+    dialogs.showDeleteConfirmation(question)
+    dialogs.handleDeleteConfirm('preview-1', true)
+    dialogs.handleTransferError(error, progress)
+    expect(dialogs.showTransferErrorDialog).toBe(true)
+    expect(clearOperationSnapshot).toHaveBeenCalledOnce()
+  }
+
+  // On another drive only the error dialog names what's locked, and the person takes that out of the selection.
+  it.each([
+    { what: 'several items, some locked', error: several, progress: null },
+    { what: 'a lone lock', error: lone, progress: at(0, 9) },
+    { what: 'a lone lock, the files only counted', error: lone, progress: at(5000, 0) },
+  ])('stays when nothing went: $what', ({ error, progress }) => {
+    stopWith(error, progress)
+    expect(clearSelection).not.toHaveBeenCalled()
+  })
+
+  it('goes once something was deleted', () => {
+    stopWith(lone, at(4, 9))
+    expect(clearSelection).toHaveBeenCalledOnce()
+  })
+})
+
 describe('"Delete the other 2"', () => {
-  it('starts a permanent delete of exactly those paths, over a count of its own', () => {
+  it('starts a permanent delete of exactly those paths, with what the dialog walked', () => {
     const dialogs = makeState()
     const sourcePaths = ['/mnt/share/album', '/mnt/share/a', '/mnt/share/b']
     dialogs.showDeleteConfirmation({ ...question, sourcePaths, itemSizes: [1, 2, 3] })
 
-    dialogs.handleDeleteConfirm(null, true, undefined, ['/mnt/share/a', '/mnt/share/b'])
+    dialogs.handleDeleteConfirm('preview-1', true, undefined, ['/mnt/share/a', '/mnt/share/b'])
 
     expect(dialogs.showDeleteDialog).toBe(false)
     expect(dialogs.transferProgressProps).toMatchObject({
       operationType: 'delete',
       sourcePaths: ['/mnt/share/a', '/mnt/share/b'],
-      previewId: null,
+      previewId: 'preview-1',
     })
     expect(dialogs.transferProgressProps?.itemSizes).toBeUndefined()
     expect(dialogs.transferProgressProps?.folderCount).toBeUndefined()

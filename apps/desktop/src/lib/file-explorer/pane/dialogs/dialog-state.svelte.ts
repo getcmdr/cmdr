@@ -37,6 +37,7 @@ import type { HiddenLinksDoubt } from '#lib/file-operations/delete/delete-scan-s
 import { getAppLogger } from '#lib/logging/logger.js'
 import { transferOpLabel } from '../file-operations/transfer-op-label'
 import { createTransferPaneEffects } from '../file-operations/transfer-pane-effects'
+import { wasRefusedWhole } from '#lib/file-operations/transfer/transfer-error-so-far.js'
 import { createAdoptedOperation } from '../file-operations/adopted-operation.svelte'
 import { createUnlockFlow, containerName } from './unlock-flow.svelte'
 import { createAttributesDialog } from './attributes-dialog.svelte'
@@ -701,8 +702,10 @@ export function createDialogState(deps: DialogStateDeps) {
       // refused start). A second error line used to push one expected refusal
       // over the auto-send threshold on its own (ERR-4K2HT).
 
-      paneEffects.refreshPanesAfterTransfer()
-      paneEffects.clearSourcePaneAfterTransfer()
+      const nothingWent = wasRefusedWhole(op, error, progressAtStop)
+      paneEffects.refreshPanesAfterTransfer({ sourceUnchanged: nothingWent })
+      if (nothingWent) paneEffects.leaveSourcePaneSelection()
+      else paneEffects.clearSourcePaneAfterTransfer()
 
       const retry = transferProgressProps ? retryPropsFrom(transferProgressProps) : null
       showTransferProgressDialog = false
