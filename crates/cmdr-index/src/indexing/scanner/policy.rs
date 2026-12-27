@@ -1,7 +1,7 @@
 //! What a walk may do to the ground under it ([`ScanRoot`]) and what it refuses to
 //! descend into ([`WalkPolicy`]).
 
-use super::exclusions::{ExclusionScope, should_exclude};
+use super::exclusions::{ExclusionScope, ExclusionTier, should_exclude};
 use crate::indexing::IndexPathSpace;
 use crate::indexing::writer::WriteMessage;
 use std::path::Path;
@@ -106,6 +106,17 @@ impl WalkPolicy {
     /// The policy a walk of `mode` over `root` runs under.
     pub(super) fn for_walk(mode: ScanRoot, space: &IndexPathSpace, root: &Path) -> Self {
         Self::with_device_probe(mode, space, root, device_of)
+    }
+
+    /// The policy a read for a caller runs under (`ground_visitor.rs`): a cover walk's, except that it pins
+    /// no device on the boot tree. There the exclusion gate already cuts the mounts that are other drives,
+    /// and a pin would cut what the boot index holds, like a separate `/home` on Linux.
+    pub(super) fn for_ground(space: &IndexPathSpace, root: &Path) -> Self {
+        let policy = Self::for_walk(ScanRoot::Virgin, space, root);
+        match policy.scope.tier() {
+            ExclusionTier::BootDisk => Self { device: None, ..policy },
+            ExclusionTier::MountRooted => policy,
+        }
     }
 
     pub(super) fn with_device_probe(

@@ -137,6 +137,8 @@ volume's `dir_stats`.
   device as `$HOME` and belong to the boot volume's scope; the guarded walker's stall detection is what makes descending
   into a disconnected one safe. ❌ Never repurpose `cmdr_fs::file_provider::domain_id_for_dir` (wired as
   `RootProbes::is_domain_root`) as a cut — it answers where a volume ROOT sits, for the pseudo-filesystem rule.
+- **A search's read pins none on the boot tree** (`WalkPolicy::for_ground`), so what it finds from `/` is what the boot
+  index holds, a separate `/home` on Linux included. The exclusion gate below cuts the other drives there.
 - **A full scan pins no device**, but it does stop at every filesystem mounted inside the boot tree, via the exclusion
   gate rather than this pin (next section). A device pin can't serve the boot disk: `/` is the sealed system volume, so
   every firmlinked directory (`/Users`, `/Applications`, …) already reads as another device.
