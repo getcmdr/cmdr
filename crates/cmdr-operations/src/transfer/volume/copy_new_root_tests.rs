@@ -2,7 +2,7 @@
 //! the server drops around that folder, or won't take a file in it.
 
 use std::future::Future;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Mutex;
 

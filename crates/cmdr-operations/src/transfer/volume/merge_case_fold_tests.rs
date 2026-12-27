@@ -28,7 +28,7 @@ use cmdr_fs::volume::{
     VolumeReadStream,
 };
 use std::future::Future;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Mutex;
 use unicode_normalization::UnicodeNormalization;

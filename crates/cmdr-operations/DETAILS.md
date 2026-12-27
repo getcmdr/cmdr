@@ -1244,7 +1244,7 @@ in an engine, and one that sent nothing left the dialog on "Canceling…" for go
 `cancel_while_preparing_tests.rs`.
 
 **A volume-aware op never turns its own `Cancelled` into a `write-error`**: the outer arm orders
-`WriteOperationError::Cancelled` first (`transfer/volume/copy.rs`, `local_start.rs`'s safety net, the archive-edit
+`WriteOperationError::Cancelled` first (`transfer/volume/copy_start.rs`, `local_start.rs`'s safety net, the archive-edit
 driver). Re-emitting would show the user a failure for something they asked for, and the retained-failure list would
 have to filter it back out (§ "Retained failures" excludes `Cancelled` by typed variant for exactly this reason).
 

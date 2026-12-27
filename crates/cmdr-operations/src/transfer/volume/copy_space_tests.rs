@@ -30,7 +30,7 @@ use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use cmdr_fs::app_path;
 use cmdr_fs::volume::{InMemoryVolume, UnwritableReason, WriteAccess};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 // ========================================
 // The destination can't tell

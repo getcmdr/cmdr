@@ -22,6 +22,7 @@ mod copy_concurrent_settle;
 mod copy_concurrent_source;
 mod copy_concurrent_task;
 mod copy_serial;
+mod copy_start;
 mod cut_off_rename;
 mod displaced_destination;
 mod extract_quarantine;

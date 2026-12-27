@@ -40,16 +40,16 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
   (engine behavior), `move_op/move_source_sweep_tests.rs` (what Phase 4 may remove), `move_op/safety_matrix_tests.rs`
   (one data-safety invariant swept over both engines × every resolution), and `move_op/move_journal_tests.rs` (the
   journal + reversal full loop), over the rig in `move_op/test_support.rs`.
-- **`volume/` holds the whole cross-volume engine and is a facade** (`volume/mod.rs`): copy phases (`copy.rs` + the two
-  drivers, serial in `copy_serial.rs` and concurrent across `copy_concurrent{,_context,_source,_task,_settle}.rs`), move
-  (`move.rs`, declared `mod r#move;` because `move` is a keyword, and only the strategy dispatcher; the cross-volume
-  copy-then-delete engine it routes to is `move_cross.rs`, plus `move_same.rs` and `rename_merge.rs` for the same-volume
-  rename path), the merge/staging engine (`strategy.rs`, `stream_pipe.rs`, `sequential_extract.rs`), and the supporting
-  `conflict.rs`, `cleanup.rs`, `preflight.rs` (with `scan_wait.rs`, its outage wait), `transfer_error.rs`. Every one of
-  those is PRIVATE to `volume`; `mod.rs` re-exports the nine items outside code calls, so a caller writes
-  `transfer::volume::<item>`. Adding a caller means adding a re-export, not widening a submodule — that boundary is what
-  lets the engine's internals move without a repo-wide rename, and it is why the `r#move` escape never appears outside
-  this directory.
+- **`volume/` holds the whole cross-volume engine and is a facade** (`volume/mod.rs`): the copy's managed start
+  (`copy_start.rs`), its phases (`copy.rs` + the two drivers, serial in `copy_serial.rs` and concurrent across
+  `copy_concurrent{,_context,_source,_task,_settle}.rs`), move (`move.rs`, declared `mod r#move;` because `move` is a
+  keyword, and only the strategy dispatcher; the cross-volume copy-then-delete engine it routes to is `move_cross.rs`,
+  plus `move_same.rs` and `rename_merge.rs` for the same-volume rename path), the merge/staging engine (`strategy.rs`,
+  `stream_pipe.rs`, `sequential_extract.rs`), and the supporting `conflict.rs`, `cleanup.rs`, `preflight.rs` (with
+  `scan_wait.rs`, its outage wait), `transfer_error.rs`. Every one of those is PRIVATE to `volume`; `mod.rs` re-exports
+  the nine items outside code calls, so a caller writes `transfer::volume::<item>`. Adding a caller means adding a
+  re-export, not widening a submodule — that boundary is what lets the engine's internals move without a repo-wide
+  rename, and it is why the `r#move` escape never appears outside this directory.
 - **`transfer_driver_*_tests.rs` sit at the `transfer/` level, wired in as submodules via `#[path = "../…"]`.** That is
   incidental, not load-bearing: `file-length` allowlist keys are plain paths and get re-pathed with the file (the
   `volume/` move did exactly that for eight entries), so it is no reason to keep or to move them.
@@ -3612,15 +3612,15 @@ anything.
 
 **Decision**: `drive_transfer_serial_async` bounds its closures as
 `for<'a> FnMut(...) -> Pin<Box<dyn Future<...> + Send + 'a>>`, not `AsyncFnMut(...) -> T`. **Why**: Production callers
-live inside a spawned task (`host.runtime().spawn`, see `volume::copy::copy_between_volumes`), so the driver's returned
-future must be `Send`. `AsyncFnMut`'s HRTB-bound `CallRefFuture<'a>` is not provably `Send` for all `'a` when the
-closure body captures `&Arc<...>` or similar refs — the compiler emits "implementation of Send is not general enough"
-because it can't discharge `for<'a> CallRefFuture<'a>: Send` (rust-lang/rust#100013-class). The explicit boxed-future
-shape moves the Send obligation inside the per-call return type, where it's discharged at each call site, and `+ Send`
-on the trait object is what makes the driver's awaiting-this-future state Send. An `async ||` + `AsyncFnMut` shape
-passes the driver's own `#[tokio::test]`s but breaks at the spawn boundary on real callers, so don't reach for it.
-`transfer_driver_async_tests.rs::driver_future_is_send_across_spawn` pins the contract by routing the driver call
-through an explicit `tokio::spawn` boundary.
+live inside a spawned task (`host.runtime().spawn`, see `volume::copy_start::copy_between_volumes`), so the driver's
+returned future must be `Send`. `AsyncFnMut`'s HRTB-bound `CallRefFuture<'a>` is not provably `Send` for all `'a` when
+the closure body captures `&Arc<...>` or similar refs — the compiler emits "implementation of Send is not general
+enough" because it can't discharge `for<'a> CallRefFuture<'a>: Send` (rust-lang/rust#100013-class). The explicit
+boxed-future shape moves the Send obligation inside the per-call return type, where it's discharged at each call site,
+and `+ Send` on the trait object is what makes the driver's awaiting-this-future state Send. An `async ||` +
+`AsyncFnMut` shape passes the driver's own `#[tokio::test]`s but breaks at the spawn boundary on real callers, so don't
+reach for it. `transfer_driver_async_tests.rs::driver_future_is_send_across_spawn` pins the contract by routing the
+driver call through an explicit `tokio::spawn` boundary.
 
 **Decision**: `transfer_driver.rs` ships as two sibling entry points (sync + async), not one
 generic-over-AsyncFnMut-or-FnMut driver. Conflict resolution lives in the driver for the async path, in the closure for

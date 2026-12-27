@@ -8,6 +8,7 @@ use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::types::{ConflictResolution, WriteConflictResolvedEvent, WriteErrorEvent, WriteSourceItemDoneEvent};
 use cmdr_fs::volume::{InMemoryVolume, ListingProgress};
+use std::path::PathBuf;
 
 // `pub(super)` so the sibling `volume_copy_crashsafe_tests` and
 // `volume_copy_rollback_tests` modules can share these fixtures without

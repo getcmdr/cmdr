@@ -7,9 +7,11 @@
 use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
+use crate::transfer::volume::SourcesAtTurn;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{TestDir, test_volume_id};
 use cmdr_local::LocalVolume;
+use std::path::PathBuf;
 
 /// A real local volume that offers no export streams, as Windows' does today.
 struct NoExportStreams {

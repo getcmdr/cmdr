@@ -19,7 +19,7 @@ use crate::types::{
 };
 use cmdr_fs::app_path;
 use cmdr_fs::volume::InMemoryVolume;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Answers every prompt with a plain `Overwrite`, and, when `rollback_after_first`
 /// is set, flips the operation to `RollingBack` the moment one source has fully

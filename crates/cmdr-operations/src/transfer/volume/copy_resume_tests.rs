@@ -12,7 +12,7 @@ use crate::types::{ConflictResolution, WriteOperationError};
 use cmdr_fs::app_path;
 use cmdr_fs::testing::wait_until_async;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const WAIT: Duration = Duration::from_secs(10);
 const CADENCE: &[Duration] = &[Duration::from_millis(10), Duration::from_millis(20)];

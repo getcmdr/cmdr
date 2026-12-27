@@ -12,7 +12,7 @@ use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use cmdr_fs::volume::InMemoryVolume;
 use cmdr_local::LocalPosixVolume;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 // ========================================================================
 // Extract-out: copy a file + a directory subtree OUT of a zip archive

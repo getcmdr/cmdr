@@ -220,7 +220,8 @@ event, and `on_settled`.
 The deferred is a NAMED future taking one moved-in struct, not an inline `async move` block. Inline, it was ~140 lines
 nested inside a closure inside a starter inside the module facade, and the shape it forms — descriptor literal, three
 `Arc::clone` rebinds, `ManagedTaskGuard`, settle guard — is the same boilerplate `transfer/volume/move_same.rs` and
-`transfer/volume/copy.rs` already carry, so a second literal copy of it is duplication a checker can see. Keep it named.
+`transfer/volume/copy_start.rs` already carry, so a second literal copy of it is duplication a checker can see. Keep it
+named.
 
 Per-source outcomes reach the sink from here too: the binding's pre-flight (`../source_binding.rs`) announces every
 source it drops. `../../DETAILS.md` § "Per-source outcomes".

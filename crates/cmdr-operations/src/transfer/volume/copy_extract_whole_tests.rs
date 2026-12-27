@@ -11,7 +11,7 @@ use cmdr_archive::{ArchiveFormat, ArchiveVolume, TarCodec};
 use cmdr_fs::volume::InMemoryVolume;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_local::LocalPosixVolume;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 fn archive_at(path: &Path, format: ArchiveFormat) -> Arc<dyn Volume> {
     let parent: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Parent").with_local_fs_access());

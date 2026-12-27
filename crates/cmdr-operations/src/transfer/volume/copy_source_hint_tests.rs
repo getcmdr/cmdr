@@ -22,7 +22,8 @@ use cmdr_fs::app_path;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{CopyScanResult, InMemoryVolume, ListingProgress, SpaceInfo, VolumeReadStream};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::pin::Pin;
 
 /// Seeds the scan-preview cache with a COMPLETED preview that carries no
 /// per-path data. `insert_scan_result`'s canary rejects this shape, but the

@@ -16,7 +16,8 @@ use crate::testing::TestOperations;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{InMemoryVolume, ListingProgress};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::pin::Pin;
 
 /// A remote-shaped source whose listings come back reversed and which records
 /// every file it opens.

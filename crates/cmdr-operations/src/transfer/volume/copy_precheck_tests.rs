@@ -34,6 +34,7 @@ use cmdr_fs::volume::{
     StreamWritten, VolumeReadStream,
 };
 use std::ops::ControlFlow;
+use std::pin::Pin;
 use unicode_normalization::UnicodeNormalization;
 
 /// How a case- and normalization-insensitive backend compares two names.

@@ -21,7 +21,8 @@ use cmdr_fs::app_path;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{InMemoryVolume, VolumeError, VolumeReadStream};
 use cmdr_local::LocalPosixVolume;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::pin::Pin;
 
 use super::super::faulty_volume::forward_volume_methods;
 

@@ -20,7 +20,7 @@ use crate::transfer::conflict_responder_test_support::ConflictResponderSink;
 use crate::types::ConflictResolution;
 use cmdr_fs::app_path;
 use cmdr_fs::volume::Volume;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 // ============================================================================
 // Helpers

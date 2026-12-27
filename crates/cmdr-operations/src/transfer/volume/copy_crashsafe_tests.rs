@@ -19,7 +19,7 @@ use crate::testing::TestOperations;
 use crate::types::ConflictResolution;
 use cmdr_fs::app_path;
 use cmdr_fs::volume::InMemoryVolume;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 // ========================================================================
 // Cross-volume file→file Overwrite safe-replace (data-loss regression)

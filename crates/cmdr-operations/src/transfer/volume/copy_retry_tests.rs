@@ -18,7 +18,7 @@ use cmdr_fs::volume::{
     DirectoryCreation, InMemoryVolume, ListingProgress, ScanConflict, SourceItemInfo, SpaceInfo, StreamLength,
     StreamWriteProgress, Volume, VolumeReadStream,
 };
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::pin::Pin as StdPin;
 
 use super::super::super::conflict_responder_test_support::{ConflictResponderSink, file_conflict_count};

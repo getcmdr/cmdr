@@ -11,11 +11,12 @@ use crate::event_sinks::CollectorEventSink;
 use crate::outage_slot::OutagePolicy;
 use crate::testing::TestOperations;
 use crate::transfer::outage_volume_test_support::{OutageVolume, RenameDrop};
+use crate::transfer::volume::transfer_error::write_error_event_from;
 use crate::types::{ConflictResolution, WriteOperationError};
 use cmdr_fs::app_path;
 use cmdr_fs::testing::wait_until_async;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 const WAIT: Duration = Duration::from_secs(10);

@@ -18,6 +18,7 @@
 use super::*;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::ListingProgress;
+use std::pin::Pin;
 
 /// The four methods `Volume` has no default for. The window formula reads none
 /// of them, so a test double answers "nothing here" and stays about the one

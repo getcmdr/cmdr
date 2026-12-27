@@ -17,7 +17,8 @@ use crate::types::{ConflictResolution, WriteConflictResolvedEvent, WriteErrorEve
 use cmdr_fs::app_path;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{CopyScanResult, InMemoryVolume, ListingProgress, SpaceInfo, VolumeReadStream};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::pin::Pin;
 
 // ── Phase 4.2 concurrency tests ──────────────────────────────────
 //

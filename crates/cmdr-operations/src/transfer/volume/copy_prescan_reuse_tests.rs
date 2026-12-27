@@ -33,7 +33,7 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::{CopyScanResult, InMemoryVolume, ListingProgress};
 use cmdr_local::LocalVolume;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// `resolve_volume_conflict` in `Stop` mode must NOT call `scan_for_copy` on the
 /// source when a size hint is available. On MTP, `scan_for_copy(file_path)` lists

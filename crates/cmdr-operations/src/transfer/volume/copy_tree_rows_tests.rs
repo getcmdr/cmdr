@@ -10,7 +10,7 @@
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::PathArithmetic;
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
 use super::super::faulty_volume::{FaultyOp, FaultyVolume, forward_volume_methods};
@@ -19,11 +19,13 @@ use super::wedge_test_support::*;
 use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
+use crate::transfer::volume::transfer_error::write_error_event_from;
 use crate::transfer_tree::test_support::row_states;
 use crate::types::{ConflictResolution, SourceItemOutcome};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::wait_until_async;
 use cmdr_fs::volume::InMemoryVolume;
+use std::pin::Pin;
 
 /// The tree's rows with their states (`row_states`).
 fn rows(state: &WriteOperationState) -> Vec<String> {

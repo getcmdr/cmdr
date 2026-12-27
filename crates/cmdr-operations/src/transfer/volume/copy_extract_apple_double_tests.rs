@@ -12,7 +12,7 @@ use cmdr_archive::ArchiveFormat;
 use cmdr_fs::testing::metadata_fixture::{QUARANTINE_VALUE, QUARANTINE_XATTR, TAGS_XATTR, set_xattr};
 use cmdr_fs::volume::InMemoryVolume;
 use cmdr_local::LocalPosixVolume;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// An `ArchiveVolume` over `archive` on a local-backed parent, on a lane of its
 /// own.

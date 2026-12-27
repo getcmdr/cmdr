@@ -16,7 +16,7 @@ use crate::types::{ConflictResolution, WriteConflictResolvedEvent, WriteErrorEve
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::PathArithmetic as _;
 use cmdr_fs::volume::InMemoryVolume;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Sink that flips the operation's intent to `RollingBack` once it sees a
 /// `Copying`-phase progress event reporting at least one fully-copied file.
