@@ -45,6 +45,10 @@ use super::displaced_destination::{DisplacedDestination, displace_destination};
 use super::transfer_error::failed_path_text;
 
 /// How far [`replace_file`] took a move of one file over another.
+#[allow(
+    clippy::large_enum_variant,
+    reason = "one short-lived value per replaced file, taken apart where it's returned: a box would buy nothing"
+)]
 pub(super) enum FileReplaced {
     /// The source is at the name, and what was there is gone.
     Landed,

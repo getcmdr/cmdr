@@ -269,14 +269,15 @@ The full top-level inventory is here:
   replaces: same section), `conflict_slot.rs` (the one-answer-wins slot behind `resolve_write_conflict`),
   `conflict_compare.rs` (comparing a clash's two files while its question is up, § "Comparing a clash's files"),
   `conflict_policy_cell.rs` (the policy a running copy or move reports, § "The live policy and the start time a row
-  reports"), `overwrite.rs` (tests in `overwrite_tests.rs`), `look_alike.rs` (a name a byte-exact volume holds in
-  another Unicode spelling, and where a new folder, file, or rename target goes; § "Look-alike names"). An agent's write
-  (§ "An agent's write: answers at start"): `src/types/start_answers.rs` (`StartAnswers` and the skip list's types),
-  `src/state/answers.rs`, `skip_list.rs` (the per-operation collector), `protected_check.rs` (judging one entry, and a
-  check nobody could make), and `reversibility.rs` (`plan_reversibility`). `removal.rs` (questions asked right before a
-  person's own entry goes; `removal/replace.rs`: whether an Overwrite would destroy what the incoming link leads to;
-  rule in `src/transfer/DETAILS.md` § "A link never replaces what it leads to"; `removal/placeholder.rs`: whether the
-  file holding a name for "Keep both" is still Cmdr's own empty one, and clearing it; same doc, "One rule clears a held
+  reports"), `overwrite.rs` (tests in `overwrite_tests.rs`; when one rename replaces a file, `overwrite_one_step.rs`),
+  `look_alike.rs` (a name a byte-exact volume holds in another Unicode spelling, and where a new folder, file, or rename
+  target goes; § "Look-alike names"). An agent's write (§ "An agent's write: answers at start"):
+  `src/types/start_answers.rs` (`StartAnswers` and the skip list's types), `src/state/answers.rs`, `skip_list.rs` (the
+  per-operation collector), `protected_check.rs` (judging one entry, and a check nobody could make), and
+  `reversibility.rs` (`plan_reversibility`). `removal.rs` (questions asked right before a person's own entry goes;
+  `removal/replace.rs`: whether an Overwrite would destroy what the incoming link leads to; rule in
+  `src/transfer/DETAILS.md` § "A link never replaces what it leads to"; `removal/placeholder.rs`: whether the file
+  holding a name for "Keep both" is still Cmdr's own empty one, and clearing it; same doc, "One rule clears a held
   name"; `removal/stamp.rs`: whether a file is still the one somebody looked at before, § "One answer to 'is this still
   the same file?'"; `removal/side_by_side.rs`: how many originals go together on a server, and what their turns add up
   to, `src/delete/DETAILS.md` § "Originals a compress packed"). `mounted_dates.rs`: has a mounted share show a file's
@@ -1115,9 +1116,9 @@ copy's parent-creation site, whose subtree lands leaf by leaf, hands the aside t
 a reversal, or a failure answer for it (a failure keeps it as a ` (recovered)` sibling, since the half-filled folder
 keeps the name). `src/transfer/DETAILS.md` § "Cross-type overwrites" holds the why.
 
-**When an Overwrite takes two steps** (`overwrite::goes_in_one_step`, `overwrite::replace_in_one_step`). In one step the
-name always holds the whole old file or the whole new one, also after a crash; in two there's a moment it holds nothing,
-and the aside's record puts the original back. Two are for:
+**When an Overwrite takes two steps** (`src/overwrite_one_step.rs`). In one step the name always holds the whole old
+file or the whole new one, also after a crash; in two there's a moment it holds nothing, and the aside's record puts the
+original back. Two are for:
 
 - **A folder in the way**: no rename replaces one with a file.
 - **A disk that doesn't promise the replace** (`local_disk::replaces_in_one_step`, an allowlist): FAT32 and exFAT have
