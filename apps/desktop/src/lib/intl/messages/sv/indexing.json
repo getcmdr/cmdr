@@ -181,10 +181,6 @@
   "@indexing.rescan.reconcilerBufferOverflow": {
     "sourceHash": "d6000e4"
   },
-  "indexing.rescan.incompletePreviousScan": "Den föregående genomsökningen blev inte klar (appen kan ha stängts). Startar om genomsökningen från början.",
-  "@indexing.rescan.incompletePreviousScan": {
-    "sourceHash": "804084a"
-  },
   "indexing.rescan.watcherChannelOverflow": "En skur av filsystemsaktivitet fyllde bevakningens kanal. Gör en ny genomsökning för att hålla allt korrekt.",
   "@indexing.rescan.watcherChannelOverflow": {
     "sourceHash": "b7ce086"

@@ -182,10 +182,6 @@
   "@indexing.rescan.reconcilerBufferOverflow": {
     "sourceHash": "d6000e4"
   },
-  "indexing.rescan.incompletePreviousScan": "Lần quét trước chưa hoàn tất (ứng dụng có thể đã bị đóng). Đang khởi động lại lần quét từ đầu.",
-  "@indexing.rescan.incompletePreviousScan": {
-    "sourceHash": "804084a"
-  },
   "indexing.rescan.watcherChannelOverflow": "Một đợt hoạt động hệ thống tệp dồn dập đã làm tràn kênh của bộ theo dõi. Đang chạy một lần quét mới để giữ độ chính xác.",
   "@indexing.rescan.watcherChannelOverflow": {
     "sourceHash": "b7ce086"

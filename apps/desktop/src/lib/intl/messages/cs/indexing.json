@@ -181,10 +181,6 @@
   "@indexing.rescan.reconcilerBufferOverflow": {
     "sourceHash": "d6000e4"
   },
-  "indexing.rescan.incompletePreviousScan": "Předchozí prohledání zůstalo nedokončené (aplikace se možná zavřela). Prohledávání proto začíná od začátku.",
-  "@indexing.rescan.incompletePreviousScan": {
-    "sourceHash": "804084a"
-  },
   "indexing.rescan.watcherChannelOverflow": "Nával aktivity v souborovém systému zahltil kanál sledování změn. Spouští se nové prohledání, aby index zůstal přesný.",
   "@indexing.rescan.watcherChannelOverflow": {
     "sourceHash": "b7ce086"

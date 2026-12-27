@@ -499,7 +499,7 @@ Apple's `Dock.app` `DockMenus.strings` supplies almost every phrase.
 
 ## A drive unplugged mid-index (`indexing.needsFreshScan.afterDisconnect`)
 
-- `startet von vorn` like `indexing.rescan.incompletePreviousScan`.
+- `startet von vorn` for a scan that begins again from nothing.
 
 ## A drive pulled mid-transfer (`errors.write.deviceDisconnected.sided.*`)
 

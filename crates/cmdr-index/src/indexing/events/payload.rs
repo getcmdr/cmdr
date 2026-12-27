@@ -114,8 +114,6 @@ pub enum RescanReason {
     WatcherStartFailed,
     /// Reconciler event buffer overflowed during scan.
     ReconcilerBufferOverflow,
-    /// Previous scan didn't complete (app crashed or was force-quit).
-    IncompletePreviousScan,
     /// FSEvents channel overflowed: events were dropped.
     WatcherChannelOverflow,
     /// The unbounded ingestion queue grew past the RAM-guard hard cap: the event

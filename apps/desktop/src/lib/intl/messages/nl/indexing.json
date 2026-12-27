@@ -182,10 +182,6 @@
   "@indexing.rescan.reconcilerBufferOverflow": {
     "sourceHash": "d6000e4"
   },
-  "indexing.rescan.incompletePreviousScan": "Het vorige doorzoeken is niet afgerond (de app is mogelijk gesloten). Cmdr begint opnieuw met doorzoeken.",
-  "@indexing.rescan.incompletePreviousScan": {
-    "sourceHash": "804084a"
-  },
   "indexing.rescan.watcherChannelOverflow": "Een uitbarsting van activiteit op het bestandssysteem liet het bewakerskanaal overlopen. Cmdr doorzoekt de schijf opnieuw om nauwkeurig te blijven.",
   "@indexing.rescan.watcherChannelOverflow": {
     "sourceHash": "b7ce086"

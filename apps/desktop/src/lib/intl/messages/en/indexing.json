@@ -277,10 +277,6 @@
   "@indexing.rescan.reconcilerBufferOverflow": {
     "description": "Info toast explaining why Cmdr is rescanning: a burst of filesystem activity overflowed an internal buffer. Calm and explanatory."
   },
-  "indexing.rescan.incompletePreviousScan": "The previous scan didn’t finish (the app may have been closed). Restarting the scan from scratch.",
-  "@indexing.rescan.incompletePreviousScan": {
-    "description": "Info toast explaining why Cmdr is rescanning: the last scan didn't complete (the app likely closed mid-scan). Calm and explanatory."
-  },
   "indexing.rescan.watcherChannelOverflow": "A burst of filesystem activity overflowed the watcher channel. Running a fresh scan to stay accurate.",
   "@indexing.rescan.watcherChannelOverflow": {
     "description": "Info toast explaining why Cmdr is rescanning: a burst of filesystem activity overflowed the watcher's internal channel. Calm and explanatory."

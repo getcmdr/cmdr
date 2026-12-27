@@ -182,10 +182,6 @@
   "@indexing.rescan.reconcilerBufferOverflow": {
     "sourceHash": "d6000e4"
   },
-  "indexing.rescan.incompletePreviousScan": "A varredura anterior não terminou (o app pode ter sido fechado). Reiniciando a varredura do zero.",
-  "@indexing.rescan.incompletePreviousScan": {
-    "sourceHash": "804084a"
-  },
   "indexing.rescan.watcherChannelOverflow": "Uma rajada de atividade no sistema de arquivos sobrecarregou o canal do monitor. Examinando o disco de novo para manter tudo preciso.",
   "@indexing.rescan.watcherChannelOverflow": {
     "sourceHash": "b7ce086"

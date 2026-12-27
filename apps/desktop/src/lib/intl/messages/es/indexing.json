@@ -182,10 +182,6 @@
   "@indexing.rescan.reconcilerBufferOverflow": {
     "sourceHash": "d6000e4"
   },
-  "indexing.rescan.incompletePreviousScan": "El análisis anterior no terminó (puede que la app se cerrara). Reiniciando el análisis desde cero.",
-  "@indexing.rescan.incompletePreviousScan": {
-    "sourceHash": "804084a"
-  },
   "indexing.rescan.watcherChannelOverflow": "Una ráfaga de actividad del sistema de archivos ha desbordado el canal de vigilancia. Haciendo un análisis nuevo para mantener la precisión.",
   "@indexing.rescan.watcherChannelOverflow": {
     "sourceHash": "b7ce086"

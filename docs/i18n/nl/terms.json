@@ -2394,7 +2394,6 @@
     "confidence": "high",
     "decision": "De bewerkingenwachtrij",
     "exceptions": {
-      "indexing.rescan.incompletePreviousScan": "A scan, not a file operation, is afgerond.",
       "askCmdr.error.unfinishedReply": "a reply that stopped short reads as niet afgerond"
     },
     "forms": "status Niet voltooid; headline X niet voltooid (Kopiëren niet voltooid, …); count headline {countText} bewerking is / bewerkingen zijn niet voltooid",

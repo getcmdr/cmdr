@@ -181,10 +181,6 @@
   "@indexing.rescan.reconcilerBufferOverflow": {
     "sourceHash": "d6000e4"
   },
-  "indexing.rescan.incompletePreviousScan": "Попереднє сканування не завершилося (можливо, програму закрили). Cmdr починає сканування з нуля.",
-  "@indexing.rescan.incompletePreviousScan": {
-    "sourceHash": "804084a"
-  },
   "indexing.rescan.watcherChannelOverflow": "Сплеск активності у файловій системі переповнив канал відстеження змін. Cmdr сканує диск заново, щоб дані залишалися точними.",
   "@indexing.rescan.watcherChannelOverflow": {
     "sourceHash": "b7ce086"

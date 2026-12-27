@@ -4148,7 +4148,6 @@ export type MessageKey =
   | 'indexing.phase.wholeDrive'
   | 'indexing.progress.percentEta'
   | 'indexing.replay.detail'
-  | 'indexing.rescan.incompletePreviousScan'
   | 'indexing.rescan.journalGap'
   | 'indexing.rescan.reconcilerBufferOverflow'
   | 'indexing.rescan.replayOverflow'

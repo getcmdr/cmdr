@@ -181,10 +181,6 @@
   "@indexing.rescan.reconcilerBufferOverflow": {
     "sourceHash": "d6000e4"
   },
-  "indexing.rescan.incompletePreviousScan": "上次掃描沒有跑完（App 可能被關掉了）。正在從頭重新開始掃描。",
-  "@indexing.rescan.incompletePreviousScan": {
-    "sourceHash": "804084a"
-  },
   "indexing.rescan.watcherChannelOverflow": "一陣密集的檔案系統活動把監看程式的通道塞滿了。正在重新掃描一次以維持準確。",
   "@indexing.rescan.watcherChannelOverflow": {
     "sourceHash": "b7ce086"

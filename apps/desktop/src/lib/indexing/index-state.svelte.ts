@@ -351,7 +351,6 @@ const rescanReasonToMessageKey: Record<RescanReason, MessageKey> = {
   replay_slower_than_walk: 'indexing.rescan.replayOverflow',
   watcher_start_failed: 'indexing.rescan.watcherStartFailed',
   reconciler_buffer_overflow: 'indexing.rescan.reconcilerBufferOverflow',
-  incomplete_previous_scan: 'indexing.rescan.incompletePreviousScan',
   watcher_channel_overflow: 'indexing.rescan.watcherChannelOverflow',
   // The live loop fell too far behind its own event queue: heavy activity, same story.
   ingestion_backlog: 'indexing.rescan.reconcilerBufferOverflow',

@@ -181,10 +181,6 @@
   "@indexing.rescan.reconcilerBufferOverflow": {
     "sourceHash": "d6000e4"
   },
-  "indexing.rescan.incompletePreviousScan": "Der vorige Durchlauf wurde nicht beendet (die App wurde vielleicht geschlossen). Der Durchlauf startet von vorn.",
-  "@indexing.rescan.incompletePreviousScan": {
-    "sourceHash": "804084a"
-  },
   "indexing.rescan.watcherChannelOverflow": "Ein Schub an Dateisystemaktivität hat den Kanal der Überwachung überlastet. Ein neuer Durchlauf hält alles genau.",
   "@indexing.rescan.watcherChannelOverflow": {
     "sourceHash": "b7ce086"

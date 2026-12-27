@@ -182,10 +182,6 @@
   "@indexing.rescan.reconcilerBufferOverflow": {
     "sourceHash": "d6000e4"
   },
-  "indexing.rescan.incompletePreviousScan": "Az előző átvizsgálás nem fejeződött be (lehet, hogy bezárult az app). Az átvizsgálás újraindul az elejéről.",
-  "@indexing.rescan.incompletePreviousScan": {
-    "sourceHash": "804084a"
-  },
   "indexing.rescan.watcherChannelOverflow": "A hirtelen fájlrendszer-aktivitás túlterhelte a figyelő csatornáját. Friss átvizsgálás indul a pontosság érdekében.",
   "@indexing.rescan.watcherChannelOverflow": {
     "sourceHash": "b7ce086"

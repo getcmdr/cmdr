@@ -91,9 +91,6 @@ describe('indexing catalog parity (en)', () => {
     expect(tString('indexing.rescan.reconcilerBufferOverflow')).toBe(
       'Heavy filesystem activity overwhelmed the event buffer. Running a fresh scan to stay accurate.',
     )
-    expect(tString('indexing.rescan.incompletePreviousScan')).toBe(
-      'The previous scan didn’t finish (the app may have been closed). Restarting the scan from scratch.',
-    )
     expect(tString('indexing.rescan.watcherChannelOverflow')).toBe(
       'A burst of filesystem activity overflowed the watcher channel. Running a fresh scan to stay accurate.',
     )
