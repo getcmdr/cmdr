@@ -5,10 +5,8 @@ keychain, mounts, and human-facing words stay in the app's `network/`.
 
 ## Module map
 
-- `src/volume/`: the backend — `mod.rs` (structs), `volume_impl.rs` (the whole `impl Volume`), and one module per
-  concern (`session`/`reconnect`, `scan_pool`, `watcher/`, `testing`).
-- `src/{types,errors,connection}.rs`: share-listing vocabulary, `smb2::Error` classification, the address builder,
-  re-exported at the root.
+- `src/volume/`: the backend: `volume_impl.rs` (the whole `impl Volume`), and one module per concern.
+- `src/{types,errors,connection}.rs`: share-listing vocabulary, `smb2::Error` classification, the address builder.
 
 ## Backend must-knows
 
@@ -20,10 +18,9 @@ keychain, mounts, and human-facing words stay in the app's `network/`.
   `SmbVolumeInner::self_handle()`, ❌ never the volume id (the SUCCESSOR's after a swap).
 - **A replaced volume is SUPERSEDED, never unmounted**: `on_superseded` retires the id-scoped parts and leaves the
   session to transfers still holding an `Arc`. ❌ A promotion calls neither hook on the replaced instance.
-- ❗ **While an operation holds the share, no session is installed that isn't provably the same share**
-  (`same_share.rs`).
+- ❗ **A share an operation holds comes back only as provably the same one** (`same_share.rs`).
 - **Fallible `Volume` methods run through `guarded`** (`switched_off.rs`).
-- **`paths_are_os_visible()` tracks the MOUNT**. ❌ Never hardcode `true`: a drag off a dead mount fails silently.
+- **`paths_are_os_visible()` tracks the MOUNT**. ❌ Never hardcode `true`.
 - **The write path** (DETAILS § Decisions): an OWNED `FileWriter` on a cloned `Connection` (❌ never under the session
   mutex: the QNAP deadlock); dates on the writer's own handle before `finish()`, ❌ never by path; a carry-on point is a
   FLUSH checkpoint, ❌ never `bytes_written`; a refused one-frame write to a non-scratch name ❌ never streams, its

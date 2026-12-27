@@ -8,6 +8,7 @@
 use std::collections::HashMap;
 
 /// What a place's top folder looked like. No `Debug`: the names are the person's.
+// DEFAULT-OK: a look that found nothing proves nothing, so an operation waits.
 #[derive(Clone, Default)]
 pub struct PlaceLook {
     /// The GUID the server named itself with, `8-4-4-4-12` hex digits; all zeros when it has none.
