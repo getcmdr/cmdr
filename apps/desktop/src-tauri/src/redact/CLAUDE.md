@@ -42,5 +42,5 @@ policy: unsalted `redact_line` (MCP resources, the crash hook) writes bare token
 
 `mod.rs` (API, regex, dispatch), `markers.rs` (the span pass, and the sinks' `display_line`), `context.rs`, `paths.rs`,
 `references.rs`, `fields.rs` (keyed fields), `detail.rs` (external text, echo scrub), `path_end.rs`, `names.rs`, leaves
-`tokens.rs`, `placeholders.rs`, `echoes.rs`; tests in `*tests.rs` (`bundle_leak_tests.rs`: shapes that shipped in real
+`tokens.rs`, `placeholders.rs`, `echoes.rs`; tests in `*tests.rs` (`path_tests.rs`: local paths; `bundle_leak_tests.rs`: shapes that shipped in real
 bundles), golden corpus in `fixtures/`.
