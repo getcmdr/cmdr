@@ -780,6 +780,11 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
     states: [
       { id: 'add', label: 'Add: empty' },
       {
+        id: 'add-already-saved',
+        label: 'Add: a server that’s saved already',
+        note: 'Press Add or Add and open: the question takes the form’s place, and Back brings the form back.',
+      },
+      {
         id: 'add-prefilled',
         label: 'Add: a pasted WebDAV address',
         note: 'Answers "nothing here speaks WebDAV", so the Nextcloud remedy shows once a username is typed.',

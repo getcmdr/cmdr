@@ -21,7 +21,7 @@ vi.mock('#lib/logging/logger.js', () => ({
 }))
 
 /** The volume list as the store holds it: empty unless a cell says a place was already live. */
-let liveVolumes: { id: string; connectionState: string }[] = []
+let liveVolumes: { id: string; connectionState: string; path?: string; landingPath?: string }[] = []
 vi.mock('#lib/stores/volume-store.svelte.js', () => ({ getVolumes: () => liveVolumes }))
 
 import { openAddServerSheet, openSignInForPlace } from './open-sign-in'
@@ -58,6 +58,8 @@ beforeEach(() => {
   ipc.mock('list_saved_servers', () => [SAVED_SERVER])
   ipc.mock('get_volume_sign_in_state', () => ({ kind: 'password' }))
   ipc.mock('has_server_secret', () => false)
+  // A typed server is a new one, unless a cell says otherwise.
+  ipc.mock('saved_server_id', () => null)
 })
 afterEach(() => {
   closeSignInSheet({ kind: 'cancelled' })
@@ -78,6 +80,16 @@ async function parkedRequest(): Promise<SignInSheetRequest> {
   const request = currentSignInRequest()
   if (!request) throw new Error('no sheet was opened')
   return request
+}
+
+/** `server` shows up in the listing once `update_saved_server` wrote it, as a new one does. */
+function listOnceSaved(server: unknown) {
+  let saved = false
+  ipc.mock('update_saved_server', () => {
+    saved = true
+    return { outcome: 'saved' }
+  })
+  ipc.mock('list_saved_servers', () => (saved ? [server] : []))
 }
 
 /** The attempt the parked request carries, on a sheet that stays open unless `signal` says otherwise. */
@@ -894,7 +906,7 @@ describe('add mode: Add, Add and open, and Add anyway', () => {
   })
 
   it('saves an unreachable SFTP server without connecting when the person said Add anyway', async () => {
-    ipc.mock('update_saved_server', () => ({ outcome: 'saved' }))
+    listOnceSaved(SAVED_SERVER)
     ipc.mock('saved_server_id', () => VOLUME_ID)
     const sheet = openAddServerSheet({ onSmbHandOff: () => {}, onConnected: () => {} })
     const request = await parkedRequest()
@@ -922,11 +934,8 @@ describe('add mode: Add, Add and open, and Add anyway', () => {
    */
   it('finds the WebDAV server Add anyway saved, whatever spelling the store keeps', async () => {
     const id = 'webdav-10-255-255-1-443-test_user_1'
-    ipc.mock('update_saved_server', () => ({ outcome: 'saved' }))
     ipc.mock('saved_server_id', () => id)
-    ipc.mock('list_saved_servers', () => [
-      { ...SAVED_SERVER, id, protocol: 'webdav', address: 'https://10.255.255.1/dav/', places: [] },
-    ])
+    listOnceSaved({ ...SAVED_SERVER, id, protocol: 'webdav', address: 'https://10.255.255.1/dav/', places: [] })
     const sheet = openAddServerSheet({ onSmbHandOff: () => {}, onConnected: () => {} })
     const request = await parkedRequest()
 
@@ -979,5 +988,120 @@ describe('add mode: Add, Add and open, and Add anyway', () => {
     expect(outcome).toEqual({ kind: 'refused', refusal: 'password_missing' })
     closeSignInSheet({ kind: 'cancelled' })
     await sheet
+  })
+})
+
+/**
+ * ❗ Saving a server that's saved already replaces its entry: an NFS place lost the user and group
+ * ids someone had set for it, without a word (#1690). So the add stops and asks first.
+ */
+describe('add mode: a server that is saved already', () => {
+  const NFS_ID = 'nfs-testnas-local-2049-volume1'
+  const EXPORT = {
+    volumeId: NFS_ID,
+    name: 'volume1',
+    pinned: true,
+    connected: false,
+    appRoot: 'nfs://testnas.local:2049/volume1',
+  }
+  /** An NFS server is listed under its root export's id, ❌ not the place's. */
+  const NFS_SERVER = { ...SAVED_SERVER, id: 'nfs-testnas-local-2049-root', protocol: 'nfs', places: [EXPORT] }
+  const target = {
+    protocol: 'nfs' as const,
+    displayName: '',
+    host: 'testnas.local',
+    port: 2049,
+    export: '/volume1',
+    uid: 501,
+    gid: 20,
+    otherGids: [],
+    startFolder: null,
+    autoReconnect: true,
+  }
+  const add = (intent: 'open' | 'save' | 'save_unchecked') => ({ mode: 'add' as const, target, secret: null, intent })
+  const ASKED = { kind: 'already_saved', saved: { volumeId: NFS_ID, name: 'volume1' } }
+
+  const writes = () => ipc.callCount('connect_server') + ipc.callCount('update_saved_server')
+
+  beforeEach(() => {
+    ipc.mock('saved_server_id', () => NFS_ID)
+    ipc.mock('list_saved_servers', () => [NFS_SERVER])
+    ipc.mock('update_saved_server', () => ({ outcome: 'saved' }))
+    ipc.mock('connect_server', () => ({ outcome: 'connected', volumeId: NFS_ID }))
+  })
+
+  async function openSheet(onConnected: (place: unknown) => void = () => {}) {
+    const sheet = openAddServerSheet({ onSmbHandOff: () => {}, onConnected })
+    return { sheet, attempt: attemptOf(await parkedRequest()) }
+  }
+
+  it.each(['open', 'save', 'save_unchecked'] as const)(
+    'asks before a “%s” dials or writes anything',
+    async (intent) => {
+      const { attempt } = await openSheet()
+      expect(await attempt(add(intent))).toEqual(ASKED)
+      expect(writes()).toBe(0)
+    },
+  )
+
+  it('asks again after Back, since nothing was decided', async () => {
+    const { attempt } = await openSheet()
+    await attempt(add('open'))
+    expect(await attempt(add('open'))).toEqual(ASKED)
+  })
+
+  it('“Open it” lands on the saved place where picking its row would, and writes nothing', async () => {
+    const landed: unknown[] = []
+    liveVolumes = [
+      { id: NFS_ID, connectionState: 'saved', path: EXPORT.appRoot, landingPath: `${EXPORT.appRoot}/photos` },
+    ]
+    const { sheet, attempt } = await openSheet((place) => landed.push(place))
+    await attempt(add('open'))
+    closeSignInSheet({ kind: 'open_saved', volumeId: NFS_ID })
+    await sheet
+    expect(landed).toEqual([{ volumeId: NFS_ID, root: `${EXPORT.appRoot}/photos` }])
+    expect(writes()).toBe(0)
+  })
+
+  it('“Open it” lands on the root of a place no volume lists', async () => {
+    const landed: unknown[] = []
+    const { sheet } = await openSheet((place) => landed.push(place))
+    closeSignInSheet({ kind: 'open_saved', volumeId: NFS_ID })
+    await sheet
+    expect(landed).toEqual([{ volumeId: NFS_ID, root: EXPORT.appRoot }])
+  })
+
+  it('“Update it” carries on, and no later round of that add asks again', async () => {
+    const { attempt } = await openSheet()
+    await attempt(add('open'))
+    ipc.mock('connect_server', () => ({
+      outcome: 'needs_host_key_approval',
+      host: 'testnas.local',
+      port: 22,
+      algorithm: 'ssh-ed25519',
+      fingerprint: 'SHA256:x',
+      kind: 'first_contact',
+    }))
+    expect(await attempt({ ...add('open'), replacesSaved: true })).toMatchObject({ kind: 'needs_host_key' })
+    ipc.mock('connect_server', () => ({ outcome: 'connected', volumeId: NFS_ID }))
+    expect(await attempt(add('open'))).toEqual({ kind: 'connected', volumeId: NFS_ID })
+  })
+
+  it('never asks about the server this add saved itself, when only its password didn’t save', async () => {
+    listOnceSaved(NFS_SERVER)
+    const { attempt } = await openSheet()
+    await attempt(add('save_unchecked'))
+    expect(await attempt(add('save_unchecked'))).toEqual({ kind: 'added', serverId: NFS_ID })
+  })
+
+  it('asks about another saved server typed after an update', async () => {
+    const { attempt } = await openSheet()
+    await attempt({ ...add('open'), replacesSaved: true })
+    ipc.mock('saved_server_id', () => VOLUME_ID)
+    ipc.mock('list_saved_servers', () => [NFS_SERVER, SAVED_SERVER])
+    expect(await attempt(add('open'))).toEqual({
+      kind: 'already_saved',
+      saved: { volumeId: VOLUME_ID, name: 'Testnas' },
+    })
   })
 })

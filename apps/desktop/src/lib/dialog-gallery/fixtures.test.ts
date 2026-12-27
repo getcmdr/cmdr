@@ -70,6 +70,7 @@ describe('dialog gallery fixtures', () => {
 describe('the sign-in sheet fixtures answer what their rows advertise', () => {
   const cases: [string, string][] = [
     ['add', 'refused'],
+    ['add-already-saved', 'already_saved'],
     ['add-prefilled', 'refused'],
     ['add-s3', 'refused'],
     ['sign-in', 'refused'],

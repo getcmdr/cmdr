@@ -17,7 +17,10 @@ import type { ConnectRefusalKind } from './connect-refusals'
 import type { SignInAttemptOutcome } from './sign-in-contract'
 
 /** How one dial ended. Everything a dial can answer, minus the caller-only hand-off. */
-export type ServerDialOutcome = Exclude<SignInAttemptOutcome, { kind: 'handed_off' } | { kind: 'added' }>
+export type ServerDialOutcome = Exclude<
+  SignInAttemptOutcome,
+  { kind: 'handed_off' } | { kind: 'added' } | { kind: 'already_saved' }
+>
 
 /** The outcomes that are a bare REASON, carrying nothing a sentence needs beyond its kind. */
 type PlainRefusalOutcome = Exclude<
