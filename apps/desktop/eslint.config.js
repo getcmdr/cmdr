@@ -425,6 +425,14 @@ export default tseslint.config(
           message:
             'Use `observeResizeDeferred` from `#lib/utils/resize-observer-deferred.js`: a callback that changes layout mid-round makes WebKit log a ResizeObserver loop. A raw observer opts out with a reason its callback is safe in-round.',
         },
+        // A webview that destroys itself from its own handler can crash WebKit on macOS and stalls
+        // webkit2gtk's IPC (`docs/notes/child-window-close-webkit-crash.md`).
+        {
+          selector:
+            'CallExpression[callee.property.name=/^(close|destroy)$/][callee.object.callee.name=/^getCurrent(Webview)?Window$/]',
+          message:
+            'Close a child window with `closeSelfWindow()` from `#lib/child-window-close.js`: a webview destroying itself from its own handler can crash WebKit.',
+        },
         {
           selector: "CallExpression[callee.property.name='onDragDropEvent']",
           message:

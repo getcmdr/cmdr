@@ -31,6 +31,7 @@ export const tabHandlers = {
     const result = await explorerRef?.closeActiveTabWithConfirmation()
     if (result === 'last-tab') {
       const { getCurrentWindow } = await import('@tauri-apps/api/window')
+      // eslint-disable-next-line no-restricted-syntax -- the main window: its close is a quit, which Rust takes over (`CloseRequested`)
       await getCurrentWindow().close()
     }
   },

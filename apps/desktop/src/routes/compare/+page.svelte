@@ -73,7 +73,6 @@
     }
 
     function closeWindow(): void {
-        // ❌ Never `getCurrentWindow().close()` here (see `#lib/child-window-close`).
         void closeSelfWindow()
     }
 

@@ -618,10 +618,6 @@
             viewerClose(sessionId).catch(() => {})
         }
 
-        // ❌ Never `getCurrentWindow().close()` here: destroying this webview from inside the
-        // handler that asked for it stalls queued IPC on webkit2gtk and can segfault the whole app
-        // on macOS WebKit. The backend hides it and destroys it a moment later.
-        // See `#lib/child-window-close`.
         void closeSelfWindow().then(() => {
             log.debug('closeWindow: close requested after {elapsed}ms', {
                 elapsed: Math.round(performance.now() - start),
