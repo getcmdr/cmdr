@@ -22,8 +22,6 @@ pub(crate) struct CallFrame {
     pub(crate) procedure: u32,
     /// The credential's flavor (0 `AUTH_NONE`, 1 `AUTH_SYS`).
     pub(crate) credential_flavor: u32,
-    /// The credential's body.
-    pub(crate) credential: Bytes,
     /// The procedure's arguments, undecoded.
     pub(crate) args: Decoder,
 }
@@ -44,7 +42,7 @@ pub(crate) fn decode_call(record: Bytes) -> Result<CallFrame, XdrError> {
     let version = dec.u32()?;
     let procedure = dec.u32()?;
     let credential_flavor = dec.u32()?;
-    let credential = dec.opaque(400)?;
+    let _credential = dec.opaque(400)?;
     let _verifier_flavor = dec.u32()?;
     let _verifier = dec.opaque(400)?;
     Ok(CallFrame {
@@ -53,7 +51,6 @@ pub(crate) fn decode_call(record: Bytes) -> Result<CallFrame, XdrError> {
         version,
         procedure,
         credential_flavor,
-        credential,
         args: dec,
     })
 }
@@ -78,17 +75,6 @@ pub(crate) fn not_accepted_reply(xid: u32, accept_stat: u32, mismatch: Option<(u
             enc.u32(low);
             enc.u32(high);
         }
-    })
-}
-
-/// A framed `MSG_DENIED` + `AUTH_ERROR` reply with `auth_stat`.
-pub(crate) fn auth_denied_reply(xid: u32, auth_stat: u32) -> Bytes {
-    frame_record(|enc| {
-        enc.u32(xid);
-        enc.u32(REPLY);
-        enc.u32(1);
-        enc.u32(1);
-        enc.u32(auth_stat);
     })
 }
 

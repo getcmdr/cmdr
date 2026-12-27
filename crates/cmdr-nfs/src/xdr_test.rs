@@ -10,7 +10,6 @@ fn decoder(bytes: &[u8]) -> Decoder {
 fn scalars_round_trip_big_endian() {
     let mut enc = Encoder::new();
     enc.u32(0xDEAD_BEEF);
-    enc.i32(-2);
     enc.u64(0x0102_0304_0506_0708);
     enc.bool(true);
     enc.bool(false);
@@ -19,7 +18,6 @@ fn scalars_round_trip_big_endian() {
 
     let mut dec = Decoder::new(bytes);
     assert_eq!(dec.u32().unwrap(), 0xDEAD_BEEF);
-    assert_eq!(dec.i32().unwrap(), -2);
     assert_eq!(dec.u64().unwrap(), 0x0102_0304_0506_0708);
     assert!(dec.bool().unwrap());
     assert!(!dec.bool().unwrap());

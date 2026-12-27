@@ -287,7 +287,8 @@ pub(crate) fn random_u32() -> u32 {
 /// One call waiting for its reply.
 struct Pending {
     reply: oneshot::Sender<Bytes>,
-    /// What was asked, for the log and the test tap.
+    /// What was asked, for the test tap.
+    #[cfg(test)]
     procedure: Procedure,
     /// Its place in send order, so a stuck call can tell whether calls sent
     /// after it have been answered.
@@ -474,6 +475,7 @@ impl RpcConnection {
             xid,
             Pending {
                 reply: reply_tx,
+                #[cfg(test)]
                 procedure,
                 sent_as,
             },
@@ -561,12 +563,14 @@ impl RpcConnection {
 
     /// Cancelled once the connection is unusable for good: poisoned, closed,
     /// or given up on by the silence ladder.
+    #[cfg(test)]
     pub(crate) fn lost(&self) -> CancellationToken {
         self.shared.closed.clone()
     }
 
     /// Whether a new call can go out on this connection. `false` once it's
     /// lost or retiring: dial a fresh one.
+    #[cfg(test)]
     pub(crate) fn is_usable(&self) -> bool {
         !self.shared.closed.is_cancelled() && !self.shared.retiring.load(Ordering::SeqCst)
     }

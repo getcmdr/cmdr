@@ -280,7 +280,7 @@ impl NfsVolume {
             return Err(VolumeError::NotFound(String::new()));
         };
         let attrs = self
-            .on_resolved(client, remote, Follow::Always, false, |found| {
+            .on_resolved(client, remote, Follow::Always, |found| {
                 let nfs = client.nfs.clone();
                 async move { nfs.getattr(&found.handle).await }
             })

@@ -261,18 +261,17 @@ impl NfsVolume {
         client: &NfsClient,
         remote: &str,
         follow: Follow,
-        fresh_leaf: bool,
         op: F,
     ) -> Result<T, VolumeError>
     where
         F: Fn(Found) -> Fut,
         Fut: Future<Output = Result<T, NfsError>>,
     {
-        let found = self.resolve(client, remote, follow, fresh_leaf).await?;
+        let found = self.resolve(client, remote, follow, false).await?;
         match op(found).await {
             Err(NfsError::Status(NfsStat3::Stale)) => {
                 self.inner.handles.forget_subtree(remote);
-                let found = self.resolve(client, remote, follow, fresh_leaf).await?;
+                let found = self.resolve(client, remote, follow, false).await?;
                 op(found).await.map_err(|err| map_nfs_error(&err, remote))
             }
             other => other.map_err(|err| map_nfs_error(&err, remote)),

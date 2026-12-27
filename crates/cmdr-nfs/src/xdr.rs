@@ -56,6 +56,7 @@ impl Decoder {
     }
 
     /// Bytes not yet decoded.
+    #[cfg(test)]
     pub(crate) fn remaining(&self) -> usize {
         self.buf.len()
     }
@@ -74,12 +75,6 @@ impl Decoder {
     pub(crate) fn u32(&mut self) -> Result<u32, XdrError> {
         self.need(4)?;
         Ok(self.buf.get_u32())
-    }
-
-    /// An `int`.
-    pub(crate) fn i32(&mut self) -> Result<i32, XdrError> {
-        self.need(4)?;
-        Ok(self.buf.get_i32())
     }
 
     /// An `unsigned hyper`.
@@ -152,6 +147,7 @@ impl Decoder {
     }
 
     /// Everything left, as one slice of the record.
+    #[cfg(any(test, feature = "fuzzing"))]
     pub(crate) fn rest(&mut self) -> Bytes {
         self.buf.split_off(0)
     }
@@ -177,11 +173,6 @@ impl Encoder {
     /// An `unsigned int`.
     pub(crate) fn u32(&mut self, value: u32) {
         self.buf.put_u32(value);
-    }
-
-    /// An `int`.
-    pub(crate) fn i32(&mut self, value: i32) {
-        self.buf.put_i32(value);
     }
 
     /// An `unsigned hyper`.

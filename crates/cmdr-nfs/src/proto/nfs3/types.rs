@@ -299,8 +299,6 @@ pub(crate) enum SetTime {
     /// Leave it.
     #[default]
     DontChange,
-    /// The server's clock, now.
-    ServerTime,
     /// This value.
     ClientTime(NfsTime),
 }
@@ -337,7 +335,6 @@ pub(super) fn encode_sattr(enc: &mut Encoder, sattr: &Sattr3) {
     for time in [sattr.atime, sattr.mtime] {
         match time {
             SetTime::DontChange => enc.u32(0),
-            SetTime::ServerTime => enc.u32(1),
             SetTime::ClientTime(time) => {
                 enc.u32(2);
                 encode_time(enc, time);
@@ -390,8 +387,6 @@ pub(crate) enum CreateHow {
     /// Create, and refuse with `EXIST` when the name is taken: the atomic
     /// claim.
     Guarded(Sattr3),
-    /// Create with this verifier, so a resend recognizes its own file.
-    Exclusive([u8; 8]),
 }
 
 /// LOOKUP's answer.
@@ -414,20 +409,15 @@ pub(crate) struct AccessOk {
     pub(crate) granted: u32,
 }
 
-/// The ACCESS bits (RFC 1813 § 3.3.4).
+/// The ACCESS bits this client asks (RFC 1813 § 3.3.4).
 pub(crate) mod access {
     /// Read a file, or list a directory.
+    #[cfg(test)]
     pub(crate) const READ: u32 = 0x0001;
-    /// Look up a name in a directory.
-    pub(crate) const LOOKUP: u32 = 0x0002;
     /// Rewrite a file's data, or a directory's entries.
     pub(crate) const MODIFY: u32 = 0x0004;
     /// Write past a file's end, or add to a directory.
     pub(crate) const EXTEND: u32 = 0x0008;
-    /// Remove a directory entry.
-    pub(crate) const DELETE: u32 = 0x0010;
-    /// Run a file.
-    pub(crate) const EXECUTE: u32 = 0x0020;
 }
 
 /// READ's answer.
@@ -562,6 +552,7 @@ pub(crate) struct FsInfo {
 }
 
 /// PATHCONF's answer.
+#[cfg(any(test, feature = "fuzzing"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct PathConf {
     /// The most hard links one file may have.
@@ -721,6 +712,7 @@ pub(crate) fn decode_fsinfo(dec: &mut Decoder) -> Result<FsInfo, XdrError> {
 }
 
 /// PATHCONF's success arm.
+#[cfg(any(test, feature = "fuzzing"))]
 pub(crate) fn decode_pathconf(dec: &mut Decoder) -> Result<PathConf, XdrError> {
     let _attributes = decode_post_op_attr(dec)?;
     Ok(PathConf {

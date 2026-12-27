@@ -12,21 +12,9 @@ pub(crate) mod errors;
 #[cfg(feature = "fuzzing")]
 pub mod fuzzing;
 pub(crate) mod params;
-#[allow(
-    dead_code,
-    reason = "WRITE, CREATE, COMMIT, and the other mutations are the write side's to call; drop this once it lands"
-)]
 pub(crate) mod proto;
-#[allow(
-    dead_code,
-    reason = "`lost` and `is_usable` are the outage side's (the poller polls only a usable connection); `Pending::procedure` feeds the test tap"
-)]
 pub(crate) mod transport;
 pub(crate) mod volume;
-#[allow(
-    dead_code,
-    reason = "`i32`, `remaining`, and `rest` are the codec's whole vocabulary, which the tests and the fake server speak"
-)]
 pub(crate) mod xdr;
 
 pub use errors::NfsConnectError;

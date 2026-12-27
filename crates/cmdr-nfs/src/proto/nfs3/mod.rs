@@ -60,7 +60,6 @@ mod procedures {
         }
     }
 
-    pub(super) const NULL: Procedure = safe(0);
     pub(super) const GETATTR: Procedure = safe(1);
     pub(super) const SETATTR: Procedure = never(2);
     pub(super) const LOOKUP: Procedure = safe(3);
@@ -77,6 +76,7 @@ mod procedures {
     pub(super) const READDIRPLUS: Procedure = safe(17);
     pub(super) const FSSTAT: Procedure = safe(18);
     pub(super) const FSINFO: Procedure = safe(19);
+    #[cfg(test)]
     pub(super) const PATHCONF: Procedure = safe(20);
     pub(super) const COMMIT: Procedure = safe(21);
 }
@@ -122,12 +122,6 @@ impl Nfs3Client {
                 Err(status) => return Err(NfsError::Status(status)),
             }
         }
-    }
-
-    /// `NULL`: does the NFS program answer at all?
-    pub(crate) async fn null(&self) -> Result<(), NfsError> {
-        self.conn.call(procedures::NULL, |_| {}, self.budget).await?;
-        Ok(())
     }
 
     /// `GETATTR`.
@@ -265,10 +259,6 @@ impl Nfs3Client {
                     CreateHow::Guarded(sattr) => {
                         enc.u32(1);
                         encode_sattr(enc, sattr);
-                    }
-                    CreateHow::Exclusive(verifier) => {
-                        enc.u32(2);
-                        enc.fixed_opaque(verifier);
                     }
                 }
             },
@@ -409,7 +399,8 @@ impl Nfs3Client {
         .await
     }
 
-    /// `PATHCONF`.
+    /// `PATHCONF`, for the fixture capture: the volume never asks it.
+    #[cfg(test)]
     pub(crate) async fn pathconf(&self, handle: &FileHandle) -> Result<PathConf, NfsError> {
         self.run(
             procedures::PATHCONF,

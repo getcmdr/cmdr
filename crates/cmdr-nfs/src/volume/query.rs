@@ -257,7 +257,7 @@ impl NfsVolume {
         };
         let asked = access::MODIFY | access::EXTEND;
         let answer = self
-            .on_resolved(&client, &remote, Follow::Always, false, |found| {
+            .on_resolved(&client, &remote, Follow::Always, |found| {
                 let nfs = client.nfs.clone();
                 async move { nfs.access(&found.handle, asked).await }
             })
