@@ -398,15 +398,14 @@ pub use types::{
     ArchiveExamination, AskedAboutArchive, ClashAnswer, CompareVolumes, CompressEncryption, ConflictCompareVerdict,
     ConflictId, ConflictInfo, ConflictResolution, ConflictResolutionOutcome, DryRunResult, ExtractLanding,
     HomeFolderAction, KnownSize, LeftoversKeptEvent, LifecycleStatus, LockedSourcesAnswer, LockedSourcesAnswerOutcome,
-    MayBeDeletedItems, NotTransferred, NotTransferredItem, OperationStatus, ReadOnlySide, RenamedItemBack,
-    RetryOutcome, ScanPreviewCancelledEvent, ScanPreviewCompleteEvent, ScanPreviewErrorEvent, ScanPreviewProgressEvent,
-    ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult, ScanProgressEvent, SourceItemOutcome,
-    SourcesGoneAnswerOutcome, TransferActivity, TransferLeaves, UnopenableArchiveAnswer,
-    UnopenableArchiveAnswerOutcome, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent,
-    WriteConflictCompareProgressEvent, WriteConflictComparedEvent, WriteConflictEvent, WriteConflictResolvedEvent,
-    WriteErrorEvent, WriteLockedSourcesEvent, WriteOperationConfig, WriteOperationError, WriteOperationPhase,
-    WriteOperationStartResult, WriteOperationType, WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
-    WriteSourceItemsDoneEvent, WriteSourcesGoneEvent, WriteUnopenableArchiveEvent,
+    MayBeDeletedItems, OperationStatus, ReadOnlySide, RenamedItemBack, RetryOutcome, ScanPreviewCancelledEvent,
+    ScanPreviewCompleteEvent, ScanPreviewErrorEvent, ScanPreviewProgressEvent, ScanPreviewPurpose, ScanPreviewRefusal,
+    ScanPreviewStartResult, ScanProgressEvent, SourceItemOutcome, SourcesGoneAnswerOutcome, TransferActivity,
+    TransferLeaves, UnopenableArchiveAnswer, UnopenableArchiveAnswerOutcome, VolumeCopyConfig, WriteCancelledEvent,
+    WriteCompleteEvent, WriteConflictCompareProgressEvent, WriteConflictComparedEvent, WriteConflictEvent,
+    WriteConflictResolvedEvent, WriteErrorEvent, WriteLockedSourcesEvent, WriteOperationConfig, WriteOperationError,
+    WriteOperationPhase, WriteOperationStartResult, WriteOperationType, WriteProgressEvent, WriteSettledEvent,
+    WriteSourceItemDoneEvent, WriteSourceItemsDoneEvent, WriteSourcesGoneEvent, WriteUnopenableArchiveEvent,
 };
 // What an agent's operation answers by itself, and the skip list it settles with
 // (`types/start_answers.rs`).

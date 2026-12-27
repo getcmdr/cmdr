@@ -27,8 +27,8 @@ Drivers: `transfer_driver/CLAUDE.md`. Files and depth: `DETAILS.md`.
   Only the `Drop` net is unconditional; ❌ don't route it through `reversal.rs` (module cycle). § "What a reversal does
   with that identity".
 - **A move's source delete removes the LEDGER of what it copied, ❌ never the tree** (`source_sweep.rs`; DETAILS §
-  Durability): what arrived mid-move keeps its original (`AppearedDuringMove`), as does one saved over after copying
-  (`../removal/stamp.rs`, `../mounted_dates.rs`).
+  Durability): what arrived mid-move keeps its original (`AppearedDuringMove`), as do one saved over since
+  (`../removal/stamp.rs`, `../mounted_dates.rs`) and one that failed (`../carry_on.rs`).
 - **A MERGED move is NOT rollbackable, and a cross-FS move journals FINAL paths, never staging ones**
   (`note_not_rollbackable`; `JournalDestUnder` rebases, created-dir rows included).
   `crates/cmdr-operation-log/DETAILS.md` § "Why a directory merge isn't reversible".
