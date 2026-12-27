@@ -218,3 +218,24 @@ describe('ShareListAccountChip', () => {
     expect(document.querySelector('[data-menu]')).toBeNull()
   })
 })
+
+describe('the pane leaving the server while the account menu is up', () => {
+  it('takes the button and its menu away, and throws nothing', async () => {
+    h.hosts = [nas]
+    const props = $state({ path: shareListPath(nas), onListed, onOpenChange, onOpenShare })
+    instance = mount(ShareListAccountChip, { target, props })
+    flushSync()
+    button()?.click()
+    await tick()
+    expect(menuLabels()).not.toEqual([])
+
+    props.path = 'smb://'
+    expect(() => {
+      flushSync()
+    }).not.toThrow()
+    await tick()
+    expect(button()).toBeNull()
+    expect(menuLabels()).toEqual([])
+    expect(onOpenChange).toHaveBeenLastCalledWith(expect.objectContaining({ open: false }))
+  })
+})
