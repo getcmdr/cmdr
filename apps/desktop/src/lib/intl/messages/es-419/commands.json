@@ -67,6 +67,10 @@
   "@commands.synchronizeFoldersSavePreset.label": {
     "sourceHash": "cf5e463"
   },
+  "commands.fileOpenWith.description": "Muestra apps con las que abrir los archivos seleccionados. Presiona un número o la letra de una app para elegirla.",
+  "@commands.fileOpenWith.description": {
+    "sourceHash": "cadbe84"
+  },
   "commands.fileEdit.label": "Editar en el editor predeterminado",
   "@commands.fileEdit.label": {
     "sourceHash": "012941c"

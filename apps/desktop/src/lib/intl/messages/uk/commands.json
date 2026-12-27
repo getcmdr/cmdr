@@ -1008,6 +1008,14 @@
   "@commands.fileView.label": {
     "sourceHash": "dcc839a"
   },
+  "commands.fileOpenWith.label": "Відкрити програмою",
+  "@commands.fileOpenWith.label": {
+    "sourceHash": "fe94d58"
+  },
+  "commands.fileOpenWith.description": "Показує програми, якими можна відкрити вибрані файли. Щоб вибрати програму, натисніть її цифру або літеру.",
+  "@commands.fileOpenWith.description": {
+    "sourceHash": "b10daa4"
+  },
   "commands.fileViewInApp.label": "Переглянути в програмі",
   "@commands.fileViewInApp.label": {
     "sourceHash": "9a47dc2"

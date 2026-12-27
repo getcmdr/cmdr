@@ -1008,6 +1008,14 @@
   "@commands.fileView.label": {
     "sourceHash": "dcc839a"
   },
+  "commands.fileOpenWith.label": "Otevřít v aplikaci",
+  "@commands.fileOpenWith.label": {
+    "sourceHash": "fe94d58"
+  },
+  "commands.fileOpenWith.description": "Zobrazí aplikace, ve kterých můžete otevřít vybrané soubory. Aplikaci zvolíte stisknutím její číslice nebo písmene.",
+  "@commands.fileOpenWith.description": {
+    "sourceHash": "b10daa4"
+  },
   "commands.fileViewInApp.label": "Zobrazit v přiřazené aplikaci",
   "@commands.fileViewInApp.label": {
     "sourceHash": "9a47dc2"

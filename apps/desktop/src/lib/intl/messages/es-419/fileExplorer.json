@@ -71,6 +71,10 @@
   "@fileExplorer.openSelection.hint": {
     "sourceHash": "27e48b3"
   },
+  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Otras apps no pueden abrir una carpeta que está dentro de un archivo comprimido, un respaldo o el historial de un repo. Cópiala fuera primero.",
+  "@fileExplorer.openWithMenu.folderOnlyInCmdr": {
+    "sourceHash": "3a42e84"
+  },
   "fileExplorer.network.servers.networkOffNote": "{platform, select, windows {La red está desactivada, así que agrega tus servidores manualmente para verlos. Puedes activar la red cuando quieras en <settingsLink>Configuración</settingsLink>.} linuxGnome {La red está desactivada, así que agrega tus servidores manualmente para verlos. Puedes activar la red cuando quieras en <settingsLink>Preferencias</settingsLink>.} linuxKde {La red está desactivada, así que agrega tus servidores manualmente para verlos. Puedes activar la red cuando quieras en <settingsLink>Configurar Cmdr</settingsLink>.} other {La red está desactivada, así que agrega tus servidores manualmente para verlos. Puedes activar la red cuando quieras en <settingsLink>Configuración</settingsLink>.}}",
   "@fileExplorer.network.servers.networkOffNote": {
     "sourceHash": "15bfcf1"

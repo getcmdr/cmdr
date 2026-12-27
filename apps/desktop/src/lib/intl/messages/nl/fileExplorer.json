@@ -472,6 +472,26 @@
   "@fileExplorer.openSelection.hint": {
     "sourceHash": "859abd8"
   },
+  "fileExplorer.openWithMenu.headingFiles": "{count, plural, one {Open {countText} bestand met} other {Open {countText} bestanden met}}",
+  "@fileExplorer.openWithMenu.headingFiles": {
+    "sourceHash": "8426689"
+  },
+  "fileExplorer.openWithMenu.headingFolders": "{count, plural, one {Open {countText} map met} other {Open {countText} mappen met}}",
+  "@fileExplorer.openWithMenu.headingFolders": {
+    "sourceHash": "f5f53cc"
+  },
+  "fileExplorer.openWithMenu.headingItems": "{count, plural, one {Open {countText} onderdeel met} other {Open {countText} onderdelen met}}",
+  "@fileExplorer.openWithMenu.headingItems": {
+    "sourceHash": "e294c65"
+  },
+  "fileExplorer.openWithMenu.notInstalled": "{appName} (niet geïnstalleerd)",
+  "@fileExplorer.openWithMenu.notInstalled": {
+    "sourceHash": "2bc3522"
+  },
+  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Andere apps kunnen geen map openen die in een archief, een back-up of de geschiedenis van een repo zit. Kopieer de map er eerst uit.",
+  "@fileExplorer.openWithMenu.folderOnlyInCmdr": {
+    "sourceHash": "3d7c435"
+  },
   "fileExplorer.openSelection.ask.title": "{count, plural, one {{countText} bestand openen?} other {{countText} bestanden openen?}}",
   "@fileExplorer.openSelection.ask.title": {
     "sourceHash": "82067e4"
