@@ -16265,7 +16265,10 @@ export type GuardOutcome = {
 
 // Why a plan can't run. Typed, so the frontend words it.
 export type GuardRefusal =
-  // The run would delete more of one side than the limit allows.
+  /**
+   *  The run would delete more of one side than the limit allows. The one refusal
+   *  a person's word for the plan shown lifts; the host takes it.
+   */
   | {
       type: 'tooManyRemovals'
       // The side losing entries.
@@ -16279,7 +16282,8 @@ export type GuardRefusal =
     }
   /**
    *  A mirror from an empty root would delete everything on the other side,
-   *  the classic unplugged-drive accident.
+   *  the classic unplugged-drive accident. A root holding only what earlier runs
+   *  set aside is empty too.
    */
   | {
       type: 'emptySideWouldMirror'
@@ -30273,8 +30277,9 @@ export type SyncReview = {
   // How each side's deletes go.
   deletes: SyncDeleteRoutes
   /**
-   *  Which plan this review is of. A person's word for removals past the limit names
-   *  it (`sync_start`'s `accepted_removals_plan`), and any change since makes it another plan.
+   *  Which plan this review is of; any change since makes it another. A start runs only the
+   *  plan last reviewed, and a person's word for removals past the limit names it
+   *  (`sync_start`'s `accepted_removals_plan`).
    */
   planRevision: number
 }

@@ -78,6 +78,7 @@ import {
   openingOptions,
   readLastSettings,
   rememberSettings,
+  sameFilters,
 } from './sync-options'
 import { modeDeviationOf, problemText, refusalText } from './sync-labels'
 import type { SyncDialogRequest } from './sync-trigger.svelte'
@@ -406,10 +407,6 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
     filterTimer = undefined
     options = { ...options, filter: parseNameFilter(filterText) }
     return applyOptions()
-  }
-
-  function sameFilters(a: SyncShowFilters, b: SyncShowFilters): boolean {
-    return (Object.keys(a) as (keyof SyncShowFilters)[]).every((key) => a[key] === b[key])
   }
 
   async function applyFilters(): Promise<void> {

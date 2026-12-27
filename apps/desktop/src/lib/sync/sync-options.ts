@@ -82,3 +82,7 @@ export function rememberSettings(settings: SyncLastSettings): void {
     log.warn("Couldn't remember the sync settings: {error}", { error })
   })
 }
+
+export function sameFilters(a: SyncShowFilters, b: SyncShowFilters): boolean {
+  return (Object.keys(a) as (keyof SyncShowFilters)[]).every((key) => a[key] === b[key])
+}
