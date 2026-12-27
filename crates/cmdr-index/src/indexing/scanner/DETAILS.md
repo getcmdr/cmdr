@@ -272,8 +272,9 @@ folders gave `EPERM` + `restricted` both ways; `/usr/sbin/authserver` (`restrict
 gave `EACCES` both ways; `/Library/Caches/com.apple.aned` gave `EPERM` on `lstat` itself both ways. A walk of `/Library`
 with FDA found only `EACCES` and data-vault `EPERM`s, never a bare `EPERM`.
 
-⚠️ Marks written before this split carry `Denied` for every refusal, and a mark only clears on a successful listing, so
-an older index keeps offering Full Disk Access over its SIP and root-only folders until it's rebuilt.
+Marks written before this split carry `Denied` for every refusal, and a mark only clears on a successful listing. So
+each index gets one second look: as its writer first opens it, `../writer/refusal_recheck.rs` clears every `Denied`
+mark, and the next search over those folders files them through this classifier.
 
 `send_unreadable_marks` sends one `MarkDirsUnreadable` per cause, in `MARK_CHUNK` batches, from `run_scan` **after
 `visitor.finish()`**. Two ordering properties ride on that:

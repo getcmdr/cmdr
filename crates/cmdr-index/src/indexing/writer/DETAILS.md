@@ -362,7 +362,8 @@ itself: the mark takes the directory out of the frontier, so no walk lists it, s
   on its way out, which is ground that reads perfectly now. It is gated on the window EXISTING, so a volume with nothing
   marked still never touches `entries`. A walk that condemns the same ground again re-arms at the fast first step, which
   is the right ladder for a drive that just returned.
-- **Only `Abandoned` is ever cleared.** A refusal is an answer the user has to act on; a declined snapshot tree is
+- **Only `Abandoned` is ever cleared on a schedule.** A refusal is an answer the user has to act on (`Denied` gets one
+  clear in an index's life, `refusal_recheck.rs`, for the marks older than `OffLimits`); a declined snapshot tree is
   standing policy. Reopening either re-pays a read that will fail the same way forever.
 - ❌ **Nothing here enqueues a walk.** Reopened ground is walked by the next search over that scope, or by a rescan. A
   driver that walks the frontier on its own schedule is a phase machine's job, and a maintenance tick is the wrong place
