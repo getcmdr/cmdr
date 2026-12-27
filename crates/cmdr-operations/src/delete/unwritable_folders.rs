@@ -274,7 +274,7 @@ pub(super) fn refuse_what_cannot_go<'a>(
 }
 
 /// The first few of each kind, in the order picked: what the message names. A selection can hold
-/// thousands, and the error crosses to every window and into the log.
+/// thousands, and the error crosses to every window. A log line leaves them out (`log_detail`).
 fn named_items(blocked: &[BlockedDeleteSource]) -> Vec<BlockedDeleteSource> {
     const NAMED_PER_KIND: usize = 3;
     let mut seen: HashMap<FolderWriteBlock, usize> = HashMap::new();

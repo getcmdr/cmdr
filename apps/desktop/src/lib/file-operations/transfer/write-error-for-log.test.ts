@@ -45,4 +45,26 @@ describe('writeErrorForLog', () => {
       recovered: [],
     })
   })
+
+  it('leaves out the items a refused delete names for the message, and keeps the counts', () => {
+    const error: WriteOperationError = {
+      type: 'folders_not_writable',
+      path: '/work/app',
+      itemCount: 9,
+      ownedByAnotherUser: 0,
+      readOnly: 2,
+      named: [
+        { path: '/work/app', block: 'readOnly' },
+        { path: '/work/private', block: 'readOnly' },
+      ],
+    }
+
+    expect(writeErrorForLog(error)).toEqual({
+      type: 'folders_not_writable',
+      path: '/work/app',
+      itemCount: 9,
+      ownedByAnotherUser: 0,
+      readOnly: 2,
+    })
+  })
 })

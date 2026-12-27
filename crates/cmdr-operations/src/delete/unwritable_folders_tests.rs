@@ -127,6 +127,28 @@ fn the_refusal_names_the_first_three_of_each_kind() {
     assert_eq!(named, ["/w/a", "/w/b", "/w/c", "/w/d", "/w/f"]);
 }
 
+/// The named items are for the message. A log line keeps the one path and the counts, and IPC all of it.
+#[test]
+fn a_log_line_leaves_out_the_items_the_refusal_names() {
+    let error = WriteOperationError::FoldersNotWritable {
+        path: "/w/app".to_string(),
+        item_count: 9,
+        owned_by_another_user: 0,
+        read_only: 2,
+        named: vec![BlockedDeleteSource {
+            path: "/w/private".to_string(),
+            block: ReadOnly,
+        }],
+    };
+
+    let line = format!("{:?}", error.log_detail());
+    assert!(line.contains("itemCount") && !line.contains("private"), "{line}");
+    let wrapped = cmdr_fs::log_error::LogError(&error).to_string();
+    assert!(!wrapped.contains("private"), "{wrapped}");
+    let ipc = serde_json::to_string(&error).expect("serializes");
+    assert!(ipc.contains("/w/private"), "{ipc}");
+}
+
 /// On a share a question can be a round trip: an item is asked about only where its folder says no, and
 /// goes if the server would let it.
 #[test]

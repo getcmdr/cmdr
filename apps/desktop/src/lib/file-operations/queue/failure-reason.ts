@@ -18,6 +18,7 @@ import type { OperationSnapshot } from '#lib/tauri-commands/index.js'
 import { operationFailureKinds, type OperationFailedIncident } from '#lib/error-reporter/report-incident.js'
 import type { TransferOperationType } from '#lib/file-explorer/types.js'
 import { getUserFriendlyMessage, type FriendlyErrorMessage } from '../transfer/transfer-error-messages'
+import { titleForReport } from '../transfer/report-title'
 
 /**
  * Which set of `errors.write.<field>.<op>` arms an operation's reason reads
@@ -61,19 +62,18 @@ export function failureReasonFor(snapshot: OperationSnapshot): FriendlyErrorMess
 
 /**
  * What "Send error report…" on a retained failure reports: the operation, the typed
- * error kind, and the pipeline's title for it. `null` for a row that carries no error.
+ * error kind, and the pipeline's title for it, without an item's name. `null` for a row that carries no error.
  */
 export function failureIncidentFor(
   snapshot: OperationSnapshot,
   from: OperationFailedIncident['from'],
 ): OperationFailedIncident | null {
-  const reason = failureReasonFor(snapshot)
-  if (snapshot.error === null || reason === null) return null
+  if (snapshot.error === null) return null
   return {
     kind: 'operationFailed',
     from,
     operation: snapshot.operationType,
     ...operationFailureKinds(snapshot.error),
-    title: reason.title,
+    title: titleForReport(snapshot.error, REASON_OPERATION_TYPE[snapshot.operationType]),
   }
 }

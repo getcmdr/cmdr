@@ -3,6 +3,7 @@
     import type { WriteOperationError, TransferOperationType, FriendlyError } from '#lib/file-explorer/types.js'
     import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
     import { getUserFriendlyMessage, getTechnicalDetails } from './transfer-error-messages'
+    import { titleForReport } from './report-title'
     import { getErrorDisplayMeta, offersRetry } from './transfer-error-display-meta'
     import { connectingMayHelp, isSwitchedOff } from './share-link-error-messages'
     import FallbackErrorContent from './FallbackErrorContent.svelte'
@@ -113,13 +114,13 @@
     const technicalDetails = $derived(getTechnicalDetails(error))
 
     /** What "Send error report…" reports: the operation, the typed error kind, and the title
-     *  this dialog shows. The report dialog opens on top; this one stays for Retry. */
+     *  this dialog shows, without an item's name. The report dialog opens on top; this one stays for Retry. */
     const reportIncident = $derived<ReportIncident>({
         kind: 'operationFailed',
         from: 'transferError',
         operation: operationType,
         ...operationFailureKinds(error),
-        title: titleText,
+        title: titleForReport(error, operationType),
     })
 
     /** Every choice but Close is offered only with its handler, so `run` never meets a missing one. */

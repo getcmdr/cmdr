@@ -7,7 +7,7 @@
 
 import { describe, it, expect } from 'vitest'
 import type { OperationSnapshot, WriteOperationError } from '#lib/ipc/bindings.js'
-import { failureReasonFor } from './failure-reason'
+import { failureIncidentFor, failureReasonFor } from './failure-reason'
 
 function snapshot(error: WriteOperationError | null, over: Partial<OperationSnapshot> = {}): OperationSnapshot {
   return {
@@ -72,6 +72,39 @@ describe('failureReasonFor', () => {
       expect(failureReasonFor(snapshot(error, { operationType }))?.message).toBe(
         'The file or folder you tried to copy no longer exists.',
       )
+    }
+  })
+})
+
+describe('failureIncidentFor', () => {
+  it('names no item, whatever stopped the delete', () => {
+    const path = '/work/private.txt'
+    const errors: WriteOperationError[] = [
+      { type: 'file_locked', path },
+      {
+        type: 'permission_denied',
+        path,
+        message: 'nope',
+        errno: 1,
+        refusal: 'unclassified',
+        refusedFolder: null,
+        side: null,
+      },
+      {
+        type: 'folders_not_writable',
+        path,
+        itemCount: 1,
+        ownedByAnotherUser: 0,
+        readOnly: 1,
+        named: [{ path, block: 'readOnly' }],
+      },
+    ]
+    for (const error of errors) {
+      const failed = snapshot(error, { operationType: 'delete' })
+      expect(failureReasonFor(failed)?.title).toBe('Can’t delete “private.txt”')
+      const title = failureIncidentFor(failed, 'queueFailure')?.title
+      expect(title, error.type).toBeTruthy()
+      expect(title, error.type).not.toContain('private')
     }
   })
 })

@@ -227,4 +227,12 @@ describe('TransferErrorDialog: Send error report…', () => {
       title: 'Couldn’t find the file',
     })
   })
+
+  it('keeps the item’s name out of the report, though the title on screen has it', async () => {
+    const target = mountDialog({ error: { type: 'file_locked', path: '/w/private.txt' }, operationType: 'delete' })
+    await tick()
+    expect(target.textContent).toContain('Can’t delete “private.txt”')
+    ;[...target.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Send error report…')?.click()
+    expect(openErrorReportFor).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'File is locked' }))
+  })
 })

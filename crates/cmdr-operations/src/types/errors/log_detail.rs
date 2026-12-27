@@ -1,6 +1,8 @@
 //! How a `WriteOperationError` reads in a log line: its JSON with every field
 //! marked by kind, so a report pass knows what each value holds.
 
+use std::borrow::Cow;
+
 use super::WriteOperationError;
 
 impl WriteOperationError {
@@ -11,7 +13,20 @@ impl WriteOperationError {
     /// ones a frontend line carries too, so the same error ships the same way from either side.
     /// The frontend's JSON itself never carries a marker.
     pub fn log_detail(&self) -> WriteErrorDetail {
-        WriteErrorDetail(cmdr_fs::log_json::log_json(self, log_field))
+        WriteErrorDetail(cmdr_fs::log_json::log_json(&*self.without_named(), log_field))
+    }
+
+    /// The error less the items a refused delete names for its message: `path` and the counts say
+    /// enough in a log, so no more of the person's paths land there. The frontend's line leaves them
+    /// out too (`write-error-for-log.ts`).
+    fn without_named(&self) -> Cow<'_, Self> {
+        let mut logged = Cow::Borrowed(self);
+        if matches!(self, Self::FoldersNotWritable { .. })
+            && let Self::FoldersNotWritable { named, .. } = logged.to_mut()
+        {
+            named.clear();
+        }
+        logged
     }
 }
 
@@ -22,7 +37,7 @@ impl WriteOperationError {
 /// `detail=` field is capped and keyed the way the frontend's lines are.
 impl cmdr_fs::log_error::ErrorLogText for WriteOperationError {
     fn write_log_text(&self, out: &mut cmdr_fs::log_error::ErrorText<'_>) -> std::fmt::Result {
-        out.json(self, log_field)
+        out.json(&*self.without_named(), log_field)
     }
 }
 

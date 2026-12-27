@@ -43,7 +43,7 @@ export interface OperationFailedIncident {
    * refused, so without this a report can't say why the original stayed (cmdr-reports#84).
    */
   cause: WriteOperationError['type'] | null
-  /** The pipeline's plain-text title for it, the headline the person saw. */
+  /** The headline the person saw, without an item's name (`titleForReport`): the note ships as text. */
   title: string
 }
 
