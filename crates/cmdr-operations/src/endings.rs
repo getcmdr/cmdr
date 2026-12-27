@@ -122,13 +122,6 @@ impl NotLanded {
     /// Its place was taken ([`LeftOut::AlreadyThere`]).
     pub(crate) const ALREADY_THERE: Self = Self::LeftOut(LeftOut::AlreadyThere);
 
-    pub(crate) const FAILED: Self = Self::LeftOut(LeftOut::Failed);
-
-    /// Whether it stayed for a reason of its own, ❌ not a clash.
-    pub(crate) fn has_own_reason(self) -> bool {
-        self == Self::FAILED || self.reason().is_some()
-    }
-
     pub(crate) const fn because(reason: SkipReason) -> Self {
         Self::LeftOut(LeftOut::Because(reason))
     }

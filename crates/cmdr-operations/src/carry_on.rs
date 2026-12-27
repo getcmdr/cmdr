@@ -8,7 +8,7 @@
 //!
 //! Every route asks one question, [`WriteOperationState::leaves_out`], and every answer comes from one
 //! `match` on the typed error ([`after`]). A "yes" has listed the item. The route then treats it like
-//! any item left out ([`NotLanded::FAILED`](crate::endings::NotLanded::FAILED)): nothing of it is in a ledger
+//! any item left out ([`NotLanded::FAILED`]): nothing of it is in a ledger
 //! of what was carried, so a move keeps it and every folder above it.
 //!
 //! `DETAILS.md` § "Carrying on past a file that fails" has the rules and why.
@@ -21,6 +21,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 
+use super::endings::{LeftOut, NotLanded};
 use super::state::WriteOperationState;
 use super::types::{NOT_TRANSFERRED_CAP, NotTransferred, NotTransferredItem, WriteOperationError};
 
@@ -93,6 +94,16 @@ impl CarryOn {
             files: left_out.files,
             items: left_out.items.clone(),
         })
+    }
+}
+
+impl NotLanded {
+    /// It failed, and the operation went on.
+    pub(crate) const FAILED: Self = Self::LeftOut(LeftOut::Failed);
+
+    /// Whether it stayed for a reason of its own, ❌ not a clash.
+    pub(crate) fn has_own_reason(self) -> bool {
+        self == Self::FAILED || self.reason().is_some()
     }
 }
 
