@@ -469,6 +469,26 @@
   "@fileExplorer.openSelection.hint": {
     "sourceHash": "859abd8"
   },
+  "fileExplorer.openWithMenu.headingFiles": "{count, plural, one {Ouvrir {countText} fichier avec} many {Ouvrir {countText} fichiers avec} other {Ouvrir {countText} fichiers avec}}",
+  "@fileExplorer.openWithMenu.headingFiles": {
+    "sourceHash": "8426689"
+  },
+  "fileExplorer.openWithMenu.headingFolders": "{count, plural, one {Ouvrir {countText} dossier avec} many {Ouvrir {countText} dossiers avec} other {Ouvrir {countText} dossiers avec}}",
+  "@fileExplorer.openWithMenu.headingFolders": {
+    "sourceHash": "f5f53cc"
+  },
+  "fileExplorer.openWithMenu.headingItems": "{count, plural, one {Ouvrir {countText} élément avec} many {Ouvrir {countText} éléments avec} other {Ouvrir {countText} éléments avec}}",
+  "@fileExplorer.openWithMenu.headingItems": {
+    "sourceHash": "e294c65"
+  },
+  "fileExplorer.openWithMenu.notInstalled": "{appName} (non installée)",
+  "@fileExplorer.openWithMenu.notInstalled": {
+    "sourceHash": "2bc3522"
+  },
+  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Les autres apps ne peuvent pas ouvrir un dossier qui se trouve dans une archive, une sauvegarde ou l’historique d’un dépôt. Copiez-le d’abord ailleurs.",
+  "@fileExplorer.openWithMenu.folderOnlyInCmdr": {
+    "sourceHash": "3d7c435"
+  },
   "fileExplorer.openSelection.ask.title": "{count, plural, one {Ouvrir {countText} fichier ?} many {Ouvrir {countText} fichiers ?} other {Ouvrir {countText} fichiers ?}}",
   "@fileExplorer.openSelection.ask.title": {
     "sourceHash": "82067e4"

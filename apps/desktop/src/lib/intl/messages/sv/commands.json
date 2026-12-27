@@ -1008,6 +1008,14 @@
   "@commands.fileView.label": {
     "sourceHash": "dcc839a"
   },
+  "commands.fileOpenWith.label": "Öppna med",
+  "@commands.fileOpenWith.label": {
+    "sourceHash": "fe94d58"
+  },
+  "commands.fileOpenWith.description": "Visar appar som kan öppna de markerade filerna. Tryck på en siffra eller en apps bokstav för att välja en.",
+  "@commands.fileOpenWith.description": {
+    "sourceHash": "b10daa4"
+  },
   "commands.fileViewInApp.label": "Visa i tillhörande app",
   "@commands.fileViewInApp.label": {
     "sourceHash": "9a47dc2"

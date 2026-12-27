@@ -469,6 +469,26 @@
   "@fileExplorer.openSelection.hint": {
     "sourceHash": "859abd8"
   },
+  "fileExplorer.openWithMenu.headingFiles": "{count, plural, one {Otevřít {countText} soubor v aplikaci} few {Otevřít {countText} soubory v aplikaci} many {Otevřít {countText} souboru v aplikaci} other {Otevřít {countText} souborů v aplikaci}}",
+  "@fileExplorer.openWithMenu.headingFiles": {
+    "sourceHash": "8426689"
+  },
+  "fileExplorer.openWithMenu.headingFolders": "{count, plural, one {Otevřít {countText} složku v aplikaci} few {Otevřít {countText} složky v aplikaci} many {Otevřít {countText} složky v aplikaci} other {Otevřít {countText} složek v aplikaci}}",
+  "@fileExplorer.openWithMenu.headingFolders": {
+    "sourceHash": "f5f53cc"
+  },
+  "fileExplorer.openWithMenu.headingItems": "{count, plural, one {Otevřít {countText} položku v aplikaci} few {Otevřít {countText} položky v aplikaci} many {Otevřít {countText} položky v aplikaci} other {Otevřít {countText} položek v aplikaci}}",
+  "@fileExplorer.openWithMenu.headingItems": {
+    "sourceHash": "e294c65"
+  },
+  "fileExplorer.openWithMenu.notInstalled": "{appName} (není nainstalováno)",
+  "@fileExplorer.openWithMenu.notInstalled": {
+    "sourceHash": "2bc3522"
+  },
+  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Jiné aplikace nedokážou otevřít složku uvnitř archivu, zálohy nebo historie repozitáře. Nejdřív ji zkopírujte ven.",
+  "@fileExplorer.openWithMenu.folderOnlyInCmdr": {
+    "sourceHash": "3d7c435"
+  },
   "fileExplorer.openSelection.ask.title": "{count, plural, one {Otevřít {countText} soubor?} few {Otevřít {countText} soubory?} many {Otevřít {countText} souboru?} other {Otevřít {countText} souborů?}}",
   "@fileExplorer.openSelection.ask.title": {
     "sourceHash": "82067e4"

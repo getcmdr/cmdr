@@ -1008,6 +1008,14 @@
   "@commands.fileView.label": {
     "sourceHash": "dcc839a"
   },
+  "commands.fileOpenWith.label": "Megnyitás ezzel",
+  "@commands.fileOpenWith.label": {
+    "sourceHash": "fe94d58"
+  },
+  "commands.fileOpenWith.description": "Megjeleníti az appokat, amelyekkel megnyithatod a kijelölt fájlokat. Egy számjeggyel vagy az app betűjével választhatsz.",
+  "@commands.fileOpenWith.description": {
+    "sourceHash": "b10daa4"
+  },
   "commands.fileViewInApp.label": "Megtekintés appban",
   "@commands.fileViewInApp.label": {
     "sourceHash": "9a47dc2"

@@ -1008,6 +1008,14 @@
   "@commands.fileView.label": {
     "sourceHash": "dcc839a"
   },
+  "commands.fileOpenWith.label": "開啟檔案的應用程式",
+  "@commands.fileOpenWith.label": {
+    "sourceHash": "fe94d58"
+  },
+  "commands.fileOpenWith.description": "顯示可以開啟所選檔案的 App。按數字鍵或 App 的字母鍵來選擇。",
+  "@commands.fileOpenWith.description": {
+    "sourceHash": "b10daa4"
+  },
   "commands.fileViewInApp.label": "用 App 檢視",
   "@commands.fileViewInApp.label": {
     "sourceHash": "9a47dc2"

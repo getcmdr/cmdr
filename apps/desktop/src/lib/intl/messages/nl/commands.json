@@ -1011,6 +1011,14 @@
   "@commands.fileView.label": {
     "sourceHash": "dcc839a"
   },
+  "commands.fileOpenWith.label": "Open met",
+  "@commands.fileOpenWith.label": {
+    "sourceHash": "fe94d58"
+  },
+  "commands.fileOpenWith.description": "Toont apps waarmee je de geselecteerde bestanden kunt openen. Druk op een cijfer of op de letter van een app om die te kiezen.",
+  "@commands.fileOpenWith.description": {
+    "sourceHash": "b10daa4"
+  },
   "commands.fileViewInApp.label": "Toon in app",
   "@commands.fileViewInApp.label": {
     "sourceHash": "9a47dc2"

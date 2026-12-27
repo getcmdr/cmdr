@@ -469,6 +469,26 @@
   "@fileExplorer.openSelection.hint": {
     "sourceHash": "859abd8"
   },
+  "fileExplorer.openWithMenu.headingFiles": "{count, plural, one {Abrir {countText} archivo con} many {Abrir {countText} archivos con} other {Abrir {countText} archivos con}}",
+  "@fileExplorer.openWithMenu.headingFiles": {
+    "sourceHash": "8426689"
+  },
+  "fileExplorer.openWithMenu.headingFolders": "{count, plural, one {Abrir {countText} carpeta con} many {Abrir {countText} carpetas con} other {Abrir {countText} carpetas con}}",
+  "@fileExplorer.openWithMenu.headingFolders": {
+    "sourceHash": "f5f53cc"
+  },
+  "fileExplorer.openWithMenu.headingItems": "{count, plural, one {Abrir {countText} elemento con} many {Abrir {countText} elementos con} other {Abrir {countText} elementos con}}",
+  "@fileExplorer.openWithMenu.headingItems": {
+    "sourceHash": "e294c65"
+  },
+  "fileExplorer.openWithMenu.notInstalled": "{appName} (no instalada)",
+  "@fileExplorer.openWithMenu.notInstalled": {
+    "sourceHash": "2bc3522"
+  },
+  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Otras apps no pueden abrir una carpeta que está dentro de un archivo comprimido, una copia de seguridad o el historial de un repo. Cópiala fuera primero.",
+  "@fileExplorer.openWithMenu.folderOnlyInCmdr": {
+    "sourceHash": "3d7c435"
+  },
   "fileExplorer.openSelection.ask.title": "{count, plural, one {¿Abrir {countText} archivo?} many {¿Abrir {countText} archivos?} other {¿Abrir {countText} archivos?}}",
   "@fileExplorer.openSelection.ask.title": {
     "sourceHash": "82067e4"

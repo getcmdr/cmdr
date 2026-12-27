@@ -1008,6 +1008,14 @@
   "@commands.fileView.label": {
     "sourceHash": "dcc839a"
   },
+  "commands.fileOpenWith.label": "Открыть в приложении",
+  "@commands.fileOpenWith.label": {
+    "sourceHash": "fe94d58"
+  },
+  "commands.fileOpenWith.description": "Показать приложения, в которых можно открыть выделенные файлы. Чтобы выбрать приложение, нажмите его цифру или букву.",
+  "@commands.fileOpenWith.description": {
+    "sourceHash": "b10daa4"
+  },
   "commands.fileViewInApp.label": "Просмотр в приложении",
   "@commands.fileViewInApp.label": {
     "sourceHash": "9a47dc2"

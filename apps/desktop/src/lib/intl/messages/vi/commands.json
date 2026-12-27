@@ -1008,6 +1008,14 @@
   "@commands.fileView.label": {
     "sourceHash": "dcc839a"
   },
+  "commands.fileOpenWith.label": "Mở bằng",
+  "@commands.fileOpenWith.label": {
+    "sourceHash": "fe94d58"
+  },
+  "commands.fileOpenWith.description": "Hiển thị các ứng dụng để mở những tệp đã chọn. Nhấn một phím số hoặc chữ cái của ứng dụng để chọn.",
+  "@commands.fileOpenWith.description": {
+    "sourceHash": "b10daa4"
+  },
   "commands.fileViewInApp.label": "Xem bằng ứng dụng",
   "@commands.fileViewInApp.label": {
     "sourceHash": "9a47dc2"
