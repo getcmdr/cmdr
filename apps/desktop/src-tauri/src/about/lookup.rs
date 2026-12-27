@@ -2,7 +2,8 @@
 //!
 //! ❌ No second gathering path: the same plan, jobs, budgets, and pool as the
 //! card (`route::gather_for`, then `session::run`), with a sink that keeps the
-//! card instead of streaming it. What leaves for the model goes through
+//! card instead of streaming it. The one difference is `GatheredFor::Lookup`: no
+//! read for a part no model gets. What leaves for the model goes through
 //! `model::for_agent` behind `model::gate_within`, so the tool can't skip the
 //! sensitive gate either.
 
@@ -19,7 +20,7 @@ use super::event::{AboutRequest, AboutUpdate};
 use super::model::{for_agent, gate_within};
 use super::registry::REGISTRY;
 use super::route::{Asking, NoCard, Placed, Started, gather_for};
-use super::session::{AboutSink, PROBE_BUDGET, Submit, Timing, run};
+use super::session::{AboutSink, GatheredFor, PROBE_BUDGET, Submit, Timing, run};
 use crate::ignore_poison::IgnorePoison;
 use crate::location::miss::{LocationMissResult, MissToken};
 
@@ -66,7 +67,7 @@ async fn look_up_with(
         biased;
         () = cancel.cancelled() => Err(stopped(&request)),
         () = token.cancelled() => Err(stopped(&request)),
-        placed = gather_for(&request, started) => match placed {
+        placed = gather_for(&request, started, GatheredFor::Lookup) => match placed {
             Err(NoCard { why, miss }) => {
                 log::debug!(target: "about", "lookup unavailable: {why:?}");
                 Err(miss)

@@ -10,7 +10,7 @@ use super::event::{AboutEvent, AboutRequest, AboutUpdate, VerdictUnavailable};
 use super::handoff::{self, AboutHandOff};
 use super::registry::REGISTRY;
 use super::route::{Started, gather_for};
-use super::session::{AboutSink, Submit, Timing, run};
+use super::session::{AboutSink, GatheredFor, Submit, Timing, run};
 use super::verdict::{self, CardPlace, VerdictRun, Watched};
 
 /// A card's channel, stamping each update with its request id.
@@ -86,7 +86,7 @@ pub(super) fn start(
         let ask_cmdr = tokio::task::spawn_blocking(ask_cmdr_on);
         tokio::select! {
             () = token.cancelled() => {}
-            placed = gather_for(&request, Started::ByPerson) => match placed {
+            placed = gather_for(&request, Started::ByPerson, GatheredFor::Card) => match placed {
                 Ok(mut placed) => {
                     watched.set_place(CardPlace {
                         volume_id: placed.location.volume_id.clone(),

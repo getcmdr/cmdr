@@ -28,7 +28,7 @@ use super::event::AboutUpdate;
 use cmdr_about::actions::{ActionCaps, RemoveBy};
 
 use super::route::{Way, action_caps, caps_for, hinted_target, through_plan};
-use super::session::{Timing, Watch};
+use super::session::{GatheredFor, Timing, Watch};
 use super::tests::{LONG, assert_well_formed, gather};
 #[cfg(unix)]
 use super::through::ArchiveRecord;
@@ -38,13 +38,13 @@ use crate::test_support::{TestDir, wait_until};
 
 /// A volume whose every call waits until the test opens the gate: a share whose
 /// server went silent.
-struct Silent {
+pub(super) struct Silent {
     root: &'static AppPath,
     gate: Semaphore,
 }
 
 impl Silent {
-    fn new() -> Arc<Self> {
+    pub(super) fn new() -> Arc<Self> {
         Arc::new(Self {
             root: app_path!("/Volumes/naspi"),
             gate: Semaphore::new(0),
@@ -113,7 +113,7 @@ impl Volume for Silent {
     }
 }
 
-fn asked(volume: Arc<dyn Volume>, stuck_id: &str) -> Asked {
+pub(super) fn asked(volume: Arc<dyn Volume>, stuck_id: &str) -> Asked {
     Asked {
         volume,
         stuck_id: test_volume_id(stuck_id),
@@ -121,7 +121,7 @@ fn asked(volume: Arc<dyn Volume>, stuck_id: &str) -> Asked {
     }
 }
 
-fn through(asked: Asked, path: &str, download: Option<DownloadFrom>) -> Through {
+pub(super) fn through(asked: Asked, path: &str, download: Option<DownloadFrom>) -> Through {
     Through {
         asked,
         path: crate::app_text::parse_on_volume(path).expect("an app path"),
@@ -129,6 +129,7 @@ fn through(asked: Asked, path: &str, download: Option<DownloadFrom>) -> Through 
         index: None,
         image: None,
         snapshot: None,
+        gathered_for: GatheredFor::Card,
     }
 }
 

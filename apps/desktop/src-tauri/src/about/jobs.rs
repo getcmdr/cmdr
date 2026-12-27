@@ -25,7 +25,7 @@ use super::index::{IndexPlace, importance_fact, recursive_size_fact};
 use super::owner::{AppSource, owner_fact};
 use super::platform;
 use super::probe::Probe;
-use super::session::SubJobs;
+use super::session::{GatheredFor, SubJobs};
 use crate::file_system::framework_pool::note_activity;
 
 /// A folder, an app, or a package: what git and the index see as a folder.
@@ -84,6 +84,8 @@ pub(crate) struct Sources {
     pub(crate) apps: AppSource,
     /// Where the rows that ask the OS's frameworks get their answers.
     pub(crate) os: OsReads,
+    /// Who gets the answers.
+    pub(crate) gathered_for: GatheredFor,
 }
 
 /// Where the rows that ask an OS framework over XPC (Spotlight, LaunchServices,
@@ -139,6 +141,7 @@ impl Sources {
             owner: OwnerQuestion::Nothing,
             apps: AppSource::of_the_os(),
             os: OsReads::scripted(),
+            gathered_for: GatheredFor::Card,
         }
     }
 }
@@ -242,9 +245,10 @@ fn job(kind: FactKind, path: String, probe: &Probe, sources: &Sources, sub_jobs:
         }
         FactKind::FolderDigest => {
             let place = sources.index.clone()?;
+            let gathered_for = sources.gathered_for;
             Box::new(move || {
                 note_activity("read the index's folder listing", "folderDigest");
-                AboutFact::FolderDigest(folder_digest_fact(&place, now_secs(), &sub_jobs))
+                AboutFact::FolderDigest(folder_digest_fact(&place, now_secs(), gathered_for, &sub_jobs))
             })
         }
         FactKind::AppData => {

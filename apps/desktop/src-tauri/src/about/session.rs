@@ -60,6 +60,16 @@ pub(crate) struct Gathered {
     pub(crate) sub_jobs: SubJobs,
 }
 
+/// Who gets what's gathered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GatheredFor {
+    /// The card a person has open.
+    Card,
+    /// The agent's lookup: a model reads the projection and nothing else, so a part
+    /// `model::for_model` drops isn't gathered.
+    Lookup,
+}
+
 /// A card's sub-jobs: the work a row's job hands to the pool of its own, under the
 /// card's cancel like the row's job itself. Once [`run`] ends (the card settled,
 /// closed, or the lookup stopped waiting), a sub-job still queued skips its work: a

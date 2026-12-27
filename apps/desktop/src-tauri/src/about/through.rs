@@ -31,7 +31,7 @@ use super::digest::folder_digest_fact;
 use super::image::{ImagePlace, image_contents_fact};
 use super::index::{IndexPlace, importance_fact, recursive_size_fact};
 use super::platform;
-use super::session::SubJobs;
+use super::session::{GatheredFor, SubJobs};
 use crate::file_system::framework_pool::note_activity;
 use crate::ignore_poison::IgnorePoison;
 
@@ -138,6 +138,8 @@ pub(crate) struct Through {
     pub(crate) image: Option<ImagePlace>,
     /// The snapshot a `.git` portal path names, as read off the path.
     pub(crate) snapshot: Option<SnapshotPath>,
+    /// Who gets the answers.
+    pub(crate) gathered_for: GatheredFor,
 }
 
 /// What a `.git` portal path names, read off the path alone.
@@ -318,7 +320,7 @@ fn job(kind: FactKind, through: Through, sub_jobs: SubJobs) -> Option<Job<AboutF
             let place = through.index?;
             Box::new(move || {
                 note_activity("read the index's folder listing", "folderDigest");
-                AboutFact::FolderDigest(folder_digest_fact(&place, now_secs(), &sub_jobs))
+                AboutFact::FolderDigest(folder_digest_fact(&place, now_secs(), through.gathered_for, &sub_jobs))
             })
         }
         FactKind::Importance => {

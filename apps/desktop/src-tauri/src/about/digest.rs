@@ -23,7 +23,7 @@ use cmdr_index::IndexStatusResponse;
 use cmdr_index::store::{DirStats, EntryRow};
 
 use super::index::{IndexPlace, recursive_size_fact, recursive_size_of};
-use super::session::SubJobs;
+use super::session::{GatheredFor, SubJobs};
 use crate::file_system::framework_pool::note_activity;
 use crate::index_host::index;
 use crate::search::{PatternType, SearchQuery, SearchResult, SearchSort, run_if_loaded};
@@ -45,14 +45,25 @@ fn child_path(parent: &str, name: &str) -> String {
 /// that need the index say they can't tell.
 /// Its two searches and the read behind its main kinds go to `sub_jobs`, so a card gone
 /// before a worker picks one up never scans; the read stops mid-way too.
-pub(crate) fn folder_digest_fact(place: &IndexPlace, now_secs: u64, sub_jobs: &SubJobs) -> Fact<FolderDigest> {
-    folder_digest_by(Instant::now() + SEARCH_BUDGET, place, now_secs, sub_jobs)
+pub(crate) fn folder_digest_fact(
+    place: &IndexPlace,
+    now_secs: u64,
+    gathered_for: GatheredFor,
+    sub_jobs: &SubJobs,
+) -> Fact<FolderDigest> {
+    folder_digest_by(Instant::now() + SEARCH_BUDGET, place, now_secs, gathered_for, sub_jobs)
 }
 
 /// [`folder_digest_fact`], waiting for its sub-jobs until `ends`. ❗ Counted from before
 /// the listing: on a cold index that alone can take hundreds of ms, and a wait starting
 /// after it would outlast the row's own budget and lose the listing too.
-fn folder_digest_by(ends: Instant, place: &IndexPlace, now_secs: u64, sub_jobs: &SubJobs) -> Fact<FolderDigest> {
+fn folder_digest_by(
+    ends: Instant,
+    place: &IndexPlace,
+    now_secs: u64,
+    gathered_for: GatheredFor,
+    sub_jobs: &SubJobs,
+) -> Fact<FolderDigest> {
     let name = crate::app_text::last_name(&place.path).unwrap_or_default();
     let class = FolderClass::of(&name, &beside(&place.index_id, &place.path));
     let index = index();
@@ -86,7 +97,9 @@ fn folder_digest_by(ends: Instant, place: &IndexPlace, now_secs: u64, sub_jobs: 
                 ))
             };
             // Submitted last, so where one worker is free the searches never wait behind it.
-            let main_kinds = rows.iter().any(|row| row.is_directory).then(|| {
+            // Not for a lookup, whose model never gets them.
+            let asks_main_kinds = gathered_for == GatheredFor::Card && rows.iter().any(|row| row.is_directory);
+            let main_kinds = asks_main_kinds.then(|| {
                 let place = place.clone();
                 let stop = sub_jobs.clone();
                 on_its_own_job(ends, "read the index's files", "mainKinds", sub_jobs, move || {
@@ -95,7 +108,8 @@ fn folder_digest_by(ends: Instant, place: &IndexPlace, now_secs: u64, sub_jobs: 
             });
             let children = sized_children(&place.index_id, &place.path, &rows, &walked_roots(&place.index_id));
             let unchanged = unchanged.map_or_else(|| Fact::unknown(UnknownWhy::NoRecord), Waiting::answer);
-            // No folder inside: the kind mix over the children is the whole of it.
+            // No folder inside: the kind mix over the children is the whole of it. For a
+            // lookup, `for_model` drops the field whatever it says.
             let main_kinds = main_kinds.map_or(Fact::Known(None), Waiting::answer);
             (Fact::Known(children), largest.answer(), unchanged, main_kinds)
         }
