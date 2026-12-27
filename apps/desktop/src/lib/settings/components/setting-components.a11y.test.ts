@@ -236,86 +236,31 @@ describe('SettingNumberInput a11y', () => {
   })
 })
 
-/**
- * Tier 3 a11y tests for `SettingPasswordInput.svelte`.
- *
- * Masked password input with a reveal button. Tests cover empty,
- * pre-filled (masked), and controlled-mode (external value + onchange)
- * variants.
- */
+/** Tier 3 a11y tests for `SettingPasswordInput.svelte`: a masked field with a reveal button. */
 describe('SettingPasswordInput a11y', () => {
-  let stored = ''
-
-  beforeEach(() => {
-    stored = ''
-    stubs.getSetting = () => stored
-    stubs.setSetting.mockImplementation((_id: string, value: unknown) => {
-      stored = value as string
-    })
-  })
-
-  afterEach(() => {
-    stubs.setSetting.mockReset()
-  })
-
-  it('empty (uncontrolled) has no a11y violations', async () => {
-    stored = ''
+  function mountField(props: { value: string; disabled?: boolean }): HTMLElement {
     const target = container()
     mount(SettingPasswordInput, {
       target,
-      props: {
-        id: 'ai.cloudProvider',
-        placeholder: 'sk-...',
-        ariaLabel: 'API key',
-      },
+      props: { id: 'ai.cloudProvider', placeholder: 'sk-...', ariaLabel: 'API key', onchange: () => {}, ...props },
     })
+    return target
+  }
+
+  it('empty has no a11y violations', async () => {
+    const target = mountField({ value: '' })
     await tick()
     await expectNoA11yViolations(target)
   })
 
   it('pre-filled (masked) has no a11y violations', async () => {
-    stored = 'sk-abcdef1234567890'
-    const target = container()
-    mount(SettingPasswordInput, {
-      target,
-      props: {
-        id: 'ai.cloudProvider',
-        placeholder: 'sk-...',
-        ariaLabel: 'API key',
-      },
-    })
-    await tick()
-    await expectNoA11yViolations(target)
-  })
-
-  it('controlled mode (external value + onchange) has no a11y violations', async () => {
-    const target = container()
-    mount(SettingPasswordInput, {
-      target,
-      props: {
-        id: 'ai.cloudProvider',
-        placeholder: 'sk-...',
-        ariaLabel: 'API key',
-        value: 'sk-12345',
-        onchange: () => {},
-      },
-    })
+    const target = mountField({ value: 'sk-abcdef1234567890' })
     await tick()
     await expectNoA11yViolations(target)
   })
 
   it('disabled has no a11y violations', async () => {
-    stored = ''
-    const target = container()
-    mount(SettingPasswordInput, {
-      target,
-      props: {
-        id: 'ai.cloudProvider',
-        placeholder: 'sk-...',
-        ariaLabel: 'API key',
-        disabled: true,
-      },
-    })
+    const target = mountField({ value: '', disabled: true })
     await tick()
     await expectNoA11yViolations(target)
   })

@@ -1,68 +1,42 @@
 <script lang="ts">
-    import { getSetting, setSetting, onSpecificSettingChange, type SettingId, type SettingsValues } from '#lib/settings/index.js'
+    import type { SettingId } from '#lib/settings/index.js'
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import Icon from '#lib/ui/Icon.svelte'
     import TextInput from '#lib/ui/TextInput.svelte'
-    import type { TextFieldSize } from '#lib/ui/text-field-types'
-    import { onMount } from 'svelte'
     import { useSettingLock } from './setting-lock.svelte'
 
     interface Props {
+        /** The setting whose organization lock the field follows. Its stored value is never read or written here. */
         id: SettingId
         placeholder?: string
         ariaLabel?: string
         disabled?: boolean
-        /** External value (bypasses settings store when provided alongside `onchange`). */
-        value?: string
-        /** Called when the value changes. When provided, the component uses this instead of the settings store. */
-        onchange?: (value: string) => void
-        /**
-         * `compact` (the default) is one text line tall, like every Settings field. `regular`
-         * is for a stacked form (the provider setup steps, shared with onboarding).
-         */
-        size?: TextFieldSize
+        value: string
+        /** Called with the whole new value on every edit. The caller stores it. */
+        onchange: (value: string) => void
     }
 
     const {
         id,
-        size = 'compact',
         placeholder = '',
         ariaLabel,
         disabled: ownDisabled = false,
-        value: externalValue,
+        value,
         onchange,
     }: Props = $props()
     const lock = useSettingLock(id)
     const disabled = $derived(ownDisabled || lock.locked)
 
-    let internalValue = $state(onchange ? (externalValue ?? '') : (getSetting(id) as string))
+    // What's typed shows at once, until the caller passes a new value.
+    let currentValue = $derived(value)
     let revealed = $state(false)
     let focused = $state(false)
 
-    // Keep internal value in sync with external value when controlled
-    $effect(() => {
-        if (onchange && externalValue !== undefined) {
-            internalValue = externalValue
-        }
-    })
-
-    // Subscribe to setting changes (for external resets): only in uncontrolled mode
-    onMount(() => {
-        if (onchange) return
-        return onSpecificSettingChange(id, (newValue) => {
-            internalValue = newValue as string
-        })
-    })
-
     function handleInput(event: Event) {
         const input = event.target as HTMLInputElement
-        internalValue = input.value
-        if (onchange) {
-            onchange(input.value)
-        } else {
-            setSetting(id, input.value as SettingsValues[typeof id])
-        }
+        currentValue = input.value
+        onchange(input.value)
     }
 
     function toggleReveal() {
@@ -80,14 +54,13 @@
     // When focused, use native password masking for secure input.
     // When revealed, show the full value as plain text.
     const inputType = $derived(focused && !revealed ? 'password' : 'text')
-    const displayValue = $derived(revealed || focused ? internalValue : maskValue(internalValue))
+    const displayValue = $derived(revealed || focused ? currentValue : maskValue(currentValue))
 
     const toggleTooltip = $derived(tString(revealed ? 'settings.control.hideValue' : 'settings.control.showValue'))
 </script>
 
 <TextInput
     type={inputType}
-    {size}
     value={displayValue}
     oninput={handleInput}
     onfocus={() => (focused = true)}
@@ -103,20 +76,19 @@
     {#snippet trailing()}
         <button
             class="reveal-toggle hit-target"
-            class:compact={size === 'compact'}
             type="button"
             onclick={toggleReveal}
             {disabled}
             aria-label={toggleTooltip}
             use:tooltip={toggleTooltip}
         >
-            <Icon name={revealed ? 'eye-off' : 'eye'} size={size === 'compact' ? 12 : 14} aria-hidden="true" />
+            <Icon name={revealed ? 'eye-off' : 'eye'} size={14} aria-hidden="true" />
         </button>
     {/snippet}
 </TextInput>
 
 <style>
-    /* Compact icon button sized to the field's text line, so the trailing control
+    /* Icon button sized to the field's text line, so the trailing control
        doesn't stretch the field taller than every other one. */
     .reveal-toggle {
         display: flex;
@@ -128,12 +100,6 @@
         border-radius: var(--radius-sm);
         background: transparent;
         color: var(--color-text-tertiary);
-    }
-
-    /* In a compact field the text line is `--font-size-sm`, so the toggle shrinks with it. */
-    .reveal-toggle.compact {
-        width: 16px;
-        height: 16px;
     }
 
     .reveal-toggle:hover:not(:disabled) {

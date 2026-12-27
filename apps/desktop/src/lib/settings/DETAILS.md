@@ -429,7 +429,7 @@ mirror-in-multiple-sections pattern, and the AI hybrid-section split live in `se
 
 Reusable setting-row primitives (`SettingRow`, `SettingSwitch`, `SettingSelect`, `SettingSlider`, etc.) plus
 `SettingsSidebar` / `SettingsContent` / `SectionSummary`. See `components/CLAUDE.md` for the file map, the row layout
-rule, and the `SettingPasswordInput` store-driven vs controlled modes.
+rule.
 
 ### Other files
 

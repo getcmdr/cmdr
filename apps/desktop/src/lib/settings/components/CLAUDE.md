@@ -49,8 +49,8 @@ in the section or registry, not here. Parent: `../CLAUDE.md` (registry, store, s
   stop). Both crossings go through `slider-stops.ts`; `ariaValueText` is mandatory in this mode. DETAILS § Index-mapped
   stops.
 - **`SettingsSection`'s borderless title is intentional** (System Settings style). Don't add a `border-bottom`.
-- **`SettingPasswordInput`'s controlled mode skips the store subscription** so secret-store updates aren't clobbered by
-  stale store reads. DETAILS § Password-input modes.
+- **`SettingPasswordInput` never touches the settings store**: a secret lives in the OS secret store, so the caller
+  holds the value and stores each edit.
 
 Per-primitive catalog, flows, and decisions: `DETAILS.md`. Read it before any non-trivial work here: editing, planning,
 reorganizing, or advising.

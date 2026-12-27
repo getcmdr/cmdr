@@ -34,17 +34,19 @@ disabled. Pick the inner control by shape:
   section's own wrapper with a `width` or `min-width` widens the list past its options and leaves its right edge short
   of the card's.
 - **Every field in Settings is one text line tall.** `SettingNumberInput` is always `size: 'compact'`, and
-  `SettingTextInput` and `SettingPasswordInput` default to it (`ui/NumberInput`'s and `ui/TextInput`'s `--font-size-sm`
-  box), so a field sits level with its label or radio option; a raw `TextInput` on a settings row passes
-  `size="compact"` itself (the beta email, `SettingSelect`'s custom value). `regular` is for a stacked form: the
-  provider setup steps, shared with onboarding, pass it to keep onboarding's full-height fields.
+  `SettingTextInput` defaults to it (`ui/NumberInput`'s and `ui/TextInput`'s `--font-size-sm` box), so a field sits
+  level with its label or radio option; a raw `TextInput` on a settings row passes `size="compact"` itself (the beta
+  email, `SettingSelect`'s custom value). `regular` is for a stacked form: the provider setup steps, shared with
+  onboarding, pass it to keep onboarding's full-height fields.
 - `SettingSlider` vs `SettingNumberInput`: see the next section, and § Index-mapped stops for the discrete mode. A
   `duration` setting on the number input edits in `constraints.unit` while the store stays in ms (`durationValueToMs` /
   `msToDurationValue`).
 - `SettingTextInput`: a registry-backed string field. It writes each edit to the store immediately and follows
   cross-window/reset changes, so a newer value never lives only in a section-local draft. `onValueChange` is for live
   previews and other derived UI; persistence stays inside the primitive.
-- `SettingPasswordInput`: masked input with a reveal toggle; two modes, below.
+- `SettingPasswordInput`: masked input with a reveal toggle, for a value kept in the OS secret store (the AI provider's
+  API key). The caller passes `value` and stores what `onchange` hands it; `id` only names the setting whose lock it
+  follows. It's always full height, since its one place is the stacked provider setup steps.
 - `SettingColorSwatchPicker`: circle trigger plus a 4×4 swatch popover for pane tints. `swatch-keyboard.ts` is its pure
   key-index resolver, unit-testable without a DOM.
 
@@ -198,21 +200,6 @@ and snap targets are consumed in the same space.
   the mapping back a screen reader announces "5" for a five-minute cadence. `SettingSlider` turns the spoken value on
   whenever `unit`, `formatValue`, or discrete mode is in play, rather than on `unit` alone.
 - **`maxOverride` is ignored** in this mode: the stop table decides both ends.
-
-## Password-input modes
-
-`SettingPasswordInput` runs in one of two modes based on whether `onchange` is passed:
-
-- **Store-driven (default):** `id` is mandatory and the component reads/writes the settings store directly. Use for
-  passwords persisted as plain settings.
-- **Controlled:** when both `value` and `onchange` are provided, the component bypasses the store, treats `value` as
-  external state, and calls `onchange(newValue)` on every input. Use when the value lives in the OS secret store (AI
-  cloud provider API keys) or any other backing store that isn't `settings.json`. In this mode `id` is still required
-  for label/aria fallbacks but isn't read or written.
-
-The `$effect` that syncs `internalValue` from `externalValue` is gated on `onchange` being set, and the
-`onSpecificSettingChange` subscription is skipped in controlled mode so secret-store updates don't get clobbered by
-stale store reads.
 
 ## `SettingsSidebar` and `SettingsContent` live here, not a sibling dir
 
