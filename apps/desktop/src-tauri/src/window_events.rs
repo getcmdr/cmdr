@@ -171,6 +171,18 @@ pub struct TagsSkipped {
     pub count: u32,
 }
 
+/// `tags-may-have-changed`: the Finder tags of these rows may read differently on disk now: a
+/// tag write landed or was refused partway, an undo or a tag rename put others back, or another
+/// client of a share changed them (`host_wiring/panes.rs`). Emitted to the main window, whose
+/// search results panes hold rows of no listing: they read the ones they show again
+/// (`read_tags`). A folder's pane hears its own changes through `directory-diff`.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
+#[serde(rename_all = "camelCase")]
+pub struct TagsMayHaveChanged {
+    /// The rows' paths, each once.
+    pub paths: Vec<String>,
+}
+
 /// `tab-context-action`: a tab right-click context-menu item was clicked. The
 /// `action` is the raw menu item id (`TAB_PIN_ID` / `TAB_CLOSE_OTHERS_ID` /
 /// `TAB_CLOSE_ID`); the FE maps it. Emitted to the main window.

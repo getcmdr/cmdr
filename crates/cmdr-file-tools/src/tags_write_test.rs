@@ -1,5 +1,7 @@
 use super::*;
-use crate::tags_io::{TagWriteError, TagWrites, apply_merge, clear_tags, read_for_merge, toggle_colors};
+use crate::tags_io::{TagWriteError, TagWrites, apply_merge, clear_tags, read_for_merge, refresh_rows, toggle_colors};
+use crate::test_support::RETAGGED;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{TestDir, test_volume_id};
 use cmdr_fs::volume::VolumeId;
 use std::path::Path;
@@ -408,4 +410,71 @@ async fn tagging_preserves_finder_info_custom_icon_flag() {
     assert!(flags & 0x0400 != 0, "kHasCustomIcon must survive a tag write");
 
     let _ = cmdr_fs::dir_read::remove_dir_all(&dir);
+}
+
+/// How often the app was told that `path`'s row may read differently.
+fn times_retagged(path: &str) -> usize {
+    RETAGGED
+        .lock_ignore_poison()
+        .iter()
+        .filter(|told| *told == path)
+        .count()
+}
+
+/// A search results pane shows rows of no listing, so every write says which files it was asked for.
+#[tokio::test]
+async fn every_tag_write_says_which_rows_may_read_differently() {
+    let dir = temp_dir("told");
+    let file = dir.join("f.txt");
+    std::fs::write(&file, b"x").unwrap();
+    let path = path_str(&file);
+
+    toggle(std::slice::from_ref(&path), 6).await.unwrap();
+    assert_eq!(times_retagged(&path), 1, "a toggle");
+
+    clear_tags(disk(), vec![path.clone()], &mut TagWrites::unrecorded())
+        .await
+        .unwrap();
+    assert_eq!(times_retagged(&path), 2, "a clear");
+}
+
+/// A write the disk refuses partway names every file too: the ones before it changed, and the
+/// rest show what's on disk once they're read again.
+#[tokio::test]
+async fn a_refused_tag_write_still_says_which_rows_to_read_again() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = temp_dir("told_refused");
+    let lands = dir.join("lands.txt");
+    let refuses = dir.join("refuses.txt");
+    for file in [&lands, &refuses] {
+        std::fs::write(file, b"x").unwrap();
+    }
+    std::fs::set_permissions(&refuses, std::fs::Permissions::from_mode(0o444)).unwrap();
+    if xattr::set(&refuses, "com.getcmdr.probe", b"x").is_ok() {
+        // Running as root: nothing is refused.
+        return;
+    }
+
+    let ended = toggle(&[path_str(&lands), path_str(&refuses)], 6).await;
+
+    assert!(matches!(ended, Err(TagWriteError::Refused { .. })), "{ended:?}");
+    assert_eq!(read_tags(&lands), vec![tag("Red", 6)]);
+    assert_eq!(times_retagged(&path_str(&lands)), 1);
+    assert_eq!(times_retagged(&path_str(&refuses)), 1);
+}
+
+/// The engine's undo and its tag rename write on their own and report through the listing host,
+/// which lands here. No pane lists the folder, and the rows are told of all the same.
+#[tokio::test]
+async fn a_change_the_engine_reports_is_told_with_no_listing_open() {
+    let dir = temp_dir("told_engine");
+    let file = dir.join("f.txt");
+    std::fs::write(&file, b"x").unwrap();
+    let path = path_str(&file);
+    let app = cmdr_fs::app_path::app_text::parse_on_volume(&path).expect("an app path");
+    let parent = cmdr_fs::app_path::app_text::parse_on_volume(&path_str(&dir)).expect("an app path");
+
+    refresh_rows(disk().expect("registered"), &parent, vec![app]);
+
+    assert_eq!(times_retagged(&path), 1);
 }

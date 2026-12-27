@@ -1,7 +1,8 @@
 //! The app, as this crate's own tests have it: a registry, listings, and a history of their own.
 
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, Mutex};
 
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::Volume;
 use cmdr_listing::Listings;
@@ -36,8 +37,13 @@ pub(crate) fn app() -> FromApp {
             at_location: |_, _, _| None,
         },
         tags_toggled: |_| {},
+        tags_may_have_changed: |paths| RETAGGED.lock_ignore_poison().extend(paths),
     }
 }
+
+/// Every path [`FromApp::tags_may_have_changed`] was told of, by any test of this binary: a test
+/// asks about paths of its own.
+pub(crate) static RETAGGED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 /// A runtime of its own, so work a test starts from a plain thread goes on.
 fn runtime() -> tokio::runtime::Handle {

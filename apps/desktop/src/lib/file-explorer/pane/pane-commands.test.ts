@@ -41,6 +41,8 @@ vi.mock('#lib/logging/logger.js', () => ({
 }))
 
 import { createPaneCommands } from './pane-commands'
+import { _resetForTesting, getOrCreate } from '#lib/search/snapshot-store.svelte.js'
+import type { SearchResultEntry } from '#lib/ipc/bindings.js'
 import { createPaneRowState } from './listing/pane-row-state'
 
 /** The row state of a folder nothing changes in: `pane-commands.busy-folder.test.ts` has the other kind. */
@@ -1003,5 +1005,51 @@ describe('toggleTagOnFocusedSelection when the rows moved under the press', () =
       'The list here is still updating, so nothing started. Try again in a moment.',
       { level: 'info' },
     )
+  })
+})
+
+/** A results pane has no listing: the press acts on the snapshot's rows (#150). */
+describe('toggleTagOnFocusedSelection on a search results pane', () => {
+  function resultsAccess(selectedIndices: number[]) {
+    _resetForTesting()
+    const row = (name: string): SearchResultEntry => ({
+      name,
+      path: `/found/${name}`,
+      parentPath: '/found',
+      isDirectory: false,
+      size: 1,
+      modifiedAt: null,
+      iconId: 'file',
+      shownSize: { logical: 1, physical: 1, smart: 1, onDiskDiffers: false },
+    })
+    getOrCreate('sr-1', {
+      id: 'sr-1',
+      query: 'txt',
+      mode: 'filename',
+      filters: {},
+      scope: '/found',
+      volumeId: 'root',
+      caseSensitive: false,
+      excludeSystemDirs: true,
+      entries: [row('a.txt'), row('b.txt'), row('c.txt')],
+      totalCount: 3,
+      createdAt: 0,
+      label: 'txt',
+      sort: null,
+    })
+    const ref = buildPaneRef({ listingId: '', volumeId: 'search-results', selectedIndices, cursorIndex: 1 })
+    return buildAccess({ paneRefs: { left: ref }, paths: { left: 'search-results://sr-1' } })
+  }
+
+  it('tags the selected rows', async () => {
+    await create(resultsAccess([0, 2])).toggleTagOnFocusedSelection(6)
+
+    expect(toggleTagsSpy).toHaveBeenCalledWith('', ['/found/a.txt', '/found/c.txt'], 6)
+  })
+
+  it('tags the row under the cursor with nothing selected', async () => {
+    await create(resultsAccess([])).toggleTagOnFocusedSelection(6)
+
+    expect(toggleTagsSpy).toHaveBeenCalledWith('', ['/found/b.txt'], 6)
   })
 })

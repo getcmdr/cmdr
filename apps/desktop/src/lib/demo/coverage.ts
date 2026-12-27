@@ -454,6 +454,7 @@ export const notInDemo = {
   changeAttributes: ATTRIBUTES,
   getTagsOnSelection: FINDER_TAGS,
   editTags: FINDER_TAGS,
+  readTags: FINDER_TAGS,
   getTagSuggestions: FINDER_TAGS,
   countTagRename: FINDER_TAGS,
   cancelTagRenameCount: FINDER_TAGS,

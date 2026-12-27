@@ -1,7 +1,7 @@
 //! What the drives and the parts that follow the open listings need of the app, answered.
 //! `drives_host` keeps what's built here.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::host::VolumeHost;
@@ -25,12 +25,9 @@ use cmdr_drives::report::ErrorSite;
 use cmdr_drives::restic::wiring::ResticBrowser;
 use cmdr_drives::watcher::ListingWatches;
 
-/// The window's side of a watched folder that's gone. Set by [`install`]; nothing in a test binary.
-static PANES: OnceLock<AppHandle> = OnceLock::new();
-
 /// Connects the drives to this app. Once, in `setup()`, right after the network.
 pub fn install(app: &AppHandle) {
-    let _ = PANES.set(app.clone());
+    super::panes::install(app);
     crate::drives_host::install(wire(Some(app.clone())));
 }
 
@@ -38,11 +35,6 @@ pub fn install(app: &AppHandle) {
 /// for a path: a route through a `.git` or a backup asks two of them.
 pub fn install_listing_parts() {
     crate::drives_host::install_listing_parts(listing_parts());
-}
-
-/// Whether there's a window whose panes a watch could refresh.
-pub(crate) fn panes_can_refresh() -> bool {
-    PANES.get().is_some()
 }
 
 pub(crate) fn listing_parts() -> ListingParts {
@@ -151,7 +143,7 @@ impl ListingSide for AppListingSide {
     }
 
     fn directory_deleted(&self, listing_id: &ListingId, path: &str) {
-        if let Some(app) = PANES.get() {
+        if let Some(app) = super::panes::window() {
             drive_mapping::emit_directory_deleted(app, listing_id, path);
         }
     }

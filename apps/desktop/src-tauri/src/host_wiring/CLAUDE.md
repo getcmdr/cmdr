@@ -29,6 +29,7 @@ each question, builds the host, and hands it to the handle's `install`.
   store, and the counts-only view of it the folder scorer gets (`crates/cmdr-visits/CLAUDE.md`). `volume_routes.rs`: what the
   volume registry's routes ask. `file_tools/`: what the file tools ask
   (`crates/cmdr-file-tools/src/from_app.rs`).
+- `panes.rs`: the main window, for parts that hold no app handle: a watched folder that's gone, and rows whose tags changed.
 - `tools/`: what the agents' tools need of the app (`crates/cmdr-tools/src/from_app/mod.rs`), with the seams and writes that are the app's
   own (`live_search.rs`, `disk_access.rs`, `tags/`, `app_names/`, `memory_diagnostics/`).
 - `agent/`: what the assistant needs of the app (`crates/cmdr-agent/src/from_app.rs`), with its analytics events and its

@@ -1,7 +1,7 @@
 # Search (frontend)
 
-File search dialog: filename (glob/regex), size, date, scope, AI mode. First consumer of `../query-ui/CLAUDE.md`;
-backend in `src-tauri/src/search/`.
+File search dialog: filename (glob/regex), size, date, scope, AI. First consumer of `../query-ui/CLAUDE.md`; backend in
+`src-tauri/src/search/`.
 
 `SearchDialog.svelte` only wires a `QueryDialogConfig` for `lib/query-ui/QueryDialog.svelte`; Search-only glue, one
 module per job: `search-lifecycle.svelte.ts` (index prepare/release + readiness gate), `search-runners.ts` (one-shot and
@@ -28,8 +28,9 @@ menu facts). `search-state.svelte.ts` is the façade over these, `searchable-fol
 - **"Open in pane" during a live walk KEEPS the walk** (`walk-handoff.svelte.ts`), so the close must NAME it
   (`releaseSearchIndex(handedOffRunId())`). ❌ Never hand off a run the dialog stopped following or `isSearchRunLive`
   denies. A reopen ADOPTS through `source.resume`, ❌ never re-runs.
-- **A vanished file leaves every snapshot from ONE place**, `snapshot-purge.ts`, off `write-source-items-done`'s
-  `sourceRemoved` flag, ❌ never its `outcome`. ❌ Never purge from a dialog or pane: a snapshot outlives both.
+- **A vanished file leaves snapshots through `snapshot-purge.ts` only**, off `write-source-items-done`'s `sourceRemoved`
+  flag, ❌ never its `outcome`. ❌ Never purge from a dialog or pane: a snapshot outlives both.
+- **Tag changes patch snapshot rows in `snapshot-tags.ts`**, off the disk, ❌ never by a re-run.
 - **A snapshot pane's header sorts the SNAPSHOT**, ❌ never the tab and ❌ never view-side: replacing `entries` carries
   every index-resolving op along. DETAILS § "The snapshot pane's row order".
 - **❌ Never write into a stored snapshot**: `store.set` a copy and bump `mutationTick`, or the `$derived` holds one
@@ -41,12 +42,12 @@ menu facts). `search-state.svelte.ts` is the façade over these, `searchable-fol
 - **Unread ground is typed**: only `permissionDenied` (TCC) offers FDA; `offLimits` and `declined` ❌ never, yet stay
   shown. Each list is ONE `CoverageLine` (DETAILS § The coverage note). `walk: completed` isn't exhaustive
   (`abandonedGround`); `rankLiveResults` is ORDERING, not membership.
-- **The index-load hint waits 500 ms, then yields**: its only input is `pendingIndexVolumeId` (so a drive with no index
+- **The index-load hint waits 500 ms, then yields**: its only input is `pendingIndexVolumeId` (a drive with no index
   never opens it), and `hasSearched` hands the wait to `QueryResults`.
 - **One volume per search, and ONE prop names it**: `searchVolume` drives the readiness gate, the coverage voice, and
   the image grid; only index-BUILD progress stays `ROOT_VOLUME_ID`. ❌ Never gate on root.
 - **A run reports to analytics when it ENDS**, on a clock started by the coverage callback's `null`.
 - **`ImageSearchResults` OWNS every `cmdr-media://` token it mints**: drop the prior set before minting the next, and
-  all on unmount, or the map leaks. It renders snippets via `parseOcrSnippet` + `<mark>`, ❌ never `{@html}`.
+  all on unmount, or the map leaks. Snippets render via `parseOcrSnippet` + `<mark>`, ❌ never `{@html}`.
 
-Architecture, flows, and decisions: `DETAILS.md`. Read it before any non-trivial work here.
+Read `DETAILS.md` before any non-trivial work here.

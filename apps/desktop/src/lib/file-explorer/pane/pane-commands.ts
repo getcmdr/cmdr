@@ -6,6 +6,7 @@ import {
   toggleTags,
 } from '#lib/tauri-commands/index.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { resolveSnapshotPaths, snapshotIdFromPanePath } from '#lib/search/snapshot-store.svelte.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import type { McpSelectMode, McpSelectRows, ConfirmDialogType } from '#lib/commands/index.js'
 import type { CursorItemDescription, ToolOpenAnswer, ToolOpenGate } from './opening/entry-activation'
@@ -41,6 +42,9 @@ import { verdictForNamePress, type ProgrammaticConfirmVerdict } from './dialogs/
 import type { PaneAccess } from './pane-access'
 import { announceRowsStillSettling } from './file-operations/operation-start-gate'
 import { toBackendSelectionOrCursor } from '#lib/file-operations/transfer/transfer-dialog-utils.js'
+
+/** What `toggle_tags` takes for rows no listing holds: the volume is then found by each row's path. */
+const NO_LISTING = ''
 
 type DialogState = ReturnType<typeof createDialogState>
 
@@ -198,12 +202,20 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
    * `readPressedRows` (revision checked, waiting out a busy folder; rows that never
    * settle tag nothing, with the toast, never the neighbor), then calls the `toggle_tags` IPC — it writes the
    * tags and refreshes the cached listing, so the dots update without extra work here.
+   * A results pane has no listing: its snapshot names the rows, as the menu's circles
+   * do, and `#lib/search/snapshot-tags.ts` updates the dots.
    * Best-effort: a write failure is logged backend-side and surfaces as no visible
    * change, never a thrown dispatch.
    */
   async function toggleTagOnFocusedSelection(color: number): Promise<void> {
     const paneRef = access.getPaneRef(access.getFocusedPane())
     if (!paneRef) return
+    const snapshotId = snapshotIdFromPanePath(access.getPanePath(access.getFocusedPane()))
+    if (snapshotId !== null) {
+      const rows = resolveSnapshotPaths(snapshotId, paneRef.getSelectedIndices(), paneRef.getCursorIndex())
+      if (rows.length > 0) await toggleTags(NO_LISTING, rows, color)
+      return
+    }
     const listingId = paneRef.getListingId()
     if (!listingId) return
 

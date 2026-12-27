@@ -880,6 +880,24 @@ A purge moves rows out from under an index-based selection, so the pane remaps c
 entries array is replaced: `file-explorer/pane/DETAILS.md` § "The FilePane controller modules",
 `snapshot-selection-sync.svelte.ts`.
 
+### Tags on a snapshot's rows
+
+`snapshot-tags.ts` keeps the rows' Finder tags what they are on disk (#150), one subscription per window. A folder's
+pane hears of a tag change through its listing; a results pane has none, so the backend names every row whose tags may
+read differently (`tags-may-have-changed`) and the module reads the ones a snapshot holds (`read_tags`, on the
+snapshot's own `volumeId`) and patches those rows in every snapshot.
+
+- **The event names rows, ❌ not their tags.** It comes from Cmdr's own writes (menu, keyboard, tag editor, agents),
+  from the engine's undo and tag rename, and from a share's watcher (`apps/desktop/src-tauri/src/host_wiring/panes.rs`),
+  and only this window knows which rows a snapshot holds. Reading the disk also gives a refused write the right answer:
+  the rows show what each file has.
+- **❌ Never run the search again for it.** That moves rows under the cursor, and drops the row whose tag the search was
+  for.
+- **One read at a time**, and a row named again meanwhile is read once more after, so two quick toggles can't land in
+  the wrong order.
+- **From the keyboard**, `pane-commands.ts::toggleTagOnFocusedSelection` takes the rows from the snapshot and sends no
+  listing id, as the menu's circles do. ⌃T's tag editor needs a listing and doesn't open here.
+
 ### Source-side ops from the snapshot pane
 
 With `isSourceOK: true`, Cmd+C / Cmd+X / F5 / F6 / F8 / drag-out run against the cursor + selection in the snapshot

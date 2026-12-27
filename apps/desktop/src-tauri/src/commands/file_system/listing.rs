@@ -2,7 +2,7 @@
 
 use crate::listing_host::listings;
 use cmdr_fs::app_path::AppPathBuf;
-use cmdr_fs::entry::FileEntry;
+use cmdr_fs::entry::{FileEntry, TagRef};
 use cmdr_listing::{
     CompareDirectoriesError, CompareDirectoriesMode, CompareDirectoriesResult, DeleteSelection, DirectorySortMode,
     FuzzyJumpError, ListingId, ListingLookupError, ListingRequest, ListingStats, ListingTag, ListingWants,
@@ -16,7 +16,7 @@ use crate::font_metrics::brief_columns::compute_brief_column_text_widths;
 use crate::listing_index_sizes::count::{CountFolderSizesError, FolderSizeCountOutcome};
 use crate::volume_registry::get_volume_manager;
 use cmdr_brief_columns::{BriefColumnWidths, BriefColumnsError, BriefColumnsIpcError, BriefColumnsQuery};
-use cmdr_fs::deadline::{TimedOut, blocking_typed_result_with_timeout};
+use cmdr_fs::deadline::{TimedOut, blocking_typed_result_with_timeout, io_budget, timeout_detached_typed};
 use cmdr_fs::volume::{VolumeId, WatchCoverage, root_volume_id_ref};
 
 use super::expand_tilde;
@@ -51,6 +51,37 @@ pub struct StreamingListingStartResult {
 #[specta::specta]
 pub async fn enrich_tags(listing_id: String, paths: Vec<String>) -> TimedOut<()> {
     crate::file_system::tags_io::enrich_listing(ListingId::from_wire(listing_id), paths).await
+}
+
+/// One row's Finder tags, as they are on disk.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RowTags {
+    pub path: String,
+    pub tags: Vec<TagRef>,
+}
+
+/// Reads the Finder tags of `paths` on `volume_id`, for rows no listing holds (a search results
+/// pane, after `tags-may-have-changed`). A path whose tags couldn't be read is left out, ❌ never
+/// answered as untagged. `timed_out` answers no rows.
+#[tauri::command]
+#[specta::specta]
+pub async fn read_tags(volume_id: String, paths: Vec<String>) -> TimedOut<Vec<RowTags>> {
+    let volume_id = VolumeId::from_wire(volume_id);
+    let state = get_volume_manager()
+        .get(&volume_id)
+        .and_then(|volume| volume.connection_state());
+    let work = async move { Ok::<_, ()>(crate::file_system::tags_io::read_chunk(&volume_id, paths).await) };
+    match timeout_detached_typed(io_budget(state, Duration::from_secs(2)), || (), |_| (), work).await {
+        Ok(rows) => TimedOut {
+            data: rows.into_iter().map(|(path, tags)| RowTags { path, tags }).collect(),
+            timed_out: false,
+        },
+        Err(()) => TimedOut {
+            data: Vec::new(),
+            timed_out: true,
+        },
+    }
 }
 
 /// Asks macOS which of the given VISIBLE paths of `listing_id` are packages the

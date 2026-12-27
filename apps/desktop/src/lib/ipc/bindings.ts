@@ -1127,6 +1127,13 @@ export const commands = {
   enrichPackages: (listingId: string, paths: string[]) =>
     __TAURI_INVOKE<TimedOut<null>>('enrich_packages', { listingId, paths }),
   /**
+   *  Reads the Finder tags of `paths` on `volume_id`, for rows no listing holds (a search results
+   *  pane, after `tags-may-have-changed`). A path whose tags couldn't be read is left out, ❌ never
+   *  answered as untagged. `timed_out` answers no rows.
+   */
+  readTags: (volumeId: string, paths: string[]) =>
+    __TAURI_INVOKE<TimedOut<RowTags[]>>('read_tags', { volumeId, paths }),
+  /**
    *  Toggles a Finder color tag (`color` 1..=7) across `paths`, then patches the
    *  resulting tags into the cached listing so the panes re-render immediately.
    *
@@ -9121,6 +9128,7 @@ export const events = {
   syncWalkProgress: makeEvent<SyncWalkProgress>('sync-walk-progress'),
   systemTextSizeChanged: makeEvent<SystemTextSizeChanged>('system-text-size-changed'),
   tabContextAction: makeEvent<TabContextAction>('tab-context-action'),
+  tagsMayHaveChanged: makeEvent<TagsMayHaveChanged>('tags-may-have-changed'),
   tagsSkipped: makeEvent<TagsSkipped>('tags-skipped'),
   toolAskDismissed: makeEvent<ToolAskDismissed>('tool-ask-dismissed'),
   toolAskRequested: makeEvent<ToolAskRequested>('tool-ask-requested'),
@@ -25588,6 +25596,12 @@ export type RowStatus =
   // The file couldn't be read, so `field` is unknown.
   | { type: 'unreadable'; field: MediaField }
 
+// One row's Finder tags, as they are on disk.
+export type RowTags = {
+  path: string
+  tags: TagRef[]
+}
+
 /**
  *  How a session shows its rows. Picked at open by the caller that knows what the file is
  *  (Help > View debug log), ❌ never by sniffing the content.
@@ -30703,6 +30717,18 @@ export type TagRenameScope =
   | 'folderAndInside'
   // Every item Spotlight finds with the tag on the folder's disk (local disks only).
   | 'spotlight'
+
+/**
+ *  `tags-may-have-changed`: the Finder tags of these rows may read differently on disk now: a
+ *  tag write landed or was refused partway, an undo or a tag rename put others back, or another
+ *  client of a share changed them (`host_wiring/panes.rs`). Emitted to the main window, whose
+ *  search results panes hold rows of no listing: they read the ones they show again
+ *  (`read_tags`). A folder's pane hears its own changes through `directory-diff`.
+ */
+export type TagsMayHaveChanged = {
+  // The rows' paths, each once.
+  paths: string[]
+}
 
 // What a selection carries, for the tag editor's rows.
 export type TagsOnSelection = {

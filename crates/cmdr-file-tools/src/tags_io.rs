@@ -283,8 +283,10 @@ pub async fn enrich_listing(listing_id: ListingId, paths: Vec<String>) -> TimedO
 /// door [`read_and_apply`] reads it back through), ❌ never a lossy spelling, which could name
 /// a sibling.
 pub fn refresh_rows(volume_id: &VolumeId, parent: &AppPath, paths: Vec<AppPathBuf>) {
-    // Only panes that want tags: no tag I/O otherwise.
     let app = from_app();
+    // Before the listings are asked: a search results pane shows rows of no listing.
+    (app.tags_may_have_changed)(paths.iter().map(|path| path.to_text().into_owned()).collect());
+    // Only panes that want tags: no tag I/O otherwise.
     let listings = (app.listings)();
     let showing = listings.wanting_tags(listings.listings_for_path_on_volume(volume_id, parent));
     if showing.is_empty() {
@@ -480,6 +482,18 @@ async fn write_files(files: Vec<FileWrite>, written: &mut TagWrites) -> Result<(
     Ok(())
 }
 
+/// [`write_files`], then tells the app about every file `asked` for, however the write ended. The
+/// ones that needed no write too: a row nobody re-read can still show older tags than the disk has.
+async fn write_and_tell(
+    files: Vec<FileWrite>,
+    asked: Vec<String>,
+    written: &mut TagWrites,
+) -> Result<(), TagWriteError> {
+    let ended = write_files(files, written).await;
+    (from_app().tags_may_have_changed)(asked);
+    ended
+}
+
 /// Writes `desired(tags)` to each file, skipping every file already there so it doesn't
 /// churn the modification date on a server that bumps it (`streams_xattr` does), and
 /// answers each file's resulting set. On a failure, earlier files keep their new tags,
@@ -492,6 +506,7 @@ pub async fn apply_merge(
     let mut results = Vec::with_capacity(current.len());
     let mut writes = Vec::new();
     let mut seen = HashSet::new();
+    let asked = current.iter().map(|file| file.path.clone()).collect();
     for file in current {
         let new_tags = desired(&file.tags);
         if new_tags != file.tags && seen.insert((file.volume_id.clone(), file.app.clone())) {
@@ -506,7 +521,7 @@ pub async fn apply_merge(
         }
         results.push((file.path, new_tags));
     }
-    write_files(writes, written).await?;
+    write_and_tell(writes, asked, written).await?;
     Ok(results)
 }
 
@@ -566,7 +581,8 @@ pub async fn clear_tags(
             cleared.push((path.clone(), Vec::new()));
         }
     }
-    write_files(writes, written).await?;
+    let asked = cleared.iter().map(|(path, _)| path.clone()).collect();
+    write_and_tell(writes, asked, written).await?;
     Ok(TagToggleOutcome {
         updates: cleared,
         skipped,

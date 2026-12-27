@@ -19,6 +19,19 @@ export function onTagsSkipped(handler: (count: number) => void): Promise<Unliste
 }
 
 /**
+ * Listens for `tags-may-have-changed`: rows whose tags may read differently on disk now, for
+ * a view whose rows no listing holds (`#lib/search/snapshot-tags.ts`).
+ */
+export function onTagsMayHaveChanged(handler: (paths: string[]) => void): Promise<UnlistenFn> {
+  return events.tagsMayHaveChanged.listen((event) => {
+    handler(event.payload.paths)
+  })
+}
+
+/** Reads the tags of `paths` on a volume, for rows no listing holds. A path that couldn't be read is left out. */
+export const readTags = forwardIpc(() => commands.readTags)
+
+/**
  * Toggles a Finder color tag (`color` 1..=7) across `paths`, then patches the
  * resulting tags into the cached listing so the panes re-render immediately.
  * Off macOS this is a no-op.

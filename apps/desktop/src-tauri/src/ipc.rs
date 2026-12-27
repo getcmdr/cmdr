@@ -93,7 +93,7 @@ use cmdr_tools::propose::rename::BulkRenameCheckProgress;
 use crate::window_events::{
     ExecuteCommand, ForegroundOperation, FunctionKeyBarHideRequested, MouseNav, OpenErrorReport, OpenFavorite,
     PersistRestrictedSetting, QueueRowContextAction, QueueSelectAll, RevealPath, ShowSearchResultInFolder,
-    TabContextAction, TagsSkipped, ViewerContextMenuAction, ViewerEditAction, ViewerHistoryAction,
+    TabContextAction, TagsMayHaveChanged, TagsSkipped, ViewerContextMenuAction, ViewerEditAction, ViewerHistoryAction,
     ViewerWordWrapToggled,
 };
 use cmdr_tools::window_events::{
@@ -180,6 +180,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_system::find_stream_left_behind,
                     crate::commands::file_system::enrich_tags,
                     crate::commands::file_system::enrich_packages,
+                    crate::commands::file_system::read_tags,
                     crate::commands::file_system::toggle_tags,
                     crate::commands::file_system::get_tags_on_selection,
                     crate::commands::file_system::edit_tags,
@@ -1540,6 +1541,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             FunctionKeyBarHideRequested,
             // emit_to("main"): a tag toggle left unreadable files alone; the FE toasts it.
             TagsSkipped,
+            // emit_to("main"): rows whose tags to read again, for search results panes.
+            TagsMayHaveChanged,
             MouseNav,
             PersistRestrictedSetting,
             // FE-emitted, like `execute-command`: the queue window asks the main

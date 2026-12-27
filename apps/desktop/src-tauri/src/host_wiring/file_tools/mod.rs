@@ -33,6 +33,7 @@ pub(crate) fn answers() -> FromApp {
             at_location: platform::at_location,
         },
         tags_toggled: count_tag_toggle,
+        tags_may_have_changed: super::panes::tags_may_have_changed,
     }
 }
 

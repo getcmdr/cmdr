@@ -75,6 +75,7 @@ import { startFocusedPaneMenuGate } from '#lib/file-explorer/pane/volume/focused
 import { startSortMenuSync } from '#lib/file-explorer/pane/sorting/sort-menu-sync.svelte.js'
 import { startFullColumnsMenuSync } from '#lib/file-explorer/pane/full-columns-menu-sync.svelte.js'
 import { initSnapshotPurge, destroySnapshotPurge } from '#lib/search/snapshot-purge.js'
+import { initSnapshotTags, destroySnapshotTags } from '#lib/search/snapshot-tags.js'
 import { getSetting } from '#lib/settings/index.js'
 import { backgroundMainReady, drainPendingReveals, drainPendingSettingsLink } from '#lib/tauri-commands/index.js'
 import { startRevealActivationNotice } from '#lib/reveal/reveal-activation-notice.js'
@@ -266,6 +267,11 @@ export async function startWindowServices(scope: MountScope, ctx: WindowServices
     async (s) => {
       s.add(destroySnapshotPurge)
       await initSnapshotPurge()
+    },
+    // The same snapshots' rows show the Finder tags on disk after a tag change.
+    async (s) => {
+      s.add(destroySnapshotTags)
+      await initSnapshotTags()
     },
     // Remembers which operations have finished tearing down, so a follow-up that reads an
     // operation's journal rows knows when they became readable. Armed here because the settle

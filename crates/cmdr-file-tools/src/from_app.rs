@@ -38,6 +38,10 @@ pub struct FromApp {
     pub icons: Icons,
     /// Hears that a tag toggle ended, for the usage counts.
     pub tags_toggled: fn(TagsToggled),
+    /// Hears which rows' Finder tags may read differently on disk now, as the text those rows carry:
+    /// a write of Cmdr's own, landed or refused partway, or a change a backend reported (an undo,
+    /// another client of a share). For rows no listing holds: a search results pane's.
+    pub tags_may_have_changed: fn(Vec<String>),
 }
 
 /// How a path the frontend sent is read. `None` is a path nothing here acts on; the app logs why.

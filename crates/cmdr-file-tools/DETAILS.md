@@ -867,6 +867,10 @@ for any pane showing their folder. Apart from `directory_changed` because a re-s
 a QNAP no new date either. A pane on an OS-mounted share hears no such thing: FSEvents on `smbfs` sees only this
 machine.
 
+**Rows no listing holds.** Every write here, landed or refused partway, and every `refresh_rows` names its files through
+`FromApp::tags_may_have_changed`, before any listing is asked: a search results pane shows rows of no listing
+(`apps/desktop/src/lib/search/DETAILS.md` § "Tags on a snapshot's rows").
+
 ### Named tags: the tag editor (`tag_editor/`, `known_tags.rs`)
 
 The ⌃T popover (`apps/desktop/src/lib/file-explorer/tags/CLAUDE.md`) reads and writes through here. The codec and the

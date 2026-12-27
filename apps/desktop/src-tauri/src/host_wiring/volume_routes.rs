@@ -34,7 +34,7 @@ impl RouteSources for AppRouteSources {
     }
 
     fn panes_can_refresh(&self) -> bool {
-        super::drives::panes_can_refresh()
+        super::panes::can_refresh()
     }
 }
 

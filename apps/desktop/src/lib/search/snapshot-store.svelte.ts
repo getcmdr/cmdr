@@ -25,7 +25,7 @@
  * results in a `$derived` at the call site.
  */
 
-import type { SearchResultEntry, SortColumn, SortOrder } from '#lib/ipc/bindings.js'
+import type { SearchResultEntry, SortColumn, SortOrder, TagRef } from '#lib/ipc/bindings.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { isPathOnVolume } from '#lib/path/canonical.js'
 
@@ -130,8 +130,9 @@ let lastAttemptId: string | null = null
 
 /**
  * Monotonic mutation tick bumped whenever a stored snapshot changes: a walk
- * appending rows to a pane that's still filling ([`appendSnapshotEntries`]) or a
- * delete removing one everywhere ([`removeEntryFromAllSnapshots`]). Components that
+ * appending rows to a pane that's still filling ([`appendSnapshotEntries`]), a
+ * delete removing one everywhere ([`removeEntryFromAllSnapshots`]), or a tag change
+ * ([`patchTagsInAllSnapshots`]). Components that
  * render a snapshot's entries subscribe via `getMutationTick()`. We don't push
  * reactivity into the `Map` itself — keeping snapshots non-reactive is part of the
  * design (see module header) — but `mutationTick` IS a `$state` cell because it's
@@ -413,6 +414,55 @@ export function removeEntryFromAllSnapshots(path: string): string[] {
     mutationTick += 1
   }
   return mutatedIds
+}
+
+/** The rows among `paths` that some stored snapshot holds, by the volume those rows live on, each path once. */
+export function heldPathsByVolume(paths: ReadonlySet<string>): Map<string, Set<string>> {
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- throwaway local, not reactive state
+  const held = new Map<string, Set<string>>()
+  for (const { volumeId, rankedEntries } of store.values()) {
+    for (const { path } of rankedEntries) {
+      if (!paths.has(path)) continue
+      const onVolume = held.get(volumeId)
+      if (onVolume) onVolume.add(path)
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- throwaway local, not reactive state
+      else held.set(volumeId, new Set([path]))
+    }
+  }
+  return held
+}
+
+/**
+ * Puts the tags just read off the disk on every row naming one of these files of `volumeId`, in
+ * every stored snapshot, however often a file is listed. Rows that already show them stay the
+ * same objects, and a snapshot with none changed isn't touched. Returns the ids that changed.
+ *
+ * No order moves: a snapshot's sort never looks at tags (`snapshot-sort.svelte.ts::sortRowsFor`).
+ */
+export function patchTagsInAllSnapshots(volumeId: string, tagsByPath: ReadonlyMap<string, TagRef[]>): string[] {
+  const mutatedIds: string[] = []
+  const patched = (row: SearchResultEntry): SearchResultEntry => {
+    const tags = tagsByPath.get(row.path)
+    return tags === undefined || sameTags(row.tags ?? [], tags) ? row : { ...row, tags }
+  }
+  for (const [id, entry] of store.entries()) {
+    if (entry.volumeId !== volumeId) continue
+    const rankedEntries = entry.rankedEntries.map(patched)
+    if (rankedEntries.every((row, index) => row === entry.rankedEntries[index])) continue
+    // Replaced, not written into, for the reason on `mutationTick`.
+    store.set(id, {
+      ...entry,
+      rankedEntries,
+      entries: entry.sort === null ? rankedEntries : entry.entries.map(patched),
+    })
+    mutatedIds.push(id)
+  }
+  if (mutatedIds.length > 0) mutationTick += 1
+  return mutatedIds
+}
+
+function sameTags(a: readonly TagRef[], b: readonly TagRef[]): boolean {
+  return a.length === b.length && a.every((tag, i) => tag.name === b[i].name && tag.color === b[i].color)
 }
 
 /**
