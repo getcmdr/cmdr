@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 /// The named coefficients the scorer applies to each signal.
 ///
 /// The seven additive weights should sum to `1.0` at their defaults so a folder
-/// that maxes every signal (and hits no floor) reaches `Score::CEILING`. The
-/// scorer does NOT require them to sum to one at runtime — a tuner can set any
+/// that maxes every signal (and hits no floor) reaches `1.0`. The scorer
+/// does NOT require them to sum to one at runtime — a tuner can set any
 /// values — but the redistribution logic and the `explain`-sums-to-`score`
 /// invariant hold regardless.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
