@@ -449,11 +449,6 @@ impl BranchWatch {
     /// the old entries for the rest of the session, and the database says
     /// something else. (`start_scan`'s `clear` is safe only because the loop is
     /// torn down and replaced in the same breath.)
-    #[allow(
-        dead_code,
-        reason = "no caller in the crate: what collapses the set today is absorption as walks finish. This is the \
-                  explicit form, for a caller that covers a whole subtree in pieces and can say so once it's done."
-    )]
     pub(crate) fn collapse_to(&self, root: &str, space: &IndexPathSpace, writer: &IndexWriter) {
         self.state.lock_ignore_poison().insert(root);
         self.persist(space, writer);
