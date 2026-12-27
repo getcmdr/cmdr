@@ -24,7 +24,7 @@ use crate::sync::app::{app_sync, tauri_emit};
 use crate::sync::error::SyncError;
 use crate::sync::last_settings::{LAST_SETTINGS, LastSync, SyncLastSettings};
 use crate::sync::preset_store::PRESETS;
-use crate::sync::session::resolve_sides;
+use crate::sync::session::{StartConsent, resolve_sides};
 use crate::sync::wire::{
     SyncActionChanged, SyncOpened, SyncReady, SyncReview, SyncRowsPage, SyncStartedAnswer, SyncViewChanged,
 };
@@ -171,6 +171,9 @@ pub async fn sync_summary(app: tauri::AppHandle, session_id: String) -> Result<S
 /// when the plan changed since), reporting progress every `progressIntervalMs` (the transfer dialogs'
 /// setting). `reviewChanged` (with the new review) when anything it depends on
 /// changed since the last `sync_summary`; `guardRefused` while the guards refuse it.
+/// `acceptedRemovalsPlan` is the `planRevision` of the review where the person switched on
+/// "delete anyway": it lifts the removal limit for that one plan and no other refusal, and one that
+/// isn't the plan's now answers `reviewChanged`. `null` accepts nothing.
 /// Copies whose source changed since the comparison are left out, and counted.
 #[tauri::command]
 #[specta::specta]
@@ -179,6 +182,7 @@ pub async fn sync_start(
     session_id: String,
     progress_interval_ms: u64,
     accept_hidden_links: bool,
+    accepted_removals_plan: Option<u64>,
 ) -> Result<SyncStartedAnswer, SyncError> {
     let engine = operations().map_err(|e| SyncError::CouldntStart {
         error: refuse_not_installed(e),
@@ -193,7 +197,10 @@ pub async fn sync_start(
             engine,
             events,
             progress_interval_ms,
-            accept_hidden_links,
+            StartConsent {
+                hidden_links: accept_hidden_links,
+                removals_of_plan: accepted_removals_plan,
+            },
         )
         .await
 }

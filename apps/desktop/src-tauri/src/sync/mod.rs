@@ -18,6 +18,8 @@ pub(crate) mod walk;
 pub(crate) mod wire;
 
 #[cfg(test)]
+mod accepted_removals_test;
+#[cfg(test)]
 mod archive_run_test;
 #[cfg(test)]
 mod last_settings_test;
