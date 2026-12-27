@@ -2840,6 +2840,10 @@
   "@settings.sendTo.intro": {
     "sourceHash": "1aecfdc"
   },
+  "settings.sendTo.keys": "Програма з призначеною клавішею завжди залишається у списку. Клавіші призначаються в меню «Відкрити програмою».",
+  "@settings.sendTo.keys": {
+    "sourceHash": "ed76c97"
+  },
   "settings.sendTo.empty": "Програм ще немає. Відкрийте папку якоюсь програмою або оберіть програму через «Відкрити програмою → Іншою…», і вона показуватиметься тут.",
   "@settings.sendTo.empty": {
     "sourceHash": "8674a8b"

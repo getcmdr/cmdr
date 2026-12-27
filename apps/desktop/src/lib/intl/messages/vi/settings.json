@@ -2842,6 +2842,10 @@
   "@settings.sendTo.intro": {
     "sourceHash": "1aecfdc"
   },
+  "settings.sendTo.keys": "Ứng dụng có phím tắt luôn ở lại danh sách. Hãy đặt phím trong menu “Mở bằng”.",
+  "@settings.sendTo.keys": {
+    "sourceHash": "ed76c97"
+  },
   "settings.sendTo.empty": "Chưa có ứng dụng nào. Hãy mở một thư mục bằng một ứng dụng, hoặc chọn một ứng dụng qua “Mở bằng → Khác…”, và ứng dụng đó sẽ xuất hiện ở đây.",
   "@settings.sendTo.empty": {
     "sourceHash": "8674a8b"

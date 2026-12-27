@@ -938,6 +938,8 @@ macro_rules! ipc_command_manifest {
                     crate::commands::send_to::send_to_list,
                     crate::commands::send_to::send_to_remove,
                     crate::commands::send_to::send_to_set_letter,
+                    crate::commands::send_to::open_with_menu_offered,
+                    crate::commands::send_to::open_with_menu_remembered,
                     crate::commands::send_to::open_with_menu_apps,
                     crate::commands::send_to::open_with_menu_pick,
                     crate::commands::send_to::open_with_menu_pick_other,

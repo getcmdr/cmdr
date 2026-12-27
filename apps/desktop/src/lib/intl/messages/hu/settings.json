@@ -2844,6 +2844,10 @@
   "@settings.sendTo.intro": {
     "sourceHash": "1aecfdc"
   },
+  "settings.sendTo.keys": "Az az app, amelynek van billentyűparancsa, mindig a listában marad. Billentyűt a „Megnyitás ezzel” menüben állíthatsz be.",
+  "@settings.sendTo.keys": {
+    "sourceHash": "ed76c97"
+  },
   "settings.sendTo.empty": "Még nincsenek appok. Nyiss meg egy mappát egy appal, vagy válassz egyet a „Megnyitás ezzel → Egyéb…” menüben, és itt megjelenik.",
   "@settings.sendTo.empty": {
     "sourceHash": "8674a8b"

@@ -2729,9 +2729,18 @@ thin render over the house `Menu`. What it lists and what a pick does is the bac
 
 - **Order**: remembered apps, last used first; the others macOS offers; "Other…". Digits 1–9 go down the apps, 0 is
   "Other…", and an app's letter picks it wherever it sits. A letter never reorders.
-- **The menu goes up before the apps are known**, since LaunchServices can be slow. A digit, letter, or Enter typed
-  meanwhile is kept and pressed once they're here (the first one only), so ⌃O and a letter is one gesture. The cursor
-  sits on no row until then: "Other…" is the only one, and an early Enter would open its panel.
+- **The menu goes up before the apps are known**, since LaunchServices can be slow. The remembered apps come on their
+  own and work at once; macOS's come in below. ❗ macOS's wait for the remembered ones, or a digit would change its app
+  under a finger.
+- **⌃O and a letter is one gesture.** A digit, letter, or Enter typed before the menu is up, or before its app is
+  listed, is kept (the first one only) and pressed once it can be. While the rows are being read, `holdKey` takes the
+  keys on the window, so they never reach type-to-jump, and Escape calls the menu off. The cursor sits on no row until
+  an app is in: "Other…" is the only one, and an early Enter would open its panel.
+- **One press, two roads.** The File menu can bring the press that the open menu just took. The dispatch core's guard
+  never sees a key an open menu takes, so `onKey` notes it there itself (`dispatch-dedup.ts`); otherwise the menu would
+  open again as it closes.
+- **A folder no other app can be handed** (in an archive, a repo's history, a backup, or on a server) gets a toast and
+  no menu.
 - **The rows are read once, as the menu goes up**, and a pick opens those, whatever the selection does later.
 - **A change reads the list again** (a letter, a removal, `send-to-changed`). Of two reads the later one counts.
 - **Letters** are the volume picker's capture (`../navigation/row-letters.svelte.ts`) with its own `save`.

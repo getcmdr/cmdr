@@ -485,9 +485,17 @@
   "@fileExplorer.openWithMenu.notInstalled": {
     "sourceHash": "2bc3522"
   },
-  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Andere Apps können keinen Ordner öffnen, der in einem Archiv, einem Backup oder dem Verlauf eines Repos liegt. Kopiere ihn zuerst heraus.",
+  "fileExplorer.openWithMenu.suggested": "Von macOS vorgeschlagen",
+  "@fileExplorer.openWithMenu.suggested": {
+    "sourceHash": "e832d22"
+  },
+  "fileExplorer.openWithMenu.empty": "(Apps, die du unter „Andere …“ auswählst oder denen du eine Taste gibst, erscheinen hier)",
+  "@fileExplorer.openWithMenu.empty": {
+    "sourceHash": "e7063bc"
+  },
+  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Andere Apps können Ordner von hier aus nicht öffnen. Kopiere sie zuerst in einen normalen Ordner auf deinem Mac.",
   "@fileExplorer.openWithMenu.folderOnlyInCmdr": {
-    "sourceHash": "3d7c435"
+    "sourceHash": "bac37ca"
   },
   "fileExplorer.openSelection.ask.title": "{count, plural, one {{countText} Datei öffnen?} other {{countText} Dateien öffnen?}}",
   "@fileExplorer.openSelection.ask.title": {

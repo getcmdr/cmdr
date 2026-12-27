@@ -4794,7 +4794,8 @@
     "exceptions": {
       "menu.volume.editFavoriteShortcut": "A favorite takes one A–Z key, not a combination, and English says “shortcut key”: «Назначить клавишу…».",
       "fileExplorer.navigation.favoriteShortcutAriaLabel": "Same one A–Z key as `menu.volume.editFavoriteShortcut`, so «Клавиша для «{name}»».",
-      "fileExplorer.navigation.favoriteShortcutSaveFailed": "Same one A–Z key as `menu.volume.editFavoriteShortcut`: «Не удалось сохранить эту клавишу»."
+      "fileExplorer.navigation.favoriteShortcutSaveFailed": "Same one A–Z key as `menu.volume.editFavoriteShortcut`: «Не удалось сохранить эту клавишу».",
+      "settings.sendTo.keys": "Same one A–Z key as `menu.volume.editFavoriteShortcut`: «назначенная клавиша»."
     }
   },
   "show": {

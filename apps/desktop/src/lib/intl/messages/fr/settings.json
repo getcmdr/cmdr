@@ -2854,6 +2854,10 @@
   "@settings.sendTo.intro": {
     "sourceHash": "1aecfdc"
   },
+  "settings.sendTo.keys": "Une app associée à une touche de raccourci reste toujours dans la liste. Définissez les touches dans le menu « Ouvrir avec ».",
+  "@settings.sendTo.keys": {
+    "sourceHash": "ed76c97"
+  },
   "settings.sendTo.empty": "Aucune app pour l’instant. Ouvrez un dossier avec une app, ou choisissez-en une via « Ouvrir avec → Autre… », et elle s’affichera ici.",
   "@settings.sendTo.empty": {
     "sourceHash": "8674a8b"

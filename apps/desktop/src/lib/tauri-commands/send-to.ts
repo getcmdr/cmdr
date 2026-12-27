@@ -1,8 +1,9 @@
 // "Open with"'s remembered "Send to" apps (macOS; `hasCapability('openWithRules')` gates the
 // Settings card, as both are macOS's own Open with). The list rules, the file, and the Mac's
-// answers are the backend's (`crates/cmdr-file-tools/src/send_to/`); only the context menu adds an
-// app and the pane's own "Open with" menu (⌃O) add apps. These are pass-throughs: every answer and every `send-to-changed` carries the whole list
-// with its revision, so a window keeps the newest whichever arrives first.
+// answers are the backend's (`crates/cmdr-file-tools/src/send_to/`); only the context menu and the
+// pane's own "Open with" menu (⌃O) add apps. These are pass-throughs: every answer and every
+// `send-to-changed` carries the whole list with its revision, so a window keeps the newest
+// whichever arrives first.
 
 import {
   commands,
@@ -61,9 +62,19 @@ export const sendToRemove: (app: RuleApp) => Promise<SendToList> = unwrapIpc(() 
  */
 export const sendToSetLetter = unwrapIpc(() => commands.sendToSetLetter, throwRefused)
 
-/** The apps the "Open with" menu lists for the rows at `paths`: the remembered ones, then macOS's. */
-export async function openWithMenuApps(paths: string[]): Promise<OpenWithMenuApps> {
-  return await commands.openWithMenuApps(paths)
+/** Whether the "Open with" menu has something to offer: `false` when a row is a folder no other app can be handed. */
+export async function openWithMenuOffered(rows: OpenWithMenuRows): Promise<boolean> {
+  return await commands.openWithMenuOffered(rows)
+}
+
+/** The remembered apps for the "Open with" menu: `sendToList`, waiting less for a stalled disk. */
+export async function openWithMenuRemembered(): Promise<SendToList> {
+  return await commands.openWithMenuRemembered()
+}
+
+/** The apps macOS offers for `rows`, its default first, a remembered one among them too. */
+export async function openWithMenuApps(rows: OpenWithMenuRows): Promise<OpenWithMenuApps> {
+  return await commands.openWithMenuApps(rows)
 }
 
 /** Opens `rows` with `app`, looked up again first, and says how it went. */

@@ -789,14 +789,18 @@ hint reinforcing the focus guard in `on_menu_event`.
 The backend of the pane's "Open with" menu (⌃O, #2019); its window side is
 `apps/desktop/src/lib/file-explorer/pane/DETAILS.md` § "The Open with menu".
 
-- **Listing**: the remembered apps (`send_to::list_for_menu`) and LaunchServices' apps for the rows, asked at the same
-  time, each under its own deadline, so a slow one costs only its own part. `not_remembered` takes out what's listed
-  already and second copies of one app: a pick names the app by identity, so two copies would be one row twice.
+- **The same rows as the right-click menu**: `open_with::rows_for_apps` splits them for both (a path here, a server's
+  file opened through a working copy, a folder no app can be handed), and `context_menu_facts::paths_to_ask_about` says
+  what LaunchServices is asked. ❌ No second reading of the rows here, or a server's file loses its apps in one of them.
+- **Listing**: two commands, so a slow disk holds up only macOS's half: the remembered apps (`send_to::list_for_menu`),
+  and LaunchServices' for the rows (2 s at most). `each_once` drops second copies of one app: a pick names the app by
+  identity, so two copies would be one row twice. The window leaves out what's remembered already.
 - **A pick looks the app up again** (`find_app`, 2 s, off the main thread): one uninstalled since the menu went up
   answers `NotInstalled` and launches nothing. Then it goes through `menu::open_with::launch_with` on the main thread,
   ❌ no second launch path: archive copies and refusals stay the right-click menu's. The E2E build records the rows instead.
-- **A folder only Cmdr reads** (in an archive, a repo's history, a backup) is refused at the pick, before "Other…"
-  shows its panel. The right-click menu leaves the slot out there; a key has to say something.
+- **A folder no other app can be handed** (in an archive, a repo's history, a backup, or on a server) gets no menu:
+  `is_offered` is asked first, and again at the pick. The right-click menu leaves the slot out there (or, over a lone
+  server folder, says so at the pick); a key has to say something.
 - **Outcomes**: `OpenWithOutcome` is what the window words. `NotOpened` means an event told the main window already.
 
 ## Dialog refusals, and the one writer of an item's enabled state

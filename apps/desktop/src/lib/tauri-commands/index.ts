@@ -1545,6 +1545,8 @@ export {
   sendToList,
   sendToRemove,
   sendToSetLetter,
+  openWithMenuOffered,
+  openWithMenuRemembered,
   openWithMenuApps,
   openWithMenuPick,
   openWithMenuPickOther,

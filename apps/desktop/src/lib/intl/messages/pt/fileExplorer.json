@@ -485,9 +485,17 @@
   "@fileExplorer.openWithMenu.notInstalled": {
     "sourceHash": "2bc3522"
   },
-  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Outros apps não conseguem abrir uma pasta que está dentro de um arquivo compactado, de um backup ou do histórico de um repo. Copie-a para fora primeiro.",
+  "fileExplorer.openWithMenu.suggested": "Sugestões do macOS",
+  "@fileExplorer.openWithMenu.suggested": {
+    "sourceHash": "e832d22"
+  },
+  "fileExplorer.openWithMenu.empty": "(Os apps que você escolher em “Outro…” ou que receberem uma tecla vão aparecer aqui)",
+  "@fileExplorer.openWithMenu.empty": {
+    "sourceHash": "e7063bc"
+  },
+  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Outros apps não conseguem abrir pastas a partir daqui. Copie-as primeiro para uma pasta comum no seu Mac.",
   "@fileExplorer.openWithMenu.folderOnlyInCmdr": {
-    "sourceHash": "3d7c435"
+    "sourceHash": "bac37ca"
   },
   "fileExplorer.openSelection.ask.title": "{count, plural, one {Abrir {countText} arquivo?} many {Abrir {countText} arquivos?} other {Abrir {countText} arquivos?}}",
   "@fileExplorer.openSelection.ask.title": {

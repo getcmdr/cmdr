@@ -485,9 +485,17 @@
   "@fileExplorer.openWithMenu.notInstalled": {
     "sourceHash": "2bc3522"
   },
-  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Другие приложения не могут открыть папку внутри архива, резервной копии или истории репозитория. Сначала скопируйте ее оттуда.",
+  "fileExplorer.openWithMenu.suggested": "Предлагает macOS",
+  "@fileExplorer.openWithMenu.suggested": {
+    "sourceHash": "e832d22"
+  },
+  "fileExplorer.openWithMenu.empty": "(Здесь появятся приложения, которые вы выберете через «Другое…» или которым назначите клавишу)",
+  "@fileExplorer.openWithMenu.empty": {
+    "sourceHash": "e7063bc"
+  },
+  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Другие приложения не могут открывать папки отсюда. Сначала скопируйте их в обычную папку на Mac.",
   "@fileExplorer.openWithMenu.folderOnlyInCmdr": {
-    "sourceHash": "3d7c435"
+    "sourceHash": "bac37ca"
   },
   "fileExplorer.openSelection.ask.title": "{count, plural, one {Открыть {countText} файл?} few {Открыть {countText} файла?} many {Открыть {countText} файлов?} other {Открыть {countText} файла?}}",
   "@fileExplorer.openSelection.ask.title": {

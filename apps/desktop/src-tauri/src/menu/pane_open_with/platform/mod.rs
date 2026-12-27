@@ -15,10 +15,14 @@ mod imp;
 /// `async fn` doesn't coerce to a fn pointer, so these name each one's arguments and its answer.
 fn _signatures(app: &AppHandle, picked: RuleApp, rows: OpenWithRows) {
     fn resolves_to<T, F: Future<Output = T>>(_: F) {}
-    resolves_to::<Option<Offered>, _>(offered(Vec::new()));
+    resolves_to::<Option<Offered>, _>(offered(app, rows.clone()));
+    let _: fn(&AppHandle, &OpenWithRows) -> bool = is_offered;
     resolves_to::<OpenWithOutcome, _>(open_with(app, picked, rows.clone()));
     resolves_to::<OpenWithOutcome, _>(open_with_other(app, rows));
 }
+
+/// Whether an app can be handed the rows at all: not when one is a folder only Cmdr reads.
+pub(crate) use imp::is_offered;
 
 /// The apps the OS offers for every one of the rows, its default first, and whether one is a folder.
 /// `None` when it didn't answer in time.

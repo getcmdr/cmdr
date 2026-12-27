@@ -2841,6 +2841,10 @@
   "@settings.sendTo.intro": {
     "sourceHash": "1aecfdc"
   },
+  "settings.sendTo.keys": "设置了快捷键的 App 会一直保留在列表中。请在“打开方式”菜单中设置快捷键。",
+  "@settings.sendTo.keys": {
+    "sourceHash": "ed76c97"
+  },
   "settings.sendTo.empty": "还没有 App。用某个 App 打开一个文件夹，或通过“打开方式 → 其他…”选取一个 App，它就会显示在这里。",
   "@settings.sendTo.empty": {
     "sourceHash": "8674a8b"

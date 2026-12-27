@@ -483,9 +483,17 @@
   "@fileExplorer.openWithMenu.notInstalled": {
     "sourceHash": "2bc3522"
   },
-  "fileExplorer.openWithMenu.folderOnlyInCmdr": "其他 App 无法打开压缩文件、备份或仓库历史里的文件夹。请先把它拷贝出来。",
+  "fileExplorer.openWithMenu.suggested": "macOS 建议",
+  "@fileExplorer.openWithMenu.suggested": {
+    "sourceHash": "e832d22"
+  },
+  "fileExplorer.openWithMenu.empty": "（通过“其他…”选取或设置了快捷键的 App 会显示在这里）",
+  "@fileExplorer.openWithMenu.empty": {
+    "sourceHash": "e7063bc"
+  },
+  "fileExplorer.openWithMenu.folderOnlyInCmdr": "其他 App 无法打开这里的文件夹。请先把它们拷贝到你 Mac 上的普通文件夹。",
   "@fileExplorer.openWithMenu.folderOnlyInCmdr": {
-    "sourceHash": "3d7c435"
+    "sourceHash": "bac37ca"
   },
   "fileExplorer.openSelection.ask.title": "{count, plural, other {要打开 {countText} 个文件吗？}}",
   "@fileExplorer.openSelection.ask.title": {

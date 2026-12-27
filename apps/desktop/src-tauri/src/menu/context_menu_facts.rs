@@ -305,6 +305,21 @@ pub struct ClickTargets {
     pub rows_hold_a_folder: bool,
 }
 
+/// The paths to ask LaunchServices about for these rows' apps. A file inside an archive, or on a
+/// server, has nothing at its path to type, so a stand-in with the same extension is asked about.
+pub(crate) fn paths_to_ask_about(native: &[PathBuf], server_file_names: &[String]) -> Vec<PathBuf> {
+    use crate::file_viewer::open_with_extract::listing_path;
+    let on_servers = server_file_names.iter().map(|name| {
+        // allowed-native-text: only the extension is read, for a stand-in; nothing opens it
+        listing_path(std::path::Path::new(name), false)
+    });
+    native
+        .iter()
+        .map(|path| listing_path(path, true))
+        .chain(on_servers)
+        .collect()
+}
+
 /// The production jobs for `request`, one per fact it needs.
 fn jobs_for(request: FactsRequest) -> Vec<(FactKind, FactJob)> {
     let FactsRequest {
@@ -340,18 +355,7 @@ fn jobs_for(request: FactsRequest) -> Vec<(FactKind, FactJob)> {
                 ))
             }),
             FactKind::OpenWith => Box::new(move || {
-                // A file inside an archive has nothing at its path for LaunchServices to
-                // type, so it's asked about a stand-in with the same extension.
-                let on_servers = server_file_names.iter().map(|name| {
-                    // allowed-native-text: only the extension is read, for a stand-in; nothing opens it
-                    let name = std::path::Path::new(name);
-                    crate::file_viewer::open_with_extract::listing_path(name, false)
-                });
-                let listing_paths = paths
-                    .iter()
-                    .map(|path| crate::file_viewer::open_with_extract::listing_path(path, true))
-                    .chain(on_servers)
-                    .collect();
+                let listing_paths = paths_to_ask_about(&paths, &server_file_names);
                 let mut menu = crate::file_system::open_with::compute_open_with_menu(listing_paths);
                 // A rule opens files by extension; a folder in the rows has none to give it.
                 if !menu.rows_hold_a_folder {

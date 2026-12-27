@@ -485,9 +485,17 @@
   "@fileExplorer.openWithMenu.notInstalled": {
     "sourceHash": "2bc3522"
   },
-  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Otras apps no pueden abrir una carpeta que está dentro de un archivo comprimido, una copia de seguridad o el historial de un repo. Cópiala fuera primero.",
+  "fileExplorer.openWithMenu.suggested": "Sugerencias de macOS",
+  "@fileExplorer.openWithMenu.suggested": {
+    "sourceHash": "e832d22"
+  },
+  "fileExplorer.openWithMenu.empty": "(Las apps que elijas en “Otro…” o a las que asignes una tecla aparecerán aquí)",
+  "@fileExplorer.openWithMenu.empty": {
+    "sourceHash": "e7063bc"
+  },
+  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Otras apps no pueden abrir carpetas desde aquí. Cópialas primero a una carpeta normal de tu Mac.",
   "@fileExplorer.openWithMenu.folderOnlyInCmdr": {
-    "sourceHash": "3d7c435"
+    "sourceHash": "bac37ca"
   },
   "fileExplorer.openSelection.ask.title": "{count, plural, one {¿Abrir {countText} archivo?} many {¿Abrir {countText} archivos?} other {¿Abrir {countText} archivos?}}",
   "@fileExplorer.openSelection.ask.title": {

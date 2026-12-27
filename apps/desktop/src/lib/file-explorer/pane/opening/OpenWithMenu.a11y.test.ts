@@ -5,14 +5,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushSync, mount, tick, unmount } from 'svelte'
 
-const m = vi.hoisted(() => ({ openWithMenuApps: vi.fn() }))
+const m = vi.hoisted(() => ({ openWithMenuApps: vi.fn(), openWithMenuRemembered: vi.fn() }))
 vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  openWithMenuApps: m.openWithMenuApps,
+  ...m,
   onSendToChanged: vi.fn(() => Promise.resolve(() => {})),
 }))
 
-import type { OpenWithMenuApps, SendToView } from '#lib/ipc/bindings.js'
+import type { OpenWithMenuApps, SendToList, SendToView } from '#lib/ipc/bindings.js'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 import OpenWithMenu from './OpenWithMenu.svelte'
 
@@ -22,8 +22,12 @@ const view = (name: string, letter: string | null, gone: boolean): SendToView =>
   icon: null,
   letter,
 })
+const REMEMBERED: SendToList = {
+  revision: 1,
+  seq: 1,
+  apps: [view('Editor', 'E', false), view('Old', null, true)],
+}
 const APPS: OpenWithMenuApps = {
-  remembered: { revision: 1, seq: 1, apps: [view('Editor', 'E', false), view('Old', null, true)] },
   suggested: [{ app: view('Viewer', null, false).app, icon: null, isDefault: false }],
   holdAFolder: false,
 }
@@ -32,6 +36,7 @@ let menu: { toggle: () => Promise<void> } & Record<string, unknown>
 
 beforeEach(async () => {
   m.openWithMenuApps.mockResolvedValue(APPS)
+  m.openWithMenuRemembered.mockResolvedValue(REMEMBERED)
   const pane = document.createElement('div')
   document.body.appendChild(pane)
   menu = mount(OpenWithMenu, {

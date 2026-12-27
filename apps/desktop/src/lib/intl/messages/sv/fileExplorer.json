@@ -485,9 +485,17 @@
   "@fileExplorer.openWithMenu.notInstalled": {
     "sourceHash": "2bc3522"
   },
-  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Andra appar kan inte öppna en mapp som ligger i ett arkiv, en säkerhetskopia eller ett repos historik. Kopiera ut den först.",
+  "fileExplorer.openWithMenu.suggested": "Föreslås av macOS",
+  "@fileExplorer.openWithMenu.suggested": {
+    "sourceHash": "e832d22"
+  },
+  "fileExplorer.openWithMenu.empty": "(Appar som du väljer under ”Annan…” eller ger en tangent visas här)",
+  "@fileExplorer.openWithMenu.empty": {
+    "sourceHash": "e7063bc"
+  },
+  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Andra appar kan inte öppna mappar härifrån. Kopiera dem till en vanlig mapp på din Mac först.",
   "@fileExplorer.openWithMenu.folderOnlyInCmdr": {
-    "sourceHash": "3d7c435"
+    "sourceHash": "bac37ca"
   },
   "fileExplorer.openSelection.ask.title": "{count, plural, one {Öppna {countText} fil?} other {Öppna {countText} filer?}}",
   "@fileExplorer.openSelection.ask.title": {

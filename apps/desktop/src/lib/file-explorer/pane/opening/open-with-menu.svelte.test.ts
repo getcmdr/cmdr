@@ -7,6 +7,8 @@ import { flushSync } from 'svelte'
 
 const m = vi.hoisted(() => ({
   openWithMenuApps: vi.fn(),
+  openWithMenuOffered: vi.fn(),
+  openWithMenuRemembered: vi.fn(),
   openWithMenuPick: vi.fn(),
   openWithMenuPickOther: vi.fn(),
   sendToSetLetter: vi.fn(),
@@ -25,7 +27,8 @@ vi.mock('#lib/shortcuts/index.js', () => ({
   eventMatchesCommand: (event: KeyboardEvent, id: string) => id === 'file.openWith' && event.key === 'F19',
 }))
 
-import type { OpenWithMenuApps, RuleApp, SendToView } from '#lib/ipc/bindings.js'
+import type { OpenWithMenuApps, RuleApp, SendToList, SendToView } from '#lib/ipc/bindings.js'
+import { _resetDedupForTests, shouldDropCrossSourceDuplicate } from '../../../../routes/(main)/dispatch-dedup'
 import { createOpenWithMenu, type OpenWithMenuController } from './open-with-menu.svelte'
 import type { OpenWithRows } from './open-with-rows'
 
@@ -40,9 +43,10 @@ const remembered = (name: string, letter: string | null = null, gone = false): S
   icon: null,
   letter,
 })
-const answer = (views: SendToView[], suggested: string[] = []): OpenWithMenuApps => ({
-  remembered: { revision: 1, seq: 1, apps: views },
-  suggested: suggested.map((name) => ({ app: app(name), icon: null, isDefault: false })),
+const list = (...views: SendToView[]): SendToList => ({ revision: 1, seq: 1, apps: views })
+/** What macOS offers, the first one its default when `withDefault`. */
+const offer = (names: string[], withDefault = false): OpenWithMenuApps => ({
+  suggested: names.map((name, index) => ({ app: app(name), icon: null, isDefault: withDefault && index === 0 })),
   holdAFolder: false,
 })
 const ROWS: OpenWithRows = { paths: ['/dir/a', '/dir/b'], listingId: 'listing-1', fileCount: 2, folderCount: 0 }
@@ -70,7 +74,10 @@ const settle = async () => {
 beforeEach(() => {
   vi.resetAllMocks()
   rows = ROWS
-  m.openWithMenuApps.mockResolvedValue(answer([remembered('Editor', 'E'), remembered('Old', 'O', true)], ['Viewer']))
+  _resetDedupForTests()
+  m.openWithMenuOffered.mockResolvedValue(true)
+  m.openWithMenuRemembered.mockResolvedValue(list(remembered('Editor', 'E'), remembered('Old', 'O', true)))
+  m.openWithMenuApps.mockResolvedValue(offer(['Viewer']))
   m.openWithMenuPick.mockResolvedValue('opened')
   m.openWithMenuPickOther.mockResolvedValue('opened')
   dispose = $effect.root(() => {
@@ -96,7 +103,7 @@ async function open(): Promise<void> {
 describe('the rows', () => {
   it('lists the remembered apps, then macOS’s, then Other…, on 1–9 and 0', async () => {
     await open()
-    expect(m.openWithMenuApps).toHaveBeenCalledExactlyOnceWith(ROWS.paths)
+    expect(m.openWithMenuApps).toHaveBeenCalledExactlyOnceWith(SENT)
     expect(labels()).toEqual(['Editor', 'Old (not installed)', 'Viewer', 'Other…'])
     expect(items().map((item) => item.accelerator)).toEqual(['1', '2', '3', '0'])
     expect(items().map((item) => item.shortcut)).toEqual(['E', 'O', undefined, undefined])
@@ -104,19 +111,58 @@ describe('the rows', () => {
   })
 
   it('gives no digit past nine', async () => {
-    m.openWithMenuApps.mockResolvedValue(answer([], Array.from('abcdefghijk')))
+    m.openWithMenuRemembered.mockResolvedValue(list())
+    m.openWithMenuApps.mockResolvedValue(offer(Array.from('abcdefghijk')))
     await open()
     expect(items().map((item) => item.accelerator)).toEqual([...Array.from('123456789'), undefined, undefined, '0'])
   })
 
-  it('says what opens: folders, or items for a mix', async () => {
-    rows = { ...ROWS, fileCount: 0, folderCount: 1 }
+  it('says what opens: folders, items for a mix, and no number for one', async () => {
+    rows = { ...ROWS, fileCount: 0, folderCount: 2 }
     await open()
-    expect(controller.menu.sections[0].heading).toBe('Open 1 folder with')
+    expect(controller.menu.sections[0].heading).toBe('Open 2 folders with')
+    controller.menu.close()
+    rows = { ...ROWS, fileCount: 1 }
+    await open()
+    expect(controller.menu.sections[0].heading).toBe('Open with')
     controller.menu.close()
     rows = { ...ROWS, fileCount: 2, folderCount: 1 }
     await open()
     expect(controller.menu.sections[0].heading).toBe('Open 3 items with')
+  })
+
+  it('lists a remembered app once, and marks macOS’s default wherever it sits', async () => {
+    m.openWithMenuApps.mockResolvedValue(offer(['Editor', 'Viewer'], true))
+    await open()
+    expect(labels()).toEqual(['Editor (default)', 'Old (not installed)', 'Viewer', 'Other…'])
+    controller.menu.close()
+    m.openWithMenuApps.mockResolvedValue(offer(['Viewer'], true))
+    await open()
+    expect(labels()).toEqual(['Editor', 'Old (not installed)', 'Viewer (default)', 'Other…'])
+    expect(controller.menu.sections[1].heading).toBe('Suggested by macOS')
+  })
+
+  it('says where apps will show while none is remembered', async () => {
+    m.openWithMenuRemembered.mockResolvedValue(list())
+    await open()
+    expect(controller.menu.sections[0].emptyLabel).toBe('(Apps you pick with “Other…” or give a key will show here)')
+    expect(controller.menu.highlightedValue).toBe(items()[0].value)
+    expect(labels()).toEqual(['Viewer', 'Other…'])
+  })
+
+  it('says why, and shows no menu, over a folder no other app can be handed', async () => {
+    m.openWithMenuOffered.mockResolvedValue(false)
+    rows = { ...ROWS, fileCount: 0, folderCount: 1 }
+    await open()
+    expect(controller.menu.isOpen).toBe(false)
+    expect(m.addToast.mock.calls.map(([message]) => message as string)).toEqual([
+      'Other apps can’t open folders from here. Copy them to a regular folder on your Mac first.',
+    ])
+    // Files alone need no question.
+    rows = ROWS
+    await open()
+    expect(controller.menu.isOpen).toBe(true)
+    expect(m.openWithMenuOffered).toHaveBeenCalledOnce()
   })
 
   it('stays shut with nothing to open', async () => {
@@ -159,7 +205,7 @@ describe('a pick', () => {
     ['notCheckedInTime', 'Cmdr couldn’t check on Old in time. Its disk may not be responding.'],
     [
       'folderOnlyCmdrReads',
-      'Other apps can’t open a folder from inside an archive, a backup, or a repo’s history. Copy it out first.',
+      'Other apps can’t open folders from here. Copy them to a regular folder on your Mac first.',
     ],
   ])('says why nothing opened: %s', async (outcome, message) => {
     m.openWithMenuPick.mockResolvedValue(outcome)
@@ -180,8 +226,10 @@ describe('a pick', () => {
 })
 
 describe('while the apps are being found', () => {
+  let rememberedAre: (apps: SendToList) => void
   let found: (apps: OpenWithMenuApps) => void
   beforeEach(() => {
+    m.openWithMenuRemembered.mockReturnValue(new Promise((resolve) => (rememberedAre = resolve)))
     m.openWithMenuApps.mockReturnValue(new Promise((resolve) => (found = resolve)))
   })
 
@@ -193,6 +241,27 @@ describe('while the apps are being found', () => {
     expect(m.openWithMenuPickOther).toHaveBeenCalledOnce()
   })
 
+  it.each(['e', '1', 'Enter'])('opens a remembered app while macOS is still answering: %s', async (typed) => {
+    await open()
+    rememberedAre(list(remembered('Editor', 'E')))
+    await settle()
+    expect(controller.menu.sections[1]).toMatchObject({ heading: 'Suggested by macOS', emptyLabel: 'Finding apps…' })
+    press(typed)
+    expect(m.openWithMenuPick).toHaveBeenCalledExactlyOnceWith(app('Editor'), SENT)
+  })
+
+  it('keeps macOS’s apps back until the remembered ones are in, so no digit changes its app', async () => {
+    await open()
+    found(offer(['Viewer']))
+    await settle()
+    expect(labels()).toEqual(['Other…'])
+    press('1')
+    expect(m.openWithMenuPick).not.toHaveBeenCalled()
+    rememberedAre(list(remembered('Editor')))
+    await settle()
+    expect(m.openWithMenuPick).toHaveBeenCalledExactlyOnceWith(app('Editor'), SENT)
+  })
+
   it.each([
     ['e', 'Editor'],
     ['3', 'Viewer'],
@@ -201,7 +270,9 @@ describe('while the apps are being found', () => {
     await open()
     press(typed)
     expect(m.openWithMenuPick).not.toHaveBeenCalled()
-    found(answer([remembered('Editor', 'E')], ['Player', 'Viewer']))
+    rememberedAre(list(remembered('Editor', 'E')))
+    await settle()
+    found(offer(['Player', 'Viewer']))
     await settle()
     expect(m.openWithMenuPick).toHaveBeenCalledExactlyOnceWith(app(picked), SENT)
   })
@@ -210,17 +281,61 @@ describe('while the apps are being found', () => {
     await open()
     press('1')
     press('Escape')
-    found(answer([remembered('Editor')]))
+    rememberedAre(list(remembered('Editor')))
+    found(offer([]))
     await settle()
     expect(m.openWithMenuPick).not.toHaveBeenCalled()
     expect(controller.menu.isOpen).toBe(false)
   })
 
   it('leaves Other… when they can’t be found', async () => {
+    m.openWithMenuRemembered.mockRejectedValue(new Error('test: backend unavailable'))
     m.openWithMenuApps.mockRejectedValue(new Error('test: backend unavailable'))
     await open()
     expect(labels()).toEqual(['Other…'])
-    expect(controller.menu.sections[0].emptyLabel).toBeUndefined()
+    expect(controller.menu.highlightedValue).toBe('other')
+  })
+})
+
+describe('a key typed before the menu is up', () => {
+  let rowsAre: (rows: OpenWithRows | null) => void
+  const type = (name: string) => {
+    const event = key(name, { bubbles: true })
+    document.body.dispatchEvent(event)
+    return event
+  }
+  const pane = vi.fn()
+  beforeEach(() => {
+    rows = new Promise((resolve) => (rowsAre = resolve)) as unknown as OpenWithRows
+    document.body.addEventListener('keydown', pane)
+  })
+  afterEach(() => {
+    document.body.removeEventListener('keydown', pane)
+  })
+
+  it('goes to the menu, never to the pane', async () => {
+    void controller.toggle()
+    expect(type('e').defaultPrevented).toBe(true)
+    expect(pane).not.toHaveBeenCalled()
+    rowsAre(ROWS)
+    await settle()
+    expect(m.openWithMenuPick).toHaveBeenCalledExactlyOnceWith(app('Editor'), SENT)
+  })
+
+  it('calls the menu off with Escape', async () => {
+    void controller.toggle()
+    type('Escape')
+    rowsAre(ROWS)
+    await settle()
+    expect(controller.menu.isOpen).toBe(false)
+  })
+
+  it('leaves the pane its keys again once nothing opens', async () => {
+    void controller.toggle()
+    rowsAre(null)
+    await settle()
+    type('e')
+    expect(pane).toHaveBeenCalledOnce()
   })
 })
 
@@ -242,16 +357,17 @@ describe('letters and removal', () => {
     controller.letters.handleKeyDown(key('v'), items()[2].value)
     expect(m.sendToSetLetter).toHaveBeenCalledExactlyOnceWith(app('Viewer'), 'V')
     expect(items()[2].shortcut).toBe('V')
-    m.openWithMenuApps.mockResolvedValue(answer([remembered('Editor', 'E'), remembered('Viewer', 'V')]))
+    m.openWithMenuRemembered.mockResolvedValue(list(remembered('Editor', 'E'), remembered('Viewer', 'V')))
     await settle()
     await settle()
-    expect(m.openWithMenuApps).toHaveBeenCalledTimes(2)
+    // macOS still offers it, and it's one row.
+    expect(labels()).toEqual(['Editor', 'Viewer', 'Other…'])
   })
 
   it('removes a remembered app and stays up', async () => {
     m.sendToRemove.mockResolvedValue({ revision: 2, seq: 2, apps: [] })
     await open()
-    m.openWithMenuApps.mockResolvedValue(answer([remembered('Editor', 'E')], ['Viewer']))
+    m.openWithMenuRemembered.mockResolvedValue(list(remembered('Editor', 'E')))
     choose(1, 1)
     await settle()
     await settle()
@@ -262,22 +378,44 @@ describe('letters and removal', () => {
 
   it('shows the later of two answers, whichever lands last', async () => {
     await open()
-    let first: (apps: OpenWithMenuApps) => void = () => {}
-    m.openWithMenuApps.mockReturnValueOnce(new Promise((resolve) => (first = resolve)))
-    m.openWithMenuApps.mockResolvedValueOnce(answer([remembered('Newest')]))
+    let first: (apps: SendToList) => void = () => {}
+    m.openWithMenuRemembered.mockReturnValueOnce(new Promise((resolve) => (first = resolve)))
+    m.openWithMenuRemembered.mockResolvedValueOnce(list(remembered('Newest')))
     const older = controller.reload()
     await controller.reload()
-    first(answer([remembered('Stale')]))
+    first(list(remembered('Stale')))
     await older
-    expect(labels()).toEqual(['Newest', 'Other…'])
+    expect(labels()).toEqual(['Newest', 'Viewer', 'Other…'])
   })
 })
 
-it('closes on the key that opened it', async () => {
-  await open()
-  press('F19')
-  expect(controller.menu.isOpen).toBe(false)
-  await open()
-  await controller.toggle()
-  expect(controller.menu.isOpen).toBe(false)
+describe('the key that opened it', () => {
+  it('closes it', async () => {
+    await open()
+    press('F19')
+    expect(controller.menu.isOpen).toBe(false)
+    await open()
+    await controller.toggle()
+    expect(controller.menu.isOpen).toBe(false)
+  })
+
+  /** What the dispatch core does with the File menu's half of a press. */
+  const fromTheFileMenu = async () => {
+    if (shouldDropCrossSourceDuplicate('file.openWith', 'menu')) return
+    void controller.toggle()
+    await settle()
+  }
+
+  it('doesn’t open it again when the File menu brings the closing press too', async () => {
+    await open()
+    press('F19')
+    await fromTheFileMenu()
+    expect(controller.menu.isOpen).toBe(false)
+  })
+
+  it('doesn’t close it again when the File menu’s half of the opening press came first', async () => {
+    await fromTheFileMenu()
+    expect(press('F19')).toBe(true)
+    expect(controller.menu.isOpen).toBe(true)
+  })
 })

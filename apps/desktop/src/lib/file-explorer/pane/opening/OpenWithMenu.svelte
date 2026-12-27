@@ -42,8 +42,8 @@
         return openWith.menu.isOpen
     }
 
-    /** The rows arrive after the menu went up, so their number re-fits it. */
-    const rowCount = $derived(openWith.menu.sections.reduce((sum, section) => sum + section.items.length, 0))
+    /** The rows arrive after the menu went up, so their numbers re-fit it. */
+    const rowCounts = $derived(openWith.menu.sections.map((section) => section.items.length).join())
 
     onMount(() => {
         const lifetime: { disposed: boolean; stop: (() => void) | null } = { disposed: false, stop: null }
@@ -65,7 +65,7 @@
     })
 </script>
 
-<Menu menu={openWith.menu} ariaLabel={tString('commands.fileOpenWith.label')} maxWidth={360} refitKey={String(rowCount)}>
+<Menu menu={openWith.menu} ariaLabel={tString('commands.fileOpenWith.label')} maxWidth={360} refitKey={rowCounts}>
     {#snippet label(ctx: MenuRowContext<OpenWithMenuRow>)}
         <span
             class="app-label"

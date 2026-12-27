@@ -3511,6 +3511,10 @@
     "description": "Explanation at the top of the \"Remembered apps\" card (settings.sendTo.card.title) in Settings > Behavior > Opening files. \"Open with\" is the file context menu's submenu (menu.context.openWith) and \"Other…\" its last item that opens the system's app picker; use the exact labels your translation of those two menus shows, both times \"Open with\" appears. \"Apps you open folders with\" means apps the user picked in that submenu for a folder (or a selection with a folder in it).",
     "screenshot": "settings-behavior-opening-files-page-2.png"
   },
+  "settings.sendTo.keys": "An app with a shortcut key always stays. Set keys in the Open with menu.",
+  "@settings.sendTo.keys": {
+    "description": "Second sentence pair at the top of the \"Remembered apps\" card (settings.sendTo.card.title), after settings.sendTo.intro. Cmdr remembers only the last few apps, but one with a shortcut key (a single letter) is never dropped from the list. \"Open with\" is the menu commands.fileOpenWith.label names; use your translation of it. The menu's own shortcut may follow this text as a small key symbol."
+  },
   "settings.sendTo.empty": "No apps yet. Open a folder with an app, or pick one with Open with → Other…, and it shows here.",
   "@settings.sendTo.empty": {
     "description": "Shown in Settings > Behavior > Opening files, in the \"Remembered apps\" card (settings.sendTo.card.title) instead of the list when no app is remembered yet. \"Open with\" is the file context menu's submenu (menu.context.openWith) and \"Other…\" its last item that opens the system's app picker; use the exact labels your translation of those two menus shows. \"It\" is the app the user picks. There is no Add button on purpose: apps only come from that menu.",

@@ -2851,6 +2851,10 @@
   "@settings.sendTo.intro": {
     "sourceHash": "1aecfdc"
   },
+  "settings.sendTo.keys": "En app med en genvägstangent stannar alltid i listan. Du anger tangenter i menyn ”Öppna med”.",
+  "@settings.sendTo.keys": {
+    "sourceHash": "ed76c97"
+  },
   "settings.sendTo.empty": "Inga appar än. Öppna en mapp med en app, eller välj en under ”Öppna med → Annan…”, så visas den här.",
   "@settings.sendTo.empty": {
     "sourceHash": "8674a8b"

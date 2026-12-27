@@ -5,8 +5,13 @@ use tauri::AppHandle;
 use super::super::{Offered, OpenWithOutcome, OpenWithRows};
 use crate::file_system::open_rules::RuleApp;
 
+/// [`super::is_offered`].
+pub(crate) fn is_offered(_app: &AppHandle, _rows: &OpenWithRows) -> bool {
+    false
+}
+
 /// [`super::offered`].
-pub(crate) async fn offered(_rows: Vec<String>) -> Option<Offered> {
+pub(crate) async fn offered(_app: &AppHandle, _rows: OpenWithRows) -> Option<Offered> {
     None
 }
 

@@ -485,9 +485,17 @@
   "@fileExplorer.openWithMenu.notInstalled": {
     "sourceHash": "2bc3522"
   },
-  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Más appok nem tudnak megnyitni olyan mappát, amely egy archívumban, egy biztonsági mentésben vagy egy repó előzményeiben van. Előbb másold ki.",
+  "fileExplorer.openWithMenu.suggested": "A macOS javaslatai",
+  "@fileExplorer.openWithMenu.suggested": {
+    "sourceHash": "e832d22"
+  },
+  "fileExplorer.openWithMenu.empty": "(Itt jelennek meg az appok, amelyeket az „Egyéb…” menüponttal választasz, vagy amelyekhez billentyűt állítasz be)",
+  "@fileExplorer.openWithMenu.empty": {
+    "sourceHash": "e7063bc"
+  },
+  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Más appok innen nem tudnak mappákat megnyitni. Előbb másold át őket egy szokásos mappába a Maceden.",
   "@fileExplorer.openWithMenu.folderOnlyInCmdr": {
-    "sourceHash": "3d7c435"
+    "sourceHash": "bac37ca"
   },
   "fileExplorer.openSelection.ask.title": "{count, plural, one {Megnyitsz {countText} fájlt?} other {Megnyitsz {countText} fájlt?}}",
   "@fileExplorer.openSelection.ask.title": {

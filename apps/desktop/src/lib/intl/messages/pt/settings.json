@@ -2845,6 +2845,10 @@
   "@settings.sendTo.intro": {
     "sourceHash": "1aecfdc"
   },
+  "settings.sendTo.keys": "Um app com tecla de atalho sempre fica na lista. Defina as teclas no menu “Abrir com”.",
+  "@settings.sendTo.keys": {
+    "sourceHash": "ed76c97"
+  },
   "settings.sendTo.empty": "Nenhum app ainda. Abra uma pasta com um app, ou escolha um em “Abrir com → Outro…”, e ele aparece aqui.",
   "@settings.sendTo.empty": {
     "sourceHash": "8674a8b"

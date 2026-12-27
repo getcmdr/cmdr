@@ -485,9 +485,17 @@
   "@fileExplorer.openWithMenu.notInstalled": {
     "sourceHash": "2bc3522"
   },
-  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Інші програми не можуть відкрити папку всередині архіву, резервної копії чи історії репозиторію. Спершу скопіюйте її звідти.",
+  "fileExplorer.openWithMenu.suggested": "Пропонує macOS",
+  "@fileExplorer.openWithMenu.suggested": {
+    "sourceHash": "e832d22"
+  },
+  "fileExplorer.openWithMenu.empty": "(Тут показуватимуться програми, які ви виберете через «Іншою…» або яким призначите клавішу)",
+  "@fileExplorer.openWithMenu.empty": {
+    "sourceHash": "e7063bc"
+  },
+  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Інші програми не можуть відкривати папки звідси. Спершу скопіюйте їх у звичайну папку на Mac.",
   "@fileExplorer.openWithMenu.folderOnlyInCmdr": {
-    "sourceHash": "3d7c435"
+    "sourceHash": "bac37ca"
   },
   "fileExplorer.openSelection.ask.title": "{count, plural, one {Відкрити {countText} файл?} few {Відкрити {countText} файли?} many {Відкрити {countText} файлів?} other {Відкрити {countText} файлу?}}",
   "@fileExplorer.openSelection.ask.title": {

@@ -1,8 +1,7 @@
-//! Which suggested apps the pane's "Open with" menu lists beside the remembered ones.
+//! Which suggested apps the pane's "Open with" menu lists.
 
-use super::not_remembered;
+use super::each_once;
 use crate::file_system::open_rules::{OpenRuleAppChoice, RuleApp};
-use crate::file_system::send_to::{SendToAppStatus, SendToList, SendToView};
 
 fn app(id: Option<&str>, name: &str) -> RuleApp {
     RuleApp {
@@ -20,41 +19,20 @@ fn offered(app: RuleApp) -> OpenRuleAppChoice {
     }
 }
 
-/// No app shows twice: a remembered one leaves the suggestions, matched like every app in the
-/// list (bundle id in any case, else path), a second copy of an app isn't listed, and the rest keep the OS's order.
+/// Two copies of an app are one row, matched like every app in the list (bundle id in any case,
+/// else path), and the rest keep the OS's order.
 #[test]
-fn a_remembered_app_isnt_suggested_again() {
-    let remembered = SendToList {
-        revision: 1,
-        seq: 1,
-        apps: vec![
-            SendToView {
-                app: app(Some("com.example.Editor"), "Editor"),
-                status: SendToAppStatus::NotFound,
-                icon: None,
-                letter: Some("E".to_string()),
-            },
-            SendToView {
-                app: app(None, "Script"),
-                status: SendToAppStatus::NotFound,
-                icon: None,
-                letter: None,
-            },
-        ],
-    };
-    let suggested = not_remembered(
-        vec![
-            offered(app(Some("com.example.viewer"), "Viewer")),
-            offered(app(Some("COM.example.editor"), "Editor")),
-            offered(app(None, "Script")),
-            offered(app(Some("com.example.player"), "Player")),
-            offered(app(Some("com.example.Viewer"), "Viewer copy")),
-        ],
-        &remembered,
-    );
+fn a_second_copy_of_an_app_isnt_listed() {
+    let suggested = each_once(vec![
+        offered(app(Some("com.example.viewer"), "Viewer")),
+        offered(app(None, "Script")),
+        offered(app(Some("com.example.Viewer"), "Viewer copy")),
+        offered(app(Some("com.example.player"), "Player")),
+        offered(app(None, "Script")),
+    ]);
     let names: Vec<&str> = suggested
         .iter()
         .map(|choice| choice.app.display_name.as_str())
         .collect();
-    assert_eq!(names, vec!["Viewer", "Player"]);
+    assert_eq!(names, vec!["Viewer", "Script", "Player"]);
 }

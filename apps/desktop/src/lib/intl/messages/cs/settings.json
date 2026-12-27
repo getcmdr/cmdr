@@ -2842,6 +2842,10 @@
   "@settings.sendTo.intro": {
     "sourceHash": "1aecfdc"
   },
+  "settings.sendTo.keys": "Aplikace s klávesovou zkratkou v seznamu vždy zůstane. Klávesy nastavíte v nabídce „Otevřít v aplikaci“.",
+  "@settings.sendTo.keys": {
+    "sourceHash": "ed76c97"
+  },
   "settings.sendTo.empty": "Zatím žádné aplikace. Otevřete v aplikaci složku nebo nějakou aplikaci zvolte přes „Otevřít v aplikaci → Jiné…“ a zobrazí se tady.",
   "@settings.sendTo.empty": {
     "sourceHash": "8674a8b"

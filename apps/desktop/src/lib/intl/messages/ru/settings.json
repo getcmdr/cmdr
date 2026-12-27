@@ -2840,6 +2840,10 @@
   "@settings.sendTo.intro": {
     "sourceHash": "1aecfdc"
   },
+  "settings.sendTo.keys": "Приложение с назначенной клавишей всегда остается в списке. Клавиши назначаются в меню «Открыть в приложении».",
+  "@settings.sendTo.keys": {
+    "sourceHash": "ed76c97"
+  },
   "settings.sendTo.empty": "Приложений пока нет. Откройте папку в приложении или выберите приложение через «Открыть в приложении → Другое…», и оно появится здесь.",
   "@settings.sendTo.empty": {
     "sourceHash": "8674a8b"

@@ -133,7 +133,15 @@ describe('the app list', () => {
     expect(removeButtons(target).map((b) => b.textContent.trim())).toEqual(['Remove', 'Remove'])
     expect(removeButtons(target)[0].getAttribute('aria-describedby')).toBe('send-to-app-0')
     expect(target.querySelector('.send-to-empty')).toBeNull()
-    expect(target.querySelectorAll('button')).toHaveLength(2)
+    // The third is the menu's own key in the intro.
+    expect(target.querySelectorAll('button:not(.shortcut-chip)')).toHaveLength(2)
+  })
+
+  it('shows the letter an app has in the Open with menu', async () => {
+    ipc.sendToList.mockResolvedValue(list(1, [{ ...view(VLC), letter: 'V' }, view(CODE)]))
+    const target = await mountCard()
+    const rows = [...target.querySelectorAll('.send-to-row')]
+    expect(rows.map((row) => row.querySelector('kbd, .shortcut-chip')?.textContent.trim())).toEqual(['V', undefined])
   })
 
   it('says how apps get here when there are none', async () => {
