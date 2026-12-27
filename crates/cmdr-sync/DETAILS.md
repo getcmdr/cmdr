@@ -285,9 +285,10 @@ and rows and answers a window of `SyncRow`s at a time.
   own path; over one, see `crates/cmdr-smb/DETAILS.md` § "Which servers name a link") is entered, as F8's own delete
   walk would. With no recursive delete, a run still deletes only files it listed and the person reviewed there.
 - **Links that face each other are read after both trees are in** (`walk/link_targets.rs`): one `read_link_target` per
-  link, as many at once as the side lists folders, each in its own task under the stall limit. One silent read, or a
-  volume that reads no links, ends that side's reading, and the pairs without a target go by date and size. An archive's
-  aren't read (`Volume::links_land_last`): a 7z target can cost a decode. ❌ A target is only compared, never followed.
+  link, as many at once as the side lists folders, each in its own task under the stall limit. One silent read, a
+  connection that's gone, or a volume that reads no links ends that side's reading, and the pairs without a target go by
+  date and size. An archive's aren't read (`Volume::links_land_last`): a 7z target can cost a decode. ❌ A target is
+  only compared, never followed.
 - **Paths are the root joined with listed names** (`AppName::from_listed_text`), the same paths the run rebuilds from
   the tree, so what the walk read is what the run addresses. A row whose name isn't one plain name is left out.
 - **A failed or silent listing marks its folder unreadable and the walk goes on**, even when the whole volume left:

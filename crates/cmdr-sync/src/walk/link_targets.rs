@@ -49,7 +49,8 @@ fn says_targets(volume: &dyn Volume) -> bool {
 }
 
 /// The targets of `ids`, as many as the volume gives. Each read is a task of its own, as a listing
-/// is; the first one to go silent, or a volume that reads no targets, ends the asking.
+/// is; the first one to go silent, a connection that's gone, or a volume that reads no targets ends
+/// the asking.
 async fn read_side(
     (volume, root): &Side,
     tree: &SyncTree,
@@ -82,6 +83,11 @@ async fn read_side(
             // Changed since the listing, or its task ended early.
             Some((_, Some(Ok(Ok(None)) | Err(_)))) => {}
             Some((_, Some(Ok(Err(VolumeError::NotSupported))) | None)) | None => return Ok(targets),
+            // The connection is gone or gave up: every further one would wait as long.
+            Some((_, Some(Ok(Err(error))))) if error.transport_fault().is_some() => {
+                log::debug!("sync walk: no more link targets: {}", LogError(&error));
+                return Ok(targets);
+            }
             Some((_, Some(Ok(Err(error))))) => {
                 log::debug!("sync walk: can't read what a link holds: {}", LogError(&error));
             }

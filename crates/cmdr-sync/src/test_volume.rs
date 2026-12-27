@@ -61,6 +61,8 @@ pub(crate) struct ScriptedVolume {
     silent_lists: HashSet<String>,
     /// No question about a link's target is ever answered.
     silent_targets: bool,
+    /// The connection drops at the first question about a link's target.
+    lost_at_targets: bool,
     /// A folder row at the key lists as the folder at the value (a link Samba
     /// shows as a plain folder).
     aliases: Vec<(String, String)>,
@@ -92,6 +94,7 @@ impl ScriptedVolume {
             failing_lists: HashSet::new(),
             silent_lists: HashSet::new(),
             silent_targets: false,
+            lost_at_targets: false,
             aliases: Vec::new(),
             reads: HashMap::new(),
             stat_links: HashSet::new(),
@@ -143,6 +146,11 @@ impl ScriptedVolume {
 
     pub(crate) fn silent_targets(mut self) -> Self {
         self.silent_targets = true;
+        self
+    }
+
+    pub(crate) fn lost_at_targets(mut self) -> Self {
+        self.lost_at_targets = true;
         self
     }
 
@@ -349,6 +357,9 @@ impl Volume for ScriptedVolume {
             self.seen.targets_read.fetch_add(1, Ordering::SeqCst);
             if self.silent_targets {
                 std::future::pending::<()>().await;
+            }
+            if self.lost_at_targets {
+                return Err(VolumeError::ConnectionTimeout("the test server left".into()));
             }
             self.inner.read_link_target(path).await
         })

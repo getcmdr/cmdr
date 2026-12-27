@@ -711,3 +711,49 @@ async fn a_silent_target_leaves_the_links_to_their_dates() {
     assert!(waited < LISTING_STALL_LIMIT * 2, "waited {waited:?}");
     assert_eq!(left.link_target(at(&left, "7")), None);
 }
+
+/// One side of `count` links in `/{root}`, each to a target of its own.
+async fn side_of_links(root: &str, count: usize, shape: fn(ScriptedVolume) -> ScriptedVolume) -> Arc<ScriptedVolume> {
+    let mut volume = shape(ScriptedVolume::new().folder(root).await);
+    for n in 0..count {
+        volume = volume.symlink(&format!("{root}/{n}"), &format!("real-{n}"));
+    }
+    volume.shared()
+}
+
+/// A server that's gone answers no better the next time: the links left aren't asked about, since
+/// each could take a whole timeout.
+#[tokio::test]
+async fn a_connection_lost_over_a_target_ends_the_asking() {
+    let left = side_of_links("/L", 500, ScriptedVolume::lost_at_targets).await;
+    let right = side_of_links("/R", 500, |volume| volume).await;
+    let (seen, slots) = (Arc::clone(&left.seen), listing_slots(&*left));
+
+    let (left, _) = walk((left, "/L"), (right, "/R")).await.trees.unwrap();
+
+    assert_eq!(left.link_target(at(&left, "7")), None);
+    let asked = seen.targets_read.load(Ordering::SeqCst);
+    assert!(asked <= slots * 2, "asked too often: {asked}");
+}
+
+/// Cancel lands while the targets are still being read.
+#[tokio::test(start_paused = true)]
+async fn a_cancel_while_targets_are_read_ends_the_walk() {
+    let left = side_of_links("/L", 40, ScriptedVolume::silent_targets).await;
+    let right = side_of_links("/R", 40, ScriptedVolume::silent_targets).await;
+    let seen = Arc::clone(&left.seen);
+    let cancel = CancellationToken::new();
+    let options = CompareOptions::default();
+    let started = cmdr_fs::rt::time::now();
+
+    let (walked, ()) = tokio::join!(walk_with((left, "/L"), (right, "/R"), &options, &cancel), async {
+        while seen.targets_read.load(Ordering::SeqCst) == 0 {
+            tokio::task::yield_now().await;
+        }
+        cancel.cancel();
+    });
+
+    assert!(matches!(walked.trees, Err(WalkError::Cancelled)));
+    let waited = cmdr_fs::rt::time::now().saturating_duration_since(started);
+    assert!(waited < LISTING_STALL_LIMIT, "waited {waited:?}");
+}
