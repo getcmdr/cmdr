@@ -373,8 +373,9 @@ impl SmbVolumeInner {
         let params_now = self.params.read().await.clone();
         self.spawn_watcher(&params_now, generation);
 
-        // An idle connection the server closed was no outage.
-        if revive.is_none() {
+        // An idle connection the server closed still reads `Direct` here: no outage. ❗ Asked now, since
+        // a revival can wait an outage out, and somebody marks the share lost meanwhile.
+        if self.connection_state() == ConnectionState::Disconnected {
             *self.came_back_at.lock_ignore_poison() = Some(std::time::Instant::now());
         }
 

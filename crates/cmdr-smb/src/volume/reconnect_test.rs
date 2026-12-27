@@ -6,6 +6,7 @@ use super::*;
 use crate::volume::SmbVolume;
 use crate::volume::session::refresh_remembered_credentials;
 use crate::volume::test_support::*;
+use crate::volume::testing::memory_server::MemorySmbServer;
 use cmdr_fs::app_path;
 use cmdr_fs::volume::host::credentials::{CredentialStore, InMemoryCredentials};
 use cmdr_fs::volume::host::events::{RecordingVolumeEvents, VolumeConnection};
@@ -66,6 +67,57 @@ async fn single_flight_concurrent_callers_serialize() {
     assert!(r1.is_ok());
     assert!(r2.is_ok());
     assert_eq!(vol.session_state(), ConnectionState::Direct);
+}
+
+const LATELY: Duration = Duration::from_secs(60);
+
+async fn share_on(server: &MemorySmbServer) -> SmbVolume {
+    crate::volume::connect_smb_volume(
+        "docs",
+        MountAnchor::at_share_root("/Volumes/docs"),
+        &cmdr_fs::testing::test_volume_id(&format!("reconnect-{}", server.port())),
+        SmbConnectionParams::new("127.0.0.1", "docs", server.port(), None, None),
+        VolumeHost::detached(),
+    )
+    .await
+    .expect("a guest gets in")
+}
+
+fn hangs_up_on_the_main_session(share: &SmbVolume) {
+    share
+        .inner
+        .live_connection
+        .with_connection(smb2::client::Connection::mark_dead)
+        .expect("a session");
+}
+
+/// A server that hangs up on a quiet connection was there all along, so a mount that goes then
+/// was taken away.
+#[tokio::test]
+async fn a_revived_idle_connection_was_never_lost() {
+    let server = MemorySmbServer::start(&["docs"]).await;
+    let share = share_on(&server).await;
+    hangs_up_on_the_main_session(&share);
+    share.inner.clone_session().await.expect("it comes back in place");
+    assert!(share.lost_sign_in(LATELY).is_none());
+}
+
+/// The next call can find the closed connection before anything says there's an outage. Its dial
+/// waits the outage out, and the watcher's death marks the share lost meanwhile.
+#[tokio::test]
+async fn a_revival_the_server_was_away_for_came_back_from_an_outage() {
+    let server = MemorySmbServer::start(&["docs"]).await;
+    let share = share_on(&server).await;
+    let closed = share.inner.state.generation();
+    hangs_up_on_the_main_session(&share);
+    share.inner.transition_to_disconnected(closed);
+    share
+        .inner
+        .revive_idle_closed(closed)
+        .await
+        .expect("the server is back");
+    assert!(share.lost_sign_in(Duration::ZERO).is_none(), "it's up");
+    assert!(share.lost_sign_in(LATELY).is_some());
 }
 
 /// Several in-flight ops all meet the same broken session, and each one runs the

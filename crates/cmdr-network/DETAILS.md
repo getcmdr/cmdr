@@ -1268,7 +1268,9 @@ line then tells. Nothing else calls it: with no operation waiting, a dropped sha
   (`DROPS_LATE_WITHIN`): macOS often keeps a dead mount until the server answers and drops it only then, 30 ms to 12 s
   after Cmdr's own session is back (macOS 27.2.0, Docker Samba cut by a proxy and stopped, guest and account,
   2026-12-27). Read as "the server was fine", each of those left the share to the person. Residual: a raw `umount`
-  during an outage, or in the minute after it, reads as a drop.
+  during an outage, or in the minute after it, reads as a drop. That minute follows every reconnect of a lost session,
+  so also a wake or a sign-in, and doesn't count sleep. Cmdr answers it once: the share it opened has a session of its
+  own, which was never lost, so a second `umount` stands. An idle connection the server closed starts no minute.
 - **What the person said stands, before the drop and after it.** Disconnecting the server, forgetting it, the share, or
   a password, and every ask to unmount (`let_go`, `let_go_of`) take out the entry AND the mount's own record
   (`MOUNTED`), so a later drop files nothing. ❗ Both: a dead server's mount can refuse the unmount and drop minutes

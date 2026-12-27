@@ -68,6 +68,9 @@ enum ComesBack {
     ByItself,
     /// macOS dropped the mount, and the person opens the share again.
     OpenedByHand,
+    /// The connection came back to the real share first, and the operation carried on into it.
+    /// macOS drops the dead mount only then, and the share is opened again.
+    OpenedAfterALateDrop,
 }
 
 async fn a_move_loses_nothing(back: ComesBack) {
@@ -84,13 +87,34 @@ async fn a_move_loses_nothing(back: ComesBack) {
     move_onto(&share, &local, &names, &events, &engine).await;
     stopped_at(&hold, &events).await;
 
-    if let ComesBack::OpenedByHand = back {
+    let hold = if let ComesBack::OpenedAfterALateDrop = back {
+        share.server.restart().await;
+        let again = share
+            .server
+            .hold(HeldRequest::Write, "b.bin", 0, HoldAt::BeforeItHappens);
+        drop(hold);
+        // The operation often finds its own way back, before anyone sees the share lost.
+        let a_pane_retries = async {
+            waits_or_is_over(&share, &events).await;
+            share.direct.attempt_reconnect().await.expect("it's the same share");
+            std::future::pending::<()>().await;
+        };
+        tokio::select! {
+            () = stopped_at(&again, &events) => {}
+            () = a_pane_retries => {}
+        }
+        again
+    } else {
+        hold
+    };
+    let opened_again = !matches!(back, ComesBack::ByItself);
+    if opened_again {
         the_mount_goes(&share).await;
     }
     let real = share.server.restart_serving(DOCS, share.server.empty_disk()).await;
     drop(hold);
     waits_or_is_over(&share, &events).await;
-    if let ComesBack::OpenedByHand = back {
+    if opened_again {
         let opened = opened_by_hand(&share).await;
         wait_until_async(WAIT, "the operation to try the share again", || {
             is_over(&events) || share.server.connections_opened() > opened
@@ -176,6 +200,11 @@ async fn a_move_waits_out_an_empty_folder_its_connection_comes_back_to() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_move_waits_out_an_empty_folder_a_person_opened_by_hand() {
     a_move_loses_nothing(ComesBack::OpenedByHand).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_move_that_carried_on_waits_out_an_empty_folder_after_a_late_drop() {
+    a_move_loses_nothing(ComesBack::OpenedAfterALateDrop).await;
 }
 
 /// Nothing may ever prove the share, so Cancel is the way out.
