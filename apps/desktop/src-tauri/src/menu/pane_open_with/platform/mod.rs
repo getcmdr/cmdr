@@ -2,6 +2,7 @@
 
 use std::future::Future;
 
+use cmdr_listing::Listings;
 use tauri::AppHandle;
 
 use super::{Offered, OpenWithOutcome, OpenWithRows};
@@ -13,12 +14,12 @@ mod imp;
 
 /// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape). An
 /// `async fn` doesn't coerce to a fn pointer, so these name each one's arguments and its answer.
-fn _signatures(app: &AppHandle, picked: RuleApp, rows: OpenWithRows) {
+fn _signatures(app: &AppHandle, listings: &Listings, picked: RuleApp, rows: OpenWithRows) {
     fn resolves_to<T, F: Future<Output = T>>(_: F) {}
-    resolves_to::<Option<Offered>, _>(offered(app, rows.clone()));
-    let _: fn(&AppHandle, &OpenWithRows) -> bool = is_offered;
-    resolves_to::<OpenWithOutcome, _>(open_with(app, picked, rows.clone()));
-    resolves_to::<OpenWithOutcome, _>(open_with_other(app, rows));
+    resolves_to::<Option<Offered>, _>(offered(app, listings, rows.clone()));
+    let _: fn(&AppHandle, &Listings, &OpenWithRows) -> bool = is_offered;
+    resolves_to::<OpenWithOutcome, _>(open_with(app, listings, picked, rows.clone()));
+    resolves_to::<OpenWithOutcome, _>(open_with_other(app, listings, rows));
 }
 
 /// Whether an app can be handed the rows at all: not when one is a folder only Cmdr reads.

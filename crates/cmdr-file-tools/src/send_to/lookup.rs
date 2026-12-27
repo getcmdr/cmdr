@@ -91,7 +91,7 @@ pub(crate) enum Answer<T> {
 
 impl<T> Answer<T> {
     /// The answer, fresh or stale: what a caller that can live with an older one uses.
-    #[cfg(any(target_os = "macos", test))] // the right-click menu's, and macOS's alone
+    #[allow(dead_code, reason = "only macOS's right-click menu asks")]
     pub(crate) fn latest(self) -> Option<T> {
         match self {
             Self::Fresh(value) | Self::Stale(value) => Some(value),
@@ -113,7 +113,7 @@ where
     /// `budget`. Past the budget, or when another lookup is already running (the caller doesn't
     /// wait then), the older answer if there is one, else [`Answer::Pending`]; a later call finds
     /// the fresh answer cached.
-    #[cfg(any(target_os = "macos", test))]
+    #[allow(dead_code, reason = "only macOS's right-click menu asks")]
     pub(crate) fn get<W>(&self, key: K, budget: Duration, work: W) -> Answer<T>
     where
         W: FnOnce() -> T + Send + 'static,
