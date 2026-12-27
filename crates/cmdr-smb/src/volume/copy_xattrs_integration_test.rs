@@ -53,6 +53,7 @@ async fn fruit_counting_volume() -> SmbVolume {
 struct TaggedSource {
     bytes: Option<Vec<u8>>,
     size: u64,
+    modified: Option<SystemTime>,
 }
 
 impl TaggedSource {
@@ -60,7 +61,13 @@ impl TaggedSource {
         Self {
             bytes: Some(vec![b't'; size]),
             size: size as u64,
+            modified: None,
         }
+    }
+
+    fn dated(mut self, modified: SystemTime) -> Self {
+        self.modified = Some(modified);
+        self
     }
 }
 
@@ -77,7 +84,7 @@ impl VolumeReadStream for TaggedSource {
         if self.bytes.is_some() { 0 } else { self.size }
     }
     fn modified_at(&self) -> Option<SystemTime> {
-        None
+        self.modified
     }
     fn metadata(&self, wanted: MetadataClasses) -> CarriedMetadata {
         CarriedMetadata {
@@ -167,8 +174,8 @@ async fn smb_integration_a_small_upload_lands_with_its_xattrs_and_date() {
     ensure_clean(&volume, &base).await;
     volume.create_directory(&app_at(volume.root(), &base)).await.unwrap();
     let path = format!("{base}/small.txt");
-    let source = TaggedSource::new(10);
-    let date = source.modified_at().expect("a dated source");
+    let secs = 1_600_000_000;
+    let source = TaggedSource::new(10).dated(SystemTime::UNIX_EPOCH + Duration::from_secs(secs));
 
     let landed = volume
         .write_and_land(
@@ -185,10 +192,6 @@ async fn smb_integration_a_small_upload_lands_with_its_xattrs_and_date() {
     };
     assert!(written.refused().is_empty(), "{:?}", written.refused());
     assert_eq!(tags_of(&volume, &path).await.as_deref(), Some(&b"a tag plist"[..]));
-    let secs = date
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .expect("after 1970")
-        .as_secs();
     let there = volume.get_metadata(&app_at(volume.root(), &path)).await.unwrap();
     assert_eq!(there.modified_at, Some(secs));
     ensure_clean(&volume, &base).await;
