@@ -375,7 +375,8 @@ decisions"; the estimator in § "ETA + throughput"; `WriteSettledGuard` in § "S
 - **`types/errors.rs` splits the same way**: `WriteOperationError` and the types that exist only as one of its variants'
   payloads (`ReadOnlySide`, `TransferRole`, `DisconnectedSide`, `TrashRefusalKind`, `RecoveredOriginal`,
   `OversizedFile`). `RecoveredOriginal` itself sits in `types.rs`, and its `new` is `pub(crate)`: its callers are the
-  transfer engines. How an error reads in a log line (`log_detail`, its per-key marking table, and the `ErrorLogText`
+  transfer engines. How one is built, reworded, and asked for its item is `src/types/errors/accessors.rs`. How an error
+  reads in a log line (`log_detail`, its per-key marking table, and the `ErrorLogText`
   - `Display` that make its text its JSON) is the `src/types/errors/log_detail.rs` child's. A log site prints it as
     `detail={:?}` with `log_detail()`, ❌ never `{:?}` of the error (its derived `Debug` marks nothing;
     cmdr-reports#103), and an error that wraps one (`MutationError`'s `detail`, a refusal folded into a `VolumeError`)
