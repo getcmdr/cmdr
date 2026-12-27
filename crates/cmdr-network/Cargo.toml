@@ -65,7 +65,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # The SMB protocol client's own answers: statuses, commands, and the server's GUID. When bumping:
 # also re-vendor the test containers per `apps/desktop/test/smb-servers/.compose/VENDORED.md`.
-smb2 = { version = "0.45.2", features = ["serde"] }
+smb2 = { version = "0.46.0", features = ["serde"] }
 # Type export for the Rust↔TS bindings. Pinned to the EXACT same version the app
 # uses: two `specta` crates in one graph would make these `Type` impls stop
 # satisfying `tauri-specta`.
