@@ -12,7 +12,7 @@ use super::{CoveredEntry, LOCAL_LIST_TIMEOUT, ScanRoot, WalkHeartbeat, WalkPolic
 use crate::indexing::IndexPathSpace;
 use crate::indexing::events::IndexEvent;
 use crate::indexing::hold::{HoldKind, VolumeWork};
-use crate::indexing::paths::app_text::{carried_path, native_text};
+use crate::indexing::paths::app_text::{carried_native, native_text};
 use crate::indexing::store::UnreadableCause;
 
 /// Where a ground read puts what it finds. The walkers' side of it, so that neither knows who reads.
@@ -127,7 +127,7 @@ impl DirVisitor for GroundVisitor {
             }
             entries.push((
                 CoveredEntry {
-                    path: carried_path(&native_text(&child.path)),
+                    path: carried_native(child.path),
                     is_directory: judged.is_dir,
                     is_symlink: judged.is_symlink,
                     logical_size: stat.logical_size,

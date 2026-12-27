@@ -120,6 +120,16 @@ pub(crate) fn carried_path(text: &str) -> PathBuf {
     PathBuf::from(text)
 }
 
+/// [`carried_path`] for a NATIVE path the local walker met. A path that already is its own text
+/// (nearly every one on macOS and Linux) is handed on as it is, with no copy.
+pub(crate) fn carried_native(native: PathBuf) -> PathBuf {
+    let respelled = match native_text(&native) {
+        Cow::Borrowed(_) => None,
+        Cow::Owned(text) => Some(PathBuf::from(text)),
+    };
+    respelled.unwrap_or(native)
+}
+
 /// The text the index stores and compares for a NATIVE path its local pipeline holds (a
 /// walked child, a watcher event, a scan or rescan root): the one crossing up from the OS, so
 /// on Windows `D:\x` is stored as the app spelling `D:/x` the rest of the index (roots,
