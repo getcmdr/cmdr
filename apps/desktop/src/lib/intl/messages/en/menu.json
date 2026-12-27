@@ -1009,6 +1009,10 @@
   "@menu.queue.resume": {
     "description": "VERB (imperative). An item in an operation's right-click menu in the operation queue window (the list of running, paused, and waiting file operations: copies, moves, deletes). Resumes a paused operation; shown instead of menu.queue.pause on a paused row. Must read the same as the row's Resume button (queue.row.resume). No capture can photograph a native menu, so this description is the whole translator aid."
   },
+  "menu.queue.startNow": "Start now",
+  "@menu.queue.startNow": {
+    "description": "VERB (imperative). The first item in a WAITING operation's right-click menu in the operation queue window (the list of running, paused, and waiting file operations: copies, moves, deletes). Starts the waiting operation right away, beside the one it was waiting for. Must read the same as the row's Start now button (queue.row.startNow). No capture can photograph a native menu, so this description is the whole translator aid."
+  },
   "menu.queue.rollback": "Rollback…",
   "@menu.queue.rollback": {
     "description": "VERB phrase (imperative). An item in an operation's right-click menu in the operation queue window (the list of running, paused, and waiting file operations: copies, moves, deletes). Stops the operation and undoes what it did so far (deletes the copies it made, or moves files back). It asks for confirmation first, which is what the trailing ellipsis says: keep one, in your locale’s ellipsis glyph. Same word as the row's Rollback button (fileOperations.transferProgress.conflictRollback). No capture can photograph a native menu, so this description is the whole translator aid."

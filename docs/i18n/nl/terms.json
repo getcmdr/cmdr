@@ -4894,5 +4894,10 @@
     "confidence": "high",
     "sources": "Microsoft terminology and GNOME: configuration → configuratie; macOS System Settings: Configuratieprofiel",
     "forms": "de namen in je SSH-configuratie; proxy command → proxyopdracht (no pile hit; proxy plus the opdracht ruling)"
+  },
+  "start-now": {
+    "chosen": "Start nu",
+    "confidence": "high",
+    "sources": "macOS Start dicteerfunctie (bare stem)"
   }
 }

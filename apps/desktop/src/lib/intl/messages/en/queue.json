@@ -170,6 +170,12 @@
     "screenshot": "queue.png",
     "screenshotNote": "The operations queue window, pictured here. Your string belongs to a row state this screenshot doesn’t show: an undo in progress, an operation waiting for your answer, or a paused one with its Resume button."
   },
+  "queue.row.startNow": "Start now",
+  "@queue.row.startNow": {
+    "description": "Button on a WAITING operation row (one queued behind another operation on the same drive), and the confirming button of the question queue.startNow.title. VERB (imperative): starts that operation right away, beside the one it was waiting for, which keeps running. It isn’t \"Resume\" (queue.row.resume), which continues a paused operation. Keep it short: the button sits beside Cancel on a narrow row.",
+    "screenshot": "queue.png",
+    "screenshotNote": "The operations queue window, pictured here. Your string belongs to a row state this screenshot doesn’t show: an undo in progress, an operation waiting for your answer, or a paused one with its Resume button."
+  },
   "queue.row.foreground": "Show",
   "@queue.row.foreground": {
     "description": "Button on a running or paused operation row that moves it back into the main window: the main window comes forward and shows this operation's full progress dialog, the same one the user backgrounded it from. The operation keeps running throughout; nothing about it changes, only where it's shown. Keep it short, it sits beside Pause and Cancel on one row.",
@@ -259,6 +265,28 @@
   "queue.reorder.notQueued": "Only waiting operations can move.",
   "@queue.reorder.notQueued": {
     "description": "Spoken by a screen reader (never shown) when the user presses Option-Up or Option-Down on an operation queue row that isn’t waiting: it’s already running, paused, or stopped, and those keep their place. \"Waiting\" matches the status word on waiting rows (queue.row.status).",
+    "visibility": "screenReader"
+  },
+  "queue.startNow.title": "Start it now?",
+  "@queue.startNow.title": {
+    "description": "Title of a small question dialog in the operation queue window, shown when the user presses \"Start now\" (queue.row.startNow) on a waiting operation that works with the same files as an operation ahead of it in line. \"It\" is the waiting operation."
+  },
+  "queue.startNow.body": "It works with the same files or folder as an operation ahead of it, so they could get in each other’s way.",
+  "@queue.startNow.body": {
+    "description": "The one sentence of the question queue.startNow.title. \"It\" is the waiting operation (a copy, move, delete, and so on). \"An operation ahead of it\" is one that runs, is paused, or waits in front of it. \"Get in each other’s way\" is deliberately mild: one might miss files the other hasn’t made yet, or change files the other still needs. The two buttons are queue.row.startNow and queue.startNow.keepWaiting."
+  },
+  "queue.startNow.keepWaiting": "Keep waiting",
+  "@queue.startNow.keepWaiting": {
+    "description": "The safe, default button of the question queue.startNow.title: the operation stays in line and starts when its turn comes. VERB (imperative). \"Waiting\" matches the status word on waiting rows (queue.row.status)."
+  },
+  "queue.startNow.started": "Started.",
+  "@queue.startNow.started": {
+    "description": "Spoken by a screen reader (never shown) after the user pressed \"Start now\" on a waiting operation and it started. The subject is the operation.",
+    "visibility": "screenReader"
+  },
+  "queue.startNow.driveEjecting": "Still waiting: its drive is being ejected.",
+  "@queue.startNow.driveEjecting": {
+    "description": "Spoken by a screen reader (never shown) when the user pressed \"Start now\" on a waiting operation, but one of the drives it copies from or to is being ejected right now, so it keeps waiting. \"Its\" is the operation’s.",
     "visibility": "screenReader"
   },
   "queue.toolbar.pauseAll": "Pause all",

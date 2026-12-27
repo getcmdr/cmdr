@@ -6815,5 +6815,10 @@
     "confidence": "high",
     "sources": "Microsoft terminology and GNOME: configuration → конфигурация; macOS System Settings: Профиль конфигурации",
     "forms": "в вашей конфигурации SSH; one name in it, as a subject → запись {alias}; proxy command → прокси-команда (no pile hit; proxy plus the команда ruling)"
+  },
+  "start-now": {
+    "chosen": "Запустить сейчас",
+    "confidence": "tentative",
+    "sources": "Nautilus Запустить; the catalog says Кто запустил for an operation"
   }
 }

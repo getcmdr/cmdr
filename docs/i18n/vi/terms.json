@@ -4416,5 +4416,10 @@
     "confidence": "high",
     "sources": "Microsoft terminology: configuration file → tệp cấu hình; GNOME cấu hình VPN",
     "forms": "trong cấu hình SSH của bạn; a proxy command → lệnh proxy (Microsoft keeps proxy)"
+  },
+  "start-now": {
+    "chosen": "Bắt đầu ngay",
+    "confidence": "tentative",
+    "sources": "the catalog says Bắt đầu bởi for an operation"
   }
 }

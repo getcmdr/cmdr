@@ -72,6 +72,7 @@
     // The viewer copy dialogs live in the viewer window's route. Same relative-import
     // shape `lib/search/ImageSearchResults.svelte` uses for `routes/viewer/media-view`.
     import ViewerCopyDialogs from '../../routes/viewer/ViewerCopyDialogs.svelte'
+    import StartNowConfirmDialog from '../file-operations/StartNowConfirmDialog.svelte'
     import RollbackConfirmDialog from '../file-operations/RollbackConfirmDialog.svelte'
     import type { RollbackConfirmFixture } from './fixtures/rollback'
     import OpenManyDialog from '../file-explorer/pane/opening/OpenManyDialog.svelte'
@@ -128,6 +129,7 @@
         | { kind: 'alert'; props: AlertFixture }
         | { kind: 'tell-me-about-this'; card: AboutCardData; aiHintDismissed: boolean }
         | { kind: 'about' }
+        | { kind: 'start-now-confirmation' }
         | { kind: 'rollback-confirmation'; props: RollbackConfirmFixture }
         | { kind: 'tool-ask'; props: ToolAskFixture }
         | { kind: 'sources-gone'; props: SourcesGoneFixture }
@@ -327,6 +329,7 @@
                 kind: 'rollback-confirmation',
                 props: f,
             })),
+        'start-now-confirmation': () => ({ kind: 'start-now-confirmation' }),
         about: () => ({ kind: 'about' }),
         acknowledgements: () => ({ kind: 'acknowledgements' }),
         'commercial-reminder': () => ({ kind: 'commercial-reminder' }),
@@ -512,6 +515,8 @@
             />
         {:else if shown.kind === 'tool-ask'}
             <ToolAskDialog {...shown.props} onAllow={closeGalleryDialog} onDecline={closeGalleryDialog} />
+        {:else if shown.kind === 'start-now-confirmation'}
+            <StartNowConfirmDialog onConfirm={closeGalleryDialog} onCancel={closeGalleryDialog} />
         {:else if shown.kind === 'rollback-confirmation'}
             <RollbackConfirmDialog {...shown.props} onConfirm={closeGalleryDialog} onCancel={closeGalleryDialog} />
         {:else if shown.kind === 'sources-gone'}

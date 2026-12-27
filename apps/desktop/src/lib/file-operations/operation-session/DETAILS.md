@@ -9,7 +9,7 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
   claimed yet.
 - `operation-session.svelte.ts`: `createOperationSession(id, fanout)` — the derived read state, plus the
   `list_operations` seed.
-- `operation-session-commands.svelte.ts`: the five commands, their in-flight guards, and their IPC. Composed into every
+- `operation-session-commands.svelte.ts`: the six commands, their in-flight guards, and their IPC. Composed into every
   session; ❌ never built on its own.
 - `operation-session-compare.svelte.ts`: where the engine's comparison of a clash's two files stands, and the retry.
   Composed into every session too.

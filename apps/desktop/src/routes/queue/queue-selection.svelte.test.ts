@@ -18,6 +18,7 @@ import type {
   QueueMoveOutcome,
   QueueRowMenuAction,
   QueueRowMenuEntry,
+  StartNowOutcome,
   WriteProgressEvent,
 } from '#lib/ipc/bindings.js'
 import { oneCopyingFile } from '#lib/file-operations/transfer-tree/fixtures/one-copying-file.js'
@@ -30,6 +31,9 @@ const requestForegroundOperation = vi.fn((_id: string) => Promise.resolve())
 const pauseOperation = vi.fn((_id: string) => Promise.resolve())
 const resumeOperation = vi.fn((_id: string) => Promise.resolve())
 const cancelWriteOperation = vi.fn((_id: string, _rollback: boolean) => Promise.resolve())
+const startQueuedOperationNow = vi.fn((_id: string, _confirmed: boolean): Promise<StartNowOutcome> =>
+  Promise.resolve('started'),
+)
 const moveQueuedOperation = vi.fn((_id: string, _direction: string): Promise<QueueMoveOutcome> =>
   Promise.resolve({ kind: 'not_queued' }),
 )
@@ -48,6 +52,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   dismissAllFailedOperations: vi.fn(() => Promise.resolve()),
   dismissFailedOperation: (id: string) => dismissFailedOperation(id),
   moveQueuedOperation: (id: string, direction: string) => moveQueuedOperation(id, direction),
+  startQueuedOperationNow: (id: string, confirmed: boolean) => startQueuedOperationNow(id, confirmed),
   onQueueSelectAll: (callback: () => void) => {
     selectAllFromMenu = callback
     return Promise.resolve(() => {})
@@ -212,6 +217,7 @@ beforeEach(() => {
   resumeOperation.mockClear()
   cancelWriteOperation.mockClear()
   moveQueuedOperation.mockClear()
+  startQueuedOperationNow.mockClear()
   selectAllFromMenu = null
   showQueueRowContextMenu.mockClear()
   pickFromRowMenu = null
@@ -507,6 +513,21 @@ describe('queue window keyboard', () => {
     expect(pauseOperation).not.toHaveBeenCalled()
   })
 
+  it('N starts the waiting cursor row now and announces it, and does nothing on a running one', async () => {
+    await renderPage(three)
+    press(DOWN)
+    press({ key: 'n', code: 'KeyN' })
+    expect(startQueuedOperationNow).not.toHaveBeenCalled()
+
+    press(DOWN)
+    press({ key: 'n', code: 'KeyN' })
+    await vi.waitFor(() => {
+      flushSync()
+      expect(target.querySelector('[role="status"]')?.textContent).toBe('Started.')
+    })
+    expect(startQueuedOperationNow).toHaveBeenCalledWith('op-2', false)
+  })
+
   it('⌥↑ asks the backend to move the waiting row, and announces where it landed', async () => {
     moveQueuedOperation.mockResolvedValueOnce({ kind: 'moved', position: 1, waiting: 2 })
     await renderPage(three)
@@ -602,7 +623,7 @@ describe('queue window: a row’s right-click menu', () => {
     await renderPage(three)
     rightClick('op-2')
     expect(cursorRowId()).toBe('op-2')
-    expect(openedMenu()).toEqual(['moveEarlier!', 'moveLater', '-', 'select', '-', 'cancel'])
+    expect(openedMenu()).toEqual(['startNow', '-', 'moveEarlier!', 'moveLater', '-', 'select', '-', 'cancel'])
     expect(showQueueRowContextMenu.mock.calls[0][1]).toMatchObject({
       'queue.cancel': 'C',
       'queue.toggleSelected': 'Space',
@@ -631,6 +652,12 @@ describe('queue window: a row’s right-click menu', () => {
     rightClick('op-3')
     pickFromRowMenu?.('moveEarlier')
     expect(moveQueuedOperation).toHaveBeenCalledWith('op-3', 'earlier')
+
+    rightClick('op-2')
+    pickFromRowMenu?.('startNow')
+    await vi.waitFor(() => {
+      expect(startQueuedOperationNow).toHaveBeenCalledWith('op-2', false)
+    })
 
     rightClick('op-1')
     pickFromRowMenu?.('cancel')

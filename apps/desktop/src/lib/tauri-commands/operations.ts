@@ -17,6 +17,7 @@ import type {
   QueueMoveOutcome,
   QueueRowMenuAction,
   QueueRowMenuEntry,
+  StartNowOutcome,
   RetryOutcome,
   SourcesGoneAnswerOutcome,
   TransferTreeAncestor,
@@ -45,6 +46,7 @@ export type {
   QueueMoveOutcome,
   QueueRowMenuAction,
   QueueRowMenuEntry,
+  StartNowOutcome,
   RetryOutcome,
   SourcesGoneAnswerOutcome,
   TransferTreeAncestor,
@@ -168,6 +170,11 @@ export const moveQueuedOperation = forwardIpc(() => commands.moveQueuedOperation
  *  operations only): the drop of a drag in the queue window. Answers like
  *  `moveQueuedOperation`, plus `unchanged` for a drop where it already was. */
 export const placeQueuedOperation = forwardIpc(() => commands.placeQueuedOperation)
+
+/** Start a waiting operation at once, beside whatever runs or is paused on its
+ *  drives (the queue row's "Start now"). Unconfirmed, `shares_files` means it
+ *  stayed put because its order may matter: ask, then send `confirmed`. */
+export const startQueuedOperationNow = forwardIpc(() => commands.startQueuedOperationNow)
 
 /** Drop one retained failure from the snapshot. Dismissal is always explicit —
  *  a failed row waits until someone reads it, however long that takes. */

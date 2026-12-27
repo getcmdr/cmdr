@@ -91,6 +91,10 @@
   "@queue.row.resume": {
     "sourceHash": "d640c74"
   },
+  "queue.row.startNow": "立即開始",
+  "@queue.row.startNow": {
+    "sourceHash": "9ff3a61"
+  },
   "queue.row.foreground": "顯示",
   "@queue.row.foreground": {
     "sourceHash": "0df6f1c"
@@ -146,6 +150,26 @@
   "queue.reorder.notQueued": "只有等待中的操作可以調整順序。",
   "@queue.reorder.notQueued": {
     "sourceHash": "8097038"
+  },
+  "queue.startNow.title": "要立即開始嗎？",
+  "@queue.startNow.title": {
+    "sourceHash": "71f50b7"
+  },
+  "queue.startNow.body": "這項操作和排在前面的一項操作用到相同的檔案或資料夾，它們可能會互相妨礙。",
+  "@queue.startNow.body": {
+    "sourceHash": "9ee8dae"
+  },
+  "queue.startNow.keepWaiting": "繼續等待",
+  "@queue.startNow.keepWaiting": {
+    "sourceHash": "b9ad2e4"
+  },
+  "queue.startNow.started": "已開始。",
+  "@queue.startNow.started": {
+    "sourceHash": "2e7a0f1"
+  },
+  "queue.startNow.driveEjecting": "還在等待：磁碟機正在退出。",
+  "@queue.startNow.driveEjecting": {
+    "sourceHash": "60fa3b8"
   },
   "queue.toolbar.pauseAll": "全部暫停",
   "@queue.toolbar.pauseAll": {

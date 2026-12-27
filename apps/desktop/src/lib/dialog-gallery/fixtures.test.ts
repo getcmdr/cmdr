@@ -21,6 +21,7 @@ const CALLBACK_ONLY = new Set([
   'commercial-reminder',
   'mtp-permission',
   'background-close',
+  'start-now-confirmation',
 ])
 
 const readyEntries = DIALOG_GALLERY_ENTRIES.filter((entry) => entry.status === 'ready')

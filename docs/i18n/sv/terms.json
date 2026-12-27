@@ -4596,5 +4596,10 @@
     "confidence": "high",
     "sources": "Microsoft terminology and GNOME: configuration → konfiguration; the catalog's konfigurationsprofil",
     "forms": "namnen i din SSH-konfiguration; a proxy command → proxykommando (Microsoft and GNOME keep proxy)"
+  },
+  "start-now": {
+    "chosen": "Starta nu",
+    "confidence": "tentative",
+    "sources": "the catalog says Startad av for an operation"
   }
 }

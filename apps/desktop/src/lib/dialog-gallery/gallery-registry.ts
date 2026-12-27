@@ -283,6 +283,14 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
     ],
   },
   {
+    dialogId: 'start-now-confirmation',
+    label: 'Start now confirmation',
+    hostWindow: 'main',
+    status: 'ready',
+    note: 'In the app, a waiting row in the operation queue window raises it, when Start now would run it beside an operation that works with the same files. Callbacks only, so there is no fixture; both buttons only close it here.',
+    states: [{ id: 'default', label: 'Default' }],
+  },
+  {
     dialogId: 'operation-conflict',
     label: 'Operation conflict',
     hostWindow: 'main',

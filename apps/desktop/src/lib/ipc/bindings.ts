@@ -3233,6 +3233,16 @@ export const commands = {
   placeQueuedOperation: (operationId: string, position: number) =>
     __TAURI_INVOKE<QueueMoveOutcome>('place_queued_operation', { operationId, position }),
   /**
+   *  Starts a waiting operation at once, beside whatever runs or is paused on its
+   *  drives (the queue window's "Start now").
+   *
+   *  Without `confirmed`, one that works with the same files as an unfinished
+   *  operation ahead of it stays put and answers `shares_files`: ask, then send it
+   *  again confirmed.
+   */
+  startQueuedOperationNow: (operationId: string, confirmed: boolean) =>
+    __TAURI_INVOKE<StartNowOutcome>('start_queued_operation_now', { operationId, confirmed }),
+  /**
    *  Drops one retained failure from the snapshot (the queue row's Dismiss, and
    *  the foreground error dialog's close path). Dismissal is always explicit: a
    *  failure never expires on its own.
@@ -24022,6 +24032,7 @@ export type QueueRowContextAction = {
  *  can be told apart. Its menu ids, labels, and commands are this enum's methods in `cmdr-menu`.
  */
 export type QueueRowMenuAction =
+  | 'startNow'
   | 'moveEarlier'
   | 'moveLater'
   | 'select'
@@ -29452,6 +29463,26 @@ export type StapledTicket =
    *  Nothing to say ([`Signature::read`] decides it).
    */
   | 'doesNotApply'
+
+/**
+ *  What "Start now" on a waiting operation did. Like [`PauseOutcome`], it rides
+ *  out to the caller so nobody announces a start that didn't happen.
+ */
+export type StartNowOutcome =
+  // It runs now, beside whatever else is on its drives.
+  | 'started'
+  /**
+   *  Nothing changed: an unfinished operation ahead of it works with the same
+   *  files or folder, so the order may matter. Ask, then send it confirmed.
+   */
+  | 'shares_files'
+  // Nothing changed: one of its drives is being ejected.
+  | 'drive_ejecting'
+  /**
+   *  Nothing changed: it isn't waiting (running, paused, settled, or never
+   *  registered).
+   */
+  | 'not_queued'
 
 // Who started a Cmdr operation.
 export type StartedBy =

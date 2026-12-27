@@ -915,6 +915,10 @@
   "@menu.queue.resume": {
     "sourceHash": "d640c74"
   },
+  "menu.queue.startNow": "Jetzt starten",
+  "@menu.queue.startNow": {
+    "sourceHash": "9ff3a61"
+  },
   "menu.queue.rollback": "Rollback …",
   "@menu.queue.rollback": {
     "sourceHash": "3a943f5"

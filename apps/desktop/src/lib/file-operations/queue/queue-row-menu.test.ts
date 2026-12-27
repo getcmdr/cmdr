@@ -17,6 +17,7 @@ const waiting: QueueRowMenuFacts = {
   canShow: false,
   canRollback: false,
   canCancel: true,
+  canStartNow: true,
   canDismiss: false,
   selectable: true,
   selected: false,
@@ -27,6 +28,7 @@ const waiting: QueueRowMenuFacts = {
 const running: QueueRowMenuFacts = {
   ...waiting,
   active: true,
+  canStartNow: false,
   canShow: true,
   canRollback: true,
   canMoveEarlier: false,
@@ -44,8 +46,8 @@ function picture(facts: QueueRowMenuFacts): string[] {
 }
 
 describe('queueRowMenuEntries', () => {
-  it('lists move, select, and cancel for a waiting row', () => {
-    expect(picture(waiting)).toEqual(['moveEarlier', 'moveLater', '-', 'select', '-', 'cancel'])
+  it('leads a waiting row with Start now, then move, select, and cancel', () => {
+    expect(picture(waiting)).toEqual(['startNow', '-', 'moveEarlier', 'moveLater', '-', 'select', '-', 'cancel'])
   })
 
   it('greys Move up on the first waiting row and Move down on the last', () => {
@@ -89,6 +91,7 @@ describe('queueRowMenuEntries', () => {
     const failed = {
       ...waiting,
       canCancel: false,
+      canStartNow: false,
       canDismiss: true,
       selectable: false,
       canMoveEarlier: false,
@@ -101,6 +104,7 @@ describe('queueRowMenuEntries', () => {
 describe('queueRowMenuKeyAction', () => {
   // The menu runs the very actions the keys do, so the two can't drift.
   it("maps every pick onto the window's keyboard action", () => {
+    expect(queueRowMenuKeyAction('startNow')).toEqual({ kind: 'startNow' })
     expect(queueRowMenuKeyAction('moveEarlier')).toEqual({ kind: 'move', direction: 'earlier' })
     expect(queueRowMenuKeyAction('moveLater')).toEqual({ kind: 'move', direction: 'later' })
     expect(queueRowMenuKeyAction('select')).toEqual({ kind: 'toggleSelected' })
@@ -118,6 +122,11 @@ describe('queueRowMenuOffers', () => {
   it('refuses a Pause picked after the row got paused some other way', () => {
     expect(queueRowMenuOffers({ ...running, paused: true }, 'pause')).toBe(false)
     expect(queueRowMenuOffers({ ...running, paused: true }, 'resume')).toBe(true)
+  })
+
+  it('refuses Start now picked after the row’s turn came', () => {
+    expect(queueRowMenuOffers(running, 'startNow')).toBe(false)
+    expect(queueRowMenuOffers(waiting, 'startNow')).toBe(true)
   })
 
   it('refuses an item that went grey', () => {

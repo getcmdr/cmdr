@@ -92,6 +92,10 @@
   "@queue.row.resume": {
     "sourceHash": "d640c74"
   },
+  "queue.row.startNow": "Jetzt starten",
+  "@queue.row.startNow": {
+    "sourceHash": "9ff3a61"
+  },
   "queue.row.foreground": "Anzeigen",
   "@queue.row.foreground": {
     "sourceHash": "0df6f1c"
@@ -147,6 +151,26 @@
   "queue.reorder.notQueued": "Nur wartende Vorgänge können ihren Platz wechseln.",
   "@queue.reorder.notQueued": {
     "sourceHash": "8097038"
+  },
+  "queue.startNow.title": "Jetzt starten?",
+  "@queue.startNow.title": {
+    "sourceHash": "71f50b7"
+  },
+  "queue.startNow.body": "Dieser Vorgang arbeitet mit denselben Dateien oder demselben Ordner wie ein Vorgang vor ihm, sie könnten sich also in die Quere kommen.",
+  "@queue.startNow.body": {
+    "sourceHash": "9ee8dae"
+  },
+  "queue.startNow.keepWaiting": "Weiter warten",
+  "@queue.startNow.keepWaiting": {
+    "sourceHash": "b9ad2e4"
+  },
+  "queue.startNow.started": "Gestartet.",
+  "@queue.startNow.started": {
+    "sourceHash": "2e7a0f1"
+  },
+  "queue.startNow.driveEjecting": "Wartet weiter: Das Laufwerk wird gerade ausgeworfen.",
+  "@queue.startNow.driveEjecting": {
+    "sourceHash": "60fa3b8"
   },
   "queue.toolbar.pauseAll": "Alle anhalten",
   "@queue.toolbar.pauseAll": {

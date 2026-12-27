@@ -91,6 +91,10 @@
   "@queue.row.resume": {
     "sourceHash": "d640c74"
   },
+  "queue.row.startNow": "立即开始",
+  "@queue.row.startNow": {
+    "sourceHash": "9ff3a61"
+  },
   "queue.row.foreground": "显示",
   "@queue.row.foreground": {
     "sourceHash": "0df6f1c"
@@ -146,6 +150,26 @@
   "queue.reorder.notQueued": "只有等待中的操作才能调整位置。",
   "@queue.reorder.notQueued": {
     "sourceHash": "8097038"
+  },
+  "queue.startNow.title": "要立即开始吗？",
+  "@queue.startNow.title": {
+    "sourceHash": "71f50b7"
+  },
+  "queue.startNow.body": "这项操作和排在前面的一项操作用到了相同的文件或文件夹，它们可能会互相妨碍。",
+  "@queue.startNow.body": {
+    "sourceHash": "9ee8dae"
+  },
+  "queue.startNow.keepWaiting": "继续等待",
+  "@queue.startNow.keepWaiting": {
+    "sourceHash": "b9ad2e4"
+  },
+  "queue.startNow.started": "已开始。",
+  "@queue.startNow.started": {
+    "sourceHash": "2e7a0f1"
+  },
+  "queue.startNow.driveEjecting": "仍在等待：驱动器正在推出。",
+  "@queue.startNow.driveEjecting": {
+    "sourceHash": "60fa3b8"
   },
   "queue.toolbar.pauseAll": "全部暂停",
   "@queue.toolbar.pauseAll": {

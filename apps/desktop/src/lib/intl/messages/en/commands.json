@@ -848,6 +848,10 @@
     "description": "Row in the Keyboard shortcuts list: what the key does in the operation queue window (the separate window listing running, waiting, and stopped copies, moves, and deletes, one operation per row). Read-only (the key can’t be rebound). It does what the row’s own Pause or Resume button does to the operation under the cursor: pauses a running one in place, or resumes a paused one.",
     "screenshot": "settings-keyboard-shortcuts-page-26.png"
   },
+  "commands.queueStartNow.label": "Start the waiting operation now",
+  "@commands.queueStartNow.label": {
+    "description": "Row in the Keyboard shortcuts list: what the key does in the operation queue window (the separate window listing running, waiting, and stopped copies, moves, and deletes, one operation per row). Read-only (the key can’t be rebound). It does what the row’s own Start now button (queue.row.startNow) does to the waiting operation under the cursor: starts it right away, beside the one it was waiting for."
+  },
   "commands.queueCancel.label": "Cancel the operation",
   "@commands.queueCancel.label": {
     "description": "Row in the Keyboard shortcuts list: what the key does in the operation queue window (the separate window listing running, waiting, and stopped copies, moves, and deletes, one operation per row). Read-only (the key can’t be rebound). It does what the row’s own Cancel button does to the operation under the cursor: stops it, keeping the files already copied, with no confirmation.",

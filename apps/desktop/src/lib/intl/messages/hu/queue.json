@@ -91,6 +91,10 @@
   "@queue.row.resume": {
     "sourceHash": "d640c74"
   },
+  "queue.row.startNow": "Indítás most",
+  "@queue.row.startNow": {
+    "sourceHash": "9ff3a61"
+  },
   "queue.row.foreground": "Megjelenítés",
   "@queue.row.foreground": {
     "sourceHash": "0df6f1c"
@@ -146,6 +150,26 @@
   "queue.reorder.notQueued": "Csak a várakozó műveletek mozgathatók.",
   "@queue.reorder.notQueued": {
     "sourceHash": "8097038"
+  },
+  "queue.startNow.title": "Elindítod most?",
+  "@queue.startNow.title": {
+    "sourceHash": "71f50b7"
+  },
+  "queue.startNow.body": "Ez a művelet ugyanazokkal a fájlokkal vagy mappával dolgozik, mint egy előtte álló művelet, így akadályozhatják egymást.",
+  "@queue.startNow.body": {
+    "sourceHash": "9ee8dae"
+  },
+  "queue.startNow.keepWaiting": "Várjon tovább",
+  "@queue.startNow.keepWaiting": {
+    "sourceHash": "b9ad2e4"
+  },
+  "queue.startNow.started": "Elindult.",
+  "@queue.startNow.started": {
+    "sourceHash": "2e7a0f1"
+  },
+  "queue.startNow.driveEjecting": "Még várakozik: a meghajtó kiadása folyamatban van.",
+  "@queue.startNow.driveEjecting": {
+    "sourceHash": "60fa3b8"
   },
   "queue.toolbar.pauseAll": "Mindet szünetelteti",
   "@queue.toolbar.pauseAll": {

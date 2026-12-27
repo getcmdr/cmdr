@@ -4680,5 +4680,10 @@
     "confidence": "high",
     "forms": "en tu configuración de SSH, the same in es-419; proxy command → comando proxy (no pile hit; proxy plus the comando ruling)",
     "sources": "Microsoft terminology: configuration file → archivo de configuración; catalog (servers.refusal.hostKeyRevoked: ajustes de SSH, the same de)"
+  },
+  "start-now": {
+    "chosen": "Iniciar ahora",
+    "confidence": "high",
+    "sources": "macOS Iniciar dictado; Nautilus Iniciar"
   }
 }

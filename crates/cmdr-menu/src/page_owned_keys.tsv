@@ -53,6 +53,7 @@ windows	Ctrl+A	Operation queue window
 windows	Enter	Operation queue window
 windows	S	Operation queue window
 windows	P	Operation queue window
+windows	N	Operation queue window
 windows	Backspace	Operation queue window
 windows	Delete	Operation queue window
 windows	C	Operation queue window
@@ -95,6 +96,7 @@ linux	Ctrl+A	Operation queue window
 linux	Enter	Operation queue window
 linux	S	Operation queue window
 linux	P	Operation queue window
+linux	N	Operation queue window
 linux	Backspace	Operation queue window
 linux	Delete	Operation queue window
 linux	C	Operation queue window

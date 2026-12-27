@@ -688,6 +688,10 @@
   "@commands.queuePauseOrResume.label": {
     "sourceHash": "3fa23cb"
   },
+  "commands.queueStartNow.label": "Iniciar ahora la operación en espera",
+  "@commands.queueStartNow.label": {
+    "sourceHash": "e8a78e4"
+  },
   "commands.queueCancel.label": "Cancelar la operación",
   "@commands.queueCancel.label": {
     "sourceHash": "5dcca55"

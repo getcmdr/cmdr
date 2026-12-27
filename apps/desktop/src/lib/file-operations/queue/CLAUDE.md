@@ -38,10 +38,10 @@ The standalone macOS window for running, waiting, and couldn't-finish operations
   id alone. ❌ Not a command on the operation, ❌ never offered on a `queued` row. DETAILS § Show.
 - **A row commands its own operation through its session** (`../operation-session/CLAUDE.md`); the page keeps only the
   fleet actions and Dismiss.
+- **Start now (waiting rows) asks only on the backend's `shares_files`.** DETAILS § "Start now".
 - **Cancel keeps partials, no confirm; Rollback is the opt-in undo**, shown ONLY on a `supported` `rollbackSupport`
   outside `reversalWindowClosed`, ❌ never inferred from the type.
-- **Window perms fail SILENTLY**: `await` every Tauri call in try/catch + `log.warn`; smoke-test with `pnpm dev` after a
-  perm change.
+- **Window perms fail SILENTLY**: `await` every Tauri call in try/catch + `log.warn`.
 - **The list is a one-Tab-stop ARIA grid; its cursor is an operation ID**, ❌ not an index. ⌘A arrives as
   `queue-select-all` from the menu, ❌ never a keydown. DETAILS § Keyboard.
 - **Drag-to-reorder: pointer events and our own FLIP**, ❌ never HTML5 DnD or `animate:flip`. DETAILS § "Dragging to
@@ -51,4 +51,4 @@ The standalone macOS window for running, waiting, and couldn't-finish operations
 - **One opener, one store per webview**: `openQueueWindow`, plus the main window's own
   (`main-window-operations.svelte.ts`). ❌ Backgrounding never opens it (`queue-handoff-toast.ts`).
 
-Depth (store API, failures, keyboard, decisions): `DETAILS.md`. Read it before non-trivial work here.
+Depth: `DETAILS.md`. Read it before non-trivial work here.

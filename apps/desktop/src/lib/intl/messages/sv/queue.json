@@ -91,6 +91,10 @@
   "@queue.row.resume": {
     "sourceHash": "d640c74"
   },
+  "queue.row.startNow": "Starta nu",
+  "@queue.row.startNow": {
+    "sourceHash": "9ff3a61"
+  },
   "queue.row.foreground": "Visa",
   "@queue.row.foreground": {
     "sourceHash": "0df6f1c"
@@ -146,6 +150,26 @@
   "queue.reorder.notQueued": "Bara väntande åtgärder kan flyttas.",
   "@queue.reorder.notQueued": {
     "sourceHash": "8097038"
+  },
+  "queue.startNow.title": "Starta nu?",
+  "@queue.startNow.title": {
+    "sourceHash": "71f50b7"
+  },
+  "queue.startNow.body": "Den här åtgärden arbetar med samma filer eller mapp som en åtgärd före den i kön, så de kan komma i vägen för varandra.",
+  "@queue.startNow.body": {
+    "sourceHash": "9ee8dae"
+  },
+  "queue.startNow.keepWaiting": "Fortsätt vänta",
+  "@queue.startNow.keepWaiting": {
+    "sourceHash": "b9ad2e4"
+  },
+  "queue.startNow.started": "Startad.",
+  "@queue.startNow.started": {
+    "sourceHash": "2e7a0f1"
+  },
+  "queue.startNow.driveEjecting": "Väntar fortfarande: enheten matas ut.",
+  "@queue.startNow.driveEjecting": {
+    "sourceHash": "60fa3b8"
   },
   "queue.toolbar.pauseAll": "Pausa alla",
   "@queue.toolbar.pauseAll": {

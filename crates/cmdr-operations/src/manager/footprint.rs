@@ -41,6 +41,11 @@ impl Footprint {
         Self::new(sources, moves, vec![makes], false)
     }
 
+    /// `sources` on one volume are packed into a new archive on another.
+    pub(crate) fn of_compress(from: &dyn Volume, sources: &[AppPathBuf], to: &dyn Volume, archive: &AppPath) -> Self {
+        Self::making(places_on(from, sources), false, place_on(to, archive))
+    }
+
     /// `items` are changed where they are: removed, or rewritten.
     pub(crate) fn changing(items: Vec<String>) -> Self {
         Self::new(items, true, Vec::new(), false)

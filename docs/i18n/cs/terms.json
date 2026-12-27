@@ -5137,5 +5137,10 @@
     "forms": "f.: ve vaší konfiguraci SSH, z vaší konfigurace SSH; one entry in it → položka {alias}; proxy command → příkaz proxy (no pile hit; proxy plus the příkaz ruling)",
     "sources": "Microsoft terminology: configuration → konfigurace, SSH key → klíč SSH (same word order); macOS System Settings: Konfigurační profil",
     "accept": ["konfiguraci SSH"]
+  },
+  "start-now": {
+    "chosen": "Spustit hned",
+    "confidence": "high",
+    "sources": "Double Commander Start → Spustit"
   }
 }

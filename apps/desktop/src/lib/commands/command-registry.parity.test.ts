@@ -49,6 +49,7 @@ const EXPECTED_NAMES: Record<string, string> = {
   'queue.selectAll': 'Select every operation',
   'queue.showInMainWindow': 'Show the operation in the main window',
   'queue.pauseOrResume': 'Pause or resume the operation',
+  'queue.startNow': 'Start the waiting operation now',
   'queue.cancelOrDismiss': 'Cancel the operation, or dismiss one that couldn’t finish',
   'queue.cancel': 'Cancel the operation',
   'queue.rollback': 'Roll back the operation',

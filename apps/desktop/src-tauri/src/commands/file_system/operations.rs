@@ -6,7 +6,8 @@ use crate::operations_host::operations;
 use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{
     OperationSnapshot, Operations, PauseAllOutcome, PauseOutcome, QueueMoveDirection, QueueMoveOutcome, RetryOutcome,
-    TransferTreeView, TransferTreeViewError, TransferTreeViewRequest, WriteOperationError, WriteProgressEvent,
+    StartNowOutcome, TransferTreeView, TransferTreeViewError, TransferTreeViewRequest, WriteOperationError,
+    WriteProgressEvent,
 };
 
 /// Returns the thin operation registry snapshot (membership + lifecycle
@@ -161,6 +162,27 @@ pub fn move_queued_operation(operation_id: String, direction: QueueMoveDirection
 pub fn place_queued_operation(operation_id: String, position: u32) -> QueueMoveOutcome {
     operations().map_or(QueueMoveOutcome::NotQueued, |engine| {
         engine.place_queued_operation(&OperationId::from_wire(operation_id), position)
+    })
+}
+
+/// Starts a waiting operation at once, beside whatever runs or is paused on its
+/// drives (the queue window's "Start now").
+///
+/// Without `confirmed`, one that works with the same files as an unfinished
+/// operation ahead of it stays put and answers `shares_files`: ask, then send it
+/// again confirmed.
+// Off the main thread, where a sync command runs: it compares every path of both.
+#[tauri::command]
+#[specta::specta]
+pub async fn start_queued_operation_now(operation_id: String, confirmed: bool) -> StartNowOutcome {
+    let Ok(engine) = operations() else {
+        return StartNowOutcome::NotQueued;
+    };
+    let id = OperationId::from_wire(operation_id);
+    let start = tauri::async_runtime::spawn_blocking(move || engine.start_queued_operation_now(&id, confirmed));
+    start.await.unwrap_or_else(|e| {
+        log::warn!("starting a waiting operation now didn't finish: {e}");
+        StartNowOutcome::NotQueued
     })
 }
 
