@@ -117,7 +117,7 @@ impl FakeAgentLlm {
     /// Builds a fake that picks each turn from the prompt it's handed, so what it plays depends
     /// only on the thread (see [`latest_user_turn`]): a retry or a second thread can't desync it
     /// the way a shared queue would. Each turn reports zero usage.
-    pub fn by_prompt(pick: impl Fn(&[AgentMessage]) -> ScriptedTurn + Send + Sync + 'static) -> Self {
+    pub(crate) fn by_prompt(pick: impl Fn(&[AgentMessage]) -> ScriptedTurn + Send + Sync + 'static) -> Self {
         Self {
             script: Mutex::new(Script::ByPrompt(Box::new(pick))),
             calls_seen: Mutex::new(Vec::new()),
@@ -134,13 +134,14 @@ impl FakeAgentLlm {
 
     /// Every `messages` slice handed to `respond`, in call order. Asserts the exact
     /// assembled prompts the runtime built.
-    pub fn calls_seen(&self) -> Vec<Vec<AgentMessage>> {
+    #[cfg(test)]
+    pub(crate) fn calls_seen(&self) -> Vec<Vec<AgentMessage>> {
         self.calls_seen.lock_ignore_poison().clone()
     }
 
     /// The system string of every `respond` call, in call order.
     #[cfg(test)]
-    pub fn systems_seen(&self) -> Vec<String> {
+    pub(crate) fn systems_seen(&self) -> Vec<String> {
         self.systems_seen.lock_ignore_poison().clone()
     }
 }

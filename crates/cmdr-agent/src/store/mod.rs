@@ -24,10 +24,11 @@ pub(crate) use inbox::{
     StoredInboxRow, clear_inbox, load_inbox, load_inbox_row, load_wake_refusal_streak, replace_inbox,
     save_wake_refusal_streak, upsert_inbox_row,
 };
+pub(crate) use query::set_conversation_context_usage;
 pub use query::{
     ConversationCost, ConversationDetail, ConversationRow, CostRecord, CostSummary, about_this_conversation,
     archive_conversation, conversation_context_usage, conversation_cost, cost_summary, create_conversation,
-    get_conversation, list_conversations, record_cost, rename_conversation, set_conversation_context_usage,
+    get_conversation, list_conversations, record_cost, rename_conversation,
 };
 pub(crate) use query::{
     StoredContent, StoredMessage, append_message, conversation_last_chat_memory, conversation_last_model,

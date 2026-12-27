@@ -96,7 +96,7 @@ impl WakeReadiness {
     /// installing. Admitting rows with AI off, or with cloud AI not allowed, means growing a pile
     /// nothing may read. A missing key is different in kind: the user turned everything on, the gap
     /// is one they can close, and the backlog waiting for them is theirs.
-    pub fn admits_to_inbox(self) -> bool {
+    pub(crate) fn admits_to_inbox(self) -> bool {
         !matches!(
             self,
             WakeReadiness::AskCmdrOff | WakeReadiness::Off | WakeReadiness::NeedsCloudConsent
@@ -110,12 +110,12 @@ impl WakeReadiness {
     /// those rows were kept for. Turning AI off or disallowing cloud AI stops the pile growing, but
     /// the rows were gathered for a feature the user still has on; deleting them the moment somebody
     /// flips a toggle they can flip straight back would throw away their own signal for nothing.
-    pub fn permits_stored_signal(self) -> bool {
+    pub(crate) fn permits_stored_signal(self) -> bool {
         self != WakeReadiness::AskCmdrOff
     }
 
     /// Whether a wake may run a turn. Only a fully ready agent may.
-    pub fn may_wake(self) -> bool {
+    pub(crate) fn may_wake(self) -> bool {
         self == WakeReadiness::Ready
     }
 }

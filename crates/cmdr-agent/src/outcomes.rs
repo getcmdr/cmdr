@@ -57,7 +57,7 @@ pub enum RejectSource {
 
 impl RejectSource {
     /// The reason to store with the rejection, when the user gave one.
-    pub fn reason(&self) -> Option<&str> {
+    pub(crate) fn reason(&self) -> Option<&str> {
         match self {
             RejectSource::Review { reason } => reason.as_ref().map(RejectReason::as_str),
             RejectSource::DialogDismissed => None,
@@ -100,7 +100,7 @@ impl RejectReason {
     /// the lesson all read the same cleaned words. A marker is longer than what it stands for, so
     /// the result can pass [`REJECT_REASON_MAX_CHARS`]: cutting again would cost the person's last
     /// words, or leave half a marker.
-    pub fn without_private_parts(&self, about: RejectedCard<'_>) -> (Option<Self>, Option<ReasonLeftOut>) {
+    pub(crate) fn without_private_parts(&self, about: RejectedCard<'_>) -> (Option<Self>, Option<ReasonLeftOut>) {
         let cleaned = match about {
             RejectedCard::Files => about_files(&self.0),
             RejectedCard::Server(draft) => {
@@ -119,7 +119,7 @@ impl RejectReason {
 
 /// What kind of card a reason is about: a dotted name is a file on one and an address on the other.
 #[derive(Debug, Clone, Copy)]
-pub enum RejectedCard<'a> {
+pub(crate) enum RejectedCard<'a> {
     Files,
     /// The card's own draft, for an address no shape gives away; `None` when it won't read.
     Server(Option<&'a ServerDraft>),

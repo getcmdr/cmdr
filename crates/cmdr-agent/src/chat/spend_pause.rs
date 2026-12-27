@@ -40,7 +40,7 @@ pub struct SpendPause {
 impl SpendPause {
     /// Whether a turn that spent `spent` asks before its next round, under the limit as it stands
     /// now, when the user already let `approved` through.
-    pub fn asks_at(&self, spent: i64, approved: i64) -> bool {
+    pub(crate) fn asks_at(&self, spent: i64, approved: i64) -> bool {
         self.limit
             .borrow()
             .is_some_and(|limit| spent >= next_pause_at(approved, limit))
@@ -81,7 +81,7 @@ pub fn current_limit() -> watch::Receiver<SpendLimit> {
 
 /// How a pause ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PauseOutcome {
+pub(crate) enum PauseOutcome {
     /// The user pressed Keep going.
     KeepGoing,
     /// The user moved the limit above the spend, or to "Never", which answers the question too.
@@ -92,7 +92,7 @@ pub enum PauseOutcome {
 
 /// What a turn has spent, as the pause sees it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TurnSpend {
+pub(crate) struct TurnSpend {
     /// What the limit is held against: the estimate, or for a model with no price what
     /// `pricing::assumed_cost` counts. ❌ Never shown or stored.
     pub counted_micros: i64,
@@ -124,7 +124,7 @@ impl PauseSlot {
     /// The caller emits the event that shows the question; this only waits. `limit` moving above
     /// what's counted answers it as well: the limit itself counts there, ❌ not its next multiple,
     /// or picking a lower limit could resume a turn.
-    pub async fn pause(
+    pub(crate) async fn pause(
         &self,
         spend: TurnSpend,
         mut limit: watch::Receiver<SpendLimit>,
@@ -166,7 +166,7 @@ impl PauseSlot {
 
     /// The question the turn is waiting on, or `None` while it isn't paused. A reloaded rail reads
     /// it to put the question back on screen.
-    pub fn question(&self) -> Option<SpendQuestion> {
+    pub(crate) fn question(&self) -> Option<SpendQuestion> {
         self.waiting.lock_ignore_poison().as_ref().map(|w| w.question)
     }
 }

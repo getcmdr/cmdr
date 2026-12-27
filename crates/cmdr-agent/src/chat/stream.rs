@@ -252,7 +252,7 @@ impl AgentErrorKindView {
     /// tokenized differently either side of the turn boundary would be two numbers for one
     /// thing. `AskCmdrOff`, `NoCloudConsent`, `LocalWindowTooSmall`, and `AboutCardGone` are
     /// view-only: the runtime has no variant for them, because the send refuses ahead of the turn.
-    pub fn as_token(self) -> &'static str {
+    pub(crate) fn as_token(self) -> &'static str {
         match self {
             AgentErrorKindView::NoKey => "no_key",
             AgentErrorKindView::NotConfigured => "not_configured",

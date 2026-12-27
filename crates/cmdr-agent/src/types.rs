@@ -42,7 +42,7 @@ impl ProposalOutcomes {
 
     /// Every path the block mentions, in order. The follow-up message's FTS text: the display
     /// names are the user's own data rather than authored copy.
-    pub fn paths(&self) -> Vec<&str> {
+    pub(crate) fn paths(&self) -> Vec<&str> {
         self.decisions.iter().map(|decision| decision.what.as_str()).collect()
     }
 }
@@ -51,7 +51,7 @@ token_enum! {
     /// What one `agent_activity` row records (v17): only what no other store holds. The activity
     /// view's other entries come from the proposal spine, the operation log, and the security log
     /// (`crates/cmdr-agent/src/activity/DETAILS.md`).
-    pub enum ActivityKind {
+    pub(crate) enum ActivityKind {
         /// A tool read file contents, or text derived from them (a picture's index text).
         FileRead => "file_read",
         /// The agent wrote or edited a file in its memory folder.
@@ -63,7 +63,7 @@ token_enum! {
 
 token_enum! {
     /// Who did what an `agent_activity` row records.
-    pub enum ActivityActor {
+    pub(crate) enum ActivityActor {
         /// Ask Cmdr, the in-app agent.
         AskCmdr => "ask_cmdr",
         /// An outside MCP client. Its rows carry the client's own name once it can give one (#1213).
