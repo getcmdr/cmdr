@@ -17,6 +17,11 @@ describe('two versions of one file', () => {
     }
   })
 
+  it("shows a name's bytes that aren't text the way the pane does", () => {
+    expect(sideName('caf\u{10FEE9}.txt', null)).toBe('caf\uFFFD.txt')
+    expect(sideName('caf\u{10FEE9}.txt', 'server')).toBe('On the server: caf\uFFFD.txt')
+  })
+
   it('leaves two different files their names', () => {
     expect(versionsIn(new URLSearchParams('left=%2Fa'))).toEqual({ left: null, right: null })
     expect(versionsIn(new URLSearchParams('leftVersion=somebody')).left).toBeNull()

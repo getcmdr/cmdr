@@ -9,6 +9,7 @@ import {
   type Rect,
 } from '#lib/window-positioning.js'
 import { getMessage } from '#lib/intl/messages.svelte.js'
+import { shownName } from '#lib/path/escape.js'
 import { lastName } from '#lib/path/grammar.js'
 import { reportWindowMaterial, themeCreationFill } from '#lib/child-window-material.js'
 
@@ -80,7 +81,7 @@ export async function openFileViewer(
   const creationFill = themeCreationFill()
   const win = new WebviewWindow(label, {
     url: `/viewer?path=${encodedPath}&volume=${encodedVolume}${tail ? '&tail=1' : ''}${logView ? '&log=1' : ''}`,
-    title: decorateChildWindowTitle(lastName(filePath) || getMessage('viewer.window.fallbackTitle')),
+    title: decorateChildWindowTitle(shownName(lastName(filePath)) || getMessage('viewer.window.fallbackTitle')),
     width: Math.max(rect?.width ?? VIEWER_WIDTH, VIEWER_MIN_WIDTH),
     height: rect?.height ?? VIEWER_HEIGHT,
     minWidth: VIEWER_MIN_WIDTH,

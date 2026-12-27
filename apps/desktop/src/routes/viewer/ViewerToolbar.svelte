@@ -14,6 +14,7 @@
 
 <script lang="ts">
     import type { Snippet } from 'svelte'
+    import { withoutEscapes } from '#lib/path/escape.js'
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import EncodingPicker from './EncodingPicker.svelte'
     import ViewModePicker from './ViewModePicker.svelte'
@@ -95,7 +96,7 @@
 </script>
 
 <header class="viewer-toolbar" data-tauri-drag-region>
-    <span class="viewer-toolbar-title type-caption" data-tauri-drag-region use:tooltip={{ text: filePath, overflowOnly: true }}
+    <span class="viewer-toolbar-title type-caption" data-tauri-drag-region use:tooltip={{ text: withoutEscapes(filePath), overflowOnly: true }}
         >{fileName}</span
     >
     <div class="viewer-toolbar-pickers">

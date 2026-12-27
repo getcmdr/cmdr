@@ -5,6 +5,7 @@
 
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import { tString } from '#lib/intl/messages.svelte.js'
+import { shownName } from '#lib/path/escape.js'
 import type { CompareOpenResult } from '#lib/tauri-commands/index.js'
 import { COMPARE_VERSIONS, type CompareVersion } from '#lib/file-compare/compare-inputs.js'
 
@@ -27,8 +28,10 @@ export function versionsIn(params: URLSearchParams): SideVersions {
   return { left: read('leftVersion'), right: read('rightVersion') }
 }
 
+/** A side's name as a person reads it. ❌ Not an address: `shownName` drops bytes that aren't text. */
 export function sideName(fileName: string, version: CompareVersion | null): string {
-  return version === null ? fileName : tString(VERSION_KEYS[version], { fileName })
+  const shown = shownName(fileName)
+  return version === null ? shown : tString(VERSION_KEYS[version], { fileName: shown })
 }
 
 /** `result` as the window shows it: every name in it says whose version it is. */

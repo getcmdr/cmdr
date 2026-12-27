@@ -98,6 +98,7 @@
     import { isMediaKind } from './media-view'
     import { createViewerMedia } from './viewer-media.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
+    import { shownName } from '#lib/path/escape.js'
     import { lastName } from '#lib/path/grammar.js'
 
     const log = getAppLogger('viewer')
@@ -113,6 +114,7 @@
         })
     }
 
+    /** The name as a person reads it (`shownName`); the file's address is `filePath`. */
     let fileName = $state('')
     /**
      * Counted ROWS, or `null` while only an estimate exists (ByteSeek before its index
@@ -877,7 +879,7 @@
     /** Swaps the page to a fresh session and (re)attaches the per-session listeners. */
     async function applyOpenResult(path: string, result: OpenResult) {
         sessionId = result.sessionId
-        fileName = result.fileName
+        fileName = shownName(result.fileName)
         totalBytes = result.totalBytes
         // `initialLines.totalRows` is the row total and says whether it's counted or
         // sampled; `result.totalLines` is the PHYSICAL line count, for the status bar.
@@ -1358,7 +1360,7 @@
 
     {#if (loading || navigation.navigating) && pull.visible}
         <PullProgressPanel
-            fileName={lastName(filePath)}
+            fileName={shownName(lastName(filePath))}
             bytesDone={pull.bytesDone}
             bytesTotal={pull.bytesTotal}
             fraction={pull.fraction}
