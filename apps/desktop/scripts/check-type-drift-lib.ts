@@ -121,12 +121,31 @@ interface Shape {
 
 function declaredTypes(text: string): Types {
   const types: Types = new Map()
-  for (const statement of ts.createSourceFile('types.ts', text, ts.ScriptTarget.Latest, true).statements) {
+  const { statements } = ts.createSourceFile('types.ts', text, ts.ScriptTarget.Latest, true)
+  const exportedLater = exportLists(statements)
+  for (const statement of statements) {
     if (!ts.isInterfaceDeclaration(statement) && !ts.isTypeAliasDeclaration(statement)) continue
-    if (!statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) continue
-    types.set(statement.name.text, statement)
+    const name = statement.name.text
+    if (statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) {
+      types.set(name, statement)
+    }
+    for (const exportedAs of exportedLater.get(name) ?? []) types.set(exportedAs, statement)
   }
   return types
+}
+
+/** The file's own names its `export { … }` lists hand out, each with the names it goes by outside. */
+function exportLists(statements: ts.NodeArray<ts.Statement>): Map<string, string[]> {
+  const lists = new Map<string, string[]>()
+  for (const statement of statements) {
+    if (!ts.isExportDeclaration(statement) || statement.moduleSpecifier) continue
+    if (!statement.exportClause || !ts.isNamedExports(statement.exportClause)) continue
+    for (const { name, propertyName } of statement.exportClause.elements) {
+      const local = (propertyName ?? name).text
+      lists.set(local, [...(lists.get(local) ?? []), name.text])
+    }
+  }
+  return lists
 }
 
 /** Compares each hand-written source with the wire types. Returns the names compared and every drift found. */

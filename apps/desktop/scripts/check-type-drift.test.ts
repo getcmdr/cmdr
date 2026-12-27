@@ -75,6 +75,15 @@ describe('which types are compared', () => {
     expect(found).toEqual(["ShareInfo.port: Rust has this field, the frontend's type doesn't"])
   })
 
+  it('compares a type exported apart from its declaration', () => {
+    const wire = 'export type ShareInfo = { name: string }'
+    expect(drift(wire, 'interface ShareInfo { port: number }\nexport type { ShareInfo }')).toHaveLength(2)
+    expect(drift(wire, 'interface Local { name: string; port: number }\nexport { type Local as ShareInfo }')).toEqual([
+      "ShareInfo.port: the frontend's type has this field, Rust doesn't",
+    ])
+    expect(drift(wire, 'interface Private { port: number }')).toEqual([])
+  })
+
   it('asks for the fields an interface inherits, which it would not see', () => {
     expect(
       drift('export type ShareInfo = { name: string }', 'export interface ShareInfo extends Named { port: number }'),
