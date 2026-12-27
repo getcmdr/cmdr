@@ -67,6 +67,10 @@ preset). The file is `sync-last.json`, the Multi-rename sheet's last-settings sh
   around a pattern holding a separator. Decision/Why not Total Commander's `include | exclude`: one syntax across Cmdr's
   pattern fields; `;` still separates, so a pasted TC include list reads. Compare by content runs the content pass by
   itself once the walk lands.
+- **The review waits for the options on screen** (`optionsPending`): going there sends a Filter text that hasn't rested
+  yet, and makes a re-compare that was stopped or failed again; when that doesn't land either, it stays on the list with
+  the notice. Without it the review, and Start, were of the plan from before: deletes of files the new filter leaves
+  out.
 - Refresh, swapping sides, and loading a preset with other folders open a fresh session (the old one is cancelled and
   closed). Show filters go through `sync_set_filters`; a fresh session sends them if they aren't the default
   "everything".
@@ -211,7 +215,8 @@ the limit"). `shown-review.svelte.ts` holds the word beside the review it's for.
   a show filter, a preset, Refresh, swapping sides, the way back to the list, and the Filter's keystroke, ❌ not its
   debounce), and every review that arrives resets it. The dialog's own keys work on the review step too, which is why
   each change does it, not the step alone.
-- A show filter pressed on the review step reads the review again, since it moved the plan's revision.
+- A show filter pressed on the review step reads the review again, since it moved the plan's revision, which a start
+  holds every run to.
 - A press while the dialog works takes no word, and the switch shows the word held (a function binding), never the
   press.
 

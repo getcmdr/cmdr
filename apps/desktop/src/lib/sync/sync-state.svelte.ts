@@ -9,7 +9,7 @@
  * shows) and sends each change through as it happens.
  *
  * - **Options apply at once, newest wins.** A change while a walk or pass runs cancels it first;
- *   an answer to an older change is dropped (`optionsGeneration`).
+ *   an answer to an older change is dropped (`optionsGeneration`). The review waits for them (`optionsPending`).
  * - **The first walk ends in `ready` or `failed`.** A side the backend can't read is `failed` with
  *   its typed error, shown in the list's place; a later lasting problem (a re-compare, the content
  *   pass, a filter, a page of rows, a call that threw) is the `notice` in the Show row's status
@@ -17,10 +17,9 @@
  *   back from `act` / `setExpanded` for the dialog to show on the row, never as the notice.
  * - **Closing ends the session**: a running job is cancelled, then `sync_close`. An open still on
  *   its way when the dialog closes is closed when it lands.
- * - **The knobs are remembered** (`sync-last.json`, `get/save_sync_last_settings`): the first open
- *   starts from the last settings (mode, options, show filters), a request's own mode, options,
- *   and show filters on top. Closing saves them only once the person changed one (`settingsChanged`), so a tool's
- *   proposal nobody touched leaves the remembered settings alone.
+ * - **The knobs are remembered** (`sync-last.json`, `get/save_sync_last_settings`): the first open starts from the
+ *   last settings, a request's own mode, options, and show filters on top. Closing saves them only once the person
+ *   changed one (`settingsChanged`), so a tool's proposal nobody touched leaves the remembered settings alone.
  */
 
 import {
@@ -154,9 +153,12 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
 
   let optionsGeneration = 0
   let filterTimer: ReturnType<typeof setTimeout> | undefined
+  /** The rows weren't compared with the options on screen: that's on its way, was stopped, or failed. */
+  let optionsPending = false
   let disposed = false
   /** Read through a call, so a check after an `await` isn't narrowed by one before it. */
   const isDisposed = (): boolean => disposed
+  const isReady = (): boolean => phase === 'ready'
   const unlisteners: (() => void)[] = []
 
   const grid: SyncGrid = createSyncGrid({
@@ -295,6 +297,10 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
   async function goToReview(): Promise<void> {
     if (phase !== 'ready' || mode === 'compareOnly') return
     shown.takeBack()
+    // ❌ Never the plan from before the options on screen: the run could delete what they leave out.
+    if (filterTimer !== undefined) await applyFilterText()
+    else if (optionsPending) await applyOptions()
+    if (optionsPending || !isReady()) return
     await refreshReview()
     if (!disposed) step = 'review'
   }
@@ -319,6 +325,7 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
     shown.show(null)
     step = 'grid'
     grid.reset(0)
+    optionsPending = false
     const generation = ++optionsGeneration
     try {
       const opened = await syncOpen(left, right, mode, options, request.proposal)
@@ -361,11 +368,12 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
   /** Sends the mode and options; newest wins, and a running job is cancelled first. */
   async function applyOptions(): Promise<void> {
     shown.takeBack()
+    optionsPending = true
     const id = sessionId
     const generation = ++optionsGeneration
     if (id === null) {
-      // The first open is on its way (or failed): open again on what's set now.
-      if (phase === 'failed') await open()
+      // The first open is on its way or failed: open again on what's set now.
+      if (phase === 'failed' || phase === 'opening') await open()
       return
     }
     notice = null
@@ -378,6 +386,7 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
         answer = await syncSetOptions(id, mode, options)
       }
       if (generation !== optionsGeneration) return
+      if (answer.ok) optionsPending = false
       await settle(answer, id, false)
     } catch (error: unknown) {
       if (generation === optionsGeneration) phase = 'ready'
@@ -389,6 +398,14 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
     options = { ...options, ...patch }
     settingsChanged = true
     void applyOptions()
+  }
+
+  /** Sends the Filter field's text, once it rests or as soon as something needs it. */
+  function applyFilterText(): Promise<void> {
+    clearTimeout(filterTimer)
+    filterTimer = undefined
+    options = { ...options, filter: parseNameFilter(filterText) }
+    return applyOptions()
   }
 
   function sameFilters(a: SyncShowFilters, b: SyncShowFilters): boolean {
@@ -674,9 +691,7 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
       filterText = text
       settingsChanged = true
       clearTimeout(filterTimer)
-      filterTimer = setTimeout(() => {
-        setOptions({ filter: parseNameFilter(filterText) })
-      }, FILTER_DEBOUNCE_MS)
+      filterTimer = setTimeout(() => void applyFilterText(), FILTER_DEBOUNCE_MS)
     },
     async toggleFilter(key: keyof SyncShowFilters) {
       shown.takeBack()

@@ -8,7 +8,7 @@ import { mount, tick, unmount } from 'svelte'
 import type { SyncReview, SyncRow } from '#lib/tauri-commands/sync.js'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 import SyncDialog from './SyncDialog.svelte'
-import { openSyncDialog, closeSyncDialog, syncDialogState } from './sync-trigger.svelte'
+import { openSyncDialog, closeSyncDialog, syncDialogState, type SyncDialogRequest } from './sync-trigger.svelte'
 
 const { ipc } = vi.hoisted(() => ({
   ipc: {
@@ -157,15 +157,16 @@ async function settle(): Promise<void> {
   }
 }
 
-async function mountDialog(): Promise<{ target: HTMLElement; close: () => void }> {
+async function mountDialog(
+  startedBy: Pick<SyncDialogRequest, 'initiator' | 'guard'> = { initiator: 'user', guard: false },
+): Promise<{ target: HTMLElement; close: () => void }> {
   closeSyncDialog()
   openSyncDialog({
     left: { volumeId: 'root', path: '/Users/test_user_1/Documents' },
     right: { volumeId: 'smb-testnas.local', path: '/backup/Documents' },
     mode: 'mirrorRight',
     proposal: null,
-    initiator: 'user',
-    guard: false,
+    ...startedBy,
   })
   const request = syncDialogState.request
   if (request === null) throw new Error('no request')
@@ -290,6 +291,20 @@ describe('SyncDialog', () => {
     expect(document.body.textContent).toContain('That folder has no Trash')
     const start = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Start')
     expect(start?.disabled).toBe(true)
+    await expectNoA11yViolations(target)
+    close()
+  })
+
+  it('the review of an agent’s plan says who started it beside what it deletes, with the switch off', async () => {
+    const { target, close } = await mountDialog({ initiator: 'agent', guard: true })
+    const button = (words: string) =>
+      [...document.querySelectorAll('button')].find((b) => b.textContent.trim().includes(words))
+    button('Synchronize…')?.click()
+    await settle()
+    expect(target.textContent).toContain('An agent started this.')
+    expect(target.textContent).toContain('That folder has no Trash')
+    expect(document.querySelector<HTMLInputElement>('.refused [role="switch"]')?.checked).toBe(false)
+    expect(button('Start')?.disabled).toBe(true)
     await expectNoA11yViolations(target)
     close()
   })

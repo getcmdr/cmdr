@@ -280,6 +280,68 @@ describe('the switch goes off again', () => {
   })
 })
 
+describe('the review', () => {
+  // Regression: a filter typed right before the review waited out its rest, so the review (and a quick
+  // Start) was of the plan without it, deletes of files the filter leaves out included.
+  it('is of the plan with the filter typed a moment ago', async () => {
+    vi.useFakeTimers()
+    const tool = make()
+    await tool.open()
+    tool.setFilterText('*.jpg')
+    await tool.goToReview()
+    expect(ipc.syncSetOptions).toHaveBeenCalledOnce()
+    expect(ipc.syncSetOptions.mock.lastCall?.[2]).toMatchObject({ filter: { include: ['*.jpg'], exclude: [] } })
+    expect(tool.step).toBe('review')
+    expect(tool.review?.planRevision).toBe(plan)
+
+    tool.acceptRemovals(true)
+    vi.advanceTimersByTime(FILTER_DEBOUNCE_MS)
+    expect(ipc.syncSetOptions).toHaveBeenCalledOnce()
+    expect(tool.acceptance.accepted).toBe(true)
+  })
+
+  it('doesn’t open when that filter can’t be compared', async () => {
+    vi.useFakeTimers()
+    const tool = make()
+    await tool.open()
+    tool.setFilterText('*.jpg')
+    ipc.syncSetOptions.mockResolvedValue({ ok: false, error: { type: 'sessionNotFound' } })
+    await tool.goToReview()
+    expect(tool.step).toBe('grid')
+    expect(tool.notice).not.toBeNull()
+  })
+})
+
+describe('a re-compare that didn’t land', () => {
+  it.each(['cancelled', 'internal'] as const)('(%s) is made again before the review', async (type) => {
+    const tool = make()
+    await tool.open()
+    ipc.syncSetOptions.mockResolvedValueOnce({ ok: false, error: { type, detail: '' } })
+    tool.setOptions({ subfolders: false })
+    await settle()
+    await tool.goToReview()
+    expect(ipc.syncSetOptions).toHaveBeenCalledTimes(2)
+    expect(ipc.syncSetOptions.mock.lastCall?.[2]).toMatchObject({ subfolders: false })
+    expect(tool.step).toBe('review')
+  })
+
+  // Regression: a change made while the folders were still being opened left the dialog opening for good.
+  it('a change while the folders open compares with it', async () => {
+    let answer: (value: unknown) => void = () => {}
+    ipc.syncOpen.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    const tool = make()
+    const opening = tool.open()
+    await settle()
+    tool.setMode('updateRight')
+    answer({ ok: true, value: { sessionId: 'first' } })
+    await opening
+    await settle()
+    expect(tool.phase).toBe('ready')
+    expect(ipc.syncOpen.mock.lastCall?.[2]).toBe('updateRight')
+    expect(ipc.syncClose).toHaveBeenCalledWith('first')
+  })
+})
+
 describe('what the switch never reaches', () => {
   it('a preset saved while it’s on, and the last settings', async () => {
     const tool = await accepted()
