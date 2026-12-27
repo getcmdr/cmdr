@@ -348,6 +348,21 @@ impl OpJournal {
         }
     }
 
+    /// Hear that `kept` originals stay for want of a date, though their copies landed
+    /// ([`OperationJournal::count_originals_kept`]).
+    pub fn note_originals_kept(&self, kept: usize) {
+        if let Some(journal) = &self.journal {
+            journal.count_originals_kept(&self.op_id, i64::try_from(kept).unwrap_or(i64::MAX));
+        }
+    }
+
+    /// Hear that this delete took `gone` of the originals the finished move `moved_by` had kept.
+    pub fn note_originals_gone(&self, moved_by: &OperationId, gone: usize) {
+        if let Some(journal) = &self.journal {
+            journal.count_originals_kept(moved_by, -i64::try_from(gone).unwrap_or(i64::MAX));
+        }
+    }
+
     /// Whether anything told here is kept: not with recording off, or no history to write to.
     #[must_use]
     pub fn is_recording(&self) -> bool {

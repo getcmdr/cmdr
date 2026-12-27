@@ -1490,18 +1490,19 @@ with `get_metadata` before the copy and again before its delete (`stamp_file`, `
 taken keeps the file. **Decision/Why an mtime**: both reads ask the same backend about the same file the same way, so a
 coarse clock truncates both alike. **A file without a size or a date stays** (`StillThe::CantTell`, counted as
 `unproven`): two missing dates are equal, and a save of the same length would go unseen. So a move off a phone that
-dates nothing leaves its originals there. A node number nobody gives drops out. The gaps: a same-size save inside one
-listing second on a server (a node number still catches a save by rename), a backend whose listing is served from a
-cache that missed the change (MTP invalidates on the device's `ObjectInfoChanged` events, and a device that sends none
-can show a stale stamp), and the round trip between the last look and the delete. Without the ledger, a recursive
-`remove_tree` deleted whatever the folder held when the copy ended, including a file saved over after its copy and a
-download that landed mid-copy. Pinned by `move_source_drift_tests.rs` (changed, appeared, a top-level file, and a clean
-move). A link is a leaf here too: any entry that might be a folder or a link asks `Volume::entry_kind` (`kind_of`), and
-a carried link is deleted as the link, ❌ never walked, so a backend whose listing follows links (the walk copied the
-target) still leaves the target alone (`link_following_backend_tests.rs`). An into-zip move reads its sources outside
-the merge walk, so it stamps them up front with `stamp_source` (the same listing-per-folder walk, links never followed)
-and sweeps with the same `sweep_carried_source`, which there alone also asks a `HeldByArchive` whether the zip holds all
-of an original: `../../archive_edit/DETAILS.md`.
+dates nothing leaves its originals there, and the person is asked what becomes of them (§ "Originals without a date"). A
+node number nobody gives drops out. The gaps: a same-size save inside one listing second on a server (a node number
+still catches a save by rename), a backend whose listing is served from a cache that missed the change (MTP invalidates
+on the device's `ObjectInfoChanged` events, and a device that sends none can show a stale stamp), and the round trip
+between the last look and the delete. Without the ledger, a recursive `remove_tree` deleted whatever the folder held
+when the copy ended, including a file saved over after its copy and a download that landed mid-copy. Pinned by
+`move_source_drift_tests.rs` (changed, appeared, a top-level file, and a clean move). A link is a leaf here too: any
+entry that might be a folder or a link asks `Volume::entry_kind` (`kind_of`), and a carried link is deleted as the link,
+❌ never walked, so a backend whose listing follows links (the walk copied the target) still leaves the target alone
+(`link_following_backend_tests.rs`). An into-zip move reads its sources outside the merge walk, so it stamps them up
+front with `stamp_source` (the same listing-per-folder walk, links never followed) and sweeps with the same
+`sweep_carried_source`, which there alone also asks a `HeldByArchive` whether the zip holds all of an original:
+`../../archive_edit/DETAILS.md`.
 
 **Each original is asked about right before it goes** (#2531, `source_sweep/last_look.rs`). A folder's listing is as old
 as every delete since, and a file saved meanwhile has its new bytes nowhere else. What changed or can't be told apart
@@ -1594,6 +1595,54 @@ own version of the check, and of the cancel nobody said (`../../ending_said.rs`)
 as `VolumeError::Cancelled(msg)`, not `VolumeError::IoError { message: "Operation cancelled" }`; the
 `matches!(WriteOperationError::Cancelled)` check at the outer layer relies on the typed variant. `SmbVolume`'s streaming
 reader and `map_smb_error`'s `ErrorKind::Cancelled` arm both return `VolumeError::Cancelled` to stay consistent.
+
+### Originals without a date
+
+Some cameras and e-readers date nothing, so a move off one can only copy (#2552). Once it's done, the person is asked
+whether the originals go: `undated_originals.rs` gathers what may go while the sweeps run, and
+`../../delete/undated_originals.rs` is the delete. ❗ It's for good, so in doubt a file stays.
+
+**What may go** is a plain file whose sweep ended `CantTell` for the missing date alone
+(`Stamp::knows_all_but_its_date`): its device gave a size and a number of its own (`node` or `inode`), and both were the
+same again. Its copy is one whole file of that size, at one place, on another volume. ❌ Never what changed or turned
+up, what a server didn't answer for, what a merge skipped, or a device that numbers nothing, where another file of the
+same size would look alike. A move that lost a tag, a stream, or another attribute offers nothing at all: the original
+may be the only one wearing it, and nobody kept which file's it was. `AppearedDuringMove::undated_count` says how many,
+as part of `unproven_count`.
+
+**The record lives in memory**, by the move's id (`EngineStores::undated_originals`), and is handed out once: an unknown
+move, one answered already, and one from before a restart delete nothing. An undo of the move drops it
+(`../../rollback.rs`), since the originals are soon all there is. **Decision/Why no path crosses IPC**: the answer names
+only the move, so no caller can have anything else deleted.
+
+**An agent's move asks, whatever the setting says.** `UndatedOriginalsAnswer::DeleteAsAlways` is the setting's word, and
+the engine takes it only for a move a person started (`WriteOperationState::started_by_a_person`): ❌ not an agent's,
+one a person approved included, nor one that brought its answers along. Then the record stays and the outcome is
+`AskThePerson`.
+
+**The delete is this directory's sweep** (`sweep_carried_source` with `Sparing::undated`), over a ledger of only what
+may go. Right before each file:
+
+1. Its copy, on the other volume: still the plain file that landed, by everything its volume says (`copy_stands`). A
+   copy whose volume dates nothing either counts only over the connection the move had. First, so nothing slow comes
+   between the original's own look and its delete.
+2. The original, as in any sweep, but by the strict `Stamp::compare`: a number that only one of two looks has is a
+   doubt.
+3. The connection: the volume id is still served by the very `Volume` the move read from, at the same
+   `connection_generation`. **Why**: a phone numbers its files anew each time it connects, and another device can come
+   up under the same id. It costs no request.
+
+A folder goes only when a fresh listing shows nothing in it, OS junk included, and only one the move walked. A file the
+device won't let go of stays while the others still go; an outage or a Cancel ends the delete as it ends any other.
+
+**What the history says**: the move's `originals_kept` (`cmdr-operation-log/DETAILS.md` § "A move that left both files")
+counts these as copied, and the delete takes each one that went off again. Undo before the delete keeps both files, undo
+after it brings each home from its copy. The delete itself is a delete: no undo.
+
+**The gap**: an edit in place that keeps the size and the number can't be seen, for the device says nothing else. The
+question says so. A phone's look is a listing up to five seconds old, as for every sweep (`removal/listing_age.rs`).
+
+Pinned by `../../undated_originals_tests.rs`.
 
 ## Processing order
 

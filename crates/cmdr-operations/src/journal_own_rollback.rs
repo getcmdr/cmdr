@@ -64,6 +64,22 @@ fn record(
     journal.record_own_rollback(own);
 }
 
+/// Tell the history which originals on `volume_id`, each with its size, a move between two volumes left
+/// standing for want of a date. ❗ Their look holds no date, so an undo that finds one still there keeps
+/// both files (`came_home.rs`), and one that finds it gone brings it home from its copy.
+pub(crate) fn record_undated_originals_left(scope: &OpScope, volume_id: &VolumeId, left: &[(AppPathBuf, u64)]) {
+    let Some(journal) = scope.journal() else { return };
+    for (original, size) in left {
+        let (folder, name) = journal_split_app(original);
+        let read_as = FileLook {
+            size: Some(*size),
+            modified_at: None,
+            identity: None,
+        };
+        journal.record_original_left((volume_id, folder, name), read_as);
+    }
+}
+
 /// Tell the history which originals a move on this computer's disks left standing though their copies
 /// landed in `destination`, each as the move read it.
 pub(crate) fn record_originals_left<'a>(

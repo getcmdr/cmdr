@@ -9,6 +9,7 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::VolumeError;
+use futures_util::future::join_all;
 
 use super::super::listed_name::listed_path;
 use super::super::source_ledger::SourceLedger;
@@ -114,6 +115,12 @@ impl Sweep<'_> {
     ///
     /// ❗ Nothing slow between the two.
     async fn take(&self, ledger: &SourceLedger, file: &AppPath, rows: &FolderRows) -> Turn<Kept> {
+        // First, so nothing slow comes between the file's own look and its delete.
+        match self.copy_stands(file).await {
+            Ok(true) => {}
+            Ok(false) => return Turn::Stays(Kept::Unproven),
+            Err(error) => return Turn::not_sent(error),
+        }
         let kept = if self.volume.stat_lists_the_parent() {
             match &rows.since {
                 Some(listed) => self.judge_now(ledger, file, in_listing(listed, file), false).await,
@@ -134,6 +141,9 @@ impl Sweep<'_> {
         if let Some(kept) = kept {
             return kept;
         }
+        if !self.may_still_take() {
+            return Turn::Stays(Kept::Unproven);
+        }
         let unlocked = self.locked.unlock_at(file);
         let answer = self.remove_files(std::slice::from_ref(&file.to_owned())).await.pop();
         let turn = Turn::of_delete(answer.unwrap_or(Err(VolumeError::NotSupported)));
@@ -151,9 +161,15 @@ impl Sweep<'_> {
         dir: &AppPath,
         files: &[AppPathBuf],
     ) -> Result<Vec<Turn<Kept>>, PathedVolumeError> {
+        let standing = join_all(files.iter().map(|file| self.copy_stands(file))).await;
+        let standing: Vec<bool> = standing.into_iter().collect::<Result<_, _>>().at_source(dir)?;
         let listed = by_path(dir, self.volume.list_files_again(dir, files).await)?;
         let mut kept = Vec::with_capacity(files.len());
-        for file in files {
+        for (file, copy_stands) in files.iter().zip(standing) {
+            if !copy_stands || !self.may_still_take() {
+                kept.push(Some(Turn::Stays(Kept::Unproven)));
+                continue;
+            }
             kept.push(self.judge_now(ledger, file, in_listing(&listed, file), false).await);
         }
         if self.halts() {
@@ -169,6 +185,14 @@ impl Sweep<'_> {
         // One answer per file is the trait's contract, so a missing one is nobody's "it went".
         let mut went = || Turn::of_delete(answers.next().unwrap_or(Err(VolumeError::NotSupported)));
         Ok(kept.into_iter().map(|kept| kept.unwrap_or_else(&mut went)).collect())
+    }
+
+    /// Whether nothing about `file`'s copy speaks against taking it: only one without a date is asked about.
+    async fn copy_stands(&self, file: &AppPath) -> Result<bool, VolumeError> {
+        match self.undated {
+            Some(check) => check.copy_stands(file).await,
+            None => Ok(true),
+        }
     }
 
     /// Lists `dir` again once `rows` are old, on a phone: it has no stat of one file.
@@ -195,6 +219,7 @@ impl Sweep<'_> {
                 }
                 StillThe::Same => return None,
                 StillThe::Changed => Kept::Changed,
+                StillThe::CantTell if self.undated.is_some() && before.knows_all_but_its_date() => return None,
                 StillThe::CantTell => Kept::Unproven,
             },
             // Somebody else took it, or a delete whose answer was lost: the destination has the
@@ -253,7 +278,8 @@ impl Sweep<'_> {
         let now = Stamp::of_source_since(before, &**self.volume, file, now)
             .await
             .dated_on_disk(on_disk);
-        if by_a_stat {
+        // A number that only the listing gave is one that nobody confirmed for an undated file.
+        if by_a_stat && self.undated.is_none() {
             before.compare_with_a_stat(&now)
         } else {
             before.compare(&now)
@@ -314,6 +340,8 @@ pub(super) enum FileNow {
     Changed,
     /// Nothing differs, and nothing would show a save.
     Unproven,
+    /// The same, and all that's missing is its date.
+    Undated,
     /// The zip it went into has no place for one of its flags, or for something else it wears.
     NotHeld,
     /// Gone already, which leaves the verdict to the delete.
@@ -335,7 +363,7 @@ pub(super) async fn look_at_file(
         Err(VolumeError::NotFound(_)) => return Ok(FileNow::Gone),
         Err(e) => return Err(e).at_source(file),
     };
-    let Some(before) = before else {
+    let Some(before) = before.filter(|_| !now.is_directory) else {
         return Ok(FileNow::Changed);
     };
     let on_disk = sweep.state.date_on_disk(&**sweep.volume, file).await;
@@ -344,6 +372,7 @@ pub(super) async fn look_at_file(
         .dated_on_disk(on_disk);
     Ok(match before.compare(&now_stamp) {
         StillThe::Changed => FileNow::Changed,
+        StillThe::CantTell if before.knows_all_but_its_date() => FileNow::Undated,
         StillThe::CantTell => FileNow::Unproven,
         StillThe::Same => match sweep.held {
             Some(held) if !held.holds_listed_flags(&**sweep.volume, &now) => FileNow::NotHeld,

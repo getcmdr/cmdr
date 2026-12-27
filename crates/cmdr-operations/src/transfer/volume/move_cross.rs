@@ -31,8 +31,8 @@ use super::super::super::share_links::{WayIn, refuse_picked_links, way_into};
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::TreeLanding;
 use super::super::super::types::{
-    CancelRollback, OriginalsStillInPlace, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent,
-    WriteOperationError, WriteOperationPhase, WriteOperationType,
+    AppearedDuringMove, CancelRollback, OriginalsStillInPlace, VolumeCopyConfig, WriteCancelledEvent,
+    WriteCompleteEvent, WriteOperationError, WriteOperationPhase, WriteOperationType,
 };
 use super::super::left_in_source::LeftInSource;
 use super::super::transfer_driver::{
@@ -50,6 +50,7 @@ use super::refused_item::{NAME_REFUSED, RefusalSubject, name_refused_at, no_cont
 use super::rename_carries::refuse_a_split_rename;
 use super::strategy::{copy_single_path, resolve_source_is_directory};
 use super::transfer_error::{PathRole, PathedVolumeError, WriteFailure, failed_path_text, map_volume_error};
+use super::undated_originals::UndatedOriginals;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -818,8 +819,21 @@ pub async fn move_volumes_with_progress(
 
     match outcome.intent {
         PostLoopIntent::Completed => {
+            // ❗ Kept before the event goes out, since the answer to it may come right away.
+            let undated = held_sweeps.undated_originals();
+            let undated_count = undated.as_ref().map_or(0, UndatedOriginals::file_count);
+            if let Some(undated) = undated {
+                if let Some(journal) = state.scope().journal() {
+                    journal.note_originals_kept(undated_count);
+                }
+                state.scope().stores().undated_originals().keep(operation_id, undated);
+            }
+            let appeared_during_move = left_in_source.lock_ignore_poison().appeared_during_move();
             events.emit_complete(WriteCompleteEvent {
-                appeared_during_move: left_in_source.lock_ignore_poison().appeared_during_move(),
+                appeared_during_move: appeared_during_move.map(|left| AppearedDuringMove {
+                    undated_count: u32::try_from(undated_count).unwrap_or(u32::MAX),
+                    ..left
+                }),
                 metadata_left_behind: state.metadata_losses.left_behind(operation_id),
                 locked_kept: locked.kept(),
                 out_of_reach: state.out_of_reach(source_paths.iter().map(|source| failed_path_text(source))),

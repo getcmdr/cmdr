@@ -276,6 +276,7 @@ impl crate::Operations {
                 .with_conflict_policy(config.conflict_resolution)
                 .leaving_out(config.os_junk_files)
                 .answering(config.answers.clone())
+                .started_by(initiator)
                 .leaving_out_protected(),
         );
         state.note_hidden_links_accepted(config.accept_hidden_links);

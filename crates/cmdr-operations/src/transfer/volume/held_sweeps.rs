@@ -33,6 +33,7 @@ use super::removals::Removals;
 use super::source_ledger::CarriedSource;
 use super::source_sweep::{Sparing, Swept, leftover_folder_name, sweep_carried_source};
 use super::transfer_error::{PathRole, failed_path_text, map_volume_error, source_not_removed};
+use super::undated_originals::{UndatedNotes, UndatedOriginals};
 use crate::rt::Instant;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
@@ -95,6 +96,8 @@ pub(super) struct HeldSweeps {
     pub(super) left_in_source: Arc<Mutex<LeftInSource>>,
     pub(super) displaced: Arc<DisplacedLedger>,
     pub(super) journal_volumes: Option<(VolumeId, VolumeId)>,
+    /// The originals that stay for want of a date alone, `None` where nobody is asked about them.
+    undated: Option<UndatedNotes>,
     /// Asked between a barrier and its first delete, and after a sweep that
     /// read something as already gone (`local_mounts.rs`).
     mounts: LocalMounts,
@@ -128,7 +131,9 @@ impl HeldSweeps {
     ) -> Self {
         let interval = state.barriers.interval();
         let mounts = LocalMounts::capture(&*source_volume, &*dest_volume, journal_volumes.as_ref());
+        let undated = UndatedNotes::of(&state, journal_volumes.as_ref(), &source_volume, &dest_volume);
         Self {
+            undated,
             mounts,
             state,
             events,
@@ -305,6 +310,7 @@ impl HeldSweeps {
             &held.carried,
             Sparing {
                 held: None,
+                undated: None,
                 skipped: &held.skipped,
                 locked: &self.locked,
             },
@@ -350,6 +356,7 @@ impl HeldSweeps {
             left.note_named(folder.clone(), kept.appeared, kept.changed);
             left.note_packed(folder, 0, 0, kept.unproven, 0);
         }
+        self.note_undated(held, &kept.undated).await;
         // What the sweep kept is what keeps the source standing: a Skip, a
         // newcomer, a change, a file nothing can vouch for, or an item no path reaches. ❌ Never inferred from "it was a move", and ❌
         // never a fresh probe: on an object store that is a billed request per
@@ -377,6 +384,26 @@ impl HeldSweeps {
         );
         self.journal(held).await;
         Ok(())
+    }
+
+    /// Notes the originals of `held` that stay for want of a date alone, for the person to decide about,
+    /// and tells the history that they never left: until they go, an undo keeps both files.
+    async fn note_undated(&self, held: &HeldSource, undated: &[AppPathBuf]) {
+        let (Some(notes), Some((source_volume_id, _))) = (&self.undated, &self.journal_volumes) else {
+            return;
+        };
+        if undated.is_empty() {
+            return;
+        }
+        let noted = notes
+            .note(&self.state, &self.dest_volume, held, self.roots(held), undated)
+            .await;
+        journal::record_undated_originals_left(self.state.scope(), source_volume_id, &noted);
+    }
+
+    /// What this move leaves the person to decide about, once it's done with everything.
+    pub(super) fn undated_originals(&self) -> Option<UndatedOriginals> {
+        self.undated.as_ref()?.into_originals(&self.state)
     }
 
     /// Journals one swept source's leaves under the REAL volume ids: a file

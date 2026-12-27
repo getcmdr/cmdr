@@ -279,6 +279,9 @@ pub struct WriteOperationState {
     pub(crate) mounted_dates: Arc<super::mounted_dates::MountedDates>,
     /// What it answers by itself, nobody being there to ask (`state/answers.rs`).
     pub(crate) answers: Option<super::types::StartAnswers>,
+    /// A person started it, by the start's own word ([`Self::started_by_a_person`]). Every start that
+    /// doesn't say counts as nobody's.
+    started_by_a_person: bool,
     /// The byte budget `answers` set, counted across every read of this operation.
     pub(crate) budget: Option<super::types::ByteBudget>,
     /// What its walks leave out as protected (`state/answers.rs`).
@@ -469,6 +472,7 @@ impl WriteOperationState {
             remembers_originals: false,
             mounted_dates: Arc::default(),
             answers: None,
+            started_by_a_person: false,
             budget: None,
             protected: None,
             root_must_be_new: AtomicBool::new(false),
@@ -648,6 +652,19 @@ impl WriteOperationState {
     pub fn with_journal_volumes(mut self, source_volume_id: VolumeId, dest_volume_id: VolumeId) -> Self {
         self.journal_volumes = Some((source_volume_id.clone(), dest_volume_id.clone()));
         self
+    }
+
+    /// Notes who asked for this operation (see [`started_by_a_person`](Self::started_by_a_person)).
+    /// Chained before wrapping the state in an `Arc`.
+    pub(crate) fn started_by(mut self, initiator: cmdr_operation_log::types::Initiator) -> Self {
+        self.started_by_a_person = initiator == cmdr_operation_log::types::Initiator::User;
+        self
+    }
+
+    /// Whether a person started this operation and is there to decide about it: ❌ not an agent's, one it
+    /// proposed and a person approved included, and not one that brought its answers along.
+    pub(crate) fn started_by_a_person(&self) -> bool {
+        self.started_by_a_person && self.answers.is_none()
     }
 
     /// Set the names top-level sources take at the destination (see

@@ -157,6 +157,8 @@ impl crate::Operations {
         let plan = rollback_operation_with_selection(vm, &writer, op_id, selection, |plan| {
             self.spawn_managed_inverse(&writer, plan, initiator, Arc::clone(&events), ends)
         })?;
+        // The move is being taken back, so what it left standing is all there is of those files soon.
+        self.stores().undated_originals().forget(op_id);
         Ok(RollbackDispatch {
             inverse_op_id: plan.inverse_op_id.to_string(),
         })

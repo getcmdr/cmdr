@@ -517,6 +517,7 @@ impl SettledOps for HoldsTheEnd {
             files_done: Some(1),
             files_skipped: Some(0),
             bytes_done: None,
+            originals_kept: 0,
             error: None,
             skipped: SkipList::Pending,
         })

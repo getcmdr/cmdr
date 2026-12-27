@@ -265,6 +265,37 @@ impl Stamp {
         }
     }
 
+    /// Its size, where its volume said one.
+    pub(crate) fn size(&self) -> Option<u64> {
+        match self {
+            Self::Local(LocalStamp { size, .. }) => Some(*size),
+            Self::Listed(ListedStamp { size, .. }) => *size,
+        }
+    }
+
+    /// Whether the date is all that's missing here: a plain file whose volume gave its size and a number
+    /// of its own. Then [`StillThe::CantTell`] means that the date was missing again and everything else
+    /// was the same. ❗ A file without any number isn't one: another file of its size would look alike.
+    pub(crate) fn knows_all_but_its_date(&self) -> bool {
+        match self {
+            Self::Local(_) => false,
+            Self::Listed(ListedStamp {
+                size,
+                is_link,
+                modified_at,
+                node,
+                inode,
+                on_disk,
+            }) => {
+                size.is_some()
+                    && !is_link
+                    && modified_at.is_none()
+                    && on_disk.is_none()
+                    && (node.is_some() || inode.is_some())
+            }
+        }
+    }
+
     /// Whether a save made after `read_from` would show: the file needs a date,
     /// and one far enough back that the save can't land on the same clock tick.
     pub(crate) fn shows_a_save_after(&self, read_from: SystemTime) -> bool {

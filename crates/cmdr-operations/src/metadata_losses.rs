@@ -108,6 +108,17 @@ impl MetadataLosses {
         self.bump(LostMetadataClass::AlternateStreams);
     }
 
+    /// Whether some item landed without its tags, other extended attributes, or extra data streams, which
+    /// may be nowhere but on its original then.
+    pub(crate) fn lost_attributes(&self) -> bool {
+        CLASSES.iter().zip(&self.counts).any(|(class, count)| {
+            matches!(
+                class,
+                LostMetadataClass::ExtendedAttributes | LostMetadataClass::AlternateStreams
+            ) && count.load(Ordering::Relaxed) > 0
+        })
+    }
+
     /// The originals that hold streams all stayed in the source, so nobody lost any
     /// (`stream_losses.rs`), and the completion counts the originals instead.
     pub(crate) fn streams_stayed_with_their_originals(&self) {

@@ -906,7 +906,7 @@ fn the_columns_outside_the_ladder_take_no_schema_version_so_an_older_version_sti
     }
     migrate_to_current(&conn).expect("migrate to current");
 
-    conn.prepare("SELECT items_skipped, ways FROM operations")
+    conn.prepare("SELECT items_skipped, ways, originals_kept FROM operations")
         .expect("the columns are there");
     let version = read_schema_version(&conn).expect("version");
     assert_eq!(version, MIGRATIONS.last().expect("ladder non-empty").version);
@@ -961,8 +961,8 @@ fn a_row_from_an_older_version_keeps_its_count_and_never_guesses_what_was_skippe
             .expect("read")
             .expect("the row is there");
         assert_eq!(
-            (op.item_count, op.items_done, op.items_skipped),
-            (6, 6, None),
+            (op.item_count, op.items_done, op.items_skipped, op.originals_kept),
+            (6, 6, None, 0),
             "{op_id}"
         );
     }

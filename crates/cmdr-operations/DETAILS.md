@@ -2035,7 +2035,8 @@ verbs read one-to-one:
   `resolve_write_conflict`, `pending_write_conflict`, `retry_conflict_compare`, `continue_without_gone_sources`,
   `pending_sources_gone`, `answer_locked_sources`, `pending_locked_sources`, `answer_unopenable_archive`,
   `pending_unopenable_archive` (the three parked questions, each an answer plus a read for a surface that arrives late),
-  and `transfer_trees` (a facade: `view` a window, `release` a settled one's kept tree).
+  `answer_undated_originals` (what becomes of the originals a finished move left for want of a date), and
+  `transfer_trees` (a facade: `view` a window, `release` a settled one's kept tree).
 - **Busy volumes and the sink adapter**: `busy_volume_ids` (Eject's guard), `register_external_volume_op` /
   `release_external_volume_op` (drag-out's busy volume, macOS), and `retain_failure` (the app's sink adapter keeps a
   failed op on the queue).

@@ -131,7 +131,12 @@ pub(crate) const HOLDS_AN_EDIT: u32 = 13;
 /// **No backfill**: nothing in an older row says either.
 /// - `items_skipped`: how many items the operation left out (#2549).
 /// - `ways`: where the folders a transfer ran between really were (`ways.rs`, #2596).
-const BESIDE_THE_LADDER: [(&str, &str); 2] = [("items_skipped", "INTEGER"), ("ways", "TEXT")];
+/// - `originals_kept`: how many of a move's items it only copied so far (`writer/originals_left.rs`, #2552).
+const BESIDE_THE_LADDER: [(&str, &str); 3] = [
+    ("items_skipped", "INTEGER"),
+    ("ways", "TEXT"),
+    ("originals_kept", "INTEGER"),
+];
 
 /// Bring a journal up to what this build reads and writes: the ladder, then the columns outside it.
 pub(crate) fn migrate_to_current(conn: &Connection) -> Result<(), OperationLogStoreError> {

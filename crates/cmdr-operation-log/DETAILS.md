@@ -110,7 +110,7 @@ backfilling is the decision, not a shortcut: a v1 row's skip has no recorded rea
 a fabricated fact in the user's own history. NULL reads as "reason not recorded" everywhere (`Option<SkipReason>` on the
 read side), which is what actually happened.
 
-**Two columns are outside the ladder**: `operations.items_skipped` and `operations.ways`
+**Three columns are outside the ladder**: `operations.items_skipped`, `operations.ways`, and `operations.originals_kept`
 (`migrations.rs::BESIDE_THE_LADDER`, Decision/Why). A version number makes every older build refuse the whole log after
 going back (0.66.0 is on v12), and a column nobody has to understand is no reason for that. Each is added at open where
 it's missing, with no version: 0.66.0 names its columns, so it skips these, and leaves them NULL ("not known") on rows
@@ -1214,8 +1214,13 @@ original (David, 2026-12-26, #2547). It's the same act as above, on the same rec
   bytes say it, with no link on the way.
 - **No record keeps both** (`RestoreTargetOccupied`): an app that quit before the move ended, or a move from before
   this. An original that's gone by then is brought back from its copy, as ever.
-- **Only the local engine's moves.** A move through volumes writes no row for a file still in both places
-  (`volume/held_sweeps.rs::journal_what_went`), so its undo leaves both.
+- **The local engine's moves.** A move through volumes writes no row for a file still in both places
+  (`volume/held_sweeps.rs::journal_what_went`), so its undo leaves both, with one exception:
+- **An original left for want of a date has its row and its record**, without a date in it. An undo can't vouch for such
+  a file, so it keeps both. `operations.originals_kept` counts them: that many of the move's items are copied, not
+  moved. The delete a person may ask for afterwards takes each one that went off the count
+  (`OpJournal::note_originals_gone`), and an undo then brings the file home from its copy. Which files:
+  `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Originals without a date".
 
 Pinned by `crates/cmdr-operations/src/transfer/move_op/move_left_in_both_tests.rs`, a cell for each case where both
 stay, and the generated sequence that found it (`fuzzing/local/seeds_tests.rs`).

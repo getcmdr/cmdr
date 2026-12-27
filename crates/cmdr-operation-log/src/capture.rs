@@ -129,6 +129,10 @@ pub trait OperationJournal: Send + Sync {
     /// standing though its copy landed, and how the move read it (`rollback/came_home.rs`).
     fn record_original_left(&self, _op_id: &OperationId, _source: (&VolumeId, String, String), _read_as: FileLook) {}
 
+    /// Hear that `kept` more of the originals of the move `op_id` stay for want of a date, or fewer: a
+    /// later delete took some. The history counts those as copied.
+    fn count_originals_kept(&self, _op_id: &OperationId, _kept: i64) {}
+
     /// Hear where the folders a transfer runs between really are, before it writes anything
     /// (`store/ways.rs`): an undo trusts a link on the way to either end only while it leads there.
     fn record_ways(&self, _op_id: &OperationId, _ways: Vec<Way>) {}
@@ -579,6 +583,12 @@ impl OperationJournal for WriterJournal {
 
     fn record_original_left(&self, op_id: &OperationId, source: (&VolumeId, String, String), read_as: FileLook) {
         self.open.note_original_left(op_id, source, read_as);
+    }
+
+    fn count_originals_kept(&self, op_id: &OperationId, kept: i64) {
+        if let Err(e) = self.open.writer.count_originals_kept(op_id, kept) {
+            log::warn!(target: "operation_log", "count_originals_kept({op_id}) failed: {e}");
+        }
     }
 
     fn record_ways(&self, op_id: &OperationId, ways: Vec<Way>) {

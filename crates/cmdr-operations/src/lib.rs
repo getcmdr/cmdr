@@ -279,6 +279,9 @@ mod tree_view_tests;
 mod twin_names;
 mod types;
 mod unblocked_removal;
+/// The delete of what a move left for want of a date (#2552).
+#[cfg(test)]
+mod undated_originals_tests;
 #[cfg(test)]
 mod undo_test_support;
 mod unique_name;
@@ -394,11 +397,12 @@ pub use types::{
     MayBeDeletedItems, OperationStatus, ReadOnlySide, RenamedItemBack, RetryOutcome, ScanPreviewCancelledEvent,
     ScanPreviewCompleteEvent, ScanPreviewErrorEvent, ScanPreviewProgressEvent, ScanPreviewPurpose, ScanPreviewRefusal,
     ScanPreviewStartResult, ScanProgressEvent, SourceItemOutcome, SourcesGoneAnswerOutcome, TransferActivity,
-    TransferLeaves, UnopenableArchiveAnswer, UnopenableArchiveAnswerOutcome, VolumeCopyConfig, WriteCancelledEvent,
-    WriteCompleteEvent, WriteConflictCompareProgressEvent, WriteConflictComparedEvent, WriteConflictEvent,
-    WriteConflictResolvedEvent, WriteErrorEvent, WriteLockedSourcesEvent, WriteOperationConfig, WriteOperationError,
-    WriteOperationPhase, WriteOperationStartResult, WriteOperationType, WriteProgressEvent, WriteSettledEvent,
-    WriteSourceItemDoneEvent, WriteSourceItemsDoneEvent, WriteSourcesGoneEvent, WriteUnopenableArchiveEvent,
+    TransferLeaves, UndatedOriginalsAnswer, UndatedOriginalsOutcome, UnopenableArchiveAnswer,
+    UnopenableArchiveAnswerOutcome, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent,
+    WriteConflictCompareProgressEvent, WriteConflictComparedEvent, WriteConflictEvent, WriteConflictResolvedEvent,
+    WriteErrorEvent, WriteLockedSourcesEvent, WriteOperationConfig, WriteOperationError, WriteOperationPhase,
+    WriteOperationStartResult, WriteOperationType, WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
+    WriteSourceItemsDoneEvent, WriteSourcesGoneEvent, WriteUnopenableArchiveEvent,
 };
 // What an agent's operation answers by itself, and the skip list it settles with
 // (`types/start_answers.rs`).
@@ -512,6 +516,8 @@ pub(crate) struct EngineStores {
     packed_originals: packed_originals::PackedOriginalsStore,
     /// Whose turn it is to rewrite each zip.
     zip_turns: archive_edit::ZipTurns,
+    /// What finished moves left standing for want of a date, for the delete a person may ask for.
+    undated_originals: transfer::volume::UndatedOriginalsStore,
 }
 
 impl EngineStores {
@@ -526,6 +532,7 @@ impl EngineStores {
             leftover_cleanups: transfer::leftover_cleanup::LeftoverCleanups::new(),
             packed_originals: packed_originals::PackedOriginalsStore::default(),
             zip_turns: archive_edit::ZipTurns::default(),
+            undated_originals: transfer::volume::UndatedOriginalsStore::default(),
         }
     }
 
@@ -537,6 +544,11 @@ impl EngineStores {
     /// Whose turn it is to rewrite each zip (`archive_edit/zip_turns.rs`).
     pub(crate) fn zip_turns(&self) -> &archive_edit::ZipTurns {
         &self.zip_turns
+    }
+
+    /// What finished moves left standing for want of a date (`transfer/volume/undated_originals.rs`).
+    pub(crate) fn undated_originals(&self) -> &transfer::volume::UndatedOriginalsStore {
+        &self.undated_originals
     }
 
     /// The background cleanup passes of stopped transfers.

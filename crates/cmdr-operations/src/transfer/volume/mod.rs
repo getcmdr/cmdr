@@ -85,6 +85,7 @@ mod strategy;
 mod stream_pipe;
 mod top_level_conflict;
 mod transfer_error;
+mod undated_originals;
 mod unreached_rows;
 
 // The public surface. Everything else in here is an implementation detail of
@@ -131,6 +132,8 @@ pub(crate) use transfer_error::{
     PathRole, PathedVolumeError, WriteFailure, failed_path_text, map_failure_after_wait, map_finalize_failure,
     map_volume_error, source_not_removed,
 };
+/// The originals a move left for want of a date, for the delete a person may ask for.
+pub(crate) use undated_originals::{UndatedCheck, UndatedOriginals, UndatedOriginalsStore};
 /// The rows of a folder's listing that no path reaches, for the volume delete's own walk.
 pub(crate) use unreached_rows::take_out_unreached;
 

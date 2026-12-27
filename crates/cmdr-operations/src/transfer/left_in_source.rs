@@ -115,6 +115,8 @@ impl LeftInSource {
             item_count: self.appeared,
             changed_count: self.changed,
             unproven_count: self.unproven,
+            // A move between two volumes fills it in once it's done.
+            undated_count: 0,
             not_held_count: self.not_held,
             streams_kept_count: self.streams_kept,
             archive_unconfirmed: self.archive_unconfirmed,

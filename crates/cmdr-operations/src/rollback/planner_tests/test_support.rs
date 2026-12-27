@@ -443,6 +443,7 @@ pub(super) fn blank_op_row() -> OperationRow {
         item_count: 0,
         items_done: 0,
         items_skipped: None,
+        originals_kept: 0,
         bytes_total: 0,
         search_coverage: SearchCoverage::Full,
         search_coverage_reason: None,

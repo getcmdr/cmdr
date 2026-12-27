@@ -14,6 +14,9 @@ use super::source_ledger::CarriedSource;
 /// Told how many files went so far, and which was the last.
 type OnFiles<'a> = dyn Fn(usize, &AppPath) + Sync + 'a;
 
+/// Told what the volume just removed.
+type OnGone<'a> = dyn Fn(&AppPath) + Sync + 'a;
+
 /// The originals a sweep asked its volume to remove, for the history of a move
 /// that stopped partway: they're the ones an undo has to bring home.
 ///
@@ -30,6 +33,8 @@ pub(crate) struct Removals<'a> {
     /// Hears how many files went so far and which was the last, after each request for some.
     on_files: Option<&'a OnFiles<'a>>,
     files: AtomicUsize,
+    /// Hears of each file or folder the volume said it removed, right then.
+    on_gone: Option<&'a OnGone<'a>>,
 }
 
 impl<'a> Removals<'a> {
@@ -37,6 +42,14 @@ impl<'a> Removals<'a> {
         Self {
             on_files: Some(on_files),
             ..Self::default()
+        }
+    }
+
+    /// [`Self::telling`], and `on_gone` hears of each one that went as it goes.
+    pub(crate) fn telling_each(on_files: &'a OnFiles<'a>, on_gone: &'a OnGone<'a>) -> Self {
+        Self {
+            on_gone: Some(on_gone),
+            ..Self::telling(on_files)
         }
     }
 
@@ -49,7 +62,7 @@ impl<'a> Removals<'a> {
     }
 
     /// Whether `file` is gone from the source, as far as anyone can tell.
-    pub(super) fn took(&self, file: &AppPath) -> bool {
+    pub(crate) fn took(&self, file: &AppPath) -> bool {
         self.went.lock_ignore_poison().contains(file)
     }
 
@@ -91,8 +104,14 @@ impl<'a> Removals<'a> {
                         | VolumeError::IoError { raw_os_error: None, .. }
                 )
         };
-        if answer.as_ref().is_err_and(|e| !may_be_gone(e)) {
-            self.still_there(file);
+        match answer {
+            Ok(()) => {
+                if let Some(gone) = self.on_gone {
+                    gone(file);
+                }
+            }
+            Err(e) if may_be_gone(e) => {}
+            Err(_) => self.still_there(file),
         }
     }
 }

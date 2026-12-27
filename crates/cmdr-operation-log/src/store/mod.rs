@@ -167,6 +167,9 @@ pub struct OperationRow {
     /// crash cut off, and one from before the log kept it, whose `items_done` may have
     /// counted them.
     pub items_skipped: Option<u64>,
+    /// Of `items_done`, how many a finished move only copied: their originals stayed because the
+    /// device gives no dates. Goes down as a person has those deleted, and 0 for anything else.
+    pub originals_kept: u64,
     pub bytes_total: u64,
     pub search_coverage: SearchCoverage,
     pub search_coverage_reason: Option<SearchCoverageReason>,
@@ -353,7 +356,7 @@ fn decode_opt<T>(
 
 pub(super) const OPERATION_COLUMNS: &str = "op_id, kind, archive_subkind, initiator, execution_status, rollback_state, \
      not_rollbackable_reason, rolls_back_op_id, source_volume_id, dest_volume_id, started_at, ended_at, \
-     item_count, items_done, bytes_total, search_coverage, search_coverage_reason, dev_summary, items_skipped";
+     item_count, items_done, bytes_total, search_coverage, search_coverage_reason, dev_summary, items_skipped, originals_kept";
 
 pub(super) fn map_operation_row(row: &rusqlite::Row<'_>) -> Result<OperationRow, OperationLogStoreError> {
     let rollback_state = decode(row.get(5)?, RollbackState::from_token, "rollback_state")?;
@@ -390,6 +393,7 @@ pub(super) fn map_operation_row(row: &rusqlite::Row<'_>) -> Result<OperationRow,
         item_count: row.get::<_, i64>(12)? as u64,
         items_done: row.get::<_, i64>(13)? as u64,
         items_skipped: row.get::<_, Option<i64>>(18)?.map(|count| count as u64),
+        originals_kept: row.get::<_, Option<i64>>(19)?.map_or(0, |count| count as u64),
         bytes_total: row.get::<_, i64>(14)? as u64,
         search_coverage: decode(row.get(15)?, SearchCoverage::from_token, "search_coverage")?,
         search_coverage_reason: decode_opt(row.get(16)?, SearchCoverageReason::from_token, "search_coverage_reason")?,

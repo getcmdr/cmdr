@@ -36,6 +36,27 @@ impl OperationLogWriter {
     }
 }
 
+impl OperationLogWriter {
+    /// Counts `kept` more of what the move `op_id` did as copied and not moved, or fewer: their originals
+    /// stay for want of a date, or went since. Doesn't wait for the write.
+    pub(crate) fn count_originals_kept(&self, op_id: &OperationId, kept: i64) -> Result<(), OperationLogStoreError> {
+        self.send(WriteMessage::CountOriginalsKept {
+            op_id: op_id.clone(),
+            kept,
+        })
+    }
+}
+
+pub(super) fn apply_kept(conn: &Connection, op_id: &OperationId, kept: i64) {
+    let counted = conn.execute(
+        "UPDATE operations SET originals_kept = MAX(COALESCE(originals_kept, 0) + ?2, 0) WHERE op_id = ?1",
+        rusqlite::params![op_id, kept],
+    );
+    if let Err(e) = counted {
+        log::warn!(target: "operation_log", "count_originals_kept({op_id}, {kept}) failed: {e}");
+    }
+}
+
 /// The moved copy's side of each record is the row's own: what the move wrote down when it landed. The
 /// outcome stays as it is, so the tree summary has nothing to hear.
 pub(super) fn apply(

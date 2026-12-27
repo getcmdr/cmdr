@@ -339,6 +339,7 @@ fn clause_4_an_unproven_original_stays_only_where_its_volume_refused_the_look() 
             item_count: 0,
             changed_count: 0,
             unproven_count,
+            undated_count: 0,
             not_held_count: 0,
             streams_kept_count: 0,
             archive_unconfirmed: false,
