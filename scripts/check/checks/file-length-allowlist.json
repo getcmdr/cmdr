@@ -73,10 +73,6 @@
       "lines": 938,
       "reason": "flat registry data, one object literal per Advanced setting in page order (no logic); length tracks how many settings the Advanced page holds, and splitting it would only scatter one page's rows across files"
     },
-    "apps/desktop/src/lib/sync/sync-state.svelte.ts": {
-      "lines": 818,
-      "reason": "One cohesive job: the session behind the Synchronize dialog, a single closure over about twenty pieces of state (rows, filters, review, notice, hidden links) that its methods share. The start's answers are its newest part; a file of their own would take the whole closure as parameters."
-    },
     "apps/desktop/src/lib/tauri-commands/index.ts": {
       "lines": 1393,
       "reason": "A pure barrel: nothing but `export { … } from './x'` and `export type { … }` across about 40 domain sub-files, one line per re-exported symbol, with zero declarations, imports, or logic anywhere in it. `tauri-commands/CLAUDE.md` makes it the single stable import path precisely so sub-file layout can shift behind it, so its length tracks the IPC surface and cutting it would mean either fewer commands or breaking that contract."
