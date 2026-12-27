@@ -7,7 +7,7 @@ import {
   buildTransferPropsFromSnapshot,
 } from './transfer-operations'
 import { capabilitiesForPane } from '../volume/volume-capabilities'
-import { announceRowsStillSettling, refuseOpening } from './operation-start-gate'
+import { announceRowsStillSettling, refuseOpening, retireRowsRefusal } from './operation-start-gate'
 import { passesHomeFolderGuard } from '../navigate/home-folder-guard'
 import { ROW_SETTLE_BUDGET_MS } from '../listing/pressed-rows'
 import { toBackendSelectionOrCursor } from '#lib/file-operations/transfer/transfer-dialog-utils.js'
@@ -176,7 +176,8 @@ export function createTransferDialogOpener(
     const settled =
       stillTheSamePress &&
       (!hasSelection || ref.isRowStateReady() || (await ref.whenRowStateReady(press.deadline - Date.now())))
-    if (!settled && !press.isCalledOff()) announceRowsStillSettling(press.mcpRequestId, ref.getRowState().unsettledBy())
+    if (settled) retireRowsRefusal()
+    else if (!press.isCalledOff()) announceRowsStillSettling(press.mcpRequestId, ref.getRowState().unsettledBy())
     return settled
   }
 

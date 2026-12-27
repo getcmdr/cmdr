@@ -10,6 +10,7 @@ import {
 } from '#lib/tauri-commands/index.js'
 import { basenameInVolume } from '#lib/path/grammar.js'
 import { addToast, addToastForPane } from '#lib/ui/toast/index.js'
+import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { getSnapshot, resolveSnapshotPaths, snapshotIdFromPanePath } from '#lib/search/snapshot-store.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { isPlainFilesystemPath } from '#lib/path/canonical.js'
@@ -172,6 +173,10 @@ function clipboardFilesRefusalMessage(error: unknown): string | null {
   return null
 }
 
+/** What a copy or cut said last: the next one replaces it, so a copy that works answers a refusal. */
+const COPY_TOAST_ID = 'clipboard-copy'
+const PASTE_TOAST_ID = 'clipboard-paste-refused'
+
 /**
  * Tells the person about a clipboard refusal they can act on, and logs every one: a refusal the
  * toast explains is an expected state (a warning), anything else an error.
@@ -179,7 +184,9 @@ function clipboardFilesRefusalMessage(error: unknown): string | null {
 function reportClipboardFailure(what: string, error: unknown): void {
   const message = clipboardFilesRefusalMessage(error)
   if (message !== null) {
-    addToast(message, { level: 'warn' })
+    // A busy clipboard asks for another go; the others for a rename first.
+    const busy = asClipboardFilesError(error)?.type === 'busy'
+    addToast(message, { level: 'warn', ...(busy ? { id: COPY_TOAST_ID } : nextStepToast(COPY_TOAST_ID)) })
     log.warn('{what} refused: {error}', { what, error })
     return
   }
@@ -269,7 +276,7 @@ export function createClipboardOperations(
   function refusedAsSource(state: { volumeId: string; path: string }): boolean {
     const source = checkTransferSourceGuard(state.volumeId, state.path)
     if (source.ok) return false
-    addToast(source.alert.message, { level: 'info' })
+    addToast(source.alert.message, { level: 'info', ...nextStepToast(COPY_TOAST_ID) })
     return true
   }
 
@@ -391,12 +398,15 @@ export function createClipboardOperations(
     if (snapshotClip) {
       const refusal = snapshotClipboardRefusal(snapshotClip)
       if (refusal.refused) {
-        addToast(copyOutRefusalToast(refusal.family), { level: 'info' })
+        addToast(copyOutRefusalToast(refusal.family), { level: 'info', ...nextStepToast(COPY_TOAST_ID) })
         return
       }
       try {
         const count = await copyPathsToClipboard(snapshotClip.paths)
-        addToast(tString('fileExplorer.clipboard.copied', { countText: formatNumber(count), count }), { level: 'info' })
+        addToast(tString('fileExplorer.clipboard.copied', { countText: formatNumber(count), count }), {
+          level: 'info',
+          id: COPY_TOAST_ID,
+        })
       } catch (error) {
         reportClipboardFailure('Clipboard copy from snapshot', error)
       }
@@ -409,13 +419,13 @@ export function createClipboardOperations(
 
     const copyOutHint = routedCopyOutHint(state.volumeId, state.path)
     if (copyOutHint) {
-      addToast(copyOutHint, { level: 'info' })
+      addToast(copyOutHint, { level: 'info', ...nextStepToast(COPY_TOAST_ID) })
       return
     }
 
     const copyFamily = copyOutRefusalFamily(state.volumeId, state.path)
     if (copyFamily) {
-      addToast(copyOutRefusalToast(copyFamily), { level: 'info' })
+      addToast(copyOutRefusalToast(copyFamily), { level: 'info', ...nextStepToast(COPY_TOAST_ID) })
       return
     }
 
@@ -423,7 +433,10 @@ export function createClipboardOperations(
       const paths = await readClipboardSourcePaths(state)
       if (!paths) return
       const count = await copyPathsToClipboard(paths)
-      addToast(tString('fileExplorer.clipboard.copied', { countText: formatNumber(count), count }), { level: 'info' })
+      addToast(tString('fileExplorer.clipboard.copied', { countText: formatNumber(count), count }), {
+        level: 'info',
+        id: COPY_TOAST_ID,
+      })
     } catch (error) {
       reportClipboardFailure('Clipboard copy', error)
     }
@@ -435,13 +448,14 @@ export function createClipboardOperations(
     if (snapshotClip) {
       const refusal = snapshotClipboardRefusal(snapshotClip)
       if (refusal.refused) {
-        addToast(moveOutRefusalToast(refusal.family), { level: 'info' })
+        addToast(moveOutRefusalToast(refusal.family), { level: 'info', ...nextStepToast(COPY_TOAST_ID) })
         return
       }
       try {
         const count = await cutPathsToClipboard(snapshotClip.paths)
         addToast(tString('fileExplorer.clipboard.cutReady', { countText: formatNumber(count), count }), {
           level: 'info',
+          id: COPY_TOAST_ID,
         })
       } catch (error) {
         reportClipboardFailure('Clipboard cut from snapshot', error)
@@ -455,13 +469,13 @@ export function createClipboardOperations(
 
     const copyOutHint = routedCopyOutHint(state.volumeId, state.path)
     if (copyOutHint) {
-      addToast(copyOutHint, { level: 'info' })
+      addToast(copyOutHint, { level: 'info', ...nextStepToast(COPY_TOAST_ID) })
       return
     }
 
     const cutFamily = copyOutRefusalFamily(state.volumeId, state.path)
     if (cutFamily) {
-      addToast(moveOutRefusalToast(cutFamily), { level: 'info' })
+      addToast(moveOutRefusalToast(cutFamily), { level: 'info', ...nextStepToast(COPY_TOAST_ID) })
       return
     }
 
@@ -471,6 +485,7 @@ export function createClipboardOperations(
       const count = await cutPathsToClipboard(paths)
       addToast(tString('fileExplorer.clipboard.cutReady', { countText: formatNumber(count), count }), {
         level: 'info',
+        id: COPY_TOAST_ID,
       })
     } catch (error) {
       reportClipboardFailure('Clipboard cut', error)
@@ -493,7 +508,8 @@ export function createClipboardOperations(
       paneRef,
       // Paste-as-file feedback describes the focused pane's directory, so tag it.
       originPane: focused,
-      onNothingCreated: () => addToastForPane(focused, noFilesOnClipboardMessage(), { level: 'warn' }),
+      onNothingCreated: () =>
+        addToastForPane(focused, noFilesOnClipboardMessage(), { level: 'warn', ...nextStepToast(PASTE_TOAST_ID) }),
     })
   }
 
@@ -516,7 +532,7 @@ export function createClipboardOperations(
     const volumeId = access.getPaneVolumeId(focused)
     const destFamily = schemePathClipboardFamily(volumeId)
     if (destFamily) {
-      addToastForPane(focused, copyInRefusalToast(destFamily), { level: 'info' })
+      addToastForPane(focused, copyInRefusalToast(destFamily), { level: 'info', ...nextStepToast(PASTE_TOAST_ID) })
       return true
     }
 
@@ -527,8 +543,9 @@ export function createClipboardOperations(
     // archive kind-from-path check.
     const guard = checkTransferDestinationGuard(volumeId, access.getVolumes(), destPath)
     if (!guard.ok) {
-      if (guard.toast) addToastForPane(focused, guard.toast.message, { level: guard.toast.level })
-      else dialogs.showAlert(guard.alert.title, guard.alert.message)
+      if (guard.toast) {
+        addToastForPane(focused, guard.toast.message, { level: guard.toast.level, ...nextStepToast(PASTE_TOAST_ID) })
+      } else dialogs.showAlert(guard.alert.title, guard.alert.message)
       return true
     }
     return false
@@ -586,6 +603,7 @@ export function createClipboardOperations(
     const split = splitClipboardKinds(result.isDirectory, result.paths.length)
 
     if (!waiting.goOn()) return false
+    retireNextStepToast(PASTE_TOAST_ID)
     dialogs.startTransferProgress({
       operationType,
       sourcePaths,

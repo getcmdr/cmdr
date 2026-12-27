@@ -2,6 +2,7 @@ import { getDebugLogPath } from '#lib/tauri-commands/index.js'
 import { openFileViewer } from '#lib/file-viewer/open-viewer.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { getAppLogger } from './logger'
 
 /**
@@ -12,7 +13,7 @@ export async function openDebugLog(): Promise<void> {
   try {
     const path = await getDebugLogPath()
     if (path == null) {
-      addToast(tString('commands.handler.viewDebugLog.disabled'), { level: 'info' })
+      addToast(tString('commands.handler.viewDebugLog.disabled'), { level: 'info', ...nextStepToast('debug-log-off') })
       return
     }
     await openFileViewer(path, 'root', { tail: true, logView: true })

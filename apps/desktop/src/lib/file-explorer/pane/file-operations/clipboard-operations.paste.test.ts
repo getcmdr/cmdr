@@ -27,7 +27,10 @@ describe('clipboard refusals a person can act on', () => {
 
     await createClipboardOperations(buildAccess(), buildDialogs()).pasteFromClipboard(false)
 
-    expect(addToastSpy).toHaveBeenCalledWith(expect.stringContaining('“C:\\x\\a.”'), { level: 'warn' })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      expect.stringContaining('“C:\\x\\a.”'),
+      expect.objectContaining({ level: 'warn', timeoutMs: 15_000 }),
+    )
     expect(dialogsStub.startTransferProgress).not.toHaveBeenCalled()
   })
 })
@@ -38,7 +41,10 @@ describe('pasteFromClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).pasteFromClipboard(false)
 
-    expect(addToastSpy).toHaveBeenCalledWith('Use F5 to copy files onto this device.', { level: 'info' })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'Use F5 to copy files onto this device.',
+      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
+    )
     expect(readClipboardFilesSpy).not.toHaveBeenCalled()
     expect(dialogsStub.startTransferProgress).not.toHaveBeenCalled()
   })
@@ -49,7 +55,10 @@ describe('pasteFromClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).pasteFromClipboard(false)
 
-    expect(addToastSpy).toHaveBeenCalledWith('Copy files onto this device with the Copy command.', { level: 'info' })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'Copy files onto this device with the Copy command.',
+      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
+    )
   })
 
   it('refuses pasting onto an SFTP pane as a SERVER, before reading the clipboard', async () => {
@@ -61,7 +70,10 @@ describe('pasteFromClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).pasteFromClipboard(false)
 
-    expect(addToastSpy).toHaveBeenCalledWith('Use F5 to copy files onto this server.', { level: 'info' })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'Use F5 to copy files onto this server.',
+      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
+    )
     expect(readClipboardFilesSpy).not.toHaveBeenCalled()
     expect(dialogsStub.startTransferProgress).not.toHaveBeenCalled()
   })
@@ -117,9 +129,13 @@ describe('pasteFromClipboard', () => {
     // The wired onNothingCreated warns, naming the live copy key.
     getLiveShortcutsSpy.mockImplementation((commandId) => (commandId === 'edit.copy' ? ['Ctrl+C'] : []))
     pasteClipboardContentAsFileSpy.mock.calls[0][0].onNothingCreated()
-    expect(addToastSpy).toHaveBeenCalledWith('No files on the clipboard. Copy files first with Ctrl+C.', {
-      level: 'warn',
-    })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'No files on the clipboard. Copy files first with Ctrl+C.',
+      expect.objectContaining({
+        level: 'warn',
+        timeoutMs: 15_000,
+      }),
+    )
     expect(dialogsStub.startTransferProgress).not.toHaveBeenCalled()
   })
 
@@ -133,7 +149,10 @@ describe('pasteFromClipboard', () => {
       buildDialogs(),
     ).pasteFromClipboard(false)
     pasteClipboardContentAsFileSpy.mock.calls[0][0].onNothingCreated()
-    expect(addToastSpy).toHaveBeenCalledWith('No files on the clipboard. Copy files first.', { level: 'warn' })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'No files on the clipboard. Copy files first.',
+      expect.objectContaining({ level: 'warn', timeoutMs: 15_000 }),
+    )
   })
 
   it('does NOT run the content fallback when file URLs are present (transfer path owns it)', async () => {

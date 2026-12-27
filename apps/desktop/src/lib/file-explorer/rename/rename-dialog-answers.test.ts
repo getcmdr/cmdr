@@ -24,6 +24,7 @@ vi.mock('#lib/file-operations/mutation-error.js', () => ({
   asMutationError: (e: unknown) => (typeof e === 'object' && e !== null && 'type' in e ? e : null),
 }))
 vi.mock('#lib/file-operations/mutation-error-messages.js', () => ({
+  mutationErrorNamesNextStep: () => false,
   renderMutationError: (failure: { type: string }, noun: string) => `${failure.type} (${noun})`,
 }))
 vi.mock('#lib/file-operations/delete/may-be-deleted-toast.js', () => ({ raiseMayBeDeletedToast: raiseMayBeDeletedSpy }))
@@ -208,7 +209,11 @@ describe('the conflict question', () => {
     await vi.waitFor(() => {
       expect(deps.closeAndRefocus).toHaveBeenCalledOnce()
     })
-    expect(addToastSpy).toHaveBeenCalledWith('left', 'permissionDenied (file)', { level: 'error', timeoutMs: 4000 })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'left',
+      'permissionDenied (file)',
+      expect.objectContaining({ level: 'error', timeoutMs: 4000 }),
+    )
     expect(performRenameSpy).not.toHaveBeenCalled()
   })
 

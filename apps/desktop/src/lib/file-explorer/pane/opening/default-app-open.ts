@@ -23,6 +23,7 @@
 
 import { asOpenPathError, defaultAppName, openFile, openFileIgnoringRules } from '#lib/tauri-commands/index.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import RuleAppMissingToastContent from '#lib/open-rules/RuleAppMissingToastContent.svelte'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
@@ -130,9 +131,10 @@ export async function explainRefusal(
   // Windows: a path with no plain spelling (too long, a trailing dot, `CON`), so nothing launched.
   const key = failure?.type === 'noPlainPath' ? 'fileExplorer.open.noPlainPath' : 'fileExplorer.open.didNotOpen'
   addToast(tString(key, { fileName: entry.name }), {
-    id: OPENING_TOAST_ID,
     level: 'warn',
-    timeoutMs: NOTICE_TIMEOUT_MS,
+    ...(failure?.type === 'noPlainPath'
+      ? nextStepToast(OPENING_TOAST_ID)
+      : { id: OPENING_TOAST_ID, timeoutMs: NOTICE_TIMEOUT_MS }),
   })
   return 'notOpened'
 }
@@ -165,9 +167,5 @@ function explainNotOnThisMac(): void {
     viewKey === undefined
       ? tString('fileExplorer.open.notOnThisMacWithoutKey')
       : tString('fileExplorer.open.notOnThisMac', { viewKey })
-  addToast(message, {
-    id: OPENING_TOAST_ID,
-    level: 'info',
-    timeoutMs: NOTICE_TIMEOUT_MS,
-  })
+  addToast(message, { level: 'info', ...nextStepToast(OPENING_TOAST_ID) })
 }

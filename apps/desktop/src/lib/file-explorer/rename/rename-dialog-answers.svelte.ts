@@ -10,7 +10,7 @@
 import { raiseMayBeDeletedToast } from '#lib/file-operations/delete/may-be-deleted-toast.js'
 import { refreshListing, moveToTrash, type RenameValidityResult } from '#lib/tauri-commands/index.js'
 import { asMutationError } from '#lib/file-operations/mutation-error.js'
-import { renderMutationError } from '#lib/file-operations/mutation-error-messages.js'
+import { mutationErrorNamesNextStep, renderMutationError } from '#lib/file-operations/mutation-error-messages.js'
 import { fileExtension, kindOfRenamedName, withExtension } from '#lib/utils/file-extension.js'
 import { addToastForPane, type ToastOriginPane } from '#lib/ui/toast/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
@@ -79,10 +79,13 @@ export function createRenameDialogAnswers(deps: RenameDialogAnswersDeps) {
           // Worded in the user's language either way: a value that never
           // reached the typed path reads as the backend's own honest
           // fallback rather than as raw English.
-          showRenameRefusal(
-            deps.paneId,
-            renderMutationError(failure ?? { type: 'unexpected', detail: '' }, target.isDirectory ? 'folder' : 'file'),
-          )
+          showRenameRefusal(deps.paneId, {
+            message: renderMutationError(
+              failure ?? { type: 'unexpected', detail: '' },
+              target.isDirectory ? 'folder' : 'file',
+            ),
+            namesNextStep: failure !== null && mutationErrorNamesNextStep(failure),
+          })
         }
         if (rename.isSuperseded(sessionId)) return
         deps.closeAndRefocus()

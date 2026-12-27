@@ -13,6 +13,7 @@
 import { copyShareLink } from '#lib/tauri-commands/index.js'
 import type { ShareLinkExpiry } from '#lib/ipc/bindings.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import { getFocusedPaneVolumeId } from '#lib/file-explorer/pane/focused-pane-reads.js'
@@ -33,9 +34,13 @@ async function copyShareLinkUnderCursor(
   const volumeId = getFocusedPaneVolumeId()
   const row = await explorerRef?.getCursorRowForTerminal()
   if (!row || !rowCanShareLink(volumeId, row)) {
-    addToast(tString('commands.handler.shareLinkUnavailable'), { level: 'warn' })
+    addToast(tString('commands.handler.shareLinkUnavailable'), {
+      level: 'warn',
+      ...nextStepToast('share-link-unavailable'),
+    })
     return
   }
+  retireNextStepToast('share-link-unavailable')
   const outcome = await copyShareLink(volumeId, row.path, expiresIn)
   if (outcome.ok) {
     addToast(tString(COPIED[expiresIn]), { level: 'success', toastGroup: 'share-link', maxInGroup: 1 })

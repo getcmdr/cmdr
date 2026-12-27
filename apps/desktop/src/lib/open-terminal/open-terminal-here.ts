@@ -14,6 +14,7 @@ import {
   terminalAppDisplayName,
 } from '#lib/tauri-commands/index.js'
 import { addToast, dismissToast } from '#lib/ui/toast/index.js'
+import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { TERMINAL_APP_BUNDLE_ID } from '#lib/settings/sections/terminal-app-options.js'
 import { decideFirstUsePick } from './first-use-pick'
@@ -80,6 +81,7 @@ export async function openTerminalHereForFolder({ folder, volumeId }: OpenTermin
 
   try {
     const outcome = await openTerminalHere(folder, volumeId, appChoice)
+    retireNextStepToast(TOAST_ID)
     if (outcome === 'app_missing_opened_terminal_instead') {
       await reportMissingApp(appChoice)
     } else if (outcome === 'not_a_local_path' || outcome === 'no_plain_path') {
@@ -151,7 +153,14 @@ async function reportMissingApp(appChoice: string): Promise<void> {
   })
 }
 
+/** The messages that tell the person what to do before the terminal opens. */
+const NAMES_NEXT_STEP: ReadonlySet<Parameters<typeof tString>[0]> = new Set<Parameters<typeof tString>[0]>([
+  'commands.handler.openTerminalHere.commandPromptNetworkFolder',
+  'commands.handler.openTerminalHere.launchRefused',
+])
+
 /** A plain one-line toast, retiring whatever this action said before. */
 function showMessage(key: Parameters<typeof tString>[0], level: 'info' | 'error'): void {
-  replaceToast(tString(key), { level })
+  const lasting = NAMES_NEXT_STEP.has(key) ? nextStepToast(TOAST_ID) : {}
+  replaceToast(tString(key), { level, ...lasting })
 }

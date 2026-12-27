@@ -16,6 +16,7 @@ import {
   trackEvent,
 } from '#lib/tauri-commands/index.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import {
   revealFileInBestPane,
@@ -171,7 +172,7 @@ async function showEmptyToast(explorer: ExplorerAPI): Promise<void> {
 
 function showFdaToast(): void {
   addToast(LatestDownloadFdaToastContent, {
-    id: LATEST_DOWNLOAD_FDA_TOAST_ID,
+    ...nextStepToast(LATEST_DOWNLOAD_FDA_TOAST_ID),
     level: 'info',
     toastGroup: 'downloads-go-to-latest',
   })

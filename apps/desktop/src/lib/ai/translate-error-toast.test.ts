@@ -11,7 +11,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { AiTranslateErrorKind } from '#lib/ipc/bindings.js'
 
 const addToastMock = vi.fn()
-vi.mock('#lib/ui/toast/toast-store.svelte.js', () => ({
+vi.mock('#lib/ui/toast/toast-store.svelte.js', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   addToast: (...args: unknown[]): string => {
     addToastMock(...args)
     return 'toast-id'

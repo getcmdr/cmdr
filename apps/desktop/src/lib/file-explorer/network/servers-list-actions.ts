@@ -37,11 +37,13 @@ import {
 } from '../navigation/row-menu'
 import { runServerAccountAction, serverAccountFacts } from './share-list-sign-in'
 import { EjectFailure } from '../navigation/eject-error'
-import { ejectRefusalReport, wordEjectRefusal } from '../navigation/eject-error-messages'
+import { wordEjectRefusal } from '../navigation/eject-error-messages'
+import { raiseEjectRefusal } from '#lib/file-explorer/navigation/eject-refusal-toast.js'
 import { isVolumeBusy } from '#lib/stores/volume-busy-store.svelte.js'
 import { confirmDialog, confirmWithCheckbox } from '#lib/utils/confirm-dialog.js'
 import { openEditServerSheet } from '#lib/servers/open-sign-in.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import type { ServerRow } from './server-row-of-entry'
 import { shareListServerLabel } from './share-list-label'
@@ -97,6 +99,7 @@ export async function editServerRow(row: ServerRow): Promise<void> {
     addToast(tString('servers.hub.editNearbyHint', { name: row.name }), EDIT_HINT)
     return
   }
+  retireNextStepToast(EDIT_HINT.id)
   // A one-place server, which edits on its own through its volume id.
   if (row.volumeId) {
     await runServerRowAction({ action: 'edit', volumeId: row.volumeId, volumeName: row.name })
@@ -119,7 +122,7 @@ export async function editServerInView(view: { row: ServerRow | null; shareListP
   }
   const path = view.shareListPath
   if (!path) {
-    addToast(tString('servers.hub.editPickHint'), EDIT_HINT)
+    addToast(tString('servers.hub.editPickHint'), { ...EDIT_HINT, ...nextStepToast(EDIT_HINT.id) })
     return
   }
   const name = shareListServerLabel(path) ?? path
@@ -244,7 +247,7 @@ export function createServerRowActions(deps: ServerRowActionDeps): ServerRowActi
     try {
       const { kept } = await disconnectNetworkHost(host)
       if (!(await smbHostHasMounts(host))) return true
-      sayWhatStayed(kept)
+      sayWhatStayed(host.id, kept)
       // An `unexpected` one says that Cmdr couldn't tell.
       everyReasonSaid = kept.length > 0 && kept.every(({ error }) => error.type !== 'unexpected')
     } catch (e) {
@@ -439,12 +442,13 @@ export async function forgetSavedShare(volumeId: string, name: string): Promise<
 }
 
 /** One toast per share a server's Disconnect left mounted, in the words that share's own Unmount would use. */
-function sayWhatStayed(kept: ServerDisconnect['kept']): void {
+function sayWhatStayed(host: string, kept: ServerDisconnect['kept']): void {
   for (const { name, error } of kept) {
     const refusal = new EjectFailure(error)
-    addToast(
+    raiseEjectRefusal(
+      `${host}/${name}`,
       tString('fileExplorer.pane.detachShareFailedToast', { volumeName: name, message: wordEjectRefusal(refusal) }),
-      { level: 'error', report: ejectRefusalReport(refusal) },
+      refusal,
     )
   }
 }
@@ -461,7 +465,7 @@ function sayWhatStayed(kept: ServerDisconnect['kept']): void {
 export async function disconnectSmbHost(host: NetworkHost, label: string): Promise<void> {
   try {
     const { unmounted, kept } = await disconnectNetworkHost(host)
-    sayWhatStayed(kept)
+    sayWhatStayed(host.id, kept)
     if (kept.length > 0) return
     if (unmounted.length > 0) {
       addToast(tString('fileExplorer.network.browser.disconnected', { hostName: label }), { level: 'success' })

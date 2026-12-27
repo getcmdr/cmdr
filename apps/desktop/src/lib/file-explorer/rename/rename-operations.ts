@@ -25,19 +25,25 @@ import {
   type RenameValidityResult,
 } from '#lib/tauri-commands/index.js'
 import { asMutationError } from '#lib/file-operations/mutation-error.js'
-import { renderMutationError } from '#lib/file-operations/mutation-error-messages.js'
+import { mutationErrorNamesNextStep, renderMutationError } from '#lib/file-operations/mutation-error-messages.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { shownOriginalName, type RenameTarget } from './rename-state.svelte'
 import type { ExtensionChangePolicy } from '#lib/settings/index.js'
 
 const log = getAppLogger('rename')
 
+/** Why a rename didn't happen: the sentence, and whether it tells the person what to do. */
+export interface RenameRefusal {
+  message: string
+  namesNextStep?: boolean
+}
+
 /** How a rename that outlived the backend's reply deadline ended. */
-export type RenameSettled = { type: 'success'; newName: string } | { type: 'error'; message: string }
+export type RenameSettled = { type: 'success'; newName: string } | ({ type: 'error' } & RenameRefusal)
 
 export type RenameResult =
   | { type: 'noop' }
-  | { type: 'error'; message: string }
+  | ({ type: 'error' } & RenameRefusal)
   /** The volume is slow and the rename is still running: it may well land. `settled` says how it ended. */
   | { type: 'still-renaming'; settled: Promise<RenameSettled> }
   | { type: 'extension-ask'; oldExtension: string; newExtension: string }
@@ -84,7 +90,7 @@ export async function executeRenameSave(
   } catch (e) {
     // Same typed vocabulary as the rename itself, so a validity check that can't
     // run reads in the user's own language rather than in `diskutil` English.
-    return { type: 'error', message: renameFailureMessage(e, target.isDirectory, trimmedName) }
+    return { type: 'error', ...renameRefusal(e, target.isDirectory, trimmedName) }
   }
 
   if (!validity.valid) {
@@ -137,7 +143,7 @@ export async function performRename(
     onStillRunning: reportStillRunning,
   }).then(
     (): RenameSettled => ({ type: 'success', newName }),
-    (e: unknown): RenameSettled => ({ type: 'error', message: renameFailureMessage(e, target.isDirectory, newName) }),
+    (e: unknown): RenameSettled => ({ type: 'error', ...renameRefusal(e, target.isDirectory, newName) }),
   )
   const first = await Promise.race([settled, stillRunning])
   return first === 'still-running' ? { type: 'still-renaming', settled } : first
@@ -151,25 +157,34 @@ export async function performRename(
  * thrown `Error` from the IPC layer itself) reads as the same honest fallback
  * the backend would have sent, with the raw value logged instead of shown.
  */
-function renameFailureMessage(e: unknown, isDirectory: boolean, newName?: string): string {
+function renameRefusal(e: unknown, isDirectory: boolean, newName?: string): RenameRefusal {
   const failure = asMutationError(e)
-  if (failure) return renderMutationError(failure, isDirectory ? 'folder' : 'file', newName)
+  if (failure) {
+    return {
+      message: renderMutationError(failure, isDirectory ? 'folder' : 'file', newName),
+      ...(mutationErrorNamesNextStep(failure) ? { namesNextStep: true } : {}),
+    }
+  }
   log.warn('A rename call threw an untyped value: {error}', { error: e })
-  return renderMutationError({ type: 'unexpected', detail: '' }, isDirectory ? 'folder' : 'file')
+  return { message: renderMutationError({ type: 'unexpected', detail: '' }, isDirectory ? 'folder' : 'file') }
 }
 
 /**
- * Checks rename permission and returns a message to show, or null if permitted.
+ * Checks rename permission and returns the refusal to show, or null if permitted.
  *
  * `volumeId` rides along because the check is a LOCAL one: the backend answers
  * `Ok` untouched for a volume that serves its own I/O, whose paths no `lstat`
  * can open.
  */
-export async function checkPermission(path: string, isDirectory = false, volumeId?: string): Promise<string | null> {
+export async function checkPermission(
+  path: string,
+  isDirectory = false,
+  volumeId?: string,
+): Promise<RenameRefusal | null> {
   try {
     await checkRenamePermission(path, volumeId)
     return null
   } catch (e) {
-    return renameFailureMessage(e, isDirectory)
+    return renameRefusal(e, isDirectory)
   }
 }

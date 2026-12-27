@@ -87,7 +87,10 @@ describe.each(['selectAll', 'invert'] as const)('%s in a folder whose rows never
     const done = repo[action]()
     await vi.advanceTimersByTimeAsync(5000)
     await expect(done).resolves.toBe(false)
-    expect(addToast).toHaveBeenCalledExactlyOnceWith(NEVER_READY, { level: 'warn' })
+    expect(addToast).toHaveBeenCalledExactlyOnceWith(
+      NEVER_READY,
+      expect.objectContaining({ level: 'warn', timeoutMs: 15_000 }),
+    )
   })
 })
 

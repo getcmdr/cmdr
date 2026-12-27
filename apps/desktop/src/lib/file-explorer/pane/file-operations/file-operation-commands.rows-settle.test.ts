@@ -140,7 +140,7 @@ describe('openTransferDialog while the source rows settle', () => {
     expect(dialogs.showTransfer).not.toHaveBeenCalled()
     expect(spies.addToast).toHaveBeenCalledWith(
       'This folder’s list didn’t get ready in time, so nothing started. Open the folder again and retry.',
-      { level: 'warn' },
+      expect.objectContaining({ level: 'warn', timeoutMs: 15_000 }),
     )
   })
 

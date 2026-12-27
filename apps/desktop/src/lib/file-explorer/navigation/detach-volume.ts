@@ -1,9 +1,11 @@
 import { ejectAllOnDisk, ejectVolume } from '#lib/tauri-commands/index.js'
 import { isVolumeBusy, isVolumeEjecting } from '#lib/stores/volume-busy-store.svelte.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { asEjectError } from './eject-error'
-import { ejectRefusalReport, wordEjectRefusal } from './eject-error-messages'
+import { wordEjectRefusal } from './eject-error-messages'
+import { raiseEjectRefusal, retireEjectRefusal } from './eject-refusal-toast'
 import { disconnectServerPlace } from './server-row-actions'
 import { detachSubjectOf, type DetachAction } from './detach-control'
 import type { VolumeInfo } from '../types'
@@ -64,8 +66,12 @@ export async function ejectAndSay({
 }): Promise<void> {
   try {
     const outcome = await ejectVolume(volumeId, shownRoot)
+    retireEjectRefusal(volumeId)
     if (outcome === 'volumeEjectedDiskStays') {
-      addToast(tString('fileExplorer.pane.ejectedDriveStaysToast', { volumeName }), { level: 'info' })
+      addToast(tString('fileExplorer.pane.ejectedDriveStaysToast', { volumeName }), {
+        level: 'info',
+        ...nextStepToast(`drive-stays:${volumeId}`),
+      })
     }
   } catch (e) {
     // A share's toast says its OS's verb ("Couldn't unmount media: …"), as its control did.
@@ -73,10 +79,7 @@ export async function ejectAndSay({
       detachSubjectOf({ id: volumeId }) === 'share'
         ? 'fileExplorer.pane.detachShareFailedToast'
         : 'fileExplorer.pane.ejectFailedToast'
-    addToast(tString(key, { volumeName, message: wordEjectRefusal(e) }), {
-      level: 'error',
-      report: ejectRefusalReport(e),
-    })
+    raiseEjectRefusal(volumeId, tString(key, { volumeName, message: wordEjectRefusal(e) }), e)
   }
 }
 
@@ -87,11 +90,12 @@ export async function ejectAndSay({
 export async function ejectAllAndSay(volumeId: string): Promise<void> {
   try {
     await ejectAllOnDisk(volumeId)
+    retireEjectRefusal(volumeId)
   } catch (e) {
     const key =
       asEjectError(e)?.type === 'heldBeforeEject'
         ? 'fileExplorer.pane.ejectAllHeldToast'
         : 'fileExplorer.pane.ejectAllFailedToast'
-    addToast(tString(key, { message: wordEjectRefusal(e) }), { level: 'error', report: ejectRefusalReport(e) })
+    raiseEjectRefusal(volumeId, tString(key, { message: wordEjectRefusal(e) }), e)
   }
 }
