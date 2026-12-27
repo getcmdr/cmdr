@@ -108,22 +108,8 @@ pub(crate) fn native_child(folder: &Path, name: &str) -> PathBuf {
     if !holds_escape(name) {
         return folder.join(name);
     }
-    match AppName::from_app_spelling(name).ok().and_then(native_os_name) {
-        Some(native) => folder.join(native),
-        None => folder.join(name),
-    }
-}
-
-#[cfg(unix)]
-fn native_os_name(name: &AppName) -> Option<std::ffi::OsString> {
-    use std::os::unix::ffi::OsStringExt;
-    Some(std::ffi::OsString::from_vec(name.to_native_bytes().ok()?.into_owned()))
-}
-
-#[cfg(windows)]
-fn native_os_name(name: &AppName) -> Option<std::ffi::OsString> {
-    use std::os::windows::ffi::OsStringExt;
-    Some(std::ffi::OsString::from_wide(&name.to_native_units().ok()?))
+    let text = native_text(folder);
+    local_path(&format!("{}/{name}", text.trim_end_matches('/'))).map_or_else(|| folder.join(name), Cow::into_owned)
 }
 
 /// What a discovered entry carries in `CoveredEntry.path` for stored `text` on a volume the

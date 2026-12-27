@@ -80,10 +80,16 @@ fn a_rows_name_leads_back_to_the_child_it_was_read_from() {
         use std::os::windows::ffi::OsStringExt;
         std::ffi::OsString::from_wide(&[0x61, 0xD800, 0x62])
     };
-    let folder = Path::new("folder");
+    let cwd = std::env::current_dir().expect("cwd");
+    let folder = cwd.join(&odd);
     // The last is a literal escape-range character, which is a name of its own.
-    for name in [odd, "caf\u{e9}.txt".into(), "x\u{10FEE9}".into()] {
-        assert_eq!(native_child(folder, &native_name(&name)), folder.join(&name));
+    for name in [odd.clone(), "caf\u{e9}.txt".into(), "x\u{10FEE9}".into()] {
+        for folder in [&cwd, &folder] {
+            // Compared as the index keys them: Windows has two forms for one path.
+            let child = native_child(folder, &native_name(&name));
+            assert_eq!(native_text(&child), native_text(&folder.join(&name)));
+            assert_eq!(child.file_name(), Some(name.as_os_str()));
+        }
     }
 }
 

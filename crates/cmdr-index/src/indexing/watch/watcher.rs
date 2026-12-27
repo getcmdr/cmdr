@@ -68,6 +68,12 @@ pub(crate) fn a_failed_start_is_a_lost_watch() -> bool {
     platform::A_FAILED_START_IS_A_LOST_WATCH
 }
 
+/// Whether a folder that was deleted and made again can hold files no event names, so "created" or
+/// "removed" about a folder that's there asks for a walk of it. inotify only (`platform/`).
+pub(crate) fn a_remade_folder_hides_files() -> bool {
+    platform::A_REMADE_FOLDER_HIDES_FILES
+}
+
 /// What every OS's watcher does once started. The start itself is per OS (`platform/`),
 /// because what a start takes differs: a journal position, or a set of branches.
 pub(crate) trait WatcherBackend: Send {
