@@ -236,6 +236,7 @@ impl SmbVolume {
         }
 
         self.inner.link_sense.forget_ids();
+        self.changed_on_share(&smb_to);
         self.notify_renamed(from, to).await;
         Ok(())
     }
@@ -384,6 +385,9 @@ impl SmbVolume {
     /// The one listing-cache patch a create leaves behind. A path that doesn't
     /// convert skips it: the write already succeeded.
     async fn notify_created(&self, path: &AppPath) {
+        if let Ok(smb_path) = self.to_smb_path(path) {
+            self.changed_on_share(&smb_path);
+        }
         if let Some((parent, name)) = parent_and_row_name(path)
             && let Some(parent_display) = self.display_path_for(parent)
         {

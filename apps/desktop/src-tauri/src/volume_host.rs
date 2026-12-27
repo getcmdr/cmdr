@@ -6,7 +6,7 @@
 //!
 //! ## The host is a value
 //!
-//! `VolumeHost` is cheaply cloned (ten `Arc` bumps), and a backend takes one in
+//! `VolumeHost` is cheaply cloned (eleven `Arc` bumps), and a backend takes one in
 //! its constructor and keeps it. The `OnceLock` here is just where the app parks
 //! the one it was handed, so a connect path reached from an IPC command can pick it
 //! up; ❌ it is NOT how a backend finds its host. A test that wants FAKES builds

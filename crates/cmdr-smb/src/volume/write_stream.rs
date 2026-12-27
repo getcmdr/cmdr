@@ -529,6 +529,7 @@ impl SmbVolume {
                         }
                         let written =
                             self.handle_smb_result("write_from_stream(compound)", &smb_path, ran_on, write_result)?;
+                        self.changed_on_share(&smb_path);
                         // Before the dates: a stream write moves the file's
                         // date on `streams_xattr`. A lost connection fails the
                         // write with no cleanup, as the stamp's does below.
@@ -625,6 +626,7 @@ impl SmbVolume {
                 let mut side_conn = conn.clone();
                 let writer_result = Box::pin(self.open_writer(&tree, conn, (ran_on, &on), &smb_path, mode)).await;
                 let writer = self.handle_smb_result("write_from_stream(open)", &smb_path, ran_on, writer_result)?;
+                self.changed_on_share(&smb_path);
                 let streamed = Streamed {
                     smb_path: &smb_path,
                     ran_on,

@@ -1034,6 +1034,10 @@ impl Volume for SmbVolume {
         true
     }
 
+    fn hold_same_place(&self) -> Option<cmdr_fs::volume::TransferHold> {
+        Some(self.hold_same_share())
+    }
+
     fn off_switch(&self) -> Option<cmdr_fs::volume::OffSwitch> {
         Some(self.off_switch_impl())
     }

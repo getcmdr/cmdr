@@ -164,6 +164,7 @@ impl SmbVolume {
             SourceTree::Kept(_) | SourceTree::Same => {}
         }
         let copied = copied?;
+        self.changed_on_share(&smb_to);
 
         // Patch the listing cache from local knowledge, as a streamed write does.
         if let Some((parent, name)) = super::paths::parent_and_row_name(to)

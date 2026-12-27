@@ -276,7 +276,7 @@ pub async fn try_open_share(
 }
 
 /// The first batch of the share's top folder: an open, one query, and a close.
-async fn first_rows(tree: &Arc<Tree>, conn: Connection) -> Result<Vec<smb2::DirectoryEntry>, smb2::Error> {
+pub(crate) async fn first_rows(tree: &Arc<Tree>, conn: Connection) -> Result<Vec<smb2::DirectoryEntry>, smb2::Error> {
     let mut reader = tree
         .open_directory_reader_with(conn, "", ListOptions::new().index_numbers(true))
         .await?;

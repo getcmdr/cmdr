@@ -61,8 +61,12 @@ struct Share {
 impl Share {
     /// Mounted by the system, with the direct session beside it.
     async fn mounted(label: &str) -> Self {
+        Self::mounted_from(label, MemorySmbServer::start(&[DOCS]).await).await
+    }
+
+    /// [`Self::mounted`], from a server with something on it already.
+    async fn mounted_from(label: &str, server: MemorySmbServer) -> Self {
         let own = OwnNetwork::beside_the_app();
-        let server = MemorySmbServer::start(&[DOCS]).await;
         let mount = TestDir::new(label);
         let id = format!("smb-switched-off-{}", server.port());
         let volume_id = test_volume_id(&id);
@@ -977,3 +981,6 @@ fn a_file_open_in_the_viewer_stops_reading_and_says_why() {
 
 #[path = "smb_switched_off_edits_test.rs"]
 mod edits;
+
+#[path = "smb_same_share_test.rs"]
+mod same_share;

@@ -59,7 +59,9 @@ use smb2::client::tree::Tree;
 use smb2::types::SessionId;
 
 use super::SmbConnectionParams;
+use super::SmbVolumeInner;
 use super::liveness::LiveConnection;
+use super::same_share::still_answers;
 use super::session_build::{build_session, retired_session_id};
 use super::sibling_trees::SiblingTrees;
 use super::state::TransferGeneration;
@@ -168,6 +170,8 @@ pub(super) struct TransferSession {
     /// built after a sign-in uses the credentials that worked.
     params: Arc<tokio::sync::RwLock<SmbConnectionParams>>,
     volume_id: VolumeId,
+    /// The share this belongs to, whose main session vouches for a new member.
+    share: std::sync::Weak<SmbVolumeInner>,
     /// Where reconnects and the idle timer spawn. ❌ Never `tokio::spawn`: a
     /// lease can drop on a thread with no ambient reactor.
     runtime: tokio::runtime::Handle,
@@ -178,6 +182,7 @@ impl TransferSession {
         params: Arc<tokio::sync::RwLock<SmbConnectionParams>>,
         volume_id: VolumeId,
         runtime: tokio::runtime::Handle,
+        share: std::sync::Weak<SmbVolumeInner>,
     ) -> Arc<Self> {
         Arc::new(Self {
             slot: Mutex::new(Slot::Closed),
@@ -195,6 +200,7 @@ impl TransferSession {
             idle_ms: AtomicU64::new(TRANSFER_SESSION_IDLE.as_millis() as u64),
             params,
             volume_id,
+            share,
             runtime,
         })
     }
@@ -244,18 +250,61 @@ impl TransferSession {
         }
     }
 
+    /// A new session for this slot. While an operation holds the share, only beside a main
+    /// session that was up the whole time: bytes ride this one straight to a file's final name,
+    /// so it must never lead to another share than the main session does (`same_share.rs`).
+    async fn dial(
+        &self,
+        params: &SmbConnectionParams,
+        replaces: Option<SessionId>,
+    ) -> Result<(SmbClient, Tree), NoMember> {
+        let main = match self.share.upgrade() {
+            Some(share) => share
+                .main_session_beside_a_transfer()
+                .await
+                .map_err(|_| NoMember::MainSessionIsOut)?,
+            None => None,
+        };
+        let member = build_session(params, replaces).await.map_err(NoMember::Refused)?;
+        if let Some(main) = main
+            && !still_answers(main).await
+        {
+            return Err(NoMember::MainSessionIsOut);
+        }
+        Ok(member)
+    }
+
+    /// Takes an installed member out, so the next lease opens a fresh one. A transfer still on
+    /// it keeps it until it ends.
+    pub(super) fn start_over(&self) {
+        let dropped = {
+            let mut slot = self.slot.lock_ignore_poison();
+            if !matches!(*slot, Slot::Up(_)) {
+                return;
+            }
+            self.up.store(false, Ordering::Release);
+            self.live.replace(None);
+            std::mem::replace(&mut *slot, Slot::Closed)
+        };
+        drop(dropped);
+    }
+
     /// The first transfer's open, inline. A failure leaves the slot `Down` and
     /// kicks the background reconnect (auth aside), so a transient refusal
     /// self-heals while transfers ride the main session.
     async fn open(self: &Arc<Self>) {
         let params = self.params.read().await.clone();
-        match build_session(&params, None).await {
+        match self.dial(&params, None).await {
             Ok((client, tree)) => {
                 if self.install(client, tree) {
                     log::debug!("smb transfer session: opened for '{}'", self.volume_id);
                 }
             }
-            Err(e) => {
+            Err(NoMember::MainSessionIsOut) => {
+                *self.slot.lock_ignore_poison() = Slot::Down;
+                self.spawn_reconnect();
+            }
+            Err(NoMember::Refused(e)) => {
                 let auth = crate::is_auth_error(&e);
                 log::debug!(
                     "smb transfer session for volumeId={:?} didn't open: backend=smb2, error_kind={:?}, nt_status={:?}, detail={:?}; transfers ride the main session",
@@ -369,21 +418,25 @@ impl TransferSession {
                 return;
             }
             let params = self.params.read().await.clone();
-            match build_session(&params, replaces).await {
+            match self.dial(&params, replaces).await {
                 Ok((client, tree)) => {
                     if matches!(*self.slot.lock_ignore_poison(), Slot::Down) && self.install(client, tree) {
                         log::debug!("smb transfer session: reconnected for '{}'", self.volume_id);
                     }
                     return;
                 }
-                Err(e) if crate::is_auth_error(&e) => {
+                Err(NoMember::Refused(e)) if crate::is_auth_error(&e) => {
                     log::debug!(
                         "smb transfer session for '{}' rejected auth ({e}); transfers stay on the main session",
                         self.volume_id
                     );
                     return;
                 }
-                Err(e) => log::debug!(
+                Err(NoMember::MainSessionIsOut) => log::debug!(
+                    "smb transfer session for '{}' waits for the main session; backing off",
+                    self.volume_id
+                ),
+                Err(NoMember::Refused(e)) => log::debug!(
                     "smb transfer session for '{}' reconnect stopped ({e}); backing off",
                     self.volume_id
                 ),
@@ -527,6 +580,13 @@ impl TransferSession {
     pub(super) fn generation_for_test(&self) -> Option<TransferGeneration> {
         self.member_for_test().map(|m| m.generation)
     }
+}
+
+/// Why [`TransferSession::dial`] has no session to install.
+enum NoMember {
+    Refused(smb2::Error),
+    /// The main session isn't up, or went while this one was dialed.
+    MainSessionIsOut,
 }
 
 /// [`TransferSession::try_lease`]'s "nothing is open yet".

@@ -48,6 +48,7 @@ mod read_stream;
 mod reconnect;
 mod rerooting;
 mod resume;
+mod same_share;
 mod scan;
 mod scan_pool;
 mod session;
@@ -391,6 +392,9 @@ struct SmbVolumeInner {
     /// by the first transfer, closed when the share goes idle. See
     /// `transfer_session.rs`.
     transfer: Arc<transfer_session::TransferSession>,
+    /// What the share's top folder looked like, and the operations that need it to stay the
+    /// same share across a reconnect (`same_share.rs`).
+    same_share: same_share::SameShare,
     /// Everything this backend asks the application around it: the pane listings,
     /// the secret store, the file index, the frontend event channel, the live
     /// concurrency knob, and the runtime background work spawns onto. A value the
@@ -428,7 +432,6 @@ impl SmbVolume {
         let volume_id = volume_id.clone();
         let live_connection = liveness::LiveConnection::new(Some(client.connection().clone()));
         let params = Arc::new(tokio::sync::RwLock::new(params));
-        let transfer = transfer_session::TransferSession::new(Arc::clone(&params), volume_id.clone(), host.runtime());
         Self {
             name: name.into(),
             mount_path: MountRoot::new(mount_path.clone()),
@@ -436,6 +439,12 @@ impl SmbVolume {
             mount_root_gone: AtomicBool::new(false),
             beside_the_active_root: false,
             inner: Arc::new_cyclic(|me| SmbVolumeInner {
+                transfer: transfer_session::TransferSession::new(
+                    Arc::clone(&params),
+                    volume_id.clone(),
+                    host.runtime(),
+                    me.clone(),
+                ),
                 share_name,
                 volume_id,
                 share_root_by_mount: StdRwLock::new(std::collections::HashMap::from([(
@@ -471,7 +480,7 @@ impl SmbVolume {
                 space_refusals: space_refusal::SpaceRefusals::new(),
                 write_checkpoints: checkpointed_write::WriteCheckpoints::default(),
                 live_connection,
-                transfer,
+                same_share: same_share::SameShare::default(),
                 active_mount_path: Arc::new(StdRwLock::new(mount_path)),
                 host,
             }),
@@ -569,6 +578,7 @@ pub async fn connect_smb_volume(
     let vol = SmbVolume::new(name, anchor, volume_id, params.clone(), client, tree, host);
     vol.learn_xattr_support().await;
     vol.inner.spawn_watcher(&params, SessionGeneration::FIRST);
+    vol.inner.look_at_the_share();
     // PII-free analytics: a direct SMB connection succeeded. No host / share / credential
     // identifiers ever cross.
     vol.inner.host.analytics().record("smb_connected", &[]);

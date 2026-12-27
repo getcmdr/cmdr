@@ -10,6 +10,7 @@ use std::collections::HashMap;
 
 use cmdr_fs::entry::ListedNode;
 use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::host::same_place::PlaceLook;
 use cmdr_smb::volume::SmbVolume;
 
 /// Below this, a top folder's number says nothing: every file system gives its own root the same
@@ -77,6 +78,14 @@ impl TopFolder {
                 .filter_map(|row| Some((row.name.wire().into_owned(), row.node_id.and_then(number)?)))
                 .collect(),
         })
+    }
+
+    /// The top folder as a session looked at it.
+    pub(super) fn of_look(look: &PlaceLook) -> Self {
+        Self {
+            own: look.own,
+            entries: look.entries.clone(),
+        }
     }
 
     /// The top folder a listing starts with, as `cmdr_smb::try_open_share` answers it.

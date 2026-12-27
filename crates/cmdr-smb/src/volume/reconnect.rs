@@ -3,6 +3,7 @@
 //! start/stop, and the backend-autonomous watcher-death reconnect loop.
 
 use super::mapping::map_smb_error;
+use super::same_share::LeadsTo;
 use super::session::{MainSession, refresh_credentials_from_store, refresh_remembered_credentials};
 use super::session_build::{build_session, retired_session_id};
 use super::state::{ConnectionState, SessionGeneration};
@@ -145,6 +146,8 @@ impl SmbVolumeInner {
     ///   them) and retries once before giving up.
     /// - On success: stores the new client + tree, restarts the watcher, emits
     ///   `volume-connection-changed { state: "connected" }`.
+    /// - While an operation holds the share: a session that doesn't provably lead to the same share is
+    ///   a failure (`same_share.rs`).
     /// - On failure: state stays `Disconnected`; whoever called decides whether to try again (the FE
     ///   backoff cycle, the watcher-death loop below, or a transfer waiting for this share to come
     ///   back, `crates/cmdr-operations/src/transfer/volume_outage.rs` in the app).
@@ -327,6 +330,19 @@ impl SmbVolumeInner {
             ));
         }
 
+        // ❗ Before it's installed: from then on every waiting operation carries on into it.
+        let tree = Arc::new(tree);
+        let leads_to = self.where_it_leads(&tree, client.connection().clone()).await;
+        if self.same_share.is_held() {
+            // One opened since the drop may lead to what the main session was refused for.
+            self.transfer.start_over();
+        }
+        if matches!(leads_to, LeadsTo::NotProven) {
+            return Err(VolumeError::DeviceDisconnected(
+                "what answers isn't provably the share the operation started on".into(),
+            ));
+        }
+
         // Install the new session: the client and its tree in one swap, under
         // the next generation. The bump runs in the same critical section, so no
         // lease can carry the new session under the old generation, and a late
@@ -350,6 +366,8 @@ impl SmbVolumeInner {
             generation
         };
 
+        self.installed_a_session_to(leads_to);
+
         // Restart the watcher with current params (which may include refreshed creds).
         self.stop_watcher();
         let params_now = self.params.read().await.clone();
@@ -358,6 +376,7 @@ impl SmbVolumeInner {
         // Flip state and emit. Doing this last means an observer that wakes
         // up on the event will see a fully-installed session.
         self.transition_to_direct(generation);
+        self.look_if_unknown();
         // A transfer session the outage took down tries again now, so the
         // transfers resuming on the share leave the main session promptly.
         self.transfer.share_is_back();

@@ -454,7 +454,7 @@ async fn ask_at(volume_id: &VolumeId, share: &DroppedShare, account: &SmbConnect
 /// Whether the share has on it what it had. An operation carries on into it, and a move deletes
 /// originals on its word. Where the folder proves nothing either way, a GUID the server minted
 /// does; ❌ never one that's only its name.
-fn is_the_same_share(server: GuidOrigin, was: Option<&TopFolder>, now: &TopFolder) -> bool {
+pub(super) fn is_the_same_share(server: GuidOrigin, was: Option<&TopFolder>, now: &TopFolder) -> bool {
     match was.map_or(Likeness::Unproven, |was| was.compare(now)) {
         Likeness::Same => true,
         Likeness::Unproven => server == GuidOrigin::Minted,

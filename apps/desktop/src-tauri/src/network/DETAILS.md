@@ -1104,6 +1104,9 @@ line then tells. Nothing else calls it: with no operation waiting, a dropped sha
   underneath. It's no refusal: the line asks for the person, and the next tick looks again. An empty top folder with a
   number every file system gives (2, 256) proves nothing, so there only a minted GUID counts. Residual: two servers
   cloned from one image, down to the file numbers.
+- **A direct connection that comes back is held to the same comparison** while an operation needs it
+  (`smb_same_share.rs`, the backend's `SamePlace` seam), with the GUID required to match too. When and on what:
+  `crates/cmdr-smb/DETAILS.md` § "Is it still the same share?".
 - **Where**: NetFS picks the path, and only `/Volumes/<share>` (or a `-1` it chose before) can come back, so anything
   else, a folder mounted inside a share, or something in the way isn't tried. What's in the way is looked at again on
   each tick, because the old mount's own folder can outlast it for a moment. `os_mount::mount_share_if` then judges the

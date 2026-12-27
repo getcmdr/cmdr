@@ -32,10 +32,10 @@ pub(super) struct MainSession {
 }
 
 impl MainSession {
-    pub(super) fn new(client: SmbClient, tree: Tree, generation: SessionGeneration) -> Self {
+    pub(super) fn new(client: SmbClient, tree: impl Into<Arc<Tree>>, generation: SessionGeneration) -> Self {
         Self {
             client,
-            tree: Arc::new(tree),
+            tree: tree.into(),
             generation,
         }
     }

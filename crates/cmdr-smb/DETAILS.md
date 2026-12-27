@@ -202,13 +202,14 @@ the app can't take a share's password while its session is up. It's for the one 
   a remote archive's byte source for one parse or entry read), `resume` (how a held handle waits for the session after
   the one it lost), `scan`, `scan_pool`, `transfer_session` (the extra session byte-moving calls ride), `dfs_links` (any
   call through a DFS link inside the share), `link_watch` (a shown link's own watch), `switched_off` (§ "Switched off by
-  a person"), `watcher`, `foreground_yield`, `links` (what a stat reads as through a link), `slow_calls` (the rolled-up
-  `warn` for a metadata call the server held over a second), `space_refusal` (§ "A share that refuses the space query"),
-  `attributes` (Hidden and Locked by path), `xattrs` (`Volume`'s xattr methods, over named streams), `apple_double` (a
-  deleted file's `._` sidecar), and the stateless `mapping`. Splitting further needs a responsibility you can name the
-  same way; a line count is not one. `e5ea10d02` reverted four splits invented to satisfy the counter, and every one of
-  them had widened a visibility or torn a struct from its trait impl to do it. These carry the same `pub(super)` the
-  crate already used and leave no module reaching into another's internals.
+  a person"), `same_share` (§ "Is it still the same share?"), `watcher`, `foreground_yield`, `links` (what a stat reads
+  as through a link), `slow_calls` (the rolled-up `warn` for a metadata call the server held over a second),
+  `space_refusal` (§ "A share that refuses the space query"), `attributes` (Hidden and Locked by path), `xattrs`
+  (`Volume`'s xattr methods, over named streams), `apple_double` (a deleted file's `._` sidecar), and the stateless
+  `mapping`. Splitting further needs a responsibility you can name the same way; a line count is not one. `e5ea10d02`
+  reverted four splits invented to satisfy the counter, and every one of them had widened a visibility or torn a struct
+  from its trait impl to do it. These carry the same `pub(super)` the crate already used and leave no module reaching
+  into another's internals.
 - **`volume/foreground_yield.rs` answers "should a background transfer stand aside?" from the WORK, not the transport.**
   MTP has an explicit holder for its single scarce USB pipe; SMB frames just interleave over a connection, so there is
   nothing on the transport to count. It survives the transfer session because the copy and the pane still share the link
@@ -280,12 +281,14 @@ the NAS's disks) awake forever, and the dial costs about 0.2 s. Pinned by
 4. If that fails with an auth error, calls `refresh_credentials_from_store` (which re-reads through
    `host.credentials()`, share-level first then server-level) and retries once with the fresh creds. On success, the new
    credentials replace the cached ones via `params.write()`.
-5. On success: installs the new client + tree under the next session generation (bumped in the same critical section, §
+5. While an operation holds the share, asks whether the session leads to the same one (§ "Is it still the same share?").
+   If that isn't proven, the attempt fails with `DeviceDisconnected`, which every caller tries again.
+6. On success: installs the new client + tree under the next session generation (bumped in the same critical section, §
    "Which session a loss is about"), restarts the watcher with `spawn_watcher` for that generation (the prior watcher is
    cancelled via `stop_watcher` first), then `transition_to_direct` flips state and emits
    `volume-connection-changed { state: "connected" }`. Doing the state flip last means observers wake up to a
    fully-installed session, and no call gets a lease on the new session before it.
-6. On failure: state stays `Disconnected`. The FE backoff cycle decides whether to retry. **Auth give-up is special**:
+7. On failure: state stays `Disconnected`. The FE backoff cycle decides whether to retry. **Auth give-up is special**:
    when the failure is an auth error and the refreshed store creds also fail (or there are none), `do_attempt_reconnect`
    emits `volume-connection-changed { state: "needs_credentials" }` before returning Err. `NeedsCredentials` is a
    transient signal for the frontend, not a `ConnectionState` variant: the backend state machine stays binary
@@ -317,6 +320,39 @@ the NAS's disks) awake forever, and the dial costs about 0.2 s. Pinned by
 Credentials are kept in memory for the lifetime of the `SmbVolume` (no security concern: they're already in the
 process's address space for every smb2 call). Only re-pulled from the secret store on auth failure, in case the user
 updated them.
+
+### Is it still the same share?
+
+`volume/same_share.rs`. A NAS that restarts can answer before its disks are up, and then serves the empty folder
+underneath as the share. An operation resumes by itself, writes there, and a move deletes the originals. So
+`reconnect_once` compares before it installs. It's the one place every way back passes: a pane's retry, the watcher
+loop, an idle revival, the operation's own attempts, and a share a person opened again (the replaced instance rejoins
+through its own reconnect).
+
+- **Only while an operation holds the share** (`Volume::hold_same_place`, taken when it's registered, dropped when it
+  settles; `crates/cmdr-operations/src/held_volumes.rs`). ❗ Holds, ❌ not "waits": a pane's retry or an idle revival
+  can bring the session back between two calls of an operation that never noticed. With nobody holding it, whatever
+  answers is installed, and the next look starts from there. The pane on a held share stays disconnected too, because
+  it's the same session.
+- **What's compared**: the server's GUID, the top folder's own file number, and the numbers behind its first names. The
+  app judges (the `SamePlace` seam; rules: `apps/desktop/src-tauri/src/network/DETAILS.md` § "Opening a dropped share
+  again"). A detached host proves nothing, so a held share there never reconnects.
+- **What it's compared to** is the last look, taken in the background over the main session: after the connect, when an
+  operation takes hold, and after a reconnect that compared nothing (❗ only once the share reads `Direct`, or the look
+  gets no session and the share stays unknown).
+- **The operation's own work must never make it another share.** A name it makes or replaces in the top folder leaves
+  the known look (`changed_on_share`), and while fewer than eight lasting names are known, each one asks for a new look.
+  So an empty share becomes tellable by what the operation puts there.
+- **Can't be proven, so the operation waits** until it's canceled or its wait runs out: a top folder that won't list, a
+  server that numbers nothing, a share that dropped before its first look landed, and an empty share whose server has no
+  GUID it minted.
+- **The transfer session** isn't compared, but while the share is held it only opens beside a main session that was up
+  before the dial and still answers after it (`TransferSession::dial`), and a reconnect closes the one there was. ❗ A
+  small file rides it in one frame straight to its final name.
+- **Cost**: held, one open, query, and close per main reconnect, and one round trip per transfer session opened. Not
+  held, nothing before the share is back.
+- Pinned by `same_share_test.rs` on the in-memory server, and end to end, a move included, by the app's
+  `apps/desktop/src-tauri/src/network/smb_same_share_test.rs`.
 
 ### Which session a loss is about
 
@@ -581,6 +617,8 @@ smb2 session (its own `SmbClient`, so its own TCP connection), and the main sess
   failure) or a reconnect out of backoff leaves the slot `Down`: every transfer rides the main session until the share
   goes idle, and the next burst tries again. An auth refusal gives up at once; the main session owns the credential
   dance. Params are read fresh at each open, so a session after a sign-in uses what worked.
+- **While an operation holds the share, it opens only beside a main session that's up** (§ "Is it still the same
+  share?").
 - **Liveness and the receive rate follow it.** `connection_liveness` and `connection_bytes_received` read
   `transfer_connection()`: the transfer session's `LiveConnection` while one is up, else the main one's, which is where
   a lease falls back to. The count restarts when it swaps; the watchdog only compares its own readings.
@@ -2284,8 +2322,8 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
   (the channel-backed read-stream consumer and the compound read's limit), `write_stream_test.rs` (the one-frame write's
   limit, the single-shot write promise, and which errors let the cleanup delete), `scan_test.rs` (the progress ticker),
   `resume_test.rs` (when a held handle gets a try at the next session, and when it stops), `retirement_test.rs`,
-  `watcher/archive_refresh_test.rs`, `switched_off_test.rs` (against the in-memory server below), and the inline
-  `mod tests` in `foreground_yield.rs` and `scan_pool.rs`. These run by default.
+  `watcher/archive_refresh_test.rs`, `switched_off_test.rs` and `same_share_test.rs` (against the in-memory server
+  below), and the inline `mod tests` in `foreground_yield.rs` and `scan_pool.rs`. These run by default.
 - `host_seam_test.rs` — the PACE of what this backend tells the listing seam, which no type can hold: one call per
   mutation, none per directory entry. Its server-free cells pin the addressing and that an un-stattable creation patches
   nothing; its Docker cell seeds a directory, walks it with a listing and a copy scan, and asserts

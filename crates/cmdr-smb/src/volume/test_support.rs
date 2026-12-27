@@ -97,7 +97,6 @@ fn make_test_volume_from(
     let share_root = share_root.to_string();
     let volume_id = test_volume_id(volume_id);
     let params = Arc::new(tokio::sync::RwLock::new(params));
-    let transfer = transfer_session::TransferSession::new(Arc::clone(&params), volume_id.clone(), host.runtime());
     SmbVolume {
         name: share_name.clone(),
         mount_path: MountRoot::new(mount_path.clone()),
@@ -105,6 +104,12 @@ fn make_test_volume_from(
         mount_root_gone: AtomicBool::new(false),
         beside_the_active_root: false,
         inner: Arc::new_cyclic(|me| SmbVolumeInner {
+            transfer: transfer_session::TransferSession::new(
+                Arc::clone(&params),
+                volume_id.clone(),
+                host.runtime(),
+                me.clone(),
+            ),
             share_root_by_mount: StdRwLock::new(std::collections::HashMap::from([(mount_path.clone(), share_root)])),
             share_name,
             volume_id,
@@ -133,7 +138,7 @@ fn make_test_volume_from(
             space_refusals: space_refusal::SpaceRefusals::new(),
             write_checkpoints: checkpointed_write::WriteCheckpoints::default(),
             live_connection: liveness::LiveConnection::new(None),
-            transfer,
+            same_share: same_share::SameShare::default(),
             active_mount_path: Arc::new(StdRwLock::new(mount_path)),
             host,
         }),
