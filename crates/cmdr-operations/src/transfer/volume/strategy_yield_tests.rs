@@ -18,9 +18,10 @@
 //! source with nothing pending never self-yields.
 
 use super::super::transfer_error::PathedVolumeError;
-use super::test_support::{
-    AutoYieldTuningGuard, NeverPendingYieldSource, PARK_WINDOW, REL_CHUNK, REL_TOTAL, RelLog, ReleasingSource,
-    YieldingSource, make_state, park_holds_at, rel_expected_bytes,
+use super::test_support::{PARK_WINDOW, make_state, park_holds_at};
+use super::yield_test_support::{
+    AutoYieldTuningGuard, NeverPendingYieldSource, REL_CHUNK, REL_TOTAL, RelLog, ReleasingSource, YieldingSource,
+    rel_expected_bytes,
 };
 use super::*;
 use crate::state::OperationIntent;

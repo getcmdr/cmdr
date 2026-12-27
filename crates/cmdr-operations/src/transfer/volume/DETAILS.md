@@ -191,29 +191,30 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   against a same-named module at the other level.
 - **`crates/cmdr-operations/tests/backend_suites/copy_bench.rs` is `#[ignore]`d** and needs a QNAP NAS plus
   `SMB2_TEST_NAS_PASSWORD`, so it never runs in CI.
-- **Six test-support files, split by what they fake.** `forward_volume_test_support.rs` holds `forward_volume_methods!`,
-  the macro every `Volume` double builds its boilerplate from, with an arm for every trait method but `as_any` and the
-  feature-gated `inject_error` (`forward_volume_tests.rs` reads the trait's source and fails on a method with no arm).
-  Its list form forwards the methods a double names, and a double hand-writes only what it lies about; its full form
-  writes the whole `impl Volume`, so a transparent wrapper can't fall through to a trait default unseen, and swaps a
-  `source` that is the wrapper itself for its inner volume in the server-copy pair (the engine hands every layer the
-  outermost one); its `traced by hook` clause hands each async call's name, path arguments, and whether its answer can
-  carry a `VolumeError` to the wrapper as it's made, and does what the hook's `Firing` says: answer with an error
-  instead of calling the inner volume, or run work once the inner call returns (the fuzzing harness's call trace and
-  interrupts; `TracedArg` picks path arguments by type, `FaultProbe` fallible answers, both in
+- **The test-support files are split by what they fake.** `forward_volume_test_support.rs` holds
+  `forward_volume_methods!`, the macro every `Volume` double builds its boilerplate from, with an arm for every trait
+  method but `as_any` and the feature-gated `inject_error` (`forward_volume_tests.rs` reads the trait's source and fails
+  on a method with no arm). Its list form forwards the methods a double names, and a double hand-writes only what it
+  lies about; its full form writes the whole `impl Volume`, so a transparent wrapper can't fall through to a trait
+  default unseen, and swaps a `source` that is the wrapper itself for its inner volume in the server-copy pair (the
+  engine hands every layer the outermost one); its `traced by hook` clause hands each async call's name, path arguments,
+  and whether its answer can carry a `VolumeError` to the wrapper as it's made, and does what the hook's `Firing` says:
+  answer with an error instead of calling the inner volume, or run work once the inner call returns (the fuzzing
+  harness's call trace and interrupts; `TracedArg` picks path arguments by type, `FaultProbe` fallible answers, both in
   `forward_volume_traced_test_support.rs`). ❗ Forwarding a derived method (`list_directory_with_cancel`) skips the
   wrapper's own `list_directory`: a wrapper that intercepts a call routes the methods derived from it to the
   interception. `faulty_volume_test_support.rs` holds `FaultyVolume` (wrap any volume, arm the Nth call to a named
   operation to fail, or with `failing_call_at` the Nth call AT ONE PATH, which is how a concurrent cell names its file).
   `round_trips_test_support.rs` holds `RoundTrips`, a server far away: its looks and deletes overlap, and a test hears
-  each step of each. `strategy_test_support.rs` holds the doubles whose lie is behavioral (`RecursiveDeleteVolume`,
-  `UndeletableSource`, `FlakyDest`, the yield/pause sources); `strategy_dest_yield_test_support.rs` holds the two upload
-  destinations the destination-yield suite drives (`ForegroundBusyDest`, whose share signal a test scripts through a
-  `BusyVolumes`, and `PanicIfProbedDest`, which fails loudly if a non-opting target is ever probed);
-  `copy_wedge_test_support.rs` holds the STREAM doubles (`GatedChunkStream`, `IncrementalDest`), which control WHEN
-  bytes arrive and are a different axis entirely. ❌ `FaultyVolume` over an `InMemoryVolume` can't show a half-written
-  destination — the in-memory store buffers a whole file and creates it at the end — so partial-destination cells use
-  `LocalPosixVolume`.
+  each step of each. `strategy_test_support.rs` holds the doubles that are slow, stale, flaky, or wedged (`SlowSource`,
+  `FlakyDest`), `cleanup_test_support.rs` the ones that misbehave on `delete` (`RecursiveDeleteVolume`,
+  `UndeletableSource`), and `strategy_yield_test_support.rs` the yield and pause sources with their tuning guard;
+  `strategy_dest_yield_test_support.rs` holds the two upload destinations the destination-yield suite drives
+  (`ForegroundBusyDest`, whose share signal a test scripts through a `BusyVolumes`, and `PanicIfProbedDest`, which fails
+  loudly if a non-opting target is ever probed); `copy_wedge_test_support.rs` holds the STREAM doubles
+  (`GatedChunkStream`, `IncrementalDest`), which control WHEN bytes arrive and are a different axis entirely. ❌
+  `FaultyVolume` over an `InMemoryVolume` can't show a half-written destination — the in-memory store buffers a whole
+  file and creates it at the end — so partial-destination cells use `LocalPosixVolume`.
 - **An armed fault that never fires reads exactly like a passing test.** A cell that arms `FaultyOp::IsDirectory` on the
   source and then lets the operation run a REAL preflight scan gets a confident `is_directory` hint in `source_hints`,
   so `resolve_volume_conflict` takes its `Some(hint)` arm and never probes. The cell then asserts the UNFAULTED behavior
@@ -531,7 +532,7 @@ operation created, so a pre-existing user file gets inside one solely through a 
 reason to check anyway is the NEXT backend, not this one. The cost is one listing per created directory, on the rollback
 path, bounded by what the operation itself created. Pinned by
 `cleanup_tests.rs::created_dir_prune_checks_emptiness_itself_even_on_a_recursive_backend`, which runs against a volume
-whose `delete` recurses (`strategy_test_support.rs::RecursiveDeleteVolume`).
+whose `delete` recurses (`cleanup_test_support.rs::RecursiveDeleteVolume`).
 
 **Rejected: minting the recursive capability from a `DirectoryCreation::Created` record.** It guards the wrong thing. A
 destination directory THIS operation created is exactly the one that's safe to sweep — nothing the user had can be
@@ -2649,7 +2650,7 @@ attached by the parent names the parent, which is exactly the bug.
 Pinned by `move_failure_tests.rs::cross_volume_move_error_names_the_child_that_failed_not_the_selected_folder` (copy
 phase), `move_failure_tests.rs::cross_volume_move_delete_error_names_the_child_that_failed_not_the_selected_folder`
 (delete phase), and `cleanup_tests.rs::remove_tree_reports_the_leaf_that_refused` (the walker itself). The
-`UndeletableSource` double (`strategy_test_support.rs`) stages it: `InMemoryVolume` alone can't, because its `delete`
+`UndeletableSource` double (`cleanup_test_support.rs`) stages it: `InMemoryVolume` alone can't, because its `delete`
 drops a directory entry whether or not the directory still holds children.
 
 ## A source of unknown length

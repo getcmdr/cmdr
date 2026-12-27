@@ -12,6 +12,8 @@
 //! Must-know invariants: `../CLAUDE.md`.
 
 mod cleanup;
+#[cfg(test)]
+mod cleanup_test_support;
 mod conflict;
 mod conflict_conditional;
 mod conflict_prompt;

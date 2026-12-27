@@ -17,10 +17,8 @@
 //!   so no real device is needed. Includes a no-pause sanity case.
 
 use super::super::transfer_error::PathedVolumeError;
-use super::test_support::{
-    REL_CHUNK, REL_TOTAL, RelLog, ReleasingSource, SLOW_CHUNK_COUNT, SLOW_CHUNK_SIZE, SlowSource, make_state,
-    park_holds_at, rel_expected_bytes,
-};
+use super::test_support::{SLOW_CHUNK_COUNT, SLOW_CHUNK_SIZE, SlowSource, make_state, park_holds_at};
+use super::yield_test_support::{REL_CHUNK, REL_TOTAL, RelLog, ReleasingSource, rel_expected_bytes};
 use super::*;
 use crate::state::OperationIntent;
 use crate::transfer::transfer_driver::{LeafProgressLedger, ObservedProgress};

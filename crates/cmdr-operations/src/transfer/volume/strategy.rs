@@ -324,5 +324,9 @@ pub(super) mod test_support;
 pub(super) mod dest_yield_test_support;
 
 #[cfg(test)]
+#[path = "strategy_yield_test_support.rs"]
+pub(super) mod yield_test_support;
+
+#[cfg(test)]
 #[path = "strategy_yield_tests.rs"]
 mod yield_tests;

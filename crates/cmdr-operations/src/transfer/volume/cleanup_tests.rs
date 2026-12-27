@@ -279,7 +279,7 @@ async fn rollback_leaves_a_file_the_backend_now_reports_at_another_size() {
 /// what `delete` would have done.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn created_dir_prune_checks_emptiness_itself_even_on_a_recursive_backend() {
-    use super::super::strategy::test_support::RecursiveDeleteVolume;
+    use super::super::cleanup_test_support::RecursiveDeleteVolume;
 
     let engine = TestOperations::new();
 
@@ -303,7 +303,7 @@ async fn created_dir_prune_checks_emptiness_itself_even_on_a_recursive_backend()
 /// the emptiness check must not overshoot into "never prune anything".
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn created_dir_prune_still_removes_an_empty_directory() {
-    use super::super::strategy::test_support::RecursiveDeleteVolume;
+    use super::super::cleanup_test_support::RecursiveDeleteVolume;
 
     let engine = TestOperations::new();
 
@@ -698,7 +698,7 @@ async fn remove_tree_removes_single_file() {
 /// the user selected and tells them nothing they can act on.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn remove_tree_reports_the_leaf_that_refused() {
-    use super::super::strategy::test_support::UndeletableSource;
+    use super::super::cleanup_test_support::UndeletableSource;
 
     let vol = UndeletableSource::new(
         "doomed.txt",

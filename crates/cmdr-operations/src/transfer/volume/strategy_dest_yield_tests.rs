@@ -32,8 +32,9 @@
 use super::super::stream_pipe::MIN_PROGRESS_FLOOR_BYTES;
 use super::super::transfer_error::PathedVolumeError;
 use super::dest_yield_test_support::{BUSY_DEST_SHARE, ForegroundBusyDest, PanicIfProbedDest};
-use super::test_support::{
-    AutoYieldTuningGuard, REL_CHUNK, REL_TOTAL, RelLog, ReleasingSource, make_state, park_holds_at, rel_expected_bytes,
+use super::test_support::{make_state, park_holds_at};
+use super::yield_test_support::{
+    AutoYieldTuningGuard, REL_CHUNK, REL_TOTAL, RelLog, ReleasingSource, rel_expected_bytes,
 };
 use super::*;
 use crate::testing::TestOperations;

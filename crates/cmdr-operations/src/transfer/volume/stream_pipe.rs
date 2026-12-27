@@ -105,7 +105,7 @@ const DEST_FOREGROUND_YIELD_HARD_CAP: Duration = Duration::from_secs(1);
 fn auto_yield_tuning() -> (Duration, u64, Duration) {
     #[cfg(test)]
     {
-        if let Some(t) = super::strategy::test_support::auto_yield_tuning_override() {
+        if let Some(t) = super::strategy::yield_test_support::auto_yield_tuning_override() {
             return t;
         }
     }

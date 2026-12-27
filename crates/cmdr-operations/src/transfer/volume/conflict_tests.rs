@@ -20,9 +20,9 @@ use cmdr_fs::volume::InMemoryVolume;
 use std::path::Path;
 use std::sync::Arc;
 
-/// The recursive-delete double lives in `strategy_test_support.rs`: the cleanup
+/// The recursive-delete double lives in `cleanup_test_support.rs`: the cleanup
 /// suite pins `prune_created_dir_if_empty` against the same lying backend.
-use super::super::strategy::test_support::RecursiveDeleteVolume;
+use super::super::cleanup_test_support::RecursiveDeleteVolume;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn dir_overwrite_must_merge_not_replace_even_with_recursive_delete() {
