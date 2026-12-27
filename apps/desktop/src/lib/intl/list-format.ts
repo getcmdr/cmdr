@@ -33,8 +33,6 @@ interface ListJoiner {
   spacesHan: boolean
 }
 
-type ListType = 'conjunction' | 'disjunction'
-
 /**
  * A new `Intl.ListFormat`, or `undefined` where the engine has none. The one
  * place in the app that calls the constructor (`duration-format.ts` comes here too).
@@ -46,20 +44,19 @@ export function createListFormat(locale: string, options: Intl.ListFormatOptions
   return new Intl.ListFormat(locale, options)
 }
 
-/** Cache of one joiner per UI locale and list type. */
+/** Cache of one joiner per UI locale. */
 const listFormatterCache = new Map<string, ListJoiner>()
 
-/** A memoized `Intl.ListFormat` of `type` for the active UI locale. */
-function getJoiner(type: ListType): ListJoiner {
+/** The memoized conjunction joiner for the active UI locale. */
+function getJoiner(): ListJoiner {
   const locale = getCatalogLocale()
-  const cacheKey = `${type}:${locale}`
-  let joiner = listFormatterCache.get(cacheKey)
+  let joiner = listFormatterCache.get(locale)
   if (joiner === undefined) {
     joiner = {
-      formatter: createListFormat(locale, { style: 'long', type }),
+      formatter: createListFormat(locale, { style: 'long', type: 'conjunction' }),
       spacesHan: spacesHanAgainstLatin(locale),
     }
-    listFormatterCache.set(cacheKey, joiner)
+    listFormatterCache.set(locale, joiner)
   }
   return joiner
 }
@@ -70,7 +67,18 @@ function getJoiner(type: ListType): ListJoiner {
  * the caller's cue that it has no list sentence to say.
  */
 export function formatConjunctionList(items: readonly string[]): string {
-  return formatList(items, 'conjunction')
+  if (items.length === 0) return ''
+  const { formatter, spacesHan } = getJoiner()
+  // No "and" word without CLDR's patterns: a comma list keeps every name, in
+  // order, in any language, where a guessed English connective would not.
+  if (formatter === undefined) return formatUnitList(items)
+  if (!spacesHan) return formatter.format(items)
+  return formatter
+    .formatToParts(items)
+    .map((part, i, parts) =>
+      part.type === 'literal' ? spaceLiteral(part.value, parts[i - 1]?.value, parts[i + 1]?.value) : part.value,
+    )
+    .join('')
 }
 
 /** One piece of a joined list: an item, by its index in the input, or the words between items. */
@@ -83,7 +91,7 @@ export type ListPart = { kind: 'item'; index: number } | { kind: 'literal'; text
  */
 export function conjunctionListParts(items: readonly string[]): ListPart[] {
   if (items.length === 0) return []
-  const { formatter, spacesHan } = getJoiner('conjunction')
+  const { formatter, spacesHan } = getJoiner()
   if (formatter === undefined) {
     const separator = enumerationSeparator()
     return items.flatMap((_, index): ListPart[] =>
@@ -102,15 +110,6 @@ export function conjunctionListParts(items: readonly string[]): ListPart[] {
     const text = spacesHan ? spaceLiteral(part.value, parts[i - 1]?.value, parts[i + 1]?.value) : part.value
     return { kind: 'literal', text }
   })
-}
-
-/**
- * Join alternatives the way the UI language says "or": `dates or tags`,
- * `dates, tags, or flags`. Empty for an empty list, like
- * {@link formatConjunctionList}.
- */
-export function formatDisjunctionList(items: readonly string[]): string {
-  return formatList(items, 'disjunction')
 }
 
 /**
@@ -151,21 +150,6 @@ function enumerationSeparator(): string {
 function fallbackEnumerationSeparator(locale: string): string {
   const language = locale.split('-')[0].toLowerCase()
   return language === 'zh' || language === 'ja' ? '、' : ', '
-}
-
-function formatList(items: readonly string[], type: ListType): string {
-  if (items.length === 0) return ''
-  const { formatter, spacesHan } = getJoiner(type)
-  // No "and"/"or" word without CLDR's patterns: a comma list keeps every name, in
-  // order, in any language, where a guessed English connective would not.
-  if (formatter === undefined) return formatUnitList(items)
-  if (!spacesHan) return formatter.format(items)
-  return formatter
-    .formatToParts(items)
-    .map((part, i, parts) =>
-      part.type === 'literal' ? spaceLiteral(part.value, parts[i - 1]?.value, parts[i + 1]?.value) : part.value,
-    )
-    .join('')
 }
 
 const HAN = /\p{Script=Han}/u

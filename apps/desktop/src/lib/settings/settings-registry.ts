@@ -70,16 +70,6 @@ export function getSettingDefinition(id: string): SettingDefinition | undefined 
 }
 
 /**
- * Get all settings in a section path.
- */
-export function getSettingsInSection(sectionPath: string[]): SettingDefinition[] {
-  return settingsRegistry.filter((s) => {
-    if (s.section.length < sectionPath.length) return false
-    return sectionPath.every((part, i) => s.section[i] === part)
-  })
-}
-
-/**
  * Get all settings that live in the Advanced section. `section[0] === 'Advanced'`
  * is the single home: the Advanced page auto-renders exactly these (no mirrors on
  * feature pages), grouped into cards by `cardKey`. `hidden` entries are excluded

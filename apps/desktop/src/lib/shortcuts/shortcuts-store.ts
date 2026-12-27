@@ -586,11 +586,6 @@ export function onShortcutChange(listener: ShortcutChangeListener): () => void {
   return () => listeners.delete(listener)
 }
 
-/** Every command with a custom entry, for the user-binding rule (`binding-priority.ts`). */
-export function getCustomizedCommandIds(): string[] {
-  return [...customShortcuts.keys()]
-}
-
 const bindingReader: BindingReader = {
   effective: getEffectiveShortcuts,
   defaults: getDefaultShortcuts,

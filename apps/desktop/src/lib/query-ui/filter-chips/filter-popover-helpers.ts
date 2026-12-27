@@ -22,9 +22,6 @@ import { bytesLabel } from '#lib/units/index.js'
 
 export const SIZE_PRESETS: readonly string[] = ['0', '1', '5', '10', '20', '50', '100', '200', '500']
 
-/** Special value for "Custom…". Selecting it reveals the inline number input. */
-export const CUSTOM_VALUE = '__custom__'
-
 /**
  * The byte cell of the unit column, worded for the selected numeric preset in the
  * UI language ("1 byte", "5 bytes"). An empty or custom value takes the general
@@ -57,29 +54,6 @@ export function showsUpperBound(comparator: string): boolean {
 // D11 calls for `today`, `yesterday`, `this week`, `last week`, `this month`, `last month`,
 // `this year`, plus `Custom…`. Each preset has a stable string key the dialog stores; the
 // resolver turns the key into the ISO date string the search engine wants.
-
-export interface DatePreset {
-  /** Stable identifier the dialog stores. */
-  key: string
-  /** Human-readable label shown in the popover cell. */
-  label: string
-}
-
-/**
- * Legacy preset list (round 2 D11). Retained for back-compat with consumers
- * that didn't migrate to the round-3 `buildDatePresets` builder. New code
- * should call the builder so labels read like "today 0:00" / "1st of May
- * 0:00" instead of the static "today" / "this month".
- */
-export const DATE_PRESETS: readonly DatePreset[] = [
-  { key: 'today', label: 'today' },
-  { key: 'yesterday', label: 'yesterday' },
-  { key: 'thisWeek', label: 'this week' },
-  { key: 'lastWeek', label: 'last week' },
-  { key: 'thisMonth', label: 'this month' },
-  { key: 'lastMonth', label: 'last month' },
-  { key: 'thisYear', label: 'this year' },
-]
 
 // ── Dynamic Modified preset labels ────────────────────────────────────────
 //
@@ -261,45 +235,6 @@ export function buildDatePresets(now: Date = new Date(), language?: string): Dyn
   }
 
   return presets
-}
-
-/**
- * Turns a preset key into a YYYY-MM-DD string using `now` as the anchor. Returned date is
- * the **inclusive lower bound** (start of the period): today = the day midnight; yesterday
- * = the day before midnight; this week = Monday of the current week; etc.
- *
- * Returns `null` for unknown keys so callers can fall through to free-form input.
- */
-export function resolveDatePreset(key: string, now: Date = new Date()): string | null {
-  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const ms = 24 * 60 * 60 * 1000
-
-  /** Days back to Monday (ISO 8601 start-of-week). Sunday is 7 days back. */
-  function daysBackToMonday(date: Date): number {
-    const day = date.getDay() // 0..6, Sun=0
-    return day === 0 ? 6 : day - 1
-  }
-
-  switch (key) {
-    case 'today':
-      return isoLocalDate(startOfDay)
-    case 'yesterday':
-      return isoLocalDate(new Date(startOfDay.getTime() - ms))
-    case 'thisWeek':
-      return isoLocalDate(new Date(startOfDay.getTime() - daysBackToMonday(startOfDay) * ms))
-    case 'lastWeek': {
-      const thisWeekStart = new Date(startOfDay.getTime() - daysBackToMonday(startOfDay) * ms)
-      return isoLocalDate(new Date(thisWeekStart.getTime() - 7 * ms))
-    }
-    case 'thisMonth':
-      return isoLocalDate(new Date(now.getFullYear(), now.getMonth(), 1))
-    case 'lastMonth':
-      return isoLocalDate(new Date(now.getFullYear(), now.getMonth() - 1, 1))
-    case 'thisYear':
-      return isoLocalDate(new Date(now.getFullYear(), 0, 1))
-    default:
-      return null
-  }
 }
 
 /** Whether the date popover's value cells should render disabled (`any` comparator). */

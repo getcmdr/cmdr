@@ -40,11 +40,11 @@ defined once in `settings-registry.ts` and accessed uniformly by both UI and MCP
 
 Single source of truth for all settings. `settings-registry.ts` holds the LOGIC (resolution of message keys →
 getter-backed definitions, validation, the section-tree builder, and the public API: `settingsRegistry`,
-`getSettingDefinition`, `getSettingsInSection`, `getAdvancedSettings`, `getDefaultValue`, `validateSettingValue`,
-`buildSectionTree`). The authored DATA lives in `definitions/*.ts`, one file per top-level section — `appearance.ts`,
-`behavior.ts` (which also holds the Operation-log retention settings, rendered as a card under Navigation & file ops),
-`indexing.ts`, `ai.ts` (which also holds the MCP-server settings), `file-systems.ts`, `viewer.ts`, `updates-privacy.ts`,
-`advanced.ts` (which also holds `developer.verboseLogging`, rendered as a Logging card) — each exporting a
+`getSettingDefinition`, `getAdvancedSettings`, `getDefaultValue`, `validateSettingValue`, `buildSectionTree`). The
+authored DATA lives in `definitions/*.ts`, one file per top-level section — `appearance.ts`, `behavior.ts` (which also
+holds the Operation-log retention settings, rendered as a card under Navigation & file ops), `indexing.ts`, `ai.ts`
+(which also holds the MCP-server settings), `file-systems.ts`, `viewer.ts`, `updates-privacy.ts`, `advanced.ts` (which
+also holds `developer.verboseLogging`, rendered as a Logging card) — each exporting a
 `<section>Settings: SettingDefinitionSource[]`. `settings-registry.ts` builds `settingsRegistrySource` by spreading
 those arrays in section order, and **that concatenation order IS the registry order** (`buildSectionTree` reads
 first-appearance order; search and Advanced grouping preserve it). Data-only helpers a section needs are colocated with
@@ -123,11 +123,11 @@ today, so the tip's text is reached through the ⓘ button (focus opens it). `se
 `resolveDefinition`, split out of the registry so its tests can feed it authored sources directly.
 
 **Why `section` stays English.** The `section: string[]` array is a STRUCTURAL identity used for routing
-(`SettingsContent`), the section tree (`buildSectionTree`), section matching (`getSettingsInSection`), and search's
-section match set — not a render path. The search TEXT indexes the translated titles, with the English path only as a
-fallback (§ "Search"). Translating it would couple identity to copy. The rendered section TITLES are separate: the
-section components and `SectionSummary` resolve them through `sectionTitle(name)` in `section-i18n.ts` (the single
-English-name → title-key map), and `SettingsSidebar` does the same for the nav list.
+(`SettingsContent`), the section tree (`buildSectionTree`), and search's section match set — not a render path. The
+search TEXT indexes the translated titles, with the English path only as a fallback (§ "Search"). Translating it would
+couple identity to copy. The rendered section TITLES are separate: the section components and `SectionSummary` resolve
+them through `sectionTitle(name)` in `section-i18n.ts` (the single English-name → title-key map), and `SettingsSidebar`
+does the same for the nav list.
 
 **Catalog key shape.** `settings.<id>.label` / `.description` (the setting id's dots preserved),
 `settings.<id>.opt.<value>` / `.optDesc.<value>` for enum options, `settings.section.*` / `settings.summary.*` for

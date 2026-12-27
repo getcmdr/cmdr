@@ -6,7 +6,6 @@ import {
   _clearListFormatCacheForTests,
   conjunctionListParts,
   formatConjunctionList,
-  formatDisjunctionList,
   formatUnitList,
 } from './list-format'
 
@@ -30,12 +29,11 @@ describe('without Intl.ListFormat (Catalina WebKit)', () => {
     _clearListFormatCacheForTests()
   })
 
-  it('joins "and" and "or" lists with the enumeration comma', () => {
+  it('joins "and" lists with the enumeration comma', () => {
     _setLocaleForTests('en-US')
     expect(formatConjunctionList([])).toBe('')
     expect(formatConjunctionList(['Preview'])).toBe('Preview')
     expect(formatConjunctionList(['Preview', 'Warp', 'Photos'])).toBe('Preview, Warp, Photos')
-    expect(formatDisjunctionList(['dates', 'tags'])).toBe('dates, tags')
   })
 
   it('uses the full-width enumeration comma in Chinese', () => {

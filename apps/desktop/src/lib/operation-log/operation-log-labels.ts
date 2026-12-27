@@ -206,21 +206,6 @@ export function rowRollbackAction(op: RollbackStanding): RowRollbackAction | nul
   }
 }
 
-/**
- * The button's words when no item tree narrows the press (the transfer dialog's
- * Undo, an operation whose tree can't be read yet): starting a reversal and picking
- * a stopped one back up are different promises, and "Roll back" on an operation
- * already half reversed would be making the wrong one.
- */
-export function rowRollbackActionLabel(action: RowRollbackAction): string {
-  switch (action) {
-    case 'start':
-      return tString('operationLog.dialog.rollBack')
-    case 'rest':
-      return tString('operationLog.dialog.rollBackRest')
-  }
-}
-
 /** The facts of an op's item tree the action bar reads: the "N of M" and why 0 of 0 may still have work. */
 export type ActionTally = Pick<TreeTally, 'selected' | 'selectable' | 'housekeepingWaiting'>
 

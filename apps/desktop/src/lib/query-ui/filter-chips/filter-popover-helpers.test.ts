@@ -4,14 +4,11 @@
 import { describe, it, expect } from 'vitest'
 import {
   SIZE_PRESETS,
-  DATE_PRESETS,
-  CUSTOM_VALUE,
   byteUnitLabel,
   isSizeRangeDisabled,
   showsUpperBound,
   isDateRangeDisabled,
   showsDateUpperBound,
-  resolveDatePreset,
   resolveFirstDayOfWeek,
   buildDatePresets,
   dayAndMonth,
@@ -34,9 +31,8 @@ describe('byteUnitLabel (D10)', () => {
     expect(byteUnitLabel('200')).toBe('bytes')
   })
 
-  it('returns the plural for an empty / custom selection', () => {
+  it('returns the plural for an empty selection', () => {
     expect(byteUnitLabel('')).toBe('bytes')
-    expect(byteUnitLabel(CUSTOM_VALUE)).toBe('bytes')
   })
 })
 
@@ -69,64 +65,6 @@ describe('isDateRangeDisabled / showsDateUpperBound (D11)', () => {
     expect(showsDateUpperBound('any')).toBe(false)
     expect(showsDateUpperBound('after')).toBe(false)
     expect(showsDateUpperBound('before')).toBe(false)
-  })
-})
-
-describe('DATE_PRESETS', () => {
-  it('contains the seven brief-spec presets in order', () => {
-    expect(DATE_PRESETS.map((p) => p.key)).toEqual([
-      'today',
-      'yesterday',
-      'thisWeek',
-      'lastWeek',
-      'thisMonth',
-      'lastMonth',
-      'thisYear',
-    ])
-  })
-})
-
-describe('resolveDatePreset (D11)', () => {
-  // Anchor: Wednesday 2026-05-20 16:00:00 local time. ISO weekday = 3 (Mon=1).
-  const anchor = new Date(2026, 4, 20, 16, 0, 0)
-
-  it('today returns the anchor day at midnight', () => {
-    expect(resolveDatePreset('today', anchor)).toBe('2026-05-20')
-  })
-
-  it('yesterday returns the day before', () => {
-    expect(resolveDatePreset('yesterday', anchor)).toBe('2026-05-19')
-  })
-
-  it('thisWeek returns Monday of the same week', () => {
-    expect(resolveDatePreset('thisWeek', anchor)).toBe('2026-05-18')
-  })
-
-  it('lastWeek returns Monday of the previous week', () => {
-    expect(resolveDatePreset('lastWeek', anchor)).toBe('2026-05-11')
-  })
-
-  it('thisMonth returns the first of the current month', () => {
-    expect(resolveDatePreset('thisMonth', anchor)).toBe('2026-05-01')
-  })
-
-  it('lastMonth returns the first of the previous month', () => {
-    expect(resolveDatePreset('lastMonth', anchor)).toBe('2026-04-01')
-  })
-
-  it('thisYear returns Jan 1 of the current year', () => {
-    expect(resolveDatePreset('thisYear', anchor)).toBe('2026-01-01')
-  })
-
-  it('returns null for unknown keys (caller falls through to free-form)', () => {
-    expect(resolveDatePreset('Custom…', anchor)).toBeNull()
-    expect(resolveDatePreset('', anchor)).toBeNull()
-  })
-
-  it("anchors thisWeek to Monday when 'now' is itself a Sunday", () => {
-    // Sunday 2026-05-24. Monday of this ISO week is 2026-05-18.
-    const sunday = new Date(2026, 4, 24, 12, 0, 0)
-    expect(resolveDatePreset('thisWeek', sunday)).toBe('2026-05-18')
   })
 })
 

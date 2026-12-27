@@ -5,7 +5,6 @@ import {
   settingsRegistry,
   getSettingDefinition,
   getDefaultValue,
-  getSettingsInSection,
   getAdvancedSettings,
   validateSettingValue,
   buildSectionTree,
@@ -106,29 +105,6 @@ describe('getDefaultValue', () => {
   it('should return correct defaults for number settings', () => {
     const value = getDefaultValue('fileOperations.progressUpdateInterval')
     expect(typeof value).toBe('number')
-  })
-})
-
-describe('getSettingsInSection', () => {
-  it('should return settings in Appearance section', () => {
-    const settings = getSettingsInSection(['Appearance'])
-    expect(settings.length).toBeGreaterThan(0)
-    for (const setting of settings) {
-      expect(setting.section[0]).toBe('Appearance')
-    }
-  })
-
-  it('should return settings in nested section', () => {
-    const settings = getSettingsInSection(['Appearance', 'Colors and formats'])
-    expect(settings.length).toBeGreaterThan(0)
-    for (const setting of settings) {
-      expect(setting.section).toEqual(['Appearance', 'Colors and formats'])
-    }
-  })
-
-  it('should return empty array for non-existent section', () => {
-    const settings = getSettingsInSection(['NonExistent'])
-    expect(settings).toEqual([])
   })
 })
 

@@ -495,20 +495,6 @@ export function toAriaKeyShortcut(shortcut: string): string {
   return [...modifiers, ariaKeyWords[rest] ?? rest].join('+')
 }
 
-/**
- * Check if a keyboard event matches a stored shortcut string.
- */
-export function matchesShortcut(event: KeyboardEvent, shortcut: string): boolean {
-  return formatKeyCombo(event) === shortcut
-}
-
-/**
- * Check if a key combo is complete (has a non-modifier key).
- */
-export function isCompleteCombo(event: KeyboardEvent): boolean {
-  return !isModifierKey(event.key)
-}
-
 /** Modifier tokens that signal command intent (Shift alone doesn't — it types capitals and reverse-tabs). */
 const commandModifierTokens = ['⌘', '⌃', '⌥', 'Ctrl', 'Alt', 'Super']
 

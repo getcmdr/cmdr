@@ -4,7 +4,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { getActiveScopes, scopesOverlap, getAllScopes } from './scope-hierarchy'
-import { formatKeyCombo, normalizeKeyName, isModifierKey, matchesShortcut, isCompleteCombo } from './key-capture'
+import { formatKeyCombo, normalizeKeyName, isModifierKey } from './key-capture'
 import { menuCommands } from './menu-commands'
 
 // ============================================================================
@@ -230,36 +230,6 @@ describe('key-capture', () => {
       const event = createKeyEvent('Control', { ctrlKey: true })
       const result = formatKeyCombo(event)
       expect(result).toBe('Ctrl')
-    })
-  })
-
-  describe('matchesShortcut', () => {
-    it('matches exact shortcut', () => {
-      const event = createKeyEvent('p', { ctrlKey: true })
-      expect(matchesShortcut(event, 'Ctrl+P')).toBe(true)
-    })
-
-    it('does not match different shortcut', () => {
-      const event = createKeyEvent('p', { ctrlKey: true })
-      expect(matchesShortcut(event, 'Ctrl+Q')).toBe(false)
-    })
-
-    it('does not match with different modifiers', () => {
-      const event = createKeyEvent('p', { ctrlKey: true })
-      expect(matchesShortcut(event, 'Ctrl+Shift+P')).toBe(false)
-    })
-  })
-
-  describe('isCompleteCombo', () => {
-    it('returns true for regular keys', () => {
-      expect(isCompleteCombo(createKeyEvent('p'))).toBe(true)
-      expect(isCompleteCombo(createKeyEvent('Enter'))).toBe(true)
-    })
-
-    it('returns false for modifier-only', () => {
-      expect(isCompleteCombo(createKeyEvent('Control'))).toBe(false)
-      expect(isCompleteCombo(createKeyEvent('Meta'))).toBe(false)
-      expect(isCompleteCombo(createKeyEvent('Shift'))).toBe(false)
     })
   })
 })

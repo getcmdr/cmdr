@@ -68,8 +68,6 @@ export interface QueryDialogEmptyState {
   moreExamples?: QueryDialogEmptyExample[]
   /** Search shows "Index ready: N entries"; Selection omits. */
   indexEntryCount?: number
-  /** Search shows the keyboard tip; Selection has its own copy. */
-  keyboardHint?: string
 }
 
 /**

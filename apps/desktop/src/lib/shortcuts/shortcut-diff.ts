@@ -49,11 +49,3 @@ export function diffShortcuts(defaults: readonly string[], effective: readonly s
 
   return chips
 }
-
-/**
- * Whether a command's bindings differ from the shipped defaults, derived from
- * the diff: any `added` or `disabled` chip means the user changed something.
- */
-export function isModifiedDiff(chips: readonly ShortcutDiffChip[]): boolean {
-  return chips.some((c) => c.status !== 'active')
-}

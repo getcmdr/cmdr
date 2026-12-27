@@ -6,7 +6,6 @@ import {
   _clearListFormatCacheForTests,
   conjunctionListParts,
   formatConjunctionList,
-  formatDisjunctionList,
   formatUnitList,
 } from './list-format'
 
@@ -52,25 +51,6 @@ describe('conjunctionListParts', () => {
   })
 })
 
-describe('formatDisjunctionList', () => {
-  afterEach(() => {
-    _setLocaleForTests(null)
-  })
-
-  it('reads as one name, two joined by "or", and an Oxford-comma list from three', () => {
-    _setLocaleForTests('en-US')
-    expect(formatDisjunctionList([])).toBe('')
-    expect(formatDisjunctionList(['dates'])).toBe('dates')
-    expect(formatDisjunctionList(['dates', 'tags'])).toBe('dates or tags')
-    expect(formatDisjunctionList(['dates', 'tags', 'flags'])).toBe('dates, tags, or flags')
-  })
-
-  it('joins in the UI language', () => {
-    _setLocaleForTests('de-DE')
-    expect(formatDisjunctionList(['Daten', 'Tags'])).toBe('Daten oder Tags')
-  })
-})
-
 describe('formatConjunctionList', () => {
   afterEach(() => {
     _setLocaleForTests(null)
@@ -88,7 +68,6 @@ describe('formatConjunctionList', () => {
     // A Korean Mac with no `ko` catalog reads English text, so the list joins in English.
     _setLocaleForTests('ko-KR')
     expect(formatConjunctionList(['Preview', 'Warp', 'Photos'])).toBe('Preview, Warp, and Photos')
-    expect(formatDisjunctionList(['Preview', 'Warp'])).toBe('Preview or Warp')
   })
 
   it('joins in the UI language, so a German toast never reads an English "and"', () => {

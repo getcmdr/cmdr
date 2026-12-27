@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { diffShortcuts, isModifiedDiff } from './shortcut-diff'
+import { diffShortcuts } from './shortcut-diff'
 
 describe('diffShortcuts', () => {
   it('marks every key active when effective matches the defaults', () => {
@@ -46,19 +46,5 @@ describe('diffShortcuts', () => {
 
   it('dedupes a key repeated in the effective list', () => {
     expect(diffShortcuts(['A'], ['A', 'A'])).toEqual([{ key: 'A', status: 'active' }])
-  })
-})
-
-describe('isModifiedDiff', () => {
-  it('is false when all chips are active', () => {
-    expect(isModifiedDiff(diffShortcuts(['⌘↑'], ['⌘↑']))).toBe(false)
-  })
-
-  it('is true when a binding was added', () => {
-    expect(isModifiedDiff(diffShortcuts(['⌘↑'], ['⌘↑', '⌘P']))).toBe(true)
-  })
-
-  it('is true when a binding was disabled', () => {
-    expect(isModifiedDiff(diffShortcuts(['⌘↑'], []))).toBe(true)
   })
 })

@@ -25,7 +25,6 @@ import {
   rollbackStateLabel,
   rollbackRefusalNotice,
   rowRollbackAction,
-  rowRollbackActionLabel,
   rowStandingNotice,
   rollbackAction,
   rollbackActionLabel,
@@ -381,11 +380,6 @@ describe('rowRollbackAction', () => {
     for (const [state, action] of Object.entries(cases)) {
       expect(rowRollbackAction(standing(state as RollbackState))).toBe(action)
     }
-  })
-
-  it('names what THIS press does, so a half-undone operation never promises a fresh reversal', () => {
-    expect(rowRollbackActionLabel('start')).toBe('Roll back')
-    expect(rowRollbackActionLabel('rest')).toBe('Roll back the rest')
   })
 })
 

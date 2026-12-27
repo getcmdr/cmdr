@@ -536,8 +536,8 @@ describe('SearchFilterChips: scope popover behavior', () => {
     setDateFilter('after')
     // Mimic clicking "today" → dateValue is today's ISO. This is the bug:
     // round-2 code left `dateIsCustomLower` true from a prior interaction.
-    const { resolveDatePreset } = await import('./filter-popover-helpers')
-    const today = resolveDatePreset('today')
+    const { buildDatePresets } = await import('./filter-popover-helpers')
+    const today = buildDatePresets().find((preset) => preset.key === 'today')?.resolved
     setDateValue(today ?? '2026-05-22')
     const { target, cleanup } = mountChips(baseProps({ dateFilter: 'after', dateValue: today ?? '2026-05-22' }))
     await tick()
