@@ -203,6 +203,8 @@ impl IndexStore {
     /// the frontier stopped offering), so something has to reopen the ground.
     /// ❌ Never call it for `Denied` or `Declined`: those are answers, not
     /// timeouts, and re-offering them re-pays the same refusal on every search.
+    /// The one exception is `writer/refusal_recheck.rs`, which clears `Denied` once
+    /// in an index's life, for the marks from before `OffLimits`.
     ///
     /// ⚠️ `unreadable_cause` carries no index, so this is a full table scan — 6M
     /// rows on a boot disk. Call it only when something is known to be marked; the
