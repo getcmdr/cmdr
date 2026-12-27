@@ -1045,7 +1045,7 @@
         layout={columns.layout}
         iconWidth={iconColWidth}
         onColumnMove={columns.reorderable ? columns.moveColumn : undefined}
-        {skipTransition}
+        skipTransition={skipTransition || columns.resize.nudging}
         {scrollbarWidth}
         {clearsSortLabel}
         resizeHandles={columns.resizeHandles}
@@ -1173,7 +1173,9 @@
                         class:is-mark-run-start={markRun.isRunStart}
                         class:is-mark-run-end={markRun.isRunEnd}
                         class:is-striped={stripedRows && globalIndex % 2 === 1}
-                        class:no-transition={skipTransition || columns.resize.dragging !== null}
+                        class:no-transition={skipTransition ||
+                            columns.resize.nudging ||
+                            columns.resize.dragging !== null}
                         class:is-restricted={fileIsRestricted}
                         data-filename={file.name}
                         data-drop-target-path={file.isDirectory ? file.path : undefined}

@@ -133,6 +133,39 @@ describe('FullList column widths', () => {
     expect(onChange).toHaveBeenCalledTimes(saves)
   })
 
+  it('a held divider key moves the border at once: no slide until the presses stop', async () => {
+    withPlatform('macos')
+    const { list } = await mountWith(800)
+    vi.useFakeTimers()
+    try {
+      const header = list.target.querySelector('button[data-column="size"]')
+      const still = () =>
+        ['.header-row', '.file-entry'].map((s) => list.target.querySelector(s)?.classList.contains('no-transition'))
+      expect(still()).toEqual([false, false])
+      for (let i = 0; i < 3; i++) {
+        header?.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'ArrowRight',
+            ctrlKey: true,
+            altKey: true,
+            repeat: i > 0,
+            bubbles: true,
+          }),
+        )
+        flushSync()
+        expect(still()).toEqual([true, true])
+        vi.advanceTimersByTime(100)
+      }
+      vi.advanceTimersByTime(1000)
+      flushSync()
+      expect(still()).toEqual([false, false])
+      // The resize cursor and the border's highlight belong to a drag alone.
+      expect(list.target.querySelector('.header-row.is-resizing')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('manual never drops a column in a narrow pane; the rows get a min width to scroll by', async () => {
     const manual: ColumnWidthsState = { mode: 'manual', widths: { name: 300, ext: 40, size: 70, date: 120 } }
     const { list } = await mountWith(250, manual)

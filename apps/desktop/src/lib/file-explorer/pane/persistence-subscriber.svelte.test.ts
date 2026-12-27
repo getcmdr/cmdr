@@ -197,6 +197,23 @@ describe('persistence-subscriber', () => {
     expect(store.saveTabsForPaneSide).toHaveBeenCalledExactlyOnceWith('right')
   })
 
+  it('a held resize key saves the first width at once and then only the last, never one per repeat', () => {
+    vi.useFakeTimers()
+    try {
+      const { store } = create()
+      for (let width = 100; width < 200; width += 10) {
+        store.mutatePane('right', { columnWidths: `manual:${String(width)}` })
+        flushSync()
+        vi.advanceTimersByTime(30)
+      }
+      expect(store.saveTabsForPaneSide).toHaveBeenCalledTimes(1)
+      vi.advanceTimersByTime(1000)
+      expect(store.saveTabsForPaneSide.mock.calls).toEqual([['right'], ['right']])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('persists focusedPane on change', () => {
     const { store } = create()
     store.setFocusedPane('right')

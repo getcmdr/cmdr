@@ -886,10 +886,9 @@ There's no Search-specific capabilities shim — `lib/search/capabilities.ts` ke
   `syncsToMcp`. The deps interface carries a single `getSyncsToMcp()` accessor (FilePane supplies it from its derived
   caps); every kind mirrors today. A search-results pane DOES mirror even with no backend listing: its rows come off the
   frontend snapshot through `snapshot-mcp-rows.ts` (basename in `name`, absolute path in `path`, no recursive fields),
-  its `totalFiles` is the snapshot's own count, and `hasParentRow: false` says that one counted row is one real file. ❌
-  Don't turn that push back off: the tools' selection check reads this store, so a pane that pushes nothing leaves it
-  describing whatever directory the pane came FROM, and a tool would judge by that one's selection. The check:
-  `crates/cmdr-tools/src/actions/DETAILS.md` § "Nothing selected".
+  its `totalFiles` is the snapshot's own count. ❌ Don't turn that push back off: the tools' selection check reads this
+  store, so a pane that pushes nothing leaves it describing whatever directory the pane came FROM, and a tool would
+  judge by that one's selection. The check: `crates/cmdr-tools/src/actions/DETAILS.md` § "Nothing selected".
 - **The mirrored rows carry the pane's OWN "is this size still moving" answer**, as `recursiveSizeUpdating`.
   `inFluxAnswerFor(volumeId)` composes it exactly as `FullList` composes its hourglass
   (`aggregating || under a walk || this dir's own pending writes`), resolved once per push and asked per row, so a row
@@ -1796,9 +1795,11 @@ writes pane navigation state to `app-status.json`. `DualPaneExplorer` creates it
 `initListingDiffSync` pattern). Its two per-pane reactive `$effect`s watch the store's active-tab nav-state (path /
 volumeId / viewMode / sortBy / sortOrder / the Full-view column widths, the last two tab-only) and a third watches
 `focusedPane`; each diffs against the last-persisted snapshot and calls the already-debounced `saveAppStatus` with only
-the changed fields, plus `saveTabsForPane` for the pane whose nav-state moved. There are NO scattered `saveAppStatus` /
-`saveTabsForPaneSide` trigger sites in the nav / sort / view-mode / focus / swap / mirror paths — they all mutate the
-store and the subscriber reacts (subscribe, don't poll). Grep "where does pane nav-state persist?" → this one module.
+the changed fields, plus `saveTabsForPane` for the pane whose nav-state moved. A change to the columns alone saves at
+once and then at most every 500 ms, since a held resize key makes some 30 a second. There are NO scattered
+`saveAppStatus` / `saveTabsForPaneSide` trigger sites in the nav / sort / view-mode / focus / swap / mirror paths — they
+all mutate the store and the subscriber reacts (subscribe, don't poll). Grep "where does pane nav-state persist?" → this
+one module.
 
 Two values can't be derived from a store snapshot, so they come in as explicit hooks on the subscriber (still the same
 single module — A5 is per concern, not per call shape):

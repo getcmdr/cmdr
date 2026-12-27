@@ -59,7 +59,7 @@
          * the order changed. Absent where the columns aren't the user's to move (search results).
          */
         onColumnMove?: (column: OptionalColumn, toIndex: number) => boolean
-        /** Suppresses the column-width transition for one paint after a nav. */
+        /** Suppresses the column-width transition: for one paint after a nav, and while the keys resize a column. */
         skipTransition: boolean
         /**
          * Width the rows' scroll container loses to its vertical scrollbar (0 with

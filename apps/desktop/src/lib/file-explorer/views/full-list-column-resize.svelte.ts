@@ -22,6 +22,10 @@ import {
 } from './full-list-column-widths'
 import type { ColumnId } from './full-list-column-model'
 import type { ColumnMinWidths } from './measure-column-widths'
+import { createDebounce } from '#lib/utils/timing.js'
+
+/** How long after the last key press a resize counts as over: longer than a held key's first repeat. */
+const NUDGE_OVER_MS = 700
 
 export interface ColumnResizeDeps {
   /** The layout on screen right now. */
@@ -44,6 +48,11 @@ export interface ColumnResize {
   readonly override: ManualColumnWidths | null
   /** The column being dragged, or `null`. */
   readonly dragging: ColumnId | null
+  /**
+   * Whether the keys are resizing right now. The view drops its width transition meanwhile, as it
+   * does under a drag: a held key repeats every 30 ms or so, and a 300 ms slide would trail it.
+   */
+  readonly nudging: boolean
   /** The handle's `pointerdown`. */
   start: (column: ColumnId, event: PointerEvent) => void
   /** The handle's `dblclick`: fit `column` to its content, staying manual. */
@@ -66,6 +75,10 @@ export function createColumnResize(deps: ColumnResizeDeps): ColumnResize {
     })
   let override = $state<ManualColumnWidths | null>(null)
   let dragging = $state<ColumnId | null>(null)
+  let nudging = $state(false)
+  const nudgeOver = createDebounce(() => {
+    nudging = false
+  }, NUDGE_OVER_MS)
 
   function currentWidths(): ManualColumnWidths {
     return deps.manual() ?? seedManualWidths(deps.layout(), deps.auto())
@@ -150,6 +163,8 @@ export function createColumnResize(deps: ColumnResizeDeps): ColumnResize {
     const width = clampColumnWidth(from + delta, min)
     // Auto can draw a column under its floor, so clamping alone would answer "narrower" by widening it.
     if (delta < 0 ? width >= from : width <= from) return null
+    nudging = true
+    nudgeOver.call()
     deps.commit(withColumnWidth(widths, column, width, min))
     return width
   }
@@ -160,6 +175,9 @@ export function createColumnResize(deps: ColumnResizeDeps): ColumnResize {
     },
     get dragging() {
       return dragging
+    },
+    get nudging() {
+      return nudging
     },
     start,
     fit,

@@ -77,6 +77,7 @@
 import { saveAppStatus, saveLastUsedPathForVolume } from '#lib/app-status-store.js'
 import type { ViewMode } from '#lib/app-status-store.js'
 import { recordVisit } from '#lib/tauri-commands/index.js'
+import { createThrottle } from '#lib/utils/timing.js'
 import type { SortColumn, SortOrder } from '../types'
 import type { LastUsedPathRecord } from './navigate/navigate'
 import { capabilitiesForPane } from './volume/volume-capabilities'
@@ -112,6 +113,9 @@ export interface PersistenceSubscriberDeps {
    *  component wires this to `saveTabsForPane(pane, getTabMgr)`. */
   saveTabsForPaneSide: (pane: 'left' | 'right') => void
 }
+
+/** How often a columns change alone may write the tabs: a held resize key changes a width some 30 times a second. */
+const COLUMNS_SAVE_MS = 500
 
 /** Per-pane snapshot of the nav-state a pane owns, for diffing. `sortOrder` rides
  *  along (tab-only, not an `AppStatus` field) so an order-toggle re-persists tabs. */
@@ -175,6 +179,9 @@ export function initPersistenceSubscriber(deps: PersistenceSubscriberDeps): Pers
 
   // Per-pane nav-state effects (P1: one effect per pane, never both at once).
   for (const pane of ['left', 'right'] as const) {
+    const saveColumns = createThrottle(() => {
+      deps.saveTabsForPaneSide(pane)
+    }, COLUMNS_SAVE_MS)
     $effect(() => {
       const snapshot: PaneSnapshot = {
         path: deps.getPanePath(pane),
@@ -202,11 +209,14 @@ export function initPersistenceSubscriber(deps: PersistenceSubscriberDeps): Pers
       if (prev.sortBy !== snapshot.sortBy) patch[paneKey(pane, 'sortBy')] = snapshot.sortBy
 
       // Nothing tab-relevant changed (the effect re-ran for an unrelated reason): no-op.
-      const tabStateChanged =
-        prev.sortOrder !== snapshot.sortOrder || prev.columns !== snapshot.columns || Object.keys(patch).length > 0
-      if (!tabStateChanged) return
+      const navChanged = prev.sortOrder !== snapshot.sortOrder || Object.keys(patch).length > 0
+      if (!navChanged && prev.columns === snapshot.columns) return
 
       lastPersisted[pane] = snapshot
+      if (!navChanged) {
+        saveColumns.call()
+        return
+      }
       if (Object.keys(patch).length > 0) saveAppStatus(patch)
       // The active tab's nav-state moved (path / volumeId / sort / order / view),
       // so its persisted tab record is stale — re-persist the pane's tab set.
