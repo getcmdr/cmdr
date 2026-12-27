@@ -96,7 +96,7 @@ async function showChangeAttributesDialog(
       sourcePaneRef,
       sourceVolumeId,
       includeHidden,
-      cursorPath === undefined ? 'press' : 'cursor',
+      pressed.onSelection ? 'selection' : 'cursor',
     ),
     sourcePaths: paths,
     sourceFolderPath,

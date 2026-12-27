@@ -9,11 +9,7 @@ const mocks = vi.hoisted(() => ({
   answers: [] as { requestId: string | undefined; opened: boolean }[],
   refusals: [] as string[],
   hasBackendListing: true,
-  pressed: {
-    kind: 'read',
-    value: { paths: ['/d/a.txt', '/d/sub'], fileCount: 1, folderCount: 1 },
-    onSelection: true,
-  },
+  pressed: null as unknown,
   cursorRow: {
     kind: 'read',
     value: { paths: ['/d/a.txt'], fileCount: 1, folderCount: 0 },
@@ -45,7 +41,7 @@ vi.mock('../listing/pressed-rows', () => ({
 }))
 vi.mock('#lib/tauri-commands/index.js', () => ({ getDeleteSelection: vi.fn() }))
 vi.mock('#lib/file-operations/attributes/overview-read.js', () => ({
-  overviewReadForPress: (_pane: unknown, _volumeId: string, _hidden: boolean, scope = 'press') => {
+  overviewReadForPress: (_pane: unknown, _volumeId: string, _hidden: boolean, scope: string) => {
     mocks.overviewScopes.push(scope)
     return 'the-read'
   },
@@ -76,6 +72,11 @@ beforeEach(() => {
   mocks.hasBackendListing = true
   mocks.overviewScopes = []
   mocks.cursorFallbacks = []
+  mocks.pressed = {
+    kind: 'read',
+    value: { paths: ['/d/a.txt', '/d/sub'], fileCount: 1, folderCount: 1 },
+    onSelection: true,
+  }
   mocks.cursorRow = {
     kind: 'read',
     value: { paths: ['/d/a.txt'], fileCount: 1, folderCount: 0 },
@@ -99,6 +100,17 @@ describe('openChangeAttributesDialog', () => {
       folderCount: 1,
       initiator: 'user',
     })
+  })
+
+  it('has the dialog describe what the change goes to: the selection it read, else the cursor row', async () => {
+    const { dialogs, access } = rig()
+    const keys = createPendingPressKeys()
+
+    await openChangeAttributesDialog(access, dialogs as never, keys, BY_A_PERSON)
+    mocks.pressed = mocks.cursorRow
+    await openChangeAttributesDialog(access, dialogs as never, keys, BY_A_PERSON)
+
+    expect(mocks.overviewScopes).toEqual(['selection', 'cursor'])
   })
 
   it('says why in an alert on a pane with no listing to read (the search results)', async () => {

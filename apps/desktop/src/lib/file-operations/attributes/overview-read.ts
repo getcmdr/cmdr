@@ -14,7 +14,8 @@ import {
 
 /**
  * The read's answer: the overview or why there's none (`read` / `failed`), the pane's rows not
- * settling in time (`unsettled`), or nothing to act on (`nothing`: the cursor on `..`).
+ * settling in time (`unsettled`), or nothing to act on (`nothing`: the selection was
+ * cleared meanwhile, or the cursor is on `..`).
  */
 export type OverviewAnswer = AttributesSummaryAnswer | { kind: 'unsettled' } | { kind: 'nothing' }
 
@@ -22,22 +23,22 @@ export type OverviewAnswer = AttributesSummaryAnswer | { kind: 'unsettled' } | {
 export type OverviewRead = (requestId: string) => Promise<OverviewAnswer>
 
 /**
- * Which rows a press is about: `press`, the pane's selection, else its cursor row; `cursor`, the
- * cursor row alone, whatever is selected (a press about one item, like the "Tell me about this"
- * card's Permissions line).
+ * Which rows the opener read the paths from, so the overview describes the same ones: the pane's
+ * `selection`, or its `cursor` row alone, whatever is selected.
  */
-export type PressScope = 'press' | 'cursor'
+export type OverviewScope = 'selection' | 'cursor'
 
 /**
  * The read for a press on `pane` on `volumeId`, through the busy-folder-tolerant
- * `readPressedRows` (or `readCursorRow` for `scope: 'cursor'`). The dialog words a refusal
- * itself, so nothing is announced.
+ * `readPressedRows` (or `readCursorRow` for `scope: 'cursor'`). A selection cleared since the
+ * opener read it answers `nothing`: the change still goes to those files, so the cursor's file
+ * mustn't stand in for them. The dialog words a refusal itself, so nothing is announced.
  */
 export function overviewReadForPress(
   pane: PressedPane,
   volumeId: string,
   includeHidden: boolean,
-  scope: PressScope = 'press',
+  scope: OverviewScope,
 ): OverviewRead {
   return async (requestId) => {
     const read = ({ listingId, backendRows, expectedSequence }: PressedRows) =>
@@ -45,7 +46,7 @@ export function overviewReadForPress(
     const pressed =
       scope === 'cursor'
         ? await readCursorRow(pane, read, { announce: false })
-        : await readPressedRows(pane, read, { cursorFallback: true, announce: false })
+        : await readPressedRows(pane, read, { cursorFallback: false, announce: false })
     switch (pressed.kind) {
       case 'read':
         return pressed.value

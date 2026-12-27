@@ -11,9 +11,10 @@
   dialog words (`attributes-copy.ts`).
 - The dialog makes one request id per mount and calls `cancelAttributesSummary` on close while the read still runs; the
   backend stops its remaining per-item reads and answers `cancelled`, which nobody sees.
-- `overviewReadForPress(pane, volumeId, includeHidden)` is the production binding: the pane's selection, else its cursor
-  row, with `announce: false` (the dialog words a refusal itself). The gallery passes its own `read` that answers a
-  fixture overview, the same shape Rust sends, so its states are honest.
+- `overviewReadForPress(pane, volumeId, includeHidden, scope)` is the production binding: the pane's selection or its
+  cursor row, whichever the opener read the paths from, ❌ never one standing in for the other (a selection cleared in
+  between answers `nothing`), with `announce: false` (the dialog words a refusal itself). The gallery passes its own
+  `read` that answers a fixture overview, the same shape Rust sends, so its states are honest.
 
 ## The form (`attributes-form.ts`)
 

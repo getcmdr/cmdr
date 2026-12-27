@@ -1,5 +1,5 @@
 /**
- * The dialog's read for a press: it reads the pane's selection (cursor fallback, no announcement)
+ * The dialog's read for a press: it reads the pane's selection, or its cursor row alone (no announcement),
  * through `getAttributesSummary` with the dialog's request id, passes the read's answer through,
  * and maps a press that never settled or had nothing to act on to the dialog's own answers.
  */
@@ -48,33 +48,34 @@ beforeEach(() => {
 })
 
 describe('overviewReadForPress', () => {
-  it('reads the pressed rows on the volume, under the request id, words-free', async () => {
+  it('reads the selected rows on the volume, under the request id, words-free', async () => {
     const answer: AttributesSummaryAnswer = { kind: 'read', overview: { onlyName: null } as AttributesOverview }
     mocks.getAttributesSummary.mockResolvedValue(answer)
 
-    const read = overviewReadForPress(pane, 'root', false)
+    const read = overviewReadForPress(pane, 'root', false, 'selection')
     expect(await read('req-7')).toBe(answer)
     expect(mocks.getAttributesSummary).toHaveBeenCalledWith('listing-1', false, [4, 9], 17, 'root', 'req-7')
-    expect(mocks.options).toEqual({ cursorFallback: true, announce: false })
+    // ❌ No cursor row: the change goes to the selection the opener read, cleared since or not.
+    expect(mocks.options).toEqual({ cursorFallback: false, announce: false })
   })
 
   it.each([{ type: 'timedOut' as const }, { type: 'cancelled' as const }, { type: 'volumeGone' as const }])(
     'passes a $type read through for the dialog to word',
     async (failure) => {
       mocks.getAttributesSummary.mockResolvedValue({ kind: 'failed', failure })
-      expect(await overviewReadForPress(pane, 'root', true)('req-1')).toEqual({ kind: 'failed', failure })
+      expect(await overviewReadForPress(pane, 'root', true, 'selection')('req-1')).toEqual({ kind: 'failed', failure })
     },
   )
 
   it('answers unsettled when the rows never settled', async () => {
     mocks.pressed = { kind: 'refused' }
-    expect(await overviewReadForPress(pane, 'root', true)('req-1')).toEqual({ kind: 'unsettled' })
+    expect(await overviewReadForPress(pane, 'root', true, 'selection')('req-1')).toEqual({ kind: 'unsettled' })
     expect(mocks.getAttributesSummary).not.toHaveBeenCalled()
   })
 
-  it('answers nothing when there was nothing to act on (the cursor on ..)', async () => {
+  it('answers nothing when there was nothing to act on (the selection cleared since)', async () => {
     mocks.pressed = { kind: 'none' }
-    expect(await overviewReadForPress(pane, 'root', true)('req-1')).toEqual({ kind: 'nothing' })
+    expect(await overviewReadForPress(pane, 'root', true, 'selection')('req-1')).toEqual({ kind: 'nothing' })
   })
 
   it('reads the cursor row alone for a press about one item, whatever is selected', async () => {
