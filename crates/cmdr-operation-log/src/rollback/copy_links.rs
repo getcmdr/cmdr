@@ -22,12 +22,14 @@ use crate::rt::Instant;
 /// and long enough that a big copy's undo asks a server once in a while, never per file.
 const CHECKED_HOLDS: Duration = Duration::from_secs(5);
 
-/// What one run remembers about the ways to a copy's two ends.
+/// What one run remembers about the ways to a copy's two ends, and to where a move's items
+/// came from.
 pub(super) struct LinksSinceCopy {
     /// When the copy started, in Unix seconds.
     copied_at: i64,
     to_originals: Option<Checked>,
     to_copies: Option<Checked>,
+    to_homes: Option<Checked>,
     /// The folders the operation made, so far as the undo has read their rows.
     made: HashSet<AppPathBuf>,
 }
@@ -45,6 +47,7 @@ impl LinksSinceCopy {
             copied_at,
             to_originals: None,
             to_copies: None,
+            to_homes: None,
             made: HashSet::new(),
         }
     }
@@ -78,6 +81,7 @@ impl LinksSinceCopy {
     pub(super) fn forget(&mut self) {
         self.to_originals = None;
         self.to_copies = None;
+        self.to_homes = None;
     }
 
     /// `Ok` when `unit`'s two ends are the two files the copy left: no link made since it sits on
@@ -131,6 +135,23 @@ impl LinksSinceCopy {
         }
         self.to_copies = self
             .way_made_before(volume, folder, self.to_copies.as_ref(), SkipReason::Drift)
+            .await?;
+        Ok(())
+    }
+
+    /// `Ok` when an item put back at `home` lands in the folder it left: no link made since the
+    /// operation started stands on the way. One is [`SkipReason::RestoreTargetOccupied`], since it
+    /// has the name of a folder the item needs.
+    ///
+    /// ❗ A link dated the very second the operation started counts as newer: a synchronize's
+    /// parts share one start, and the link that replaced a folder can land within it.
+    pub(super) async fn lead_home(&mut self, volume: &dyn Volume, home: &AppPath) -> Result<(), SkipReason> {
+        if !can_lead_to(volume, volume) {
+            return Ok(());
+        }
+        let before_the_start = Self::new(self.copied_at.saturating_sub(1));
+        self.to_homes = before_the_start
+            .way_made_before(volume, home, self.to_homes.as_ref(), SkipReason::RestoreTargetOccupied)
             .await?;
         Ok(())
     }
