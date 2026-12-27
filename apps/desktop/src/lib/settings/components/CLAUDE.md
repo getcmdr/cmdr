@@ -9,11 +9,10 @@ in the section or registry, not here. Parent: `../CLAUDE.md` (registry, store, s
   `settings.spec.ts`), `SettingsContent` (routes `selectedSection` to a `sections/*.svelte` or `SectionSummary`),
   `SettingsSection` (h2 + slot), `SectionSummary` (card grid into subsections).
 - Registry-driven rows: `SettingRow` (label + description, under the label or behind an ⓘ per the registry's
-  `descriptionInTip` and `description-placement.ts`, + control + reset pip) wrapping `SettingSwitch` / `Checkbox` /
-  `Select` / `ToggleGroup` / `RadioGroup` / `Slider` / `NumberInput` / `TextInput` / `PasswordInput` /
-  `ColorSwatchPicker`. Which one to reach for: DETAILS § Picking a control. `SettingSwitch` and `SettingCheckbox` share
-  their state via `boolean-setting.svelte.ts` (`useBooleanSetting(id)`). `SettingSwitchRow`: a plain on/off row, guard
-  included.
+  `descriptionInTip` and `description-placement.ts`, + control + reset pip) wrapping `SettingSwitch` / `Select` /
+  `ToggleGroup` / `RadioGroup` / `Slider` / `NumberInput` / `TextInput` / `PasswordInput` / `ColorSwatchPicker`. Which
+  one to reach for: DETAILS § Picking a control. `SettingSwitch` takes its state from `boolean-setting.svelte.ts`
+  (`useBooleanSetting(id)`). `SettingSwitchRow`: a plain on/off row, guard included.
 - `SettingLinkMenu`: the one context menu ("Copy link to this setting") for every row carrying `data-setting-id`.
   DETAILS § Copy link to this setting.
 - Every `.svelte` here is axe-audited (tier 3) from one directory-level file, `setting-components.a11y.test.ts`. Adding

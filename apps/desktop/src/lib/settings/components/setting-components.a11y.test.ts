@@ -77,7 +77,6 @@ vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => ({
 }))
 
 import SectionSummary from './SectionSummary.svelte'
-import SettingCheckbox from './SettingCheckbox.svelte'
 import SettingLinkMenu from './SettingLinkMenu.svelte'
 import SettingLinkMenuFixture from '../../../../test/fixtures/setting-link-menu-fixture.svelte'
 import SettingColorSwatchPicker from './SettingColorSwatchPicker.svelte'
@@ -139,28 +138,6 @@ describe('SectionSummary a11y', () => {
       target,
       props: { sectionName: 'NonexistentSection', onNavigate: () => {} },
     })
-    await tick()
-    await expectNoA11yViolations(target)
-  })
-})
-
-/** Tier 3 a11y tests for `SettingCheckbox.svelte`. */
-describe('SettingCheckbox a11y', () => {
-  beforeEach(() => {
-    stubs.getSetting = () => false
-    stubs.settingDefinition = () => ({ label: 'Warn on size mismatch', description: '' })
-  })
-
-  it('default (unchecked) has no a11y violations', async () => {
-    const target = container()
-    mount(SettingCheckbox, { target, props: { id: 'listing.sizeMismatchWarning' } })
-    await tick()
-    await expectNoA11yViolations(target)
-  })
-
-  it('disabled has no a11y violations', async () => {
-    const target = container()
-    mount(SettingCheckbox, { target, props: { id: 'listing.sizeMismatchWarning', disabled: true } })
     await tick()
     await expectNoA11yViolations(target)
   })

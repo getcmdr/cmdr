@@ -1,8 +1,9 @@
 /**
- * The state a boolean setting control needs, shared by `SettingCheckbox` and
- * `SettingSwitch`: the registry label, the current value kept in sync with
- * external resets, and the write-through `set`. Call it during component init;
- * the `onMount` inside binds to the calling component.
+ * The state a boolean setting control needs, shared by `SettingSwitch` and the
+ * controls outside Settings that write a setting too (onboarding's, a toast's):
+ * the registry label, the current value kept in sync with external resets, and
+ * the write-through `set`. Call it during component init; the `onMount` inside
+ * binds to the calling component.
  *
  * `confirmChange` puts a question between the click and the write: the control shows the
  * new position while it's up, and goes back, storing nothing, on a no (or when the

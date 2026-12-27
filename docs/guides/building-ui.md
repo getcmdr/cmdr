@@ -162,8 +162,8 @@ Compose from the settings components in `apps/desktop/src/lib/settings/component
 - `SettingsSection` groups rows under a titled heading.
 - `SettingRow` lays out one setting (label, description, control, reset affordance, search highlighting).
 - The `Setting*` wrappers bind a control to a registry setting id and delegate to a `lib/ui` primitive:
-  `SettingCheckbox`, `SettingRadioGroup`, `SettingToggleGroup`, `SettingSelect`, `SettingSwitch`, `SettingSlider`,
-  `SettingNumberInput`, and the rest in that directory.
+  `SettingRadioGroup`, `SettingToggleGroup`, `SettingSelect`, `SettingSwitch`, `SettingSlider`, `SettingNumberInput`,
+  and the rest in that directory.
 
 Don't reach for a `lib/ui` primitive or a raw control directly in a settings section; use the matching `Setting*`
 wrapper so the value binds, persists, resets, and appears in settings search. Adding a setting end to end (registry

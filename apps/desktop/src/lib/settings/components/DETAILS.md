@@ -21,9 +21,8 @@ control's `aria-describedby` at `disabledNoteId(id)` (`settings-window.ts`, besi
 disabled. Pick the inner control by shape:
 
 - `SettingSwitch`: the primary boolean, wrapping `lib/ui/Switch`. `confirmChange` asks before a flip is stored, for a
-  switch whose one direction can cost data (`fileOperations.useTrash`); a no puts it back.
-- `SettingCheckbox`: a boolean inside a denser layout that isn't a settings row. Settings rows don't use it: every
-  on/off row is a switch, a secondary one included, so the right edge stays one kind of control.
+  switch whose one direction can cost data (`fileOperations.useTrash`); a no puts it back. Every on/off row is a switch,
+  a secondary one included, ❌ never a checkbox, so the right edge stays one kind of control.
 - `SettingSelect`: enum dropdown, wrapping `lib/ui/Select`. It owns the `allowCustom` inline-number flow and its
   `__custom__` sentinel, which `ui/Select` never sees. The optional `onPicked(value)` fires on a COMMITTED pick (click,
   or Enter on a row) and not on the highlight preview `handleHighlightChange` applies while the user moves through the
