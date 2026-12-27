@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
     onSelection: false,
   },
   overviewScopes: [] as string[],
+  /** Whether each selection read would have taken the cursor row with nothing selected. */
+  cursorFallbacks: [] as boolean[],
 }))
 vi.mock('./operation-start-gate', () => ({
   operationStartIsBlocked: () => mocks.blocked,
@@ -35,7 +37,10 @@ vi.mock('../volume/volume-capabilities', () => ({
   capabilitiesForPane: () => ({ hasBackendListing: mocks.hasBackendListing }),
 }))
 vi.mock('../listing/pressed-rows', () => ({
-  readPressedRows: () => Promise.resolve(mocks.pressed),
+  readPressedRows: (_pane: unknown, _read: unknown, options: { cursorFallback: boolean }) => {
+    mocks.cursorFallbacks.push(options.cursorFallback)
+    return Promise.resolve(mocks.pressed)
+  },
   readCursorRow: () => Promise.resolve(mocks.cursorRow),
 }))
 vi.mock('#lib/tauri-commands/index.js', () => ({ getDeleteSelection: vi.fn() }))
@@ -70,6 +75,7 @@ beforeEach(() => {
   mocks.refusals = []
   mocks.hasBackendListing = true
   mocks.overviewScopes = []
+  mocks.cursorFallbacks = []
   mocks.cursorRow = {
     kind: 'read',
     value: { paths: ['/d/a.txt'], fileCount: 1, folderCount: 0 },
@@ -139,6 +145,16 @@ describe('openChangeAttributesDialog', () => {
       expect.objectContaining({ sourcePaneSide: 'right', prefill, initiator: 'agent', guard: true }),
     )
     expect(mocks.answers).toEqual([{ requestId: 'req-1', opened: true }])
+  })
+
+  it('takes the cursor row for a person with nothing selected, and never for a tool (#2369)', async () => {
+    const { dialogs, access } = rig()
+    const keys = createPendingPressKeys()
+
+    await openChangeAttributesDialog(access, dialogs as never, keys, BY_A_PERSON)
+    await openChangeAttributesDialog(access, dialogs as never, keys, { mcpRequestId: 'req-3', initiator: 'agent' })
+
+    expect(mocks.cursorFallbacks).toEqual([true, false])
   })
 
   it('refuses the tool, with no alert, on a pane with no listing to read', async () => {

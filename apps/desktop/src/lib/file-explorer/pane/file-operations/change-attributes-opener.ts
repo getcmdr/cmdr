@@ -71,7 +71,12 @@ async function showChangeAttributesDialog(
       getDeleteSelection(listingId, includeHidden, backendRows, expectedSequence, 0)
     pressed =
       cursorPath === undefined
-        ? await readPressedRows(sourcePaneRef, read, { cursorFallback: true, mcpRequestId, isCalledOff })
+        ? await readPressedRows(sourcePaneRef, read, {
+            // ❌ Never for a tool (#2369): the selection it checked can be gone by now.
+            cursorFallback: mcpRequestId === undefined,
+            mcpRequestId,
+            isCalledOff,
+          })
         : await readCursorRow(sourcePaneRef, read, { mcpRequestId, isCalledOff })
   } catch (error) {
     log.warn('openChangeAttributesDialog: reading the selection threw, bailing. error={error}', { error })

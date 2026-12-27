@@ -268,7 +268,9 @@ flushes the pane first, so the check reads what the pane holds now; `tag` and `m
 `names` came. A pane with no selection is refused with `data.refusal: "noSelection"`, and the message says the way past:
 `select`, or the tool or parameter that names the files. **Decision (#2369)**: ❌ no fallback to the file under the
 cursor. **Why**: focus and cursor move silently, so an agent's `delete` could take a file nobody named. Only the tools
-refuse: a person's own keys and menus still take the cursor row (`file-operation-commands.ts`).
+refuse: a person's own keys and menus still take the cursor row (`file-operation-commands.ts`). The window holds to it
+too: it reads the selection again as it opens the dialog, and one cleared since the check opens nothing for a call with
+an `mcpRequestId` (`nothingOpened`).
 
 ## The tool surface
 

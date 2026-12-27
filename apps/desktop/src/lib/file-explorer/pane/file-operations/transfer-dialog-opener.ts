@@ -185,11 +185,10 @@ export function createTransferDialogOpener(
     operationType: DialogOperation,
     ref: FilePaneAPI,
     pane: 'left' | 'right',
-    press: { deadline: number; mcpRequestId?: string; isCalledOff: () => boolean },
+    press: { onSelection: boolean; deadline: number; mcpRequestId?: string; isCalledOff: () => boolean },
   ) {
     const listingId = ref.getListingId()
     if (!listingId) return null
-    const selectedIndices = ref.getSelectedIndices()
     const context = {
       ...buildTransferContext(pane, press.mcpRequestId),
       deadline: press.deadline,
@@ -197,10 +196,11 @@ export function createTransferDialogOpener(
     }
     const isLeft = pane === 'left'
     const generation = ref.getViewGeneration()
-    const props =
-      selectedIndices.length > 0
-        ? await buildTransferPropsFromSelection(operationType, ref, isLeft, context)
-        : await buildTransferPropsFromCursor(operationType, ref, isLeft, context)
+    // As pressed, ❌ not as the pane stands now: a selection cleared while the rows settled would
+    // otherwise turn into the cursor row.
+    const props = press.onSelection
+      ? await buildTransferPropsFromSelection(operationType, ref, isLeft, context)
+      : await buildTransferPropsFromCursor(operationType, ref, isLeft, context)
     return props ? { props, listingId, generation } : null
   }
 
@@ -217,6 +217,10 @@ export function createTransferDialogOpener(
     waiting: WaitingPress,
   ): Promise<boolean> {
     const { mcpRequestId } = trigger
+
+    // ❌ A tool never takes the cursor row (#2369): it checked the selection before it asked, and a
+    // click can have cleared it since. The round trip answers that nothing opened.
+    if (mcpRequestId !== undefined && !sourcePaneRef?.getSelectedIndices().length) return false
 
     // Snapshot source pane: no backend listing exists, so the listing-id-driven
     // builders don't apply — build from the snapshot's selected (or cursor)

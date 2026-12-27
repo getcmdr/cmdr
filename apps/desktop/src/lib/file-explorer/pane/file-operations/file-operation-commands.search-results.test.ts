@@ -239,6 +239,26 @@ describe('openTransferDialog on a search-results pane', () => {
   })
 })
 
+describe('an agent on a search-results pane', () => {
+  it('gets nothing under the cursor once its selection is gone (#2369)', async () => {
+    getSnapshotSpy.mockReturnValue(snapshot([snapshotEntry({ path: '/real/a.txt' })]))
+    const paneRef = buildPaneRef({ currentPath: 'search-results://sr-1', selectedIndices: [], cursorIndex: 0 })
+    const access = buildAccess({
+      focusedPane: 'left',
+      paneRefs: { left: paneRef },
+      volumeIds: { left: 'search-results', right: 'root' },
+    })
+    const dialogs = buildDialogs()
+    const commands = create(access, dialogs)
+
+    await commands.openTransferDialog('move', { initiator: 'agent', mcpRequestId: 'r-1' })
+    await commands.openDeleteDialog({ permanent: false, initiator: 'agent', mcpRequestId: 'r-2' })
+
+    expect(dialogs.showTransfer).not.toHaveBeenCalled()
+    expect(dialogs.showDeleteConfirmation).not.toHaveBeenCalled()
+  })
+})
+
 describe('openDeleteDialog on a search-results pane', () => {
   it('reports the volume the rows actually live on, not root', async () => {
     // A search covers one volume, and it need not be the boot drive: any volume

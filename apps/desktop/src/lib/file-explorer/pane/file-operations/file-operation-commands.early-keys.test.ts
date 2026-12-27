@@ -332,7 +332,8 @@ describe('F8', () => {
   })
 
   it("holds nothing for an agent's delete", async () => {
-    const { dialogs, keys, commands } = rig()
+    const selected = buildPaneRef({ selectedIndices: [0] })
+    const { dialogs, keys, commands } = rig(buildAccess({ paneRefs: { left: selected }, volumes: [volume()] }))
     const pressing = commands.openDeleteDialog({ permanent: false, initiator: 'agent', mcpRequestId: 'r1' })
     expect(keys.hold(key('Escape'))).toBe(false)
     settle()

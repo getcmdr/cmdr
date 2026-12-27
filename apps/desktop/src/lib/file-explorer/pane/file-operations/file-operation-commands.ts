@@ -478,15 +478,17 @@ export function createFileOperationCommands(
    */
   /**
    * The snapshot rows a delete acts on: the selection, else the cursor row, or the cursor row alone (whatever is
-   * selected) when the press names one item (`cursorPath`), and only while it's that item. `null` when there's nothing.
+   * selected) when the press names one item (`cursorPath`), and only while it's that item. `null` when there's nothing,
+   * which for a tool is any pane with no selection (#2369).
    */
   function snapshotDeleteEntries(
     snapshotId: string,
     sourcePaneRef: FilePaneAPI | undefined,
-    cursorPath: string | undefined,
+    { cursorPath, mcpRequestId }: Pick<OpenDeleteDialogArgs, 'cursorPath' | 'mcpRequestId'>,
   ): { entries: ReturnType<typeof resolveSnapshotEntries>; hasSelection: boolean } | null {
     const selectedIndices = cursorPath === undefined ? (sourcePaneRef?.getSelectedIndices() ?? []) : []
     const hasSelection = selectedIndices.length > 0
+    if (!hasSelection && mcpRequestId !== undefined) return null
     const cursorIndex = sourcePaneRef?.getCursorIndex() ?? 0
     // Both the cursor and a selected index can point past the end (clamping is
     // best-effort in the search-results keyboard path, and a cross-snapshot
@@ -523,7 +525,7 @@ export function createFileOperationCommands(
       log.warn('openDeleteFromSearchResults: snapshot {id} not found, bailing', { id: snapshotId })
       return false
     }
-    const pressed = snapshotDeleteEntries(snapshotId, sourcePaneRef, cursorPath)
+    const pressed = snapshotDeleteEntries(snapshotId, sourcePaneRef, { cursorPath, mcpRequestId })
     if (!pressed) return false
     const { entries, hasSelection } = pressed
 
@@ -604,7 +606,12 @@ export function createFileOperationCommands(
       // selected, so a selection elsewhere in the pane is never what goes.
       pressed =
         cursorPath === undefined
-          ? await readPressedRows(sourcePaneRef, read, { cursorFallback: true, mcpRequestId, isCalledOff })
+          ? await readPressedRows(sourcePaneRef, read, {
+              // ❌ Never for a tool (#2369): the selection it checked can be gone by now.
+              cursorFallback: mcpRequestId === undefined,
+              mcpRequestId,
+              isCalledOff,
+            })
           : await readCursorRow(sourcePaneRef, read, { mcpRequestId, isCalledOff })
     } catch (error) {
       log.warn('openDeleteDialog: getDeleteSelection threw, bailing. error={error}', {

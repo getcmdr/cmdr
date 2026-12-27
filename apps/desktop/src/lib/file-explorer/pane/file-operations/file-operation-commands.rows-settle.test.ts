@@ -324,6 +324,22 @@ describe('openTransferDialog: Enter or Escape pressed while the press waits', ()
     expect(keys.hold(key('Enter'))).toBe(false)
   })
 
+  it('a selection cleared while its rows settle never turns into the cursor row', async () => {
+    buildFromSelectionSpy.mockResolvedValue(null)
+    const { paneRef, settle } = waitingPane()
+    const access = buildAccess({ focusedPane: 'left', paneRefs: { left: paneRef }, volumes: [volume()] })
+    const dialogs = buildDialogs()
+
+    const opening = create(access, dialogs).openTransferDialog('copy', { initiator: 'user' })
+    await Promise.resolve()
+    paneRef.getSelectedIndices = () => []
+    settle(true)
+    await opening
+
+    expect(buildFromCursorSpy).not.toHaveBeenCalled()
+    expect(dialogs.showTransfer).not.toHaveBeenCalled()
+  })
+
   it('holds no keys for an agent: its press has nobody at the keyboard behind it', async () => {
     buildFromSelectionSpy.mockResolvedValue({ operationType: 'copy' })
     const { paneRef, settle } = waitingPane()

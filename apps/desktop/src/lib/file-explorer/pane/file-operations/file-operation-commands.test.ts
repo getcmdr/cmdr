@@ -651,15 +651,15 @@ describe('openTransferDialog', () => {
   })
 
   it('tells an MCP caller the dialog opened, and why when it did not', async () => {
-    buildFromCursorSpy.mockResolvedValue({ operationType: 'copy' })
-    const paneRef = buildPaneRef({ listingId: 'lst-1', selectedIndices: [], cursorIndex: 1 })
+    buildFromSelectionSpy.mockResolvedValue({ operationType: 'copy' })
+    const paneRef = buildPaneRef({ listingId: 'lst-1', selectedIndices: [1], cursorIndex: 1 })
     const access = buildAccess({ focusedPane: 'left', paneRefs: { left: paneRef }, volumes: [volume()] })
     const commands = create(access, buildDialogs())
 
     await commands.openTransferDialog('copy', { mcpRequestId: 'opened', initiator: 'aiClient' })
     expect(emit).toHaveBeenLastCalledWith('mcp-response', { requestId: 'opened', ok: true })
 
-    buildFromCursorSpy.mockResolvedValue(null)
+    buildFromSelectionSpy.mockResolvedValue(null)
     await commands.openTransferDialog('copy', { mcpRequestId: 'nothing', initiator: 'aiClient' })
     expect(emit).toHaveBeenLastCalledWith(
       'mcp-response',
@@ -679,7 +679,7 @@ describe('openTransferDialog', () => {
 
   it('an MCP delete acts on the pane it named, and remembers it past the dialog', async () => {
     const left = buildPaneRef({ listingId: 'lst-left', selectedIndices: [], cursorIndex: 1 })
-    const right = buildPaneRef({ listingId: 'lst-right', selectedIndices: [], cursorIndex: 1 })
+    const right = buildPaneRef({ listingId: 'lst-right', selectedIndices: [1], cursorIndex: 1 })
     spies.getDeleteSelection.mockResolvedValue(deleteSelectionOf([fileEntry({ name: 'a.txt', path: '/right/a.txt' })]))
     const access = buildAccess({ focusedPane: 'left', paneRefs: { left, right }, volumes: [volume()] })
     const dialogs = buildDialogs()
@@ -693,6 +693,32 @@ describe('openTransferDialog', () => {
 
     expect(dialogs.showDeleteConfirmation).toHaveBeenCalledWith(expect.objectContaining({ sourcePaneSide: 'right' }))
     expect(emit).toHaveBeenLastCalledWith('mcp-response', { requestId: 'req-delete', ok: true })
+  })
+
+  // The tool checked the selection before it asked, and a click can clear it in between (#2369).
+  it('takes no file under the cursor for an MCP caller whose selection is gone', async () => {
+    buildFromCursorSpy.mockResolvedValue({ operationType: 'copy' })
+    spies.getDeleteSelection.mockResolvedValue(deleteSelectionOf([fileEntry({ name: 'a.txt', path: '/left/a.txt' })]))
+    const paneRef = buildPaneRef({ listingId: 'lst-1', selectedIndices: [], cursorIndex: 1 })
+    const access = buildAccess({ focusedPane: 'left', paneRefs: { left: paneRef }, volumes: [volume()] })
+    const dialogs = buildDialogs()
+    const commands = create(access, dialogs)
+
+    for (const operation of ['copy', 'move', 'compress'] as const) {
+      await commands.openTransferDialog(operation, { mcpRequestId: operation, initiator: 'agent' })
+      expect(emit).toHaveBeenLastCalledWith(
+        'mcp-response',
+        expect.objectContaining({ requestId: operation, ok: false, refusal: 'nothingOpened' }),
+      )
+    }
+    await commands.openDeleteDialog({ permanent: false, mcpRequestId: 'delete', initiator: 'agent' })
+
+    expect(emit).toHaveBeenLastCalledWith(
+      'mcp-response',
+      expect.objectContaining({ requestId: 'delete', ok: false, refusal: 'nothingOpened' }),
+    )
+    expect(dialogs.showTransfer).not.toHaveBeenCalled()
+    expect(dialogs.showDeleteConfirmation).not.toHaveBeenCalled()
   })
 
   it('refuses an MCP caller typed on a read-only pane, with no alert over what the person is doing', async () => {
