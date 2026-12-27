@@ -80,15 +80,15 @@
         measureFullListNameWidth,
         type ColumnWidths,
     } from './measure-column-widths'
-    import type { ColumnWidthsState } from './full-list-column-widths'
-    import type { ColumnOrder, ToggleableColumn, VisibleColumns } from './full-list-column-model'
+    import { scrollLeftToShowBorder, type ColumnWidthsState } from './full-list-column-widths'
+    import type { ColumnOrder, ToggleableColumn, VisibleColumns, ColumnId } from './full-list-column-model'
     import { createFullListColumns } from './full-list-columns.svelte'
     import { nameKindOf } from '#lib/utils/file-extension.js'
     import { shownName } from '#lib/path/escape.js'
     import { dateOf, displayedDateColumn } from '../displayed-date'
     import { buildDateTooltip } from '../selection/selection-info-utils'
     import { sortFallbackNote } from '../pane/sorting/sort-fallback'
-    import { untrack } from 'svelte'
+    import { untrack, tick } from 'svelte'
     import {
         getRowHeight,
         getIconSize,
@@ -599,6 +599,28 @@
     /** The rows' horizontal scroll offset (manual widths wider than the pane), mirrored by the header. */
     let scrollLeft = $state(0)
 
+    /**
+     * A header's resize keys. A column wider than the room left pushes its border past the pane's
+     * edge, so the rows scroll along once the new width is drawn, and the header with them.
+     */
+    function nudgeColumn(column: ColumnId, delta: number): number | null {
+        const width = columns.resize.nudge(column, delta)
+        if (width !== null) void tick().then(() => { keepBorderInView(column) })
+        return width
+    }
+
+    function keepBorderInView(column: ColumnId): void {
+        const x = columns.resizeHandles?.find((handle) => handle.column === column)?.x
+        if (!scrollContainer || x === undefined) return
+        scrollContainer.scrollLeft = scrollLeftToShowBorder({
+            x,
+            scrollLeft: scrollContainer.scrollLeft,
+            viewportWidth: listClientWidth,
+        })
+        // The header reads the state, and the scroll event lands a frame later.
+        scrollLeft = scrollContainer.scrollLeft
+    }
+
     /** "Automatic column widths": `true` back to auto, `false` manual from the widths on screen. */
     export function setAutoColumnWidths(auto: boolean): void {
         columns.setAuto(auto)
@@ -1052,7 +1074,7 @@
         resizingColumn={columns.resize.dragging}
         onResizeStart={columns.resize.start}
         onResizeFit={columns.resize.fit}
-        onResizeNudge={columns.resizable ? columns.resize.nudge : undefined}
+        onResizeNudge={columns.resizable ? nudgeColumn : undefined}
         contentWidth={columns.layout.contentWidth}
         scrollLeft={columns.isManual ? scrollLeft : 0}
         extHeader={listWords?.extHeader}

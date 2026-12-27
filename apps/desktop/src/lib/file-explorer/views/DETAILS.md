@@ -776,9 +776,10 @@ differ.
   widens a column auto drew under its floor. The key is claimed at the limits too, so the divider never moves from such
   a header; where the widths aren't the user's, the divider keeps its keys. "Name" and "Ext" sharing one track both
   resize Name. The 300 ms width transition is off while the keys resize (`nudging`), as under a drag: a held key would
-  outrun it, so the border would trail the key. A screen reader hears the width once, 700 ms after the last press.
-  **Decision/Why**: the hint lives in the header's tooltip, which also shows on keyboard focus and is the button's
-  `aria-describedby`; a command's `description` renders nowhere, so it can't carry one.
+  outrun it, so the border would trail the key. The rows scroll along sideways, and the header with them, so the border
+  being moved stays in view (`scrollLeftToShowBorder`). A screen reader hears the width once, 700 ms after the last
+  press. **Decision/Why**: the hint lives in the header's tooltip, which also shows on keyboard focus and is the
+  button's `aria-describedby`; a command's `description` renders nowhere, so it can't carry one.
 - **The toggle**: ticking returns the tab to auto; unticking seeds manual from the widths on screen
   (`FullList.setAutoColumnWidths`). The menu check and availability: `../pane/DETAILS.md` § "Full-view columns:
   visibility and automatic widths".
