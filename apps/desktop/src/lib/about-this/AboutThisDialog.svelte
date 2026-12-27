@@ -93,8 +93,8 @@
     const sections = $derived(sectionsOf(card))
 
     /**
-     * Lines What's inside can take: its summary (two), its main kinds, the biggest children and the largest files (eight each,
-     * `cmdr_about::digest::SHOWN_CHILDREN`), and the untouched share. Held until the facts settle, so a digest landing
+     * Lines What's inside can take: its summary (two), its main kinds, the biggest children and the largest files (eight
+     * each, `cmdr_about::digest::SHOWN_CHILDREN`), and the untouched share. Held until the facts settle, so a digest landing
      * after the first frame (its searches scan the whole arena: hundreds of ms on a big drive) moves nothing below.
      */
     const CONTENTS_RESERVED_LINES = 20

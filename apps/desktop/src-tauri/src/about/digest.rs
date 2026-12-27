@@ -46,6 +46,13 @@ fn child_path(parent: &str, name: &str) -> String {
 /// Its two searches and the read behind its main kinds go to `sub_jobs`, so a card gone
 /// before a worker picks one up never scans; the read stops mid-way too.
 pub(crate) fn folder_digest_fact(place: &IndexPlace, now_secs: u64, sub_jobs: &SubJobs) -> Fact<FolderDigest> {
+    folder_digest_by(Instant::now() + SEARCH_BUDGET, place, now_secs, sub_jobs)
+}
+
+/// [`folder_digest_fact`], waiting for its sub-jobs until `ends`. ❗ Counted from before
+/// the listing: on a cold index that alone can take hundreds of ms, and a wait starting
+/// after it would outlast the row's own budget and lose the listing too.
+fn folder_digest_by(ends: Instant, place: &IndexPlace, now_secs: u64, sub_jobs: &SubJobs) -> Fact<FolderDigest> {
     let name = crate::app_text::last_name(&place.path).unwrap_or_default();
     let class = FolderClass::of(&name, &beside(&place.index_id, &place.path));
     let index = index();
@@ -61,7 +68,6 @@ pub(crate) fn folder_digest_fact(place: &IndexPlace, now_secs: u64, sub_jobs: &S
         Ok(rows) => {
             // The searches and the read of the files below can take hundreds of ms, so they
             // run beside the listing, on jobs of their own, under one budget.
-            let ends = Instant::now() + SEARCH_BUDGET;
             let largest = on_its_own_job(ends, "search the arena", "largest", sub_jobs, {
                 let place = place.clone();
                 move || largest_files(&place)
