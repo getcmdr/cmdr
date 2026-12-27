@@ -56,10 +56,11 @@ wide with one column, 60 rem with two.
 - **A floored importance** reads "Not ranked" with Cmdr's reason as Cmdr's choice ("Cmdr doesn't rank hidden, system, or
   temporary folders"), ❌ never "Low": on a folder of app data that would read as "this doesn't matter".
 - **What's inside** (`AboutDigest`, a folder's first section) draws its own `<dl>` rows: Contents (the count and kind
-  mix, plus the folder's class when its name gives one), Biggest inside, Largest files (anywhere below, each with where
-  it sits), and Untouched (the share unchanged for a year). An empty folder is the one "Empty" line. A Largest files
-  that's `NotIndexed` reads "Cmdr lists these once Search has loaded this drive": the search arena isn't in memory, and
-  the card never loads it. Untouched shows only beside answered Largest files, which come from the same search.
+  mix, then for a folder with folders in it "Mostly images and videos, 38 GB" or why Cmdr can't tell, plus the folder's
+  class when its name gives one), Biggest inside, Largest files (anywhere below, each with where it sits), and Untouched
+  (the share unchanged for a year). An empty folder is the one "Empty" line. A Largest files that's `NotIndexed` reads
+  "Cmdr lists these once Search has loaded this drive": the search arena isn't in memory, and the card never loads it.
+  Untouched shows only beside answered Largest files, which come from the same search.
 - **An app's Library data** (`AboutAppData`): the total ("at least" when the crate says so), each folder with its
   Library place first (every folder carries the same id, so the place is what tells them apart), and the places the
   index hasn't listed. The removal row's total is the crate's `totalBytes`, ❌ never a sum the card does.
@@ -86,17 +87,17 @@ wide with one column, 60 rem with two.
   a few KB more for block rounding, which isn't news.
 - **No movement**: the headline, the removal list, and rows whose usual answer takes two lines (download, Cmdr's
   history, signature, owner, git, importance) reserve two lines until `factsSettled`. What's inside reserves its whole
-  section (`CONTENTS_RESERVED_LINES`, 19: the summary, eight biggest, eight largest, the untouched share), pending or
-  landed, because its searches scan the whole arena and land after the first frame on a big drive (host DETAILS § A
-  folder's digest). At the settle the reservations go and an all-routine section collapses to its heading plus "Nothing
-  on record", in the same frame. **Decision**: the headline's second line goes too, since a one-line headline over a
-  blank line read as a gap on every plain card. Pending rows are a static bar (no shimmer at all, so
-  `prefers-reduced-motion` has nothing to stop). **A reservation is a box, not a minimum**: until the settle every row
-  (and What's inside) is exactly its reserved height, and a late answer longer than that (a download row with its page
-  and copy, an app with four or more Library folders, a wrapping owner line) is cut at it, `overflow: hidden`, so no row
-  below moves (#1203). Cut, never dropped: a screen reader reads it whole, and Tab reaching a button past the cut
-  scrolls it into view inside the row. A row with a Copy button reserves its lines at the button's 18 px, else the usual
-  answer's last line would be cut.
+  section (`CONTENTS_RESERVED_LINES`, 20: the summary, the main kinds, eight biggest, eight largest, the untouched
+  share), pending or landed, because its searches scan the whole arena and land after the first frame on a big drive
+  (host DETAILS § A folder's digest). At the settle the reservations go and an all-routine section collapses to its
+  heading plus "Nothing on record", in the same frame. **Decision**: the headline's second line goes too, since a
+  one-line headline over a blank line read as a gap on every plain card. Pending rows are a static bar (no shimmer at
+  all, so `prefers-reduced-motion` has nothing to stop). **A reservation is a box, not a minimum**: until the settle
+  every row (and What's inside) is exactly its reserved height, and a late answer longer than that (a download row with
+  its page and copy, an app with four or more Library folders, a wrapping owner line) is cut at it, `overflow: hidden`,
+  so no row below moves (#1203). Cut, never dropped: a screen reader reads it whole, and Tab reaching a button past the
+  cut scrolls it into view inside the row. A row with a Copy button reserves its lines at the button's 18 px, else the
+  usual answer's last line would be cut.
 - **The take's place is fixed by the first frame** (`drawnVerdictPlace`): the gate's answer when it's in, else the
   settings' guess (`expectedVerdictPlace`, read at open: AI off is the hint line, the take turned off is nothing, else
   the column). So a card shown by `SHOW_ANYWAY_MS` before the answer is already 60 rem with the take's block waiting
@@ -105,6 +106,10 @@ wide with one column, 60 rem with two.
   layout there. **Why**: the gate stays off the facts' path on purpose (host DETAILS § The order), so the width can't
   wait for it. ⚠️ An answer arriving after the settle still changes the layout, and a late `verdictPlanned` with a trust
   warning adds its line inside the take's block (nothing of Cmdr's moves for it).
+- **The main kinds' nouns are keys of their own** (`aboutThis.mainKind.*`), not the counted `aboutThis.childKind.*`: a
+  bare plural takes the form its sentence needs (French "des images"). They say "images", ❌ not "photos": the kind is
+  the extension's, and a folder of PNG icons is images. Their absence has its own words (`mainKindsAbsenceKey`), since
+  "Not indexed yet" under an item count reads as about the whole folder.
 - **Prominence is the wire's**: `AboutAbsence` draws a Routine unknown (or a not-applicable) as one muted line and a
   Notable one as a sentence with a quiet mark. A row-specific absence word (`ROW_UNKNOWN`) wins over the generic one.
 - **The take's column** (`[data-take-column]`) exists only when the take has a place there (§ The AI take, and the

@@ -7,6 +7,7 @@
 //! app's, what share of a folder sat untouched) live here.
 
 use std::cmp::Ordering;
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -36,6 +37,7 @@ impl FolderDigest {
         children: Fact<Vec<SizedChild>>,
         largest_files: Fact<Vec<SizedChild>>,
         unchanged_for_a_year: Fact<ByteShare>,
+        main_kinds: Fact<Option<MainKinds>>,
         class: FolderClass,
     ) -> Self {
         let children = match children {
@@ -48,10 +50,17 @@ impl FolderDigest {
             Fact::Known(files) => Fact::Known(biggest(files)),
             other => other,
         };
+        let main_kinds = match main_kinds {
+            Fact::Known(kinds) => kinds.map(Fact::Known),
+            Fact::Unknown(unknown) => Some(Fact::Unknown(unknown)),
+            Fact::NotApplicable(why) => Some(Fact::NotApplicable(why)),
+            Fact::Pending => Some(Fact::Pending),
+        };
         Self {
             children,
             largest_files,
             unchanged_for_a_year,
+            main_kinds,
             class,
         }
     }
@@ -109,6 +118,11 @@ pub struct FolderDigest {
     pub largest_files: Fact<Vec<SizedChild>>,
     /// The share of the folder's bytes that haven't changed in a year.
     pub unchanged_for_a_year: Fact<ByteShare>,
+    /// What most of its bytes are, over the whole subtree. `None`: nothing to say
+    /// (no folder inside, so the kind mix covers it; no bytes; or mostly files
+    /// whose kind their extension doesn't tell). ❌ Never `None` for "can't tell",
+    /// which is `Unknown`.
+    pub main_kinds: Option<Fact<MainKinds>>,
 }
 
 /// What sits directly in a folder.
@@ -248,6 +262,103 @@ impl ByteShare {
             Fact::Unknown(unknown) => Fact::unknown(unknown.why()),
             Fact::NotApplicable(why) => Fact::NotApplicable(*why),
         }
+    }
+}
+
+/// The kinds of files that hold most of a folder's bytes, over its whole subtree.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MainKinds {
+    /// The fewest kinds that together hold most of the bytes, biggest first, three
+    /// at most. Empty: no three do, so it's a mix. Never `folder` or `other`.
+    pub kinds: Vec<ChildKind>,
+    /// The bytes of the named kinds together; of every file when it's a mix.
+    pub bytes: u64,
+    /// Whether the real number may be bigger: the index hasn't listed the whole
+    /// folder, or holds a file without its size.
+    pub at_least: bool,
+}
+
+/// How much of the bytes the named kinds hold together, in percent.
+const MOST_PERCENT: u128 = 70;
+
+/// How many kinds a line names before it's a mix.
+const MOST_KINDS_NAMED: usize = 3;
+
+/// One kind's files under a folder.
+#[derive(Debug, Clone, Copy, Default)]
+struct KindTotal {
+    files: u64,
+    /// Wide enough that sizes the index clamped can't wrap.
+    bytes: u128,
+}
+
+impl MainKinds {
+    /// The main kinds of the folder sized `folder`, from every file `read_files`
+    /// hands over: its name, and the bytes it adds to the folder's own size (`None`
+    /// when the index doesn't know them). `read_files` answers why when it couldn't
+    /// hand over all of them, and what it did hand over is dropped: kinds counted
+    /// over a part would name whichever folder came first.
+    ///
+    /// `Known(None)` is a folder with nothing to say: no bytes in it, or mostly files
+    /// of no kind Cmdr names.
+    pub fn of(
+        folder: &Fact<RecursiveSize>,
+        read_files: impl FnOnce(&mut dyn FnMut(&str, Option<u64>)) -> Result<(), UnknownWhy>,
+    ) -> Fact<Option<MainKinds>> {
+        let folder = match folder {
+            Fact::Known(total) => total,
+            Fact::Unknown(unknown) => return Fact::Unknown(*unknown),
+            Fact::NotApplicable(why) => return Fact::NotApplicable(*why),
+            Fact::Pending => return Fact::Pending,
+        };
+        let mut totals: BTreeMap<ChildKind, KindTotal> = BTreeMap::new();
+        let mut a_size_is_missing = false;
+        let read = read_files(&mut |name, bytes| {
+            a_size_is_missing |= bytes.is_none();
+            let kind = totals.entry(ChildKind::of_name(name, false)).or_default();
+            kind.files += 1;
+            kind.bytes += u128::from(bytes.unwrap_or(0));
+        });
+        if let Err(why) = read {
+            return Fact::unknown(why);
+        }
+        let at_least = a_size_is_missing || folder.coverage == SizeCoverage::LowerBound;
+        let whole: u128 = totals.values().map(|kind| kind.bytes).sum();
+        if whole == 0 {
+            // Nothing found where something may be missing is "can't tell".
+            return if at_least {
+                Fact::unknown(UnknownWhy::NotIndexed)
+            } else {
+                Fact::Known(None)
+            };
+        }
+        let is_most = |bytes: u128| bytes * 100 >= whole * MOST_PERCENT;
+        // "Mostly other files" says nothing, and one kind Cmdr can't name isn't a mix.
+        let unnamed = totals.remove(&ChildKind::Other).unwrap_or_default();
+        if is_most(unnamed.bytes) {
+            return Fact::Known(None);
+        }
+        let mut ranked: Vec<(ChildKind, KindTotal)> = totals.into_iter().collect();
+        ranked.sort_by(|(a_kind, a), (b_kind, b)| (b.bytes, b.files).cmp(&(a.bytes, a.files)).then(a_kind.cmp(b_kind)));
+        let mut kinds = Vec::new();
+        let mut named: u128 = 0;
+        for (kind, total) in ranked.into_iter().take(MOST_KINDS_NAMED) {
+            kinds.push(kind);
+            named += total.bytes;
+            if is_most(named) {
+                break;
+            }
+        }
+        if !is_most(named) {
+            kinds.clear();
+            named = whole;
+        }
+        Fact::Known(Some(MainKinds {
+            kinds,
+            bytes: u64::try_from(named).unwrap_or(u64::MAX),
+            at_least,
+        }))
     }
 }
 

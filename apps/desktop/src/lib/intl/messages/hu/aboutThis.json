@@ -959,6 +959,34 @@
   "@aboutThis.childKind.other": {
     "sourceHash": "473df3e"
   },
+  "aboutThis.mainKind.image": "képek",
+  "@aboutThis.mainKind.image": {
+    "sourceHash": "21b2eed"
+  },
+  "aboutThis.mainKind.video": "videók",
+  "@aboutThis.mainKind.video": {
+    "sourceHash": "26760e7"
+  },
+  "aboutThis.mainKind.audio": "hangfájlok",
+  "@aboutThis.mainKind.audio": {
+    "sourceHash": "7127b85"
+  },
+  "aboutThis.mainKind.document": "dokumentumok",
+  "@aboutThis.mainKind.document": {
+    "sourceHash": "9b16b44"
+  },
+  "aboutThis.mainKind.archive": "archívumok vagy lemezképek",
+  "@aboutThis.mainKind.archive": {
+    "sourceHash": "2af1743"
+  },
+  "aboutThis.mainKind.code": "kódfájlok",
+  "@aboutThis.mainKind.code": {
+    "sourceHash": "fbef147"
+  },
+  "aboutThis.mainKind.app": "appok vagy programok",
+  "@aboutThis.mainKind.app": {
+    "sourceHash": "d8bf976"
+  },
   "aboutThis.folderClass.dependencies": "Egy csomagkezelő által ide telepített csomagok",
   "@aboutThis.folderClass.dependencies": {
     "sourceHash": "b4a2d34"
@@ -998,6 +1026,18 @@
   "aboutThis.contents.unchanged": "{atLeast, select, yes {Legalább {percent} belőle egy éve nem változott (<size></size>)} other {{percent} belőle egy éve nem változott (<size></size>)}}",
   "@aboutThis.contents.unchanged": {
     "sourceHash": "811264b"
+  },
+  "aboutThis.contents.mainKinds": "{atLeast, select, yes {Főleg {kinds}, legalább <size></size>} other {Főleg {kinds}, <size></size>}}",
+  "@aboutThis.contents.mainKinds": {
+    "sourceHash": "40405ec"
+  },
+  "aboutThis.contents.mixedKinds": "{atLeast, select, yes {Vegyes fájlok, legalább <size></size>} other {Vegyes fájlok, <size></size>}}",
+  "@aboutThis.contents.mixedKinds": {
+    "sourceHash": "58f02be"
+  },
+  "aboutThis.contents.mainKindsUnknown": "A Cmdr nem tudta megállapítani, milyen fajta fájlok vannak mélyebben.",
+  "@aboutThis.contents.mainKindsUnknown": {
+    "sourceHash": "fd68105"
   },
   "aboutThis.appData.summary": "{count, plural, =0 {Nincs olyan, amelyről a Cmdr indexe tudna} one {{atLeast, select, yes {Legalább <size></size> egy mappában} other {<size></size> egy mappában}}} other {{atLeast, select, yes {Legalább <size></size> {countText} mappában} other {<size></size> {countText} mappában}}}}",
   "@aboutThis.appData.summary": {
@@ -1427,5 +1467,9 @@
   "aboutThis.unknown.onlineOnly": "Csak online érhető el, ezért a Cmdr nem töltötte le, hogy belenézzen",
   "@aboutThis.unknown.onlineOnly": {
     "sourceHash": "347baa0"
+  },
+  "aboutThis.unknown.tooManyFiles": "Túl sok benne a fájl a fajta szerinti összesítéshez",
+  "@aboutThis.unknown.tooManyFiles": {
+    "sourceHash": "f09e2dd"
   }
 }

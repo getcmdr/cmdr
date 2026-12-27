@@ -5,6 +5,7 @@
 <script lang="ts">
     import type { FactKind, NotApplicableWhy, Unknown } from '#lib/ipc/bindings.js'
     import { t } from '#lib/intl/messages.svelte.js'
+    import type { MessageKey } from '#lib/intl/keys.gen.js'
     import Icon from '#lib/ui/Icon.svelte'
     import { NOT_APPLICABLE_WHY, absenceKey } from './about-words'
 
@@ -12,12 +13,14 @@
         kind: FactKind
         unknown?: Unknown
         notApplicable?: NotApplicableWhy
+        /** The words, where the row holds more than one answer and the shared ones would read as about all of it. */
+        words?: MessageKey
     }
 
-    const { kind, unknown, notApplicable }: Props = $props()
+    const { kind, unknown, notApplicable, words }: Props = $props()
 
     const key = $derived(
-        unknown ? absenceKey(kind, unknown.why) : NOT_APPLICABLE_WHY[notApplicable ?? 'volumeHasNone'],
+        words ?? (unknown ? absenceKey(kind, unknown.why) : NOT_APPLICABLE_WHY[notApplicable ?? 'volumeHasNone']),
     )
     const notable = $derived(unknown?.prominence === 'notable')
 </script>

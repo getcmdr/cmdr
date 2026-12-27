@@ -119,9 +119,17 @@
   "@aboutThis.childKind.video": {
     "sourceHash": "d0751c7"
   },
+  "aboutThis.mainKind.video": "videos",
+  "@aboutThis.mainKind.video": {
+    "sourceHash": "d24e460"
+  },
   "aboutThis.folderClass.dependencies": "Paquetes que instaló un administrador de paquetes",
   "@aboutThis.folderClass.dependencies": {
     "sourceHash": "48c0f24"
+  },
+  "aboutThis.contents.mainKindsUnknown": "Cmdr no pudo saber qué clases de archivos hay más adentro.",
+  "@aboutThis.contents.mainKindsUnknown": {
+    "sourceHash": "08e1d8f"
   },
   "aboutThis.removal.standardFolder.home": "{platform, select, windows {Es tu carpeta de usuario: dentro está todo lo tuyo en este PC, y el sistema y todas las apps cuentan con ella.} other {Es tu carpeta de inicio: dentro está todo lo tuyo en esta computadora, y el sistema y todas las apps cuentan con ella.}}",
   "@aboutThis.removal.standardFolder.home": {

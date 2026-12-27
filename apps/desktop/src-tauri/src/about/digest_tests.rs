@@ -2,7 +2,7 @@
 //! way the card reads it: through the handle, from the database on disk, with no
 //! arena loaded.
 
-use cmdr_about::digest::FolderClass;
+use cmdr_about::digest::{ChildKind, FolderClass};
 use cmdr_about::owner::OwnerPlace;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_index::store::{DirStatsById, IndexStore, ROOT_ID};
@@ -57,13 +57,17 @@ impl Fixture {
 
     /// `complete: false` is a subtree with a folder nothing listed: a lower bound.
     fn size(&self, id: i64, bytes: u64, complete: bool) {
+        self.size_of_files(id, bytes, 3, complete);
+    }
+
+    fn size_of_files(&self, id: i64, bytes: u64, files: u64, complete: bool) {
         IndexStore::upsert_dir_stats_by_id(
             &self.conn,
             &[DirStatsById {
                 entry_id: id,
                 recursive_logical_size: bytes,
                 recursive_physical_size: bytes,
-                recursive_file_count: 3,
+                recursive_file_count: files,
                 recursive_dir_count: 1,
                 recursive_has_symlinks: false,
                 min_subtree_epoch: u64::from(complete),
@@ -82,6 +86,11 @@ fn place(path: &str) -> IndexPlace {
     }
 }
 
+/// An end no test reaches.
+fn far_off() -> Instant {
+    Instant::now() + Duration::from_secs(600)
+}
+
 fn names(children: &[SizedChild]) -> Vec<&str> {
     children.iter().map(|child| child.name.as_str()).collect()
 }
@@ -96,6 +105,9 @@ fn a_folder_names_its_biggest_children_with_the_indexs_coverage() {
     let media = fx.dir(project, "media");
     let half_walked = fx.dir(project, "half-walked");
     fx.dir(project, "never-sized");
+    let trip = fx.dir(media, "trip");
+    fx.file(trip, "beach.jpg", 19_000_000);
+    fx.file(trip, "sunset.wav", 1_000_000);
     fx.file(project, "notes.md", 2_000);
     fx.file(project, "movie.mov", 9_000_000);
     fx.file(project, "package.json", 100);
@@ -133,6 +145,15 @@ fn a_folder_names_its_biggest_children_with_the_indexs_coverage() {
     assert_eq!(digest.largest_files, Fact::unknown(UnknownWhy::NotIndexed));
     assert_eq!(digest.unchanged_for_a_year, Fact::unknown(UnknownWhy::NotIndexed));
     assert_eq!(digest.class, FolderClass::Plain);
+    // Every file at any depth, and the folder's size is exact.
+    assert_eq!(
+        digest.main_kinds,
+        Some(Fact::Known(MainKinds {
+            kinds: vec![ChildKind::Image, ChildKind::Video],
+            bytes: 28_000_000,
+            at_least: false,
+        }))
+    );
 }
 
 #[test]
@@ -155,6 +176,7 @@ fn an_empty_folder_is_known_and_empty_and_an_unlisted_one_is_not_indexed() {
         .expect("an empty listed folder is a known answer");
     assert_eq!(children.count, 0);
     assert!(children.biggest.is_empty());
+    assert_eq!(digest.main_kinds, None, "an empty folder says so in its one line");
 
     let Fact::Known(unlisted) = folder_digest_fact(&place(&format!("{ROOT}/unlisted")), NOW, &SubJobs::default())
     else {
@@ -166,6 +188,105 @@ fn an_empty_folder_is_known_and_empty_and_an_unlisted_one_is_not_indexed() {
         "rows under a folder nothing listed are a lower bound, not its contents"
     );
     assert_eq!(unlisted.largest_files, Fact::unknown(UnknownWhy::NotIndexed));
+    assert_eq!(unlisted.main_kinds, Some(Fact::unknown(UnknownWhy::NotIndexed)));
+}
+
+/// A folder of files alone says nothing twice: the kind mix is over the same files.
+#[test]
+fn a_folder_with_no_folder_inside_has_no_main_kinds() {
+    let _serialized = cmdr_index::testing::host::test_lock();
+    let data = TestDir::new("about-digest-flat");
+    let (_index, _installed) = cmdr_index::Index::builder().data_dir(&*data).install_for_test();
+    let fx = Fixture::new(&data);
+    let flat = fx.dir(ROOT_ID, "flat");
+    fx.file(flat, "a.jpg", 1_000);
+    fx.listed(&[ROOT_ID, flat]);
+    fx.size(flat, 1_000, true);
+    let digest = folder_digest_fact(&place(&format!("{ROOT}/flat")), NOW, &SubJobs::default());
+    assert_eq!(digest.known().map(|digest| &digest.main_kinds), Some(&None));
+}
+
+/// ❗ Over the cap the card can't tell, by the index's own count before a file is read,
+/// and by the read's where that count is stale.
+#[test]
+fn over_the_cap_the_main_kinds_cant_be_told() {
+    let _serialized = cmdr_index::testing::host::test_lock();
+    let data = TestDir::new("about-digest-cap");
+    let (_index, _installed) = cmdr_index::Index::builder().data_dir(&*data).install_for_test();
+    let fx = Fixture::new(&data);
+    let counted = fx.dir(ROOT_ID, "counted");
+    fx.file(counted, "one.jpg", 1_000);
+    let stale = fx.dir(ROOT_ID, "stale");
+    for n in 0..4 {
+        fx.file(stale, &format!("{n}.jpg"), 1_000);
+    }
+    fx.listed(&[ROOT_ID, counted, stale]);
+    fx.size_of_files(counted, 1_000, 4, true);
+    fx.size_of_files(stale, 4_000, 1, true);
+    let kinds = |name: &str, most| main_kinds(&place(&format!("{ROOT}/{name}")), most, far_off(), &SubJobs::default());
+    assert_eq!(kinds("counted", 3), Fact::unknown(UnknownWhy::TooManyFiles));
+    assert_eq!(kinds("stale", 3), Fact::unknown(UnknownWhy::TooManyFiles));
+    // Exactly as many as the cap is still read.
+    assert!(matches!(kinds("counted", 4), Fact::Known(Some(_))));
+    assert!(matches!(kinds("stale", 4), Fact::Known(Some(_))));
+}
+
+/// ❗ The read stops by itself at the budget's end and once the card is gone, so neither
+/// leaves a worker and its index connection busy.
+#[test]
+fn the_read_stops_at_the_budgets_end_and_once_the_card_is_gone() {
+    let _serialized = cmdr_index::testing::host::test_lock();
+    let data = TestDir::new("about-digest-stop");
+    let (_index, _installed) = cmdr_index::Index::builder().data_dir(&*data).install_for_test();
+    let fx = Fixture::new(&data);
+    let photos = fx.dir(ROOT_ID, "photos");
+    fx.file(photos, "a.jpg", 1_000);
+    fx.listed(&[ROOT_ID, photos]);
+    fx.size(photos, 1_000, true);
+    let photos = place(&format!("{ROOT}/photos"));
+
+    let open = SubJobs::default();
+    assert!(matches!(
+        main_kinds(&photos, 10, far_off(), &open),
+        Fact::Known(Some(_))
+    ));
+    assert_eq!(
+        main_kinds(&photos, 10, Instant::now(), &open),
+        Fact::unknown(UnknownWhy::TimedOut)
+    );
+    let closed = SubJobs::default();
+    closed.stop();
+    assert_eq!(
+        main_kinds(&photos, 10, far_off(), &closed),
+        Fact::unknown(UnknownWhy::TimedOut)
+    );
+}
+
+/// A folder only partly walked says "at least", and one with nothing found so far can't
+/// be told, ❌ never "nothing".
+#[test]
+fn a_partly_walked_folders_main_kinds_are_a_lower_bound() {
+    let _serialized = cmdr_index::testing::host::test_lock();
+    let data = TestDir::new("about-digest-partial");
+    let (_index, _installed) = cmdr_index::Index::builder().data_dir(&*data).install_for_test();
+    let fx = Fixture::new(&data);
+    let partial = fx.dir(ROOT_ID, "partial");
+    fx.file(partial, "a.jpg", 1_000);
+    let bare = fx.dir(ROOT_ID, "bare");
+    fx.dir(bare, "unlisted");
+    fx.listed(&[ROOT_ID, partial, bare]);
+    fx.size(partial, 1_000, false);
+    fx.size_of_files(bare, 0, 0, false);
+    let kinds = |name: &str| main_kinds(&place(&format!("{ROOT}/{name}")), 10, far_off(), &SubJobs::default());
+    assert_eq!(
+        kinds("partial"),
+        Fact::Known(Some(MainKinds {
+            kinds: vec![ChildKind::Image],
+            bytes: 1_000,
+            at_least: true,
+        }))
+    );
+    assert_eq!(kinds("bare"), Fact::unknown(UnknownWhy::NotIndexed));
 }
 
 #[test]

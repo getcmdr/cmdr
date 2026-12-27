@@ -161,6 +161,9 @@ pub enum UnknownWhy {
     /// reading them would download it. Routine: an ordinary state, and the card
     /// never downloads a file to describe it.
     OnlineOnly,
+    /// The folder holds more files than Cmdr reads for one card. Routine: a big
+    /// folder is an ordinary one.
+    TooManyFiles,
 }
 
 impl UnknownWhy {
@@ -174,7 +177,8 @@ impl UnknownWhy {
             | UnknownWhy::VolumeStoppedAnswering
             | UnknownWhy::NotIndexed
             | UnknownWhy::IndexingOff
-            | UnknownWhy::OnlineOnly => Prominence::Routine,
+            | UnknownWhy::OnlineOnly
+            | UnknownWhy::TooManyFiles => Prominence::Routine,
             UnknownWhy::LibraryNameMatchesNoApp
             | UnknownWhy::TimedOut
             | UnknownWhy::Unreachable
@@ -289,7 +293,7 @@ pub enum AboutTarget {
 mod tests {
     use super::*;
 
-    const ALL_WHYS: [UnknownWhy; 17] = [
+    const ALL_WHYS: [UnknownWhy; 18] = [
         UnknownWhy::NoRecord,
         UnknownWhy::NotInStatus,
         UnknownWhy::NoInstalledAppMatches,
@@ -307,6 +311,7 @@ mod tests {
         UnknownWhy::Unparseable,
         UnknownWhy::RefusedInBackground,
         UnknownWhy::IndexingOff,
+        UnknownWhy::TooManyFiles,
     ];
 
     /// The rule the card's calm rests on: an ordinary absence is one muted line, and
@@ -327,6 +332,7 @@ mod tests {
                 UnknownWhy::NotIndexed,
                 UnknownWhy::VolumeStoppedAnswering,
                 UnknownWhy::IndexingOff,
+                UnknownWhy::TooManyFiles,
             ]
         );
     }

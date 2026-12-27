@@ -156,7 +156,7 @@ The `about_facts` pool (4 target, 12 max workers) bounds how many threads a dead
 the agent's burst of lookups) can't make the next card's quick rows queue past their budget; how the pool grows:
 `crates/cmdr-file-tools/DETAILS.md` § Threading.
 
-A row's job that hands work to the pool of its own (git's status walk, the digest's two arena searches) goes through
+A row's job that hands work to the pool of its own (git's status walk, the digest's two arena searches and its read of the files below) goes through
 `session::SubJobs`, never `pool::submit`: once `session::run` ends (settled, cancelled, or its future dropped by the
 lookup's deadline) a sub-job a worker picks up afterwards skips its work, so a closed card leaves no queued walk or
 400–860 ms scan behind. One already running runs on (a status walk warms the repo cache for the next card).
@@ -325,18 +325,32 @@ fast as an empty one, and a container is never opened. Rules in `crates/cmdr-abo
   `updating` from the walked roots. The class asks the parent's listing for project files, once, only for a name that
   needs one.
 - **The two searches run on pool jobs of their own, beside the listing, under `SEARCH_BUDGET` (800 ms) inside the row's
-  1 s**: each scans the whole arena whatever the folder's size, at about the cost of an unscoped search (the include
-  check is memoized per folder: `crates/cmdr-search/DETAILS.md` § Scan cost). Measured with
+  1 s**: each costs what the folder holds, since a scoped search walks the arena's child index
+  (`crates/cmdr-search/src/arena/children.rs`; `crates/cmdr-search/DETAILS.md` § Scan cost). When each still scanned the
+  whole arena, they took, measured with
   `apps/desktop/src-tauri/src/search/bench_card.rs` (release build, macOS 27.0.1, a real 8,028,071-row `index-root.db`,
-  2026-11-13, a loaded machine) BEFORE that memo: the largest files 400–860 ms (home, a projects folder, `~/Library`,
-  `/Applications` alike), the untouched ones 50–100 ms; a synthetic 8 M-row arena put the memo at ~7× faster for the
-  largest files, so re-run the bench on a real index before tuning `SEARCH_BUDGET`. A search that costs what the folder
-  holds needs a child index on the arena (same `DETAILS.md` section).
+  2026-11-13, a loaded machine): the largest files 400–860 ms (home, a projects folder, `~/Library`, `/Applications`
+  alike), the untouched ones 50–100 ms. Those are the ceiling now; re-run the bench on a real index before tuning
+  `SEARCH_BUDGET`.
 - **Largest files and the untouched share**: a size-sorted search of the folder's files through
   `search::run_if_loaded`, which answers ONLY when the volume's arena is already in memory (a load is seconds and
   hundreds of MB). No arena, or the folder not in it, is `NotIndexed`. System-folder excludes are off, or a
   `node_modules` card would hide its own files. The share sums the largest 1,000 untouched files and says "at least"
   past them or when the person's excludes hid some.
+- **The main kinds** ("Mostly images and videos, 38 GB") are a third pool job under the same `ends`, only for a folder
+  with a folder in it. `Index::read_files_below` hands over every file in the subtree straight from the drive index's
+  database, and `MainKinds::of` counts them; nothing is stored. **Decision: read at card time, no aggregate** (David,
+  #1180): 20,000 files take about 11 ms warm and 0.7 s cold on a real boot-drive index, and 99.97% of its folders hold
+  fewer. The same walk in Rust over a synthetic index (20,000 files in 1,500 folders, scattered through 3 M
+  rows) took 14 ms warm and 230 ms with the OS file cache dropped (Linux VM, release build, 2026-12-27).
+  - **The cap (`MOST_FILES`, 20,000) holds twice**: the folder's own file count refuses before a row is read, and the
+    read counts too, since that count can be stale or a lower bound. Over it, `Unknown(TooManyFiles)`.
+  - ❗ **The read stops by itself** at `ends` and once `SubJobs::is_stopped` (the card settled or closed), asked before
+    every row, folders included, so a million empty folders end as fast as a million files. It has to: it holds a pool
+    worker and that thread's index connection, which a drive being ejected waits for.
+  - The digest waits for it no longer than for the searches (one `ends`), so its worst case is the 800 ms it had. A cold
+    read on a drive with no arena loaded does land the digest later than the listing alone would; the card holds the
+    section's height, so nothing moves.
 - **An app's data**: the bundle id from the app's own `Info.plist`, then each `APP_DATA_PLACES` folder of the home's
   index (`Index::volume_id_for_path(home)`), filtered by `app_data_place`, sized by one `dir_stats_batch`. A place the
   index hasn't listed is named in `not_looked_in`.
