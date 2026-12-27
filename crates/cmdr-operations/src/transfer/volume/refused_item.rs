@@ -34,7 +34,8 @@ pub(super) struct RefusalSubject<'a> {
 
 /// `Ok(())` ⇒ the person skipped the item: nothing of it is at the
 /// destination, and the caller records it as skipped. `Err` ⇒ the failure
-/// stands (it's no refused name, the person said Stop, or a cancel came first).
+/// stands (it's no refused name, the person said Stop, or a cancel came first). An operation that
+/// carries on past a failure asks nobody: a refused name is one more item for its list.
 pub(super) async fn skip_if_refused(
     ctx: &MergeCtx<'_>,
     subject: &RefusalSubject<'_>,
@@ -43,6 +44,9 @@ pub(super) async fn skip_if_refused(
     let Some(reason) = refused_here(subject, &error) else {
         return Err(error);
     };
+    if ctx.state.carry_on.is_on() {
+        return Err(error);
+    }
     let item = RefusedItem {
         operation_id: ctx.operation_id,
         source_path: failed_path_text(subject.source),

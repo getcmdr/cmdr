@@ -276,7 +276,8 @@ impl crate::Operations {
                 .with_conflict_policy(config.conflict_resolution)
                 .leaving_out(config.os_junk_files)
                 .answering(config.answers.clone())
-                .leaving_out_protected(),
+                .leaving_out_protected()
+                .carrying_on_like_its_engine(),
         );
         state.note_hidden_links_accepted(config.accept_hidden_links);
         let journal_source_volume_id = source_volume_id.clone();

@@ -34,6 +34,7 @@ use super::super::transfer_probe::{DriverPhase, OperationProbe};
 use super::super::volume_outage::{self, through_outages};
 use super::conflict::{ClashOutcome, ResolvedConflict, resolve_volume_conflict};
 use super::displaced_destination::DisplacedLedger;
+use super::failed_item::{Ends, Failed};
 use super::folder_metadata::FolderMetadata;
 use super::landing::{DestFolder, NewName, destination_refuses, landing_at};
 use super::link_carry::{LinkCarry, ListedLink, not_held};
@@ -194,7 +195,7 @@ impl LinkPass<'_> {
                     (going, outcome.left_links) = (false, true);
                     break;
                 }
-                match self.land(&link, &source.created).await {
+                match self.land_or_leave_out(&link, &source.created).await {
                     Ok(Landed::Link) => {
                         let leaf = source.progress.begin_leaf(link.node);
                         leaf.complete(link.listed_size);
@@ -222,6 +223,31 @@ impl LinkPass<'_> {
             self.settle(source, going, &mut outcome).await;
         }
         outcome
+    }
+
+    /// [`Self::land`], whose failure is one link's when the copy carries on past it.
+    async fn land_or_leave_out(&self, link: &WaitingLink, created: &CreatedPaths) -> Result<Landed, PathedVolumeError> {
+        match self.land(link, created).await {
+            Err(failure) if self.leaves_out(link, false, &failure).await => Ok(Landed::Skipped(LeftOut::Failed)),
+            landed => landed,
+        }
+    }
+
+    /// Whether the copy goes on without `link` (`failed_item.rs`).
+    async fn leaves_out(&self, link: &WaitingLink, replaces: bool, failure: &PathedVolumeError) -> bool {
+        let ends = Ends {
+            state: self.state,
+            source: self.source_volume,
+            destination: self.dest_volume,
+        };
+        let failed = Failed {
+            source: &link.source,
+            dest: &link.dest,
+            is_folder: false,
+            files: 1,
+            replaces,
+        };
+        ends.leaves_out(failed, failure).await
     }
 
     /// Lands one link, or says why it's left out. `Err` ends the copy.
@@ -340,6 +366,9 @@ impl LinkPass<'_> {
             }
             Err(error) => match no_content_reason(&error) {
                 Some(reason) => Ok(self.nothing_to_land(link, reason)),
+                None if self.leaves_out(link, replaces.overwrites(), &error).await => {
+                    Ok(Landed::Skipped(LeftOut::Failed))
+                }
                 None => self.refused(link, error).await,
             },
         }
@@ -507,6 +536,10 @@ impl LinkPass<'_> {
                 let landed_nothing = !made_any && created.left_anything_out() && !created.landed_files_before();
                 if landed_nothing {
                     self.state.endings.source_left_out(true);
+                }
+                if created.any_failed() {
+                    self.report(&source, SourceVerdict::Failed);
+                } else if landed_nothing {
                     self.report(&source, SourceVerdict::Skipped(created.skip_reason()));
                 } else {
                     self.report(&source, SourceVerdict::Done);
@@ -525,7 +558,7 @@ impl LinkPass<'_> {
                         .endings
                         .source_left_out_whole(why, leaves.is_folder, leaves.bytes);
                     self.leaf_ledger.emit(super::listed_name::label_of(&source), snapshot);
-                    self.report(&source, SourceVerdict::Skipped(why.reason()));
+                    self.report(&source, SourceVerdict::left_out(why));
                 } else {
                     self.report(&source, SourceVerdict::Done);
                 }

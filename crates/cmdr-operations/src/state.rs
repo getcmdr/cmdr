@@ -291,6 +291,8 @@ pub struct WriteOperationState {
     /// How each of its items ended, which its completion and its history header read
     /// ([`super::endings`]).
     pub(crate) endings: super::endings::Endings,
+    /// What it failed on and carried on past, where it does (`carry_on.rs`).
+    pub(crate) carry_on: super::carry_on::CarryOn,
     /// The local engine's `.cmdr-tmp-*` paths this operation is CURRENTLY
     /// streaming bytes into. Local copies register here synchronously, and only
     /// the startup sweep answers for what they leave. A volume's are
@@ -474,6 +476,7 @@ impl WriteOperationState {
             root_must_be_new: AtomicBool::new(false),
             skips: Arc::default(),
             endings: super::endings::Endings::default(),
+            carry_on: super::carry_on::CarryOn::default(),
             in_flight_temps: std::sync::Mutex::new(Vec::new()),
             in_flight_volume_temps: std::sync::Mutex::new(Vec::new()),
             kept_landings: std::sync::Mutex::new(Vec::new()),

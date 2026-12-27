@@ -22,8 +22,8 @@ use cmdr_operation_log::rollback::SkipBreakdown;
 
 use super::{
     AskedAboutArchive, AttributeSkips, CompareVolumes, ConflictId, KnownSize, LeftOutOfArchive, MayBeDeletedItems,
-    OperationSnapshot, OutOfReach, ProgressAxis, RecoveredOriginal, SkipReasonCount, StagedLeftovers, TopLevelSkipped,
-    TransferActivity, TrashRefusedItems, WriteOperationError, WriteOperationPhase, WriteOperationType,
+    NotTransferred, OperationSnapshot, OutOfReach, ProgressAxis, RecoveredOriginal, SkipReasonCount, StagedLeftovers,
+    TopLevelSkipped, TransferActivity, TrashRefusedItems, WriteOperationError, WriteOperationPhase, WriteOperationType,
 };
 
 // ============================================================================
@@ -253,6 +253,11 @@ pub struct WriteCompleteEvent {
     /// (`NothingLeft`) said so already.
     #[serde(default)]
     pub nothing_left: bool,
+    /// What a copy or move couldn't transfer and carried on past, each with its reason. `None`, the
+    /// ordinary case, means it left nothing out for a failure. ❗ With one, the operation didn't do
+    /// all it was asked. Its files are among `files_skipped`. See [`NotTransferred`].
+    #[serde(default)]
+    pub not_transferred: Option<NotTransferred>,
 }
 
 impl WriteCompleteEvent {
@@ -288,6 +293,7 @@ impl WriteCompleteEvent {
             unlisted_in_archive: 0,
             folders_removed: 0,
             nothing_left: false,
+            not_transferred: None,
         }
     }
 }
@@ -440,6 +446,10 @@ pub struct WriteErrorEvent {
     /// `WriteCompleteEvent::may_be_deleted` says for one that ran through.
     #[serde(default)]
     pub may_be_deleted: Option<MayBeDeletedItems>,
+    /// What a copy or move had failed on and carried on past before it stopped, as
+    /// `WriteCompleteEvent::not_transferred` says for one that ran through.
+    #[serde(default)]
+    pub not_transferred: Option<NotTransferred>,
 }
 
 /// What an operation had done at the moment it stopped, so the copy can say how

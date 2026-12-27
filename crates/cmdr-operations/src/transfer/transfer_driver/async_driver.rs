@@ -103,7 +103,7 @@ where
         tree.skip_whole(tree.source(source));
         state.endings.source_left_out_whole(why, leaves.is_folder, leaves.bytes);
         if config.report_source_outcomes {
-            let verdict = SourceVerdict::Skipped(why.reason());
+            let verdict = SourceVerdict::left_out(why);
             emit_source_outcome(events, operation_id, source, verdict, false);
         }
     };

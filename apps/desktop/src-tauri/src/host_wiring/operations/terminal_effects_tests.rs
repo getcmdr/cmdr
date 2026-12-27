@@ -117,6 +117,7 @@ fn complete_event(operation_id: &str, operation_type: WriteOperationType) -> Wri
         unlisted_in_archive: 0,
         folders_removed: 0,
         nothing_left: false,
+        not_transferred: None,
     }
 }
 

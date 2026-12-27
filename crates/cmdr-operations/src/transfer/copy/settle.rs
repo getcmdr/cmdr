@@ -23,7 +23,8 @@ use crate::refused_name::{RefusedItem, RefusedNameAnswer, ask_blocking, refusal_
 use crate::scan_cache::ScanResult;
 use crate::scan_source_tracker::FileVerdict;
 use crate::scope::OpScope;
-use crate::state::WriteOperationState;
+use crate::state::{FileInfo, WriteOperationState};
+use crate::transfer::failed_local::{FailedLocal, Place};
 use crate::transfer::recovered_name::take_kept_originals;
 use crate::transfer_tree::TreeLeaf;
 use crate::types::{
@@ -112,6 +113,10 @@ pub(super) fn skip_if_refused(
     files_done: &mut usize,
     bytes_done: &mut u64,
 ) -> Result<FileVerdict, WriteOperationError> {
+    // One that carries on past a failure asks nobody: the refusal goes on its list.
+    if ctx.state.carry_on.is_on() {
+        return Err(error);
+    }
     let Some(reason) = refusal_reason(&error) else {
         return Err(error);
     };
@@ -142,6 +147,54 @@ pub(super) fn skip_if_refused(
     }
 }
 
+/// What a loop over [`copy_single_item`](super::copy_single_item) counts against, for one of its files
+/// that failed.
+pub(in crate::transfer) struct LoopTotals<'a> {
+    pub(in crate::transfer) events: &'a dyn OperationEventSink,
+    pub(in crate::transfer) state: &'a Arc<WriteOperationState>,
+    pub(in crate::transfer) operation_id: &'a OperationId,
+    pub(in crate::transfer) operation_type: WriteOperationType,
+    pub(in crate::transfer) files_total: usize,
+    pub(in crate::transfer) bytes_total: u64,
+}
+
+/// `file`'s copy failed with `error`: counted as left out when the operation carries on past it
+/// (`crate::carry_on`), else the failure it was. `place` is where it was to land.
+///
+/// Nothing of it is in the ledger, which gets a file only once it landed, so a cross-FS move's sweep
+/// keeps its source.
+pub(in crate::transfer) fn leave_out_failed(
+    totals: LoopTotals<'_>,
+    file: &FileInfo,
+    place: &Place,
+    row: &TreeLeaf,
+    files_done: &mut usize,
+    bytes_done: &mut u64,
+    error: WriteOperationError,
+) -> Result<FileVerdict, WriteOperationError> {
+    let failed = FailedLocal {
+        original: &file.path,
+        is_folder: false,
+        files: 1,
+        place,
+    };
+    if !failed.is_left_out(totals.state, &error) {
+        return Err(error);
+    }
+    let ctx = PerFileCtx {
+        events: totals.events,
+        state: totals.state,
+        operation_id: totals.operation_id,
+        operation_type: totals.operation_type,
+        files_total: totals.files_total,
+        bytes_total: totals.bytes_total,
+        row,
+    };
+    let verdict = FileVerdict::Skipped(NotLanded::FAILED);
+    record_file_done(&ctx, &file.path, file.size, files_done, bytes_done, verdict);
+    Ok(verdict)
+}
+
 /// A FOLDER on the way to `source`'s destination whose name the destination
 /// refuses (`crate::name_rules::DestinationNames`): asks once, as a folder. A
 /// Skip leaves the folder out whole (`skipped_subtrees` carries it, so the rest
@@ -163,6 +216,10 @@ pub(super) fn skip_folder_if_refused(
     bytes_done: &mut u64,
     skipped_subtrees: &mut HashMap<PathBuf, NotLanded>,
 ) -> Result<FileVerdict, WriteOperationError> {
+    // One that carries on past a failure asks nobody: the refusal goes on its list.
+    if ctx.state.carry_on.is_on() {
+        return Err(error);
+    }
     let Some(reason) = refusal_reason(&error) else {
         return Err(error);
     };

@@ -116,6 +116,9 @@ impl Operations {
         ) {
             state = state.leaving_out_protected();
         }
+        if matches!(operation_type, WriteOperationType::Copy | WriteOperationType::Move) {
+            state = state.carrying_on_like_its_engine();
+        }
         if let Some(policy) = conflict_policy {
             state = state.with_conflict_policy(policy);
         }

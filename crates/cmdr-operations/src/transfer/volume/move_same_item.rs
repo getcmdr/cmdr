@@ -15,6 +15,7 @@ use super::super::transfer_driver::{SourceLeaves, SourceVerdict, TransferOutcome
 use super::super::volume_outage::OutageFailure;
 use super::cut_off_rename::{moved_source_is_a_folder, name_an_item_already_moved, rename_riding_out_drops};
 use super::displaced_destination::DisplacedDestination;
+use super::failed_item::{Ends, Failed};
 use super::one_step_replace::{FileReplaced, replace_file};
 use super::preflight::{SourceHint, entry_kind_through_outages};
 use super::rename_merge::{RenameMergeCtx, rename_merge_directory};
@@ -36,22 +37,29 @@ fn landed_whole(
     source: &AppPath,
     source_removed: bool,
 ) {
-    landed_with(state, events, operation_id, source, source_removed, 1);
+    landed_with(
+        state,
+        events,
+        operation_id,
+        source,
+        source_removed,
+        (1, SourceVerdict::Done),
+    );
 }
 
-/// [`landed_whole`] for one that counts as `items`.
+/// [`landed_whole`] for one that counts as `items`, and ended as `verdict`.
 fn landed_with(
     state: &WriteOperationState,
     events: &dyn OperationEventSink,
     operation_id: &OperationId,
     source: &AppPath,
     source_removed: bool,
-    items: usize,
+    (items, verdict): (usize, SourceVerdict),
 ) {
     let tree = state.transfer_tree.reporter();
     tree.complete_whole(tree.source(source));
     landed(state, items);
-    emit_source_outcome(events, operation_id, source, SourceVerdict::Done, source_removed);
+    emit_source_outcome(events, operation_id, source, verdict, source_removed);
 }
 
 /// Records `items` picked items as where they were asked to go. A rename moves no bytes.
@@ -133,7 +141,46 @@ pub(super) struct SameVolumeItem {
 
 /// Moves one item by rename, a folder that meets a folder by merging into it. The driver calls it
 /// once per source, after the clash resolver.
+///
+/// One that fails whole stays where it is, listed, when the move carries on past a failure
+/// (`failed_item.rs`). ❗ A merge that stopped partway isn't one: what it moved, moved.
 pub(super) async fn move_same_volume_item(item: SameVolumeItem) -> Result<TransferOutcome, WriteOperationError> {
+    let state = Arc::clone(&item.state);
+    let volume = Arc::clone(&item.volume);
+    let (source, dest) = (item.source_app.clone(), item.dest_item_app.clone());
+    let hint = item.source_hints.get(&source).copied();
+    let replaces = item.overwritten_sources.lock_ignore_poison().contains(&source);
+    let moved_some = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let error = match move_or_fail(item, &moved_some).await {
+        Err(error) if !moved_some.load(std::sync::atomic::Ordering::Relaxed) => error,
+        moved => return moved,
+    };
+    let ends = Ends {
+        state: &state,
+        source: &volume,
+        destination: &volume,
+    };
+    let failed = Failed {
+        source: &source,
+        dest: &dest,
+        is_folder: hint.is_some_and(|hint| hint.is_directory),
+        // The unit of a rename is the item, whatever it holds.
+        files: 1,
+        replaces,
+    };
+    if ends.leaves_out_as(failed, &error).await {
+        return Ok(TransferOutcome::Skipped {
+            leaves: SourceHint::leaves_of(hint),
+            why: NotLanded::FAILED,
+        });
+    }
+    Err(error)
+}
+
+async fn move_or_fail(
+    item: SameVolumeItem,
+    moved_some: &std::sync::atomic::AtomicBool,
+) -> Result<TransferOutcome, WriteOperationError> {
     let SameVolumeItem {
         volume,
         source_hints,
@@ -224,6 +271,7 @@ pub(super) async fn move_same_volume_item(item: SameVolumeItem) -> Result<Transf
         let moved_any = std::sync::atomic::AtomicBool::new(false);
         let renamed = std::sync::atomic::AtomicUsize::new(0);
         let left_any = std::sync::atomic::AtomicBool::new(false);
+        let failed_any = std::sync::atomic::AtomicBool::new(false);
         let merge_ctx = RenameMergeCtx {
             volume: &volume,
             events: &*events,
@@ -235,6 +283,7 @@ pub(super) async fn move_same_volume_item(item: SameVolumeItem) -> Result<Transf
             moved_any: &moved_any,
             renamed: &renamed,
             left_any: &left_any,
+            failed_any: &failed_any,
         };
         // Register both halves of every deep child rename with
         // the downloads watcher's ignore set. No-ops on
@@ -249,6 +298,7 @@ pub(super) async fn move_same_volume_item(item: SameVolumeItem) -> Result<Transf
         // twin in `move_op/same_fs.rs`.
         if merged.is_err() && moved_any.load(std::sync::atomic::Ordering::Relaxed) {
             journal::note_not_rollbackable(state.scope(), NotRollbackableReason::DirectoryMerge);
+            moved_some.store(true, std::sync::atomic::Ordering::Relaxed);
             let renamed = renamed.load(std::sync::atomic::Ordering::Relaxed);
             state.endings.merge_broke_off(renamed);
         }
@@ -260,7 +310,10 @@ pub(super) async fn move_same_volume_item(item: SameVolumeItem) -> Result<Transf
             let tree = state.transfer_tree.reporter();
             tree.skip_whole(tree.source(&source_app));
             state.endings.source_left_out(true);
-            let verdict = SourceVerdict::Skipped(None);
+            let verdict = match failed_any.load(std::sync::atomic::Ordering::Relaxed) {
+                true => SourceVerdict::Failed,
+                false => SourceVerdict::Skipped(None),
+            };
             emit_source_outcome(&*events, &operation_id, &source_app, verdict, false);
             return Ok(TransferOutcome::Transferred { bytes: 0 });
         }
@@ -272,6 +325,14 @@ pub(super) async fn move_same_volume_item(item: SameVolumeItem) -> Result<Transf
         // same way. Mirrors the local path in `move_op.rs`;
         // rationale in `crates/cmdr-operation-log/DETAILS.md` § "Why a
         // directory merge isn't reversible".
+        let failed_inside = failed_any.load(std::sync::atomic::Ordering::Relaxed);
+        let buffered_leaves = match buffered_leaves {
+            Some(_) if failed_inside => {
+                super::super::super::journal_search::note_leaves_left_out(state.scope());
+                None
+            }
+            buffered => buffered,
+        };
         journal::note_not_rollbackable(state.scope(), NotRollbackableReason::DirectoryMerge);
         journal_same_volume_moved_item(
             state.scope(),
@@ -303,7 +364,18 @@ pub(super) async fn move_same_volume_item(item: SameVolumeItem) -> Result<Transf
         } else {
             1
         };
-        landed_with(&state, &*events, &operation_id, &source_app, source_removed, items);
+        let verdict = match failed_inside {
+            true => SourceVerdict::Failed,
+            false => SourceVerdict::Done,
+        };
+        landed_with(
+            &state,
+            &*events,
+            &operation_id,
+            &source_app,
+            source_removed,
+            (items, verdict),
+        );
         // A rename moves no bytes: the item counts 1 (driver's
         // milestone), the byte axis stays at 0.
         return Ok(TransferOutcome::Transferred { bytes: 0 });

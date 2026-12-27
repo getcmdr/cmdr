@@ -22,6 +22,7 @@ use super::super::volume_outage::through_outages;
 use super::conflict::{ClashOutcome, resolve_volume_conflict};
 use super::copy_concurrent_context::ConcurrentCopy;
 use super::copy_concurrent_task::CopyTask;
+use super::failed_item::{Ends, Failed};
 use super::landing::{DestFolder, Landing, NewName, landing_at};
 use super::listed_name::{TopLevel, label_of, top_level};
 use super::merge_ctx::MergeProbe;
@@ -127,7 +128,31 @@ impl ConcurrentCopy<'_> {
                     dest_meta.size,
                     source_is_dir,
                 )
-                .await?;
+                .await;
+            let resolved = match resolved {
+                Ok(resolved) => resolved,
+                // The clash is this source's alone, and nothing of it was written yet.
+                Err(failure) => {
+                    let ends = Ends {
+                        state: self.state,
+                        source: &self.source_volume,
+                        destination: &self.dest_volume,
+                    };
+                    let failed = Failed {
+                        source: source_path,
+                        dest: &dest_item_path,
+                        is_folder: source_is_dir,
+                        files: 1,
+                        replaces: true,
+                    };
+                    let leaves = SourceHint::leaves_of(source_hint);
+                    if ends.leaves_out_source_as(failed, leaves, &failure.error).await {
+                        self.account_skipped_file(source_path, NotLanded::FAILED);
+                        return Ok(None);
+                    }
+                    return Err(failure);
+                }
+            };
             match resolved {
                 ClashOutcome::Leave(why) => {
                     log::debug!(
@@ -184,6 +209,7 @@ impl ConcurrentCopy<'_> {
             source_path: source_path.to_owned(),
             source_is_dir,
             source_facts: SourceFileFacts::from_hint(source_hint),
+            leaves: SourceHint::leaves_of(source_hint),
             dest_path: dest_item_path,
             replaces,
             dest_name_claimed,
@@ -359,7 +385,7 @@ impl ConcurrentCopy<'_> {
             &*self.events,
             self.operation_id,
             source_path,
-            SourceVerdict::Skipped(why.reason()),
+            SourceVerdict::left_out(why),
             false,
         );
     }

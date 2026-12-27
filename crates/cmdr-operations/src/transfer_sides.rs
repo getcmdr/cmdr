@@ -179,11 +179,9 @@ pub(crate) fn transfer_stop_event(
     );
     // The row the failure names shows it, while the error is on screen.
     state.transfer_tree.note_failure(&error);
-    WriteErrorEvent::new(operation_id, operation_type, error).with_progress_at_stop(progress_at_stop(
-        state,
-        operation_id,
-        sources,
-    ))
+    WriteErrorEvent::new(operation_id, operation_type, error)
+        .listing(state.carry_on.not_transferred())
+        .with_progress_at_stop(progress_at_stop(state, operation_id, sources))
 }
 
 /// [`transfer_stop_event`] for a move that renames, which says how many items it had moved.

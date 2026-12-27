@@ -12,6 +12,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use super::super::super::conflict::ApplyToAll;
+use super::super::super::endings::LeftOut;
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::{VolumeCopyConfig, WriteOperationError};
@@ -19,6 +20,7 @@ use super::super::transfer_driver::{ConflictDecision, ConflictDecisionInput, Res
 use super::super::transfer_probe::{DriverPhase, OperationProbe};
 use super::conflict::{ClashOutcome, resolve_volume_conflict};
 use super::displaced_destination::DisplacedLedger;
+use super::failed_item::{Ends, Failed};
 use super::link_carry::LinkCarry;
 use super::preflight::SourceHint;
 use cmdr_fs::log_private::LogPrivate;
@@ -103,8 +105,33 @@ impl TopLevelConflicts {
             source_is_directory_hint,
             self.links.selected_target(&source_path),
         )
-        .await
-        .map_err(|e| e.into_write_error())?;
+        .await;
+        let resolved = match resolved {
+            Ok(resolved) => resolved,
+            // The clash is this source's alone, and nothing of it was written yet.
+            Err(error) => {
+                let ends = Ends {
+                    state: &self.state,
+                    source: &self.source_volume,
+                    destination: &self.dest_volume,
+                };
+                let failed = Failed {
+                    source: &source_path,
+                    dest: &initial_dest,
+                    is_folder: source_is_directory_hint.unwrap_or(false),
+                    files: 1,
+                    replaces: true,
+                };
+                let leaves = SourceHint::leaves_of(source_hint);
+                if ends.leaves_out_source(failed, leaves, false, &error).await {
+                    return Ok(ConflictDecision::Skip {
+                        leaves,
+                        why: LeftOut::Failed,
+                    });
+                }
+                return Err(error.into_write_error());
+            }
+        };
         Ok(match resolved {
             ClashOutcome::Leave(why) => {
                 log::debug!(
