@@ -16,6 +16,7 @@ import { describe, it, vi, afterEach } from 'vitest'
 import { mount, tick } from 'svelte'
 import SignInSheet from './SignInSheet.svelte'
 import HostKeyStep from './HostKeyStep.svelte'
+import SavedServerStep from './SavedServerStep.svelte'
 import ServerFormFields from './ServerFormFields.svelte'
 import SignInCredentialFields from './SignInCredentialFields.svelte'
 import S3EndpointFields from './S3EndpointFields.svelte'
@@ -412,6 +413,14 @@ describe('the three renderers on their own', () => {
         onChange: () => {},
       },
     })
+    await tick()
+    await expectNoA11yViolations(target)
+  })
+
+  it('the “already saved” step has no violations', async () => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    mount(SavedServerStep, { target, props: { name: 'Testnas' } })
     await tick()
     await expectNoA11yViolations(target)
   })

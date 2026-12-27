@@ -39,6 +39,10 @@
   "@servers.sheet.nfsIdentityThisMac": {
     "sourceHash": "2e84ad5"
   },
+  "servers.alreadySaved.body": "¿Quieres abrirlo tal como está o actualizar su configuración guardada con lo que acabas de escribir?",
+  "@servers.alreadySaved.body": {
+    "sourceHash": "411d413"
+  },
   "servers.certificate.firstContactTitle": "{platform, select, macos {macOS no conoce el certificado de {host}} windows {Windows no conoce el certificado de {host}} other {El certificado de {host} es nuevo para esta computadora}}",
   "@servers.certificate.firstContactTitle": {
     "sourceHash": "0221c74"

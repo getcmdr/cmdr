@@ -832,6 +832,26 @@
   "@servers.sheet.tryNextcloudAddress": {
     "sourceHash": "1afdfc7"
   },
+  "servers.alreadySaved.title": "„{name}“ hast du schon",
+  "@servers.alreadySaved.title": {
+    "sourceHash": "d891dc3"
+  },
+  "servers.alreadySaved.body": "Unverändert öffnen oder die gesicherten Einstellungen mit deinen neuen Eingaben aktualisieren?",
+  "@servers.alreadySaved.body": {
+    "sourceHash": "7f92e1b"
+  },
+  "servers.alreadySaved.open": "Öffnen",
+  "@servers.alreadySaved.open": {
+    "sourceHash": "acfe1b4"
+  },
+  "servers.alreadySaved.update": "Aktualisieren",
+  "@servers.alreadySaved.update": {
+    "sourceHash": "2f6a708"
+  },
+  "servers.alreadySaved.back": "Zurück",
+  "@servers.alreadySaved.back": {
+    "sourceHash": "76900f1"
+  },
   "servers.hostKey.firstContactTitle": "Erste Verbindung zu {host}",
   "@servers.hostKey.firstContactTitle": {
     "sourceHash": "6282d68"

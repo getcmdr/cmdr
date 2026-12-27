@@ -20,6 +20,7 @@ import { parseServerAddress } from './address-parser'
 import { hostWithPort, type ServerForm } from './server-form'
 import { s3HostOf } from './s3-form'
 import type {
+  SavedMatch,
   SignInAttemptOutcome,
   SignInSheetRequest,
   SignInSheetResult,
@@ -32,8 +33,11 @@ import type { SignInShape } from '#lib/ipc/bindings.js'
 
 const log = getAppLogger('servers')
 
-/** The body: the form, the trust question (a host key or a certificate), or the one refusal no button can undo. */
-type Step = 'form' | 'trust' | 'revoked'
+/**
+ * The body: the form, the trust question (a host key or a certificate), the add that's saved already, or the one
+ * refusal no button can undo.
+ */
+type Step = 'form' | 'trust' | 'saved' | 'revoked'
 
 export interface SignInRoundsDeps {
   getRequest: () => SignInSheetRequest
@@ -65,6 +69,8 @@ export function createSignInRounds(deps: SignInRoundsDeps) {
   const opened = deps.getRequest()
   let step = $state<Step>(opened.mode === 'sign-in' && opened.trust ? 'trust' : 'form')
   let trustPrompt = $state<TrustPrompt | null>(opened.mode === 'sign-in' ? (opened.trust ?? null) : null)
+  /** The saved server an add would write over, while the sheet asks about it. */
+  let savedMatch = $state<SavedMatch | null>(null)
   let busy = $state(false)
   let refusal = $state<ConnectRefusalKind | null>(opened.mode === 'sign-in' ? refusalShownOnOpen(opened.refusal) : null)
   /** The hint the last refused round came with, and the refusal it belongs under. */
@@ -194,6 +200,10 @@ export function createSignInRounds(deps: SignInRoundsDeps) {
       case 'cancelled':
         deps.close({ kind: 'cancelled' })
         return
+      case 'already_saved':
+        savedMatch = outcome.saved
+        step = 'saved'
+        return
       case 'needs_host_key':
         trustPrompt = { subject: 'host_key', prompt: outcome.prompt }
         step = 'trust'
@@ -295,12 +305,34 @@ export function createSignInRounds(deps: SignInRoundsDeps) {
     await run(submission)
   }
 
+  /** "Update it": the round the question interrupted, now allowed to write over the saved server. */
+  async function updateSaved() {
+    if (pendingSubmission?.mode !== 'add') return
+    step = 'form'
+    await run({ ...pendingSubmission, replacesSaved: true })
+  }
+
+  /** "Open it": nothing is written. */
+  function openSaved() {
+    if (savedMatch) deps.close({ kind: 'open_saved', volumeId: savedMatch.volumeId })
+  }
+
+  /** "Back": the form, with everything still in it. */
+  async function backToForm() {
+    step = 'form'
+    await tick()
+    deps.focusField('address')
+  }
+
   return {
     get step() {
       return step
     },
     get trustPrompt() {
       return trustPrompt
+    },
+    get savedMatch() {
+      return savedMatch
     },
     get busy() {
       return busy
@@ -337,6 +369,9 @@ export function createSignInRounds(deps: SignInRoundsDeps) {
     runAlternative,
     refuse,
     trustServer,
+    updateSaved,
+    openSaved,
+    backToForm,
     /** Puts a refusal on screen without moving the caret. */
     showRefusal(kind: ConnectRefusalKind) {
       refusal = kind

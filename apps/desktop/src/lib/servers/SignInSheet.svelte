@@ -26,6 +26,7 @@
     import Button from '#lib/ui/Button.svelte'
     import Spinner from '#lib/ui/Spinner.svelte'
     import HostKeyStep from './HostKeyStep.svelte'
+    import SavedServerStep from './SavedServerStep.svelte'
     import ServerFormFields from './ServerFormFields.svelte'
     import SignInCredentialFields from './SignInCredentialFields.svelte'
     import { addressLooksLike, parseServerAddress } from './address-parser'
@@ -506,6 +507,8 @@
     <div class="sheet-body" bind:this={sheetBody}>
         {#if rounds.step === 'trust' && rounds.trustPrompt}
             <HostKeyStep trust={rounds.trustPrompt} onTrust={() => void rounds.trustServer()} {busy} />
+        {:else if rounds.step === 'saved' && rounds.savedMatch}
+            <SavedServerStep name={rounds.savedMatch.name} />
         {:else if rounds.step === 'revoked'}
             <p class="form-refusal type-caption" role="alert">{refusalText}</p>
         {:else if request.mode === 'sign-in' && shape}
@@ -623,12 +626,22 @@
     </div>
 
     {#snippet footer()}
-        <Button
-            variant="secondary"
-            onclick={cancel}
-        >
-            {tString('servers.sheet.cancel')}
-        </Button>
+        {#if rounds.step === 'saved'}
+            <Button variant="secondary" onclick={() => void rounds.backToForm()}>
+                {tString('servers.alreadySaved.back')}
+            </Button>
+            <Button variant="secondary" onclick={() => void rounds.updateSaved()}>
+                {tString('servers.alreadySaved.update')}
+            </Button>
+            <!-- The default and the focus: Return must never write over the saved server. -->
+            <Button variant="primary" isDefault autoFocus onclick={rounds.openSaved}>
+                {tString('servers.alreadySaved.open')}
+            </Button>
+        {:else}
+            <Button variant="secondary" onclick={cancel}>
+                {tString('servers.sheet.cancel')}
+            </Button>
+        {/if}
         {#if rounds.step === 'form' && request.mode === 'add'}
             <!-- ❗ Both check the server before saving; only the primary moves a pane
                  (cmdr-reports#6: the dialog said "Add server" and its one button
