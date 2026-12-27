@@ -34,7 +34,7 @@ function raw(key: MessageKey): string {
 /** Substitutes `{token}` placeholders in a raw catalog value with runtime strings. */
 function interpolate(template: string, params: Record<string, string>): string {
   let out = template
-  for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, value)
+  for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, () => value)
   return out
 }
 

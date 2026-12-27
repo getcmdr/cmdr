@@ -33,7 +33,7 @@ import { shareListListingMessage } from '#lib/file-explorer/network/share-list-e
 function interpolate(template: string, params: Record<string, string>): string {
   let out = template
   for (const [name, value] of Object.entries(params)) {
-    out = out.replaceAll(`{${name}}`, value)
+    out = out.replaceAll(`{${name}}`, () => value)
   }
   return out
 }

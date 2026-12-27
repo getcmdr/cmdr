@@ -763,6 +763,14 @@ describe('getTechnicalDetails', () => {
 })
 
 describe('getUserFriendlyMessage: delete operation', () => {
+  it('spells a name exactly, whatever it holds', () => {
+    // `$$` and `$&` mean something to `replaceAll`, and `{path}` is a placeholder's spelling.
+    for (const name of ['Cost $$ and $&.txt', '{path} {name}.txt', "it's $'.txt"]) {
+      const { title } = getUserFriendlyMessage({ type: 'file_locked', path: `/work/${name}` }, 'delete')
+      expect(title).toBe(`Can’t delete “${name}”`)
+    }
+  })
+
   it('uses "delete" in source_not_found message', () => {
     const error: WriteOperationError = { type: 'source_not_found', path: '/path/to/file.txt' }
     const result = getUserFriendlyMessage(error, 'delete')
@@ -844,6 +852,30 @@ describe('getUserFriendlyMessage: delete operation', () => {
     expect(result.message).toContain('locked')
     expect(result.suggestion).toContain('chmod')
     expect(result.suggestion).not.toContain('Finder')
+  })
+})
+
+describe('getUserFriendlyMessage: a delete that can’t start', () => {
+  it.each([
+    [1, 'it: a.'],
+    [3, 'it: a, b, and c.'],
+    [4, 'it: a, b, c, and 1 more.'],
+    [1000, 'it: a, b, c, and 997 more.'],
+  ])('names %i blocked items, three at most', (readOnly, ending) => {
+    const names = ['a', 'b', 'c'].slice(0, readOnly)
+    const { title, message } = getUserFriendlyMessage(
+      {
+        type: 'folders_not_writable',
+        path: '/work/a',
+        itemCount: 2000,
+        ownedByAnotherUser: 0,
+        readOnly,
+        named: names.map((name) => ({ path: `/work/${name}`, block: 'readOnly' as const })),
+      },
+      'delete',
+    )
+    expect(title).toBe(`Can’t delete ${formatInteger(readOnly)} of 2,000 items`)
+    expect(message).toContain(ending.slice('it'.length))
   })
 })
 

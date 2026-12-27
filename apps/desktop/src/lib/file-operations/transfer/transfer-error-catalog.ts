@@ -13,7 +13,8 @@ import { shortcutAsText } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
 function interpolate(template: string, params: Record<string, string> = {}): string {
   let out = template
   for (const [name, value] of Object.entries(params)) {
-    out = out.replaceAll(`{${name}}`, value)
+    // A function, since `$$` and `$&` in a plain replacement string mean something, and a file name can hold them.
+    out = out.replaceAll(`{${name}}`, () => value)
   }
   return out
 }

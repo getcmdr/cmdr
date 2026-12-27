@@ -40,7 +40,7 @@ export type NamedKind = 'file' | 'folder'
 /** Substitutes `{token}` placeholders in a catalog value with runtime strings. */
 function interpolate(template: string, params: Record<string, string>): string {
   let out = template
-  for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, value)
+  for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, () => value)
   return out
 }
 
