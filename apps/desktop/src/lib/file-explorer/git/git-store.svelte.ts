@@ -6,6 +6,8 @@
  * `unsubscribe(repoRoot)` on unmount or path-off-repo.
  */
 import { type UnlistenFn } from '@tauri-apps/api/event'
+import { untrack } from 'svelte'
+import { SvelteMap } from 'svelte/reactivity'
 import type { RepoInfo } from '#lib/ipc/bindings.js'
 import { getGitRepoInfo, onGitStateChanged, subscribeGitState, unsubscribeGitState } from '#lib/tauri-commands/index.js'
 
@@ -28,19 +30,23 @@ interface RepoEntry {
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- not reactive state; transient coalescing bookkeeping consumed only inside `subscribeToRepo`, never rendered.
 const inflight = new Map<string, Promise<RepoInfo>>()
 
-const repos = $state<Map<string, RepoEntry>>(new Map())
+// ❗ A `SvelteMap`: `$state` doesn't make a plain `Map` reactive, so readers would never hear an update.
+const repos = new SvelteMap<string, RepoEntry>()
 let unlisten: UnlistenFn | null = null
+/** Counts `git-state-changed` events, so a lookup can tell that a newer answer overtook it. */
+let eventsHeard = 0
+
+/** Replaces a subscribed repo's info, which is what readers hear. */
+function setInfo(repoRoot: string, info: RepoInfo): void {
+  const entry = repos.get(repoRoot)
+  if (entry) repos.set(repoRoot, { ...entry, info })
+}
 
 async function ensureListener(): Promise<void> {
   if (unlisten) return
   unlisten = await onGitStateChanged((payload) => {
-    const { repoRoot, info } = payload
-    const entry = repos.get(repoRoot)
-    if (entry) {
-      entry.info = info
-      // Trigger reactivity by replacing the entry.
-      repos.set(repoRoot, { ...entry })
-    }
+    eventsHeard += 1
+    setInfo(payload.repoRoot, payload.info)
   })
 }
 
@@ -89,7 +95,8 @@ export async function subscribeToRepo(repoRoot: string): Promise<RepoInfo> {
  * unsubscribe.
  */
 export async function unsubscribeFromRepo(repoRoot: string): Promise<void> {
-  const entry = repos.get(repoRoot)
+  // Untracked: a pane drops its subscription from inside its `$effect`, which mustn't re-run on the repo.
+  const entry = untrack(() => repos.get(repoRoot))
   if (!entry) return
   entry.refcount -= 1
   if (entry.refcount <= 0) {
@@ -99,8 +106,8 @@ export async function unsubscribeFromRepo(repoRoot: string): Promise<void> {
 }
 
 /**
- * Reads the current `RepoInfo` for the repo. Used by `RepoChip.svelte` and
- * `status-column.ts` to render reactively.
+ * Reads a subscribed repo's current `RepoInfo`, reactively: `null` when nobody subscribes to it.
+ * `git-browser-sync.svelte.ts` reads it for the pane's chip.
  */
 export function getRepoInfo(repoRoot: string): RepoInfo | null {
   return repos.get(repoRoot)?.info ?? null
@@ -109,8 +116,13 @@ export function getRepoInfo(repoRoot: string): RepoInfo | null {
 /**
  * One-shot, no-subscription lookup. Returns `null` if the path isn't inside
  * a git repo or the lookup timed out.
+ *
+ * The answer also refreshes a subscribed repo's entry: the watcher covers the git dir only, so an
+ * edited file turns up here first. Unless an event came in meanwhile, which is the newer answer.
  */
 export async function lookupRepoInfo(path: string): Promise<RepoInfo | null> {
-  const result = await getGitRepoInfo(path)
-  return result.data
+  const heardBefore = eventsHeard
+  const { data } = await getGitRepoInfo(path)
+  if (data && eventsHeard === heardBefore) setInfo(data.repoRoot, data)
+  return data
 }

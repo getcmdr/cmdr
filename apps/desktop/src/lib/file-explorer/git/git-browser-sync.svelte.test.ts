@@ -44,6 +44,7 @@ const { gitStore, settingsListeners, settingsValues, isDeviceVolumeIdSpy, intro 
 vi.mock('./git-portal-intro', () => ({ maybeShowGitPortalIntro: intro.maybeShowGitPortalIntro }))
 
 vi.mock('./git-store.svelte', () => ({
+  getRepoInfo: () => null,
   lookupRepoInfo: gitStore.lookupRepoInfo,
   subscribeToRepo: gitStore.subscribeToRepo,
   unsubscribeFromRepo: gitStore.unsubscribeFromRepo,

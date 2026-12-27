@@ -13,8 +13,11 @@ must-knows; this is the depth.
    one watcher.
 4. On unmount or path-off-repo, call `unsubscribeFromRepo(repoRoot)`.
 
-Live updates flow through the `git-state-changed` Tauri event, which the store translates into reactive `$state`
-mutations.
+Live updates flow through the `git-state-changed` Tauri event: the store replaces the repo's entry, and
+`git-browser-sync.svelte.ts` reads that entry (`getRepoInfo`) for the chip. The watcher covers the git dir only, so an
+edited file raises no event; `lookupRepoInfo` therefore refreshes the entry too, and a folder change updates the dirty
+mark in both panes. A lookup that an event overtook is dropped. `git-chip-live.svelte.test.ts` runs both halves
+together.
 
 ## Status-column lifecycle
 

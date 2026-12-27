@@ -13,7 +13,7 @@
  * host a repo) leaves `gitRepoInfo` null and drops any active subscription.
  */
 
-import { lookupRepoInfo, subscribeToRepo, unsubscribeFromRepo, type RepoInfo } from './git-store.svelte'
+import { getRepoInfo, lookupRepoInfo, subscribeToRepo, unsubscribeFromRepo, type RepoInfo } from './git-store.svelte'
 import { getSetting, onSpecificSettingChange } from '#lib/settings/index.js'
 import { dependOn } from '#lib/utils/reactivity.js'
 import { isDeviceVolumeId } from '#lib/adb/adb-path-utils.js'
@@ -59,6 +59,7 @@ export interface GitBrowserSync {
 }
 
 export function createGitBrowserSync(deps: GitBrowserSyncDeps): GitBrowserSync {
+  // The repo the path is in, as last looked up. The getter below prefers the store's live entry.
   let gitRepoInfo = $state<RepoInfo | null>(null)
   // Plain bookkeeping (not $state): only read inside `syncGitState` and cleanup,
   // never rendered. The repo root of the subscription `gitRepoInfo` came from.
@@ -149,7 +150,7 @@ export function createGitBrowserSync(deps: GitBrowserSyncDeps): GitBrowserSync {
 
   return {
     get gitRepoInfo() {
-      return gitRepoInfo
+      return gitRepoInfo && (getRepoInfo(gitRepoInfo.repoRoot) ?? gitRepoInfo)
     },
     get showRepoChip() {
       return showRepoChip

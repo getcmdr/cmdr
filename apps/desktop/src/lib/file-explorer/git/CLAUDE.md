@@ -24,9 +24,9 @@ error CLASSIFICATION; `crates/cmdr-drives/src/git/CLAUDE.md` for the app's two s
 ## Must-knows
 
 - **The store is refcounted: one watcher per repo root, shared across panes.** `subscribeToRepo` / `unsubscribeFromRepo`
-  keep the refcount; two panes on the same repo share one watcher and one subscription. Live updates flow through the
-  `git-state-changed` Tauri event into reactive `$state`; the chip never polls. Don't replace this with per-pane stores
-  (doubles watchers and IPC round-trips).
+  keep the refcount; two panes on the same repo share one watcher and one subscription. The `git-state-changed` event
+  updates a `SvelteMap` (❌ `$state(new Map())` isn't reactive); the chip never polls. Don't replace this with per-pane
+  stores (doubles watchers and IPC round-trips).
 - **A pane inside the portal takes its own capability row, so the UI stops offering writes the backend refuses.**
   `capabilitiesForPane` returns the read-only `git-portal` kind for an `isVirtualGitPath` path while the toggle is on:
   no paste, F7, ⇧F4, F2, or delete (each gets the `fileExplorer.readOnly.gitPortal*` alert), ⌘C/⌘X point at F5/F6, and

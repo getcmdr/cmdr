@@ -471,10 +471,12 @@
 
     /** The Git column's status map + per-row lookup (`full-list-git-column.svelte.ts`). */
     const gitColumn = createGitStatusColumn()
+    // Derived, so a repo event that leaves the root as it was doesn't restart the watch below.
+    const gitColumnRoot = $derived(gitColumnVisible ? gitRepoRoot : null)
     $effect(() => {
         // Tracking `cacheGeneration` makes an explicit refresh reload the map.
         dependOn(cacheGeneration)
-        return gitColumn.watch(gitColumnVisible ? gitRepoRoot : null, currentPath)
+        return gitColumn.watch(gitColumnRoot, currentPath)
     })
 
     /**
