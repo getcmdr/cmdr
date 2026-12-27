@@ -167,10 +167,11 @@ enriched-but-no-match, and not-indexed-yet (§ "The IPC surface"), and settings 
 `importance/` already solved this plan's hardest plumbing (verified against the shipped code): a per-volume disposable
 store carrying the index's cache discipline, a scheduler driven by the neutral lifecycle bus plus a startup registry
 sweep plus a coalescing coordinator, and an offline-capable consumer read API. `media_index` copies those patterns
-file-for-file in spirit (`store/`, `writer/`, `writer_registry.rs`, `scheduler/`'s `PassCoordinator`, `read/`), so a
-maintainer who knows `importance/` already knows this. Read `importance/DETAILS.md` for the shared rationale (one writer
-thread per DB, `platform_case` on every connection, delete-and-recreate on a schema bump, path-keyed rows, subscribe →
-sweep → wire ordering, edge-triggered bus consumption).
+file-for-file in spirit (`store/`, `writer/`, `writer_registry.rs`, `scheduler/`, `read/`) and shares its
+`PassCoordinator` (`src/pass_coordinator.rs`), so a maintainer who knows `importance/` already knows this. Read
+`importance/DETAILS.md` for the shared rationale (one writer thread per DB, `platform_case` on every connection,
+delete-and-recreate on a schema bump, path-keyed rows, subscribe → sweep → wire ordering, edge-triggered bus
+consumption).
 
 ### Two deliberate divergences from `importance/`
 

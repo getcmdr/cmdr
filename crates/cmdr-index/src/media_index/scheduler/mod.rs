@@ -62,13 +62,11 @@ mod live;
 use super::events::{EnrichProgressEmitter, EnrichTerminalGuard, MediaEnrichTerminalReason};
 use super::progress::{EnrichProgressSink, NoopProgressSink};
 use crate::EventSink;
+use crate::pass_coordinator::{BeginOutcome, FinishOutcome, PassCoordinator};
 
 mod reclaim;
 
 mod purge;
-
-mod coordinator;
-use coordinator::{BeginOutcome, FinishOutcome, PassCoordinator};
 
 mod lifecycle;
 // `ImageLook` (`../look.rs`) takes the engine a pass runs on, so the two can't disagree about
@@ -83,8 +81,6 @@ pub use lifecycle::local_should_enrich;
 #[cfg(test)]
 use lifecycle::{kick_ready_passes_from, wire_volume};
 
-#[cfg(test)]
-mod coalescing_tests;
 #[cfg(test)]
 mod enrich_clip_tests;
 #[cfg(test)]

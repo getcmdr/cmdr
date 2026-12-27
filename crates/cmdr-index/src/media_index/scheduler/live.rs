@@ -66,6 +66,7 @@ use super::{
     MediaEnrichTerminalReason, MediaScheduler, NoopProgressSink, gate, load_statuses, network,
 };
 use crate::indexing::lifecycle::lifecycle_bus;
+use crate::pass_coordinator::wait_before_next_pass;
 
 /// Above this many enrichable images, a live tick joins the top-right indicator like a
 /// full pass; at or below it the tick stays fully silent (the indicator is for
@@ -103,19 +104,6 @@ fn live_key(volume_id: &VolumeId) -> String {
 /// would clear a visible full-pass row. Pure, so the gating is unit-testable.
 fn tick_is_loud(subset_total: u64, full_pass_running: bool) -> bool {
     subset_total > LIVE_INDICATOR_THRESHOLD && !full_pass_running
-}
-
-/// How long to wait before the next live tick of a volume may start, given when the
-/// previous one for this run started. The FIRST tick of a burst (`last_started == None`)
-/// runs immediately (leading edge); each further tick while change keeps arriving waits
-/// out the window (trailing edge — at most one walk per window under sustained churn).
-/// Pure, so the spacing is unit-testable without a runtime. Mirrors importance's
-/// `incremental_debounce_wait`.
-fn live_debounce_wait(last_started: Option<Instant>, now: Instant, window: Duration) -> Duration {
-    match last_started {
-        None => Duration::ZERO,
-        Some(started) => window.saturating_sub(now.saturating_duration_since(started)),
-    }
 }
 
 /// Record one tick that enriched and GC'd nothing — the normal case on a machine whose
@@ -352,7 +340,7 @@ fn spawn_live_tick(scheduler: Arc<MediaScheduler>, volume_id: VolumeId, dirs: Ve
         // window. Requests during the wait coalesce (the slot stays running).
         let mut last_started: Option<Instant> = None;
         loop {
-            let wait = live_debounce_wait(last_started, Instant::now(), LIVE_THROTTLE_WINDOW);
+            let wait = wait_before_next_pass(last_started, Instant::now(), LIVE_THROTTLE_WINDOW);
             if !wait.is_zero() {
                 tokio::time::sleep(wait).await;
             }
@@ -408,20 +396,5 @@ mod tests {
         // Even a big subset stays silent while a full pass runs, so the tick never stomps
         // the full pass's own indicator row.
         assert!(!tick_is_loud(LIVE_INDICATOR_THRESHOLD + 1_000, true));
-    }
-
-    #[test]
-    fn debounce_runs_the_first_tick_immediately_then_spaces_the_rest() {
-        let window = Duration::from_secs(60);
-        let now = Instant::now();
-        // Leading edge: nothing ran yet ⇒ go now.
-        assert_eq!(live_debounce_wait(None, now, window), Duration::ZERO);
-        // Trailing edge: a tick started 10 s ago ⇒ wait out the remaining ~50 s.
-        let started = now - Duration::from_secs(10);
-        let wait = live_debounce_wait(Some(started), now, window);
-        assert!(wait > Duration::from_secs(49) && wait <= Duration::from_secs(50));
-        // Fully elapsed ⇒ no wait.
-        let old = now - Duration::from_secs(120);
-        assert_eq!(live_debounce_wait(Some(old), now, window), Duration::ZERO);
     }
 }

@@ -1,11 +1,11 @@
-//! The coalescing coordinator (pure, testable — a `PassCoordinator` clone): one pass
-//! per volume at a time, folding concurrent requests into a single re-run. Lives apart
-//! from the `MediaScheduler` state machine so the "sweep + concurrent ScanCompleted ⇒
-//! one pass" contract is unit-testable (see `coalescing_tests`) without an app or a
-//! runtime.
+//! When a background pass over a volume may run: one at a time ([`PassCoordinator`]), and
+//! spaced out while change keeps arriving ([`wait_before_next_pass`]). Shared by the
+//! importance and the media scheduler, each with a coordinator of its own. Pure, so both
+//! rules are unit-testable without an app or a runtime.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::VolumeId;
@@ -39,13 +39,13 @@ pub(crate) enum FinishOutcome {
 /// ScanCompleted ⇒ one pass" contract is unit-testable without an app or a runtime.
 #[derive(Default)]
 pub(crate) struct PassCoordinator {
-    /// Keyed by text, not by `VolumeId`: a full pass's slot is its volume's id, and a live tick's is
-    /// that id plus `#live`.
+    /// Keyed by text, not by `VolumeId`: a full pass's slot is its volume's id, and a pass that must not
+    /// share it has that id plus `#live` (media's live tick) or `#incremental` (importance's rescore).
     slots: Mutex<HashMap<String, PassSlot>>,
 }
 
 impl PassCoordinator {
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self::default()
     }
 
@@ -90,3 +90,23 @@ impl PassCoordinator {
         }
     }
 }
+
+/// How long to wait before the next pass of a volume may start, given when the
+/// previous one for this run started. The FIRST pass of a burst
+/// (`last_started == None`) runs immediately (leading edge — a real edit lands
+/// promptly); each further pass while change keeps arriving waits out the window
+/// (trailing edge — at most one walk per window under sustained churn). The caller
+/// sleeps this long.
+pub(crate) fn wait_before_next_pass(last_started: Option<Instant>, now: Instant, window: Duration) -> Duration {
+    match last_started {
+        // Leading edge: nothing ran yet this run, so go now.
+        None => Duration::ZERO,
+        // Trailing edge: wait out whatever remains of the window since the last
+        // pass started (zero once the window has fully elapsed).
+        Some(started) => window.saturating_sub(now.saturating_duration_since(started)),
+    }
+}
+
+#[cfg(test)]
+#[path = "pass_coordinator_tests.rs"]
+mod tests;

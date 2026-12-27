@@ -13,13 +13,14 @@ use std::time::{Duration, Instant};
 use cmdr_fs::volume::VolumeId;
 use tokio_util::sync::CancellationToken;
 
-use super::{BeginOutcome, FinishOutcome, ImportanceScheduler, Scoring, ScoringPolicy};
+use super::{ImportanceScheduler, Scoring, ScoringPolicy};
 use crate::IndexVolumeKind;
 use crate::importance::stop::PassError;
 use crate::importance::visits::VisitCounts;
 use crate::indexing::host::runtime::spawn_until_stopped;
 use crate::indexing::lifecycle::lifecycle_bus;
 use crate::indexing::paths::routing::index_read_path;
+use crate::pass_coordinator::{BeginOutcome, FinishOutcome, wait_before_next_pass};
 
 /// Build and wire the scheduler, behind [`ImportanceScheduler::start`], which carries
 /// the contract this fulfils. Two paths reach the same [`wire_volume`]: the startup
@@ -403,22 +404,6 @@ const INCREMENTAL_THROTTLE_WINDOW: Duration = Duration::from_secs(60);
 /// the churn is all under floored build trees. Policy: `docs/tooling/logging.md`.
 static EMPTY_RESCORES: cmdr_fs::log_rollup::LogRollup = cmdr_fs::log_rollup::LogRollup::new(Duration::from_secs(60));
 
-/// How long to wait before the next incremental rescore of a volume may start,
-/// given when the previous one for this run started. The FIRST pass of a burst
-/// (`last_started == None`) runs immediately (leading edge — a real edit scores
-/// promptly); each further pass while change keeps arriving waits out the window
-/// (trailing edge — at most one walk per window under sustained churn). Pure so the
-/// spacing is unit-testable without a runtime; the caller sleeps this long.
-pub(super) fn incremental_debounce_wait(last_started: Option<Instant>, now: Instant, window: Duration) -> Duration {
-    match last_started {
-        // Leading edge: nothing ran yet this run, so go now.
-        None => Duration::ZERO,
-        // Trailing edge: wait out whatever remains of the window since the last
-        // pass started (zero once the window has fully elapsed).
-        Some(started) => window.saturating_sub(now.saturating_duration_since(started)),
-    }
-}
-
 /// Request a coalesced incremental rescore, accumulating `paths` into the pending
 /// set. If this request starts the pass, drive it (plus any coalesced re-run,
 /// draining whatever accumulated meanwhile) on a blocking background task.
@@ -436,7 +421,7 @@ fn spawn_incremental(scheduler: Arc<ImportanceScheduler>, volume_id: VolumeId, s
         // (the coordinator slot stays running), so the next drain folds them all in.
         let mut last_started: Option<Instant> = None;
         loop {
-            let wait = incremental_debounce_wait(last_started, Instant::now(), INCREMENTAL_THROTTLE_WINDOW);
+            let wait = wait_before_next_pass(last_started, Instant::now(), INCREMENTAL_THROTTLE_WINDOW);
             if !wait.is_zero() {
                 tokio::time::sleep(wait).await;
             }

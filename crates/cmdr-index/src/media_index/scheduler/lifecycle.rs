@@ -154,7 +154,7 @@ pub(super) fn pass_coverage(
 /// nothing here needs a host handle. Iterates
 /// [`crate::indexing::lifecycle::state::ready_volumes_with_kind`] and spawns the kind-mapped pass
 /// (Local → local, SMB → network which self-checks opt-in, MTP → never). The
-/// [`PassCoordinator`](super::coordinator::PassCoordinator) folds a kick that races a running pass into one re-run, and
+/// [`PassCoordinator`](crate::pass_coordinator::PassCoordinator) folds a kick that races a running pass into one re-run, and
 /// each pass self-gates on the master toggle, so an errant kick while disabled is a
 /// cheap no-op. Unconditional by design: staleness makes a redundant pass a fast
 /// no-op, so there's no need to gate per volume (contrast importance, which gates on

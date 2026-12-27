@@ -67,6 +67,7 @@ use super::writer::ImportanceWriter;
 use crate::IndexVolumeKind;
 use crate::importance::read::WeightsChanged;
 use crate::importance::visits::VisitCounts;
+use crate::pass_coordinator::PassCoordinator;
 use cmdr_fs::ignore_poison::IgnorePoison;
 
 #[cfg(any(test, feature = "tooling"))]
@@ -186,85 +187,6 @@ impl ScoringPolicy {
     }
 }
 
-// ── Coalescing coordinator (pure, testable) ──────────────────────────────
-
-/// Per-volume pass bookkeeping: whether a pass is running, and whether another
-/// was requested while it ran (the coalescing re-run flag).
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-struct PassSlot {
-    running: bool,
-    rerun_requested: bool,
-}
-
-/// The outcome of requesting a pass for a volume.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum BeginOutcome {
-    /// No pass was running; the caller should start one now.
-    Start,
-    /// A pass is already running; the request set the re-run flag instead of
-    /// starting a second pass (coalesced).
-    Coalesced,
-}
-
-/// The outcome of finishing a pass for a volume.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum FinishOutcome {
-    /// No re-run was requested while the pass ran; the volume is now idle.
-    Done,
-    /// A re-run was requested during the pass; the caller should run once more.
-    RunAgain,
-}
-
-/// The coalescing core: guarantees one pass per volume at a time, folding
-/// concurrent requests into a single re-run. Pure and lock-guarded; no async, no
-/// I/O — so the "sweep + concurrent ScanCompleted ⇒ one pass" contract is
-/// unit-testable without an app or a runtime.
-#[derive(Default)]
-pub(crate) struct PassCoordinator {
-    /// Keyed by text, not by `VolumeId`: a full pass's slot is its volume's id, and an incremental rescore's is
-    /// that id plus `#incremental`.
-    slots: Mutex<HashMap<String, PassSlot>>,
-}
-
-impl PassCoordinator {
-    fn new() -> Self {
-        Self::default()
-    }
-
-    /// Request a pass for `slot_key`. Returns [`BeginOutcome::Start`] exactly
-    /// when the caller should begin a pass; a request that arrives while a pass
-    /// runs returns [`BeginOutcome::Coalesced`] and sets the re-run flag.
-    pub(crate) fn request(&self, slot_key: &str) -> BeginOutcome {
-        let mut slots = self.slots.lock_ignore_poison();
-        let slot = slots.entry(slot_key.to_owned()).or_default();
-        if slot.running {
-            slot.rerun_requested = true;
-            BeginOutcome::Coalesced
-        } else {
-            slot.running = true;
-            slot.rerun_requested = false;
-            BeginOutcome::Start
-        }
-    }
-
-    /// Finish the running pass for `slot_key`. If a re-run was requested while it
-    /// ran, clears the flag and keeps the slot running (returns
-    /// [`FinishOutcome::RunAgain`]); otherwise clears running (returns
-    /// [`FinishOutcome::Done`]).
-    pub(crate) fn finish(&self, slot_key: &str) -> FinishOutcome {
-        let mut slots = self.slots.lock_ignore_poison();
-        let slot = slots.entry(slot_key.to_owned()).or_default();
-        if slot.rerun_requested {
-            slot.rerun_requested = false;
-            // Stays running: the caller loops into another pass.
-            FinishOutcome::RunAgain
-        } else {
-            slot.running = false;
-            FinishOutcome::Done
-        }
-    }
-}
-
 // ── The scheduler handle ──────────────────────────────────────────────────
 
 /// The importance scheduler. Holds the coalescing coordinator, the default
@@ -329,8 +251,6 @@ fn index_scan_stamp(conn: &rusqlite::Connection) -> Result<Option<String>, crate
     crate::indexing::store::IndexStore::get_meta(conn, "scan_completed_at")
 }
 
-#[cfg(test)]
-mod coalescing_tests;
 #[cfg(test)]
 mod incremental_tests;
 #[cfg(test)]

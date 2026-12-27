@@ -48,8 +48,8 @@ by one, so a path, a device id, or a label can't stand in for it. The type and i
 
 Two texts look like an id and aren't typed as one:
 
-- **A `PassCoordinator` slot key**: an id for a full pass, an id plus `#live` or `#incremental` for the pass that must
-  not share its slot.
+- **A `PassCoordinator` slot key** (`src/pass_coordinator.rs`): an id for a full pass, an id plus `#live` or
+  `#incremental` for the pass that must not share its slot.
 - **`IndexEvent::DirsUpdated`'s `paths`** after a finished network scan: the volume's id in place of a path, which is
   how that scan says "every listing on this volume" (`listing_index_sizes/touched.rs` in the app reads it).
 

@@ -24,15 +24,15 @@ volume gets identical treatment either way:
   scheduler subscribes BEFORE the sweep, so no volume registering in the gap is lost. The registration event carries the
   typed kind, so the same score/degrade/exclude policy applies.
 
-`PassCoordinator` is the pure, unit-tested coalescing core: it guarantees ONE pass per `volume_id` at a time — a request
-arriving mid-pass sets a single re-run flag rather than starting a second pass (so the sweep plus a concurrent
-`ScanCompleted` collapse to one pass, then at most one re-run). The recompute itself is full-volume: walk the index tree
-through the read pool (`get_read_pool_for`), assemble a `FolderSignals` per folder (`signals::signals_for_dir`), run the
-pure scorer, and write every row at a freshly-bumped generation. It runs on a blocking background task (SQLite plus
-scoring), never on the IPC thread; a `None` read pool (index not registered) is a no-op. Wiring a volume twice within
-one life of it is harmless: the coordinator collapses the duplicate pass, and a life is wired from at most two places
-(the sweep and its registration). Across lives nothing piles up, because a wiring ends with the life it was made for (§
-"How a pass stops").
+`PassCoordinator` (`src/pass_coordinator.rs`, shared with the media scheduler) is the pure, unit-tested coalescing core:
+it guarantees ONE pass per `volume_id` at a time — a request arriving mid-pass sets a single re-run flag rather than
+starting a second pass (so the sweep plus a concurrent `ScanCompleted` collapse to one pass, then at most one re-run).
+The recompute itself is full-volume: walk the index tree through the read pool (`get_read_pool_for`), assemble a
+`FolderSignals` per folder (`signals::signals_for_dir`), run the pure scorer, and write every row at a freshly-bumped
+generation. It runs on a blocking background task (SQLite plus scoring), never on the IPC thread; a `None` read pool
+(index not registered) is a no-op. Wiring a volume twice within one life of it is harmless: the coordinator collapses
+the duplicate pass, and a life is wired from at most two places (the sweep and its registration). Across lives nothing
+piles up, because a wiring ends with the life it was made for (§ "How a pass stops").
 
 ## Generation semantics
 
@@ -611,7 +611,7 @@ would have meant `MDItem` queries against the mount).
 
 The scheduler tests run over synthetic indexes with no FFI and no registry, split by concern:
 
-- `coalescing_tests.rs` — `PassCoordinator`'s one-pass-plus-one-re-run contract and the throttle spacing.
+- `src/pass_coordinator_tests.rs` — `PassCoordinator`'s one-pass-plus-one-re-run contract and the throttle spacing.
 - `multi_volume_tests.rs` — `ScoringPolicy` scores Local/SMB and excludes MTP; SMB's recompute degrades Spotlight and
   redistributes (never fabricates); the initial-full-pass probe's write-path ordering; the offline read returns stored
   weights at the right as-of generation after the index DB is deleted; a multi-volume recompute scores each volume into

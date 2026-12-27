@@ -8,15 +8,14 @@ Subsystem-wide context (the port rationale, the GC safety argument, the scope mo
 
 `scheduler/` splits the coalesced-pass machinery by responsibility: `mod.rs` holds the `MediaScheduler` struct + its
 pass bodies (`run_pass_blocking`, `run_network_pass_blocking`, `folder_scores`, `retro_delete_excluded_folder`);
-`coordinator.rs` holds the pure, testable `PassCoordinator` (one pass per volume, coalesced re-run — covered by
-`coalescing_tests`); `lifecycle.rs` holds the scheduling/wiring layer (`start`, `kick_all_ready_passes_with`,
-`kick_network_pass`, `wire_volume`, `spawn_pass`, `local_should_enrich`, `local_dir_may_be_covered`, `pass_coverage`,
-`pass_gates`, `PassKind`); `enrich.rs` holds the walk + the shared enrich/GC core; `pool.rs` the parallel workers;
-`online_only.rs` asks which photos are only in the cloud and `left_out.rs` carries the answer to the pool
-(`../DETAILS.md` § Photos only in the cloud); `live.rs` the live-follow tick (with `live_tests.rs` and `live_bench.rs`,
-the `#[ignore]`d cost harness behind `docs/notes/performance/live-tick-cost-2026-08-21.md`); `reclaim.rs` the
-user-explicit prune. `kick_tests.rs` owns the shared test fixtures (`build_index`, the importance/media seeders,
-`reset_gate`) that `live_tests` and `reclaim_tests` reach for. The starting and kicking entry points are
+`lifecycle.rs` holds the scheduling/wiring layer (`start`, `kick_all_ready_passes_with`, `kick_network_pass`,
+`wire_volume`, `spawn_pass`, `local_should_enrich`, `local_dir_may_be_covered`, `pass_coverage`, `pass_gates`,
+`PassKind`); `enrich.rs` holds the walk + the shared enrich/GC core; `pool.rs` the parallel workers; `online_only.rs`
+asks which photos are only in the cloud and `left_out.rs` carries the answer to the pool (`../DETAILS.md` § Photos only
+in the cloud); `live.rs` the live-follow tick (with `live_tests.rs` and `live_bench.rs`, the `#[ignore]`d cost harness
+behind `docs/notes/performance/live-tick-cost-2026-08-21.md`); `reclaim.rs` the user-explicit prune. `kick_tests.rs`
+owns the shared test fixtures (`build_index`, the importance/media seeders, `reset_gate`) that `live_tests` and
+`reclaim_tests` reach for. The starting and kicking entry points are
 `MediaScheduler::{start, kick_all_ready_passes, kick_network_pass}` in `mod.rs`, one-liners over `lifecycle.rs`'s
 private halves, so a host holding the scheduler calls methods on it rather than passing it back into a module.
 
@@ -190,11 +189,11 @@ per-volume `watch<DirsChanged>` importance's `start_incremental` consumes) from 
 early-returns — so MTP and `LocalExternal` are auto-skipped, and SMB (which never publishes dir-changed batches; its
 live path only enqueues index writes) is left out too. Each batch's touched DIRECTORY paths accumulate into
 `pending_touched_dirs` and drive a coalesced, throttled tick (`LIVE_THROTTLE_WINDOW`, leading-edge-immediate then
-trailing-edge-spaced — `live_debounce_wait`, copied from importance's `INCREMENTAL_THROTTLE_WINDOW` /
-`incremental_debounce_wait`). `DirsChanged.paths` carries every changed file's parent PLUS its ancestor chain up to the
-ever-present `/`; ancestor re-checks are harmless (staleness makes them no-ops), and `/` resolves to a cheap
-direct-children walk, not a whole-index sweep. `watch` is last-value-wins, so a burst can drop intermediate batches —
-the accumulator plus the next full pass heal it.
+trailing-edge-spaced — `wait_before_next_pass` in `src/pass_coordinator.rs`, which importance's rescore shares).
+`DirsChanged.paths` carries every changed file's parent PLUS its ancestor chain up to the ever-present `/`; ancestor
+re-checks are harmless (staleness makes them no-ops), and `/` resolves to a cheap direct-children walk, not a
+whole-index sweep. `watch` is last-value-wins, so a burst can drop intermediate batches — the accumulator plus the next
+full pass heal it.
 
 A tick (`run_live_tick_blocking`) resolves its coverage gates FIRST, filters the touched dirs down to the ones that
 could enrich, and only then walks. It walks ONLY those dirs (`walk_image_entries_in_dirs`: per dir, resolve its entry id
@@ -312,9 +311,9 @@ surface, and the FE surface in its § The frontend surface.
 
 ## Testing
 
-Pure: the coalescer (`coalescing_tests.rs`), `tick_is_loud` + `live_debounce_wait` + the distinct live key (`live.rs`),
-`prioritized` ordering (`enrich_tests.rs`). Over the fake backend + a synthetic index (`enrich_tests.rs`): the walk, the
-enrich pass, deletion-driven GC, the throttle/cancel decision, the edge-triggered `Completed` consumption
+Pure: the coalescer and the tick spacing (`src/pass_coordinator_tests.rs`), `tick_is_loud` + the distinct live key
+(`live.rs`), `prioritized` ordering (`enrich_tests.rs`). Over the fake backend + a synthetic index (`enrich_tests.rs`):
+the walk, the enrich pass, deletion-driven GC, the throttle/cancel decision, the edge-triggered `Completed` consumption
 (`gc_fires_on_a_completed_edge_never_a_retained_poll`), the hazard it defends against
 (`gc_over_an_empty_index_would_delete_everything_which_is_why_it_gates_on_completed`), the scoped walk, the scoped GC vs
 the whole-store trap, and the sibling re-qualify (`enrich_scoped_tests.rs`), the CLIP stamp and model removal

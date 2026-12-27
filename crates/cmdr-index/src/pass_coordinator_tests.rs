@@ -1,9 +1,7 @@
-//! Coalescing coordinator tests: the pure `PassCoordinator`
-//! contract, unit-tested without an app, a runtime, or the index fixtures.
+//! The `PassCoordinator` contract and the spacing of passes, unit-tested without an
+//! app, a runtime, or the index fixtures.
 
-use super::wiring::incremental_debounce_wait;
 use super::*;
-use std::time::{Duration, Instant};
 
 // ── Coalescing coordinator ────────────────────────────────────────────────
 
@@ -50,6 +48,23 @@ fn coalescing_is_per_volume() {
     assert_eq!(coord.finish("smb-nas"), FinishOutcome::Done);
 }
 
+/// A double kick is safe: the `start()`-time sweep kick and the `wire_volume`
+/// registration kick both request the same volume, and a concurrent `ScanCompleted`
+/// can pile on too. Whichever lands first starts the pass; the rest fold into ONE
+/// re-run, never a second concurrent pass.
+#[test]
+fn a_kick_during_a_running_pass_folds_into_one_rerun() {
+    let coord = PassCoordinator::new();
+    // The first kick (sweep or registration) starts the pass.
+    assert_eq!(coord.request("root"), BeginOutcome::Start);
+    // The other kick + a concurrent scan-completion arrive mid-pass.
+    assert_eq!(coord.request("root"), BeginOutcome::Coalesced);
+    assert_eq!(coord.request("root"), BeginOutcome::Coalesced);
+    // The pass runs exactly once more for the coalesced kicks, then idles.
+    assert_eq!(coord.finish("root"), FinishOutcome::RunAgain);
+    assert_eq!(coord.finish("root"), FinishOutcome::Done);
+}
+
 /// Only ONE re-run is buffered no matter how many requests pile up mid-pass: the
 /// re-run reruns once and then, with nothing new, is done. (A pathological event
 /// storm can't queue N re-runs.)
@@ -72,7 +87,7 @@ fn many_midpass_requests_buffer_exactly_one_rerun() {
 fn debounce_first_pass_runs_immediately() {
     let now = Instant::now();
     assert_eq!(
-        incremental_debounce_wait(None, now, Duration::from_secs(60)),
+        wait_before_next_pass(None, now, Duration::from_secs(60)),
         Duration::ZERO,
         "no prior pass this run ⇒ run now (leading edge)"
     );
@@ -87,7 +102,7 @@ fn debounce_within_window_waits_the_remainder() {
     let started = Instant::now();
     // 20 s into the window ⇒ ~40 s left before the next pass may start.
     let now = started + Duration::from_secs(20);
-    let wait = incremental_debounce_wait(Some(started), now, window);
+    let wait = wait_before_next_pass(Some(started), now, window);
     assert!(
         wait >= Duration::from_secs(39) && wait <= Duration::from_secs(40),
         "≈40 s remaining, got {wait:?}"
@@ -102,7 +117,7 @@ fn debounce_after_window_runs_immediately() {
     let started = Instant::now();
     let now = started + Duration::from_secs(90);
     assert_eq!(
-        incremental_debounce_wait(Some(started), now, window),
+        wait_before_next_pass(Some(started), now, window),
         Duration::ZERO,
         "window elapsed ⇒ no wait"
     );

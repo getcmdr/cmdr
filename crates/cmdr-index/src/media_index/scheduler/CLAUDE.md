@@ -5,9 +5,9 @@ Subsystem-wide invariants (deletion doctrine, the scope model, `should_stop`) ar
 
 ## Module map
 
-- `mod.rs` — the `MediaScheduler` struct + the pass bodies. `coordinator.rs` — the pure `PassCoordinator` (one pass per
-  volume, coalesced re-run). `lifecycle.rs` — the wiring/kick layer (`start`, `wire_volume`, `pass_coverage`,
-  `spawn_pass`, `local_should_enrich`).
+- `mod.rs` — the `MediaScheduler` struct + the pass bodies, one per volume at a time through the crate's
+  `PassCoordinator`. `lifecycle.rs` — the wiring/kick layer (`start`, `wire_volume`, `pass_coverage`, `spawn_pass`,
+  `local_should_enrich`).
 - `enrich.rs` — the index walk + the shared enrich/GC core. `pool.rs` — the parallel workers. `live.rs` — the live
   follow-the-index tick. `reclaim.rs` — the user-explicit prune. `purge.rs` — the privacy retro-delete and the purges it
   still owes, which every pass settles first. `online_only.rs` + `left_out.rs` — the photos a pass leaves out because
