@@ -411,7 +411,7 @@ describe('a search-results snapshot pane', () => {
     expect(getFileRange).not.toHaveBeenCalled()
   })
 
-  it('pushes the snapshot path, its row count, and its parentless shape', async () => {
+  it('pushes the snapshot path and its row count', async () => {
     const sync = createPaneMcpSync(snapshotDeps())
 
     await sync.syncPaneStateToMcp()
@@ -421,14 +421,11 @@ describe('a search-results snapshot pane', () => {
       path: string
       volumeId: string
       totalFiles: number
-      hasParentRow: boolean
       cursorIndex: number
     }
     expect(state.path).toBe('search-results://snap-1')
     expect(state.volumeId).toBe('search-results')
     expect(state.totalFiles).toBe(3)
-    // No `..` row, so the backend gate can't read "one counted row" as "empty folder".
-    expect(state.hasParentRow).toBe(false)
     expect(state.cursorIndex).toBe(1)
   })
 
@@ -499,13 +496,9 @@ describe('a search-results snapshot pane', () => {
   })
 })
 
-/**
- * A normal pane's `totalFiles` still counts its `..` row, and `hasParentRow` says so.
- * The two travel together: the backend's empty-pane gate subtracts one from the count
- * only where the flag is set.
- */
+/** A normal pane's `totalFiles` counts its `..` row. */
 describe('the parent row a normal pane counts', () => {
-  it('reports its `..` row in both the count and the flag', async () => {
+  it('reports its `..` row in the count', async () => {
     getFileRange.mockResolvedValue([])
     updateLeftPaneState.mockClear()
     const sync = createPaneMcpSync(
@@ -520,9 +513,8 @@ describe('the parent row a normal pane counts', () => {
 
     await sync.syncPaneStateToMcp()
 
-    const state = updateLeftPaneState.mock.calls[0][0] as { totalFiles: number; hasParentRow: boolean }
+    const state = updateLeftPaneState.mock.calls[0][0] as { totalFiles: number }
     expect(state.totalFiles).toBe(5)
-    expect(state.hasParentRow).toBe(true)
   })
 })
 

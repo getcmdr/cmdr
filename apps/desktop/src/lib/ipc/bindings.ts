@@ -22962,16 +22962,8 @@ export type PaneState = {
    *  answer, pushed as is so the row lines never derive it a second way.
    */
   displayedDate?: DisplayedDate
-  // Every row the pane counts, loaded or not.
+  // Every row the pane counts, loaded or not, a `..` row included: an empty folder counts one.
   totalFiles?: number
-  /**
-   *  Whether the pane renders a `..` row, which `total_files` counts. Without
-   *  it, "one counted row" is ambiguous: an empty folder pushes zero rendered
-   *  files with `total_files: 1` (the parent), while a parentless pane — a
-   *  search-results snapshot, or any pane at a volume root — counting one row
-   *  holds one real file.
-   */
-  hasParentRow?: boolean
   // The first loaded row, among all rows.
   loadedStart?: number
   // One past the last loaded row.

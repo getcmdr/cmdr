@@ -347,7 +347,6 @@ export function createPaneMcpSync(deps: PaneMcpSyncDeps) {
    * `rowRevision`: the rows' revision, or `null` when nobody checked that `files` are those rows.
    */
   function mirrorOf(files: PaneFileEntry[], range: VisibleRangePayload, rowRevision: number | null): PaneState {
-    const hasParent = deps.getHasParent()
     const typeToJump = deps.getTypeToJump()
     // Rows on screen, `..` included. FilePane already folds the parent row and
     // the snapshot's own count into one derived, so this doesn't redo either.
@@ -387,10 +386,6 @@ export function createPaneMcpSync(deps: PaneMcpSyncDeps) {
       // The ONE derivation the file list uses, so MCP row lines show its date.
       displayedDate: displayedDateColumn(deps.getEffectiveSortBy()),
       totalFiles: effectiveTotal,
-      // Says whether `totalFiles` counts a `..` row. The backend's empty-pane
-      // gate subtracts it before deciding there's nothing to act on, so a
-      // parentless pane holding one file isn't read as an empty folder.
-      hasParentRow: hasParent,
       loadedStart,
       loadedEnd,
       showHidden: deps.getShowHiddenFiles(),

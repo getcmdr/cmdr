@@ -11,20 +11,20 @@ Must-knows: `CLAUDE.md`.
 
 ## State stores
 
-- `PaneStateStore`: Current state of left/right panes (path, files, cursor, selection, tabs, type-to-jump).
-  `hasParentRow` says whether `totalFiles` counts a `..` row. A search-results snapshot pane pushes here like any other,
-  with its rows coming off the frontend snapshot rather than a backend listing
-  (`apps/desktop/src/lib/file-explorer/pane/DETAILS.md` § "Volume capabilities"). Includes a monotonic `generation`
-  counter (AtomicU64) bumped on every `set_left`/`set_right`. Exposed in `cmdr://state` as `generation:` and used by the
-  `await` tool's `afterGeneration` param to avoid matching stale state. The optional `typeToJump` field (buffer,
-  indicatorVisible, indicatorStale, lastMatchedName) mirrors the per-pane type-to-jump state when a buffer or indicator
-  is live, so MCP-driven tests can assert the feature without DOM access. The optional `quickFilter` field is the
-  pattern while a quick filter narrows the pane (printed as `quickFilter:` only then): the pane's files, counts, and
-  indices are then the filtered rows, so an agent can't mistake a hidden file for a gone one. The optional `mountError`
-  field (share, reason, message: the typed `MountError` tag beside the pane's sentence, which is in the UI's language)
-  mirrors a mount that didn't go through the same way (the refused state and the sign-in state an auth-class failure
-  routes to alike) and is what makes a failed mount visible here at all: either replaces the share list, but the pane's
-  `path` and `files` still describe that list, so without it a failed mount reads as a pane that simply didn't move
+- `PaneStateStore`: Current state of left/right panes (path, files, cursor, selection, tabs, type-to-jump). `totalFiles`
+  counts the `..` row where the pane has one. A search-results snapshot pane pushes here like any other, with its rows
+  coming off the frontend snapshot rather than a backend listing (`apps/desktop/src/lib/file-explorer/pane/DETAILS.md` §
+  "Volume capabilities"). Includes a monotonic `generation` counter (AtomicU64) bumped on every `set_left`/`set_right`.
+  Exposed in `cmdr://state` as `generation:` and used by the `await` tool's `afterGeneration` param to avoid matching
+  stale state. The optional `typeToJump` field (buffer, indicatorVisible, indicatorStale, lastMatchedName) mirrors the
+  per-pane type-to-jump state when a buffer or indicator is live, so MCP-driven tests can assert the feature without DOM
+  access. The optional `quickFilter` field is the pattern while a quick filter narrows the pane (printed as
+  `quickFilter:` only then): the pane's files, counts, and indices are then the filtered rows, so an agent can't mistake
+  a hidden file for a gone one. The optional `mountError` field (share, reason, message: the typed `MountError` tag
+  beside the pane's sentence, which is in the UI's language) mirrors a mount that didn't go through the same way (the
+  refused state and the sign-in state an auth-class failure routes to alike) and is what makes a failed mount visible
+  here at all: either replaces the share list, but the pane's `path` and `files` still describe that list, so without it
+  a failed mount reads as a pane that simply didn't move
   (`apps/desktop/src/lib/file-explorer/pane/connect/share-mount.svelte.ts`; any other view's push clears it). The
   `listing` field (`settled` | `loading` | `stalled` | `error`, rendered as a `listing:` line only when not settled)
   says where the pane's listing stands, since an empty folder, a load in flight, a folder whose server stopped

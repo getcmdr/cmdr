@@ -220,16 +220,9 @@ pub struct PaneState {
     /// answer, pushed as is so the row lines never derive it a second way.
     #[serde(default)]
     pub displayed_date: DisplayedDate,
-    /// Every row the pane counts, loaded or not.
+    /// Every row the pane counts, loaded or not, a `..` row included: an empty folder counts one.
     #[serde(default)]
     pub total_files: usize,
-    /// Whether the pane renders a `..` row, which `total_files` counts. Without
-    /// it, "one counted row" is ambiguous: an empty folder pushes zero rendered
-    /// files with `total_files: 1` (the parent), while a parentless pane — a
-    /// search-results snapshot, or any pane at a volume root — counting one row
-    /// holds one real file.
-    #[serde(default)]
-    pub has_parent_row: bool,
     /// The first loaded row, among all rows.
     #[serde(default)]
     pub loaded_start: usize,
@@ -539,7 +532,6 @@ mod tests {
             sort_fallback: None,
             displayed_date: Default::default(),
             total_files: 1,
-            has_parent_row: false,
             loaded_start: 0,
             loaded_end: 1,
             show_hidden: false,
