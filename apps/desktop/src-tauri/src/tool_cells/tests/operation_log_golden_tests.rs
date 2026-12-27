@@ -199,6 +199,7 @@ fn row(id: &str) -> Value {
         "itemCount": count,
         "itemsDone": count,
         "itemsSkipped": null,
+        "originalsKept": 0,
         "bytesTotal": 10 * count,
         "searchCoverage": "full",
         "searchCoverageReason": null,
