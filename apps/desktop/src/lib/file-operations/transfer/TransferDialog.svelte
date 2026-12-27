@@ -1131,14 +1131,16 @@
         {/if}
 
         <!-- Where the items come from: the full source path, middle-shortened when
-             it's too long for the row (the tail carries the meaning). -->
-        <SectionCard label={tString('fileOperations.transferDialog.sourceGroupTitle')}>
-            <!-- The action writes the text and carries the full path as its `title`. -->
+             it's too long for the row (the tail carries the meaning). One line and no card:
+             the clash choices below have to fit in a small window. -->
+        <div class="source-row">
+            <h3 class="source-label type-section-label">{tString('fileOperations.transferDialog.sourceGroupTitle')}</h3>
+            <!-- The action writes the text and carries the full path in its tooltip. -->
             <div
                 class="source-path"
                 use:useShortenMiddle={{ text: sourceDisplay ?? sourceFolderPath, preferBreakAt: sourceDisplay ? ' ' : '/' }}
             ></div>
-        </SectionCard>
+        </div>
 
         <!-- Where the items go: volume, then the editable path on that volume. -->
         <SectionCard label={tString('fileOperations.transferDialog.targetGroupTitle')}>
@@ -1388,11 +1390,12 @@
 <style>
     /* Uniform vertical rhythm: every top-level section is a flex-column child, so a
        single `gap` sets equal spacing between all of them. The side inset is
-       `ModalDialog`'s. */
+       `ModalDialog`'s. Tight enough that the clash choices fit at the default window size in
+       every language (DETAILS § "The clash choices stay in view"). */
     .dialog-body {
         display: flex;
         flex-direction: column;
-        gap: var(--spacing-lg);
+        gap: var(--spacing-md);
     }
 
     /* `SectionCard` carries its own bottom margin for stacked use (Settings); here the
@@ -1401,11 +1404,24 @@
         margin-bottom: 0;
     }
 
-    /* A block, not a flex child: `useShortenMiddle` measures `clientWidth`, so the
-       element has to be sized by the layout rather than by its (initially empty) text.
-       Same `--font-size-md` as the destination path box, so the two paths read as a
-       matched pair. */
+    /* The label lines up with the "To" card's label below it (`SectionCard`). */
+    .source-row {
+        display: flex;
+        align-items: baseline;
+        gap: var(--spacing-sm);
+        margin: 0 var(--spacing-md);
+    }
+
+    .source-label {
+        flex: 0 0 auto;
+        margin: 0;
+    }
+
+    /* A `0` basis: `useShortenMiddle` measures `clientWidth`, so the element has to be sized
+       by the layout rather than by its text. Same `--font-size-md` as the destination path
+       box, so the two paths read as a matched pair. */
     .source-path {
+        flex: 1 1 0;
         min-width: 0;
         overflow: hidden;
         white-space: nowrap;
@@ -1514,6 +1530,6 @@
     .compress-extras {
         display: flex;
         flex-direction: column;
-        gap: var(--spacing-lg);
+        gap: var(--spacing-md);
     }
 </style>

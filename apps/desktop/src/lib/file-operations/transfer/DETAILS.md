@@ -320,7 +320,7 @@ destinations".
        `totalConflictCount > 0`. Without a known clash, a `mergeQuestion` line ("If a file inside them already exists:")
        ties the radios to the files INSIDE the merged folders, and the labels drop "all" ("Skip", "Ask for each"): with
        a count of zero, "Skip all" read as skipping the folders themselves.
-     - **A COPY that merges offers Synchronize folders** (`transfer-sync-offer.ts`), on the merge line. A copy never
+     - **A COPY that merges offers Synchronize folders** (`transfer-sync-offer.ts`), under the choices. A copy never
        takes away what the source no longer has, so build output copied over the last one piles up stale files that
        clash with nothing, and no conflict can warn about them. The offer closes the dialog the way Cancel does, then
        opens the sync dialog in Mirror right on the same folders; nothing runs until its review. It shows only for a
@@ -1021,6 +1021,15 @@ only reacts to the `isSameVolumeMove` boolean.
 - Pinned by `TransferDialog.test.ts` § "same-volume move scan gating" and § "local move that renames in place" (one
   probe per holding folder, no scan, pane counts, `previewId = null`, a mount under a folder scans, confirm re-asks, a
   hung probe still scans).
+
+### The clash choices stay in view
+
+At the default window, 1080 × 720, a merge's choices have to show without scrolling, in every language: German once had
+all of them below the fold. So "From" is one line with no card, the sections sit `--spacing-md` apart, and the
+Synchronize folders offer comes after the choices, where a long translation may scroll. The tallest are French and
+Russian, whose merge line takes two lines; they have 9 px to spare (measured over the 14 full languages in the browser
+demo at 100% text size, Chromium, 2026-12-27). At 125% the last choices scroll. An added line above the choices needs
+that measured again; `conflict-copy.spec.ts` checks it in the running app.
 
 ### The remembered conflict policy
 

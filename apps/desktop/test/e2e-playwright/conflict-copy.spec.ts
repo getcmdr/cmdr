@@ -11,6 +11,7 @@ import { test, expect } from './fixtures.js'
 import { restoreFixtureTree } from '../e2e-shared/fixture-manifest.js'
 import { recreateFixtures } from '../e2e-shared/fixtures.js'
 import {
+  clickButtonByText,
   countTree,
   dispatchMenuCommand,
   ensureAppReady,
@@ -103,6 +104,36 @@ test.describe('Copy with conflict policies (Layout A)', () => {
     // Dest-only files survived the merge
     expect(readFile(fixtureRoot, 'right/only-in-dest.txt')).toBe('only-in-dest')
     expect(readFile(fixtureRoot, 'right/docs/only-in-dest-deep.txt')).toBe('only-in-dest-deep')
+  })
+
+  test('A folder merge shows every clash choice without scrolling', async ({ tauriPage }) => {
+    const fixtureRoot = getFixtureRoot()
+    createConflictFixturesA(fixtureRoot)
+    await ensureAppReady(tauriPage, { leftPane: expectedLeftPaneEntries(fixtureRoot) })
+
+    await selectItemsByName(tauriPage, ['docs'])
+    await dispatchMenuCommand(tauriPage, 'file.copy')
+    await tauriPage.waitForSelector(TRANSFER_DIALOG, 5000)
+    await waitForConflictPolicy(tauriPage)
+
+    // German's words, since they wrap the most rows; a run is always in English.
+    const layout = await tauriPage.evaluate<{ hidden: string[]; sourceRowHeight: number }>(`(function(){
+      const longest = ['Überspringen', 'Überschreiben', 'Überschreiben, wenn kleiner', 'Überschreiben, wenn älter', 'Bei jeder fragen'];
+      const dialog = document.querySelector(${JSON.stringify(TRANSFER_DIALOG)});
+      const labels = [...dialog.querySelectorAll('.conflict-policy .radio-label')];
+      labels.forEach((label, i) => { label.textContent = longest[i]; });
+      const body = dialog.querySelector('.modal-body').getBoundingClientRect();
+      const outside = labels.filter((label) => label.getBoundingClientRect().bottom > body.bottom);
+      return {
+        hidden: outside.map((label) => label.textContent),
+        sourceRowHeight: dialog.querySelector('.source-row').getBoundingClientRect().height,
+      };
+    })()`)
+    expect(layout.hidden).toEqual([])
+    expect(layout.sourceRowHeight).toBeLessThan(30)
+
+    await clickButtonByText(tauriPage, `${TRANSFER_DIALOG} button`, 'Cancel')
+    await waitForDialogsToClose(tauriPage)
   })
 
   test('Copy with Skip All preserves destination files', async ({ tauriPage }) => {

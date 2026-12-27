@@ -454,7 +454,7 @@
   },
   "fileOperations.transferDialog.sourceGroupTitle": "From",
   "@fileOperations.transferDialog.sourceGroupTitle": {
-    "description": "Heading over the group showing where the items come from: the full path of their current folder. Pairs with fileOperations.transferDialog.targetGroupTitle (\"To\").",
+    "description": "Label in front of the full path of the folder the items come from, on one line. Pairs with fileOperations.transferDialog.targetGroupTitle (\"To\").",
     "screenshot": "transfer-dialog.png"
   },
   "fileOperations.transferDialog.targetGroupTitle": "To",
@@ -718,7 +718,7 @@
   },
   "fileOperations.transferDialog.syncOffer": "Want an exact copy, without the old files there?",
   "@fileOperations.transferDialog.syncOffer": {
-    "description": "Quiet line in the copy dialog, right after “1 folder already exists there, so its contents will merge.”, with the link fileOperations.transferDialog.syncOfferButton after it on the same line. Copying into an existing folder keeps the files that are only there; this asks whether the person wants those gone, so the destination matches the source exactly. 'there' is the destination folder."
+    "description": "Quiet line in the copy dialog, below the choices for files that clash in a folder that merges, with the link fileOperations.transferDialog.syncOfferButton after it on the same line. Copying into an existing folder keeps the files that are only there; this asks whether the person wants those gone, so the destination matches the source exactly. 'there' is the destination folder."
   },
   "fileOperations.transferDialog.syncOfferButton": "Synchronize instead…",
   "@fileOperations.transferDialog.syncOfferButton": {
