@@ -419,24 +419,78 @@ async fn a_move_still_follows_a_link_onto_a_destination_that_could_hold_it() {
     );
 }
 
-/// A copy inside one volume is left exactly as it was.
+/// `/from` on one server: links to a file, to a folder, and to nowhere, in a folder and beside it.
+async fn one_server() -> Arc<InMemoryVolume> {
+    let server = holds_links();
+    for folder in ["/from", "/from/tree", "/from/real", "/to"] {
+        server
+            .create_directory(AppPath::from_normalized(folder).expect("a canonical path"))
+            .await
+            .unwrap();
+    }
+    server
+        .create_file(app_path!("/from/real/big.bin"), &[7; 5_000])
+        .await
+        .unwrap();
+    server
+        .create_file(app_path!("/from/tree/keep.txt"), b"kept")
+        .await
+        .unwrap();
+    for (link, target) in SERVER_LINKS {
+        server.plant_symlink(Path::new(&format!("/from/{link}")), Path::new(target));
+    }
+    server
+}
+
+const SERVER_LINKS: [(&str, &str); 6] = [
+    ("to-file", "/from/real/big.bin"),
+    ("to-folder", "/from/real"),
+    ("to-nowhere", "gone"),
+    ("tree/to-file", "../real/big.bin"),
+    ("tree/to-folder", "../real"),
+    ("tree/to-nowhere", "gone"),
+];
+
+/// F5 within one server (SFTP) keeps every link a link, picked or in a folder, on both drivers, and
+/// what the links lead to isn't in the totals the space check reads (#2338).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_copy_inside_one_volume_carries_nothing() {
-    let engine = TestOperations::new();
-    let volume = holds_links();
-    volume.create_directory(app_path!("/real")).await.unwrap();
-    volume.plant_symlink(Path::new("/alone"), Path::new("/real"));
-    let state = Arc::new(engine.new_operation_state(Duration::from_millis(50)));
-    let as_dyn: Arc<dyn Volume> = volume;
-    let carry = super::LinkCarry::for_copy(
-        &state,
-        &as_dyn,
-        &[crate::testing::app_path_buf("/alone")],
-        &as_dyn,
-        cmdr_fs::app_path!("/"),
-    )
-    .await;
-    assert_eq!(carry.selected().count(), 0);
+async fn a_copy_inside_one_volume_keeps_links_links() {
+    // One source at a time takes the serial driver, four at once the concurrent one.
+    let picked = ["to-file", "to-folder", "to-nowhere", "tree"].map(|name| PathBuf::from(format!("/from/{name}")));
+    let one_by_one: Vec<&[PathBuf]> = picked.chunks(1).collect();
+    for batches in [one_by_one, vec![&picked[..]]] {
+        let what = format!("{} batches", batches.len());
+        let server = one_server().await;
+        for sources in batches {
+            let engine = TestOperations::new();
+            let events = Arc::new(CollectorEventSink::new());
+            let result = copy_volumes_with_progress(
+                events.clone(),
+                &OperationId::from_wire("op-one-server"),
+                &Arc::new(engine.new_operation_state(Duration::from_millis(50))),
+                server.clone(),
+                &crate::testing::app_paths_of(sources),
+                server.clone(),
+                &crate::testing::app_path_of(Path::new("/to")),
+                &VolumeCopyConfig {
+                    progress_interval_ms: 0,
+                    ..VolumeCopyConfig::default()
+                },
+            )
+            .await;
+            assert!(result.is_ok(), "{what}: {result:?}");
+            assert_eq!(skipped(&events), 0, "{what}");
+            let last = events.progress.lock_ignore_poison().last().cloned().expect("progress");
+            assert!(last.bytes_total < 5_000, "{what}: {} bytes planned", last.bytes_total);
+        }
+        for (link, target) in SERVER_LINKS {
+            let stored = target_at(&server, &format!("/to/{link}")).await;
+            assert_eq!(stored.as_deref(), Some(Path::new(target)), "{what}: {link}");
+        }
+        assert!(server.exists(app_path!("/to/tree/keep.txt")).await, "{what}");
+        no_temps(&names_at(&*server, "/to").await);
+        no_temps(&names_at(&*server, "/to/tree").await);
+    }
 }
 
 /// Under a blanket Skip the file at the name stays; under an Overwrite the link

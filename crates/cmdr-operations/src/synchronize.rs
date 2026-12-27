@@ -222,6 +222,8 @@ mod control_tests;
 mod dead_link_tests;
 #[cfg(test)]
 mod look_alike_tests;
+#[cfg(all(test, unix))] // Real symlinks through the local disk.
+mod one_drive_link_tests;
 #[cfg(test)]
 mod real_fat_tests;
 #[cfg(all(test, target_os = "macos"))] // Real disk images.

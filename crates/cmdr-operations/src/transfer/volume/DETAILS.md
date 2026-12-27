@@ -2722,7 +2722,7 @@ item. It reaches the person as a sentence of its own (`WriteCompleteEvent::skip_
 outcomes").
 
 **A link whose target is gone is that same skip (#2287), under its own reason (`BrokenLink`)**, wherever the transfer
-follows links: a destination that can't hold them, any cross-volume move, a copy inside one volume.
+follows links: a destination whose backend can't hold them, a source that can't read them out, any cross-volume move.
 `stream_pipe.rs::FileRun::leads_nowhere` settles it at the one step that knows, the failed open: the source answered
 `NotFound`, and `Volume::entry_kind` still finds the link.
 
@@ -2756,9 +2756,9 @@ stop, and what stands at the link's name).
 
 ## A copy carries a link as the link
 
-**Decision**: a cross-volume COPY lands a symlink as a symlink when the source can read its target
-(`Volume::read_link_target`) and the destination can hold it (`Volume::can_hold_links`, then one proof). Selected or
-nested, whatever it points at. `link_carry.rs` decides; `stream_pipe.rs::land_link` lands.
+**Decision**: a COPY, between two volumes or inside one, lands a symlink as a symlink when the source can read its
+target (`Volume::read_link_target`) and the destination can hold it (`Volume::can_hold_links`, then one proof). Selected
+or nested, whatever it points at. `link_carry.rs` decides; `stream_pipe.rs::land_link` lands.
 
 - **The target is recreated VERBATIM, never followed, resolved, or checked.** A target pointing out of the destination
   (`../../../etc/passwd`, `/absolute`) lands as those bytes, because that's what the backup or source holds and
@@ -2778,8 +2778,12 @@ nested, whatever it points at. `link_carry.rs` decides; `stream_pipe.rs::land_li
     (`../DETAILS.md` § "Links a drive can't hold"). A selected one is one leaf with no bytes, like a carried one.
   - A source with no seam yet (NFS, ADB, archives, git, SMB): the older route. NFS could join: it has `READLINK`, and
     only `SYMLINK` is missing from its protocol layer.
-- **A move never carries** (`MergeCtx::links` is `None`, #570: `../DETAILS.md` § "Symlinks are opaque to a move"), and
-  neither does a copy inside one volume (`Arc::ptr_eq`), which stays what it was.
+- **Inside one volume too** (#2338): F5 between two folders of one server, and a synchronize between two folders of one
+  drive (this engine runs it, a local disk included). **Why**: followed, each link landed everything behind it once
+  more, a link to a folder around the copy copied that folder into itself, and one that leads nowhere arrived as
+  nothing. ❗ A relative link reads differently from its new place, so an Overwrite by one is asked from both places
+  (`../DETAILS.md` § "A link never replaces what it leads to").
+- **A move never carries** (`MergeCtx::links` is `None`, #570: `../DETAILS.md` § "Symlinks are opaque to a move").
 - **An agent's transfer takes none of the older routes**: in the merge walk, a link it can't land as a link (no seam, no
   holding destination, a failed proof, one volume, any move) stays at the source, counted `link`, decided per entry
   (`../../../DETAILS.md` § "An agent's write: answers at start"). The routes above are a person's.
@@ -2812,9 +2816,11 @@ nested, whatever it points at. `link_carry.rs` decides; `stream_pipe.rs::land_li
 
 A stranger's archive is the exception to WHEN a link lands (§ "An archive's links land last").
 
-Pinned by `link_carry_tests.rs`, `conformance::assert_a_link_lands_verbatim` (local, in-memory, and the SFTP Docker
-cell), `operations_host/restic_copy_out_tests.rs` (a real repo, both destination shapes), and
-`crates/cmdr-operations/tests/backend_suites/sftp_transfer_semantics_test.rs::sftp_integration_a_copy_onto_the_server_lands_links_as_links`.
+Pinned by `link_carry_tests.rs`, `../../synchronize/one_drive_link_tests.rs`,
+`conformance::assert_a_link_lands_verbatim` (local, in-memory, and the SFTP Docker cell),
+`operations_host/restic_copy_out_tests.rs` (a real repo, both destination shapes), and
+`crates/cmdr-operations/tests/backend_suites/sftp_transfer_semantics_test.rs::sftp_integration_a_copy_onto_the_server_lands_links_as_links`
+(and `sftp_integration_a_same_server_copy_keeps_links_links`).
 
 ## An archive's links land last
 

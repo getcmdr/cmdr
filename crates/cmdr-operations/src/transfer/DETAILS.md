@@ -1094,10 +1094,11 @@ say Overwrite (one answer, "…all", a policy, "older" and "smaller" once reduce
 **A link from somewhere else is read where it lands.** Out of an archive, a backup, or another server, its target says
 nothing about this side until it stands here, so a link that lands AS the link (`resolve_volume_conflict`'s
 `lands_with_target`) is asked whether it would lead to itself there (`landing_locally`, `landing_on_volume`): an album
-zipped while links stood in for moved files, taken out over those files. Asked at each link's own turn, which for an
-archive is after everything else (`volume/DETAILS.md` § "An archive's links land last"). A folder AROUND the place
-doesn't count there, since `.` and `..` lead to one from anywhere, and a link that's followed isn't asked: what lands is
-a file.
+zipped while links stood in for moved files, taken out over those files. Within one volume, or two of this machine, both
+questions are asked: where the link leads from where it is, then from where it lands, since a relative link can lead to
+another file now and to itself once it stands here. Asked at each link's own turn, which for an archive is after
+everything else (`volume/DETAILS.md` § "An archive's links land last"). A folder AROUND the place doesn't count there,
+since `.` and `..` lead to one from anywhere, and a link that's followed isn't asked: what lands is a file.
 
 **Every top-level skip says why** in its `source_item_done` too (`ClashOutcome::Leave` carries it), which is what a
 synchronize run reports; without it a run called the file changed since the comparison.
@@ -1115,13 +1116,12 @@ that's gone, that no disk could hold, or that goes round in circles leads nowher
 - **On a direct SMB share, every link is `CantTell`**: the server describes the link itself, whoever asks
   (`listings_mark_links`), so its node always reads as another one. Such an Overwrite keeps both.
 
-**What it doesn't cover.** A folder that replaces a file and holds a link to it (the folder isn't a link), a relative
-link that leads to another file now and to itself once it lands, one server opened as two volumes, two links that cross
-and land at the same moment, and a link a server hides behind its target's own listing, where it leads INTO the folder
-it would replace.
+**What it doesn't cover.** A folder that replaces a file and holds a link to it (the folder isn't a link), one server
+opened as two volumes, two links that cross and land at the same moment, and a link a server hides behind its target's
+own listing, where it leads INTO the folder it would replace.
 
 Pinned by `link_over_its_file_tests.rs`, `volume/replaced_by_link_tests.rs`, `volume/links_last_tests.rs`,
-`../synchronize/broken_link_tests.rs`, and `../removal/replace_tests.rs`.
+`../synchronize/broken_link_tests.rs`, `../synchronize/one_drive_link_tests.rs`, and `../removal/replace_tests.rs`.
 
 ### Symlinks are opaque to a move
 

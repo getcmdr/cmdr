@@ -3444,6 +3444,12 @@ unplugged tomorrow.
 nowhere at its turn is asked once more after the others (`run_removal.rs::replace_each`). A longer chain may need the
 next mirror, and says so among the skipped.
 
+**Decision: a link stays a link in a run, within one drive too (#2338)**, wherever the drive can hold it: the link lands
+as itself and nothing behind it is read, counted, or needs room (`src/transfer/volume/DETAILS.md` § "A copy carries a
+link as the link"). A folder it replaces goes entry by entry where the settings say. The comparison reads two links by
+what they hold (`crates/cmdr-sync/DETAILS.md` § "Decisions"), so the next run finds nothing to do. Pinned by
+`src/synchronize/one_drive_link_tests.rs` and the app's `sync/one_drive_link_test.rs`.
+
 Pinned by `src/synchronize/dead_link_tests.rs` (both sides on a disk, for good and through the dated folder), and on a
 live SFTP server, both ways, by the app's `sftp_transfer_safety_test.rs`.
 

@@ -643,9 +643,8 @@ async fn a_link_never_overwrites_the_file_it_leads_to() {
     }
 }
 
-/// A link to the folder that holds the replaced entry lands a copy of that folder where links are
-/// followed, and leads back up its own path where it's stored as a link, so the entry stays. A
-/// link to anything else on the other side replaces.
+/// A link to the folder that holds the replaced entry leads back up its own path once it stands
+/// there, so the entry stays. A link to anything else on the other side replaces.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_link_to_the_other_sides_folder_replaces_only_where_nothing_is_lost() {
     for (target, apart, stays) in [

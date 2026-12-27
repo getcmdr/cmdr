@@ -244,7 +244,7 @@ impl Rig {
 }
 
 /// Both sides on this machine's disk, the right one as a volume of its own (`apart`: a backup
-/// drive, which holds links) or on the left's (a copy inside one volume follows them).
+/// drive) or on the left's. Links stay links both ways.
 pub(super) async fn both_on_this_machine(apart: bool) -> Rig {
     use SyncSide::Right;
     let mut rig = Rig::local_mem().await;
