@@ -151,6 +151,7 @@ impl AdbVolume {
     /// which this type also implements: an inherent method shadows a trait one,
     /// so two same-named accessors returning two different enums would resolve by
     /// receiver type and silently hand a caller the wrong one.
+    #[cfg(test)]
     pub fn session_state(&self) -> ConnectionState {
         self.inner.connection.state()
     }

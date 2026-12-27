@@ -61,6 +61,7 @@ impl<'src> LocalCarried<'src> {
     }
 
     /// The length of the resource fork left at the source, if one was.
+    #[cfg(test)]
     pub fn streamed_fork_len(&self) -> Option<u64> {
         self.fork.map(|fork| fork.len)
     }

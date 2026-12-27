@@ -15,7 +15,7 @@
 //!
 //! The pruned handle map is wrapped into an [`EntryStore`] variant (`index/entry_store.rs`), the one place
 //! that dispatches per format: [`ArchiveIndex::open_read`] opens a streaming
-//! reader through it, and [`ArchiveIndex::open_subtree_extract`] picks the
+//! reader through it, and [`ArchiveIndex::open_members_extract`] picks the
 //! format's one-pass producer for [`super::extract`]'s channel.
 
 use std::collections::HashMap;
@@ -548,6 +548,7 @@ impl ArchiveIndex {
 
     /// Opens a ONE-PASS extractor over the file subtree rooted at `inner_path`:
     /// [`open_members_extract`](Self::open_members_extract) with one root.
+    #[cfg(test)]
     pub fn open_subtree_extract(
         &self,
         inner_path: &str,

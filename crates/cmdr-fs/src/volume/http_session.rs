@@ -508,6 +508,7 @@ impl<B: HttpBackend> HttpSession<B> {
     }
 
     /// The silence ladder the next watch starts with.
+    #[cfg(test)]
     pub fn silence_timings(&self) -> Timings {
         use crate::ignore_poison::RwLockIgnorePoison;
         *self.silence.read_ignore_poison()

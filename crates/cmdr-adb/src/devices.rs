@@ -80,7 +80,8 @@ impl AdbDeviceState {
         }
     }
 
-    /// The server's word for this state, for the fake server and logs.
+    /// The server's word for this state, for the fake server.
+    #[cfg(any(test, feature = "testing"))]
     pub fn as_word(self) -> &'static str {
         match self {
             Self::Ready => "device",

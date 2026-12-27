@@ -61,6 +61,7 @@ impl SftpConnectionParams {
 
     /// The same params, offering `path` as a private key.
     #[must_use]
+    #[cfg(any(test, feature = "testing"))]
     pub fn with_key_file(mut self, path: impl Into<PathBuf>) -> Self {
         self.key_file = Some(path.into());
         self
@@ -68,6 +69,7 @@ impl SftpConnectionParams {
 
     /// The same params with the ssh-agent left out of the ladder.
     #[must_use]
+    #[cfg(any(test, feature = "testing"))]
     pub fn without_agent(mut self) -> Self {
         self.use_agent = false;
         self
