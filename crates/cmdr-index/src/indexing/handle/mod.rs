@@ -315,9 +315,10 @@ impl Index {
 
     /// Hand `each` every file anywhere under `path`: its name, `false`, and the bytes it
     /// adds to the folder's [`dir_stats`](Self::dir_stats) (`Some(0)` for a link or a second
-    /// name of a hard-linked file, `None` when the index doesn't know the size). A file in a
-    /// macOS package below `path` (`Editor.app`, told by the folder's name on every OS) comes
-    /// with the outermost package's name and `true` instead of its own.
+    /// name of a hard-linked file, `None` when the index doesn't know the size). A macOS
+    /// package below `path` (`Editor.app`, told by the folder's name on every OS) is one item:
+    /// its name, `true`, and its whole size. Until the index has that size, its files come one
+    /// by one under its name.
     ///
     /// For a question the folder's totals can't answer, asked while somebody waits, so
     /// `go_on` decides how far it goes: it hears how many files were handed over before

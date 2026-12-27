@@ -311,8 +311,8 @@ struct KindTotal {
 
 impl MainKinds {
     /// The main kinds of the folder sized `folder`, from every file `read_files`
-    /// hands over: its name and `false`, or the name of the macOS package it's in and
-    /// `true`; and the bytes it adds to the folder's own size (`None` when the index
+    /// hands over: its name and `false`, or a macOS package's name and `true` (for the
+    /// whole package, or for a file in it); and the bytes it adds to the folder's own size (`None` when the index
     /// doesn't know them). `read_files` answers why when it couldn't
     /// hand over all of them, and what it did hand over is dropped: kinds counted
     /// over a part would name whichever folder came first.

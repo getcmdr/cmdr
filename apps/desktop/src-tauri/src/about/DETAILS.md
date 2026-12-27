@@ -349,9 +349,10 @@ fast as an empty one, and a container is never opened. Rules in `crates/cmdr-abo
   synthetic runs still asked for each folder's folders in a query of their own; the read makes one query a folder now,
   so they're ceilings. So a folder near the cap can time out on a cold first open and answer on the next; a lower cap
   would only take away the warm answers.
-  - **The cap (`MOST_FILES`, 20,000) holds twice**: the folder's own file count refuses before a row is read, and the
-    read counts too, since that count can be stale or a lower bound. Over it, `Unknown(TooManyFiles)`.
-    A package's files count too, one by one, so a folder of apps with more files than that still can't be told.
+  - **The cap (`MOST_FILES`, 20,000) is the read's to hold, and a package counts as one item toward it**, by its stored
+    size, so `/Applications` answers. The folder's own file count can't refuse up front, since it counts the files inside
+    packages too. Over the cap, `Unknown(TooManyFiles)`, also where the time ran out first in a folder the index counts
+    over it. The price: a card on a huge folder reads up to 20,000 rows before it says so.
   - ❗ **The read stops by itself** at `ends` and once `SubJobs::is_stopped` (the card settled or closed), asked before
     every row, folders included, so a million empty folders end as fast as a million files. It has to: it holds a pool
     worker and that thread's index connection, which a drive being ejected waits for.

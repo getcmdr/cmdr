@@ -132,7 +132,8 @@ fn folder_digest_by(
 /// `search::bench_card` on a real `index-root.db`, 2026-11-13).
 const SEARCH_BUDGET: Duration = Duration::from_millis(800);
 
-/// The most files the main kinds are read from: about 11 ms from a warm database and
+/// The most files the main kinds are read from, a package counting as one: about 11 ms from
+/// a warm database and
 /// 0.7 s from a cold one, and 99.97% of folders hold fewer (the issue's numbers from a
 /// real boot-drive index, #1180, 2026-12-22). Past it the card says it can't tell.
 const MOST_FILES: u64 = 20_000;
@@ -140,11 +141,11 @@ const MOST_FILES: u64 = 20_000;
 /// The kinds that hold most of the folder's bytes, over its whole subtree, read file by
 /// file from the drive index.
 ///
-/// The folder's own file count refuses a big one before a row is read. That count can be
-/// stale or a lower bound, so the read counts too. It also stops at `ends` and once
-/// `sub_jobs` stopped (the card settled or closed), asked before every row, folders
-/// included: ❗ it holds this thread's index connection, which a drive being ejected
-/// waits for.
+/// A package counts as one item toward `most_files` (`Index::read_files_below`), so only the
+/// read can say whether a folder is over: `/Applications` holds far more files than the cap
+/// in a few hundred items. It also stops at `ends` and once `sub_jobs` stopped (the card
+/// settled or closed), asked before every row, folders included: ❗ it holds this thread's
+/// index connection, which a drive being ejected waits for.
 fn main_kinds(
     index: &cmdr_index::Index,
     place: &IndexPlace,
@@ -153,15 +154,18 @@ fn main_kinds(
     sub_jobs: &SubJobs,
 ) -> Fact<Option<MainKinds>> {
     let folder = recursive_size_fact(place);
-    if folder.known().is_some_and(|folder| folder.files > most_files) {
-        return Fact::unknown(UnknownWhy::TooManyFiles);
-    }
+    // Out of time in a folder the index counts over the cap: its size is the reason to
+    // give, since trying again wouldn't help.
+    let out_of_time = match folder.known() {
+        Some(folder) if folder.files > most_files => UnknownWhy::TooManyFiles,
+        _ => UnknownWhy::TimedOut,
+    };
     MainKinds::of(&folder, |add| {
         let go_on = |files: u64| {
             if files > most_files {
                 ControlFlow::Break(UnknownWhy::TooManyFiles)
             } else if sub_jobs.is_stopped() || Instant::now() >= ends {
-                ControlFlow::Break(UnknownWhy::TimedOut)
+                ControlFlow::Break(out_of_time)
             } else {
                 ControlFlow::Continue(())
             }

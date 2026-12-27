@@ -171,7 +171,7 @@ fn a_folder_names_its_biggest_children_with_the_indexs_coverage() {
 }
 
 /// Everything inside an app counts as the app, down to the frameworks in it, and a photo
-/// library as images. Its files still count toward the cap, one by one.
+/// library as images. A package the index has no size for has its files counted one by one.
 #[test]
 fn a_folder_of_apps_mostly_holds_apps() {
     let _serialized = cmdr_index::testing::host::test_lock();
@@ -316,6 +316,35 @@ async fn a_lookup_never_reads_the_main_kinds() {
     }
 }
 
+/// A folder of apps holds more files than the cap, by the index's own count, and still
+/// answers: each app is one item. Loose files over the cap still can't be told.
+#[test]
+fn a_folder_of_apps_with_more_files_than_the_cap_still_answers() {
+    let _serialized = cmdr_index::testing::host::test_lock();
+    let data = TestDir::new("about-digest-many-in-apps");
+    let (_index, _installed) = cmdr_index::Index::builder().data_dir(&*data).install_for_test();
+    let fx = Fixture::new(&data);
+    let tools = fx.dir(ROOT_ID, "tools");
+    let app = fx.dir(tools, "Editor.app");
+    for n in 0..5 {
+        fx.file(app, &format!("{n}.png"), 1_000);
+    }
+    fx.listed(&[ROOT_ID, tools, app]);
+    fx.size_of_files(app, 5_000, 5, true);
+    fx.size_of_files(tools, 5_000, 5, true);
+    let kinds = |ends| main_kinds(index(), &place(&format!("{ROOT}/tools")), 3, ends, &SubJobs::default());
+    assert_eq!(
+        kinds(far_off()),
+        Fact::Known(Some(MainKinds {
+            kinds: vec![ChildKind::App],
+            bytes: 5_000,
+            at_least: false,
+        }))
+    );
+    // Too slow over a folder that big: the count is the reason to give, as reading on would.
+    assert_eq!(kinds(Instant::now()), Fact::unknown(UnknownWhy::TooManyFiles));
+}
+
 /// A folder of files alone says nothing twice: the kind mix is over the same files.
 #[test]
 fn a_folder_with_no_folder_inside_has_no_main_kinds() {
@@ -336,8 +365,8 @@ fn a_folder_with_no_folder_inside_has_no_main_kinds() {
     assert_eq!(digest.known().map(|digest| &digest.main_kinds), Some(&None));
 }
 
-/// ❗ Over the cap the card can't tell, by the index's own count before a file is read,
-/// and by the read's where that count is stale.
+/// ❗ Over the cap the card can't tell, by what the read counted, whether the index's own
+/// count says so too or is stale.
 #[test]
 fn over_the_cap_the_main_kinds_cant_be_told() {
     let _serialized = cmdr_index::testing::host::test_lock();
@@ -345,13 +374,15 @@ fn over_the_cap_the_main_kinds_cant_be_told() {
     let (_index, _installed) = cmdr_index::Index::builder().data_dir(&*data).install_for_test();
     let fx = Fixture::new(&data);
     let counted = fx.dir(ROOT_ID, "counted");
-    fx.file(counted, "one.jpg", 1_000);
+    for n in 0..4 {
+        fx.file(counted, &format!("{n}.jpg"), 1_000);
+    }
     let stale = fx.dir(ROOT_ID, "stale");
     for n in 0..4 {
         fx.file(stale, &format!("{n}.jpg"), 1_000);
     }
     fx.listed(&[ROOT_ID, counted, stale]);
-    fx.size_of_files(counted, 1_000, 4, true);
+    fx.size_of_files(counted, 4_000, 4, true);
     fx.size_of_files(stale, 4_000, 1, true);
     let kinds = |name: &str, most| {
         main_kinds(

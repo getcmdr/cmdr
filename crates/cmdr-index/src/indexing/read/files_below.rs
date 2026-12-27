@@ -27,9 +27,10 @@ const CHILDREN_SQL: &str = "SELECT is_directory, name, logical_size, is_symlink 
 /// folders' recursive sizes ([`added_size`]). Before each row, and once at the end, `go_on`
 /// hears how many files were handed over and may break the read off with its own reason.
 ///
-/// A file in a package (`Editor.app`, by [`has_package_suffix`]) comes with the package's
-/// name and `true` instead: the outermost one below `path`, which is the item Finder shows.
-/// It's one call, and one file for `go_on`, per file all the same.
+/// A package below `path` (`Editor.app`, by [`has_package_suffix`]) is one item, as in Finder:
+/// one call with its name, `true`, and its stored recursive size, and one file for `go_on`. The
+/// outermost one wins. Where the index has no size for it yet, its files are handed over one
+/// by one instead, each under the package's name.
 ///
 /// `Ok(None)`: the volume has no index to read, the path isn't in it, or nothing has
 /// listed that folder (as [`list_dir_children_on_volume`] answers). An unlisted folder
@@ -94,10 +95,15 @@ fn files_below<B>(
             // `get_ref` borrows SQLite's own buffer, so no `String` is allocated per row.
             let name = row.get_ref(1)?.as_str().map_err(rusqlite::Error::from)?;
             if row.get::<_, bool>(0)? {
-                let package = package
-                    .clone()
-                    .or_else(|| has_package_suffix(name).then(|| Rc::from(name)));
-                to_read.push((row.get(4)?, package));
+                let id = row.get(4)?;
+                let is_package = package.is_none() && has_package_suffix(name);
+                if is_package && let Some(stats) = IndexStore::get_dir_stats_by_id(conn, id)? {
+                    each(name, true, Some(stats.recursive_logical_size));
+                    files += 1;
+                    continue;
+                }
+                let package = package.clone().or_else(|| is_package.then(|| Rc::from(name)));
+                to_read.push((id, package));
                 continue;
             }
             each(
@@ -125,7 +131,7 @@ fn added_size(logical_size: Option<u64>, link_or_has_inode: bool) -> Option<u64>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::indexing::store::{ROOT_ID, explain_query_plan};
+    use crate::indexing::store::{DirStatsById, ROOT_ID, explain_query_plan};
 
     struct Fixture {
         conn: Connection,
@@ -268,9 +274,44 @@ mod tests {
         assert_eq!(fx.items(resources), inside);
     }
 
-    /// ❗ A package is no way round the caller's cap: each file in it counts.
+    /// A package the index has a size for is one item, whatever it holds, so a folder of apps
+    /// stays under a caller's cap. `Contents` proves the walk never went in.
     #[test]
-    fn every_file_in_a_package_counts_toward_the_callers_stop() {
+    fn a_package_with_a_stored_size_is_one_item() {
+        let fx = Fixture::new();
+        let top = fx.folder(ROOT_ID, "top");
+        let app = fx.folder(top, "Editor.app");
+        let contents = fx.folder(app, "Contents");
+        for n in 0..50 {
+            fx.file(contents, &format!("{n}.js"), Some(1), None);
+        }
+        fx.file(top, "notes.md", Some(3), None);
+        IndexStore::upsert_dir_stats_by_id(
+            &fx.conn,
+            &[DirStatsById {
+                entry_id: app,
+                recursive_logical_size: 50,
+                recursive_physical_size: 50,
+                recursive_file_count: 50,
+                recursive_dir_count: 1,
+                recursive_has_symlinks: false,
+                min_subtree_epoch: 1,
+            }],
+        )
+        .expect("stats");
+
+        assert_eq!(
+            fx.items(top),
+            [
+                ("Editor.app".to_string(), true, Some(50)),
+                ("notes.md".to_string(), false, Some(3)),
+            ]
+        );
+    }
+
+    /// ❗ A package with no stored size is no way round the caller's cap: each file in it counts.
+    #[test]
+    fn every_file_in_an_unsized_package_counts_toward_the_callers_stop() {
         let fx = Fixture::new();
         let top = fx.folder(ROOT_ID, "top");
         let app = fx.folder(top, "Editor.app");
