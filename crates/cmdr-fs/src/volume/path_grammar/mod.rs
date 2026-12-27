@@ -183,26 +183,6 @@ pub fn native_to_app(native: &str, flavor: PathFlavor) -> Option<String> {
     }
 }
 
-/// The `\\?\` path Win32 opens for the Windows app path `text`, resolved lexically, with NO
-/// refusals: the local Windows volume's crossing until it takes the typed
-/// `AppPath::to_native`, which refuses a `:` (an alternate data stream) and the rest typed.
-/// `None` for no Windows app path.
-pub fn verbatim_lexically(text: &str) -> Option<String> {
-    let path = lexical(text, PathFlavor::Windows)?;
-    let names = path.names.join("\\");
-    Some(match path.kind {
-        PathKind::Unc => {
-            let server_share = path
-                .root
-                .trim_start_matches('/')
-                .trim_end_matches('/')
-                .replace('/', "\\");
-            format!("{VERBATIM_UNC}{server_share}\\{names}")
-        }
-        _ => format!("{VERBATIM}{}\\{names}", path.root.trim_end_matches('/')),
-    })
-}
-
 /// The app-path spelling of a path the local OS reported (`C:\Users\test_user_1` becomes
 /// `C:/Users/test_user_1` on Windows; macOS and Linux keep it), the one form a pane, a
 /// favorite, and a switcher row hold. Text the grammar can't read keeps its native spelling.

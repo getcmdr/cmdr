@@ -119,24 +119,6 @@ fn every_shared_user_input_case_holds() {
 }
 
 #[test]
-fn the_verbatim_form_is_the_long_path_one() {
-    assert_eq!(
-        verbatim_lexically("C:/Users/test_user_1").as_deref(),
-        Some(r"\\?\C:\Users\test_user_1")
-    );
-    assert_eq!(verbatim_lexically("C:/").as_deref(), Some(r"\\?\C:\"));
-    assert_eq!(
-        verbatim_lexically("//nas/media/films/a.mkv").as_deref(),
-        Some(r"\\?\UNC\nas\media\films\a.mkv")
-    );
-    assert_eq!(
-        verbatim_lexically("//nas/media").as_deref(),
-        Some(r"\\?\UNC\nas\media\")
-    );
-    assert_eq!(verbatim_lexically("/Users/x"), None);
-}
-
-#[test]
 fn native_to_app_takes_every_windows_spelling_to_one_app_path() {
     for native in [
         r"\\?\C:\Users\test_user_1",

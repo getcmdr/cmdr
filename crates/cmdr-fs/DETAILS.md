@@ -473,9 +473,9 @@ the decisions it rests on, and how it's kept that way (§ "Keeping it that way")
   joins a listed name onto a remote destination takes `AppName` instead, which keeps `12:00 notes` from a Linux server
   one name on every host (`cmdr-operations`' `transfer/volume/DETAILS.md` § "Listed names are untrusted").
 - **The typed twins of `Path`'s methods are a trait, `PathArithmetic`** (`parent`, `file_name`, `extension`,
-  `file_stem`, `with_file_name`, `join`, `starts_with`, `strip_prefix`, `relative_to`, `rebase`), ❌ never inherent: a
-  call site that read a `Path` and now holds a typed value would otherwise answer `x.file_name().is_some()` the typed
-  way, silently. Opt-in makes the switch a deliberate `use`, made under the file's pins. Pinned by
+  `file_stem`, `with_file_name`, `join`, `starts_with`, `strip_prefix`, `rebase`), ❌ never inherent: a call site that
+  read a `Path` and now holds a typed value would otherwise answer `x.file_name().is_some()` the typed way, silently.
+  Opt-in makes the switch a deliberate `use`, made under the file's pins. Pinned by
   `src/app_path/arithmetic_is_opt_in_test.rs` (the call resolves to a probe trait, so an inherent method or an imported
   trait fails the build).
 - **The row doors are the only way to a non-canonical app path** (Decision/Why): `AppPath::from_listed_row` (a row's

@@ -300,23 +300,6 @@ pub fn shown_name(text: &str) -> Cow<'_, str> {
     )
 }
 
-/// How long `name` is natively, in its namer's unit: one per byte escape or unit escape,
-/// the encoded length of everything else. What a 255-byte or 255-unit name limit measures.
-pub fn native_name_length(name: &str, namer: Namer) -> usize {
-    name.chars()
-        .map(|c| {
-            if byte_of(c).is_some() || unit_of(c).is_some() {
-                1
-            } else {
-                match namer {
-                    Namer::Bytes => c.len_utf8(),
-                    Namer::Units => c.len_utf16(),
-                }
-            }
-        })
-        .sum()
-}
-
 /// Whether `text` holds any escape-range code point.
 pub(super) fn has_escape(text: &str) -> bool {
     text.chars().any(is_escape)

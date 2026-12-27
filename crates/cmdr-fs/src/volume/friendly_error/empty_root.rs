@@ -6,8 +6,7 @@
 //! we hedge: show a hint only when the volume is one we know is commonly hidden
 //! by TCC, and only at the volume root.
 
-use std::path::Path;
-
+use crate::app_path::AppPath;
 use crate::volume::VolumeId;
 
 use super::{ErrorActionKind, ErrorCategory, ListingError, ListingErrorReason};
@@ -20,19 +19,7 @@ use super::{ErrorActionKind, ErrorCategory, ListingError, ListingErrorReason};
 ///
 /// Returns `None` when no hint is warranted (any non-recognized volume, or any
 /// non-root path).
-pub fn listing_error_for_restricted_empty_root(volume_id: &VolumeId, path: &Path) -> Option<ListingError> {
-    restricted_empty_root(volume_id, &path.display().to_string())
-}
-
-/// [`listing_error_for_restricted_empty_root`] for an app path.
-pub fn listing_error_for_restricted_empty_root_at(
-    volume_id: &VolumeId,
-    path: &crate::app_path::AppPath,
-) -> Option<ListingError> {
-    restricted_empty_root(volume_id, &path.wire())
-}
-
-fn restricted_empty_root(volume_id: &VolumeId, path_display: &str) -> Option<ListingError> {
+pub fn listing_error_for_restricted_empty_root_at(volume_id: &VolumeId, path: &AppPath) -> Option<ListingError> {
     // The ID `CloudProvider::ICloudDrive` answers, spelled out because `cloud_provider`
     // is macOS-only and this isn't. A test in each pins the text.
     if volume_id.as_str() == "cloud-icloud" {
@@ -42,7 +29,7 @@ fn restricted_empty_root(volume_id: &VolumeId, path_display: &str) -> Option<Lis
             provider: None,
             action_kind: Some(ErrorActionKind::OpenPrivacySettings),
             retry_hint: true,
-            raw_detail: format!("volume={volume_id}, path={path_display}, entries=0"),
+            raw_detail: format!("volume={volume_id}, path={}, entries=0", path.wire()),
         })
     } else {
         None

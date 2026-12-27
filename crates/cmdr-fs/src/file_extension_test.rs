@@ -161,18 +161,6 @@ fn only_an_unlisted_dotted_folder_needs_macos() {
 }
 
 #[test]
-fn name_without_extension_strips_the_dot_too() {
-    assert_eq!(name_without_extension("report.pdf", NameKind::File), "report");
-    assert_eq!(name_without_extension("src.tar.gz", NameKind::File), "src");
-    assert_eq!(
-        name_without_extension("Smlouva v. 2 final", NameKind::File),
-        "Smlouva v. 2 final"
-    );
-    assert_eq!(name_without_extension("release.v1.2", NameKind::Folder), "release.v1.2");
-    assert_eq!(name_without_extension("Cmdr.app", NameKind::Package), "Cmdr");
-}
-
-#[test]
 fn a_multibyte_tail_never_panics() {
     assert_eq!(extension_of("ünïcödé.tär.gz", NameKind::File), Some("gz"));
     assert_eq!(extension_of("日本語", NameKind::File), None);

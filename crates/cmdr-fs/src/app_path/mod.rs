@@ -53,8 +53,8 @@ pub use edit::{edited_address, edited_spelling};
 pub(crate) use escape::literal as literal_in;
 pub use escape::literal as typed_spelling;
 pub use escape::{
-    EscapeRefusal, Namer, canonical_name, escape_bytes, escape_units, is_escape, native_name_length, respelled_text,
-    shown_name, unescape_bytes, unescape_units,
+    EscapeRefusal, Namer, canonical_name, escape_bytes, escape_units, is_escape, respelled_text, shown_name,
+    unescape_bytes, unescape_units,
 };
 pub use listed_folder::ListedFolder;
 pub use native::{NativeRefusal, NotPlainSafe, plain_form_names_another};
@@ -645,9 +645,6 @@ pub trait PathArithmetic {
     /// different file across a symlink.
     fn strip_prefix(&self, ancestor: &AppPath) -> Option<Cow<'_, RelativeAppPath>>;
 
-    /// [`Self::strip_prefix`], named for readers asking "where is this, from there".
-    fn relative_to(&self, ancestor: &AppPath) -> Option<Cow<'_, RelativeAppPath>>;
-
     /// This path moved from under `old_root` to the same place under `new_root` (a remounted
     /// share, a renamed drive), or `None` when it isn't under `old_root`, or when `new_root`
     /// can't hold its names.
@@ -712,10 +709,6 @@ impl PathArithmetic for AppPath {
         }
         let (mine, theirs) = (self.to_canonical().ok()?, ancestor.to_canonical().ok()?);
         Some(Cow::Owned(mine.strip_prefix_canonical(&theirs)?.to_owned()))
-    }
-
-    fn relative_to(&self, ancestor: &AppPath) -> Option<Cow<'_, RelativeAppPath>> {
-        self.strip_prefix(ancestor)
     }
 
     fn rebase(&self, old_root: &AppPath, new_root: &AppPath) -> Option<AppPathBuf> {

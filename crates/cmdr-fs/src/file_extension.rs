@@ -142,15 +142,6 @@ pub fn os_file_stem(name: &str) -> Option<&str> {
     }
 }
 
-/// `name` with its extension and the dot before it stripped, or the whole name
-/// when it has none.
-pub fn name_without_extension(name: &str, kind: NameKind) -> &str {
-    match extension_of(name, kind) {
-        Some(ext) => &name[..name.len() - ext.len() - 1],
-        None => name,
-    }
-}
-
 /// The part after the last dot, when there's a stem before it.
 fn last_segment(name: &str) -> Option<&str> {
     let dot = name.rfind('.').filter(|&dot| dot > 0)?;
