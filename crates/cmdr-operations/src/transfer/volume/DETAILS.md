@@ -90,6 +90,9 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
 - **`refused_item.rs` turns a failure into the refused-name question** for the item its caller owns (a merge walker's
   leaf, or a top-level source), through `../../refused_name.rs`. `../../../DETAILS.md` § "A name the destination
   refuses".
+- **`failed_item.rs` asks whether the operation goes on without a failed item**, with the looks at both ends that takes
+  (`../../../DETAILS.md` § "Carrying on past a file that fails"). `rename_merge_outcomes.rs` is how one child of a
+  rename-merge ended: moved, or failed and left where it is.
 - **`conflict.rs` DECIDES; its siblings ask, compare, and answer.** The resolver keeps the policy
   (`resolve_volume_conflict`, `apply_volume_conflict_resolution`) and says where an item lands or why it stays
   (`ClashOutcome`); `conflict_prompt.rs` puts a Stop clash to a person and waits for the answer, under the dispatch lock
@@ -1756,6 +1759,8 @@ planning it, and the archive refuses a one-pass request naming one, ❌ never sk
    skips it (a seek where it can). ❗ When the producer ends cleanly with a planned file still in the plan, the pass
    fails typed (`VolumeError::NotFound` at that file's source path) instead of returning `Ok`: a producer that silently
    misses a wanted member must never read as a finished copy (`a_member_the_producer_never_delivers_fails_the_extract`).
+   In an engine that carries on, a member that fails by itself (a hard link that leads nowhere) is listed and the pass
+   goes on; damage, or a pass that ends early, lists every planned file still to come, and the operation ends as failed.
 
 Why split plan from data: the merge decisions are naturally TREE-ordered (list each dest level once) while the one-pass
 decode is ARCHIVE-ordered; precomputing the plan lets the data pass be a simple archive-order lookup-and-write, and

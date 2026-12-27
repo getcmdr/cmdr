@@ -51,6 +51,9 @@ Each line: the question the seam asks, its trait file, who answers it in Cmdr, a
   landed), asked once per undo, by the id the edit's saves were journaled under. `None` is a normal answer (its time was
   up), after which the engine takes the offer to undo off the entry. App: not answered yet (#2577's host piece).
   Default: keeps nothing, so no edit can be undone. `crates/cmdr-operations/DETAILS.md` § "Saving an edited file back".
+- **Whether a copy or move goes on past a file that fails**: `OperationsBuilder::carrying_on_past_failures`
+  (`EngineHost::carries_on_past_failures`). App: not asked for. Default: stops. `crates/cmdr-operations/DETAILS.md` §
+  "Carrying on past a file that fails".
 - **The person's own home folder**: a plain value, `OperationsBuilder::home_folder` (`EngineHost::home_folder`), which
   no delete, trash, move, or rename may touch (`home_folder.rs`). App: `dirs::home_dir()` in
   `host_wiring::operations::app_answers`; demo: the tree's `home` (`/Users/you`). Default: `None`, which guards nothing.
