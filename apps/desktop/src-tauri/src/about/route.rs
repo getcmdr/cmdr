@@ -30,7 +30,7 @@ use super::model::GateReach;
 use super::owner::AppSource;
 use super::platform;
 use super::probe::{Probe, probe};
-use super::session::{Gathered, ItemReach, PROBE_BUDGET, SubJobs, Watch};
+use super::session::{Gathered, GatheredFor, ItemReach, PROBE_BUDGET, SubJobs, Watch};
 use super::through::{self, ArchiveRecord, Asked, DownloadFrom, STUCK, Through};
 use crate::location::Location;
 use crate::location::miss::{LocationMissResult, MissToken, volume_not_connected};
@@ -215,7 +215,11 @@ impl NoCard {
 }
 
 /// Resolves `request` and decides the card's plan and jobs.
-pub(crate) async fn gather_for(request: &AboutRequest, started: Started) -> Result<Placed, NoCard> {
+pub(crate) async fn gather_for(
+    request: &AboutRequest,
+    started: Started,
+    gathered_for: GatheredFor,
+) -> Result<Placed, NoCard> {
     let facts = crate::location::facts::now().await;
     let input = LocationInput {
         // A search result is a real file: place its bare path.
@@ -258,10 +262,14 @@ pub(crate) async fn gather_for(request: &AboutRequest, started: Started) -> Resu
         },
     };
 
+    let through = |way: Way, is_directory: bool, asked: Asked, drive: Option<Drive<'_>>| {
+        through_gathered(way, is_directory, &resolved, &item, asked, drive, gathered_for)
+    };
+
     // Before the route's confirm, which reads the drive.
     if started == Started::ByCmdr && drive_way != Way::Local {
         let is_directory = is_directory(request, &resolved).await;
-        let gathered = through_gathered(drive_way, is_directory, &resolved, &item, asked_drive, None)
+        let gathered = through(drive_way, is_directory, asked_drive, None)
             .answered_without_the_volume(UnknownWhy::RefusedInBackground);
         return Ok(placed(gathered, Asking::RefusedInBackground));
     }
@@ -271,7 +279,7 @@ pub(crate) async fn gather_for(request: &AboutRequest, started: Started) -> Resu
     if started == Started::ByCmdr && drive_way == Way::Local && reaches_a_share_off_the_executor(&path).await {
         log::debug!(target: "about", "a background card's path links into a share; not asking it");
         let is_directory = is_directory(request, &resolved).await;
-        let gathered = through_gathered(Way::OsMountedShare, is_directory, &resolved, &item, asked_drive, None)
+        let gathered = through(Way::OsMountedShare, is_directory, asked_drive, None)
             .answered_without_the_volume(UnknownWhy::RefusedInBackground);
         return Ok(placed(gathered, Asking::RefusedInBackground));
     }
@@ -291,11 +299,9 @@ pub(crate) async fn gather_for(request: &AboutRequest, started: Started) -> Resu
                     ..asked_drive.clone()
                 };
                 let is_directory = is_directory(request, &resolved).await;
-                let gathered = through_gathered(
+                let gathered = through(
                     view_of(routed),
                     is_directory,
-                    &resolved,
-                    &item,
                     view,
                     Some(Drive {
                         way: drive_way,
@@ -316,8 +322,7 @@ pub(crate) async fn gather_for(request: &AboutRequest, started: Started) -> Resu
             }
             Routed::NoAnswer => {
                 let is_directory = is_directory(request, &resolved).await;
-                let gathered =
-                    through_gathered(drive_way, is_directory, &resolved, &item, asked_drive.clone(), None).silenced();
+                let gathered = through(drive_way, is_directory, asked_drive.clone(), None).silenced();
                 return Ok(placed(gathered, Asking::TheVolume));
             }
         }
@@ -325,12 +330,12 @@ pub(crate) async fn gather_for(request: &AboutRequest, started: Started) -> Resu
 
     let actions = action_caps(drive_way, drive.as_ref(), &path, home_folder().as_deref());
     let gathered = match drive_way {
-        Way::Local => local_card(&resolved, path)
+        Way::Local => local_card(&resolved, path, gathered_for)
             .await
             .map_err(|why| NoCard::on(&location, why))?,
         _ => {
             let is_directory = is_directory(request, &resolved).await;
-            through_gathered(drive_way, is_directory, &resolved, &item, asked_drive, None)
+            through(drive_way, is_directory, asked_drive, None)
         }
     };
     // A volume already known not to answer gets no actions: a reveal or a delete
@@ -421,7 +426,11 @@ pub(crate) fn action_caps(way: Way, volume: &dyn Volume, path: &str, home: Optio
     }
 }
 
-async fn local_card(resolved: &ResolvedLocation, path: String) -> Result<Gathered, AboutUnavailable> {
+async fn local_card(
+    resolved: &ResolvedLocation,
+    path: String,
+    gathered_for: GatheredFor,
+) -> Result<Gathered, AboutUnavailable> {
     let home = home_folder();
     let probed = probe_on_pool(path.clone(), home.clone()).await?;
     let sources = Sources {
@@ -432,6 +441,7 @@ async fn local_card(resolved: &ResolvedLocation, path: String) -> Result<Gathere
         home,
         apps: AppSource::of_the_os(),
         os: OsReads::of_the_os(),
+        gathered_for,
     };
     Ok(local_gathered(
         &path,
@@ -644,6 +654,7 @@ pub(crate) fn through_gathered(
     item: &AppPath,
     asked: Asked,
     drive: Option<Drive<'_>>,
+    gathered_for: GatheredFor,
 ) -> Gathered {
     let path = resolved.location.path.clone();
     let name = item
@@ -665,6 +676,7 @@ pub(crate) fn through_gathered(
         index: index_covers.then(|| index_place(resolved, &path)),
         image: images.then(|| image_place(resolved, &path)).flatten(),
         snapshot: (way == Way::GitHistory).then(|| through::snapshot_of(item)).flatten(),
+        gathered_for,
     };
     let caps = VolumeCaps {
         image_index: through.image.is_some(),

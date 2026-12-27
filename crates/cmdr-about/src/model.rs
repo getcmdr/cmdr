@@ -862,7 +862,8 @@ impl ModelDigest {
             largest_files,
             unchanged_for_a_year,
             // The card's alone: a model gets the kind mix and the largest files, and one
-            // more field here owes a rerun of the verdict's eval.
+            // more field here owes a rerun of the verdict's eval. The app's lookup doesn't
+            // even read them (`GatheredFor::Lookup`).
             main_kinds: _,
         } = digest;
         Self {

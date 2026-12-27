@@ -41,7 +41,7 @@ the volume's metadata), never from what the pane believed.
 
 ## Routing
 
-`route::gather_for(request, started)` resolves through `crate::location::resolve` (a miss is `unavailable`, kept whole
+`route::gather_for(request, started, gathered_for)` resolves through `crate::location::resolve` (a miss is `unavailable`, kept whole
 as `NoCard::miss` for the agent's lookup; a search-results pane's
 volume id is dropped first, since its rows are real files on whatever drive holds them), then picks a `route::Way` by
 the volume's kind, whether it's live, and whether its paths are the OS's own (`Volume::paths_are_os_visible`: what
@@ -338,16 +338,17 @@ fast as an empty one, and a container is never opened. Rules in `crates/cmdr-abo
   `node_modules` card would hide its own files. The share sums the largest 1,000 untouched files and says "at least"
   past them or when the person's excludes hid some.
 - **The main kinds** ("Mostly images and videos, 38 GB") are a third pool job under the same `ends`, only for a folder
-  with a folder in it. `Index::read_files_below` hands over every file in the subtree straight from the drive index's
-  database, and `MainKinds::of` counts them; nothing is stored. **Decision: read at card time, no aggregate** (David,
-  #1180): 20,000 files take about 11 ms warm and 0.7 s cold on a real boot-drive index, and 99.97% of its folders hold
-  fewer. The same walk in Rust over a synthetic index (20,000 files in 1,500 folders, scattered through 3 M
-  rows) took 14 ms warm and 230 ms with the OS file cache dropped (Linux VM, release build, 2026-12-27). On an M1 the
-  same queries over a synthetic 12 M-row index took 38 ms warm and 840–870 ms cold for 19,400 files in 1,500
-  scattered folders, and got through about 4,500 files in 800 ms cold where every file's row was scattered too (Python's
-  `sqlite3`, each cold run on a fresh APFS clone, macOS 27.0, 2026-12-27). Both synthetic runs still asked for each
-  folder's folders in a query of their own; the read makes one query a folder now, so they're ceilings. So a folder near the cap can time out on a
-  cold first open and answer on the next; a lower cap would only take away the warm answers.
+  with a folder in it, and only for an open card (§ The agent's lookup). `Index::read_files_below` hands over every file
+  in the subtree straight from the drive index's database, and `MainKinds::of` counts them; nothing is stored.
+  **Decision: read at card time, no aggregate** (David, #1180): 20,000 files take about 11 ms warm and 0.7 s cold on a
+  real boot-drive index, and 99.97% of its folders hold fewer. The same walk in Rust over a synthetic index (20,000
+  files in 1,500 folders, scattered through 3 M rows) took 14 ms warm and 230 ms with the OS file cache dropped (Linux
+  VM, release build, 2026-12-27). On an M1 the same queries over a synthetic 12 M-row index took 38 ms warm and 840–870
+  ms cold for 19,400 files in 1,500 scattered folders, and got through about 4,500 files in 800 ms cold where every
+  file's row was scattered too (Python's `sqlite3`, each cold run on a fresh APFS clone, macOS 27.0, 2026-12-27). Both
+  synthetic runs still asked for each folder's folders in a query of their own; the read makes one query a folder now,
+  so they're ceilings. So a folder near the cap can time out on a cold first open and answer on the next; a lower cap
+  would only take away the warm answers.
   - **The cap (`MOST_FILES`, 20,000) holds twice**: the folder's own file count refuses before a row is read, and the
     read counts too, since that count can be stale or a lower bound. Over it, `Unknown(TooManyFiles)`.
     A package's files count too, one by one, so a folder of apps with more files than that still can't be told.
@@ -419,6 +420,8 @@ crate's `AboutLookup`). ❌ No second gathering path: it calls
 `route::gather_for` and `session::run` with the card's `Timing::CARD` and pool, through a `Kept` sink that rebuilds the
 card from the stream instead of sending it, and runs `model::gate_within` beside it.
 
+- **`GatheredFor::Lookup`** leaves out what `for_model` would drop anyway: the digest's main kinds, so a lookup never
+  walks a subtree in the index. A field `for_model` starts keeping has to come back here too.
 - **Registered like a card** (`about-item-<uuid>` in `REGISTRY`), so quitting stops it.
 - **`LOOKUP_DEADLINE` (5 s)** is past every card budget (`PROBE_BUDGET`, then `ROW_BUDGET` or `VOLUME_BUDGET`), so by
   then the session has settled each row, `TimedOut` included. A row still out is one whose job never answered: it

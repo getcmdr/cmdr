@@ -19,7 +19,7 @@ use super::event::AboutUpdate;
 use super::jobs::Sources;
 use super::probe::{Probe, probe};
 use super::route::{Way, local_gathered, reach};
-use super::session::{AboutSink, Gathered, Submit, Timing, run};
+use super::session::{AboutSink, Gathered, GatheredFor, Submit, Timing, run};
 use crate::test_support::{TestDir, wait_until, wait_until_async};
 
 /// Far longer than any step here takes.
@@ -1147,7 +1147,7 @@ async fn a_path_that_names_no_place_gets_no_card() {
         volume_id: None,
         is_directory: Some(false),
     };
-    let answer = super::route::gather_for(&request, super::route::Started::ByPerson).await;
+    let answer = super::route::gather_for(&request, super::route::Started::ByPerson, GatheredFor::Card).await;
     assert!(
         matches!(&answer, Err(no_card) if no_card.why == super::event::AboutUnavailable::NotFound),
         "{:?}",

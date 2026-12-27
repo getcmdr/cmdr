@@ -2,13 +2,22 @@
 //! way the card reads it: through the handle, from the database on disk, with no
 //! arena loaded.
 
+use cmdr_about::card::AboutFact;
 use cmdr_about::digest::{ChildKind, FolderClass};
+use cmdr_about::fact::FactKind;
 use cmdr_about::owner::OwnerPlace;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_index::store::{DirStatsById, IndexStore, ROOT_ID};
 use rusqlite::Connection;
 use std::path::Path;
 
+use super::super::jobs::Sources;
+use super::super::platform;
+use super::super::probe::probe;
+use super::super::route::{Way, caps_for, local_gathered, through_plan};
+use super::super::session::Gathered;
+use super::super::through::Through;
+use super::super::through_tests::{Silent, asked, through};
 use super::*;
 use crate::test_support::TestDir;
 
@@ -116,7 +125,12 @@ fn a_folder_names_its_biggest_children_with_the_indexs_coverage() {
     fx.size(media, 20_000_000, true);
     fx.size(half_walked, 1_000_000, false);
 
-    let Fact::Known(digest) = folder_digest_fact(&place(&format!("{ROOT}/project")), NOW, &SubJobs::default()) else {
+    let Fact::Known(digest) = folder_digest_fact(
+        &place(&format!("{ROOT}/project")),
+        NOW,
+        GatheredFor::Card,
+        &SubJobs::default(),
+    ) else {
         panic!("the digest always answers");
     };
     let children = digest.children.known().expect("the index lists the folder");
@@ -210,7 +224,12 @@ fn an_empty_folder_is_known_and_empty_and_an_unlisted_one_is_not_indexed() {
     fx.file(unlisted, "seen-by-a-watcher.txt", 10);
     fx.listed(&[ROOT_ID, empty]);
 
-    let Fact::Known(digest) = folder_digest_fact(&place(&format!("{ROOT}/empty")), NOW, &SubJobs::default()) else {
+    let Fact::Known(digest) = folder_digest_fact(
+        &place(&format!("{ROOT}/empty")),
+        NOW,
+        GatheredFor::Card,
+        &SubJobs::default(),
+    ) else {
         panic!("the digest always answers");
     };
     let children = digest
@@ -221,8 +240,12 @@ fn an_empty_folder_is_known_and_empty_and_an_unlisted_one_is_not_indexed() {
     assert!(children.biggest.is_empty());
     assert_eq!(digest.main_kinds, None, "an empty folder says so in its one line");
 
-    let Fact::Known(unlisted) = folder_digest_fact(&place(&format!("{ROOT}/unlisted")), NOW, &SubJobs::default())
-    else {
+    let Fact::Known(unlisted) = folder_digest_fact(
+        &place(&format!("{ROOT}/unlisted")),
+        NOW,
+        GatheredFor::Card,
+        &SubJobs::default(),
+    ) else {
         panic!("the digest always answers");
     };
     assert_eq!(
@@ -232,6 +255,65 @@ fn an_empty_folder_is_known_and_empty_and_an_unlisted_one_is_not_indexed() {
     );
     assert_eq!(unlisted.largest_files, Fact::unknown(UnknownWhy::NotIndexed));
     assert_eq!(unlisted.main_kinds, Some(Fact::unknown(UnknownWhy::NotIndexed)));
+}
+
+/// ❗ The agent's lookup never reads the main kinds: no model gets them, so the read would
+/// hold a worker and an index connection for nothing. Local disk and share alike.
+#[tokio::test]
+async fn a_lookup_never_reads_the_main_kinds() {
+    let _serialized = cmdr_index::testing::host::test_lock();
+    let data = TestDir::new("about-digest-lookup");
+    let (_index, _installed) = cmdr_index::Index::builder().data_dir(&*data).install_for_test();
+    let fx = Fixture::new(&data);
+    let photos = fx.dir(ROOT_ID, "photos");
+    let trip = fx.dir(photos, "trip");
+    fx.file(trip, "a.jpg", 1_000);
+    fx.listed(&[ROOT_ID, photos, trip]);
+    fx.size(photos, 1_000, true);
+    fx.size(trip, 1_000, true);
+    let photos = format!("{ROOT}/photos");
+
+    let digest_in = |gathered: Gathered| {
+        let (_, job) = gathered
+            .jobs
+            .into_iter()
+            .find(|(kind, _)| *kind == FactKind::FolderDigest)
+            .expect("a folder's card has the digest");
+        match job() {
+            AboutFact::FolderDigest(Fact::Known(digest)) => digest,
+            other => panic!("the digest always answers: {other:?}"),
+        }
+    };
+    // The probe only says "a folder on a local disk"; the index is asked about `photos`.
+    let on_a_local_disk = |gathered_for| {
+        let folder = crate::test_support::native_app_path(&data).wire().into_owned();
+        let probed = probe(&folder, None).expect("the fixture is there");
+        let sources = Sources {
+            index: Some(place(&photos)),
+            gathered_for,
+            ..Sources::none()
+        };
+        let disk = ItemText::new("Macintosh HD");
+        digest_in(local_gathered(&folder, probed, disk, platform::os_caps(), sources))
+    };
+    let on_a_share = |gathered_for| {
+        let caps = caps_for(Way::Server, ItemText::new("aboutfixture"), true, false);
+        let through = Through {
+            index: Some(place(&photos)),
+            gathered_for,
+            ..through(asked(Silent::new(), "about-lookup-share"), &photos, None)
+        };
+        digest_in(through_plan(Way::Server, "photos", true, &caps, through))
+    };
+
+    for (card, lookup) in [
+        (on_a_local_disk(GatheredFor::Card), on_a_local_disk(GatheredFor::Lookup)),
+        (on_a_share(GatheredFor::Card), on_a_share(GatheredFor::Lookup)),
+    ] {
+        assert!(card.main_kinds.is_some(), "the card asks for them");
+        assert_eq!(lookup.main_kinds, None, "the lookup doesn't");
+        assert_eq!(lookup.children, card.children, "and has the rest");
+    }
 }
 
 /// A folder of files alone says nothing twice: the kind mix is over the same files.
@@ -245,7 +327,12 @@ fn a_folder_with_no_folder_inside_has_no_main_kinds() {
     fx.file(flat, "a.jpg", 1_000);
     fx.listed(&[ROOT_ID, flat]);
     fx.size(flat, 1_000, true);
-    let digest = folder_digest_fact(&place(&format!("{ROOT}/flat")), NOW, &SubJobs::default());
+    let digest = folder_digest_fact(
+        &place(&format!("{ROOT}/flat")),
+        NOW,
+        GatheredFor::Card,
+        &SubJobs::default(),
+    );
     assert_eq!(digest.known().map(|digest| &digest.main_kinds), Some(&None));
 }
 
@@ -330,7 +417,8 @@ fn a_listing_that_used_up_the_budget_still_lands() {
     fx.size(trip, 1_000, true);
     let photos = place(&format!("{ROOT}/photos"));
 
-    let Fact::Known(digest) = folder_digest_by(Instant::now(), &photos, NOW, &SubJobs::default()) else {
+    let Fact::Known(digest) = folder_digest_by(Instant::now(), &photos, NOW, GatheredFor::Card, &SubJobs::default())
+    else {
         panic!("the listing answers whatever the time");
     };
     assert_eq!(digest.children.known().map(|children| children.count), Some(1));
@@ -389,9 +477,14 @@ fn node_modules_and_a_rust_target_are_classed_from_the_index() {
     fx.listed(&[ROOT_ID, app, modules, target, docs, build]);
 
     let class = |path: &str| {
-        folder_digest_fact(&place(&format!("{ROOT}/{path}")), NOW, &SubJobs::default())
-            .known()
-            .map(|d| d.class)
+        folder_digest_fact(
+            &place(&format!("{ROOT}/{path}")),
+            NOW,
+            GatheredFor::Card,
+            &SubJobs::default(),
+        )
+        .known()
+        .map(|d| d.class)
     };
     assert_eq!(class("app/node_modules"), Some(FolderClass::Dependencies));
     assert_eq!(class("app/target"), Some(FolderClass::BuildOutput));
