@@ -380,7 +380,7 @@ plist = "1.10.5"
 # `getopts` feature is the crate's own CLI.
 pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
 # The SMB client's own numbers, for `commands/smb_diagnostics.rs`. Bumping it: see `crates/cmdr-network/Cargo.toml`.
-smb2 = { version = "0.45.2", features = ["serde"] }
+smb2 = { version = "0.46.0", features = ["serde"] }
 # The MTP backend: device discovery, the PTP session layer, and the `Volume` over
 # one device storage. No `tauri` in its tree, so `cargo check -p cmdr-mtp`
 # verifies it without building the app. The hotplug watcher, the ptpcamerad
