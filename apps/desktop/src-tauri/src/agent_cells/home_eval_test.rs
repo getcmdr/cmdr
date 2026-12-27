@@ -37,6 +37,8 @@ use std::collections::HashMap;
 
 use cmdr_agent::home_eval::run::{Slot, Start};
 use cmdr_agent::llm::AgentLlm;
+use cmdr_agent::llm::types::AgentUsage;
+use cmdr_agent::pricing;
 
 use crate::model_eval::{Budget, Caller, Class, JUDGE_CALL, ask_provider, env_list, env_number, out_dir, run_scale};
 use judge_test::judge_runs;
@@ -48,6 +50,11 @@ fn start_named(word: &str) -> Option<Start> {
         "woken" => Some(Start::Woken),
         _ => None,
     }
+}
+
+/// Whether the budget can count what `class` spends: a model with no price row meters as free, so no cap would hold it.
+fn is_priced(class: Class) -> bool {
+    pricing::price_call(class.provider(), class.model(), AgentUsage::default()).priced
 }
 
 /// A class this eval runs: the cloud ones. A local model's window is its server's, which nothing here starts.
@@ -79,6 +86,13 @@ async fn home_eval() {
         let dollars: f64 = env_number("CMDR_HOME_EVAL_BUDGET_USD").expect("name a CMDR_HOME_EVAL_BUDGET_USD");
         #[allow(clippy::cast_possible_truncation, reason = "a budget is a few dollars")]
         let budget = Budget::new((dollars * 1e6) as i64, sitting.spent());
+        for class in classes.iter().copied().chain([Class::Opus]) {
+            assert!(
+                is_priced(class),
+                "{} has no price, so the budget can't hold it",
+                class.model()
+            );
+        }
         let key = crate::ai::smoke_providers::api_key(&crate::ai::smoke_providers::ANTHROPIC);
         if stages.contains("run") {
             let asked = ask_provider(&key).await;
@@ -103,4 +117,11 @@ async fn home_eval() {
         misses.is_empty(),
         "these missed the bar (every finding is in summary.md): {misses:?}"
     );
+}
+
+#[test]
+fn every_class_the_eval_runs_has_a_price() {
+    for word in ["haiku", "sonnet", "opus"] {
+        assert!(cloud_class(word).is_some_and(is_priced), "{word}");
+    }
 }

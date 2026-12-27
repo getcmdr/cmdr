@@ -191,12 +191,14 @@ mod space_poller;
 mod spotlight;
 mod state_recovery;
 mod suggested_ops;
-// Synchronize folders (⌘S): the dialog's sessions and the presets file.
+
 #[cfg(test)]
 mod agent_cells;
 /// What the evals on real models share.
 #[cfg(test)]
 mod model_eval;
+
+// Synchronize folders (⌘S): the dialog's sessions and the presets file.
 mod sync;
 mod system_events;
 // What the OS says about how things should look: accent, Display options, Liquid Glass, Text Size.
