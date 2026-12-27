@@ -346,6 +346,12 @@ export interface QueryDialogConfig<E = unknown> {
   loadMore: (page: QueryPage) => Promise<QueryAnswer | null>
 
   /**
+   * The bar emptied with no filter standing, so the runner dropped the results. A consumer
+   * that remembers the run behind them for `loadMore` forgets it here.
+   */
+  onResultsCleared?: () => void
+
+  /**
    * Optional transport for a query that answers over TIME rather than in one promise.
    * Search wires it (a search of ground the index doesn't cover walks it, so rows
    * arrive in batches over seconds or minutes); Selection matches a pane listing it

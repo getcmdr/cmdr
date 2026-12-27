@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SearchQuery } from '#lib/tauri-commands/index.js'
 import { createSearchRunners } from './search-runners'
 import { withCapabilities } from '#lib/platform/test-platform.js'
-import { clearSearchState, recordAiTranslation, setMode, setQuery } from './search-state.svelte'
+import { applyHistoryEntry, clearSearchState, recordAiTranslation, setMode, setQuery } from './search-state.svelte'
 
 const searchFiles = vi.fn((_query: SearchQuery) =>
   Promise.resolve({ entries: [], totalCount: 0, targetVolumeId: 'root' }),
@@ -53,6 +53,67 @@ describe('loadMore', () => {
     expect(run.limit).toBe(30)
     expect(page).toEqual({ ...run, limit: 230 })
     expect(page.namePattern).toBe('*.pdf')
+  })
+
+  it('still knows the last run’s question after the dialog closed and reopened (#2050)', async () => {
+    setQuery('*.pdf')
+    await makeRunners().runQuery({ limit: 30 })
+    setQuery('*.jpg')
+
+    // A reopen mounts a new dialog, with runners of its own.
+    await makeRunners().loadMore({ limit: 230 })
+
+    expect(searchFiles.mock.calls.at(-1)?.[0]).toMatchObject({ namePattern: '*.pdf', limit: 230 })
+  })
+
+  it.each([
+    [
+      '⌘N',
+      () => {
+        clearSearchState()
+      },
+    ],
+    [
+      'a picked recent search',
+      () => {
+        applyHistoryEntry({
+          id: 'x',
+          timestamp: 0,
+          mode: 'filename',
+          query: '*.png',
+          filters: {},
+          scope: '',
+          caseSensitive: false,
+          excludeSystemDirs: true,
+          resultCount: 0,
+        })
+      },
+    ],
+  ])('has nothing to extend after %s', async (_name, forget) => {
+    setQuery('*.pdf')
+    await makeRunners().runQuery({ limit: 30 })
+    forget()
+    expect(await makeRunners().loadMore({ limit: 230 })).toBeNull()
+  })
+
+  it('has nothing to extend once the bar emptied, even when the run answers late', async () => {
+    const runners = makeRunners()
+    setQuery('*.pdf')
+    const run = runners.runQuery({ limit: 30 })
+    runners.forgetLastRun()
+    await run
+    expect(await runners.loadMore({ limit: 230 })).toBeNull()
+  })
+
+  it('keeps the shown rows’ question when a newer run throws', async () => {
+    const runners = makeRunners()
+    setQuery('*.pdf')
+    await runners.runQuery({ limit: 30 })
+    setQuery('*.jpg')
+    searchFiles.mockRejectedValueOnce(new Error('no'))
+    await expect(runners.runQuery({ limit: 30 })).rejects.toThrow('no')
+    await runners.loadMore({ limit: 230 })
+    expect(searchFiles.mock.calls.at(-1)?.[0].namePattern).toBe('*.pdf')
   })
 })
 

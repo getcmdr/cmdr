@@ -396,6 +396,7 @@
 
         runQuery: runners.runQuery,
         loadMore: runners.loadMore,
+        onResultsCleared: runners.forgetLastRun,
         streamingSource: runners.streamingSource,
         translateAi,
 

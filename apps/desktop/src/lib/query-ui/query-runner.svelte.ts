@@ -452,7 +452,9 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
     beginRun()
     dropLiveSubscription()
     live = null
-    const state = deps.getConfig().state
+    const config = deps.getConfig()
+    config.onResultsCleared?.()
+    const state = config.state
     state.setIsSearching(false)
     state.setResults([])
     state.setTotalCount(0)

@@ -19,7 +19,7 @@
 
 import type { SearchResultEntry, SearchQuery, HistoryEntry, HistoryFilters } from '#lib/tauri-commands/index.js'
 import { createQueryFilterState } from '#lib/query-ui/query-filter-state.svelte.js'
-import { createSearchExtrasState } from './search-extras-state.svelte'
+import { createSearchExtrasState, type LastRun } from './search-extras-state.svelte'
 import type { CoverageNote } from './coverage-note'
 import { buildSearchQuery as buildSearchQueryImpl } from './build-search-query'
 
@@ -170,6 +170,12 @@ export const setResultsVolumeId = (v: string | null): void => {
   extras.setResultsVolumeId(v)
 }
 
+// The run the results on screen came from (extras): what paging re-asks.
+export const getLastRun = (): LastRun | null => extras.getLastRun()
+export const setLastRun = (v: LastRun | null): void => {
+  extras.setLastRun(v)
+}
+
 // Scope + system-dirs (extras)
 export const getScope = (): string => extras.getScope()
 export const setScope = (v: string): void => {
@@ -238,6 +244,7 @@ export function applyHistoryEntry(entry: HistoryEntry): void {
   extras.recordAiPatternAndLabel({ pattern: null, kind: null, label: null })
   core.setResults([])
   extras.setResultsVolumeId(null)
+  extras.setLastRun(null)
   core.setTotalCount(0)
   core.setCursorIndex(0)
 }
@@ -294,6 +301,7 @@ export function applySearchPrefill(prefill: SearchPrefill): void {
 
   core.setResults([])
   extras.setResultsVolumeId(null)
+  extras.setLastRun(null)
   core.setTotalCount(0)
   core.setCursorIndex(0)
   // A prefill REPLACES the session, so there is no previous run left to restore:

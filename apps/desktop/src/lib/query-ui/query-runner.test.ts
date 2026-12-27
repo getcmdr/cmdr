@@ -180,6 +180,14 @@ describe('the nothing-to-run guard', () => {
     expect(runner.hasSearched).toBe(false)
   })
 
+  it('tells the consumer its results are gone when the bar empties', () => {
+    const onResultsCleared = vi.fn()
+    const { runner, config } = makeRunner({ overrides: { onResultsCleared } })
+    config.state.setQuery('')
+    runner.scheduleSearch()
+    expect(onResultsCleared).toHaveBeenCalledOnce()
+  })
+
   it('drops a stale AI strip along with the rows', async () => {
     const { runner, config } = makeRunner({ query: '' })
     config.state.setLastAiPrompt('big photos')
