@@ -117,6 +117,7 @@ async fn anothers_operation_reads_like_one_that_never_was() {
         files_done: Some(3),
         files_skipped: None,
         bytes_done: Some(9),
+        originals_kept: 0,
         error: None,
         skipped: SkipList::Unrecorded,
     };
@@ -156,6 +157,7 @@ async fn how_its_own_operation_ended_doesnt_go_away_as_others_end() {
             files_done: Some(3),
             files_skipped: None,
             bytes_done: Some(9),
+            originals_kept: 0,
             error: None,
             skipped: SkipList::Unrecorded,
         };

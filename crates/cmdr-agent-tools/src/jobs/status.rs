@@ -173,12 +173,16 @@ enum State {
     /// Paused by someone.
     Paused,
     /// Over: how it ended.
-    Settled(Outcome),
+    Settled(Box<Outcome>),
     /// Nowhere this host can see: never started here, or long forgotten.
     Unknown,
 }
 
 impl State {
+    fn settled(outcome: Outcome) -> Self {
+        Self::Settled(Box::new(outcome))
+    }
+
     fn token(&self) -> &'static str {
         match self {
             Self::Queued => "queued",
@@ -206,6 +210,8 @@ struct Outcome {
     bytes_done: Option<u64>,
     error: Option<Value>,
     skipped: SkipList,
+    /// [`SettledOp::originals_kept`].
+    originals_kept: u64,
     /// [`SettledOp::left_behind`].
     left_behind: Option<String>,
 }
@@ -215,6 +221,7 @@ impl Outcome {
         let left_behind = op.left_behind();
         Self {
             left_behind,
+            originals_kept: op.originals_kept,
             ending: op.ending,
             files_done: op.files_done,
             files_skipped: op.files_skipped,
@@ -233,12 +240,17 @@ impl Outcome {
             ExecutionStatus::Failed => SettledEnding::Failed,
             ExecutionStatus::Queued | ExecutionStatus::Running => return None,
         };
-        Some(Self::without_a_list(
-            journal_kind(row),
+        let kind = journal_kind(row);
+        Some(Self::from_settled(SettledOp {
+            operation_type: kind,
             ending,
-            Some(row.items_done),
-            row.items_skipped,
-        ))
+            files_done: Some(row.items_done.saturating_sub(row.originals_kept)),
+            files_skipped: row.items_skipped,
+            bytes_done: None,
+            originals_kept: row.originals_kept,
+            error: None,
+            skipped: SkipList::Unrecorded,
+        }))
     }
 
     /// One whose list of what it left out nobody has any more: it still says that something stayed.
@@ -254,6 +266,7 @@ impl Outcome {
             files_done,
             files_skipped,
             bytes_done: None,
+            originals_kept: 0,
             error: None,
             skipped: SkipList::Unrecorded,
         })
@@ -321,7 +334,7 @@ async fn read_status(
         if op.skipped == SkipList::Pending {
             State::Running
         } else {
-            State::Settled(Outcome::from_settled(op))
+            State::settled(Outcome::from_settled(op))
         }
     } else if let Some(op) = &live {
         kind = Some(op.operation_type);
@@ -330,15 +343,15 @@ async fn read_status(
             LifecycleStatus::Running => State::Running,
             LifecycleStatus::Paused => State::Paused,
             // A retained failure: the manager keeps it out of band until someone dismisses it.
-            LifecycleStatus::Failed => State::Settled(Outcome {
+            LifecycleStatus::Failed => State::settled(Outcome {
                 error: op.error.as_ref().and_then(|error| serde_json::to_value(error).ok()),
                 ..ending_only(op.operation_type, SettledEnding::Failed)
             }),
-            LifecycleStatus::Done => State::Settled(ending_only(op.operation_type, SettledEnding::Completed)),
-            LifecycleStatus::Cancelled => State::Settled(ending_only(op.operation_type, SettledEnding::Cancelled)),
+            LifecycleStatus::Done => State::settled(ending_only(op.operation_type, SettledEnding::Completed)),
+            LifecycleStatus::Cancelled => State::settled(ending_only(op.operation_type, SettledEnding::Cancelled)),
         }
     } else if let Some(outcome) = journal.as_ref().and_then(Outcome::from_journal) {
-        State::Settled(outcome)
+        State::settled(outcome)
     } else {
         State::Unknown
     };
@@ -511,6 +524,9 @@ fn outcome_json(outcome: &Outcome, kind: Option<WriteOperationType>) -> Value {
     }
     if let Some(skipped) = outcome.files_skipped {
         out.insert("filesSkipped".into(), json!(skipped));
+    }
+    if outcome.originals_kept > 0 {
+        out.insert("originalsKept".into(), json!(outcome.originals_kept));
     }
     if let Some(bytes) = outcome.bytes_done {
         out.insert("bytesDone".into(), json!(bytes));

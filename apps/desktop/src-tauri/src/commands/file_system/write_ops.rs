@@ -9,9 +9,9 @@ use cmdr_fs::volume::{VolumeId, root_volume_id, root_volume_id_ref};
 use cmdr_operations::{
     ConflictId, ConflictResolution, ConflictResolutionOutcome, LockedSourcesAnswer, LockedSourcesAnswerOutcome,
     MUTATION_REPLY_DEADLINE, MutationError, MutationReply, MutationSettled, OperationEventSink, ScanPreviewPurpose,
-    ScanPreviewRefusal, ScanPreviewStartResult, SourcesGoneAnswerOutcome, TrashRoutingAnswer, UnopenableArchiveAnswer,
-    UnopenableArchiveAnswerOutcome, WriteOperationConfig, WriteOperationError, WriteOperationStartResult, reply_within,
-    trash_routing_for_selection,
+    ScanPreviewRefusal, ScanPreviewStartResult, SourcesGoneAnswerOutcome, TrashRoutingAnswer, UndatedOriginalsAnswer,
+    UndatedOriginalsOutcome, UnopenableArchiveAnswer, UnopenableArchiveAnswerOutcome, WriteOperationConfig,
+    WriteOperationError, WriteOperationStartResult, reply_within, trash_routing_for_selection,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -413,6 +413,20 @@ pub fn answer_unopenable_archive(
     operations().map_or(UnopenableArchiveAnswerOutcome::UnknownOperation, |engine| {
         engine.answer_unopenable_archive(&OperationId::from_wire(operation_id), answer)
     })
+}
+
+/// Answers what becomes of the originals a finished move left because their device
+/// gives no dates (`AppearedDuringMove::undated_count` on its `write-complete`):
+/// they stay, or a delete of its own looks at each once more and takes the ones
+/// that still match their copies. The answer names the move and nothing else:
+/// which files those are is the engine's own record.
+#[tauri::command]
+#[specta::specta]
+pub fn answer_undated_originals(operation_id: String, answer: UndatedOriginalsAnswer) -> UndatedOriginalsOutcome {
+    let (Ok(engine), Ok(events)) = (operations(), event_sink()) else {
+        return UndatedOriginalsOutcome::NothingWaits;
+    };
+    engine.answer_undated_originals(events, &OperationId::from_wire(operation_id), answer)
 }
 
 #[cfg(test)]

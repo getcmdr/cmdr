@@ -707,6 +707,7 @@ mod operation_await_tests {
                 files_done: Some(609),
                 files_skipped: None,
                 bytes_done: None,
+                originals_kept: 0,
                 error: None,
                 skipped: SkipList::Pending,
             },

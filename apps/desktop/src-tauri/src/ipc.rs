@@ -218,6 +218,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_system::continue_without_gone_sources,
                     crate::commands::file_system::answer_locked_sources,
                     crate::commands::file_system::answer_unopenable_archive,
+                    crate::commands::file_system::answer_undated_originals,
                     crate::commands::file_system::list_operations,
                     crate::commands::file_system::latest_operation_progress,
                     crate::commands::file_system::get_transfer_tree_view,

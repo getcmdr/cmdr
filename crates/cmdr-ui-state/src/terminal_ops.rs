@@ -173,6 +173,7 @@ mod tests {
                 files_done: None,
                 files_skipped: None,
                 bytes_done: None,
+                originals_kept: 0,
                 error: None,
                 skipped: SkipList::Unrecorded,
             },
