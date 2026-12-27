@@ -53,6 +53,7 @@ vi.mock('#lib/ipc/bindings.js', () => ({
 }))
 
 import Chip from './Chip.svelte'
+import ColorSwatch from './ColorSwatch.svelte'
 import ColumnList from './ColumnList.svelte'
 import type { ColumnListColumn } from './column-list-types'
 import DateLabel from './DateLabel.svelte'
@@ -444,6 +445,19 @@ describe('StatusGlyph a11y', () => {
     mount(StatusGlyph, { target, props: { name: 'info', label: 'Restricted folder', tooltip: null } })
     await tick()
     expect(target.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Restricted folder')
+    await expectNoA11yViolations(target)
+  })
+})
+
+/** `ColorSwatch.svelte` is decoration: the cell around it names the color. */
+describe('ColorSwatch a11y', () => {
+  it('stays out of the way of its cell’s name, picked or not, color or none', async () => {
+    const target = container()
+    for (const props of [{ color: 'red' }, { color: 'red', selected: true }, { color: null }]) {
+      mount(ColorSwatch, { target, props })
+    }
+    await tick()
+    expect(target.querySelectorAll('.color-swatch[aria-hidden="true"]')).toHaveLength(3)
     await expectNoA11yViolations(target)
   })
 })

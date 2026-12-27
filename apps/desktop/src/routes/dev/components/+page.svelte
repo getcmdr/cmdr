@@ -26,6 +26,7 @@
     import LiveAnnouncerSection from './sections/LiveAnnouncerSection.svelte'
     import Tooltips from './sections/Tooltips.svelte'
     import SizeBadges from './sections/SizeBadges.svelte'
+    import ColorSwatchSection from './sections/ColorSwatchSection.svelte'
     import StatusBadgeSection from './sections/StatusBadgeSection.svelte'
     import DateLabelSection from './sections/DateLabelSection.svelte'
     import ColumnListSection from './sections/ColumnListSection.svelte'
@@ -74,6 +75,7 @@
         'live-announcer',
         'tooltips',
         'size-badges',
+        'color-swatch',
         'status-badge',
         'date-label',
         'column-list',
@@ -126,6 +128,7 @@
         <LiveAnnouncerSection />
         <Tooltips />
         <SizeBadges />
+        <ColorSwatchSection />
         <StatusBadgeSection />
         <DateLabelSection />
         <ColumnListSection />

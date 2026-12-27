@@ -46,8 +46,8 @@ disabled. Pick the inner control by shape:
   cross-window/reset changes, so a newer value never lives only in a section-local draft. `onValueChange` is for live
   previews and other derived UI; persistence stays inside the primitive.
 - `SettingPasswordInput`: masked input with a reveal toggle; two modes, below.
-- `SettingColorSwatchPicker`: circle trigger plus a 4×4 swatch popover for pane tints. `swatch-keyboard.ts` is its pure
-  key-index resolver, unit-testable without a DOM.
+- `SettingColorSwatchPicker`: circle trigger plus a 4×4 swatch popover for pane tints, drawn with
+  `#lib/ui/ColorSwatch.svelte`. `swatch-keyboard.ts` is its pure key-index resolver, unit-testable without a DOM.
 
 Every `.svelte` here ships a `*.a11y.test.ts` (axe tier-3); the swatch picker and `swatch-keyboard` also have functional
 `*.test.ts`.

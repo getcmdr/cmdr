@@ -33,8 +33,10 @@ import {
   itemOf,
   menuKeyAction,
   navigableValues,
+  nextSubmenuValue,
   nextValue,
   sectionOf,
+  swatchBeside,
   type MenuAction,
   type MenuKeyContext,
 } from './menu-navigation'
@@ -303,11 +305,17 @@ export function createMenu<T = unknown>(deps: MenuDeps<T>): MenuController<T> {
     setSubmenu(null, null, false)
   }
 
+  /** An open submenu's rows, disabled ones included. */
+  function submenuItems(): MenuItem<T>[] {
+    if (openSubmenuValue === null) return []
+    return itemOf(sections(), openSubmenuValue)?.submenu ?? []
+  }
+
   /** The rows an open submenu offers, disabled ones skipped. */
   function submenuValues(): string[] {
-    if (openSubmenuValue === null) return []
-    const parent = itemOf(sections(), openSubmenuValue)
-    return (parent?.submenu ?? []).filter((child) => !child.disabled).map((child) => child.value)
+    return submenuItems()
+      .filter((child) => !child.disabled)
+      .map((child) => child.value)
   }
 
   function openSubmenu(value: string, fromKeyboard: boolean): void {
@@ -323,9 +331,15 @@ export function createMenu<T = unknown>(deps: MenuDeps<T>): MenuController<T> {
 
   /** Walk an open submenu's own rows, wrapping; from no cursor, enter at the near end. */
   function moveSubmenu(delta: -1 | 1): void {
-    const values = submenuValues()
-    if (values.length === 0) return
-    submenuHighlightedValue = nextValue(values, submenuHighlightedValue, delta)
+    const next = nextSubmenuValue(submenuItems(), submenuHighlightedValue, delta)
+    if (next === null) return
+    submenuHighlightedValue = next
+    enterKeyboardMode()
+  }
+
+  /** Step along a line of swatches. `menuKeyAction` asks only when there is one to step to. */
+  function moveSubmenuSideways(delta: -1 | 1): void {
+    submenuHighlightedValue = swatchBeside(submenuItems(), submenuHighlightedValue, delta) ?? submenuHighlightedValue
     enterKeyboardMode()
   }
 
@@ -468,6 +482,10 @@ export function createMenu<T = unknown>(deps: MenuDeps<T>): MenuController<T> {
     return {
       hasSubmenu: (item?.submenu?.length ?? 0) > 0,
       submenu: openSubmenuValue === null ? 'closed' : submenuHighlightedValue === null ? 'shown' : 'entered',
+      swatchBeside: {
+        left: swatchBeside(submenuItems(), submenuHighlightedValue, -1) !== null,
+        right: swatchBeside(submenuItems(), submenuHighlightedValue, 1) !== null,
+      },
       reorderable: found?.section.reorderable ?? false,
       disclosure: folding ? (folding.disclosure?.expanded ? 'expanded' : 'collapsed') : undefined,
       insideDisclosure: found?.section.disclosure !== undefined,
@@ -539,6 +557,9 @@ export function createMenu<T = unknown>(deps: MenuDeps<T>): MenuController<T> {
       case 'closeSubmenu':
       case 'moveSubmenu':
         applySubmenuAction(action)
+        return
+      case 'moveSubmenuSideways':
+        moveSubmenuSideways(action.delta)
         return
       case 'activate':
         activateHighlighted()
