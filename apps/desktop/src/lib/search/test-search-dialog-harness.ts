@@ -67,8 +67,14 @@ export function useSearchDialog(component: SearchDialogComponent): void {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const searchFilesMock = vi.fn(
-  (_query?: unknown): Promise<{ entries: SearchResultEntry[]; totalCount: number; hiddenInSystemDirs?: number }> =>
-    Promise.resolve({ entries: [], totalCount: 0 }),
+  (
+    _query?: unknown,
+  ): Promise<{
+    entries: SearchResultEntry[]
+    totalCount: number
+    hiddenInSystemDirs?: number
+    targetVolumeId?: string
+  }> => Promise.resolve({ entries: [], totalCount: 0 }),
 )
 
 export const liveListeners = {
@@ -90,6 +96,7 @@ export const searchFilesStreamingMock = vi.fn(async (query: unknown, runId: stri
     listener({
       runId,
       phase: 'readingIndex',
+      targetVolumeId: 'root',
       entries: answer.entries,
       matchCount: answer.totalCount,
       dirsFound: 0,
@@ -382,10 +389,13 @@ export async function mountDialog(opts: MountDialogOptions = {}): Promise<{ over
 /**
  * One stand-in result row in Search state, for the paths that act on a result, living
  * on `volumeId`. A real run records the volume with the rows (`search-runners.ts`), and
- * promotion refuses rows without one, so the stand-in records it too.
+ * promotion refuses rows without one, so the stand-in records it too, along with the
+ * question behind them: whatever the bar holds as this is called.
  */
 export async function seedResults(volumeId = 'root'): Promise<void> {
-  const { setResults, setResultsVolumeId, setTotalCount } = await import('./search-state.svelte')
+  const state = await import('./search-state.svelte')
+  const { setResults, setResultsVolumeId, setTotalCount } = state
+  state.setLastRun({ ...state.readRunInputs(), payload: state.buildSearchQuery() })
   setResultsVolumeId(volumeId)
   setResults([
     {

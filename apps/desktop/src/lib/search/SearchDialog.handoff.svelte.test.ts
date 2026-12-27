@@ -38,7 +38,10 @@ const {
   searchFilesStreamingMock: vi.fn(() => Promise.resolve({ runId: 'ignored', targetVolumeId: 'root' })),
   releaseSearchIndexMock: vi.fn(() => Promise.resolve()),
   cancelSearchMock: vi.fn(() => Promise.resolve(true)),
-  liveListeners: { progress: new Set<(event: unknown) => void>() },
+  liveListeners: {
+    progress: new Set<(event: unknown) => void>(),
+    complete: new Set<(event: unknown) => void>(),
+  },
   testSettings: { autoApply: false },
 }))
 
@@ -54,7 +57,10 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
     liveListeners.progress.add(handler)
     return Promise.resolve(() => liveListeners.progress.delete(handler))
   }),
-  onSearchComplete: vi.fn(() => Promise.resolve(() => {})),
+  onSearchComplete: vi.fn((handler: (event: unknown) => void) => {
+    liveListeners.complete.add(handler)
+    return Promise.resolve(() => liveListeners.complete.delete(handler))
+  }),
   onSearchCancelled: vi.fn(() => Promise.resolve(() => {})),
   onSearchError: vi.fn(() => Promise.resolve(() => {})),
   releaseSearchIndex: releaseSearchIndexMock,
@@ -139,6 +145,7 @@ beforeEach(() => {
   searchFilesMock.mockClear()
   searchFilesStreamingMock.mockClear()
   liveListeners.progress.clear()
+  liveListeners.complete.clear()
   testSettings.autoApply = false
   clearAllToasts()
 })
@@ -240,6 +247,26 @@ describe('handing a running walk to a pane', () => {
     // still passes because the first call matched. Count the calls.
     expect(releaseSearchIndexMock.mock.calls).toEqual([[runId]])
     expect(cancelSearchMock).not.toHaveBeenCalled()
+  })
+
+  it('tops the pane up with the question the walk ran, not a later edit (#2050)', async () => {
+    const opened: string[] = []
+    const { overlay, closeDialog } = await mountDialog({ onShowAllInMainWindow: (id) => opened.push(id) })
+    await runWalkingSearch(overlay)
+    setQuery('invoice')
+    footerButton('Show all in main window')?.click()
+    await settle()
+    await closeDialog()
+    searchFilesMock.mockClear()
+
+    for (const handler of liveListeners.complete) {
+      handler({ runId: startedRunId(), matchCount: 1, coverage: { walk: 'completed', abandonedGround: false } })
+    }
+    await settle()
+
+    expect(getSnapshot(opened[0])?.label).toBe('report')
+    expect(searchFilesMock).toHaveBeenCalledOnce()
+    expect(searchFilesMock.mock.calls[0][0]).toMatchObject({ namePattern: 'report' })
   })
 
   it('stops every run when the dialog closes with nothing handed over', async () => {

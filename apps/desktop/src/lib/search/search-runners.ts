@@ -18,7 +18,6 @@ import type { LiveRunView, QueryStreamSource } from '#lib/query-ui/query-stream.
 import type { QueryAnswer, QueryPage } from '#lib/query-ui/result-paging.js'
 import { coverageNoteFrom, coverageNoteFromRun } from './coverage-note'
 import { createLiveSearchSource } from './live-search-source'
-import { fullRowQuery } from './snapshot-fill'
 import { rankLiveResults } from './live-ranking'
 import { readSearchText } from './search-tags'
 import { createSearchRunTracker } from './search-run-tracking'
@@ -31,6 +30,7 @@ import {
   getQuery,
   getLastRun,
   getScope,
+  readRunInputs,
   setCoverageNote,
   setHiddenInSystemDirs,
   setLastRun,
@@ -100,15 +100,6 @@ export interface SearchRunners {
   forgetLastRun: () => void
   /** The index's half, then a walk over what it can't answer for. QueryDialog's `streamingSource`. */
   streamingSource: QueryStreamSource
-  /**
-   * The current search, asked for as many rows as a PANE can hold rather than the 30 a
-   * dialog list wants. "Open in pane" fills the snapshot with it, and hands the same
-   * query to a handed-off walk so its ending can top the pane up (`snapshot-fill.ts`).
-   *
-   * Built from live state at call time, exactly like a run, so it asks the question the
-   * user is looking at.
-   */
-  buildFullRowQuery: () => Promise<SearchQuery>
 }
 
 export function createSearchRunners(deps: SearchRunnersDeps): SearchRunners {
@@ -131,11 +122,12 @@ export function createSearchRunners(deps: SearchRunnersDeps): SearchRunners {
     setHiddenInSystemDirs(0)
     runSeq += 1
     const seq = runSeq
+    const inputs = readRunInputs()
     const query = { ...(await buildRunQuery(deps.getDefaultScopePath())), limit: page.limit }
     const result = await searchFiles(query)
     // With the answer, not the ask: until it lands (or when it throws) the previous run's
     // rows are still the ones on screen.
-    if (seq === runSeq) setLastRun({ payload: query })
+    if (seq === runSeq) setLastRun({ ...inputs, payload: query })
     // Ahead of the rows reaching the dialog: anything that acts on one needs its volume.
     setResultsVolumeId(result.targetVolumeId ?? null)
     // Coverage honesty: an empty answer with a structural reason says so, instead of
@@ -150,9 +142,10 @@ export function createSearchRunners(deps: SearchRunnersDeps): SearchRunners {
     buildQuery: async () => {
       runSeq += 1
       const seq = runSeq
+      const inputs = readRunInputs()
       const query = await buildRunQuery(deps.getDefaultScopePath())
       // With the ask: a live run's list starts empty and grows from this question alone.
-      if (seq === runSeq) setLastRun({ payload: query })
+      if (seq === runSeq) setLastRun({ ...inputs, payload: query })
       return query
     },
     onRunState: deps.onRunState,
@@ -188,6 +181,5 @@ export function createSearchRunners(deps: SearchRunnersDeps): SearchRunners {
       setLastRun(null)
     },
     streamingSource,
-    buildFullRowQuery: async () => fullRowQuery(await buildRunQuery(deps.getDefaultScopePath())),
   }
 }

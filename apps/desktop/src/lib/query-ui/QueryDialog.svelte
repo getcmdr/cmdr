@@ -65,7 +65,6 @@
     import { effectiveScopePath, scopeSummaryFor } from './scope-summary'
     import {
         activatePrimary,
-        activatePrimaryOnResults,
         activateResultAt,
         activateSecondaryAtCursor,
         dispatchEnterAction,
@@ -354,7 +353,11 @@
         focusInput()
     })
 
+    /** Plain: read by a callback that can outlive the dialog. */
+    let unmounted = false
+
     onDestroy(() => {
+        unmounted = true
         if (config.onDestroy) {
             try {
                 config.onDestroy()
@@ -455,6 +458,21 @@
         if (newMode !== 'ai') runner.scheduleSearch()
     }
 
+    /**
+     * The primary action, from its key or its button. It acts on the whole set, so a search
+     * still inside its auto-apply debounce answers first: the set is the one the bar asks for.
+     */
+    function runPrimaryAction(): void {
+        const settling = runner.settleAutoApply()
+        if (!settling) {
+            activatePrimary(config)
+            return
+        }
+        void settling.then(() => {
+            if (!unmounted) activatePrimary(config)
+        })
+    }
+
     /** New query, the mode chips, the Enter combinations, recent items, the numbered modes: `query-shortcuts.ts`. */
     function handleModifierShortcuts(e: KeyboardEvent): boolean {
         return routeModifierShortcut(e, {
@@ -463,9 +481,7 @@
             onModeChange: handleModeChange,
             onFocusInput: focusInput,
             onToggleRecent: recent.toggle,
-            onPrimaryAction: () => {
-                activatePrimaryOnResults(config)
-            },
+            onPrimaryAction: runPrimaryAction,
         })
     }
 
@@ -591,9 +607,7 @@
             <Button
                 variant="primary"
                 disabled={config.inputsDisabled || results.length === 0}
-                onclick={() => {
-                    activatePrimary(config)
-                }}
+                onclick={runPrimaryAction}
                 tooltipContent={config.primaryAction.tooltip}
                 keyHint={queryKeyLabel(config.primaryAction.shortcut)}
                 aria-keyshortcuts={queryKeyAria(config.primaryAction.shortcut)}

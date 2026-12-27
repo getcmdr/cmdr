@@ -231,7 +231,7 @@
         // Awaits the index's full-row answer (`snapshot-fill.ts`), so the pane opens with
         // every hit rather than the 30 this list renders. Milliseconds against the
         // in-memory index, and the dialog stays up meanwhile.
-        const promotion = await promoteResultsToPane(() => liveRun, runners.buildFullRowQuery)
+        const promotion = await promoteResultsToPane(() => liveRun)
         if (!promotion) return
         if (promotion.handedOffRunId !== null) handedOffRun = promotion.handedOffRunId
         onShowAllInMainWindow?.(promotion.snapshotId, options)

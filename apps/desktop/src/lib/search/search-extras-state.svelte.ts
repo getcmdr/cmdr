@@ -13,14 +13,30 @@
  */
 
 import { SvelteMap } from 'svelte/reactivity'
-import type { SearchQuery } from '#lib/tauri-commands/index.js'
+import type { HistoryFilters, SearchQuery } from '#lib/tauri-commands/index.js'
+import type { SearchMode } from '#lib/query-ui/query-filter-state.svelte.js'
 import type { CoverageNote } from './coverage-note'
+
+/** The bar and the chips as a run read them: what names a search, in a pane and in the recents. */
+export interface RunInputs {
+  mode: SearchMode
+  /** The bar's text. */
+  query: string
+  /** What the user asked the AI, and the title the AI gave it. `null` outside AI mode. */
+  aiPrompt: string | null
+  aiLabel: string | null
+  filters: HistoryFilters
+  /** The scope box as typed, so `''` still means "wherever I was". */
+  scope: string
+  caseSensitive: boolean
+  excludeSystemDirs: boolean
+}
 
 /**
  * The run the rows in the dialog came from, as it was ASKED. The bar and the chips can be
  * edited since without a re-run, so whatever acts on the rows as a set reads this.
  */
-export interface LastRun {
+export interface LastRun extends RunInputs {
   /** What the run sent. */
   payload: SearchQuery
 }

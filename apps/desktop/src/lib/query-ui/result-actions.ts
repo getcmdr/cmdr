@@ -12,17 +12,11 @@
 import type { EnterAction } from './enter-action'
 import type { QueryDialogConfig } from './query-dialog-config'
 
-/** Footer primary button: hands the current result set to the primary action. */
-export function activatePrimary<E>(config: QueryDialogConfig<E>): void {
-  const results = config.state.getResults()
-  if (config.primaryAction) void config.primaryAction.handler(results)
-}
-
 /**
- * ⌥⏎: same action, but only when there's something to act on. The footer button carries
- * its own `disabled` state instead, so the two paths guard differently on purpose.
+ * ⌥⏎ and the footer's primary button: hands the current result set to the primary action,
+ * when there's something in it.
  */
-export function activatePrimaryOnResults<E>(config: QueryDialogConfig<E>): void {
+export function activatePrimary<E>(config: QueryDialogConfig<E>): void {
   const results = config.state.getResults()
   if (results.length > 0 && config.primaryAction) void config.primaryAction.handler(results)
 }

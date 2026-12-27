@@ -348,6 +348,13 @@ merge live in `result-paging.ts`; the run state in `query-runner.svelte.ts`.
 - **↓ off the last row holds while more is coming**, instead of looping to the top: the list's end isn't the results'
   end, and the page it already asked for is on its way.
 
+### The primary action waits for a pending auto-apply
+
+⌥⏎ and the footer's primary button act on the whole result set. Within the debounce, or while the auto-applied answer is
+out, that set still answers the previous question, so `runPrimaryAction` first awaits `runner.settleAutoApply()` (which
+fires a waiting debounce at once), then acts on what came back. With nothing pending it acts right away. An edit nobody
+will auto-run (setting off, AI mode) isn't pending: the action takes the rows on show.
+
 ### Count-only results
 
 Count-only is Search-only (`config.filterChipsExtras.countOnly` / `onToggleCountOnly`; Selection leaves both undefined
