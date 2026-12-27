@@ -472,7 +472,7 @@ whatever keeps a copy or a move safe lives in the layer, so no tool can run arou
   folder left out whole is one item with `filesInside`, `null` when nobody counted). A settled record rebuilt from the
   journal (the ring forgot it) has no skip list, so no `leftOut`.
 - **Originals a move left because their device gives no dates** are `outcome.originalsKept`, and `outcome.next` tells
-  the agent that the user is asked about them (`SettledOp::originals_stay`). No tool can answer: the delete takes a
+  the agent that only the user decides about them (`SettledOp::originals_stay`). No tool can answer: the delete takes a
   person.
 - **An operation that did less than asked says how much and what to do** (`SettledOp::left_behind`, the one place that
   words it): `outcome.next`, with `outcome.filesNotDone` for a copy or move. ❗ A stopped move's `leftOut` can be empty
