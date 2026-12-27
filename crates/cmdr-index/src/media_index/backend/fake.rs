@@ -34,11 +34,9 @@ pub struct FakeVisionBackend {
     scripted: HashMap<String, String>,
     scripted_tags: HashMap<String, Vec<Tag>>,
     scripted_embedding: HashMap<String, Vec<f32>>,
-    scripted_clip: HashMap<String, Vec<f32>>,
     failing: HashSet<String>,
     missing: HashSet<String>,
     engine_version: Option<String>,
-    taxonomy_version: Option<String>,
 }
 
 impl FakeVisionBackend {
@@ -71,18 +69,6 @@ impl FakeVisionBackend {
         self
     }
 
-    /// Script the exact CLIP image embedding for a path (precise semantic-search tests).
-    /// Unscripted paths get [`fake_clip_embedding`] over the path (the shared bag-of-words
-    /// space the fake text encoder also projects onto, so text→image alignment holds).
-    #[allow(
-        dead_code,
-        reason = "a fake's scripting surface; not every knob has a test behind it yet"
-    )]
-    pub fn with_clip_embedding(mut self, path: impl Into<String>, embedding: Vec<f32>) -> Self {
-        self.scripted_clip.insert(path.into(), embedding);
-        self
-    }
-
     /// Script a decode failure for a path.
     pub fn failing_for(mut self, path: impl Into<String>) -> Self {
         self.failing.insert(path.into());
@@ -98,23 +84,8 @@ impl FakeVisionBackend {
     }
 
     /// Override the OCR engine-version stamp (to simulate an OS/Vision engine change).
-    #[allow(
-        dead_code,
-        reason = "a fake's scripting surface; not every knob has a test behind it yet"
-    )]
     pub fn with_engine_version(mut self, version: impl Into<String>) -> Self {
         self.engine_version = Some(version.into());
-        self
-    }
-
-    /// Override the tag-taxonomy-version stamp (to simulate an OS taxonomy change,
-    /// which must re-tag stale rows — media_index Decision 4).
-    #[allow(
-        dead_code,
-        reason = "a fake's scripting surface; not every knob has a test behind it yet"
-    )]
-    pub fn with_taxonomy_version(mut self, version: impl Into<String>) -> Self {
-        self.taxonomy_version = Some(version.into());
         self
     }
 }
@@ -160,9 +131,7 @@ impl VisionBackend for FakeVisionBackend {
     }
 
     fn taxonomy_version(&self) -> String {
-        self.taxonomy_version
-            .clone()
-            .unwrap_or_else(|| "fake-tax-1".to_string())
+        "fake-tax-1".to_string()
     }
 
     fn ocr(&self, input: &ImageInput) -> Result<OcrResult, VisionError> {
@@ -226,12 +195,7 @@ impl VisionBackend for FakeVisionBackend {
             return Err(VisionError::Decode(input.path.clone()));
         }
         let vision = if want_vision { Some(self.analyze(input)?) } else { None };
-        let clip = want_clip.then(|| {
-            self.scripted_clip
-                .get(&input.path)
-                .cloned()
-                .unwrap_or_else(|| fake_clip_embedding(&input.path))
-        });
+        let clip = want_clip.then(|| fake_clip_embedding(&input.path));
         Ok(MediaAnalysis { vision, clip })
     }
 }
