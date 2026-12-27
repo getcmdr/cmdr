@@ -75,8 +75,8 @@ What goes quiet or wrong after a move:
 - **Compare by script, before and after**: every log call as (level, target, text), every test by name, and
   `bindings.ts`. Every moved log line keeps its old target by name: filters and past reports know it.
 - **Checks that name a path or a crate can pass on nothing**: `AndCrates` and the narrowed trees in
-  `workspace-member-coverage.go`, `clippy-e2e-features`, `fixture-lane-coverage`, and `type-drift`, which skips a file
-  it can't find. Plant a violation in the new crate for each.
+  `workspace-member-coverage.go`, `clippy-e2e-features`, and `fixture-lane-coverage`. Plant a violation in the new crate
+  for each.
 - **Lanes that pick tests by module path go empty**: the disk-image lane fails on zero tests, a nextest group doesn't.
 - **Hand-run commands in comments run nothing and still look fine**: search for `nextest run -p cmdr` and
   `cargo test -p cmdr` in what moved, and for the old module path everywhere.

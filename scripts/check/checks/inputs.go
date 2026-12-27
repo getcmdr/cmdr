@@ -441,12 +441,10 @@ var svelteInputs = inputs(treeGlobs(frontendSourceRoots...), []string{
 	// The two Rust emit sites `rust-command-id-drift.test.ts` parses.
 	"crates/cmdr-menu/src/ids.rs",
 	"apps/desktop/src-tauri/src/dock/menu/rows.rs",
-	// Case files, lists, and images that live elsewhere and the frontend's tests, `type-drift`, or
+	// Case files, lists, and images that live elsewhere and the frontend's tests or
 	// its sources read (`TestSvelteInputsCoverWhatTheFrontendReadsOutsideItsTree`).
 	"apps/desktop/src-tauri/capabilities/*.json",
 	"apps/desktop/src-tauri/src/commands/settings.rs",
-	"crates/cmdr-network/src/known_shares.rs",
-	"crates/cmdr-network/src/smb_client.rs",
 	"apps/desktop/src-tauri/src/os_app_dirs_cases.json",
 	"apps/desktop/src-tauri/src/settings/archive_extension_fold_cases.json",
 	"apps/desktop/src-tauri/src/settings/archive_extensions.rs",

@@ -39,6 +39,8 @@ export interface ShareInfo {
   isDisk: boolean
   /** Optional description/comment for the share */
   comment: string | null
+  /** A hidden share (`C$`): its row shows only while hidden files are shown. */
+  isHidden: boolean
 }
 
 /** Authentication mode detected for a host. */

@@ -45,6 +45,8 @@ export interface FileEntry {
   isPackage?: boolean
   size?: number
   physicalSize?: number
+  /** Set for local files only, so a hardlinked file can be told from a copy of it. */
+  inode?: number | null
   /**
    * What the row's Size cell shows under each "Size display" setting (a folder's
    * from its recursive sizes), decided by the backend; read it through

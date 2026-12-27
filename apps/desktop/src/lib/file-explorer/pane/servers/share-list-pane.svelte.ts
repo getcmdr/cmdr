@@ -240,7 +240,7 @@ export function createShareListPane(deps: ShareListPaneDeps): ShareListPane {
     // are hidden, so its absence says nothing: the server answers for it, and a typo comes
     // back as the mount's own "no share called" (cmdr-reports#134).
     if (isHiddenShareName(shareName)) {
-      mountFromHere({ name: shareName, isDisk: true, comment: null })
+      mountFromHere({ name: shareName, isDisk: true, comment: null, isHidden: isHiddenShareName(shareName) })
       return
     }
     addToast(
@@ -303,5 +303,10 @@ function isHiddenShareName(name: string): boolean {
 
 /** A share row as the mount takes it: its name, and the description the server set. */
 function shareOf(entry: FileEntry): ShareInfo {
-  return { name: entry.name, isDisk: true, comment: entry.shareMeta?.description ?? null }
+  return {
+    name: entry.name,
+    isDisk: true,
+    comment: entry.shareMeta?.description ?? null,
+    isHidden: entry.isHidden ?? false,
+  }
 }

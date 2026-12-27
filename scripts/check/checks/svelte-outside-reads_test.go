@@ -31,8 +31,7 @@ func outsideReads(root, file, source string) []string {
 	isTest := strings.Contains(file, ".test.")
 	var out []string
 	for line := range strings.SplitSeq(source, "\n") {
-		opens := isTest && outsideReadLineRE.MatchString(line) || outsideImportRE.MatchString(line) ||
-			path.Base(file) == "check-type-drift.ts" // the `type-drift` check itself, which lists what it compares
+		opens := isTest && outsideReadLineRE.MatchString(line) || outsideImportRE.MatchString(line)
 		if !opens {
 			continue
 		}

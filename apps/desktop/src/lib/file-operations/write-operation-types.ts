@@ -22,6 +22,7 @@ import type {
   OsJunkFiles,
   MountedVolumeAction,
   NamedLeavesRefusal,
+  SpaceShortfall,
   StagedLeftovers,
   TrashRefusalKind,
   TrashRefusedReason,
@@ -117,6 +118,8 @@ export interface WriteOperationConfig {
    *  bulk-skips these upfront so the progress bar reflects them immediately. Ignored
    *  for other resolution modes. */
   preKnownConflicts?: string[]
+  /** What a copy does when the destination looks too small for it. */
+  spaceShortfall?: SpaceShortfall
   /** The top-level sources split into files and folders, for the queue row's "2 folders and 1 file". */
   sourceKinds?: ItemKinds
   /** Whether the transfer leaves OS junk files (`cmdr_fs::os_junk_files`) out of its destination. */

@@ -80,7 +80,7 @@ const host: NetworkHost = {
   source: 'discovered',
 }
 const server: ShareListServer = { host, label: 'My NAS' }
-const testshare: ShareInfo = { name: 'testshare', isDisk: true, comment: null }
+const testshare: ShareInfo = { name: 'testshare', isDisk: true, comment: null, isHidden: false }
 const listed = (authMode: ShareListResult['authMode']): ShareListResult => ({
   shares: [testshare],
   authMode,

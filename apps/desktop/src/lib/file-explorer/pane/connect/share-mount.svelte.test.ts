@@ -65,7 +65,7 @@ const host: NetworkHost = {
   source: 'discovered',
 }
 
-const testshare: ShareInfo = { name: 'testshare', isDisk: true, comment: null }
+const testshare: ShareInfo = { name: 'testshare', isDisk: true, comment: null, isHidden: false }
 
 const authFailed: MountError = { type: 'auth_failed', server: ADDRESS }
 const authRequired: MountError = { type: 'auth_required', server: ADDRESS, share: 'testshare' }
