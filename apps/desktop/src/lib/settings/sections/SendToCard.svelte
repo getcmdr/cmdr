@@ -2,8 +2,8 @@
     /**
      * The "Remembered apps" card (internally "Send to") in `Behavior > Opening files`: the apps remembered from
      * Open with → Other… (and from picks on folders or mixed selections), which the Open with
-     * submenu lists first. The menu is the only way in, so the card has no Add button: it shows
-     * the list and removes entries.
+     * submenu lists first. The menus are the only way in, so the card has no Add button: it shows
+     * the list, each app's letter for the pane's own "Open with" menu, and removes entries.
      *
      * ❗ **Not a registry setting.** The list lives in the backend's own file
      * (`send-to-apps.json`). The card reads it on mount, renders whatever a removal returns,
@@ -26,6 +26,7 @@
     import SectionCard from '#lib/ui/SectionCard.svelte'
     import Button from '#lib/ui/Button.svelte'
     import Icon from '#lib/ui/Icon.svelte'
+    import ShortcutChip from '#lib/ui/ShortcutChip.svelte'
     import LiveAnnouncer from '#lib/ui/LiveAnnouncer.svelte'
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import { tString } from '#lib/intl/messages.svelte.js'
@@ -171,7 +172,9 @@
 {#if offered && shouldShow('row:behavior.sendTo')}
     <SectionCard id="settings-send-to" label={tString('settings.sendTo.card.title')}>
         <div bind:this={cardElement}>
-            <p class="send-to-intro">{tString('settings.sendTo.intro')}</p>
+            <p class="send-to-intro">{tString('settings.sendTo.intro')}
+                {tString('settings.sendTo.keys')}
+                <ShortcutChip commandId="file.openWith" /></p>
 
             {#if apps !== null}
                 {#if apps.length === 0}
@@ -201,6 +204,9 @@
                                         </span>
                                     {/if}
                                 </span>
+                                {#if view.letter !== null}
+                                    <ShortcutChip key={view.letter} />
+                                {/if}
                                 <span class="send-to-actions" data-remove-index={index}>
                                     <Button
                                         size="mini"

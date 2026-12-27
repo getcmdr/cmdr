@@ -158,6 +158,55 @@ pub(crate) fn listed_row_is_folder(
     (entry.name == name).then_some(entry.is_directory)
 }
 
+/// The rows a menu's "Open with" acts on, split by how an app gets each. The right-click menu and the
+/// pane's own (`menu/pane_open_with/`) both ask here, so they offer the same over the same rows.
+#[cfg(any(target_os = "macos", test))]
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct RowsForApps {
+    /// The rows with a path of their own on this Mac, or inside something that has one.
+    pub native: Vec<PathBuf>,
+    /// The names of the files that open through a working copy. Only the name says which apps fit.
+    pub server_file_names: Vec<String>,
+    /// Whether a row is a folder that no app can be handed: one only a route serves, or one on a
+    /// server beside files that do open. Such rows get no "Open with".
+    pub hold_a_folder_only_cmdr_reads: bool,
+}
+
+/// Splits `rows` for a menu. `known` is a row whose kind the caller already has, for a listing that
+/// doesn't hold it. In memory: the route is read off each path, a kind off the pane's listing.
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn rows_for_apps(
+    editing: Option<&RemoteEditing>,
+    listings: &Listings,
+    rows: &[String],
+    listing_id: Option<&ListingId>,
+    known: Option<(&str, bool)>,
+) -> RowsForApps {
+    use std::path::Path;
+
+    let native: Vec<PathBuf> = rows.iter().filter_map(|row| crate::app_text::native(row)).collect();
+    let server_file_names: Vec<String> = editing
+        .map(|editing| server_files(editing, listings, rows, listing_id))
+        .unwrap_or_default()
+        .iter()
+        .map(ServerFile::name)
+        .collect();
+    let listed = |path: &Path| listed_row_is_folder(listings, listing_id?, path);
+    let known = known.and_then(|(row, is_folder)| Some((crate::app_text::native(row)?, is_folder)));
+    let beside_server_files =
+        !server_file_names.is_empty() && rows.iter().any(|row| listed(Path::new(row)) == Some(true));
+    let hold_a_folder_only_cmdr_reads = beside_server_files
+        || routed_rows_hold_a_folder(&native, |path| {
+            let said = known.as_ref().filter(|(row, _)| row == path);
+            listed(path).or(said.map(|(_, is_folder)| *is_folder))
+        });
+    RowsForApps {
+        native,
+        server_file_names,
+        hold_a_folder_only_cmdr_reads,
+    }
+}
+
 /// Launches `target` on the rows an "Open with" click acts on, for both the listed apps
 /// and "Other…".
 ///

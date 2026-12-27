@@ -7,8 +7,9 @@
  * Which apps those are, their order, and what's remembered is the backend's
  * (`crates/cmdr-file-tools/src/send_to/`), so every change reads the list again.
  *
- * ❗ The menu goes up before the apps are known (asking macOS can take a while on a slow disk), and
- * a key typed meanwhile is kept and pressed once they're here: ⌃O and a letter is one gesture.
+ * ❗ ⌃O and a letter is one gesture, however fast. A key typed before the menu is up, or before the
+ * app it means is listed, is kept and pressed once it can be. ❗ And the rows only ever grow
+ * downward: macOS's apps wait for the remembered ones, or a digit would change its app under a finger.
  */
 
 import { tString } from '#lib/intl/messages.svelte.js'
@@ -25,14 +26,18 @@ import { getAppLogger } from '#lib/logging/logger.js'
 import { eventMatchesCommand } from '#lib/shortcuts/index.js'
 import {
   openWithMenuApps,
+  openWithMenuOffered,
   openWithMenuPick,
   openWithMenuPickOther,
+  openWithMenuRemembered,
   sendToRemove,
   sendToSetLetter,
 } from '#lib/tauri-commands/index.js'
 import { createMenu, type MenuController } from '#lib/ui/menu-controller.svelte.js'
+import { acceleratorChar, itemByAccelerator } from '#lib/ui/menu-navigation.js'
 import type { MenuItem, MenuSection } from '#lib/ui/menu-types.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { shouldDropCrossSourceDuplicate } from '../../../../routes/(main)/dispatch-dedup'
 import { rowDigit } from '../../navigation/favorites-menu.svelte'
 import { createRowLetters, type RowLetters } from '../../navigation/row-letters.svelte'
 import { appRowMenu, rowMenuItems, type AppRowAction } from '../../navigation/row-menu'
@@ -77,42 +82,72 @@ function appRowId(app: RuleApp): string {
 
 function heading({ fileCount, folderCount }: OpenWithRows): string {
   const count = fileCount + folderCount
+  if (count === 1) return tString('menu.context.openWith')
   const params = { count, countText: formatInteger(count) }
   if (folderCount === 0) return tString('fileExplorer.openWithMenu.headingFiles', params)
   if (fileCount === 0) return tString('fileExplorer.openWithMenu.headingFolders', params)
   return tString('fileExplorer.openWithMenu.headingItems', params)
 }
 
-/** Whether `event` can pick a row: a digit but 0 ("Other…" is there from the start), a letter, or Enter. */
-function isPickKey(event: KeyboardEvent, hasCursor: boolean): boolean {
+/** Whether `event` can pick a row: a digit, a letter, Enter, or Space. */
+function isPickKey(event: KeyboardEvent): boolean {
   if (event.metaKey || event.ctrlKey || event.altKey) return false
-  if (event.key === 'Enter' || event.key === ' ') return !hasCursor
-  return event.key.length === 1 && !/^(?:Digit|Numpad)0$/.test(event.code)
+  return event.key === 'Enter' || event.key.length === 1
+}
+
+/** A menu on its way up: the first key typed for it, and whether Escape took it back. */
+interface Opening {
+  calledOff: boolean
+  key: KeyboardEvent | null
+}
+
+/** The rows as the backend takes them, with macOS's answer to whether one is a folder once it's in. */
+function sentRows({ paths, listingId, folderCount }: OpenWithRows, holdAFolder: boolean | null): OpenWithMenuRows {
+  return { paths, listingId, holdAFolder: holdAFolder ?? folderCount > 0 }
 }
 
 export function createOpenWithMenu(deps: OpenWithMenuDeps): OpenWithMenuController {
   let rows = $state<OpenWithRows | null>(null)
-  let apps = $state.raw<OpenWithMenuApps | null>(null)
-  let loading = $state(false)
-  // Not reactive: which read is the latest, a key typed before the apps came, and an open under way.
+  // `null` until the first answer.
+  let remembered = $state.raw<SendToView[] | null>(null)
+  let offered = $state.raw<OpenWithMenuApps | null>(null)
+  // Not reactive: which read is the latest, a key typed before its app was listed, and an open under way.
   let latestRead = 0
   let earlyKey: KeyboardEvent | null = null
-  let opening = false
+  let opening: Opening | null = null
 
-  const remembered = $derived<SendToView[]>(apps?.remembered.apps ?? [])
-  const suggested = $derived<OpenRuleAppChoice[]>(apps?.suggested ?? [])
+  const suggested = $derived.by((): OpenRuleAppChoice[] => {
+    if (remembered === null || offered === null) return []
+    const listed = remembered.map(({ app }) => appRowId(app))
+    return offered.suggested.filter(({ app }) => !listed.includes(appRowId(app)))
+  })
+  /** The app macOS opens these rows in, remembered or not. */
+  const defaultRowId = $derived.by(() => {
+    const choice = offered?.suggested.find(({ isDefault }) => isDefault)
+    return choice ? appRowId(choice.app) : null
+  })
 
   const letters = createRowLetters({
     getLetters: () =>
-      Object.fromEntries(remembered.flatMap(({ app, letter }) => (letter === null ? [] : [[appRowId(app), letter]]))),
+      Object.fromEntries(
+        (remembered ?? []).flatMap(({ app, letter }) => (letter === null ? [] : [[appRowId(app), letter]])),
+      ),
     getInputRef: deps.getShortcutInput,
     save: async ({ rowId, letter }) => {
-      const app = [...remembered, ...suggested].map((view) => view.app).find((listed) => appRowId(listed) === rowId)
+      const app = [...(remembered ?? []), ...suggested]
+        .map((view) => view.app)
+        .find((listed) => appRowId(listed) === rowId)
       if (!app) return
       await sendToSetLetter(app, letter)
       await reload()
     },
   })
+
+  function appLabel(app: RuleApp, missing: boolean): string {
+    if (missing) return tString('fileExplorer.openWithMenu.notInstalled', { appName: app.displayName })
+    if (appRowId(app) === defaultRowId) return tString('menu.context.openWithDefault', { app: app.displayName })
+    return app.displayName
+  }
 
   function appItem(
     { app, icon }: Pick<SendToView, 'app' | 'icon'>,
@@ -122,9 +157,7 @@ export function createOpenWithMenu(deps: OpenWithMenuDeps): OpenWithMenuControll
     const value = appRowId(app)
     return {
       value,
-      label: state.missing
-        ? tString('fileExplorer.openWithMenu.notInstalled', { appName: app.displayName })
-        : app.displayName,
+      label: appLabel(app, state.missing),
       icon: icon === null ? { lucide: 'app-window' } : { src: icon },
       accelerator: rowDigit(index),
       shortcut: letters.menuShortcutOf(value),
@@ -137,14 +170,28 @@ export function createOpenWithMenu(deps: OpenWithMenuDeps): OpenWithMenuControll
 
   const sections = $derived.by((): MenuSection<OpenWithMenuRow>[] => {
     if (!rows) return []
-    const rememberedItems = remembered.map((view, index) =>
-      appItem(view, index, { remembered: true, missing: view.status.kind === 'notFound' }),
-    )
-    const suggestedItems = suggested.map((choice, index) =>
-      appItem(choice, remembered.length + index, { remembered: false, missing: false }),
-    )
-    // An empty first section still says what opens.
-    const lists = [rememberedItems, suggestedItems].filter((items) => items.length > 0)
+    const known = remembered ?? []
+    const finding = tString('menu.context.openWithLoading')
+    const list: MenuSection<OpenWithMenuRow>[] = [
+      {
+        id: 'apps',
+        heading: heading(rows),
+        emptyLabel: remembered === null ? finding : tString('fileExplorer.openWithMenu.empty'),
+        items: known.map((view, index) =>
+          appItem(view, index, { remembered: true, missing: view.status.kind === 'notFound' }),
+        ),
+      },
+    ]
+    if (remembered !== null && (offered === null || suggested.length > 0)) {
+      list.push({
+        id: 'suggested',
+        heading: tString('fileExplorer.openWithMenu.suggested'),
+        emptyLabel: finding,
+        items: suggested.map((choice, index) =>
+          appItem(choice, known.length + index, { remembered: false, missing: false }),
+        ),
+      })
+    }
     const other: MenuItem<OpenWithMenuRow> = {
       value: 'other',
       label: tString('menu.context.openWithOther'),
@@ -152,37 +199,50 @@ export function createOpenWithMenu(deps: OpenWithMenuDeps): OpenWithMenuControll
       accelerator: '0',
       data: { kind: 'other' },
     }
-    return [
-      {
-        id: 'apps',
-        heading: heading(rows),
-        emptyLabel: loading ? tString('menu.context.openWithLoading') : undefined,
-        items: lists[0] ?? [],
-      },
-      ...lists.slice(1).map((items) => ({ id: 'suggested', items })),
-      { id: 'other', items: [other] },
-    ]
+    return [...list, { id: 'other', items: [other] }]
   })
+
+  const isLoading = (): boolean => remembered === null || offered === null
+
+  /** Whether the menu can act on a pick key now, rather than keep it for an app still to come. */
+  function canPress(event: KeyboardEvent): boolean {
+    const char = acceleratorChar(event)
+    return char === null ? menu.highlightedValue !== null : itemByAccelerator(sections, char) !== null
+  }
+
+  /** After each answer: a cursor on the first app, and the key that was waiting for it. */
+  function takeIn(): void {
+    const values = sections.flatMap((section) => section.items).map((item) => item.value)
+    if (menu.highlightedValue === null || !values.includes(menu.highlightedValue)) {
+      // "Other…" gets the cursor only once no app is coming: an early Enter would open its panel.
+      const first = values[0] === 'other' && isLoading() ? null : values[0]
+      menu.highlight(first ?? null)
+    }
+    if (earlyKey === null || (isLoading() && !canPress(earlyKey))) return
+    const key = earlyKey
+    earlyKey = null
+    menu.handleKey(key)
+  }
 
   /** Reads the apps for the open rows. Of two reads, the later one counts, whichever lands last. */
   async function reload(): Promise<void> {
     if (!rows || !menu.isOpen) return
     const read = ++latestRead
-    let answer: OpenWithMenuApps | null = null
-    try {
-      answer = await openWithMenuApps(rows.paths)
-    } catch (err) {
-      log.warn('Listing the Open with apps did not work: {err}', { err })
+    const sent = sentRows(rows, null)
+    const land = async <T>(asked: Promise<T>, take: (answer: T | null) => void): Promise<void> => {
+      const answer = await asked.catch((err: unknown) => {
+        log.warn('Listing the Open with apps did not work: {err}', { err })
+        return null
+      })
+      if (read !== latestRead) return
+      take(answer)
+      takeIn()
     }
-    if (read !== latestRead) return
     // A list already up stays when reading it again didn't work.
-    if (answer) apps = answer
-    loading = false
-    const items = sections.flatMap((section) => section.items)
-    if (!items.some((item) => item.value === menu.highlightedValue)) menu.highlight(items[0]?.value ?? null)
-    const key = earlyKey
-    earlyKey = null
-    if (key) menu.handleKey(key)
+    await Promise.all([
+      land(openWithMenuRemembered(), (answer) => (remembered = answer?.apps ?? remembered ?? [])),
+      land(openWithMenuApps(sent), (answer) => (offered = answer ?? offered ?? { suggested: [], holdAFolder: null })),
+    ])
   }
 
   function sayWhyNot(outcome: OpenWithOutcome, appName: string): void {
@@ -197,12 +257,7 @@ export function createOpenWithMenu(deps: OpenWithMenuDeps): OpenWithMenuControll
     if (message !== null) addToast(message, { level: 'warn', id: 'open-with-menu' })
   }
 
-  async function pick(target: RuleApp | 'other', opened: OpenWithRows, holdAFolder: boolean | null): Promise<void> {
-    const sent: OpenWithMenuRows = {
-      paths: opened.paths,
-      listingId: opened.listingId,
-      holdAFolder: holdAFolder ?? opened.folderCount > 0,
-    }
+  async function pick(target: RuleApp | 'other', sent: OpenWithMenuRows): Promise<void> {
     try {
       const outcome = target === 'other' ? await openWithMenuPickOther(sent) : await openWithMenuPick(target, sent)
       sayWhyNot(outcome, target === 'other' ? '' : target.displayName)
@@ -230,16 +285,18 @@ export function createOpenWithMenu(deps: OpenWithMenuDeps): OpenWithMenuControll
         else letters.startEdit(appRowId(data.app))
         return
       }
-      void pick(data.kind === 'other' ? 'other' : data.app, rows, apps?.holdAFolder ?? null)
+      void pick(data.kind === 'other' ? 'other' : data.app, sentRows(rows, offered?.holdAFolder ?? null))
     },
     // The capture field owns every keystroke while it's up.
     isEditing: letters.isEditing,
     onKey: (event) => {
       if (eventMatchesCommand(event, 'file.openWith')) {
-        menu.close()
+        // The File menu can carry the same press here as a command. Noted with the dispatch core's
+        // guard, which a key taken by the menu never reaches, or that half would open it again.
+        if (!shouldDropCrossSourceDuplicate('file.openWith', 'keyboard')) menu.close()
         return true
       }
-      if (loading && isPickKey(event, menu.highlightedValue !== null)) {
+      if (isLoading() && isPickKey(event) && (earlyKey !== null || !canPress(event))) {
         event.preventDefault()
         earlyKey ??= event
         return true
@@ -255,25 +312,60 @@ export function createOpenWithMenu(deps: OpenWithMenuDeps): OpenWithMenuControll
     restoreFocus: deps.restoreFocus,
   })
 
+  /** Keeps what's typed while the menu is on its way: it means a row there, not the pane. */
+  function holdKey(event: KeyboardEvent): void {
+    if (opening === null) return
+    const isEscape = event.key === 'Escape'
+    if (!isEscape && !isPickKey(event)) return
+    if (eventMatchesCommand(event, 'file.openWith')) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    if (isEscape) opening.calledOff = true
+    else opening.key ??= event
+  }
+
+  /** The rows to open, or `null` when there's no menu to show for them, said where it needs saying. */
+  async function readOfferedRows(): Promise<OpenWithRows | null> {
+    const read = await deps.readRows()
+    if (read === null || read.folderCount === 0) return read
+    const isOffered = await openWithMenuOffered(sentRows(read, null)).catch((err: unknown) => {
+      // The pick asks again.
+      log.warn('Asking whether Open with fits did not work: {err}', { err })
+      return true
+    })
+    if (isOffered) return read
+    sayWhyNot('folderOnlyCmdrReads', '')
+    return null
+  }
+
   async function toggle(): Promise<void> {
     if (menu.isOpen) {
       menu.close()
       return
     }
-    if (opening) return
-    opening = true
+    if (opening !== null) return
+    const current: Opening = { calledOff: false, key: null }
+    opening = current
+    window.addEventListener('keydown', holdKey, true)
     try {
-      rows = await deps.readRows()
+      const read = await readOfferedRows()
+      if (read === null || current.calledOff) return
+      rows = read
     } finally {
-      opening = false
+      stopHolding()
     }
-    if (!rows) return
-    apps = null
-    loading = true
+    remembered = null
+    offered = null
     menu.openOffRect(enterMenuAnchor(deps.getPaneElement()))
-    // "Other…" is the only row yet, and an early Enter must not land on it.
     menu.highlight(null)
-    await reload()
+    const answers = reload()
+    if (current.key) menu.handleKey(current.key)
+    await answers
+  }
+
+  function stopHolding(): void {
+    opening = null
+    window.removeEventListener('keydown', holdKey, true)
   }
 
   return {
@@ -283,6 +375,8 @@ export function createOpenWithMenu(deps: OpenWithMenuDeps): OpenWithMenuControll
     reload,
     dispose() {
       latestRead++
+      if (opening) opening.calledOff = true
+      stopHolding()
       menu.destroy()
     },
   }

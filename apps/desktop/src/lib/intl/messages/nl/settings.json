@@ -2853,6 +2853,10 @@
   "@settings.sendTo.intro": {
     "sourceHash": "1aecfdc"
   },
+  "settings.sendTo.keys": "Een app met een sneltoets blijft altijd in de lijst. Sneltoetsen stel je in via het menu ‘Open met’.",
+  "@settings.sendTo.keys": {
+    "sourceHash": "ed76c97"
+  },
   "settings.sendTo.empty": "Nog geen apps. Open een map met een app, of kies er een via ‘Open met → Andere…’, en hij verschijnt hier.",
   "@settings.sendTo.empty": {
     "sourceHash": "8674a8b"

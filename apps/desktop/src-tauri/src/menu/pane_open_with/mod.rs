@@ -9,22 +9,19 @@ use tauri::AppHandle;
 
 use crate::file_system::open_rules::rules::same_app;
 use crate::file_system::open_rules::{OpenRuleAppChoice, RuleApp};
-use crate::file_system::send_to::SendToList;
-use crate::file_system::tool_wiring::send_to::list_for_menu;
 
 pub(crate) mod platform;
 
 #[cfg(test)]
 mod pane_open_with_test;
 
-/// What the menu lists for some rows.
-#[derive(Debug, Clone, Serialize, specta::Type)]
+/// What macOS answers about some rows. The remembered apps come on their own, since this can take a
+/// while on a slow disk.
+#[derive(Debug, Clone, Default, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenWithMenuApps {
-    /// The remembered apps, most recently used first, a gone one included.
-    pub remembered: SendToList,
-    /// The other apps the OS offers for every one of the rows, its default first. Empty when it
-    /// didn't answer in time.
+    /// The apps the OS offers for every one of the rows, its default first, remembered ones
+    /// included. Empty when it didn't answer in time.
     pub suggested: Vec<OpenRuleAppChoice>,
     /// Whether a row is a folder, a package counting as a file. `None` when the OS didn't say in time.
     pub hold_a_folder: Option<bool>,
@@ -56,7 +53,8 @@ pub enum OpenWithOutcome {
     NotInstalled,
     /// Finding the app took too long (one on a disk that isn't answering), so nothing opened.
     NotCheckedInTime,
-    /// A row is a folder in an archive, a repo's history, or a backup, which no app can read.
+    /// A row is a folder that no other app can be handed: in an archive, a repo's history, a
+    /// backup, or on a server.
     FolderOnlyCmdrReads,
     /// "Other…" was closed without a pick.
     Cancelled,
@@ -70,30 +68,26 @@ pub(crate) struct Offered {
     pub(crate) hold_a_folder: bool,
 }
 
-/// The apps in `offered` that aren't already among `remembered`, in their order, each once: the
-/// OS lists every installed copy of an app, and a pick can't tell two apart.
-fn not_remembered(offered: Vec<OpenRuleAppChoice>, remembered: &SendToList) -> Vec<OpenRuleAppChoice> {
+/// `offered` in its order, each app once: the OS lists every installed copy of an app, and a pick
+/// can't tell two apart.
+fn each_once(offered: Vec<OpenRuleAppChoice>) -> Vec<OpenRuleAppChoice> {
     let mut kept: Vec<OpenRuleAppChoice> = Vec::new();
     for choice in offered {
-        let listed = remembered.apps.iter().map(|view| &view.app);
-        if !listed
-            .chain(kept.iter().map(|other| &other.app))
-            .any(|app| same_app(app, &choice.app))
-        {
+        if !kept.iter().any(|other| same_app(&other.app, &choice.app)) {
             kept.push(choice);
         }
     }
     kept
 }
 
-/// The menu's apps for `rows`.
-pub(crate) async fn apps(app: &AppHandle, rows: Vec<String>) -> OpenWithMenuApps {
-    let (remembered, offered) = tokio::join!(list_for_menu(app), platform::offered(rows));
-    OpenWithMenuApps {
-        hold_a_folder: offered.as_ref().map(|answer| answer.hold_a_folder),
-        suggested: offered.map_or_else(Vec::new, |answer| not_remembered(answer.choices, &remembered)),
-        remembered,
-    }
+/// The OS's apps for `rows`.
+pub(crate) async fn apps(app: &AppHandle, rows: OpenWithRows) -> OpenWithMenuApps {
+    platform::offered(app, rows)
+        .await
+        .map_or_else(OpenWithMenuApps::default, |answer| OpenWithMenuApps {
+            suggested: each_once(answer.choices),
+            hold_a_folder: Some(answer.hold_a_folder),
+        })
 }
 
 /// Opens `rows` with `picked`, wherever that app is now.

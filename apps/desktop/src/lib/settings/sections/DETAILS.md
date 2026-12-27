@@ -756,8 +756,9 @@ its first name, "Send to" (`send_to`, `send-to-apps.json`, `settings.sendTo.*`),
 like the rules card: backend-owned (`send-to-apps.json`), own `SectionCard` and anchor, gated on its own `SearchableRow`
 (`SendToCard.rows.ts`), reads on mount, renders what a removal answers, follows `send-to-changed`.
 
-**Decision / why no Add button.** The menu is the only way in, so the card only removes; an app picked here would lack
-the "used just now" ordering the menu gives it.
+**Decision / why no Add button.** The menus are the only way in, so the card only removes, and shows each app's letter
+read-only (it's set in the ⌃O menu, whose key the intro names); an app picked here would lack the "used just now"
+ordering the menu gives it.
 
 **Decision / why it reuses `openWithRules`.** Both features are macOS Open with, so a second capability would always
 agree with the first.

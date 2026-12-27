@@ -377,8 +377,8 @@ macOS's menus remember (the right-click submenu and the pane's ⌃O menu, #2019)
 - **What the pane's menu reads** (`host::list_for_menu`): Settings' list, waiting 500 ms at most, since a person is
   looking at it. A later answer arrives as `send-to-changed`.
 - **Settings** lists and removes (`send_to_list`, `send_to_remove`) on a card titled "Remembered apps": the UI's name
-  for the list, while the code keeps "Send to". There's no Add: an app joins from a menu, and letters show in the pane's
-  menu only.
+  for the list, while the code keeps "Send to". There's no Add: an app joins from a menu. The card shows each app's
+  letter; it's set in the pane's menu.
 
 ## Default app (`default_app.rs`)
 

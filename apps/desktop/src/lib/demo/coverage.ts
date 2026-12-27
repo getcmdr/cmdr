@@ -130,6 +130,8 @@ export const notInDemo = {
   sendToList: OS_SHELL,
   sendToRemove: OS_SHELL,
   sendToSetLetter: OS_SHELL,
+  openWithMenuOffered: OS_SHELL,
+  openWithMenuRemembered: OS_SHELL,
   openWithMenuApps: OS_SHELL,
   openWithMenuPick: OS_SHELL,
   openWithMenuPickOther: OS_SHELL,

@@ -488,9 +488,17 @@
   "@fileExplorer.openWithMenu.notInstalled": {
     "sourceHash": "2bc3522"
   },
-  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Andere apps kunnen geen map openen die in een archief, een back-up of de geschiedenis van een repo zit. Kopieer de map er eerst uit.",
+  "fileExplorer.openWithMenu.suggested": "Voorgesteld door macOS",
+  "@fileExplorer.openWithMenu.suggested": {
+    "sourceHash": "e832d22"
+  },
+  "fileExplorer.openWithMenu.empty": "(Apps die je via ‘Andere…’ kiest of een toets geeft, verschijnen hier)",
+  "@fileExplorer.openWithMenu.empty": {
+    "sourceHash": "e7063bc"
+  },
+  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Andere apps kunnen vanaf hier geen mappen openen. Kopieer ze eerst naar een gewone map op je Mac.",
   "@fileExplorer.openWithMenu.folderOnlyInCmdr": {
-    "sourceHash": "3d7c435"
+    "sourceHash": "bac37ca"
   },
   "fileExplorer.openSelection.ask.title": "{count, plural, one {{countText} bestand openen?} other {{countText} bestanden openen?}}",
   "@fileExplorer.openSelection.ask.title": {

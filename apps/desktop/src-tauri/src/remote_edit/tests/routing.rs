@@ -325,7 +325,7 @@ mod open_with {
     use cmdr_listing::testing::{TestListing, TestListingGuard};
 
     use super::*;
-    use crate::menu::open_with::{Launch, OpenWithTarget, launch_with, server_files};
+    use crate::menu::open_with::{Launch, OpenWithTarget, launch_with, rows_for_apps, server_files};
     use tauri::Manager as _;
 
     fn listing(entries: &[(&str, bool)]) -> TestListingGuard {
@@ -377,6 +377,38 @@ mod open_with {
         let names: Vec<String> = files.iter().map(|file| file.name()).collect();
         assert_eq!(names, ["a.txt", "inside.txt"]);
         assert!(server_files(&door.editing, crate::listing_host::listings(), &rows, None).is_empty());
+    }
+
+    /// Both "Open with" menus ask for a server's files by name, and offer nothing once a folder is
+    /// among them: no app could be handed it.
+    #[tokio::test]
+    async fn a_menu_asks_by_name_for_a_servers_files_and_offers_nothing_beside_a_folder() {
+        let door = Door::new().await;
+        let listing = listing(&[("a.txt", false), ("conf.d", true)]);
+        let split = |rows: &[String]| {
+            let listings = crate::listing_host::listings();
+            rows_for_apps(Some(&door.editing), listings, rows, Some(listing.id()), None)
+        };
+        let file = split(&[at("a.txt")]);
+        assert_eq!(file.server_file_names, ["a.txt"]);
+        assert!(file.native.is_empty() && !file.hold_a_folder_only_cmdr_reads);
+        assert!(split(&[at("a.txt"), at("conf.d")]).hold_a_folder_only_cmdr_reads);
+    }
+
+    /// A folder in an archive on this disk, told by the listing or by whoever knows the row.
+    #[tokio::test]
+    async fn a_folder_in_an_archive_here_is_offered_to_no_app() {
+        let door = Door::new().await;
+        // allowed-fixed-temp-dir: only an absolute prefix for a pure path check; nothing is written.
+        let row = std::env::temp_dir().join("test_user_1/bundle.zip/docs");
+        let row = row.to_string_lossy().into_owned();
+        let split = |is_folder| {
+            let listings = crate::listing_host::listings();
+            let known = Some((row.as_str(), is_folder));
+            rows_for_apps(Some(&door.editing), listings, std::slice::from_ref(&row), None, known)
+        };
+        assert!(split(true).hold_a_folder_only_cmdr_reads);
+        assert!(!split(false).hold_a_folder_only_cmdr_reads);
     }
 }
 

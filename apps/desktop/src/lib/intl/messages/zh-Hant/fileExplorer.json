@@ -483,9 +483,17 @@
   "@fileExplorer.openWithMenu.notInstalled": {
     "sourceHash": "2bc3522"
   },
-  "fileExplorer.openWithMenu.folderOnlyInCmdr": "其他 App 無法開啟封存檔、備份或存放庫歷史記錄裡的資料夾。請先把它複製出來。",
+  "fileExplorer.openWithMenu.suggested": "macOS 建議",
+  "@fileExplorer.openWithMenu.suggested": {
+    "sourceHash": "e832d22"
+  },
+  "fileExplorer.openWithMenu.empty": "（透過「其他⋯」選擇或設定了快速鍵的 App 會顯示在這裡）",
+  "@fileExplorer.openWithMenu.empty": {
+    "sourceHash": "e7063bc"
+  },
+  "fileExplorer.openWithMenu.folderOnlyInCmdr": "其他 App 無法開啟這裡的資料夾。請先把它們複製到你 Mac 上的一般資料夾。",
   "@fileExplorer.openWithMenu.folderOnlyInCmdr": {
-    "sourceHash": "3d7c435"
+    "sourceHash": "bac37ca"
   },
   "fileExplorer.openSelection.ask.title": "{count, plural, other {要開啟 {countText} 個檔案嗎？}}",
   "@fileExplorer.openSelection.ask.title": {

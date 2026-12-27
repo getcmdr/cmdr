@@ -8716,8 +8716,18 @@ export const commands = {
    */
   sendToSetLetter: (picked: RuleApp, letter: string | null) =>
     typedError<SendToList, SendToRefusal>(__TAURI_INVOKE('send_to_set_letter', { picked, letter })),
-  // The apps the pane's "Open with" menu lists for the rows at `paths`.
-  openWithMenuApps: (paths: string[]) => __TAURI_INVOKE<OpenWithMenuApps>('open_with_menu_apps', { paths }),
+  /**
+   *  Whether the pane's "Open with" menu has something to offer for `rows`: `false` when one is a
+   *  folder that no other app can be handed.
+   */
+  openWithMenuOffered: (rows: OpenWithMenuRows) => __TAURI_INVOKE<boolean>('open_with_menu_offered', { rows }),
+  /**
+   *  The remembered apps for the pane's "Open with" menu. A stalled lookup doesn't hold them up for
+   *  long: `send-to-changed` brings what it found.
+   */
+  openWithMenuRemembered: () => __TAURI_INVOKE<SendToList>('open_with_menu_remembered'),
+  // The apps macOS offers for `rows`, a remembered one among them too.
+  openWithMenuApps: (rows: OpenWithMenuRows) => __TAURI_INVOKE<OpenWithMenuApps>('open_with_menu_apps', { rows }),
   // Opens `rows` with `picked`, found again first: one that's gone opens nothing.
   openWithMenuPick: (picked: RuleApp, rows: OpenWithMenuRows) =>
     __TAURI_INVOKE<OpenWithOutcome>('open_with_menu_pick', { picked, rows }),
@@ -22341,13 +22351,14 @@ export type OpenWithCopySource =
   // A file in one of a restic repo's backup snapshots.
   | 'backup'
 
-// What the menu lists for some rows.
+/**
+ *  What macOS answers about some rows. The remembered apps come on their own, since this can take a
+ *  while on a slow disk.
+ */
 export type OpenWithMenuApps = {
-  // The remembered apps, most recently used first, a gone one included.
-  remembered: SendToList
   /**
-   *  The other apps the OS offers for every one of the rows, its default first. Empty when it
-   *  didn't answer in time.
+   *  The apps the OS offers for every one of the rows, its default first, remembered ones
+   *  included. Empty when it didn't answer in time.
    */
   suggested: OpenRuleAppChoice[]
   // Whether a row is a folder, a package counting as a file. `None` when the OS didn't say in time.
@@ -22397,7 +22408,10 @@ export type OpenWithOutcome =
   | 'notInstalled'
   // Finding the app took too long (one on a disk that isn't answering), so nothing opened.
   | 'notCheckedInTime'
-  // A row is a folder in an archive, a repo's history, or a backup, which no app can read.
+  /**
+   *  A row is a folder that no other app can be handed: in an archive, a repo's history, a
+   *  backup, or on a server.
+   */
   | 'folderOnlyCmdrReads'
   // "Other…" was closed without a pick.
   | 'cancelled'

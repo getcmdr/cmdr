@@ -485,9 +485,17 @@
   "@fileExplorer.openWithMenu.notInstalled": {
     "sourceHash": "2bc3522"
   },
-  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Les autres apps ne peuvent pas ouvrir un dossier qui se trouve dans une archive, une sauvegarde ou l’historique d’un dépôt. Copiez-le d’abord ailleurs.",
+  "fileExplorer.openWithMenu.suggested": "Suggestions de macOS",
+  "@fileExplorer.openWithMenu.suggested": {
+    "sourceHash": "e832d22"
+  },
+  "fileExplorer.openWithMenu.empty": "(Les apps choisies via « Autre… » ou associées à une touche s’afficheront ici)",
+  "@fileExplorer.openWithMenu.empty": {
+    "sourceHash": "e7063bc"
+  },
+  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Les autres apps ne peuvent pas ouvrir de dossiers depuis cet emplacement. Copiez-les d’abord dans un dossier ordinaire de votre Mac.",
   "@fileExplorer.openWithMenu.folderOnlyInCmdr": {
-    "sourceHash": "3d7c435"
+    "sourceHash": "bac37ca"
   },
   "fileExplorer.openSelection.ask.title": "{count, plural, one {Ouvrir {countText} fichier ?} many {Ouvrir {countText} fichiers ?} other {Ouvrir {countText} fichiers ?}}",
   "@fileExplorer.openSelection.ask.title": {

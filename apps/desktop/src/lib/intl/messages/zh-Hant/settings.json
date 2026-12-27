@@ -2841,6 +2841,10 @@
   "@settings.sendTo.intro": {
     "sourceHash": "1aecfdc"
   },
+  "settings.sendTo.keys": "設定了快速鍵的 App 會一直留在列表中。請在「開啟檔案的應用程式」選單中設定快速鍵。",
+  "@settings.sendTo.keys": {
+    "sourceHash": "ed76c97"
+  },
   "settings.sendTo.empty": "還沒有 App。用某個 App 開啟資料夾，或透過「開啟檔案的應用程式 → 其他⋯」選擇一個 App，它就會出現在這裡。",
   "@settings.sendTo.empty": {
     "sourceHash": "8674a8b"

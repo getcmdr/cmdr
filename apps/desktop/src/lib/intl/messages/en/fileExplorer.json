@@ -775,9 +775,17 @@
       "appName": "the app's name, for example Preview (do not translate)"
     }
   },
-  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Other apps can’t open a folder from inside an archive, a backup, or a repo’s history. Copy it out first.",
+  "fileExplorer.openWithMenu.suggested": "Suggested by macOS",
+  "@fileExplorer.openWithMenu.suggested": {
+    "description": "Heading in the “Open with” menu (commands.fileOpenWith.label) over the apps macOS lists for the selected files, below the ones Cmdr remembers. Very short: the menu is at most 360 px wide. “macOS” stays as it is."
+  },
+  "fileExplorer.openWithMenu.empty": "(Apps you pick with “Other…” or give a key will show here)",
+  "@fileExplorer.openWithMenu.empty": {
+    "description": "Shown in the “Open with” menu (commands.fileOpenWith.label) where the remembered apps go, while Cmdr remembers none. “Other…” is the menu's last row (menu.context.openWithOther); use your translation of it. “Give a key” means the app's one-letter shortcut key, set with menu.volume.editFavoriteShortcut. Word it like fileExplorer.navigation.favoritesEmpty, in parentheses."
+  },
+  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Other apps can’t open folders from here. Copy them to a regular folder on your Mac first.",
   "@fileExplorer.openWithMenu.folderOnlyInCmdr": {
-    "description": "Warning toast after the user picked an app in the “Open with” menu (commands.fileOpenWith.label) for a folder that isn't a real folder on the disk: it's inside a zip or another archive, a restic backup, or a git repo's history. Nothing opened. “Copy it out” means copying the folder to a normal place on the disk."
+    "description": "Warning toast after the user asked for the “Open with” menu (commands.fileOpenWith.label) on one or more folders that aren't regular folders on the Mac: they're inside a zip or another archive, a backup, a git repo's history, or on a server or phone. No menu opens. “Here” is the place the pane shows."
   },
   "fileExplorer.openSelection.ask.title": "{count, plural, one {Open {countText} file?} other {Open {countText} files?}}",
   "@fileExplorer.openSelection.ask.title": {

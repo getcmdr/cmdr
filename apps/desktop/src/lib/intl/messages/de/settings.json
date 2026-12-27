@@ -2851,6 +2851,10 @@
   "@settings.sendTo.intro": {
     "sourceHash": "1aecfdc"
   },
+  "settings.sendTo.keys": "Eine App mit einer Taste für den Kurzbefehl bleibt immer in der Liste. Tasten legst du im Menü „Öffnen mit“ fest.",
+  "@settings.sendTo.keys": {
+    "sourceHash": "ed76c97"
+  },
   "settings.sendTo.empty": "Noch keine Apps. Öffne einen Ordner mit einer App oder wähle eine unter „Öffnen mit → Andere …“ aus, dann erscheint sie hier.",
   "@settings.sendTo.empty": {
     "sourceHash": "8674a8b"

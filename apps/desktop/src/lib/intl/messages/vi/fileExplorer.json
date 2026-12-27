@@ -485,9 +485,17 @@
   "@fileExplorer.openWithMenu.notInstalled": {
     "sourceHash": "2bc3522"
   },
-  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Các ứng dụng khác không thể mở thư mục nằm trong tệp nén, bản sao lưu hoặc lịch sử của repo. Hãy sao chép thư mục đó ra ngoài trước.",
+  "fileExplorer.openWithMenu.suggested": "macOS gợi ý",
+  "@fileExplorer.openWithMenu.suggested": {
+    "sourceHash": "e832d22"
+  },
+  "fileExplorer.openWithMenu.empty": "(Ứng dụng bạn chọn qua “Khác…” hoặc đặt phím sẽ hiển thị ở đây)",
+  "@fileExplorer.openWithMenu.empty": {
+    "sourceHash": "e7063bc"
+  },
+  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Các ứng dụng khác không thể mở thư mục từ đây. Trước tiên, hãy sao chép chúng vào một thư mục thông thường trên máy Mac.",
   "@fileExplorer.openWithMenu.folderOnlyInCmdr": {
-    "sourceHash": "3d7c435"
+    "sourceHash": "bac37ca"
   },
   "fileExplorer.openSelection.ask.title": "{count, plural, other {Mở {countText} tệp?}}",
   "@fileExplorer.openSelection.ask.title": {

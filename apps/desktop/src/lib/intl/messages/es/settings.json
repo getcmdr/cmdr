@@ -2845,6 +2845,10 @@
   "@settings.sendTo.intro": {
     "sourceHash": "1aecfdc"
   },
+  "settings.sendTo.keys": "Una app con tecla de atajo siempre se queda en la lista. Asigna las teclas en el menú “Abrir con”.",
+  "@settings.sendTo.keys": {
+    "sourceHash": "ed76c97"
+  },
   "settings.sendTo.empty": "Todavía no hay apps. Abre una carpeta con una app, o elige una en “Abrir con → Otro…”, y aparecerá aquí.",
   "@settings.sendTo.empty": {
     "sourceHash": "8674a8b"

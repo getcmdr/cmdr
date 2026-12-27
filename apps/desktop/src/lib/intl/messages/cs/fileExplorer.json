@@ -485,9 +485,17 @@
   "@fileExplorer.openWithMenu.notInstalled": {
     "sourceHash": "2bc3522"
   },
-  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Jiné aplikace nedokážou otevřít složku uvnitř archivu, zálohy nebo historie repozitáře. Nejdřív ji zkopírujte ven.",
+  "fileExplorer.openWithMenu.suggested": "Navrhuje macOS",
+  "@fileExplorer.openWithMenu.suggested": {
+    "sourceHash": "e832d22"
+  },
+  "fileExplorer.openWithMenu.empty": "(Tady se zobrazí aplikace, které zvolíte přes „Jiné…“ nebo kterým přiřadíte klávesu)",
+  "@fileExplorer.openWithMenu.empty": {
+    "sourceHash": "e7063bc"
+  },
+  "fileExplorer.openWithMenu.folderOnlyInCmdr": "Jiné aplikace odsud složky otevřít nedokážou. Nejdřív je zkopírujte do běžné složky ve vašem Macu.",
   "@fileExplorer.openWithMenu.folderOnlyInCmdr": {
-    "sourceHash": "3d7c435"
+    "sourceHash": "bac37ca"
   },
   "fileExplorer.openSelection.ask.title": "{count, plural, one {Otevřít {countText} soubor?} few {Otevřít {countText} soubory?} many {Otevřít {countText} souboru?} other {Otevřít {countText} souborů?}}",
   "@fileExplorer.openSelection.ask.title": {

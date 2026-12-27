@@ -2,23 +2,22 @@
 //! `launch_with`. The app is looked up again at each pick, off the main thread and under a deadline,
 //! so one uninstalled since the menu went up launches nothing.
 
-use std::path::PathBuf;
 use std::time::Duration;
 
 use cmdr_fs::deadline::{blocking_typed_result_with_timeout, blocking_with_timeout};
 use tauri::AppHandle;
 
 use super::super::{Offered, OpenWithOutcome, OpenWithRows};
+use crate::file_system::default_app::listing_paths_reach_other_apps;
 use crate::file_system::open_rules::platform::find_app;
 use crate::file_system::open_rules::rules::same_app;
 use crate::file_system::open_rules::{OpenRuleAppChoice, RuleApp};
 use crate::file_system::open_with::{AppCandidate, compute_open_with_menu};
 use crate::file_system::send_to::SEND_TO;
-use crate::file_viewer::open_with_extract::listing_path;
+use crate::menu::context_menu_facts::paths_to_ask_about;
 use crate::menu::open_with::platform::{OpenWithTarget, PickedFrom, other_target_for, remember_pick_for};
-use crate::menu::open_with::{
-    Launch, announce_if_picker_refused, launch_with, listed_row_is_folder, routed_rows_hold_a_folder,
-};
+use crate::menu::open_with::{Launch, RowsForApps, announce_if_picker_refused, launch_with, rows_for_apps};
+use crate::remote_edit::RemoteEditing;
 
 const LOG_TARGET: &str = "open_with";
 
@@ -29,17 +28,35 @@ const OFFERED_TIMEOUT: Duration = Duration::from_secs(2);
 /// mount.
 const FIND_TIMEOUT: Duration = Duration::from_secs(2);
 
+/// [`super::is_offered`]. In memory.
+pub(crate) fn is_offered(app: &AppHandle, rows: &OpenWithRows) -> bool {
+    // A folder on a server or a phone has no path another app reads. The right-click menu offers
+    // "Open with" over one and says so at the pick.
+    let is_out_of_reach = rows.hold_a_folder && !listing_paths_reach_other_apps(rows.listing_id.as_ref());
+    !is_out_of_reach && !split(app, rows).hold_a_folder_only_cmdr_reads
+}
+
+/// The rows by how an app gets each, as the right-click menu splits them.
+fn split(app: &AppHandle, rows: &OpenWithRows) -> RowsForApps {
+    // Search results have no listing to ask, but a lone row's kind is known.
+    let known = match rows.paths.as_slice() {
+        [row] => Some((row.as_str(), rows.hold_a_folder)),
+        _ => None,
+    };
+    rows_for_apps(
+        RemoteEditing::of(app).as_deref(),
+        crate::listing_host::listings(),
+        &rows.paths,
+        rows.listing_id.as_ref(),
+        known,
+    )
+}
+
 /// [`super::offered`].
-pub(crate) async fn offered(rows: Vec<String>) -> Option<Offered> {
+pub(crate) async fn offered(app: &AppHandle, rows: OpenWithRows) -> Option<Offered> {
+    let split = split(app, &rows);
     let answer = blocking_with_timeout(OFFERED_TIMEOUT, None, move || {
-        // A file inside an archive has nothing at its path for LaunchServices to type, so it's
-        // asked about a stand-in with the same extension.
-        let paths: Vec<PathBuf> = rows
-            .iter()
-            .filter_map(|row| crate::app_text::native(row))
-            .map(|path| listing_path(&path))
-            .collect();
-        let menu = compute_open_with_menu(paths);
+        let menu = compute_open_with_menu(paths_to_ask_about(&split.native, &split.server_file_names));
         Some(Offered {
             choices: menu.choices.candidates.into_iter().map(as_choice).collect(),
             hold_a_folder: menu.rows_hold_a_folder,
@@ -47,7 +64,7 @@ pub(crate) async fn offered(rows: Vec<String>) -> Option<Offered> {
     })
     .await;
     if answer.is_none() {
-        log::warn!(target: LOG_TARGET, "LaunchServices took over {OFFERED_TIMEOUT:?}, so the menu lists only remembered apps");
+        log::warn!(target: LOG_TARGET, "LaunchServices took over {OFFERED_TIMEOUT:?}, so the menu suggests none");
     }
     answer
 }
@@ -68,7 +85,7 @@ fn as_choice(candidate: AppCandidate) -> OpenRuleAppChoice {
 
 /// [`super::open_with`].
 pub(crate) async fn open_with(app: &AppHandle, picked: RuleApp, rows: OpenWithRows) -> OpenWithOutcome {
-    if holds_a_routed_folder(&rows) {
+    if !is_offered(app, &rows) {
         return OpenWithOutcome::FolderOnlyCmdrReads;
     }
     let found = blocking_typed_result_with_timeout(
@@ -100,7 +117,7 @@ pub(crate) async fn open_with(app: &AppHandle, picked: RuleApp, rows: OpenWithRo
 
 /// [`super::open_with_other`].
 pub(crate) async fn open_with_other(app: &AppHandle, rows: OpenWithRows) -> OpenWithOutcome {
-    if holds_a_routed_folder(&rows) {
+    if !is_offered(app, &rows) {
         return OpenWithOutcome::FolderOnlyCmdrReads;
     }
     let handle = app.clone();
@@ -112,17 +129,6 @@ pub(crate) async fn open_with_other(app: &AppHandle, rows: OpenWithRows) -> Open
         }
     })
     .await
-}
-
-/// Whether a row is a folder only Cmdr reads. The right-click menu offers no "Open with" over one;
-/// this menu opens on a key before it knows, and says so at the pick. In memory.
-fn holds_a_routed_folder(rows: &OpenWithRows) -> bool {
-    let paths: Vec<PathBuf> = rows
-        .paths
-        .iter()
-        .filter_map(|row| crate::app_text::native(row))
-        .collect();
-    routed_rows_hold_a_folder(&paths, |path| listed_row_is_folder(rows.listing_id.as_ref()?, path))
 }
 
 /// Launches `target` on the rows and remembers it when it should be. On the main thread, like the

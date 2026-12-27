@@ -1,6 +1,6 @@
 //! "Open with"'s remembered "Send to" apps, for Settings and the pane's own "Open with" menu
 //! (#2019): pass-throughs to `file_system::tool_wiring::send_to`, over `file_system::send_to`'s list
-//! rules, file, and lookups, and to `tool_wiring::open_with_menu` for that menu's apps and picks. A
+//! rules, file, and lookups, and to `menu::pane_open_with` for that menu's apps and picks. A
 //! change answers the list after and broadcasts `send-to-changed`. Registered on every OS; only
 //! macOS's menus ever remember an app, and `openWithRules` hides the surfaces elsewhere.
 
@@ -64,11 +64,27 @@ pub async fn send_to_set_letter(
     wiring::change(&app, "a letter", |apps| set_letter(apps, picked, letter.as_deref())).await
 }
 
-/// The apps the pane's "Open with" menu lists for the rows at `paths`.
+/// Whether the pane's "Open with" menu has something to offer for `rows`: `false` when one is a
+/// folder that no other app can be handed.
 #[tauri::command]
 #[specta::specta]
-pub async fn open_with_menu_apps(app: AppHandle, paths: Vec<String>) -> OpenWithMenuApps {
-    pane_open_with::apps(&app, paths).await
+pub async fn open_with_menu_offered(app: AppHandle, rows: OpenWithMenuRows) -> bool {
+    pane_open_with::platform::is_offered(&app, &rows.into_rows())
+}
+
+/// The remembered apps for the pane's "Open with" menu. A stalled lookup doesn't hold them up for
+/// long: `send-to-changed` brings what it found.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_with_menu_remembered(app: AppHandle) -> SendToList {
+    wiring::list_for_menu(&app).await
+}
+
+/// The apps macOS offers for `rows`, a remembered one among them too.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_with_menu_apps(app: AppHandle, rows: OpenWithMenuRows) -> OpenWithMenuApps {
+    pane_open_with::apps(&app, rows.into_rows()).await
 }
 
 /// Opens `rows` with `picked`, found again first: one that's gone opens nothing.
