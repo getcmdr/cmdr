@@ -637,6 +637,14 @@
             <Button variant="primary" isDefault autoFocus onclick={rounds.openSaved}>
                 {tString('servers.alreadySaved.open')}
             </Button>
+        {:else if rounds.step === 'trust'}
+            <!-- The safe choice has the focus, each time a key or a certificate comes up. ❌ Never
+                 "Trust": a Return meant for the form would trust one nobody read. -->
+            {#key rounds.trustPrompt}
+                <Button variant="secondary" autoFocus onclick={cancel}>
+                    {tString('servers.sheet.cancel')}
+                </Button>
+            {/key}
         {:else}
             <Button variant="secondary" onclick={cancel}>
                 {tString('servers.sheet.cancel')}

@@ -118,6 +118,12 @@ export async function addServerThroughSheet(
       async () => {
         round = await readSheetRound(tauriPage)
         if (round === 'host_key') {
+          // The safe choice has the focus, so a stray Return trusts nothing.
+          await expect
+            .poll(async () => tauriPage.evaluate<string>(`document.activeElement?.textContent.trim() ?? ''`), {
+              timeout: waitBudget(2000),
+            })
+            .toBe('Cancel')
           await pointerClick(tauriPage, `document.querySelector('${SHEET} .host-key .trust-row .btn-primary')`)
           return false
         }
