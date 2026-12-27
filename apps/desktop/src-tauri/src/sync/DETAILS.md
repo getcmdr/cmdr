@@ -83,7 +83,7 @@ plan (a share that went read-only, a drive swapped), and the confirmation is the
   the counts: unpick one delete and pick another, and the review reads the same while another file goes.
 - **`State::plan_revision` is new after every change** to what a person could have reviewed: a pick, a reset, a re-plan,
   a re-walk, a re-classify, each pair the content pass settles, the show filters. A new writer of the rows sets it too.
-  It's drawn from one counter for the whole process, so a word given in one session never names a plan in another (a
+  It's drawn from the store's one counter (`PlanRevisions`), so a word given in one session never names a plan in another (a
   swap opens a new session). Finer than the generation, which only says whether row ids still name the same rows.
 - **What a start answers**: no word, `GuardRefused`. A word for another plan, `ReviewChanged` with the new review, even
   where both read the same. The right word beside any other refusal, `GuardRefused` with all of them

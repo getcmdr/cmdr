@@ -120,11 +120,13 @@ struct State {
     /// command names the generation its row ids came from, and a stale one is
     /// refused (`SyncError::StaleRows`), ❌ never read against the new rows.
     generation: u32,
-    /// Which plan the rows hold, from [`next_plan_revision`]. New whenever anything a
+    /// Which plan the rows hold ([`State::new_plan`]). New whenever anything a
     /// person could have reviewed moves: a pick or a reset, a re-plan, a re-walk, a
     /// re-classify, a pair the content pass settled, the show filters. Finer than
     /// `generation`, which only says whether row ids still name the same rows.
     plan_revision: u64,
+    /// Where the next revision comes from: the store's one counter.
+    revisions: PlanRevisions,
     /// The last review the session answered (what the frontend shows). A start
     /// that reads a different one refuses with the new one
     /// (`SyncError::ReviewChanged`), so a person never starts a run they didn't see.
@@ -135,11 +137,23 @@ struct State {
     provenance: provenance::Provenance,
 }
 
-/// A plan revision nothing has had yet. One counter for every session, so a revision
-/// accepted in one never names a plan in another (swapping sides opens a new session).
-fn next_plan_revision() -> u64 {
-    static LAST: AtomicU64 = AtomicU64::new(0);
-    LAST.fetch_add(1, Ordering::Relaxed) + 1
+/// Hands out plan revisions, each one new. One counter for the store's every session, so
+/// a revision accepted in one never names a plan in another (swapping sides opens a new
+/// session).
+#[derive(Clone, Default)]
+struct PlanRevisions(Arc<AtomicU64>);
+
+impl PlanRevisions {
+    fn next(&self) -> u64 {
+        self.0.fetch_add(1, Ordering::Relaxed) + 1
+    }
+}
+
+impl State {
+    /// The plan is another one from here on: whatever a person accepted was for the last.
+    fn new_plan(&mut self) {
+        self.plan_revision = self.revisions.next();
+    }
 }
 
 /// One dialog's comparison.
@@ -231,6 +245,7 @@ pub(crate) struct SyncSessions {
     runtime: Runtime,
     max_sessions: usize,
     sessions: Mutex<Vec<Arc<Session>>>,
+    revisions: PlanRevisions,
     /// What proposers asked for, which a dialog's sessions point at.
     proposals: provenance::Proposals,
 }
@@ -246,6 +261,7 @@ impl SyncSessions {
             runtime,
             max_sessions: max_sessions.max(1),
             sessions: Mutex::new(Vec::new()),
+            revisions: PlanRevisions::default(),
             proposals: provenance::Proposals::default(),
         }
     }
@@ -289,7 +305,8 @@ impl SyncSessions {
                 filters: SyncShowFilters::default(),
                 compared: None,
                 generation: 0,
-                plan_revision: next_plan_revision(),
+                plan_revision: self.revisions.next(),
+                revisions: self.revisions.clone(),
                 shown_review: None,
                 job: None,
             }),
@@ -432,7 +449,7 @@ impl SyncSessions {
         {
             let mut state = session.state.lock_ignore_poison();
             state.filters = filters;
-            state.plan_revision = next_plan_revision();
+            state.new_plan();
         }
         session.with_compared(|c, _| {
             c.view.set_filters(&c.pairs, filters);
@@ -472,7 +489,7 @@ impl SyncSessions {
                 if mode != state.mode {
                     state.mode = mode;
                     state.generation = state.generation.wrapping_add(1);
-                    state.plan_revision = next_plan_revision();
+                    state.new_plan();
                     if let Some(c) = state.compared.as_mut() {
                         // The person's changes stay: a mode is a default plan.
                         replan_keeping_changes(&mut c.pairs, mode);
@@ -545,7 +562,7 @@ impl SyncSessions {
                     ContentEvent::Settled { item, outcome } => {
                         {
                             let mut state = job_session.state.lock_ignore_poison();
-                            state.plan_revision = next_plan_revision();
+                            state.new_plan();
                             if let Some(c) = state.compared.as_mut() {
                                 apply_content(&mut c.pairs, mode, item, outcome);
                                 if is_reserved(&c.pairs, &c.left, &c.right, item) {
@@ -624,7 +641,7 @@ fn land(session: &Session, mut compared: Compared, mode: SyncMode, options: Comp
     state.options = options;
     state.compared = Some(compared);
     state.generation = state.generation.wrapping_add(1);
-    state.plan_revision = next_plan_revision();
+    state.new_plan();
 }
 
 async fn walk_job(
