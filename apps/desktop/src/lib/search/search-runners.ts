@@ -29,9 +29,11 @@ import {
   getLastAiPatternKind,
   getMode,
   getQuery,
+  getLastRun,
   getScope,
   setCoverageNote,
   setHiddenInSystemDirs,
+  setLastRun,
   setResultsVolumeId,
 } from './search-state.svelte'
 
@@ -90,10 +92,12 @@ export interface SearchRunners {
    * The last run's payload asked of the index again for more rows: QueryDialog's
    * `loadMore`. The payload is the one the run SENT, so a bar or chip edited since without
    * re-running can't splice another question's rows in, and it repeats none of a run's
-   * side effects (the coverage note, analytics). `null` before this dialog has started a
-   * run of its own (a walk adopted on reopen): the list it shows was asked elsewhere.
+   * side effects (the coverage note, analytics). The record lives with the results
+   * (`getLastRun`), so a reopened dialog pages them too. `null` when no run is behind the list.
    */
   loadMore: (page: QueryPage) => Promise<QueryAnswer | null>
+  /** The bar emptied: the results are gone, and an answer still out is no longer theirs. */
+  forgetLastRun: () => void
   /** The index's half, then a walk over what it can't answer for. QueryDialog's `streamingSource`. */
   streamingSource: QueryStreamSource
   /**
@@ -109,8 +113,11 @@ export interface SearchRunners {
 
 export function createSearchRunners(deps: SearchRunnersDeps): SearchRunners {
   const tracker = createSearchRunTracker()
-  /** What the latest run asked, for `loadMore`. Set the moment either path builds it. */
-  let lastRunPayload: SearchQuery | null = null
+  /**
+   * Bumped as a run starts and as the bar empties, so only the newest run records itself:
+   * building a payload and answering it are both async, and can finish out of order.
+   */
+  let runSeq = 0
 
   async function runSearch(page: QueryPage): Promise<QueryAnswer> {
     // An index answer replaces whatever live run the dialog was following: its rows are
@@ -122,9 +129,13 @@ export function createSearchRunners(deps: SearchRunnersDeps): SearchRunners {
     // caveat sitting under a fresh answer.
     setCoverageNote(null)
     setHiddenInSystemDirs(0)
+    runSeq += 1
+    const seq = runSeq
     const query = { ...(await buildRunQuery(deps.getDefaultScopePath())), limit: page.limit }
-    lastRunPayload = query
     const result = await searchFiles(query)
+    // With the answer, not the ask: until it lands (or when it throws) the previous run's
+    // rows are still the ones on screen.
+    if (seq === runSeq) setLastRun({ payload: query })
     // Ahead of the rows reaching the dialog: anything that acts on one needs its volume.
     setResultsVolumeId(result.targetVolumeId ?? null)
     // Coverage honesty: an empty answer with a structural reason says so, instead of
@@ -137,8 +148,11 @@ export function createSearchRunners(deps: SearchRunnersDeps): SearchRunners {
 
   const streamingSource = createLiveSearchSource({
     buildQuery: async () => {
+      runSeq += 1
+      const seq = runSeq
       const query = await buildRunQuery(deps.getDefaultScopePath())
-      lastRunPayload = query
+      // With the ask: a live run's list starts empty and grows from this question alone.
+      if (seq === runSeq) setLastRun({ payload: query })
       return query
     },
     onRunState: deps.onRunState,
@@ -160,14 +174,19 @@ export function createSearchRunners(deps: SearchRunnersDeps): SearchRunners {
   })
 
   async function loadMore(page: QueryPage): Promise<QueryAnswer | null> {
-    if (!lastRunPayload) return null
-    const result = await searchFiles({ ...lastRunPayload, limit: page.limit })
+    const lastRun = getLastRun()
+    if (!lastRun) return null
+    const result = await searchFiles({ ...lastRun.payload, limit: page.limit })
     return { entries: result.entries, totalCount: result.totalCount }
   }
 
   return {
     runQuery: runSearch,
     loadMore,
+    forgetLastRun: () => {
+      runSeq += 1
+      setLastRun(null)
+    },
     streamingSource,
     buildFullRowQuery: async () => fullRowQuery(await buildRunQuery(deps.getDefaultScopePath())),
   }

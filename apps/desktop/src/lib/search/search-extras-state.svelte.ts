@@ -13,7 +13,17 @@
  */
 
 import { SvelteMap } from 'svelte/reactivity'
+import type { SearchQuery } from '#lib/tauri-commands/index.js'
 import type { CoverageNote } from './coverage-note'
+
+/**
+ * The run the rows in the dialog came from, as it was ASKED. The bar and the chips can be
+ * edited since without a re-run, so whatever acts on the rows as a set reads this.
+ */
+export interface LastRun {
+  /** What the run sent. */
+  payload: SearchQuery
+}
 
 export interface SearchExtrasState {
   getScope(): string
@@ -60,6 +70,13 @@ export interface SearchExtrasState {
   getResultsVolumeId(): string | null
   setResultsVolumeId(value: string | null): void
 
+  /**
+   * The run the results on screen came from, or `null` when there are none to speak for.
+   * Outlives the dialog with the results, so a reopened one can still page them.
+   */
+  getLastRun(): LastRun | null
+  setLastRun(value: LastRun | null): void
+
   getLastAiLabel(): string | null
   getLastAiPattern(): string | null
   getLastAiPatternKind(): 'glob' | 'regex' | null
@@ -101,6 +118,8 @@ export function createSearchExtrasState(): SearchExtrasState {
   let coverageNote = $state<CoverageNote | null>(null)
   let hiddenInSystemDirs = $state(0)
   let resultsVolumeId = $state<string | null>(null)
+  /** Plain, not `$state`: read at the moment of an action, and nothing renders it. */
+  let lastRun: LastRun | null = null
   let lastAiLabel = $state<string | null>(null)
   let lastAiPattern = $state<string | null>(null)
   let lastAiPatternKind = $state<'glob' | 'regex' | null>(null)
@@ -148,6 +167,11 @@ export function createSearchExtrasState(): SearchExtrasState {
       resultsVolumeId = v
     },
 
+    getLastRun: () => lastRun,
+    setLastRun: (v) => {
+      lastRun = v
+    },
+
     getLastAiLabel: () => lastAiLabel,
     getLastAiPattern: () => lastAiPattern,
     getLastAiPatternKind: () => lastAiPatternKind,
@@ -169,8 +193,9 @@ export function createSearchExtrasState(): SearchExtrasState {
       countOnly = false
       coverageNote = null
       hiddenInSystemDirs = 0
-      // The results go with ⌘N (`clearCore`), so the volume they lived on goes too.
+      // The results go with ⌘N (`clearCore`), so what described them goes too.
       resultsVolumeId = null
+      lastRun = null
       lastAiLabel = null
       lastAiPattern = null
       lastAiPatternKind = null
