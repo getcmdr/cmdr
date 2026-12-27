@@ -1,7 +1,8 @@
 <!--
   "What's inside" for a folder, from the digest `cmdr-about::digest` shaped: how many items and of what kinds, what
-  kinds of files hold most of its bytes at any depth, what the folder is when its name says (installed packages, build output), its biggest children, the largest files at any
-  depth, and how much sat untouched for a year. Rows of the section's `<dl>`, beside `AboutRow`'s.
+  kinds of files hold most of its bytes at any depth, what the folder is when its name says (installed packages, build
+  output), its biggest children, the largest files at any depth, and how much sat untouched for a year. Rows of the
+  section's `<dl>`, beside `AboutRow`'s.
 
   An empty folder says so in one line and nothing more. ❌ No rule here: the order, the cut, the class, and every
   "at least" arrive typed.

@@ -55,7 +55,8 @@ pub(crate) struct Gathered {
     /// What the verdict may read of the item, decided where the card was placed.
     pub(crate) item: ItemReach,
     /// What the jobs submit on their own (git's status walk, the digest's arena
-    /// searches and its read of the files below): stopped once the gathering ends, settled or cancelled.
+    /// searches and its read of the files below): stopped once the gathering ends,
+    /// settled or cancelled.
     pub(crate) sub_jobs: SubJobs,
 }
 

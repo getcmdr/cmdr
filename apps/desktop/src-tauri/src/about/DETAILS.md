@@ -156,8 +156,8 @@ The `about_facts` pool (4 target, 12 max workers) bounds how many threads a dead
 the agent's burst of lookups) can't make the next card's quick rows queue past their budget; how the pool grows:
 `crates/cmdr-file-tools/DETAILS.md` § Threading.
 
-A row's job that hands work to the pool of its own (git's status walk, the digest's two arena searches and its read of the files below) goes through
-`session::SubJobs`, never `pool::submit`: once `session::run` ends (settled, cancelled, or its future dropped by the
+A row's job that hands work to the pool of its own (git's status walk, the digest's two arena searches and its read of
+the files below) goes through `session::SubJobs`, never `pool::submit`: once `session::run` ends (settled, cancelled, or its future dropped by the
 lookup's deadline) a sub-job a worker picks up afterwards skips its work, so a closed card leaves no queued walk or
 400–860 ms scan behind. One already running runs on (a status walk warms the repo cache for the next card).
 
@@ -342,13 +342,18 @@ fast as an empty one, and a container is never opened. Rules in `crates/cmdr-abo
   database, and `MainKinds::of` counts them; nothing is stored. **Decision: read at card time, no aggregate** (David,
   #1180): 20,000 files take about 11 ms warm and 0.7 s cold on a real boot-drive index, and 99.97% of its folders hold
   fewer. The same walk in Rust over a synthetic index (20,000 files in 1,500 folders, scattered through 3 M
-  rows) took 14 ms warm and 230 ms with the OS file cache dropped (Linux VM, release build, 2026-12-27).
+  rows) took 14 ms warm and 230 ms with the OS file cache dropped (Linux VM, release build, 2026-12-27). On an M1 the
+  same two queries over a synthetic 12 M-row index took 38 ms warm and 840–870 ms cold for 19,400 files in 1,500
+  scattered folders, and got through about 4,500 files in 800 ms cold where every file's row was scattered too (Python's
+  `sqlite3`, each cold run on a fresh APFS clone, macOS 27.0, 2026-12-27). So a folder near the cap can time out on a
+  cold first open and answer on the next; a lower cap would only take away the warm answers.
   - **The cap (`MOST_FILES`, 20,000) holds twice**: the folder's own file count refuses before a row is read, and the
     read counts too, since that count can be stale or a lower bound. Over it, `Unknown(TooManyFiles)`.
   - ❗ **The read stops by itself** at `ends` and once `SubJobs::is_stopped` (the card settled or closed), asked before
     every row, folders included, so a million empty folders end as fast as a million files. It has to: it holds a pool
     worker and that thread's index connection, which a drive being ejected waits for.
-  - The digest waits for it no longer than for the searches (one `ends`), so its worst case is the 800 ms it had. A cold
+  - The digest waits for it no longer than for the searches (one `ends`). ❗ `ends` counts from before the listing: from
+    after it, a cold listing of 200 ms plus the wait outlasts the row's 1 s, and the whole digest times out. A cold
     read on a drive with no arena loaded does land the digest later than the listing alone would; the card holds the
     section's height, so nothing moves.
 - **An app's data**: the bundle id from the app's own `Info.plist`, then each `APP_DATA_PLACES` folder of the home's

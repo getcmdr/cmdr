@@ -270,6 +270,30 @@ fn the_read_stops_at_the_budgets_end_and_once_the_card_is_gone() {
     );
 }
 
+/// ❗ A listing slow enough to use up the budget (a cold index) still lands, and the parts
+/// beside it time out at once: a wait counted from after the listing would run past the
+/// row's own budget and take the listing down with it.
+#[test]
+fn a_listing_that_used_up_the_budget_still_lands() {
+    let _serialized = cmdr_index::testing::host::test_lock();
+    let data = TestDir::new("about-digest-slow-listing");
+    let (_index, _installed) = cmdr_index::Index::builder().data_dir(&*data).install_for_test();
+    let fx = Fixture::new(&data);
+    let photos = fx.dir(ROOT_ID, "photos");
+    let trip = fx.dir(photos, "trip");
+    fx.file(trip, "a.jpg", 1_000);
+    fx.listed(&[ROOT_ID, photos, trip]);
+    fx.size(photos, 1_000, true);
+    fx.size(trip, 1_000, true);
+    let photos = place(&format!("{ROOT}/photos"));
+
+    let Fact::Known(digest) = folder_digest_by(Instant::now(), &photos, NOW, &SubJobs::default()) else {
+        panic!("the listing answers whatever the time");
+    };
+    assert_eq!(digest.children.known().map(|children| children.count), Some(1));
+    assert_eq!(digest.main_kinds, Some(Fact::unknown(UnknownWhy::TimedOut)));
+}
+
 /// A folder only partly walked says "at least", and one with nothing found so far can't
 /// be told, ❌ never "nothing".
 #[test]
