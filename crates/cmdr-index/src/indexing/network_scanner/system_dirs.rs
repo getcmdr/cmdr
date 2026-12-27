@@ -44,6 +44,7 @@
 //! canonical names is the available signal; if attributes are plumbed through later,
 //! "hidden + system" would generalize this without a hardcoded list.
 
+use crate::fingerprint::fingerprint_of;
 use crate::indexing::store::IndexStore;
 use crate::indexing::writer::WriteMessage;
 
@@ -124,19 +125,16 @@ pub(crate) fn exclusion_stamp_message() -> WriteMessage {
 ///
 /// Content-derived on purpose: ADDING a name changes the fingerprint, so every
 /// existing index rebuilds itself on the next load with no version constant for
-/// anyone to forget to bump. FNV-1a rather than `DefaultHasher` because the value
-/// goes to disk and must not shift with a toolchain upgrade.
+/// anyone to forget to bump.
 fn exclusion_list_fingerprint() -> String {
-    const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
-    const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
-    let mut hash = FNV_OFFSET;
-    for name in EXCLUDED_DIR_NAMES {
-        for byte in name.to_ascii_lowercase().bytes().chain(std::iter::once(b'\n')) {
-            hash ^= u64::from(byte);
-            hash = hash.wrapping_mul(FNV_PRIME);
-        }
-    }
-    format!("{hash:016x}")
+    fingerprint_of_names(EXCLUDED_DIR_NAMES)
+}
+
+/// The names lowercased, because that's how they're matched, through the crate's one hash.
+fn fingerprint_of_names(names: &[&str]) -> String {
+    let folded: Vec<String> = names.iter().map(|name| name.to_ascii_lowercase()).collect();
+    let parts: Vec<&str> = folded.iter().map(String::as_str).collect();
+    fingerprint_of(&parts)
 }
 
 #[cfg(test)]
@@ -318,23 +316,16 @@ mod tests {
             16,
             "a fixed-width hex digest keeps the meta value tidy"
         );
-        // Same hash function, one extra name ⇒ a different digest.
-        let hash_of = |names: &[&str]| {
-            const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
-            const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
-            let mut h = FNV_OFFSET;
-            for name in names {
-                for b in name.to_ascii_lowercase().bytes().chain(std::iter::once(b'\n')) {
-                    h ^= u64::from(b);
-                    h = h.wrapping_mul(FNV_PRIME);
-                }
-            }
-            format!("{h:016x}")
-        };
+        // One extra name ⇒ a different digest.
         assert_ne!(
-            hash_of(&["@eaDir"]),
-            hash_of(&["@eaDir", ".zfs"]),
+            fingerprint_of_names(&["@eaDir"]),
+            fingerprint_of_names(&["@eaDir", ".zfs"]),
             "adding a name must change the fingerprint, so every index re-prunes"
+        );
+        assert_eq!(
+            fingerprint_of_names(&["@eaDir", ".zfs"]),
+            "90c2d16f2069e1ed",
+            "the same names must keep the digest that's on disk, or every network index rebuilds"
         );
     }
 }

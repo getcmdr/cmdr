@@ -1,14 +1,15 @@
 //! One content fingerprint helper, shared by the policy stamps the disposable
 //! caches persist.
 //!
-//! Two subsystems need the same thing: a stable, on-disk value derived from a set
+//! Three stamps need the same thing: a stable, on-disk value derived from a set
 //! of compile-time constants, so that editing those constants re-arms every
 //! existing database with no version number for anyone to forget to bump. The
 //! index's scan-exclusion policy (`indexing::scanner::exclusion_policy_fingerprint`)
-//! is one; the importance subsystem's scoring policy
-//! (`importance::classify::scoring_policy_fingerprint`) is the other. They share
-//! this helper rather than each carrying a copy, so there's one mixing function
-//! with one golden test behind both stamps.
+//! is one, its network excluded-folder list
+//! (`indexing::network_scanner::system_dirs`) another, and the importance
+//! subsystem's scoring policy (`importance::classify::scoring_policy_fingerprint`)
+//! the third. They share this helper rather than each carrying a copy, so there's
+//! one mixing function with one golden test behind all of them.
 
 /// FNV-1a over newline-separated parts, as 16 hex digits.
 ///
