@@ -65,6 +65,8 @@
         showsParentRow,
         toggleShareParentRow,
     } from '../network/share-parent-row.svelte'
+    import { setVolumeColor } from '../pane/volume/volume-colors'
+    import { getVolumeColor } from '../pane/volume/volume-tint.svelte'
     import { detachControlFor } from './detach-control'
     import { runDetach } from './detach-volume'
     import { isDriveRow } from './drive-index-manager.svelte'
@@ -222,7 +224,7 @@
     }
 
     /**
-     * A row's → submenu: its actions, fixes, and switches (`row-menu.ts`, the one list
+     * A row's → submenu: its actions, fixes, switches, and colors (`row-menu.ts`, the one list
      * right-click opens too). An SMB share's "Use Cmdr's fast direct connection" is a switch,
      * on every share Rust knows a switch for, direct ones too, so a direct share can go back
      * to the macOS mount from here; checking it on a share the OS mounted runs "Connect
@@ -240,6 +242,8 @@
             autoReconnect: savedPlaces.get(volume.id)?.autoReconnect,
             shareParentRow: shareParentRowFacts(volume.id),
             canSetShortcut: true,
+            // The Servers row is a door to every server, so there's no one volume to color.
+            color: volume.id === 'network' ? undefined : getVolumeColor(volume.id),
         })
         return rowMenuItems(volume.id, menu, (entry) => ({ kind: 'row-entry', volume, entry }))
     }
@@ -427,6 +431,10 @@
     async function runRowEntry({ volume, entry }: RowMenuPick): Promise<void> {
         if (entry.type === 'toggle') {
             await flipToggle[entry.toggle](volume)
+            return
+        }
+        if (entry.type === 'color') {
+            setVolumeColor(volume.id, entry.color)
             return
         }
         if (entry.type === 'fix') {

@@ -317,6 +317,20 @@ export const appearanceSettings: SettingDefinitionSource[] = [
     default: 'none',
     constraints: { options: TINT_COLOR_OPTIONS },
   },
+  {
+    // Each volume's own color, picked in its submenu in the volume switcher: a JSON map, volume id
+    // to tint color (`file-explorer/pane/volume/volume-colors.ts`). Not a control, but search finds
+    // it: the "Pane tints" card shows its description as the pointer to that submenu.
+    id: 'appearance.volumeColors',
+    section: ['Appearance', 'Colors and formats'],
+    labelKey: 'settings.appearance.volumeColors.label',
+    descriptionKey: 'settings.appearance.volumeColors.description',
+    cardKey: 'settings.appearance.card.paneTints',
+    type: 'string',
+    default: '{}',
+    component: 'text-input',
+    hidden: true,
+  },
 
   // ========================================================================
   // Appearance › Zoom and density

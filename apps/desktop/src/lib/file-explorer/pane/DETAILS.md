@@ -1021,12 +1021,12 @@ first (`applyServerPlaceMoved`); every tab's back/forward history is respelled i
 through `navigate()` (terminal `'fallback'`, no history push) onto the `saved` row, where `place-connect` dials it like
 any first open, so a new host's key or a missing password asks in the usual place; a background tab is respelled in
 place, keeping its cursor row (the same folder), and saved; `lastUsedPaths` moves to the new id, and so do the media
-index's per-volume choices (`followVolumeMove`, idempotent across windows: the second finds nothing under the old id). A
-place that kept its id (a WebDAV base path that moved, or an SMB share at Save) isn't navigated: its row going `saved`
-is what redials the pane. ❗ An SMB share's re-key comes later, at its first MOUNT at the new address, so its event
-carries the new id's live `connectionState` and the row keeps it (or the old row just goes, when the mount's own row is
-already listed): a row re-keyed as `saved` would make the pane dial a share that's up
-(`docs/notes/server-address-move.md` § "SMB: a pending move").
+index's per-volume choices and the volume's color (`followVolumeColor`, `followVolumeMove`, idempotent across windows:
+the second finds nothing under the old id). A place that kept its id (a WebDAV base path that moved, or an SMB share at
+Save) isn't navigated: its row going `saved` is what redials the pane. ❗ An SMB share's re-key comes later, at its
+first MOUNT at the new address, so its event carries the new id's live `connectionState` and the row keeps it (or the
+old row just goes, when the mount's own row is already listed): a row re-keyed as `saved` would make the pane dial a
+share that's up (`docs/notes/server-address-move.md` § "SMB: a pending move").
 
 ### A pane on a phone
 
@@ -2183,6 +2183,16 @@ survive the rebuild on the Rust side, so they aren't in that list.
   type-to-jump match callback applies it manually. Forgetting it lands the cursor one row off on every match.
 - **Selection writes go through the gestures** (`selection-state.svelte.ts`), one reactive write each; `selectedIndices`
   is read-only. `../DETAILS.md` § Selection store.
+- **A pane wears the tint of the volume the path bar names** (`paneVolume.volume`), ❌ not of its `volumeId`, which says
+  `root` in a cloud folder reached through the local disk. That volume's own color wins (`volume/volume-colors.ts`,
+  picked in its submenu in the volume switcher, `../navigation/DETAILS.md` § "Row actions: the → submenu"), else its
+  kind's tint from Settings. Tabs and switcher rows stay plain on purpose.
+- **Volume colors are keyed by volume id** in the hidden `appearance.volumeColors` setting (a JSON map), so a color
+  survives a restart, a remount at another path, and an unplug: nothing prunes an id that isn't listed. A saved server's
+  new address moves it (`followVolumeColor`). An id is as lasting as `crates/cmdr-fs/src/volume/ids.rs` makes it: a
+  mount with no filesystem UUID is keyed by its mount path, and a phone without a serial by its USB port. Decision/Why a
+  setting: it's the frontend's own display state, like `indexing.silencedDrives`, and gets saving, reset, and
+  cross-window sync for free.
 - **Volume tint old-WebKit branch.** On Safari < 16.2 (macOS 12), `color-mix()` doesn't parse, so `volume-tint` reads
   live CSS vars via `getComputedStyle` and mixes in sRGB. A reactive `mediaTick` re-fires `$derived` callers when
   `prefers-color-scheme` flips or the `<html>` class list changes (Increase contrast); without it, dark-mode swaps

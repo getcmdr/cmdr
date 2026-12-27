@@ -62,6 +62,7 @@ const idle = {
   autoReconnect: undefined,
   shareParentRow: undefined,
   canSetShortcut: false,
+  color: undefined,
 }
 
 const usbDrive: VolumeInfo = {
@@ -104,20 +105,21 @@ const place: VolumeInfo = {
 function nameOf(entry: RowMenuEntry): string {
   if (entry.type === 'action') return entry.action
   if (entry.type === 'fix') return `fix:${entry.fix}`
+  if (entry.type === 'color') return `color:${entry.color ?? 'none'}`
   return `toggle:${entry.toggle}`
 }
 
 /** Each non-empty named group as its entries' names, so an assertion reads like the menu. */
 function shape(menu: RowMenu): Partial<Record<keyof RowMenu, string[]>> {
   const out: Partial<Record<keyof RowMenu, string[]>> = {}
-  for (const group of ['actions', 'fixes', 'settings'] as const) {
+  for (const group of ['actions', 'fixes', 'settings', 'colors'] as const) {
     if (menu[group].length > 0) out[group] = menu[group].map(nameOf)
   }
   return out
 }
 
 function allEntries(menu: RowMenu): RowMenuEntry[] {
-  return [...menu.actions, ...menu.fixes, ...menu.settings]
+  return [...menu.actions, ...menu.fixes, ...menu.settings, ...menu.colors]
 }
 
 function entry(menu: RowMenu, name: string) {
@@ -401,6 +403,25 @@ describe('rowMenuItems', () => {
     const { settings } = volumeRowMenu(share, { ...idle, directConnection: false })
     const items = rowMenuItems('x', { ...EMPTY_ROW_MENU, settings }, (e) => e)
     expect(items?.[0].separatorBefore).toBe(false)
+  })
+
+  it('ends a colorable row with the color grid below a rule, then “No color” as text', () => {
+    const items = rowMenuItems(usbDrive.id, volumeRowMenu(usbDrive, { ...idle, color: 'blue' }), (e) => e) ?? []
+    const colors = items.slice(1)
+    expect(colors).toHaveLength(13)
+    expect(colors[0]).toMatchObject({ label: 'Red', separatorBefore: true, groupHeading: 'Pane color' })
+    expect(colors.slice(1).some((item) => item.separatorBefore || item.groupHeading)).toBe(false)
+    expect(colors.slice(0, 12).every((item) => item.swatch)).toBe(true)
+    expect(colors[12]).toMatchObject({ label: 'No color', check: { kind: 'choice', checked: false } })
+    expect(colors[12].swatch).toBeUndefined()
+    expect(colors.filter((item) => item.check?.kind === 'choice' && item.check.checked)).toMatchObject([
+      { label: 'Blue', swatch: 'var(--color-tint-blue)' },
+    ])
+  })
+
+  it('checks “No color” on a volume without one, and offers no colors where the surface has none', () => {
+    expect(entry(volumeRowMenu(usbDrive, { ...idle, color: null }), 'color:none')).toMatchObject({ checked: true })
+    expect(volumeRowMenu(usbDrive, idle).colors).toEqual([])
   })
 
   it('carries a switch’s explanation onto its row as the tooltip', () => {

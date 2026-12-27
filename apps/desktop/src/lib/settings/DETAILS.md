@@ -899,11 +899,12 @@ then JSON, which is also what stops a quote or newline in a value forging a row.
 - **`mcpMasked`**: the whole value goes, because no shape catches it half-typed. Today that's `analytics.email`.
 - **A masked value can't come back**: `set_setting`'s question refuses a value holding the placeholder (`invalidValue`),
   or copying what it read would overwrite a real base URL with `https://host/********`.
-- **The audit** (every registered setting, 2026-11-02, 156 of them): booleans, numbers, durations, and enums hold no
-  free text. Of the 18 strings and four string arrays, only `ai.cloudProviderConfigs` can hold a credential (`baseUrl`),
-  and `analytics.email` is personal. The rest name things the disclosure already covers: folder paths and volume ids
-  (`mediaIndex.*`, `indexing.silencedDrives`), a model id (`askCmdr.interactiveModel`), app ids, versions, dates, and
-  formats. API keys and SMB passwords are in the OS secret store, outside the registry.
+- **The audit** (every registered setting, 2026-11-02, 156 of them; `appearance.volumeColors` added 2026-12-27):
+  booleans, numbers, durations, and enums hold no free text. Of the 19 strings and four string arrays, only
+  `ai.cloudProviderConfigs` can hold a credential (`baseUrl`), and `analytics.email` is personal. The rest name things
+  the disclosure already covers: folder paths and volume ids (`mediaIndex.*`, `indexing.silencedDrives`,
+  `appearance.volumeColors`), a model id (`askCmdr.interactiveModel`), app ids, versions, dates, and formats. API keys
+  and SMB passwords are in the OS secret store, outside the registry.
 - **`set_setting`'s question shows the person the real old value** (only `sensitive` masks it there): it reaches the
   dialog, never the tool result (`ask_plans.rs`).
 

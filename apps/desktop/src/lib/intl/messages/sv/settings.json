@@ -383,6 +383,14 @@
   "@settings.appearance.tintMtp.keywords": {
     "sourceHash": "332d7b6"
   },
+  "settings.appearance.volumeColors.label": "Volymfärger",
+  "@settings.appearance.volumeColors.label": {
+    "sourceHash": "bb2d8e6"
+  },
+  "settings.appearance.volumeColors.description": "Om du vill färga en enskild volym väljer du en färg i dess meny i volymväljaren.",
+  "@settings.appearance.volumeColors.description": {
+    "sourceHash": "ef70f9b"
+  },
   "settings.appearance.textSize.label": "Textstorlek",
   "@settings.appearance.textSize.label": {
     "sourceHash": "d68761c"

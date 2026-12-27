@@ -2217,6 +2217,14 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
+  "fileExplorer.navigation.volumeColor": "Paneelkleur",
+  "@fileExplorer.navigation.volumeColor": {
+    "sourceHash": "e7c6eec"
+  },
+  "fileExplorer.navigation.noVolumeColor": "Geen kleur",
+  "@fileExplorer.navigation.noVolumeColor": {
+    "sourceHash": "e3a821f"
+  },
   "fileExplorer.shareParentRow.hint": "‘..’ bracht je naar de gedeelde mappen op {server}. Wil je ‘..’ hier niet? Zet het hieronder uit, of wanneer je wilt in het menu van de gedeelde map in de volumekiezer.",
   "@fileExplorer.shareParentRow.hint": {
     "sourceHash": "9a36c30"

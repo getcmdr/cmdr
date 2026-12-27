@@ -2199,6 +2199,14 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
+  "fileExplorer.navigation.volumeColor": "Panelfärg",
+  "@fileExplorer.navigation.volumeColor": {
+    "sourceHash": "e7c6eec"
+  },
+  "fileExplorer.navigation.noVolumeColor": "Ingen färg",
+  "@fileExplorer.navigation.noVolumeColor": {
+    "sourceHash": "e3a821f"
+  },
   "fileExplorer.shareParentRow.hint": "”..” tog dig till de delade mapparna på {server}. Vill du inte ha ”..”-raden här? Stäng av den nedan eller när som helst i den delade mappens meny i volymväljaren.",
   "@fileExplorer.shareParentRow.hint": {
     "sourceHash": "9a36c30"

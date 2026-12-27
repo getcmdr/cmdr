@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => {
     applyServerPlaceMoved: vi.fn(),
     dismissSignInForPlaces: vi.fn(),
     followVolumeMove: vi.fn(),
+    followVolumeColor: vi.fn(),
     notePlacesMoved: vi.fn(),
     warn: vi.fn(),
   }
@@ -59,6 +60,7 @@ vi.mock('#lib/servers/sign-in-sheet-state.svelte.js', () => ({
   dismissSignInForPlaces: mocks.dismissSignInForPlaces,
 }))
 vi.mock('#lib/media-index/network-volume-prefs.js', () => ({ followVolumeMove: mocks.followVolumeMove }))
+vi.mock('../volume/volume-colors', () => ({ followVolumeColor: mocks.followVolumeColor }))
 vi.mock('./place-moves.svelte', () => ({ notePlacesMoved: mocks.notePlacesMoved }))
 vi.mock('#lib/logging/logger.js', () => ({
   getAppLogger: () => ({ warn: mocks.warn, info: vi.fn(), debug: vi.fn(), error: vi.fn() }),
@@ -139,12 +141,24 @@ describe('createVolumeRootFollow', () => {
     const moved = {
       oldPrefix: 'sftp://test_user_1@testnas.local:22',
       newPrefix: 'sftp://test_user_1@testnas2.local:22',
-      places: [],
-    } as unknown as ServerPlaceMoved
+      places: [
+        {
+          oldVolumeId: 'sftp-old',
+          newVolumeId: 'sftp-new',
+          newRoot: NEW_ROOT,
+          newLanding: NEW_ROOT,
+          name: 'Testnas',
+          connectionState: null,
+        },
+      ],
+    } satisfies ServerPlaceMoved
     ;(mocks.moveHandler as Handler<ServerPlaceMoved>)(moved)
     await flush()
 
     expect(mocks.warn).not.toHaveBeenCalled()
+    // What's stored by volume id follows the place to its new one: its color, its index choices.
+    expect(mocks.followVolumeColor).toHaveBeenCalledWith('sftp-old', 'sftp-new')
+    expect(mocks.followVolumeMove).toHaveBeenCalledWith('sftp-old', 'sftp-new')
   })
 
   it('logs a rule that throws instead of letting it escape', async () => {

@@ -383,6 +383,14 @@
   "@settings.appearance.tintMtp.keywords": {
     "sourceHash": "332d7b6"
   },
+  "settings.appearance.volumeColors.label": "Volume-Farben",
+  "@settings.appearance.volumeColors.label": {
+    "sourceHash": "bb2d8e6"
+  },
+  "settings.appearance.volumeColors.description": "Um ein einzelnes Volume einzufärben, wähle in seinem Menü in der Volume-Auswahl eine Farbe.",
+  "@settings.appearance.volumeColors.description": {
+    "sourceHash": "ef70f9b"
+  },
   "settings.appearance.textSize.label": "Textgröße",
   "@settings.appearance.textSize.label": {
     "sourceHash": "d68761c"

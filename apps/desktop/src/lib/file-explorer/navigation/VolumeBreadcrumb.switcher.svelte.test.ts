@@ -28,6 +28,13 @@ import {
 } from './test-volume-breadcrumb-harness'
 import VolumeBreadcrumb from './VolumeBreadcrumb.svelte'
 
+/** An open submenu's rows above its color grid, which `VolumeBreadcrumb.colors.svelte.test.ts` covers. */
+function submenuActionRows(): HTMLElement[] {
+  return [
+    ...document.querySelectorAll<HTMLElement>('[data-menu-submenu] [data-menu-row]:not([data-menu-row*=":color:"])'),
+  ]
+}
+
 /**
  * The switcher's server rows: the dot that says how live the place is, and the
  * Disconnect control that replaces Eject on one.
@@ -112,7 +119,7 @@ describe('VolumeBreadcrumb server rows', () => {
     flushSync()
     await tick()
     await tick()
-    return [...document.querySelectorAll<HTMLElement>('[data-menu-submenu] [data-menu-row]')]
+    return submenuActionRows()
   }
 
   it('opens the place’s submenu on right-click: the server actions, read off the row and the saved store', async () => {
@@ -522,7 +529,7 @@ describe('VolumeBreadcrumb share submenu', () => {
   }
 
   function submenuRows(): HTMLElement[] {
-    return [...document.querySelectorAll<HTMLElement>('[data-menu-submenu] [data-menu-row]')]
+    return submenuActionRows()
   }
 
   it('opens the submenu when the pointer rests on the row', async () => {

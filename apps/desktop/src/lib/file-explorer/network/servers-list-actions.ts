@@ -308,6 +308,8 @@ export function createServerRowActions(deps: ServerRowActionDeps): ServerRowActi
       shareParentRow: undefined,
       // The Servers list shows no picker letters; the switcher row is where one is set.
       canSetShortcut: false,
+      // A color is picked in the volume switcher.
+      color: undefined,
     })
   }
 
@@ -336,8 +338,8 @@ export function createServerRowActions(deps: ServerRowActionDeps): ServerRowActi
       await runRowFix({ volume: volumeForRow(row), fix: entry.fix })
       return
     }
-    // A share-list row's verbs: no Servers row offers them.
-    if (entry.type === 'share') return
+    // A share-list row's verbs, and the switcher's colors: no Servers row offers them.
+    if (entry.type === 'share' || entry.type === 'color') return
     const host = row.host
     if (entry.type === 'account') {
       if (!host) return

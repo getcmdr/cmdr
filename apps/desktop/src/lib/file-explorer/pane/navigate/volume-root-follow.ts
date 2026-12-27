@@ -34,6 +34,7 @@ import { applyServerPlaceMoved, applyVolumeRootChanged } from '#lib/stores/volum
 import { dismissSignInForPlaces } from '#lib/servers/sign-in-sheet-state.svelte.js'
 import { followVolumeMove } from '#lib/media-index/network-volume-prefs.js'
 import { getAppLogger } from '#lib/logging/logger.js'
+import { followVolumeColor } from '../volume/volume-colors'
 import { pathAfterRootChange } from '../../navigation/root-change-follow'
 import { getActiveTab, type TabManager } from '../../tabs/tab-state-manager.svelte'
 import type { NavigateIntent, NavigateResult } from './navigate'
@@ -124,7 +125,11 @@ export function createVolumeRootFollow(
       dismissSignInForPlaces(oldVolumeIds)
     },
     notePlacesMoved,
-    followVolumePrefs: ({ oldVolumeId, newVolumeId }) => followVolumeMove(oldVolumeId, newVolumeId),
+    followVolumePrefs: ({ oldVolumeId, newVolumeId }) => {
+      // First: the media index's half asks the backend, and can fail.
+      followVolumeColor(oldVolumeId, newVolumeId)
+      return followVolumeMove(oldVolumeId, newVolumeId)
+    },
   }
   let unlisteners: UnlistenFn[] = []
   return {

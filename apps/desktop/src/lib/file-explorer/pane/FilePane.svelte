@@ -798,24 +798,11 @@
      * is meaningless, so we skip the space query and hide the bottom disk-usage bar.
      */
     const isDiskImageVolume = $derived(currentVolumeInfo?.isDiskImage === true)
-    /**
-     * Background tint for this pane based on the user's volume-type tint settings.
-     * `null` when the user picked "no tint" for this volume's kind (the common case).
-     */
-    const paneTintBg = $derived(getPaneTintBg(volumeId, currentVolumeInfo?.fsType, currentVolumeInfo?.category))
-    /**
-     * Active tint name (or null) for `data-pane-tint` on `.file-pane`. The
-     * selection-fg fallback rule in `app.css` keys off this attribute to
-     * switch text color when the tinted bg + cursor-active would otherwise
-     * push selection-fg below AA. Always tracks `paneTintBg`.
-     */
-    const paneTintName = $derived(getPaneTintName(volumeId, currentVolumeInfo?.fsType, currentVolumeInfo?.category))
-
     // SMB reconnect + direct-upgrade view state: the alt-view decision deriveds
     // (reconnecting / gave-up / needs-auth), the reconnect-manager subscription
     // effect, and the cancel / disconnect / connect-directly handlers live in a
     // `*.svelte.ts` factory. The pane keeps the shared `currentVolumeInfo` derived
-    // (tint + disk-image + eject read it too) and passes it in.
+    // (disk-image + eject read it too) and passes it in.
     const smbView = createSmbViewState({
         getVolumeId: () => volumeId,
         getCurrentPath: () => currentPath,
@@ -861,12 +848,20 @@
     })
 
     // The volume the pane is on: ONE answer for the header, the checkmark, the index
-    // prompt, and the disk space below (`navigation/pane-volume-state.svelte.ts`).
+    // prompt, the tint, and the disk space below (`navigation/pane-volume-state.svelte.ts`).
     const paneVolume = createPaneVolumeState({
         getVolumes: getStoreVolumes,
         getVolumeId: () => volumeId,
         getCurrentPath: () => currentPath,
     })
+
+    // The tint of the volume the path bar NAMES, ❌ not of `volumeId`, which stays the boot disk while the
+    // pane stands in a cloud folder on it. `volumeId` stands in only while the path bar can't name one.
+    const tintVolume = $derived(paneVolume.volume ?? currentVolumeInfo)
+    const tintVolumeId = $derived(tintVolume?.id ?? volumeId)
+    const paneTintBg = $derived(getPaneTintBg(tintVolumeId, tintVolume?.fsType, tintVolume?.category))
+    /** For `data-pane-tint`, which `app.css`'s selection-text fallback keys off. Always tracks `paneTintBg`. */
+    const paneTintName = $derived(getPaneTintName(tintVolumeId, tintVolume?.fsType, tintVolume?.category))
 
     // Live per-pane disk space, keyed by the disk under the pane's folder and following
     // it by any route (`volume-space.svelte.ts`).
