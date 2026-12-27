@@ -60,6 +60,7 @@ export const menuCommands = [
   'edit.paste',
   'edit.pasteAsMove',
   // File operations
+  'file.openWith',
   'file.view',
   'file.viewInApp',
   'file.compareByContent',

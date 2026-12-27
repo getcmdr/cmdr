@@ -92,6 +92,7 @@ pub mod open_with;
 pub(crate) mod page_bar;
 pub(crate) mod page_context;
 pub(crate) mod page_slots;
+pub(crate) mod pane_open_with;
 #[cfg(target_os = "macos")]
 mod provider_logos;
 mod rebuild;

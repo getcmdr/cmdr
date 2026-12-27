@@ -89,6 +89,7 @@ display-only keys, swaps) are the native bar's, so macOS's; the rows themselves 
   submenus, `SlotGroup` rows, revealed by the live menu), plus `find_title_run`, which both a `SlotGroup` and
   `context_menu_icons.rs` use to find their rows in the live `NSMenu`. A leaf below the sub-builders and the live menu,
   so none of them cycles through another.
+- `pane_open_with/`: the pane's own "Open with" menu, ⌃O (§ "The Open with menu").
 - `open_with/` (macOS and Windows): the file menu's "Open with". `mod.rs` runs a pick (`handle_pick`, `launch_with`)
   for both; `platform/` draws it per OS and says what "Other…" is (`OpenWithTarget`, `other_target`). macOS's arm builds
   the native submenu (`OPEN_WITH_SUBMENU_ID`; `build_pending_open_with_submenu` / `fill_open_with_submenu` are the late
@@ -269,7 +270,9 @@ Exceptions that do NOT use `"execute-command"`. Every context-menu lane among th
   until then the right-clicked row's, read off its name (`remember::kind_by_name`: a known package suffix is a
   package), so a `.rtfd` or `.app` counts as a file on both paths. "Other…"'s panel says "the selected items" when a
   row is a folder, else "the selected files".
-  The list itself: `crates/cmdr-file-tools/DETAILS.md` § "Send to".
+  The list itself: `crates/cmdr-file-tools/DETAILS.md` § "Send to". The pane's own menu (⌃O, `file.openWith`, the File
+  menu's "Open with") launches and remembers through here too, with its rows as arguments (`other_target_for`,
+  `remember_pick_for`): § "The Open with menu".
 - **Finder tag colors** (macOS): the file context menu carries seven circle items
   (`file_context_menu.rs::append_tag_color_group`, shown for files AND folders wherever `can_tag` says the row can hold one:
   hidden on a phone, ADB, SFTP, WebDAV, an archive's insides, and a `.git`-portal row, and on a share with no named
@@ -780,6 +783,21 @@ Only `"main"` does the enable/disable step there.
 The enable/disable step is the private `set_menu_context("explorer" | "other")` helper: it stores whether the explorer
 owns the menu and recomputes every item (`"main"` → file-scoped items enabled, `"other"` → greyed). This is a visual
 hint reinforcing the focus guard in `on_menu_event`.
+
+## The Open with menu (`pane_open_with/`)
+
+The backend of the pane's "Open with" menu (⌃O, #2019); its window side is
+`apps/desktop/src/lib/file-explorer/pane/DETAILS.md` § "The Open with menu".
+
+- **Listing**: the remembered apps (`send_to::list_for_menu`) and LaunchServices' apps for the rows, asked at the same
+  time, each under its own deadline, so a slow one costs only its own part. `not_remembered` takes out what's listed
+  already and second copies of one app: a pick names the app by identity, so two copies would be one row twice.
+- **A pick looks the app up again** (`find_app`, 2 s, off the main thread): one uninstalled since the menu went up
+  answers `NotInstalled` and launches nothing. Then it goes through `menu::open_with::launch_with` on the main thread,
+  ❌ no second launch path: archive copies and refusals stay the right-click menu's. The E2E build records the rows instead.
+- **A folder only Cmdr reads** (in an archive, a repo's history, a backup) is refused at the pick, before "Other…"
+  shows its panel. The right-click menu leaves the slot out there; a key has to say something.
+- **Outcomes**: `OpenWithOutcome` is what the window words. `NotOpened` means an event told the main window already.
 
 ## Dialog refusals, and the one writer of an item's enabled state
 

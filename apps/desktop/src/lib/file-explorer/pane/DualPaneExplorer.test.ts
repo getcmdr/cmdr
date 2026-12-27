@@ -69,6 +69,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   cancelListing: vi.fn().mockResolvedValue(undefined),
   listDirectoryEnd: vi.fn().mockResolvedValue(undefined),
   onListingGone: vi.fn(() => () => {}),
+  onSendToChanged: vi.fn(() => Promise.resolve(() => {})),
   keepListingsAlive: vi.fn().mockResolvedValue([]),
   openFile: vi.fn().mockResolvedValue(undefined),
   getIcons: vi.fn().mockResolvedValue({ data: {}, timedOut: false }),

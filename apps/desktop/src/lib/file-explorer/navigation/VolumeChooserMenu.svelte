@@ -52,7 +52,7 @@
     import DriveIndexBadge from './DriveIndexBadge.svelte'
     import FavoriteRowLabel from './FavoriteRowLabel.svelte'
     import RowShortcutField from './RowShortcutField.svelte'
-    import { createRowLetters } from './row-letters.svelte'
+    import { createRowLetters, saveLocationLetter } from './row-letters.svelte'
     import { createFavoritesMenu, type FavoritesRow } from './favorites-menu.svelte'
     import ImageIndexDriveBadge from './ImageIndexDriveBadge.svelte'
     import UsbSpeedDot from './UsbSpeedDot.svelte'
@@ -165,7 +165,11 @@
      * Every row's letter and its "Set shortcut key…" capture, favorites and volume rows alike: ONE
      * controller, so a letter moving between a favorite and a drive shows on both rows at once.
      */
-    const letters = createRowLetters({ getLetters: () => getRowShortcuts(), getInputRef: () => shortcutInputRef })
+    const letters = createRowLetters({
+        getLetters: () => getRowShortcuts(),
+        getInputRef: () => shortcutInputRef,
+        save: saveLocationLetter,
+    })
 
     /**
      * The favorites section's rows and edits: the ⌃D menu's own controller, so the two can't

@@ -41,7 +41,8 @@ after the UI or the backend they talk to:
 - `input/`: key dispatch and the per-pane key router, the pane's mouse handling.
 - `layout/`: the divider, the pane split, first-run layout, swap.
 - `mcp/`: the pane and tab mirrors behind `cmdr://state`.
-- `opening/`: what opening a row does (activation, the archive Enter policy, default app, editor, Get Info).
+- `opening/`: what opening a row does (activation, the archive Enter policy, default app, editor, Get Info), and the
+  "Open with" menu (§ "The Open with menu").
 - `search-results/`, `servers/` (the Servers list and a share list), `sorting/`, `type-to-jump/` (with the quick
   filter), `volume/` (capabilities, archive paths, disk space, tint).
 - Pane-side controllers of a feature with its own sibling folder live in that folder, so its `CLAUDE.md` autoloads with
@@ -2718,6 +2719,24 @@ is worded per mode and promises no more than that.
   press whose shape changed meanwhile (another listing, a selection that appeared or vanished) is refused. The context
   menu then opens no menu (❌ never shrinks to the right-clicked row: a Delete of ten files would become one), and
   Services hands over nothing rather than the cursor row.
+
+## The Open with menu
+
+⌃O (`file.openWith`, macOS only, #2019) opens the selection, else the cursor's row, in an app picked by one key.
+`opening/open-with-menu.svelte.ts` is the menu, `opening/open-with-rows.ts` the rows it opens, `OpenWithMenu.svelte` the
+thin render over the house `Menu`. What it lists and what a pick does is the backend's (`src-tauri/src/menu/DETAILS.md`
+§ "The Open with menu").
+
+- **Order**: remembered apps, last used first; the others macOS offers; "Other…". Digits 1–9 go down the apps, 0 is
+  "Other…", and an app's letter picks it wherever it sits. A letter never reorders.
+- **The menu goes up before the apps are known**, since LaunchServices can be slow. A digit, letter, or Enter typed
+  meanwhile is kept and pressed once they're here (the first one only), so ⌃O and a letter is one gesture. The cursor
+  sits on no row until then: "Other…" is the only one, and an early Enter would open its panel.
+- **The rows are read once, as the menu goes up**, and a pick opens those, whatever the selection does later.
+- **A change reads the list again** (a letter, a removal, `send-to-changed`). Of two reads the later one counts.
+- **Letters** are the volume picker's capture (`../navigation/row-letters.svelte.ts`) with its own `save`.
+- **A gone app** stays, dimmed, with "(not installed)"; picking it says so and opens nothing.
+- `FilePane`'s `isHeaderMenuOpen` counts this menu, so the pane leaves keys to its letter capture.
 
 ## Select all of the same kind
 

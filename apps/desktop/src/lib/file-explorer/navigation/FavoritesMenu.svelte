@@ -26,7 +26,7 @@
     import type { VolumeChangePayload } from '../pane/types'
     import FavoriteRowLabel from './FavoriteRowLabel.svelte'
     import RowShortcutField from './RowShortcutField.svelte'
-    import { createRowLetters } from './row-letters.svelte'
+    import { createRowLetters, saveLocationLetter } from './row-letters.svelte'
     import { createFavoritesMenu, FAVORITES_SECTION_ID, type FavoritesRow } from './favorites-menu.svelte'
     import { reportFavoritesMenuOpened, type FavoritesMenuOpenTrigger } from './favorites-analytics'
 
@@ -72,7 +72,11 @@
         return getCachedIcon('dir')
     })
 
-    const letters = createRowLetters({ getLetters: () => getRowShortcuts(), getInputRef: () => shortcutInputRef })
+    const letters = createRowLetters({
+        getLetters: () => getRowShortcuts(),
+        getInputRef: () => shortcutInputRef,
+        save: saveLocationLetter,
+    })
 
     const favorites = createFavoritesMenu({
         getVolumes: () => getVolumes(),

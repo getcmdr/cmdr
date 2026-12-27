@@ -840,7 +840,8 @@ Servers row, a saved place, a phone (getcmdr/cmdr#560). Storage, the one-owner r
   menu or the pane behind it (`isEditing` covers it). On a volume row the capture takes the badges' place while open.
 - **Optimistic**: a save shows its letter at once and hides it on the old owner, until `volumes-changed` publishes the
   same; a refused save drops the override with a toast. The save goes to `setFavoriteShortcut` (bare id) or
-  `setVolumeShortcut` by the row id's prefix.
+  `setVolumeShortcut` by the row id's prefix: `saveLocationLetter`, which each location surface passes as `save`. The
+  "Open with" menu passes its own (`../pane/opening/open-with-menu.svelte.ts`), so the capture is one component for all.
 - **A folded favorites section still answers its letters** (`A`, `D`, `O`, `W`, any the user set), exactly as if it were
   open: the primitive lets a folded row keep its assigned `shortcut` (a key bound to the row by name) but not its
   positional digit. Lead decision, 2026-12-04, keyboard-first: the section is folded by default, so otherwise the

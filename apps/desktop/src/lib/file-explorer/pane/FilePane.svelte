@@ -120,6 +120,8 @@
     import { capabilitiesForPane, paneFolderIsPolledForDeletion, paneRowsAreOsVisible } from './volume/volume-capabilities'
     import { createEnterMenu } from './opening/enter-menu.svelte'
     import Menu from '#lib/ui/Menu.svelte'
+    import OpenWithMenu from './opening/OpenWithMenu.svelte'
+    import { readOpenWithRows } from './opening/open-with-rows'
     import { type CanonicalPath, parentOf, toCanonical } from '#lib/path/canonical.js'
     import { getVolumes as getStoreVolumes } from '#lib/stores/volume-store.svelte.js'
     import type { UnreachableState } from '../tabs/tab-types'
@@ -644,6 +646,7 @@
     let searchResultsViewRef: SearchResultsViewAPI | undefined = $state()
     // The pane's root element, so the Enter-behavior popup can anchor at the cursor row.
     let paneEl: HTMLElement | undefined = $state()
+    let openWithMenu: { toggle: () => Promise<void>; getIsOpen: () => boolean } | undefined = $state()
     let announcer: { announce: (message: string) => void } | undefined = $state()
     let badges: { getElement: () => HTMLElement | undefined } | undefined = $state()
 
@@ -941,7 +944,8 @@
 
     // noinspection JSUnusedGlobalSymbols -- Used dynamically
     export function isHeaderMenuOpen(): boolean {
-        return locationBar?.isHeaderMenuOpen() ?? false
+        // The "Open with" menu too: its letter capture is typed into, like a favorite's rename.
+        return (locationBar?.isHeaderMenuOpen() ?? false) || (openWithMenu?.getIsOpen() ?? false)
     }
 
     // noinspection JSUnusedGlobalSymbols -- Used dynamically
@@ -1860,13 +1864,15 @@
     const handleNavigate = (entry: FileEntry): Promise<void> =>
         (entry.name === '..' && topParent.leave()) || shareList.openShare(entry)
             ? Promise.resolve() : activation.handleNavigate(entry)
+    /** The rows a selection-wide open reads, live (`selected-entries.ts`). */
+    const selectionSource = { getListingId, getSelectedIndices, getCursorIndex, hasParentEntry, getLastSequence,
+        getIncludeHidden: () => includeHidden,
+        getSearchResults: () => (isSearchResultsView ? (searchResultsViewRef?.getEntries() ?? []) : null) }
     // Enter, or ⌘↓ on a plain file, with several files selected, when the person had it open them all
     // (`selection-open.ts`). The keys only: a double-click, the menu's Open, and the tools act on one row.
     const selectionOpen = createSelectionOpen({
         getSelectedCount: () => selection.selectedIndices.size,
-        readSelectedEntries: (want) => readSelectedEntries({ getListingId, getSelectedIndices, getCursorIndex, hasParentEntry,
-            getLastSequence, getIncludeHidden: () => includeHidden, 
-            getSearchResults: () => (isSearchResultsView ? (searchResultsViewRef?.getEntries() ?? []) : null) }, want),
+        readSelectedEntries: (want) => readSelectedEntries(selectionSource, want),
         getVolumeId: () => volumeId,
         activationOf: activation.activationOf,
         goesToAnApp: activation.goesToAnApp,
@@ -1965,6 +1971,12 @@
         if (!isSearchResultsView && trailing.isUnderCursor()) return
         const entry = entryForTool()
         if (entry) await activation.openInDefaultApp(entry)
+    }
+
+    /** Open the "Open with" menu for the selection, else the cursor's entry (⌃O), or close it. */
+    // noinspection JSUnusedGlobalSymbols -- Used dynamically by DualPaneExplorer
+    export async function toggleOpenWithMenu(): Promise<void> {
+        await openWithMenu?.toggle()
     }
 
     /** View the cursor's entry in the app a Cmdr rule names for it (⌥F3), else open it in its app. */
@@ -2739,6 +2751,18 @@
      renders nothing while closed, so this needs no `{#if}`; it owns keys (a document-capture
      listener), positioning, and pointer selection. -->
 <Menu menu={enterMenu.menu} ariaLabel={tString('fileExplorer.archiveEnterMenu.ariaLabel')} />
+
+<OpenWithMenu
+    bind:this={openWithMenu}
+    getPaneElement={() => paneEl ?? null}
+    readRows={() =>
+        readOpenWithRows({
+            ...selectionSource,
+            getCursorResult: () => searchResultsViewRef?.getCursorEntry(),
+            isOnOtherRow: trailing.isUnderCursor,
+        })}
+    restoreFocus={() => onRequestFocus?.()}
+/>
 
 {#if renameFlow.extensionDialogState}
     <ExtensionChangeDialog

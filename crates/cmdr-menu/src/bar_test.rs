@@ -42,32 +42,33 @@ menu Cmdr id=menu_app
   16 predefined quit menu.app.quit
 menu menu.bar.file id=menu_file
   0 item open menu.file.open tracked
-  1 item file_view menu.file.view [F3] tracked
-  2 item file_view_in_app menu.file.viewInApp [Alt+F3] tracked
-  3 item file_compare_by_content menu.file.compareByContent [Shift+F3] tracked
-  4 item edit menu.file.edit [F4] tracked
-  5 separator
-  6 item file_copy menu.file.copy [F5] tracked
-  7 item file_move menu.file.move [F6] tracked
-  8 item file_duplicate menu.file.duplicate [Cmd+D] tracked
-  9 item file_compress menu.file.compress [Alt+F5] tracked
-  10 item file_extract menu.file.extract [Alt+F9] tracked
-  11 item file_new_folder menu.file.newFolder [F7] tracked
-  12 item file_new_file menu.file.newFile [Shift+F4] tracked
-  13 item file_delete menu.file.delete [F8] tracked
-  14 item file_delete_permanently menu.file.deletePermanently [Shift+F8] tracked
-  15 separator
-  16 item rename menu.file.rename [F2] tracked
-  17 item multi_rename menu.file.multiRename [Ctrl+M] tracked
-  18 item change_attributes menu.file.changeAttributes [Ctrl+A] tracked
-  19 item tags_edit menu.file.tags [Ctrl+T] tracked
-  20 item synchronize_folders menu.file.synchronizeFolders [Alt+Shift+F5] tracked
-  21 separator
-  22 item show_in_finder menu.file.showInFileManager [Alt+Cmd+O] tracked
-  23 item open_terminal_here menu.file.openTerminalHere [F9] tracked
-  24 item get_info menu.file.getInfo [Cmd+I] tracked
-  25 item tell_me_about menu.file.tellMeAbout [Cmd+Shift+I] tracked
-  26 item quick_look menu.file.quickLook [Shift+Space] tracked
+  1 item file_open_with menu.context.openWith [Ctrl+O] tracked
+  2 item file_view menu.file.view [F3] tracked
+  3 item file_view_in_app menu.file.viewInApp [Alt+F3] tracked
+  4 item file_compare_by_content menu.file.compareByContent [Shift+F3] tracked
+  5 item edit menu.file.edit [F4] tracked
+  6 separator
+  7 item file_copy menu.file.copy [F5] tracked
+  8 item file_move menu.file.move [F6] tracked
+  9 item file_duplicate menu.file.duplicate [Cmd+D] tracked
+  10 item file_compress menu.file.compress [Alt+F5] tracked
+  11 item file_extract menu.file.extract [Alt+F9] tracked
+  12 item file_new_folder menu.file.newFolder [F7] tracked
+  13 item file_new_file menu.file.newFile [Shift+F4] tracked
+  14 item file_delete menu.file.delete [F8] tracked
+  15 item file_delete_permanently menu.file.deletePermanently [Shift+F8] tracked
+  16 separator
+  17 item rename menu.file.rename [F2] tracked
+  18 item multi_rename menu.file.multiRename [Ctrl+M] tracked
+  19 item change_attributes menu.file.changeAttributes [Ctrl+A] tracked
+  20 item tags_edit menu.file.tags [Ctrl+T] tracked
+  21 item synchronize_folders menu.file.synchronizeFolders [Alt+Shift+F5] tracked
+  22 separator
+  23 item show_in_finder menu.file.showInFileManager [Alt+Cmd+O] tracked
+  24 item open_terminal_here menu.file.openTerminalHere [F9] tracked
+  25 item get_info menu.file.getInfo [Cmd+I] tracked
+  26 item tell_me_about menu.file.tellMeAbout [Cmd+Shift+I] tracked
+  27 item quick_look menu.file.quickLook [Shift+Space] tracked
 menu menu.bar.edit id=menu_edit
   0 item edit_undo menu.edit.undo [Cmd+Z] tracked
   1 predefined redo menu.edit.redo

@@ -290,6 +290,18 @@ export const fileListCommands: CommandSource[] = [
     keywords: ['sync folders', 'synchronize dirs', 'compare folders', 'mirror folder', 'backup folder'],
   },
   {
+    // The pane's menu of apps for the selection (`pane/opening/OpenWithMenu.svelte`). macOS only,
+    // where Cmdr remembers apps; the right-click menu has "Open with" on Windows.
+    id: 'file.openWith',
+    nameKey: 'commands.fileOpenWith.label',
+    descriptionKey: 'commands.fileOpenWith.description',
+    scope: 'Main window/File list',
+    showInPalette: true,
+    needsCapability: 'openWithRules',
+    shortcuts: macOnly('⌃O'),
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+  },
+  {
     id: 'file.view',
     nameKey: 'commands.fileView.label',
     scope: 'Main window/File list',

@@ -43,6 +43,10 @@
         ariaLabel: string
         /** The surface's minimum width in px; it grows to fit its rows. */
         minWidth?: number
+        /** The surface's maximum width in px; a longer label is cut with an ellipsis. */
+        maxWidth?: number
+        /** Re-measures the open surface when it changes: for a menu whose rows arrive after it opened. */
+        refitKey?: string
         /** Replaces the row's text (an inline rename field). */
         label?: Snippet<[MenuRowContext<T>]>
         /** Fills the right end of the row (badges, dots, an eject button). */
@@ -64,6 +68,8 @@
         menu,
         ariaLabel,
         minWidth = 220,
+        maxWidth,
+        refitKey,
         label,
         trailing,
         below,
@@ -214,6 +220,7 @@
     )
     $effect(() => {
         dependOn(disclosureState)
+        dependOn(refitKey)
         if (untrack(() => menu.isOpen && position !== null)) void fitToViewport()
     })
 
@@ -485,6 +492,7 @@
             style:top="{position?.top ?? 0}px"
             style:max-height={position ? `${String(position.maxHeight)}px` : undefined}
             style:min-width="{minWidth}px"
+            style:max-width={maxWidth === undefined ? undefined : `${String(maxWidth)}px`}
             style:visibility={position ? 'visible' : 'hidden'}
             onmousemove={(event: MouseEvent) => {
                 const row = (event.target as HTMLElement | null)?.closest('[data-menu-row]')

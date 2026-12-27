@@ -241,6 +241,7 @@ const EXPECTED_NAMES: Record<string, string> = {
   'operationLog.deselectAll': 'Deselect every item',
   'operationLog.rollBack': 'Roll back the selected items',
   'aboutThis.stopVerdict': 'Stop the AI take',
+  'file.openWith': 'Open with',
   'file.view': 'View',
   'file.viewInApp': 'View in app',
   'file.compareByContent': 'Compare by content…',
@@ -413,6 +414,7 @@ const EXPECTED_DESCRIPTIONS: Record<string, string | undefined> = {
   'selection.toggleAndDown': 'Selects or deselects the file under the cursor, then moves down (Total Commander style)',
   'selection.invert': 'Selects every unselected file and deselects every selected one',
   'selection.selectSameKind': 'Adds every entry like the one under the cursor to the selection, without clearing it',
+  'file.openWith': 'Shows apps to open the selected files with. Press a digit or an app’s letter to pick one.',
   'file.viewInApp':
     'Opens the file under the cursor in the app your rules pick for viewing it, else the way Open in app does.',
   'file.compareByContent':

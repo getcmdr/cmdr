@@ -35,6 +35,7 @@ const APPS: SendToView[] = [
     },
     status: { kind: 'found', path: '/Applications/VLC.app' },
     icon: 'data:image/webp;base64,AA',
+    letter: null,
   },
   {
     app: {
@@ -44,6 +45,7 @@ const APPS: SendToView[] = [
     },
     status: { kind: 'notFound' },
     icon: null,
+    letter: null,
   },
   {
     app: {
@@ -53,6 +55,7 @@ const APPS: SendToView[] = [
     },
     status: { kind: 'notCheckedYet' },
     icon: null,
+    letter: null,
   },
 ]
 

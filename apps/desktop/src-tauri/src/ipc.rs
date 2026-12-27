@@ -930,13 +930,17 @@ macro_rules! ipc_command_manifest {
                 ]
                 dispatch_only: []
             }
-            // "Open with"'s remembered "Send to" apps (`crates/cmdr-file-tools/src/send_to/`). On every OS like
-            // the rules: only macOS's menu ever remembers one, and `openWithRules` hides Settings'
-            // card elsewhere.
+            // "Open with"'s remembered "Send to" apps (`crates/cmdr-file-tools/src/send_to/`) and the
+            // pane's own "Open with" menu. On every OS like the rules: only macOS's menus ever
+            // remember one, and `openWithRules` hides Settings' card and the menu elsewhere.
             cfg(all()) {
                 typed: [
                     crate::commands::send_to::send_to_list,
                     crate::commands::send_to::send_to_remove,
+                    crate::commands::send_to::send_to_set_letter,
+                    crate::commands::send_to::open_with_menu_apps,
+                    crate::commands::send_to::open_with_menu_pick,
+                    crate::commands::send_to::open_with_menu_pick_other,
                 ]
                 dispatch_only: []
             }

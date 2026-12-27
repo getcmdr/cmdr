@@ -1,8 +1,9 @@
 /**
- * The location picker's letters, minus the DOM: which letter each row shows, and the "Set
- * shortcut key…" capture that changes it, for a favorite and every other row alike.
+ * A menu's letters, minus the DOM: which letter each row shows, and the "Set shortcut key…"
+ * capture that changes it. The volume switcher and the favorites menu share the location
+ * picker's letters; the "Open with" menu (`../pane/opening/open-with-menu.svelte.ts`) has its apps' own.
  *
- * ONE letter space (`src-tauri/src/favorites/letters.rs`): a row is keyed by its picker id
+ * The picker's are ONE letter space (`src-tauri/src/favorites/letters.rs`): a row is keyed by its picker id
  * (`fav-<id>` for a favorite, the volume id otherwise, `network` for Servers), the published map
  * comes from `volume-store` (`getRowShortcuts`), and assigning a taken letter moves it. ❗ One
  * controller per surface, shared by every row on it: the switcher hands its own to its favorites
@@ -22,6 +23,8 @@ export interface RowLettersDeps {
   getLetters: () => Record<string, string>
   /** The capture `<input>` of the row being edited, focused when the edit starts. */
   getInputRef: () => HTMLInputElement | undefined
+  /** Keeps the letter, or clears it with `null`. A rejection puts the old letter back and says so. */
+  save: (change: { rowId: string; letter: string | null }) => Promise<void>
 }
 
 export interface RowLetters {
@@ -39,13 +42,12 @@ export interface RowLetters {
   handleKeyDown: (event: KeyboardEvent, rowId: string) => void
 }
 
-/** A favorite's row id; its letter goes through the favorites store by the bare id. */
-function isFavoriteRow(rowId: string): boolean {
+/**
+ * Saves a location picker row's letter: a favorite's through the favorites store by its bare id,
+ * any other row's through the volumes'. What the volume switcher and the favorites menu pass.
+ */
+export function saveLocationLetter({ rowId, letter }: { rowId: string; letter: string | null }): Promise<void> {
   return rowId.startsWith('fav-')
-}
-
-function save(rowId: string, letter: string | null): Promise<void> {
-  return isFavoriteRow(rowId)
     ? setFavoriteShortcut(stripFavoritePrefix(rowId), letter)
     : setVolumeShortcut(rowId, letter)
 }
@@ -98,7 +100,7 @@ export function createRowLetters(deps: RowLettersDeps): RowLetters {
     if (letter === undefined) return
     cancelEdit()
     pending = { rowId, letter }
-    void save(rowId, letter).catch(() => {
+    void deps.save({ rowId, letter }).catch(() => {
       pending = null
       addToast(tString('fileExplorer.navigation.favoriteShortcutSaveFailed'), { level: 'error' })
     })

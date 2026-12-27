@@ -1522,6 +1522,9 @@ surface (the menu, or the open submenu) has an `icon`, the rows without one get 
   and `offsetHeight` would read the capped height and never flip back. The cursor scrolls into view. A submenu
   (`placeBesideRow`) hangs off its parent row's rect with a 5 px overlap, flips left when the right has no room, slides
   up to keep its bottom on screen, and caps at the viewport; it mounts hidden for one measuring pass first.
+- **`maxWidth`** caps the surface (the "Open with" menu, 360 px); the caller's `label` cuts the text and carries the
+  tooltip. **`refitKey`**: a menu whose rows arrive after it opened passes something that changes with them, and the
+  surface is measured and placed again.
 
 **A menu inside a menu** (the drive-index badge sits in a volume-switcher row and opens its own; it's not a submenu — a
 separate consumer owns it). The primitive handles the pair, so neither consumer wires anything:

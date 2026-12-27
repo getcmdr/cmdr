@@ -47,6 +47,11 @@ pub(crate) async fn list<R: Runtime>(app: &AppHandle<R>) -> SendToList {
     host::list(windows_of(app)).await
 }
 
+/// [`list`] for the pane's "Open with" menu, which doesn't wait as long for a stalled lookup.
+pub(crate) async fn list_for_menu<R: Runtime>(app: &AppHandle<R>) -> SendToList {
+    host::list_for_menu(windows_of(app)).await
+}
+
 /// Changes the list as one step (with `list.rs`' functions), saves it, and when it changed, tells
 /// every window (`send-to-changed`). Answers the list after, with its revision.
 pub(crate) async fn change<R: Runtime>(

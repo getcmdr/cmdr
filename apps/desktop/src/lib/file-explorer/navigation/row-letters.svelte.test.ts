@@ -21,7 +21,7 @@ vi.mock('#lib/ui/toast/index.js', () => ({
   },
 }))
 
-import { createRowLetters, type RowLetters } from './row-letters.svelte'
+import { createRowLetters, saveLocationLetter, type RowLetters } from './row-letters.svelte'
 
 let published: Record<string, string> = $state({})
 let dispose: (() => void) | undefined
@@ -29,7 +29,7 @@ let dispose: (() => void) | undefined
 function harness(): RowLetters {
   let letters!: RowLetters
   dispose = $effect.root(() => {
-    letters = createRowLetters({ getLetters: () => published, getInputRef: () => undefined })
+    letters = createRowLetters({ getLetters: () => published, getInputRef: () => undefined, save: saveLocationLetter })
   })
   flushSync()
   return letters
