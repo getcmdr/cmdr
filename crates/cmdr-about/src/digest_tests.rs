@@ -39,7 +39,13 @@ fn the_biggest_children_lead_and_one_with_no_size_comes_last() {
         .collect();
     children.push(child("unsized", true, None));
     children.push(child("huge", true, Some(5_000_000)));
-    let digest = FolderDigest::of(Fact::Known(children), no_files(), no_share(), FolderClass::Plain);
+    let digest = FolderDigest::of(
+        Fact::Known(children),
+        no_files(),
+        no_share(),
+        Fact::Known(None),
+        FolderClass::Plain,
+    );
 
     assert_eq!(listed(&digest).count, 12);
     assert_eq!(listed(&digest).biggest.len(), SHOWN_CHILDREN);
@@ -56,6 +62,7 @@ fn an_unsized_child_still_shows_when_there_is_room() {
         Fact::Known(vec![child("a", true, None), child("b.txt", false, Some(10))]),
         no_files(),
         no_share(),
+        Fact::Known(None),
         FolderClass::Plain,
     );
     assert_eq!(names(&listed(&digest).biggest), ["b.txt", "a"]);
@@ -67,6 +74,7 @@ fn an_empty_folder_says_so_with_zero_children() {
         Fact::Known(Vec::new()),
         Fact::Known(Vec::new()),
         no_share(),
+        Fact::Known(None),
         FolderClass::Plain,
     );
     assert_eq!(listed(&digest).count, 0);
@@ -83,13 +91,20 @@ fn the_largest_files_keep_their_coverage_and_are_cut_to_the_shown_few() {
         Fact::Known(Vec::new()),
         Fact::Known(files),
         no_share(),
+        Fact::Known(None),
         FolderClass::Plain,
     );
     let largest = digest.largest_files.known().expect("known");
     assert_eq!(largest.len(), SHOWN_CHILDREN);
     assert_eq!(largest[0].name.as_str(), "deep-11.mov");
 
-    let unloaded = FolderDigest::of(Fact::Known(Vec::new()), no_files(), no_share(), FolderClass::Plain);
+    let unloaded = FolderDigest::of(
+        Fact::Known(Vec::new()),
+        no_files(),
+        no_share(),
+        Fact::Known(None),
+        FolderClass::Plain,
+    );
     assert_eq!(unloaded.largest_files, Fact::unknown(UnknownWhy::NotIndexed));
 }
 
@@ -103,7 +118,13 @@ fn the_kind_mix_counts_every_child_most_common_first() {
         child("src", true, None),
         child("main.rs", false, Some(1)),
     ];
-    let digest = FolderDigest::of(Fact::Known(children), no_files(), no_share(), FolderClass::Plain);
+    let digest = FolderDigest::of(
+        Fact::Known(children),
+        no_files(),
+        no_share(),
+        Fact::Known(None),
+        FolderClass::Plain,
+    );
     assert_eq!(
         listed(&digest).kind_mix,
         [
@@ -156,6 +177,7 @@ fn an_unlisted_folder_keeps_its_class_and_says_why_its_children_are_unknown() {
         Fact::unknown(UnknownWhy::NotIndexed),
         no_files(),
         no_share(),
+        Fact::Known(None),
         FolderClass::Dependencies,
     );
     assert_eq!(digest.children, Fact::unknown(UnknownWhy::NotIndexed));
@@ -378,4 +400,208 @@ fn no_folders_where_every_place_was_looked_in_is_a_real_answer() {
 fn with_no_place_looked_in_cmdr_cant_tell() {
     let places: Vec<OwnerPlace> = APP_DATA_PLACES.iter().map(|(_, place)| *place).collect();
     assert_eq!(AppData::of(Vec::new(), places), Fact::unknown(UnknownWhy::NotIndexed));
+}
+
+// ── The main kinds ──────────────────────────────────────────────────────────
+
+const GB: u64 = 1_000_000_000;
+
+/// The main kinds of a folder the index listed whole, holding `files`.
+fn main_kinds(files: &[(&str, Option<u64>)]) -> Fact<Option<MainKinds>> {
+    main_kinds_of(SizeCoverage::Exact, files)
+}
+
+fn main_kinds_of(coverage: SizeCoverage, files: &[(&str, Option<u64>)]) -> Fact<Option<MainKinds>> {
+    let bytes = files.iter().filter_map(|(_, bytes)| *bytes).sum();
+    MainKinds::of(&Fact::Known(total(bytes, coverage)), |add| {
+        for (name, bytes) in files {
+            add(name, *bytes);
+        }
+        Ok(())
+    })
+}
+
+fn named(kinds: &[ChildKind], bytes: u64) -> Fact<Option<MainKinds>> {
+    Fact::Known(Some(MainKinds {
+        kinds: kinds.to_vec(),
+        bytes,
+        at_least: false,
+    }))
+}
+
+#[test]
+fn one_kind_that_holds_most_of_the_bytes_is_named_alone_with_its_own_size() {
+    // Exactly 70% is most of it.
+    let files = [
+        ("a.jpg", Some(4 * GB)),
+        ("b.HEIC", Some(3 * GB)),
+        ("clip.mov", Some(2 * GB)),
+        ("notes.md", Some(GB)),
+    ];
+    assert_eq!(main_kinds(&files), named(&[ChildKind::Image], 7 * GB));
+}
+
+#[test]
+fn the_fewest_kinds_that_reach_most_are_named_biggest_first_with_their_size_together() {
+    let two = [
+        ("a.jpg", Some(3 * GB)),
+        ("clip.mov", Some(5 * GB)),
+        ("notes.md", Some(GB)),
+        ("song.flac", Some(GB)),
+    ];
+    assert_eq!(main_kinds(&two), named(&[ChildKind::Video, ChildKind::Image], 8 * GB));
+
+    let three = [
+        ("a.jpg", Some(25)),
+        ("clip.mov", Some(30)),
+        ("backup.zip", Some(20)),
+        ("notes.md", Some(13)),
+        ("song.flac", Some(12)),
+    ];
+    assert_eq!(
+        main_kinds(&three),
+        named(&[ChildKind::Video, ChildKind::Image, ChildKind::Archive], 75)
+    );
+}
+
+#[test]
+fn three_kinds_short_of_most_are_a_mix_with_the_whole_size() {
+    let files = [
+        ("a.jpg", Some(24)),
+        ("clip.mov", Some(23)),
+        ("backup.zip", Some(22)),
+        ("notes.md", Some(16)),
+        ("song.flac", Some(15)),
+    ];
+    assert_eq!(main_kinds(&files), named(&[], 100));
+}
+
+/// Two kinds of one size keep their order between two reads: more files first, then
+/// the order the kinds are declared in.
+#[test]
+fn kinds_of_one_size_never_swap() {
+    let files = [("a.jpg", Some(50)), ("b.md", Some(25)), ("c.md", Some(25))];
+    assert_eq!(main_kinds(&files), named(&[ChildKind::Document, ChildKind::Image], 100));
+    let alike = [("b.md", Some(50)), ("a.jpg", Some(50))];
+    assert_eq!(main_kinds(&alike), named(&[ChildKind::Image, ChildKind::Document], 100));
+}
+
+/// "Mostly other files" says nothing. Files of no kind Cmdr names count toward the
+/// whole and are never named, even where they come between two named kinds.
+#[test]
+fn files_of_no_named_kind_count_toward_the_whole_and_are_never_named() {
+    let between = [("clip.mov", Some(45)), ("model.blend", Some(28)), ("a.jpg", Some(27))];
+    assert_eq!(main_kinds(&between), named(&[ChildKind::Video, ChildKind::Image], 72));
+
+    let too_many = [("clip.mov", Some(50)), ("model.blend", Some(50))];
+    assert_eq!(main_kinds(&too_many), named(&[], 100));
+
+    // One 38 GB `.blend` isn't a mix, and there's no word for what it is.
+    let nearly_all = [("clip.mov", Some(30)), ("model.blend", Some(70))];
+    assert_eq!(main_kinds(&nearly_all), Fact::Known(None));
+}
+
+#[test]
+fn a_folder_with_no_bytes_has_nothing_to_say() {
+    assert_eq!(main_kinds(&[]), Fact::Known(None));
+    assert_eq!(main_kinds(&[("empty.jpg", Some(0))]), Fact::Known(None));
+}
+
+#[test]
+fn a_size_that_may_be_bigger_says_at_least() {
+    let at_least = |fact: Fact<Option<MainKinds>>| fact.known().cloned().flatten().map(|kinds| kinds.at_least);
+    let photo = [("a.jpg", Some(GB))];
+    assert_eq!(at_least(main_kinds(&photo)), Some(false));
+    assert_eq!(
+        at_least(main_kinds_of(SizeCoverage::ExactButStale, &photo)),
+        Some(false)
+    );
+    assert_eq!(at_least(main_kinds_of(SizeCoverage::LowerBound, &photo)), Some(true));
+    // A file the index holds without a size.
+    assert_eq!(
+        at_least(main_kinds(&[("a.jpg", Some(GB)), ("b.jpg", None)])),
+        Some(true)
+    );
+}
+
+/// ❗ No bytes counted where some may be missing is "can't tell", ❌ never "nothing".
+#[test]
+fn no_bytes_in_a_folder_the_index_doesnt_know_whole_is_cant_tell() {
+    let cant_tell = Fact::unknown(UnknownWhy::NotIndexed);
+    assert_eq!(main_kinds_of(SizeCoverage::LowerBound, &[]), cant_tell);
+    assert_eq!(main_kinds(&[("a.jpg", None)]), cant_tell);
+}
+
+/// ❗ A read that stopped short names nothing: the files it got to are whichever
+/// folder came first.
+#[test]
+fn a_read_that_stopped_short_says_why_and_names_nothing() {
+    let folder = Fact::Known(total(GB, SizeCoverage::Exact));
+    for why in [UnknownWhy::TimedOut, UnknownWhy::TooManyFiles] {
+        let stopped = MainKinds::of(&folder, |add| {
+            add("a.jpg", Some(GB));
+            Err(why)
+        });
+        assert_eq!(stopped, Fact::unknown(why));
+    }
+}
+
+#[test]
+fn without_the_folders_own_size_nothing_is_read() {
+    let unsized_folder: Fact<RecursiveSize> = Fact::unknown(UnknownWhy::NotIndexed);
+    let kinds = MainKinds::of(&unsized_folder, |_| panic!("nothing to hold the files against"));
+    assert_eq!(kinds, Fact::unknown(UnknownWhy::NotIndexed));
+}
+
+/// Sizes the store clamped (`i64::MAX`) add up without wrapping round to a small one.
+#[test]
+fn absurd_sizes_never_wrap() {
+    let huge = Some(u64::MAX);
+    let files = [("a.jpg", huge), ("b.jpg", huge), ("c.mov", Some(1))];
+    let kinds = MainKinds::of(&Fact::Known(total(u64::MAX, SizeCoverage::Exact)), |add| {
+        files.iter().for_each(|(name, bytes)| add(name, *bytes));
+        Ok(())
+    });
+    assert_eq!(kinds, named(&[ChildKind::Image], u64::MAX));
+}
+
+#[test]
+fn the_digest_keeps_nothing_to_say_apart_from_cant_tell() {
+    let digest = |main_kinds| {
+        FolderDigest::of(
+            Fact::Known(Vec::new()),
+            no_files(),
+            no_share(),
+            main_kinds,
+            FolderClass::Plain,
+        )
+        .main_kinds
+    };
+    let kinds = MainKinds {
+        kinds: vec![ChildKind::Image],
+        bytes: GB,
+        at_least: false,
+    };
+    assert_eq!(digest(Fact::Known(None)), None);
+    assert_eq!(digest(Fact::Known(Some(kinds.clone()))), Some(Fact::Known(kinds)));
+    assert_eq!(
+        digest(Fact::unknown(UnknownWhy::TimedOut)),
+        Some(Fact::unknown(UnknownWhy::TimedOut))
+    );
+}
+
+/// A card stored with a message before the digest had main kinds still reads back.
+#[test]
+fn a_digest_stored_without_main_kinds_reads_back() {
+    let digest = FolderDigest::of(
+        Fact::Known(Vec::new()),
+        no_files(),
+        no_share(),
+        Fact::Known(None),
+        FolderClass::Plain,
+    );
+    let mut stored = serde_json::to_value(&digest).expect("a digest serializes");
+    stored.as_object_mut().expect("an object").remove("mainKinds");
+    let read: FolderDigest = serde_json::from_value(stored).expect("it reads");
+    assert_eq!(read, digest);
 }

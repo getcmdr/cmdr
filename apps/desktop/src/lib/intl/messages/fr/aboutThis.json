@@ -969,6 +969,34 @@
   "@aboutThis.childKind.other": {
     "sourceHash": "473df3e"
   },
+  "aboutThis.mainKind.image": "des images",
+  "@aboutThis.mainKind.image": {
+    "sourceHash": "21b2eed"
+  },
+  "aboutThis.mainKind.video": "des vidéos",
+  "@aboutThis.mainKind.video": {
+    "sourceHash": "26760e7"
+  },
+  "aboutThis.mainKind.audio": "des fichiers audio",
+  "@aboutThis.mainKind.audio": {
+    "sourceHash": "7127b85"
+  },
+  "aboutThis.mainKind.document": "des documents",
+  "@aboutThis.mainKind.document": {
+    "sourceHash": "9b16b44"
+  },
+  "aboutThis.mainKind.archive": "des archives ou images disque",
+  "@aboutThis.mainKind.archive": {
+    "sourceHash": "2af1743"
+  },
+  "aboutThis.mainKind.code": "des fichiers de code",
+  "@aboutThis.mainKind.code": {
+    "sourceHash": "fbef147"
+  },
+  "aboutThis.mainKind.app": "des apps ou programmes",
+  "@aboutThis.mainKind.app": {
+    "sourceHash": "d8bf976"
+  },
   "aboutThis.folderClass.dependencies": "Paquets installés par un gestionnaire de paquets",
   "@aboutThis.folderClass.dependencies": {
     "sourceHash": "b4a2d34"
@@ -1008,6 +1036,18 @@
   "aboutThis.contents.unchanged": "{atLeast, select, yes {Au moins {percent} de son contenu n’a pas changé depuis un an (<size></size>)} other {{percent} de son contenu n’a pas changé depuis un an (<size></size>)}}",
   "@aboutThis.contents.unchanged": {
     "sourceHash": "811264b"
+  },
+  "aboutThis.contents.mainKinds": "{atLeast, select, yes {Surtout {kinds}, au moins <size></size>} other {Surtout {kinds}, <size></size>}}",
+  "@aboutThis.contents.mainKinds": {
+    "sourceHash": "40405ec"
+  },
+  "aboutThis.contents.mixedKinds": "{atLeast, select, yes {Des fichiers de types variés, au moins <size></size>} other {Des fichiers de types variés, <size></size>}}",
+  "@aboutThis.contents.mixedKinds": {
+    "sourceHash": "58f02be"
+  },
+  "aboutThis.contents.mainKindsUnknown": "Cmdr n’a pas pu déterminer quels types de fichiers se trouvent plus en profondeur.",
+  "@aboutThis.contents.mainKindsUnknown": {
+    "sourceHash": "fd68105"
   },
   "aboutThis.appData.summary": "{count, plural, =0 {Aucune donnée connue de l’index de Cmdr} =1 {{atLeast, select, yes {Au moins <size></size> dans un dossier} other {<size></size> dans un dossier}}} one {{atLeast, select, yes {Au moins <size></size> dans {countText} dossier} other {<size></size> dans {countText} dossier}}} many {{atLeast, select, yes {Au moins <size></size> dans {countText} dossiers} other {<size></size> dans {countText} dossiers}}} other {{atLeast, select, yes {Au moins <size></size> dans {countText} dossiers} other {<size></size> dans {countText} dossiers}}}}",
   "@aboutThis.appData.summary": {
@@ -1437,5 +1477,9 @@
   "aboutThis.unknown.onlineOnly": "Disponible en ligne uniquement, Cmdr ne l’a donc pas téléchargé pour regarder",
   "@aboutThis.unknown.onlineOnly": {
     "sourceHash": "347baa0"
+  },
+  "aboutThis.unknown.tooManyFiles": "Trop de fichiers à l’intérieur pour les additionner par type",
+  "@aboutThis.unknown.tooManyFiles": {
+    "sourceHash": "f09e2dd"
   }
 }

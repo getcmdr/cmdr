@@ -63,6 +63,8 @@ function digestFact(listed: {
   kindMix: KindCount[]
   largestFiles: FolderDigest['largestFiles']
   unchangedForAYear: FolderDigest['unchangedForAYear']
+  /** Left out: nothing to say (no folder inside, no bytes). */
+  mainKinds?: FolderDigest['mainKinds']
   class: FolderDigest['class']
 }): AboutFact {
   const digest: FolderDigest = {
@@ -73,6 +75,7 @@ function digestFact(listed: {
     },
     largestFiles: listed.largestFiles,
     unchangedForAYear: listed.unchangedForAYear,
+    mainKinds: listed.mainKinds ?? null,
   }
   return { kind: 'folderDigest', fact: { state: 'known', value: digest } }
 }
@@ -142,6 +145,8 @@ const site: Stream = {
           { kind: 'video', count: 1 },
         ],
         unchangedForAYear: { state: 'known', value: { bytes: 1_586_495_488, of: siteSize.logical, atLeast: true } },
+        // More files than one card reads.
+        mainKinds: routine('tooManyFiles'),
         class: 'plain',
       }),
       derived: siteRemoval,
@@ -228,6 +233,7 @@ const nodeModules: Stream = {
           { kind: 'document', count: 3 },
         ],
         unchangedForAYear: { state: 'known', value: { bytes: 76_546_048, of: modulesSize.logical, atLeast: true } },
+        mainKinds: routine('tooManyFiles'),
         class: 'dependencies',
       }),
       derived: modulesRemoval,
@@ -310,6 +316,7 @@ const notIndexed: Stream = {
             children: routine('notIndexed'),
             largestFiles: routine('notIndexed'),
             unchangedForAYear: routine('notIndexed'),
+            mainKinds: routine('notIndexed'),
           },
         },
       },
@@ -458,6 +465,10 @@ const downloads: Stream = {
         unchangedForAYear: {
           state: 'known',
           value: { bytes: 9_120_000_000, of: downloadsSize.logical, atLeast: true },
+        },
+        mainKinds: {
+          state: 'known',
+          value: { kinds: ['video', 'archive', 'image'], bytes: 17_240_000_000, atLeast: false },
         },
         class: 'plain',
       }),

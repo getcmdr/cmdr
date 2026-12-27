@@ -7,12 +7,13 @@
 
 use std::cell::OnceCell;
 use std::collections::HashSet;
+use std::ops::ControlFlow;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use cmdr_about::digest::{
-    APP_DATA_PLACES, AppData, ByteShare, FolderClass, FolderDigest, LibraryFolder, SHOWN_CHILDREN, SizedChild,
-    UNCHANGED_FOR_SECS, app_data_place,
+    APP_DATA_PLACES, AppData, ByteShare, FolderClass, FolderDigest, LibraryFolder, MainKinds, SHOWN_CHILDREN,
+    SizedChild, UNCHANGED_FOR_SECS, app_data_place,
 };
 use cmdr_about::fact::{Fact, UnknownWhy};
 use cmdr_about::payload::{RecursiveSize, SizeCoverage};
@@ -42,8 +43,8 @@ fn child_path(parent: &str, name: &str) -> String {
 /// Always `Known`: the folder's class comes from its name, so `node_modules` is
 /// installed packages even where the index hasn't listed it, and only the parts
 /// that need the index say they can't tell.
-/// Its two searches go to `sub_jobs`, so a card gone before a worker picks one up
-/// never scans.
+/// Its two searches and the read behind its main kinds go to `sub_jobs`, so a card gone
+/// before a worker picks one up never scans; the read stops mid-way too.
 pub(crate) fn folder_digest_fact(place: &IndexPlace, now_secs: u64, sub_jobs: &SubJobs) -> Fact<FolderDigest> {
     let name = crate::app_text::last_name(&place.path).unwrap_or_default();
     let class = FolderClass::of(&name, &beside(&place.index_id, &place.path));
@@ -55,12 +56,12 @@ pub(crate) fn folder_digest_fact(place: &IndexPlace, now_secs: u64, sub_jobs: &S
             Err(UnknownWhy::Unparseable)
         }
     };
-    let (children, largest, unchanged) = match rows {
+    let (children, largest, unchanged, main_kinds) = match rows {
         Ok(rows) => {
-            // The two searches scan the whole arena (hundreds of ms on a big one), so
-            // they run beside the listing, on jobs of their own, under one budget.
+            // The searches and the read of the files below can take hundreds of ms, so they
+            // run beside the listing, on jobs of their own, under one budget.
             let ends = Instant::now() + SEARCH_BUDGET;
-            let largest = on_its_own_job(ends, "largest", sub_jobs, {
+            let largest = on_its_own_job(ends, "search the arena", "largest", sub_jobs, {
                 let place = place.clone();
                 move || largest_files(&place)
             });
@@ -69,29 +70,88 @@ pub(crate) fn folder_digest_fact(place: &IndexPlace, now_secs: u64, sub_jobs: &S
                 None
             } else {
                 let place = place.clone();
-                Some(on_its_own_job(ends, "untouched", sub_jobs, move || {
-                    unchanged_share(&place, now_secs)
-                }))
+                Some(on_its_own_job(
+                    ends,
+                    "search the arena",
+                    "untouched",
+                    sub_jobs,
+                    move || unchanged_share(&place, now_secs),
+                ))
             };
+            // Submitted last, so where one worker is free the searches never wait behind it.
+            let main_kinds = rows.iter().any(|row| row.is_directory).then(|| {
+                let place = place.clone();
+                let stop = sub_jobs.clone();
+                on_its_own_job(ends, "read the index's files", "mainKinds", sub_jobs, move || {
+                    main_kinds(&place, MOST_FILES, ends, &stop)
+                })
+            });
             let children = sized_children(&place.index_id, &place.path, &rows, &walked_roots(&place.index_id));
             let unchanged = unchanged.map_or_else(|| Fact::unknown(UnknownWhy::NoRecord), Waiting::answer);
-            (Fact::Known(children), largest.answer(), unchanged)
+            // No folder inside: the kind mix over the children is the whole of it.
+            let main_kinds = main_kinds.map_or(Fact::Known(None), Waiting::answer);
+            (Fact::Known(children), largest.answer(), unchanged, main_kinds)
         }
         // Nothing listed it, so the arena can't hold it either.
-        Err(why) => (Fact::unknown(why), Fact::unknown(why), Fact::unknown(why)),
+        Err(why) => (
+            Fact::unknown(why),
+            Fact::unknown(why),
+            Fact::unknown(why),
+            Fact::unknown(why),
+        ),
     };
-    Fact::Known(FolderDigest::of(children, largest, unchanged, class))
+    Fact::Known(FolderDigest::of(children, largest, unchanged, main_kinds, class))
 }
 
-/// How long the digest waits for its two searches, inside the row's own budget
-/// (`jobs::ROW_BUDGET`, 1 s): past it the listing stands and the search's part says
-/// it timed out. Each scans the whole arena whatever the folder's size: 400–860 ms
-/// for the largest files on an 8,028,071-row arena, 50–100 ms for the untouched ones
-/// (macOS 27.0.1, release build, `search::bench_card` on a real `index-root.db`,
-/// 2026-11-13), so a big drive's card fills them in after its first frame.
+/// How long the digest waits for its two searches and its read of the files below,
+/// inside the row's own budget (`jobs::ROW_BUDGET`, 1 s): past it the listing stands and
+/// the late part says it timed out. Before a scoped search had the arena's child index
+/// to walk, each scanned the whole arena: 400–860 ms for the largest files on an
+/// 8,028,071-row arena, 50–100 ms for the untouched ones (macOS 27.0.1, release build,
+/// `search::bench_card` on a real `index-root.db`, 2026-11-13).
 const SEARCH_BUDGET: Duration = Duration::from_millis(800);
 
-/// A search running on its own pool job, and when the digest stops waiting for it.
+/// The most files the main kinds are read from: about 11 ms from a warm database and
+/// 0.7 s from a cold one, and 99.97% of folders hold fewer (the issue's numbers from a
+/// real boot-drive index, #1180, 2026-12-22). Past it the card says it can't tell.
+const MOST_FILES: u64 = 20_000;
+
+/// The kinds that hold most of the folder's bytes, over its whole subtree, read file by
+/// file from the drive index.
+///
+/// The folder's own file count refuses a big one before a row is read. That count can be
+/// stale or a lower bound, so the read counts too. It also stops at `ends` and once
+/// `sub_jobs` stopped (the card settled or closed), asked before every row, folders
+/// included: ❗ it holds this thread's index connection, which a drive being ejected
+/// waits for.
+fn main_kinds(place: &IndexPlace, most_files: u64, ends: Instant, sub_jobs: &SubJobs) -> Fact<Option<MainKinds>> {
+    let folder = recursive_size_fact(place);
+    if folder.known().is_some_and(|folder| folder.files > most_files) {
+        return Fact::unknown(UnknownWhy::TooManyFiles);
+    }
+    MainKinds::of(&folder, |add| {
+        let go_on = |files: u64| {
+            if files > most_files {
+                ControlFlow::Break(UnknownWhy::TooManyFiles)
+            } else if sub_jobs.is_stopped() || Instant::now() >= ends {
+                ControlFlow::Break(UnknownWhy::TimedOut)
+            } else {
+                ControlFlow::Continue(())
+            }
+        };
+        match index().read_files_below(&place.index_id, &place.path, go_on, add) {
+            Ok(Some(ControlFlow::Continue(()))) => Ok(()),
+            Ok(Some(ControlFlow::Break(why))) => Err(why),
+            Ok(None) => Err(UnknownWhy::NotIndexed),
+            Err(error) => {
+                log::warn!(target: "about", "couldn't read the files under a folder from the index: {error}");
+                Err(UnknownWhy::Unparseable)
+            }
+        }
+    })
+}
+
+/// A search or read running on its own pool job, and when the digest stops waiting for it.
 struct Waiting<T> {
     answer: mpsc::Receiver<Fact<T>>,
     ends: Instant,
@@ -114,13 +174,14 @@ impl<T> Waiting<T> {
 
 fn on_its_own_job<T: Send + 'static>(
     ends: Instant,
+    call: &'static str,
     which: &'static str,
     sub_jobs: &SubJobs,
     search: impl FnOnce() -> Fact<T> + Send + 'static,
 ) -> Waiting<T> {
     let (answer, waiting) = mpsc::sync_channel(1);
     sub_jobs.submit(Box::new(move || {
-        note_activity("search the arena", which);
+        note_activity(call, which);
         let _ = answer.send(search());
     }));
     Waiting { answer: waiting, ends }

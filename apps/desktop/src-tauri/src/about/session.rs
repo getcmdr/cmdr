@@ -55,7 +55,7 @@ pub(crate) struct Gathered {
     /// What the verdict may read of the item, decided where the card was placed.
     pub(crate) item: ItemReach,
     /// What the jobs submit on their own (git's status walk, the digest's arena
-    /// searches): stopped once the gathering ends, settled or cancelled.
+    /// searches and its read of the files below): stopped once the gathering ends, settled or cancelled.
     pub(crate) sub_jobs: SubJobs,
 }
 
@@ -87,7 +87,8 @@ impl SubJobs {
         self.0.store(true, Ordering::Release);
     }
 
-    #[cfg(test)]
+    /// Whether the gathering has ended. ❗ A sub-job that reads row by row asks at every
+    /// row, or a closed card leaves it holding a worker and an index connection.
     pub(crate) fn is_stopped(&self) -> bool {
         self.0.load(Ordering::Acquire)
     }

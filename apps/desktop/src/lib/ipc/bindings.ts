@@ -15794,6 +15794,13 @@ export type FolderDigest = {
   largestFiles: Fact<SizedChild[]>
   // The share of the folder's bytes that haven't changed in a year.
   unchangedForAYear: Fact<ByteShare>
+  /**
+   *  What most of its bytes are, over the whole subtree. `None`: nothing to say
+   *  (no folder inside, so the kind mix covers it; no bytes; or mostly files
+   *  whose kind their extension doesn't tell). ❌ Never `None` for "can't tell",
+   *  which is `Unknown`.
+   */
+  mainKinds: Fact<MainKinds> | null
 }
 
 // How a count ended. A request that joined a running count gets that count's outcome.
@@ -19599,6 +19606,22 @@ export type LowDiskSpacePayload = {
   freePercent: number
   thresholdPercent: number
   isLow: boolean
+}
+
+// The kinds of files that hold most of a folder's bytes, over its whole subtree.
+export type MainKinds = {
+  /**
+   *  The fewest kinds that together hold most of the bytes, biggest first, three
+   *  at most. Empty: no three do, so it's a mix. Never `folder` or `other`.
+   */
+  kinds: ChildKind[]
+  // The bytes of the named kinds together; of every file when it's a mix.
+  bytes: number
+  /**
+   *  Whether the real number may be bigger: the index hasn't listed the whole
+   *  folder, or holds a file without its size.
+   */
+  atLeast: boolean
 }
 
 // Why the policy refused an AI request. Produced only by the app's `ManagedPolicy::ai_destination`.
@@ -33028,6 +33051,11 @@ export type UnknownWhy =
    *  never downloads a file to describe it.
    */
   | 'onlineOnly'
+  /**
+   *  The folder holds more files than Cmdr reads for one card. Routine: a big
+   *  folder is an ordinary one.
+   */
+  | 'tooManyFiles'
 
 /**
  *  Why an unlock or a forget didn't reach a container. A wrong password is

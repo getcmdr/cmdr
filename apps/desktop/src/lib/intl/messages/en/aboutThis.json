@@ -1614,6 +1614,34 @@
       }
     }
   },
+  "aboutThis.mainKind.image": "images",
+  "@aboutThis.mainKind.image": {
+    "description": "A kind of file named in the line \"Mostly images and videos, 38 GB\" (aboutThis.contents.mainKinds) on the \"Tell me about this\" card for a folder: images, told by the file extension alone. A bare plural with no number, in whatever grammatical form fits after your translation of \"Mostly\", alone and inside a list. Use the same term as aboutThis.childKind.image, which counts them on the line above."
+  },
+  "aboutThis.mainKind.video": "videos",
+  "@aboutThis.mainKind.video": {
+    "description": "A kind of file named in the line \"Mostly images and videos, 38 GB\" (aboutThis.contents.mainKinds) on the \"Tell me about this\" card for a folder: videos, told by the file extension alone. A bare plural with no number, in whatever grammatical form fits after your translation of \"Mostly\", alone and inside a list. Use the same term as aboutThis.childKind.video, which counts them on the line above."
+  },
+  "aboutThis.mainKind.audio": "sound files",
+  "@aboutThis.mainKind.audio": {
+    "description": "A kind of file named in the line \"Mostly images and videos, 38 GB\" (aboutThis.contents.mainKinds) on the \"Tell me about this\" card for a folder: sound files, told by the file extension alone. A bare plural with no number, in whatever grammatical form fits after your translation of \"Mostly\", alone and inside a list. Use the same term as aboutThis.childKind.audio, which counts them on the line above."
+  },
+  "aboutThis.mainKind.document": "documents",
+  "@aboutThis.mainKind.document": {
+    "description": "A kind of file named in the line \"Mostly images and videos, 38 GB\" (aboutThis.contents.mainKinds) on the \"Tell me about this\" card for a folder: documents, told by the file extension alone. A bare plural with no number, in whatever grammatical form fits after your translation of \"Mostly\", alone and inside a list. Use the same term as aboutThis.childKind.document, which counts them on the line above."
+  },
+  "aboutThis.mainKind.archive": "archives or disk images",
+  "@aboutThis.mainKind.archive": {
+    "description": "A kind of file named in the line \"Mostly images and videos, 38 GB\" (aboutThis.contents.mainKinds) on the \"Tell me about this\" card for a folder: archives or disk images, told by the file extension alone. A bare plural with no number, in whatever grammatical form fits after your translation of \"Mostly\", alone and inside a list. Use the same term as aboutThis.childKind.archive, which counts them on the line above."
+  },
+  "aboutThis.mainKind.code": "code files",
+  "@aboutThis.mainKind.code": {
+    "description": "A kind of file named in the line \"Mostly images and videos, 38 GB\" (aboutThis.contents.mainKinds) on the \"Tell me about this\" card for a folder: source code files or scripts, told by the file extension alone. A bare plural with no number, in whatever grammatical form fits after your translation of \"Mostly\", alone and inside a list. Use the same term as aboutThis.childKind.code, which counts them on the line above."
+  },
+  "aboutThis.mainKind.app": "apps or programs",
+  "@aboutThis.mainKind.app": {
+    "description": "A kind of file named in the line \"Mostly images and videos, 38 GB\" (aboutThis.contents.mainKinds) on the \"Tell me about this\" card for a folder: apps or programs, told by the file extension alone. A bare plural with no number, in whatever grammatical form fits after your translation of \"Mostly\", alone and inside a list. Use the same term as aboutThis.childKind.app, which counts them on the line above."
+  },
   "aboutThis.folderClass.dependencies": "Installed packages a package manager put here",
   "@aboutThis.folderClass.dependencies": {
     "description": "Muted line on the Contents row of the \"Tell me about this\" card, saying the folder is installed packages (like node_modules). Cmdr knows it from the folder's name and the project file beside it. No closing period.",
@@ -1677,6 +1705,31 @@
       }
     },
     "screenshot": "tell-me-about-this-folder.png"
+  },
+  "aboutThis.contents.mainKinds": "{atLeast, select, yes {Mostly {kinds}, at least <size></size>} other {Mostly {kinds}, <size></size>}}",
+  "@aboutThis.contents.mainKinds": {
+    "description": "Line under the item count on the Contents row of the \"Tell me about this\" card for a folder with folders in it: the one to three kinds of files that hold most of its bytes, everywhere inside it, and how much those kinds take up together. For example, \"Mostly images and videos, 38 GB\". The kinds come from the file extensions alone. <size></size> becomes the size. No closing period.",
+    "placeholders": {
+      "atLeast": {
+        "description": "\"yes\" when the real size may be larger, because Cmdr's index hasn't listed all of the folder yet or holds a file without its size."
+      },
+      "kinds": {
+        "description": "One to three kinds, already joined as a list in the app's language, like \"images, videos, and documents\". Each is an aboutThis.mainKind.* text, biggest first."
+      }
+    }
+  },
+  "aboutThis.contents.mixedKinds": "{atLeast, select, yes {A mix of files, at least <size></size>} other {A mix of files, <size></size>}}",
+  "@aboutThis.contents.mixedKinds": {
+    "description": "The same line as \"Mostly images and videos, 38 GB\" (aboutThis.contents.mainKinds) when no three kinds of files hold most of the folder's bytes. <size></size> becomes the size of all its files together. No closing period.",
+    "placeholders": {
+      "atLeast": {
+        "description": "\"yes\" when the real size may be larger, because Cmdr's index hasn't listed all of the folder yet or holds a file without its size."
+      }
+    }
+  },
+  "aboutThis.contents.mainKindsUnknown": "Cmdr couldn’t tell what kinds of files are deeper inside.",
+  "@aboutThis.contents.mainKindsUnknown": {
+    "description": "In place of the line \"Mostly images and videos, 38 GB\" (aboutThis.contents.mainKinds) on the \"Tell me about this\" card for a folder with folders in it, when Cmdr can't say which kinds of files it mostly holds: reading them took too long, or Cmdr's drive index doesn't know the whole folder yet. The item count on the line above still shows. \"Deeper inside\" means in the folders in it."
   },
   "aboutThis.appData.summary": "{count, plural, =0 {None that Cmdr’s index knows of} one {{atLeast, select, yes {At least <size></size> in one folder} other {<size></size> in one folder}}} other {{atLeast, select, yes {At least <size></size> in {countText} folders} other {<size></size> in {countText} folders}}}}",
   "@aboutThis.appData.summary": {
@@ -2329,5 +2382,9 @@
   "aboutThis.unknown.onlineOnly": "Stored online only, so Cmdr didn’t download it to look",
   "@aboutThis.unknown.onlineOnly": {
     "description": "Muted answer on a \"Tell me about this\" card row when the file is stored online only (a cloud drive keeps its contents on the server) and reading it would download it. An ordinary state, not a problem. Short, no closing period."
+  },
+  "aboutThis.unknown.tooManyFiles": "Too many files inside to add up by kind",
+  "@aboutThis.unknown.tooManyFiles": {
+    "description": "Muted answer in place of the line \"Mostly images and videos, 38 GB\" (aboutThis.contents.mainKinds) on the \"Tell me about this\" card for a folder with more files in it than Cmdr adds up for one card (20,000). An ordinary state, not a problem. Short, no closing period."
   }
 }

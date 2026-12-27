@@ -154,5 +154,6 @@ pub(crate) fn digest(class: FolderClass) -> AboutFact {
         children: Fact::unknown(UnknownWhy::NotIndexed),
         largest_files: Fact::unknown(UnknownWhy::NotIndexed),
         unchanged_for_a_year: Fact::unknown(UnknownWhy::NotIndexed),
+        main_kinds: None,
     }))
 }

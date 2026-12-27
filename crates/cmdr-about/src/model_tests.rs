@@ -3,7 +3,9 @@ use std::collections::HashSet;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::digest::{AppData, ByteShare, ChildKind, FolderClass, FolderDigest, KindCount, LibraryFolder, SizedChild};
+use crate::digest::{
+    AppData, ByteShare, ChildKind, FolderClass, FolderDigest, KindCount, LibraryFolder, MainKinds, SizedChild,
+};
 use crate::fact::{AboutTarget, Fact, UnknownWhy};
 use crate::owner::{HomeTool, InstalledApp, OwnerClaim, OwnerPlace, StandardFolder};
 use crate::payload::{
@@ -187,6 +189,11 @@ fn project_folder() -> AboutCard {
                 4_000_000,
             )]),
             ByteShare::unchanged(1_000_000, true, &Fact::Known(size(5_000_000, SizeCoverage::Exact))),
+            Fact::Known(Some(MainKinds {
+                kinds: vec![ChildKind::Code],
+                bytes: 4_000_000,
+                at_least: true,
+            })),
             FolderClass::Plain,
         ))),
         ..empty(AboutTarget::Folder)
@@ -434,6 +441,7 @@ fn a_folder_leaves_its_children_by_name_and_size_with_coverage_inside_the_string
         json!([{ "kind": ChildKind::Document, "count": 1 }])
     );
     assert_eq!(digest["largestFiles"]["value"][0]["name"], "dump.bin");
+    assert!(digest.get("mainKinds").is_none(), "the main kinds are the card's alone");
     assert_eq!(
         digest["unchangedForAYear"],
         json!({ "state": "known", "value": {

@@ -699,7 +699,9 @@ fn a_plan_crosses_the_wire_in_camel_case() {
 /// fact included. The kinds are matched with no wildcard, so a new one has to be added.
 #[test]
 fn every_fact_reads_back_from_its_stored_form() {
-    use crate::digest::{AppData, ByteShare, FolderClass, FolderDigest, LibraryFolder, SizedChild};
+    use crate::digest::{
+        AppData, ByteShare, ChildKind, FolderClass, FolderDigest, LibraryFolder, MainKinds, SizedChild,
+    };
     use crate::owner::OwnerPlace;
     use crate::payload::{
         AppRef, Bundle, ExecutableCheck, GitContext, GitSnapshot, GitStatus, ImageContents, Importance, ImportanceBand,
@@ -762,6 +764,11 @@ fn every_fact_reads_back_from_its_stored_form() {
             Fact::Known(vec![sized("a.rs"), sized("b.md")]),
             Fact::Known(vec![sized("c.bin")]),
             ByteShare::unchanged(5, true, &Fact::Known(total(10, SizeCoverage::Exact))),
+            Fact::Known(Some(MainKinds {
+                kinds: vec![ChildKind::Code],
+                bytes: 4_000_000,
+                at_least: true,
+            })),
             FolderClass::Plain,
         ))),
         K::AppData => AboutFact::AppData(AppData::of(

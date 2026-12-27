@@ -1,6 +1,6 @@
 <!--
   "What's inside" for a folder, from the digest `cmdr-about::digest` shaped: how many items and of what kinds, what
-  the folder is when its name says (installed packages, build output), its biggest children, the largest files at any
+  kinds of files hold most of its bytes at any depth, what the folder is when its name says (installed packages, build output), its biggest children, the largest files at any
   depth, and how much sat untouched for a year. Rows of the section's `<dl>`, beside `AboutRow`'s.
 
   An empty folder says so in one line and nothing more. ❌ No rule here: the order, the cut, the class, and every
@@ -18,7 +18,7 @@
     import AboutAbsence from './AboutAbsence.svelte'
     import AboutPlaceList, { type PlaceItem } from './AboutPlaceList.svelte'
     import type { AboutGoTarget } from './about-card'
-    import { CHILD_KIND, FOLDER_CLASS } from './about-words'
+    import { CHILD_KIND, FOLDER_CLASS, mainKindKeys, mainKindsAbsenceKey } from './about-words'
 
     interface Props {
         digest: FolderDigest
@@ -71,6 +71,33 @@
                     kinds,
                 })}</span
             >
+            {#if digest.mainKinds?.state === 'known'}
+                {@const main = digest.mainKinds.value}
+                {#snippet mainBytes(_content: Snippet)}<Size bytes={main.bytes} />{/snippet}
+                <span class="line" data-main-kinds>
+                    {#if main.kinds.length > 0}
+                        <Trans
+                            key="aboutThis.contents.mainKinds"
+                            params={{
+                                atLeast: main.atLeast ? 'yes' : 'no',
+                                kinds: formatConjunctionList(mainKindKeys(main.kinds).map((key) => tString(key))),
+                            }}
+                            snippets={{ size: mainBytes }}
+                        />
+                    {:else}
+                        <Trans
+                            key="aboutThis.contents.mixedKinds"
+                            params={{ atLeast: main.atLeast ? 'yes' : 'no' }}
+                            snippets={{ size: mainBytes }}
+                        />
+                    {/if}
+                </span>
+            {:else if digest.mainKinds?.state === 'unknown'}
+                {@const unknown = digest.mainKinds.value}
+                <span class="line" data-main-kinds
+                    ><AboutAbsence kind="folderDigest" {unknown} words={mainKindsAbsenceKey(unknown.why)} /></span
+                >
+            {/if}
         {:else if digest.children.state === 'unknown'}
             <span class="line"><AboutAbsence kind="folderDigest" unknown={digest.children.value} /></span>
         {:else if digest.children.state === 'notApplicable'}

@@ -960,6 +960,34 @@
   "@aboutThis.childKind.other": {
     "sourceHash": "473df3e"
   },
+  "aboutThis.mainKind.image": "obrázky",
+  "@aboutThis.mainKind.image": {
+    "sourceHash": "21b2eed"
+  },
+  "aboutThis.mainKind.video": "videa",
+  "@aboutThis.mainKind.video": {
+    "sourceHash": "26760e7"
+  },
+  "aboutThis.mainKind.audio": "zvukové soubory",
+  "@aboutThis.mainKind.audio": {
+    "sourceHash": "7127b85"
+  },
+  "aboutThis.mainKind.document": "dokumenty",
+  "@aboutThis.mainKind.document": {
+    "sourceHash": "9b16b44"
+  },
+  "aboutThis.mainKind.archive": "archivy nebo obrazy disků",
+  "@aboutThis.mainKind.archive": {
+    "sourceHash": "2af1743"
+  },
+  "aboutThis.mainKind.code": "soubory s kódem",
+  "@aboutThis.mainKind.code": {
+    "sourceHash": "fbef147"
+  },
+  "aboutThis.mainKind.app": "aplikace nebo programy",
+  "@aboutThis.mainKind.app": {
+    "sourceHash": "d8bf976"
+  },
   "aboutThis.folderClass.dependencies": "Nainstalované balíčky od správce balíčků",
   "@aboutThis.folderClass.dependencies": {
     "sourceHash": "b4a2d34"
@@ -999,6 +1027,18 @@
   "aboutThis.contents.unchanged": "{atLeast, select, yes {Nejméně {percent} obsahu se za rok nezměnilo (<size></size>)} other {{percent} obsahu se za rok nezměnilo (<size></size>)}}",
   "@aboutThis.contents.unchanged": {
     "sourceHash": "811264b"
+  },
+  "aboutThis.contents.mainKinds": "{atLeast, select, yes {Hlavně {kinds}, nejméně <size></size>} other {Hlavně {kinds}, <size></size>}}",
+  "@aboutThis.contents.mainKinds": {
+    "sourceHash": "40405ec"
+  },
+  "aboutThis.contents.mixedKinds": "{atLeast, select, yes {Směs různých souborů, nejméně <size></size>} other {Směs různých souborů, <size></size>}}",
+  "@aboutThis.contents.mixedKinds": {
+    "sourceHash": "58f02be"
+  },
+  "aboutThis.contents.mainKindsUnknown": "Cmdr nedokázal zjistit, jaké druhy souborů jsou hlouběji uvnitř.",
+  "@aboutThis.contents.mainKindsUnknown": {
+    "sourceHash": "fd68105"
   },
   "aboutThis.appData.summary": "{count, plural, =0 {Žádná data, o kterých by index Cmdru věděl} one {{atLeast, select, yes {Nejméně <size></size> v jedné složce} other {<size></size> v jedné složce}}} few {{atLeast, select, yes {Nejméně <size></size> v {countText} složkách} other {<size></size> v {countText} složkách}}} many {{atLeast, select, yes {Nejméně <size></size> v {countText} složky} other {<size></size> v {countText} složky}}} other {{atLeast, select, yes {Nejméně <size></size> v {countText} složkách} other {<size></size> v {countText} složkách}}}}",
   "@aboutThis.appData.summary": {
@@ -1428,5 +1468,9 @@
   "aboutThis.unknown.onlineOnly": "Uloženo jen online, takže to Cmdr nestahoval, aby se podíval",
   "@aboutThis.unknown.onlineOnly": {
     "sourceHash": "347baa0"
+  },
+  "aboutThis.unknown.tooManyFiles": "Uvnitř je příliš mnoho souborů na sečtení podle druhu",
+  "@aboutThis.unknown.tooManyFiles": {
+    "sourceHash": "f09e2dd"
   }
 }

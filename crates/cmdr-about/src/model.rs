@@ -861,6 +861,9 @@ impl ModelDigest {
             children,
             largest_files,
             unchanged_for_a_year,
+            // The card's alone: a model gets the kind mix and the largest files, and one
+            // more field here owes a rerun of the verdict's eval.
+            main_kinds: _,
         } = digest;
         Self {
             class: *class,
