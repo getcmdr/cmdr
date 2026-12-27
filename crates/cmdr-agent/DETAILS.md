@@ -85,11 +85,23 @@ links tauri).
 
 ## The public surface is capped
 
-`index-crate-isolation` holds the crate to 13 root promises, 31 public modules, and 263 public items in them: what the
-app names, as the compiler listed it. The biggest parts are `from_app` (what the app fills in), the model seam and its
-message parts (`agent_llm/` implements them), the wire types the commands return, and the chat runtime's entry points.
-The numbers should fall: a `pub` the app stops naming goes back to `pub(crate)`. `testing` isn't counted, since no
-shipped build has it. ❗ Nor are methods: one only the assistant calls is `pub(crate)`, which nothing checks.
+`index-crate-isolation` holds the crate to 13 root promises, 31 public modules, and 234 public items in them, methods
+included: what the app names, as the compiler listed it. By purpose:
+
+- **What the app fills in**: `from_app`.
+- **The model seam**: `llm`'s trait, message parts, and cache refresh (`agent_llm/` implements them), with the scripted
+  fake the E2E build talks to.
+- **What the commands return and take**: the wire types of `activity`, `chat::message_view`, `chat::stream`, `line`,
+  `store`, and `wake`'s status. The generated bindings carry them.
+- **Running a chat**: `chat::runtime`, `cancel`, `session`, `slot_status`, `effort`, `budget`, `spend_pause`, `pricing`,
+  and `store`'s queries.
+- **A person's answer to a suggestion**: `suggestion_answers`.
+- **Waking**: the indexer's tap (`send_rollup`) and readiness.
+
+A new `pub` needs a user outside the crate, and one that loses its last user goes back to `pub(crate)`. The compiler
+finds them: make the crate's `pub`s `pub(crate)`, build every user, tests and E2E features included, and give back what
+it asks for (the commit that lowered these numbers carries the script). ❗ A Mac doesn't compile what only Windows or
+Linux code names. `testing` isn't counted, since no shipped build has it.
 
 ## Where a cell lives
 

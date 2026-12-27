@@ -886,17 +886,24 @@ embeds `windows/test.manifest` in this crate's test programs. Any other crate th
 
 ## The public surface is capped
 
-`index-crate-isolation` holds the crate to 41 root promises, 24 public modules, and 283 public items in them: what the
-app named on the day of the move, as the compiler listed it. The root promises are the public modules plus the dispatch
-(`execute_tool`, `get_all_tools`, `validate_params`, the declarations), the caller types, and the "go there" seam
-`reveal` and `cli` share. The biggest part of the rest is `from_app` (what the app fills in), the rename proposal and
-its evidence (the review dialog's commands), and `inspect_file`'s rows (the About card reads through them). The number
-should fall: a `pub` the app stops naming goes back to `pub(crate)`. `testing` isn't counted, since no shipped build has
-it.
+`index-crate-isolation` holds the crate to 39 root promises, 24 public modules, and 230 public items in them, methods
+included: what the app and `cmdr-agent` name, as the compiler listed it. By purpose:
 
-**What says a person agreed stays inside.** `ToolCtx::having_asked` and `holding` are `pub(crate)`: a caller above could
-otherwise stamp its own yes on a call. A cell that runs one step of the dispatch by hand goes through
-`testing::DispatchSteps`.
+- **The dispatch**: `execute_tool`, `validate_params`, the declarations, `policy`'s callers and verdicts, `meta`,
+  `budget`, `error_codes`, and `refusal_tokens`.
+- **What the app fills in**: `from_app`, plus `hosted`'s hooks.
+- **The question a person answers**: `ask`'s facts and events, on the wire to the dialog.
+- **The rename proposal and its evidence**: the review dialog's commands.
+- **`inspect_file`'s rows**: the About card reads through them.
+- **The `cmdr://` views, the content gate, and the window events** the app sends or serves.
+- **The "go there" seam** `reveal` and `cli` share, on macOS and Windows.
+
+How to find a `pub` nobody uses any more: `crates/cmdr-agent/DETAILS.md` § The public surface is capped. `testing` isn't
+counted, since no shipped build has it.
+
+**What says a person agreed stays inside.** `ToolCtx::having_asked` and `holding`, the `asked` field, and `HeldPane` are
+`pub(crate)`: a caller above could otherwise stamp its own yes on a call. So is `AcceptedRenamePreflights::record`. A
+cell that runs one step of the dispatch by hand goes through `testing::DispatchSteps`.
 
 ## Where a cell lives
 
