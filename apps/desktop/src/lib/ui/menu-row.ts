@@ -9,7 +9,7 @@ import type { MenuItem } from './menu-types'
  * owner (a top-level row sits in a section's `role="group"` inside the `role="menu"`, a submenu
  * row in the submenu's `role="menu"`, or in a named group there).
  */
-export function rowA11y(item: MenuItem<unknown>): {
+export function rowA11y(item: MenuItem): {
   role: 'menuitem' | 'menuitemcheckbox' | 'menuitemradio'
   checked: 'true' | 'false' | undefined
   current: 'location' | undefined
@@ -26,7 +26,7 @@ export function rowA11y(item: MenuItem<unknown>): {
 }
 
 /** Whether the row draws its checkmark: an on toggle or choice, or the row you're on. */
-export function showsCheckmark(item: MenuItem<unknown>): boolean {
+export function showsCheckmark(item: MenuItem): boolean {
   if (item.check === undefined) return false
   return item.check.kind === 'current' || item.check.checked
 }

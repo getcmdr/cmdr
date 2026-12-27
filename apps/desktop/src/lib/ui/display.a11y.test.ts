@@ -61,6 +61,7 @@ import Icon from './Icon.svelte'
 import InfoTip from './InfoTip.svelte'
 import LiveAnnouncer from './LiveAnnouncer.svelte'
 import LoadingIcon from './LoadingIcon.svelte'
+import MenuSwatches from './MenuSwatches.svelte'
 import ProgressBar from './ProgressBar.svelte'
 import SectionCard from './SectionCard.svelte'
 import ShortcutChip from './ShortcutChip.svelte'
@@ -458,6 +459,35 @@ describe('ColorSwatch a11y', () => {
     }
     await tick()
     expect(target.querySelectorAll('.color-swatch[aria-hidden="true"]')).toHaveLength(3)
+    await expectNoA11yViolations(target)
+  })
+})
+
+/** `MenuSwatches.svelte`, a menu's color grid: each cell is a radio item that says its color. */
+describe('MenuSwatches a11y', () => {
+  it('names every color and says which one is set, a greyed one included', async () => {
+    const target = container()
+    target.setAttribute('role', 'menu')
+    target.setAttribute('aria-label', 'Color')
+    const items = ['Red', 'Blue', 'Pink'].map((label) => ({
+      value: label,
+      label,
+      swatch: label.toLowerCase(),
+      check: { kind: 'choice' as const, checked: label === 'Blue' },
+      disabled: label === 'Pink',
+    }))
+    const noop = () => {}
+    mount(MenuSwatches, {
+      target,
+      props: { items, highlightedValue: 'Red', rowId: (value: string) => `cell-${value}`, onhover: noop, onpick: noop },
+    })
+    await tick()
+    const cells = [...target.querySelectorAll('[role="menuitemradio"]')]
+    expect(cells.map((cell) => [cell.getAttribute('aria-label'), cell.getAttribute('aria-checked')])).toEqual([
+      ['Red', 'false'],
+      ['Blue', 'true'],
+      ['Pink', 'false'],
+    ])
     await expectNoA11yViolations(target)
   })
 })

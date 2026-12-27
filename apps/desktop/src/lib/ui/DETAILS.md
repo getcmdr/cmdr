@@ -84,6 +84,7 @@ Pull-tier docs for `lib/ui/`: architecture, component APIs, and decision rationa
   `tone="warning"` swaps in the warning triangle where there's something to act on
 - **`ColorSwatch.svelte`**: a round color sample (`color`, `null` for "no color"; `selected` rings it), the look the
   Settings tint picker and the menu's color grid share. Decoration only: the cell around it names the color
+- **`MenuSwatches.svelte`**: the color grid inside a menu's submenu; only `Menu.svelte` mounts it. See § Menu
 - **`StatusGlyph.svelte`**: `InfoTip`'s non-interactive twin: a 12px glyph marking a condition on the thing beside it,
   its one sentence serving as both accessible name and tooltip
 - **`SectionCard.svelte`**: macOS-style grouped card with optional label above; used for Debug/Settings groupings

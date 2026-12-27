@@ -28,7 +28,7 @@
         {@const a11y = rowA11y(item)}
         {@const highlighted = highlightedValue === item.value}
         <!-- Keys live on the menu's document listener, so a cell takes none of its own. -->
-        <!-- svelte-ignore a11y_mouse_events_have_key_events, a11y_click_events_have_key_events -->
+        <!-- svelte-ignore a11y_mouse_events_have_key_events -->
         <div
             id={rowId(item.value)}
             class="menu-swatch"
