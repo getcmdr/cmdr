@@ -54,5 +54,4 @@ Full: `DETAILS.md` § "Must-knows, in full".
 - **❌ The `types` floor `use`s no sibling.** `LifecycleStatus` is the ONE lifecycle answer.
 - **A local start reads each source ONCE** (`preflight.rs`: cancellable, reporting `Preparing`); ❌ no second pass.
 - **Every preview runs under a `ScanWatchdog`**; its settler CLAIMS the outcome.
-- **An item carried on past is a Skip to every ledger** (`carry_on.rs`), ❌ or a move deletes its only copy.
 - **A FAILED op is retained out-of-band**; `retain_failure` emits once the record is GONE.
