@@ -31,15 +31,15 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
 - **`move_op/` splits the local move by engine**: `preflight.rs` reads each source once (`../preflight.rs`, plus the
   self-landing probe and the lock) and `dispatch.rs` picks between the engines on `shares_filesystem` (`move_gathered`:
   one device, the destination read once; on Windows read by path, `cmdr_fs::file_identity::same_device_at`, since
-  `Metadata` carries no device there); `mod.rs` owns what both need (`MoveTransaction`, `move_resolved_into_place`,
-  `merge_move_directory` — the last is written for two callers at once), `same_fs.rs` holds the `rename(2)` engine,
-  `cross_fs.rs` the five-phase staging engine, `cross_fs_folders.rs` the history rows of the folders it made,
-  `cross_fs_stop.rs` how it ends when it stops before Phase 4 (what never arrived leaves the history and its count, and
-  a cancel is a `write-cancelled`), and `source_sweep.rs` its Phase 4 (the ledger-driven source delete). Both engine
-  tests all attach to `mod.rs`, so each can reach both engines: `move_op/move_op_tests.rs` (engine behavior),
-  `move_op/move_source_sweep_tests.rs` (what Phase 4 may remove), `move_op/safety_matrix_tests.rs` (one data-safety
-  invariant swept over both engines × every resolution), and `move_op/move_journal_tests.rs` (the journal + reversal
-  full loop), over the rig in `move_op/test_support.rs`.
+  `Metadata` carries no device there); `mod.rs` owns what both need (`MoveTransaction`, `move_resolved_into_place`),
+  `local_merge.rs` the folder merge both share (`merge_move_directory`, written for two callers at once), `same_fs.rs`
+  holds the `rename(2)` engine, `cross_fs.rs` the five-phase staging engine, `cross_fs_folders.rs` the history rows of
+  the folders it made, `cross_fs_stop.rs` how it ends when it stops before Phase 4 (what never arrived leaves the
+  history and its count, and a cancel is a `write-cancelled`), and `source_sweep.rs` its Phase 4 (the ledger-driven
+  source delete). Both engine tests all attach to `mod.rs`, so each can reach both engines: `move_op/move_op_tests.rs`
+  (engine behavior), `move_op/move_source_sweep_tests.rs` (what Phase 4 may remove), `move_op/safety_matrix_tests.rs`
+  (one data-safety invariant swept over both engines × every resolution), and `move_op/move_journal_tests.rs` (the
+  journal + reversal full loop), over the rig in `move_op/test_support.rs`.
 - **`volume/` holds the whole cross-volume engine and is a facade** (`volume/mod.rs`): copy phases (`copy.rs` + the two
   drivers, serial in `copy_serial.rs` and concurrent across `copy_concurrent{,_context,_source,_task,_settle}.rs`), move
   (`move.rs`, declared `mod r#move;` because `move` is a keyword, and only the strategy dispatcher; the cross-volume
@@ -166,10 +166,11 @@ creates a fresh link with no mtime preservation, so every copied link would be l
   gets left behind). **A recheck must stat the same way.**
 - **Same-FS move** (`move_op/same_fs.rs`): the source's own metadata, taken before the rename for the journal row. A
   rename carries the node id across untouched, so the pre-rename snapshot IS the landed item's identity.
-- **The directory-merge move branch** (`move_op/mod.rs::merge_move_directory`): one `symlink_metadata` per child, added
-  for this. It's the case that matters most — the journal marks a merge `not_rollbackable`, so the in-memory ledger is
-  the ONLY thing a cancelled folder-into-folder move can reverse from. Recording nothing there would mean a later "leave
-  anything I can't verify" rule reverses nothing at all, which is worse than the drift it guards against.
+- **The directory-merge move branch** (`move_op/local_merge.rs::merge_move_directory`): one `symlink_metadata` per
+  child, added for this. It's the case that matters most — the journal marks a merge `not_rollbackable`, so the
+  in-memory ledger is the ONLY thing a cancelled folder-into-folder move can reverse from. Recording nothing there would
+  mean a later "leave anything I can't verify" rule reverses nothing at all, which is worse than the drift it guards
+  against.
 - **Volume** (`volume/merge_ctx.rs::CreatedPaths`): the byte count the leaf copier reports, which the journal row for
   the same leaf already carries. `copied_paths` and `CreatedPaths.files` are the same entries, so the size rides through
   instead of being dropped at the hand-off.
@@ -1152,9 +1153,9 @@ out of a folder the user never selected (`~/work/app/node_modules -> ~/shared/no
 
 **Where the one question lives, locally.** `validation.rs::is_real_directory` (`symlink_metadata` + `is_dir`), asked at
 all four sites that could descend: `same_fs.rs`'s top-level dir-vs-dir test (asked once its rename found the name
-taken), `move_op/mod.rs::merge_move_directory`'s per-child test, `cross_fs.rs`'s phase-3 test against the STAGED tree (a
-staged link is still a link), and `move_op/mod.rs::move_resolved_into_place`, whose source/dest type split decides
-between a plain rename and the `safe_overwrite_dir` type-mismatch dance. `conflict.rs`'s `is_file_to_folder`
+taken), `move_op/local_merge.rs::merge_move_directory`'s per-child test, `cross_fs.rs`'s phase-3 test against the STAGED
+tree (a staged link is still a link), and `move_op/mod.rs::move_resolved_into_place`, whose source/dest type split
+decides between a plain rename and the `safe_overwrite_dir` type-mismatch dance. `conflict.rs`'s `is_file_to_folder`
 classification asks the same question of the entries with `symlink_metadata`, so the apply-to-all latch buckets a link
 as the leaf it is. Pinned by `move_op/move_symlink_tests.rs`.
 
@@ -2256,9 +2257,9 @@ and finishes while the preview still walks; a move that can't prove a rename sti
 
 **Every per-item loop in `move_op/` parks** (cancel wins; the park returns immediately once the intent stops being
 `Running`). Five loops, because a local move can spend all its time in any one of them: `same_fs.rs`'s top-level rename
-loop, `mod.rs`'s `merge_move_directory` child loop (a folder-into-folder move does ALL its renaming there, so the
-top-level gate never sees it), and `cross_fs.rs`'s Phase-2 staging copy, Phase-3 rename-into-place, and Phase-4 source
-delete. Three of them ask `state.stop_or_park_sync()`, the one boundary question (`../../DETAILS.md` § "Pause /
+loop, `local_merge.rs`'s `merge_move_directory` child loop (a folder-into-folder move does ALL its renaming there, so
+the top-level gate never sees it), and `cross_fs.rs`'s Phase-2 staging copy, Phase-3 rename-into-place, and Phase-4
+source delete. Three of them ask `state.stop_or_park_sync()`, the one boundary question (`../../DETAILS.md` § "Pause /
 resume"). The Phase-2 and Phase-3 loops call `pause_gate.wait_while_paused_sync` on its own, because their cancel checks
 live one level down inside `copy_single_item` / the merge, so there is no cancel arm at the boundary to fold the park
 into. Phase-2 is the one a user who hits Pause usually means: it's the phase that moves bytes.

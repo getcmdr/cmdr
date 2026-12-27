@@ -12,7 +12,8 @@ use super::cross_fs::move_with_staging;
 use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
-use crate::types::StartAnswers;
+use crate::types::{StartAnswers, WriteOperationConfig};
+use cmdr_operation_log::types::OperationId;
 use std::fs;
 
 /// `.ssh` is protected where it sits; a repository's hooks are protected where they land.

@@ -16,7 +16,8 @@ use super::test_support::{make_state, run_cross_fs_move, run_same_fs_move};
 use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
-use crate::types::{ConflictResolution, WriteOperationPhase};
+use crate::types::{ConflictResolution, WriteOperationConfig, WriteOperationPhase};
+use cmdr_operation_log::types::OperationId;
 use std::fs;
 
 /// Cross-FS local move of a single file must emit at least one `Copying`-

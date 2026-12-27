@@ -12,9 +12,10 @@
 use super::cross_fs::move_with_staging;
 use super::test_support::{make_state, outcomes_for, removal_flags_for, run_cross_fs_move, run_same_fs_move};
 use super::*;
-use crate::event_sinks::CollectorEventSink;
+use crate::event_sinks::{CollectorEventSink, OperationEventSink};
 use crate::testing::TestOperations;
-use crate::types::{ConflictResolution, WriteOperationPhase, WriteProgressEvent};
+use crate::types::{ConflictResolution, WriteOperationConfig, WriteOperationPhase, WriteProgressEvent};
+use cmdr_operation_log::types::OperationId;
 use std::fs;
 
 /// CRITICAL ordering invariant. The final destination's dir entry must be

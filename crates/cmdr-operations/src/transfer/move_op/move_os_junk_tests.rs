@@ -8,8 +8,10 @@ use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::transfer::copy::copy_files_with_progress_inner;
+use crate::types::WriteOperationConfig;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::os_junk_files::{OsJunkFiles, SAMPLE_JUNK_NAMES};
+use cmdr_operation_log::types::OperationId;
 use std::fs;
 
 /// Junk names from all three OSes, so each OS checks it skips another's junk too (#1416).

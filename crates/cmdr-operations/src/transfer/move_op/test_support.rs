@@ -5,10 +5,11 @@
 /// The staging engine itself, for a cell with a sink or a journal of its own.
 pub(in crate::transfer) use super::cross_fs::move_with_staging;
 use super::*;
-use crate::event_sinks::CollectorEventSink;
+use crate::event_sinks::{CollectorEventSink, OperationEventSink};
 use crate::testing::TestOperations;
-use crate::types::{ConflictResolution, LockedSourcesAnswer};
+use crate::types::{ConflictResolution, LockedSourcesAnswer, WriteOperationConfig};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_operation_log::types::OperationId;
 
 pub(crate) fn make_state(engine: &TestOperations, progress_interval_ms: u64) -> Arc<WriteOperationState> {
     Arc::new(engine.new_operation_state(std::time::Duration::from_millis(progress_interval_ms)))

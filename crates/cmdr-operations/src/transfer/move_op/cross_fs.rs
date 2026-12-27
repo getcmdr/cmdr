@@ -66,7 +66,6 @@ mod endings;
 use endings::{LINK_LOOP, LOCKED, plan_endings, settle_landed};
 #[path = "cross_fs_stop.rs"]
 mod stop;
-pub(super) use stop::remove_staged_copy;
 use stop::{
     Reached, StagedMove, StagingFolder, StoppedLanding, discard_staging_tree, leave_staged_source,
     retire_staging_folder,

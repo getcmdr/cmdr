@@ -18,6 +18,7 @@ use cmdr_operation_log::types::NotRollbackableReason;
 
 use super::super::super::named_destination::Landings;
 use super::super::super::recovered_name::take_kept_originals;
+use super::super::remove_staged_copy;
 use super::super::source_sweep::LandedOriginal;
 use crate::cancellable::remove_staging_tree_in_background;
 use crate::endings::{ItemEnding, NotLanded, Stayed};
@@ -61,20 +62,6 @@ pub(super) fn leave_staged_source(state: &WriteOperationState, source: &Path, st
         return;
     }
     journal::note_not_rollbackable(state.scope(), NotRollbackableReason::StagedConflictResolved);
-}
-
-/// Removes what this move staged at `staged_path` and won't land, a folder with all it holds.
-/// ❗ Only ever a copy of the move's own, whose original still stands.
-pub(in crate::transfer::move_op) fn remove_staged_copy(staged_path: &Path) {
-    let removed = if fs::is_dir(staged_path) {
-        cmdr_fs::dir_read::remove_dir_all(staged_path)
-    } else {
-        fs::remove_file(staged_path)
-    };
-    if let Err(e) = removed {
-        // The staging folder stays with it, and its record, which the sweep reads.
-        log::debug!(target: "copy", "move_with_staging: couldn't remove a skipped staged item: {e}");
-    }
 }
 
 /// The staging folder of a move, as its end finds it.

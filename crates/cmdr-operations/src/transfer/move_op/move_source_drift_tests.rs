@@ -18,14 +18,15 @@ use std::sync::Mutex;
 use super::cross_fs::move_with_staging;
 use super::test_support::{make_state, outcomes_for, removal_flags_for};
 use super::*;
-use crate::event_sinks::CollectorEventSink;
+use crate::event_sinks::{CollectorEventSink, OperationEventSink};
 use crate::mounted_dates::played::PlayedMount;
 use crate::testing::TestOperations;
 use crate::types::{
     ConflictInfo, DryRunResult, ScanProgressEvent, WriteCancelledEvent, WriteCompleteEvent, WriteConflictResolvedEvent,
-    WriteErrorEvent, WriteOperationPhase, WriteProgressEvent, WriteSettledEvent,
+    WriteErrorEvent, WriteOperationConfig, WriteOperationPhase, WriteProgressEvent, WriteSettledEvent,
 };
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_operation_log::types::OperationId;
 
 /// Collects every event, and runs `before_sweep` once, on the first
 /// `Deleting`-phase tick: the moment the copy is flushed and nothing has been

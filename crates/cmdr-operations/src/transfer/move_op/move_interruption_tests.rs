@@ -8,10 +8,13 @@
 use super::cross_fs::move_with_staging;
 use super::test_support::make_state;
 use super::*;
-use crate::event_sinks::CollectorEventSink;
+use crate::conflict::ApplyToAll;
+use crate::event_sinks::{CollectorEventSink, OperationEventSink};
+use crate::locked_sources::LockedPlan;
 use crate::testing::TestOperations;
-use crate::types::{WriteOperationPhase, WriteProgressEvent, WriteSourceItemDoneEvent};
+use crate::types::{WriteOperationConfig, WriteOperationPhase, WriteProgressEvent, WriteSourceItemDoneEvent};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_operation_log::types::OperationId;
 use std::fs;
 
 /// A Rollback the user clicks as the last item lands actually reverses the move.

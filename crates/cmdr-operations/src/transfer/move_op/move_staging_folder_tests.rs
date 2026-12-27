@@ -5,13 +5,14 @@ use std::fs;
 
 use super::test_support::{move_with_staging, run_cross_fs_move};
 use super::*;
-use crate::event_sinks::CollectorEventSink;
+use crate::event_sinks::{CollectorEventSink, OperationEventSink};
 use crate::host::SinkDecorator;
 use crate::state::OperationIntent;
 use crate::testing::TestOperations;
-use crate::types::{ConflictResolution, WriteOperationPhase, WriteProgressEvent};
+use crate::types::{ConflictResolution, WriteOperationConfig, WriteOperationPhase, WriteProgressEvent};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::TestDir;
+use cmdr_operation_log::types::OperationId;
 
 /// `from` and `to`, each holding `album/one.txt`: `mine` and `theirs`.
 fn two_albums(name: &str) -> (TestDir, PathBuf, PathBuf) {

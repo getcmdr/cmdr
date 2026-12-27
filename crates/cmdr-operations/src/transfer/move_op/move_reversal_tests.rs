@@ -5,10 +5,13 @@
 
 use super::test_support::{make_state, winding_down};
 use super::*;
+use crate::conflict::ApplyToAll;
 use crate::event_sinks::CollectorEventSink;
+use crate::locked_sources::LockedPlan;
 use crate::reversal_test_support::WaitWatcher;
 use crate::testing::TestOperations;
-use crate::types::{CancelRollbackOutcome, WriteOperationPhase, WriteProgressEvent};
+use crate::types::{CancelRollbackOutcome, WriteOperationConfig, WriteOperationPhase, WriteProgressEvent};
+use cmdr_operation_log::types::OperationId;
 use std::fs;
 
 /// The item at the landed path isn't the one this move put there any more, so

@@ -12,12 +12,14 @@ use super::cross_fs::move_with_staging;
 use super::source_sweep::{LandedOriginal, SourceSweep, delete_sources_after_move};
 use super::*;
 use crate::event_sinks::CollectorEventSink;
+use crate::locked_sources::LockedPlan;
 use crate::state::ScanResult;
 use crate::testing::TestOperations;
 use crate::transfer_sides::{MoveSourceCounts, TransferSide, TransferSides, test_hook};
-use crate::types::TransferRole;
+use crate::types::{TransferRole, WriteOperationConfig};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{TestDir, test_volume_id};
+use cmdr_operation_log::types::OperationId;
 
 /// An operation that knows both its volumes, the way every transfer the dialog
 /// starts does.

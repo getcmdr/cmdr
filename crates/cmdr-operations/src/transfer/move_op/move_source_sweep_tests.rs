@@ -16,10 +16,13 @@ use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::state::{CachedScanResult, FileInfo};
 use crate::testing::TestOperations;
-use crate::types::{ConflictResolution, OriginalsStillInPlace, StoppedMoveFiles, WriteOperationPhase};
+use crate::types::{
+    ConflictResolution, OriginalsStillInPlace, StoppedMoveFiles, WriteOperationConfig, WriteOperationPhase,
+};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::CopyScanResult;
+use cmdr_operation_log::types::OperationId;
 use std::fs;
 
 /// Seeds the scan preview a transfer dialog would have cached for `source`,

@@ -3,8 +3,9 @@ use super::test_support::make_state;
 use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
-use crate::types::ConflictResolution;
+use crate::types::{ConflictResolution, WriteOperationConfig};
 use cmdr_fs::testing::TestDir;
+use cmdr_operation_log::types::OperationId;
 use std::fs;
 
 #[test]

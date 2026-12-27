@@ -1203,7 +1203,7 @@ listing. Pinned by `copy_sidecar_tests.rs`, which plays a FAT folder on APFS thr
 Known edge: a same-volume rename merge (`rename_merge.rs`) on a FAT volume still lists with `list_directory`. Renaming
 an owner makes the kernel move its sidecar along, so the walk can then meet a `._name` that's already gone, or already
 at the destination, where it reads as a conflict. Untested, since no automated test may attach a FAT image. The native
-engine's same-FS merge move (`move_op/mod.rs::merge_move_directory`) has the same edge.
+engine's same-FS merge move (`move_op/local_merge.rs::merge_move_directory`) has the same edge.
 
 ### Look-alike names and new-name spelling
 
@@ -1632,8 +1632,8 @@ polling the outermost one polls every level below it, one stack frame per level.
 - **The local engines' synchronous walks too**, though `PATH_MAX` bounds a local tree (a full-path walk meets
   `ENAMETOOLONG` near 511 one-letter levels on macOS): the scan (`scan_walker.rs::walk_dir_recursive`, its
   cached-listing levels included), the dry run (`scan_dry_run.rs::dry_run_scan_recursive`; both names kept, many docs
-  cite them), the move's merge (`move_op/mod.rs::merge_move_directory`, whose levels re-lock innermost first on a
-  failure, as an unwinding recursion did), and the count of what appeared
+  cite them), the move's merge (`move_op/local_merge.rs::merge_move_directory`, whose levels re-lock innermost first on
+  a failure, as an unwinding recursion did), and the count of what appeared
   (`move_op/source_sweep.rs::count_unscanned_entries`). **Why**: that bound didn't fit their threads. At 460 levels on a
   2 MiB thread (the scan and dry run's `run_cancellable_scoped` thread, the merge's blocking-pool thread) the recursive
   scan, dry run, and merge each overflowed in a debug build; only the count held (verified on macOS 27, debug

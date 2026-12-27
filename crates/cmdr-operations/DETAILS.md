@@ -1727,7 +1727,7 @@ with it, everything else is done, and the completion names the item and says why
   out as a look-alike. ❗ A new loop over a volume's rows owes `take_out_unreached`: without it a move copied the
   reachable file twice and removed it, and only the listing knew of the other.
 - **A staged tree holds none.** What a cross-filesystem move staged is its own copy, so a row of it that no lookup finds
-  ends the move (`move_op/mod.rs`, `LocalMerge`): left out, its original would be removed though nothing landed.
+  ends the move (`move_op/local_merge.rs`, `LocalMerge`): left out, its original would be removed though nothing landed.
 - **A name taken by one is left out, not written beside.** A landing in a folder that was there before asks
   `UnreachedItems::holds_name` (one memoized listing per folder, none for an ASCII name, confirmed afresh): a merge's
   incoming item stays at its source (the local copy's half: `transfer/copy/unreached_landing.rs`). A folder of that name

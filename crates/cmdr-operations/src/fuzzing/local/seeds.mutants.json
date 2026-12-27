@@ -156,7 +156,7 @@
     {
       "property": "replay:local_sequences",
       "why": "a move counts nothing it skipped inside a merged folder, so it reads as if everything went",
-      "file": "crates/cmdr-operations/src/transfer/move_op/mod.rs",
+      "file": "crates/cmdr-operations/src/transfer/move_op/local_merge.rs",
       "find": "self.state.settle(why.ending(0), 1);",
       "replace": "self.state.settle(why.ending(0), 0);",
       "input": "a_move_merges_folders_and_leaves_what_it_skips",

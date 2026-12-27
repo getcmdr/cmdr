@@ -5,9 +5,13 @@
 
 use super::test_support::{make_state, winding_down};
 use super::*;
+use crate::conflict::ApplyToAll;
 use crate::event_sinks::CollectorEventSink;
 use crate::ledger::WrittenIdentity;
+use crate::locked_sources::LockedPlan;
 use crate::testing::TestOperations;
+use crate::types::WriteOperationConfig;
+use cmdr_operation_log::types::OperationId;
 use std::fs;
 
 /// Every child a directory-into-directory merge renames is recorded with the

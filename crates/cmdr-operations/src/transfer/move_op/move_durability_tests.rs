@@ -17,9 +17,10 @@ use super::*;
 use crate::durability::test_hook;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
-use crate::types::ConflictResolution;
+use crate::types::{ConflictResolution, WriteOperationConfig};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::TestDir;
+use cmdr_operation_log::types::OperationId;
 
 /// A move of `top.txt`, `tree/` (five files in `tree/sub/`), and `only/` (holding
 /// nothing but the empty `only/inner/`) from `src` into an empty `dst`.
