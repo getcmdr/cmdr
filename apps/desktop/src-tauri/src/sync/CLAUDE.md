@@ -14,7 +14,7 @@ is the write engine's `Operations::start_sync`; the IPC is `apps/desktop/src-tau
   (`LAST_SETTINGS`, the dialog's knobs).
 - `error.rs` `SyncError`, `wire.rs` the answers and events. Settings: `apps/desktop/src-tauri/src/settings/sync.rs`.
 - `walk.rs` the two-folder walk dialog and tool share. `oneshot.rs` one comparison with no session, for the agent's `compare_folders`.
-- Tests: `session_test`, `run_test` (real disk, through the engine), `steps_test`, `preset_store_test`,
+- Tests: `session_test`, `run_test` and `one_drive_link_test` (real disk, through the engine), `steps_test`, `preset_store_test`,
   `last_settings_test`.
 
 ## Must-knows

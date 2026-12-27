@@ -10,6 +10,8 @@
 
 use cmdr_fs::app_path::{AppName, RelativeAppPath};
 use std::cmp::Ordering;
+use std::collections::HashMap;
+use std::ffi::{OsStr, OsString};
 use std::num::NonZeroU32;
 
 use serde::{Deserialize, Serialize};
@@ -145,6 +147,9 @@ impl ExactSizeIterator for NodeRange {}
 pub struct SyncTree {
     nodes: Vec<SyncNode>,
     links: Vec<Links>,
+    /// What the symlinks facing a symlink on the other side hold, as stored
+    /// ([`SyncTree::link_target`]). Beside the arena, since few entries are links.
+    link_targets: HashMap<NodeId, OsString>,
     /// The side may hold more than its listings say ([`SyncTree::may_hold_more`]).
     may_hold_more: bool,
 }
@@ -194,11 +199,30 @@ impl SyncTree {
         self.links[id.index()].unreached
     }
 
+    /// The target the symlink `id` holds, byte for byte. `None` when it wasn't read: the other side
+    /// has no link under that name, or the volume can't say.
+    pub(crate) fn link_target(&self, id: NodeId) -> Option<&OsStr> {
+        self.link_targets.get(&id).map(OsString::as_os_str)
+    }
+
+    /// Notes what the symlink `id` holds ([`SyncTree::link_target`]). Only the host's walk (and the
+    /// tests' trees) note one.
+    #[cfg(any(cmdr_host, test))]
+    pub(crate) fn note_link_target(&mut self, id: NodeId, target: OsString) {
+        self.link_targets.insert(id, target);
+    }
+
     /// Whether the side lists what it can and may hold more: an archive that was cut off
     /// (`Volume::listings_end_early`), or that holds files no listing shows
     /// (`Volume::unlisted_files`). What it doesn't list isn't known to be missing.
     pub(crate) fn may_hold_more(&self) -> bool {
         self.may_hold_more
+    }
+
+    /// Whether any entry is a symlink.
+    #[cfg(cmdr_host)]
+    pub(crate) fn holds_links(&self) -> bool {
+        self.nodes.iter().any(|node| node.kind == NodeKind::Symlink)
     }
 
     /// How many entries the tree holds, the root included.
@@ -255,6 +279,7 @@ impl SyncTreeBuilder {
             tree: SyncTree {
                 nodes: vec![root],
                 links: vec![links],
+                link_targets: HashMap::new(),
                 may_hold_more: false,
             },
         }

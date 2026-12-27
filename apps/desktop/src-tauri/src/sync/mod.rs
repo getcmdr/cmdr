@@ -21,6 +21,8 @@ pub(crate) mod wire;
 mod archive_run_test;
 #[cfg(test)]
 mod last_settings_test;
+#[cfg(all(test, unix))] // Real symlinks through the local disk.
+mod one_drive_link_test;
 #[cfg(test)]
 mod preset_store_test;
 #[cfg(test)]

@@ -26,6 +26,8 @@
 //!   one-sided. A type conflict whose folder side holds anything unread or left out
 //!   (filter, hidden) is `Unknown` with its whole subtree: replacing it would delete
 //!   what nobody saw.
+//! - Two symlinks holding the same target are `Equal`, whatever their dates. Where a side can't read
+//!   its targets out, they compare by date and size.
 //! - The name filter and `include_hidden` apply here, so typing a filter
 //!   re-classifies without re-walking. The filter takes files and symlinks; folders
 //!   always recurse. Hidden means a leading dot, and a hidden folder leaves with its
@@ -34,6 +36,7 @@
 use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
+use std::ffi::OsStr;
 
 use cmdr_fs::app_path::{Namer, respelled_text};
 use cmdr_fs::entry::is_hidden_by_name;
@@ -151,7 +154,8 @@ fn unique_keys<'a>(names: &[&'a str]) -> HashMap<Cow<'a, str>, Option<usize>> {
 /// What a pair of same-named entries is, per `options`. Two folders are `Equal`
 /// (their content decides); a kind mismatch (file, folder, symlink) is
 /// `TypeConflict`. Content compares files only: a symlink pair compares by date
-/// and size there.
+/// and size there. [`classify`] judges two symlinks by their targets where the walk
+/// read them; ⇧F2, which reads none, stays with this.
 ///
 /// By date and size: the right time is shifted by `time_offset_secs`, then times
 /// within `tolerance_secs` (or, with `ignore_hour_shift`, an hour ± the tolerance
@@ -170,6 +174,43 @@ pub fn compare_files(left: &SyncNode, right: &SyncNode, options: &CompareOptions
         CompareBy::Content if left.kind == NodeKind::File => by_size(left, right, Verdict::ContentPending),
         CompareBy::Content | CompareBy::DateAndSize => by_date_and_size(left, right, options),
     }
+}
+
+/// Two symlinks whose targets are known. What a link holds is its target, so the same one makes them
+/// `Equal` whatever their dates: a copied link is dated when it was made, and never settled by date.
+/// Different targets differ under every rule; by a rule that reads times, the later one is newer.
+fn compare_links(
+    (left, left_target): (&SyncNode, &OsStr),
+    (right, right_target): (&SyncNode, &OsStr),
+    options: &CompareOptions,
+) -> Verdict {
+    if left_target == right_target {
+        return Verdict::Equal;
+    }
+    match row_time_order(Some(left), Some(right), options) {
+        Some(Ordering::Greater) => Verdict::LeftNewer,
+        Some(Ordering::Less) => Verdict::RightNewer,
+        Some(Ordering::Equal) | None => Verdict::Differs,
+    }
+}
+
+/// The pairs of symlinks facing each other, by the same pairing [`classify`] uses, for the walk to
+/// read their targets. With no filter: typing one re-classifies the trees and reads nothing.
+#[cfg(cmdr_host)]
+pub(crate) fn link_pairs(left: &SyncTree, right: &SyncTree, options: &CompareOptions) -> Vec<(NodeId, NodeId)> {
+    let is_link = |tree: &SyncTree, id: NodeId| tree.node(id).kind == NodeKind::Symlink;
+    if !left.holds_links() || !right.holds_links() {
+        return Vec::new();
+    }
+    let unfiltered = CompareOptions {
+        filter: NameFilter::default(),
+        ..options.clone()
+    };
+    classify(left, right, &unfiltered)
+        .iter()
+        .filter_map(|(_, row)| row.left.zip(row.right))
+        .filter(|&(l, r)| is_link(left, l) && is_link(right, r))
+        .collect()
 }
 
 fn by_size(left: &SyncNode, right: &SyncNode, same: Verdict) -> Verdict {
@@ -500,7 +541,13 @@ impl Classifier<'_> {
             tree.node(id).kind != NodeKind::Dir || tree.child_state(id) == ChildState::Read
         };
         let verdict = match (l, r) {
-            (Some(l), Some(r)) => compare_files(self.left.node(l), self.right.node(r), self.options),
+            (Some(l), Some(r)) => {
+                let (left, right) = (self.left.node(l), self.right.node(r));
+                match (self.left.link_target(l), self.right.link_target(r)) {
+                    (Some(l), Some(r)) => compare_links((left, l), (right, r), self.options),
+                    _ => compare_files(left, right, self.options),
+                }
+            }
             (Some(_), None) => Verdict::LeftOnly,
             (None, Some(_)) => Verdict::RightOnly,
             (None, None) => Verdict::Unknown,
