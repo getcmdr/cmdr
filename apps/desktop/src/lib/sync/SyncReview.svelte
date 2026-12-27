@@ -248,10 +248,10 @@
         gap: var(--spacing-sm);
     }
 
-    /* Under the text, past the glyph. */
+    /* Under the text, past the glyph and its gap. */
     .accept {
         display: flex;
-        padding-left: calc(16px + var(--spacing-sm));
+        padding-left: var(--spacing-xl);
     }
 
     .refusal .glyph {
