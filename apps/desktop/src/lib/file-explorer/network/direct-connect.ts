@@ -26,6 +26,7 @@ import {
 } from '#lib/tauri-commands/index.js'
 import { ask } from '@tauri-apps/plugin-dialog'
 import { addToast, dismissToast } from '#lib/ui/toast/index.js'
+import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { requestVolumeRefresh } from '#lib/stores/volume-store.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { tString } from '#lib/intl/messages.svelte.js'
@@ -177,8 +178,12 @@ async function tryUseSavedPassword(
   }
 }
 
+/** The Local Network switch holds back every share alike, so one id covers them all. */
+const BLOCKED_TOAST_ID = 'direct-connection-blocked'
+
 function announceSuccess(target: DirectConnectTarget): DirectConnectOutcome {
   addToast(tString('fileExplorer.pane.connectedDirectlyToast'), { level: 'success' })
+  retireNextStepToast(BLOCKED_TOAST_ID)
   requestVolumeRefresh()
   target.onConnected?.()
   return 'connected'
@@ -260,7 +265,12 @@ function announceNoUpgrade(result: NoUpgrade, shareName: string): DirectConnectO
     const report = { kind: 'connectionFailed', reason: result.reason, text } as const
     if (result.reason === 'blockedByThisMac') {
       // The fix is a switch in System Settings, so this answer carries the button to it.
-      addToast(LocalNetworkBlockedToastContent, { level: 'error', props: { server: result.displayName }, report })
+      addToast(LocalNetworkBlockedToastContent, {
+        level: 'error',
+        props: { server: result.displayName },
+        report,
+        ...nextStepToast(BLOCKED_TOAST_ID),
+      })
     } else {
       addToast(text, { level: 'error', report })
     }

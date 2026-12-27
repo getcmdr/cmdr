@@ -10,6 +10,7 @@
 import { enableDriveIndex } from '#lib/tauri-commands/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast } from '#lib/ui/toast/next-step-toast.js'
 
 /**
  * Turn on indexing for `volumeId` and report the outcome as a toast.
@@ -23,25 +24,27 @@ import { addToast } from '#lib/ui/toast/index.js'
  */
 export async function indexUncoveredDrive(volumeId: string, driveName: string): Promise<void> {
   const drive = driveName || tString('search.coverage.unnamedDrive')
+  // One toast per drive, so the try that works replaces what the last one asked for.
+  const id = `coverage-index:${volumeId}`
   try {
     const res = await enableDriveIndex(volumeId)
     // `deferred_until_scan_ends` means a full walk of this drive is already
     // running, so from the coverage note's point of view the news is the same as
     // `started`: the drive is being indexed, and searches here get fast.
     if (res.status === 'ok' && (res.data.status === 'started' || res.data.status === 'deferred_until_scan_ends')) {
-      addToast(tString('search.coverage.toast.started', { drive }), { level: 'info' })
+      addToast(tString('search.coverage.toast.started', { drive }), { level: 'info', id })
     } else if (res.status === 'ok' && res.data.status === 'deferred_until_search_ends') {
       // A search is walking this very drive, so the scan can't truncate under it
       // yet. The backend remembers the request and runs it when the walk ends, so
       // this is a promise: the "can't index right now" answer below would be the
       // opposite of true.
-      addToast(tString('search.coverage.toast.deferredUntilSearchEnds', { drive }), { level: 'info' })
+      addToast(tString('search.coverage.toast.deferredUntilSearchEnds', { drive }), { level: 'info', id })
     } else if (res.status === 'ok' && res.data.status === 'indexing_disabled') {
-      addToast(tString('search.coverage.toast.indexingOff'), { level: 'info' })
+      addToast(tString('search.coverage.toast.indexingOff'), { level: 'info', ...nextStepToast(id) })
     } else {
-      addToast(tString('search.coverage.toast.notStarted', { drive }), { level: 'warn' })
+      addToast(tString('search.coverage.toast.notStarted', { drive }), { level: 'warn', ...nextStepToast(id) })
     }
   } catch {
-    addToast(tString('search.coverage.toast.notStarted', { drive }), { level: 'warn' })
+    addToast(tString('search.coverage.toast.notStarted', { drive }), { level: 'warn', ...nextStepToast(id) })
   }
 }

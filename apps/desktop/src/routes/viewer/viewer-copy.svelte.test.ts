@@ -19,7 +19,10 @@ const { addToast, showSavePanel } = vi.hoisted(() => ({
   addToast: vi.fn<(message: string) => string>(),
   showSavePanel: vi.fn<() => Promise<string | null>>(),
 }))
-vi.mock('#lib/ui/toast/toast-store.svelte.js', () => ({ addToast }))
+vi.mock('#lib/ui/toast/toast-store.svelte.js', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  addToast,
+}))
 vi.mock('@tauri-apps/plugin-dialog', () => ({ save: showSavePanel }))
 // Windows' crossing, as the backend answers it (`commands/native_paths_test.rs` pins the real one):
 // the Save panel's answer crosses the door (#1311) before the save sees it.
@@ -76,9 +79,12 @@ describe('the "on clipboard" toast', () => {
     await orchestrator.handleCopy()
 
     expect(writeText).toHaveBeenCalledWith(text)
-    expect(addToast).toHaveBeenCalledWith(tString('viewer.copy.onClipboard', { size: formatByteSize(14) }), {
-      level: 'info',
-    })
+    expect(addToast).toHaveBeenCalledWith(
+      tString('viewer.copy.onClipboard', { size: formatByteSize(14) }),
+      expect.objectContaining({
+        level: 'info',
+      }),
+    )
   })
 
   it('says nothing about a size when the clipboard itself refused the write', async () => {
@@ -87,7 +93,10 @@ describe('the "on clipboard" toast', () => {
 
     await orchestrator.handleCopy()
 
-    expect(addToast).toHaveBeenCalledWith(tString('viewer.copy.clipboardUnreachable'), { level: 'warn' })
+    expect(addToast).toHaveBeenCalledWith(
+      tString('viewer.copy.clipboardUnreachable'),
+      expect.objectContaining({ level: 'warn' }),
+    )
   })
 })
 
@@ -101,9 +110,12 @@ describe('the "saved" toast', () => {
 
     await orchestrator.handleSaveAs()
 
-    expect(addToast).toHaveBeenCalledWith(tString('viewer.saveAs.saved', { name: 'notes.selection.txt' }), {
-      level: 'info',
-    })
+    expect(addToast).toHaveBeenCalledWith(
+      tString('viewer.saveAs.saved', { name: 'notes.selection.txt' }),
+      expect.objectContaining({
+        level: 'info',
+      }),
+    )
   })
 
   it('saves to the app path of a Windows Save panel answer and names its file (#1311)', async () => {
@@ -123,9 +135,12 @@ describe('the "saved" toast', () => {
     await orchestrator.handleSaveAs()
 
     expect(saveAs).toHaveBeenCalledWith('C:/Users/someone/notes.selection.txt')
-    expect(addToast).toHaveBeenCalledWith(tString('viewer.saveAs.saved', { name: 'notes.selection.txt' }), {
-      level: 'info',
-    })
+    expect(addToast).toHaveBeenCalledWith(
+      tString('viewer.saveAs.saved', { name: 'notes.selection.txt' }),
+      expect.objectContaining({
+        level: 'info',
+      }),
+    )
   })
 
   it('says the file kept its original encoding when the selection held characters the decode lost', async () => {
@@ -137,7 +152,7 @@ describe('the "saved" toast', () => {
 
     expect(addToast).toHaveBeenCalledWith(
       tString('viewer.saveAs.savedInSourceEncoding', { name: 'notes.selection.txt' }),
-      { level: 'info' },
+      expect.objectContaining({ level: 'info' }),
     )
   })
 })
@@ -175,7 +190,10 @@ describe('a read whose size wasn’t known up front', () => {
     orchestrator.proceedConfirm()
 
     await vi.waitFor(() => {
-      expect(addToast).toHaveBeenCalledWith(tString('viewer.copy.copyFailed'), { level: 'warn' })
+      expect(addToast).toHaveBeenCalledWith(
+        tString('viewer.copy.copyFailed'),
+        expect.objectContaining({ level: 'warn' }),
+      )
     })
     expect(writeText).not.toHaveBeenCalled()
   })
@@ -201,7 +219,10 @@ describe('a copy read that didn’t finish, in every band', () => {
       expect(addToast).toHaveBeenCalledTimes(3)
     })
     for (const call of vi.mocked(addToast).mock.calls) {
-      expect(call).toEqual([tString('viewer.copy.readTooLong'), { level: 'warn' }])
+      expect(call).toEqual([
+        tString('viewer.copy.readTooLong'),
+        expect.objectContaining({ level: 'warn', timeoutMs: 15_000 }),
+      ])
     }
   })
 
@@ -224,8 +245,11 @@ describe('copying text the page already holds (a formatted document’s selectio
     await orchestrator.copyText('héllo')
 
     expect(writeText).toHaveBeenCalledWith('héllo')
-    expect(addToast).toHaveBeenCalledWith(tString('viewer.copy.onClipboard', { size: formatByteSize(6) }), {
-      level: 'info',
-    })
+    expect(addToast).toHaveBeenCalledWith(
+      tString('viewer.copy.onClipboard', { size: formatByteSize(6) }),
+      expect.objectContaining({
+        level: 'info',
+      }),
+    )
   })
 })

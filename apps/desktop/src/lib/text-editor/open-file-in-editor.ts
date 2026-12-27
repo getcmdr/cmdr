@@ -11,6 +11,7 @@
 import { asOpenInEditorError, listTextEditors, openInEditor } from '#lib/tauri-commands/index.js'
 import type { EditorOpenReport, OpenInEditorError } from '#lib/ipc/bindings.js'
 import { addToast, dismissToast } from '#lib/ui/toast/index.js'
+import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { basenameOf, type CanonicalPath } from '#lib/path/canonical.js'
 import { getAppLogger } from '#lib/logging/logger.js'
@@ -78,10 +79,15 @@ export async function openFileInEditor(
   let report: EditorOpenReport | null = null
   try {
     report = await openInEditor(path, appChoice, askAboutOtherEditors, ignoreRules)
+    retireNextStepToast(TOAST_ID)
   } catch (error) {
     const refusal = asOpenInEditorError(error)
     if (refusal?.type === 'ruleAppMissing') await reportMissingRuleApp(path, appChoice, refusal, onOpenedLater)
-    else replaceToast(refusalText(refusal, path), { level: 'error' })
+    else {
+      // An editor that's slow to start asks for nothing.
+      const lasting = refusal?.type === 'timedOut' ? {} : nextStepToast(TOAST_ID)
+      replaceToast(refusalText(refusal, path), { level: 'error', ...lasting })
+    }
   }
 
   if (report?.outcome === 'chosen_app_missing_opened_default_instead') {

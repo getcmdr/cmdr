@@ -16,7 +16,8 @@
  * question at all.
  */
 
-import { ejectRefusalReport, wordEjectRefusal } from '../../navigation/eject-error-messages'
+import { wordEjectRefusal } from '../../navigation/eject-error-messages'
+import { raiseEjectRefusal, retireEjectRefusal } from '#lib/file-explorer/navigation/eject-refusal-toast.js'
 import { disconnectPlace, disconnectSmbVolume } from '#lib/tauri-commands/index.js'
 import { connectPlace, type ConnectedPlace } from '#lib/servers/connect-flow.js'
 import { openSignInForPlace } from '#lib/servers/open-sign-in.js'
@@ -325,14 +326,20 @@ export function createSmbViewState(deps: SmbViewStateDeps): SmbViewState {
     // The FSEvents-driven `volumes-changed` will tear down the SmbVolume and
     // remove the entry; meanwhile the user expects the pane to leave the broken
     // share immediately, so navigate away in parallel.
-    void disconnectSmbVolume(targetVolumeId).catch((e: unknown) => {
-      // `wordEjectRefusal` logs the backend's technical detail and hands back
-      // the localized sentence; the raw `diskutil` text never reaches the toast.
-      addToast(tString('fileExplorer.pane.disconnectFailedToast', { message: wordEjectRefusal(e) }), {
-        level: 'error',
-        report: ejectRefusalReport(e),
-      })
-    })
+    void disconnectSmbVolume(targetVolumeId).then(
+      () => {
+        retireEjectRefusal(targetVolumeId)
+      },
+      (e: unknown) => {
+        // `wordEjectRefusal` logs the backend's technical detail and hands back
+        // the localized sentence; the raw `diskutil` text never reaches the toast.
+        raiseEjectRefusal(
+          targetVolumeId,
+          tString('fileExplorer.pane.disconnectFailedToast', { message: wordEjectRefusal(e) }),
+          e,
+        )
+      },
+    )
     leaveVolume()
   }
 

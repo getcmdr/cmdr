@@ -23,13 +23,22 @@ export type ToastContent = string | Component<any>
  */
 export const HOVER_LEAVE_GRACE_MS = 1000
 
+/** How long a transient toast stays by default. */
+export const DEFAULT_TOAST_MS = 4000
+
+/**
+ * How long a toast stays that names a next step for the person ("Close that app, then try again").
+ * Raise one through `nextStepToast` (`next-step-toast.ts`).
+ */
+export const NEXT_STEP_TOAST_MS = 15_000
+
 /** Default per-group cap when `toastGroup` is set but `maxInGroup` is not. */
 export const DEFAULT_MAX_IN_GROUP = 5
 
 export interface ToastOptions {
   level?: ToastLevel
   dismissal?: ToastDismissal
-  /** Timeout in ms. Default 4000 for transient toasts, ignored for persistent. */
+  /** Timeout in ms. Default {@link DEFAULT_TOAST_MS} for transient toasts, ignored for persistent. */
   timeoutMs?: number
   /** Optional dedup key. If a toast with this ID exists, its content, level, and props are replaced in place. */
   id?: string
@@ -252,7 +261,7 @@ function resolveOptions(options: ToastOptions | undefined): ResolvedToastOptions
   return {
     level: options?.level ?? 'default',
     dismissal,
-    timeoutMs: dismissal === 'persistent' ? 0 : (options?.timeoutMs ?? 4000),
+    timeoutMs: dismissal === 'persistent' ? 0 : (options?.timeoutMs ?? DEFAULT_TOAST_MS),
     id: options?.id ?? crypto.randomUUID(),
     toastGroup,
     maxInGroup: toastGroup === undefined ? undefined : (options?.maxInGroup ?? DEFAULT_MAX_IN_GROUP),

@@ -13,6 +13,7 @@
 import { forgetSavedContainerPassword, UnlockFailure } from '#lib/tauri-commands/index.js'
 import { failureOf } from '#lib/ipc/typed-failure.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import type { NavigateIntent, NavigateResult } from '../pane/navigate/navigate'
@@ -72,11 +73,13 @@ function leaveTheView(explorer: ForgetPasswordExplorer, repo: TargetRepo): void 
   }
 }
 
+const TOAST_ID = 'forget-backup-password'
+
 /** Forgets the target repo's saved password, locks it, and says how it went. */
 export async function forgetResticPassword(explorer: ForgetPasswordExplorer): Promise<void> {
   const repo = await targetRepo(explorer)
   if (!repo) {
-    addToast(tString('fileExplorer.restic.forgetPassword.noBackup'), { level: 'info' })
+    addToast(tString('fileExplorer.restic.forgetPassword.noBackup'), { level: 'info', ...nextStepToast(TOAST_ID) })
     return
   }
   const name = repoName(repo.root)
@@ -88,13 +91,16 @@ export async function forgetResticPassword(explorer: ForgetPasswordExplorer): Pr
       reason: failureOf(UnlockFailure, err)?.type ?? 'unexpected',
       path: repo.root,
     })
-    addToast(tString('fileExplorer.restic.forgetPassword.unreachable', { name }), { level: 'warn' })
+    addToast(tString('fileExplorer.restic.forgetPassword.unreachable', { name }), { level: 'warn', id: TOAST_ID })
     return
   }
   leaveTheView(explorer, repo)
   if (outcome === 'everywhere') {
-    addToast(tString('fileExplorer.restic.forgetPassword.forgotten', { name }), { level: 'success' })
+    addToast(tString('fileExplorer.restic.forgetPassword.forgotten', { name }), { level: 'success', id: TOAST_ID })
   } else {
-    addToast(tString('fileExplorer.restic.forgetPassword.keychainKeptIt', { name }), { level: 'warn' })
+    addToast(tString('fileExplorer.restic.forgetPassword.keychainKeptIt', { name }), {
+      level: 'warn',
+      ...nextStepToast(TOAST_ID),
+    })
   }
 }

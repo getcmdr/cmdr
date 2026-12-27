@@ -61,6 +61,7 @@
     import { logSessionOpFailure, sessionOpFailureKey, type SessionOp } from './viewer-session-op-failure'
     import type { ViewerError } from '#lib/tauri-commands/index.js'
     import { addToast } from '#lib/ui/toast/toast-store.svelte.js'
+    import { nextStepToast } from '#lib/ui/toast/next-step-toast.js'
     import {
         createViewerSelection,
         describeSelectionForAt,
@@ -216,7 +217,13 @@
     /** Says a session op didn't take, logged at the level its kind earns. One toast id per op, so repeats replace. */
     function reportSessionOpFailure(op: SessionOp, error: ViewerError | null): void {
         logSessionOpFailure(log, op, error)
-        addToast(tString(sessionOpFailureKey(op, error)), { id: `viewer-session-op-${op}`, level: 'warn' })
+        const key = sessionOpFailureKey(op, error)
+        const id = `viewer-session-op-${op}`
+        // A reload that couldn't read the file asks for a look at it; the others only for another go.
+        addToast(tString(key), {
+            level: 'warn',
+            ...(key === 'viewer.reloadToast.couldNotReload' ? nextStepToast(id) : { id }),
+        })
     }
 
     /**

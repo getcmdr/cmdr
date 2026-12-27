@@ -7,6 +7,7 @@
     import Button from '#lib/ui/Button.svelte'
     import ToastActions from '#lib/ui/toast/ToastActions.svelte'
     import { addToast, dismissToast } from '#lib/ui/toast/index.js'
+    import { nextStepToast } from '#lib/ui/toast/next-step-toast.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { formatInteger } from '#lib/intl/number-format.js'
     import { rollbackOperation } from '#lib/tauri-commands/index.js'
@@ -33,7 +34,12 @@
             addToast(tString('fileExplorer.tagEditor.undone'), { level: 'info' })
         } catch (e) {
             dismissToast(toastId)
-            addToast(tString(rollbackRefusalNotice(asRollbackRefusal(e))), { level: 'warn' })
+            const refusal = asRollbackRefusal(e)
+            addToast(tString(rollbackRefusalNotice(refusal)), {
+                level: 'warn',
+                // "Connect the drive…": the only refusal here that asks for something.
+                ...(refusal?.kind === 'volumeUnavailable' ? nextStepToast('tag-undo-refused') : {}),
+            })
         }
     }
 </script>

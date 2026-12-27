@@ -181,7 +181,10 @@ describe('resolveDroppedPaths', () => {
     const refs = await resolveDroppedPaths(['C:/Users/d/a.pdf'], 1)
     expect(resolveMock).not.toHaveBeenCalled()
     expect(refs).toEqual([])
-    expect(addToast).toHaveBeenCalledWith(tString('fileExplorer.drop.uncrossedPaths'), { level: 'warn' })
+    expect(addToast).toHaveBeenCalledWith(
+      tString('fileExplorer.drop.uncrossedPaths'),
+      expect.objectContaining({ level: 'warn', timeoutMs: 15_000 }),
+    )
   })
 
   it('an empty external drop resolves to nothing', async () => {

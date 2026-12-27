@@ -297,15 +297,18 @@ describe('ThemeSelect picking', () => {
   })
 
   it.each([
-    ['unwritable', 'Cmdr couldn’t create the themes folder.'],
-    ['timedOut', 'The disk took too long to answer.'],
-  ] as const)('says why the folder could not open when it is %s', async (type, message) => {
+    ['unwritable', 'Cmdr couldn’t create the themes folder.', { timeoutMs: 15_000 }],
+    ['timedOut', 'The disk took too long to answer.', {}],
+  ] as const)('says why the folder could not open when it is %s', async (type, message, lasting) => {
     ipc.openThemesFolder.mockResolvedValue({ status: 'error', error: { type } })
     const target = await mountRow()
     await pick(target, OPEN_THEMES_FOLDER_VALUE)
 
     expect(ipc.requestRevealPath).not.toHaveBeenCalled()
-    expect(addToast).toHaveBeenCalledWith(expect.stringContaining(message), { id: 'theme-folder', level: 'warn' })
+    expect(addToast).toHaveBeenCalledWith(
+      expect.stringContaining(message),
+      expect.objectContaining({ id: 'theme-folder', level: 'warn', ...lasting }),
+    )
   })
 })
 

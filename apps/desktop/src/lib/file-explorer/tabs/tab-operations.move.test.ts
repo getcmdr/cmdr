@@ -280,7 +280,7 @@ describe('moveActiveTab', () => {
 
     moveActiveTab(direction, deps)
 
-    expect(addToastSpy).toHaveBeenCalledExactlyOnceWith(toast, { level: 'warn' })
+    expect(addToastSpy).toHaveBeenCalledExactlyOnceWith(toast, expect.objectContaining({ level: 'warn' }))
   })
 })
 

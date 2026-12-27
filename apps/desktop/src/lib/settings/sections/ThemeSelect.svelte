@@ -22,6 +22,7 @@
     import { tString } from '#lib/intl/messages.svelte.js'
     import { getAppLogger } from '#lib/logging/logger.js'
     import { addToast } from '#lib/ui/toast/index.js'
+    import { nextStepToast } from '#lib/ui/toast/next-step-toast.js'
     import { openFileInEditor } from '#lib/text-editor/open-file-in-editor.js'
     import { onThemeAdopted } from '#lib/theme/theme.js'
     import { BUILT_IN_NAME_KEYS, OPEN_THEMES_FOLDER_VALUE, themeItems } from './theme-options'
@@ -91,7 +92,7 @@
             error.type === 'timedOut'
                 ? tString('settings.theme.folderProblem.timedOut')
                 : tString('settings.theme.folderProblem.unwritable')
-        addToast(message, { id: TOAST_ID, level: 'warn' })
+        addToast(message, { level: 'warn', ...(error.type === 'timedOut' ? { id: TOAST_ID } : nextStepToast(TOAST_ID)) })
     }
 
     async function showThemesFolder(): Promise<void> {

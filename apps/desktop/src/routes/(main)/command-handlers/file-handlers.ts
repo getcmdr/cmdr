@@ -25,6 +25,7 @@ import {
 } from '#lib/file-explorer/quick-look/quick-look-state.svelte.js'
 import { showInFileManagerOrExplain } from '#lib/file-explorer/file-manager-reveal.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import CopiedPathToastContent from '#lib/file-explorer/CopiedPathToastContent.svelte'
 import { getFocusedPanePath, getFocusedPaneVolumeId } from '#lib/file-explorer/pane/focused-pane-reads.js'
 import { capabilitiesFor, capabilitiesForPane } from '#lib/file-explorer/pane/volume/volume-capabilities.js'
@@ -193,10 +194,11 @@ async function withFileUnderCursor(
     if (onServersList()) {
       addToast(tString('fileExplorer.network.servers.notAFile', { name: entry.filename }), {
         level: 'info',
-        id: 'servers-not-a-file',
+        ...nextStepToast('servers-not-a-file'),
       })
       return
     }
+    retireNextStepToast('servers-not-a-file')
     await fn(entry)
   })
 }
@@ -452,7 +454,7 @@ export const fileHandlers = {
     if (onServersList()) {
       addToast(tString('fileExplorer.network.servers.notAFile', { name: entryUnderCursor.filename }), {
         level: 'info',
-        id: 'servers-not-a-file',
+        ...nextStepToast('servers-not-a-file'),
       })
       return
     }

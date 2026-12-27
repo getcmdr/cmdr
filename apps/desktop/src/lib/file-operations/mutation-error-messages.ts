@@ -179,6 +179,22 @@ const MUTATION_MESSAGE: {
   unexpected: () => raw('errors.mutation.unexpected'),
 }
 
+/** The refusals {@link renderMutationError} words with something to do about it. */
+const NAMES_NEXT_STEP: ReadonlySet<MutationError['type']> = new Set<MutationError['type']>([
+  'sharesItsName',
+  'nameOutOfReach',
+  'linkOnMount',
+  'parentNotWritable',
+  'fileLocked',
+  'renameOutOfArchive',
+  'renameAcrossArchives',
+])
+
+/** Whether the refusal's sentence tells the person what to do, which keeps its toast up longer. */
+export function mutationErrorNamesNextStep(error: MutationError): boolean {
+  return NAMES_NEXT_STEP.has(error.type)
+}
+
 /**
  * The one sentence a `VolumeError` says.
  *

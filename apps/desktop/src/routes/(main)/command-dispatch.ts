@@ -13,6 +13,7 @@
  */
 import { recordBreadcrumb } from '#lib/error-reporter/breadcrumbs.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { searchResultsNotAFolderToast } from '#lib/search/capabilities.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { getFocusedPanePath, getFocusedPaneVolumeId } from '#lib/file-explorer/pane/focused-pane-reads.js'
@@ -103,7 +104,7 @@ function blockedByCapabilities(commandId: CommandId, explorer: ExplorerAPI | und
       commandId === 'file.rename')
   if (!isBlocked) return false
 
-  addToast(searchResultsNotAFolderToast(), { level: 'info' })
+  addToast(searchResultsNotAFolderToast(), { level: 'info', ...nextStepToast('search-results-not-a-folder') })
   return true
 }
 

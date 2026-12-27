@@ -21,6 +21,7 @@ import { getIsDraggingFromSelf, getSelfDragIdentity } from '#lib/file-explorer/d
 import { toViewportPosition } from '#lib/file-explorer/drag/drag-position.js'
 import { onAppPathDragDrop, resolveAskCmdrAttachments, type AttachmentRef } from '#lib/tauri-commands/index.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 
 /** The local volume id; a pane on it round-trips genuine absolute paths. */
@@ -101,9 +102,10 @@ export async function resolveDroppedPaths(payloadPaths: string[], refused = 0): 
   // An external drop with a path that didn't cross: attach nothing rather than fewer items
   // than were dragged, and say so.
   if (refused > 0) {
-    addToast(tString('fileExplorer.drop.uncrossedPaths'), { level: 'warn' })
+    addToast(tString('fileExplorer.drop.uncrossedPaths'), { level: 'warn', ...nextStepToast('ask-cmdr-drop-refused') })
     return []
   }
+  retireNextStepToast('ask-cmdr-drop-refused')
   // Finder (external) drop: the payload paths are genuine local absolute paths.
   return payloadPaths.length > 0 ? resolveAskCmdrAttachments(payloadPaths) : []
 }

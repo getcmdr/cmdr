@@ -26,7 +26,7 @@ describe('handleTagsSkipped', () => {
     expect(addToastMock).toHaveBeenCalledOnce()
     const [message, options] = addToastMock.mock.calls[0] as unknown as [string, unknown]
     expect(message).toContain('3 items')
-    expect(options).toEqual({ id: TAGS_SKIPPED_TOAST_ID, level: 'warn' })
+    expect(options).toEqual({ id: TAGS_SKIPPED_TOAST_ID, level: 'warn', timeoutMs: 15_000 })
   })
 
   it('uses the singular form for one file', () => {

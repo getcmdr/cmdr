@@ -6,6 +6,7 @@ vi.mock('#lib/ui/toast/index.js', () => ({ addToast: vi.fn() }))
 vi.mock('../../navigation/server-row-actions', () => ({ runServerRowAction: vi.fn() }))
 vi.mock('../../navigation/picked-volume-path', () => ({ pathForPickedVolume: (v: { path: string }) => v.path }))
 vi.mock('../../navigation/eject-error-messages', () => ({
+  ejectRefusalNamesNextStep: () => false,
   wordEjectRefusal: (e: unknown) => String(e),
   ejectRefusalReport: () => undefined,
 }))
@@ -44,7 +45,10 @@ describe('handleVolumeContextAction', () => {
     const { deps } = makeDeps()
     handleVolumeContextAction({ action: 'eject', volumeId: 'ext', volumeName: 'Ext', volumeRoot: '/Volumes/Ext' }, deps)
     await vi.waitFor(() => {
-      expect(addToast).toHaveBeenCalledWith('fileExplorer.pane.ejectedDriveStaysToast', { level: 'info' })
+      expect(addToast).toHaveBeenCalledWith(
+        'fileExplorer.pane.ejectedDriveStaysToast',
+        expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
+      )
     })
   })
 
@@ -71,7 +75,10 @@ describe('handleVolumeContextAction', () => {
       deps,
     )
     await vi.waitFor(() => {
-      expect(addToast).toHaveBeenCalledWith('fileExplorer.pane.ejectAllHeldToast', { level: 'error' })
+      expect(addToast).toHaveBeenCalledWith(
+        'fileExplorer.pane.ejectAllHeldToast',
+        expect.objectContaining({ level: 'error' }),
+      )
     })
   })
 
@@ -83,7 +90,10 @@ describe('handleVolumeContextAction', () => {
       deps,
     )
     await vi.waitFor(() => {
-      expect(addToast).toHaveBeenCalledWith('fileExplorer.pane.ejectAllFailedToast', { level: 'error' })
+      expect(addToast).toHaveBeenCalledWith(
+        'fileExplorer.pane.ejectAllFailedToast',
+        expect.objectContaining({ level: 'error' }),
+      )
     })
   })
 
@@ -93,7 +103,7 @@ describe('handleVolumeContextAction', () => {
     handleVolumeContextAction({ action: 'eject', volumeId: 'ext', volumeName: 'Ext', volumeRoot: '/Volumes/Ext' }, deps)
     await Promise.resolve()
     await Promise.resolve()
-    expect(addToast).toHaveBeenCalledWith(expect.any(String), { level: 'error' })
+    expect(addToast).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ level: 'error' }))
   })
 
   it('non-eject: forwards the payload to runServerRowAction with an onOpen callback', () => {

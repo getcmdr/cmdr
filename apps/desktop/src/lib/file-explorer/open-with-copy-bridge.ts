@@ -35,6 +35,7 @@
 
 import { type UnlistenFn } from '@tauri-apps/api/event'
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { formatByteSize } from '#lib/units/index.js'
@@ -98,8 +99,7 @@ function raiseNoPlainPathNotice({ fileName }: OpenWithNoPlainPath): void {
   log.info('Open with didn’t launch: {fileName} has no plain path another app reads', { fileName })
   addToast(tString('fileExplorer.open.noPlainPath', { fileName }), {
     level: 'warn',
-    timeoutMs: NOTICE_TIMEOUT_MS,
-    id: 'open-with-no-plain-path',
+    ...nextStepToast('open-with-no-plain-path'),
   })
 }
 
@@ -109,8 +109,7 @@ function raiseNotOnThisMacNotice({ appName }: OpenWithNotOnThisMac): void {
   const message = notOnThisMacText(appName, viewKey)
   addToast(message, {
     level: 'info',
-    timeoutMs: NOTICE_TIMEOUT_MS,
-    id: 'open-with-not-on-this-mac',
+    ...nextStepToast('open-with-not-on-this-mac'),
   })
 }
 
@@ -129,6 +128,7 @@ function notOnThisMacText(appName: string | null, viewKey: string | undefined): 
 function raiseLaunchedNotice({ fileName, appName, copyCount }: OpenWithCopyLaunched): void {
   log.info('Open with {appName} launched on {copyCount} read-only copies', { appName, copyCount })
   openingCopySettled()
+  retireNextStepToast(refusedToastId(fileName))
   addToast(
     tString('fileExplorer.openWith.readOnlyCopy', {
       fileName,
@@ -185,6 +185,17 @@ async function retryLaunch({ retryId, path }: OpenWithUnlock): Promise<void> {
   }
 }
 
+const refusedToastId = (fileName: string) => `open-with-copy-refused-${fileName}`
+
+/** Which refusals' words ({@link noticeText}) name something to do. */
+const NAMES_NEXT_STEP: Record<WordedNotice['reason']['kind'], boolean> = {
+  notEnoughSpace: true,
+  archiveTooLarge: true,
+  unreadable: true,
+  archiveUnreadable: false,
+  tooLarge: false,
+}
+
 function raiseNotice(payload: WordedNotice): void {
   log.info('Open with {appName} didn’t launch: couldn’t copy {fileName} out ({reason})', {
     appName: payload.appName,
@@ -193,8 +204,9 @@ function raiseNotice(payload: WordedNotice): void {
   })
   addToast(noticeText(payload), {
     level: 'warn',
-    timeoutMs: NOTICE_TIMEOUT_MS,
-    id: `open-with-copy-refused-${payload.fileName}`,
+    ...(NAMES_NEXT_STEP[payload.reason.kind]
+      ? nextStepToast(refusedToastId(payload.fileName))
+      : { id: refusedToastId(payload.fileName), timeoutMs: NOTICE_TIMEOUT_MS }),
   })
 }
 

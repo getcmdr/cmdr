@@ -9,6 +9,7 @@
  */
 
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { formatByteSize } from '#lib/units/index.js'
 import { formatRoundSize } from '#lib/units/byte-size.js'
 import { pathInsideArchive } from '#lib/file-explorer/pane/volume/archive-paths.js'
@@ -17,8 +18,6 @@ import QuickLookTooLargeToastContent from './QuickLookTooLargeToastContent.svelt
 
 export const QUICK_LOOK_TOO_LARGE_TOAST_ID = 'quick-look-too-large'
 
-const QUICK_LOOK_TOO_LARGE_TOAST_MS = 7000
-
 /**
  * Says the file at `path` (`size` bytes) is over the limit (`limit` bytes). The size follows
  * the person's size format; the limit reads in decimal units, as its "(MB)" setting is set.
@@ -26,10 +25,9 @@ const QUICK_LOOK_TOO_LARGE_TOAST_MS = 7000
  */
 export function showQuickLookTooLarge(size: number, limit: number, path: string): void {
   addToast(QuickLookTooLargeToastContent, {
-    id: QUICK_LOOK_TOO_LARGE_TOAST_ID,
+    ...nextStepToast(QUICK_LOOK_TOO_LARGE_TOAST_ID),
     level: 'info',
     dismissal: 'transient',
-    timeoutMs: QUICK_LOOK_TOO_LARGE_TOAST_MS,
     props: {
       sizeText: formatByteSize(size),
       limitText: formatRoundSize(limit, 'si'),

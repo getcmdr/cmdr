@@ -596,8 +596,8 @@ doesn't shift; `Spinner` itself stops spinning under `prefers-reduced-motion`.
 (`eject-error.ts`, a subclass of the shared `TypedFailure` in `#lib/ipc/typed-failure.ts`) carrying the backend's typed
 `EjectError` intact. Three surfaces word one: the dropdown / header button and the row menu's Eject
 (`detach-volume.ts`), the breadcrumb menu's native pick (`DualPaneExplorer`), and the SMB disconnect
-(`../pane/connect/smb-view-state.svelte.ts`). All three go through `wordEjectRefusal(e)` in `eject-error-messages.ts`,
-which:
+(`../pane/connect/smb-view-state.svelte.ts`). All three raise it through `eject-refusal-toast.ts` (one toast per volume,
+gone once the eject works) and word it through `wordEjectRefusal(e)` in `eject-error-messages.ts`, which:
 
 - picks the one sentence for the variant from `errors.eject.*` through `getMessage()` (a RAW catalog lookup, never ICU
   `t()`: the `ejectFailedToast` around it interpolates uncontrolled volume names, whose apostrophes and braces collide

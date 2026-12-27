@@ -14,6 +14,7 @@
 import type { AiTranslateErrorKind, ManagedAiRefusal } from '#lib/ipc/bindings.js'
 import { managedAiRefusalMessage } from '#lib/managed-policy/ai-refusal.js'
 import { addToast, type ToastLevel } from '#lib/ui/toast/toast-store.svelte.js'
+import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import CloudAiOffToastContent from './CloudAiOffToastContent.svelte'
 
@@ -62,6 +63,8 @@ export interface AiTranslateToastCopy {
   /** Second line: the suggested next step. */
   body: string
   level: ToastLevel
+  /** The body names something to do besides asking again, so the toast stays up longer. */
+  namesNextStep: boolean
 }
 
 /**
@@ -81,72 +84,84 @@ export function aiTranslateErrorToast(
         title: tString('ai.translateError.off.title'),
         body: tString('ai.translateError.off.body'),
         level: 'warn',
+        namesNextStep: true,
       }
     case 'noCloudConsent':
       return {
         title: tString('ai.translateError.noCloudConsent.title'),
         body: tString('ai.translateError.noCloudConsent.body'),
         level: 'warn',
+        namesNextStep: true,
       }
     case 'notConfigured':
       return {
         title: tString('ai.translateError.notConfigured.title'),
         body: tString('ai.translateError.notConfigured.body'),
         level: 'warn',
+        namesNextStep: true,
       }
     case 'authFailed':
       return {
         title: tString('ai.translateError.authFailed.title'),
         body: tString('ai.translateError.authFailed.body'),
         level: 'error',
+        namesNextStep: true,
       }
     case 'rateLimited':
       return {
         title: tString('ai.translateError.rateLimited.title'),
         body: tString('ai.translateError.rateLimited.body'),
         level: 'warn',
+        namesNextStep: true,
       }
     case 'timeout':
       return {
         title: tString('ai.translateError.timeout.title'),
         body: tString('ai.translateError.timeout.body'),
         level: 'warn',
+        namesNextStep: false,
       }
     case 'unavailable':
       return {
         title: tString('ai.translateError.unavailable.title'),
         body: tString('ai.translateError.unavailable.body'),
         level: 'warn',
+        namesNextStep: true,
       }
     case 'emptyResponse':
       return {
         title: tString('ai.translateError.emptyResponse.title'),
         body: tString('ai.translateError.emptyResponse.body'),
         level: 'warn',
+        namesNextStep: true,
       }
     case 'serverError':
       return {
         title: tString('ai.translateError.serverError.title'),
         body: tString('ai.translateError.serverError.body'),
         level: 'warn',
+        namesNextStep: false,
       }
     case 'parseError':
       return {
         title: tString('ai.translateError.parseError.title'),
         body: tString('ai.translateError.parseError.body'),
         level: 'warn',
+        namesNextStep: true,
       }
     case 'unknownProvider':
       return {
         title: tString('ai.translateError.unknownProvider.title'),
         body: tString('ai.translateError.unknownProvider.body'),
         level: 'warn',
+        namesNextStep: true,
       }
     case 'managed':
       return {
         title: tString('ai.translateError.managed.title'),
         body: managed ? managedAiRefusalMessage(managed) : tString('ai.translateError.managed.body'),
         level: 'info',
+        namesNextStep: false,
       }
   }
 }
@@ -170,8 +185,12 @@ export function showAiTranslateErrorToast(err: unknown): boolean {
   addToast(content, {
     level: copy.level,
     dismissal: 'transient',
-    timeoutMs: 8000,
-    id: AI_TRANSLATE_TOAST_ID,
+    ...(copy.namesNextStep ? nextStepToast(AI_TRANSLATE_TOAST_ID) : { id: AI_TRANSLATE_TOAST_ID, timeoutMs: 8000 }),
   })
   return true
+}
+
+/** The translation worked, so what the last refusal asked for is done. */
+export function retireAiTranslateErrorToast(): void {
+  retireNextStepToast(AI_TRANSLATE_TOAST_ID)
 }

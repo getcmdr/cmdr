@@ -9,6 +9,7 @@
  */
 
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import {
   buildTransferPropsFromSelection,
   buildTransferPropsFromCursor,
@@ -63,7 +64,8 @@ async function startDuplicate(access: PaneAccess, dialogs: DialogState, waiting:
 
   const guard = checkTransferDestinationGuard(volumeId, access.getVolumes(), folderPath)
   if (!guard.ok) {
-    if (guard.toast) addToast(guard.toast.message, { level: guard.toast.level })
+    if (guard.toast)
+      addToast(guard.toast.message, { level: guard.toast.level, ...nextStepToast('transfer-destination-refused') })
     else dialogs.showAlert(guard.alert.title, guard.alert.message)
     return false
   }
