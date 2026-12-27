@@ -35,8 +35,7 @@ and the "where to put a new command" routing map.
   blocker.
 - **A wrapper or command needs a production caller, or an allowlist entry with a reason.** Tests and mocks don't count.
   `desktop-ipc-unused` enforces it; `DETAILS.md` § "Unused wrappers and commands".
-- **Re-export a wire type, ❌ never write its fields again** (`type-drift`, `../../../scripts/DETAILS.md` § "Type
-  drift").
+- **Re-export a wire type, ❌ never copy its fields** (`type-drift`, `../../../scripts/DETAILS.md`).
 - **Event listeners return `UnlistenFn`; call it in `onDestroy` or you leak.**
 
   ```ts
@@ -70,5 +69,5 @@ and the "where to put a new command" routing map.
   `playwright-e2e` build can record instead of launch); see `file-actions.ts`.
 - Types from `#lib/file-explorer/types`.
 
-Per-file inventory and the new-command routing map: `DETAILS.md`. Read it before non-trivial work here: editing,
-planning, reorganizing, or advising.
+Per-file inventory and the new-command routing map: `DETAILS.md`. Read it before non-trivial work: editing, planning,
+reorganizing, or advising.

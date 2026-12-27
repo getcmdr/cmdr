@@ -80,7 +80,7 @@
         measureFullListNameWidth,
         type ColumnWidths,
     } from './measure-column-widths'
-    import { scrollLeftToShowBorder, type ColumnWidthsState } from './full-list-column-widths'
+    import { columnBorders, scrollLeftToShowBorder, type ColumnWidthsState } from './full-list-column-widths'
     import type { ColumnOrder, ToggleableColumn, VisibleColumns, ColumnId } from './full-list-column-model'
     import { createFullListColumns } from './full-list-columns.svelte'
     import { nameKindOf } from '#lib/utils/file-extension.js'
@@ -610,7 +610,7 @@
     }
 
     function keepBorderInView(column: ColumnId): void {
-        const x = columns.resizeHandles?.find((handle) => handle.column === column)?.x
+        const x = columnBorders(columns.layout, iconColWidth).find((border) => border.column === column)?.x
         if (!scrollContainer || x === undefined) return
         scrollContainer.scrollLeft = scrollLeftToShowBorder({
             x,

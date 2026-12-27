@@ -320,8 +320,9 @@ function mapOf(type: ts.TypeNode): { key: ts.TypeNode; value: ts.TypeNode } | nu
     return key && type.type ? { key, value: type.type } : null
   }
   if (!ts.isTypeReferenceNode(type) || type.typeName.getText() !== 'Record') return null
-  const [key, value] = type.typeArguments ?? []
-  return key && value ? { key, value } : null
+  if (type.typeArguments?.length !== 2) return null
+  const [key, value] = type.typeArguments
+  return { key, value }
 }
 
 function memberKey(type: ts.TypeNode): string {
