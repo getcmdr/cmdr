@@ -387,3 +387,44 @@ async fn a_started_op_that_panics_gives_back_one_place() {
     );
     finish(&engine, running, queued);
 }
+
+/// ❗ An eject that begins while it starts sends it back in line. It held its lane for that
+/// moment, so a pass that ran right then passed over the next in line, which nobody else wakes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn sent_back_by_an_eject_it_lets_the_next_in_line_start() {
+    let engine = Arc::new(TestOperations::new());
+    let (running, mut queued) = line(&engine, 0).await;
+    let stick = test_volume_id("vol-stick");
+    let id = OperationId::from_wire("on-the-stick");
+    let (started_tx, started) = oneshot::channel();
+    let (release, release_rx) = oneshot::channel();
+    let mut on_stick = descriptor(&id, vec!["lane"]);
+    on_stick.volume_ids = vec![stick];
+    engine.manager().spawn_managed(
+        on_stick,
+        engine.new_state(),
+        gated_deferred(id.clone(), started_tx, release_rx),
+    );
+    let held = Held { id, started, release };
+    let mut next = hold(&engine, "next", vec!["lane"]);
+
+    // The first question comes before it's marked busy, the second after: the eject begins,
+    // and the first op ends, between the two.
+    let asked = std::sync::atomic::AtomicUsize::new(0);
+    let (manager, first) = (Arc::downgrade(engine.manager()), running.id.clone());
+    engine.volumes().answer_ejects_with(move |_| {
+        let at = asked.fetch_add(1, Ordering::SeqCst);
+        if at == 1 {
+            manager.upgrade().expect("the engine lives").on_settled(&first);
+        }
+        at > 0
+    });
+
+    assert_eq!(start(&engine, &held), StartNowOutcome::DriveEjecting);
+    assert_eq!(status(&engine, &held), Some(LifecycleStatus::Queued));
+    runs(&mut next).await;
+    assert_eq!(engine.manager().lane_use_snapshot().get("lane"), Some(&1));
+    queued.push(held);
+    let _ = next.release.send(());
+    finish(&engine, running, queued);
+}

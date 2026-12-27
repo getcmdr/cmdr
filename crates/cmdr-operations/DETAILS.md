@@ -2433,7 +2433,8 @@ as asked for. Nothing else is paused or canceled. `src/manager/start_now.rs`.
   settles. ❗ That's what keeps the next in line waiting when only the started one ends, and when only the first one
   ends
   (`manager::tests::start_now::{a_third_op_does_not_start_when_the_one_started_now_ends, a_third_op_waits_for_the_one_started_now_too}`).
-  No admission pass: a start frees nothing.
+  No admission pass, since a start frees nothing, but one that an eject sends back in line: it held its lanes for a
+  moment, and a pass that ran right then passed over whoever needs one.
 - **The line keeps its order**: the started op keeps its slot, like one admitted from it.
 - **Nothing starts under an eject**, asked for or not: `DriveEjecting`, through the same second look after the busy mark
   that admission takes (`launch`, shared by both).

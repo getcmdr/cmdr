@@ -73,6 +73,11 @@ impl OperationManager {
         };
         log::info!(target: "op_manager", "start now op={operation_id}, confirmed={confirmed}");
         let launch = self.launch(admitted);
+        if matches!(launch, Launch::HeldByAnEject) {
+            // It held its lanes for a moment, and a pass that ran in it passed over whoever
+            // needs one of them.
+            self.run_admission_pass();
+        }
         self.emit_changed();
         match launch {
             Launch::Done => StartNowOutcome::Started,

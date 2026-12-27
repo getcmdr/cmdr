@@ -136,6 +136,8 @@ pub struct FakeVolumes {
     share_roots: Mutex<HashMap<VolumeId, RootMove>>,
     /// Set by [`Self::set_ejecting`]: the volumes an eject is taking down.
     ejecting: Mutex<Vec<VolumeId>>,
+    /// Set by [`Self::answer_ejects_with`].
+    eject_answer: Mutex<Option<EjectAnswer>>,
     /// Told when [`Self::set_ejecting`] ends an eject.
     eject_listeners: Mutex<Vec<Arc<dyn Fn() + Send + Sync>>>,
     /// Set by [`Self::appears_when_asked`].
@@ -145,6 +147,9 @@ pub struct FakeVolumes {
     /// Set by [`Self::play_reopening`].
     reopening: Mutex<Option<Reopening>>,
 }
+
+/// Answers [`OperationVolumes::is_ejecting`] in place of the set, asked each time.
+type EjectAnswer = Arc<dyn Fn(&VolumeId) -> bool + Send + Sync>;
 
 /// What [`FakeVolumes`] answers when a share is to be opened again: whether that's up to the person.
 type Reopening = Arc<dyn Fn() -> VolumeAnswer<'static, bool> + Send + Sync>;
@@ -205,6 +210,12 @@ impl FakeVolumes {
                 listener();
             }
         }
+    }
+
+    /// From now on, `answer` says whether a volume is being ejected, so a test can begin an
+    /// eject right between two of the engine's questions.
+    pub fn answer_ejects_with(&self, answer: impl Fn(&VolumeId) -> bool + Send + Sync + 'static) {
+        *self.eject_answer.lock_ignore_poison() = Some(Arc::new(answer));
     }
 
     /// From now on, no volume id is the local disk (the browser demo's host),
@@ -479,6 +490,10 @@ impl OperationVolumes for FakeVolumes {
     }
 
     fn is_ejecting(&self, volume_id: &VolumeId) -> bool {
+        let answer = self.eject_answer.lock_ignore_poison().clone();
+        if let Some(answer) = answer {
+            return answer(volume_id);
+        }
         self.ejecting
             .lock_ignore_poison()
             .iter()
