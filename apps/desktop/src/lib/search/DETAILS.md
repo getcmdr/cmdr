@@ -905,7 +905,8 @@ snapshot's own `volumeId`) and patches those rows in every snapshot.
 - **A row whose tags can't be read keeps the ones it shows**: its file is gone or renamed, or the read failed. A read
   that times out also ends the reading on that volume, since each one holds a place in the budget all tag reads share.
 - **From the keyboard**, `pane-commands.ts::toggleTagOnFocusedSelection` takes the rows from the snapshot and sends no
-  listing id, as the menu's circles do. ⌃T's tag editor needs a listing and doesn't open here.
+  listing id, as the menu's circles do. So does ⌃T's tag editor (`../file-explorer/tags/tag-editor-opener.ts`), which
+  asks the snapshot's `volumeId` whether each row takes a tag, ❌ not the pane's, which is virtual and stores nothing.
 
 ### Source-side ops from the snapshot pane
 

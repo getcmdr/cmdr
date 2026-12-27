@@ -27,6 +27,9 @@ all-have rule, as the write leaves them out.
 
 ## Rename dialog
 
+Its scopes start at the pane's folder. Opened from search results, that's the folder of the first item: one folder
+holding every result can be the whole disk.
+
 The count re-runs on every scope or name change, the previous one cancelled; Return and the default button work only
 once a count answered, and the button repeats the count. A count refused (`TagRenameCountRefusal`) says why in the count
 line: the scope can't be searched here, Spotlight took too long (its search was stopped), Spotlight couldn't run, or the
