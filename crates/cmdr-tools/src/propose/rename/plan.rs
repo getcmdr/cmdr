@@ -62,7 +62,7 @@ pub struct RenameDispatchOutcome {
     pub proposal: Option<RenameProposalSnapshot>,
 }
 
-pub fn propose_rename_plan_schema() -> Value {
+pub(crate) fn propose_rename_plan_schema() -> Value {
     serde_json::json!({
         "type": "object",
         "properties": { "renames": { "type": "array", "items": { "type": "object", "properties": {
@@ -275,7 +275,11 @@ fn now_secs() -> i64 {
         .unwrap_or(0)
 }
 
-pub async fn execute_propose_rename_plan<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
+pub(crate) async fn execute_propose_rename_plan<R: Runtime>(
+    app: &AppHandle<R>,
+    ctx: &ToolCtx,
+    params: &Value,
+) -> ToolResult {
     // The shared registry path has no chat thread, so it can cite no delivered facts.
     let outcome = dispatch(
         app,

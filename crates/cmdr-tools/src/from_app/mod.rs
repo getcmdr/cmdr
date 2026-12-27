@@ -41,11 +41,12 @@ use cmdr_viewer::ViewerError;
 use cmdr_viewer::preview_temp::{MaterializedFile, StreamedMember};
 use futures_util::future::{BoxFuture, FutureExt};
 
-pub use servers::{AddedServer, DialAsk, DirectConnection, SavedShare, Servers, WhyCredentials};
+pub(crate) use servers::DialAsk;
+pub use servers::{AddedServer, DirectConnection, SavedShare, Servers, WhyCredentials};
 pub use work::{
-    CompareAsk, CompareEnd, Comparison, Indexing, LoaderAsk, NamedOptions, PlanFromCutListing, Quit, Renames,
-    SyncProposal, Syncs, Translate,
+    CompareAsk, CompareEnd, Comparison, Indexing, PlanFromCutListing, Quit, Renames, SyncProposal, Syncs, Translate,
 };
+pub(crate) use work::{LoaderAsk, NamedOptions};
 
 /// What the app hands the tools at launch.
 pub struct FromApp {
@@ -451,13 +452,13 @@ pub struct Previews {
 }
 
 /// Pulls a path on a volume into a temp, stopped when the flag flips.
-pub type Pull = fn(&AppPath, &VolumeId, &AtomicBool) -> Result<Option<MaterializedFile>, ViewerError>;
+pub(crate) type Pull = fn(&AppPath, &VolumeId, &AtomicBool) -> Result<Option<MaterializedFile>, ViewerError>;
 
 /// Pulls the member at a path of an archive volume into a temp, stopped when the flag flips.
-pub type PullMember = fn(Arc<dyn Volume>, AppPathBuf, &AtomicBool) -> Result<MaterializedFile, ViewerError>;
+pub(crate) type PullMember = fn(Arc<dyn Volume>, AppPathBuf, &AtomicBool) -> Result<MaterializedFile, ViewerError>;
 
 /// Writes a member's stream into a folder, at most so many bytes, stopped when the flag flips.
-pub type WriteMember = for<'a> fn(
+pub(crate) type WriteMember = for<'a> fn(
     Box<dyn VolumeReadStream>,
     StreamedMember<'a>,
     &'a Path,
@@ -489,7 +490,7 @@ pub fn from_app() -> &'static FromApp {
 }
 
 /// Raises an error the way the app's own `log_error!` does.
-pub type ReportError = fn(ErrorSite, &str);
+pub(crate) type ReportError = fn(ErrorSite, &str);
 
 static REPORT_MISSING: OnceLock<ReportError> = OnceLock::new();
 

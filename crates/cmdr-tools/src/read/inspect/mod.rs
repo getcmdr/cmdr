@@ -105,22 +105,24 @@ use cmdr_viewer::{ArchiveFailureKind, ViewerError};
 
 pub use archive::ArchiveContent;
 use archive::{ExtractFn, Routed};
-pub use archive_entries::{ArchiveEntries, ArchiveEntry, EntryFacts, EntryPage, NameMatch, NameMatches};
+pub use archive_entries::{ArchiveEntries, EntryFacts, EntryPage, NameMatch, NameMatches};
 use exif::ExifFields;
-pub use exif::{Degrees, ExifFacts, GpsCoordinates, Orientation};
+pub use exif::{ExifFacts, Orientation};
 pub use find::{FindHits, FindLine};
 use held::FileAt;
 pub use held::Held;
-pub use params::inspect_file_schema;
+pub(crate) use params::inspect_file_schema;
 use params::parse_params;
 pub use params::{Ask, MediaAsk, TextAsk, WindowOpts};
-pub use pdf::{PdfContent, PdfPage, PdfTextUnavailable, PdfWindow};
-pub use photo_dates::{DateSource, DayCount, PhotoDates, PhotoEntry, StopReason, Stopped, Unread};
+pub use pdf::PdfContent;
+#[cfg(test)]
+use pdf::{PdfTextUnavailable, PdfWindow};
+pub use photo_dates::{DateSource, PhotoEntry, StopReason, Unread};
 pub use place::InspectRow;
 use place::{PlacedRows, needs_facts, place_rows, registry_owner};
 use runner::{InspectFn, RunnerConfig};
-pub use spreadsheet::{SheetWindow, SpreadsheetContent, SpreadsheetTextUnavailable, StoppedBy};
-pub use text::{TextPosition, TextWindow};
+pub(crate) use spreadsheet::SpreadsheetContent;
+pub(crate) use text::TextWindow;
 
 /// The most paths one call accepts; over it is `INVALID_PARAMS`, never a silent cut
 /// (mirrors `image_facts::MAX_PATHS`). The answer's SIZE is bounded separately, by
@@ -740,7 +742,7 @@ pub async fn run(params: &Value) -> Result<InspectResult, ToolError> {
 }
 
 /// Handler.
-pub async fn execute_inspect_file<R: Runtime>(_app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
+pub(crate) async fn execute_inspect_file<R: Runtime>(_app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     serde_json::to_value(run_on(params, ctx.scope().map(Held::of)).await?)
         .map_err(|e| ToolError::internal(e.to_string()))
 }

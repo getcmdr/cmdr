@@ -51,7 +51,7 @@ struct SeenFolder {
 impl PaneListingCuts {
     /// Remember what one `list_pane_files` result told the model. A problem result carries
     /// no listing and leaves the previous one standing; an elided one never reached the model.
-    pub fn note_listing(&self, scope: EvidenceScope, result: &AgentToolResult) {
+    pub(crate) fn note_listing(&self, scope: EvidenceScope, result: &AgentToolResult) {
         let Some(thread) = scope.conversation_id() else {
             return;
         };

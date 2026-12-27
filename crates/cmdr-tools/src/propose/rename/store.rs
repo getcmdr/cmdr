@@ -40,9 +40,7 @@ use serde::Serialize;
 use crate::propose::evidence::{EvidenceCoverage, EvidenceSource, RenameEvidence};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_main_db::AgentStoreError;
-use cmdr_main_db::proposals::{
-    GroupIntent, NewGroup, NewRename, NewSweep, OpSnapshot, ProposalOp, get_group, page_ops,
-};
+use cmdr_main_db::proposals::{GroupIntent, NewGroup, NewRename, NewSweep, OpSnapshot, get_group, page_ops};
 use cmdr_main_db::types::ProposalStatus;
 use cmdr_operation_log::types::Initiator;
 
@@ -138,7 +136,7 @@ pub struct RenameProposalRowSnapshot {
 }
 
 impl RenameProposal {
-    pub fn snapshot(&self) -> RenameProposalSnapshot {
+    pub(crate) fn snapshot(&self) -> RenameProposalSnapshot {
         RenameProposalSnapshot {
             proposal_id: self.proposal_id.clone(),
             revision: self.revision,
@@ -150,7 +148,7 @@ impl RenameProposal {
 impl RenameProposalRow {
     /// The row as the dialog shows it. It takes the volume from its PROPOSAL, the only place a
     /// rename's volume exists.
-    pub fn snapshot(&self, volume_id: &VolumeId) -> RenameProposalRowSnapshot {
+    pub(crate) fn snapshot(&self, volume_id: &VolumeId) -> RenameProposalRowSnapshot {
         RenameProposalRowSnapshot {
             row_id: self.row_id.clone(),
             source_name: Path::new(&self.source_path)
@@ -211,7 +209,7 @@ pub struct AcceptedRenamePreflights {
 }
 
 impl AcceptedRenamePreflights {
-    pub fn record(&self, proposal_id: &str, accepted: AcceptedPreflight) {
+    pub(crate) fn record(&self, proposal_id: &str, accepted: AcceptedPreflight) {
         self.entries
             .lock_ignore_poison()
             .insert(proposal_id.to_string(), accepted);
@@ -493,7 +491,7 @@ fn read_evidence(
 /// The friendly name a group leads with in a review list. English display text stored with the
 /// group, as the spine takes it; the rename dialog renders its own localized copy. The MCP
 /// `multi_rename` tool's proposals lead with it too.
-pub fn display_name(parent: &str, count: usize) -> String {
+pub(crate) fn display_name(parent: &str, count: usize) -> String {
     let folder = Path::new(parent)
         .file_name()
         .and_then(|name| name.to_str())
@@ -531,11 +529,4 @@ fn spelled_count(count: usize) -> String {
             out
         }
     }
-}
-
-/// The ops of a group, for callers that need the whole live set (apply, and preflight's
-/// deselection arithmetic). Rename groups are capped at [`MAX_RENAME_ROWS`], so this is a
-/// bounded read.
-pub fn group_ops(conn: &Connection, group_id: i64) -> Result<Vec<ProposalOp>, AgentStoreError> {
-    page_ops(conn, group_id, MAX_RENAME_ROWS, 0)
 }

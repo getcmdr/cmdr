@@ -76,7 +76,7 @@ impl NeverGrantable for AppNeverGrantable {
 }
 
 /// A kind as an agent reads it, in the write gate's own words where both name one.
-pub fn kind_token(kind: NeverKind) -> &'static str {
+pub(crate) fn kind_token(kind: NeverKind) -> &'static str {
     match kind {
         NeverKind::Credentials => "credentials",
         NeverKind::BrowserData => "browserData",

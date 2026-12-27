@@ -33,7 +33,7 @@ mod rules;
 
 #[allow(unused_imports, reason = "the grant book (G6a) builds the first scope outside tests")]
 pub(crate) use never::AppNeverGrantable;
-pub use never::kind_token;
+pub(crate) use never::kind_token;
 
 use rules::{Dir, Moved};
 

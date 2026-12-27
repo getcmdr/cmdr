@@ -89,7 +89,7 @@ impl EvidenceSource {
 
     /// The token this source is stored as in `main.db`. Same spelling as the wire form, so the
     /// file stays `sqlite3`-inspectable and one name means one thing everywhere.
-    pub fn as_token(self) -> &'static str {
+    pub(crate) fn as_token(self) -> &'static str {
         match self {
             EvidenceSource::ImageText => "imageText",
             EvidenceSource::ImageTags => "imageTags",
@@ -101,7 +101,7 @@ impl EvidenceSource {
     }
 
     /// Read a stored token back. `None` for anything this build doesn't know.
-    pub fn from_token(token: &str) -> Option<Self> {
+    pub(crate) fn from_token(token: &str) -> Option<Self> {
         [
             EvidenceSource::ImageText,
             EvidenceSource::ImageTags,
@@ -112,17 +112,6 @@ impl EvidenceSource {
         ]
         .into_iter()
         .find(|source| source.as_token() == token)
-    }
-}
-
-impl RenameEvidence {
-    /// What a row carries once the user typed its name: the honest source and nothing else.
-    /// Never the model's quote — that described the model's name, not this one.
-    pub fn user_edited() -> Self {
-        RenameEvidence {
-            source: EvidenceSource::UserEdited,
-            detail: String::new(),
-        }
     }
 }
 
@@ -208,7 +197,7 @@ pub enum EvidenceProblem {
 /// One refused plan item, as the tool result reports it back to the model.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct EvidenceRejection {
+pub(crate) struct EvidenceRejection {
     pub source_path: String,
     pub proposed_name: String,
     pub evidence_source: EvidenceSource,

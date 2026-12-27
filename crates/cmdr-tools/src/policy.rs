@@ -21,7 +21,7 @@ use cmdr_agent_tools::ContentTool;
 use cmdr_main_db::types::TurnOrigin;
 
 mod tool_ctx;
-pub use tool_ctx::HeldPane;
+pub(crate) use tool_ctx::HeldPane;
 pub use tool_ctx::ToolCtx;
 
 /// Who's calling a tool. Decides what [`admit`] answers, what a dialog says about who started it, what
@@ -375,7 +375,7 @@ impl Refusal {
     }
 
     /// The refusal as a tool answer. `data` is the contract; the message is the human half.
-    pub fn into_error(self, name: &str) -> ToolError {
+    pub(crate) fn into_error(self, name: &str) -> ToolError {
         let error = ToolError::refused(self.token(), self.message(name));
         match self {
             Refusal::Protected(kind) => error.fact("kind", kind),
@@ -423,7 +423,7 @@ impl Caller {
     /// Whether what this caller opens must arm before a keystroke can touch it, since someone may be
     /// typing elsewhere as it appears. Direct mode is the one way out: it means a test run or a
     /// developer's environment said this client may go past a person.
-    pub fn guarded(self) -> bool {
+    pub(crate) fn guarded(self) -> bool {
         !matches!(self, Caller::External { direct: true })
     }
 }

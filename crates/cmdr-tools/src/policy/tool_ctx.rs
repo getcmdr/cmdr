@@ -28,10 +28,10 @@ pub struct ToolCtx {
     /// The turn's Stop for the agent, the client going away for an outside client.
     pub cancel: CancellationToken,
     /// The chat thread that asked. An outside client has none.
-    pub conversation_id: Option<i64>,
+    pub(crate) conversation_id: Option<i64>,
     /// What a person just agreed to, when the table's `ask` plan put a question to them. A handler
     /// that acts on a fact it can't re-check in one step (`open_under_cursor`'s path) reads it here.
-    pub asked: Option<AskFacts>,
+    pub(crate) asked: Option<AskFacts>,
     /// Which outside agent this call came from, for a socket caller the kernel could name. `None` for Ask Cmdr, the
     /// debug HTTP door, and a socket peer with no key.
     agent: Option<Arc<AgentCall>>,
@@ -194,7 +194,7 @@ impl ToolCtx {
 
     /// `payload`, an object, plus what the frontend needs to know about who's asking: `initiator`
     /// rides through to the operation log, and `guard` decides whether what opens must arm first.
-    pub fn stamp(&self, mut payload: Value) -> Value {
+    pub(crate) fn stamp(&self, mut payload: Value) -> Value {
         payload["initiator"] = serde_json::to_value(self.caller.initiator()).unwrap_or(Value::Null);
         payload["guard"] = self.caller.guarded().into();
         payload

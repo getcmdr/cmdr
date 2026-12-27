@@ -51,7 +51,7 @@ use cmdr_suggested_ops::{
 /// can't infer from the field names (a selector is how a large set is proposed, a folder is
 /// one op, there is no last-opened predicate) lives in the registry description and the
 /// system prompt, each said once.
-pub fn propose_suggestions_schema() -> Value {
+pub(crate) fn propose_suggestions_schema() -> Value {
     let location = |what: &str| {
         json!({
             "type": "object",
@@ -134,9 +134,12 @@ pub fn propose_suggestions_schema() -> Value {
     })
 }
 
-/// The registry path (an external MCP client), which has no chat thread to attribute the
-/// sweep to.
-pub async fn execute_propose_suggestions<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
+/// The registry path (an external MCP client), which has no chat thread to attribute the sweep to.
+pub(crate) async fn execute_propose_suggestions<R: Runtime>(
+    app: &AppHandle<R>,
+    ctx: &ToolCtx,
+    params: &Value,
+) -> ToolResult {
     propose_in_thread(app, ctx.conversation_id, ctx.caller().initiator(), params).await
 }
 

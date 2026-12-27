@@ -411,7 +411,7 @@ fn empty_reason(
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "status", rename_all = "camelCase")]
-pub enum FolderImportanceResult {
+pub(crate) enum FolderImportanceResult {
     /// The folder has a stored weight, with why and its staleness.
     Scored {
         location: Location,

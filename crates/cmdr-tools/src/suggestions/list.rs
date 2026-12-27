@@ -159,7 +159,7 @@ pub(super) struct ListSuggestionsResult {
     pub truncated: bool,
 }
 
-pub fn list_suggestions_schema() -> Value {
+pub(crate) fn list_suggestions_schema() -> Value {
     serde_json::json!({
         "type": "object",
         "properties": {
@@ -173,7 +173,11 @@ pub fn list_suggestions_schema() -> Value {
     })
 }
 
-pub async fn execute_list_suggestions<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
+pub(crate) async fn execute_list_suggestions<R: Runtime>(
+    app: &AppHandle<R>,
+    ctx: &ToolCtx,
+    params: &Value,
+) -> ToolResult {
     let filter: StatusFilter = match params.get("status") {
         Some(value) => serde_json::from_value(value.clone()).map_err(|_| {
             ToolError::invalid_params("status must be pending, approved, interrupted, completed, rejected, or all.")
