@@ -16,6 +16,8 @@ use super::super::super::state::WriteOperationState;
 use super::super::super::types::WriteOperationError;
 use super::super::transfer_driver::SourceLeaves;
 use super::transfer_error::{PathedVolumeError, failed_path_text};
+use crate::transfer_sides::root_is_listed;
+use crate::wire_paths::native_root;
 
 /// Both ends of a transfer, for the looks a failed item needs.
 #[derive(Clone, Copy)]
@@ -75,6 +77,12 @@ impl Ends<'_> {
         let Some(folder) = item.parent() else {
             return SourceLook::CantTell;
         };
+        // A drive that left can leave its mount point behind, an empty folder that stands. Nobody noted
+        // which roots were mounts when this began, so any that isn't one now counts as gone.
+        let mount = self.source.local_path().and_then(|mount| native_root(&mount));
+        if mount.is_some_and(|mount| root_is_listed(&mount) == Some(false)) {
+            return SourceLook::CantTell;
+        }
         match self.source.entry_kind(folder).await {
             Ok(EntryKind::Directory) => SourceLook::OnlyTheItemLeft,
             _ => SourceLook::CantTell,
@@ -91,11 +99,23 @@ impl Ends<'_> {
         landed_any: bool,
         error: &PathedVolumeError,
     ) -> bool {
-        !landed_any
-            && self.state.carry_on.is_on()
-            && self
-                .leaves_out_source_as(source, leaves, &error.clone().into_write_error())
-                .await
+        if landed_any || !self.state.carry_on.is_on() {
+            return false;
+        }
+        let reason = error.clone().into_write_error();
+        if !self.leaves_out_source_as(source, leaves, &reason).await {
+            return false;
+        }
+        // A picked file whose bytes don't decode, in an archive read as one stream: that's where the
+        // stream broke. ❌ Not a hard link that leads nowhere, which has no bytes and so no size.
+        if matches!(error.error, VolumeError::ArchiveDamaged(_))
+            && !source.is_folder
+            && leaves.bytes > 0
+            && self.source.extraction_is_sequential(source.source)
+        {
+            self.state.carry_on.note_broken_archive(reason);
+        }
+        true
     }
 
     /// [`Self::leaves_out_source`] for one nothing was written of yet.
@@ -113,5 +133,43 @@ impl Ends<'_> {
         let more = files.saturating_sub(1);
         self.state.endings.record(NotLanded::FAILED.ending(0), more);
         true
+    }
+}
+
+#[cfg(all(test, unix))] // A volume over a scratch folder on the local disk.
+mod tests {
+    use super::*;
+    use crate::testing::{TestOperations, app_path_of};
+    use crate::transfer_sides::test_hook;
+    use cmdr_fs::testing::TestDir;
+    use cmdr_local::LocalPosixVolume;
+    use std::time::Duration;
+
+    /// ❗ A drive that left answers like a missing file, over a mount point that still stands.
+    #[tokio::test]
+    async fn a_missing_file_on_a_mount_that_left_stops_the_operation() {
+        let dir = TestDir::new("carry-on-mount-left");
+        let root = dir.to_str().expect("a UTF-8 path");
+        let host = crate::host::testing::pane_order_host();
+        let volume: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder("Stick", root, host));
+        let (source, dest) = (app_path_of(&dir.join("gone.txt")), app_path_of(&dir.join("to.txt")));
+        let missing = WriteOperationError::SourceNotFound { path: "x".into() };
+        for listed in [true, false] {
+            let _table = test_hook::answer(move |_| Some(Some(listed)));
+            let state = TestOperations::new().new_operation_state(Duration::ZERO).carrying_on();
+            let ends = Ends {
+                state: &state,
+                source: &volume,
+                destination: &volume,
+            };
+            let failed = Failed {
+                source: &source,
+                dest: &dest,
+                is_folder: false,
+                files: 1,
+                replaces: false,
+            };
+            assert_eq!(ends.leaves_out_as(failed, &missing).await, listed);
+        }
     }
 }
