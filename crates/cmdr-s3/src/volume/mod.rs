@@ -18,6 +18,7 @@ use cmdr_fs::entry::FileEntry;
 
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::volume::host::VolumeHost;
+use cmdr_fs::volume::host::runtime::run_on;
 use cmdr_fs::volume::host::settings::BackendName;
 use cmdr_fs::volume::http_session::{HttpBackend, HttpSession};
 use cmdr_fs::volume::remote_paths::RemoteRoot;
@@ -281,7 +282,7 @@ pub async fn connect_s3_volume(
         return Err(S3ConnectError::NeedsCredentials);
     };
     let place = paths::Place::of(&params)?;
-    let client = build_and_probe(&params, &secret.secret, &cancel).await?;
+    let client = run_on(host.runtime(), build_and_probe(&params, &secret.secret, &cancel)).await?;
     if cancel.is_cancelled() {
         return Err(S3ConnectError::Cancelled);
     }

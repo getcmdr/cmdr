@@ -48,6 +48,7 @@
 //!   outage wait (`transfer/volume_outage.rs`) asks.
 
 use cmdr_fs::volume::VolumeId;
+use cmdr_fs::volume::host::runtime::run_on;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -264,7 +265,9 @@ impl TransferSession {
                 .map_err(|_| NoMember::MainSessionIsOut)?,
             None => None,
         };
-        let member = build_session(params, replaces).await.map_err(NoMember::Refused)?;
+        let member = run_on(self.runtime.clone(), build_session(params, replaces))
+            .await
+            .map_err(NoMember::Refused)?;
         if let Some((tree, conn)) = main
             && !still_answers(&tree, conn).await
         {

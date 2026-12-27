@@ -734,3 +734,43 @@ async fn remembering_another_accounts_sign_in_files_the_share_its_own() {
         held("test_user_2", "test_user_2-pw")
     );
 }
+
+/// An Ask Cmdr turn connects, and scans, on a runtime of its own, which ends with the
+/// turn. The sessions it leaves behind have to keep serving.
+#[test]
+fn sessions_opened_on_a_runtime_that_ended_still_serve() {
+    let build = || tokio::runtime::Runtime::new().expect("a runtime builds");
+    let app = build();
+    let server = app.block_on(MemorySmbServer::start(&["docs"]));
+    let host = VolumeHost::builder().runtime(app.handle().clone()).build();
+    let connect = async {
+        crate::volume::connect_smb_volume(
+            "docs",
+            MountAnchor::at_share_root("/Volumes/docs"),
+            &cmdr_fs::testing::test_volume_id("a-turn-ended"),
+            SmbConnectionParams::new("127.0.0.1", "docs", server.port(), None, None),
+            host,
+        )
+        .await
+    };
+
+    let turn = build();
+    let share = turn.block_on(connect).expect("a guest gets in");
+    turn.block_on(share.begin_scan_session());
+    drop(turn);
+
+    let after = build();
+    after
+        .block_on(share.list_directory(share.root(), None))
+        .expect("the main session outlived the turn");
+    let pool = after
+        .block_on(async { share.inner.scan_pool.read().await.clone() })
+        .expect("a pool");
+    after.block_on(async {
+        let (_, tree, conn) = pool.acquire().await.expect("a member");
+        assert!(
+            crate::volume::session_build::still_answers(&tree, conn).await,
+            "the pool outlived it too"
+        );
+    });
+}

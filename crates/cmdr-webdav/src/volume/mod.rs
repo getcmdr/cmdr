@@ -19,6 +19,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::volume::host::VolumeHost;
+use cmdr_fs::volume::host::runtime::run_on;
 use cmdr_fs::volume::host::settings::BackendName;
 use cmdr_fs::volume::http_session::{HttpBackend, HttpSession};
 use cmdr_fs::volume::remote_paths::RemoteRoot;
@@ -304,7 +305,11 @@ pub async fn connect_webdav_volume(
     };
     let pinned = host.certificates().pinned(params.host(), params.port());
     let last_sign_in = LastSignIn::default();
-    let (client, keeps_dates) = build_and_probe(&params, &secret.secret, pinned, &last_sign_in, &cancel).await?;
+    let (client, keeps_dates) = run_on(
+        host.runtime(),
+        build_and_probe(&params, &secret.secret, pinned, &last_sign_in, &cancel),
+    )
+    .await?;
     if cancel.is_cancelled() {
         return Err(WebdavConnectError::Cancelled);
     }

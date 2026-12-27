@@ -63,6 +63,7 @@ use std::time::Duration;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::host::VolumeHost;
+use cmdr_fs::volume::host::runtime::run_on;
 use openssh_sftp_client::{Sftp, SftpOptions};
 use russh::client::{self, Handler};
 use russh::keys::{Algorithm, HashAlg, PublicKeyOrCertificate};
@@ -234,6 +235,19 @@ pub(crate) enum DialOutcome {
 /// `round` is what a person just picked and typed in the sign-in sheet, and `None`
 /// for every dial nobody is answering a question for.
 pub(crate) async fn dial(
+    params: SftpConnectionParams,
+    host: VolumeHost,
+    round: Option<SignInRound>,
+    cancel: CancellationToken,
+) -> Result<DialOutcome, SftpConnectError> {
+    // ❗ On the host's runtime: `russh` starts the session's loop with a bare
+    // `tokio::spawn`, and the session outlives this call.
+    let runtime = host.runtime();
+    run_on(runtime, dial_here(params, host, round, cancel)).await
+}
+
+/// [`dial`], on whatever runtime polls it.
+async fn dial_here(
     params: SftpConnectionParams,
     host: VolumeHost,
     round: Option<SignInRound>,

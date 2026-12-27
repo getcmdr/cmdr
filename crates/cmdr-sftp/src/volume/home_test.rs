@@ -121,3 +121,33 @@ async fn sftp_integration_openssh_says_where_home_is() {
     let volume = connect_fixture(&host, params).await;
     assert_eq!(volume.home_folder(), Some("/home/test_user_1"));
 }
+
+/// An Ask Cmdr turn connects on a runtime of its own, which ends with the turn.
+/// The session it leaves behind has to keep serving.
+#[test]
+fn a_session_opened_on_a_runtime_that_ended_still_serves() {
+    let build = || tokio::runtime::Runtime::new().expect("a runtime builds");
+    let app = build();
+    let server = app.block_on(RecordingServer::start(Door {
+        open: true,
+        sftp: Some(FakeSftp {
+            folders: &["/"],
+            ..FakeSftp::default()
+        }),
+        ..Door::default()
+    }));
+    let params = SftpConnectionParams::new("127.0.0.1", server.port, "test_user_1", "/").without_agent();
+    let host = app.block_on(async { fixture_host(&params, None) });
+
+    let turn = build();
+    let volume = turn
+        .block_on(approve_and_connect(&host, params))
+        .expect("the connect goes through");
+    drop(turn);
+
+    assert!(
+        build()
+            .block_on(volume.is_directory(&app_at(&volume, "/")))
+            .expect("the session outlived the turn")
+    );
+}

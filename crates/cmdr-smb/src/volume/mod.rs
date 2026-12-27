@@ -15,6 +15,7 @@
 
 use cmdr_fs::ignore_poison::{IgnorePoison, RwLockIgnorePoison};
 use cmdr_fs::volume::host::VolumeHost;
+use cmdr_fs::volume::host::runtime::run_on;
 use cmdr_fs::volume::host::settings::BackendName;
 use cmdr_fs::volume::{Retirement, VolumeId};
 use mount_root::MountRoot;
@@ -589,7 +590,7 @@ pub async fn connect_smb_volume(
     params: SmbConnectionParams,
     host: VolumeHost,
 ) -> Result<SmbVolume, smb2::Error> {
-    let (client, tree) = build_session(&params, None).await?;
+    let (client, tree) = run_on(host.runtime(), build_session(&params, None)).await?;
     let vol = SmbVolume::new(name, anchor, volume_id, params.clone(), client, tree, host);
     vol.learn_xattr_support().await;
     vol.inner.spawn_watcher(&params, SessionGeneration::FIRST);

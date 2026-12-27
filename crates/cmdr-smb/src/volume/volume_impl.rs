@@ -22,6 +22,7 @@ use cmdr_fs::metadata::{
     MetadataReport, Unblock, UserFlags,
 };
 use cmdr_fs::volume::RealPath;
+use cmdr_fs::volume::host::runtime::run_on;
 use cmdr_fs::volume::{Answering, Flushed, FolderTwins, FoldersGo, NodeIdentity};
 
 use cmdr_fs::log_private::LogPrivate;
@@ -172,7 +173,7 @@ impl Volume for SmbVolume {
             // Refcounted: concurrent background users (an index rescan overlapping a
             // media enrichment pass) share ONE pool; `open_scan_pool` is idempotent.
             self.inner.scan_session_refs.fetch_add(1, Ordering::AcqRel);
-            self.open_scan_pool().await
+            run_on(self.inner.host().runtime(), self.open_scan_pool()).await
         })
     }
 

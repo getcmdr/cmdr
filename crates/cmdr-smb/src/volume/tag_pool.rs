@@ -19,6 +19,7 @@
 
 use super::SmbVolume;
 use super::scan_pool::{SCAN_POOL_SIZE, ScanPool, is_pool_member_dead, open_slots};
+use cmdr_fs::volume::host::runtime::run_on;
 use smb2::BatchOptions;
 use smb2::client::Connection;
 use smb2::client::tree::Tree;
@@ -120,7 +121,11 @@ impl SmbVolume {
         }
         let params = self.inner.params.read().await.clone();
         let volume_id = self.inner.volume_id.clone();
-        let sessions = open_slots(&params, tag_pool_size(), &volume_id).await;
+        let sessions = run_on(
+            self.inner.host().runtime(),
+            open_slots(&params, tag_pool_size(), &volume_id),
+        )
+        .await;
         let live = sessions.iter().filter(|s| s.is_some()).count();
         if live == 0 {
             log::warn!(

@@ -24,6 +24,7 @@ use std::pin::Pin;
 use std::sync::atomic::Ordering;
 
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::host::runtime::run_on;
 use cmdr_fs::volume::{OffSwitch, SwitchesOff, VolumeError};
 
 use super::{SmbVolume, SmbVolumeInner};
@@ -49,6 +50,9 @@ impl SmbVolumeInner {
     }
 
     /// Runs `call`, and drops it the moment the connection is switched off.
+    ///
+    /// ❗ On the host's runtime: a call may dial (a reconnect, a pool, a DFS link's
+    /// target), and smb2 starts a connection's loop with a bare `tokio::spawn`.
     pub(super) async fn unless_switched_off<T>(
         &self,
         call: impl Future<Output = Result<T, VolumeError>>,
@@ -56,7 +60,7 @@ impl SmbVolumeInner {
         tokio::select! {
             biased;
             () = self.switched_off.cancelled() => Err(self.switched_off_error()),
-            answer = call => answer.map_err(|error| self.named_if_switched_off(error)),
+            answer = run_on(self.host.runtime(), call) => answer.map_err(|error| self.named_if_switched_off(error)),
         }
     }
 
