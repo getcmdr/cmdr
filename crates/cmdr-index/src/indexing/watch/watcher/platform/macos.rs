@@ -178,16 +178,6 @@ impl WatcherBackend for FsEventsBackend {
         );
     }
 
-    /// Return the last event ID seen by the watcher.
-    fn last_event_id(&self) -> u64 {
-        self.last_event_id.load(Ordering::Relaxed)
-    }
-
-    /// Check if the watcher is currently running.
-    fn is_running(&self) -> bool {
-        self.running.load(Ordering::Relaxed)
-    }
-
     /// Returns a shared handle to the overflow flag for passing to async tasks.
     fn overflow_flag(&self) -> Arc<AtomicBool> {
         Arc::clone(&self.overflow)

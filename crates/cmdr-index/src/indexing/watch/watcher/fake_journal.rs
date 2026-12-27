@@ -76,7 +76,6 @@ pub(super) fn watcher(
         gate.park();
     }
     let running = Arc::new(AtomicBool::new(true));
-    let last_event_id = Arc::new(AtomicU64::new(0));
     // The journal delivers into a channel of the watcher's own, and only its task
     // holds the loop's sender, so `stop` closes the loop's channel the moment it
     // aborts the task, as a real watcher's does.
@@ -90,7 +89,6 @@ pub(super) fn watcher(
                 event.event_id > since_when && cmdr_fs::native_text::os_path(&event.path).starts_with(root)
             }) {
                 let _ = journal_tx.send(event.clone());
-                last_event_id.store(event.event_id, Ordering::Relaxed);
             }
             let _ = journal_tx.send(FsChangeEvent {
                 path: native_text(root).into_owned(),
@@ -105,7 +103,6 @@ pub(super) fn watcher(
             root: root.to_path_buf(),
             sender: journal_tx,
             running: Arc::clone(&running),
-            last_event_id: Arc::clone(&last_event_id),
         });
     }
     let forward_task = crate::indexing::host::runtime::spawn(async move {
@@ -118,7 +115,6 @@ pub(super) fn watcher(
     });
     FakeJournalBackend {
         running,
-        last_event_id,
         overflow: Arc::new(AtomicBool::new(false)),
         forward_task: Some(forward_task),
     }
@@ -127,7 +123,6 @@ pub(super) fn watcher(
 /// The third watcher backend: a fake journal's listener, stopped like a real stream.
 pub(crate) struct FakeJournalBackend {
     running: Arc<AtomicBool>,
-    last_event_id: Arc<AtomicU64>,
     overflow: Arc<AtomicBool>,
     forward_task: Option<tokio::task::JoinHandle<()>>,
 }
@@ -141,14 +136,6 @@ impl WatcherBackend for FakeJournalBackend {
         if let Some(task) = self.forward_task.take() {
             task.abort();
         }
-    }
-
-    fn last_event_id(&self) -> u64 {
-        self.last_event_id.load(Ordering::Relaxed)
-    }
-
-    fn is_running(&self) -> bool {
-        self.running.load(Ordering::Relaxed)
     }
 
     fn overflow_flag(&self) -> Arc<AtomicBool> {
@@ -182,7 +169,6 @@ struct Listener {
     sender: mpsc::UnboundedSender<FsChangeEvent>,
     /// The watcher's own flag: `stop` clears it, and the journal stops delivering.
     running: Arc<AtomicBool>,
-    last_event_id: Arc<AtomicU64>,
 }
 
 /// Say that the test just created the file at `path`: every fake watcher whose
@@ -207,7 +193,6 @@ pub(crate) fn record_created_file(path: &Path) {
         .filter(|listener| path.starts_with(&listener.root))
     {
         let _ = listener.sender.send(event.clone());
-        listener.last_event_id.store(event.event_id, Ordering::Relaxed);
     }
     journal.recorded.push(event);
 }

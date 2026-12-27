@@ -94,8 +94,6 @@ pub(crate) fn start_branches(
 pub(crate) struct NotifyBackend {
     /// Whether the watcher is running.
     running: Arc<AtomicBool>,
-    /// Monotonic event counter (synthetic, not a system event ID).
-    event_counter: Arc<AtomicU64>,
     /// The `notify` watcher handle. Dropped on stop.
     ///
     /// Shared and locked rather than owned outright, because a branch-watched
@@ -208,7 +206,7 @@ impl NotifyBackend {
         let ended = Arc::new(AtomicBool::new(false));
         let forward = Forward {
             running: Arc::clone(&running),
-            counter: Arc::clone(&event_counter),
+            counter: event_counter,
             watched_roots: Arc::clone(&watched_roots),
             ground: Arc::clone(&ground),
             watcher: Arc::downgrade(&watcher),
@@ -225,7 +223,6 @@ impl NotifyBackend {
 
         Ok(Self {
             running,
-            event_counter,
             watcher,
             watched_roots,
             ground,
@@ -284,15 +281,6 @@ impl WatcherBackend for NotifyBackend {
         }
 
         log::info!("Watcher: stopped (inotify)");
-    }
-
-    /// Return the last synthetic event counter value.
-    fn last_event_id(&self) -> u64 {
-        self.event_counter.load(Ordering::Relaxed)
-    }
-
-    fn is_running(&self) -> bool {
-        self.running.load(Ordering::Relaxed)
     }
 
     /// Never sets. The flag means OUR bridge dropped events, and this one is unbounded

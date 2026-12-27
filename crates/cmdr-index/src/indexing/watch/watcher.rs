@@ -82,10 +82,6 @@ pub(crate) trait WatcherBackend: Send {
     fn watch_branch(&self, branch: &Path);
     /// Stops the stream; the event channel closes once its task ends.
     fn stop(&mut self);
-    /// The last event ID seen (a synthetic counter without a journal).
-    fn last_event_id(&self) -> u64;
-    /// Whether the watcher is running.
-    fn is_running(&self) -> bool;
     /// The flag the backend sets when its stream overflowed and events were dropped.
     fn overflow_flag(&self) -> Arc<AtomicBool>;
     /// The flag the backend sets when the OS ended its watch on its own (a read error,
@@ -139,18 +135,6 @@ impl DriveWatcher {
     /// Stop the watcher.
     pub fn stop(&mut self) {
         self.backend.stop();
-    }
-
-    /// The last event ID seen.
-    #[allow(dead_code, reason = "a diagnostics accessor no caller reads today")]
-    pub fn last_event_id(&self) -> u64 {
-        self.backend.last_event_id()
-    }
-
-    /// Whether the watcher is running.
-    #[allow(dead_code, reason = "a diagnostics accessor no caller reads today")]
-    pub fn is_running(&self) -> bool {
-        self.backend.is_running()
     }
 
     /// A shared handle to the overflow flag, for passing to async tasks.
