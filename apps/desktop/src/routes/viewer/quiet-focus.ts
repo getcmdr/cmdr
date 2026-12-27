@@ -9,6 +9,8 @@
  * (the minimum is 10.15) ignore it.
  */
 
+import { isTextInputFocused } from '#lib/utils/text-input-focus.js'
+
 export const QUIET_FOCUS_ATTRIBUTE = 'data-quiet-focus'
 
 function clearQuietFocus(this: HTMLElement): void {
@@ -24,4 +26,30 @@ export function focusQuietly(el: HTMLElement, options: FocusOptions = {}): void 
     el.removeEventListener('blur', clearQuietFocus)
     clearQuietFocus.call(el)
   }
+}
+
+/** An open menu, the menu bar on the keyboard, or an open picker's list. */
+const MENU_SELECTOR = '[role="menubar"], [data-command-menu], [role="listbox"][data-state="open"]'
+
+/**
+ * Focuses `el` for a load that ended, unless the person got there first: a file can take a while
+ * to open, and by then they may be in a menu (which closes when focus leaves it) or typing in the
+ * search box. A menu gives focus back to where it was, the viewer's container unless they had moved
+ * on, so a view inside the container takes it from there.
+ */
+export function focusWhenFree(el: HTMLElement | undefined): void {
+  if (!el) return
+  if (!isTextInputFocused() && !document.activeElement?.closest(MENU_SELECTOR)) {
+    focusQuietly(el)
+    return
+  }
+  const container = el.closest('.viewer-container')
+  if (!container || container === el) return
+  container.addEventListener(
+    'focus',
+    () => {
+      if (el.isConnected) focusQuietly(el)
+    },
+    { once: true },
+  )
 }

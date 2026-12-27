@@ -24,7 +24,7 @@
         type MarkdownLanding,
         type PlaceholderLabels,
     } from './markdown-view'
-    import { focusQuietly } from './quiet-focus'
+    import { focusWhenFree } from './quiet-focus'
 
     const log = getAppLogger('viewer')
 
@@ -69,7 +69,7 @@
                 await tick()
                 if (articleRef) wireImages(articleRef, placeholderLabels())
                 land(landing)
-                if (scrollRef) focusQuietly(scrollRef)
+                focusWhenFree(scrollRef)
             })
             .catch((e: unknown) => {
                 if (id !== sessionId) return

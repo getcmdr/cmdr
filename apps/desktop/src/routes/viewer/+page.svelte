@@ -83,7 +83,7 @@
     import RawByteView from './RawByteView.svelte'
     import type { ByteRange, RawByteViewAPI } from './raw-byte-view'
     import { modeForKey, type ViewerDisplayMode } from './viewer-view-mode'
-    import { focusQuietly } from './quiet-focus'
+    import { focusQuietly, focusWhenFree } from './quiet-focus'
     import { initializeShortcuts } from '#lib/shortcuts/index.js'
     import { availableMediaKind } from './media-view'
     import ViewerCopyDialogs from './ViewerCopyDialogs.svelte'
@@ -1039,7 +1039,7 @@
         } finally {
             loading = false
             await tick()
-            scroll.containerRef?.focus()
+            focusWhenFree(scroll.containerRef)
         }
     }
 
@@ -1088,7 +1088,7 @@
         } finally {
             loading = false
             await tick()
-            scroll.containerRef?.focus()
+            focusWhenFree(scroll.containerRef)
         }
     }
 
@@ -1136,14 +1136,13 @@
         // eslint-disable-next-line svelte/no-navigation-without-resolve -- same-route query update built from the current URL; resolve() takes a route id, not a URL object
         await goto(url, { state: {}, shallow: true, replace: true })
         await tick()
-        if (viewMode === 'text' && scroll.contentRef) focusQuietly(scroll.contentRef)
+        if (viewMode === 'text') focusWhenFree(scroll.contentRef)
     }
 
     onMount(async () => {
-        const loadingScreen = document.getElementById('loading-screen')
-        if (loadingScreen) {
-            loadingScreen.style.display = 'none'
-        }
+        document.getElementById('loading-screen')?.style.setProperty('display', 'none')
+        // Before the file loads, so a menu opened meanwhile has somewhere to give focus back to.
+        focusWhenFree(scroll.containerRef)
         // `setTimeout(0)`, never rAF (see the readiness note below).
         setTimeout(() => {
             canClose = true
@@ -1230,7 +1229,7 @@
         } finally {
             loading = false
             await tick()
-            scroll.containerRef?.focus()
+            focusWhenFree(scroll.containerRef)
             if (tailMode) scroll.pinToEnd()
 
             // `setTimeout(0)`, NOT `requestAnimationFrame`: macOS WKWebView

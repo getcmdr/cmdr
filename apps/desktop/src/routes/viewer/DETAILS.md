@@ -1045,6 +1045,12 @@ so the page shows how far it got. Backend half: `apps/desktop/src-tauri/src/file
   `viewer-keyboard.ts`, shared with the Edit menu's dispatcher). Both halves are pinned:
   `viewer-pointer-drag.svelte.test.ts`, `viewer-keyboard.test.ts`, and the "⌘C copies the dragged selection while the
   search bar is open" case in `viewer.spec.ts`.
+- **A load that ends takes focus only when nobody is using it** (`focusWhenFree` in `quiet-focus.ts`): a file can take a
+  while, and by then the person may be in a menu or typing in the search box. The page focuses its container on mount
+  too, so a menu opened during the load gives focus back there, and a view waiting inside (the formatted Markdown) takes
+  it from there. Gotcha/Why: the menu bar closes when focus leaves it for anywhere but a registered focus home, which
+  this window has none of, so a plain `focus()` after the load closed the menu a click had opened a moment before
+  (#1487). Pinned by `quiet-focus.test.ts`.
 - **The viewer tells Rust when its search box has focus**, through `pushSearchInputFocused` in `+page.svelte` →
   `viewerSetSearchInputFocused`. That's what greys the menu bar's Edit > Cut / Paste, which act on the search box and on
   nothing else in the window. Three call sites, each covering a case the others miss:
