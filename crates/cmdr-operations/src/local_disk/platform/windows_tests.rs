@@ -390,6 +390,40 @@ fn an_overwrite_onto_a_file_another_program_holds_open_refuses_as_in_use_and_kee
     assert_eq!(std::fs::read(&dest).unwrap(), b"keep me");
 }
 
+/// Another program reads the destination and shares it, as most do: the Overwrite lands, by the
+/// one replacing rename or by the aside where Windows refuses that, and the reader keeps the
+/// old bytes.
+#[test]
+fn an_overwrite_onto_a_file_another_program_shares_lands() {
+    use crate::host::Announced;
+    use crate::overwrite::{PostLanding, Staged, stage_and_land_file};
+    use crate::testing::TestOperations;
+    use std::io::Read as _;
+
+    const SHARE_ALL: u32 = 0x7;
+    let dir = tempfile::tempdir().unwrap();
+    let dest = dir.path().join("shared.txt");
+    std::fs::write(&dest, b"old").unwrap();
+    let mut held = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(SHARE_ALL)
+        .open(&dest)
+        .unwrap();
+    let state = std::sync::Arc::new(TestOperations::new().new_operation_state(std::time::Duration::from_millis(0)));
+
+    stage_and_land_file(&state, Announced::assumed(&dest), true, PostLanding::Apply, |temp| {
+        std::fs::write(temp, b"new").unwrap();
+        Ok(Staged::bytes(3))
+    })
+    .expect("a shared file is replaced");
+
+    let mut seen = String::new();
+    held.read_to_string(&mut seen).unwrap();
+    assert_eq!(seen, "old", "the reader keeps the file it opened");
+    drop(held);
+    assert_eq!(std::fs::read(&dest).unwrap(), b"new");
+}
+
 /// The landing's rename would carry a read-only destination aside and delete it, so an
 /// Overwrite refuses it as Locked before writing a byte.
 #[test]

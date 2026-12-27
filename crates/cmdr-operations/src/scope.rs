@@ -44,6 +44,9 @@ pub(crate) struct OpScope {
     /// once its test arms it.
     #[cfg(test)]
     aside_park: super::overwrite::aside_park::AsideParkSlot,
+    /// Runs before each one-step replace of a local landing (`overwrite.rs`).
+    #[cfg(test)]
+    replace_hook: super::overwrite::aside_park::ReplaceHook,
     /// The error this operation's local link creation answers instead of
     /// making the link, once its test arms it: a drive that holds no links, or a
     /// folder that refuses the write.
@@ -68,6 +71,8 @@ impl OpScope {
             local_sides: OnceLock::new(),
             #[cfg(test)]
             aside_park: Default::default(),
+            #[cfg(test)]
+            replace_hook: Default::default(),
             #[cfg(test)]
             link_refusal: Default::default(),
         }
@@ -178,6 +183,12 @@ impl OpScope {
     #[cfg(test)]
     pub(crate) fn aside_park(&self) -> &super::overwrite::aside_park::AsideParkSlot {
         &self.aside_park
+    }
+
+    /// The test seam at this operation's one-step replaces.
+    #[cfg(test)]
+    pub(crate) fn replace_hook(&self) -> &super::overwrite::aside_park::ReplaceHook {
+        &self.replace_hook
     }
 
     /// The test seam that makes every local link this operation creates refuse

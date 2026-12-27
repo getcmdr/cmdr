@@ -1,7 +1,9 @@
 //! How a local write lands: the bytes always go to a `.cmdr-tmp-*` sibling and
-//! take the destination's real name by a single same-directory `rename(2)`. When
-//! an existing entry is in the way, it is renamed aside first, so the user's
-//! original survives every failure up to the swap.
+//! take the destination's real name by a single same-directory `rename(2)`. An
+//! existing file or link is replaced by that same rename, so its name always
+//! holds the whole old file or the whole new one. A folder in the way, or a disk
+//! that doesn't promise such a rename, sets the original aside first, so it
+//! survives every failure up to the swap.
 //!
 //! **The invariant.** A local destination path must never hold a partial file.
 //! Whatever a crash, a force-quit, or an abandoned worker thread leaves behind
@@ -124,7 +126,10 @@ pub(super) struct Landed {
 ///    landing rename stays same-directory and therefore atomic).
 /// 2. [`Onto::Replaced`] only: hand the temp's bytes to the drive
 ///    (`DeviceBarriers::hand_over`; a new file's sync waits for the barrier
-///    pass), then rename the existing entry to `dest.cmdr-temp-{uuid}` (the
+///    pass). A file or a link then goes by ONE replacing rename
+///    ([`replace_in_one_step`]), and steps 3 and 4 have nothing to do. For a
+///    folder, a disk or a name that can't be replaced so, or a refusal two steps
+///    may get past, rename the existing entry to `dest.cmdr-temp-{uuid}` (the
 ///    aside).
 /// 3. Rename the temp onto `dest`, a [`Onto::HeldName`] cleared of Cmdr's own empty
 ///    file first. Only a replacing one clobbers: any other refuses an entry that
@@ -222,6 +227,23 @@ where
         });
     }
 
+    // Step 2, in one go where it can: the temp takes the name over the old file.
+    if replacing && goes_in_one_step(dest) {
+        match replace_in_one_step(state, temp_path, dest, &mut landed) {
+            OneStep::Landed => {
+                in_flight_temps::retire(state, &temp_record);
+                state.barriers.note_renamed(temp_path, dest);
+                return Ok(put_on_landed(dest, bytes, landed, post_landing));
+            }
+            // The old file is at its name, whole.
+            OneStep::Failed(e) => {
+                discard_temp(state, &temp_record);
+                return Err(landing_failure(&e, dest));
+            }
+            OneStep::TakesTwo => {}
+        }
+    }
+
     // Step 2: move the existing entry out of the way (overwrite only).
     //
     // Recorded BEFORE the rename, with the size the replacement is about to
@@ -275,7 +297,7 @@ where
 
     // Step 3: give the bytes their real name.
     onto.make_way(dest);
-    if let Err(e) = land_temp_clearing_blockers(temp_path, dest, replacing, &mut landed) {
+    if let Err(e) = land_clearing_blockers(temp_path, &mut landed, || land_temp(temp_path, dest, replacing)) {
         // Restore the aside if we set one. If the restore ALSO fails, the user's
         // original survives orphaned under the recognizable `.cmdr-temp-<uuid>`
         // name, and its RECORD survives with it, so the next launch (or the
@@ -295,21 +317,7 @@ where
             name_in_the_failure(state, kept);
         }
         discard_temp(state, &temp_record);
-        // A destination that appeared underneath a non-replacing write is a
-        // typed outcome the caller acts on, not an opaque IO failure. So is a
-        // name the destination can't hold: the temp is shortened to fit
-        // (`cmdr_fs::staging::names`), so a too-long final name surfaces HERE,
-        // and it must still tell the user to pick a shorter one.
-        return Err(match e.kind() {
-            std::io::ErrorKind::AlreadyExists => WriteOperationError::DestinationExists {
-                path: crate::wire_paths::engine_text(dest),
-            },
-            std::io::ErrorKind::InvalidFilename => classify_io_error(&e, crate::wire_paths::engine_text(dest)),
-            _ => WriteOperationError::IoError {
-                path: crate::wire_paths::engine_text(dest),
-                message: format!("Failed to finalize the copy: {}", e).into(),
-            },
-        });
+        return Err(landing_failure(&e, dest));
     }
     // The temp is gone (it IS `dest` now), so it stops being a partial, and
     // its pending sync follows it to the final name.
@@ -351,14 +359,34 @@ where
         }
     }
 
-    // Step 5: the rename-blocking set, on the name the file now has.
-    if landed.is_empty() {
-        return Ok(Landed {
-            bytes,
-            handed_back: landed,
-        });
+    Ok(put_on_landed(dest, bytes, landed, post_landing))
+}
+
+/// What the landing rename's refusal says about `dest`.
+///
+/// A destination that appeared underneath a non-replacing write is a typed
+/// outcome the caller acts on, not an opaque IO failure. So is a name the
+/// destination can't hold: the temp is shortened to fit
+/// (`cmdr_fs::staging::names`), so a too-long final name surfaces HERE, and it
+/// must still tell the user to pick a shorter one.
+fn landing_failure(e: &std::io::Error, dest: &Path) -> WriteOperationError {
+    let path = crate::wire_paths::engine_text(dest);
+    match e.kind() {
+        std::io::ErrorKind::AlreadyExists => WriteOperationError::DestinationExists { path },
+        std::io::ErrorKind::InvalidFilename => classify_io_error(e, path),
+        _ => WriteOperationError::IoError {
+            path,
+            message: format!("Failed to finalize the copy: {e}").into(),
+        },
     }
-    match post_landing {
+}
+
+/// Step 5 of [`stage_and_land_file`]: the rename-blocking set, on the name the
+/// file now has, or back to the caller.
+fn put_on_landed(dest: &Path, bytes: u64, landed: LandedMetadata, post_landing: PostLanding) -> Landed {
+    let handed_back = match post_landing {
+        _ if landed.is_empty() => landed,
+        PostLanding::HandBack => landed,
         PostLanding::Apply => {
             let report = apply_landed(dest, &landed);
             if report.any_refused() {
@@ -368,15 +396,96 @@ where
                     LogPrivate::file_path(dest)
                 );
             }
-            Ok(Landed {
-                bytes,
-                handed_back: LandedMetadata::default(),
-            })
+            LandedMetadata::default()
         }
-        PostLanding::HandBack => Ok(Landed {
-            bytes,
-            handed_back: landed,
-        }),
+    };
+    Landed { bytes, handed_back }
+}
+
+/// How [`replace_in_one_step`] went.
+enum OneStep {
+    /// The new file is at the name.
+    Landed,
+    /// Refused, with both files where they were, in a way setting the original
+    /// aside may get past.
+    TakesTwo,
+    /// It didn't land and two steps wouldn't help: the old file stays at its name.
+    Failed(std::io::Error),
+}
+
+/// Whether one rename may replace what's at `dest`: a file or a link, on a disk
+/// that promises it ([`crate::local_disk::replaces_in_one_step`]), under the very
+/// name it's stored by.
+///
+/// ❗ The name, because a disk that ignores case keeps the OLD file's capitals
+/// through a replacing rename (verified on APFS, macOS 27.2.1, `rename(2)`,
+/// 2026-12-27), and an Overwrite gives the new one's. Anything that can't be told
+/// is a no: two steps are right everywhere.
+fn goes_in_one_step(dest: &Path) -> bool {
+    let (Ok(there), Some(folder), Some(name)) = (fs::symlink_metadata(dest), dest.parent(), dest.file_name()) else {
+        return false;
+    };
+    // A folder on any OS, a Windows junction included.
+    if there.is_dir() || !crate::local_disk::replaces_in_one_step(folder) {
+        return false;
+    }
+    if there.is_symlink() {
+        // Resolving it would name its target, so the folder says.
+        return cmdr_fs::dir_read::read_dir(folder)
+            .is_ok_and(|mut entries| entries.any(|entry| entry.is_ok_and(|entry| entry.file_name() == name)));
+    }
+    fs::canonicalize(dest).is_ok_and(|stored| stored.file_name() == Some(name))
+}
+
+/// Renames `temp` over `dest`: the name holds the whole old file until it holds
+/// the whole new one.
+///
+/// ❗ Only a refusal that's about the replacing itself earns the two steps (a
+/// file another program holds open on Windows, a filesystem without the call),
+/// and only while the temp is still there to land. A full disk or a failing drive
+/// would refuse the second of them too, with the original already off its name.
+fn replace_in_one_step(
+    state: &Arc<WriteOperationState>,
+    temp: &Path,
+    dest: &Path,
+    landed: &mut LandedMetadata,
+) -> OneStep {
+    use cmdr_fs::os_error::OsErrorClass;
+
+    #[cfg(not(test))]
+    let _ = state;
+    let refused = match land_clearing_blockers(temp, landed, || {
+        #[cfg(test)]
+        if let Some(refusal) = state.scope().replace_hook().run(temp, dest) {
+            return Err(refusal);
+        }
+        land_temp(temp, dest, true)
+    }) {
+        Ok(()) => return OneStep::Landed,
+        Err(e) => e,
+    };
+    let about_replacing = refused.kind() == std::io::ErrorKind::PermissionDenied
+        || matches!(
+            OsErrorClass::of_io(&refused),
+            Some(
+                OsErrorClass::InUseByAnotherApp
+                    | OsErrorClass::Busy
+                    | OsErrorClass::AlreadyExists
+                    | OsErrorClass::InvalidArgument
+                    | OsErrorClass::NotImplemented
+                    | OsErrorClass::Unsupported
+                    | OsErrorClass::OperationNotSupported
+            )
+        );
+    if about_replacing && fs::symlink_metadata(temp).is_ok() {
+        log::debug!(
+            target: "copy",
+            "{} can't be replaced in one step ({refused}), so it goes aside first",
+            LogPrivate::file_path(dest)
+        );
+        OneStep::TakesTwo
+    } else {
+        OneStep::Failed(refused)
     }
 }
 
@@ -444,31 +553,29 @@ pub(super) fn try_out_link(
     made
 }
 
-/// [`land_temp`], and when the TEMP refuses it (`uchg`, a `deny delete` ACL):
+/// `land` ([`land_temp`]), and when the TEMP refuses it (`uchg`, a `deny delete` ACL):
 /// clear those, retry once, and fold what was cleared into `landed` so it goes
 /// back on the landed file. The landing rename is the probe, so an ordinary
 /// temp costs exactly one rename.
 ///
 /// A second refusal (the folder itself refuses) answers the FIRST error, the
 /// one that names why the landing couldn't happen.
-fn land_temp_clearing_blockers(
+fn land_clearing_blockers(
     temp: &Path,
-    dest: &Path,
-    replacing: bool,
     landed: &mut LandedMetadata,
+    land: impl Fn() -> std::io::Result<()>,
 ) -> std::io::Result<()> {
-    let refused = match land_temp(temp, dest, replacing) {
+    let refused = match land() {
         Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => e,
         other => return other,
     };
     let Unblock::Cleared(cleared) = clear_blockers(temp) else {
         return Err(refused);
     };
-    match land_temp(temp, dest, replacing) {
-        Ok(()) => {
-            landed.merge(cleared);
-            Ok(())
-        }
+    // Off the temp from here on, whichever rename lands it in the end.
+    landed.merge(cleared);
+    match land() {
+        Ok(()) => Ok(()),
         Err(retry) => {
             log::debug!(
                 target: "copy",
@@ -722,3 +829,8 @@ mod tests;
 #[cfg(test)]
 #[path = "overwrite_folder_link_tests.rs"]
 mod folder_link_tests;
+
+/// The one-step replace: what's on the disk around it, and when it isn't taken.
+#[cfg(test)]
+#[path = "overwrite_one_step_tests.rs"]
+mod one_step_tests;

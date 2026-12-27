@@ -212,17 +212,46 @@ async fn a_copy_kept_as_a_numbered_name_announces_its_placeholder_before_creatin
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_overwriting_copy_announces_its_aside_before_moving_the_original_there() {
+async fn an_overwriting_copy_announces_every_name_it_uses() {
     let rig = Rig::new("announce_copy_overwrite");
     copy_onto_existing(&rig, ConflictResolution::Overwrite).await;
 
     assert_eq!(fs::read(rig.join("dst/a.txt")).expect("replaced"), b"new");
-    // The original steps aside under a scratch name before the landing rename,
-    // so that name is announced before the original is renamed onto it.
+    let mut names = vec![
+        ("dst/a.txt", true),
+        ("dst/a.txt.cmdr-tmp-*", false),
+        ("dst/a.txt", true),
+    ];
+    // One rename replaces the original, so there's no third name, but on a disk that
+    // doesn't promise that (a container's).
+    if !crate::local_disk::replaces_in_one_step(&rig.join("dst")) {
+        names.push(("dst/a.txt.cmdr-temp-*", false));
+    }
+    assert_eq!(rig.shape(), announced(&names));
+}
+
+/// The original steps aside under a scratch name before the landing rename, so that name is
+/// announced before the original is renamed onto it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_overwrite_in_two_steps_announces_its_aside_before_moving_the_original_there() {
+    use crate::host::Announced;
+    use crate::overwrite::{PostLanding, Staged, stage_and_land_file};
+
+    let rig = Rig::new("announce_copy_aside");
+    let dest = rig.join("dst/a.txt");
+    fs::write(&dest, b"old").expect("existing");
+    let state = Arc::new(rig.engine.new_operation_state(std::time::Duration::from_millis(50)));
+    state.scope().replace_hook().refuse();
+    stage_and_land_file(&state, Announced::assumed(&dest), true, PostLanding::Apply, |temp| {
+        fs::write(temp, b"new").expect("write");
+        Ok(Staged::bytes(3))
+    })
+    .expect("lands");
+
+    assert_eq!(fs::read(&dest).expect("replaced"), b"new");
     assert_eq!(
         rig.shape(),
         announced(&[
-            ("dst/a.txt", true),
             ("dst/a.txt.cmdr-tmp-*", false),
             ("dst/a.txt", true),
             ("dst/a.txt.cmdr-temp-*", false),

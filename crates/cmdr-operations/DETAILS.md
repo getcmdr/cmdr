@@ -68,10 +68,10 @@ Pre-flight scans reuse cached listings when the source volume reports `WatchCove
   word (`IncomingItem`).
 - **Emit through `OperationEventSink`** (spawns: `src/host/`); `write-settled` fires once, AFTER the terminal event. A
   cross-FS move speaks TWICE per source on `source_item_done`, so the LAST wins.
-- **EVERY local write lands via `overwrite::stage_and_land_file`** (temp+rename, rename-aside when replacing); announce
-  each destination BEFORE the syscall: the writers take it as `host::Announced` (a rename's SOURCE too, by hand).
-  Leftovers carry a KIND (❌ only a `temp` goes on sight); ❌ only the installed engine's `claim_ledger` opens the
-  ledger. § "What the sweep does with each kind".
+- **EVERY local write lands via `overwrite::stage_and_land_file`** (temp+rename, which replaces a file in one step, or
+  through an aside); announce each destination BEFORE the syscall: the writers take it as `host::Announced` (a rename's
+  SOURCE too, by hand). Leftovers carry a KIND (❌ only a `temp` goes on sight); ❌ only the installed engine's
+  `claim_ledger` opens the ledger. § "What the sweep does with each kind".
 - **Every mutation journals through its `OpScope`**; a VOLUME op passes its REAL volume id. Bulk rename journals each
   hop as it lands: ❌ never batch to the end, nor put a rotation temp in `in_flight_temps` as a `Temp` (its sweep
   DELETES one; it's a `Parked` item, § "An item parked under a private name"). A single rename journals its source's
@@ -1102,18 +1102,34 @@ predicts the zip's output size, shown live-ish in the dialog beside the scanned 
 of canonicalized paths.
 
 **Every local write lands via temp + rename** (`overwrite::stage_and_land_file`). Steps: write the bytes to
-`dest.cmdr-tmp-<uuid>` (a sibling, so the landing rename is same-directory and therefore atomic); if an existing entry
-is being replaced, rename dest → `dest.cmdr-temp-<uuid>` (the aside); rename temp → dest; delete the aside. Both scratch
-names are shortened to fit a name near the filesystem's limit (`crates/cmdr-fs/DETAILS.md` § "Scratch names fit in 143
-bytes"), so a final name the destination can't hold is refused by the landing rename, which keeps it typed as
-`NameTooLong`. The original is intact until the landing rename completes, and the destination name never holds a partial
-at any observable moment. The same pattern covers file→folder overwrites (existing dest folder renamed aside, then the
-source file lands at the original path). A folder→file overwrite has two shapes, because the aside can only go once the
-new content is complete: `safe_overwrite_dir` where the closure finishes the job (the symlink branch, the move engines),
-and `displace_with_directory` where it doesn't — the copy's parent-creation site, whose subtree lands leaf by leaf,
-hands the aside to the `CopyTransaction` and lets commit, a reversal, or a failure answer for it (a failure keeps it as
-a ` (recovered)` sibling, since the half-filled folder keeps the name). `src/transfer/DETAILS.md` § "Cross-type
-overwrites" holds the why.
+`dest.cmdr-tmp-<uuid>` (a sibling, so the landing rename is same-directory and therefore atomic), then rename temp →
+dest. That rename replaces a file or a link in ONE step; where it can't (below), rename dest → `dest.cmdr-temp-<uuid>`
+(the aside) before it, and delete the aside after. Both scratch names are shortened to fit a name near the filesystem's
+limit (`crates/cmdr-fs/DETAILS.md` § "Scratch names fit in 143 bytes"), so a final name the destination can't hold is
+refused by the landing rename, which keeps it typed as `NameTooLong`. The original is intact until the landing rename
+completes, and the destination name never holds a partial at any observable moment. The aside covers file→folder
+overwrites (existing dest folder renamed aside, then the source file lands at the original path). A folder→file
+overwrite has two shapes, because the aside can only go once the new content is complete: `safe_overwrite_dir` where the
+closure finishes the job (the symlink branch, the move engines), and `displace_with_directory` where it doesn't — the
+copy's parent-creation site, whose subtree lands leaf by leaf, hands the aside to the `CopyTransaction` and lets commit,
+a reversal, or a failure answer for it (a failure keeps it as a ` (recovered)` sibling, since the half-filled folder
+keeps the name). `src/transfer/DETAILS.md` § "Cross-type overwrites" holds the why.
+
+**When an Overwrite takes two steps** (`overwrite::goes_in_one_step`, `overwrite::replace_in_one_step`). In one step the
+name always holds the whole old file or the whole new one, also after a crash; in two there's a moment it holds nothing,
+and the aside's record puts the original back. Two are for:
+
+- **A folder in the way**: no rename replaces one with a file.
+- **A disk that doesn't promise the replace** (`local_disk::replaces_in_one_step`, an allowlist): FAT32 and exFAT have
+  no journal, and through a mounted share the server may put the file where a link at the name leads (#2298).
+- **A name stored in other capitals or another Unicode form**: a replacing rename on APFS keeps the OLD spelling
+  (verified on macOS 27.2.1, `rename(2)`, 2026-12-27), and an Overwrite has always given the new file's.
+- **A refusal about the replacing itself**: a file another program holds open on Windows, a Locked one, a filesystem
+  without the call. The two steps then land it or word the refusal (`FileInUse`). ❌ Never after a full disk or a
+  failing drive, which could refuse the second step with the original already off its name.
+
+Other hard links of the replaced file keep the old bytes, and a replaced link's target stays, both ways. Pinned by
+`src/overwrite_one_step_tests.rs`, which looks at the disk right before the rename.
 
 A copied LINK over a file or a link lands through `overwrite::stage_and_land_link`: the link is made at a tracked
 `.cmdr-tmp-*` sibling, then one rename puts it over the destination. Gotcha/Why: the branch used to delete the

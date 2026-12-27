@@ -121,6 +121,8 @@ impl Op {
 
     /// A file lands over it, and the landing's own rename fails.
     fn land_over_it_and_fail(&self) -> WriteOperationError {
+        // Only the two-step way sets an original aside.
+        self.state.scope().replace_hook().refuse();
         let park = self.state.scope().aside_park().park_next_overwrite();
         let mut temp = PathBuf::new();
         std::thread::scope(|threads| {

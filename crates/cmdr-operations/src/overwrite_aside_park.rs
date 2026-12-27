@@ -12,10 +12,42 @@
 //! same state. One park at a time; the guard disarms on drop, and a parked
 //! overwrite gives up on its own after [`PARK_CAP`] so a test that dies can't
 //! wedge the suite.
+//!
+//! [`ReplaceHook`] is the other seam: it runs right before the ONE rename that
+//! replaces a file, so a test can look at what a crash there would leave, or
+//! make that rename refuse.
 
 use crate::rt::Instant;
+use std::path::Path;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
+
+use cmdr_fs::ignore_poison::IgnorePoison;
+
+/// Handed the temp and the destination before each one-step replace. What it
+/// answers is the rename's refusal; `None` lets the real rename run.
+type OnReplace = Box<dyn FnMut(&Path, &Path) -> Option<std::io::Error> + Send>;
+
+/// One operation's [`OnReplace`], unset until a test sets it.
+// DEFAULT-OK: unset is where every operation starts, and the real rename runs.
+#[derive(Default)]
+pub(crate) struct ReplaceHook(Mutex<Option<OnReplace>>);
+
+impl ReplaceHook {
+    pub(crate) fn set(&self, hook: impl FnMut(&Path, &Path) -> Option<std::io::Error> + Send + 'static) {
+        *self.0.lock_ignore_poison() = Some(Box::new(hook));
+    }
+
+    /// Every one-step replace refuses, so the landing sets the original aside.
+    pub(crate) fn refuse(&self) {
+        self.set(|_, _| Some(std::io::ErrorKind::PermissionDenied.into()));
+    }
+
+    pub(super) fn run(&self, temp: &Path, dest: &Path) -> Option<std::io::Error> {
+        self.0.lock_ignore_poison().as_mut().and_then(|hook| hook(temp, dest))
+    }
+}
 
 /// How long a parked overwrite waits for its release before carrying on.
 pub(crate) const PARK_CAP: Duration = Duration::from_secs(30);
@@ -77,6 +109,11 @@ impl AsidePark<'_> {
             std::thread::sleep(Duration::from_millis(10));
         }
         false
+    }
+
+    /// Whether no overwrite set an original aside since the arming.
+    pub(crate) fn is_untouched(&self) -> bool {
+        self.slot.armed.load(Ordering::SeqCst)
     }
 
     /// Lets the parked overwrite carry on.

@@ -2442,13 +2442,13 @@ operation's duration and delete the backups on commit. But that backup consumes 
 large multi-file Overwrite would briefly hold a full second copy of everything it overwrites, and on a near-full disk
 that can fail the operation — or fill the drive — exactly when the user is trying to free space. We judge "rollback
 can't undo an overwrite" to be the lesser surprise than "Overwrite filled my disk," so we accept the current behavior
-until users actually ask for reversible overwrites. The mechanics today: `safe_overwrite_file` uses
-temp+rename-aside+rename (the original is intact until the new content is fully in place), then **deletes** the aside in
-step 4 rather than retaining it. `reversal::reverse_copy_transaction` and `MoveTransaction::rollback` therefore only
-un-create new files / reverse new renames.
+until users actually ask for reversible overwrites. The mechanics today: `safe_overwrite_file` renames the temp over the
+original, or sets it aside, renames, and **deletes** the aside rather than retaining it; the original is intact until
+the new content is fully in place either way. `reversal::reverse_copy_transaction` and `MoveTransaction::rollback`
+therefore only un-create new files / reverse new renames.
 
-**If you revisit this**: the three sites that would need backups are `overwrite::stage_and_land_file` (step 4, the aside
-deletion), `reversal::reverse_copy_transaction` (over `ledger::CopyTransaction`), and
+**If you revisit this**: the three sites that would need backups are `overwrite::stage_and_land_file` (the one-step
+replace, and step 4's aside deletion), `reversal::reverse_copy_transaction` (over `ledger::CopyTransaction`), and
 `transfer/move_op/mod.rs::MoveTransaction::rollback`. Each carries a pointer comment back here. Any future "retain
 backup" design must bound the extra disk footprint (for example, a size cap that falls back to no-backup, or an explicit
 pre-flight space check that reserves 2× the overwrite footprint) — don't reintroduce the unbounded-backup footgun this
