@@ -83,6 +83,7 @@ vi.mock('#lib/stores/volume-store.svelte.js', () => ({
   getVolumes: () => stubs.volumes ?? DEFAULT_VOLUMES,
   getRowShortcuts: () => stubs.letters,
   getVolumesTimedOut: () => false,
+  isVolumeListMissing: () => false,
   isVolumesRefreshing: () => false,
   isVolumeRetryFailed: () => false,
   requestVolumeRefresh: vi.fn(),

@@ -58,6 +58,7 @@ import {
   initVolumeStore,
   cleanupVolumeStore,
   getVolumes,
+  isVolumeListMissing,
   isVolumeRetryFailed,
   isVolumesRefreshing,
   requestVolumeRefresh,
@@ -103,6 +104,34 @@ describe('requestVolumeRefresh', () => {
     lastVolumesHandler?.({ data: [], timedOut: false, discoveryPending: false })
     expect(isVolumesRefreshing()).toBe(false)
     expect(isVolumeRetryFailed()).toBe(false)
+  })
+})
+
+describe('a first listing that breaks down', () => {
+  afterEach(() => {
+    cleanupVolumeStore()
+    warn.mockClear()
+  })
+
+  it('says the list is missing, and an event that brings one takes that back', async () => {
+    mockListVolumes.mockRejectedValueOnce(new Error('the bridge is gone'))
+    await initVolumeStore()
+    expect(isVolumeListMissing()).toBe(true)
+    expect(warn).toHaveBeenCalled()
+
+    lastVolumesHandler?.({ data: doublyMountedShare(), timedOut: false })
+    expect(isVolumeListMissing()).toBe(false)
+    expect(getVolumes()).not.toHaveLength(0)
+  })
+
+  it('keeps a list an event brought meanwhile', async () => {
+    mockListVolumes.mockImplementationOnce(() => {
+      lastVolumesHandler?.({ data: doublyMountedShare(), timedOut: false })
+      return Promise.reject(new Error('the bridge is gone'))
+    })
+    await initVolumeStore()
+    expect(isVolumeListMissing()).toBe(false)
+    expect(getVolumes()).not.toHaveLength(0)
   })
 })
 

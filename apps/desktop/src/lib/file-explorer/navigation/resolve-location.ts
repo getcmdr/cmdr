@@ -11,13 +11,21 @@
  * friendly toast or a typed refusal, never a silent wrong-volume listing.
  */
 
-import { resolveLocation as resolveLocationCommand, type Location } from '#lib/tauri-commands/index.js'
+import {
+  resolveLocation as resolveLocationCommand,
+  type Location,
+  type ResolveLocationResult,
+} from '#lib/tauri-commands/index.js'
+import { getAppLogger } from '#lib/logging/logger.js'
 
-/** Why a path couldn't be turned into a `Location`. Both map to the same
+const log = getAppLogger('fileExplorer')
+
+/** Why a path couldn't be turned into a `Location`. All map to the same
  * "couldn't reach that location's drive" UX; the distinction is for diagnostics.
  * `no-volume`: resolved, but no volume contains the path (unmounted or gone).
- * `timed-out`: the filesystem (or IPC) didn't respond. */
-export type ResolveLocationFailureReason = 'no-volume' | 'timed-out'
+ * `timed-out`: the filesystem (or IPC) didn't respond.
+ * `broke`: the call itself broke down, so nothing is known about the path. */
+export type ResolveLocationFailureReason = 'no-volume' | 'timed-out' | 'broke'
 
 export type ResolveLocationOutcome =
   | { ok: true; location: Location }
@@ -28,7 +36,13 @@ export type ResolveLocationOutcome =
  * @param path - The path to resolve (the dir/parent the caller wants to land on)
  */
 export async function resolveLocation(path: string): Promise<ResolveLocationOutcome> {
-  const result = await resolveLocationCommand(path)
+  let result: ResolveLocationResult
+  try {
+    result = await resolveLocationCommand(path)
+  } catch (error) {
+    log.warn('Asking which volume holds {path} broke down: {error}', { path, error })
+    return { ok: false, reason: 'broke' }
+  }
   if (result.timedOut) return { ok: false, reason: 'timed-out' }
   if (result.location == null) return { ok: false, reason: 'no-volume' }
   return { ok: true, location: result.location }

@@ -20,8 +20,9 @@
  */
 
 import { getActiveTab, type TabManager } from '../../tabs/tab-state-manager.svelte'
-import { getDefaultVolumeId, resolvePathVolume, pathExists, type Location } from '#lib/tauri-commands/index.js'
+import { resolvePathVolume, pathExists, type Location, type PathVolumeResolution } from '#lib/tauri-commands/index.js'
 import { requestVolumeRefresh } from '#lib/stores/volume-store.svelte.js'
+import { homeVolumeId } from '../../navigation/home-volume'
 import { resolveValidPath } from '../../navigation/path-resolution'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { addToast } from '#lib/ui/toast/index.js'
@@ -132,7 +133,7 @@ export function createEdgeFlowHandlers(deps: EdgeFlowHandlersDeps): EdgeFlowHand
 
   async function handleMtpFatalError(pane: 'left' | 'right', errorMessage: string): Promise<void> {
     log.warn('{pane} pane MTP fatal error, falling back to default volume: {error}', { pane, error: errorMessage })
-    const defaultVolumeId = await getDefaultVolumeId()
+    const defaultVolumeId = await homeVolumeId()
     const defaultVolume = deps.getVolumes().find((v) => v.id === defaultVolumeId)
     const defaultPath = defaultVolume?.path ?? '~'
 
@@ -153,10 +154,18 @@ export function createEdgeFlowHandlers(deps: EdgeFlowHandlersDeps): EdgeFlowHand
     tab.unreachable = { originalPath, retrying: true }
 
     // Try to resolve the volume via statfs (backend has its own 2s timeout).
-    // The resolve-timeout fallback to `getDefaultVolumeId` survives.
-    const result = await resolvePathVolume(originalPath)
+    // The resolve-timeout fallback to the default volume survives.
+    let result: PathVolumeResolution
+    try {
+      result = await resolvePathVolume(originalPath)
+    } catch (error) {
+      // The banner stays, with its Retry: opening the path on a guessed volume could show another drive.
+      log.warn('Retrying an unreachable tab broke down: {error}', { error })
+      tab.unreachable = { originalPath, retrying: false }
+      return
+    }
 
-    const volumeId = result.volume ? result.volume.id : await getDefaultVolumeId()
+    const volumeId = result.volume ? result.volume.id : await homeVolumeId()
 
     // Clear unreachable BEFORE navigating, then commit + refresh (ordering
     // preserved). Let FilePane try to load the directory directly: even if
@@ -177,7 +186,7 @@ export function createEdgeFlowHandlers(deps: EdgeFlowHandlersDeps): EdgeFlowHand
     const tab = getActiveTab(deps.getTabMgr(pane))
     tab.unreachable = null
 
-    const defaultId = await getDefaultVolumeId()
+    const defaultId = await homeVolumeId()
     const homePath = '~'
     deps.navigate({ pane, to: { selectVolume: { volumeId: defaultId, path: homePath } }, source: 'fallback' })
     log.info('Unreachable tab opened home folder for {pane} pane', { pane })
@@ -246,7 +255,7 @@ export function createEdgeFlowHandlers(deps: EdgeFlowHandlersDeps): EdgeFlowHand
     // Before the awaits: the volume list drops the drive, and its name, a moment later.
     sayItWentAway(event)
     if (affected.length === 0) return
-    const defaultVolumeId = await getDefaultVolumeId()
+    const defaultVolumeId = await homeVolumeId()
     // Navigate to home directory, falling back to / if home doesn't exist
     const homePath = (await pathExists('~')) ? '~' : '/'
 

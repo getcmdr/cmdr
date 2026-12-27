@@ -28,6 +28,7 @@ vi.mock('#lib/stores/volume-store.svelte.js', async (importOriginal) => ({
   getVolumes: () => [{ id: 'root', name: 'Macintosh HD', path: '/', category: 'main_volume', isEjectable: false }],
   getRowShortcuts: () => ({}),
   getVolumesTimedOut: () => false,
+  isVolumeListMissing: () => false,
   isVolumesRefreshing: () => false,
   isVolumeRetryFailed: () => false,
 }))

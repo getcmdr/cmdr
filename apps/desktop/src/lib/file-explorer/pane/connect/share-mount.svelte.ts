@@ -203,7 +203,14 @@ export function createShareMount(deps: ShareMountDeps): ShareMount {
   async function landOnMount(mountPath: string) {
     // The real volume, for the breadcrumb and the volume context. The mount's own
     // volumes-changed broadcast refreshes the list; no need to ask for it here.
-    const { volume } = await resolvePathVolume(mountPath)
+    // ❗ A lookup that breaks down isn't a refused mount: the share is there.
+    const volume = await resolvePathVolume(mountPath).then(
+      (resolution) => resolution.volume,
+      (e: unknown) => {
+        log.warn('Asking which volume a fresh mount is broke down: {error}', { error: e })
+        return null
+      },
+    )
     if (volume) {
       deps.onVolumeChange({ volumeId: volume.id, volumePath: volume.path, targetPath: mountPath })
     } else {

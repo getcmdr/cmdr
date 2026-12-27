@@ -10,9 +10,12 @@
  */
 
 import { resolvePathVolume } from '#lib/tauri-commands/index.js'
+import { getAppLogger } from '#lib/logging/logger.js'
 import { dependOn } from '#lib/utils/reactivity.js'
 import type { VolumeInfo } from '../types'
 import { paneVolumeOf } from './pane-volume'
+
+const log = getAppLogger('fileExplorer')
 
 /** Views with no volume behind them: they show no disk space and no switcher checkmark by path. */
 const VIRTUAL_VOLUME_IDS = new Set(['network', 'search-results'])
@@ -43,9 +46,16 @@ export function createPaneVolumeState(deps: PaneVolumeStateDeps): PaneVolumeStat
     const volumeId = deps.getVolumeId()
     if (VIRTUAL_VOLUME_IDS.has(volumeId)) return
     const question = ++asked
-    void resolvePathVolume(path).then(({ volume }) => {
-      if (question === asked) containingVolumeId = volume?.id ?? volumeId
-    })
+    void resolvePathVolume(path).then(
+      ({ volume }) => {
+        if (question === asked) containingVolumeId = volume?.id ?? volumeId
+      },
+      (error: unknown) => {
+        // This asks again by itself, so ❌ no toast. ❗ The last answer goes: it's another path's.
+        log.warn('Asking which volume holds the pane broke down: {error}', { error })
+        if (question === asked) containingVolumeId = volumeId
+      },
+    )
   })
 
   const volume = $derived.by(() => {

@@ -832,6 +832,10 @@
   "@fileExplorer.clipboard.cutReady": {
     "sourceHash": "846d8af"
   },
+  "fileExplorer.clipboard.sourceDriveUnknown": "Impossible de déterminer sur quel disque se trouvent ces éléments, rien n’a donc été copié ni déplacé. Réessayez.",
+  "@fileExplorer.clipboard.sourceDriveUnknown": {
+    "sourceHash": "0de8da4"
+  },
   "fileExplorer.clipboard.copyFromDevice": "Le presse-papiers ne peut pas transporter les fichiers de cet appareil. Utilisez {copyKey} pour les copier.",
   "@fileExplorer.clipboard.copyFromDevice": {
     "sourceHash": "ba69ee7"
@@ -2428,6 +2432,10 @@
   "fileExplorer.navigation.volumesMayBeMissing": "Certains volumes peuvent manquer",
   "@fileExplorer.navigation.volumesMayBeMissing": {
     "sourceHash": "a5b5792"
+  },
+  "fileExplorer.navigation.volumesNotLoaded": "Impossible de charger vos volumes",
+  "@fileExplorer.navigation.volumesNotLoaded": {
+    "sourceHash": "e15ca90"
   },
   "fileExplorer.navigation.refreshVolumeList": "Actualiser la liste des volumes",
   "@fileExplorer.navigation.refreshVolumeList": {

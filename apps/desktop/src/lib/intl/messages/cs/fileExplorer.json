@@ -831,6 +831,10 @@
   "@fileExplorer.clipboard.cutReady": {
     "sourceHash": "846d8af"
   },
+  "fileExplorer.clipboard.sourceDriveUnknown": "Nepodařilo se zjistit, na kterém disku tyto položky jsou, takže se nic nezkopírovalo ani nepřesunulo. Zkuste to znovu.",
+  "@fileExplorer.clipboard.sourceDriveUnknown": {
+    "sourceHash": "0de8da4"
+  },
   "fileExplorer.clipboard.copyFromDevice": "Schránka nedokáže přenést soubory z tohoto zařízení. Zkopírujete je klávesou {copyKey}.",
   "@fileExplorer.clipboard.copyFromDevice": {
     "sourceHash": "ba69ee7"
@@ -2420,6 +2424,10 @@
   "fileExplorer.navigation.volumesMayBeMissing": "Některé svazky možná chybí",
   "@fileExplorer.navigation.volumesMayBeMissing": {
     "sourceHash": "a5b5792"
+  },
+  "fileExplorer.navigation.volumesNotLoaded": "Svazky se nepodařilo načíst",
+  "@fileExplorer.navigation.volumesNotLoaded": {
+    "sourceHash": "e15ca90"
   },
   "fileExplorer.navigation.refreshVolumeList": "Znovu načíst seznam svazků",
   "@fileExplorer.navigation.refreshVolumeList": {

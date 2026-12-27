@@ -10,13 +10,14 @@ import { hydrateRail } from '#lib/ask-cmdr/ask-cmdr-trigger.svelte.js'
 import { isE2eRun } from '#lib/app-mode.js'
 import {
   pathExists,
-  getDefaultVolumeId,
   resolvePathVolume,
   liveVolumePath,
   getE2eStartPath,
   checkFullDiskAccessQuiet,
   listSavedServers,
+  type PathVolumeResolution,
 } from '#lib/tauri-commands/index.js'
+import { homeVolumeId } from '../navigation/home-volume'
 import { isAtOrUnder } from '#lib/servers/server-path-utils.js'
 import { volumeScheme } from '#lib/volume-scheme.js'
 import { getAppLogger } from '#lib/logging/logger.js'
@@ -80,11 +81,18 @@ export async function loadPersistedState(): Promise<InitializedState> {
   // Determine the correct volume IDs by finding which volume contains each tab's path
   // This is more reliable than trusting the stored volumeId, which may be stale
   // Exception: 'network' is a virtual volume, trust the stored ID for that
-  const defaultId = await getDefaultVolumeId()
+  const defaultId = await homeVolumeId()
 
   async function resolveVolumeId(volumeId: string, path: string, hasE2eOverride: boolean): Promise<VolumeResolution> {
     if (volumeId === 'network' && !hasE2eOverride) return { volumeId: 'network', timedOut: false }
-    const result = await resolvePathVolume(path)
+    let result: PathVolumeResolution
+    try {
+      result = await resolvePathVolume(path)
+    } catch (error) {
+      // As stored, and unreachable with its Retry: ❌ a guessed volume would be saved with the tab.
+      log.warn('Asking which volume holds a restored tab broke down: {error}', { error })
+      return { volumeId, timedOut: true }
+    }
     if (result.volume) return { volumeId: result.volume.id, timedOut: false }
     if (result.timedOut) {
       log.warn('Volume resolution timed out for path: {path}', { path })

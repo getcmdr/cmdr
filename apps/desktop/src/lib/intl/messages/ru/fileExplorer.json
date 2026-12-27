@@ -831,6 +831,10 @@
   "@fileExplorer.clipboard.cutReady": {
     "sourceHash": "846d8af"
   },
+  "fileExplorer.clipboard.sourceDriveUnknown": "Не удалось определить, на каком диске находятся эти объекты, поэтому ничего не скопировано и не перемещено. Попробуйте еще раз.",
+  "@fileExplorer.clipboard.sourceDriveUnknown": {
+    "sourceHash": "0de8da4"
+  },
   "fileExplorer.clipboard.copyFromDevice": "Буфер обмена не поддерживает файлы с этого устройства. Для копирования используйте {copyKey}.",
   "@fileExplorer.clipboard.copyFromDevice": {
     "sourceHash": "ba69ee7"
@@ -2417,6 +2421,10 @@
   "fileExplorer.navigation.volumesMayBeMissing": "Некоторые тома могут отсутствовать",
   "@fileExplorer.navigation.volumesMayBeMissing": {
     "sourceHash": "a5b5792"
+  },
+  "fileExplorer.navigation.volumesNotLoaded": "Не удалось загрузить список томов",
+  "@fileExplorer.navigation.volumesNotLoaded": {
+    "sourceHash": "e15ca90"
   },
   "fileExplorer.navigation.refreshVolumeList": "Обновить список томов",
   "@fileExplorer.navigation.refreshVolumeList": {

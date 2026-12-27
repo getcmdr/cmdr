@@ -15,13 +15,16 @@ import { volumeScheme, type VolumeScheme } from '#lib/volume-scheme.js'
 import type { VolumeInfo } from '../types'
 
 /** A reach the pane can't follow: a pick leaves the pane where it is and says why. */
-export type FavoriteRefusal = Exclude<FavoriteReach, { kind: 'ready' } | { kind: 'connects' }>
+type RefusedReach = Exclude<FavoriteReach, { kind: 'ready' } | { kind: 'connects' }>
+
+/** Why a pick went nowhere. `lookup_broke`: asking where the favorite is broke down, so nothing is known about it. */
+export type FavoriteRefusal = RefusedReach | { kind: 'lookup_broke' }
 
 /** The one way out a refusal toast offers, when there is one. */
 export type FavoriteRefusalAction = 'open-mtp-settings' | 'open-adb-settings' | 'open-servers' | 'remove-favorite'
 
 /** `null` when a pick goes through (`ready`, or `connects`: the pane's own connect view dials). */
-export function refusalOf(reach: FavoriteReach): FavoriteRefusal | null {
+export function refusalOf(reach: FavoriteReach): RefusedReach | null {
   switch (reach.kind) {
     case 'ready':
     case 'connects':
@@ -95,11 +98,15 @@ export function wordFavoriteRefusal(
         }),
         action: 'remove-favorite',
       }
+    // ❌ Never `not_found`: that offers to remove a favorite that may be fine.
+    case 'lookup_broke':
+      return { message: tString('fileExplorer.navigation.locationUnreachableToast'), action: null }
   }
 }
 
 /** Whether {@link wordFavoriteRefusal}'s words (or its button) name something to do about it. */
 export function favoriteRefusalNamesNextStep(refusal: FavoriteRefusal): boolean {
+  if (refusal.kind === 'lookup_broke') return false
   // A phone's unavailable storage has nothing to plug in, and its toast has no button.
   return refusal.kind !== 'unplugged' || refusal.device !== 'storage'
 }

@@ -46,4 +46,9 @@ describe('resolveLocation', () => {
 
     expect(outcome).toEqual({ ok: false, reason: 'timed-out' })
   })
+
+  it('answers not-ok when the call breaks down, so every edge says so instead of rejecting', async () => {
+    mockCommand.mockRejectedValue(new Error('the bridge is gone'))
+    expect(await resolveLocation('/a')).toEqual({ ok: false, reason: 'broke' })
+  })
 })

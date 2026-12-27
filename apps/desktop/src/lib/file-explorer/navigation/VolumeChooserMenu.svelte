@@ -17,7 +17,7 @@
      */
     import { onDestroy, untrack } from 'svelte'
     import { asset } from '$app/paths'
-    import { getRowShortcuts, getVolumes, getVolumesTimedOut, isVolumesRefreshing, isVolumeRetryFailed, requestVolumeRefresh } from '#lib/stores/volume-store.svelte.js'
+    import { getRowShortcuts, getVolumes, getVolumesTimedOut, isVolumeListMissing, isVolumesRefreshing, isVolumeRetryFailed, requestVolumeRefresh } from '#lib/stores/volume-store.svelte.js'
     import { isVolumeBusy, isVolumeEjecting } from '#lib/stores/volume-busy-store.svelte.js'
     import { isRestricted } from '#lib/stores/restricted-paths-store.svelte.js'
     import { getCachedIcon, iconCacheVersion } from '#lib/icon-cache.js'
@@ -127,6 +127,7 @@
 
     const volumes = $derived(getVolumes())
     const volumesTimedOut = $derived(getVolumesTimedOut())
+    const volumeListMissing = $derived(isVolumeListMissing())
     const volumesRefreshing = $derived(isVolumesRefreshing())
     const volumeRetryFailed = $derived(isVolumeRetryFailed())
 
@@ -616,13 +617,15 @@
     {/snippet}
 
     {#snippet footer()}
-        {#if volumesTimedOut}
+        {#if volumesTimedOut || volumeListMissing}
             <div class="footer-separator"></div>
             <div class="timeout-warning-row" class:retry-failed={volumeRetryFailed}>
                 <span class="timeout-warning-text"
                     >{volumeRetryFailed
                         ? tString('fileExplorer.navigation.volumesStillUnreachable')
-                        : tString('fileExplorer.navigation.volumesMayBeMissing')}</span
+                        : volumeListMissing
+                          ? tString('fileExplorer.navigation.volumesNotLoaded')
+                          : tString('fileExplorer.navigation.volumesMayBeMissing')}</span
                 >
                 <button
                     class="timeout-retry-button"

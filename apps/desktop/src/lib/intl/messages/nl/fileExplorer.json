@@ -838,6 +838,10 @@
   "@fileExplorer.clipboard.cutReady": {
     "sourceHash": "846d8af"
   },
+  "fileExplorer.clipboard.sourceDriveUnknown": "Het was niet te achterhalen op welke schijf deze onderdelen staan, dus er is niets gekopieerd of verplaatst. Probeer het opnieuw.",
+  "@fileExplorer.clipboard.sourceDriveUnknown": {
+    "sourceHash": "0de8da4"
+  },
   "fileExplorer.clipboard.copyFromDevice": "Bestanden van dit apparaat kunnen niet op het klembord. Gebruik {copyKey} om ze te kopiëren.",
   "@fileExplorer.clipboard.copyFromDevice": {
     "sourceHash": "ba69ee7"
@@ -2437,6 +2441,10 @@
   "fileExplorer.navigation.volumesMayBeMissing": "Sommige volumes ontbreken mogelijk",
   "@fileExplorer.navigation.volumesMayBeMissing": {
     "sourceHash": "a5b5792"
+  },
+  "fileExplorer.navigation.volumesNotLoaded": "Kon je volumes niet laden",
+  "@fileExplorer.navigation.volumesNotLoaded": {
+    "sourceHash": "e15ca90"
   },
   "fileExplorer.navigation.refreshVolumeList": "Ververs volumelijst",
   "@fileExplorer.navigation.refreshVolumeList": {

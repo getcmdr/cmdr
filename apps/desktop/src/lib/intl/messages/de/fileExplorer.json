@@ -833,6 +833,10 @@
   "@fileExplorer.clipboard.cutReady": {
     "sourceHash": "846d8af"
   },
+  "fileExplorer.clipboard.sourceDriveUnknown": "Es ließ sich nicht feststellen, auf welchem Laufwerk diese Objekte liegen, deshalb wurde nichts kopiert oder bewegt. Versuche es erneut.",
+  "@fileExplorer.clipboard.sourceDriveUnknown": {
+    "sourceHash": "0de8da4"
+  },
   "fileExplorer.clipboard.copyFromDevice": "Die Zwischenablage kann keine Dateien von diesem Gerät aufnehmen. Nutze {copyKey}, um sie zu kopieren.",
   "@fileExplorer.clipboard.copyFromDevice": {
     "sourceHash": "ba69ee7"
@@ -2428,6 +2432,10 @@
   "fileExplorer.navigation.volumesMayBeMissing": "Einige Volumes fehlen möglicherweise",
   "@fileExplorer.navigation.volumesMayBeMissing": {
     "sourceHash": "a5b5792"
+  },
+  "fileExplorer.navigation.volumesNotLoaded": "Deine Volumes ließen sich nicht laden",
+  "@fileExplorer.navigation.volumesNotLoaded": {
+    "sourceHash": "e15ca90"
   },
   "fileExplorer.navigation.refreshVolumeList": "Volume-Liste aktualisieren",
   "@fileExplorer.navigation.refreshVolumeList": {

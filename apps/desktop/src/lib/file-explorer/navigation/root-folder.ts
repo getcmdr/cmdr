@@ -14,11 +14,16 @@
  */
 
 import { isPathOnVolume } from '#lib/path/canonical.js'
+import { getAppLogger } from '#lib/logging/logger.js'
+import { tString } from '#lib/intl/messages.svelte.js'
 import { resolvePathVolume } from '#lib/tauri-commands/index.js'
+import { addToast } from '#lib/ui/toast/index.js'
 import type { NavigateIntent } from '../pane/navigate/navigate'
 import { archiveRootOf } from '../pane/volume/archive-paths'
 import type { VolumeInfo } from '../types'
 import { paneVolumeOf } from './pane-volume'
+
+const log = getAppLogger('fileExplorer')
 
 /** Views with no folder tree behind them, so no root to go to. */
 const ROOTLESS_VOLUME_IDS = new Set(['network', 'search-results'])
@@ -60,9 +65,17 @@ export interface GoToRootFolderDeps {
 export async function goToRootFolder(deps: GoToRootFolderDeps, pane: 'left' | 'right'): Promise<void> {
   const volumeId = deps.getPaneVolumeId(pane)
   const path = deps.getPanePath(pane)
-  const containingVolumeId = ROOTLESS_VOLUME_IDS.has(volumeId)
-    ? null
-    : ((await resolvePathVolume(path)).volume?.id ?? null)
+  let containingVolumeId: string | null = null
+  if (!ROOTLESS_VOLUME_IDS.has(volumeId)) {
+    try {
+      containingVolumeId = (await resolvePathVolume(path)).volume?.id ?? null
+    } catch (error) {
+      // Without the containing volume the pane could land on another drive's root.
+      log.warn('Asking which volume holds the pane broke down, so it stays put: {error}', { error })
+      addToast(tString('fileExplorer.navigation.locationUnreachableToast'), { level: 'info' })
+      return
+    }
+  }
   const root = rootFolderOf({ volumes: deps.getVolumes(), volumeId, path, containingVolumeId })
   if (root === null || root === path) return
   if (deps.getPaneVolumeId(pane) !== volumeId || deps.getPanePath(pane) !== path) return

@@ -258,4 +258,21 @@ describe('openFavorite on a row with no target (an older listing)', () => {
     expect(result).toMatchObject({ kind: 'not-opened', refusal: { kind: 'not_found' } })
     expect(addToastForPane).toHaveBeenCalledTimes(1)
   })
+
+  it('stays put, and never offers to remove the favorite, when the lookup breaks down', async () => {
+    resolvePathVolume.mockRejectedValue(new Error('the bridge is gone'))
+    const go = vi.fn()
+
+    const result = await openFavorite({
+      favorite: bare,
+      pane: 'left',
+      picked: { surface: 'command', via: 'command' },
+      go,
+    })
+
+    expect(go).not.toHaveBeenCalled()
+    expect(result).toMatchObject({ kind: 'not-opened', refusal: { kind: 'lookup_broke' } })
+    expect(addToastForPane).toHaveBeenCalledTimes(1)
+    expect(addToastForPane.mock.calls[0][2]).toMatchObject({ props: { actionLabel: null } })
+  })
 })

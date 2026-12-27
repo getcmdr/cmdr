@@ -1373,6 +1373,10 @@
       "count": "the same number of items (drives the singular/plural form)"
     }
   },
+  "fileExplorer.clipboard.sourceDriveUnknown": "Couldn’t find out which drive these items are on, so nothing was copied or moved. Try again.",
+  "@fileExplorer.clipboard.sourceDriveUnknown": {
+    "description": "Toast after the user pasted files or folders into a Cmdr pane, or dropped them there from another app, and Cmdr couldn’t tell which drive they come from. Cmdr stops rather than guess, so no file was touched. The same text covers copying and moving. \"Drive\" means a storage volume like a hard disk, a USB stick, or a network share. Trying again usually works."
+  },
   "fileExplorer.clipboard.copyFromDevice": "The clipboard can’t carry files from this device. Use {copyKey} to copy them.",
   "@fileExplorer.clipboard.copyFromDevice": {
     "description": "Info toast shown when the user presses the copy shortcut on a pane showing a connected phone, e-reader, or camera. The system clipboard can't hold that kind of path, so the toast says why and points at Cmdr's own copy command. \"device\" is deliberately broader than \"phone\": the same message covers e-readers and cameras. When no key runs that command (the user removed it), the text reads \"fileExplorer.clipboard.copyFromDeviceWithoutKey\" instead.",
@@ -3812,6 +3816,10 @@
   "fileExplorer.navigation.volumesMayBeMissing": "Some volumes may be missing",
   "@fileExplorer.navigation.volumesMayBeMissing": {
     "description": "Warning row at the bottom of the volume switcher when loading the volume list timed out, so the list may be incomplete."
+  },
+  "fileExplorer.navigation.volumesNotLoaded": "Couldn’t load your volumes",
+  "@fileExplorer.navigation.volumesNotLoaded": {
+    "description": "Warning row in the volume switcher when Cmdr couldn’t get the volume list at all, so the switcher shows no volumes. Takes the place of fileExplorer.navigation.volumesMayBeMissing, which is about an incomplete list. A retry button sits beside it (fileExplorer.navigation.refreshVolumeList), and a retry that doesn’t help shows fileExplorer.navigation.volumesStillUnreachable for a moment. Short: it’s one narrow line, with no period."
   },
   "fileExplorer.navigation.refreshVolumeList": "Refresh volume list",
   "@fileExplorer.navigation.refreshVolumeList": {

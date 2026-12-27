@@ -832,6 +832,10 @@
   "@fileExplorer.clipboard.cutReady": {
     "sourceHash": "846d8af"
   },
+  "fileExplorer.clipboard.sourceDriveUnknown": "Không thể xác định các mục này nằm trên ổ đĩa nào, nên không có gì được sao chép hay di chuyển. Hãy thử lại.",
+  "@fileExplorer.clipboard.sourceDriveUnknown": {
+    "sourceHash": "0de8da4"
+  },
   "fileExplorer.clipboard.copyFromDevice": "Bảng nhớ tạm không mang được tệp từ thiết bị này. Dùng {copyKey} để sao chép chúng.",
   "@fileExplorer.clipboard.copyFromDevice": {
     "sourceHash": "ba69ee7"
@@ -2421,6 +2425,10 @@
   "fileExplorer.navigation.volumesMayBeMissing": "Một số ổ đĩa có thể bị thiếu",
   "@fileExplorer.navigation.volumesMayBeMissing": {
     "sourceHash": "a5b5792"
+  },
+  "fileExplorer.navigation.volumesNotLoaded": "Không thể tải danh sách ổ đĩa của bạn",
+  "@fileExplorer.navigation.volumesNotLoaded": {
+    "sourceHash": "e15ca90"
   },
   "fileExplorer.navigation.refreshVolumeList": "Làm mới danh sách ổ đĩa",
   "@fileExplorer.navigation.refreshVolumeList": {

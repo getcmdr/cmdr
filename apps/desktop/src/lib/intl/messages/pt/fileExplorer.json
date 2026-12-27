@@ -832,6 +832,10 @@
   "@fileExplorer.clipboard.cutReady": {
     "sourceHash": "846d8af"
   },
+  "fileExplorer.clipboard.sourceDriveUnknown": "Não foi possível descobrir em qual disco estes itens estão, então nada foi copiado nem movido. Tente de novo.",
+  "@fileExplorer.clipboard.sourceDriveUnknown": {
+    "sourceHash": "0de8da4"
+  },
   "fileExplorer.clipboard.copyFromDevice": "A área de transferência não consegue levar arquivos deste dispositivo. Use {copyKey} para copiá-los.",
   "@fileExplorer.clipboard.copyFromDevice": {
     "sourceHash": "ba69ee7"
@@ -2426,6 +2430,10 @@
   "fileExplorer.navigation.volumesMayBeMissing": "Alguns volumes podem estar faltando",
   "@fileExplorer.navigation.volumesMayBeMissing": {
     "sourceHash": "a5b5792"
+  },
+  "fileExplorer.navigation.volumesNotLoaded": "Não foi possível carregar seus volumes",
+  "@fileExplorer.navigation.volumesNotLoaded": {
+    "sourceHash": "e15ca90"
   },
   "fileExplorer.navigation.refreshVolumeList": "Atualizar a lista de volumes",
   "@fileExplorer.navigation.refreshVolumeList": {

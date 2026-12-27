@@ -271,6 +271,23 @@ commands, and notable non-obvious placements.
 - **`managed-policy.ts`**: the organization's MDM policy for the UI: `getManagedPolicy` and `onManagedPolicyChanged`,
   both carrying `ManagedPolicyView`. Its one caller loads the barrel lazily (`../managed-policy/CLAUDE.md`).
 
+## Volume calls reject
+
+`listVolumes`, `getDefaultVolumeId`, `resolvePathVolume`, `resolveLocation`, and `getVolumeSpace` answer `timedOut` or
+an empty result for everything the backend can say, so a rejection means the call itself broke down. It reaches the
+caller, and each one decides what a person sees. ❌ Never read it as "no volume" or "root":
+
+- **The volume list** (`volume-store.svelte.ts`): the switcher says it couldn't load, with its retry. An event's list
+  wins over a first listing that broke.
+- **A person's navigation** (a favorite, the root folder, search results, ⌘G, MCP): the pane stays put, with a toast or
+  a typed refusal. "Retry" on an unreachable tab keeps its banner.
+- **A paste or a drop** starts nothing and says so (`sourceVolumeIdOrToast`): a guessed source would move the wrong
+  drive's files.
+- **A restored tab** keeps its stored volume and path and shows as unreachable (`pane/initialization.ts`).
+- **A pane that has to land somewhere** (its drive left, "Open home folder", a walk-up): `homeVolumeId()`, or its own
+  volume.
+- **Free space** shows nothing. ❌ No toast for a read that repeats by itself, only a log line.
+
 ## Where to put new commands
 
 - Viewer session (anything prefixed `viewer_*`) → `file-viewer.ts`.

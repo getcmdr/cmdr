@@ -200,9 +200,7 @@ export function buildDialogs() {
 beforeEach(() => {
   vi.clearAllMocks()
   volumeStore.list = []
-  // The real `resolvePathVolume` swallows its own IPC failure and answers "no
-  // volume" (`tauri-commands/storage.ts`), so an unplaceable path is the default
-  // here too: the paste resolves to `root`, the honest unknown.
+  // An unplaceable path is the default: the paste resolves to `root`, the honest unknown.
   resolvePathVolumeSpy.mockResolvedValue({ volume: null })
   // Every pasted path is already its volume's own spelling unless a test says otherwise.
   storedSpellingsSpy.mockImplementation((_volumeId, paths) => Promise.resolve(paths))

@@ -178,7 +178,7 @@ Commander One (verified by hand, 2026-10-06). This command is the one-keystroke 
   volume's id would take the switch arm, whose best-path correction swaps a root for the remembered folder, and a path
   off the pane's volume is dropped as a foreign listing. A share pane wandered off its mount gets the share's root.
 - A search snapshot has no root: a no-op, as is a pane already there, or one that moved while `resolvePathVolume`
-  answered.
+  answered. When that call breaks down the pane stays put with a toast, since the root could be another drive's.
 
 ### Following an edited place or a renamed drive (`root-change-follow.ts`)
 
@@ -724,7 +724,8 @@ share the mount table walks UP and answers the boot disk. Per reach:
   where there is one: Open settings (the MTP or ADB section), Show servers (this pane onto the Servers list), Remove
   favorite. Words and action: `favorite-reach.ts`, also what MCP replies with.
 - **No `favoriteTarget`** (a listing from before the reach pass): ask Rust for the containing volume; none is
-  `not_found`.
+  `not_found`. A call that breaks down is `lookup_broke` (frontend-only, no `favorite_opened`): a plain toast, ❌ never
+  the offer to remove a favorite that may be fine.
 
 `favorite_opened` fires once per PICK with its `reach`. `via` comes from the primitive's `MenuActivationSource`
 (`accelerator` → `digit`, `shortcut` → `letter`, `keyboard`, `pointer`), which is the only honest source: by the time a
@@ -1136,9 +1137,11 @@ component to render inline indicators (no toasts):
     `destroy()`.
   - Reduced motion: spinner degrades to pulsing opacity, shake degrades to opacity flash.
 - **Volume list timeout** (`volumesTimedOut`): Tracked in `volume-store.svelte.ts` (not in the manager). The component
-  reads it via `getVolumesTimedOut()` and shows a warning row with a retry button at the bottom of the dropdown. A retry
-  settles only on a `volumes-changed` with `discoveryPending: false`: a pending one is the backend publishing fresh
-  server rows beside the cached local part while its discovery is still out, so it says nothing about the retry.
+  reads it via `getVolumesTimedOut()` and shows a warning row with a retry button at the bottom of the dropdown. The
+  same row says "Couldn't load your volumes" when the first listing broke down and no event brought a list since
+  (`isVolumeListMissing()`). A retry settles only on a `volumes-changed` with `discoveryPending: false`: a pending one
+  is the backend publishing fresh server rows beside the cached local part while its discovery is still out, so it says
+  nothing about the retry.
 
 ## Dependencies
 

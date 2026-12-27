@@ -831,6 +831,10 @@
   "@fileExplorer.clipboard.cutReady": {
     "sourceHash": "846d8af"
   },
+  "fileExplorer.clipboard.sourceDriveUnknown": "Не вдалося визначити, на якому диску ці елементи, тому нічого не скопійовано й не переміщено. Спробуйте ще раз.",
+  "@fileExplorer.clipboard.sourceDriveUnknown": {
+    "sourceHash": "0de8da4"
+  },
   "fileExplorer.clipboard.copyFromDevice": "Буфер обміну не може переносити файли з цього пристрою. Натисніть {copyKey}, щоб скопіювати їх.",
   "@fileExplorer.clipboard.copyFromDevice": {
     "sourceHash": "ba69ee7"
@@ -2417,6 +2421,10 @@
   "fileExplorer.navigation.volumesMayBeMissing": "Деяких томів може бракувати",
   "@fileExplorer.navigation.volumesMayBeMissing": {
     "sourceHash": "a5b5792"
+  },
+  "fileExplorer.navigation.volumesNotLoaded": "Не вдалося завантажити список томів",
+  "@fileExplorer.navigation.volumesNotLoaded": {
+    "sourceHash": "e15ca90"
   },
   "fileExplorer.navigation.refreshVolumeList": "Оновити список томів",
   "@fileExplorer.navigation.refreshVolumeList": {

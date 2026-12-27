@@ -18,6 +18,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   getDefaultVolumeId: getDefaultVolumeIdSpy,
   resolvePathVolume: resolvePathVolumeSpy,
   pathExists: pathExistsSpy,
+  DEFAULT_VOLUME_ID: 'root',
 }))
 vi.mock('#lib/stores/volume-store.svelte.js', () => ({ requestVolumeRefresh: requestVolumeRefreshSpy }))
 vi.mock('../../navigation/path-resolution', () => ({ resolveValidPath: resolveValidPathSpy }))
@@ -208,6 +209,29 @@ describe('createEdgeFlowHandlers', () => {
       source: 'fallback',
     })
     expect(requestVolumeRefreshSpy).toHaveBeenCalled()
+  })
+
+  it('handleRetryUnreachable keeps the banner, ready for another try, when the lookup breaks down', async () => {
+    resolvePathVolumeSpy.mockRejectedValue(new Error('the bridge is gone'))
+    const tabMgr = makeTabMgr({ originalPath: '/Volumes/USB/x' })
+    const { handlers, navigate } = setup({ tabMgr })
+
+    await handlers.handleRetryUnreachable('left')
+
+    const tab = tabMgr.tabs[0] as unknown as { unreachable: unknown }
+    expect(tab.unreachable).toEqual({ originalPath: '/Volumes/USB/x', retrying: false })
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('still takes a pane off a drive that left when asking for the default volume breaks down', async () => {
+    getDefaultVolumeIdSpy.mockRejectedValue(new Error('the bridge is gone'))
+    const { handlers, navigate } = setup({ volumeIdByPane: { left: 'usb', right: 'root' } })
+
+    await handlers.handleVolumeUnmount(left({ volumeId: 'usb', volumePath: '/Volumes/USB' }))
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ pane: 'left', to: { selectVolume: { volumeId: 'root', path: '~' } } }),
+    )
   })
 
   it('handleRetryUnreachable is a no-op when the tab is not unreachable', async () => {

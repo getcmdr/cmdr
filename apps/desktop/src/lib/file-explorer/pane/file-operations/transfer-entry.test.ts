@@ -1,5 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
-import { checkTransferDestinationGuard, checkTransferSourceGuard, resolveSourceVolumeId } from './transfer-entry'
+import {
+  checkTransferDestinationGuard,
+  checkTransferSourceGuard,
+  resolveSourceVolumeId,
+  sourceVolumeIdOrToast,
+} from './transfer-entry'
+import { clearAllToasts, getToasts } from '#lib/ui/toast/index.js'
 import { searchResultsNotAFolderToast } from '#lib/search/capabilities.js'
 import type { VolumeInfo } from '../../types'
 import type { PathVolumeResolution } from '#lib/tauri-commands/index.js'
@@ -319,5 +325,14 @@ describe('resolveSourceVolumeId', () => {
       const id = await resolveSourceVolumeId(['smb://server/share/dir/file.txt'], PROD_VOLUMES, resolvePathVolume)
       expect(id).toBe('smb-server-share')
     })
+  })
+})
+
+describe('sourceVolumeIdOrToast', () => {
+  it('answers null and says why when the lookup breaks down, ❌ never root', async () => {
+    clearAllToasts()
+    const broken = vi.fn(() => Promise.reject(new Error('the bridge is gone')))
+    expect(await sourceVolumeIdOrToast(['/mnt/elsewhere/a.txt'], [EXT], broken)).toBeNull()
+    expect(getToasts()).toHaveLength(1)
   })
 })

@@ -37,9 +37,12 @@ const hoistedStubs = vi.hoisted(() => ({
    * means no switch, so no row: what every block here except the share submenu's wants.
    */
   directSwitch: null as boolean | null,
+  /** Whether the store has no list at all because asking for it broke down. */
+  listMissing: false,
 }))
 export const stubs = hoistedStubs
 
+export const requestVolumeRefresh = vi.fn()
 export const connectDirectly = vi.fn(() => Promise.resolve({ kind: 'connected' }))
 export const setSmbDirectConnectionEnabled = vi.fn(() => Promise.resolve('saved'))
 
@@ -96,9 +99,12 @@ vi.mock('#lib/stores/volume-store.svelte.js', () => ({
     ],
   getRowShortcuts: () => ({}),
   getVolumesTimedOut: () => false,
+  isVolumeListMissing: () => stubs.listMissing,
   isVolumesRefreshing: () => false,
   isVolumeRetryFailed: () => false,
-  requestVolumeRefresh: vi.fn(),
+  requestVolumeRefresh: () => {
+    requestVolumeRefresh()
+  },
 }))
 
 vi.mock('#lib/stores/volume-busy-store.svelte.js', () => ({

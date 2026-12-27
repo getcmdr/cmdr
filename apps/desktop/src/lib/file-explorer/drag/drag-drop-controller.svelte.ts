@@ -44,7 +44,7 @@ import {
   type TransferDialogPropsData,
 } from '../pane/file-operations/transfer-operations'
 import type { DuplicateFollowUp } from '../pane/file-operations/duplicate-rename'
-import { checkTransferDestinationGuard, resolveSourceVolumeId } from '../pane/file-operations/transfer-entry'
+import { checkTransferDestinationGuard, sourceVolumeIdOrToast } from '../pane/file-operations/transfer-entry'
 import { createPromiseDropController, type ReceivedDrop } from './promise-drop-controller'
 import { canAcceptDrag, emptyDropOutcome } from './promise-drop'
 import { operationStartIsBlocked } from '../pane/file-operations/operation-start-gate'
@@ -307,7 +307,8 @@ export function createDragDropController(deps: DragDropControllerDeps) {
       return true
     }
 
-    const sourceVolumeId = await resolveSourceVolumeId(sourcePaths, access.getVolumes(), resolveVolumeForPath)
+    const sourceVolumeId = await sourceVolumeIdOrToast(sourcePaths, access.getVolumes(), resolveVolumeForPath)
+    if (sourceVolumeId === null) return false
 
     let isDirectoryFlags: (boolean | null)[] | undefined
     try {

@@ -758,9 +758,19 @@
     )
     let spaceAsk = 0
     async function loadVolumeSpace(folder: string, root: string, ask: number) {
-        let answer = (await getVolumeSpace(folder)).data
-        if (answer === null && folder !== root) answer = (await getVolumeSpace(root)).data
+        let answer = await askForSpace(folder)
+        if (answer === null && folder !== root) answer = await askForSpace(root)
         if (ask === spaceAsk) volumeSpace = answer
+    }
+
+    /** The space at `folder`, or `null` when nothing says: the line then shows nothing. */
+    async function askForSpace(folder: string): Promise<SpaceInfo | null> {
+        try {
+            return (await getVolumeSpace(folder)).data
+        } catch (error) {
+            log.warn('Asking for the destination’s free space broke down: {error}', { error })
+            return null
+        }
     }
 
     $effect(() => {

@@ -832,6 +832,10 @@
   "@fileExplorer.clipboard.cutReady": {
     "sourceHash": "846d8af"
   },
+  "fileExplorer.clipboard.sourceDriveUnknown": "Det gick inte att ta reda på vilken enhet objekten ligger på, så inget kopierades eller flyttades. Försök igen.",
+  "@fileExplorer.clipboard.sourceDriveUnknown": {
+    "sourceHash": "0de8da4"
+  },
   "fileExplorer.clipboard.copyFromDevice": "Filer från den här enheten kan inte läggas i urklipp. Använd {copyKey} för att kopiera dem.",
   "@fileExplorer.clipboard.copyFromDevice": {
     "sourceHash": "ba69ee7"
@@ -2419,6 +2423,10 @@
   "fileExplorer.navigation.volumesMayBeMissing": "Vissa volymer kan saknas",
   "@fileExplorer.navigation.volumesMayBeMissing": {
     "sourceHash": "a5b5792"
+  },
+  "fileExplorer.navigation.volumesNotLoaded": "Det gick inte att läsa in dina volymer",
+  "@fileExplorer.navigation.volumesNotLoaded": {
+    "sourceHash": "e15ca90"
   },
   "fileExplorer.navigation.refreshVolumeList": "Uppdatera volymlistan",
   "@fileExplorer.navigation.refreshVolumeList": {

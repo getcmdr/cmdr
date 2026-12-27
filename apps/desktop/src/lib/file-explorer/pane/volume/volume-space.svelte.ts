@@ -32,7 +32,10 @@ import {
   type SpaceInfo,
   type UnlistenFn,
 } from '#lib/tauri-commands/index.js'
+import { getAppLogger } from '#lib/logging/logger.js'
 import { untrack } from 'svelte'
+
+const log = getAppLogger('fileExplorer')
 
 /** The volume a pane's space is read for: what `paneVolumeOf` answered, plus the pane's folder. */
 export interface SpaceVolume {
@@ -104,7 +107,16 @@ export function createVolumeSpace(deps: VolumeSpaceDeps): VolumeSpace {
     // the pane resolves to the boot disk and before it walks off) or not a filesystem
     // path at all (inside an archive). One fetch for a dead path left the readout blank
     // on every folder after.
-    const answer = (await getVolumeSpace(disk.root)).data
+    const shown = volumeSpace
+    let answer: SpaceInfo | null
+    try {
+      answer = (await getVolumeSpace(disk.root)).data
+    } catch (error) {
+      // Nothing beats a stale figure here, unless the poller brought a fresh one meanwhile.
+      log.warn('Asking for the free space of {disk} broke down: {error}', { disk: disk.key, error })
+      if (asked === generation && volumeSpace === shown) volumeSpace = null
+      return
+    }
     // ❗ `null` is "this route can't tell", ❌ never "no space": a remote volume's path
     // (`sftp://`, `webdav://`) isn't in the mount table, so its figure comes only from the
     // poller, and a slow `null` here must not blank one that already arrived. A disk

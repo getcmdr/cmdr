@@ -829,6 +829,10 @@
   "@fileExplorer.clipboard.cutReady": {
     "sourceHash": "846d8af"
   },
+  "fileExplorer.clipboard.sourceDriveUnknown": "無法確定這些項目在哪個磁碟機上，所以什麼都沒複製，也沒移動。請再試一次。",
+  "@fileExplorer.clipboard.sourceDriveUnknown": {
+    "sourceHash": "0de8da4"
+  },
   "fileExplorer.clipboard.copyFromDevice": "這個裝置上的檔案不能放到剪貼板。請用 {copyKey} 複製。",
   "@fileExplorer.clipboard.copyFromDevice": {
     "sourceHash": "ba69ee7"
@@ -2414,6 +2418,10 @@
   "fileExplorer.navigation.volumesMayBeMissing": "可能有些卷宗沒有顯示",
   "@fileExplorer.navigation.volumesMayBeMissing": {
     "sourceHash": "a5b5792"
+  },
+  "fileExplorer.navigation.volumesNotLoaded": "無法載入你的卷宗",
+  "@fileExplorer.navigation.volumesNotLoaded": {
+    "sourceHash": "e15ca90"
   },
   "fileExplorer.navigation.refreshVolumeList": "重新整理卷宗列表",
   "@fileExplorer.navigation.refreshVolumeList": {

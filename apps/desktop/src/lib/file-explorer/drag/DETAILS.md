@@ -199,8 +199,9 @@ F5/F6 and clipboard paste use, so all three entry points prepare a transfer iden
   `buildTransferPropsFromDroppedPaths`. This is what feeds the dialog's byte scan (`startScanPreview`'s `sourceVolumeId`
   arg), so an MTP→local / local→MTP drop stats the right volume and the counters fill. The old hardcoded
   `sourceVolumeId = destVolumeId` placeholder stat'd the source paths as the wrong shape and reported 0 bytes / 0 files.
-  `resolveSourceVolumeId` NEVER ships a knowingly-wrong id — when sources span volumes or resolution fails, it returns
-  `root` (the honest unknown, today's degraded-but-correct behavior).
+  `resolveSourceVolumeId` NEVER ships a knowingly-wrong id — when sources span volumes or no volume claims them, it
+  returns `root` (the honest unknown), and when the lookup itself breaks down no dialog opens and a toast says so
+  (`sourceVolumeIdOrToast`).
 - **Fetches each dropped path's top-level kind** (file vs. folder) in one batched `stat_paths_kinds` IPC before opening
   the confirmation dialog, so both the dialog and the completion toast report the real "N files and M folders" split.
   The stat runs under the backend read timeout (2 s) and falls back to all-unknown on a hung mount, so it never blocks

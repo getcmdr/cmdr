@@ -83,6 +83,10 @@
   "@fileExplorer.network.servers.addServerKey": {
     "sourceHash": "edc745a"
   },
+  "fileExplorer.clipboard.sourceDriveUnknown": "No se pudo averiguar en qué unidad están estos elementos, así que no se copió ni se movió nada. Inténtalo de nuevo.",
+  "@fileExplorer.clipboard.sourceDriveUnknown": {
+    "sourceHash": "5680358"
+  },
   "fileExplorer.openWith.copyRefused.notEnoughSpace": "{platform, select, macos {El disco de tu Mac no tiene espacio suficiente para una copia de {size} de {fileName}, así que Cmdr no puede abrirlo en {appName}. Libera algo de espacio y vuelve a intentarlo.} windows {Tu PC no tiene espacio suficiente para una copia de {size} de {fileName}, así que Cmdr no puede abrirlo en {appName}. Libera algo de espacio y vuelve a intentarlo.} other {El disco de tu computadora no tiene espacio suficiente para una copia de {size} de {fileName}, así que Cmdr no puede abrirlo en {appName}. Libera algo de espacio y vuelve a intentarlo.}}",
   "@fileExplorer.openWith.copyRefused.notEnoughSpace": {
     "sourceHash": "c024a6a"
@@ -446,6 +450,10 @@
   "fileExplorer.navigation.spaceFetchFailed": "No se pudo obtener el espacio en disco. Haz clic para reintentar",
   "@fileExplorer.navigation.spaceFetchFailed": {
     "sourceHash": "390152f"
+  },
+  "fileExplorer.navigation.volumesNotLoaded": "No se pudieron cargar tus volúmenes",
+  "@fileExplorer.navigation.volumesNotLoaded": {
+    "sourceHash": "6236086"
   },
   "fileExplorer.navigation.driveIndex.tooltipFailed": "Se detuvo la indexación por un problema al guardar el índice de esta unidad. Vuelve a analizar para reconstruirlo.",
   "@fileExplorer.navigation.driveIndex.tooltipFailed": {

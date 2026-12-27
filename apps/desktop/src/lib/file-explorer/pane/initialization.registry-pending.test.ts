@@ -27,6 +27,7 @@ const commands = vi.hoisted(() => ({
   getE2eStartPath: vi.fn(),
   checkFullDiskAccessQuiet: vi.fn(),
   listSavedServers: vi.fn(),
+  DEFAULT_VOLUME_ID: 'root',
 }))
 
 vi.mock('#lib/app-status-store.js', () => appStatus)
@@ -76,5 +77,23 @@ describe('loadPersistedState: a tab whose volume isn’t registered yet', () => 
     expect(tab.unreachable).toMatchObject({ originalPath: 'E:/photos' })
     expect(commands.resolvePathVolume).not.toHaveBeenCalledWith('E:/photos')
     expect(getActiveTab(state.rightTabMgr).volumeId).toBe('vol-disk-b')
+  })
+})
+
+describe('loadPersistedState: volume lookups that break down', () => {
+  it('still starts, each tab as stored and unreachable, ❌ never filed under a guessed volume', async () => {
+    commands.getDefaultVolumeId.mockRejectedValue(new Error('the bridge is gone'))
+    commands.resolvePathVolume.mockRejectedValue(new Error('the bridge is gone'))
+    appStatus.loadPaneTabs.mockImplementation((side: 'left' | 'right') =>
+      Promise.resolve(paneTabs(side, `/Volumes/${side}`, `vol-${side}`, false)),
+    )
+
+    const { loadPersistedState } = await import('./initialization')
+    const state = await loadPersistedState()
+
+    const tab = getActiveTab(state.leftTabMgr)
+    expect(tab.volumeId).toBe('vol-left')
+    expect(tab.path).toBe('/Volumes/left')
+    expect(tab.unreachable).toEqual({ originalPath: '/Volumes/left', retrying: false })
   })
 })

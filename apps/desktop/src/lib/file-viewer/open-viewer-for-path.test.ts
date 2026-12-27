@@ -12,6 +12,7 @@ const { openFileViewer, resolvePathVolume } = vi.hoisted(() => ({
 vi.mock('./open-viewer', () => ({ openFileViewer }))
 vi.mock('#lib/tauri-commands/index.js', () => ({ resolvePathVolume }))
 
+import { clearAllToasts, getToasts } from '#lib/ui/toast/index.js'
 import { openFileViewerForPath } from './open-viewer-for-path'
 
 describe('openFileViewerForPath', () => {
@@ -34,5 +35,15 @@ describe('openFileViewerForPath', () => {
     await openFileViewerForPath('/Users/test_user_1/notes.txt')
 
     expect(openFileViewer).toHaveBeenCalledWith('/Users/test_user_1/notes.txt', 'root')
+  })
+
+  it('opens nothing and says so when asking for the volume breaks down', async () => {
+    resolvePathVolume.mockRejectedValue(new Error('the bridge is gone'))
+    clearAllToasts()
+
+    await openFileViewerForPath('/Users/test_user_1/notes.txt')
+
+    expect(openFileViewer).not.toHaveBeenCalled()
+    expect(getToasts()).toHaveLength(1)
   })
 })

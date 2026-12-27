@@ -831,6 +831,10 @@
   "@fileExplorer.clipboard.cutReady": {
     "sourceHash": "846d8af"
   },
+  "fileExplorer.clipboard.sourceDriveUnknown": "Nem sikerült kideríteni, melyik meghajtón vannak ezek az elemek, ezért a Cmdr semmit sem másolt vagy helyezett át. Próbáld újra.",
+  "@fileExplorer.clipboard.sourceDriveUnknown": {
+    "sourceHash": "0de8da4"
+  },
   "fileExplorer.clipboard.copyFromDevice": "A vágólap nem tud fájlokat átvinni erről az eszközről. Másold át őket ezzel: {copyKey}.",
   "@fileExplorer.clipboard.copyFromDevice": {
     "sourceHash": "ba69ee7"
@@ -2418,6 +2422,10 @@
   "fileExplorer.navigation.volumesMayBeMissing": "Néhány kötet hiányozhat",
   "@fileExplorer.navigation.volumesMayBeMissing": {
     "sourceHash": "a5b5792"
+  },
+  "fileExplorer.navigation.volumesNotLoaded": "Nem sikerült betölteni a köteteidet",
+  "@fileExplorer.navigation.volumesNotLoaded": {
+    "sourceHash": "e15ca90"
   },
   "fileExplorer.navigation.refreshVolumeList": "Kötetlista frissítése",
   "@fileExplorer.navigation.refreshVolumeList": {

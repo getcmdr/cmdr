@@ -461,3 +461,21 @@ describe('destroy', () => {
     expect(mgr.volumeSpaceMap.has('disk1')).toBe(false)
   })
 })
+
+describe('a space call that breaks down', () => {
+  it('leaves that volume without a figure, still reads the others, and never rejects', async () => {
+    mockGetVolumeSpace.mockImplementation((path) =>
+      path === '/broken'
+        ? Promise.reject(new Error('the bridge is gone'))
+        : Promise.resolve({ data: spaceInfo, timedOut: false }),
+    )
+    const mgr = createVolumeSpaceManager()
+
+    await mgr.fetchVolumeSpaces([makeVolume('broken'), makeVolume('disk1')])
+
+    expect(mgr.volumeSpaceMap.has('broken')).toBe(false)
+    expect(mgr.spaceTimedOutSet.has('broken')).toBe(true)
+    expect(mgr.volumeSpaceMap.get('disk1')).toEqual(spaceInfo)
+    mgr.destroy()
+  })
+})

@@ -33,17 +33,15 @@ export interface VolumeListing {
 
 /**
  * Lists all mounted volumes, plus the picker's letters.
- * Available on macOS and Linux.
+ *
+ * ❗ Like `getDefaultVolumeId`, `resolvePathVolume`, `resolveLocation`, and `getVolumeSpace`
+ * below: none of these commands can refuse, so a rejection means the call itself broke down.
+ * It reaches the caller, which decides what a person sees (`DETAILS.md` § "Volume calls reject").
  * @returns Array of VolumeInfo objects, sorted with root first
  */
 export async function listVolumes(): Promise<VolumeListing> {
-  try {
-    const listed = await commands.listVolumes()
-    return { data: listed.data as VolumeInfo[], timedOut: listed.timedOut, shortcuts: listed.shortcuts }
-  } catch {
-    // Command not available (non-macOS) - return empty array
-    return { data: [], timedOut: false, shortcuts: {} }
-  }
+  const listed = await commands.listVolumes()
+  return { data: listed.data as VolumeInfo[], timedOut: listed.timedOut, shortcuts: listed.shortcuts }
 }
 
 /**
@@ -60,14 +58,7 @@ export const refreshVolumes = forwardIpc(() => commands.refreshVolumes)
  * Gets the default volume ID (root filesystem).
  * @returns The default volume ID string
  */
-export async function getDefaultVolumeId(): Promise<string> {
-  try {
-    return await commands.getDefaultVolumeId()
-  } catch {
-    // Fallback for non-macOS
-    return DEFAULT_VOLUME_ID
-  }
-}
+export const getDefaultVolumeId = forwardIpc(() => commands.getDefaultVolumeId)
 
 /** Result of resolving a path to its containing volume via `statfs()`. */
 export interface PathVolumeResolution {
@@ -82,12 +73,7 @@ export interface PathVolumeResolution {
  * @returns The volume resolution result
  */
 export async function resolvePathVolume(path: string): Promise<PathVolumeResolution> {
-  try {
-    return (await commands.resolvePathVolume(path)) as PathVolumeResolution
-  } catch {
-    // Command not available, return no volume, not timed out
-    return { volume: null, timedOut: false }
-  }
+  return (await commands.resolvePathVolume(path)) as PathVolumeResolution
 }
 
 /**
@@ -125,15 +111,10 @@ const RESOLVE_LOCATION_TIMEOUT_MS = 3000
  * @returns The resolution result
  */
 export async function resolveLocation(path: string): Promise<ResolveLocationResult> {
-  try {
-    return await withTimeout(commands.resolveLocation(path), RESOLVE_LOCATION_TIMEOUT_MS, {
-      location: null,
-      timedOut: true,
-    })
-  } catch {
-    // Command not available (non-macOS/Linux): no volume, not timed out.
-    return { location: null, timedOut: false }
-  }
+  return withTimeout(commands.resolveLocation(path), RESOLVE_LOCATION_TIMEOUT_MS, {
+    location: null,
+    timedOut: true,
+  })
 }
 
 /** Space information for a volume: `SpaceInfo` from the generated bindings. */
@@ -144,14 +125,9 @@ export type { SpaceInfo } from '#lib/ipc/bindings.js'
  * @param path - Any path on the volume to get space info for
  * @returns Space info or null if unavailable
  */
-export async function getVolumeSpace(path: string): Promise<TimedOut<SpaceInfo | null>> {
-  try {
-    return await commands.getVolumeSpace(path)
-  } catch {
-    // Command not available (non-macOS) - return null
-    return { data: null, timedOut: false }
-  }
-}
+export const getVolumeSpace: (path: string) => Promise<TimedOut<SpaceInfo | null>> = forwardIpc(
+  () => commands.getVolumeSpace,
+)
 
 /**
  * Ejects a mounted volume. Dispatches by kind: MTP devices close their USB

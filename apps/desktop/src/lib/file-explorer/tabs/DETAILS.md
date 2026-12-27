@@ -72,10 +72,11 @@ here.
 
 ## Unreachable tabs
 
-When a tab's `resolvePathVolume` call times out during startup restoration, the tab enters an "unreachable" state
-(`TabState.unreachable: UnreachableState`). Instead of silently falling back to the default volume, it shows an inline
-banner (`VolumeUnreachableBanner.svelte`) with the original path, a "Retry" button, and an "Open home folder" button.
-The tab bar shows a small warning icon. Runtime-only (not persisted); volume resolution is re-attempted next startup.
+When a tab's `resolvePathVolume` call times out or breaks down during startup restoration, the tab enters an
+"unreachable" state (`TabState.unreachable: UnreachableState`). Instead of silently falling back to the default volume,
+it shows an inline banner (`VolumeUnreachableBanner.svelte`) with the original path, a "Retry" button, and an "Open home
+folder" button. The tab bar shows a small warning icon. Runtime-only (not persisted); volume resolution is re-attempted
+next startup. A call that broke down keeps the tab's stored volume id, and a "Retry" that breaks down keeps the banner.
 
 ## Context menu
 

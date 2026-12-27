@@ -310,4 +310,14 @@ describe('createVolumeSpace', () => {
     expect(unlisten).toHaveBeenCalled()
     expect(ipc.unwatchVolumeSpace).toHaveBeenCalledWith('left')
   })
+
+  it('shows nothing, not the old figure, when asking again breaks down', async () => {
+    const ctl = setup()
+    await vi.waitFor(() => {
+      expect(ctl.volumeSpace).toEqual(bootDisk)
+    })
+    ipc.getVolumeSpace.mockRejectedValue(new Error('the bridge is gone'))
+    await ctl.refresh()
+    expect(ctl.volumeSpace).toBeNull()
+  })
 })

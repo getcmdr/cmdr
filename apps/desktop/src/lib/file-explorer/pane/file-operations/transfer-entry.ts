@@ -20,9 +20,13 @@ import { findVolumeIdForPath } from '../../drag/drop-operation'
 import { getCommonParentPath, getDestinationVolumeInfo } from './transfer-operations'
 import { capabilitiesForPane, type VolumeKind } from '../volume/volume-capabilities'
 import { tString } from '#lib/intl/messages.svelte.js'
+import { getAppLogger } from '#lib/logging/logger.js'
+import { addToast } from '#lib/ui/toast/index.js'
 import { readOnlyArchiveAlert } from './read-only-archive-alert'
 import type { PathVolumeResolution } from '#lib/tauri-commands/index.js'
 import type { VolumeInfo } from '../../types'
+
+const log = getAppLogger('fileExplorer')
 
 /** A blocking alert (read-only destination). */
 export interface TransferGuardAlert {
@@ -236,4 +240,22 @@ export async function resolveSourceVolumeId(
   // No registered root matched. Ask the backend about the common parent.
   const resolution = await resolvePathVolume(getCommonParentPath(paths))
   return resolution.volume?.id ?? DEFAULT_VOLUME_ID
+}
+
+/**
+ * `resolveSourceVolumeId` for a paste or a drop. `null` when asking the backend broke down:
+ * a toast has said so, and the caller starts nothing, ❌ never on a guessed volume.
+ */
+export async function sourceVolumeIdOrToast(
+  paths: string[],
+  volumes: readonly VolumeInfo[],
+  resolvePathVolume: (path: string) => Promise<PathVolumeResolution>,
+): Promise<string | null> {
+  try {
+    return await resolveSourceVolumeId(paths, volumes, resolvePathVolume)
+  } catch (error) {
+    log.warn('Asking which volume holds the sources broke down, so no transfer starts: {error}', { error })
+    addToast(tString('fileExplorer.clipboard.sourceDriveUnknown'), { level: 'warn', id: 'source-drive-unknown' })
+    return null
+  }
 }

@@ -829,6 +829,10 @@
   "@fileExplorer.clipboard.cutReady": {
     "sourceHash": "846d8af"
   },
+  "fileExplorer.clipboard.sourceDriveUnknown": "无法确定这些项目在哪个驱动器上，所以什么都没拷贝，也没移动。再试一次吧。",
+  "@fileExplorer.clipboard.sourceDriveUnknown": {
+    "sourceHash": "0de8da4"
+  },
   "fileExplorer.clipboard.copyFromDevice": "这个设备上的文件不能放到剪贴板。请用 {copyKey} 拷贝。",
   "@fileExplorer.clipboard.copyFromDevice": {
     "sourceHash": "ba69ee7"
@@ -2414,6 +2418,10 @@
   "fileExplorer.navigation.volumesMayBeMissing": "部分宗卷可能未显示",
   "@fileExplorer.navigation.volumesMayBeMissing": {
     "sourceHash": "a5b5792"
+  },
+  "fileExplorer.navigation.volumesNotLoaded": "无法加载你的宗卷",
+  "@fileExplorer.navigation.volumesNotLoaded": {
+    "sourceHash": "e15ca90"
   },
   "fileExplorer.navigation.refreshVolumeList": "刷新宗卷列表",
   "@fileExplorer.navigation.refreshVolumeList": {

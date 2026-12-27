@@ -832,6 +832,10 @@
   "@fileExplorer.clipboard.cutReady": {
     "sourceHash": "846d8af"
   },
+  "fileExplorer.clipboard.sourceDriveUnknown": "No se ha podido averiguar en qué unidad están estos elementos, así que no se ha copiado ni movido nada. Inténtalo de nuevo.",
+  "@fileExplorer.clipboard.sourceDriveUnknown": {
+    "sourceHash": "0de8da4"
+  },
   "fileExplorer.clipboard.copyFromDevice": "El portapapeles no puede llevar archivos de este dispositivo. Usa {copyKey} para copiarlos.",
   "@fileExplorer.clipboard.copyFromDevice": {
     "sourceHash": "ba69ee7"
@@ -2421,6 +2425,10 @@
   "fileExplorer.navigation.volumesMayBeMissing": "Puede que falten algunos volúmenes",
   "@fileExplorer.navigation.volumesMayBeMissing": {
     "sourceHash": "a5b5792"
+  },
+  "fileExplorer.navigation.volumesNotLoaded": "No se han podido cargar tus volúmenes",
+  "@fileExplorer.navigation.volumesNotLoaded": {
+    "sourceHash": "e15ca90"
   },
   "fileExplorer.navigation.refreshVolumeList": "Actualizar la lista de volúmenes",
   "@fileExplorer.navigation.refreshVolumeList": {

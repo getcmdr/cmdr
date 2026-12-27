@@ -45,7 +45,7 @@ export function createListingFallback(
       }
       return
     }
-    void resolvePathVolume(target).then(({ volume }) => {
+    void ownerOf(target).then((volume) => {
       // An unresolvable owner (dead mount, statfs timeout) means we don't know
       // better than the pane's own volume, so land in place as before.
       if (volume && volume.id !== deps.getVolumeId() && deps.onVolumeChange) {
@@ -60,6 +60,16 @@ export function createListingFallback(
       }
       landOnFallback(target)
     })
+  }
+
+  /** Which volume holds `target`, or `null` when nothing says. */
+  async function ownerOf(target: string) {
+    try {
+      return (await resolvePathVolume(target)).volume
+    } catch (error) {
+      log.warn('Asking which volume holds the fallback path {target} broke down: {error}', { target, error })
+      return null
+    }
   }
 
   function landOnFallback(target: string) {

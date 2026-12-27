@@ -19,7 +19,7 @@ import { tString } from '#lib/intl/messages.svelte.js'
 import { shortcutAsText } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
 import type { TransferOperationType } from '../../types'
 import { getCommonParentPath } from './transfer-operations'
-import { checkTransferDestinationGuard, checkTransferSourceGuard, resolveSourceVolumeId } from './transfer-entry'
+import { checkTransferDestinationGuard, checkTransferSourceGuard, sourceVolumeIdOrToast } from './transfer-entry'
 import { operationStartIsBlocked } from './operation-start-gate'
 import { readPressedRows } from '../listing/pressed-rows'
 import { capabilitiesFor, capabilitiesForPane } from '../volume/volume-capabilities'
@@ -582,7 +582,8 @@ export function createClipboardOperations(
     // DMG, or a mounted share; the operation's lane; the operation log; and the
     // progress dialog's source label. `resolveSourceVolumeId` answers root when
     // the sources span volumes or can't be placed, the honest unknown.
-    const sourceVolumeId = await resolveSourceVolumeId(result.paths, access.getVolumes(), resolvePathVolume)
+    const sourceVolumeId = await sourceVolumeIdOrToast(result.paths, access.getVolumes(), resolvePathVolume)
+    if (sourceVolumeId === null) return false
     // Files copied in Finder carry the macOS kernel mount's spelling, which a
     // direct SMB connection may store another way. Asked once, here, so every
     // step after this (the move-nothing check included) sees the stored one.

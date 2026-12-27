@@ -27,6 +27,8 @@ const duplicateWarnings = new LogOnceGate()
 
 let volumes = $state<VolumeInfo[]>([])
 let timedOut = $state(false)
+/** The first listing broke down and no `volumes-changed` has brought a list since. */
+let listMissing = $state(false)
 let rowShortcuts = $state<Record<string, string>>({})
 let refreshing = $state(false)
 let retryFailed = $state(false)
@@ -56,6 +58,11 @@ export function getRowShortcuts(): Record<string, string> {
 /** Returns whether the last volume listing timed out (some volumes may be missing). Reactive. */
 export function getVolumesTimedOut(): boolean {
   return timedOut
+}
+
+/** Returns whether there's no volume list at all because asking for it broke down. Reactive. */
+export function isVolumeListMissing(): boolean {
+  return listMissing
 }
 
 /** Returns whether a volume refresh is in progress. Reactive. */
@@ -277,6 +284,7 @@ export async function initVolumeStore(): Promise<void> {
     const published = dedupeById(payload.data)
     volumes = published
     timedOut = payload.timedOut
+    listMissing = false
     rowShortcuts = payload.shortcuts
 
     // Detect retry failure: we were refreshing and it's still timed out. ❗ Only
@@ -318,9 +326,15 @@ export async function initVolumeStore(): Promise<void> {
 
   // Bootstrap: fetch initial list via IPC (in case the backend event
   // fired before we subscribed, or hasn't fired yet)
-  const result = await listVolumes()
+  const result = await listVolumes().catch((e: unknown) => {
+    // ❗ Not rethrown: the panes start without a list. The picker says it's missing and
+    // offers the retry, unless an event already brought a list.
+    logger.warn('Listing the volumes broke down: {error}', { error: e })
+    listMissing = !receivedEvent
+    return null
+  })
   // Only use bootstrap data if no event has arrived yet
-  if (!receivedEvent) {
+  if (result && !receivedEvent) {
     const published = dedupeById(result.data)
     volumes = published
     timedOut = result.timedOut
@@ -344,6 +358,7 @@ export function cleanupVolumeStore(): void {
   unlistenVolumeConnectionChanged = undefined
   volumes = []
   timedOut = false
+  listMissing = false
   rowShortcuts = {}
   refreshing = false
   retryFailed = false

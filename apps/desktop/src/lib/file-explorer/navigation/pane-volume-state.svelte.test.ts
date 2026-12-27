@@ -81,4 +81,18 @@ describe('createPaneVolumeState', () => {
     expect(state.volume).toBeUndefined()
     expect(resolvePathVolume).not.toHaveBeenCalled()
   })
+
+  it('drops the last folder’s volume when asking about the new one breaks down', async () => {
+    currentPath = '/Volumes/USB/photos'
+    const state = setup()
+    await vi.waitFor(() => {
+      expect(state.volume?.id).toBe('usb')
+    })
+    resolvePathVolume.mockRejectedValue(new Error('the bridge is gone'))
+    currentPath = '/Users/me'
+    flushSync()
+    await vi.waitFor(() => {
+      expect(state.volume?.id).toBe('root')
+    })
+  })
 })

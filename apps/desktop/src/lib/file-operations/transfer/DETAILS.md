@@ -581,11 +581,12 @@ can't drift:
   non-existent `fav-desktop` (dropping a Desktop file used to fail with "Source volume 'fav-desktop' not found"). Then
   frontend longest-prefix (`drag/drop-operation.ts::findVolumeIdForPath`, handles MTP-shaped paths) → backend
   `resolve_path_volume` for the common parent when no registered root matches → `root` (the honest unknown). NEVER
-  returns a knowingly-wrong id: when per-path matches disagree (sources span volumes) or resolution fails, it returns
-  `root`, which gives a degraded-but-correct result. The drop path feeds the result into `startScanPreview`'s
-  `sourceVolumeId` arg via `TransferDialog`, so the byte scan stats the right volume (a cross-volume drop's counters
-  fill instead of reading 0). It runs for EXTERNAL drops only; an in-app self-drag bypasses it via the recorded
-  self-drag identity (the drop carries the source volume + volume-relative paths directly — see
+  returns a knowingly-wrong id: when per-path matches disagree (sources span volumes) or no volume claims the path, it
+  returns `root`, which gives a degraded-but-correct result. A lookup that breaks down rejects, and
+  `sourceVolumeIdOrToast` (what a paste and a drop call) starts nothing then, with a toast. The drop path feeds the
+  result into `startScanPreview`'s `sourceVolumeId` arg via `TransferDialog`, so the byte scan stats the right volume (a
+  cross-volume drop's counters fill instead of reading 0). It runs for EXTERNAL drops only; an in-app self-drag bypasses
+  it via the recorded self-drag identity (the drop carries the source volume + volume-relative paths directly — see
   `file-explorer/drag/CLAUDE.md` § "Self-drag identity").
 
   **What naming the source volume buys the paste path.** The bytes never depended on it: clipboard paths are absolute

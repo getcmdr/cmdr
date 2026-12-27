@@ -1760,7 +1760,8 @@ also a pane. ❌ Don't reintroduce an in-pane form: `smb-view-state.svelte.ts` o
 so the target's owner decides where we land, via `resolvePathVolume(target)`; a differing owner routes through
 `onVolumeChange` instead of a same-volume `loadDirectory`. `~` and `/` short-circuit to the root volume before the
 resolve (they're the chain's last-resort rungs, and `~` is expanded backend-side so it isn't resolvable as written); an
-unresolvable owner (dead mount, statfs timeout) lands in place, since the pane's own volume is then the honest guess.
+unresolvable owner (dead mount, statfs timeout, a call that broke down) lands in place, since the pane's own volume is
+then the honest guess.
 
 **The `onListingError` branch asks about the load's OWN volume, and never walks onto the path that just failed.** Its
 `pathExistsChecked(loadPath, volumeId)` and the walk-up's `resolveValidPath(…, { volumeId })` pass the id captured when

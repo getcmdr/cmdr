@@ -1,3 +1,4 @@
+import { clearAllToasts, getToasts } from '#lib/ui/toast/index.js'
 import { describe, it, expect, vi } from 'vitest'
 import { resolvePathVolume } from '#lib/tauri-commands/index.js'
 import type { VolumeInfo } from '../types'
@@ -123,5 +124,14 @@ describe('goToRootFolder', () => {
     const { deps, navigate } = setup(pane)
     await goToRootFolder(deps, 'left')
     expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('stays put and says so when asking for the pane’s volume breaks down', async () => {
+    vi.mocked(resolvePathVolume).mockRejectedValue(new Error('the bridge is gone'))
+    clearAllToasts()
+    const { deps, navigate } = setup({ volumeId: 'root', path: '/Volumes/USB/photos' })
+    await goToRootFolder(deps, 'left')
+    expect(navigate).not.toHaveBeenCalled()
+    expect(getToasts()).toHaveLength(1)
   })
 })

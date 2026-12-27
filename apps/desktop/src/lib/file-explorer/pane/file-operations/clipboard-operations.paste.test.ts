@@ -377,6 +377,17 @@ describe('pasteFromClipboard', () => {
     expect(dialogsStub.startTransferProgress.mock.calls[0][0]).toMatchObject({ sourceVolumeId: 'share-7' })
   })
 
+  it('starts nothing when asking where the sources are breaks down, ❌ never on a guessed volume', async () => {
+    readClipboardFilesSpy.mockResolvedValue({ paths: ['/mnt/elsewhere/a.txt'], isCut: true })
+    getCommonParentPathSpy.mockReturnValue('/mnt/elsewhere')
+    resolvePathVolumeSpy.mockRejectedValue(new Error('the bridge is gone'))
+    const access = buildAccess({ volumeId: 'root', path: '/dest', volumes: [{ id: 'root', name: 'Macintosh HD' }] })
+
+    await createClipboardOperations(access, buildDialogs()).pasteFromClipboard(false)
+
+    expect(dialogsStub.startTransferProgress).not.toHaveBeenCalled()
+  })
+
   it('falls back to root when the pasted sources span volumes (the honest unknown)', async () => {
     readClipboardFilesSpy.mockResolvedValue({ paths: ['/Volumes/Stick/a.txt', '/Users/x/b.txt'], isCut: false })
     getCommonParentPathSpy.mockReturnValue('/')

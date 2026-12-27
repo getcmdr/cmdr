@@ -26,7 +26,12 @@
  * passes straight through, and the toast's "Show servers" rides it too.
  */
 
-import { removeFavorite, resolvePathVolume, stripFavoritePrefix } from '#lib/tauri-commands/index.js'
+import {
+  removeFavorite,
+  resolvePathVolume,
+  stripFavoritePrefix,
+  type PathVolumeResolution,
+} from '#lib/tauri-commands/index.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { openSettingsWindow } from '#lib/settings/settings-window.js'
@@ -93,7 +98,15 @@ const NOT_FOUND: FavoriteRefusal = { kind: 'not_found' }
 /** The fallback for a row without a target: today's path lookup, refusing when nothing claims the path. */
 async function openByPath<T>(args: OpenFavoriteArgs<T>): Promise<OpenFavoriteResult<T>> {
   const { favorite, picked, go } = args
-  const { volume, timedOut } = await resolvePathVolume(favorite.path)
+  let resolution: PathVolumeResolution
+  try {
+    resolution = await resolvePathVolume(favorite.path)
+  } catch (error) {
+    // No `favorite_opened` either: its `reach` would be a guess.
+    log.warn('Asking where a favorite is broke down: {error}', { error })
+    return refuse(args, { kind: 'lookup_broke' })
+  }
+  const { volume, timedOut } = resolution
   const reach: FavoriteReach['kind'] = volume ? 'ready' : 'not_found'
   reportFavoriteOpened(picked, reach)
   if (!volume) {

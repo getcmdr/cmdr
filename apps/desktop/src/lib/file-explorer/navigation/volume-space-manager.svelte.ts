@@ -1,7 +1,10 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity'
 import { getVolumeSpace, type SpaceInfo } from '#lib/tauri-commands/index.js'
+import { getAppLogger } from '#lib/logging/logger.js'
 import { withTimeout } from '#lib/utils/timing.js'
 import type { VolumeInfo } from '../types'
+
+const log = getAppLogger('fileExplorer')
 
 const volumeSpaceTimeoutMs = 3000
 const autoRetryDelayMs = 5000
@@ -47,28 +50,34 @@ export function createVolumeSpaceManager(): VolumeSpaceManager {
     }, shakeAnimationMs)
   }
 
+  /** The volume's space, or `null` when there's no answer: too slow, or asking broke down. */
+  async function askForSpace(volume: VolumeInfo) {
+    try {
+      return await withTimeout(getVolumeSpace(volume.path), volumeSpaceTimeoutMs, null)
+    } catch (error) {
+      log.warn('Asking for the free space of {volumeId} broke down: {error}', { volumeId: volume.id, error })
+      return null
+    }
+  }
+
   async function doRetryVolumeSpace(volume: VolumeInfo, isAutoRetry: boolean) {
     spaceRetryingSet.add(volume.id)
     spaceRetryFailedSet.delete(volume.id)
     spaceRetryAttemptedSet.add(volume.id)
     if (isAutoRetry) spaceAutoRetryingSet.add(volume.id)
 
-    try {
-      const result = await withTimeout(getVolumeSpace(volume.path), volumeSpaceTimeoutMs, null)
-      if (!result) {
-        handleRetryFailure(volume.id)
-        return
-      }
-      const { data: space, timedOut } = result
-      if (!timedOut && space) {
-        spaceTimedOutSet.delete(volume.id)
-        spaceRetryingSet.delete(volume.id)
-        spaceAutoRetryingSet.delete(volume.id)
-        volumeSpaceMap.set(volume.id, space)
-      } else {
-        handleRetryFailure(volume.id)
-      }
-    } catch {
+    const result = await askForSpace(volume)
+    if (!result) {
+      handleRetryFailure(volume.id)
+      return
+    }
+    const { data: space, timedOut } = result
+    if (!timedOut && space) {
+      spaceTimedOutSet.delete(volume.id)
+      spaceRetryingSet.delete(volume.id)
+      spaceAutoRetryingSet.delete(volume.id)
+      volumeSpaceMap.set(volume.id, space)
+    } else {
       handleRetryFailure(volume.id)
     }
   }
@@ -98,9 +107,8 @@ export function createVolumeSpaceManager(): VolumeSpaceManager {
       physicalVolumes
         .filter((v) => !volumeSpaceMap.has(v.id))
         .map(async (v) => {
-          const result = await withTimeout(getVolumeSpace(v.path), volumeSpaceTimeoutMs, null)
+          const result = await askForSpace(v)
           if (!result) {
-            // Frontend timeout (withTimeout returned fallback null)
             spaceTimedOutSet.add(v.id)
             scheduleAutoRetry(v)
             return
