@@ -32,7 +32,7 @@ use cmdr_operation_log::types::Initiator;
 /// The schema, TERSE: it rides every turn's prefix. Which fields each protocol takes, on an add
 /// and on an edit, the refusals teach (`unboundField`, `missingField`), and `DETAILS.md` §
 /// Proposing a server holds the map.
-pub fn propose_server_schema() -> Value {
+pub(crate) fn propose_server_schema() -> Value {
     let text = |what: &str| json!({ "type": "string", "description": what });
     json!({
         "type": "object",
@@ -67,7 +67,11 @@ pub fn propose_server_schema() -> Value {
 
 /// The registry path: the agent's turn answers for itself, and an outside client counts as a turn a
 /// person started, since nothing else makes one call.
-pub async fn execute_propose_server<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
+pub(crate) async fn execute_propose_server<R: Runtime>(
+    app: &AppHandle<R>,
+    ctx: &ToolCtx,
+    params: &Value,
+) -> ToolResult {
     let origin = match ctx.caller() {
         Caller::Agent { origin } => origin,
         Caller::External { .. } | Caller::Socket { .. } => TurnOrigin::Text,

@@ -66,7 +66,7 @@ pub(super) struct GroupDetail {
     pub truncated: bool,
 }
 
-pub fn get_suggestion_group_schema() -> Value {
+pub(crate) fn get_suggestion_group_schema() -> Value {
     serde_json::json!({
         "type": "object",
         "properties": {
@@ -79,7 +79,11 @@ pub fn get_suggestion_group_schema() -> Value {
     })
 }
 
-pub async fn execute_get_suggestion_group<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
+pub(crate) async fn execute_get_suggestion_group<R: Runtime>(
+    app: &AppHandle<R>,
+    ctx: &ToolCtx,
+    params: &Value,
+) -> ToolResult {
     let group_id = params
         .get("groupId")
         .and_then(Value::as_i64)

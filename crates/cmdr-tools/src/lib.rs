@@ -82,19 +82,17 @@ pub(crate) use actions::{fit_to_result_budget, is_virtual_path};
 pub use actions::nav::{GoToFailure, GoToTarget, PaneChoice, go_to_in_pane, open_tab_in_pane};
 pub use model_types::{AgentToolResult, ToolDeclaration};
 pub use policy::{Caller, ToolCtx};
+pub(crate) use registry::Load;
+pub use registry::{Access, Tool};
 #[cfg(any(test, feature = "testing"))]
-pub use registry::Needs;
-#[cfg(any(test, feature = "testing"))]
-pub use registry::Reach;
-pub use registry::{Access, Load, Tool};
+pub use registry::{Needs, Reach};
 pub use subject::SubjectSpec;
 pub use table::ToolId;
 use table::table_tools;
+pub(crate) use table::tool_load;
+pub use table::{execute_tool, get_all_tools, tool_access, tool_offered, validate_params};
 #[cfg(any(test, feature = "testing"))]
-pub use table::tool_schema;
-pub use table::{execute_tool, get_all_tools, tool_access, tool_load, tool_offered, validate_params};
-#[cfg(any(test, feature = "testing"))]
-pub use table::{tool_needs, tool_reach, tools_listed};
+pub use table::{tool_needs, tool_reach, tool_schema, tools_listed};
 
 use policy::{CallFacts, Verdict, admit};
 

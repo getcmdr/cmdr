@@ -36,19 +36,20 @@ mod store;
 
 pub use check::{BulkRenameCheckProgress, RenameChecks};
 pub use cut_listing::{PaneListingCuts, note_pane_listing};
-pub use plan::{
-    Proposer, RenameDispatchOutcome, dispatch, execute_propose_rename_plan, note_image_facts_delivered,
-    propose_rename_plan_schema, revoke_image_facts_evidence,
-};
+pub use plan::{Proposer, RenameDispatchOutcome, dispatch, note_image_facts_delivered, revoke_image_facts_evidence};
+pub(crate) use plan::{execute_propose_rename_plan, propose_rename_plan_schema};
+#[cfg(test)]
+use preflight::{BulkRenameBlockReason, BulkRenameWarning};
 pub use preflight::{
-    BulkRenameBlockReason, BulkRenamePreflight, BulkRenamePreflightRow, BulkRenamePreflightStatus, BulkRenameRowStatus,
-    BulkRenameWarning, PreflightStopped, preflight,
+    BulkRenamePreflight, BulkRenamePreflightStatus, PreflightStopped, preflight, row_destination, row_source,
 };
-pub use preflight::{row_destination, row_source};
 pub use revise::{ReviseRefusal, revise_row};
+pub(crate) use store::display_name as rename_display_name;
+#[cfg(test)]
+use store::{AcceptedPreflight, RenameProposal};
 pub use store::{
-    AcceptedPreflight, AcceptedRenamePreflights, RenameProposal, RenameProposalRow, RenameProposalRowSnapshot,
-    RenameProposalSnapshot, RenameSourceFingerprint, display_name as rename_display_name, group_ops, load, numeric_id,
+    AcceptedRenamePreflights, RenameProposalRow, RenameProposalRowSnapshot, RenameProposalSnapshot,
+    RenameSourceFingerprint, load, numeric_id,
 };
 
 #[cfg(test)]

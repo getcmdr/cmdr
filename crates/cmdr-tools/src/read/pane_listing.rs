@@ -19,7 +19,7 @@ use cmdr_ui_state::pane_state::PaneState;
 const MAX_PANE_FILES: usize = 200;
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct PaneListingSource {
+pub(crate) struct PaneListingSource {
     path: String,
     name: String,
     is_directory: bool,

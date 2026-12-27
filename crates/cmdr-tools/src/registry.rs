@@ -96,7 +96,7 @@ impl Needs {
 /// How the agent gets a tool's schema: declared up front, on request, or as one of the two tools
 /// that do the requesting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Load {
+pub(crate) enum Load {
     /// Declared in full on every call: the tools the everyday flows and the system prompt name.
     Core,
     /// One line in the prompt, the schema on request.
@@ -192,7 +192,7 @@ pub enum Access {
 impl Access {
     /// The MCP annotations this class earns. A client that trusts `destructiveHint: false` skips its
     /// own prompt, so a class is destructive whenever what it starts could lose something.
-    pub fn hints(self) -> ToolHints {
+    pub(crate) fn hints(self) -> ToolHints {
         let (read_only_hint, destructive_hint) = match self {
             Access::Read | Access::ReadContents | Access::AskCmdrOnly(_) => (Some(true), None),
             Access::Propose | Access::Memory | Access::Session | Access::AppState | Access::LightWrite => {
@@ -338,7 +338,7 @@ macro_rules! mcp_tools {
                 }
 
                 /// This tool's one-line summary, or `None` for a name outside the table.
-                pub fn brief(&self) -> Option<&'static str> {
+                pub(crate) fn brief(&self) -> Option<&'static str> {
                     match self {
                         $( ToolId::$id => Some($brief), )*
                         ToolId::Unrecognized(_) => None,
@@ -414,7 +414,7 @@ macro_rules! mcp_tools {
         }
 
         /// How the agent gets this tool's schema, or `None` for an unknown name.
-        pub fn tool_load(name: &str) -> Option<Load> {
+        pub(crate) fn tool_load(name: &str) -> Option<Load> {
             match name {
                 $( $name => Some($load), )*
                 _ => None,

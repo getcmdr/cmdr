@@ -14,7 +14,7 @@ use super::{DEFAULT_MAX_LINES, MAX_MAX_LINES, MAX_PATHS};
 use crate::ToolError;
 use cmdr_viewer::Matcher;
 
-pub fn inspect_file_schema() -> Value {
+pub(crate) fn inspect_file_schema() -> Value {
     serde_json::json!({
         "type": "object",
         "properties": {
