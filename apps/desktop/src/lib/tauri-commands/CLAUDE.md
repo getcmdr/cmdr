@@ -45,8 +45,8 @@ and the "where to put a new command" routing map.
 
 - **macOS-only commands** (`quickLook`, `getInfo`, `showInFinder`, …) are wrapped in try/catch returning safe empty/null
   fallbacks, so the same code runs elsewhere. ❌ Not the permission wrappers (`checkFullDiskAccess`, …) or the volume
-  ones (`listVolumes`, `resolvePathVolume`, …): every platform registers those, so a fallback only hid a broken bridge.
-  They reject, and the caller decides (`DETAILS.md` § "Volume calls reject").
+  ones (`listVolumes`, `resolvePathVolume`, …): they reject, and the caller decides (`DETAILS.md` § "Volume calls
+  reject").
 - **Timeout-aware return types distinguish "timed out" from "genuinely empty".** Don't collapse them.
   - `TimedOut<T>` (`{ data: T, timedOut: boolean }`): for commands returning collections, `Option`, or `()`. Unwrap
     `.data`, check `.timedOut`. Used by `listVolumes`, `getVolumeSpace`, `getSyncStatus`, `getIcons`,
