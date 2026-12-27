@@ -14,6 +14,7 @@
 //! Who a mount's server is (what to dial, what to call it, which saved credentials
 //! go with it) is `smb_server_address`'s question.
 
+use crate::connect_wiring::register_retiring_displaced;
 use crate::from_app::FromApp;
 use crate::live_volumes::LiveVolumes;
 use crate::os_mount_notice::FallbackNotice;
@@ -32,8 +33,8 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::VolumeId;
 use cmdr_fs::volume::host::VolumeHost;
-use cmdr_volumes::VolumeManager;
 use cmdr_volumes::discovery::SmbMountInfo;
+use cmdr_volumes::{RegisterOutcome, VolumeManager};
 
 #[cfg(test)]
 use crate::smb_mount_identity::MountIdentity;
@@ -176,7 +177,7 @@ pub(crate) fn tried_volume_ids() -> Vec<VolumeId> {
     VOLUME_UPGRADE_LOCKS.lock_ignore_poison().keys().cloned().collect()
 }
 
-/// Register `new_volume` under `volume_id`, retiring any predecessor first.
+/// Register `new_volume` under `volume_id`, retiring the predecessor it displaces.
 ///
 /// **The predecessor is superseded, never unmounted.** A re-register (a manual
 /// "Connect directly", an `NSWorkspaceDidMountNotification`, a redundant
@@ -189,38 +190,25 @@ pub(crate) fn tried_volume_ids() -> Vec<VolumeId> {
 /// a healthy connection. `Volume::on_superseded` retires the id-scoped parts
 /// (watcher, scan pool, state events) and leaves the session to be released when
 /// the last `Arc` drops.
-///
-/// `SmbVolume::on_superseded` is lock-free, but the trait's DEFAULT delegates to
-/// `on_unmount`, which uses `blocking_write()` / `blocking_lock()` (designed for
-/// the sync FSEvents thread) and panics inside a tokio runtime. `spawn_blocking`
-/// keeps that default legal for any backend. Awaited so the retirement completes
-/// before `register` swaps the new volume in.
 pub async fn register_replacing_predecessor(
     live: &LiveVolumes,
     volume_id: &VolumeId,
     new_volume: std::sync::Arc<dyn cmdr_fs::volume::Volume>,
 ) {
     let manager = live.registry;
-    // Ask BEFORE retiring anyone. When a second mount root claims this ID (macOS
-    // suffixes the later mount of one share), the registry keeps the incumbent and
-    // only records the new root, so retiring the incumbent here would leave the ID
-    // pointing at a volume whose watcher we just stopped: the share stays listed
-    // and silently stops seeing its own changes.
-    let refused = manager.would_keep_incumbent(volume_id, new_volume.root());
-    // Carry the mount roots across before anyone is retired. The registry keeps
+    // Carry the mount roots across before the swap. The registry keeps
     // the roots it has for this ID either way, so whichever instance ends up
     // holding it has to know where each of them sits inside the share, or a later
     // promotion has to refuse a root that is perfectly good.
     carry_mount_roots(manager.get(volume_id).as_deref(), new_volume.as_ref());
-    if !refused && let Some(prev) = manager.get(volume_id) {
-        log::debug!(target: "cmdr_lib::network::smb_upgrade", "Replacing existing volume at id={volume_id}; retiring the predecessor (session stays up)");
-        let _ = tokio::task::spawn_blocking(move || prev.on_superseded()).await;
+    let outcome = register_retiring_displaced(manager, volume_id, new_volume).await;
+    if matches!(outcome, RegisterOutcome::Replaced { .. }) {
+        log::debug!(target: "cmdr_lib::network::smb_upgrade", "Replaced the volume at id={volume_id} and retired it (its session stays up)");
     }
-    manager.register(volume_id, new_volume);
     // The panes open on this share were read by the backend just replaced, the
     // kernel mount's paths decompose every name, and the direct connection matches
     // names byte-for-byte: re-read them through the new one, in its spelling.
-    if !refused {
+    if !matches!(outcome, RegisterOutcome::KeptIncumbent) {
         live.news.backend_replaced(volume_id);
     }
 

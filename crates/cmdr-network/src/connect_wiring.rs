@@ -21,6 +21,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{Volume, VolumeId};
+use cmdr_volumes::{RegisterOutcome, VolumeManager};
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
@@ -345,22 +346,36 @@ pub(crate) async fn let_go(volume: Arc<dyn Volume>) {
 
 /// Installs `volume` under `volume_id`, retiring whoever held that id, and tells
 /// the frontend the volume list moved.
+pub(crate) async fn install_retiring_incumbent(live: &LiveVolumes, volume_id: &VolumeId, volume: Arc<dyn Volume>) {
+    register_retiring_displaced(live.registry, volume_id, volume).await;
+    live.news.volumes_changed();
+}
+
+/// Registers `volume` under `volume_id` and retires the instance it displaced, if any.
+///
+/// ❗ Retires what `register` HANDS BACK, ❌ never what a `get` beforehand found: two
+/// dials of one place can register at once, and the second's `get` would miss the first
+/// or see one already retired. Handed back, each displaced instance has one owner. An
+/// incumbent the registry keeps isn't displaced, so nothing stops its watcher.
 ///
 /// ❗ `on_superseded`, ❌ never `on_unmount`: a running transfer, an open viewer
 /// stream, and the indexer all hold an `Arc` across a re-registration, and
 /// tearing the session down would kill every one of them on a connection that is
-/// perfectly healthy.
-pub(crate) async fn install_retiring_incumbent(live: &LiveVolumes, volume_id: &VolumeId, volume: Arc<dyn Volume>) {
-    let manager = live.registry;
-    // Asked BEFORE retiring anyone: a registry that keeps the incumbent would
-    // otherwise leave the id pointing at a volume whose background work we just
-    // stopped.
-    let refused = manager.would_keep_incumbent(volume_id, volume.root());
-    if !refused && let Some(previous) = manager.get(volume_id) {
-        let _ = tokio::task::spawn_blocking(move || previous.on_superseded()).await;
+/// perfectly healthy. On the blocking pool, since the trait's DEFAULT delegates to
+/// `on_unmount`, which may take a blocking lock and would panic inside a runtime.
+/// Spawned in the same poll as the registration, so a caller dropped at the await
+/// still retires it.
+pub(crate) async fn register_retiring_displaced(
+    registry: &VolumeManager,
+    volume_id: &VolumeId,
+    volume: Arc<dyn Volume>,
+) -> RegisterOutcome {
+    let outcome = registry.register(volume_id, volume);
+    if let RegisterOutcome::Replaced { displaced } = &outcome {
+        let displaced = Arc::clone(displaced);
+        let _ = tokio::task::spawn_blocking(move || displaced.on_superseded()).await;
     }
-    manager.register(volume_id, volume);
-    live.news.volumes_changed();
+    outcome
 }
 
 #[cfg(test)]

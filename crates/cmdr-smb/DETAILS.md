@@ -1150,7 +1150,7 @@ answer there:
   over smb2, no longer claiming its paths are OS-openable.
 
 A reconnect builds a whole new instance while the registry keeps the roots it already had for that ID, so
-`register_replacing_predecessor` trades the roots in both directions before anyone is retired
+`register_replacing_predecessor` trades the roots in both directions before the swap
 (`SmbVolume::exchange_mount_roots_with`: the newcomer adopts every root the incumbent knew, and the incumbent learns
 where the newcomer's own root sits). Both directions ship together because which instance survives is the registry's
 call. Without it, whichever one it keeps would refuse a promotion the other would have allowed.

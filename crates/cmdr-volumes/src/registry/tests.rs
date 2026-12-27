@@ -430,6 +430,73 @@ fn replacing_a_volume_at_its_own_root_retires_nobody() {
     );
 }
 
+// ── What `register` hands back ──────────────────────────────
+
+/// Whoever registers over a live session has to retire the instance it displaced, so
+/// `register` names it, and only when somebody really was displaced.
+#[test]
+fn register_hands_back_only_whoever_it_displaced() {
+    let manager = test_registry();
+    let id = test_volume_id("testshare");
+    let at = |root: &str| RetiringVolume::at(root).0 as Arc<dyn Volume>;
+    let (first, second) = (at("/Volumes/testshare"), at("/Volumes/testshare"));
+
+    assert!(matches!(
+        manager.register(&id, Arc::clone(&first)),
+        RegisterOutcome::Added
+    ));
+    assert!(matches!(
+        manager.register(&id, Arc::clone(&first)),
+        RegisterOutcome::AlreadyServing
+    ));
+    let RegisterOutcome::Replaced { displaced } = manager.register(&id, Arc::clone(&second)) else {
+        panic!("the second instance takes the id over");
+    };
+    assert!(Arc::ptr_eq(&displaced, &first));
+    assert!(matches!(
+        manager.register(&id, at("/Volumes/testshare-1")),
+        RegisterOutcome::KeptIncumbent
+    ));
+    assert!(Arc::ptr_eq(&manager.get(&id).expect("registered"), &second));
+}
+
+/// Registrations racing for one id: each displaced instance is handed back once, and the
+/// one left serving never is, so whoever gets one can retire it without asking around.
+#[test]
+fn racing_registrations_hand_each_displaced_instance_back_once() {
+    let manager = Arc::new(test_registry());
+    let id = test_volume_id("raced");
+    let volumes: Vec<_> = (0..16)
+        .map(|_| RetiringVolume::at("/srv/data").0 as Arc<dyn Volume>)
+        .collect();
+    let start = Arc::new(std::sync::Barrier::new(volumes.len()));
+
+    let threads: Vec<_> = volumes
+        .iter()
+        .map(|volume| {
+            let (manager, start, id, volume) =
+                (Arc::clone(&manager), Arc::clone(&start), id.clone(), Arc::clone(volume));
+            std::thread::spawn(move || {
+                start.wait();
+                match manager.register(&id, volume) {
+                    RegisterOutcome::Replaced { displaced } => Some(displaced),
+                    _ => None,
+                }
+            })
+        })
+        .collect();
+    let displaced: Vec<_> = threads
+        .into_iter()
+        .filter_map(|thread| thread.join().expect("a registration finishes"))
+        .collect();
+
+    let serving = manager.get(&id).expect("one of them serves");
+    for volume in &volumes {
+        let times = displaced.iter().filter(|out| Arc::ptr_eq(out, volume)).count();
+        assert_eq!(times, usize::from(!Arc::ptr_eq(volume, &serving)));
+    }
+}
+
 /// A backend with nothing running between calls answers `None`, and the
 /// registry has to cope rather than assume every volume keeps a flag.
 #[test]

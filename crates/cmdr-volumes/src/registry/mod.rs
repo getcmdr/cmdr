@@ -123,6 +123,24 @@ pub struct VolumeManager {
 /// subtrees into a cycle.
 type VolumeArrivalListener = Box<dyn Fn(&VolumeId) + Send + Sync>;
 
+/// What [`VolumeManager::register`] did, decided under the registry's lock. Every arm
+/// leaves a volume serving the id.
+pub enum RegisterOutcome {
+    /// The id was free: the volume serves it.
+    Added,
+    /// The volume serves the id in another instance's place.
+    Replaced {
+        /// Who served the id until now. ❗ Not retired yet: whoever registered retires it
+        /// (`Volume::on_superseded`), and is the only one handed it, so that runs once.
+        displaced: Arc<dyn Volume>,
+    },
+    /// This very instance already served the id: nobody to retire.
+    AlreadyServing,
+    /// An identity conflict: the incumbent goes on serving the id, and the volume's root
+    /// joined its fallbacks. ❌ Never retire the incumbent.
+    KeptIncumbent,
+}
+
 /// How [`VolumeManager::register`] and [`VolumeManager::register_if_absent`]
 /// resolve an identity conflict, for the log line.
 const ROOT_RECORDED_RESOLUTION: &str =
@@ -300,37 +318,41 @@ impl VolumeManager {
     /// those mounts before they get here (`volumes::mounts::collapse_by_volume_id`);
     /// this is the registry's own guard, and it stays loud either way. One newcomer does take
     /// over: a Windows share's mapped letter ([`mapped_letter`]).
-    pub fn register(&self, id: &VolumeId, volume: Arc<dyn Volume>) {
-        if self.register_locked(id, volume) {
+    ///
+    /// The answer hands back whoever was displaced, for a caller over a live session to
+    /// retire (`connect_wiring::register_retiring_displaced`). ❌ Never look the incumbent
+    /// up beforehand instead: another registration can land in between.
+    pub fn register(&self, id: &VolumeId, volume: Arc<dyn Volume>) -> RegisterOutcome {
+        let (outcome, conflict) = self.register_locked(id, volume);
+        if conflict {
             self.note_identity_conflict(id);
         }
         // Outside the `volumes` guard, and unconditional: every arm above leaves
         // a usable volume serving `id`, whether it's the newcomer or a kept
         // incumbent.
         self.announce_arrival(id);
+        outcome
     }
 
     /// [`register`](Self::register)'s body, so the announcements happen after the
-    /// `volumes` guard is gone. `true` on an identity conflict.
-    fn register_locked(&self, id: &VolumeId, volume: Arc<dyn Volume>) -> bool {
+    /// `volumes` guard is gone. The flag is `true` on an identity conflict.
+    fn register_locked(&self, id: &VolumeId, volume: Arc<dyn Volume>) -> (RegisterOutcome, bool) {
         let mut volumes = self.volumes.write_ignore_poison();
         if let Some(existing) = volumes.get_mut(id) {
             if mapped_letter::letter_takes_over(id, existing.volume.root(), volume.root()) {
                 report_identity_conflict(id, &existing.volume, &volume, LETTER_TOOK_OVER_RESOLUTION);
                 existing.mark_live(volume.root());
-                existing.replace_volume(volume);
-                return true;
+                return (existing.replace_volume(volume), true);
             }
             report_identity_conflict(id, &existing.volume, &volume, ROOT_RECORDED_RESOLUTION);
             if is_identity_conflict(existing.volume.root(), volume.root()) {
                 existing.record_root(volume.root());
-                return true;
+                return (RegisterOutcome::KeptIncumbent, true);
             }
-            existing.replace_volume(volume);
-            return false;
+            return (existing.replace_volume(volume), false);
         }
         volumes.insert(id.clone(), Registration::new(volume));
-        false
+        (RegisterOutcome::Added, false)
     }
 
     /// Registers a volume under `id`, replacing whatever is there even across a
@@ -348,27 +370,6 @@ impl VolumeManager {
             .write_ignore_poison()
             .insert(id.clone(), Registration::new(volume));
         self.announce_arrival(id);
-    }
-
-    /// Whether [`register`] would REFUSE a volume rooted at `root` under `id`,
-    /// keeping the incumbent active and recording `root` as a fallback.
-    ///
-    /// A caller that retires the incumbent before handing over (the SMB upgrade's
-    /// `register_replacing_predecessor`) has to ask FIRST. Retiring stops the
-    /// volume's watcher, and on a refused registration the registry keeps that
-    /// same volume serving: the ID ends up pointing at a live share that no longer
-    /// sees its own changes.
-    ///
-    /// [`register`]: Self::register
-    pub fn would_keep_incumbent(&self, id: &(impl Borrow<str> + ?Sized), root: &AppPath) -> bool {
-        let id = id.borrow();
-        self.volumes
-            .read_ignore_poison()
-            .get_key_value(id)
-            .is_some_and(|(id, entry)| {
-                let active = entry.volume.root();
-                is_identity_conflict(active, root) && !mapped_letter::letter_takes_over(id, active, root)
-            })
     }
 
     /// Registers a volume only if no volume with this ID exists yet.

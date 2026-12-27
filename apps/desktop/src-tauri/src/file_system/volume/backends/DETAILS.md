@@ -157,7 +157,8 @@ The SMB backend's own decisions moved with its code: `crates/cmdr-smb/DETAILS.md
   `SmbVolume` flips `unmounted`, forces state to `Disconnected`, cancels the watcher, closes the scan pool, and drops
   the smb2 `Tree` + `SmbClient`. Callers: `cmdr_drives::platform::lifecycle::handle_volume_unmounted` and `cmdr_drives::eject`.
 - **`on_superseded`**: a NEWER instance took this volume's id in the `VolumeManager`, but the device is still there.
-  Sole caller: `cmdr_network::smb_upgrade::register_replacing_predecessor`.
+  Sole caller: `register_retiring_displaced` (`crates/cmdr-network/src/connect_wiring.rs`), on the instance `register`
+  handed back, so it runs once.
 
 A third way for a session to end is neither: a person switches the direct connection off, and `Volume::off_switch` closes
 it under everyone holding it, superseded instances included (`crates/cmdr-smb/DETAILS.md` § "Switched off by a person").

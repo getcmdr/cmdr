@@ -271,9 +271,9 @@ The rules over the set:
   The OS-event entry points (`remove_root`, `move_root`, `find_by_root`) take the NATIVE mount path an event reported
   and cross once at `roots::mount_root_from_os` (the native door, else the native row door registration reads a root
   at); a root handed back to the OS or the mount table crosses at `AppPath::to_native_row`, the row door's inverse
-  (`volumes::mount_text_of` for the table's text); a root already in hand uses `find_by_app_root`, `mark_root_stale`,
-  and `would_keep_incumbent`. `mount_id_for_path` still reads its caller's text with `Path`'s component-wise
-  `starts_with` (a `..` included) until its callers pass app paths.
+  (`volumes::mount_text_of` for the table's text); a root already in hand uses `find_by_app_root` and `mark_root_stale`.
+  `mount_id_for_path` still reads its caller's text with `Path`'s component-wise `starts_with` (a `..` included) until
+  its callers pass app paths.
 - **Recording**: a mount event for an already-registered ID at a new root keeps the incumbent ACTIVE (see the next
   decision) and records the new root as a fallback. `find_by_root` therefore matches ANY known root, not just the active
   one — a sibling the lookup can't see is a sibling nothing can promote to. Callers that need "is this the active root?"
@@ -357,7 +357,7 @@ connection. Every existing path gets that case wrong, silently:
 
 - `register` reads a different root under a taken id as an identity conflict: the incumbent stays active and the new
   root is only recorded as a fallback, so the edit changes nothing but a warn line.
-- `connect_wiring::install_retiring_incumbent` asks `would_keep_incumbent` and hits the same refusal, and on a same-root
+- `connect_wiring::install_retiring_incumbent` goes through `register` and hits the same refusal, and on a same-root
   swap it calls `on_superseded`, which retires the `Retirement` the successor shares: the live place loses its reconnect
   loop and its connection events.
 - `force_register` is test-only, and it would keep the old root findable.
@@ -392,14 +392,17 @@ What `crates/cmdr-drives/src/platform/lifecycle.rs::handle_volume_renamed` does 
 Pinned by `root_move_tests.rs` and, on real APFS and HFS+ images,
 `crates/cmdr-drives/src/platform/macos/rename_real_image.rs`.
 
-**Decision**: a caller that retires the incumbent asks `would_keep_incumbent` first **Why**:
-`register_replacing_predecessor` (the SMB upgrade's entry point) calls `on_superseded` on the volume it is displacing,
-which stops that volume's watcher. On a refused registration the registry keeps that same volume active, so retiring
-first left the ID pointing at a live share with no watcher: it stayed listed, and silently stopped seeing its own
-changes. `would_keep_incumbent(id, root)` answers the guard's question under the read lock so the caller can skip the
-retirement, and the ordering (retire, then register) is unchanged for the routine same-root swap, where two live
-watchers on one ID would double-feed the index. Covered by
-`a_registration_the_registry_refuses_leaves_the_incumbent_untouched`.
+**Decision**: `register` answers a `RegisterOutcome`, handing back the instance it displaced **Why**: whoever registers
+over a live session owes the displaced volume its `on_superseded`, and only the registry, under its lock, knows whom it
+displaced. A caller that looked the incumbent up beforehand could race another install: both would retire the first
+volume, and the one swapped in between would never be retired, leaving its watcher and reconnect loop on an id it lost.
+So each displaced instance is handed out once (`racing_registrations_hand_each_displaced_instance_back_once`). The
+registry ❌ never runs the hook itself: a backend's may block, and this one is sync. `KeptIncumbent` and
+`AlreadyServing` (the same instance again) hand back nobody, since retiring a volume that goes on serving leaves a share
+listed that silently stopped seeing its own changes. The retirement follows the swap, so for a moment two watchers feed
+one id, as they already did from the newcomer's dial. Who retires: `connect_wiring::register_retiring_displaced`, behind
+both network installs. Callers registering plain mounts, phones, and views drop the answer: nothing there runs between
+calls.
 
 **Decision**: `report_identity_conflict` logs at WARN, not error **Why**: error level is the auto-report threshold
 (`error_reporter/CLAUDE.md`: a recoverable, expected, non-user-impacting failure belongs at warn). The common case here

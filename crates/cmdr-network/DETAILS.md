@@ -541,10 +541,12 @@ Every `NSWorkspaceDidMountNotification` on an SMB share triggers a fresh `regist
 re-trigger the same path via manual "Connect directly", and the startup upgrade pass can land on an already-direct
 volume. `register_replacing_predecessor` (in `smb_upgrade.rs`) is the one place a new `SmbVolume` takes an occupied
 slot, and the one place a switched-off share's slot goes back to a `LocalPosixVolume`
-(`smb_direct_switch::serve_without_direct_connection`): it looks up the predecessor via `manager.get(volume_id)`, calls
-`Volume::on_superseded` on it, then `register`s the new volume. Both `register_smb_volume` and `try_smb_upgrade` route
-through it. It also emits `volumes-changed` after registering: the after-sign-in and already-mounted upgrade paths have
-no FSEvents mount event to ride, so without the explicit broadcast the frontend keeps the stale `os_mount` dot on a
+(`smb_direct_switch::serve_without_direct_connection`): it `register`s the new volume and calls `Volume::on_superseded`
+on the instance the registry hands back, through `connect_wiring::register_retiring_displaced`, which every other
+network install uses too. ❌ Never retire what a `get` found beforehand: two installs of one place can race, and the
+volume registered in between would keep its background work for good. Both `register_smb_volume` and `try_smb_upgrade`
+route through it. It also emits `volumes-changed` after registering: the after-sign-in and already-mounted upgrade paths
+have no FSEvents mount event to ride, so without the explicit broadcast the frontend keeps the stale `os_mount` dot on a
 volume that's already `direct`.
 
 **The open panes on the share are re-read through the new backend.** After `register` (unless the registry kept the
@@ -560,7 +562,7 @@ in-flight holders it protects, and the id-scoped parts that do retire live in `f
 
 **Gotcha**: the `Volume::on_superseded` DEFAULT delegates to `on_unmount`, which uses `blocking_write()` /
 `blocking_lock()` because its FSEvents-thread call site (`cmdr_drives::platform::lifecycle::handle_volume_unmounted`) is
-sync. Inside `register_replacing_predecessor` we're in an async context, so a direct call would panic ("cannot block_on
+sync. Inside `register_retiring_displaced` we're in an async context, so a direct call would panic ("cannot block_on
 within a runtime") for any backend that hasn't overridden the hook. The helper wraps the call in
 `tokio::task::spawn_blocking(...).await` so the lock acquisition runs on the blocking-thread pool. Don't switch back to
 a direct call.
@@ -956,12 +958,11 @@ next mount event or upgrade pass asks again. Pinned by
 `smb_upgrade_test.rs::a_mount_that_doesnt_answer_its_identity_read_is_not_waited_on`.
 
 **`carry_mount_roots` hands anchors across a volume swap, in both directions.** `register_replacing_predecessor` runs it
-before anyone is retired, over `SmbVolume::exchange_mount_roots_with`: the newcomer adopts every root its predecessor
-knew, and the incumbent is told where the newcomer's own root sits. Which direction matters depends on whether the
-registry keeps the incumbent, so doing both unconditionally is cheaper than deciding and is idempotent. It's a no-op
-unless both sides are `SmbVolume`s, since the registry deals in `dyn Volume` and an anchor is a notion only that backend
-has. Without it, a promotion the predecessor would have allowed gets refused: `crates/cmdr-smb/DETAILS.md` § "Re-rooting
-a share".
+before the swap, over `SmbVolume::exchange_mount_roots_with`: the newcomer adopts every root its predecessor knew, and
+the incumbent is told where the newcomer's own root sits. Which direction matters depends on whether the registry keeps
+the incumbent, so doing both unconditionally is cheaper than deciding and is idempotent. It's a no-op unless both sides
+are `SmbVolume`s, since the registry deals in `dyn Volume` and an anchor is a notion only that backend has. Without it,
+a promotion the predecessor would have allowed gets refused: `crates/cmdr-smb/DETAILS.md` § "Re-rooting a share".
 
 ## A server nothing has discovered is not dialed
 

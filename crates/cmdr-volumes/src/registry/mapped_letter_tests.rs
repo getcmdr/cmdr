@@ -33,7 +33,9 @@ fn active_root(manager: &VolumeManager, id: &VolumeId) -> String {
 type Door = fn(&VolumeManager, &VolumeId, &str);
 
 const DOORS: [Door; 2] = [
-    |manager, id, root| manager.register(id, rooted(root)),
+    |manager, id, root| {
+        manager.register(id, rooted(root));
+    },
     |manager, id, root| {
         manager.register_if_absent(id, rooted(root));
     },
