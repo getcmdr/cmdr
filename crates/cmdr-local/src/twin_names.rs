@@ -22,16 +22,6 @@ use cmdr_fs::name_fold::{composed, differ_only_in_form};
 pub struct TwinNames(ListedNames);
 
 impl TwinNames {
-    /// The first of `paths` whose folder lists two files under its one spelling: [`Self::ambiguous`]
-    /// for a caller that stops at one.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::ambiguous`].
-    pub fn first_ambiguous(paths: &[PathBuf]) -> Result<Option<&Path>, (PathBuf, io::Error)> {
-        Self::ambiguous(paths).map(|shared| shared.into_iter().next())
-    }
-
     /// Those of `paths` whose folder lists two files under their one spelling, so which of the two
     /// the path reaches is the driver's pick and ❌ never the row's.
     ///
@@ -261,7 +251,7 @@ mod tests {
         let dir = cmdr_fs::testing::TestDir::new("twin_names");
         std::fs::write(dir.join(NFD), b"x").expect("a file");
         let paths = [dir.join(NFD), dir.join("gone").join(NFC)];
-        assert!(matches!(TwinNames::first_ambiguous(&paths), Ok(None)));
+        assert!(matches!(TwinNames::ambiguous(&paths), Ok(shared) if shared.is_empty()));
         assert!(matches!(TwinNames::first_out_of_reach(&dir, &[NFC], &[]), Ok(None)));
     }
 }
