@@ -1255,6 +1255,14 @@
     "description": "Command name that opens the built-in viewer for the selected file. Appears in the command palette. A terse control label.",
     "screenshot": "settings-keyboard-shortcuts-page-2.png"
   },
+  "commands.fileOpenWith.label": "Open with",
+  "@commands.fileOpenWith.label": {
+    "description": "Command name in the command palette and the keyboard-shortcuts list, and the name of the menu it opens: the apps that can open the selected files. Use the same words as menu.context.openWith, the File menu's row for this command. macOS only."
+  },
+  "commands.fileOpenWith.description": "Shows apps to open the selected files with. Press a digit or an app’s letter to pick one.",
+  "@commands.fileOpenWith.description": {
+    "description": "Help text for the “Open with” command (commands.fileOpenWith.label) in the command palette and the keyboard-shortcuts list. Each app in the menu has a digit (1–9), and the user can give an app a letter of its own (menu.volume.editFavoriteShortcut)."
+  },
   "commands.fileViewInApp.label": "View in app",
   "@commands.fileViewInApp.label": {
     "description": "Command name (an action, imperative) that shows the file under the cursor in another app, the one the user's own Cmdr rule names for viewing that file type. Pairs with \"Open in app\" (commands.navOpenInDefaultApp.label) and differs from \"View\" (commands.fileView.label), which opens Cmdr's own viewer; don't let \"app\" read as \"inside Cmdr\". macOS only. Appears in the command palette and the keyboard-shortcuts list. Keep it short, and word it like menu.file.viewInApp."

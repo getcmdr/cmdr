@@ -1540,7 +1540,16 @@ export {
 export type { OpenRule, OpenRuleAppChoice, OpenRuleRefusal, OpenRuleView, RuleApp, RuleRole } from './open-rules'
 
 // "Open with"'s remembered "Send to" apps (macOS)
-export { SendToRefused, sendToList, sendToRemove, onSendToChanged } from './send-to'
+export {
+  SendToRefused,
+  sendToList,
+  sendToRemove,
+  sendToSetLetter,
+  openWithMenuApps,
+  openWithMenuPick,
+  openWithMenuPickOther,
+  onSendToChanged,
+} from './send-to'
 export type { SendToList, SendToRefusal, SendToView } from './send-to'
 
 // Change attributes: the dialog's read of the selection, and the operation's start

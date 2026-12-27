@@ -129,6 +129,10 @@ export const notInDemo = {
   // "Open with"'s remembered apps: the same story.
   sendToList: OS_SHELL,
   sendToRemove: OS_SHELL,
+  sendToSetLetter: OS_SHELL,
+  openWithMenuApps: OS_SHELL,
+  openWithMenuPick: OS_SHELL,
+  openWithMenuPickOther: OS_SHELL,
   addCmdrToDock: OS_SHELL,
   setOpenAtLogin: OS_SHELL,
   setStandardFunctionKeys: OS_SHELL,

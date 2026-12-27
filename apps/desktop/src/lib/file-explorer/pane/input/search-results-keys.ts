@@ -41,7 +41,7 @@ export interface SearchPaneKeyContext {
 }
 
 /** Commands the unified dispatch layer runs on this pane's cursor row, so their keys aren't this pane's. */
-const LEFT_TO_DISPATCH = ['nav.openInDefaultApp', 'file.viewInApp'] as const
+const LEFT_TO_DISPATCH = ['nav.openInDefaultApp', 'file.viewInApp', 'file.openWith'] as const
 
 /** Clamp a target index to `[0, count - 1]`. Returns `0` when the snapshot is empty. */
 function clamp(target: number, count: number): number {

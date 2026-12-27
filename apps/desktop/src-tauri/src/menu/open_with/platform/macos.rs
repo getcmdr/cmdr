@@ -82,6 +82,11 @@ pub(crate) fn other_target(app: &AppHandle<tauri::Wry>) -> Option<OpenWithTarget
         .lock_ignore_poison()
         .macos
         .rows_hold_a_folder;
+    other_target_for(rows_hold_a_folder)
+}
+
+/// [`other_target`] for a menu that knows its own rows: the pane's "Open with" menu.
+pub(crate) fn other_target_for(rows_hold_a_folder: bool) -> Option<OpenWithTarget> {
     let purpose = if rows_hold_a_folder {
         OpenPanelFor::Items
     } else {

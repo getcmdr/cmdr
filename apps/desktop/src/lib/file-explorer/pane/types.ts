@@ -358,6 +358,8 @@ export interface FilePaneAPI {
   openCursorItemInDefaultApp(): Promise<void>
   /** View the cursor's entry in the app a Cmdr rule names for it (⌥F3), else open it like ⇧⏎. No-op with nothing under the cursor. */
   viewCursorItemInApp(): Promise<void>
+  /** Open the "Open with" menu (⌃O) for the selection, else the cursor's entry, or close it. */
+  toggleOpenWithMenu(): Promise<void>
   /** Open the cursor's folder in a new tab of this pane and switch to it. No-op on anything but a folder. */
   openCursorFolderInNewTab(): Promise<void>
   toggleSelectionAtCursor(): void

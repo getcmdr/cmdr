@@ -216,6 +216,7 @@ export function makeExplorerSpy(): Record<string, ReturnType<typeof vi.fn>> {
     'browseInsideItemUnderCursor',
     'openItemUnderCursorInDefaultApp',
     'viewItemUnderCursorInApp',
+    'toggleOpenWithMenu',
     'openFolderUnderCursorInNewTab',
     'moveCursor',
     'showServersInFocusedPane',
@@ -719,6 +720,12 @@ export const DELEGATE_ROWS: DelegateRow[] = [
     id: 'file.view',
     expect: (e) => {
       expect(e.openViewerForCursor).toHaveBeenCalledOnce()
+    },
+  },
+  {
+    id: 'file.openWith',
+    expect: (e) => {
+      expect(e.toggleOpenWithMenu).toHaveBeenCalledOnce()
     },
   },
   {

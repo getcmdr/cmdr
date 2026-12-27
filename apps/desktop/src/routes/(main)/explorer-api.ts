@@ -213,6 +213,8 @@ export interface ExplorerAPI {
   openItemUnderCursorInDefaultApp: () => Promise<void>
   /** View the focused pane's cursor entry in the app a Cmdr rule names for it (⌥F3's command), else open it in its app. */
   viewItemUnderCursorInApp: () => Promise<void>
+  /** Open (or close) the focused pane's "Open with" menu for its selection, else its cursor entry (⌃O). */
+  toggleOpenWithMenu: () => Promise<void>
   /** Open the focused pane's cursor folder in a new tab there (`nav.openInNewTab`). */
   openFolderUnderCursorInNewTab: () => Promise<void>
   setSortColumn: (

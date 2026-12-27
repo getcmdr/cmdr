@@ -8702,6 +8702,21 @@ export const commands = {
   sendToRemove: (remembered: RuleApp) =>
     typedError<SendToList, SendToRefusal>(__TAURI_INVOKE('send_to_remove', { remembered })),
   /**
+   *  Gives `picked` the key `letter` (A–Z) in the pane's "Open with" menu, or clears it with `null`. An
+   *  app that isn't remembered yet joins at the end, and a letter another app has moves. Answers the
+   *  list after.
+   */
+  sendToSetLetter: (picked: RuleApp, letter: string | null) =>
+    typedError<SendToList, SendToRefusal>(__TAURI_INVOKE('send_to_set_letter', { picked, letter })),
+  // The apps the pane's "Open with" menu lists for the rows at `paths`.
+  openWithMenuApps: (paths: string[]) => __TAURI_INVOKE<OpenWithMenuApps>('open_with_menu_apps', { paths }),
+  // Opens `rows` with `picked`, found again first: one that's gone opens nothing.
+  openWithMenuPick: (picked: RuleApp, rows: OpenWithMenuRows) =>
+    __TAURI_INVOKE<OpenWithOutcome>('open_with_menu_pick', { picked, rows }),
+  // Opens `rows` with an app the person picks in macOS's panel ("Other…").
+  openWithMenuPickOther: (rows: OpenWithMenuRows) =>
+    __TAURI_INVOKE<OpenWithOutcome>('open_with_menu_pick_other', { rows }),
+  /**
    *  The text editors on this Mac, the system default, and which one `app_choice`
    *  names.
    *
@@ -22290,6 +22305,29 @@ export type OpenWithCopySource =
   // A file in one of a restic repo's backup snapshots.
   | 'backup'
 
+// What the menu lists for some rows.
+export type OpenWithMenuApps = {
+  // The remembered apps, most recently used first, a gone one included.
+  remembered: SendToList
+  /**
+   *  The other apps the OS offers for every one of the rows, its default first. Empty when it
+   *  didn't answer in time.
+   */
+  suggested: OpenRuleAppChoice[]
+  // Whether a row is a folder, a package counting as a file. `None` when the OS didn't say in time.
+  holdAFolder: boolean | null
+}
+
+// The rows a pick opens, as the pane had them when the menu went up.
+export type OpenWithMenuRows = {
+  // The rows' paths, as the pane spells them.
+  paths: string[]
+  // The pane's listing, or `null` over search results, which have none.
+  listingId: string | null
+  // Whether a row is a folder.
+  holdAFolder: boolean
+}
+
 /**
  *  `open-with-no-plain-path`, Windows: an "Open with" click on a file whose path has no plain
  *  spelling another app reads as this same file (past 259 characters, a name ending in a dot or
@@ -22314,6 +22352,21 @@ export type OpenWithNotOnThisMac = {
    */
   appName: string | null
 }
+
+// How a pick went.
+export type OpenWithOutcome =
+  // The app has the files, or gets a copy as soon as it's made.
+  | 'opened'
+  // The app is gone, so nothing opened.
+  | 'notInstalled'
+  // Finding the app took too long (one on a disk that isn't answering), so nothing opened.
+  | 'notCheckedInTime'
+  // A row is a folder in an archive, a repo's history, or a backup, which no app can read.
+  | 'folderOnlyCmdrReads'
+  // "Other…" was closed without a pick.
+  | 'cancelled'
+  // Nothing opened, and an event already told the main window why.
+  | 'notOpened'
 
 /**
  *  The retry half of a password refusal: which container to unlock, and the parked
@@ -27806,7 +27859,7 @@ export type SendToChanged = {
   list: SendToList
 }
 
-// The whole list as of one revision: what `send_to_list` and `send_to_remove` answer.
+// The whole list as of one revision: what `send_to_list` and every change answer.
 export type SendToList = {
   /**
    *  Counts the list's changes this session. An answer and an event can arrive in either
@@ -27826,7 +27879,9 @@ export type SendToList = {
 // Why changing the list was refused. Nothing is written.
 export type SendToRefusal =
   // The app isn't in the list (already removed, from another click or window).
-  { kind: 'notListed' }
+  | { kind: 'notListed' }
+  // The key isn't one letter from A to Z.
+  | { kind: 'notALetter' }
 
 // An entry as Settings shows it.
 export type SendToView = {
@@ -27835,6 +27890,8 @@ export type SendToView = {
   status: SendToAppStatus
   // The app's icon as a WebP data URL, when it's found and has one.
   icon: string | null
+  // Its A–Z key in the "Open with" menu, uppercase.
+  letter: string | null
 }
 
 /**

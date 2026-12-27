@@ -54,7 +54,8 @@ pub mod restricted_paths;
 pub mod search;
 pub mod security_log;
 pub mod selection;
-// "Open with"'s remembered "Send to" apps (`crates/cmdr-file-tools/src/send_to/`).
+// "Open with"'s remembered "Send to" apps (`crates/cmdr-file-tools/src/send_to/`), and the pane's
+// own "Open with" menu over them.
 pub mod send_to;
 pub mod state_recovery;
 // `Cmdr > Services` has no counterpart off macOS, so there's no stub either: the

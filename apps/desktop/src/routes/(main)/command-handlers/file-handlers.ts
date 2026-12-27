@@ -208,6 +208,10 @@ export const fileHandlers = {
     detached(explorerRef?.openViewerForCursor())
   },
 
+  'file.openWith': ({ explorerRef }) => {
+    detached(explorerRef?.toggleOpenWithMenu())
+  },
+
   'file.viewInApp': ({ explorerRef }) => {
     detached(explorerRef?.viewItemUnderCursorInApp())
   },

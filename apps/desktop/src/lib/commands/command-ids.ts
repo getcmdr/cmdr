@@ -310,6 +310,7 @@ export const COMMAND_IDS = [
   'operationLog.rollBack',
   // The "Tell me about this" card's key, answered by the card itself
   'aboutThis.stopVerdict',
+  'file.openWith',
   'file.view',
   'file.viewInApp',
   'file.compareByContent',

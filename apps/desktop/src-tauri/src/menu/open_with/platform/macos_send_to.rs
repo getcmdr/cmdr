@@ -54,20 +54,30 @@ pub(crate) fn handle_send_to_pick(app: &AppHandle<tauri::Wry>, id: &str) -> bool
     true
 }
 
-/// Remembers the app a pick launched, when `should_remember` says so for this menu's rows.
+/// Remembers the app a pick launched, when `should_remember` says so for the native menu's rows.
 pub(crate) fn remember_pick(app: &AppHandle<tauri::Wry>, target: &OpenWithTarget, picked: PickedFrom) {
     use crate::ignore_poison::IgnorePoison;
     use tauri::Manager as _;
 
-    let Some(app_path) = target.app_path().map(std::path::Path::to_path_buf) else {
-        return;
-    };
     let rows_hold_a_folder = app
         .state::<crate::menu::MenuState<tauri::Wry>>()
         .context
         .lock_ignore_poison()
         .macos
         .rows_hold_a_folder;
+    remember_pick_for(app, target, picked, rows_hold_a_folder);
+}
+
+/// [`remember_pick`] for a menu that knows its own rows: the pane's "Open with" menu.
+pub(crate) fn remember_pick_for(
+    app: &AppHandle<tauri::Wry>,
+    target: &OpenWithTarget,
+    picked: PickedFrom,
+    rows_hold_a_folder: bool,
+) {
+    let Some(app_path) = target.app_path().map(std::path::Path::to_path_buf) else {
+        return;
+    };
     if !should_remember(picked, rows_hold_a_folder) {
         return;
     }

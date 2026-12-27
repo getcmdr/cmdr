@@ -116,6 +116,17 @@ export interface RowAccountEntry {
 /** A share-list row's own verbs: Open (mounts the share) and Copy path. */
 export type ShareRowAction = 'open-share' | 'copy-path' | 'pin' | 'unpin' | 'forget-share'
 
+/** What an app row of the "Open with" menu offers: its letter, and leaving the remembered apps. */
+export type AppRowAction = 'edit-shortcut' | 'remove'
+
+/** An action on an "Open with" app. The menu stays up: the capture is in the row, and removes can go in a row. */
+export interface RowAppEntry {
+  type: 'app'
+  app: AppRowAction
+  label: string
+  icon: IconName
+}
+
 /** A verb on a share-list row's share. */
 export interface RowShareEntry {
   type: 'share'
@@ -145,7 +156,7 @@ export interface RowMenu<A extends ActionsGroupEntry = RowActionEntry> {
 }
 
 /** An SMB server row's menu, whose actions group also holds account actions and a share's verbs. */
-export type ServerRowMenu = RowMenu<ActionsGroupEntry>
+export type ServerRowMenu = RowMenu<Exclude<ActionsGroupEntry, RowAppEntry>>
 
 /** A row that offers nothing. Spread it and replace a group, ❌ never push into one: the arrays are shared. */
 export const EMPTY_ROW_MENU: RowMenu = { actions: [], fixes: [], settings: [], colors: [] }
@@ -161,7 +172,7 @@ function ruledBlocks<A extends ActionsGroupEntry>(menu: RowMenu<A>): EntryOf<A>[
 }
 
 /** What a menu's actions group can hold. */
-type ActionsGroupEntry = RowActionEntry | RowAccountEntry | RowShareEntry
+type ActionsGroupEntry = RowActionEntry | RowAccountEntry | RowShareEntry | RowAppEntry
 
 /** Any entry of a menu whose actions group holds `A`. */
 type EntryOf<A extends ActionsGroupEntry> = A | RowFixEntry | RowToggleEntry | RowColorEntry
@@ -471,7 +482,7 @@ export interface SmbHostRowFacts extends ServerAccountFacts {
  * `volumeId`: a host has none.
  */
 export function smbHostRowMenu(facts: SmbHostRowFacts): ServerRowMenu {
-  const actions: ActionsGroupEntry[] = [action('open', 'menu.network.open', 'arrow-right')]
+  const actions: Exclude<ActionsGroupEntry, RowAppEntry>[] = [action('open', 'menu.network.open', 'arrow-right')]
   if (facts.isSaved) actions.push(action('edit', 'menu.network.edit', 'pencil'))
   if (facts.hasMounts) actions.push(action('disconnect', 'menu.network.disconnect', 'unplug'))
   actions.push(...serverAccountEntries(facts))
@@ -511,18 +522,34 @@ export function shareRowMenu(facts: ServerAccountFacts, saved?: { pinned: boolea
   }
 }
 
+/** An "Open with" app row's menu. Only a remembered app can be removed. */
+export function appRowMenu(remembered: boolean): RowMenu<RowAppEntry> {
+  const app = (verb: AppRowAction, labelKey: MessageKey, icon: IconName): RowAppEntry => ({
+    type: 'app',
+    app: verb,
+    label: tString(labelKey),
+    icon,
+  })
+  const setKey = app('edit-shortcut', 'menu.volume.editFavoriteShortcut', 'key')
+  return {
+    ...EMPTY_ROW_MENU,
+    actions: remembered ? [setKey, app('remove', 'settings.sendTo.remove', 'trash-2')] : [setKey],
+  }
+}
+
 /** The path bar's account menu on a share list: the server's account items, nothing else. */
 export function accountMenu(facts: ServerAccountFacts): ServerRowMenu {
   return { ...EMPTY_ROW_MENU, actions: serverAccountEntries(facts) }
 }
 
-/** The entry's name within its row: the action, or the fix, toggle, color, account, or share verb behind its prefix. */
-function entryKey(entry: ServerRowMenuEntry): string {
+/** The entry's name within its row: the action, or the fix, toggle, color, account, share verb, or app behind its prefix. */
+function entryKey(entry: ServerRowMenuEntry | RowAppEntry): string {
   if (entry.type === 'action') return entry.action
   if (entry.type === 'fix') return `fix:${entry.fix}`
   if (entry.type === 'account') return `account:${entry.account}`
   if (entry.type === 'share') return `share:${entry.share}`
   if (entry.type === 'color') return `color:${entry.color ?? 'none'}`
+  if (entry.type === 'app') return `app:${entry.app}`
   return `toggle:${entry.toggle}`
 }
 
@@ -532,7 +559,11 @@ function entryKey(entry: ServerRowMenuEntry): string {
  * `wrap(entry)` is the payload a pick hands back. `rowKey` names the row: a volume's id,
  * or a Servers row's `rowId` for a row with no volume (an SMB host).
  */
-function entryItem<E extends ServerRowMenuEntry, T>(rowKey: string, entry: E, wrap: (entry: E) => T): MenuItem<T> {
+function entryItem<E extends ServerRowMenuEntry | RowAppEntry, T>(
+  rowKey: string,
+  entry: E,
+  wrap: (entry: E) => T,
+): MenuItem<T> {
   const common = { value: `row:${rowKey}:${entryKey(entry)}`, label: entry.label, data: wrap(entry) }
   if (entry.type === 'action') {
     return {
@@ -552,7 +583,7 @@ function entryItem<E extends ServerRowMenuEntry, T>(rowKey: string, entry: E, wr
       swatch: entry.color === null ? undefined : `var(--color-tint-${entry.color})`,
     }
   if (entry.type === 'fix') return { ...common, icon: { lucide: entry.icon }, tooltip: entry.tooltip }
-  return { ...common, icon: { lucide: entry.icon } }
+  return { ...common, icon: { lucide: entry.icon }, keepsMenuOpen: entry.type === 'app' }
 }
 
 /**

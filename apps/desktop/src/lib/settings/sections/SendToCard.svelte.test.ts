@@ -57,12 +57,13 @@ function view(app: RuleApp, found = true): SendToView {
     app,
     status: found ? { kind: 'found', path: app.path } : { kind: 'notFound' },
     icon: found ? 'data:image/webp;base64,AA' : null,
+    letter: null,
   }
 }
 
 /** `app` as a lookup past its time shows it. */
 function unchecked(app: RuleApp): SendToView {
-  return { app, status: { kind: 'notCheckedYet' }, icon: null }
+  return { app, status: { kind: 'notCheckedYet' }, icon: null, letter: null }
 }
 
 /** The list as of `revision`, built `seq`th (by default, as many as the revision). */

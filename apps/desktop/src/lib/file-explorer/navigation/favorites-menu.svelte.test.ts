@@ -68,7 +68,7 @@ vi.mock('#lib/settings/reactive-settings.svelte.js', () => ({
 vi.mock('#lib/logging/logger.js', () => ({ getAppLogger: () => ({ warn: vi.fn(), info: vi.fn() }) }))
 
 import { createFavoritesMenu, ADD_ROW_VALUE, FAVORITES_SECTION_ID } from './favorites-menu.svelte'
-import { createRowLetters } from './row-letters.svelte'
+import { createRowLetters, saveLocationLetter } from './row-letters.svelte'
 
 const DISK: VolumeInfo = { id: 'root', name: 'Macintosh HD', path: '/', category: 'main_volume', isEjectable: false }
 
@@ -107,7 +107,11 @@ function harness(paneCurrentPath = '/Users/test/elsewhere', paneVolumeId = 'root
       getPaneCurrentPath: () => paneCurrentPath,
       getDirIconFallback: () => '/icons/dir.png',
       getRenameInputRef: () => renameInput,
-      letters: createRowLetters({ getLetters: () => stubs.letters, getInputRef: () => renameInput }),
+      letters: createRowLetters({
+        getLetters: () => stubs.letters,
+        getInputRef: () => renameInput,
+        save: saveLocationLetter,
+      }),
       go: (target) => {
         went.push(target)
       },

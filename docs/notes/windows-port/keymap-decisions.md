@@ -115,6 +115,7 @@ Registry order, primary key first. W = Windows, L = Linux. Only commands that ex
 - `nav.browseInside` (Browse inside): macOS `⌘↓`, `⌃PageDown`; W `Ctrl+PageDown`; L same. TC's open key; drops `Ctrl+↓`.
   Opens a non-browsable entry as Enter does, so Finder and TC users keep their open key.
 - `nav.openInDefaultApp` (Open in app): `⇧Enter` on all three.
+- `file.openWith` (Open with, the menu of apps): macOS `⌃O`; W none; L none. Only macOS's "Open with" remembers apps.
 - `file.viewInApp` (View in app): macOS `⌥F3`; W none; L none. Cmdr's open rules are macOS-only so far, and KDE and Xfce
   take `Alt+F3`.
 - `nav.parent` (Go to parent folder): macOS `Backspace`, `⌘↑`; W `Backspace`, `Alt+↑`, `Ctrl+PageUp`; L same. `Alt+↑` is

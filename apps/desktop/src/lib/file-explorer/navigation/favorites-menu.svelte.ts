@@ -45,9 +45,14 @@ export const FAVORITES_SECTION_ID = 'favorites'
 
 /**
  * How many rows get a number. Past nine there is no single digit left to give, so those
- * favorites are listed with a blank number column and reached by arrow or pointer.
+ * rows are listed with a blank number column and reached by arrow or pointer.
  */
-const NUMBERED_FAVORITES = 9
+const NUMBERED_ROWS = 9
+
+/** The digit for the row at `index` (from 0), while a single one is left to give. */
+export function rowDigit(index: number): string | undefined {
+  return index < NUMBERED_ROWS ? String(index + 1) : undefined
+}
 
 export interface FavoritesMenuDeps {
   /** The whole volume list; the favorites are filtered out of it, in store order. */
@@ -231,8 +236,7 @@ export function createFavoritesMenu(deps: FavoritesMenuDeps): FavoritesMenuContr
       value: volume.id,
       label: volume.name,
       icon: favoriteIcon(volume),
-      // 1-indexed, and only while a single digit is left to give.
-      accelerator: numbered && index < NUMBERED_FAVORITES ? String(index + 1) : undefined,
+      accelerator: numbered ? rowDigit(index) : undefined,
       shortcut: deps.letters.menuShortcutOf(volume.id),
       // The PATH leads, so a renamed favorite still reveals where it points. A dimmed row
       // says why right under it; it stays pickable, since a pick is what dials a saved place.

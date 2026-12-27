@@ -33,6 +33,7 @@ macos	edit.cut	⌘X
 macos	edit.copy	⌘C
 macos	edit.paste	⌘V
 macos	edit.pasteAsMove	⌘⌥V
+macos	file.openWith	⌃O
 macos	file.view	F3
 macos	file.viewInApp	⌥F3
 macos	file.compareByContent	⇧F3

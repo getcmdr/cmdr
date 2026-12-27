@@ -113,6 +113,7 @@ pane.filterByTag
 file.multiRename	⌃M
 file.changeAttributes	⌃A
 file.synchronizeFolders	⌥⇧F5
+file.openWith	⌃O
 file.view	F3
 file.viewInApp	⌥F3
 file.compareByContent	⇧F3

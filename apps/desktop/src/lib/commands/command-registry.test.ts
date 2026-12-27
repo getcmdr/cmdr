@@ -394,6 +394,16 @@ describe('a capability-gated command', () => {
     expect(defaultShortcuts('file.viewInApp', 'linux')).toEqual([])
   })
 
+  it('offers Open with on ⌃O on a Mac, and nowhere else', () => {
+    onTestFinished(withPlatform('macos'))
+    expect(getPaletteCommands().map((c) => c.id)).not.toContain('file.openWith')
+    onTestFinished(withCapabilities('openWithRules'))
+    expect(getPaletteCommands().map((c) => c.id)).toContain('file.openWith')
+    expect(defaultShortcuts('file.openWith', 'macos')).toEqual(['⌃O'])
+    expect(defaultShortcuts('file.openWith', 'windows')).toEqual([])
+    expect(defaultShortcuts('file.openWith', 'linux')).toEqual([])
+  })
+
   it('asks the capability on every read, so a later answer is never stale', () => {
     onTestFinished(withPlatform('macos'))
     expect(defaultShortcuts('file.getInfo')).toEqual([])

@@ -1175,6 +1175,11 @@
         await paneCommands.openItemUnderCursorInDefaultApp()
     }
 
+    // noinspection JSUnusedGlobalSymbols -- Used dynamically by the `file.openWith` handler
+    export async function toggleOpenWithMenu(): Promise<void> {
+        await getPaneRef(focusedPane)?.toggleOpenWithMenu()
+    }
+
     // noinspection JSUnusedGlobalSymbols -- Used dynamically by the `file.viewInApp` handler
     export async function viewItemUnderCursorInApp(): Promise<void> {
         await paneCommands.viewItemUnderCursorInApp()

@@ -30,7 +30,7 @@ pub(crate) fn handle_always_pick(_app: &tauri::AppHandle<tauri::Wry>, _id: &str)
 #[path = "macos_send_to.rs"]
 mod send_to;
 #[cfg(target_os = "macos")]
-pub(crate) use send_to::{handle_send_to_pick, remember_pick};
+pub(crate) use send_to::{handle_send_to_pick, remember_pick, remember_pick_for};
 #[cfg(target_os = "windows")]
 pub(crate) fn handle_send_to_pick(_app: &tauri::AppHandle<tauri::Wry>, _id: &str) -> bool {
     false
@@ -60,11 +60,12 @@ pub(crate) use imp::other_target;
 
 /// macOS's native submenu: built whole, built pending ("Finding apps…"), and filled late, each
 /// answering the `id → app path` map a pick resolves through; and the default's label in its
-/// dimmed and undimmed parts, for `context_menu_icons.rs`.
+/// dimmed and undimmed parts, for `context_menu_icons.rs`; and "Other…" for the pane's own menu
+/// (`menu/pane_open_with/`).
 #[cfg(target_os = "macos")]
 pub(crate) use imp::{
     LabelPart, OPEN_WITH_SEND_TO_ID_PREFIX, OpenWithPicks, build_open_with_submenu, build_pending_open_with_submenu,
-    default_label, fill_open_with_submenu,
+    default_label, fill_open_with_submenu, other_target_for,
 };
 
 /// Windows' submenu as page rows, with the `id → handler` map a pick resolves through.
