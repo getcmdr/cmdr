@@ -115,14 +115,6 @@
                           count: mergeFolderCount,
                       })}
             </p>
-            {#if onSynchronize}
-                <p class="sync-offer type-caption">
-                    {tString('fileOperations.transferDialog.syncOffer')}
-                    <LinkButton onclick={onSynchronize}>
-                        {tString('fileOperations.transferDialog.syncOfferButton')}
-                    </LinkButton>
-                </p>
-            {/if}
         {/if}
         {#if totalConflictCount > 0}
             <p class="conflicts-summary type-field-label">
@@ -199,6 +191,15 @@
                 </span>
             </p>
         {/if}
+        <!-- Last, so the choices are in view without scrolling at the default window size. -->
+        {#if onSynchronize && mergeFolderCount > 0}
+            <p class="sync-offer type-caption">
+                {tString('fileOperations.transferDialog.syncOffer')}
+                <LinkButton onclick={onSynchronize}>
+                    {tString('fileOperations.transferDialog.syncOfferButton')}
+                </LinkButton>
+            </p>
+        {/if}
     </SectionCard>
 {/if}
 
@@ -231,9 +232,12 @@
     /* Folder-merge info line: neutral, not a warning. Folders always merge, so
        this is a heads-up, not a question. */
     .named-folder-hint,
-    .merge-info,
-    .sync-offer {
+    .merge-info {
         margin: 0 0 var(--spacing-md);
+    }
+
+    .sync-offer {
+        margin: var(--spacing-sm) 0 0;
     }
 
     /* Cross-type "Overwrite all" guardrail. Mirrors the per-file dialog's red

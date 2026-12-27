@@ -51,6 +51,19 @@ describe('the Synchronize folders offer', () => {
     })
   })
 
+  // At 1080 × 720 the offer and a "From" card pushed the choices below the fold, in German all of them.
+  it('leaves the clash choices the room: the offer comes after them, and "From" takes one line', async () => {
+    const target = await mountMerging()
+
+    const offer = target.querySelector('.sync-offer')
+    const choices = target.querySelector('.conflict-policy')
+    if (!offer || !choices) throw new Error('no offer or no choices')
+    expect(choices.compareDocumentPosition(offer)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    const from = target.querySelector('.source-path')
+    expect(from?.closest('.section-card')).toBeNull()
+    expect(from?.parentElement?.textContent.trim()).toMatch(/^From/)
+  })
+
   it('goes by the destination as edited', async () => {
     const target = await mountMerging()
     const input = pathInput(target)
