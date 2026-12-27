@@ -68,10 +68,10 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   `move_cross::move_volumes_with_progress` when a rename copies (§ "A same-volume move whose renames copy"), and
   `move_cross` names nothing back, so the edge stays one-way. `move_cross` holds each landed source in `held_sweeps.rs`
   (one destination barrier per batch, the mount-table question about each local side, `local_mounts.rs`, then the sweeps
-  it proves, `source_sweep.rs`, off what the copy carried, `source_ledger.rs`; what went, `removals.rs`), whose rule
-  lives in `../DETAILS.md` § Durability, "Cross-volume move". Inside one volume it first sets aside
-  `folders_that_stay.rs`, unlisted, and refuses an agent's rename that would split a folder (`rename_carries.rs`, which
-  a one-call move asks for what it would carry).
+  it proves, `source_sweep.rs`, off what the copy carried, `source_ledger.rs`; what went, `removals.rs`; what stayed for
+  want of a date, `undated_originals.rs`, § "Originals without a date"), whose rule lives in `../DETAILS.md` §
+  Durability, "Cross-volume move". Inside one volume it first sets aside `folders_that_stay.rs`, unlisted, and refuses
+  an agent's rename that would split a folder (`rename_carries.rs`, which a one-call move asks for what it would carry).
 - **`link_carry.rs` decides which symlinks a copy lands as symlinks** (§ "A copy carries a link as the link"), read by
   `preflight.rs`, `strategy.rs`, and `merge.rs`; `stream_pipe.rs::land_link` lands one.
 - **`links_last.rs` makes the links of an archive once the copy's last file and folder are in** (§ "An archive's links
@@ -1620,8 +1620,8 @@ the engine takes it only for a move a person started (`WriteOperationState::star
 one a person approved included, nor one that brought its answers along. Then the record stays and the outcome is
 `AskThePerson`.
 
-**The delete is this directory's sweep** (`sweep_carried_source` with `Sparing::undated`), over a ledger of only what
-may go. Right before each file:
+**The delete is this directory's sweep** (`sweep_carried_source` with `Sparing::undated`; what it does differently is
+`source_sweep/undated.rs`), over a ledger of only what may go. Right before each file:
 
 1. Its copy, on the other volume: still the plain file that landed, by everything its volume says (`copy_stands`). A
    copy whose volume dates nothing either counts only over the connection the move had. First, so nothing slow comes

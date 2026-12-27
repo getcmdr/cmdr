@@ -11,8 +11,6 @@
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::finder_tags::TagRename;
 
-pub use count::TagRenameCount;
-
 mod count;
 mod start;
 mod walk;

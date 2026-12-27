@@ -305,7 +305,7 @@ use std::sync::Arc;
 // ============================================================================
 
 // The handle and its builder.
-pub use carried_protected::{CarriedProtected, CarryUnchecked};
+pub use carried_protected::CarriedProtected;
 pub use handle::OperationsBuilder;
 /// Why a second `Operations::claim_ledger` refused.
 pub use in_flight_temps::AlreadyClaimed;
@@ -367,7 +367,7 @@ pub use save_back::{
 
 // Renaming a Finder tag across files (`tag_rename/`): what `start_tag_rename` takes.
 #[cfg(not(target_family = "wasm"))]
-pub use tag_rename::{TagRenameConfig, TagRenameCount, TagRenameReach};
+pub use tag_rename::{TagRenameConfig, TagRenameReach};
 
 // Engine-free helpers the IPC edge asks before or beside an operation: the F8
 // routing question, where a path's trash is, the bare unjournaled trash move

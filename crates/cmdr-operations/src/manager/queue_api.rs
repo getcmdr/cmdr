@@ -59,15 +59,6 @@ impl Operations {
         }
     }
 
-    /// Cancels several operations (keep-partials each). Backs the
-    /// `cancel_operations(ids)` IPC command (the queue window's "Cancel
-    /// selected").
-    pub fn cancel_operations(&self, operation_ids: &[OperationId]) {
-        for id in operation_ids {
-            self.cancel_operation(id);
-        }
-    }
-
     /// Pauses one Running operation: parks it at its next boundary (between
     /// files, and between chunks of a file that streams) and flips its `LifecycleStatus` to `Paused` (re-emitting
     /// `operations-changed`). A paused op keeps its lane slots. Pausing a Queued

@@ -57,16 +57,17 @@ use super::listed_name::{label_of, listed_path};
 use super::removals::Removals;
 use super::source_ledger::{CarriedSource, SourceLedger, kind_of};
 use super::transfer_error::{AtPath, PathRole, PathedVolumeError, failed_path_text};
-use super::undated_originals::{LOOKED_AT_TOGETHER, UndatedCheck};
+use super::undated_originals::UndatedCheck;
 use super::unreached_rows::take_out_unreached;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 
-use crate::removal::{ListingAge, Stamp, StillThe, ends_the_sweep, going_together};
+use crate::removal::{ListingAge, Stamp, StillThe};
 
 mod last_look;
+mod undated;
 
 use last_look::{FileNow, FolderRows, LinkNow, Notes, look_at_file};
 
@@ -482,11 +483,7 @@ impl Sweep<'_> {
             ..
         } = level;
         let volume = self.volume;
-        let together = match self.undated {
-            // Their copies are looked at first, and that look may not get old.
-            Some(_) => going_together(&**volume).min(LOOKED_AT_TOGETHER),
-            None => going_together(&**volume),
-        };
+        let together = self.going_together();
         for (nth, group) in doomed_app.chunks(together).enumerate() {
             if self.halts() {
                 return Err(Cut::Halted);
@@ -571,25 +568,6 @@ impl Sweep<'_> {
             }
             Err(e) => Err(PathedVolumeError::new(PathRole::Source, &dir_app, e).into()),
         }
-    }
-}
-
-impl Sweep<'_> {
-    /// Whether `dir` lists nothing at all right now, sidecars and OS junk included. Some servers delete
-    /// a folder with whatever it holds.
-    async fn is_empty_now(&self, dir: &AppPath) -> Result<bool, PathedVolumeError> {
-        match self.volume.list_directory(dir, None).await {
-            Ok(rows) => Ok(rows.is_empty() && self.may_still_take()),
-            // Gone, which its delete finds out.
-            Err(VolumeError::NotFound(_)) => Ok(true),
-            Err(e) => Err(e).at_source(dir),
-        }
-    }
-
-    /// Whether nothing speaks against a delete here that no file's own look would show: undated
-    /// originals go only over the connection their move had. Asked right before each request.
-    fn may_still_take(&self) -> bool {
-        self.undated.is_none_or(UndatedCheck::is_on_the_same_connection)
     }
 }
 
@@ -681,10 +659,6 @@ pub(crate) async fn sweep_carried_source(
         skipped,
         locked,
     } = sparing;
-    // The copies' volume too: a file goes only once its copy answered.
-    let volumes: Vec<&Arc<dyn Volume>> = std::iter::once(volume)
-        .chain(undated.map(|check| check.copies_on))
-        .collect();
     let sweep = Sweep {
         state,
         volume,
@@ -702,7 +676,7 @@ pub(crate) async fn sweep_carried_source(
             return Ok(Swept::Stopped);
         }
         let mut runs = 0_u32;
-        let ended = through_outages(state, &volumes, || {
+        let ended = through_outages(state, &sweep.volumes(), || {
             met_an_outage |= runs > 0;
             // An answer from before a wait or a Pause says nothing about now.
             if let Some(held) = held.filter(|_| swept_before || runs > 0) {
@@ -763,30 +737,7 @@ async fn sweep_once(
             Err(e) => Err(e).at_source(source),
         },
         CarriedSource::File(before) if let Some(check) = sweep.undated => {
-            let kept = |undated| {
-                Ok(SweepRun::Through(FolderLeftovers {
-                    unproven: undated,
-                    read_gone: undated == 0,
-                    ..FolderLeftovers::default()
-                }))
-            };
-            if !check.copy_stands(source).await.at_source(source)? {
-                return kept(1);
-            }
-            let look = look_at_file(sweep, source, *before).await;
-            if sweep.halts() {
-                return Ok(SweepRun::Halted);
-            }
-            match look {
-                Ok(FileNow::Undated) if sweep.may_still_take() => delete_top_level().await,
-                // ❌ Not deleted by its name: what turns up there by then is nobody's to take.
-                Ok(FileNow::Gone) if sweep.may_still_take() => {
-                    sweep.removals.asked_for(std::slice::from_ref(&source.to_owned()));
-                    kept(0)
-                }
-                Err(e) if ends_the_sweep(e.volume_error()) => Err(e),
-                _ => kept(1),
-            }
+            sweep.take_undated_file(check, source, *before, delete_top_level).await
         }
         CarriedSource::File(before) => {
             let mut look = look_at_file(sweep, source, *before).await?;

@@ -453,8 +453,9 @@ fn cancel(
         }
         if let Some(ops) = engine {
             // The answer counts the ids it was sent, as it does for ones nobody has.
-            let steered: Vec<OperationId> = ids.iter().filter(|id| steers(id)).cloned().collect();
-            ops.cancel_operations(&steered);
+            for id in ids.iter().filter(|id| steers(id)) {
+                ops.cancel_operation(id);
+            }
         }
         return Ok(QueueOutcome::CancelledSeveral(ids.len()));
     }

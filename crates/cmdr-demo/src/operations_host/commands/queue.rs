@@ -57,8 +57,9 @@ impl DemoOperations {
             }
             "cancel_operations" => {
                 let a: OperationIdsArgs = parse(command, args)?;
-                let ids: Vec<OperationId> = a.operation_ids.into_iter().map(OperationId::from_wire).collect();
-                e.cancel_operations(&ids);
+                for id in a.operation_ids {
+                    e.cancel_operation(&OperationId::from_wire(id));
+                }
                 Ok(Value::Null)
             }
             "pause_operation" | "resume_operation" => {

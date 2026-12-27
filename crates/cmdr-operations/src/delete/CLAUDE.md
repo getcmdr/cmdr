@@ -16,9 +16,9 @@ Shared state, cancel, ETA, and settle contracts: `../../CLAUDE.md`. Copy + move:
   (❌ keep macOS's `trash_dir_for_path` ancestor walk, DETAILS § Where a trash is).
 - **`cloud_trash.rs`**: `routing_for_selection()` behind the `trash_routing_for_paths` command. DETAILS § "A trash of
   online-only cloud content becomes a delete".
-- **`volume_start.rs`**: a volume delete's managed `async` lifecycle. DETAILS § "The volume delete's own lifecycle".
+- **`volume_start.rs`**: a volume delete's managed `async` lifecycle. DETAILS.
 - **`packed_sweep.rs`**, `packed_trash.rs`: a compress's originals (`packed_by`), ❌ by no walker: only what its archive
-  holds. `undated_originals.rs`: a move's, on a person's word (❌ no path from outside).
+  holds. `undated_originals.rs`: a move's, on a person's word.
 - **`already_gone.rs`**: an already-gone item is done, ❌ never `SourceNotFound`: top-level, past a preview
   (`MissingSource`), mid-walk (only a POSITIVE `NotFound`). DETAILS § "An item that's already gone is done".
 
