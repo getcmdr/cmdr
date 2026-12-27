@@ -18,15 +18,16 @@ judgment, everything in `cmdr-operations`, `cmdr-operation-log`, and `cmdr-searc
 6. `cmdr-git`: ❌ open a repo around the cache. Lint: `gix::open`. Two production uses and the fixtures need a reason or
    a door.
 7. HTTP backends: ❌ `ClientBuilder::read_timeout`. Lint: `clippy.toml`. Clean.
-8. Backends: ❌ `tokio::spawn`, use `host.runtime()`. Lint: a `clippy.toml` per crate, as `cmdr-listing` has. Mostly
-   tests to exempt.
+8. Backends: ❌ `tokio::spawn`, use `host.runtime()`. Lint: a `clippy.toml` per crate, as `cmdr-listing` has. Test code
+   needs an exemption.
 9. Path crates: ❌ `std::path` arithmetic on an app or server path. Type: `AppPath` further out. The biggest win and the
    biggest job.
 10. `commands/`: ❌ a bare `tokio::time::timeout`. Lint, once the uses that are meant carry a reason.
 11. `cmdr-webdav`: ❌ `.text()` / `.bytes()` on an answer. Type: a wrapper that only reads up to a cap.
 12. File list: ❌ `Math.min(...selection)`, which overflows at 200,000 rows. Type: a selection that isn't an array.
 13. Licensing: ❌ `app.store("license.json")` by bare name. Lint: ban `StoreExt::store` outside one door.
-14. `cmdr-archive`: ❌ `SimpleFileOptions::default()` without a date. A function that takes the date; four uses.
+14. `cmdr-archive`: ❌ `SimpleFileOptions::default()` without a date. A function that takes the date; four uses in
+    `mutation/mutator.rs`, more in tests.
 15. Media index: ❌ `above_threshold` directly. Type: narrow its visibility.
 16. Listing host: ❌ `Listings::directory_changed` from app code. Lint, with the one door exempt.
 17. Themes: ❌ `Window::theme` while holding the lock. Type: read it before the lock is reachable.
