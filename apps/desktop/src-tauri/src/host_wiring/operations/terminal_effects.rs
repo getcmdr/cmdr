@@ -174,14 +174,21 @@ pub(crate) fn complete(fx: &impl TerminalEffects, event: WriteCompleteEvent, emi
     // Recorded for MCP before the frontend event fires (the emit-site pattern
     // `listing_errors` uses), since the manager removes the op before
     // `operations-changed` could carry a terminal status.
+    let only_copied = event
+        .appeared_during_move
+        .as_ref()
+        .map_or(0, |left| u64::from(left.undated_count));
     fx.record_terminal(
         &operation_id,
         SettledOp {
             operation_type: event.operation_type,
             ending: SettledEnding::Completed,
-            files_done: Some(event.files_processed.saturating_sub(event.files_skipped) as u64),
+            files_done: Some(
+                (event.files_processed.saturating_sub(event.files_skipped) as u64).saturating_sub(only_copied),
+            ),
             files_skipped: Some(event.files_skipped as u64 + refused_by_the_trash(&event)),
             bytes_done: Some(event.bytes_processed),
+            originals_kept: only_copied,
             error: None,
             skipped: SkipList::Pending,
         },
@@ -204,6 +211,7 @@ pub(crate) fn cancelled(fx: &impl TerminalEffects, event: WriteCancelledEvent, e
             files_done: Some(event.files_processed as u64),
             files_skipped: None,
             bytes_done: None,
+            originals_kept: 0,
             error: None,
             skipped: SkipList::Pending,
         },
@@ -227,6 +235,7 @@ pub(crate) fn error(fx: &impl TerminalEffects, event: WriteErrorEvent, emit: imp
             files_done: stop.map(|at| at.items_done),
             files_skipped: None,
             bytes_done: stop.map(|at| at.bytes_done),
+            originals_kept: 0,
             error: Some(event.error.clone()),
             skipped: SkipList::Pending,
         },

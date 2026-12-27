@@ -161,6 +161,7 @@ fn completed_copy() -> SettledOp {
         files_done: Some(4),
         files_skipped: Some(1),
         bytes_done: Some(2_048),
+        originals_kept: 0,
         error: None,
         skipped: SkipList::Known(SkippedItems::default()),
     }
@@ -243,6 +244,7 @@ async fn a_failed_operation_carries_its_typed_reason() {
             files_done: None,
             files_skipped: None,
             bytes_done: None,
+            originals_kept: 0,
             error: Some(error.clone()),
             ..completed_copy()
         },
@@ -669,6 +671,34 @@ async fn a_move_that_did_less_than_asked_says_how_much_and_what_to_do() {
     let whole = outcome_of(moved(SettledEnding::Completed, 1_204, 0, Vec::new())).await;
     assert_eq!(whole["filesNotDone"], 0);
     assert!(whole.get("next").is_none(), "nothing stayed, so nothing to do");
+}
+
+/// ❗ An agent hears that the originals stayed and that only the person decides about them, ❌ never that
+/// they're the only copy, nor that deleting them is left to it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_off_a_device_without_dates_says_that_the_originals_stay_for_the_person_to_decide() {
+    let only_copied = |left, kept| SettledOp {
+        originals_kept: kept,
+        ..moved(SettledEnding::Completed, 2, left, Vec::new())
+    };
+    let outcome = outcome_of(only_copied(3, 3)).await;
+    assert_eq!(
+        (&outcome["filesDone"], &outcome["originalsKept"]),
+        (&json!(2), &json!(3))
+    );
+    assert_eq!(outcome["filesNotDone"], 3, "not moved, that is");
+    let next = outcome["next"].as_str().expect("what to do");
+    assert_eq!(
+        next,
+        "3 files copied, but the originals stay in the old place: the device gives no dates, so Cmdr can't tell whether they changed since. Cmdr asks the user whether to delete them, so don't delete them yourself. Tell the user."
+    );
+
+    let outcome = outcome_of(only_copied(4, 3)).await;
+    let next = outcome["next"].as_str().expect("what to do");
+    assert!(
+        next.starts_with("3 files copied,") && next.contains("2 items moved, 1 not moved."),
+        "{next}"
+    );
 }
 
 #[test]

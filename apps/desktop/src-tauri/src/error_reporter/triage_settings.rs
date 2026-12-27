@@ -27,6 +27,7 @@ pub(super) const TRIAGE_SETTING_KEYS: &[&str] = &[
     "behavior.archiveEnter.zip",
     "fileOperations.allowFileExtensionChanges",
     "fileOperations.osJunkFiles",
+    "fileOperations.undatedOriginals",
     "fileOperations.skipConfirmation",
     "fileOperations.useTrash",
     "fileOperations.defaultConflictPolicy",

@@ -30,11 +30,15 @@ pub struct SettledOp {
     /// Completed, cancelled, or failed.
     pub ending: SettledEnding,
     /// Files it did, ❌ never the skipped ones too, when its ending reports them: the number its history has.
+    /// A move's leaves out [`originals_kept`](Self::originals_kept).
     pub files_done: Option<u64>,
     /// Files it left out, whyever, when its ending reports them: the ones the trash refused too.
     pub files_skipped: Option<u64>,
     /// Bytes it wrote, when its ending reports them.
     pub bytes_done: Option<u64>,
+    /// Of the files a move did, how many it only copied: their originals stay because the device gives no
+    /// dates, and Cmdr asks the person whether to delete them. 0 for everything else.
+    pub originals_kept: u64,
     /// Why it stopped, for a failed one: the engine's typed reason.
     pub error: Option<WriteOperationError>,
     /// What it left out, and why (a protected entry, a link, a name already taken).
@@ -42,10 +46,13 @@ pub struct SettledOp {
 }
 
 impl SettledOp {
-    /// How many of its items a copy or move didn't do, where it knows.
+    /// How many of its items a copy or move didn't do, where it knows. The ones it only copied for want of
+    /// a date have a sentence of their own.
     fn not_done(&self) -> Option<u64> {
         match &self.skipped {
-            SkipList::Known(skipped) => skipped.not_done,
+            SkipList::Known(skipped) => skipped
+                .not_done
+                .map(|not_done| not_done.saturating_sub(self.originals_kept)),
             SkipList::Pending | SkipList::Unrecorded => None,
         }
     }
@@ -60,6 +67,24 @@ impl SettledOp {
     /// counts, ❌ never a file's name. `None` when it did everything, as far as its ending says.
     #[must_use]
     pub fn left_behind(&self) -> Option<String> {
+        let sentences: Vec<String> = [self.originals_stay(), self.left_out()].into_iter().flatten().collect();
+        (!sentences.is_empty()).then(|| sentences.join(" "))
+    }
+
+    /// What a move says of the originals it left for want of a date. ❗ Only the person decides about
+    /// those, so an agent hears that they stayed and that nothing is left for it to do.
+    fn originals_stay(&self) -> Option<String> {
+        (self.originals_kept > 0).then(|| {
+            format!(
+                "{} copied, but the originals stay in the old place: the device gives no dates, so Cmdr can't tell \
+                 whether they changed since. Cmdr asks the user whether to delete them, so don't delete them yourself. \
+                 Tell the user.",
+                pluralize_grouped(self.originals_kept, "file")
+            )
+        })
+    }
+
+    fn left_out(&self) -> Option<String> {
         let (verb, undone, where_left) = match self.operation_type {
             WriteOperationType::Copy => ("copied", "not copied", ""),
             WriteOperationType::Move => (
