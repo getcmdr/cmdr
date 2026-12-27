@@ -45,6 +45,21 @@ async fn write_and_land(vol: &SmbVolume, path: &str, modified: Option<SystemTime
     .await
 }
 
+/// The bytes at `path`, once the session that was cut off let go of it: Samba takes a moment to
+/// notice, and the handle that wrote it shares nothing.
+async fn content_once_let_go(vol: &SmbVolume, path: &str) -> Vec<u8> {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    loop {
+        match vol.open_read_stream(&app_at(vol.root(), path)).await {
+            Err(VolumeError::FileInUse(_)) if tokio::time::Instant::now() < deadline => {
+                // allowed-test-sleep: Samba lets go of a lost session's open on its own schedule, and only an open can tell
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            opened => return drain(opened.expect("the file opens")).await,
+        }
+    }
+}
+
 async fn names_in(vol: &SmbVolume, dir: &str) -> Vec<String> {
     let listed = vol.list_directory(&app_at(vol.root(), dir), None).await.unwrap();
     listed.into_iter().map(|entry| entry.name.wire().into_owned()).collect()
@@ -146,7 +161,6 @@ async fn smb_integration_a_small_upload_cut_off_leaves_nothing_at_its_name() {
 
         let landed = write_and_land(&vol, &path, None).await;
 
-        let temp = app_at(direct.root(), &temp_beside(&path));
         if cut_at == WRITE {
             let error = landed.expect_err("nothing arrived");
             assert!(error.transport_fault().is_some(), "{error:?}");
@@ -156,7 +170,7 @@ async fn smb_integration_a_small_upload_cut_off_leaves_nothing_at_its_name() {
                 matches!(&landed, Ok(LandedWrite::CutOff(error)) if error.transport_fault().is_some()),
                 "{landed:?}"
             );
-            assert_eq!(drain(direct.open_read_stream(&temp).await.unwrap()).await, data());
+            assert_eq!(content_once_let_go(&direct, &temp_beside(&path)).await, data());
             assert!(
                 !direct.exists(&app_at(direct.root(), &path)).await,
                 "nothing at its name"
