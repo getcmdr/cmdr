@@ -247,6 +247,41 @@ impl ByHand {
     }
 }
 
+/// ❗ Rule 1 while the copy phase of a staged move fails: the original still stands there, in a folder of
+/// its own, and neither it nor a folder above it goes with the ones that made it.
+#[cfg(unix)] // Windows makes no file with that name.
+#[test]
+fn a_staged_move_keeps_an_original_it_couldnt_copy_and_every_folder_above_it() {
+    let by_hand = ByHand::new();
+    // A FAT stick on Linux takes no name with a trailing period.
+    let refused = "photos/deep/alone/refused.";
+    write(&by_hand.at("from", refused), refused);
+    by_hand
+        .state
+        .destination_names
+        .resolve(crate::fat_on_linux_test_support::fat_on_linux);
+
+    by_hand.move_it(true, &PICKED).expect("the move goes through");
+
+    let list = finished(&by_hand.events);
+    assert_eq!((list.files, list.items.len()), (1, 1), "{list:?}");
+    assert!(
+        matches!(list.items[0].reason, WriteOperationError::InvalidName { .. }),
+        "{list:?}"
+    );
+    assert!(holds(&by_hand.at("from", refused), refused), "❗ the only copy");
+    for path in FILES {
+        assert!(!by_hand.at("from", path).exists(), "{path} moved");
+        assert!(holds(&by_hand.at("to", path), path), "{path}");
+    }
+    assert!(!by_hand.at("from", "zeta").exists());
+    assert_eq!(by_hand.verdict("photos"), SourceItemOutcome::Failed);
+    assert!(
+        by_hand.events.conflicts.lock_ignore_poison().is_empty(),
+        "nobody was asked"
+    );
+}
+
 /// ❗ Rules 1, 3, and 5 for a folder that merges: the child that failed and every folder above it stay,
 /// the original stands, and everything else moves. Within one disk (a rename each) and between two.
 #[test]
