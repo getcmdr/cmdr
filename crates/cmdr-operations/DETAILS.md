@@ -1130,6 +1130,11 @@ original back. Two are for:
   without the call. The two steps then land it or word the refusal (`FileInUse`). ❌ Never after a full disk or a
   failing drive, which could refuse the second step with the original already off its name.
 
+On Windows a file held open goes by what its holder shares. One that shares deleting (most readers) should be replaced
+in one step: where the plain call is refused, `std::fs::rename` asks again with POSIX semantics, which replace a file
+under its open handles (read in `std`'s source, 1.90 and `main`, 2026-12-27; no test tells the two ways apart). One that
+doesn't share it refuses the replace and the aside alike, so the Overwrite ends as `FileInUse` with the file in place.
+
 Other hard links of the replaced file keep the old bytes, and a replaced link's target stays, both ways. Pinned by
 `src/overwrite_one_step_tests.rs`, which looks at the disk right before the rename.
 

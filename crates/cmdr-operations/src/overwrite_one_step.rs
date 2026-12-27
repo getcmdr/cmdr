@@ -47,8 +47,8 @@ pub(super) fn goes_in_one_step(dest: &Path) -> bool {
 /// file until it holds the whole new one.
 ///
 /// ❗ Only a refusal that's about the replacing itself earns the two steps (a
-/// file another program holds open on Windows, a filesystem without the call),
-/// and only while the temp is still there to land. A full disk or a failing drive
+/// file another program holds open on Windows, which they word as in use, or a
+/// filesystem without the call), and only while the temp is still there to land. A full disk or a failing drive
 /// would refuse the second of them too, with the original already off its name.
 pub(super) fn replace_in_one_step(temp: &Path, dest: &Path, land: impl FnOnce() -> std::io::Result<()>) -> OneStep {
     let refused = match land() {

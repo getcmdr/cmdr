@@ -390,9 +390,9 @@ fn an_overwrite_onto_a_file_another_program_holds_open_refuses_as_in_use_and_kee
     assert_eq!(std::fs::read(&dest).unwrap(), b"keep me");
 }
 
-/// Another program reads the destination and shares it, as most do: the Overwrite lands, by the
-/// one replacing rename or by the aside where Windows refuses that, and the reader keeps the
-/// old bytes.
+/// Another program reads the destination and shares it, as most do: the Overwrite lands, and the
+/// reader keeps the old bytes. ❗ Which way it lands isn't asserted: `std`'s rename should replace it
+/// in one step, and where Windows refuses that, the aside lands it.
 #[test]
 fn an_overwrite_onto_a_file_another_program_shares_lands() {
     use crate::host::Announced;
