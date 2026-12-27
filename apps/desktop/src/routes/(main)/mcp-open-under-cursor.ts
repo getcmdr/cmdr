@@ -7,12 +7,9 @@
 import type { ToolOpenGate } from '#lib/file-explorer/pane/opening/entry-activation.js'
 import { noteToolNavigation } from '#lib/ui/tool-raised.js'
 import type { McpListenerContext } from './mcp-listeners'
+import { asRecord } from './mcp-reply'
 
 const navOpenUnderCursorCommand = 'nav.openUnderCursor'
-
-function asRecord(payload: unknown): Record<string, unknown> {
-  return payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {}
-}
 
 /**
  * What a tool's open must still be true of, off the `mcp-open-under-cursor` payload. No `gate` is a

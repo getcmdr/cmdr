@@ -44,6 +44,7 @@ import { parseChangeRequest } from '#lib/file-operations/attributes/attributes-f
 import { getAppLogger } from '#lib/logging/logger.js'
 import { LogOnceGate } from '#lib/logging/log-once.js'
 import type { ExplorerAPI } from './explorer-api'
+import { asRecord, replyToMcp } from './mcp-reply'
 import {
   classifyLanding,
   waitForListingOrStall,
@@ -79,11 +80,6 @@ export interface McpListenerContext {
 // === Validating parses ===
 // Each returns the typed value for a well-formed input, or `undefined` for a
 // malformed one (the listener then skips the dispatch). Pure and unit-tested.
-
-/** A non-empty payload object, or `{}` so optional-field reads stay safe. */
-function asRecord(payload: unknown): Record<string, unknown> {
-  return payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {}
-}
 
 /** `'left'` / `'right'`, else `undefined`. */
 export function parsePane(value: unknown): 'left' | 'right' | undefined {
@@ -419,11 +415,7 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
     const requestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
     if (!pane || path === undefined) return
     void (async () => {
-      const reply = async (body: NavReplyBody): Promise<void> => {
-        if (requestId === undefined) return
-        const { emit } = await import('@tauri-apps/api/event')
-        await emit('mcp-response', { requestId, ...body })
-      }
+      const reply = (body: NavReplyBody): Promise<void> => replyToMcp(requestId, body)
 
       const explorerRef = getExplorer()
       // `explorerRef` is null during HMR, and would also be null if the explorer ever

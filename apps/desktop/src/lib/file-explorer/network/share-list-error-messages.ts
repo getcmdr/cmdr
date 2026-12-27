@@ -13,15 +13,10 @@
  * box.
  */
 import type { ShareListError } from '#lib/ipc/bindings.js'
-import { getMessage, tString } from '#lib/intl/messages.svelte.js'
-import type { MessageKey } from '#lib/intl/keys.gen.js'
+import { tString } from '#lib/intl/messages.svelte.js'
 import { escapeMarkdown } from '#lib/error-messages/markdown-escape.js'
 import type { FriendlyErrorMessage } from '#lib/error-messages/friendly-error-message.js'
-
-/** Fills `{token}` placeholders in ONE pass, so a server literally named `{server}` stays a name. */
-function raw(key: MessageKey, params: Record<string, string> = {}): string {
-  return getMessage(key).replace(/\{([a-zA-Z]+)\}/g, (token, name: string) => params[name] ?? token)
-}
+import { rawMessage } from './raw-message'
 
 /**
  * One renderer per `ShareListError` variant. A record rather than a `switch`:
@@ -29,19 +24,19 @@ function raw(key: MessageKey, params: Record<string, string> = {}): string {
  * frontend compiling until it has words.
  */
 const SHARE_LIST_MESSAGE: { [K in ShareListError['type']]: (server: string) => string } = {
-  host_unreachable: (server) => raw('errors.shareList.hostUnreachable', { server }),
-  timeout: (server) => raw('errors.shareList.timeout', { server }),
-  auth_required: (server) => raw('errors.shareList.authRequired', { server }),
-  signing_required: (server) => raw('errors.shareList.signingRequired', { server }),
-  auth_failed: (server) => raw('errors.shareList.authFailed', { server }),
-  signature_invalid: (server) => raw('errors.shareList.signatureInvalid', { server }),
-  negotiation_invalid: (server) => raw('errors.shareList.negotiationInvalid', { server }),
-  encryption_unavailable: (server) => raw('errors.shareList.encryptionUnavailable', { server }),
-  encryption_required: (server) => raw('errors.shareList.encryptionRequired', { server }),
-  protocol_unsupported: (server) => raw('errors.shareList.protocolUnsupported', { server }),
-  protocol_error: (server) => raw('errors.shareList.protocolError', { server }),
-  resolution_failed: (server) => raw('errors.shareList.resolutionFailed', { server }),
-  missing_dependency: () => raw('errors.shareList.missingDependency'),
+  host_unreachable: (server) => rawMessage('errors.shareList.hostUnreachable', { server }),
+  timeout: (server) => rawMessage('errors.shareList.timeout', { server }),
+  auth_required: (server) => rawMessage('errors.shareList.authRequired', { server }),
+  signing_required: (server) => rawMessage('errors.shareList.signingRequired', { server }),
+  auth_failed: (server) => rawMessage('errors.shareList.authFailed', { server }),
+  signature_invalid: (server) => rawMessage('errors.shareList.signatureInvalid', { server }),
+  negotiation_invalid: (server) => rawMessage('errors.shareList.negotiationInvalid', { server }),
+  encryption_unavailable: (server) => rawMessage('errors.shareList.encryptionUnavailable', { server }),
+  encryption_required: (server) => rawMessage('errors.shareList.encryptionRequired', { server }),
+  protocol_unsupported: (server) => rawMessage('errors.shareList.protocolUnsupported', { server }),
+  protocol_error: (server) => rawMessage('errors.shareList.protocolError', { server }),
+  resolution_failed: (server) => rawMessage('errors.shareList.resolutionFailed', { server }),
+  missing_dependency: () => rawMessage('errors.shareList.missingDependency'),
 }
 
 /**

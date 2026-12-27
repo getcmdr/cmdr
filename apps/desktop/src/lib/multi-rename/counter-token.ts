@@ -29,7 +29,7 @@ const I64_MAX = 2n ** 63n - 1n
 const U32_MAX = 2n ** 32n - 1n
 
 /** Rust's `i64::from_str`: an optional sign, then digits. */
-function parseI64(text: string): number | null {
+export function parseI64(text: string): number | null {
   if (!/^[+-]?\d+$/.test(text)) return null
   const value = BigInt(text)
   return value < I64_MIN || value > I64_MAX ? null : Number(value)

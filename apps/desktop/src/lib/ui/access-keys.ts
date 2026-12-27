@@ -20,6 +20,7 @@ import type { CommandScope } from '#lib/commands/types.js'
 import { getEffectiveShortcuts } from '#lib/shortcuts/shortcuts-store.js'
 import { getActiveScopes } from '#lib/shortcuts/scope-hierarchy.js'
 import { isAltGraphHeld } from '#lib/shortcuts/key-capture.js'
+import { highlightApi } from './highlight-api'
 import { createKeyboardCues, type KeyboardCues } from './keyboard-cues'
 
 /** A letter a person can press: Latin, Greek, or Cyrillic (with any diacritics), or a digit. */
@@ -290,21 +291,6 @@ function takesText(control: HTMLElement): boolean {
 export function pressAccessKey(control: HTMLElement): void {
   control.focus()
   if (!takesText(control)) control.click()
-}
-
-interface HighlightRegistry {
-  set: (name: string, highlight: unknown) => void
-  delete: (name: string) => void
-}
-
-type HighlightConstructor = new (...ranges: Range[]) => unknown
-
-/** The CSS Custom Highlight API, which paints an underline without touching the label's text nodes. */
-function highlightApi(): { registry: HighlightRegistry; Highlight: HighlightConstructor } | null {
-  const registry = (globalThis.CSS as { highlights?: HighlightRegistry } | undefined)?.highlights
-  const Highlight = (globalThis as { Highlight?: HighlightConstructor }).Highlight
-  if (!registry || !Highlight) return null
-  return { registry, Highlight }
 }
 
 /** The "(A)" an underline desktop puts after `anchor`'s label, if there is one. */

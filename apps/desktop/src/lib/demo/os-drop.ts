@@ -8,6 +8,8 @@
  * Nothing leaves the page. See `DETAILS.md` § Files dropped in from the computer.
  */
 
+import { modifiersOf } from './drag-session.js'
+
 /** Sends one event to the main window, as wry does for its webview. */
 type EmitToMain = (event: string, payload: unknown) => void
 
@@ -168,10 +170,6 @@ export async function importDropped(
 /** Whether a browser drag carries files from outside the page. */
 function carriesFiles(event: DragEvent): boolean {
   return event.dataTransfer?.types.includes('Files') ?? false
-}
-
-function modifiersOf(event: DragEvent): { altHeld: boolean; cmdHeld: boolean; ctrlHeld: boolean; shiftHeld: boolean } {
-  return { altHeld: event.altKey, cmdHeld: event.metaKey, ctrlHeld: event.ctrlKey, shiftHeld: event.shiftKey }
 }
 
 export interface OsDrops {

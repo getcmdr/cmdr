@@ -73,7 +73,7 @@ function alwaysOn(): boolean {
 }
 
 /** Alt pressed alone: never AltGr (Ctrl+Alt on Windows), which types characters. */
-function isLoneAlt(event: KeyboardEvent): boolean {
+export function isLoneAlt(event: KeyboardEvent): boolean {
   return event.key === 'Alt' && !event.ctrlKey && !event.metaKey && !event.shiftKey && !isAltGraphHeld(event)
 }
 

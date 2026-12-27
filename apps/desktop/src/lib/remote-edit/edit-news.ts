@@ -52,7 +52,7 @@ export function savedAtOf({ status }: RemoteEdit): number | null {
   return status.type === 'saved' ? status.at : null
 }
 
-function isKept({ status }: RemoteEdit): boolean {
+export function isKept({ status }: RemoteEdit): boolean {
   return status.type === 'unsent' && status.reason === 'keptFromLastRun'
 }
 

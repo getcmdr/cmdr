@@ -43,7 +43,7 @@ export const DRAG_COMMANDS = ['start_drag_paths'] as const
 /** What an OS drag loop keeps from the page while it runs: the page sees no mouse until the drop. */
 const SWALLOWED_MOUSE = ['mousedown', 'mousemove', 'mouseup', 'click', 'dblclick', 'contextmenu'] as const
 
-function modifiersOf(event: MouseEvent | KeyboardEvent): Modifiers {
+export function modifiersOf(event: MouseEvent | KeyboardEvent): Modifiers {
   return { altHeld: event.altKey, cmdHeld: event.metaKey, ctrlHeld: event.ctrlKey, shiftHeld: event.shiftKey }
 }
 

@@ -19,6 +19,8 @@
  * the owner re-runs `findTextRanges` on every content change.
  */
 
+import { highlightApi } from './highlight-api'
+
 /** The attribute that opts an element's text into find. */
 export const FIND_REGION_ATTRIBUTE = 'data-find-region'
 
@@ -130,20 +132,6 @@ export function firstRangeFrom(ranges: readonly Range[], top: number): number {
   if (ranges.length === 0) return -1
   const index = ranges.findIndex((range) => range.getBoundingClientRect().top >= top)
   return index === -1 ? 0 : index
-}
-
-interface HighlightRegistry {
-  set: (name: string, highlight: unknown) => void
-  delete: (name: string) => void
-}
-
-type HighlightConstructor = new (...ranges: Range[]) => unknown
-
-function highlightApi(): { registry: HighlightRegistry; Highlight: HighlightConstructor } | null {
-  const registry = (globalThis.CSS as { highlights?: HighlightRegistry } | undefined)?.highlights
-  const Highlight = (globalThis as { Highlight?: HighlightConstructor }).Highlight
-  if (!registry || !Highlight) return null
-  return { registry, Highlight }
 }
 
 function regionOf(range: Range): Element | null {

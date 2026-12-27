@@ -20,8 +20,7 @@ import { flushSync } from 'svelte'
 import type { BarMenuView, BarPickVia } from '#lib/ipc/bindings.js'
 import { allocateAccessKeys, accessKeyLettersOf } from '../access-keys'
 import { captureFocusOrigin, focusHome, isInFocusHome, restoreFocus, type FocusOrigin } from '../focus-restore'
-import { createKeyboardCues, cueRule, type KeyboardCues } from '../keyboard-cues'
-import { isAltGraphHeld } from '#lib/shortcuts/key-capture.js'
+import { createKeyboardCues, cueRule, isLoneAlt, type KeyboardCues } from '../keyboard-cues'
 import { isTextInputFocused } from '#lib/utils/text-input-focus.js'
 import { createMenuStack, type MenuStack } from './menu-stack.svelte'
 import { rowLabelText, type MenuFlavor } from './rows'
@@ -102,10 +101,6 @@ const FLYOUT_NUDGE: Record<MenuFlavor, { x: number; y: number }> = {
 }
 
 const MODIFIER_KEYS: readonly string[] = ['Shift', 'Control', 'Alt', 'Meta', 'AltGraph']
-
-function isLoneAlt(event: KeyboardEvent): boolean {
-  return event.key === 'Alt' && !event.ctrlKey && !event.metaKey && !event.shiftKey && !isAltGraphHeld(event)
-}
 
 function noModifiers(event: KeyboardEvent): boolean {
   return !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey

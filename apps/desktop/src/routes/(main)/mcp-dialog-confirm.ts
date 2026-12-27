@@ -15,6 +15,7 @@ import type { ConfirmDialogType } from '#lib/commands/index.js'
 import { pressRollbackConfirm } from '#lib/file-operations/rollback-confirmers.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import type { ExplorerAPI } from './explorer-api'
+import { replyToMcp } from './mcp-reply'
 
 const log = getAppLogger('mcpListeners')
 
@@ -29,11 +30,7 @@ export async function confirmDialogForMcp(args: {
   requestId: string | undefined
 }): Promise<void> {
   const { explorer, type, onConflict, startInBackground, name, requestId } = args
-  const reply = async (body: Record<string, unknown>): Promise<void> => {
-    if (requestId === undefined) return
-    const { emit } = await import('@tauri-apps/api/event')
-    await emit('mcp-response', { requestId, ...body })
-  }
+  const reply = (body: Record<string, unknown>): Promise<void> => replyToMcp(requestId, body)
 
   // A rollback question belongs to no pane, and `RollbackConfirmDialog` answers for every host.
   if (type === 'rollback-confirmation') {

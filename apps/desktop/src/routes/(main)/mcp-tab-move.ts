@@ -17,17 +17,14 @@
 
 import type { McpTabMoveArgs } from '#lib/commands/index.js'
 import type { ExplorerAPI } from './explorer-api'
+import { replyToMcp } from './mcp-reply'
 
 export async function moveTabForMcp(request: {
   explorer: ExplorerAPI | undefined
   args: McpTabMoveArgs
 }): Promise<void> {
   const { explorer, args } = request
-  const reply = async (body: Record<string, unknown>): Promise<void> => {
-    if (args.mcpRequestId === undefined) return
-    const { emit } = await import('@tauri-apps/api/event')
-    await emit('mcp-response', { requestId: args.mcpRequestId, ...body })
-  }
+  const reply = (body: Record<string, unknown>): Promise<void> => replyToMcp(args.mcpRequestId, body)
 
   if (!explorer) {
     await reply({ ok: false, error: 'Explorer is not ready' })

@@ -45,8 +45,8 @@ export interface AnchorPlacement {
   side: 'below' | 'above'
 }
 
-function clamp(n: number, min: number, max: number): number {
-  // A surface wider / taller than the viewport gives min > max; pin to min (left / top edge).
+/** `n` within `min` and `max`. A surface wider / taller than the viewport gives min > max; that pins to min (left / top edge). */
+export function clamp(n: number, min: number, max: number): number {
   if (min > max) return min
   return Math.max(min, Math.min(max, n))
 }

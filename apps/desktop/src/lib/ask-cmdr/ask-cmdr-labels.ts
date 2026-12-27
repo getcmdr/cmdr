@@ -75,7 +75,9 @@ function folderPlace(path: LinePath): LinePlace {
   return linePlace(path, 'folder')
 }
 
-function counts(count: number): { countText: string; count: number } {
+/** A count as both the preformatted string the sentence drops in and the raw integer that picks the
+ *  plural form (the catalogs' `*Text` convention). */
+export function counts(count: number): { countText: string; count: number } {
   return { countText: formatInteger(count), count }
 }
 

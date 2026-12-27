@@ -23,6 +23,7 @@ import { capabilitiesFor } from '#lib/file-explorer/pane/volume/volume-capabilit
 import type { VolumeSelectOutcome } from '#lib/file-explorer/pane/navigate/volume-selection.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import type { ExplorerAPI } from './explorer-api'
+import { replyToMcp } from './mcp-reply'
 import {
   classifyVolumeLanding,
   expectsNewListing,
@@ -43,11 +44,7 @@ export async function selectVolumeForMcp(args: {
 }): Promise<void> {
   const { explorer, pane, name, volumeId, requestId } = args
   const selector = volumeId ?? name ?? 'unknown volume'
-  const reply = async (body: NavReplyBody): Promise<void> => {
-    if (requestId === undefined) return
-    const { emit } = await import('@tauri-apps/api/event')
-    await emit('mcp-response', { requestId, ...body })
-  }
+  const reply = (body: NavReplyBody): Promise<void> => replyToMcp(requestId, body)
 
   if (!explorer) {
     log.warn('mcp-volume-select dropped: no explorer is mounted ({pane} pane, {selector})', { pane, selector })

@@ -5,6 +5,8 @@
  * tested. See `Select.svelte` and `lib/ui/DETAILS.md` § Select for how it's wired.
  */
 
+import { clamp } from './anchored-placement'
+
 /** The subset of `DOMRect` the overlap math reads. */
 export interface ShiftRect {
   left: number
@@ -28,12 +30,6 @@ export interface OverlapShiftInput {
   viewportHeight: number
   /** Minimum gap to keep between the content and the viewport edges. */
   pad: number
-}
-
-function clamp(n: number, min: number, max: number): number {
-  // A content taller / wider than the viewport gives min > max; pin to min (top / left edge).
-  if (min > max) return min
-  return Math.max(min, Math.min(max, n))
 }
 
 /**

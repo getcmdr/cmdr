@@ -11,7 +11,7 @@
     import Icon from '#lib/ui/Icon.svelte'
     import Spinner from '#lib/ui/Spinner.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
-    import { errorMessage, providerBusyMessage, undoSkipMessage } from './ask-cmdr-labels'
+    import { counts, errorMessage, providerBusyMessage, undoSkipMessage } from './ask-cmdr-labels'
     import { renderAssistantMarkdown } from './ask-cmdr-markdown'
     import { displaySegments, groupKey } from './ask-cmdr-rounds'
     import { groupSummaryText } from './ask-cmdr-tool-group-summary'
@@ -56,17 +56,11 @@
         }
     })
 
-    /** A count as both the preformatted string the sentence drops in and the raw
-     *  integer that picks the plural form (the catalogs' `*Text` convention). */
-    function undoCounts(count: number): { countText: string; count: number } {
-        return { countText: formatInteger(count), count }
-    }
-
     /** Undo's accessible name says WHAT it would reverse: "Undo" alone tells a screen
      *  reader nothing once focus arrives without the sentence beside it. */
     const undoLabel = $derived(
         message.kind === 'renameApplied'
-            ? tString('askCmdr.renameUndo.undoLabel', undoCounts(message.fileCount))
+            ? tString('askCmdr.renameUndo.undoLabel', counts(message.fileCount))
             : '',
     )
     /** The lines explaining what an undo left behind: one per reason it recorded, naming
@@ -85,7 +79,7 @@
             explained += group.count
         }
         const unexplained = Math.max(skipped - explained, 0)
-        if (unexplained > 0) lines.push(tString('askCmdr.renameUndo.skipped', undoCounts(unexplained)))
+        if (unexplained > 0) lines.push(tString('askCmdr.renameUndo.skipped', counts(unexplained)))
         return lines
     })
 
@@ -249,13 +243,13 @@
             <span class="status-glyph"><Spinner size="sm" /></span>
             <span>{tString('askCmdr.renameUndo.undoing')}</span>
         {:else if message.undo.status === 'undone'}
-            <span>{tString('askCmdr.renameUndo.undone', undoCounts(message.undo.restored))}</span>
+            <span>{tString('askCmdr.renameUndo.undone', counts(message.undo.restored))}</span>
         {:else if message.undo.status === 'partial'}
             <!-- Loud about what stayed behind: undo never overwrites, so a file that
                  changed since keeps its new name and this says so. -->
             <div class="rename-lines">
                 {#if message.undo.restored > 0 || !message.undo.stoppedEarly}
-                    <span>{tString('askCmdr.renameUndo.partial', undoCounts(message.undo.restored))}</span>
+                    <span>{tString('askCmdr.renameUndo.partial', counts(message.undo.restored))}</span>
                 {/if}
                 <!-- One line per REASON, naming the file when a reason applies to just one.
                      `skipReasonLines` is empty when nothing was skipped, and falls back to
@@ -266,7 +260,7 @@
                 {/each}
                 {#if message.undo.refusedBatches > 0}
                     <span class="rename-note">
-                        {tString('askCmdr.renameUndo.refusedBatches', undoCounts(message.undo.refusedBatches))}
+                        {tString('askCmdr.renameUndo.refusedBatches', counts(message.undo.refusedBatches))}
                     </span>
                 {/if}
                 {#if message.undo.stoppedEarly}
@@ -277,19 +271,19 @@
             <span class="rename-note">{tString('askCmdr.renameUndo.unavailable')}</span>
         {:else if message.undo.status === 'notRecorded'}
             <div class="rename-lines">
-                <span>{tString('askCmdr.renameUndo.applied', undoCounts(message.fileCount))}</span>
+                <span>{tString('askCmdr.renameUndo.applied', counts(message.fileCount))}</span>
                 <span class="rename-note">{tString('askCmdr.renameUndo.notRecorded')}</span>
             </div>
         {:else}
             {#if message.swapsSkipped > 0}
                 <div class="rename-lines">
-                    <span>{tString('askCmdr.renameUndo.applied', undoCounts(message.fileCount))}</span>
+                    <span>{tString('askCmdr.renameUndo.applied', counts(message.fileCount))}</span>
                     <span class="rename-note">
-                        {tString('askCmdr.renameUndo.swapsSkipped', undoCounts(message.swapsSkipped))}
+                        {tString('askCmdr.renameUndo.swapsSkipped', counts(message.swapsSkipped))}
                     </span>
                 </div>
             {:else}
-                <span>{tString('askCmdr.renameUndo.applied', undoCounts(message.fileCount))}</span>
+                <span>{tString('askCmdr.renameUndo.applied', counts(message.fileCount))}</span>
             {/if}
             <button type="button" class="undo" aria-label={undoLabel} onclick={() => void undoRename(message)}>
                 {tString('askCmdr.renameUndo.undo')}
@@ -304,7 +298,7 @@
                     aria-label={undoJobLabel}
                     onclick={() => void undoRename(message, 'job')}
                 >
-                    {tString('askCmdr.renameUndo.undoJob', undoCounts(message.jobOperationIds.length))}
+                    {tString('askCmdr.renameUndo.undoJob', counts(message.jobOperationIds.length))}
                 </button>
             {/if}
         {/if}

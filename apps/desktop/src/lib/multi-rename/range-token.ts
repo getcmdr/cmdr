@@ -9,6 +9,7 @@
  * computed here. This module only reads and writes the token's text, and turns the characters the
  * user picked in the range editor (on a text of known length) into the token that takes them. Pure.
  */
+import { parseI64 } from './counter-token'
 import type { MaskTokenGrammar } from './mask-tokens'
 
 /** The text a range reads, as `RowFacts` in `mask.rs` names it. */
@@ -58,16 +59,7 @@ const FIELD_OF_LETTER: Partial<Record<string, RangeField>> = {
   G: 'grandparent',
 }
 
-const I64_MIN = -(2n ** 63n)
-const I64_MAX = 2n ** 63n - 1n
 const U64_MAX = 2n ** 64n - 1n
-
-/** Rust's `i64::from_str`: an optional sign, then digits. */
-function parseI64(text: string): number | null {
-  if (!/^[+-]?\d+$/.test(text)) return null
-  const value = BigInt(text)
-  return value < I64_MIN || value > I64_MAX ? null : Number(value)
-}
 
 /** Rust's `usize::from_str` (64-bit): an optional `+`, then digits. */
 function parseUsize(text: string): number | null {

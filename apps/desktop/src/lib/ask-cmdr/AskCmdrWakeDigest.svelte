@@ -15,6 +15,7 @@
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { formatInteger } from '#lib/intl/number-format.js'
+    import { counts } from './ask-cmdr-labels'
     import type { WakeDigestFolderView, WakeDigestRollupView } from '#lib/tauri-commands/index.js'
 
     interface Props {
@@ -24,12 +25,6 @@
     const { folders, rollups }: Props = $props()
 
     let expanded = $state(false)
-
-    /** A count as both the preformatted string the sentence drops in and the raw integer
-     *  that picks the plural form (the catalogs' `*Text` convention). */
-    function counts(count: number): { countText: string; count: number } {
-        return { countText: formatInteger(count), count }
-    }
 
     /** Every folder the digest covered, the rolled-up ones included: the summary line has to
      *  agree with what expanding reveals, and a rollup stands for real folders. */

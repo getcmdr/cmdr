@@ -16,7 +16,7 @@ import { sendMacosNotification } from '#lib/notifications/send-macos-notificatio
 import { isAnySoftDialogOpen } from '#lib/ui/open-dialogs.svelte.js'
 import type { ExplorerAPI } from '../../routes/(main)/explorer-api'
 import { announceEdit } from './announcer'
-import { editNews } from './edit-news'
+import { editNews, isKept } from './edit-news'
 import { chipSpeaksOf, editStateWords, notificationWords } from './edit-words'
 import {
   keptAreGone,
@@ -117,10 +117,6 @@ export function takeEdits(next: RemoteEdits): void {
   }
   if (hadKept && !next.sessions.some(isKept)) keptAreGone()
   if (orphansMoved) syncOrphanToast(next.orphans)
-}
-
-function isKept({ status }: RemoteEdits['sessions'][number]): boolean {
-  return status.type === 'unsent' && status.reason === 'keptFromLastRun'
 }
 
 function orphanIds(orphans: RemoteEdits['orphans']): string {
