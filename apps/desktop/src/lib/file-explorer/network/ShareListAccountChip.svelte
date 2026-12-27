@@ -58,6 +58,9 @@
     const log = getAppLogger('network')
 
     const server = $derived(shareListServerOf(path))
+    // ❗ The markup reads the name through this, ❌ never `server.label`: an open menu still reads it
+    // in the update that takes the server away, and a throw there takes the whole pane down.
+    const serverName = $derived(server?.label ?? '')
     const facts = $derived(server ? serverAccountFacts(server.host) : null)
     const label = $derived(
         facts?.listedAccount ? signedInAsLabel(facts.listedAccount) : tString('fileExplorer.network.share.signInAs'),
@@ -163,6 +166,11 @@
         }
     })
 
+    // The pane left the server under an open menu: there's nothing to act on any more.
+    $effect(() => {
+        if (!server && menu.isOpen) menu.close()
+    })
+
     onDestroy(() => {
         menu.destroy()
     })
@@ -176,7 +184,7 @@
         bind:this={button}
         aria-haspopup="menu"
         aria-expanded={menu.isOpen}
-        aria-label={tString('fileExplorer.network.share.accountMenuLabel', { account: label, hostName: server.label })}
+        aria-label={tString('fileExplorer.network.share.accountMenuLabel', { account: label, hostName: serverName })}
         onclick={(e: MouseEvent) => {
             e.stopPropagation()
             toggle()
@@ -185,7 +193,7 @@
         {label}
         <span class="chevron"></span>
     </button>
-    <Menu {menu} ariaLabel={server.label} />
+    <Menu {menu} ariaLabel={serverName} />
 {/if}
 
 <style>
