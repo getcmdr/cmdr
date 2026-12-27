@@ -234,7 +234,7 @@ describe('arm 3: a saved place with nothing registered', () => {
     expect(result).toEqual({ kind: 'already_live' })
   })
 
-  it('still says the connection did not happen for a place nothing saved answers for', async () => {
+  it('says a place nothing saved answers for was removed, ❌ never that it can’t be reached', async () => {
     // ❗ Not a silent cancel. A forget racing the dial clears the row with the
     // next `volumes-changed`, but a row that outlives the refusal (a listing and
     // a store that disagree) would otherwise leave the pane blank for good: it
@@ -243,7 +243,7 @@ describe('arm 3: a saved place with nothing registered', () => {
       throw { reason: 'no_such_server', volumeId: VOLUME_ID }
     })
     const result = await connectPlace({ volumeId: VOLUME_ID, connectionState: 'saved' })
-    expect(result).toEqual({ kind: 'refused', refusal: 'unreachable' })
+    expect(result).toEqual({ kind: 'refused', refusal: 'server_not_saved' })
   })
 
   it('still says the connection did not happen when the dial broke down some other way', async () => {

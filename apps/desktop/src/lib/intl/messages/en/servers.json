@@ -272,6 +272,10 @@
     "screenshot": "server-sign-in-refused-local-network.png",
     "screenshotNote": "The server sheet, pictured here turning down a connection with a different message. Your string is a line like that one, under a field or above the sheet’s buttons."
   },
+  "servers.refusal.serverNotSaved": "This server isn’t saved anymore. Add it again to connect.",
+  "@servers.refusal.serverNotSaved": {
+    "description": "Shown when the user opened a saved server or network share that was removed from Cmdr’s Servers list a moment before (in another pane, for example), so Cmdr no longer knows how to connect to it. Appears as the heading of a file pane, with an “Add server…” button below (servers.hub.addServer), and in the sign-in form. Nothing is wrong with the network or the password. \"Add\" is the same action as that button; \"anymore\" means \"no longer\"."
+  },
   "servers.refusal.unreachable": "Cmdr couldn’t reach {host}.",
   "@servers.refusal.unreachable": {
     "description": "Shown in the Add server form and the sign-in form when there was no route to the server at all: it’s off, the name doesn’t resolve, or the network is down. Names the address the person typed (a pane standing on a saved server says servers.paneState.unreachable instead). \"Cmdr\" is the product name.",

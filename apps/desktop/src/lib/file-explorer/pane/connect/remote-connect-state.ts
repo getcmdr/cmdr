@@ -70,6 +70,11 @@ export type RemoteConnectState =
        * while they're off. ❗ Never beside `retry`, which would only be refused again.
        */
       switchOnDirect?: () => void
+      /**
+       * Opens the add sheet over the Servers list, for a place whose server was removed. ❗ Never
+       * beside `retry`, which would only be refused again.
+       */
+      addServer?: () => void
       /** Back to the place the person came from (a refused share mount, over its share list). */
       back?: () => void
     }

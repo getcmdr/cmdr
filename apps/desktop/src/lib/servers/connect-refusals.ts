@@ -66,6 +66,11 @@ export type ConnectRefusalKind =
    * one (`RefusalSubject.directOff` names it and says which switch). Nothing was dialed, and the pane offers the switch.
    */
   | 'direct_connection_off'
+  /**
+   * The saved place this dial read is gone: the server was removed meanwhile. ❗ Not `unreachable`, which sends
+   * the reader to check a network nobody asked: adding the server again is the fix, ❌ never another try.
+   */
+  | 'server_not_saved'
   | 'unreachable'
   | 'host_key_untrusted'
   | 'host_key_revoked'
@@ -179,6 +184,7 @@ const REFUSAL_KEYS: Record<ConnectRefusalKind, MessageKey> = {
   timed_out: 'servers.refusal.timedOut',
   sign_in_helper_stuck: 'servers.refusal.signInHelperStuck',
   direct_connection_off: 'servers.refusal.directConnectionOffForAll',
+  server_not_saved: 'servers.refusal.serverNotSaved',
   unreachable: 'servers.refusal.unreachable',
   host_key_untrusted: 'servers.refusal.hostKeyUntrusted',
   host_key_revoked: 'servers.refusal.hostKeyRevoked',
@@ -373,6 +379,8 @@ const REFUSAL_FIELDS: Record<ConnectRefusalKind, RefusalField> = {
   sign_in_helper_stuck: 'form',
   // A switch in Cmdr, not a field: the pane offers it.
   direct_connection_off: 'form',
+  // Signing in can't bring a removed server back: adding it again does.
+  server_not_saved: 'form',
   unreachable: 'address',
   host_key_untrusted: 'form',
   host_key_revoked: 'form',

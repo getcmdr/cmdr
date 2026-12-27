@@ -158,7 +158,7 @@ export async function connectPlace(request: ConnectPlaceRequest): Promise<Connec
     // leave the pane blank for good, since the pane dials once per landing.
     if (refusal) {
       log.info('Nothing saved answers for the place {volumeId}', { volumeId })
-      return { kind: 'refused', refusal: 'unreachable' }
+      return { kind: 'refused', refusal: 'server_not_saved' }
     }
     log.warn('Dialing the saved place {volumeId} broke down: {error}', { volumeId, error: e })
     return { kind: 'refused', refusal: 'unreachable' }

@@ -184,6 +184,10 @@
   "@servers.refusal.signInHelperStuck": {
     "sourceHash": "6089478"
   },
+  "servers.refusal.serverNotSaved": "Deze server is niet meer opgeslagen. Voeg hem opnieuw toe om verbinding te maken.",
+  "@servers.refusal.serverNotSaved": {
+    "sourceHash": "944bfdd"
+  },
   "servers.refusal.unreachable": "Cmdr kon {host} niet bereiken.",
   "@servers.refusal.unreachable": {
     "sourceHash": "6fcba90"

@@ -63,6 +63,11 @@ export interface PlaceConnectDeps {
    * once the server is live: only then is its home folder known.
    */
   openingPath?: () => (() => Promise<string>) | null
+  /**
+   * Takes the pane to the Servers list with the add sheet over it, filled in from `path` where
+   * a place's path names its server: the way on for a place whose server was removed.
+   */
+  addServer?: (path: string | null) => void
   /** Back to where the pane was before the place, for the view a cancel leaves. */
   goBack?: () => void
   /** Whether there is a back to go to; without one the view offers none. */
@@ -329,8 +334,18 @@ export function createPlaceConnect(deps: PlaceConnectDeps): PlaceConnect {
         switchOnDirect: () => void allowDirectConnection(directOff).then(dialAgain),
       }
     }
+    const { addServer } = deps
+    const wayOn =
+      refusal !== 'server_not_saved'
+        ? { retry: dialAgain }
+        : addServer && {
+            addServer: () => {
+              addServer(parsed ? info.path : null)
+            },
+          }
     return {
       kind: 'refused',
+      ...wayOn,
       refusal: wordPaneRefusal(refusal, {
         host: parsed?.host ?? info.name,
         // An NFS place has no account in its path: AUTH_SYS carries a uid, a setting.
@@ -339,7 +354,6 @@ export function createPlaceConnect(deps: PlaceConnectDeps): PlaceConnect {
         protocol: parsed?.protocol,
         region,
       }),
-      retry: dialAgain,
     }
   }
 

@@ -234,3 +234,22 @@ describe('a single dial with its own hint', () => {
     target.remove()
   })
 })
+
+describe('a place whose server was removed', () => {
+  it('offers "Add server…" and no Try again', async () => {
+    const addServer = vi.fn()
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    mount(RemoteConnectView, {
+      target,
+      props: { name: 'Testnas', state: { kind: 'refused', refusal: 'This server isn’t saved anymore.', addServer } },
+    })
+    await tick()
+
+    const buttons = [...target.querySelectorAll('button')]
+    expect(buttons.map((button) => button.textContent.trim())).toEqual(['Add server…'])
+    buttons[0].click()
+    expect(addServer).toHaveBeenCalledOnce()
+    target.remove()
+  })
+})

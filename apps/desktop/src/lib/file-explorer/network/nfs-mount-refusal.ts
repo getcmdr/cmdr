@@ -1,5 +1,6 @@
 /**
- * The way out of an NFS server-refusal screen (`nfsMountRefused`): the server turned this
+ * The ways out of a pane that lead through the Servers list to the add sheet: a place whose
+ * server was removed (`addServer` in `pane/connect/place-connect.svelte.ts`), and the way out of an NFS server-refusal screen (`nfsMountRefused`): the server turned this
  * Mac's mount away, and Cmdr's own NFS client often gets in where the mount can't. So the
  * screen's "Connect through Servers" opens the SAVED place that server and export already
  * are, when one is (the pane lands on it and dials, as a Servers row's open does), else takes
@@ -22,6 +23,9 @@ import { savedNfsPlaceForMount } from '#lib/tauri-commands/index.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 
 const log = getAppLogger('servers')
+
+/** The server a pane wants added: an NFS mount's, or a removed one's `address` (`null` when its path names none). */
+export type ServerToAdd = NfsMountSource | { address: string | null }
 
 /** Where each way the sheet can end lands, for the pane that showed the refusal. */
 export interface NfsRefusalDeps {
@@ -57,8 +61,8 @@ export function nfsAddressOf(server: NfsMountSource): string {
  * it. Resolves when the sheet closes, so the caller runs it detached; ❗ it never rejects: a
  * lookup or a sheet that broke down is logged, and the pane stays on the list.
  */
-export async function connectThroughServers(deps: NfsRefusalDeps, server: NfsMountSource | null): Promise<void> {
-  if (server) {
+export async function connectThroughServers(deps: NfsRefusalDeps, server: ServerToAdd | null): Promise<void> {
+  if (server && 'host' in server) {
     const volumeId = await savedPlaceOf(server)
     if (volumeId !== null && (await deps.openSavedPlace(volumeId))) return
   }
@@ -66,8 +70,9 @@ export async function connectThroughServers(deps: NfsRefusalDeps, server: NfsMou
   if (!server) return
   try {
     await openAddServerSheet({
-      prefill: nfsAddressOf(server),
-      protocol: 'nfs',
+      ...('host' in server
+        ? { prefill: nfsAddressOf(server), protocol: 'nfs' as const }
+        : { prefill: server.address ?? undefined }),
       onSmbHandOff: (handOff) => {
         deps.openSmbHandOff(handOff)
       },
@@ -79,7 +84,7 @@ export async function connectThroughServers(deps: NfsRefusalDeps, server: NfsMou
       },
     })
   } catch (error) {
-    log.warn("Couldn't open the add sheet from an NFS refusal: {error}", { error })
+    log.warn("Couldn't open the add sheet from a refusal: {error}", { error })
   }
 }
 

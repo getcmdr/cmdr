@@ -27,6 +27,10 @@
   "@servers.refusal.timedOut": {
     "sourceHash": "49b8ebb"
   },
+  "servers.refusal.serverNotSaved": "Este servidor ya no está guardado. Agrégalo de nuevo para conectarte.",
+  "@servers.refusal.serverNotSaved": {
+    "sourceHash": "db32ff1"
+  },
   "servers.refusal.unreachable": "Cmdr no pudo acceder a {host}.",
   "@servers.refusal.unreachable": {
     "sourceHash": "50b8e0a"

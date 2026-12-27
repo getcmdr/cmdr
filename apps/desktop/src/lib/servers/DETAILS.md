@@ -130,9 +130,12 @@ the reason instead, and ❌ never renders an inert "Sign in…" button.
 the arm was picked from went stale: `volumes-changed` is debounced (150 ms), so another pane's dial can register the
 place, or a forget can take it away, between the read and the dial. It crosses the throw as a `SavedPlaceFailure`.
 `already_connected` is a MOVE, ❌ never a sentence: `connect-flow.ts` answers `already_live` (the pane reloads onto the
-live place), and `open-sign-in.ts`'s dial answers `connected` (the sheet closes onto it). `no_such_server` still reads
-as `unreachable`, like an untyped throw (a broken bridge). A forget's row leaves with the next `volumes-changed`, but ❌
-a silent cancel would leave the pane blank for good whenever the row outlives the refusal, since the pane dials once per
+live place), and `open-sign-in.ts`'s dial answers `connected` (the sheet closes onto it). `no_such_server` is
+`server_not_saved` ("This server isn't saved anymore"): the pane offers "Add server…" in Try again's place, which takes
+it to the Servers list with the add sheet filled in from the place's own path (`addServer` in `place-connect.svelte.ts`;
+an SMB share's path names no server, so its sheet opens empty), and the sign-in sheet says it above its buttons. An
+untyped throw (a broken bridge) reads as `unreachable`. A forget's row leaves with the next `volumes-changed`, but ❌ a
+silent cancel would leave the pane blank for good whenever the row outlives the refusal, since the pane dials once per
 landing; `apps/desktop/test/e2e-playwright/servers.spec.ts`'s synthetic place is exactly such a row.
 
 Two dials that both pass the registry check can't register one place twice: both mint the same id from

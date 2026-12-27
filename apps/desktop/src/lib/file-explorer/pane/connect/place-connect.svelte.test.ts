@@ -254,21 +254,23 @@ describe('createPlaceConnect', () => {
   /** The pane's live `VolumeInfo`, reactive so a reassignment re-runs the factory's effect. */
   let info = $state<VolumeInfo | null>(null)
 
-  function create(): { sub: PlaceConnect; enter: ReturnType<typeof vi.fn> } {
+  function create(): { sub: PlaceConnect; enter: ReturnType<typeof vi.fn>; addServer: ReturnType<typeof vi.fn> } {
     const enter = vi.fn()
+    const addServer = vi.fn()
     let sub!: PlaceConnect
     dispose = $effect.root(() => {
       sub = createPlaceConnect({
         getVolumeId: () => info?.id ?? 'root',
         getCurrentVolumeInfo: () => info,
         getVolumePath: () => savedPlace.path,
+        addServer,
         getCurrentPath: () => savedPlace.path,
         getEnteredPath: () => savedPlace.path,
         enter,
       })
     })
     flushSync()
-    return { sub, enter }
+    return { sub, enter, addServer }
   }
 
   beforeEach(() => {
@@ -361,6 +363,19 @@ describe('createPlaceConnect', () => {
       expect(sub.state).toBeNull()
     })
     expect(connectPlace).toHaveBeenCalledTimes(2)
+  })
+
+  it('offers to add a removed server again, from its own address, ❌ never another try', async () => {
+    connectPlace.mockResolvedValue({ kind: 'refused', refusal: 'server_not_saved' })
+    const { sub, addServer } = create()
+    await vi.waitFor(() => {
+      expect(sub.state?.kind).toBe('refused')
+    })
+    if (sub.state?.kind !== 'refused') throw new Error('not refused')
+    expect(sub.state.retry).toBeUndefined()
+
+    sub.state.addServer?.()
+    expect(addServer).toHaveBeenCalledExactlyOnceWith(savedPlace.path)
   })
 
   it('offers to switch direct connections on for a share they keep shut, then opens it', async () => {

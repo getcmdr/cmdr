@@ -183,6 +183,10 @@
   "@servers.refusal.signInHelperStuck": {
     "sourceHash": "6089478"
   },
+  "servers.refusal.serverNotSaved": "Este servidor ya no está guardado. Añádelo de nuevo para conectarte.",
+  "@servers.refusal.serverNotSaved": {
+    "sourceHash": "944bfdd"
+  },
   "servers.refusal.unreachable": "Cmdr no ha podido acceder a {host}.",
   "@servers.refusal.unreachable": {
     "sourceHash": "6fcba90"

@@ -193,7 +193,7 @@ describe('a place that is asking, with nothing registered', () => {
     await seam
   })
 
-  it('still says the connection did not happen when nothing saved answers for the place', async () => {
+  it('says the server was removed when nothing saved answers for the place', async () => {
     // ❗ Not a silent close: a closed sheet hands the pane nothing to say, and a
     // row that outlives the refusal would leave the pane blank for good.
     ipc.mock('connect_saved_place', () => {
@@ -207,7 +207,7 @@ describe('a place that is asking, with nothing registered', () => {
       secret: { secret: 'hunter2', remember: false },
       username: null,
     })
-    expect(outcome).toEqual({ kind: 'refused', refusal: 'unreachable' })
+    expect(outcome).toEqual({ kind: 'refused', refusal: 'server_not_saved' })
 
     closeSignInSheet({ kind: 'cancelled' })
     await seam

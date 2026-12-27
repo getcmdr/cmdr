@@ -128,8 +128,8 @@
     import { createEdgeFlowHandlers } from './navigate/edge-flow-handlers'
     import { createPaneMirror } from './pane-mirror'
     import type { SmbHandOff } from '#lib/servers/open-sign-in.js'
-    import type { AttributeChangeRequest, ListingError, NfsMountSource } from '#lib/ipc/bindings.js'
-    import { connectThroughServers } from '../network/nfs-mount-refusal'
+    import type { AttributeChangeRequest, ListingError } from '#lib/ipc/bindings.js'
+    import { connectThroughServers, type ServerToAdd } from '../network/nfs-mount-refusal'
     import { createKeyDispatch } from './input/key-dispatch'
     import {
         focusActivePane as focusActivePaneOf,
@@ -1404,9 +1404,10 @@
      * "Connect through Servers" on `pane`'s NFS server-refusal screen, landing in THAT pane
      * (the one showing the refusal, which needn't be the focused one): the saved place the
      * mount comes from, picked the way the switcher picks one, else the Servers list and the
-     * add sheet on the server the mount table named (`nfs-mount-refusal.ts`).
+     * add sheet on the server the mount table named (`nfs-mount-refusal.ts`). "Add server…" on a
+     * place whose server was removed takes the same way, straight to the sheet.
      */
-    function connectThroughServersIn(pane: 'left' | 'right', server: NfsMountSource | null): void {
+    function connectThroughServersIn(pane: 'left' | 'right', server: ServerToAdd | null): void {
         void connectThroughServers(
             {
                 openSavedPlace: async (volumeId) =>
@@ -1719,7 +1720,7 @@
                     unreachable={getActiveTab(tabMgr).unreachable}
                     onRetryUnreachable={() => edgeFlow.handleRetryUnreachable(paneId)}
                     onOpenHome={() => edgeFlow.handleOpenHome(paneId)}
-                    onConnectThroughServers={(server: NfsMountSource | null) => {
+                    onConnectThroughServers={(server: ServerToAdd | null) => {
                         connectThroughServersIn(paneId, server)
                     }}
                     openingPath={() => openingPathOf(navigateDeps, paneId)}

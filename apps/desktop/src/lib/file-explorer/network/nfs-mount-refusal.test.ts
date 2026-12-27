@@ -126,3 +126,18 @@ describe('connectThroughServers', () => {
     expect(deps.showServersList).toHaveBeenCalledOnce()
   })
 })
+
+describe('a place whose server was removed', () => {
+  it('opens the add sheet over the Servers list, filled in from the place’s own path', async () => {
+    const deps = makeDeps()
+    await connectThroughServers(deps, { address: 'sftp://test_user_1@testnas.local:22/srv' })
+    expect(deps.showServersList).toHaveBeenCalledOnce()
+    expect(savedNfsPlaceForMount).not.toHaveBeenCalled()
+    expect(openAddServerSheet.mock.calls[0][0]).toMatchObject({ prefill: 'sftp://test_user_1@testnas.local:22/srv' })
+  })
+
+  it('opens it empty when the path names no server', async () => {
+    await connectThroughServers(makeDeps(), { address: null })
+    expect((openAddServerSheet.mock.calls[0][0] as { prefill?: string }).prefill).toBeUndefined()
+  })
+})

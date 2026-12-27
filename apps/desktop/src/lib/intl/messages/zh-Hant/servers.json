@@ -183,6 +183,10 @@
   "@servers.refusal.signInHelperStuck": {
     "sourceHash": "6089478"
   },
+  "servers.refusal.serverNotSaved": "這台伺服器已經沒有儲存了。要連線，請重新加入。",
+  "@servers.refusal.serverNotSaved": {
+    "sourceHash": "944bfdd"
+  },
   "servers.refusal.unreachable": "Cmdr 連不上 {host}。",
   "@servers.refusal.unreachable": {
     "sourceHash": "6fcba90"

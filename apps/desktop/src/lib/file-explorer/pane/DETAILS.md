@@ -3019,8 +3019,9 @@ The producers:
   "Signed out of …": nothing dropped) and a `back`, with the sheet opened over it at once since the person just started
   the mount; and every other `MountError` as `refused` with the `renderMountError` sentence, `retry`, and `back`
   (`direct_connection_off` has `switchOnDirect` instead of `retry`, here and in `place-connect.svelte.ts`:
-  `../network/DETAILS.md`). ❗ The controller keeps no password: Try again mounts with no credentials, and a sheet's
-  answer the server never judged (out of reach, share missing) is already the backend's session credential
+  `../network/DETAILS.md`; a place whose server was removed has `addServer` there: `#lib/servers/DETAILS.md` § "The
+  three arms"). ❗ The controller keeps no password: Try again mounts with no credentials, and a sheet's answer the
+  server never judged (out of reach, share missing) is already the backend's session credential
   (`share_list_sign_in.rs::mount_with_sheet_answer`); only the username stays, as the sheet's prefill. `back` (both
   arms, "Go back") returns to the share list. The view is keyed on "is it a wait", so a Try again's wait starts quiet
   again like a fresh one.

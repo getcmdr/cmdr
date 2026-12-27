@@ -551,9 +551,9 @@ function dialSavedPlaceAttempt(volumeId: string): SignInAttempt {
       // the pane nothing to say, and a row that outlives the refusal stays blank.
       if (refusal) {
         log.info('Nothing saved answers for the place {volumeId}', { volumeId })
-      } else {
-        log.warn('Dialing the saved place {volumeId} broke down: {error}', { volumeId, error: e })
+        return { kind: 'refused', refusal: 'server_not_saved' }
       }
+      log.warn('Dialing the saved place {volumeId} broke down: {error}', { volumeId, error: e })
       return { kind: 'refused', refusal: 'unreachable' }
     }
   }
