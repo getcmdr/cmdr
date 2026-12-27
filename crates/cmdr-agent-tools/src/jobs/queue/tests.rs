@@ -96,6 +96,7 @@ fn a_start_that_did_not_happen_is_a_refusal() {
     assert!(start_now_answer(id(), StartNowOutcome::Started).is_ok());
     for outcome in [
         StartNowOutcome::SharesFiles,
+        StartNowOutcome::MayShareFiles,
         StartNowOutcome::DriveEjecting,
         StartNowOutcome::NotQueued,
     ] {
@@ -420,7 +421,7 @@ fn every_queue_refusal_has_its_token_its_fields_and_its_sentence() {
         ),
         (
             json!({ "refusal": "orderMatters", "operationId": "op-1" }),
-            "Operation op-1 works with the same files or folder as an operation ahead of it, so it keeps waiting for its turn. A person can start it anyway in Cmdr's operation queue.",
+            "Operation op-1 works, or may work, with the same files or folder as an operation ahead of it, so it keeps waiting for its turn. A person can start it anyway in Cmdr's operation queue.",
         ),
         (
             json!({ "refusal": "driveEjecting", "operationId": "op-1" }),

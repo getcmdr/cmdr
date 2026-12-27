@@ -159,6 +159,10 @@
   "@queue.startNow.body": {
     "sourceHash": "9ee8dae"
   },
+  "queue.startNow.cannotTellBody": "Cmdr 无法判断这项操作和排在前面的一项操作是否会用到相同的文件。如果会，它们可能会互相妨碍。",
+  "@queue.startNow.cannotTellBody": {
+    "sourceHash": "895a455"
+  },
   "queue.startNow.keepWaiting": "继续等待",
   "@queue.startNow.keepWaiting": {
     "sourceHash": "b9ad2e4"

@@ -64,10 +64,12 @@ impl super::super::Operations {
             summary.items = Some(volume_items_at(&**volume, &sources, config.source_kinds, None));
         }
 
-        let footprint = manager::Footprint::changing(match &volume {
-            Some(volume) => manager::places_on(&**volume, &sources),
-            None => sources.iter().map(|source| source.wire().into_owned()).collect(),
-        });
+        let footprint = manager::Footprint::changing(
+            sources
+                .iter()
+                .map(|source| manager::place_of(volume.as_deref(), source))
+                .collect(),
+        );
         let descriptor = OperationDescriptor {
             operation_id: operation_id.clone(),
             operation_type: WriteOperationType::Delete,

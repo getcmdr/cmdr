@@ -198,3 +198,192 @@ async fn it_keeps_waiting_while_its_drive_is_being_ejected() {
     let _ = held.release.send(());
     finish(&engine, running, queued);
 }
+
+/// A held op with a footprint of its own, on `lane`.
+fn hold_touching(engine: &TestOperations, label: &str, footprint: Footprint) -> Held {
+    let id = OperationId::from_wire(label);
+    let (started_tx, started) = oneshot::channel();
+    let (release, release_rx) = oneshot::channel();
+    let mut touching = descriptor(&id, vec!["lane"]);
+    touching.footprint = footprint;
+    engine.manager().spawn_managed(
+        touching,
+        engine.new_state(),
+        gated_deferred(id.clone(), started_tx, release_rx),
+    );
+    Held { id, started, release }
+}
+
+fn copy_of(source: &str, into: &str) -> Footprint {
+    Footprint::transfer(vec![source.to_string()], false, into.to_string())
+}
+
+/// The first of several copies into `/dst`, running, and one more waiting behind it.
+async fn copies_into_one_folder(engine: &TestOperations, waiting: &[(&str, &str)]) -> (Held, Vec<Held>) {
+    let mut running = hold_touching(engine, "running", copy_of("/s/big", "/dst"));
+    runs(&mut running).await;
+    let waiting = waiting
+        .iter()
+        .map(|(label, source)| hold_touching(engine, label, copy_of(source, "/dst")))
+        .collect();
+    (running, waiting)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_op_that_lands_the_same_name_as_one_ahead_asks_first() {
+    let engine = TestOperations::new();
+    let (running, mut queued) = copies_into_one_folder(&engine, &[("small", "/s/small"), ("big", "/t/big")]).await;
+
+    assert_eq!(start(&engine, &queued[1]), StartNowOutcome::SharesFiles);
+    assert_eq!(status(&engine, &queued[1]), Some(LifecycleStatus::Queued));
+    assert_eq!(start(&engine, &queued[0]), StartNowOutcome::Started, "another name");
+    runs(&mut queued[0]).await;
+    assert_eq!(
+        engine.manager().start_queued_now(&queued[1].id, true),
+        StartNowOutcome::Started,
+        "a person said yes"
+    );
+    runs(&mut queued[1]).await;
+    finish(&engine, running, queued);
+}
+
+/// What waits BEHIND it can't care: it starts after this one either way.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_op_waiting_behind_asks_nothing() {
+    let engine = TestOperations::new();
+    let (running, mut queued) = copies_into_one_folder(&engine, &[("first", "/s/a"), ("second", "/t/a")]).await;
+    assert_eq!(start(&engine, &queued[0]), StartNowOutcome::Started);
+    runs(&mut queued[0]).await;
+    assert_eq!(
+        start(&engine, &queued[1]),
+        StartNowOutcome::SharesFiles,
+        "now it runs ahead"
+    );
+    finish(&engine, running, queued);
+}
+
+/// ❗ The line can change while the paths are compared, and an agent has nobody to ask.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn one_that_moves_ahead_during_the_comparison_is_compared_too() {
+    let engine = TestOperations::new();
+    let (running, queued) = copies_into_one_folder(&engine, &[("asked", "/s/a"), ("behind", "/t/a")]).await;
+    let mgr = engine.manager();
+
+    let outcome = mgr.start_queued_now_between(&queued[0].id, false, || {
+        mgr.move_queued(&queued[1].id, QueueMoveDirection::Earlier);
+    });
+
+    assert_eq!(outcome, StartNowOutcome::SharesFiles);
+    assert_eq!(status(&engine, &queued[0]), Some(LifecycleStatus::Queued));
+    finish(&engine, running, queued);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn one_that_starts_from_behind_during_the_comparison_is_compared_too() {
+    let engine = TestOperations::new();
+    let (running, mut queued) = copies_into_one_folder(&engine, &[("asked", "/s/a"), ("behind", "/t/a")]).await;
+    let mgr = engine.manager();
+
+    let outcome = mgr.start_queued_now_between(&queued[0].id, false, || {
+        mgr.start_queued_now(&queued[1].id, true);
+    });
+
+    assert_eq!(outcome, StartNowOutcome::SharesFiles);
+    runs(&mut queued[1]).await;
+    finish(&engine, running, queued);
+}
+
+/// A compress whose person settled for a zip makes another file than it joined the line with.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn one_that_settles_for_another_file_during_the_comparison_is_compared_again() {
+    let engine = TestOperations::new();
+    let packs = |to: &str| Footprint::making(vec!["/s/x".to_string()], false, to.to_string());
+    let mut running = hold_touching(&engine, "packs", packs("/dst/x.7z"));
+    runs(&mut running).await;
+    let queued = vec![hold_touching(&engine, "asked", copy_of("/t/x.zip", "/dst"))];
+    let mgr = engine.manager();
+
+    let outcome = mgr.start_queued_now_between(&queued[0].id, false, || {
+        mgr.now_goes_to(
+            &running.id,
+            "/dst/x.zip".into(),
+            "/dst/x.zip".into(),
+            "/dst/x.zip".into(),
+        );
+    });
+
+    assert_eq!(outcome, StartNowOutcome::SharesFiles);
+    finish(&engine, running, queued);
+}
+
+/// Only an undo's journal rows know what it touches, so it asks, and so does what starts beside it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_undo_asks_first_and_so_does_what_would_start_beside_one() {
+    let engine = TestOperations::new();
+    let mut running = hold_touching(&engine, "running", copy_of("/s/big", "/dst"));
+    runs(&mut running).await;
+    let mut queued = vec![
+        hold_touching(&engine, "undo", Footprint::unknown()),
+        hold_touching(&engine, "copy", copy_of("/s/small", "/other")),
+    ];
+    assert_eq!(start(&engine, &queued[0]), StartNowOutcome::MayShareFiles);
+    assert_eq!(start(&engine, &queued[1]), StartNowOutcome::MayShareFiles);
+    assert_eq!(
+        engine.manager().start_queued_now(&queued[0].id, true),
+        StartNowOutcome::Started
+    );
+    runs(&mut queued[0]).await;
+    finish(&engine, running, queued);
+}
+
+/// ❗ Pressed twice at once, it starts once and takes one place on its lane.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn pressed_twice_at_once_it_starts_once() {
+    for _ in 0..50 {
+        let engine = TestOperations::new();
+        let (running, mut queued) = line(&engine, 1).await;
+        let id = queued[0].id.clone();
+        let outcomes = std::thread::scope(|scope| {
+            let press = || engine.manager().start_queued_now(&id, false);
+            let both = [scope.spawn(press), scope.spawn(press)];
+            both.map(|press| press.join().expect("no panic"))
+        });
+        assert!(outcomes.contains(&StartNowOutcome::Started) && outcomes.contains(&StartNowOutcome::NotQueued));
+        runs(&mut queued[0]).await;
+        assert_eq!(engine.manager().lane_use_snapshot().get("lane"), Some(&2));
+        settle(&engine, queued.remove(0)).await;
+        settle(&engine, running).await;
+        assert!(engine.manager().lane_use_snapshot().is_empty());
+    }
+}
+
+/// A started op that panics gives back its own place alone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_started_op_that_panics_gives_back_one_place() {
+    let engine = TestOperations::new();
+    let (running, queued) = line(&engine, 0).await;
+    let id = OperationId::from_wire("panics");
+    let op = id.clone();
+    engine.manager().spawn_managed(
+        descriptor(&id, vec!["lane"]),
+        engine.new_state(),
+        Box::new(move |ops: crate::Operations| {
+            Box::pin(async move {
+                let _guard = ManagedTaskGuard::new(ops.manager(), op);
+                panic!("a panic the guard cleans up after");
+            })
+        }),
+    );
+    assert_eq!(engine.manager().start_queued_now(&id, false), StartNowOutcome::Started);
+    let mgr = engine.manager();
+    wait_until_async(WAIT, "the panicked op leaves the list", || {
+        mgr.lifecycle_status(&id).is_none()
+    })
+    .await;
+    assert_eq!(
+        mgr.lane_use_snapshot().get("lane"),
+        Some(&1),
+        "the first one still holds it"
+    );
+    finish(&engine, running, queued);
+}

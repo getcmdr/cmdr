@@ -56,7 +56,7 @@ pub(crate) struct QueueRequest {
     /// pause acts on a running operation; a queued one isn't touching a device yet, so pausing
     /// it is refused rather than silently ignored. cancel keeps what's already written.
     /// start_now starts a queued operation beside whatever runs or is paused on its drives; it's
-    /// refused when the operation works with the same files as one ahead of it.
+    /// refused when the operation works, or may work, with the same files as one ahead of it.
     /// continue_without_gone answers an operation's pendingSourcesGone question by carrying on
     /// with the sources still there (cancel is the other answer). skip_locked answers a move's
     /// pendingLockedSources question by leaving the Locked items where they are and moving the
@@ -98,8 +98,8 @@ pub(crate) enum QueueRefusal {
     NotPaused { operation_id: String },
     /// `start_now`, and the operation isn't waiting in the queue.
     NotWaiting { operation_id: String },
-    /// `start_now`, and an unfinished operation ahead works with the same files, so only a
-    /// person may start it early.
+    /// `start_now`, and an unfinished operation ahead works (or may work) with the same files,
+    /// so only a person may start it early.
     OrderMatters { operation_id: String },
     /// `start_now`, and one of its drives is being ejected.
     DriveEjecting { operation_id: String },
@@ -128,7 +128,7 @@ impl WireRefusal for QueueRefusal {
             ),
             Self::OrderMatters { operation_id } => format!(
                 // allowed-pluralize-noun: an operation id, no count
-                "Operation {operation_id} works with the same files or folder as an operation ahead of it, so it keeps waiting for its turn. A person can start it anyway in Cmdr's operation queue."
+                "Operation {operation_id} works, or may work, with the same files or folder as an operation ahead of it, so it keeps waiting for its turn. A person can start it anyway in Cmdr's operation queue."
             ),
             Self::DriveEjecting { operation_id } => {
                 format!("Operation {operation_id} is still waiting: one of its drives is being ejected.")
@@ -399,7 +399,7 @@ fn start_now_answer(id: OperationId, outcome: StartNowOutcome) -> Result<QueueOu
     Err(Failure::Tool(match outcome {
         StartNowOutcome::Started => return Ok(QueueOutcome::StartedNow(id)),
         StartNowOutcome::NotQueued => QueueRefusal::NotWaiting { operation_id },
-        StartNowOutcome::SharesFiles => QueueRefusal::OrderMatters { operation_id },
+        StartNowOutcome::SharesFiles | StartNowOutcome::MayShareFiles => QueueRefusal::OrderMatters { operation_id },
         StartNowOutcome::DriveEjecting => QueueRefusal::DriveEjecting { operation_id },
     }))
 }

@@ -1004,7 +1004,7 @@ fn descriptor_on_lane(
     preview_id: Option<String>,
 ) -> super::manager::OperationDescriptor {
     super::manager::OperationDescriptor {
-        footprint: crate::manager::Footprint::untold(),
+        footprint: crate::manager::Footprint::nothing(),
         operation_id: op_id.clone(),
         operation_type: WriteOperationType::Copy,
         lanes: vec![cmdr_fs::volume::LaneKey::new(lane)],

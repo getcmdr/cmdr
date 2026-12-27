@@ -161,6 +161,10 @@
   "@queue.startNow.body": {
     "sourceHash": "9ee8dae"
   },
+  "queue.startNow.cannotTellBody": "Cmdr kan niet zien of deze bewerking dezelfde bestanden nodig heeft als een bewerking die eerder aan de beurt is. Zo ja, dan kunnen ze elkaar in de weg zitten.",
+  "@queue.startNow.cannotTellBody": {
+    "sourceHash": "895a455"
+  },
   "queue.startNow.keepWaiting": "Blijf wachten",
   "@queue.startNow.keepWaiting": {
     "sourceHash": "b9ad2e4"

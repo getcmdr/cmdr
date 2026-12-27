@@ -1,8 +1,8 @@
 <script lang="ts">
     /**
      * The question "Start now" asks when the backend says the waiting operation works
-     * with the same files as an unfinished one ahead of it (`shares_files`): their order
-     * may matter. Waiting is the default button, so a reflex Return changes nothing.
+     * with the same files as an unfinished one ahead of it (`shares_files`), or that it
+     * can't tell (`may_share_files`, an undo): their order may matter. Waiting is the default button, so a reflex Return changes nothing.
      * Presentational: the queue row owns whether it's up. `queue/DETAILS.md` § "Start now".
      */
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
@@ -11,12 +11,14 @@
     import { tString } from '#lib/intl/messages.svelte.js'
 
     interface Props {
+        /** Cmdr can't tell whether the two work with the same files, and says so. */
+        cannotTell?: boolean
         onConfirm: () => void
         /** Leave it in line. Also what Escape and × do. */
         onCancel: () => void
     }
 
-    const { onConfirm, onCancel }: Props = $props()
+    const { cannotTell = false, onConfirm, onCancel }: Props = $props()
 </script>
 
 <ModalDialog
@@ -28,7 +30,9 @@
 >
     {#snippet title()}{tString('queue.startNow.title')}{/snippet}
 
-    <p id="start-now-confirmation-body" class="start-now-body">{tString('queue.startNow.body')}</p>
+    <p id="start-now-confirmation-body" class="start-now-body">
+        {cannotTell ? tString('queue.startNow.cannotTellBody') : tString('queue.startNow.body')}
+    </p>
 
     {#snippet footer()}
         <Button variant="secondary" onclick={onConfirm}>{tString('queue.row.startNow')}</Button>

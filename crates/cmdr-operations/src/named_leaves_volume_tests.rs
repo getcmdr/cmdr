@@ -725,7 +725,7 @@ async fn a_source_pruned_after_admission_leaves_the_rest_landing_named() {
         let settle_holder = holder.clone();
         rig.engine.manager().spawn_managed(
             OperationDescriptor {
-                footprint: crate::manager::Footprint::untold(),
+                footprint: crate::manager::Footprint::nothing(),
                 operation_id: holder,
                 operation_type: WriteOperationType::Copy,
                 lanes: vec![LaneKey::new("lane")],

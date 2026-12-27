@@ -103,7 +103,7 @@ mod wire;
 pub(crate) use super::types::OperationItems;
 pub use super::types::{OperationSnapshot, OperationSummaryText, OperationsChanged};
 pub(crate) use descriptor::{DeferredStart, OperationDescriptor};
-pub(crate) use footprint::{Footprint, local_place, local_places, place_on, places_on};
+pub(crate) use footprint::{Footprint, local_place, local_places, place_of, place_on, places_on};
 use guards::InstantTaskGuard;
 pub(crate) use guards::ManagedTaskGuard;
 pub use wire::{PauseAllOutcome, PauseOutcome, QueueMoveDirection, QueueMoveOutcome, StartNowOutcome};
@@ -283,7 +283,7 @@ impl OperationManager {
     /// on its normal exit.
     pub(crate) fn spawn_managed(
         self: &Arc<Self>,
-        descriptor: OperationDescriptor,
+        mut descriptor: OperationDescriptor,
         state: Arc<WriteOperationState>,
         deferred: DeferredStart,
     ) {
@@ -297,13 +297,18 @@ impl OperationManager {
                 manager.broadcast_changed();
             }
         });
-        state.held_volumes.note(
-            descriptor
-                .volume_ids
+        let volumes: Vec<_> = descriptor
+            .volume_ids
+            .iter()
+            .filter_map(|id| Some((id.clone(), self.host.volumes().get(id)?)))
+            .collect();
+        descriptor.footprint.rooted_at(
+            volumes
                 .iter()
-                .filter_map(|id| Some((id.clone(), self.host.volumes().get(id)?)))
+                .map(|(id, volume)| (id.clone(), volume.root().wire().into_owned()))
                 .collect(),
         );
+        state.held_volumes.note(volumes);
         self.registry.insert(operation_id.clone(), Arc::clone(&state));
 
         // Claim the confirming dialog's preview before the record exists, so a
@@ -610,13 +615,15 @@ impl OperationManager {
     }
 
     /// The op makes its archive at `destination` now, `shown` as its row names it: the person
-    /// settled for another one than it started with.
-    pub(super) fn now_goes_to(&self, operation_id: &OperationId, destination: String, shown: String) {
+    /// settled for another one than it started with. `place` is it for "Start now"
+    /// (`footprint.rs::place_on`).
+    pub(super) fn now_goes_to(&self, operation_id: &OperationId, destination: String, shown: String, place: String) {
         {
             let mut inner = self.inner.lock_ignore_poison();
             let Some(rec) = inner.records.get_mut(operation_id) else {
                 return;
             };
+            rec.descriptor.footprint.now_makes(place);
             rec.descriptor.summary.destination = Some(destination);
             if let Some(items) = &mut rec.descriptor.summary.items {
                 items.to = Some(shown);

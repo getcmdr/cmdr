@@ -200,8 +200,8 @@ impl crate::Operations {
         // volume, including a locally mounted removable drive, stays on its Volume
         // route so its listing and connection semantics remain authoritative.
         let uses_local_paths = self.host().volumes().local_disk(&volume_id).is_some();
-        let (lanes, volume_ids, settled_volume, rows) = if uses_local_paths {
-            (vec![LaneKey::new("root")], Vec::new(), None, rows)
+        let (lanes, volume_ids, settled_volume, rows, volume) = if uses_local_paths {
+            (vec![LaneKey::new("root")], Vec::new(), None, rows, None)
         } else {
             // `start_renames` classified an unregistered id before this; one missing NOW left the
             // registry in between (an unmount race). Plain `get`: `start_renames` refused a
@@ -221,6 +221,7 @@ impl crate::Operations {
                 vec![volume_id.clone()],
                 Some(volume_id.clone()),
                 rows,
+                Some(volume),
             )
         };
 
@@ -231,8 +232,12 @@ impl crate::Operations {
             items: None,
         };
         let footprint = manager::Footprint::renaming(
-            rows.iter().map(|row| row.source.wire().into_owned()).collect(),
-            rows.iter().map(|row| row.destination.wire().into_owned()).collect(),
+            rows.iter()
+                .map(|row| manager::place_of(volume.as_deref(), &row.source))
+                .collect(),
+            rows.iter()
+                .map(|row| manager::place_of(volume.as_deref(), &row.destination))
+                .collect(),
         );
         let descriptor = OperationDescriptor {
             operation_id: operation_id.clone(),

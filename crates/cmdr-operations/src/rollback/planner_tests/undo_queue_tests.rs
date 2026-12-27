@@ -150,6 +150,11 @@ async fn cancelling_an_undo_that_still_waits_gives_the_operation_back() {
     let first = undo("first");
     let second = undo("second");
     assert_eq!(state_of("second"), RollbackState::RollingBack);
+    // Only its journal rows know which files it takes, so "Start now" asks first.
+    assert_eq!(
+        engine.start_queued_operation_now(&OperationId::from_wire(second.clone()), false),
+        crate::StartNowOutcome::MayShareFiles
+    );
 
     engine.cancel_operation(&OperationId::from_wire(second));
 

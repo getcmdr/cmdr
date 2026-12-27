@@ -217,6 +217,11 @@ impl TransferLeaves {
         self.chosen_leaf(source)?.native.as_deref()
     }
 
+    /// [`Self::chosen_name_at`] for a source in the start's `std::path` spelling.
+    pub(crate) fn chosen_text(&self, source: &Path) -> Option<&str> {
+        self.chosen_leaf(source).map(|leaf| leaf.text.as_str())
+    }
+
     /// The chosen app text for `source` when no native name spells it, for the local
     /// starts' refusal (`validation::validate_landings_are_distinct`); `None` when the
     /// source keeps its own name or its chosen one crosses.

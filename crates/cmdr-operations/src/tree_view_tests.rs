@@ -29,7 +29,7 @@ async fn run_copy_to_settle(engine: &TestOperations, id: &str) -> OperationId {
     let tree = from_sources::<Path>(&sources, |_| false, &english());
     state.transfer_tree.install(tree, TreeLanding::nowhere());
     let descriptor = OperationDescriptor {
-        footprint: crate::manager::Footprint::untold(),
+        footprint: crate::manager::Footprint::nothing(),
         operation_id: op.clone(),
         operation_type: WriteOperationType::Copy,
         lanes: Vec::new(),

@@ -1,6 +1,7 @@
 //! "Start now": a waiting operation starts beside whatever runs or is paused on
 //! its drives. `../../DETAILS.md` § "Starting one now".
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -8,54 +9,67 @@ use cmdr_operation_log::types::OperationId;
 
 use super::super::types::LifecycleStatus;
 use super::admission::Launch;
-use super::{ManagerInner, OperationManager, StartNowOutcome};
+use super::footprint::OrderMatters;
+use super::{Footprint, ManagerInner, OperationManager, StartNowOutcome};
 
 impl OperationManager {
     /// Starts a waiting op without waiting for its lanes. It still RESERVES them:
     /// a lane counts its holders, so it stays busy until the last one settles, and
     /// the next in line can't slip in when only this one ends.
     ///
-    /// No admission pass: a start frees nothing. The line keeps its order, since
-    /// the started op keeps its slot like any op admitted from it.
+    /// The line keeps its order, since the started op keeps its slot like any op
+    /// admitted from it.
     ///
-    /// Without `confirmed`, an op that works with the same files as an unfinished
-    /// one ahead of it answers `SharesFiles` and stays put. That's compared outside
-    /// the lock (the lists can be long); one that joins the line meanwhile is
-    /// behind this op, so it can't change the answer.
+    /// Without `confirmed`, an op that works, or may work, with the same files as an
+    /// unfinished one ahead of it says so and stays put.
     pub(crate) fn start_queued_now(self: &Arc<Self>, operation_id: &OperationId, confirmed: bool) -> StartNowOutcome {
-        let (own, ahead) = {
-            let inner = self.inner.lock_ignore_poison();
-            let Some(rec) = inner.waiting(operation_id) else {
-                return StartNowOutcome::NotQueued;
-            };
-            let own = rec.descriptor.footprint.clone();
-            // Everything unfinished that isn't waiting BEHIND it.
-            let place = inner.order.iter().position(|id| id == operation_id);
-            let ahead: Vec<_> = inner
-                .order
-                .iter()
-                .enumerate()
-                .filter(|(_, id)| *id != operation_id)
-                .filter_map(|(at, id)| Some((at, inner.records.get(id)?)))
-                .filter(|(at, other)| other.status != LifecycleStatus::Queued || Some(*at) < place)
-                .map(|(_, other)| other.descriptor.footprint.clone())
-                .collect();
-            (own, ahead)
-        };
-        if !confirmed && ahead.iter().any(|other| own.depends_on_order_with(other)) {
-            return StartNowOutcome::SharesFiles;
-        }
+        self.start_queued_now_between(operation_id, confirmed, || {})
+    }
 
-        let admitted = {
-            let mut inner = self.inner.lock_ignore_poison();
-            // It may have been admitted or canceled during the comparison.
-            let Some(rec) = inner.waiting(operation_id) else {
-                return StartNowOutcome::NotQueued;
+    /// [`Self::start_queued_now`], telling `compared` after each comparison, before the line
+    /// is looked at again: where a test changes the line.
+    ///
+    /// The comparison runs outside the lock (the lists can be long). ❗ Meanwhile an op can
+    /// move ahead of this one, start from behind it, or settle for another destination, so
+    /// the lock that admits it asks again whether everything ahead was compared, and what
+    /// wasn't goes round once more. An agent has nobody to ask, so a look that went stale
+    /// would start what a person has to decide.
+    pub(super) fn start_queued_now_between(
+        self: &Arc<Self>,
+        operation_id: &OperationId,
+        confirmed: bool,
+        compared: impl Fn(),
+    ) -> StartNowOutcome {
+        let mut cleared: HashMap<OperationId, Footprint> = HashMap::new();
+        let admitted = loop {
+            let (own, unseen) = {
+                let mut inner = self.inner.lock_ignore_poison();
+                // It may have been admitted or canceled during the comparison.
+                let Some(rec) = inner.waiting(operation_id) else {
+                    return StartNowOutcome::NotQueued;
+                };
+                let unseen = if confirmed {
+                    Vec::new()
+                } else {
+                    inner.ahead_of(operation_id, &cleared)
+                };
+                if unseen.is_empty() {
+                    if self.touches_an_ejecting_volume(&rec.descriptor.volume_ids) {
+                        return StartNowOutcome::DriveEjecting;
+                    }
+                    break inner.admit(operation_id);
+                }
+                (rec.descriptor.footprint.clone(), unseen)
             };
-            if self.touches_an_ejecting_volume(&rec.descriptor.volume_ids) {
-                return StartNowOutcome::DriveEjecting;
+            let answers: Vec<_> = unseen.iter().map(|(_, other)| own.order_matters_with(other)).collect();
+            if answers.contains(&OrderMatters::Yes) {
+                return StartNowOutcome::SharesFiles;
             }
-            inner.admit(operation_id)
+            if answers.contains(&OrderMatters::CannotTell) {
+                return StartNowOutcome::MayShareFiles;
+            }
+            cleared.extend(unseen);
+            compared();
         };
         log::info!(target: "op_manager", "start now op={operation_id}, confirmed={confirmed}");
         let launch = self.launch(admitted);
@@ -72,5 +86,25 @@ impl ManagerInner {
         self.records
             .get(operation_id)
             .filter(|rec| rec.status == LifecycleStatus::Queued)
+    }
+
+    /// Every unfinished op that isn't waiting BEHIND `operation_id`, but the ones in
+    /// `cleared` whose footprint is still the one compared.
+    fn ahead_of(
+        &self,
+        operation_id: &OperationId,
+        cleared: &HashMap<OperationId, Footprint>,
+    ) -> Vec<(OperationId, Footprint)> {
+        let place = self.order.iter().position(|id| id == operation_id);
+        self.order
+            .iter()
+            .enumerate()
+            .filter(|(_, id)| *id != operation_id)
+            .filter_map(|(at, id)| Some((at, id, self.records.get(id)?)))
+            .filter(|(at, _, other)| other.status != LifecycleStatus::Queued || Some(*at) < place)
+            .map(|(_, id, other)| (id, &other.descriptor.footprint))
+            .filter(|(id, footprint)| !cleared.get(*id).is_some_and(|seen| seen.is(footprint)))
+            .map(|(id, footprint)| (id.clone(), footprint.clone()))
+            .collect()
     }
 }

@@ -3237,8 +3237,8 @@ export const commands = {
    *  drives (the queue window's "Start now").
    *
    *  Without `confirmed`, one that works with the same files as an unfinished
-   *  operation ahead of it stays put and answers `shares_files`: ask, then send it
-   *  again confirmed.
+   *  operation ahead of it stays put and answers `shares_files` (`may_share_files` when
+   *  that can't be told): ask, then send it again confirmed.
    */
   startQueuedOperationNow: (operationId: string, confirmed: boolean) =>
     __TAURI_INVOKE<StartNowOutcome>('start_queued_operation_now', { operationId, confirmed }),
@@ -29476,6 +29476,12 @@ export type StartNowOutcome =
    *  files or folder, so the order may matter. Ask, then send it confirmed.
    */
   | 'shares_files'
+  /**
+   *  Nothing changed: Cmdr can't tell whether it works with the same files as an
+   *  unfinished operation ahead of it (one of the two is an undo). Ask, like
+   *  [`Self::SharesFiles`].
+   */
+  | 'may_share_files'
   // Nothing changed: one of its drives is being ejected.
   | 'drive_ejecting'
   /**

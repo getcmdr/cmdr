@@ -321,7 +321,8 @@ impl Operations {
 
         let lanes = lanes.unwrap_or_else(|| local_lanes(&volume_ids));
         let summary = path_summary(&sources, Some(&destination), config.source_kinds);
-        let footprint = Footprint::transfer(local_places(&sources), false, local_place(&destination));
+        let footprint = Footprint::transfer(local_places(&sources), false, local_place(&destination))
+            .landing_as(sources.iter().map(|source| config.leaves.chosen_text(source)));
         self.start_write_operation(
             events,
             WriteOperationType::Copy,
@@ -415,7 +416,8 @@ impl Operations {
         clock.lap("the rename probe");
         let lanes = lanes.unwrap_or_else(|| local_lanes(&volume_ids));
         let summary = path_summary(&sources, Some(&destination), config.source_kinds);
-        let footprint = Footprint::transfer(local_places(&sources), true, local_place(&destination));
+        let footprint = Footprint::transfer(local_places(&sources), true, local_place(&destination))
+            .landing_as(sources.iter().map(|source| config.leaves.chosen_text(source)));
         let mut op_clock = clock.clone();
         let started = self
             .start_write_operation(

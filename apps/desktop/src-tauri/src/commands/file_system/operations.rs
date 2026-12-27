@@ -169,8 +169,8 @@ pub fn place_queued_operation(operation_id: String, position: u32) -> QueueMoveO
 /// drives (the queue window's "Start now").
 ///
 /// Without `confirmed`, one that works with the same files as an unfinished
-/// operation ahead of it stays put and answers `shares_files`: ask, then send it
-/// again confirmed.
+/// operation ahead of it stays put and answers `shares_files` (`may_share_files` when
+/// that can't be told): ask, then send it again confirmed.
 // Off the main thread, where a sync command runs: it compares every path of both.
 #[tauri::command]
 #[specta::specta]

@@ -402,18 +402,16 @@ impl crate::Operations {
         // format the host registered it with: an added Docs & packs name included.
         let document = super::routing::is_document_container(self.host(), &parent_volume_id, &archive_path).await;
 
-        let lane = state
-            .scope()
-            .host()
-            .volumes()
-            .get(&parent_volume_id)
+        let parent = state.scope().host().volumes().get(&parent_volume_id);
+        let lane = parent
+            .as_ref()
             .map(|v| v.lane_key())
             .unwrap_or_else(|| LaneKey::new(parent_volume_id.as_str()));
         let summary_source = source_paths.first().and_then(|p| label_of(p));
         let footprint = crate::manager::Footprint::making(
             crate::manager::places_on(&*source_volume, &source_paths),
             is_move,
-            archive_path.wire().into_owned(),
+            crate::manager::place_of(parent.as_deref(), &archive_path),
         );
         let descriptor = OperationDescriptor {
             operation_id: operation_id.clone(),

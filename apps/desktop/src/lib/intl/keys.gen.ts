@@ -5420,6 +5420,7 @@ export type MessageKey =
   | 'queue.row.treeToggleAria'
   | 'queue.row.treeToggleTooltip'
   | 'queue.startNow.body'
+  | 'queue.startNow.cannotTellBody'
   | 'queue.startNow.driveEjecting'
   | 'queue.startNow.keepWaiting'
   | 'queue.startNow.started'

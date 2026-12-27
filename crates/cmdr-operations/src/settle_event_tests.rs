@@ -565,7 +565,7 @@ fn spawn_on_lane(
     work: impl Future<Output = ()> + Send + 'static,
 ) {
     let descriptor = OperationDescriptor {
-        footprint: crate::manager::Footprint::untold(),
+        footprint: crate::manager::Footprint::nothing(),
         operation_id: op_id.clone(),
         operation_type: WriteOperationType::Copy,
         lanes: vec![LaneKey::new(lane)],

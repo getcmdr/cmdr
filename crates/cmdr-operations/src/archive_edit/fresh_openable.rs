@@ -207,6 +207,7 @@ pub(super) async fn settle(
                     &asker.operation_id,
                     failed_path_text(&target.archive_path),
                     volume_location(target.volume.as_ref(), &target.archive_path),
+                    crate::manager::place_on(target.volume.as_ref(), &target.archive_path),
                 );
                 settings.format = CompressFormat::Zip;
                 asked = Some(AskedAboutArchive::MadeZip {

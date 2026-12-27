@@ -205,7 +205,7 @@ impl Scene {
         let (started_tx, started_rx) = oneshot::channel();
         let (release_tx, release_rx) = oneshot::channel::<()>();
         let descriptor = OperationDescriptor {
-            footprint: crate::manager::Footprint::untold(),
+            footprint: crate::manager::Footprint::nothing(),
             operation_id: id.clone(),
             operation_type: WriteOperationType::Copy,
             lanes: vec![self.disk.lane_key()],

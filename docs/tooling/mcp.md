@@ -237,8 +237,8 @@ can say yes, in Cmdr's window, and `cancel` ends it. (A compress that a tool sta
 `archive_too_big_to_open`.)
 
 `queue` with `start_now` starts a `queued` row without waiting for its turn, beside whatever holds its drives. It's
-refused (`orderMatters`) when the operation works with the same files as an unfinished one ahead of it: only a person
-can start that one early, in the operation queue.
+refused (`orderMatters`) when the operation works with the same files as an unfinished one ahead of it, or when Cmdr
+can't tell (an undo): only a person can start that one early, in the operation queue.
 
 A row with no `waitingOn` at all means the backend can't classify itself (a local copy keeps no in-flight table). Read
 that as "can't tell", never as "it's fine".

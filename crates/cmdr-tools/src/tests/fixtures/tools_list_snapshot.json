@@ -1572,7 +1572,7 @@
               "pause_all",
               "resume_all"
             ],
-            "description": "pause | resume | cancel | start_now | continue_without_gone | skip_locked | pause_all | resume_all. pause acts on a running operation; a queued one isn't touching a device yet, so pausing it is refused rather than silently ignored. cancel keeps what's already written. start_now starts a queued operation beside whatever runs or is paused on its drives; it's refused when the operation works with the same files as one ahead of it. continue_without_gone answers an operation's pendingSourcesGone question by carrying on with the sources still there (cancel is the other answer). skip_locked answers a move's pendingLockedSources question by leaving the Locked items where they are and moving the rest (cancel is another answer)."
+            "description": "pause | resume | cancel | start_now | continue_without_gone | skip_locked | pause_all | resume_all. pause acts on a running operation; a queued one isn't touching a device yet, so pausing it is refused rather than silently ignored. cancel keeps what's already written. start_now starts a queued operation beside whatever runs or is paused on its drives; it's refused when the operation works, or may work, with the same files as one ahead of it. continue_without_gone answers an operation's pendingSourcesGone question by carrying on with the sources still there (cancel is the other answer). skip_locked answers a move's pendingLockedSources question by leaving the Locked items where they are and moving the rest (cancel is another answer)."
           },
           "operationId": {
             "type": "string",

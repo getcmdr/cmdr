@@ -38,7 +38,7 @@ The standalone macOS window for running, waiting, and couldn't-finish operations
   id alone. ❌ Not a command on the operation, ❌ never offered on a `queued` row. DETAILS § Show.
 - **A row commands its own operation through its session** (`../operation-session/CLAUDE.md`); the page keeps only the
   fleet actions and Dismiss.
-- **Start now (waiting rows) asks only on the backend's `shares_files`.** DETAILS § "Start now".
+- **Start now asks only when the backend says so** (`shares_files`, `may_share_files`). DETAILS § "Start now".
 - **Cancel keeps partials, no confirm; Rollback is the opt-in undo**, shown ONLY on a `supported` `rollbackSupport`
   outside `reversalWindowClosed`, ❌ never inferred from the type.
 - **Window perms fail SILENTLY**: `await` every Tauri call in try/catch + `log.warn`.

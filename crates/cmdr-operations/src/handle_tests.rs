@@ -26,7 +26,7 @@ async fn an_operation_registered_in_one_engine_is_invisible_to_another() {
     let id = op.clone();
     a.manager().spawn_managed(
         OperationDescriptor {
-            footprint: crate::manager::Footprint::untold(),
+            footprint: crate::manager::Footprint::nothing(),
             operation_id: op.clone(),
             operation_type: WriteOperationType::Copy,
             lanes: vec![LaneKey::new(format!("{op}-lane"))],

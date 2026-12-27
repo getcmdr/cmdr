@@ -247,7 +247,7 @@ pub(crate) const NOT_EJECTABLE: RefusalToken = RefusalToken("notEjectable");
 /// `notWaiting` (from `queue`): `start_now`, and the operation isn't waiting in the queue.
 pub(crate) const NOT_WAITING: RefusalToken = RefusalToken("notWaiting");
 
-/// `orderMatters` (from `queue`): `start_now`, and the operation works with the same files as an unfinished one ahead of it; only a person can start it early.
+/// `orderMatters` (from `queue`): `start_now`, and the operation works, or may work, with the same files as an unfinished one ahead of it; only a person can start it early.
 pub(crate) const ORDER_MATTERS: RefusalToken = RefusalToken("orderMatters");
 
 /// `driveEjecting` (from `queue`): `start_now`, and one of the operation's drives is being ejected.

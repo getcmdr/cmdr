@@ -185,6 +185,49 @@ async fn move_out_lands_files_at_dest_deletes_entries_and_keeps_the_remainder() 
     );
 }
 
+/// ❗ Each move out rewrites the whole zip, so the second of two would find the zip changed and
+/// end with its copies landed and its entries left: "Start now" asks, though the entries differ.
+#[tokio::test]
+async fn two_moves_out_of_one_zip_ask_before_the_second_starts_now() {
+    use crate::manager::StartNowOutcome;
+    use cmdr_fs::volume::InMemoryVolume;
+
+    let engine = TestOperations::new();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let archive = tmp.path().join("a.zip");
+    write_multi_zip(&archive, &[("one.txt", b"1"), ("two.txt", b"2")]);
+    let source_volume = archive_source_volume(&archive);
+    // Nothing starts under an eject, so both wait in line.
+    engine.volumes().set_ejecting(&test_volume_id("dest"), true);
+
+    let mut ids = Vec::new();
+    for (entry, into) in [("one.txt", "/x"), ("two.txt", "/y")] {
+        let started = engine
+            .route_archive_move_out(
+                Arc::new(CollectorEventSink::new()) as Arc<dyn OperationEventSink>,
+                root_volume_id(),
+                Arc::clone(&source_volume),
+                crate::testing::app_paths_of([archive.join(entry)]),
+                test_volume_id("dest"),
+                Arc::new(InMemoryVolume::new("dest").with_lane_key(unique_lane_id())),
+                crate::testing::app_path_buf(into),
+                move_out_config(),
+                cmdr_operation_log::types::Initiator::User,
+            )
+            .await
+            .expect("start move-out");
+        ids.push(OperationId::from_wire(started.operation_id));
+    }
+
+    assert_eq!(
+        engine.start_queued_operation_now(&ids[1], false),
+        StartNowOutcome::SharesFiles
+    );
+    for id in &ids {
+        engine.cancel_operation(id);
+    }
+}
+
 #[tokio::test]
 async fn move_out_dest_failure_deletes_nothing_and_leaves_the_archive_readable() {
     use cmdr_fs::volume::InMemoryVolume;

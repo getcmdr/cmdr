@@ -18,7 +18,7 @@ use crate::event_sinks::{CollectorEventSink, OperationEventSink};
 use crate::manager::{PauseOutcome, StartNowOutcome};
 use crate::testing::TestOperations;
 use crate::transfer::volume::{SourcesAtTurn, forward_volume_methods};
-use crate::types::{ConflictResolution, LifecycleStatus, VolumeCopyConfig};
+use crate::types::{ConflictResolution, LifecycleStatus, TransferLeaves, VolumeCopyConfig};
 
 const WITHIN: Duration = Duration::from_secs(10);
 const LANE: &str = "shared-drive";
@@ -80,7 +80,8 @@ impl Volume for GatedSource {
     }
 }
 
-/// One copy of `/{name}` from `source` into `dest`'s root.
+/// One copy of `/{name}` from `source` into `/in` on `dest`: every in-memory volume is rooted at
+/// `/`, so a copy into the root itself would hold the other's source.
 struct Copy {
     id: OperationId,
     events: Arc<CollectorEventSink>,
@@ -97,7 +98,7 @@ impl Copy {
                 vec![crate::testing::app_path_buf(&format!("/{name}"))],
                 test_volume_id("dest"),
                 Arc::clone(dest) as Arc<dyn Volume>,
-                app_path!("/").to_owned(),
+                app_path!("/in").to_owned(),
                 VolumeCopyConfig {
                     conflict_resolution: ConflictResolution::Overwrite,
                     ..VolumeCopyConfig::default()
@@ -133,6 +134,9 @@ async fn one_paused_one_waiting(
             .with_lane_key(LANE)
             .with_space_info(1_000_000, 900_000),
     );
+    dest.create_directory(app_path!("/in"))
+        .await
+        .expect("the folder both copy into");
     let gate = Arc::new(Semaphore::new(0));
     let big = GatedSource {
         inner: InMemoryVolume::new("Big").with_lane_key("big"),
@@ -180,16 +184,12 @@ async fn a_copy_started_now_finishes_while_the_one_on_its_drive_is_paused_mid_fi
 
     assert_eq!(
         engine.start_queued_operation_now(&waiting.id, false),
-        StartNowOutcome::SharesFiles,
-        "both go into one folder"
-    );
-    assert_eq!(
-        engine.start_queued_operation_now(&waiting.id, true),
-        StartNowOutcome::Started
+        StartNowOutcome::Started,
+        "one folder, two names"
     );
     waiting.settled().await;
 
-    assert_eq!(bytes_at(&dest, "/small.txt").await, b"small");
+    assert_eq!(bytes_at(&dest, "/in/small.txt").await, b"small");
     assert_eq!(
         engine.manager().lifecycle_status(&paused.id),
         Some(LifecycleStatus::Paused),
@@ -199,8 +199,8 @@ async fn a_copy_started_now_finishes_while_the_one_on_its_drive_is_paused_mid_fi
     gate.add_permits(CHUNKS);
     assert_eq!(engine.resume_operation(&paused.id), PauseOutcome::Applied);
     paused.settled().await;
-    assert_eq!(bytes_at(&dest, "/big.bin").await, vec![b'A'; CHUNKS * CHUNK]);
-    let left = dest.list_directory(app_path!("/"), None).await.expect("a listing");
+    assert_eq!(bytes_at(&dest, "/in/big.bin").await, vec![b'A'; CHUNKS * CHUNK]);
+    let left = dest.list_directory(app_path!("/in"), None).await.expect("a listing");
     assert_eq!(left.len(), 2, "no scratch file stays: {left:?}");
 }
 
@@ -213,20 +213,79 @@ async fn two_copies_of_one_new_name_never_replace_each_other() {
     let (dest, gate, paused, waiting) = one_paused_one_waiting(&engine, "same.txt", "same.txt").await;
 
     assert_eq!(
+        engine.start_queued_operation_now(&waiting.id, false),
+        StartNowOutcome::SharesFiles,
+        "both land one name"
+    );
+    assert_eq!(
         engine.start_queued_operation_now(&waiting.id, true),
         StartNowOutcome::Started
     );
     waiting.settled().await;
-    assert_eq!(bytes_at(&dest, "/same.txt").await, b"small");
+    assert_eq!(bytes_at(&dest, "/in/same.txt").await, b"small");
 
     gate.add_permits(CHUNKS);
     assert_eq!(engine.resume_operation(&paused.id), PauseOutcome::Applied);
     paused.settled().await;
 
-    assert_eq!(bytes_at(&dest, "/same.txt").await, b"small", "what landed first stays");
+    assert_eq!(
+        bytes_at(&dest, "/in/same.txt").await,
+        b"small",
+        "what landed first stays"
+    );
     assert_eq!(
         paused.events.errors.lock_ignore_poison().len(),
         1,
         "and the other says it couldn't land"
     );
+}
+
+/// ❗ A copy that lands under a chosen name is compared by that one: its own is free, and the
+/// chosen one is what the operation ahead lands.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_chosen_name_is_what_a_waiting_copy_is_compared_by() {
+    let engine = TestOperations::new();
+    let source = Arc::new(InMemoryVolume::new("Source").with_lane_key("source"));
+    let dest = Arc::new(InMemoryVolume::new("Dest").with_lane_key(LANE));
+    // Nothing starts under an eject, so all of them wait in line.
+    engine.volumes().set_ejecting(&test_volume_id("dest"), true);
+    let mut ids = Vec::new();
+    for (name, leaves) in [
+        ("a.txt", TransferLeaves::default()),
+        ("b.txt", TransferLeaves::single("A.txt")),
+        ("c.txt", TransferLeaves::default()),
+    ] {
+        let started = engine
+            .copy_between_volumes(
+                Arc::new(CollectorEventSink::new()) as Arc<dyn OperationEventSink>,
+                test_volume_id("source"),
+                Arc::clone(&source) as Arc<dyn Volume>,
+                vec![crate::testing::app_path_buf(&format!("/{name}"))],
+                test_volume_id("dest"),
+                Arc::clone(&dest) as Arc<dyn Volume>,
+                app_path!("/docs").to_owned(),
+                VolumeCopyConfig {
+                    leaves,
+                    ..VolumeCopyConfig::default()
+                },
+                Initiator::User,
+                SourcesAtTurn::AsAsked(None),
+            )
+            .await
+            .expect("the copy starts");
+        ids.push(OperationId::from_wire(started.operation_id));
+    }
+
+    assert_eq!(
+        engine.start_queued_operation_now(&ids[1], false),
+        StartNowOutcome::SharesFiles
+    );
+    assert_eq!(
+        engine.start_queued_operation_now(&ids[2], false),
+        StartNowOutcome::DriveEjecting,
+        "nothing to ask, so only the eject holds it"
+    );
+    for id in &ids {
+        engine.cancel_operation(id);
+    }
 }

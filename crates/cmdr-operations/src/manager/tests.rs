@@ -30,7 +30,7 @@ const WAIT: Duration = Duration::from_secs(5);
 
 fn descriptor(op_id: &OperationId, lanes: Vec<&str>) -> OperationDescriptor {
     OperationDescriptor {
-        footprint: Footprint::untold(),
+        footprint: Footprint::nothing(),
         operation_id: op_id.clone(),
         operation_type: WriteOperationType::Copy,
         lanes: lanes.into_iter().map(LaneKey::new).collect(),
@@ -50,7 +50,7 @@ fn instant_descriptor(
     volume_ids: Vec<VolumeId>,
 ) -> OperationDescriptor {
     OperationDescriptor {
-        footprint: Footprint::untold(),
+        footprint: Footprint::nothing(),
         operation_id: op_id.clone(),
         operation_type: op_type,
         lanes: vec![],
@@ -884,7 +884,7 @@ async fn run_instant_does_not_reserve_a_lane() {
     let (s_in, r_in) = (Arc::clone(&started), Arc::clone(&release));
     // Descriptor deliberately names `lane` to prove run_instant ignores it.
     let desc = OperationDescriptor {
-        footprint: Footprint::untold(),
+        footprint: Footprint::nothing(),
         operation_id: inst.clone(),
         operation_type: WriteOperationType::Rename,
         lanes: vec![LaneKey::new(lane.as_str())],

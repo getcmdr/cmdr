@@ -63,7 +63,7 @@ impl Queue {
         let settle_id = id.clone();
         self.engine.manager().spawn_managed(
             OperationDescriptor {
-                footprint: crate::manager::Footprint::untold(),
+                footprint: crate::manager::Footprint::nothing(),
                 operation_id: id,
                 operation_type: WriteOperationType::Copy,
                 lanes: vec![self.direct.lane_key()],

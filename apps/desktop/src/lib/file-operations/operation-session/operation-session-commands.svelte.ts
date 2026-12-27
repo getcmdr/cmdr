@@ -52,7 +52,7 @@ export interface OperationSessionCommands {
    *  state. */
   togglePause: () => Promise<boolean>
   /** Start a waiting operation without waiting for its turn. Returns what the
-   *  backend did: `shares_files` means nothing changed and a person should be
+   *  backend did: `shares_files` and `may_share_files` mean nothing changed and a person should be
    *  asked, whose yes goes back as `confirmed`. `null` when nothing was sent. */
   startNow: (confirmed: boolean) => Promise<StartNowOutcome | null>
   /** Stop, keeping what has already been written. Goes through the manager, so

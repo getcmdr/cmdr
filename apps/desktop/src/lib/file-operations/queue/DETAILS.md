@@ -539,9 +539,10 @@ A waiting row's own way past the line: the button, N, and the menu's first item 
 paused on its drives (`crates/cmdr-operations/DETAILS.md` § "Starting one now"). It goes through the row's session
 (`startNow(confirmed)`), like Pause and Cancel, and a row that runs, is paused, or stopped doesn't offer it.
 
-- **It asks only when the backend says so.** `shares_files` means an operation ahead works with the same files, so the
-  row raises `../StartNowConfirmDialog.svelte`; the yes sends it again confirmed. Keep waiting is the default button and
-  what Escape does. ❌ Never guess from the row's paths here.
+- **It asks only when the backend says so.** `shares_files` means an operation ahead works with the same files,
+  `may_share_files` that nobody can tell (one of the two is an undo), so the row raises
+  `../StartNowConfirmDialog.svelte`, which says which; the yes sends it again confirmed. Keep waiting is the default
+  button and what Escape does. ❌ Never guess from the row's paths here.
 - **The question goes when the row stops waiting**: its turn came, and there's nothing left to ask.
 - **The answer is announced** in the page's live region, since the row changes without a word: started, or still waiting
   while its drive is being ejected. `not_queued` says nothing; the row's status does.

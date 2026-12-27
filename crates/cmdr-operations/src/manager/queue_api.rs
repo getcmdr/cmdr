@@ -152,8 +152,8 @@ impl Operations {
     /// window's "Start now", and the MCP `queue` tool's `start_now`.
     ///
     /// Without `confirmed`, one that works with the same files as an unfinished
-    /// operation ahead of it stays put and answers
-    /// [`StartNowOutcome::SharesFiles`], for the caller to ask a person first.
+    /// operation ahead of it stays put and answers [`StartNowOutcome::SharesFiles`]
+    /// (or [`StartNowOutcome::MayShareFiles`]), for the caller to ask a person first.
     /// It compares every path of both, so call it off the main thread.
     pub fn start_queued_operation_now(&self, operation_id: &OperationId, confirmed: bool) -> StartNowOutcome {
         self.manager().start_queued_now(operation_id, confirmed)

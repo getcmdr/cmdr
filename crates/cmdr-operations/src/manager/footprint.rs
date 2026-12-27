@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::name_fold::fold_name;
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{Volume, VolumeId};
 
 /// The places one operation touches, each as whole-path wire text. Cheap to clone.
 #[derive(Debug, Clone)]
@@ -20,25 +20,59 @@ pub(crate) struct Footprint {
     changes_reads: bool,
     /// Where it writes: a transfer's folder, or the very files it makes.
     writes: Arc<[String]>,
-    /// `writes` is a folder that each source lands in under its own name.
-    lands_inside: bool,
+    /// The names a transfer lands in its folder, in its sources' order. Empty when `writes`
+    /// are the very files.
+    lands: Arc<[String]>,
+    /// It touches files, and only its journal rows know which.
+    unknown: bool,
+    /// Where each of its volumes was rooted when it joined the line ([`Self::rooted_at`]).
+    roots: Arc<[(VolumeId, String)]>,
+}
+
+/// Whether two operations could end differently depending on which goes first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum OrderMatters {
+    No,
+    /// The paths can't say.
+    CannotTell,
+    Yes,
 }
 
 impl Footprint {
-    /// Nothing to compare, so it never counts as sharing files: an instant change
-    /// (never in line), and a reversal, whose places only its journal rows know.
-    pub(crate) fn untold() -> Self {
-        Self::new(Vec::new(), false, Vec::new(), false)
+    /// Touches nothing another operation in line could care about: an instant change.
+    pub(crate) fn nothing() -> Self {
+        Self::new(Vec::new(), false, Vec::new())
+    }
+
+    /// A reversal: it removes and puts back files, and only its journal rows know which.
+    pub(crate) fn unknown() -> Self {
+        Self {
+            unknown: true,
+            ..Self::nothing()
+        }
     }
 
     /// `sources` land in the folder `into`. `moves` when they don't stay.
     pub(crate) fn transfer(sources: Vec<String>, moves: bool, into: String) -> Self {
-        Self::new(sources, moves, vec![into], true)
+        let lands = sources.iter().map(|source| own_name(source).to_owned()).collect();
+        Self {
+            lands,
+            ..Self::new(sources, moves, vec![into])
+        }
+    }
+
+    /// `entries` of the zip at `archive` move to the folder `into`. Taking them out rewrites
+    /// the whole zip, so it depends on whatever else reads or edits any of it.
+    pub(crate) fn moving_out(archive: String, entries: Vec<String>, into: String) -> Self {
+        Self {
+            reads: vec![archive].into(),
+            ..Self::transfer(entries, true, into)
+        }
     }
 
     /// `sources` go into, or become, the one file `makes`.
     pub(crate) fn making(sources: Vec<String>, moves: bool, makes: String) -> Self {
-        Self::new(sources, moves, vec![makes], false)
+        Self::new(sources, moves, vec![makes])
     }
 
     /// `sources` on one volume are packed into a new archive on another.
@@ -48,75 +82,124 @@ impl Footprint {
 
     /// `items` are changed where they are: removed, or rewritten.
     pub(crate) fn changing(items: Vec<String>) -> Self {
-        Self::new(items, true, Vec::new(), false)
+        Self::new(items, true, Vec::new())
     }
 
     /// Each of `sources` becomes the file at the same place in `names`.
     pub(crate) fn renaming(sources: Vec<String>, names: Vec<String>) -> Self {
-        Self::new(sources, true, names, false)
+        Self::new(sources, true, names)
     }
 
-    fn new(reads: Vec<String>, changes_reads: bool, writes: Vec<String>, lands_inside: bool) -> Self {
+    fn new(reads: Vec<String>, changes_reads: bool, writes: Vec<String>) -> Self {
         Self {
             reads: reads.into(),
             changes_reads,
             writes: writes.into(),
-            lands_inside,
+            lands: Arc::default(),
+            unknown: false,
+            roots: Arc::default(),
         }
     }
 
-    /// Whether the two could end differently depending on which goes first: one
-    /// writes where the other reads, both write to one place, or one changes
-    /// what the other reads. Two that only read the same files don't.
-    pub(crate) fn depends_on_order_with(&self, other: &Self) -> bool {
-        touch(&self.reads, &other.writes)
-            || touch(&self.writes, &other.reads)
-            || ((self.changes_reads || other.changes_reads) && touch(&self.reads, &other.reads))
-            || self.writes_where(other)
+    /// The name each source of a transfer lands under where somebody chose one, in the
+    /// sources' order.
+    pub(crate) fn landing_as<'a>(mut self, names: impl Iterator<Item = Option<&'a str>>) -> Self {
+        self.lands = self
+            .lands
+            .iter()
+            .zip(names)
+            .map(|(own, chosen)| chosen.unwrap_or(own).to_owned())
+            .collect();
+        self
     }
 
-    /// The same folder or file, or one inside what the other lands. A folder
-    /// merely somewhere inside the other's isn't one place: `~/a` and `~`.
-    fn writes_where(&self, other: &Self) -> bool {
-        let (mine, theirs) = (keys(&self.writes), keys(&other.writes));
-        !mine.is_disjoint(&theirs)
-            || lies_in(&self.writes, &other.landings())
-            || lies_in(&other.writes, &self.landings())
+    /// The operation settled for another file to make than it joined the line with.
+    pub(super) fn now_makes(&mut self, place: String) {
+        self.writes = vec![place].into();
+    }
+
+    /// Notes each volume's root as the operation's paths spell it. A share that got (or
+    /// lost) its mount in between is one drive under two spellings, which no text compare
+    /// sees through.
+    pub(super) fn rooted_at(&mut self, roots: Vec<(VolumeId, String)>) {
+        self.roots = roots.into();
+    }
+
+    /// Whether `other` is this very footprint, unchanged since it was cloned.
+    pub(super) fn is(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.reads, &other.reads) && Arc::ptr_eq(&self.writes, &other.writes)
+    }
+
+    /// Whether the two could end differently depending on which goes first: one
+    /// writes where the other reads, both land one name or one lands inside what the
+    /// other does, or one changes what the other reads. Two that only read the same
+    /// files don't, nor do two that land different names in one folder.
+    pub(super) fn order_matters_with(&self, other: &Self) -> OrderMatters {
+        if self.touches_no_files() || other.touches_no_files() {
+            return OrderMatters::No;
+        }
+        let (reads, writes) = (keys(&self.reads), keys(&self.writes));
+        let (their_reads, their_writes) = (keys(&other.reads), keys(&other.writes));
+        if touch(&reads, &their_writes)
+            || touch(&writes, &their_reads)
+            || ((self.changes_reads || other.changes_reads) && touch(&reads, &their_reads))
+            || touch(&self.landings(), &other.landings())
+        {
+            return OrderMatters::Yes;
+        }
+        if self.unknown || other.unknown || self.spells_a_volume_unlike(other) {
+            return OrderMatters::CannotTell;
+        }
+        OrderMatters::No
+    }
+
+    fn touches_no_files(&self) -> bool {
+        self.reads.is_empty() && self.writes.is_empty() && !self.unknown
+    }
+
+    fn spells_a_volume_unlike(&self, other: &Self) -> bool {
+        self.roots.iter().any(|(id, root)| {
+            other
+                .roots
+                .iter()
+                .any(|(theirs, at)| id == theirs && key(root) != key(at))
+        })
     }
 
     /// The items it leaves at its destination, by name.
     fn landings(&self) -> HashSet<String> {
-        match (&*self.writes, self.lands_inside) {
-            ([folder], true) => {
-                let folder = key(folder);
-                self.reads
-                    .iter()
-                    .map(|source| {
-                        let source = key(source);
-                        let name = source.rsplit('/').next().unwrap_or_default();
-                        format!("{folder}/{name}")
-                    })
-                    .collect()
-            }
-            _ => keys(&self.writes),
+        let [folder] = &*self.writes else {
+            return keys(&self.writes);
+        };
+        if self.lands.is_empty() {
+            return keys(&self.writes);
         }
+        let folder = key(folder);
+        self.lands
+            .iter()
+            .map(|name| format!("{folder}/{}", key(name)))
+            .collect()
     }
 }
 
-/// One of `a` is, holds, or lies in one of `b`. As long as the two lists
-/// together, ❌ never one times the other: a search's selection is thousands of paths.
-fn touch(a: &[String], b: &[String]) -> bool {
-    lies_in(a, &keys(b)) || lies_in(b, &keys(a))
+/// One of `a` is, holds, or lies in one of `b`. As long as the two together, ❌ never
+/// one times the other: a search's selection is thousands of paths.
+fn touch(a: &HashSet<String>, b: &HashSet<String>) -> bool {
+    lies_in(a, b) || lies_in(b, a)
 }
 
 /// One of `places` is one of `holders`, or lies in one.
-fn lies_in(places: &[String], holders: &HashSet<String>) -> bool {
+fn lies_in(places: &HashSet<String>, holders: &HashSet<String>) -> bool {
     !holders.is_empty()
         && places.iter().any(|place| {
-            let place = key(place);
             std::iter::successors(Some(place.as_str()), |inner| inner.rfind('/').map(|at| &inner[..at]))
                 .any(|holder| holders.contains(holder))
         })
+}
+
+fn own_name(place: &str) -> &str {
+    let place = place.trim_end_matches('/');
+    place.rsplit('/').next().unwrap_or(place)
 }
 
 fn keys(places: &[String]) -> HashSet<String> {
@@ -142,6 +225,11 @@ pub(crate) fn place_on(volume: &dyn Volume, path: &AppPath) -> String {
     )
 }
 
+/// [`place_on`], or the path as it's spelled when its volume is gone.
+pub(crate) fn place_of(volume: Option<&dyn Volume>, path: &AppPath) -> String {
+    volume.map_or_else(|| path.wire().into_owned(), |volume| place_on(volume, path))
+}
+
 /// [`place_on`] for each of `paths`.
 pub(crate) fn places_on(volume: &dyn Volume, paths: &[AppPathBuf]) -> Vec<String> {
     paths.iter().map(|path| place_on(volume, path)).collect()
@@ -160,7 +248,7 @@ pub(crate) fn local_places(paths: &[PathBuf]) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::Footprint;
+    use super::{Footprint, OrderMatters, VolumeId};
 
     fn texts(paths: &[&str]) -> Vec<String> {
         paths.iter().map(ToString::to_string).collect()
@@ -177,9 +265,10 @@ mod tests {
     /// The answer, which is the same from both sides.
     #[track_caller]
     fn depends(a: &Footprint, b: &Footprint) -> bool {
-        let answer = a.depends_on_order_with(b);
-        assert_eq!(answer, b.depends_on_order_with(a), "order doesn't change the answer");
-        answer
+        let answer = a.order_matters_with(b);
+        assert_eq!(answer, b.order_matters_with(a), "order doesn't change the answer");
+        assert_ne!(answer, OrderMatters::CannotTell, "these say where they go");
+        answer == OrderMatters::Yes
     }
 
     #[test]
@@ -192,16 +281,76 @@ mod tests {
     }
 
     #[test]
-    fn two_that_write_to_one_place_depend_on_each_other() {
+    fn two_that_land_one_name_or_inside_it_depend_on_each_other() {
         let earlier = copy(&["/src/album"], "/dst");
-        assert!(depends(&earlier, &copy(&["/else/b"], "/dst")));
+        assert!(depends(&earlier, &copy(&["/else/Album"], "/dst")));
+        assert!(depends(&earlier, &moving(&["/else/b", "/else/album"], "/dst")));
         assert!(
-            depends(&earlier, &copy(&["/else/b"], "/dst/album/inner")),
-            "inside the folder it makes"
+            depends(&earlier, &copy(&["/else/b"], "/dst/album")),
+            "into the folder it makes"
         );
+        assert!(depends(&earlier, &copy(&["/else/b"], "/dst/album/inner")));
         assert!(!depends(&earlier, &copy(&["/else/b"], "/dst/another")));
         let zip = Footprint::making(texts(&["/else/c"]), false, "/dst/album".to_string());
         assert!(depends(&earlier, &zip), "a file by the name it lands");
+    }
+
+    /// The main use of "Start now": a small copy into the folder the big one fills.
+    #[test]
+    fn two_that_land_different_names_in_one_folder_do_not_depend_on_each_other() {
+        let earlier = copy(&["/src/album"], "/dst");
+        assert!(!depends(&earlier, &copy(&["/else/b", "/else/albums"], "/dst/")));
+        assert!(!depends(&earlier, &moving(&["/else/b"], "/dst")));
+        assert!(!depends(&moving(&["/src/a"], "/dst"), &moving(&["/src/b"], "/dst")));
+    }
+
+    #[test]
+    fn a_source_lands_under_the_name_chosen_for_it() {
+        let earlier = copy(&["/src/a", "/src/b"], "/dst").landing_as([None, Some("New.txt")].into_iter());
+        assert!(depends(&earlier, &copy(&["/else/new.txt"], "/dst")));
+        assert!(
+            !depends(&earlier, &copy(&["/else/b"], "/dst")),
+            "its own name isn't taken"
+        );
+        assert!(
+            depends(&earlier, &copy(&["/else/a"], "/dst")),
+            "the other keeps its own"
+        );
+    }
+
+    #[test]
+    fn a_move_out_of_a_zip_depends_on_whatever_else_uses_that_zip() {
+        let out =
+            |entry: &str, into: &str| Footprint::moving_out("/z/a.zip".to_string(), texts(&[entry]), into.to_string());
+        let earlier = out("/z/a.zip/x", "/dst");
+        assert!(depends(&earlier, &out("/z/a.zip/y", "/other")), "both rewrite it");
+        assert!(depends(&earlier, &copy(&["/z/a.zip/y"], "/other")));
+        assert!(depends(&earlier, &copy(&["/else/x"], "/dst")), "by the name it lands");
+        assert!(!depends(&earlier, &copy(&["/z/b.zip/y"], "/dst")));
+    }
+
+    #[test]
+    fn an_undo_cannot_tell_beside_anything_that_touches_files() {
+        let undo = Footprint::unknown();
+        for other in [&copy(&["/a"], "/b"), &delete(&["/a"]), &undo] {
+            assert_eq!(undo.order_matters_with(other), OrderMatters::CannotTell);
+            assert_eq!(other.order_matters_with(&undo), OrderMatters::CannotTell);
+        }
+        assert!(!depends(&undo, &Footprint::nothing()));
+    }
+
+    /// A share opened without a mount, and mounted before the second one joined the line.
+    #[test]
+    fn one_volume_under_two_roots_cannot_tell() {
+        let rooted = |mut footprint: Footprint, root: &str| {
+            footprint.rooted_at(vec![(VolumeId::from_wire("share"), root.to_string())]);
+            footprint
+        };
+        let direct = rooted(copy(&["/a"], "smb-in-app://nas/x/docs"), "smb-in-app://nas/x");
+        let mounted = rooted(delete(&["/Volumes/x/docs"]), "/Volumes/x");
+        assert_eq!(direct.order_matters_with(&mounted), OrderMatters::CannotTell);
+        let beside = rooted(delete(&["/Volumes/x/other"]), "/Volumes/x");
+        assert!(!depends(&mounted, &beside));
     }
 
     #[test]
@@ -227,8 +376,8 @@ mod tests {
     #[test]
     fn unrelated_places_and_lookalike_prefixes_do_not_depend_on_each_other() {
         assert!(!depends(&moving(&["/src/a"], "/x"), &moving(&["/src/ab"], "/xy")));
-        assert!(!depends(&Footprint::untold(), &delete(&["/"])));
-        assert!(!depends(&Footprint::untold(), &Footprint::untold()));
+        assert!(!depends(&Footprint::nothing(), &delete(&["/"])));
+        assert!(!depends(&Footprint::nothing(), &Footprint::nothing()));
     }
 
     #[test]

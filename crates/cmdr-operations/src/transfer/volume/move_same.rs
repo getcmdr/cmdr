@@ -90,6 +90,18 @@ impl crate::Operations {
 
         let progress_interval_ms = config.progress_interval_ms;
 
+        // A rename that runs as a move lands under its new name, like a chosen leaf.
+        let footprint = manager::Footprint::transfer(
+            manager::places_on(&*volume, &source_paths),
+            true,
+            manager::place_on(&*volume, &dest_path),
+        )
+        .landing_as(source_paths.iter().map(|source| {
+            target_names
+                .chosen_for(source)
+                .or_else(|| config.leaves.chosen_name_at(source))
+        }));
+
         // A same-volume move journals under the one volume id as both source and dest;
         // the per-item record point in `_with_progress` reads it off the state.
         let state = Arc::new(
@@ -111,11 +123,6 @@ impl crate::Operations {
             destination: Some(volume.name().to_string()),
             items: Some(items),
         };
-        let footprint = manager::Footprint::transfer(
-            manager::places_on(&*volume, &source_paths),
-            true,
-            manager::place_on(&*volume, &dest_path),
-        );
         let descriptor = manager::OperationDescriptor {
             operation_id: operation_id.clone(),
             operation_type: WriteOperationType::Move,

@@ -183,11 +183,12 @@ impl crate::Operations {
                 Some((&*dest_volume, &*dest_path)),
             )),
         };
-        let footprint = crate::manager::Footprint::transfer(
+        let footprint = crate::manager::Footprint::moving_out(
+            crate::manager::place_on(&*source_volume, &archive_path),
             crate::manager::places_on(&*source_volume, &source_paths),
-            true,
             crate::manager::place_on(&*dest_volume, &dest_path),
-        );
+        )
+        .landing_as(source_paths.iter().map(|source| config.leaves.chosen_name_at(source)));
         let descriptor = OperationDescriptor {
             operation_id: operation_id.clone(),
             operation_type: WriteOperationType::Move,

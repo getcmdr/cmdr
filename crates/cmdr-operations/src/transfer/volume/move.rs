@@ -295,7 +295,8 @@ impl crate::Operations {
             manager::places_on(&*source_volume, &source_paths),
             true,
             manager::place_on(&*dest_volume, &dest_path),
-        );
+        )
+        .landing_as(source_paths.iter().map(|source| config.leaves.chosen_name_at(source)));
         let descriptor = manager::OperationDescriptor {
             operation_id: operation_id.clone(),
             operation_type: WriteOperationType::Move,

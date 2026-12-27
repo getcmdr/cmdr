@@ -275,6 +275,10 @@
   "@queue.startNow.body": {
     "description": "The one sentence of the question queue.startNow.title. \"It\" is the waiting operation (a copy, move, delete, and so on). \"An operation ahead of it\" is one that runs, is paused, or waits in front of it. \"Get in each other’s way\" is deliberately mild: one might miss files the other hasn’t made yet, or change files the other still needs. The two buttons are queue.row.startNow and queue.startNow.keepWaiting."
   },
+  "queue.startNow.cannotTellBody": "Cmdr can’t tell whether it needs the same files as an operation ahead of it. If it does, they could get in each other’s way.",
+  "@queue.startNow.cannotTellBody": {
+    "description": "Takes the place of queue.startNow.body in the same question, when one of the two operations is an undo (a rollback), so Cmdr doesn’t know which files it will touch. \"It\" is the waiting operation. \"An operation ahead of it\" is one that runs, is paused, or waits in front of it. Keep the ending the same as in queue.startNow.body. The two buttons are queue.row.startNow and queue.startNow.keepWaiting."
+  },
   "queue.startNow.keepWaiting": "Keep waiting",
   "@queue.startNow.keepWaiting": {
     "description": "The safe, default button of the question queue.startNow.title: the operation stays in line and starts when its turn comes. VERB (imperative). \"Waiting\" matches the status word on waiting rows (queue.row.status)."

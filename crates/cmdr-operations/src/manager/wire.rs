@@ -132,6 +132,10 @@ pub enum StartNowOutcome {
     /// Nothing changed: an unfinished operation ahead of it works with the same
     /// files or folder, so the order may matter. Ask, then send it confirmed.
     SharesFiles,
+    /// Nothing changed: Cmdr can't tell whether it works with the same files as an
+    /// unfinished operation ahead of it (one of the two is an undo). Ask, like
+    /// [`Self::SharesFiles`].
+    MayShareFiles,
     /// Nothing changed: one of its drives is being ejected.
     DriveEjecting,
     /// Nothing changed: it isn't waiting (running, paused, settled, or never

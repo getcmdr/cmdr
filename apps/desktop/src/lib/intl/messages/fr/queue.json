@@ -160,6 +160,10 @@
   "@queue.startNow.body": {
     "sourceHash": "9ee8dae"
   },
+  "queue.startNow.cannotTellBody": "Cmdr ne peut pas savoir si cette opération a besoin des mêmes fichiers qu’une opération placée avant elle. Si c’est le cas, elles risquent de se gêner.",
+  "@queue.startNow.cannotTellBody": {
+    "sourceHash": "895a455"
+  },
   "queue.startNow.keepWaiting": "Continuer d’attendre",
   "@queue.startNow.keepWaiting": {
     "sourceHash": "b9ad2e4"

@@ -2441,21 +2441,37 @@ as asked for. Nothing else is paused or canceled. `src/manager/start_now.rs`.
 - **In the log it's a running operation**, with nothing about how it started; after a restart there's nothing to undo.
 
 **Order can matter for files, so it asks first.** Each descriptor carries a `Footprint` (`src/manager/footprint.rs`):
-what the op reads, whether it changes that, and where it writes. Unconfirmed, a start answers `SharesFiles` and changes
-nothing when the op depends on its order with an unfinished one ahead of it (running, paused, or waiting in front): one
-writes where the other reads, both write to one folder or file, or one changes what the other reads. Two that only read
-the same files don't ask. The caller asks a person and sends it again `confirmed`; the MCP `queue` tool never confirms.
+what the op reads, whether it changes that, where it writes, and the names it lands there. Unconfirmed, a start answers
+`SharesFiles` and changes nothing when the op depends on its order with an unfinished one ahead of it (running, paused,
+or waiting in front): one writes where the other reads, both land one name or one lands inside what the other does, or
+one changes what the other reads. The caller asks a person and sends it again `confirmed`; the MCP `queue` tool never
+confirms.
+
+- **Different names into one folder don't ask**: that's what the button is mostly for (a small copy past a big one), and
+  a landing refuses a taken name anyway. A chosen name counts (`TransferLeaves`, a rename that runs as a move), ❌ never
+  the source's own. Nor do two that only read the same files.
+- **A move out of a zip changes the whole zip**, ❌ not the entries it takes: it rewrites the archive, and two rewrites
+  of one zip end with the later one refused (`ArchiveChangedMeanwhile`).
+- **An undo can't tell** (`Footprint::unknown`: its places are in its journal rows), so it answers `MayShareFiles`, and
+  so does anything that would start beside one. Same question, other words. A drive whose root changed between the two
+  (a share opened directly, then mounted) can't tell either: one place has two spellings.
+- ❗ **Every op ahead is compared before the lock that admits**: the comparison runs outside it, and meanwhile one can
+  move ahead, start from behind, or settle for another file (`now_goes_to`). What wasn't compared goes round again, or
+  an agent would start what a person has to decide.
 
 - **Text only, no I/O**: case and Unicode form fold, a link that leads into the other's folder isn't seen. The compare
   costs both lists' length, ❌ never their product, and runs outside the manager's lock and off the main thread.
-- **A reversal is `Footprint::untold`**: its places are in its journal rows, so it never asks. An instant op is too, and
-  never waits.
+- **An instant op is `Footprint::nothing`**: it never waits, and it's over before anyone answers.
 - **A new spawn path states its footprint** (a struct literal), as it states its rollback verdict.
 
 **Two ops on one drive never take each other's new name.** Each streams into a `.cmdr-tmp-<uuid>` of its own and lands
 with a rename that refuses a taken name, whatever the policy: Overwrite consents to what was there when the op looked.
 The later one stops with the clash and leaves the first one's file (`transfer/volume/started_beside_tests.rs`). The
-stale-temp reap skips what the ledger records, so a long-paused op's temp survives a started one.
+stale-temp reap skips what the ledger records, so a long-paused op's temp survives a started one, and a zip edit's reap
+skips a temp somebody still writes (`cmdr_fs::staging::is_staging_temp_in_flight`).
+
+**Free space is counted once per op, at its start**, so two that each fit can fill the drive together. The one that runs
+out stops with that.
 
 **What a paused op holds, and whether a started one waits on it.** Locks are per call, not per op, and a streamed
 transfer parks between chunks, so a paused one holds up nobody on a local disk, SMB (writers and downloads multiplex

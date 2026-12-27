@@ -159,6 +159,10 @@
   "@queue.startNow.body": {
     "sourceHash": "9ee8dae"
   },
+  "queue.startNow.cannotTellBody": "Cmdr не может определить, нужны ли этой операции те же файлы, что и операции перед ней. Если да, они могут помешать друг другу.",
+  "@queue.startNow.cannotTellBody": {
+    "sourceHash": "895a455"
+  },
   "queue.startNow.keepWaiting": "Продолжить ожидание",
   "@queue.startNow.keepWaiting": {
     "sourceHash": "b9ad2e4"

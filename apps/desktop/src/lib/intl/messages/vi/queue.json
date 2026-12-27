@@ -159,6 +159,10 @@
   "@queue.startNow.body": {
     "sourceHash": "9ee8dae"
   },
+  "queue.startNow.cannotTellBody": "Cmdr không biết liệu thao tác này có cần cùng tệp với một thao tác đứng trước hay không. Nếu có, hai bên có thể cản trở nhau.",
+  "@queue.startNow.cannotTellBody": {
+    "sourceHash": "895a455"
+  },
   "queue.startNow.keepWaiting": "Tiếp tục chờ",
   "@queue.startNow.keepWaiting": {
     "sourceHash": "b9ad2e4"

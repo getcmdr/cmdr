@@ -575,6 +575,16 @@ describe('Start now', () => {
     expect(commandMocks.startQueuedOperationNow).toHaveBeenCalledTimes(1)
   })
 
+  it('asks where nobody can tell, and says that', async () => {
+    await press('may_share_files')
+    expect(question()?.textContent).toContain('Cmdr can’t tell')
+    answer('Start now')?.click()
+    flushSync()
+    await vi.waitFor(() => {
+      expect(commandMocks.startQueuedOperationNow).toHaveBeenLastCalledWith('op-1', true)
+    })
+  })
+
   it('makes Keep waiting the default answer', async () => {
     await press('shares_files')
     expect(answer('Keep waiting')?.hasAttribute('data-dialog-default')).toBe(true)

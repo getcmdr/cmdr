@@ -336,13 +336,14 @@
     let rollbackAsked = $state(false)
 
     /** The backend said this waiting operation works with the same files as one
-     *  ahead of it, so Start now asks before it goes. DETAILS § "Start now". */
-    let startNowAsked = $state(false)
+     *  ahead of it, or that it can't tell, so Start now asks before it goes.
+     *  DETAILS § "Start now". */
+    let startNowAsked = $state<'shares_files' | 'may_share_files' | null>(null)
 
     // Its turn came (or it left) while the question was up: a later wait, if an
     // eject sends it back in line, starts with no question on screen.
     $effect(() => {
-        if (!isQueued) startNowAsked = false
+        if (!isQueued) startNowAsked = null
     })
 
     async function sendStartNow(confirmed: boolean): Promise<void> {
@@ -352,7 +353,8 @@
                 onAnnounce?.(tString('queue.startNow.started'))
                 return
             case 'shares_files':
-                startNowAsked = true
+            case 'may_share_files':
+                startNowAsked = outcome
                 return
             case 'drive_ejecting':
                 onAnnounce?.(tString('queue.startNow.driveEjecting'))
@@ -710,12 +712,13 @@
         {/if}
         {#if startNowAsked && isQueued}
             <StartNowConfirmDialog
+                cannotTell={startNowAsked === 'may_share_files'}
                 onConfirm={() => {
-                    startNowAsked = false
+                    startNowAsked = null
                     void sendStartNow(true)
                 }}
                 onCancel={() => {
-                    startNowAsked = false
+                    startNowAsked = null
                 }}
             />
         {/if}
