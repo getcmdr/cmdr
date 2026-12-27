@@ -283,6 +283,10 @@ enum WriteMessage {
         at: i64,
         reply: mpsc::Sender<Result<(), OperationLogStoreError>>,
     },
+    CountOriginalsKept {
+        op_id: OperationId,
+        kept: i64,
+    },
     EndInterrupted {
         op_id: OperationId,
         eligibility: Option<(RollbackState, Option<NotRollbackableReason>)>,
@@ -597,6 +601,7 @@ fn apply_message(state: &mut WriterState, msg: WriteMessage) -> std::ops::Contro
         WriteMessage::RecordOriginalsLeft { op_id, left, at, reply } => {
             let _ = reply.send(originals_left::apply(conn, &op_id, &left, at));
         }
+        WriteMessage::CountOriginalsKept { op_id, kept } => originals_left::apply_kept(conn, &op_id, kept),
         WriteMessage::BackFromPrivateName { back, reply } => private_names::apply(conn, &back, &reply),
         WriteMessage::EndInterrupted {
             op_id,

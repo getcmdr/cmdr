@@ -55,6 +55,11 @@ impl SourceLedger {
         self.files.remove(file);
     }
 
+    /// Every file it holds.
+    pub(crate) fn carried_files(&self) -> impl Iterator<Item = &AppPath> {
+        self.files.keys().map(|file| file.as_app_path())
+    }
+
     /// Whether the move carried this path, as a file or as a folder it walked.
     pub(super) fn carried(&self, path: &AppPath) -> bool {
         self.files.contains_key(path) || self.walked_dirs.contains(path)

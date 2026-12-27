@@ -394,6 +394,10 @@ pub struct AppearedDuringMove {
     /// changed: a phone that reports no dates, or a server that didn't answer for
     /// one of them.
     pub unproven_count: u32,
+    /// How many of `unproven_count` stayed only because their device gives no dates,
+    /// and may go once somebody says so (`answer_undated_originals`). 0 when nothing
+    /// may.
+    pub undated_count: u32,
     /// How many originals stayed because they wear something the archive doesn't hold: Finder
     /// tags, a comment, a custom icon, a resource fork, being hidden or locked, or Windows'
     /// alternate data streams. Counted by the delete of a compress's originals and by a move into

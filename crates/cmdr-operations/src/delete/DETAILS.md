@@ -426,6 +426,13 @@ or trash says of each item".
 What stayed goes out on the completion's `appearedDuringMove` (`unprovenCount` is this delete's alone, `notHeldCount`
 also a move into a zip's). Pinned by `packed_sweep_tests.rs` and `../packed_originals_tests.rs`.
 
+## Originals a move left for want of a date (`undated_originals.rs`)
+
+The person's answer after a move off a device that dates nothing. What may go, the looks before each file, and who may
+say yes: `../transfer/volume/DETAILS.md` § "Originals without a date". As a delete it's a normal one: `volume_start.rs`
+spawns it on both volumes' lanes, so no undo of the move runs beside it. What stays is `ORIGINAL_KEPT`, as for a
+compress's originals.
+
 ## What a delete or trash says of each item
 
 Every count comes from `Endings` (`../../DETAILS.md` § "One ending per item"): a file a walker unlinks and an item the

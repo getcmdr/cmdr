@@ -88,6 +88,7 @@ impl MaterializedSources {
                 carried,
                 Sparing {
                     held: Some(&held),
+                    undated: None,
                     skipped: &nothing_skipped,
                     locked: &crate::locked_sources::LockedPlan::none(),
                 },

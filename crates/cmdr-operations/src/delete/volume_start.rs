@@ -18,13 +18,14 @@ use super::super::share_links::WayIn;
 use super::super::source_binding::{ExpectedSources, retain_bound_sources_on};
 use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::summary::{path_summary_at, volume_items_at};
-use super::super::transfer::volume::{PathRole, failed_path_text, unregistered_volume_error};
+use super::super::transfer::volume::{PathRole, UndatedOriginals, failed_path_text, unregistered_volume_error};
 use super::super::types::{
     WriteErrorEvent, WriteOperationConfig, WriteOperationError, WriteOperationStartResult, WriteOperationType,
 };
 use super::super::{journal, scan_bridge};
 use super::already_gone::{self, AlreadyGoneSink};
 use super::packed_sweep::delete_packed_originals;
+use super::undated_originals::delete_undated_originals;
 use super::volume_walker::delete_volume_files_with_progress_probed;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::volume::{LaneKey, VolumeId};
@@ -47,6 +48,43 @@ impl super::super::Operations {
         initiator: Initiator,
         expected_sources: Option<ExpectedSources>,
     ) -> WriteOperationStartResult {
+        self.spawn_volume_delete(events, sources, config, volume_id, initiator, expected_sources, None)
+    }
+
+    /// Starts the delete of what a move left standing for want of a date (`undated_originals.rs`). It
+    /// waits for the copies' volume too, so nothing that takes those (an undo of the move) runs beside it.
+    pub(super) fn start_undated_delete(
+        &self,
+        events: Arc<dyn OperationEventSink>,
+        originals: UndatedOriginals,
+        moved_by: OperationId,
+    ) -> WriteOperationStartResult {
+        self.spawn_volume_delete(
+            events,
+            originals.sources().iter().map(|(source, _)| source.clone()).collect(),
+            WriteOperationConfig::default(),
+            originals.source_volume_id().clone(),
+            // Whoever started the move, this is a person's own word.
+            Initiator::User,
+            None,
+            Some((originals, moved_by)),
+        )
+    }
+
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the delete's own inputs plus the move it follows"
+    )]
+    fn spawn_volume_delete(
+        &self,
+        events: Arc<dyn OperationEventSink>,
+        sources: Vec<AppPathBuf>,
+        config: WriteOperationConfig,
+        volume_id: VolumeId,
+        initiator: Initiator,
+        expected_sources: Option<ExpectedSources>,
+        undated: Option<(UndatedOriginals, OperationId)>,
+    ) -> WriteOperationStartResult {
         let operation_id = cmdr_operation_log::new_operation_id();
         let state = Arc::new(self.new_operation_state(Duration::from_millis(config.progress_interval_ms)));
 
@@ -64,17 +102,31 @@ impl super::super::Operations {
             summary.items = Some(volume_items_at(&**volume, &sources, config.source_kinds, None));
         }
 
-        let footprint = manager::Footprint::changing(
-            sources
-                .iter()
-                .map(|source| manager::place_of(volume.as_deref(), source))
-                .collect(),
-        );
+        let places: Vec<String> = sources
+            .iter()
+            .map(|source| manager::place_of(volume.as_deref(), source))
+            .collect();
+        let mut lanes = vec![lane];
+        let mut volume_ids = vec![volume_id.clone()];
+        let footprint = match &undated {
+            None => manager::Footprint::changing(places),
+            Some((originals, _)) => {
+                let copies_id = originals.destination_volume_id();
+                let copies_on = state.scope().host().volumes().get(copies_id);
+                let lane = copies_on.as_ref().map(|volume| volume.lane_key());
+                lanes.extend(lane.filter(|lane| !lanes.contains(lane)));
+                volume_ids.push(copies_id.clone());
+                // It only reads the copies, and whoever changes one of them has to wait all the same.
+                let copies = originals.landed_at();
+                let copies = copies.map(|copy| manager::place_of(copies_on.as_deref(), copy));
+                manager::Footprint::changing(places.into_iter().chain(copies).collect())
+            }
+        };
         let descriptor = OperationDescriptor {
             operation_id: operation_id.clone(),
             operation_type: WriteOperationType::Delete,
-            lanes: vec![lane],
-            volume_ids: vec![volume_id.clone()],
+            lanes,
+            volume_ids,
             summary,
             footprint,
             // Deleted is deleted; there's nothing for a rollback to put back.
@@ -99,6 +151,7 @@ impl super::super::Operations {
                 config,
                 initiator,
                 expected_sources,
+                undated,
             }))
         };
 
@@ -123,6 +176,8 @@ struct DeferredDelete {
     config: WriteOperationConfig,
     initiator: Initiator,
     expected_sources: Option<ExpectedSources>,
+    /// The move whose undated originals these are, `None` for any other delete.
+    undated: Option<(UndatedOriginals, OperationId)>,
 }
 
 /// The whole lifecycle of an admitted volume delete: settle guard, scan-wait,
@@ -138,6 +193,7 @@ async fn drive_volume_delete(op: DeferredDelete) {
         config,
         initiator,
         expected_sources,
+        undated,
     } = op;
     // Again now: the share's letter may have gone or changed while this waited, and at its old
     // root every file would read as already gone (`../serving_root.rs`).
@@ -188,6 +244,7 @@ async fn drive_volume_delete(op: DeferredDelete) {
         sources,
         &config,
         expected_sources.as_ref(),
+        undated.as_ref(),
     )
     .await;
     journal::finalize_op_recorded(state.scope(), OpKind::Delete, execution_status, &state.endings);
@@ -211,6 +268,7 @@ async fn run_volume_delete(
     sources: Vec<AppPathBuf>,
     config: &WriteOperationConfig,
     expected_sources: Option<&ExpectedSources>,
+    undated: Option<&(UndatedOriginals, OperationId)>,
 ) -> ExecutionStatus {
     state.note_hidden_links_accepted(config.accept_hidden_links);
     let host = state.scope().host();
@@ -244,6 +302,18 @@ async fn run_volume_delete(
         ));
         return ExecutionStatus::Failed;
     };
+
+    // By the move's own record alone: an original that's gone by now was still copied, and is counted.
+    if let Some((originals, moved_by)) = undated {
+        return match delete_undated_originals(&volume, events, op_id, state, originals, moved_by).await {
+            Ok(()) => ExecutionStatus::Done,
+            Err(WriteOperationError::Cancelled { .. }) => ExecutionStatus::Canceled,
+            Err(error) => {
+                events.emit_error(WriteErrorEvent::new(op_id, WriteOperationType::Delete, error));
+                ExecutionStatus::Failed
+            }
+        };
+    }
 
     // An item that's already gone is done (`already_gone.rs`).
     let already_gone::VolumeGoneSplit { split, probed } =

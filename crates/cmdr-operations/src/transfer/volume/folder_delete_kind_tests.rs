@@ -155,6 +155,7 @@ async fn a_moves_source_sweep_deletes_its_folders_as_folders() {
         &carried,
         Sparing {
             held: None,
+            undated: None,
             skipped: &Default::default(),
             locked: &LockedPlan::none(),
         },
