@@ -82,6 +82,8 @@ Pull-tier docs for `lib/ui/`: architecture, component APIs, and decision rationa
 - **`Size.svelte`**: Canonical inline byte-count renderer: human-friendly + rainbow tier color
 - **`InfoTip.svelte`**: info glyph parking a long explanation in a tooltip; plain `text` or a rich `children` snippet;
   `tone="warning"` swaps in the warning triangle where there's something to act on
+- **`ColorSwatch.svelte`**: a round color sample (`color`, `null` for "no color"; `selected` rings it), the look the
+  Settings tint picker and the menu's color grid share. Decoration only: the cell around it names the color
 - **`StatusGlyph.svelte`**: `InfoTip`'s non-interactive twin: a 12px glyph marking a condition on the thing beside it,
   its one sentence serving as both accessible name and tooltip
 - **`SectionCard.svelte`**: macOS-style grouped card with optional label above; used for Debug/Settings groupings
@@ -1409,24 +1411,34 @@ skipped by the keys and by the pointer's cursor), `icon`, `tooltip`, and `check`
 alike; picking a toggle still only activates, and the consumer flips its own state.
 
 **A checkmark says why it's there** (`MenuItem.check: MenuItemCheck`), because that decides what VoiceOver hears. The
-role and state come from one `rowA11y` helper that top-level and submenu rows both call:
+role and state come from one `rowA11y` helper (`menu-row.ts`) that top-level rows, submenu rows, and color cells call:
 
 - `{ kind: 'toggle', checked }`: an on/off setting (the row-menu toggles in `file-explorer/navigation/row-menu.ts`). The
   row is a `menuitemcheckbox` with `aria-checked`, ON OR OFF, so an off toggle says "unchecked" rather than reading as
   an action. `checked` lives inside the kind, so an off toggle and a plain row can't share a shape.
+- `{ kind: 'choice', checked }`: one of a set with exactly one on (a volume's color): a `menuitemradio` with
+  `aria-checked`, on or off.
 - `{ kind: 'current' }`: the row you're on (the switcher's volume). The row stays a `menuitem`, drawn checked, with
   `aria-current="location"`.
 - No `check`: a plain `menuitem`, no `aria-checked`.
 
 ❗ **`current` is deliberately not a `menuitemradio`.** Checkbox and radio menu items have presentational children, so
 the eject button a switcher row hosts in its `trailing` snippet would vanish for assistive tech; axe's
-`nested-interactive` flags it (`navigation.a11y.test.ts` caught it). Same reason ❌ a `toggle` row must not host its own
-controls. Both owners qualify for `menuitemcheckbox`: a top-level row sits in a section's `role="group"` inside the
-`role="menu"`, and a submenu row directly in the submenu's `role="menu"`. Two fields exist for submenus:
+`nested-interactive` flags it (`navigation.a11y.test.ts` caught it). Same reason ❌ a `toggle` or `choice` row must not
+host its own controls. Both owners qualify for `menuitemcheckbox`: a top-level row sits in a section's `role="group"`
+inside the `role="menu"`, and a submenu row directly in the submenu's `role="menu"`. Two fields exist for submenus:
 `separatorBefore` draws a rule above the row (a top-level list splits into sections instead), and `keepsMenuOpen` closes
 only the submenu on a pick, leaving the parent row under the cursor (an eject, so several drives go in a row; a rename,
 which happens in the row). `accelerator` is top-level only. A submenu whose every row is disabled still opens,
 cursorless, because its greyed rows are the answer to "why can't I?".
+
+**A submenu can hold a color grid.** `groupHeading` on a row names it and the rows up to the next rule as one
+`role="group"`, and `swatch` (a CSS color) turns a row into a cell: consecutive ones lay out `SWATCH_COLUMNS` to a line,
+each drawn by `MenuSwatches.svelte` as a `ColorSwatch` whose `label` is its tooltip and spoken name. `submenuGroups`
+(`menu-navigation.ts`) is the one split both the surface and the keys read. The arrows follow what's on screen: ↑ and ↓
+go by line, keeping the column inside the grid and landing on a line's first color from outside it; → and ← walk the
+line. ← in the first column still closes the submenu, and → at the end does nothing. The submenu scrolls to its cursor
+when it's taller than the window. First consumer: a volume's color in the volume switcher.
 
 **Right-click is the second door to a row's submenu.** It opens it the way a hover does, so right-click and `→` show the
 same rows from one list. A right-click on a row without a submenu does nothing.

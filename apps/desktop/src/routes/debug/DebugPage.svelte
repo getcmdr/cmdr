@@ -60,6 +60,7 @@
         | 'components-loading'
         | 'components-tooltips'
         | 'components-size-badges'
+        | 'components-color-swatch'
         | 'components-status-badge'
         | 'components-date-label'
         | 'components-column-list'
@@ -121,6 +122,7 @@
                 { id: 'components-loading', label: 'Loading' },
                 { id: 'components-tooltips', label: 'Tooltips' },
                 { id: 'components-size-badges', label: 'Size badges' },
+                { id: 'components-color-swatch', label: 'Color swatch' },
                 { id: 'components-status-badge', label: 'Status badge' },
                 { id: 'components-date-label', label: 'Date label' },
                 { id: 'components-column-list', label: 'Column list' },

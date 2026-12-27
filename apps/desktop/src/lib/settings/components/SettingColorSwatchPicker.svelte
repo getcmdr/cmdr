@@ -9,6 +9,7 @@
         type VolumeTintColor,
     } from '#lib/settings/index.js'
     import { nextSwatchIndex } from './swatch-keyboard'
+    import ColorSwatch from '#lib/ui/ColorSwatch.svelte'
     import { trapFocus } from '#lib/ui/focus-trap.js'
     import { tString } from '#lib/intl/messages.svelte.js'
 
@@ -139,10 +140,10 @@
                     aria-selected={value === 'none'}
                     aria-label={tString('settings.tint.none')}
                     data-selected={value === 'none'}
-                    class="swatch is-none"
+                    class="swatch"
                     onclick={() => { selectColor('none'); }}
                 >
-                    <span class="diagonal" aria-hidden="true"></span>
+                    <ColorSwatch color={null} selected={value === 'none'} />
                 </button>
                 {#each VOLUME_TINT_COLORS as color (color)}
                     <button
@@ -152,9 +153,10 @@
                         aria-label={colorLabel(color)}
                         data-selected={value === color}
                         class="swatch"
-                        style={`background-color: var(--color-tint-${color})`}
                         onclick={() => { selectColor(color); }}
-                    ></button>
+                    >
+                        <ColorSwatch color={`var(--color-tint-${color})`} selected={value === color} />
+                    </button>
                 {/each}
             </div>
         </div>
@@ -201,13 +203,11 @@
     }
 
     .swatch {
-        width: 24px;
-        height: 24px;
+        border: none;
         border-radius: var(--radius-full);
-        border: 1px solid var(--color-border);
+        background: none;
         padding: 0;
         cursor: default;
-        position: relative;
     }
 
     .swatch:hover {
@@ -220,29 +220,5 @@
         .swatch {
             transition: transform var(--transition-fast);
         }
-    }
-
-    .swatch[aria-selected='true'] {
-        border-color: var(--color-text-primary);
-        box-shadow: 0 0 0 2px var(--color-bg-primary), 0 0 0 3px var(--color-accent);
-    }
-
-    .swatch.is-none {
-        background: var(--color-bg-primary);
-    }
-
-    /* Diagonal slash for the "no tint" option */
-    .diagonal {
-        position: absolute;
-        inset: 0;
-        display: block;
-        background: linear-gradient(
-            to top right,
-            transparent calc(50% - 1px),
-            var(--color-border-strong) calc(50% - 1px),
-            var(--color-border-strong) calc(50% + 1px),
-            transparent calc(50% + 1px)
-        );
-        border-radius: inherit;
     }
 </style>
