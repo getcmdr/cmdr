@@ -72,7 +72,7 @@ impl AdbVolume {
         if self.occupant(&device).await? != WhatIsThere::Nothing {
             return Err(VolumeError::AlreadyExists(device));
         }
-        let stream = Box::new(super::streams::BytesReadStream::new(content.to_vec()));
+        let stream = Box::new(cmdr_fs::volume::BytesReadStream::new(content.to_vec()));
         self.write_from_stream_impl(
             path,
             WriteMode::CreateNew,

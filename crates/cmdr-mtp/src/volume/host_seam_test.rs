@@ -23,15 +23,13 @@
 //! `connection::events::device_lifecycle_test`.
 
 use cmdr_fs::app_path;
-use std::future::Future;
 use std::ops::ControlFlow;
 use std::path::PathBuf;
-use std::pin::Pin;
 use std::sync::Arc;
 
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::listings::{ListingHost, RecordingListings};
-use cmdr_fs::volume::{DirectoryChange, SourceItemInfo, StreamLength, Volume, VolumeError, VolumeReadStream};
+use cmdr_fs::volume::{BytesReadStream, DirectoryChange, SourceItemInfo, StreamLength, Volume};
 
 use crate::connection::MtpConnectionManager;
 use crate::connection::events::no_device_events;
@@ -89,7 +87,7 @@ async fn a_walk_over_a_directory_reports_nothing_however_many_entries_it_holds()
                 &child(dir, &format!("file-{i:03}.txt")),
                 WriteMode::CreateOrReplace,
                 StreamLength::Known(1),
-                Box::new(BytesStream::new(b"x".to_vec())),
+                Box::new(BytesReadStream::new(b"x".to_vec())),
                 &|_| ControlFlow::Continue(()),
             )
             .await
@@ -207,7 +205,7 @@ async fn a_new_object_whose_name_needs_an_escape_patches_its_pane() {
             file,
             WriteMode::CreateOrReplace,
             StreamLength::Known(1),
-            Box::new(BytesStream::new(b"x".to_vec())),
+            Box::new(BytesReadStream::new(b"x".to_vec())),
             &|_| ControlFlow::Continue(()),
         )
         .await
@@ -291,45 +289,4 @@ async fn a_mutation_event_names_a_child_by_its_listed_row_text() {
     );
 
     device.teardown(&manager).await;
-}
-
-/// A one-shot `VolumeReadStream` over bytes already in hand: what an upload's
-/// source looks like when the test doesn't care where the bytes came from.
-struct BytesStream {
-    bytes: Option<Vec<u8>>,
-    total: u64,
-    read: u64,
-}
-
-impl BytesStream {
-    fn new(bytes: Vec<u8>) -> Self {
-        let total = bytes.len() as u64;
-        Self {
-            bytes: Some(bytes),
-            total,
-            read: 0,
-        }
-    }
-}
-
-impl VolumeReadStream for BytesStream {
-    fn next_chunk(&mut self) -> Pin<Box<dyn Future<Output = Option<Result<Vec<u8>, VolumeError>>> + Send + '_>> {
-        Box::pin(async move {
-            let chunk = self.bytes.take()?;
-            self.read += chunk.len() as u64;
-            Some(Ok(chunk))
-        })
-    }
-
-    fn total_size(&self) -> StreamLength {
-        StreamLength::Known(self.total)
-    }
-
-    fn bytes_read(&self) -> u64 {
-        self.read
-    }
-
-    fn modified_at(&self) -> Option<std::time::SystemTime> {
-        None
-    }
 }

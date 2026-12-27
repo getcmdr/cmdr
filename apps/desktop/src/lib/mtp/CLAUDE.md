@@ -28,8 +28,8 @@ auto-connects devices on USB hotplug and owns all connection orchestration.
   a prop, falling back to the translated `mtp.deviceFallbackName` when the backend sends none.
 - **MTP can be disabled entirely** via the `fileOperations.mtpEnabled` setting (Settings > General > MTP). When off,
   devices disconnect and hotplug is ignored; the frontend just reacts to `volumes-changed` as usual.
-- **Clipboard (Cmd+C/X/V) is blocked for MTP** because the system clipboard needs local file paths. Copy/move route
-  through the `Volume` trait (F5/F6); the UI suggests those instead.
+- **Copying or cutting OFF a phone (⌘C/⌘X) is refused** because the system clipboard needs local file paths; the toast
+  names F5/F6. Pasting ONTO one works, as an ordinary transfer.
 
 Full details (storage-ID hex conversion at the IPC boundary, ptpcamerad auto-suppression flow, Linux udev rules at
 `src-tauri/resources/99-cmdr-mtp.rules`, coarse cache invalidation): `DETAILS.md`.

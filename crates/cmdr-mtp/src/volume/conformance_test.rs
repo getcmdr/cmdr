@@ -10,6 +10,8 @@
 
 use crate::testing::{ConnectedDevice, connect_virtual_device, device_lock, test_connection_manager, volume_for};
 use crate::volume::MtpVolume;
+use crate::volume::test_paths::child;
+use cmdr_fs::volume::Volume as _;
 
 /// A connected device and a volume over its writable storage, with `primed`
 /// listed as well as the root.
@@ -54,6 +56,83 @@ async fn unknown_write_honors_the_shared_early_refusal_contract() {
         b"Meeting notes: discuss MTP E2E test strategy.\n",
     )
     .await;
+
+    device.teardown(test_connection_manager()).await;
+}
+
+/// The shared `Volume::create_file` no-clobber assertion, over a real `MtpVolume`: a new
+/// file onto a taken name refuses, leaves the file alone, and adds no twin beside it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn create_file_honors_the_shared_no_clobber_contract() {
+    let _guard = device_lock().await;
+    let (device, volume) = connect_primed_volume(Some("/Documents")).await;
+    let count = async |volume: &MtpVolume| {
+        volume
+            .list_directory(cmdr_fs::app_path!("/Documents"), None)
+            .await
+            .expect("list")
+            .len()
+    };
+    let before = count(&volume).await;
+
+    cmdr_fs::volume::conformance::assert_create_file_refuses_to_clobber(
+        &volume,
+        cmdr_fs::app_path!("/Documents/notes.txt"),
+        b"other bytes",
+    )
+    .await;
+    assert_eq!(count(&volume).await, before, "a refused create adds no same-named item");
+
+    device.teardown(test_connection_manager()).await;
+}
+
+/// A new file lands whole on a free name, under the device path and under the `mtp://` one a
+/// pane sends, and an empty one is a file too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_created_file_holds_its_bytes() {
+    let _guard = device_lock().await;
+    let (device, volume) = connect_primed_volume(Some("/Documents")).await;
+    let from_a_pane = child(&child(volume.root(), "Documents"), "pasted.txt");
+
+    for (path, content) in [
+        (cmdr_fs::app_path!("/Documents/pasted (1).txt").to_owned(), &b"one"[..]),
+        (from_a_pane, &b"two, longer"[..]),
+        (cmdr_fs::app_path!("/Documents/empty.txt").to_owned(), &b""[..]),
+    ] {
+        volume.create_file(&path, content).await.expect("the name is free");
+        let mut stream = volume.open_read_stream(&path).await.expect("open what landed");
+        let mut landed = Vec::new();
+        while let Some(chunk) = stream.next_chunk().await {
+            landed.extend(chunk.expect("read what landed"));
+        }
+        assert_eq!(landed, content, "{}", path.wire());
+    }
+
+    device.teardown(test_connection_manager()).await;
+}
+
+/// A phone that re-keyed the folder since it was listed (Android's media rescan) refuses the
+/// first upload before a byte lands; the create heals the handle and lands, once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_created_file_lands_after_the_device_rekeyed_its_folder() {
+    let _guard = device_lock().await;
+    let (device, volume) = connect_primed_volume(Some("/Documents")).await;
+    crate::virtual_device::rekey_virtual_object(
+        crate::virtual_device::VIRTUAL_DEVICE_SERIAL,
+        std::path::Path::new("Documents"),
+    )
+    .expect("/Documents was listed, so it can be re-keyed");
+
+    volume
+        .create_file(cmdr_fs::app_path!("/Documents/pasted.txt"), b"pasted")
+        .await
+        .expect("lands on the second try");
+
+    let rows = volume
+        .list_directory(cmdr_fs::app_path!("/Documents"), None)
+        .await
+        .expect("list");
+    assert_eq!(rows.iter().filter(|row| row.name == "pasted.txt").count(), 1);
 
     device.teardown(test_connection_manager()).await;
 }
@@ -133,10 +212,8 @@ async fn is_writable_honors_the_shared_declaration_contract() {
 /// back through bounded `GetPartialObject64` windows, and `supports_export()`
 /// says so.
 ///
-/// ❗ Seeded through the device's BACKING DIR plus a rescan, not `create_file`:
-/// MTP answers that `NotSupported` (an upload here is `write_from_stream`, one
-/// `SendObject` transaction), which is why this backend's suite has no
-/// `create_file` conformance cell either.
+/// Seeded through the device's BACKING DIR plus a rescan, so the read is judged
+/// against bytes this backend didn't upload itself.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn export_honors_the_shared_handshake_contract() {
     let _guard = device_lock().await;

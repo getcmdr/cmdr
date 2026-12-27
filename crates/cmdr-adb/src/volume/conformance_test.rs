@@ -530,7 +530,7 @@ async fn a_replacing_write_streams_straight_onto_the_callers_name() {
             &fixture_app_path("/sdcard/target.txt"),
             WriteMode::CreateOrReplace,
             StreamLength::Known(payload.len() as u64),
-            Box::new(super::streams::BytesReadStream::new(payload.clone())),
+            Box::new(cmdr_fs::volume::BytesReadStream::new(payload.clone())),
             &|_| std::ops::ControlFlow::Continue(()),
         )
         .await
@@ -606,7 +606,7 @@ async fn a_rename_of_a_missing_source_names_it_and_clears_nothing() {
 async fn a_create_new_write_lands_through_a_staging_sibling_and_leaves_no_partial() {
     let (server, volume) = seeded().await;
     let payload: Vec<u8> = (0..200_000u32).map(|i| (i % 251) as u8).collect();
-    let source = Box::new(super::streams::BytesReadStream::new(payload.clone()));
+    let source = Box::new(cmdr_fs::volume::BytesReadStream::new(payload.clone()));
     let seen = std::sync::Mutex::new(Vec::new());
     let written = volume
         .write_from_stream(

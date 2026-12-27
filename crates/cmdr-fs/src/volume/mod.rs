@@ -2986,6 +2986,7 @@ impl From<NotAnAppPath> for AnchorRefusal {
 // re-exported below so callers import `volume::VolumeError`,
 // `volume::smb_volume_id`, etc.
 pub mod app_paths;
+mod bytes_stream;
 mod capabilities;
 mod channel_stream;
 mod child_name;
@@ -3069,6 +3070,7 @@ pub mod conformance;
 // Everything a backend needs from the application around it, as named seams.
 pub mod host;
 
+pub use bytes_stream::BytesReadStream;
 pub use capabilities::VolumeCapabilities;
 pub use channel_stream::ChannelReadStream;
 pub use child_name::{ChildName, NameFlavor, NotAChildName};

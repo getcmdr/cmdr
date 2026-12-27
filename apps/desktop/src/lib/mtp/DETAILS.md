@@ -63,8 +63,8 @@ longer than the usual 10s, because some Android devices are slow (USB 2.0, old h
 
 ## Volume trait integration
 
-MTP volumes implement the `Volume` trait, so browsing, `create_directory`, `delete`, `rename`, copy (F5), and move (F6)
-all route through the volume abstraction. System-clipboard operations (Cmd+C/X/V) stay blocked because the macOS
+MTP volumes implement the `Volume` trait, so browsing, `create_directory`, `create_file`, `delete`, `rename`, copy (F5),
+move (F6), and paste (⌘V) all route through the volume abstraction. ⌘C and ⌘X on a phone are refused because the macOS
 pasteboard needs local `public.file-url` paths, which MTP virtual paths can't provide.
 
 ## Cache invalidation
