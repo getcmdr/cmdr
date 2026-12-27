@@ -724,9 +724,9 @@
   "@settings.fileOperations.undatedOriginals.label": {
     "sourceHash": "1e70fa6"
   },
-  "settings.fileOperations.undatedOriginals.description": "Sommige camera’s en e-readers geven geen datums voor hun bestanden. Cmdr kan dan niet bepalen of een origineel tijdens het verplaatsen gewijzigd is en kopieert het alleen. Kies wat er daarna met de originelen gebeurt. Verwijderen is definitief, en Cmdr behoudt de originelen die niet overeenkomen met hun kopie.",
+  "settings.fileOperations.undatedOriginals.description": "Sommige camera’s en e-readers geven geen datums voor hun bestanden. Cmdr kan dan niet bepalen of een origineel tijdens het verplaatsen gewijzigd is en kopieert het alleen. Kies wat er daarna met de originelen gebeurt. Verwijderen is definitief, en Cmdr behoudt de originelen waarvan de kopie ontbreekt of een andere grootte heeft.",
   "@settings.fileOperations.undatedOriginals.description": {
-    "sourceHash": "5a8c93f"
+    "sourceHash": "96e7abc"
   },
   "settings.fileOperations.undatedOriginals.opt.keep": "Behoud",
   "@settings.fileOperations.undatedOriginals.opt.keep": {

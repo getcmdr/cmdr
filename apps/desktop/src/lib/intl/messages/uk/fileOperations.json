@@ -1220,9 +1220,9 @@
   "@fileOperations.undatedOriginals.message": {
     "sourceHash": "aef4283"
   },
-  "fileOperations.undatedOriginals.permanent": "Видалення остаточне. Спершу Cmdr ще раз перевірить кожен оригінал і залишить ті, що не збігаються зі своєю копією.",
+  "fileOperations.undatedOriginals.permanent": "Видалення остаточне. Спершу Cmdr ще раз перевірить кожен оригінал і залишить ті, копія яких відсутня або відрізняється за розміром.",
   "@fileOperations.undatedOriginals.permanent": {
-    "sourceHash": "cacc153"
+    "sourceHash": "bad2348"
   },
   "fileOperations.undatedOriginals.always": "Завжди так робити",
   "@fileOperations.undatedOriginals.always": {

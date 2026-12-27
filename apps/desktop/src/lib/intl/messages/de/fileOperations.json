@@ -1223,9 +1223,9 @@
   "@fileOperations.undatedOriginals.message": {
     "sourceHash": "aef4283"
   },
-  "fileOperations.undatedOriginals.permanent": "Das Löschen ist endgültig. Cmdr prüft vorher jedes Original noch einmal und behält alle, die nicht zu ihrer Kopie passen.",
+  "fileOperations.undatedOriginals.permanent": "Das Löschen ist endgültig. Cmdr prüft vorher jedes Original noch einmal und behält alle, deren Kopie fehlt oder eine andere Größe hat.",
   "@fileOperations.undatedOriginals.permanent": {
-    "sourceHash": "cacc153"
+    "sourceHash": "bad2348"
   },
   "fileOperations.undatedOriginals.always": "Immer so machen",
   "@fileOperations.undatedOriginals.always": {

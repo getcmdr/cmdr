@@ -1221,9 +1221,9 @@
   "@fileOperations.undatedOriginals.message": {
     "sourceHash": "aef4283"
   },
-  "fileOperations.undatedOriginals.permanent": "O apagamento é permanente. O Cmdr verifica cada original mais uma vez antes e mantém os que não correspondem à cópia.",
+  "fileOperations.undatedOriginals.permanent": "O apagamento é permanente. O Cmdr verifica cada original mais uma vez antes e mantém aqueles cuja cópia está faltando ou tem tamanho diferente.",
   "@fileOperations.undatedOriginals.permanent": {
-    "sourceHash": "cacc153"
+    "sourceHash": "bad2348"
   },
   "fileOperations.undatedOriginals.always": "Sempre fazer isso",
   "@fileOperations.undatedOriginals.always": {

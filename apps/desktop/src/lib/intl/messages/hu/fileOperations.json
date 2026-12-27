@@ -1221,9 +1221,9 @@
   "@fileOperations.undatedOriginals.message": {
     "sourceHash": "aef4283"
   },
-  "fileOperations.undatedOriginals.permanent": "A törlés végleges. A Cmdr előtte mindegyiket újra ellenőrzi, és megtartja azokat, amelyek nem egyeznek a másolatukkal.",
+  "fileOperations.undatedOriginals.permanent": "A törlés végleges. A Cmdr előtte mindegyiket újra ellenőrzi, és megtartja azokat, amelyeknek a másolata hiányzik vagy eltérő méretű.",
   "@fileOperations.undatedOriginals.permanent": {
-    "sourceHash": "cacc153"
+    "sourceHash": "bad2348"
   },
   "fileOperations.undatedOriginals.always": "Mindig így legyen",
   "@fileOperations.undatedOriginals.always": {

@@ -1221,9 +1221,9 @@
   "@fileOperations.undatedOriginals.message": {
     "sourceHash": "aef4283"
   },
-  "fileOperations.undatedOriginals.permanent": "Smazání je trvalé. Cmdr předtím každý soubor ještě jednou zkontroluje a ponechá ty, které neodpovídají své kopii.",
+  "fileOperations.undatedOriginals.permanent": "Smazání je trvalé. Cmdr předtím každý soubor ještě jednou zkontroluje a ponechá ty, jejichž kopie chybí nebo má jinou velikost.",
   "@fileOperations.undatedOriginals.permanent": {
-    "sourceHash": "cacc153"
+    "sourceHash": "bad2348"
   },
   "fileOperations.undatedOriginals.always": "Dělat to vždy",
   "@fileOperations.undatedOriginals.always": {

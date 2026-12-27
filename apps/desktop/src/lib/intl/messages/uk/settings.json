@@ -720,9 +720,9 @@
   "@settings.fileOperations.undatedOriginals.label": {
     "sourceHash": "1e70fa6"
   },
-  "settings.fileOperations.undatedOriginals.description": "Деякі камери та електронні книжки не повідомляють дати файлів, тож Cmdr не може визначити, чи змінився оригінал під час переміщення, і лише копіює його. Виберіть, що потім робити з оригіналами. Видалення остаточне, і Cmdr залишає ті, що не збігаються зі своєю копією.",
+  "settings.fileOperations.undatedOriginals.description": "Деякі камери та електронні книжки не повідомляють дати файлів, тож Cmdr не може визначити, чи змінився оригінал під час переміщення, і лише копіює його. Виберіть, що потім робити з оригіналами. Видалення остаточне, і Cmdr залишає ті, копія яких відсутня або відрізняється за розміром.",
   "@settings.fileOperations.undatedOriginals.description": {
-    "sourceHash": "5a8c93f"
+    "sourceHash": "96e7abc"
   },
   "settings.fileOperations.undatedOriginals.opt.keep": "Залишити",
   "@settings.fileOperations.undatedOriginals.opt.keep": {

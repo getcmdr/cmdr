@@ -723,9 +723,9 @@
   "@settings.fileOperations.undatedOriginals.label": {
     "sourceHash": "1e70fa6"
   },
-  "settings.fileOperations.undatedOriginals.description": "Algunas cámaras y lectores de libros electrónicos no dan la fecha de sus archivos, así que Cmdr no puede saber si un original ha cambiado mientras se movía, y solo lo copia. Elige qué pasa después con los originales. La eliminación es permanente, y Cmdr conserva los que no coinciden con su copia.",
+  "settings.fileOperations.undatedOriginals.description": "Algunas cámaras y lectores de libros electrónicos no dan la fecha de sus archivos, así que Cmdr no puede saber si un original ha cambiado mientras se movía, y solo lo copia. Elige qué pasa después con los originales. La eliminación es permanente, y Cmdr conserva aquellos cuya copia falta o tiene otro tamaño.",
   "@settings.fileOperations.undatedOriginals.description": {
-    "sourceHash": "5a8c93f"
+    "sourceHash": "96e7abc"
   },
   "settings.fileOperations.undatedOriginals.opt.keep": "Conservar",
   "@settings.fileOperations.undatedOriginals.opt.keep": {

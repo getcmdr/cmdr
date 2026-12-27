@@ -1220,9 +1220,9 @@
   "@fileOperations.undatedOriginals.message": {
     "sourceHash": "aef4283"
   },
-  "fileOperations.undatedOriginals.permanent": "La eliminación es permanente. Cmdr comprueba antes cada original una vez más y conserva los que no coinciden con su copia.",
+  "fileOperations.undatedOriginals.permanent": "La eliminación es permanente. Cmdr comprueba antes cada original una vez más y conserva aquellos cuya copia falta o tiene otro tamaño.",
   "@fileOperations.undatedOriginals.permanent": {
-    "sourceHash": "cacc153"
+    "sourceHash": "bad2348"
   },
   "fileOperations.undatedOriginals.always": "Hacerlo siempre",
   "@fileOperations.undatedOriginals.always": {

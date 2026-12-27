@@ -723,9 +723,9 @@
   "@settings.fileOperations.undatedOriginals.label": {
     "sourceHash": "1e70fa6"
   },
-  "settings.fileOperations.undatedOriginals.description": "Certains appareils photo et certaines liseuses n’indiquent pas la date de leurs fichiers. Cmdr ne peut alors pas déterminer si un original a changé pendant un déplacement, et le copie seulement. Choisissez ce que deviennent ensuite les originaux. La suppression est définitive, et Cmdr conserve ceux qui ne correspondent pas à leur copie.",
+  "settings.fileOperations.undatedOriginals.description": "Certains appareils photo et certaines liseuses n’indiquent pas la date de leurs fichiers. Cmdr ne peut alors pas déterminer si un original a changé pendant un déplacement, et le copie seulement. Choisissez ce que deviennent ensuite les originaux. La suppression est définitive, et Cmdr conserve ceux dont la copie manque ou a une taille différente.",
   "@settings.fileOperations.undatedOriginals.description": {
-    "sourceHash": "5a8c93f"
+    "sourceHash": "96e7abc"
   },
   "settings.fileOperations.undatedOriginals.opt.keep": "Conserver",
   "@settings.fileOperations.undatedOriginals.opt.keep": {

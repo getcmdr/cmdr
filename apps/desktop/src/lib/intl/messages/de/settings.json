@@ -724,9 +724,9 @@
   "@settings.fileOperations.undatedOriginals.label": {
     "sourceHash": "1e70fa6"
   },
-  "settings.fileOperations.undatedOriginals.description": "Manche Kameras und E-Reader geben für ihre Dateien kein Datum an. Dann kann Cmdr nicht feststellen, ob ein Original während des Bewegens geändert wurde, und kopiert es nur. Wähle aus, was danach mit den Originalen passiert. Das Löschen ist endgültig, und Cmdr behält alle, die nicht zu ihrer Kopie passen.",
+  "settings.fileOperations.undatedOriginals.description": "Manche Kameras und E-Reader geben für ihre Dateien kein Datum an. Dann kann Cmdr nicht feststellen, ob ein Original während des Bewegens geändert wurde, und kopiert es nur. Wähle aus, was danach mit den Originalen passiert. Das Löschen ist endgültig, und Cmdr behält alle, deren Kopie fehlt oder eine andere Größe hat.",
   "@settings.fileOperations.undatedOriginals.description": {
-    "sourceHash": "5a8c93f"
+    "sourceHash": "96e7abc"
   },
   "settings.fileOperations.undatedOriginals.opt.keep": "Behalten",
   "@settings.fileOperations.undatedOriginals.opt.keep": {

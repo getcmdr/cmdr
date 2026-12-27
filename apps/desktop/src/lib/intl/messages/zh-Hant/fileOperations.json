@@ -1219,9 +1219,9 @@
   "@fileOperations.undatedOriginals.message": {
     "sourceHash": "aef4283"
   },
-  "fileOperations.undatedOriginals.permanent": "刪除後無法復原。Cmdr 會先再次檢查每個原本的檔案，與副本不一致的會保留。",
+  "fileOperations.undatedOriginals.permanent": "刪除後無法復原。Cmdr 會先再次檢查每個原本的檔案，副本遺失或大小不同的會保留。",
   "@fileOperations.undatedOriginals.permanent": {
-    "sourceHash": "cacc153"
+    "sourceHash": "bad2348"
   },
   "fileOperations.undatedOriginals.always": "一律這樣做",
   "@fileOperations.undatedOriginals.always": {

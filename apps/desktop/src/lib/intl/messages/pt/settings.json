@@ -723,9 +723,9 @@
   "@settings.fileOperations.undatedOriginals.label": {
     "sourceHash": "1e70fa6"
   },
-  "settings.fileOperations.undatedOriginals.description": "Algumas câmeras e leitores de e-books não informam a data dos arquivos, então o Cmdr não consegue saber se um original mudou durante uma movimentação e só o copia. Escolha o que acontece com os originais depois. O apagamento é permanente, e o Cmdr mantém os que não correspondem à cópia.",
+  "settings.fileOperations.undatedOriginals.description": "Algumas câmeras e leitores de e-books não informam a data dos arquivos, então o Cmdr não consegue saber se um original mudou durante uma movimentação e só o copia. Escolha o que acontece com os originais depois. O apagamento é permanente, e o Cmdr mantém aqueles cuja cópia está faltando ou tem tamanho diferente.",
   "@settings.fileOperations.undatedOriginals.description": {
-    "sourceHash": "5a8c93f"
+    "sourceHash": "96e7abc"
   },
   "settings.fileOperations.undatedOriginals.opt.keep": "Manter",
   "@settings.fileOperations.undatedOriginals.opt.keep": {

@@ -1222,9 +1222,9 @@
   "@fileOperations.undatedOriginals.message": {
     "sourceHash": "aef4283"
   },
-  "fileOperations.undatedOriginals.permanent": "Raderingen är permanent. Cmdr kontrollerar varje original en gång till först och behåller dem som inte stämmer med sin kopia.",
+  "fileOperations.undatedOriginals.permanent": "Raderingen är permanent. Cmdr kontrollerar varje original en gång till först och behåller dem vars kopia saknas eller har en annan storlek.",
   "@fileOperations.undatedOriginals.permanent": {
-    "sourceHash": "cacc153"
+    "sourceHash": "bad2348"
   },
   "fileOperations.undatedOriginals.always": "Gör alltid så",
   "@fileOperations.undatedOriginals.always": {

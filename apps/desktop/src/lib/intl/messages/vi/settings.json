@@ -720,9 +720,9 @@
   "@settings.fileOperations.undatedOriginals.label": {
     "sourceHash": "1e70fa6"
   },
-  "settings.fileOperations.undatedOriginals.description": "Một số máy ảnh và máy đọc sách không cho biết ngày của tệp, nên Cmdr không xác định được liệu bản gốc có thay đổi trong khi di chuyển hay không và chỉ sao chép. Hãy chọn điều sẽ xảy ra với các bản gốc sau đó. Việc xóa là vĩnh viễn, và Cmdr giữ lại những bản không khớp với bản sao.",
+  "settings.fileOperations.undatedOriginals.description": "Một số máy ảnh và máy đọc sách không cho biết ngày của tệp, nên Cmdr không xác định được liệu bản gốc có thay đổi trong khi di chuyển hay không và chỉ sao chép. Hãy chọn điều sẽ xảy ra với các bản gốc sau đó. Việc xóa là vĩnh viễn, và Cmdr giữ lại những bản có bản sao bị thiếu hoặc khác kích cỡ.",
   "@settings.fileOperations.undatedOriginals.description": {
-    "sourceHash": "5a8c93f"
+    "sourceHash": "96e7abc"
   },
   "settings.fileOperations.undatedOriginals.opt.keep": "Giữ lại",
   "@settings.fileOperations.undatedOriginals.opt.keep": {

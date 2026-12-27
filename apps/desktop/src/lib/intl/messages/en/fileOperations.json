@@ -1958,9 +1958,9 @@
       "folderName": "the name of the folder the originals are in, such as DCIM (a name, not a path). Quote it, and don’t call it a folder: it can be a device’s name"
     }
   },
-  "fileOperations.undatedOriginals.permanent": "Deleting them is permanent. Cmdr checks each one again first, and keeps any that doesn’t match its copy.",
+  "fileOperations.undatedOriginals.permanent": "Deleting them is permanent. Cmdr checks each one again first, and keeps any whose copy is missing or has a different size.",
   "@fileOperations.undatedOriginals.permanent": {
-    "description": "Second paragraph of the fileOperations.undatedOriginals.title question. “Permanent”: they don’t go to the trash and can’t be restored from there. “Checks again”: right before each file goes, Cmdr looks whether it still has the size of its copy and whether the copy is still there. “Any” is any of the originals."
+    "description": "Second paragraph of the fileOperations.undatedOriginals.title question. “Permanent”: they don’t go to the trash and can’t be restored from there. “Checks again”: right before each file goes, Cmdr looks whether it still has the size of its copy and whether the copy is still there. ❗ Size is all it can compare, so don’t promise that the contents match. “Any” is any of the originals."
   },
   "fileOperations.undatedOriginals.always": "Always do this",
   "@fileOperations.undatedOriginals.always": {

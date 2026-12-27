@@ -851,7 +851,7 @@
   "@settings.fileOperations.undatedOriginals.label": {
     "description": "Settings label for a three-way choice: what happens to the original files after a move from a camera, e-reader, or phone that gives no dates for its files. Such a move can only copy, so the originals are still on the device. “Originals” are the files the user moved; “without dates”: the device doesn’t say when a file was last changed."
   },
-  "settings.fileOperations.undatedOriginals.description": "Some cameras and e-readers give no dates for their files, so Cmdr can’t tell whether an original changed during a move, and only copies it. Choose what happens to the originals then. Deleting them is permanent, and Cmdr keeps any that doesn’t match its copy.",
+  "settings.fileOperations.undatedOriginals.description": "Some cameras and e-readers give no dates for their files, so Cmdr can’t tell whether an original changed during a move, and only copies it. Choose what happens to the originals then. Deleting them is permanent, and Cmdr keeps any whose copy is missing or has a different size.",
   "@settings.fileOperations.undatedOriginals.description": {
     "description": "Help text for the settings.fileOperations.undatedOriginals.label setting. The options are Keep, Delete, and Ask. “Then” is after such a move. “Permanent”: they don’t go to the trash. Use the same words as fileOperations.undatedOriginals.message and .permanent, the question this setting answers."
   },

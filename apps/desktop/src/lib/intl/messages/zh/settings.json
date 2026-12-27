@@ -721,9 +721,9 @@
   "@settings.fileOperations.undatedOriginals.label": {
     "sourceHash": "1e70fa6"
   },
-  "settings.fileOperations.undatedOriginals.description": "有些相机和电子书阅读器不提供文件日期，Cmdr 无法判断原文件在移动过程中有没有改动，所以只会拷贝。选择之后如何处理原文件。删除后无法恢复，与拷贝不一致的原文件会保留。",
+  "settings.fileOperations.undatedOriginals.description": "有些相机和电子书阅读器不提供文件日期，Cmdr 无法判断原文件在移动过程中有没有改动，所以只会拷贝。选择之后如何处理原文件。删除后无法恢复，拷贝缺失或大小不同的原文件会保留。",
   "@settings.fileOperations.undatedOriginals.description": {
-    "sourceHash": "5a8c93f"
+    "sourceHash": "96e7abc"
   },
   "settings.fileOperations.undatedOriginals.opt.keep": "保留",
   "@settings.fileOperations.undatedOriginals.opt.keep": {

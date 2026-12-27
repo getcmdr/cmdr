@@ -1220,9 +1220,9 @@
   "@fileOperations.undatedOriginals.message": {
     "sourceHash": "aef4283"
   },
-  "fileOperations.undatedOriginals.permanent": "Файлы удаляются безвозвратно. Перед удалением Cmdr еще раз проверит каждый оригинал и оставит те, которые не совпадают со своей копией.",
+  "fileOperations.undatedOriginals.permanent": "Файлы удаляются безвозвратно. Перед удалением Cmdr еще раз проверит каждый оригинал и оставит те, копия которых отсутствует или отличается по размеру.",
   "@fileOperations.undatedOriginals.permanent": {
-    "sourceHash": "cacc153"
+    "sourceHash": "bad2348"
   },
   "fileOperations.undatedOriginals.always": "Всегда так делать",
   "@fileOperations.undatedOriginals.always": {

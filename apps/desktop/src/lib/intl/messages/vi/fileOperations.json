@@ -1220,9 +1220,9 @@
   "@fileOperations.undatedOriginals.message": {
     "sourceHash": "aef4283"
   },
-  "fileOperations.undatedOriginals.permanent": "Lần xóa này là vĩnh viễn. Trước đó, Cmdr kiểm tra lại từng bản gốc và giữ lại những bản không khớp với bản sao.",
+  "fileOperations.undatedOriginals.permanent": "Lần xóa này là vĩnh viễn. Trước đó, Cmdr kiểm tra lại từng bản gốc và giữ lại những bản có bản sao bị thiếu hoặc khác kích cỡ.",
   "@fileOperations.undatedOriginals.permanent": {
-    "sourceHash": "cacc153"
+    "sourceHash": "bad2348"
   },
   "fileOperations.undatedOriginals.always": "Luôn làm vậy",
   "@fileOperations.undatedOriginals.always": {

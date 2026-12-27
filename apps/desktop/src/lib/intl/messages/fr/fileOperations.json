@@ -1224,9 +1224,9 @@
   "@fileOperations.undatedOriginals.message": {
     "sourceHash": "aef4283"
   },
-  "fileOperations.undatedOriginals.permanent": "La suppression est définitive. Cmdr vérifie d’abord chaque original une nouvelle fois, et conserve ceux qui ne correspondent pas à leur copie.",
+  "fileOperations.undatedOriginals.permanent": "La suppression est définitive. Cmdr vérifie d’abord chaque original une nouvelle fois, et conserve ceux dont la copie manque ou a une taille différente.",
   "@fileOperations.undatedOriginals.permanent": {
-    "sourceHash": "cacc153"
+    "sourceHash": "bad2348"
   },
   "fileOperations.undatedOriginals.always": "Toujours faire ceci",
   "@fileOperations.undatedOriginals.always": {

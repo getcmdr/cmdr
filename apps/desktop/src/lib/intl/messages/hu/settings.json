@@ -722,9 +722,9 @@
   "@settings.fileOperations.undatedOriginals.label": {
     "sourceHash": "1e70fa6"
   },
-  "settings.fileOperations.undatedOriginals.description": "Néhány kamera és e-könyv-olvasó nem ad dátumot a fájljaihoz, ezért a Cmdr nem tudja megállapítani, hogy egy eredeti módosult-e az áthelyezés közben, és csak másolatot készít róla. Válaszd ki, mi legyen ezután az eredetiekkel. A törlés végleges, és a Cmdr megtartja azokat, amelyek nem egyeznek a másolatukkal.",
+  "settings.fileOperations.undatedOriginals.description": "Néhány kamera és e-könyv-olvasó nem ad dátumot a fájljaihoz, ezért a Cmdr nem tudja megállapítani, hogy egy eredeti módosult-e az áthelyezés közben, és csak másolatot készít róla. Válaszd ki, mi legyen ezután az eredetiekkel. A törlés végleges, és a Cmdr megtartja azokat, amelyeknek a másolata hiányzik vagy eltérő méretű.",
   "@settings.fileOperations.undatedOriginals.description": {
-    "sourceHash": "5a8c93f"
+    "sourceHash": "96e7abc"
   },
   "settings.fileOperations.undatedOriginals.opt.keep": "Megtartás",
   "@settings.fileOperations.undatedOriginals.opt.keep": {

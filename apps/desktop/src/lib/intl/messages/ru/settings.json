@@ -720,9 +720,9 @@
   "@settings.fileOperations.undatedOriginals.label": {
     "sourceHash": "1e70fa6"
   },
-  "settings.fileOperations.undatedOriginals.description": "Некоторые камеры и электронные книги не сообщают даты файлов, поэтому Cmdr не может определить, изменился ли оригинал во время перемещения, и только копирует его. Выберите, что потом делать с оригиналами. Файлы удаляются безвозвратно, и Cmdr оставляет те, которые не совпадают со своей копией.",
+  "settings.fileOperations.undatedOriginals.description": "Некоторые камеры и электронные книги не сообщают даты файлов, поэтому Cmdr не может определить, изменился ли оригинал во время перемещения, и только копирует его. Выберите, что потом делать с оригиналами. Файлы удаляются безвозвратно, и Cmdr оставляет те, копия которых отсутствует или отличается по размеру.",
   "@settings.fileOperations.undatedOriginals.description": {
-    "sourceHash": "5a8c93f"
+    "sourceHash": "96e7abc"
   },
   "settings.fileOperations.undatedOriginals.opt.keep": "Оставить",
   "@settings.fileOperations.undatedOriginals.opt.keep": {

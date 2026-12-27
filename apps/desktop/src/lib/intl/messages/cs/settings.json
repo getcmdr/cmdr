@@ -720,9 +720,9 @@
   "@settings.fileOperations.undatedOriginals.label": {
     "sourceHash": "1e70fa6"
   },
-  "settings.fileOperations.undatedOriginals.description": "Některé fotoaparáty a čtečky neuvádějí u souborů datum, takže Cmdr nemůže zjistit, jestli se původní soubor během přesunu změnil, a jen ho zkopíruje. Vyberte, co se má potom s původními soubory stát. Smazání je trvalé a Cmdr ponechá ty, které neodpovídají své kopii.",
+  "settings.fileOperations.undatedOriginals.description": "Některé fotoaparáty a čtečky neuvádějí u souborů datum, takže Cmdr nemůže zjistit, jestli se původní soubor během přesunu změnil, a jen ho zkopíruje. Vyberte, co se má potom s původními soubory stát. Smazání je trvalé a Cmdr ponechá ty, jejichž kopie chybí nebo má jinou velikost.",
   "@settings.fileOperations.undatedOriginals.description": {
-    "sourceHash": "5a8c93f"
+    "sourceHash": "96e7abc"
   },
   "settings.fileOperations.undatedOriginals.opt.keep": "Ponechat",
   "@settings.fileOperations.undatedOriginals.opt.keep": {

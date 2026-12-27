@@ -1221,9 +1221,9 @@
   "@fileOperations.undatedOriginals.message": {
     "sourceHash": "aef4283"
   },
-  "fileOperations.undatedOriginals.permanent": "Dit verwijderen is definitief. Cmdr controleert elk origineel eerst nog een keer en behoudt de originelen die niet overeenkomen met hun kopie.",
+  "fileOperations.undatedOriginals.permanent": "Dit verwijderen is definitief. Cmdr controleert elk origineel eerst nog een keer en behoudt de originelen waarvan de kopie ontbreekt of een andere grootte heeft.",
   "@fileOperations.undatedOriginals.permanent": {
-    "sourceHash": "cacc153"
+    "sourceHash": "bad2348"
   },
   "fileOperations.undatedOriginals.always": "Doe dit altijd",
   "@fileOperations.undatedOriginals.always": {

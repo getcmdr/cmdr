@@ -724,9 +724,9 @@
   "@settings.fileOperations.undatedOriginals.label": {
     "sourceHash": "1e70fa6"
   },
-  "settings.fileOperations.undatedOriginals.description": "Vissa kameror och läsplattor anger inga datum för sina filer, så Cmdr kan inte avgöra om ett original ändrades under en flytt och kopierar det bara. Välj vad som händer med originalen efteråt. Raderingen är permanent, och Cmdr behåller dem som inte stämmer med sin kopia.",
+  "settings.fileOperations.undatedOriginals.description": "Vissa kameror och läsplattor anger inga datum för sina filer, så Cmdr kan inte avgöra om ett original ändrades under en flytt och kopierar det bara. Välj vad som händer med originalen efteråt. Raderingen är permanent, och Cmdr behåller dem vars kopia saknas eller har en annan storlek.",
   "@settings.fileOperations.undatedOriginals.description": {
-    "sourceHash": "5a8c93f"
+    "sourceHash": "96e7abc"
   },
   "settings.fileOperations.undatedOriginals.opt.keep": "Behåll",
   "@settings.fileOperations.undatedOriginals.opt.keep": {
