@@ -70,8 +70,9 @@ the mount/destroy hooks, the DOM refs, and the template.
 
 - **`query-runner.svelte.ts`** — everything between "the user wants results" and "state holds them": the nothing-to-run
   guard, the auto-apply debounce and its gates, the IME guard, `executeQuery`, the `runAiSearch` round-trip, the
-  streaming run (§ Streaming), and the `hasSearched` / `highlightedFields` / `live` flags the template renders off. Also
-  exports two pure helpers the component's effects call, `hasRunnableQuery(state)` and `shouldShowRunHint(...)`.
+  streaming run (§ Streaming), and the `hasSearched` / `highlightedFields` / `live` flags the template renders off. The
+  two pure questions it and the dialog ask, `hasRunnableQuery(state)` and `shouldShowRunHint(...)`, are in
+  `query-gates.ts`.
 - **`query-stream.ts`** — the answers-over-time contract plus its pure pieces: the status sentences, the phase labels,
   and the announcement throttle. No Tauri, no coverage vocabulary; § Streaming has the whole shape.
 - **`recent-popover.svelte.ts`** — the dropdown's open flag plus its focus-restore rules (`close()` defers a frame and

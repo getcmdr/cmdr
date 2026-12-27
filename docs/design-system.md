@@ -1305,8 +1305,8 @@ displays so digits don't shift as values update.
 
 Slide in from top-right. A flat 28px level icon leads, the close button is pinned to the top-right corner, and an age
 label ("2m ago") appears once a toast is a minute old. Surface and hairline: the per-level `--color-toast-<level>-bg` /
-`-border` tokens. Corner: `--radius-toast` (12px). Inset: `--spacing-toast` (14px). Shadow: `--shadow-toast`.
-Auto-dismiss after 4 seconds. Mechanics and decisions: `apps/desktop/src/lib/ui/DETAILS.md` § Toast system.
+`-border` tokens. Corner: `--radius-toast` (12px). Inset: `--spacing-toast` (14px). Shadow: `--shadow-toast`. Mechanics
+and decisions: `apps/desktop/src/lib/ui/DETAILS.md` § Toast system.
 
 A toast that goes by itself stays four seconds. One that names a next step for the person ("Close that app, then try
 again") stays 15, and goes early once the thing worked. Which messages count, and how to raise one:

@@ -27,7 +27,7 @@ the words for a connect that stopped.
   SMB NAS (cmdr-reports#8). DETAILS § Add mode, protocol first.
 - **The sheet never dials, and stays open across rounds**, calling the caller's `attempt` as often as the user retries:
   a first connect is three round-trips, and closing between them would lose what was typed.
-- **An add over a saved server asks first** (`asksAboutSaved`), ❌ never a silent overwrite.
+- **An add over a saved server asks first** (`asksAboutSaved`).
 - **Username editability is the SHAPE VARIANT's property, ❌ never the sheet's mode.** Read it as a mode rule and you
   break a protocol. DETAILS § The renderer table.
 - **The attempt id is minted before the first dial**, so Cancel is armed from the first millisecond of a 30 s dial.

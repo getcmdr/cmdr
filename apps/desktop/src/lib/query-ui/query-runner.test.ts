@@ -13,13 +13,8 @@ import type { SearchResultEntry } from '#lib/tauri-commands/index.js'
 import { clearAllToasts, getToasts } from '#lib/ui/toast/toast-store.svelte.js'
 import type { AiTranslateResult, QueryDialogConfig } from './query-dialog-config'
 import { SEARCH_AUTO_APPLY_DEBOUNCE_MS } from './query-filter-state.svelte'
-import {
-  AI_HIGHLIGHT_FLASH_MS,
-  createQueryRunner,
-  hasRunnableQuery,
-  shouldShowRunHint,
-  type QueryRunner,
-} from './query-runner.svelte'
+import { hasRunnableQuery, shouldShowRunHint } from './query-gates'
+import { AI_HIGHLIGHT_FLASH_MS, createQueryRunner, type QueryRunner } from './query-runner.svelte'
 import { makeQueryDialogConfig, sampleEntries } from './test-helpers'
 
 interface Harness {
