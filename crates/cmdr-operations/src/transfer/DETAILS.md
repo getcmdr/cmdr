@@ -1089,7 +1089,9 @@ say Overwrite (one answer, "…all", a policy, "older" and "smaller" once reduce
 - `volume/conflict.rs::enact`, through `volume/replaced_by_link.rs`: every volume engine, a synchronize run's copies
   included. Two volumes of this machine are asked by the paths the OS opens.
 - `volume/link_carry.rs::copy_would_land_nothing`, for a synchronize run's type replacement, which clears the place
-  before its copies land, so no resolver sees a clash (`../../DETAILS.md` § "Synchronize").
+  before its copies land, so no resolver sees a clash (`../../DETAILS.md` § "Synchronize"). A server that names no node
+  and won't say where a path leads is asked by the links it reads out (`reads_as_around_itself`), or a link holding `.`
+  would take a folder's place there.
 
 **A link from somewhere else is read where it lands.** Out of an archive, a backup, or another server, its target says
 nothing about this side until it stands here, so a link that lands AS the link (`resolve_volume_conflict`'s

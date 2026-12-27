@@ -28,7 +28,7 @@ use futures_util::StreamExt;
 use futures_util::stream;
 use tokio::sync::OnceCell;
 
-use super::super::super::removal::Replacing;
+use super::super::super::removal::{Replacing, reads_as_around_itself};
 use super::super::super::state::{ScanResult, WriteOperationState};
 use super::super::super::types::WriteOperationError;
 use super::super::staged_write::{StagedWrite, WriteStaging, announce_app_on};
@@ -66,6 +66,9 @@ pub(super) struct LinkCarry {
     selected: HashMap<AppPathBuf, PathBuf>,
     /// The selected sources that are links this copy leaves out.
     selected_left_out: HashSet<AppPathBuf>,
+    /// The selected sources that are links this copy follows, where a link could lead to a folder
+    /// around the destination (`preflight::refuse_destination_behind_a_link`).
+    selected_followed: Vec<AppPathBuf>,
 }
 
 /// What a destination answered when a link was tried on it.
@@ -114,7 +117,7 @@ impl LinkCarry {
         };
         // A selected link of an archive isn't asked about here: the driver sets it aside
         // whole, for the pass at the end (`links_last.rs`).
-        if !carry.possible || source_volume.links_land_last() {
+        if source_volume.links_land_last() || !(carry.possible || share_one_namespace(source_volume, dest_volume)) {
             return carry;
         }
         let read: Vec<Option<(AppPathBuf, PathBuf)>> = stream::iter(source_paths.to_vec())
@@ -129,11 +132,13 @@ impl LinkCarry {
             .collect()
             .await;
         let selected: HashMap<AppPathBuf, PathBuf> = read.into_iter().flatten().collect();
-        if !selected.is_empty() {
+        if !carry.possible {
+            carry.selected_followed = selected.into_keys().collect();
+        } else if !selected.is_empty() {
             match carry.destination_holds_links(state, dest_volume).await {
                 HoldsLinks::Yes => carry.selected = selected,
                 HoldsLinks::No => carry.selected_left_out = selected.into_keys().collect(),
-                HoldsLinks::CantTell => {}
+                HoldsLinks::CantTell => carry.selected_followed = selected.into_keys().collect(),
             }
         }
         carry
@@ -153,6 +158,11 @@ impl LinkCarry {
     /// landed or left out.
     pub(super) fn is_selected(&self, source: &AppPath) -> bool {
         self.selected.contains_key(source) || self.selected_left_out.contains(source)
+    }
+
+    /// The selected links this copy follows, where one could lead around the destination.
+    pub(super) fn selected_followed(&self) -> &[AppPathBuf] {
+        &self.selected_followed
     }
 
     /// The selected links this copy never follows, landed or left out.
@@ -411,10 +421,16 @@ async fn leads_back_up(volume: &dyn Volume, link: &AppPath) -> bool {
     };
     let here = walk_root(volume, folder).await;
     let mut root_links = RootLinks::default();
-    matches!(
+    if matches!(
         descend_into(volume, link, true, None, &here, folder, &mut root_links).await,
         Ok(Descending::LoopsBack)
-    )
+    ) {
+        return true;
+    }
+    // A server that names no nodes and won't say where a path leads still reads its links out.
+    volume.reached_node(link).await.is_none()
+        && volume.resolved_path(link).await.known().is_none()
+        && reads_as_around_itself(volume, link).await
 }
 
 /// Where the entry at `place` really is, for a link on `source_volume` to be held to: `None` where

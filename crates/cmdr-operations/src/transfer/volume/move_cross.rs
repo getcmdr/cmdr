@@ -45,7 +45,7 @@ use super::held_sweeps::HeldSweeps;
 use super::link_carry::LinkCarry;
 use super::move_hints::move_sources_in_order;
 use super::preflight::SourceFileFacts;
-use super::preflight::{SourceHint, entry_kind_through_outages, scan_volume_sources};
+use super::preflight::{SourceHint, entry_kind_through_outages, refuse_moving_a_link_around, scan_volume_sources};
 use super::refused_item::{NAME_REFUSED, RefusalSubject, name_refused_at, no_content_reason, skip_if_refused};
 use super::rename_carries::refuse_a_split_rename;
 use super::strategy::{copy_single_path, resolve_source_is_directory};
@@ -126,8 +126,8 @@ pub async fn move_volumes_with_progress(
     // missing ancestors on the dest volume (local, SMB, MTP, in-memory), so a
     // cross-volume move into a not-yet-existing folder just works on every
     // backend (parity with the local-FS `ensure_destination_dir`). Source and
-    // dest are different volumes here, so the dest-inside-source guard doesn't
-    // apply. A move into an already-existing dest is a no-op create.
+    // dest are different volumes here, so of the dest-inside-source guards only
+    // the one for links applies, below. A move into an already-existing dest is a no-op create.
     // The move pipeline is serial across TOP-LEVEL sources, so it builds no
     // destination name index and has no use for the `DirectoryCreation` answer
     // that gates one (see `volume/copy.rs`, Phase 0.5). Its subtree walk still
@@ -147,6 +147,8 @@ pub async fn move_volumes_with_progress(
     through_outages(state, &[&dest_volume], || dest_volume.create_directory_all(dest_path))
         .await
         .map_err(|e| WriteFailure::from_volume(dest_path, PathRole::Destination, e))?;
+    // Two volumes can show one disk, where a picked link may lead back around the destination.
+    refuse_moving_a_link_around(state, &source_volume, source_paths, &dest_volume, dest_path).await?;
 
     // The folders that stay because a folder has their name, asked before the scan so nothing in
     // them is listed (`folders_that_stay.rs`). The driver passes them by like any source skipped

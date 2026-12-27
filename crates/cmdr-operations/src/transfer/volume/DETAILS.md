@@ -701,6 +701,15 @@ The same-volume move asks the same helper (`preflight.rs::refuse_destination_ins
   `fuzzing/judge_tests.rs::a_copy_into_its_own_subfolder_stops_when_the_guards_probe_fails`. A fresh compress's own
   containment check (`archive_edit/fresh_plan.rs::validate_aliases`) fails closed the same way.
 
+**A picked link that leads around the destination is refused the same way**
+(`preflight.rs::refuse_destination_behind_a_link`), wherever a transfer follows it: an agent's copy inside one volume, a
+destination that can't say whether it holds links, and a move between two volumes that show one disk. **Why**: the
+destination isn't under the link's own path, so the guard above passes it, and `link_cycle.rs` knows only the folders
+the walk came through. The walk then finds its own copies and copies them again, about 245 levels deep, until a name is
+too long. Both ends are compared by `Volume::resolved_path`, only where the two volumes' paths mean the same places
+(`replaced_by_link.rs::share_one_namespace`). **Not covered**: a server that won't resolve paths, and one server opened
+as two volumes. Pinned by `agent_link_tests.rs::a_picked_link_around_the_destination_is_refused`.
+
 ❗ **On Windows one folder has several app paths, and the guard can't see all of them.** `D:/x`, `//localhost/D$/x`,
 `//127.0.0.1/D$/x`, a `subst` drive, a junction or directory symlink to it, and an 8.3 short spelling all open one
 folder, and app-path `Eq` keeps them apart on purpose (`crates/cmdr-fs/DETAILS.md` § "Design decisions the type rests

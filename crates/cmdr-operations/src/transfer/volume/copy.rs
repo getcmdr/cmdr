@@ -783,6 +783,13 @@ pub async fn copy_volumes_with_progress(
     // Which links land as links here, read before the scan so it counts each
     // selected one as the leaf it is (`link_carry.rs`).
     let links = Arc::new(LinkCarry::for_copy(state, &source_volume, source_paths, &dest_volume, dest_path).await);
+    super::preflight::refuse_destination_behind_a_link(
+        &source_volume,
+        links.selected_followed(),
+        &dest_volume,
+        dest_path,
+    )
+    .await?;
 
     // Phase 1: Preflight scan (reuses the dialog's cached preview when one is
     // available). Populates `total_files`, `total_bytes`, and per-source

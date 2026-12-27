@@ -397,3 +397,61 @@ async fn an_entry_a_share_wont_stat_is_left_out_as_a_maybe_link_and_the_rest_cop
     assert!(!landed(&dest, "/out/proj/unstattable").await);
     assert_eq!(links_left(&skipped), vec!["key.txt", "keys", "unstattable"]);
 }
+
+/// ❗ A picked link that leads to a folder around the destination is refused before anything is
+/// copied, wherever a transfer follows it: an agent's copy inside one server, and a move between two
+/// volumes that show one disk. Followed, the walk found its own copies in there and copied them
+/// again, until a name was too long (#2338). One that leads elsewhere is still followed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_picked_link_around_the_destination_is_refused() {
+    use crate::testing::under_root;
+    use crate::transfer::volume::{copy_volumes_with_progress, move_volumes_with_progress};
+    use crate::types::WriteOperationError;
+    for moves in [false, true] {
+        for (target, refused) in [("..", true), ("../to", true), ("../outside", false)] {
+            let what = format!("moves: {moves}, {target}");
+            let dir = TempDir::new().expect("a scratch folder");
+            let root = dir.path();
+            for folder in ["from", "to/deep", "outside"] {
+                std::fs::create_dir_all(root.join(folder)).expect("a folder");
+            }
+            std::fs::write(root.join("outside/a.txt"), b"a").expect("a file");
+            cmdr_fs::testing::symlink(target, root.join("from/link")).expect("a link");
+            let source: Arc<dyn Volume> = match moves {
+                true => local(&dir),
+                false => Arc::new(reads_links::ReadsLinks { inner: local(&dir) }),
+            };
+            let dest = if moves {
+                local(&dir) as Arc<dyn Volume>
+            } else {
+                Arc::clone(&source)
+            };
+            let config = if moves { person() } else { agent() };
+            let engine = engine();
+            let mut state = engine.new_operation_state(Duration::from_millis(50));
+            state.answers = config.answers.clone();
+            let state = Arc::new(state);
+            let sources = [under_root(&*source, "from/link")];
+            let into = under_root(&*dest, "to/deep");
+            let id = cmdr_operation_log::types::OperationId::from_wire("around");
+            let events = Arc::new(CollectorEventSink::new());
+
+            let ended = if moves {
+                move_volumes_with_progress(events, &id, &state, source, &sources, dest, &into, &config).await
+            } else {
+                copy_volumes_with_progress(events, &id, &state, source, &sources, dest, &into, &config).await
+            };
+
+            let landed = std::fs::read_dir(root.join("to/deep")).expect("listed").count();
+            if refused {
+                let error = ended.expect_err(&what).error;
+                let inside = matches!(error, WriteOperationError::DestinationInsideSource { .. });
+                assert!(inside, "{what}: {error:?}");
+                assert_eq!(landed, 0, "{what}: nothing was copied");
+            } else {
+                assert!(ended.is_ok(), "{what}: {ended:?}");
+                assert!(root.join("to/deep/link/a.txt").is_file(), "{what}");
+            }
+        }
+    }
+}

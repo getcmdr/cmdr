@@ -26,7 +26,7 @@
 
 use super::super::super::endings::LeftOut;
 use crate::rt::Instant;
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_operation_log::types::OperationId;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -44,6 +44,7 @@ use super::super::transfer_driver::{PreSkips, SourceLeaves};
 use super::super::volume_outage::{OutageAnnounce, OutageEnd, through_outages, wait_while_out};
 use super::folder_metadata::SourceFolderDates;
 use super::link_carry::LinkCarry;
+use super::replaced_by_link::share_one_namespace;
 use super::scan_wait::ScanWait;
 use super::transfer_error::{
     PathRole, PathedVolumeError, WriteFailure, failed_path_text, map_failure_after_wait, map_volume_error,
@@ -617,6 +618,63 @@ pub(super) async fn refuse_destination_inside_source(
         }));
     }
     Ok(())
+}
+
+/// The dest-inside-source guard for the picked `links` a transfer FOLLOWS, whose own paths say
+/// nothing about it: one that leads to the destination, or to a folder around it, is refused as
+/// that folder would be. The walk would find its own copies in there and copy them again, one
+/// level deeper each time, until a name is too long or the disk is full. ❌ `link_cycle.rs` can't
+/// tell: it knows the folders the walk came through, and the copies are new ones.
+///
+/// Asks nothing unless a path on one volume means something on the other, and passes a link the
+/// volume won't say the end of.
+pub(super) async fn refuse_destination_behind_a_link(
+    source_volume: &Arc<dyn Volume>,
+    links: &[AppPathBuf],
+    dest_volume: &Arc<dyn Volume>,
+    destination: &AppPath,
+) -> Result<(), WriteFailure> {
+    if links.is_empty() || !share_one_namespace(source_volume, dest_volume) {
+        return Ok(());
+    }
+    let Some(lands_in) = dest_volume.resolved_path(destination).await.known() else {
+        return Ok(());
+    };
+    for link in links {
+        if let Some(leads_to) = source_volume.resolved_path(link).await.known()
+            && lands_in.starts_with(&leads_to)
+        {
+            return Err(WriteFailure::synthetic(WriteOperationError::DestinationInsideSource {
+                source: failed_path_text(link),
+                destination: failed_path_text(destination),
+            }));
+        }
+    }
+    Ok(())
+}
+
+/// [`refuse_destination_behind_a_link`] for a move, which follows every picked link.
+pub(super) async fn refuse_moving_a_link_around(
+    state: &Arc<WriteOperationState>,
+    source_volume: &Arc<dyn Volume>,
+    sources: &[AppPathBuf],
+    dest_volume: &Arc<dyn Volume>,
+    destination: &AppPath,
+) -> Result<(), WriteFailure> {
+    if !share_one_namespace(source_volume, dest_volume) {
+        return Ok(());
+    }
+    let mut links = Vec::new();
+    for source in sources {
+        // A cancel ends the asking; the scan that follows ends the move for it.
+        if state.stop_or_park_async().await {
+            break;
+        }
+        if matches!(source_volume.read_link_target(source).await, Ok(Some(_))) {
+            links.push(source.clone());
+        }
+    }
+    refuse_destination_behind_a_link(source_volume, &links, dest_volume, destination).await
 }
 
 /// `Volume::entry_kind` of `path` (on `role`'s side), riding out a dropped

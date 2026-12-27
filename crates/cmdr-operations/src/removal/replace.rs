@@ -326,6 +326,23 @@ async fn follow_the_link(volume: &dyn Volume, link: &AppPath, place: &AppPath) -
     })
 }
 
+/// Whether the link at `link` leads to itself or to a folder it sits in, by the links the volume
+/// reads out: for one that says neither where a link leads nor which node it reaches. `false` when
+/// they can't be read either.
+pub(crate) async fn reads_as_around_itself(volume: &dyn Volume, link: &AppPath) -> bool {
+    let answer = async {
+        let (link, _) = real_app_entry(volume, link).await?;
+        let folder = link.parent().unwrap_or(&link).to_owned();
+        let target = volume.read_link_target(&link).await?.ok_or(VolumeError::NotSupported)?;
+        Ok::<_, VolumeError>(match walk_on_volume(volume, folder, &target, &link).await? {
+            Walked::MeetsThePlace => true,
+            Walked::Ends(at) => holds(&at, &link),
+            Walked::Nowhere => false,
+        })
+    };
+    answer.await.unwrap_or(false)
+}
+
 /// [`walk_locally`] on a volume, by the links it reads out.
 async fn walk_on_volume(
     volume: &dyn Volume,
