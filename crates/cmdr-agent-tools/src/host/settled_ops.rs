@@ -5,6 +5,7 @@
 //! host recorded it (the app's terminal ring, `crates/cmdr-ui-state/src/terminal_ops.rs`). The signal is what
 //! lets `operation_status` wait without polling.
 
+use cmdr_fs::pluralize::{grouped, pluralize_grouped};
 use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{SkippedItems, WriteOperationError, WriteOperationType};
 use tokio::sync::watch;
@@ -30,7 +31,7 @@ pub struct SettledOp {
     pub ending: SettledEnding,
     /// Files it did, ❌ never the skipped ones too, when its ending reports them: the number its history has.
     pub files_done: Option<u64>,
-    /// Files it left out, whyever, when its ending reports them.
+    /// Files it left out, whyever, when its ending reports them: the ones the trash refused too.
     pub files_skipped: Option<u64>,
     /// Bytes it wrote, when its ending reports them.
     pub bytes_done: Option<u64>,
@@ -38,6 +39,92 @@ pub struct SettledOp {
     pub error: Option<WriteOperationError>,
     /// What it left out, and why (a protected entry, a link, a name already taken).
     pub skipped: SkipList,
+}
+
+impl SettledOp {
+    /// How many of its items a copy or move didn't do, where it knows.
+    #[must_use]
+    pub fn not_done(&self) -> Option<u64> {
+        match &self.skipped {
+            SkipList::Known(skipped) => skipped.not_done,
+            SkipList::Pending | SkipList::Unrecorded => None,
+        }
+    }
+
+    /// What an agent has to know and do when an operation did less than it was asked: exact
+    /// counts, ❌ never a file's name. `None` when it did everything, as far as its ending says.
+    #[must_use]
+    pub fn left_behind(&self) -> Option<String> {
+        let (verb, undone, where_left) = match self.operation_type {
+            WriteOperationType::Copy => ("copied", "not copied", ""),
+            WriteOperationType::Move => (
+                "moved",
+                "not moved",
+                " They're still in the old place, maybe their only copy, so don't delete it.",
+            ),
+            WriteOperationType::Delete
+            | WriteOperationType::Trash
+            | WriteOperationType::Rename
+            | WriteOperationType::Tag => return self.left_undone(),
+            // Its list says what it didn't pack, and one that stopped made no archive.
+            WriteOperationType::Compress => {
+                let left = self.files_skipped.filter(|left| *left > 0)?;
+                return Some(format!(
+                    "{} not packed. leftOut says which and why. Tell the user.",
+                    pluralize_grouped(left, "item")
+                ));
+            }
+            _ => return None,
+        };
+        let stopped = self.ending != SettledEnding::Completed;
+        let counts = match (self.files_done, self.not_done()) {
+            (_, Some(0)) => return None,
+            (Some(done), Some(left)) => {
+                format!(
+                    "{} {verb}, {} {undone}.",
+                    pluralize_grouped(done, "item"),
+                    grouped(left)
+                )
+            }
+            (None, Some(left)) => format!("{} {undone}.", pluralize_grouped(left, "item")),
+            (_, None) if stopped => {
+                return Some(format!(
+                    "It stopped early, and Cmdr can't say how many items it {verb}. Compare both places before you delete anything."
+                ));
+            }
+            (_, None) => return None,
+        };
+        let next = match stopped {
+            true => {
+                " It stopped before it reached them all: start another one for the rest. leftOut has only the ones it chose to leave."
+            }
+            false => " leftOut says which and why. Tell the user.",
+        };
+        Some(format!("{counts}{where_left}{next}"))
+    }
+
+    /// [`Self::left_behind`] for the kinds that keep no list: only how many, as their ending says.
+    fn left_undone(&self) -> Option<String> {
+        let done = self
+            .files_done
+            .map_or_else(String::new, |done| format!("{} done", pluralize_grouped(done, "item")));
+        if self.ending != SettledEnding::Completed {
+            let done = if done.is_empty() {
+                done
+            } else {
+                format!(", with {done}")
+            };
+            return Some(format!(
+                "It stopped early{done}. Look at the items you named to see which are left."
+            ));
+        }
+        let left = self.files_skipped.filter(|left| *left > 0)?;
+        let done = if done.is_empty() { done } else { format!("{done}, ") };
+        Some(format!(
+            "{done}{} left as they were. Look at the items you named to see which, and tell the user.",
+            grouped(left)
+        ))
+    }
 }
 
 /// Where a settled operation's skip list stands. It arrives with `write-settled`, after the

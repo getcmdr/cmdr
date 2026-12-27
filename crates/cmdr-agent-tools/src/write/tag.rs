@@ -226,6 +226,8 @@ pub(crate) enum TagAnswer {
         action: TagAction,
         colors: Vec<TagColor>,
         written: TagsWritten,
+        /// How many of the files weren't tagged, the one it stopped at and all after it.
+        not_reached: usize,
         reversibility: Reversibility,
     },
     /// `dryRun`: the plan, and nothing changed.
@@ -347,15 +349,24 @@ impl Tool for TagItemsTool {
             reversibility,
             ..
         } = *intent;
+        let paths: Vec<String> = sources.into_iter().map(|place| place.path).collect();
+        let sent = paths.clone();
         let written = tags
             .write(TagChange {
                 volume_id,
-                paths: sources.into_iter().map(|place| place.path).collect(),
+                paths,
                 action,
                 colors: colors.clone(),
                 initiator: call.initiator,
             })
             .await;
+        // In the order sent, so the count is exact; every file but the changed ones if the host
+        // spells the one it stopped at another way.
+        let not_reached = written.stopped_at.as_ref().map_or(0, |stopped| {
+            let before = sent.iter().position(|path| path == stopped);
+            sent.len()
+                .saturating_sub(before.unwrap_or_else(|| usize::try_from(written.changed).unwrap_or(usize::MAX)))
+        });
         if let Some(operation_id) = &written.operation_id {
             Credited::started(host, call, operation_id);
         }
@@ -383,6 +394,7 @@ impl Tool for TagItemsTool {
             action,
             colors,
             written,
+            not_reached,
             reversibility,
         })
     }
@@ -394,6 +406,7 @@ impl Tool for TagItemsTool {
                 action,
                 colors,
                 written,
+                not_reached,
                 reversibility,
             } => {
                 let mut out = serde_json::Map::new();
@@ -423,6 +436,14 @@ impl Tool for TagItemsTool {
                 if let Some(path) = &written.stopped_at {
                     // The files before it did change, and are journaled.
                     out.insert("stoppedAt".into(), json!(path));
+                    out.insert("notTagged".into(), json!(not_reached));
+                    out.insert(
+                        "next".into(),
+                        json!(format!(
+                            "Not tagged: {}, stoppedAt and all you sent after it. Check that the volume answers, then send those again.",
+                            cmdr_fs::pluralize::pluralize_grouped(not_reached as u64, "file")
+                        )),
+                    );
                 }
                 out.insert("reversibility".into(), wire(&ReversibilityView::from(reversibility)));
                 Value::Object(out)

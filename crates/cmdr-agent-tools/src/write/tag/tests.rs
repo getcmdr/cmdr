@@ -264,6 +264,25 @@ async fn a_partial_write_names_the_skips_and_where_it_stopped() {
     assert_eq!(answer["skippedTotal"], 12, "and the rest counted");
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_change_that_stopped_counts_every_file_it_did_not_tag() {
+    let (host, _engine) = host_with(scripted(TagsWritten {
+        changed: 1,
+        operation_id: Some(OperationId::from_wire("op-part")),
+        stopped_at: Some("/Users/test/c.txt".into()),
+        ..TagsWritten::default()
+    }));
+    // `b` had the tags already, so it's neither changed nor left to do.
+    let paths = ["a", "b", "c", "d", "e"].map(|name| format!("/Users/test/{name}.txt"));
+
+    let answer = tag_items(&host, &agent_call(), &json!({ "paths": paths, "action": "clear" }))
+        .await
+        .expect("a partial write answers");
+
+    assert_eq!(answer["notTagged"], 3);
+    assert!(answer["next"].is_string());
+}
+
 /// The first write is refused, so nothing changed. But when the share left in the middle of it, the
 /// file may hold the new tags, and the history has an operation to undo it with: "nothing changed"
 /// would be a guess, and would keep the operation from the caller.

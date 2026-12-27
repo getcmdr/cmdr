@@ -10,7 +10,7 @@ use crate::policy::{Refusal, ToolCtx};
 use crate::refusal_tokens;
 use crate::resources::granted::GrantedViews;
 use crate::resources::indexing::freshness_token;
-use cmdr_agent_tools::SettledEnding;
+use cmdr_agent_tools::{SettledEnding, SkipList};
 use cmdr_index::Freshness;
 use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{LifecycleStatus, OperationSnapshot, Operations, WriteOperationType};
@@ -404,17 +404,27 @@ async fn await_operation_complete<R: Runtime>(
     let poll_interval = std::time::Duration::from_millis(250);
 
     loop {
+        // Its ending is in and what it left behind isn't yet: a moment more, ❌ never "completed"
+        // with nothing said of that.
         let terminal = terminal_ops::lookup(operation_id);
+        let (terminal, settling) = match terminal {
+            Some(op) if op.outcome.skipped == SkipList::Pending => (None, true),
+            terminal => (terminal, false),
+        };
         let is_live = queued_operations(app)
             .iter()
             .any(|op| op.operation_id == operation_id.as_str());
-        match classify_operation_complete(terminal.as_ref().map(|op| op.outcome.ending), is_live) {
+        match classify_operation_complete(terminal.as_ref().map(|op| op.outcome.ending), is_live || settling) {
             CompleteResolution::Settled(status) => {
+                let left_behind = terminal
+                    .as_ref()
+                    .and_then(|op| op.outcome.left_behind())
+                    .map_or_else(String::new, |note| format!(". {note} See operation_status"));
                 let (kind, settled_at) = terminal
                     .map(|op| (operation_type_token(op.outcome.operation_type), op.settled_at_unix_ms))
                     .unwrap_or(("operation", 0));
                 return Ok(json!(format!(
-                    "OK: {kind} '{operation_id}' settled — {} (settledAtUnixMs={settled_at})",
+                    "OK: {kind} '{operation_id}' settled — {} (settledAtUnixMs={settled_at}){left_behind}",
                     status.token()
                 )));
             }

@@ -20,7 +20,7 @@ use cmdr_fs::pluralize::{grouped, pluralize_grouped};
 use cmdr_fs::rt;
 use cmdr_operation_log::store::OperationRow;
 use cmdr_operation_log::types::{ExecutionStatus, OperationId};
-use cmdr_operations::{LifecycleStatus, OperationStatus, Operations, WriteOperationType};
+use cmdr_operations::{LifecycleStatus, OperationStatus, Operations, SkippedItem, WriteOperationType};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -206,11 +206,15 @@ struct Outcome {
     bytes_done: Option<u64>,
     error: Option<Value>,
     skipped: SkipList,
+    /// [`SettledOp::left_behind`].
+    left_behind: Option<String>,
 }
 
 impl Outcome {
     fn from_settled(op: SettledOp) -> Self {
+        let left_behind = op.left_behind();
         Self {
+            left_behind,
             ending: op.ending,
             files_done: op.files_done,
             files_skipped: op.files_skipped,
@@ -236,6 +240,7 @@ impl Outcome {
             bytes_done: None,
             error: None,
             skipped: SkipList::Unrecorded,
+            left_behind: None,
         })
     }
 }
@@ -317,6 +322,7 @@ async fn read_status(
                 bytes_done: None,
                 error: op.error.as_ref().and_then(|error| serde_json::to_value(error).ok()),
                 skipped: SkipList::Unrecorded,
+                left_behind: None,
             }),
             LifecycleStatus::Done => State::Settled(ending_only(SettledEnding::Completed)),
             LifecycleStatus::Cancelled => State::Settled(ending_only(SettledEnding::Cancelled)),
@@ -348,6 +354,7 @@ fn ending_only(ending: SettledEnding) -> Outcome {
         bytes_done: None,
         error: None,
         skipped: SkipList::Unrecorded,
+        left_behind: None,
     }
 }
 
@@ -514,11 +521,14 @@ fn outcome_json(outcome: &Outcome, kind: Option<WriteOperationType>) -> Value {
     let keeps_a_list = matches!(kind, Some(WriteOperationType::Copy | WriteOperationType::Move));
     match &outcome.skipped {
         SkipList::Known(skipped) => {
+            if let Some(not_done) = skipped.not_done {
+                out.insert("filesNotDone".into(), json!(not_done));
+            }
             out.insert(
                 "leftOut".into(),
                 json!({
                     "total": skipped.total,
-                    "items": skipped.items.iter().map(|item| json!({ "path": item.path, "reason": item.reason })).collect::<Vec<_>>(),
+                    "items": skipped.items.iter().map(left_out_json).collect::<Vec<_>>(),
                 }),
             );
         }
@@ -527,7 +537,19 @@ fn outcome_json(outcome: &Outcome, kind: Option<WriteOperationType>) -> Value {
         }
         SkipList::Pending | SkipList::Unrecorded => {}
     }
+    if let Some(left_behind) = &outcome.left_behind {
+        out.insert("next".into(), json!(left_behind));
+    }
     Value::Object(out)
+}
+
+/// One item left out. A folder says it stayed whole, and how many files it holds (`null` when
+/// nobody counted), since `total` counts it as one.
+fn left_out_json(item: &SkippedItem) -> Value {
+    match item.whole_folder {
+        false => json!({ "path": item.path, "reason": item.reason }),
+        true => json!({ "path": item.path, "reason": item.reason, "filesInside": item.files_inside }),
+    }
 }
 
 #[cfg(test)]

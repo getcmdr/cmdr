@@ -154,6 +154,15 @@ fn took_everything(event: &WriteCompleteEvent) -> bool {
     event.files_skipped == 0 && event.locked_kept.is_none() && event.appeared_during_move.is_none()
 }
 
+/// How many items the trash refused, which the completion's counts leave out: they're neither gone
+/// nor skipped, and an agent told only the counts would take the batch for done.
+fn refused_by_the_trash(event: &WriteCompleteEvent) -> u64 {
+    event
+        .refused
+        .as_ref()
+        .map_or(0, |refused| u64::from(refused.item_count))
+}
+
 /// `write-complete`: analytics, then the ring, the drop-folder release, the clipboard cut's
 /// settle, then the emit.
 pub(crate) fn complete(fx: &impl TerminalEffects, event: WriteCompleteEvent, emit: impl FnOnce(WriteCompleteEvent)) {
@@ -170,7 +179,7 @@ pub(crate) fn complete(fx: &impl TerminalEffects, event: WriteCompleteEvent, emi
             operation_type: event.operation_type,
             ending: SettledEnding::Completed,
             files_done: Some(event.files_processed.saturating_sub(event.files_skipped) as u64),
-            files_skipped: Some(event.files_skipped as u64),
+            files_skipped: Some(event.files_skipped as u64 + refused_by_the_trash(&event)),
             bytes_done: Some(event.bytes_processed),
             error: None,
             skipped: SkipList::Pending,

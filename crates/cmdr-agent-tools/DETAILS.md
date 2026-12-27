@@ -293,9 +293,10 @@ and the engine's `plan_reversibility` verdict), so a `dryRun` answers the plan a
   another the `started` shape; the zip edit itself is pinned by the engine's cells.
 - **`tag_items` never reports an `OK` on nothing done**: every file left alone (an unreadable or undecodable value, a
   volume that stores no tags) is the refusal `nothingTagged`; a partial write answers what changed, the skips (ten
-  named, the rest counted), and `stoppedAt`; files already as asked count as `alreadyAsAsked` and journal nothing. A
-  first write the share left in the middle of answers `tagged: 0` with its `stoppedAt` and `operationId`, ❌ never
-  "nothing changed": the file may hold the new tags. `clear` takes no colors, `set` and `toggle` need at least one.
+  named, the rest counted), and `stoppedAt` with `notTagged` (that file and all after it) and `next`; files already as
+  asked count as `alreadyAsAsked` and journal nothing. A first write the share left in the middle of answers `tagged: 0`
+  with its `stoppedAt` and `operationId`, ❌ never "nothing changed": the file may hold the new tags. `clear` takes no
+  colors, `set` and `toggle` need at least one.
 - **Path fields come from the types** (`path_fields.rs`): `WriteTargetText` (a create's `parent`) and `WriteSourceText`
   (a tag's `paths`) are strings on the wire, marked in the derived schema with `x-cmdr-path`, which the tidy pass
   strips; `path_fields(tool)` walks the raw schema (arrays as `*`, options and branches included) and the app's path
@@ -467,8 +468,15 @@ whatever keeps a copy or a move safe lives in the layer, so no tool can run arou
   a person would otherwise see: they're rule-derived, and direct mode's `needsPerson` carries the same list.
 - **What stayed behind reaches the agent**: a copy's engine leaves protected entries, links it can't land, and taken
   names out and records them on `write-settled`; the host attaches that skip list to the settled record, and
-  `operation_status` answers it as `outcome.leftOut` (`total`, plus each item's `path` and typed `reason`, capped). A
-  settled record rebuilt from the journal (the ring forgot it) has no skip list, so no `leftOut`.
+  `operation_status` answers it as `outcome.leftOut` (`total`, plus each item's `path` and typed `reason`, capped; a
+  folder left out whole is one item with `filesInside`, `null` when nobody counted). A settled record rebuilt from the
+  journal (the ring forgot it) has no skip list, so no `leftOut`.
+- **An operation that did less than asked says how much and what to do** (`SettledOp::left_behind`, the one place that
+  words it): `outcome.next`, with `outcome.filesNotDone` for a copy or move. ❗ A stopped move's `leftOut` can be empty
+  with hundreds of files unmoved, so it's no answer alone (#2594). Counts and a next step, ❌ never a file's name.
+  `await operation_complete` (`crates/cmdr-tools/src/actions/await_condition.rs`) ends with the same words, and waits
+  for the skip list like `operation_status` does. Delete, trash, rename, and tag keep no list, so they say only how
+  many.
 
 - **One plan, one intent** (`plan`): place every end on a live volume (a miss is an `Ok` answer), hold one source volume
   (`sourcesSpanVolumes`), run the gate over every source and every landing, read the destination's identity, fingerprint

@@ -180,6 +180,19 @@ fn a_complete_tells_agents_what_it_did_apart_from_what_it_skipped() {
     assert_eq!(*fx.1.lock_ignore_poison(), (Some(2), Some(4)));
 }
 
+/// What the trash refused is in none of the completion's counts, and an agent has to hear of it.
+#[test]
+fn a_complete_tells_agents_what_the_trash_refused() {
+    let fx = Recorder::default();
+    let mut event = complete_event("op-some-refused", WriteOperationType::Trash);
+    event.refused = serde_json::from_value(serde_json::json!({
+        "itemCount": 2, "reason": "other", "byReason": [], "finderMayTrash": [],
+    }))
+    .expect("a refusal's wire shape");
+    terminal_effects::complete(&fx, event, |_| {});
+    assert_eq!(*fx.1.lock_ignore_poison(), (Some(3), Some(2)));
+}
+
 /// So does one that stopped on a problem: the bar's count holds the skipped files too.
 #[test]
 fn an_error_tells_agents_what_it_did_and_never_the_bars_count() {
