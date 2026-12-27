@@ -421,3 +421,39 @@ describe('a sign-in refusal', () => {
     expect(create({ path: 'smb://' }).pane.label).toBeUndefined()
   })
 })
+
+describe('a refused mount', () => {
+  async function refused() {
+    h.mountNetworkShare.mockRejectedValue({ type: 'host_unreachable', server: 'testnas.local' })
+    const created = create()
+    created.pane.openShare(shareRow('public'))
+    await vi.waitFor(() => {
+      expect(created.pane.mount.view?.state.kind).toBe('refused')
+    })
+    flushSync()
+    return created
+  }
+
+  it('stays while its share list is open, however the path is spelled', async () => {
+    const { pane, state } = await refused()
+    state.path = 'smb://testnas/'
+    flushSync()
+    expect(pane.mount.view?.state.kind).toBe('refused')
+  })
+
+  it.each([
+    ['the Servers list', 'network', 'smb://'],
+    ['another server', 'network', 'smb://othernas'],
+    ['a local folder', 'root', '/Users/test_user_1'],
+  ])('is gone once the pane went to %s, and stays gone on the way back', async (_, volumeId, path) => {
+    const { pane, state } = await refused()
+    state.volumeId = volumeId
+    state.path = path
+    flushSync()
+    expect(pane.mount.view).toBeNull()
+    state.volumeId = 'network'
+    state.path = 'smb://testnas'
+    flushSync()
+    expect(pane.mount.view).toBeNull()
+  })
+})
