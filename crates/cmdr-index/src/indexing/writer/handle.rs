@@ -5,7 +5,7 @@
 use super::flush_wait::{BusyOn, FlushTicket};
 use super::message::{FlushReply, TransactionToken, WRITER_CHANNEL_CAPACITY};
 use super::pending_rollups::RollupGauges;
-use super::{MutationTracker, WriteMessage, flush_wait, maintenance, wait_probe, writer_loop};
+use super::{MutationTracker, WriteMessage, flush_wait, maintenance, refusal_recheck, wait_probe, writer_loop};
 use crate::indexing::IndexFailureSignal;
 use crate::indexing::events::EventSink;
 use crate::indexing::store::{IndexStore, IndexStoreError};
@@ -173,6 +173,7 @@ impl IndexWriter {
                 move || {
                     // Yield CPU to the UI: this thread writes the index DB in the background.
                     cmdr_fs::thread_qos::set_current_thread_qos(cmdr_fs::thread_qos::QosClass::Utility);
+                    refusal_recheck::run(&conn, &volume_id, &failure_signal_clone);
                     writer_loop(
                         conn,
                         receiver,

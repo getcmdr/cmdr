@@ -40,6 +40,7 @@ mod mutation_tracker;
 mod pending_rollups;
 mod probe_stats;
 mod process;
+mod refusal_recheck;
 mod repair;
 mod space_guard;
 mod stats;

@@ -7,8 +7,8 @@ search-generation bump. Other areas point here.
 `mod.rs` the `writer_loop`, `process.rs` one arm per message, `message.rs` the `WriteMessage` protocol, `handle.rs`
 `IndexWriter` + `WriterTransaction`, `transaction.rs` its watch, `mutation_tracker.rs`, `accumulator.rs`, `stats.rs`;
 `batch.rs` the implicit transaction; `entries.rs`, `delta.rs`, `aggregation.rs`, `repair/` (+ `deferred.rs` queue),
-`pending_rollups.rs`, `abandoned_retry.rs`, `maintenance.rs`, `vacuum.rs`, `space_guard.rs`, `probe_stats.rs`,
-`wait_probe.rs`, `flush_wait.rs`.
+`pending_rollups.rs`, `abandoned_retry.rs`, `refusal_recheck.rs`, `maintenance.rs`, `vacuum.rs`, `space_guard.rs`,
+`probe_stats.rs`, `wait_probe.rs`, `flush_wait.rs`.
 
 ## Must-knows (all hold PER volume id)
 
@@ -29,7 +29,8 @@ search-generation bump. Other areas point here.
   (resetting it flips exact→"≥" on every file write); `propagate_min_subtree_epoch` fires on TREE-SHAPE changes only.
   Marks (`MarkDirsListed`) land BEFORE the aggregate. ❌ Never write `listed_epoch = 0` for a dir we listed but skipped.
 - **`Abandoned` is the one `unreadable_cause` Cmdr RETRIES** (`abandoned_retry.rs`, a persisted per-volume backoff armed
-  by the mark). ❌ Never a flat retry, ❌ never clear `Denied`/`Declined`.
+  by the mark). ❌ Never a flat retry, ❌ never clear `Denied`/`Declined` (`refusal_recheck.rs` does `Denied`, once per
+  index).
 - **Full-aggregate source is sender-declared (`source: Maps|Sql`), ❌ never sniffed.** ONLY a fresh full scan sends
   `Maps` or feeds the maps (`InsertEntriesV2`); other walks send `InsertSubtreeEntries` and `Sql`. ❌ The subtree
   handler must not clear the accumulator.

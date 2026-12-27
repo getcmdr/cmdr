@@ -116,6 +116,11 @@ pub(crate) const INDEX_NEEDS_REBUILD_KEY: &str = "index_needs_rebuild";
 /// beside `scan_completed_at` walks in place again (`manager/launch_route.rs`).
 pub(crate) const RESCAN_IN_PLACE_KEY: &str = "rescan_in_place_started_at";
 
+/// Meta key marking that this index's `Denied` marks had their one second look, for the
+/// refusals filed before `OffLimits` existed (`writer/refusal_recheck.rs`). Only
+/// presence matters.
+pub(crate) const REFUSALS_RECHECKED_KEY: &str = "refusals_rechecked";
+
 /// Meta key holding the rescans a cold-start journal replay deferred but hasn't
 /// handed to the live drain yet: a JSON array of index-relative paths.
 ///
