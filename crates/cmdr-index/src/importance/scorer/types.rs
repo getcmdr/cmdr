@@ -21,8 +21,6 @@ pub struct Score(pub f64);
 impl Score {
     /// The lowest possible score. A folder the denylist floors lands here.
     pub const FLOOR: Score = Score(0.0);
-    /// The highest possible score.
-    pub const CEILING: Score = Score(1.0);
 
     /// Clamps an arbitrary float into the valid `0.0..=1.0` range.
     pub fn clamped(value: f64) -> Score {

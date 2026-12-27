@@ -13,9 +13,9 @@ overrides are in `../CLAUDE.md`.
   backend CAN produce; an unavailable one's coefficient is dropped and the rest scale up to the same total. ❌ Don't
   substitute a default value for an unavailable signal, and ❌ don't conflate _unavailable_ with an unsampled `None`
   (which contributes `0.0` and drags the reachable max down).
-- **`SignalKind::ALL` drives every loop.** A new signal needs the `ALL` array plus arms in `raw_signal_value`,
-  `Weights::additive_weight`, and `EffectiveWeights::weight_of` — miss one and the signal silently weighs nothing. Full
-  recipe: `DETAILS.md` § Adding a signal.
+- **`SignalKind::ALL` drives every loop.** A new signal needs the `ALL` array plus arms in `raw_signal_value` and
+  `Weights::additive_weight` — miss the array and the signal silently weighs nothing. Full recipe: `DETAILS.md` § Adding
+  a signal.
 - **Default `Weights` are UNVALIDATED**, a starting point rather than tuned values. Pass a `Weights` through; ❌ don't
   hardcode a coefficient at a call site. A change here can fail `evals/`'s `SOFT_SCORE_FLOOR`, so run that suite.
 - **`FolderSignals`'s serde shape is load-bearing**: `camelCase` + `specta::Type` + per-field `skip_serializing_if` (the

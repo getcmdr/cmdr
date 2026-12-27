@@ -68,12 +68,12 @@ fn per_signal_contributions(
     weights: &Weights,
     now_secs: u64,
 ) -> Vec<SignalContribution> {
-    let effective = effective_weights(available, weights);
+    let effective_weight = effective_weights(available, weights);
 
     SignalKind::ALL
         .iter()
         .map(|&signal| {
-            let weight = effective.weight_of(signal);
+            let weight = effective_weight(signal);
             let raw = raw_signal_value(signal, inputs, weights, now_secs);
             SignalContribution {
                 signal,
@@ -85,36 +85,11 @@ fn per_signal_contributions(
         .collect()
 }
 
-/// The per-signal effective weights after redistributing unavailable ones.
-struct EffectiveWeights {
-    extension_diversity: f64,
-    mtime_recency: f64,
-    project_marker: f64,
-    path_class: f64,
-    visibility: f64,
-    visit_activity: f64,
-    last_used: f64,
-}
-
-impl EffectiveWeights {
-    fn weight_of(&self, signal: SignalKind) -> f64 {
-        match signal {
-            SignalKind::ExtensionDiversity => self.extension_diversity,
-            SignalKind::MtimeRecency => self.mtime_recency,
-            SignalKind::ProjectMarker => self.project_marker,
-            SignalKind::PathClass => self.path_class,
-            SignalKind::Visibility => self.visibility,
-            SignalKind::VisitActivity => self.visit_activity,
-            SignalKind::LastUsed => self.last_used,
-        }
-    }
-}
-
 /// Redistributes the weight of unavailable optional signals across the available
 /// ones, preserving the total. If `visit`/`last_used` is unavailable, its default
 /// coefficient is removed and the remaining coefficients are scaled up so they sum
 /// to the same total as before (redistribute, never fabricate).
-fn effective_weights(available: &SignalSet, weights: &Weights) -> EffectiveWeights {
+fn effective_weights(available: &SignalSet, weights: &Weights) -> impl Fn(SignalKind) -> f64 {
     let total = weights.additive_total();
 
     // Sum of the coefficients whose signal is available.
@@ -134,22 +109,12 @@ fn effective_weights(available: &SignalSet, weights: &Weights) -> EffectiveWeigh
         0.0
     };
 
-    let scaled = |signal: SignalKind| {
+    move |signal| {
         if signal_available(signal, available) {
             weights.additive_weight(signal) * scale
         } else {
             0.0
         }
-    };
-
-    EffectiveWeights {
-        extension_diversity: scaled(SignalKind::ExtensionDiversity),
-        mtime_recency: scaled(SignalKind::MtimeRecency),
-        project_marker: scaled(SignalKind::ProjectMarker),
-        path_class: scaled(SignalKind::PathClass),
-        visibility: scaled(SignalKind::Visibility),
-        visit_activity: scaled(SignalKind::VisitActivity),
-        last_used: scaled(SignalKind::LastUsed),
     }
 }
 

@@ -78,10 +78,10 @@ Whether a weight change is an improvement is a measured question, not a vibe: `.
 ## Adding a signal (step-by-step)
 
 Add the field to `FolderSignals` (+ `neutral()`), a `SignalKind` variant (+ `ALL`), a `Weights` coefficient (+
-`additive_weight` and `EffectiveWeights::weight_of` arms), and a `raw_signal_value` arm; if the signal is optional
-(backend-dependent), add a `SignalSet` flag + a `signal_available` arm so it redistributes when absent. Then cover its
-contribution DIRECTION with a test and keep the explain-sums invariant green. A categorical signal also needs a
-`classify.rs` classifier (shared by production, fixtures, and evals) and an assembly line in `signals.rs`.
+`additive_weight` arm), and a `raw_signal_value` arm; if the signal is optional (backend-dependent), add a `SignalSet`
+flag + a `signal_available` arm so it redistributes when absent. Then cover its contribution DIRECTION with a test and
+keep the explain-sums invariant green. A categorical signal also needs a `classify.rs` classifier (shared by production,
+fixtures, and evals) and an assembly line in `signals.rs`.
 
 ## Testing
 
