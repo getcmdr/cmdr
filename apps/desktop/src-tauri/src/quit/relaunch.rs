@@ -221,6 +221,10 @@ pub(crate) fn relaunch<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
         app.exit(0);
         return;
     }
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the fallback where there's no bundle to reopen and no update staged"
+    )]
     app.request_restart();
 }
 

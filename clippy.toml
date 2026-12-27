@@ -25,6 +25,10 @@ disallowed-methods = [
   # macOS only, so `allow-invalid` keeps the ban quiet where the module isn't built.
   { path = "cmdr_secrets::system_keychain_smb::read_password", reason = "opens macOS's password window: only on the way from a person's click, so say which one in an `#[expect]`", allow-invalid = true },
   { path = "cmdr_network::system_saved_password::PersonAsked::just_now", reason = "the proof that a person asked for macOS's password window: `commands/system_saved_password.rs` alone makes one, per press" },
+  # Tauri's restart skips the quit gate (Tauri ignores `prevent_exit` for it), so a running operation dies unasked,
+  # and on macOS it doubles the Dock icon (#1037). `tauri::process::restart` stays free: it only runs past the gate, at exit. See `apps/desktop/src-tauri/src/quit/DETAILS.md` § Relaunch.
+  { path = "tauri::AppHandle::restart", reason = "skips the quit gate; restart through `quit::relaunch::relaunch_app`" },
+  { path = "tauri::AppHandle::request_restart", reason = "skips the quit gate; restart through `quit::relaunch::relaunch_app`" },
   { path = "gix::Repository::is_dirty", reason = "it reads submodules as their own config says, which can run a repo's commands; use `repo::is_dirty`" },
   { path = "openssh_sftp_client::Sftp::close", reason = "hangs forever over a `russh` channel; dropping the session is the shutdown (`transport::stop_engine`)" },
   { path = "objc2_app_kit::NSMenuItem::setImage", reason = "a menu image goes through `menu::macos_appkit::set_menu_item_image`, or macOS 27 hides it" },
