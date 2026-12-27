@@ -14,6 +14,7 @@ use cmdr_fs::volume::{Volume, VolumeError};
 use crate::testing::{
     ConnectedDevice, connect_virtual_device, device_lock, make_twins, test_connection_manager, volume_for,
 };
+use crate::virtual_device::rescan_virtual_device;
 use crate::volume::MtpVolume;
 use crate::volume::test_paths::{child, row};
 
@@ -83,6 +84,30 @@ async fn a_twin_row_stats_as_its_own_object_and_the_shared_name_stats_as_taken()
         "a name two items hold is taken, so nothing may land on it unasked"
     );
 
+    device.teardown(test_connection_manager()).await;
+}
+
+/// A twin is asked about by its handle like any other file, ❌ never through a listing from before.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_fresh_look_at_a_twin_sees_what_the_phone_just_saved() {
+    let _guard = device_lock().await;
+    let (device, volume, notes, report) = twins_on_a_volume().await;
+    let fresh = volume.fresh_metadata(&report.path).await.expect("there");
+    assert_eq!(
+        (&fresh.path, fresh.inode, fresh.size),
+        (&report.path, report.inode, report.size),
+        "the row the listing gives"
+    );
+
+    std::fs::write(device.root().join("internal/Documents/report.txt"), "saved").expect("the phone saves");
+    rescan_virtual_device();
+
+    assert_eq!(volume.fresh_metadata(&report.path).await.expect("there").size, Some(5));
+    assert_eq!(
+        volume.fresh_metadata(&notes.path).await.expect("there").size,
+        notes.size,
+        "the other one"
+    );
     device.teardown(test_connection_manager()).await;
 }
 

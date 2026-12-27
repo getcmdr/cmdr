@@ -1514,7 +1514,8 @@ stays, and so does a file its volume won't answer for. The same three ways as th
 - **An object store**: one listing of the stretch of names a batch covers (`Volume::list_files_again`), ❌ never a stat,
   whose date is another one.
 - **A phone over MTP**: a stat would list the folder, so its files go by a listing at most five seconds old, or ten
-  times as long as it took (`removal/listing_age.rs`).
+  times as long as it took (`removal/listing_age.rs`). An original without a date is asked about by its number instead
+  (§ "Originals without a date"), and so is a file picked by itself (`Volume::fresh_metadata`).
 
 **A link in a folder is held to its stamp too** (`Sweep::link_as_carried`), as a picked one is: once someone points it
 elsewhere, it stays, as changed. ❗ Its folder's listing answers, taken again once it's old, ❌ never a stat: SFTP's and
@@ -1612,13 +1613,15 @@ as part of `unproven_count`.
 
 **The record lives in memory**, by the move's id (`EngineStores::undated_originals`), and is handed out once: an unknown
 move, one answered already, and one from before a restart delete nothing. An undo of the move drops it
-(`../../rollback.rs`), since the originals are soon all there is. **Decision/Why no path crosses IPC**: the answer names
-only the move, so no caller can have anything else deleted.
+(`../../rollback/dispatch.rs`), since the originals are soon all there is. **Decision/Why no path crosses IPC**: the
+answer names only the move, so no caller can have anything else deleted.
 
 **An agent's move asks, whatever the setting says.** `UndatedOriginalsAnswer::DeleteAsAlways` is the setting's word, and
 the engine takes it only for a move a person started (`WriteOperationState::started_by_a_person`): ❌ not an agent's,
 one a person approved included, nor one that brought its answers along. Then the record stays and the outcome is
-`AskThePerson`.
+`AskThePerson`. ❗ A Retry is the person's click, but a Retry of an agent's move stays an agent's here:
+`VolumeCopyConfig::first_started_by_agent` rides every one after it, from the queue's recipe (`../../routing/retry.rs`)
+and from the error dialog (`retryPropsFrom`). It only ever takes away, so it's safe on the wire.
 
 **The delete is this directory's sweep** (`sweep_carried_source` with `Sparing::undated`; what it does differently is
 `source_sweep/undated.rs`), over a ledger of only what may go. Right before each file:
@@ -1626,8 +1629,10 @@ one a person approved included, nor one that brought its answers along. Then the
 1. Its copy, on the other volume: still the plain file that landed, by everything its volume says (`copy_stands`). A
    copy whose volume dates nothing either counts only over the connection the move had. First, so nothing slow comes
    between the original's own look and its delete.
-2. The original, as in any sweep, but by the strict `Stamp::compare`: a number that only one of two looks has is a
-   doubt.
+2. The original, by itself through `Volume::fresh_metadata`, and by the strict `Stamp::compare`: a number that only one
+   of two looks has is a doubt. ❌ Never `get_metadata` or a folder's listing: a phone answers both from up to five
+   seconds ago, which would take a file that got the name since. It costs a phone one `GetObjectInfo` per file. When a
+   file has no date, the time it was made counts too (`ListedStamp::created_at`): a camera may say when it took a photo.
 3. The connection: the volume id is still served by the very `Volume` the move read from, at the same
    `connection_generation`. **Why**: a phone numbers its files anew each time it connects, and another device can come
    up under the same id. It costs no request.
@@ -1639,10 +1644,11 @@ device won't let go of stays while the others still go; an outage or a Cancel en
 counts these as copied, and the delete takes each one that went off again. Undo before the delete keeps both files, undo
 after it brings each home from its copy. The delete itself is a delete: no undo.
 
-**The gap**: an edit in place that keeps the size and the number can't be seen, for the device says nothing else. The
-question says so. A phone's look is a listing up to five seconds old, as for every sweep (`removal/listing_age.rs`).
+**The gap**: an edit in place that keeps the size and the number can't be seen, for the device says nothing else, so the
+question promises no more than the size. And a file saved between the look and its delete goes, which is a request or
+two.
 
-Pinned by `../../undated_originals_tests.rs`.
+Pinned by `../../undated_originals_tests.rs`, and on a virtual phone by the app's `mtp_undated_test.rs`.
 
 ## Processing order
 

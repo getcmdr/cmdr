@@ -82,7 +82,9 @@ impl Sweep<'_> {
         let turns = if self.volume.delete_batch_size().is_some() {
             self.take_batch(ledger, dir, files).await?
         } else {
-            self.refresh_listing(dir, rows).await?;
+            if !self.asks_by_itself() {
+                self.refresh_listing(dir, rows).await?;
+            }
             let rows = &*rows;
             side_by_side(files, |file| self.take(ledger, file, rows)).await
         };
@@ -98,7 +100,9 @@ impl Sweep<'_> {
                     *notes.remains = true;
                     continue;
                 }
-                self.refresh_listing(dir, rows).await?;
+                if !self.asks_by_itself() {
+                    self.refresh_listing(dir, rows).await?;
+                }
                 let turn = self.take(ledger, &file[0], rows).await;
                 match settle(file, vec![turn], notes)?.pop() {
                     Some((_, again)) => error = again,
@@ -121,16 +125,16 @@ impl Sweep<'_> {
             Ok(false) => return Turn::Stays(Kept::Unproven),
             Err(error) => return Turn::not_sent(error),
         }
-        let kept = if self.volume.stat_lists_the_parent() {
+        let kept = if self.asks_by_itself() {
+            match self.ask_again(file).await {
+                Ok(now) => self.judge_now(ledger, file, now, true).await,
+                Err(error) => return Turn::not_sent(error),
+            }
+        } else {
             match &rows.since {
                 Some(listed) => self.judge_now(ledger, file, in_listing(listed, file), false).await,
                 // The listing that cleared it is the last look.
                 None => None,
-            }
-        } else {
-            match self.ask_again(file).await {
-                Ok(now) => self.judge_now(ledger, file, now, true).await,
-                Err(error) => return Turn::not_sent(error),
             }
         };
         // Asking takes a request of its own, so a Cancel can have come meanwhile. A stop cuts a look
@@ -195,7 +199,14 @@ impl Sweep<'_> {
         }
     }
 
-    /// Lists `dir` again once `rows` are old, on a phone: it has no stat of one file.
+    /// Whether each file is asked about by itself. On a phone a listing speaks for a dated one, since it
+    /// has no stat of one file that a listing doesn't answer. ❗ An undated one is asked by its number
+    /// there too: another file of its size shows by nothing else, and the delete is for good.
+    fn asks_by_itself(&self) -> bool {
+        !self.volume.stat_lists_the_parent() || self.undated.is_some()
+    }
+
+    /// Lists `dir` again once `rows` are old, on a phone.
     async fn refresh_listing(&self, dir: &AppPath, rows: &mut FolderRows) -> Result<(), PathedVolumeError> {
         if self.volume.stat_lists_the_parent() && rows.age.is_stale() {
             let age = ListingAge::asking_now();
@@ -291,7 +302,7 @@ impl Sweep<'_> {
         if self.state.settle_date(&**self.volume, file).await == Settled::Refused {
             return Ok(Now::Unanswered);
         }
-        match self.volume.get_metadata(file).await {
+        match self.volume.fresh_metadata(file).await {
             Ok(row) => Ok(Now::Row(Box::new(row))),
             Err(VolumeError::NotFound(_)) => Ok(Now::Gone),
             Err(e) if ends_the_sweep(&e) => Err(e),
@@ -358,7 +369,8 @@ pub(super) async fn look_at_file(
     if sweep.state.settle_date(&**sweep.volume, file).await == Settled::Refused {
         return Ok(FileNow::Unproven);
     }
-    let now = match sweep.volume.get_metadata(file).await {
+    // ❗ ❌ Never `get_metadata`, which a phone answers from a listing up to five seconds old.
+    let now = match sweep.volume.fresh_metadata(file).await {
         Ok(now) => now,
         Err(VolumeError::NotFound(_)) => return Ok(FileNow::Gone),
         Err(e) => return Err(e).at_source(file),

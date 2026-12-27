@@ -2,14 +2,14 @@
 //! it's done (#2552, `delete/undated_originals.rs`). ❗ It's for good, so nearly every cell here is about
 //! a file that has to stay.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::test_volume_id;
@@ -18,10 +18,10 @@ use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId,
 use tokio_util::sync::CancellationToken;
 
 use crate::event_sinks::CollectorEventSink;
-use crate::host::OperationEventSink;
+use crate::host::{OperationEventSink, SinkDecorator};
 use crate::types::{
-    ConflictResolution, StartAnswers, UndatedOriginalsAnswer as Answer, UndatedOriginalsOutcome as Outcome,
-    VolumeCopyConfig, WriteCompleteEvent,
+    ConflictResolution, RetryOutcome, StartAnswers, UndatedOriginalsAnswer as Answer,
+    UndatedOriginalsOutcome as Outcome, VolumeCopyConfig, WriteCompleteEvent, WriteErrorEvent,
 };
 use crate::undo_test_support::Journaled;
 
@@ -45,6 +45,8 @@ struct Camera {
     silent: Mutex<HashSet<AppPathBuf>>,
     /// It says no size for these.
     sizeless: Mutex<HashSet<AppPathBuf>>,
+    /// When it took these photos, which some cameras say though they date no file.
+    captured: Mutex<HashMap<AppPathBuf, u64>>,
     numbers: bool,
     /// Added to every number, as after a new connection.
     numbered_from: AtomicU64,
@@ -56,6 +58,9 @@ struct Camera {
     after_a_delete: Mutex<Option<Meanwhile>>,
     /// Every file it was asked to delete.
     asked_to_delete: Mutex<Vec<AppPathBuf>>,
+    /// The listings a phone answers a stat from, as MTP's does for five seconds, by folder. `None`: it
+    /// has a stat of its own.
+    remembered: Mutex<Option<HashMap<AppPathBuf, Vec<FileEntry>>>>,
 }
 
 impl Camera {
@@ -65,6 +70,7 @@ impl Camera {
             dated: Mutex::default(),
             silent: Mutex::default(),
             sizeless: Mutex::default(),
+            captured: Mutex::default(),
             numbers,
             numbered_from: AtomicU64::new(0),
             generation: AtomicU64::new(1),
@@ -72,7 +78,33 @@ impl Camera {
             meanwhile: Mutex::default(),
             after_a_delete: Mutex::default(),
             asked_to_delete: Mutex::default(),
+            remembered: Mutex::default(),
         })
+    }
+
+    /// From now on it's a phone, which tells of these folders as they are now, whatever becomes of them.
+    async fn remember(&self, folders: &[&str]) {
+        let mut remembered = HashMap::new();
+        for folder in folders {
+            let rows = self.rows(self.inner.list_directory(at(folder), None).await).await;
+            remembered.insert(at(folder).to_owned(), rows.expect("lists"));
+        }
+        *self.remembered.lock_ignore_poison() = Some(remembered);
+    }
+
+    fn remembers(&self, folder: &AppPath) -> Option<Vec<FileEntry>> {
+        self.remembered.lock_ignore_poison().as_ref()?.get(folder).cloned()
+    }
+
+    /// The file at `path` as it is, whatever an old listing says.
+    async fn look(&self, path: &AppPath) -> Result<FileEntry, VolumeError> {
+        if self.silent.lock_ignore_poison().contains(path) {
+            return Err(VolumeError::IoError {
+                message: "no answer".into(),
+                raw_os_error: None,
+            });
+        }
+        Ok(self.row(self.inner.get_metadata(path).await?).await)
     }
 
     async fn row(&self, mut row: FileEntry) -> FileEntry {
@@ -80,6 +112,7 @@ impl Camera {
         if !self.dated.lock_ignore_poison().contains(&path) {
             row.modified_at = None;
         }
+        row.created_at = self.captured.lock_ignore_poison().get(&path).copied();
         if self.sizeless.lock_ignore_poison().contains(&path) {
             row.size = None;
         }
@@ -115,7 +148,12 @@ crate::forward_volume_methods!(impl Volume for Camera, inner => every_other_meth
         path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Answering<'a, Vec<FileEntry>> {
-        Box::pin(async move { self.rows(self.inner.list_directory(path, on_progress).await).await })
+        Box::pin(async move {
+            match self.remembers(path) {
+                Some(rows) => Ok(rows),
+                None => self.rows(self.inner.list_directory(path, on_progress).await).await,
+            }
+        })
     }
     fn list_directory_with_cancel<'a>(
         &'a self,
@@ -140,16 +178,29 @@ crate::forward_volume_methods!(impl Volume for Camera, inner => every_other_meth
     }
     fn get_metadata<'a>(&'a self, path: &'a AppPath) -> Answering<'a, FileEntry> {
         Box::pin(async move {
-            if self.silent.lock_ignore_poison().contains(path) {
-                return Err(VolumeError::IoError { message: "no answer".into(), raw_os_error: None });
+            match path.parent().and_then(|folder| self.remembers(folder)) {
+                Some(rows) => rows
+                    .into_iter()
+                    .find(|row| row.path.as_app_path() == path)
+                    .ok_or_else(|| VolumeError::NotFound(path.wire().into_owned())),
+                None => self.look(path).await,
             }
-            Ok(self.row(self.inner.get_metadata(path).await?).await)
         })
+    }
+    fn fresh_metadata<'a>(&'a self, path: &'a AppPath) -> Answering<'a, FileEntry> {
+        Box::pin(self.look(path))
+    }
+    fn stat_lists_the_parent(&self) -> bool {
+        self.remembered.lock_ignore_poison().is_some()
     }
     fn delete<'a>(&'a self, path: &'a AppPath) -> Answering<'a, ()> {
         Box::pin(async move {
             self.asked_to_delete.lock_ignore_poison().push(path.to_owned());
             let gone = self.inner.delete(path).await;
+            // A phone's delete drops its folder's listing.
+            if let (Some(remembered), Some(folder)) = (&mut *self.remembered.lock_ignore_poison(), path.parent()) {
+                remembered.remove(folder);
+            }
             let after = self.after_a_delete.lock_ignore_poison().take();
             if let Some(after) = after {
                 after(&self.inner);
@@ -284,6 +335,29 @@ impl Rig {
     }
 }
 
+/// Keeps a failed operation for its Retry, as the app's sink does.
+struct KeepsFailures(Arc<CollectorEventSink>, crate::Operations);
+
+impl SinkDecorator for KeepsFailures {
+    fn inner(&self) -> &dyn OperationEventSink {
+        &*self.0
+    }
+    fn emit_error(&self, event: WriteErrorEvent) {
+        let id = OperationId::from_wire(event.operation_id.clone());
+        self.1.retain_failure(&id, event.operation_type, &event.error);
+        self.0.emit_error(event);
+    }
+}
+
+/// Another file under `path`, as long as the one that was there.
+fn another_file_takes(volume: &InMemoryVolume, path: &str) {
+    futures_util::future::FutureExt::now_or_never(async {
+        volume.delete(at(path)).await.expect("gone");
+        volume.create_file(at(path), b"new!").await.expect("another");
+    })
+    .expect("in memory, so at once");
+}
+
 async fn settled(events: &CollectorEventSink) {
     cmdr_fs::testing::wait_until_async(Duration::from_secs(20), "the operation settles", || {
         !events.settled.lock_ignore_poison().is_empty()
@@ -337,15 +411,7 @@ async fn an_original_in_any_doubt_stays_while_the_others_go() {
                 .replace_file_from_outside(at(FILES[0]), b"longer".to_vec(), 5);
         }),
         ("another file took the original's name, as long as it was", |rig| {
-            futures_util::future::FutureExt::now_or_never(async {
-                rig.camera.inner.delete(at(FILES[0])).await.expect("gone");
-                rig.camera
-                    .inner
-                    .create_file(at(FILES[0]), b"new!")
-                    .await
-                    .expect("another");
-            })
-            .expect("in memory, so at once");
+            another_file_takes(&rig.camera.inner, FILES[0]);
         }),
         ("the device dates it by now", |rig| {
             rig.camera.dated.lock_ignore_poison().insert(at(FILES[0]).to_owned());
@@ -387,10 +453,39 @@ async fn an_original_in_any_doubt_stays_while_the_others_go() {
     }
 }
 
+/// A camera may say when it took a photo, though it dates no file. Another photo that got the same
+/// number and is as long shows by that alone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_photo_taken_at_another_time_stays() {
+    for source in ["/dcim", FILES[2]] {
+        for another in [true, false] {
+            let rig = Rig::new().await;
+            let taken = |when| {
+                rig.camera
+                    .captured
+                    .lock_ignore_poison()
+                    .insert(at(FILES[2]).to_owned(), when)
+            };
+            taken(1_700_000_000);
+            let moved = rig.move_away(source).await;
+            if another {
+                taken(1_700_000_060);
+            }
+
+            rig.delete(&moved).await;
+
+            assert_eq!(rig.camera.has(FILES[2]).await, another, "{source}");
+        }
+    }
+}
+
 /// The same for an original picked by itself, which no folder's listing speaks for.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_file_picked_by_itself_stays_in_doubt_too() {
-    let doubts: [Doubt; 4] = [
+    let doubts: [Doubt; 5] = [
+        ("another file took the original's name, as long as it was", |rig| {
+            another_file_takes(&rig.camera.inner, FILES[2]);
+        }),
         ("the original got longer", |rig| {
             rig.camera
                 .inner
@@ -415,6 +510,89 @@ async fn a_file_picked_by_itself_stays_in_doubt_too() {
 
         assert!(rig.camera.has(FILES[2]).await, "{doubt}");
         assert_eq!(stayed(&deleted), 1, "{doubt}");
+    }
+}
+
+/// ❗ A phone has no stat of one file, and its listing may be from before the person answered. So each
+/// file is asked about by itself, and so is its copy when that's on a phone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phones_old_listing_never_speaks_for_a_file() {
+    let doubts: [Doubt; 4] = [
+        ("the original got longer", |rig| {
+            rig.camera
+                .inner
+                .replace_file_from_outside(at(FILES[2]), b"longer".to_vec(), 5);
+        }),
+        ("another file took the original's name, as long as it was", |rig| {
+            another_file_takes(&rig.camera.inner, FILES[2]);
+        }),
+        ("the device doesn't answer for it", |rig| {
+            rig.camera.silent.lock_ignore_poison().insert(at(FILES[2]).to_owned());
+        }),
+        ("the phone dates it by now", |rig| {
+            rig.camera.dated.lock_ignore_poison().insert(at(FILES[2]).to_owned());
+        }),
+    ];
+    for source in ["/dcim", FILES[2]] {
+        for (doubt, happens) in doubts {
+            let rig = Rig::new().await;
+            let moved = rig.move_away(source).await;
+            rig.camera.remember(&["/", "/dcim", "/dcim/100"]).await;
+            happens(&rig);
+
+            let (_, deleted) = rig.delete(&moved).await;
+
+            assert!(rig.camera.has(FILES[2]).await, "{source}: {doubt}");
+            assert_eq!(stayed(&deleted), 1, "{source}: {doubt}");
+            assert_eq!(rig.camera.has(FILES[0]).await, source != "/dcim", "{source}: {doubt}");
+        }
+    }
+}
+
+/// One that somebody took off the phone meanwhile isn't deleted by its name either.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phones_old_listing_never_brings_a_file_back() {
+    for source in ["/dcim", FILES[2]] {
+        let rig = Rig::new().await;
+        let moved = rig.move_away(source).await;
+        rig.camera.remember(&["/", "/dcim", "/dcim/100"]).await;
+        rig.camera.inner.delete(at(FILES[2])).await.expect("somebody takes it");
+
+        let (_, deleted) = rig.delete(&moved).await;
+
+        let asked = rig.camera.asked_to_delete.lock_ignore_poison().clone();
+        assert!(!asked.contains(&at(FILES[2]).to_owned()), "{source}");
+        assert_eq!(stayed(&deleted), 0, "{source}");
+    }
+}
+
+/// The copy may be on a phone as well, whose listing is as old.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_copy_on_a_phone_is_asked_about_by_itself() {
+    let gone: [(&str, fn(&InMemoryVolume)); 2] = [
+        ("the copy is gone", |phone| {
+            futures_util::future::FutureExt::now_or_never(phone.delete(at("/c.jpg")))
+                .expect("at once")
+                .expect("gone");
+        }),
+        ("another file took its name", |phone| {
+            another_file_takes(phone, "/c.jpg")
+        }),
+    ];
+    for (label, happens) in gone {
+        let phone = Camera::new(true);
+        let mut rig = Rig::new().await;
+        rig.drive = Arc::clone(&phone.inner);
+        let volumes = rig.engine.engine.volumes();
+        volumes.register(&test_volume_id("drive"), Arc::clone(&phone) as Arc<dyn Volume>);
+        let moved = rig.move_away(FILES[2]).await;
+        phone.remember(&["/"]).await;
+        happens(&phone.inner);
+
+        let (_, deleted) = rig.delete(&moved).await;
+
+        assert!(rig.camera.has(FILES[2]).await, "{label}");
+        assert_eq!(stayed(&deleted), 1, "{label}");
     }
 }
 
@@ -695,6 +873,57 @@ async fn a_move_no_person_started_never_deletes_by_the_setting() {
     }
 }
 
+/// ❗ A Retry is a person's click, but the move it repeats is still an agent's.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_retry_of_an_agents_move_never_deletes_by_the_setting() {
+    for (initiator, goes_by_the_setting) in [
+        (Initiator::AiClient, false),
+        (Initiator::Agent, false),
+        (Initiator::AgentEdited, false),
+        (Initiator::User, true),
+    ] {
+        let rig = Rig::new().await;
+        rig.camera.silent.lock_ignore_poison().insert(at(FILES[2]).to_owned());
+        let events = Arc::new(CollectorEventSink::new());
+        let start = rig.engine.engine.start_volume_move(
+            Arc::new(KeepsFailures(Arc::clone(&events), (*rig.engine.engine).clone())),
+            test_volume_id("camera"),
+            vec![at(FILES[2]).to_owned()],
+            test_volume_id("drive"),
+            "/".into(),
+            VolumeCopyConfig {
+                progress_interval_ms: 0,
+                // The first copy landed.
+                conflict_resolution: ConflictResolution::Rename,
+                ..VolumeCopyConfig::default()
+            },
+            initiator,
+            None,
+        );
+        let started = start.await.expect("the move starts");
+        settled(&events).await;
+        assert_eq!(events.errors.lock_ignore_poison().len(), 1, "precondition: it fails");
+        events.settled.lock_ignore_poison().clear();
+        rig.camera.silent.lock_ignore_poison().clear();
+        let failed = OperationId::from_wire(started.operation_id);
+        let retried = rig.engine.engine.retry_failed_operation(&failed).await;
+        let Ok(RetryOutcome::Started { operation_id }) = retried else {
+            panic!("{initiator:?}: it starts again: {retried:?}")
+        };
+        settled(&events).await;
+        let moved = OperationId::from_wire(operation_id);
+
+        if goes_by_the_setting {
+            rig.answer_with(&moved, Answer::DeleteAsAlways).await;
+            assert!(!rig.camera.has(FILES[2]).await);
+        } else {
+            let outcome = rig.answer(&moved, Answer::DeleteAsAlways);
+            assert_eq!(outcome, Outcome::AskThePerson, "{initiator:?}");
+            assert!(rig.camera.has(FILES[2]).await, "{initiator:?}");
+        }
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_persons_own_move_deletes_by_the_setting() {
     let rig = Rig::new().await;
@@ -703,6 +932,97 @@ async fn a_persons_own_move_deletes_by_the_setting() {
     rig.answer_with(&moved, Answer::DeleteAsAlways).await;
 
     assert_eq!(rig.left_on_the_camera().await, [""; 0]);
+}
+
+/// Each answer is about its own move's files, also while another move off the same device waits for one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_moves_off_one_device_are_answered_apart() {
+    let rig = Rig::new().await;
+    let folder = rig.move_away("/dcim/100").await;
+    let file = rig.move_away(FILES[2]).await;
+
+    assert_eq!(rig.answer(&folder, Answer::Keep), Outcome::Kept);
+    rig.delete(&file).await;
+    assert_eq!(rig.left_on_the_camera().await, [FILES[0], FILES[1]]);
+
+    // Both answered at once.
+    let rig = Rig::new().await;
+    let folder = rig.move_away("/dcim/100").await;
+    let file = rig.move_away(FILES[2]).await;
+    let ((_, of_the_folder), (_, of_the_file)) = tokio::join!(rig.delete(&folder), rig.delete(&file));
+    assert_eq!((of_the_folder.files_processed, of_the_file.files_processed), (2, 1));
+    assert_eq!(rig.left_on_the_camera().await, [""; 0]);
+}
+
+/// The same file moved twice, since the first move left it standing: whoever takes its name after the
+/// first delete isn't in either.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_that_two_moves_left_goes_once() {
+    let rig = Rig::new().await;
+    let first = rig.move_away(FILES[2]).await;
+    let config = VolumeCopyConfig {
+        conflict_resolution: ConflictResolution::Rename,
+        ..VolumeCopyConfig::default()
+    };
+    let (second, done) = rig.move_as(FILES[2], Initiator::User, config).await;
+    assert_eq!(asked_about(&done), 1, "precondition");
+    rig.delete(&first).await;
+    assert!(!rig.camera.has(FILES[2]).await);
+    rig.camera
+        .inner
+        .create_file(at(FILES[2]), b"new!")
+        .await
+        .expect("another");
+
+    let (_, deleted) = rig.delete(&second).await;
+
+    assert!(rig.camera.has(FILES[2]).await);
+    assert_eq!(stayed(&deleted), 1);
+}
+
+/// ❗ An undo that starts while the originals go: every file is somewhere afterwards, whichever of the
+/// two had it first.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_undo_started_while_the_originals_go_loses_nothing() {
+    let rig = Rig::new().await;
+    let moved = rig.move_away("/dcim").await;
+    let engine = rig.engine.engine.clone();
+    let first_went = Arc::new(AtomicUsize::new(0));
+    let undo_waits = Arc::new(AtomicUsize::new(0));
+    let (went, waits) = (Arc::clone(&first_went), Arc::clone(&undo_waits));
+    *rig.camera.after_a_delete.lock_ignore_poison() = Some(Box::new(move |_| {
+        went.store(1, Ordering::SeqCst);
+        // Holds the delete until the undo is there too.
+        cmdr_fs::testing::wait_until(Duration::from_secs(5), "the undo is there too", || {
+            engine.live_operation_ids().len() > 1
+        });
+        waits.store(1, Ordering::SeqCst);
+    }));
+
+    let undo = async {
+        cmdr_fs::testing::wait_until_async(Duration::from_secs(20), "the first original goes", || {
+            first_went.load(Ordering::SeqCst) == 1
+        })
+        .await;
+        rig.engine.undo(&moved).await
+    };
+    let (_, report) = tokio::join!(rig.delete(&moved), undo);
+
+    assert_eq!(
+        undo_waits.load(Ordering::SeqCst),
+        1,
+        "precondition: they met: {report:?}"
+    );
+    for file in FILES {
+        let (home, away) = (rig.camera.has(file).await, rig.drive.exists(at(file)).await);
+        assert!(home || away, "{file} is nowhere: {report:?}");
+        let volume: &InMemoryVolume = if home { &rig.camera.inner } else { &rig.drive };
+        assert_eq!(
+            volume.get_metadata(at(file)).await.expect("there").size,
+            Some(4),
+            "{file}"
+        );
+    }
 }
 
 /// The history counts them as copied until the originals are gone, and an undo leaves both files.

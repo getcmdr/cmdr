@@ -8,3 +8,5 @@ mod mtp_named_leaves_test;
 mod mtp_save_back_test;
 /// Two same-named items in a device folder, copied off: both land.
 mod mtp_twins_test;
+/// A move off a phone that dates nothing, and the delete of its originals a person asks for.
+mod mtp_undated_test;

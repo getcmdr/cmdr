@@ -178,7 +178,8 @@ async fn look_at_copy(
         });
         return Ok(look.await.flatten());
     }
-    match volume.get_metadata(path).await {
+    // ❗ ❌ Never `get_metadata`, which a phone answers from a listing up to five seconds old.
+    match volume.fresh_metadata(path).await {
         Ok(row) if row.is_directory || row.is_symlink => Ok(None),
         Ok(row) => Ok(Some(Stamp::of_source(&**volume, &row))),
         Err(VolumeError::NotFound(_)) => Ok(None),

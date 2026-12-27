@@ -264,11 +264,15 @@ impl MtpConnectionManager {
             .await?;
         let path = storage_path_on(device_id, object_path)?;
         let row = entry_for_object(folder_or_root(&path), &info);
-        row.map(|(entry, _)| entry)
-            .ok_or_else(|| MtpConnectionError::ObjectNotFound {
-                device_id: device_id.to_string(),
-                path: path.wire().into_owned(),
-            })
+        // A twin's row keeps the path that picks it, as its listing has it.
+        row.map(|(entry, _)| FileEntry {
+            path: path.clone(),
+            ..entry
+        })
+        .ok_or_else(|| MtpConnectionError::ObjectNotFound {
+            device_id: device_id.to_string(),
+            path: path.wire().into_owned(),
+        })
     }
 
     /// One attempt at [`object_now`](Self::object_now), on the handle the cache holds now.

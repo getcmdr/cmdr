@@ -124,6 +124,9 @@ pub(crate) struct ListedStamp {
     node: Option<ListedNode>,
     /// `FileEntry::inode`, where the caller compares it ([`Stamp::of_source`]).
     inode: Option<u64>,
+    /// When the file was made, of an original without a date of its own alone ([`Stamp::of_source`]): a
+    /// camera may say when it took a photo and nothing else. It shows another file, ❌ never a save.
+    created_at: Option<u64>,
     /// The date by a local file's own `lstat`, where the caller asked ([`Stamp::dated_on_disk`]):
     /// finer than the row's whole seconds.
     on_disk: Option<SystemTime>,
@@ -150,6 +153,7 @@ impl Stamp {
             modified_at: entry.modified_at.filter(|seconds| *seconds > 0),
             node: entry.node_id,
             inode: None,
+            created_at: None,
             on_disk: None,
         })
     }
@@ -171,6 +175,7 @@ impl Stamp {
             modified_at,
             node: entry.node_id,
             inode: entry.inode,
+            created_at: entry.created_at.filter(|_| modified_at.is_none()),
             on_disk: None,
         })
     }
@@ -285,6 +290,7 @@ impl Stamp {
                 modified_at,
                 node,
                 inode,
+                created_at: _,
                 on_disk,
             }) => {
                 size.is_some()
