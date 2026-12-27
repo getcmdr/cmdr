@@ -377,12 +377,7 @@ pub struct PaneStateStore {
 
 impl Default for PaneStateStore {
     fn default() -> Self {
-        Self {
-            left: RwLock::new(PaneState::default()),
-            right: RwLock::new(PaneState::default()),
-            focused_pane: RwLock::new("left".to_string()),
-            generation: AtomicU64::new(0),
-        }
+        Self::new()
     }
 }
 
