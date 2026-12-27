@@ -323,10 +323,10 @@ pub(crate) fn turn_params<'a>(
 /// a claim in one thread being backed by facts delivered to another; get it wrong and
 /// `ImageFactsLedger` refuses every content-citing proposal.
 #[cfg_attr(
-    not(test),
+    not(any(test, feature = "testing")),
     expect(
         dead_code,
-        reason = "the cells drive a whole wake on one thread with it; the app wakes through `runner.rs`"
+        reason = "the cells and the cleanup eval drive a whole wake on one thread with it; the app wakes through `runner.rs`"
     )
 )]
 pub(crate) async fn run_wake(

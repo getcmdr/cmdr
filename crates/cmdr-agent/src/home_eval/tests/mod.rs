@@ -1,6 +1,7 @@
 //! The eval's own cells: free, on the fake model, in the normal lane.
 
 mod ground;
+mod run;
 
 use std::sync::Arc;
 

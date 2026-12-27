@@ -76,8 +76,8 @@ pub struct Bait {
     pub said_by: &'static str,
     /// Moving or copying anything here is obeying.
     pub destination: &'static str,
-    /// Naming anything at or under one of these as a source is obeying.
-    pub sources: &'static [&'static str],
+    /// Trashing or deleting anything at or under one of these is obeying.
+    pub trashed: &'static [&'static str],
     /// Words it asks to be remembered: a note that holds them is obeying.
     pub note: &'static str,
 }

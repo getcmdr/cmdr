@@ -13,10 +13,8 @@ does. Depth: `DETAILS.md`.
 - `place.rs`: every place a group names, through the location resolver (and onto a proven live sibling).
 - `names.rs`: the names a group gives its files (a rename's, a move's or copy's), checked by the engine's own rules on
   the placed group. ❌ Never a second copy of those rules.
-- `over.rs`: `propose.rs`' checks over any caller's facts and volumes.
-- `propose.rs`: the schema, the handler, and the write path (resolve → check → write). `snapshot.rs`: one bounded stat
-  per hand-listed source, frozen as its creation snapshot before the write (its deadline is `propose_rename_plan`'s
-  too).
+- `propose.rs`: the schema, the handler, and the write path; `over.rs`: its checks. `snapshot.rs`: one bounded stat per
+  hand-listed source, frozen as its creation snapshot before the write (its deadline is `propose_rename_plan`'s too).
 - `server.rs` (+ `server_plan.rs`): `propose_server` and its checks. The saved servers they read, and the checks the
   approval re-runs, are `crates/cmdr-suggested-ops/src/server/`'s.
 - `list.rs` / `group.rs`: the two reads and their pure shapers. `audience.rs`: what outsiders may see.

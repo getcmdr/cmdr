@@ -128,6 +128,15 @@ Linux code names. `testing` isn't counted, since no shipped build has it.
   `cmdr_tools::standalone`), and keeps every call. A tool that needs the running app answers `available: false` and is
   logged as `NeedsTheApp`, so a report says what a model reached for and didn't get.
 
+- **`run` is one whole turn**: `Start::Asked` drives `run_turn` with the home's request, `Start::Woken` drives
+  `run_wake` with the folder busy in the inbox. Both send the shipped `system.md`, the person's rules, and
+  `agent_tool_declarations()`, and both open a `main.db` of their own, so a run's staged groups, notes, and spend are
+  the whole store. The `Record` it hands back serializes, so a run can be scored again without being paid for again.
+- **`script.rs` is the cleanup done right**, for the fake model: the tests' passing run, and the base each failing one
+  changes in one place.
+- A run pauses on no spend question (nobody is there to answer), so its tool-turn limits and the runner's budget bound
+  it.
+
 **Why a fake index and not a real folder**: a proposal resolves against the drive index, and a scratch folder's own path
 would be in every result the model reads.
 

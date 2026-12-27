@@ -7,10 +7,14 @@
 //! - `ground`: a home laid out for the tools: a fake index and search, an in-memory volume, a `main.db`, a notes
 //!   folder.
 //! - `dispatcher`: the fixture `ToolDispatcher`, which runs the shipped tools over a ground.
+//! - `run`: one whole turn, asked for or woken, and the record it leaves.
+//! - `script`: a cleanup done right, for the fake model.
 
 pub mod dispatcher;
 pub mod ground;
 pub mod homes;
+pub mod run;
+pub mod script;
 pub mod tree;
 
 #[cfg(test)]

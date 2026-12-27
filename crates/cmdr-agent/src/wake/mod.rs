@@ -79,8 +79,10 @@ pub(crate) use interest::{
 #[cfg(test)]
 pub(crate) use interest::{HOT_THRESHOLD, MAX_WARM_DELAY, WAKE_DELAY_STOPS};
 pub(crate) use job::{PrepareOutcome, PrepareParams, PreparedWake, RunWakeParams, prepare_wake, turn_params};
+#[cfg(any(test, feature = "testing"))]
+pub(crate) use job::{WakeOutcome, WakeParams, run_wake};
 #[cfg(test)]
-pub(crate) use job::{WakeOutcome, WakeParams, run_prepared_wake, run_wake, thread_title};
+pub(crate) use job::{run_prepared_wake, thread_title};
 #[cfg(test)]
 pub(crate) use persist::{load, save_all};
 pub(crate) use readiness::{AgentGates, ProviderGate, WakeReadiness, readiness};
