@@ -8,13 +8,9 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
-  constructServerPath,
-  getServerDisplayPath,
-  getServerParentPath,
   isServerPath,
   isServerVolumeId,
   isUnderServerRoot,
-  joinServerPath,
   nfsAppRoot,
   parseServerPath,
   serverAddressOf,
@@ -105,26 +101,19 @@ describe('parseServerPath', () => {
   })
 })
 
-describe('constructServerPath', () => {
+describe('serverAppRoot', () => {
   it('spells the prefix the way Rust mints it, lowercasing the host and leaving the account alone', () => {
     // `cmdr_fs::volume::ids::remote_app_root` folds exactly this much. A path
     // that folded more (or less) would miss the volume its own id names.
-    expect(
-      constructServerPath({ protocol: 'sftp', username: 'Test_user_1', host: 'TESTNAS.local', port: 22 }, '/srv/data'),
-    ).toBe('sftp://Test_user_1@testnas.local:22/srv/data')
+    expect(serverAppRoot({ protocol: 'sftp', username: 'Test_user_1', host: 'TESTNAS.local', port: 22 })).toBe(
+      'sftp://Test_user_1@testnas.local:22',
+    )
   })
 
   it('round-trips through the parser', () => {
     const parsed = parseServerPath('webdav://test_user_1@testnas.local:5006/dav/files')
     if (!parsed) throw new Error('the parser refused a path it minted')
-    expect(constructServerPath(parsed, parsed.path)).toBe('webdav://test_user_1@testnas.local:5006/dav/files')
-  })
-
-  it('answers the bare root for the three root spellings', () => {
-    const account = { protocol: 'sftp' as const, username: 'test_user_1', host: 'testnas.local', port: 22 }
-    expect(constructServerPath(account, '')).toBe('sftp://test_user_1@testnas.local:22')
-    expect(constructServerPath(account, '/')).toBe('sftp://test_user_1@testnas.local:22')
-    expect(serverAppRoot(account)).toBe('sftp://test_user_1@testnas.local:22')
+    expect(serverAppRoot(parsed)).toBe('webdav://test_user_1@testnas.local:5006')
   })
 })
 
@@ -162,48 +151,6 @@ describe('isUnderServerRoot', () => {
     expect(isUnderServerRoot(accountRoot, 's3://AKIA@127.0.0.1:14480/photos/a.jpg')).toBe(true)
     expect(isUnderServerRoot(accountRoot, 's3://AKIA@127.0.0.1:14480')).toBe(true)
     expect(isUnderServerRoot(accountRoot, 's3://AKIA@127.0.0.1:144800/x')).toBe(false)
-  })
-})
-
-describe('walking a server tree', () => {
-  it('goes up one level, stopping at the volume root', () => {
-    expect(getServerParentPath('sftp://test_user_1@testnas.local:22/srv/data/photos')).toBe(
-      'sftp://test_user_1@testnas.local:22/srv/data',
-    )
-    expect(getServerParentPath('sftp://test_user_1@testnas.local:22/srv')).toBe('sftp://test_user_1@testnas.local:22')
-    // ❗ Never above the root: the parent of the root is the root, never `/`.
-    expect(getServerParentPath('sftp://test_user_1@testnas.local:22')).toBeNull()
-    expect(getServerParentPath('/srv/data')).toBeNull()
-  })
-
-  it('joins a child name onto a folder', () => {
-    expect(joinServerPath('sftp://test_user_1@testnas.local:22/srv', 'data')).toBe(
-      'sftp://test_user_1@testnas.local:22/srv/data',
-    )
-    expect(joinServerPath('sftp://test_user_1@testnas.local:22', 'srv')).toBe('sftp://test_user_1@testnas.local:22/srv')
-    expect(joinServerPath('/local/dir', 'child')).toBe('/local/dir')
-  })
-
-  it('walks and joins under an account that is an email address', () => {
-    const root = 'webdav://test_user_1@example.com@cloud.example.com:443'
-    expect(getServerParentPath(`${root}/remote.php/dav`)).toBe(`${root}/remote.php`)
-    expect(getServerParentPath(`${root}/remote.php`)).toBe(root)
-    expect(joinServerPath(root, 'remote.php')).toBe(`${root}/remote.php`)
-    expect(getServerDisplayPath(`${root}/remote.php`)).toBe('/remote.php')
-  })
-
-  it('walks an S3 bucket up to the account root, and no further', () => {
-    const account = 's3://AKIAEXAMPLE@127.0.0.1:14480'
-    expect(getServerParentPath(`${account}/photos/2026`)).toBe(`${account}/photos`)
-    expect(getServerParentPath(`${account}/photos`)).toBe(account)
-    expect(getServerParentPath(`${account}/`)).toBeNull()
-    expect(joinServerPath(account, 'photos')).toBe(`${account}/photos`)
-  })
-
-  it('shows the server-side path, which is what a person on that server would type', () => {
-    expect(getServerDisplayPath('sftp://test_user_1@testnas.local:22/srv/data')).toBe('/srv/data')
-    expect(getServerDisplayPath('sftp://test_user_1@testnas.local:22')).toBe('/')
-    expect(getServerDisplayPath('/Volumes/testshare')).toBe('/Volumes/testshare')
   })
 })
 
@@ -294,21 +241,6 @@ describe('NFS paths', () => {
       expect(parseServerPath(`${root}/sub/file`), exportPath).toMatchObject({ export: exportPath, path: 'sub/file' })
       expect(serverAppRoot({ protocol: 'nfs', host: 'testnas.local', port: 15481, export: exportPath })).toBe(root)
     }
-  })
-
-  it('walks up to the export and no further, and joins under it', () => {
-    const root = 'nfs://nas:2049/volume1%2Fdata'
-    expect(getServerParentPath(`${root}/photos/2026`)).toBe(`${root}/photos`)
-    expect(getServerParentPath(`${root}/photos`)).toBe(root)
-    expect(getServerParentPath(root)).toBeNull()
-    expect(joinServerPath(root, 'photos')).toBe(`${root}/photos`)
-  })
-
-  it('shows the export decoded, then the folder, which is what someone on the server reads', () => {
-    expect(getServerDisplayPath('nfs://nas:2049/volume1%2Fdata/photos')).toBe('/volume1/data/photos')
-    expect(getServerDisplayPath('nfs://nas:2049/volume1%2Fdata')).toBe('/volume1/data')
-    expect(getServerDisplayPath('nfs://nas:2049/%2F/etc')).toBe('/etc')
-    expect(getServerDisplayPath('nfs://nas:2049/%2F')).toBe('/')
   })
 
   it('is a server path with a server id, and names the address it dials', () => {

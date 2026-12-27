@@ -67,36 +67,6 @@ export function constructMtpPath(deviceId: string, storageId: number, path: stri
 }
 
 /**
- * Gets the parent path for an MTP path.
- * Returns the storage root if already at root.
- */
-export function getMtpParentPath(path: string): string | null {
-  const parsed = parseMtpPath(path)
-  if (!parsed) return null
-
-  if (!parsed.path || parsed.path === '/') {
-    // Already at storage root, no parent
-    return null
-  }
-
-  const lastSlash = parsed.path.lastIndexOf('/')
-  const parentInnerPath = lastSlash > 0 ? parsed.path.slice(0, lastSlash) : ''
-
-  return constructMtpPath(parsed.deviceId, parsed.storageId, parentInnerPath)
-}
-
-/**
- * Joins an MTP path with a child folder name.
- */
-export function joinMtpPath(basePath: string, childName: string): string {
-  const parsed = parseMtpPath(basePath)
-  if (!parsed) return basePath
-
-  const newPath = parsed.path ? `${parsed.path}/${childName}` : childName
-  return constructMtpPath(parsed.deviceId, parsed.storageId, newPath)
-}
-
-/**
  * Gets the display path for an MTP path (the path within the storage).
  * Returns "/" for storage root.
  */

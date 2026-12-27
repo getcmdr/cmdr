@@ -288,48 +288,6 @@ export function serverAppRoot(root: ServerRoot): string {
 }
 
 /**
- * Builds a server path from a root and a path under it (absolute or relative).
- * The three root spellings (`''`, `'/'`, `'.'`) all answer the root.
- */
-export function constructServerPath(account: ServerRoot, path = ''): string {
-  const root = serverAppRoot(account)
-  const trimmed = trimSlashes(path)
-  return trimmed === '' || trimmed === '.' ? root : `${root}/${trimmed}`
-}
-
-/**
- * The parent of a server path, or `null` at the volume root and off-scheme.
- *
- * ❗ Never walks above the root: `sftp:/` is not a path, and a walk that produced
- * one would hand the local mount table a string it happily answers for.
- */
-export function getServerParentPath(path: string): string | null {
-  const parsed = parseServerPath(path)
-  if (!parsed || parsed.path === '') return null
-  const lastSlash = parsed.path.lastIndexOf('/')
-  return constructServerPath(parsed, lastSlash > 0 ? parsed.path.slice(0, lastSlash) : '')
-}
-
-/** Joins a server path with a child name. Off-scheme paths pass through. */
-export function joinServerPath(basePath: string, childName: string): string {
-  const parsed = parseServerPath(basePath)
-  if (!parsed) return basePath
-  return constructServerPath(parsed, parsed.path ? `${parsed.path}/${childName}` : childName)
-}
-
-/**
- * The server-side spelling of a server path: what someone signed in to that
- * server would type. `/` at the root, and an NFS path with its export decoded in
- * front (`/volume1/data/photos`). Any other path passes through unchanged.
- */
-export function getServerDisplayPath(path: string): string {
-  const parsed = parseServerPath(path)
-  if (!parsed) return path
-  if (parsed.protocol === 'nfs') return canonicalNfsExport(`${parsed.export}/${parsed.path}`)
-  return parsed.path ? `/${parsed.path}` : '/'
-}
-
-/**
  * Whether `path` is `root` or sits under it, by whole `/`-separated components.
  *
  * ❗ The twin of Rust's `server_volumes::path_is_under`, trailing-slash trim

@@ -2,12 +2,9 @@ import { describe, it, expect } from 'vitest'
 import {
   constructAdbPath,
   getAdbDisplayPath,
-  getAdbParentPath,
   getDeviceDisplayPath,
-  isAdbPath,
   isDeviceScheme,
   isDeviceVolumeId,
-  joinAdbPath,
   parseAdbPath,
 } from './adb-path-utils'
 
@@ -50,29 +47,6 @@ describe('constructAdbPath', () => {
   })
 })
 
-describe('getAdbParentPath', () => {
-  it('walks up one level and stops at the device root', () => {
-    expect(getAdbParentPath('adb://R58M12345/sdcard/DCIM')).toBe('adb://R58M12345/sdcard')
-    expect(getAdbParentPath('adb://R58M12345/sdcard')).toBe('adb://R58M12345')
-    expect(getAdbParentPath('adb://R58M12345')).toBeNull()
-  })
-
-  it('returns null for a non-ADB path', () => {
-    expect(getAdbParentPath('/Users/me')).toBeNull()
-  })
-})
-
-describe('joinAdbPath', () => {
-  it('appends a child at the root and below it', () => {
-    expect(joinAdbPath('adb://R58M12345', 'sdcard')).toBe('adb://R58M12345/sdcard')
-    expect(joinAdbPath('adb://R58M12345/sdcard', 'DCIM')).toBe('adb://R58M12345/sdcard/DCIM')
-  })
-
-  it('leaves a non-ADB base untouched', () => {
-    expect(joinAdbPath('/Users/me', 'x')).toBe('/Users/me')
-  })
-})
-
 describe('getAdbDisplayPath', () => {
   it('shows the absolute device path, "/" at the root', () => {
     expect(getAdbDisplayPath('adb://R58M12345')).toBe('/')
@@ -85,11 +59,6 @@ describe('getAdbDisplayPath', () => {
 })
 
 describe('the device-family predicates', () => {
-  it('isAdbPath matches only the adb:// scheme', () => {
-    expect(isAdbPath('adb://R58M12345/sdcard')).toBe(true)
-    expect(isAdbPath('mtp://0-5/65537')).toBe(false)
-  })
-
   it('isDeviceVolumeId covers both MTP and ADB ids and nothing local', () => {
     expect(isDeviceVolumeId('adb-pixel-7-a1b2c3d')).toBe(true)
     expect(isDeviceVolumeId('mtp-336592896:65537')).toBe(true)

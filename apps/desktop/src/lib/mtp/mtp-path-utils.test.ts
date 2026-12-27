@@ -2,7 +2,7 @@
  * Tests for MTP path utility functions
  */
 import { describe, it, expect } from 'vitest'
-import { parseMtpPath, constructMtpPath, getMtpParentPath, joinMtpPath, getMtpDisplayPath } from './mtp-path-utils'
+import { parseMtpPath, constructMtpPath, getMtpDisplayPath } from './mtp-path-utils'
 
 describe('parseMtpPath', () => {
   it('parses a valid MTP path with device and storage IDs', () => {
@@ -68,43 +68,6 @@ describe('constructMtpPath', () => {
 
   it('handles single folder path', () => {
     expect(constructMtpPath('device', 1, 'Downloads')).toBe('mtp://device/1/Downloads')
-  })
-})
-
-describe('getMtpParentPath', () => {
-  it('returns null for storage root path', () => {
-    expect(getMtpParentPath('mtp://0-5/65537')).toBeNull()
-    expect(getMtpParentPath('mtp://0-5/65537/')).toBeNull() // Edge case: parseMtpPath returns empty path
-  })
-
-  it('returns storage root for single-level path', () => {
-    expect(getMtpParentPath('mtp://0-5/65537/DCIM')).toBe('mtp://0-5/65537')
-  })
-
-  it('returns parent folder for nested path', () => {
-    expect(getMtpParentPath('mtp://0-5/65537/DCIM/Camera')).toBe('mtp://0-5/65537/DCIM')
-  })
-
-  it('returns parent for deeply nested path', () => {
-    expect(getMtpParentPath('mtp://0-5/65537/a/b/c/d')).toBe('mtp://0-5/65537/a/b/c')
-  })
-
-  it('returns null for non-MTP paths', () => {
-    expect(getMtpParentPath('/Users/test')).toBeNull()
-  })
-})
-
-describe('joinMtpPath', () => {
-  it('joins child to storage root', () => {
-    expect(joinMtpPath('mtp://0-5/65537', 'DCIM')).toBe('mtp://0-5/65537/DCIM')
-  })
-
-  it('joins child to nested path', () => {
-    expect(joinMtpPath('mtp://0-5/65537/DCIM', 'Camera')).toBe('mtp://0-5/65537/DCIM/Camera')
-  })
-
-  it('returns original for non-MTP paths', () => {
-    expect(joinMtpPath('/Users/test', 'Documents')).toBe('/Users/test')
   })
 })
 

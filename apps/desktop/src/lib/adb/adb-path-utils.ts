@@ -46,29 +46,6 @@ export function constructAdbPath(serial: string, path: string = ''): string {
   return `${base}/${normalizedPath}`
 }
 
-/** Whether a path is on the `adb://` scheme. */
-export function isAdbPath(path: string): boolean {
-  return path.startsWith(ADB_SCHEME)
-}
-
-/**
- * Gets the parent path for an ADB path.
- * Returns null when not an ADB path or already at the device root.
- */
-export function getAdbParentPath(path: string): string | null {
-  const parsed = parseAdbPath(path)
-  if (!parsed || !parsed.path) return null
-  const lastSlash = parsed.path.lastIndexOf('/')
-  return constructAdbPath(parsed.serial, lastSlash > 0 ? parsed.path.slice(0, lastSlash) : '')
-}
-
-/** Joins an ADB path with a child folder name. */
-export function joinAdbPath(basePath: string, childName: string): string {
-  const parsed = parseAdbPath(basePath)
-  if (!parsed) return basePath
-  return constructAdbPath(parsed.serial, parsed.path ? `${parsed.path}/${childName}` : childName)
-}
-
 /**
  * Gets the display path for an ADB path (the absolute path on the device).
  * Returns "/" for the device root.
