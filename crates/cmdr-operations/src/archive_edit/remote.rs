@@ -87,8 +87,8 @@ use cmdr_fs::staging::temp_sibling_prefix;
 
 /// The minimum age a remote `<archive>.cmdr-tmp-*` leftover must reach before the
 /// next edit of the same archive reaps it. Deliberately generous: unlike the LOCAL
-/// reap (edits of one archive serialize on the parent lane, so any local leftover
-/// is always an abandoned build), a remote share is multi-machine, so a temp with
+/// reap (which knows what this process still writes, so any other local leftover
+/// is an abandoned build), a remote share is multi-machine, so a temp with
 /// this exact shape may be a LIVE upload from another Cmdr instance mid-flight. The
 /// threshold must comfortably exceed the longest plausible single-archive upload
 /// (tens of GB over a slow link still finishes in well under a day) plus clock skew

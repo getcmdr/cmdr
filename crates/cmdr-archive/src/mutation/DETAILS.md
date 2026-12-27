@@ -206,12 +206,13 @@ sink, pause gate, cancel intent via the `MutationHooks` seam, and the remote pul
   intact), so it's harmless. `apply` reaps siblings of the target at the START of the next edit of that archive (before
   building its own fresh-uuid temp), which is sufficient; a cancel/error removes its own temp immediately via an RAII
   guard. It matches by `cmdr_fs::staging::temp_sibling_prefix`, the mint's own prefix, so a temp whose name was
-  shortened to fit is matched too. This LOCAL reap deletes every matching sibling unconditionally (edits of one archive
-  serialize on the parent lane, so a local leftover is always abandoned). A REMOTE archive edit leaves its leftover on
-  the SHARE (a crash after upload, before swap), not on the local scratch copy this `apply` reaps; that leftover is
-  reaped by an age-gated mirror of this reap on the REMOTE parent at the next edit of the same archive — see
-  `crates/cmdr-operations/src/archive_edit/remote.rs` (`reap_remote_temps`) and
-  `crates/cmdr-operations/src/archive_edit/DETAILS.md` § "Remote edit" for why the remote side needs the age gate.
+  shortened to fit is matched too. This LOCAL reap has no age gate, and ❗ spares a temp somebody still writes
+  (`is_staging_temp_in_flight`): two edits of one zip can run at once ("Start now"), and the second deleted the first
+  one's half-built zip. A REMOTE archive edit leaves its leftover on the SHARE (a crash after upload, before swap), not
+  on the local scratch copy this `apply` reaps; that leftover is reaped by an age-gated mirror of this reap on the
+  REMOTE parent at the next edit of the same archive — see `crates/cmdr-operations/src/archive_edit/remote.rs`
+  (`reap_remote_temps`) and `crates/cmdr-operations/src/archive_edit/DETAILS.md` § "Remote edit" for why the remote side
+  needs the age gate.
 - **Deletes/renames reshape the retained set.** A delete drops a file or a whole subtree (component-wise match, so `foo`
   never catches `foobar`); a rename rewrites a subtree's prefix. `plan.rs` asks `Picks::fate` per original entry in one
   pass; deletes win over renames.

@@ -295,6 +295,28 @@ fn a_leftover_temp_is_reaped_on_the_next_edit_and_the_original_survives() {
     assert!(back.contains_key("keep.txt") && back.contains_key("added.txt"));
 }
 
+/// ❗ Two edits of one zip can run at once (the queue's "Start now"), so a temp somebody still
+/// writes isn't a leftover: the second edit deleted the first one's half-built zip.
+#[test]
+fn an_edit_leaves_the_temp_another_edit_is_still_writing() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let path = write_zip(tmp.path(), "a", &build_zip(&[stored("keep.txt", b"keep".to_vec())]));
+    let add = |name: &str| Changeset {
+        adds: vec![add_bytes(name, b"x")],
+        ..Default::default()
+    };
+    let theirs = StagingTemp::mint(&path, None);
+    std::fs::write(theirs.path(), b"half a zip").expect("write the other edit's temp");
+
+    apply(&path, &add("one.txt"), &NoHooks).expect("the edit beside it lands");
+    assert!(theirs.path().exists(), "the other edit still writes this one");
+
+    let abandoned = theirs.path().to_path_buf();
+    drop(theirs);
+    apply(&path, &add("two.txt"), &NoHooks).expect("a later edit lands");
+    assert!(!abandoned.exists(), "nobody writes it any more");
+}
+
 // ---- Data-safety: merge invariant --------------------------------------------
 
 #[test]

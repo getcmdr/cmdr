@@ -258,17 +258,17 @@ Pinned by the `remote_edit_*` reap tests in `remote_reap_tests` (stale-same-arch
 ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
 
 - **Decision — age-gate the remote reap at 24 h (`REMOTE_TEMP_REAP_MIN_AGE`); the local reap has no threshold.** The
-  local reap deletes every matching sibling unconditionally because edits of one archive serialize on the parent lane,
-  so a local leftover is ALWAYS an abandoned build. A remote share is multi-machine: a `<archive>.cmdr-tmp-*` sibling
-  with this exact shape may be a LIVE upload from ANOTHER Cmdr instance mid-flight, so the remote reap deletes only
-  leftovers whose reported mtime is older than 24 h (an entry with no mtime is treated as fresh and spared). Why 24 h:
-  it must comfortably exceed the longest plausible single-archive upload (tens of GB over a slow link still finishes in
-  well under a day) PLUS clock skew between this machine and the remote's mtime clock (SMB reports server mtime, MTP the
-  device's; the dangerous direction is a server clock BEHIND local, which inflates the computed age). The leftover is
-  harmless while it waits and gets cleaned lazily at a later edit, so erring long costs almost nothing; erring short
-  risks deleting a legitimate in-flight upload. Consequence, accepted: a crash-then-immediate-retry of the same archive
-  leaves the leftover in place until an edit more than 24 h after the crash — mtime alone can't tell "my own crash
-  seconds ago" from "another instance uploading now."
+  local reap spares a temp this process still writes (a second edit of one zip can run beside the first,
+  `../../DETAILS.md` § "Starting one now"), so any other local leftover is ALWAYS an abandoned build. A remote share is
+  multi-machine: a `<archive>.cmdr-tmp-*` sibling with this exact shape may be a LIVE upload from ANOTHER Cmdr instance
+  mid-flight, so the remote reap deletes only leftovers whose reported mtime is older than 24 h (an entry with no mtime
+  is treated as fresh and spared). Why 24 h: it must comfortably exceed the longest plausible single-archive upload
+  (tens of GB over a slow link still finishes in well under a day) PLUS clock skew between this machine and the remote's
+  mtime clock (SMB reports server mtime, MTP the device's; the dangerous direction is a server clock BEHIND local, which
+  inflates the computed age). The leftover is harmless while it waits and gets cleaned lazily at a later edit, so erring
+  long costs almost nothing; erring short risks deleting a legitimate in-flight upload. Consequence, accepted: a
+  crash-then-immediate-retry of the same archive leaves the leftover in place until an edit more than 24 h after the
+  crash — mtime alone can't tell "my own crash seconds ago" from "another instance uploading now."
 
 ## An archive Cmdr couldn't open
 

@@ -48,7 +48,7 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{
     self, LandedMetadata, LocalCarried, StagedItem, StagedTimes, apply_landed, apply_staged_local,
 };
-use cmdr_fs::staging::{StagingTemp, temp_sibling_prefix};
+use cmdr_fs::staging::{StagingTemp, is_staging_temp_in_flight, temp_sibling_prefix};
 
 pub use super::changeset::{AddEntry, AddSource, Changeset, MutationError};
 use super::entry_times::local_dos_date_time;
@@ -182,9 +182,8 @@ fn build(original: &HeldZip, changeset: &Changeset, hooks: &dyn MutationHooks) -
     let archive_path = original.path();
 
     // Reap any abandoned build from a prior crashed edit of THIS archive before
-    // we start (there is no startup reaper). Our own temp uses a fresh uuid, so
-    // this can't touch the build we're about to make. A leftover is always an
-    // abandoned build — the original is intact — so reaping here is safe.
+    // we start (there is no startup reaper). A leftover nobody writes any more is
+    // always an abandoned build — the original is intact — so reaping here is safe.
     reap_sibling_temps(archive_path);
 
     let src_file = original.reader().map_err(MutationError::OpenOriginal)?;
@@ -647,7 +646,9 @@ fn copy_prefix(original: &HeldZip, len: u64, temp: &mut File) -> Result<(), Muta
 }
 
 /// Removes any `foo.zip.cmdr-tmp-*` sibling of the archive (an abandoned build
-/// from a crashed edit). Best-effort — a failure here never blocks the edit.
+/// from a crashed edit), ❌ never one still being written: a second edit of the same
+/// zip can run beside this one (the queue's "Start now"), and so can a copy that
+/// replaces the zip. Best-effort — a failure here never blocks the edit.
 fn reap_sibling_temps(archive_path: &Path) {
     let (Some(parent), Some(file_name)) = (archive_path.parent(), archive_path.file_name()) else {
         return;
@@ -658,7 +659,9 @@ fn reap_sibling_temps(archive_path: &Path) {
         return;
     };
     for entry in entries.flatten() {
-        if entry.file_name().to_string_lossy().starts_with(&prefix) {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with(&prefix) && !is_staging_temp_in_flight(&name) {
             let _ = cmdr_fs::disk::remove_file(entry.path());
         }
     }
