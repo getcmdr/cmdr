@@ -415,7 +415,19 @@ fn main_kinds_of(coverage: SizeCoverage, files: &[(&str, Option<u64>)]) -> Fact<
     let bytes = files.iter().filter_map(|(_, bytes)| *bytes).sum();
     MainKinds::of(&Fact::Known(total(bytes, coverage)), |add| {
         for (name, bytes) in files {
-            add(name, *bytes);
+            add(name, false, *bytes);
+        }
+        Ok(())
+    })
+}
+
+/// The main kinds of a folder the index listed whole, holding `packages`, each handed over
+/// as one file in it.
+fn main_kinds_of_packages(packages: &[(&str, u64)]) -> Fact<Option<MainKinds>> {
+    let bytes = packages.iter().map(|(_, bytes)| bytes).sum();
+    MainKinds::of(&Fact::Known(total(bytes, SizeCoverage::Exact)), |add| {
+        for (name, bytes) in packages {
+            add(name, true, Some(*bytes));
         }
         Ok(())
     })
@@ -427,6 +439,35 @@ fn named(kinds: &[ChildKind], bytes: u64) -> Fact<Option<MainKinds>> {
         bytes,
         at_least: false,
     }))
+}
+
+/// A package is one thing of one kind, whatever its files are. Each of the ones macOS shows
+/// as one item has a kind a line can name, in any case.
+#[test]
+fn a_package_counts_as_what_it_is() {
+    let kinds = [
+        ("Safari.app", ChildKind::App),
+        ("Share.appex", ChildKind::App),
+        ("Printer.bundle", ChildKind::App),
+        ("Synth.component", ChildKind::App),
+        ("Engine.framework", ChildKind::App),
+        ("Driver.kext", ChildKind::App),
+        ("Notes.mdimporter", ChildKind::App),
+        ("Flash.plugin", ChildKind::App),
+        ("Sound.prefPane", ChildKind::App),
+        ("Preview.qlgenerator", ChildKind::App),
+        ("Waves.saver", ChildKind::App),
+        ("Clock.wdgt", ChildKind::App),
+        ("Photos Library.photoslibrary", ChildKind::Image),
+        ("OLD.PHOTOSLIBRARY", ChildKind::Image),
+        ("Installer.pkg", ChildKind::Archive),
+        ("Letter.rtfd", ChildKind::Document),
+        ("Editor.xcodeproj", ChildKind::Code),
+        ("Editor.xcworkspace", ChildKind::Code),
+    ];
+    for (name, kind) in kinds {
+        assert_eq!(main_kinds_of_packages(&[(name, GB)]), named(&[kind], GB), "{name}");
+    }
 }
 
 #[test]
@@ -539,7 +580,7 @@ fn a_read_that_stopped_short_says_why_and_names_nothing() {
     let folder = Fact::Known(total(GB, SizeCoverage::Exact));
     for why in [UnknownWhy::TimedOut, UnknownWhy::TooManyFiles] {
         let stopped = MainKinds::of(&folder, |add| {
-            add("a.jpg", Some(GB));
+            add("a.jpg", false, Some(GB));
             Err(why)
         });
         assert_eq!(stopped, Fact::unknown(why));
@@ -559,7 +600,7 @@ fn absurd_sizes_never_wrap() {
     let huge = Some(u64::MAX);
     let files = [("a.jpg", huge), ("b.jpg", huge), ("c.mov", Some(1))];
     let kinds = MainKinds::of(&Fact::Known(total(u64::MAX, SizeCoverage::Exact)), |add| {
-        files.iter().for_each(|(name, bytes)| add(name, *bytes));
+        files.iter().for_each(|(name, bytes)| add(name, false, *bytes));
         Ok(())
     });
     assert_eq!(kinds, named(&[ChildKind::Image], u64::MAX));

@@ -156,6 +156,49 @@ fn a_folder_names_its_biggest_children_with_the_indexs_coverage() {
     );
 }
 
+/// Everything inside an app counts as the app, down to the frameworks in it, and a photo
+/// library as images. Its files still count toward the cap, one by one.
+#[test]
+fn a_folder_of_apps_mostly_holds_apps() {
+    let _serialized = cmdr_index::testing::host::test_lock();
+    let data = TestDir::new("about-digest-packages");
+    let (_index, _installed) = cmdr_index::Index::builder().data_dir(&*data).install_for_test();
+    let fx = Fixture::new(&data);
+    let tools = fx.dir(ROOT_ID, "tools");
+    let app = fx.dir(tools, "Editor.app");
+    let framework = fx.dir(app, "Engine.framework");
+    fx.file(app, "splash.png", 5_000);
+    fx.file(app, "main.js", 3_000);
+    fx.file(framework, "engine.js", 2_000);
+    let pictures = fx.dir(ROOT_ID, "pictures");
+    let library = fx.dir(pictures, "Photos Library.photoslibrary");
+    fx.file(library, "Photos.sqlite", 6_000);
+    fx.file(library, "clip.mov", 4_000);
+    fx.listed(&[ROOT_ID, tools, app, framework, pictures, library]);
+    // Counts gone stale, so only the read itself can hold the cap.
+    fx.size_of_files(tools, 10_000, 1, true);
+    fx.size_of_files(pictures, 10_000, 1, true);
+    let kinds = |name: &str, most| {
+        main_kinds(
+            index(),
+            &place(&format!("{ROOT}/{name}")),
+            most,
+            far_off(),
+            &SubJobs::default(),
+        )
+    };
+    let only = |kind| {
+        Fact::Known(Some(MainKinds {
+            kinds: vec![kind],
+            bytes: 10_000,
+            at_least: false,
+        }))
+    };
+    assert_eq!(kinds("tools", 3), only(ChildKind::App));
+    assert_eq!(kinds("pictures", 3), only(ChildKind::Image));
+    assert_eq!(kinds("tools", 2), Fact::unknown(UnknownWhy::TooManyFiles));
+}
+
 #[test]
 fn an_empty_folder_is_known_and_empty_and_an_unlisted_one_is_not_indexed() {
     let _serialized = cmdr_index::testing::host::test_lock();

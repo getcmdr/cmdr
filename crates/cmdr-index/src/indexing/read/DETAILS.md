@@ -203,11 +203,17 @@ why such a drive reports `off` rather than inheriting `root`'s freshness. The MC
 caller that sums them up itself, for a question `dir_stats` can't answer: which kinds hold most of a folder's bytes, on
 the "Tell me about this" card.
 
-- **Two queries a folder, both `INDEXED BY`**: its children through `idx_parent_name_folded`, its folders through
-  `idx_child_dirs` (covering). Left to choose, SQLite picked a plan for this walk that ran for minutes (#1180). The
-  files query returns the folders too and skips them in Rust: skipped in SQL, a folder of a million folders is one step
-  nobody can stop. A stopped drive's older database without `idx_child_dirs` answers an SQL failure, ❌ never the slow
-  plan.
+- **One query a folder, `INDEXED BY idx_parent_name_folded`**, for its files and folders alike. Left to choose, SQLite
+  picked a plan for this walk that ran for minutes (#1180); a database without that index answers an SQL failure, ❌
+  never the slow plan. Folders come off the table's rows and not `idx_child_dirs`, since the walk needs their names.
+- **A file in a macOS package comes under the package's name**, flagged, so a caller can count an app as an app. The
+  outermost package below the asked folder wins (`Editor.app`, not the framework in it), as in Finder. The asked folder
+  itself and what's above it are never one: whoever asks about `Editor.app/Contents` asks what's inside. The list is
+  `cmdr_fs`'s `PACKAGE_EXTENSIONS`, by name on every OS (`has_package_suffix`): the app on a Mac's drive is one when
+  Linux reads it too. A folder only macOS knows as a package (`Logo.sketchbundle`) isn't told apart, since the index
+  stores no such bit.
+- **A package is walked and its files count for `go_on` one by one**, so it's no way round a caller's cap, and the bytes
+  still add up to the folder's own.
 - **The caller holds the reins**: `go_on` is asked before every row and once at the end, and its reason to stop comes
   back typed. That covers the cap, the deadline, and a closed card, and ends a `parent_id` cycle.
 - **What it holds meanwhile**: each query is its own read, so no WAL snapshot outlives a folder and the writer never

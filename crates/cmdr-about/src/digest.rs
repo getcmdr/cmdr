@@ -202,6 +202,22 @@ impl ChildKind {
             }
         }
     }
+
+    /// What a macOS package named `name` is, whatever its files are. Which names are
+    /// packages is the host's to say (`cmdr_fs::file_extension`'s one list); most are
+    /// code that runs, so only the rest are told apart here.
+    fn of_package(name: &str) -> ChildKind {
+        let extension = name
+            .rsplit_once('.')
+            .map(|(_, extension)| extension.to_ascii_lowercase());
+        match extension.as_deref() {
+            Some("photoslibrary") => ChildKind::Image,
+            Some("rtfd") => ChildKind::Document,
+            Some("pkg") => ChildKind::Archive,
+            Some("xcodeproj" | "xcworkspace") => ChildKind::Code,
+            _ => ChildKind::App,
+        }
+    }
 }
 
 /// A direct child's kind, read from its extension alone.
@@ -295,8 +311,9 @@ struct KindTotal {
 
 impl MainKinds {
     /// The main kinds of the folder sized `folder`, from every file `read_files`
-    /// hands over: its name, and the bytes it adds to the folder's own size (`None`
-    /// when the index doesn't know them). `read_files` answers why when it couldn't
+    /// hands over: its name and `false`, or the name of the macOS package it's in and
+    /// `true`; and the bytes it adds to the folder's own size (`None` when the index
+    /// doesn't know them). `read_files` answers why when it couldn't
     /// hand over all of them, and what it did hand over is dropped: kinds counted
     /// over a part would name whichever folder came first.
     ///
@@ -304,7 +321,7 @@ impl MainKinds {
     /// of no kind Cmdr names.
     pub fn of(
         folder: &Fact<RecursiveSize>,
-        read_files: impl FnOnce(&mut dyn FnMut(&str, Option<u64>)) -> Result<(), UnknownWhy>,
+        read_files: impl FnOnce(&mut dyn FnMut(&str, bool, Option<u64>)) -> Result<(), UnknownWhy>,
     ) -> Fact<Option<MainKinds>> {
         let folder = match folder {
             Fact::Known(total) => total,
@@ -314,9 +331,14 @@ impl MainKinds {
         };
         let mut totals: BTreeMap<ChildKind, KindTotal> = BTreeMap::new();
         let mut a_size_is_missing = false;
-        let read = read_files(&mut |name, bytes| {
+        let read = read_files(&mut |name, is_package, bytes| {
             a_size_is_missing |= bytes.is_none();
-            let kind = totals.entry(ChildKind::of_name(name, false)).or_default();
+            let kind = if is_package {
+                ChildKind::of_package(name)
+            } else {
+                ChildKind::of_name(name, false)
+            };
+            let kind = totals.entry(kind).or_default();
             kind.files += 1;
             kind.bytes += u128::from(bytes.unwrap_or(0));
         });
