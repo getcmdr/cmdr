@@ -34,6 +34,8 @@ Some notes here are load-bearing rather than historical. Those are grouped below
 
 **Dated records:**
 
+- `written-rules-2026-12.md`: the `❌` rules nothing enforces that a type, lint, or check could hold, ranked, with the
+  five that are held now (#2557).
 - `packed-delete-last-look.md`: what asking a server about each original again costs the delete after "Move into the
   archive" (#2526): 2,000 small files over WebDAV, before and after, with SMB and SFTP still to measure and the command.
 - `finder-tags-in-the-index-2026-12-24.md`: what reading every file's Finder tags costs a full scan, four ways, why none
