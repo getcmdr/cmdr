@@ -36,7 +36,10 @@ describe('clipboard refusals a person can act on', () => {
       buildDialogs(),
     ).copyToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith(expect.stringContaining('“dup.”'), { level: 'warn' })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      expect.stringContaining('“dup.”'),
+      expect.objectContaining({ level: 'warn', timeoutMs: 15_000 }),
+    )
     // An expected refusal the toast explains isn't an error: no backtrace, no error-report line.
     expect(logErrorSpy).not.toHaveBeenCalled()
   })
@@ -51,9 +54,12 @@ describe('clipboard refusals a person can act on', () => {
       buildDialogs(),
     ).cutToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('Another app is holding the clipboard. Try again in a moment.', {
-      level: 'warn',
-    })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'Another app is holding the clipboard. Try again in a moment.',
+      expect.objectContaining({
+        level: 'warn',
+      }),
+    )
   })
 
   it('keeps a refusal the gates already explain to the log', async () => {
@@ -82,7 +88,7 @@ describe('copyToClipboard', () => {
 
     expect(copyPathsToClipboardSpy).toHaveBeenCalledWith(['/a.txt', '/b.txt'])
     expect(getSelectionSnapshotSpy).not.toHaveBeenCalled()
-    expect(addToastSpy).toHaveBeenCalledWith('Copied 2 items.', { level: 'info' })
+    expect(addToastSpy).toHaveBeenCalledWith('Copied 2 items.', expect.objectContaining({ level: 'info' }))
   })
 
   it('uses the singular noun when a single snapshot item is copied', async () => {
@@ -93,7 +99,7 @@ describe('copyToClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).copyToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('Copied 1 item.', { level: 'info' })
+    expect(addToastSpy).toHaveBeenCalledWith('Copied 1 item.', expect.objectContaining({ level: 'info' }))
   })
 
   it('refuses a snapshot copy whose rows sit on an MTP storage, with the pane refusal wording', async () => {
@@ -112,9 +118,13 @@ describe('copyToClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).copyToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('The clipboard can’t carry files from this device. Use F5 to copy them.', {
-      level: 'info',
-    })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'The clipboard can’t carry files from this device. Use F5 to copy them.',
+      expect.objectContaining({
+        level: 'info',
+        timeoutMs: 15_000,
+      }),
+    )
     expect(copyPathsToClipboardSpy).not.toHaveBeenCalled()
     expect(getSelectionSnapshotSpy).not.toHaveBeenCalled()
   })
@@ -148,9 +158,13 @@ describe('copyToClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).copyToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('The clipboard can’t carry files from this device. Use F5 to copy them.', {
-      level: 'info',
-    })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'The clipboard can’t carry files from this device. Use F5 to copy them.',
+      expect.objectContaining({
+        level: 'info',
+        timeoutMs: 15_000,
+      }),
+    )
     expect(copyPathsToClipboardSpy).not.toHaveBeenCalled()
   })
 
@@ -164,9 +178,13 @@ describe('copyToClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).copyToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('These files can’t go on the clipboard. Use F5 to copy them.', {
-      level: 'info',
-    })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'These files can’t go on the clipboard. Use F5 to copy them.',
+      expect.objectContaining({
+        level: 'info',
+        timeoutMs: 15_000,
+      }),
+    )
     expect(copyPathsToClipboardSpy).not.toHaveBeenCalled()
   })
 
@@ -187,9 +205,13 @@ describe('copyToClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).copyToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('The clipboard can’t carry files from this device. Use F5 to copy them.', {
-      level: 'info',
-    })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'The clipboard can’t carry files from this device. Use F5 to copy them.',
+      expect.objectContaining({
+        level: 'info',
+        timeoutMs: 15_000,
+      }),
+    )
     expect(getSelectionSnapshotSpy).not.toHaveBeenCalled()
   })
 
@@ -205,9 +227,13 @@ describe('copyToClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).copyToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('The clipboard can’t carry files from this server. Use F5 to copy them.', {
-      level: 'info',
-    })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'The clipboard can’t carry files from this server. Use F5 to copy them.',
+      expect.objectContaining({
+        level: 'info',
+        timeoutMs: 15_000,
+      }),
+    )
     expect(getSelectionSnapshotSpy).not.toHaveBeenCalled()
     expect(copyPathsToClipboardSpy).not.toHaveBeenCalled()
   })
@@ -240,7 +266,7 @@ describe('copyToClipboard', () => {
 
     expect(addToastSpy).toHaveBeenCalledWith(
       'The clipboard can’t carry files from this device. Use ⌘⇧C to copy them.',
-      { level: 'info' },
+      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
     )
   })
 
@@ -253,7 +279,7 @@ describe('copyToClipboard', () => {
 
     expect(addToastSpy).toHaveBeenCalledWith(
       'The clipboard can’t carry files from this device. Copy them with the Copy command instead.',
-      { level: 'info' },
+      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
     )
   })
 
@@ -269,7 +295,7 @@ describe('copyToClipboard', () => {
 
     expect(addToastSpy).toHaveBeenCalledWith(
       'The clipboard can’t carry files from this server. Move them with the Move command instead.',
-      { level: 'info' },
+      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
     )
   })
 
@@ -284,7 +310,7 @@ describe('copyToClipboard', () => {
     // `..` is pane row 0, so pane rows 1 and 2 are backend rows 0 and 1.
     expect(getSelectionSnapshotSpy).toHaveBeenCalledWith('lst-9', false, [0, 1], 0)
     expect(copyPathsToClipboardSpy).toHaveBeenCalledWith(['/d/a', '/d/b'])
-    expect(addToastSpy).toHaveBeenCalledWith('Copied 2 items.', { level: 'info' })
+    expect(addToastSpy).toHaveBeenCalledWith('Copied 2 items.', expect.objectContaining({ level: 'info' }))
   })
 
   it('copies the cursor row when nothing is selected', async () => {
@@ -323,9 +349,13 @@ describe('copyToClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).copyToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('To copy files out of an archive, use F5 to copy or F6 to move.', {
-      level: 'info',
-    })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'To copy files out of an archive, use F5 to copy or F6 to move.',
+      expect.objectContaining({
+        level: 'info',
+        timeoutMs: 15_000,
+      }),
+    )
     expect(getSelectionSnapshotSpy).not.toHaveBeenCalled()
   })
 
@@ -335,7 +365,10 @@ describe('copyToClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).copyToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('To copy files out of an archive, use F5.', { level: 'info' })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'To copy files out of an archive, use F5.',
+      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
+    )
   })
 
   it('names the commands out of an archive once no key copies', async () => {
@@ -344,9 +377,13 @@ describe('copyToClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).copyToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('To copy files out of an archive, use the Copy or Move command.', {
-      level: 'info',
-    })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'To copy files out of an archive, use the Copy or Move command.',
+      expect.objectContaining({
+        level: 'info',
+        timeoutMs: 15_000,
+      }),
+    )
   })
 
   it('refuses copy inside the virtual `.git` portal and points at F5/F6', async () => {
@@ -356,9 +393,13 @@ describe('copyToClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).copyToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('To copy files out of a git snapshot, use F5 to copy or F6 to move.', {
-      level: 'info',
-    })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'To copy files out of a git snapshot, use F5 to copy or F6 to move.',
+      expect.objectContaining({
+        level: 'info',
+        timeoutMs: 15_000,
+      }),
+    )
     expect(getSelectionSnapshotSpy).not.toHaveBeenCalled()
   })
 
@@ -369,7 +410,10 @@ describe('copyToClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).copyToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('To copy files out of a backup, use F5.', { level: 'info' })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'To copy files out of a backup, use F5.',
+      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
+    )
     expect(getSelectionSnapshotSpy).not.toHaveBeenCalled()
   })
 
@@ -379,7 +423,10 @@ describe('copyToClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).copyToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('To copy files out of a backup, use the Copy command.', { level: 'info' })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'To copy files out of a backup, use the Copy command.',
+      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
+    )
   })
 
   it('copies normally from a REAL folder under `.git`', async () => {
@@ -404,7 +451,10 @@ describe('cutToClipboard', () => {
     await createClipboardOperations(access, buildDialogs()).cutToClipboard()
 
     expect(cutPathsToClipboardSpy).toHaveBeenCalledWith(['/a.txt', '/b.txt'])
-    expect(addToastSpy).toHaveBeenCalledWith('2 items ready to move. Paste to complete.', { level: 'info' })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      '2 items ready to move. Paste to complete.',
+      expect.objectContaining({ level: 'info' }),
+    )
   })
 
   it('refuses a snapshot cut whose rows sit on an MTP storage, pointing at the move key', async () => {
@@ -419,9 +469,13 @@ describe('cutToClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).cutToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('The clipboard can’t carry files from this device. Use F6 to move them.', {
-      level: 'info',
-    })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'The clipboard can’t carry files from this device. Use F6 to move them.',
+      expect.objectContaining({
+        level: 'info',
+        timeoutMs: 15_000,
+      }),
+    )
     expect(cutPathsToClipboardSpy).not.toHaveBeenCalled()
     expect(getSelectionSnapshotSpy).not.toHaveBeenCalled()
   })
@@ -434,9 +488,13 @@ describe('cutToClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).cutToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('The clipboard can’t carry files from this device. Use F6 to move them.', {
-      level: 'info',
-    })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'The clipboard can’t carry files from this device. Use F6 to move them.',
+      expect.objectContaining({
+        level: 'info',
+        timeoutMs: 15_000,
+      }),
+    )
     expect(cutPathsToClipboardSpy).not.toHaveBeenCalled()
   })
 
@@ -447,9 +505,13 @@ describe('cutToClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).cutToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('These files can’t go on the clipboard. Use F6 to move them.', {
-      level: 'info',
-    })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'These files can’t go on the clipboard. Use F6 to move them.',
+      expect.objectContaining({
+        level: 'info',
+        timeoutMs: 15_000,
+      }),
+    )
     expect(cutPathsToClipboardSpy).not.toHaveBeenCalled()
   })
 
@@ -458,9 +520,13 @@ describe('cutToClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).cutToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('The clipboard can’t carry files from this device. Use F6 to move them.', {
-      level: 'info',
-    })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'The clipboard can’t carry files from this device. Use F6 to move them.',
+      expect.objectContaining({
+        level: 'info',
+        timeoutMs: 15_000,
+      }),
+    )
     expect(getSelectionSnapshotSpy).not.toHaveBeenCalled()
   })
 
@@ -473,9 +539,13 @@ describe('cutToClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).cutToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('The clipboard can’t carry files from this server. Use F6 to move them.', {
-      level: 'info',
-    })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'The clipboard can’t carry files from this server. Use F6 to move them.',
+      expect.objectContaining({
+        level: 'info',
+        timeoutMs: 15_000,
+      }),
+    )
     expect(getSelectionSnapshotSpy).not.toHaveBeenCalled()
   })
 
@@ -488,9 +558,13 @@ describe('cutToClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).cutToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('The clipboard can’t carry files from this server. Use F6 to move them.', {
-      level: 'info',
-    })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'The clipboard can’t carry files from this server. Use F6 to move them.',
+      expect.objectContaining({
+        level: 'info',
+        timeoutMs: 15_000,
+      }),
+    )
     expect(getSelectionSnapshotSpy).not.toHaveBeenCalled()
   })
 
@@ -502,7 +576,10 @@ describe('cutToClipboard', () => {
     await createClipboardOperations(access, buildDialogs()).cutToClipboard()
 
     expect(cutPathsToClipboardSpy).toHaveBeenCalledWith(['/d/a'])
-    expect(addToastSpy).toHaveBeenCalledWith('1 item ready to move. Paste to complete.', { level: 'info' })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      '1 item ready to move. Paste to complete.',
+      expect.objectContaining({ level: 'info' }),
+    )
   })
 
   it('refuses cut inside an archive and points at F5/F6', async () => {
@@ -510,9 +587,13 @@ describe('cutToClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).cutToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('To copy files out of an archive, use F5 to copy or F6 to move.', {
-      level: 'info',
-    })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'To copy files out of an archive, use F5 to copy or F6 to move.',
+      expect.objectContaining({
+        level: 'info',
+        timeoutMs: 15_000,
+      }),
+    )
     expect(getSelectionSnapshotSpy).not.toHaveBeenCalled()
   })
 
@@ -521,9 +602,13 @@ describe('cutToClipboard', () => {
 
     await createClipboardOperations(access, buildDialogs()).cutToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('To copy files out of a git snapshot, use F5 to copy or F6 to move.', {
-      level: 'info',
-    })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'To copy files out of a git snapshot, use F5 to copy or F6 to move.',
+      expect.objectContaining({
+        level: 'info',
+        timeoutMs: 15_000,
+      }),
+    )
     expect(getSelectionSnapshotSpy).not.toHaveBeenCalled()
   })
 })
@@ -661,7 +746,10 @@ describe('MTP clipboard-refusal equivalence', () => {
 
     expect(dialogsStub.showAlert.mock.calls[0]?.[0]).toBe('Open a share first')
     expect(readClipboardFilesSpy).not.toHaveBeenCalled()
-    expect(addToastSpy).toHaveBeenCalledWith(expect.stringContaining('A share is a place'), { level: 'info' })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      expect.stringContaining('A share is a place'),
+      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
+    )
     expect(copyPathsToClipboardSpy).not.toHaveBeenCalled()
     expect(cutPathsToClipboardSpy).not.toHaveBeenCalled()
   })

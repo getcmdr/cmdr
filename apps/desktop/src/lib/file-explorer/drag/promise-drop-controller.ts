@@ -15,6 +15,7 @@ import {
   type UnlistenFn,
 } from '#lib/tauri-commands/index.js'
 import { addToast, dismissToast } from '#lib/ui/toast/index.js'
+import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import {
   createPromiseDropPairing,
   dropSourceLabel,
@@ -48,6 +49,8 @@ export function createPromiseDropController(deps: { openTransfer: (drop: Receive
   const receivingTimers = new Map<string, ReturnType<typeof setTimeout>>()
   const unlisteners: UnlistenFn[] = []
 
+  /** What the last drop that brought nothing said: the next one that arrives takes it down. */
+  const REFUSED_TOAST_ID = 'promise-drop-refused'
   const toastId = (dropId: string) => `promise-drop-${dropId}`
 
   function stopReceiving(dropId: string) {
@@ -75,6 +78,7 @@ export function createPromiseDropController(deps: { openTransfer: (drop: Receive
           break
         case 'open':
           stopReceiving(action.dropId)
+          retireNextStepToast(REFUSED_TOAST_ID)
           if (action.failedCount > 0) addToast(someMissingMessage(action.failedCount), { level: 'warn' })
           deps.openTransfer({
             paths: action.paths,
@@ -88,7 +92,11 @@ export function createPromiseDropController(deps: { openTransfer: (drop: Receive
           break
         case 'failed':
           stopReceiving(action.dropId)
-          addToast(promiseDropFailureMessage(action.reason, action.appName), { level: 'warn' })
+          addToast(promiseDropFailureMessage(action.reason, action.appName), {
+            level: 'warn',
+            // "Try dragging it again" is all a late file asks for.
+            ...(action.reason === 'timedOut' ? { id: REFUSED_TOAST_ID } : nextStepToast(REFUSED_TOAST_ID)),
+          })
           break
       }
     }

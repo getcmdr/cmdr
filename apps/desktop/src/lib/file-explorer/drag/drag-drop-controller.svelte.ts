@@ -37,6 +37,7 @@ import {
   setModifiers,
 } from '../modifier-key-tracker.svelte'
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { statPathsKinds, storedSpellings, resolvePathVolume, releasePromiseDrop } from '#lib/tauri-commands/index.js'
 import {
   buildTransferPropsFromDroppedPaths,
@@ -271,7 +272,8 @@ export function createDragDropController(deps: DragDropControllerDeps) {
 
     const guard = checkTransferDestinationGuard(destVolId, access.getVolumes(), destPath)
     if (!guard.ok) {
-      if (guard.toast) addToast(guard.toast.message, { level: guard.toast.level })
+      if (guard.toast)
+        addToast(guard.toast.message, { level: guard.toast.level, ...nextStepToast('transfer-destination-refused') })
       else dialogs.showAlert(guard.alert.title, guard.alert.message)
       return false
     }
@@ -288,6 +290,7 @@ export function createDragDropController(deps: DragDropControllerDeps) {
       // In-app self-drag: trust the recorded identity wholesale; skip the
       // resolver and the local kind probe (a volume-relative path can't be
       // stat'd here). The approximate count shape is the honest fallback.
+      retireNextStepToast('drop-refused')
       dialogs.showTransfer({
         ...buildTransferPropsFromDroppedPaths(
           operation,
@@ -324,6 +327,7 @@ export function createDragDropController(deps: DragDropControllerDeps) {
     const held = waiting.goOn()
     if (!held) return false
 
+    retireNextStepToast('drop-refused')
     dialogs.showTransfer({
       ...buildTransferPropsFromDroppedPaths(
         operation,
@@ -659,7 +663,7 @@ export function createDragDropController(deps: DragDropControllerDeps) {
     hideOverlay()
     stopModifierTracking()
     reportDropReceived('external', 'nothingUsable', 'copy', itemCount)
-    addToast(tString('fileExplorer.drop.uncrossedPaths'), { level: 'warn' })
+    addToast(tString('fileExplorer.drop.uncrossedPaths'), { level: 'warn', ...nextStepToast('drop-refused') })
   }
 
   /**

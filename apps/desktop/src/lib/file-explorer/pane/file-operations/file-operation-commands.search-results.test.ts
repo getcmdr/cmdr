@@ -101,9 +101,13 @@ describe('openTransferDialog on a search-results pane', () => {
 
     await create(access, dialogs).openTransferDialog('copy', { initiator: 'user' })
 
-    expect(addToastSpy).toHaveBeenCalledWith("Search results aren't a folder. Pick a real destination.", {
-      level: 'warn',
-    })
+    expect(addToastSpy).toHaveBeenCalledWith(
+      "Search results aren't a folder. Pick a real destination.",
+      expect.objectContaining({
+        level: 'warn',
+        timeoutMs: 15_000,
+      }),
+    )
     expect(dialogs.showTransfer).not.toHaveBeenCalled()
   })
 

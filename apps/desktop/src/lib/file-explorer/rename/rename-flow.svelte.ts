@@ -266,10 +266,10 @@ export function createRenameFlow(deps: RenameFlowDeps) {
     // after MTP — SFTP, WebDAV, ADB — refused F2 outright (ERR-KVERS).
     const currentVolumeId = deps.getVolumeId()
     if (!pathInsideArchive(entry.path)) {
-      void checkPermission(entry.path, entry.isDirectory, currentVolumeId).then((errorMsg) => {
-        if (errorMsg && rename.active && !rename.isSuperseded(sessionId)) {
+      void checkPermission(entry.path, entry.isDirectory, currentVolumeId).then((refused) => {
+        if (refused && rename.active && !rename.isSuperseded(sessionId)) {
           closeEditor()
-          addToast(errorMsg, { level: 'error' })
+          showRenameRefusal(deps.paneId, refused)
           restoreFocus()
         }
       })
@@ -461,7 +461,7 @@ export function createRenameFlow(deps: RenameFlowDeps) {
         restoreFocus()
         break
       case 'error':
-        showRenameRefusal(deps.paneId, result.message)
+        showRenameRefusal(deps.paneId, result)
         // After a click-away the editor is already blurred, so there's nothing to
         // shake and no focused field to fix the name in: end the session instead
         // of stranding an input the user has to hunt back to.

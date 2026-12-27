@@ -8,6 +8,7 @@
 
 import { showInFinder, type RevealError } from '#lib/tauri-commands/index.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
@@ -16,6 +17,8 @@ const log = getAppLogger('fileExplorer')
 
 /** Long enough to read a two-sentence notice. */
 const NOTICE_TIMEOUT_MS = 8000
+
+const TOAST_ID = 'file-manager-reveal'
 
 const MESSAGE_FOR: Record<RevealError['type'], MessageKey> = {
   noPath: 'fileExplorer.reveal.noPath',
@@ -36,8 +39,15 @@ export async function showInFileManagerOrExplain(path: string): Promise<boolean>
     log.warn('The reveal command threw: {error}', { error })
     refusal = { type: 'notShown' }
   }
-  if (refusal === null) return true
+  if (refusal === null) {
+    retireNextStepToast(TOAST_ID)
+    return true
+  }
   log.info('Not shown in the file manager: {reason}', { reason: refusal.type })
-  addToast(tString(MESSAGE_FOR[refusal.type]), { level: 'warn', timeoutMs: NOTICE_TIMEOUT_MS })
+  addToast(tString(MESSAGE_FOR[refusal.type]), {
+    level: 'warn',
+    // Only a path Explorer can't take asks for something: the others say what may have happened.
+    ...(refusal.type === 'noPlainPath' ? nextStepToast(TOAST_ID) : { id: TOAST_ID, timeoutMs: NOTICE_TIMEOUT_MS }),
+  })
   return false
 }

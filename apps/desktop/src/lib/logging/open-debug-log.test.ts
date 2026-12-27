@@ -35,7 +35,10 @@ describe('view debug log', () => {
     mocks.getDebugLogPath.mockResolvedValue(null)
     await openDebugLog()
     expect(mocks.openFileViewer).not.toHaveBeenCalled()
-    expect(mocks.addToast).toHaveBeenCalledWith(expect.any(String), { level: 'info' })
+    expect(mocks.addToast).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
+    )
   })
 
   it.each(['path query', 'viewer launch'])(

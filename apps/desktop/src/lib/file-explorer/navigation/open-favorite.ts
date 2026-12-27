@@ -31,11 +31,18 @@ import { getAppLogger } from '#lib/logging/logger.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { openSettingsWindow } from '#lib/settings/settings-window.js'
 import { addToast, addToastForPane } from '#lib/ui/toast/index.js'
+import { nextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import type { FavoriteReach } from '#lib/ipc/bindings.js'
 import { NETWORK_VOLUME_PATH } from '../pane/navigate/navigate-refusals'
 import type { VolumeChangePayload } from '../pane/types'
 import type { VolumeInfo } from '../types'
-import { refusalOf, wordFavoriteRefusal, type FavoriteRefusal, type FavoriteRefusalAction } from './favorite-reach'
+import {
+  refusalOf,
+  favoriteRefusalNamesNextStep,
+  wordFavoriteRefusal,
+  type FavoriteRefusal,
+  type FavoriteRefusalAction,
+} from './favorite-reach'
 import { reportFavoriteOpened, type FavoriteOpenedEvent } from './favorites-analytics'
 import FavoriteRefusalToastContent from './FavoriteRefusalToastContent.svelte'
 
@@ -108,6 +115,8 @@ function refuse<T>(args: OpenFavoriteArgs<T>, refusal: FavoriteRefusal): OpenFav
   log.info('Favorite {id} not opened, the pane stays put: {reach}', { id: favorite.id, reach: refusal.kind })
   addToastForPane(pane, FavoriteRefusalToastContent, {
     level: 'info',
+    // The pane's own toast: opening the favorite navigates the pane, which takes it down.
+    ...(favoriteRefusalNamesNextStep(refusal) ? nextStepToast(`favorite-refused:${pane}`) : {}),
     props: {
       message,
       actionLabel: action ? actionLabel(action) : null,

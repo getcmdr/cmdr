@@ -24,6 +24,7 @@
 
 import { getForegroundOperationId } from '#lib/file-operations/foreground-operation.svelte.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { getSetting } from '#lib/settings/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { KEPT_ORIGINALS_TOAST } from './compress-move-sources'
@@ -122,10 +123,14 @@ export function createAdoptedOperation(deps: AdoptedOperationDeps) {
         log.info('Not showing op={operationId}: this window is busy with another dialog', {
           operationId: operation.operationId,
         })
-        addToast(tString('fileOperations.transferProgress.foregroundBusyToast'), { level: 'info' })
+        addToast(tString('fileOperations.transferProgress.foregroundBusyToast'), {
+          level: 'info',
+          ...nextStepToast('foreground-busy'),
+        })
         return 'busy'
       }
       log.info('Showing op={operationId} in the progress dialog', { operationId: operation.operationId })
+      retireNextStepToast('foreground-busy')
       adoptedProps = operation
       deps.setProgressDialogShown(true)
       return 'adopted'

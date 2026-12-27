@@ -21,6 +21,7 @@ import {
   type ViewerError,
 } from '#lib/tauri-commands/index.js'
 import { addToast } from '#lib/ui/toast/toast-store.svelte.js'
+import { nextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { noticeIfPickerRefused } from '#lib/updates/picker-refused.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { tString } from '#lib/intl/messages.svelte.js'
@@ -68,6 +69,10 @@ interface CopyDeps {
    */
   getRangeEnds: () => { anchor: RangeEnd; focus: RangeEnd } | null
 }
+
+/** What the last copy, or save, said: the next one's answer takes its place. */
+const COPY_TOAST_ID = 'viewer-copy'
+const SAVE_TOAST_ID = 'viewer-save'
 
 export function createViewerCopy(deps: CopyDeps) {
   let busy = $state(false)
@@ -236,11 +241,11 @@ export function createViewerCopyOrchestrator(deps: CopyOrchestratorDeps) {
   async function handleSilentCopy(text: string): Promise<void> {
     const ok = await writeToClipboard(text)
     if (!ok) {
-      addToast(tString('viewer.copy.clipboardUnreachable'), { level: 'warn' })
+      addToast(tString('viewer.copy.clipboardUnreachable'), { level: 'warn', id: COPY_TOAST_ID })
       return
     }
     const bytes = new TextEncoder().encode(text).length
-    addToast(tString('viewer.copy.onClipboard', { size: formatByteSize(bytes) }), { level: 'info' })
+    addToast(tString('viewer.copy.onClipboard', { size: formatByteSize(bytes) }), { level: 'info', id: COPY_TOAST_ID })
   }
 
   /**
@@ -250,7 +255,7 @@ export function createViewerCopyOrchestrator(deps: CopyOrchestratorDeps) {
    */
   function reportNothingToCopy(view: string, branch: string): void {
     log.debug('Copy found nothing selected: view={view}, branch={branch}', { view, branch })
-    addToast(tString('viewer.copy.nothingSelected'), { level: 'info', id: 'viewer-copy-nothing-selected' })
+    addToast(tString('viewer.copy.nothingSelected'), { level: 'info', ...nextStepToast(COPY_TOAST_ID) })
   }
 
   /**
@@ -264,9 +269,11 @@ export function createViewerCopyOrchestrator(deps: CopyOrchestratorDeps) {
       reason: failure.reason,
       error: failure.error ?? 'none',
     })
-    addToast(tString(failure.reason === 'timedOut' ? 'viewer.copy.readTooLong' : 'viewer.copy.copyFailed'), {
-      level: 'warn',
-    })
+    if (failure.reason === 'timedOut') {
+      addToast(tString('viewer.copy.readTooLong'), { level: 'warn', ...nextStepToast(COPY_TOAST_ID) })
+    } else {
+      addToast(tString('viewer.copy.copyFailed'), { level: 'warn', id: COPY_TOAST_ID })
+    }
   }
 
   async function handleCopy(): Promise<void> {
@@ -367,16 +374,16 @@ export function createViewerCopyOrchestrator(deps: CopyOrchestratorDeps) {
       const name = chosen.split('/').pop() ?? chosen
       // A save in the source's own encoding isn't the UTF-8 text the user may expect, so say why.
       const key = res.savedAs.kind === 'sourceEncoding' ? 'viewer.saveAs.savedInSourceEncoding' : 'viewer.saveAs.saved'
-      addToast(tString(key, { name }), { level: 'info' })
+      addToast(tString(key, { name }), { level: 'info', id: SAVE_TOAST_ID })
     } else if (res.reason === 'cancelled') {
       // No toast; the user pressed Escape.
     } else if (res.reason === 'timedOut') {
-      addToast(tString('viewer.saveAs.tooLong'), { level: 'warn' })
+      addToast(tString('viewer.saveAs.tooLong'), { level: 'warn', ...nextStepToast(SAVE_TOAST_ID) })
     } else if (res.error?.kind === 'destinationIsReadOnly') {
       // A path a route serves (inside a `.zip`, or inside a repo's `.git`
       // history) has no folder on disk to land in. Naming that is the whole
       // difference between a user who moves on and one who retries forever.
-      addToast(tString('viewer.saveAs.destinationReadOnly'), { level: 'warn' })
+      addToast(tString('viewer.saveAs.destinationReadOnly'), { level: 'warn', ...nextStepToast(SAVE_TOAST_ID) })
     } else {
       addToast(tString('viewer.saveAs.saveFailed'), { level: 'warn' })
     }

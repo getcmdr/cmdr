@@ -24,6 +24,7 @@
 
 import { emit } from '@tauri-apps/api/event'
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { blockingSoftDialog } from '#lib/ui/open-dialogs.svelte.js'
@@ -31,6 +32,11 @@ import type { SoftDialogId } from '#lib/ui/dialog-registry.js'
 import type { RowsUnsettledBy } from '../listing/pane-row-state'
 
 const log = getAppLogger('fileExplorer')
+
+/** Something is open in the way of a start. */
+const BLOCKED_TOAST_ID = 'operation-blocked'
+/** The pane's rows never got ready, whatever they were wanted for: reopening the folder fixes both. */
+const ROWS_TOAST_ID = 'rows-never-ready'
 
 /**
  * The refusal an agent reads. It says what's in the way and what clears it, so a
@@ -54,7 +60,10 @@ export function mcpOperationBlockedMessage(blockedBy: SoftDialogId): string {
  */
 export function announceOperationBlocked(blockedBy: SoftDialogId, mcpRequestId: string | undefined): void {
   log.info('Not starting an operation: the {blockedBy} dialog is in the way', { blockedBy })
-  addToast(tString('fileOperations.transferProgress.operationBlockedToast'), { level: 'info' })
+  addToast(tString('fileOperations.transferProgress.operationBlockedToast'), {
+    level: 'info',
+    ...nextStepToast(BLOCKED_TOAST_ID),
+  })
   if (mcpRequestId) {
     void emit('mcp-response', {
       requestId: mcpRequestId,
@@ -77,6 +86,11 @@ const LIST_CHANGING: ReadonlySet<RowsUnsettledBy> = new Set([
 /** True when something held the rows, and none of it was the list changing. */
 function neverGotReady(heldBy: readonly RowsUnsettledBy[]): boolean {
   return heldBy.length > 0 && !heldBy.some((condition) => LIST_CHANGING.has(condition))
+}
+
+/** The pane's rows are ready, so nobody has to reopen the folder anymore. */
+export function retireRowsRefusal(): void {
+  retireNextStepToast(ROWS_TOAST_ID)
 }
 
 /**
@@ -105,7 +119,10 @@ export function announceRowsStillSettling(
     heldBy: heldBy.length > 0 ? heldBy.join(', ') : 'nothing; the rows moved',
   })
   if (neverGotReady(heldBy)) {
-    addToast(tString('fileOperations.transferProgress.rowsNeverReadyToast'), { level: 'warn' })
+    addToast(tString('fileOperations.transferProgress.rowsNeverReadyToast'), {
+      level: 'warn',
+      ...nextStepToast(ROWS_TOAST_ID),
+    })
   } else {
     addToast(tString('fileOperations.transferProgress.rowsStillSettlingToast'), { level: 'info' })
   }
@@ -130,7 +147,10 @@ export function announceSelectionUnchanged(heldBy: readonly RowsUnsettledBy[] = 
     heldBy: heldBy.length > 0 ? heldBy.join(', ') : 'nothing; the rows moved',
   })
   if (neverGotReady(heldBy)) {
-    addToast(tString('fileExplorer.selection.neverReadyToast'), { level: 'warn' })
+    addToast(tString('fileExplorer.selection.neverReadyToast'), {
+      level: 'warn',
+      ...nextStepToast(ROWS_TOAST_ID),
+    })
   } else {
     addToast(tString('fileExplorer.selection.stillUpdatingToast'), { level: 'info' })
   }
@@ -146,7 +166,10 @@ export function announceSelectionUnchanged(heldBy: readonly RowsUnsettledBy[] = 
  */
 export function operationStartIsBlocked(mcpRequestId?: string): boolean {
   const blockedBy = blockingSoftDialog()
-  if (!blockedBy) return false
+  if (!blockedBy) {
+    retireNextStepToast(BLOCKED_TOAST_ID)
+    return false
+  }
   announceOperationBlocked(blockedBy, mcpRequestId)
   return true
 }

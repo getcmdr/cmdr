@@ -109,6 +109,7 @@
         getShowMenuBar,
     } from '#lib/settings/reactive-settings.svelte.js'
     import { addToast } from '#lib/ui/toast/index.js'
+    import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
     import {
         revealPathInBestPane,
         revealSearchResultInPane,
@@ -578,11 +579,15 @@
             if (!opened) return false
             if (opened.ok) {
                 multiRenameSession = opened.value
+                retireNextStepToast('multi-rename-refused')
                 return true
             }
             multiRenameLog.warn("couldn't open Multi-Rename: {reason}", { reason: opened.error.type })
             if (opened.error.type === 'selectionChanged') {
-                addToast(tString('multiRename.selectionChanged'), { level: 'warn' })
+                addToast(tString('multiRename.selectionChanged'), {
+                    level: 'warn',
+                    ...nextStepToast('multi-rename-refused'),
+                })
             }
             return false
         } finally {
@@ -607,7 +612,10 @@
         addToast(tString('multiRename.started', { count: started.renaming }), { level: 'info' })
         // A batch that ran as a move (a rename that copies, on S3) can't swap names.
         if (started.swapsLeftOut > 0) {
-            addToast(tString('multiRename.swapsSkipped', { count: started.swapsLeftOut }), { level: 'warn' })
+            addToast(tString('multiRename.swapsSkipped', { count: started.swapsLeftOut }), {
+                level: 'warn',
+                ...nextStepToast('multi-rename-swaps-skipped'),
+            })
         }
         closeMultiRename()
     }

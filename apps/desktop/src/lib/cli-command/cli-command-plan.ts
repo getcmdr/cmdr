@@ -10,6 +10,20 @@ export type CliCommandAction = 'install' | 'uninstall'
 
 export type CliCommandClick = { kind: CliCommandAction } | { kind: 'explain'; key: MessageKey }
 
+/** The messages that name something to do before the click can work. */
+const NAMES_NEXT_STEP: ReadonlySet<MessageKey> = new Set<MessageKey>([
+  'main.cliCommand.notInApplications',
+  'main.cliCommand.notProductionBuild',
+  'main.cliCommand.takenByOther',
+  'main.cliCommand.installFailed',
+  'main.cliCommand.uninstallFailed',
+])
+
+/** Whether `key`'s message tells the person what to do, which keeps its toast up longer. */
+export function cliMessageNamesNextStep(key: MessageKey): boolean {
+  return NAMES_NEXT_STEP.has(key)
+}
+
 export interface CliCommandFeedback {
   key: MessageKey
   level: ToastLevel

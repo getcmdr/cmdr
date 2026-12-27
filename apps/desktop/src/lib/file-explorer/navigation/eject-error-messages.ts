@@ -196,6 +196,43 @@ const REFUSAL_REPORT: {
   unexpected: 'offer',
 }
 
+/**
+ * Whether the refusal's sentence names something to do (close an app, eject an image, sign in as an
+ * administrator), ❌ not only to wait or to try again. Beside the words, so the two change together.
+ */
+export function ejectRefusalNamesNextStep(error: unknown): boolean {
+  const typed = asEjectError(error)
+  if (!typed) return false
+  if (typed.type === 'unmountRefused' || typed.type === 'heldBeforeEject')
+    return unmountRefusalNamesNextStep(typed.holders)
+  return REFUSAL_NAMES_NEXT_STEP[typed.type]
+}
+
+const REFUSAL_NAMES_NEXT_STEP: {
+  [K in Exclude<EjectError['type'], 'unmountRefused' | 'heldBeforeEject'>]: boolean
+} = {
+  busy: false,
+  volumeNotFound: false,
+  notEjectable: false,
+  notAnSmbVolume: false,
+  remoteNotConnected: false,
+  deviceDisconnectRefused: true,
+  needsAdministrator: true,
+  osDeclined: true,
+  timedOut: false,
+  notResponding: false,
+  unexpected: false,
+}
+
+/** {@link wordUnmountRefusal}'s arms, in its order. */
+function unmountRefusalNamesNextStep(holders: HolderScan): boolean {
+  const named = holders.named
+  if (actionableNames(named).length > 0 || named.some((h) => h.kind === 'diskImage')) return true
+  // Cmdr or the OS holds it, or a process nobody can put a name to: nothing to do but wait.
+  if (named.length > 0 || holders.type === 'complete') return false
+  return true
+}
+
 /** Whether {@link wordUnmountRefusal}'s sentence says who holds the drive, and isn't Cmdr's own. */
 function holdersExplainIt(holders: HolderScan): boolean {
   const named = holders.named

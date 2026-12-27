@@ -1308,6 +1308,10 @@ label ("2m ago") appears once a toast is a minute old. Surface and hairline: the
 `-border` tokens. Corner: `--radius-toast` (12px). Inset: `--spacing-toast` (14px). Shadow: `--shadow-toast`.
 Auto-dismiss after 4 seconds. Mechanics and decisions: `apps/desktop/src/lib/ui/DETAILS.md` § Toast system.
 
+A toast that goes by itself stays four seconds. One that names a next step for the person ("Close that app, then try
+again") stays 15, and goes early once the thing worked. Which messages count, and how to raise one:
+`apps/desktop/src/lib/ui/DETAILS.md` § Toast system.
+
 ## Applying the system
 
 ### App rules

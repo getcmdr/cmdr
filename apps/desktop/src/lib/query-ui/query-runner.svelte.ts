@@ -14,7 +14,11 @@
 
 import { tick } from 'svelte'
 import { SvelteSet } from 'svelte/reactivity'
-import { isAiTranslateStopped, showAiTranslateErrorToast } from '#lib/ai/translate-error-toast.js'
+import {
+  isAiTranslateStopped,
+  retireAiTranslateErrorToast,
+  showAiTranslateErrorToast,
+} from '#lib/ai/translate-error-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import type { SearchResultEntry } from '#lib/tauri-commands/index.js'
 import { addToast } from '#lib/ui/toast/toast-store.svelte.js'
@@ -690,6 +694,8 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
       noteNoAnswer(config)
       return
     }
+
+    retireAiTranslateErrorToast()
 
     // Write the answer into state, then flash the fields the AI touched.
     const changed = result.apply()

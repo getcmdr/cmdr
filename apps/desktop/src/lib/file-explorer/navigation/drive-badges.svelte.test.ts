@@ -100,7 +100,7 @@ describe('drive-badges', () => {
     await vi.waitFor(() => {
       expect(addToast).toHaveBeenCalled()
     })
-    expect(addToast.mock.calls[0][1]).toEqual({ level: 'info', timeoutMs: 5000 })
+    expect(addToast.mock.calls[0][1]).toEqual(expect.objectContaining({ level: 'info', timeoutMs: 5000 }))
   })
 
   it('a deferred rescan promises it in a toast, so the button never looks dead', async () => {
@@ -110,7 +110,7 @@ describe('drive-badges', () => {
     await vi.waitFor(() => {
       expect(addToast).toHaveBeenCalled()
     })
-    expect(addToast.mock.calls[0][1]).toEqual({ level: 'info' })
+    expect(addToast.mock.calls[0][1]).toEqual(expect.objectContaining({ level: 'info' }))
   })
 
   // ❗ Not a toast: a missing credential is fixed by signing in, which the connect flow does.
@@ -144,7 +144,7 @@ describe('drive-badges', () => {
     await vi.waitFor(() => {
       expect(addToast).toHaveBeenCalled()
     })
-    expect(addToast.mock.calls[0][1]).toEqual({ level: 'error' })
+    expect(addToast.mock.calls[0][1]).toEqual(expect.objectContaining({ level: 'error' }))
   })
 
   it('fills both maps for the rows a just-opened switcher shows, and skips non-drives', async () => {

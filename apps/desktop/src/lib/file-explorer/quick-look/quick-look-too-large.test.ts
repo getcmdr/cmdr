@@ -29,7 +29,7 @@ describe('showQuickLookTooLarge', () => {
     expect(inside).toEqual([true, false])
   })
 
-  it('shows one transient toast that hides by itself after seven seconds', () => {
+  it('shows one transient toast that hides by itself after the time a next step gets', () => {
     showQuickLookTooLarge(67_000_000, 50_000_000, ENTRY)
 
     expect(addToastMock).toHaveBeenCalledTimes(1)
@@ -39,7 +39,7 @@ describe('showQuickLookTooLarge', () => {
       id: QUICK_LOOK_TOO_LARGE_TOAST_ID,
       level: 'info',
       dismissal: 'transient',
-      timeoutMs: 7000,
+      timeoutMs: 15_000,
     })
   })
 

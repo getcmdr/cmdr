@@ -279,6 +279,7 @@ describe('a rename on a slow volume', () => {
       expect(await result.settled).toEqual({
         type: 'error',
         message: renderMutationError({ type: 'parentNotWritable', path: '/dir' }, 'file', 'renamed.txt'),
+        namesNextStep: true,
       })
     }
   })

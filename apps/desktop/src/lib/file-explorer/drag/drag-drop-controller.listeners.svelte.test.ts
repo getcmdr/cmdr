@@ -321,7 +321,10 @@ describe('drag-drop-controller — native listeners', () => {
 
       expect(showTransfer).not.toHaveBeenCalled()
       expect(hideOverlaySpy).toHaveBeenCalled()
-      expect(addToastSpy).toHaveBeenCalledWith(tString('fileExplorer.drop.uncrossedPaths'), { level: 'warn' })
+      expect(addToastSpy).toHaveBeenCalledWith(
+        tString('fileExplorer.drop.uncrossedPaths'),
+        expect.objectContaining({ level: 'warn', timeoutMs: 15_000 }),
+      )
       expect(trackEventSpy).toHaveBeenCalledWith('drop_received', expect.objectContaining({ outcome: 'nothingUsable' }))
     })
 

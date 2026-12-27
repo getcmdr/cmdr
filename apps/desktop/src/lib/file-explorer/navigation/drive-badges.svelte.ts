@@ -22,6 +22,7 @@ import {
 import type { DriveIndexRefusal, VolumeIndexStatus } from '#lib/ipc/bindings.js'
 import { getEnrichingVolumes } from '#lib/indexing/media-enrich-state.svelte.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { createDriveIndexManager, isDriveRow } from './drive-index-manager.svelte'
 import { driveIndexActionFeedback, driveIndexRefusalMessageKey, type DriveIndexMenuAction } from './drive-index-status'
@@ -85,6 +86,8 @@ export function createDriveBadges(deps: DriveBadgesDeps): DriveBadges {
     }
   })
 
+  const indexToastId = (volumeId: string) => `drive-index:${volumeId}`
+
   /** Surface a typed index refusal: route credentials to login, else a friendly toast.
    *  The variant→copy mapping is the pure `driveIndexRefusalMessageKey` (unit-tested). */
   function handleRefusal(volumeId: string, name: string, reason: DriveIndexRefusal): void {
@@ -95,7 +98,12 @@ export function createDriveBadges(deps: DriveBadgesDeps): DriveBadges {
       void connectDirectlyToRow(volumeId, deps.getVolumes())
       return
     }
-    addToast(tString(messageKey, { name }), { level: 'error' })
+    addToast(tString(messageKey, { name }), {
+      level: 'error',
+      ...(messageKey === 'fileExplorer.navigation.driveIndex.driveLeaving'
+        ? { id: indexToastId(volumeId) }
+        : nextStepToast(indexToastId(volumeId))),
+    })
   }
 
   // `enable`/`rescan` can be refused on SMB (a typed `DriveIndexRefusal`); we classify by
@@ -116,14 +124,23 @@ export function createDriveBadges(deps: DriveBadgesDeps): DriveBadges {
         // only carries the answer out.
         const outcome = action === 'enable' ? await enableDriveIndex(volumeId) : await rescanDriveIndex(volumeId)
         const feedback = driveIndexActionFeedback(action, outcome)
+        if (feedback.kind === 'silent') retireNextStepToast(indexToastId(volumeId))
         if (feedback.kind === 'refusal') {
           handleRefusal(volumeId, name, feedback.reason)
         } else if (feedback.kind === 'toast') {
-          addToast(tString(feedback.key, { name }), { level: feedback.level, timeoutMs: feedback.timeoutMs })
+          addToast(tString(feedback.key, { name }), {
+            level: feedback.level,
+            ...(feedback.key === 'fileExplorer.navigation.driveIndex.refusedGeneric'
+              ? nextStepToast(indexToastId(volumeId))
+              : { id: indexToastId(volumeId), timeoutMs: feedback.timeoutMs }),
+          })
         }
       }
     } catch {
-      addToast(tString('fileExplorer.navigation.driveIndex.refusedGeneric', { name }), { level: 'error' })
+      addToast(tString('fileExplorer.navigation.driveIndex.refusedGeneric', { name }), {
+        level: 'error',
+        ...nextStepToast(indexToastId(volumeId)),
+      })
     }
     await driveIndex.fetchStatus(volumeId)
   }

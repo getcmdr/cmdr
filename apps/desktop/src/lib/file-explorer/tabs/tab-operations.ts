@@ -46,6 +46,7 @@ import { DEFAULT_SORT_BY, defaultSortOrders, type SortColumn } from '../types'
 import type { Location } from '#lib/tauri-commands/index.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type { FilePaneAPI } from '../pane/types'
@@ -550,8 +551,12 @@ export function moveActiveTab(move: ActiveTabMove, deps: TabMoveDeps): void {
         }
   const result = moveTabToPane(request, deps)
   if (!result.moved && result.reason !== 'unchanged' && result.reason !== 'notFound') {
-    addToast(tString(keyboardMoveRefusals[result.reason]), { level: 'warn' })
+    addToast(tString(keyboardMoveRefusals[result.reason]), {
+      level: 'warn',
+      ...(result.reason === 'pinned' ? nextStepToast('tab-move-refused') : { id: 'tab-move-refused' }),
+    })
   }
+  if (result.moved) retireNextStepToast('tab-move-refused')
 }
 
 /**

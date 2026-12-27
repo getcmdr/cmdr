@@ -16,6 +16,7 @@
 
 import { getNotificationPermission } from '#lib/tauri-commands/index.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 
 const PERMISSION_DENIED_TOAST_ID = 'notifications:macos-permission-denied'
@@ -32,13 +33,14 @@ export async function ensureMacosNotificationPermission(): Promise<boolean> {
   const permission = await getNotificationPermission()
   if (permission !== 'denied') {
     deniedToastShown = false
+    retireNextStepToast(PERMISSION_DENIED_TOAST_ID)
     return true
   }
   if (!deniedToastShown) {
     deniedToastShown = true
     // INFO level with a dedup id, so features asking at the same moment stack one toast.
     addToast(tString('notifications.permissionDenied'), {
-      id: PERMISSION_DENIED_TOAST_ID,
+      ...nextStepToast(PERMISSION_DENIED_TOAST_ID),
       level: 'info',
     })
   }

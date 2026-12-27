@@ -156,7 +156,7 @@ describe('Reload theme', () => {
     expect(mocks.reloadTheme).not.toHaveBeenCalled()
     expect(mocks.addToast).toHaveBeenCalledWith(
       'No theme file is selected, so there’s nothing to reload. Pick one in Settings > Appearance > Colors and formats.',
-      { id: THEME_TOAST_ID, level: 'info' },
+      { id: THEME_TOAST_ID, level: 'info', timeoutMs: 15_000 },
     )
   })
 

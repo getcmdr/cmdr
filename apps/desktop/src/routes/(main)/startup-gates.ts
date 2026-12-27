@@ -31,6 +31,7 @@ import { isE2eRun } from '#lib/app-mode.js'
 import { notifyOnboardingComplete } from '#lib/updates/updater.svelte.js'
 import { isMacOS, platformCapabilities } from '#lib/platform/index.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { nextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { isBelowSupportedMacOs, macosVersionLabel } from '#lib/utils/webkit-compat.js'
@@ -201,7 +202,7 @@ export async function completeOnboardingWizard(): Promise<void> {
 export function maybeFireUpgradeNudge(): void {
   if (isE2eRun()) return
   if (getSetting('onboarding.upgradeNudgeShown')) return
-  addToast(tString('main.upgradeNudge'), { level: 'info' })
+  addToast(tString('main.upgradeNudge'), { level: 'info', ...nextStepToast('upgrade-nudge') })
   setSetting('onboarding.upgradeNudgeShown', true)
 }
 

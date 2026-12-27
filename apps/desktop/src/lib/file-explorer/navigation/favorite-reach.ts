@@ -98,6 +98,12 @@ export function wordFavoriteRefusal(
   }
 }
 
+/** Whether {@link wordFavoriteRefusal}'s words (or its button) name something to do about it. */
+export function favoriteRefusalNamesNextStep(refusal: FavoriteRefusal): boolean {
+  // A phone's unavailable storage has nothing to plug in, and its toast has no button.
+  return refusal.kind !== 'unplugged' || refusal.device !== 'storage'
+}
+
 function wordUnplugged(place: string, refusal: Extract<FavoriteRefusal, { kind: 'unplugged' }>): string {
   switch (refusal.device) {
     case 'phone':

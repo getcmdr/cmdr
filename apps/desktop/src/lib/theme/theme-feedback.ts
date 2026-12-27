@@ -11,6 +11,7 @@
 import type { ActiveTheme } from '#lib/ipc/bindings.js'
 import { openThemesFolder, reloadTheme } from '#lib/tauri-commands/index.js'
 import { addToast, dismissToast } from '#lib/ui/toast/index.js'
+import { nextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { getSetting } from '#lib/settings/index.js'
@@ -86,7 +87,7 @@ export async function openThemeSettings(): Promise<void> {
 export async function reloadSelectedTheme(): Promise<void> {
   const selection = currentTheme()?.selection ?? getSetting('theme.active')
   if (selectedFileName(selection) === null) {
-    addToast(tString('commands.handler.themeReloadNoFile'), { id: THEME_TOAST_ID, level: 'info' })
+    addToast(tString('commands.handler.themeReloadNoFile'), { ...nextStepToast(THEME_TOAST_ID), level: 'info' })
     raised = false
     return
   }

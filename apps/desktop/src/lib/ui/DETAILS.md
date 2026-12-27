@@ -1905,6 +1905,14 @@ Centralized toast notifications with stacking, levels, and two dismissal modes.
 
 - **Store** (`toast-store.svelte.ts`): Module-level `$state` array. `addToast(content, options?)` accepts a `Snippet` or
   plain `string`. Optional `id` for dedup (replace in place, which also re-stamps `postedAt`). Max 5 visible.
+- **How long a transient toast stays**: `DEFAULT_TOAST_MS` (four seconds), or `NEXT_STEP_TOAST_MS` (15) when its words
+  name a next step (`next-step-toast.ts`): something to do BESIDES pressing the same thing again, like "Close that app,
+  then try again" or "Turn it on in Settings". Someone who looked away would otherwise miss both what happened and what
+  to do. A bare "Try again in a moment", a wait, a confirmation, or an optional tip isn't one. Spread
+  `nextStepToast(id)` into the options, ❌ never a number at the call site. The id is what was tried, so the try that
+  works takes the message down: its own word under the same id, or `retireNextStepToast(id)` where success is silent.
+  Where the words come from a typed reason, a `…NamesNextStep` function or record beside them says which reasons count.
+  Decision (David, 2026-12-25): ❌ not "until closed", which would annoy for messages like these.
 - **Container** (`ToastContainer.svelte`): Mounted once in `(main)/+layout.svelte`, always (empty while no toast is up).
   Fixed top-right, stacks vertically, with the two live regions beside it. Reads "Keep notifications until I close
   them". The top stack starts below the status corner's measured bottom (`--titlebar-status-corner-bottom`,
