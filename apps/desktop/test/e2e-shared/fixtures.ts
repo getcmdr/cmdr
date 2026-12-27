@@ -102,8 +102,10 @@ const fixtureLayout = {
  * compare against are the same string.
  */
 const TMP_ROOT = process.platform === 'win32' ? fs.realpathSync.native(os.tmpdir()).replaceAll('\\', '/') : '/tmp'
-const CACHE_ROOT = `${TMP_ROOT}/cmdr-e2e-fixtures-cache`
-const CACHE_TMP_PREFIX = `${TMP_ROOT}/cmdr-e2e-fixtures-cache-tmp-`
+const SHARED_CACHE_ROOT = `${TMP_ROOT}/cmdr-e2e-fixtures-cache`
+let cacheRoot = SHARED_CACHE_ROOT
+/** Where a cache is built before it takes its name: beside the cache, so the rename stays on one disk. */
+const cacheTmpPrefix = (): string => `${cacheRoot}-tmp-`
 const FIXTURE_PREFIX = `${TMP_ROOT}/cmdr-e2e-fixtures-`
 const LEGACY_PREFIX = `${TMP_ROOT}/cmdr-e2e-`
 
@@ -170,7 +172,15 @@ export function removeFixtureEntry(entry: string): void {
  * per shard.
  */
 export function getCacheRoot(): string {
-  return CACHE_ROOT
+  return cacheRoot
+}
+
+/**
+ * Points this process at a cache of its own (`null`: back to the shared one). For tests that remove
+ * or damage the cache: doing that to the shared one races every other test worker and E2E run.
+ */
+export function setCacheRootForTests(root: string | null): void {
+  cacheRoot = root ?? SHARED_CACHE_ROOT
 }
 
 function bulkFiles(): { rel: string; sizeMb: number }[] {
@@ -181,7 +191,7 @@ function bulkFiles(): { rel: string; sizeMb: number }[] {
  * Builds the cache if absent. Idempotent and concurrency-safe.
  *
  * Two parallel callers each find the cache missing, each builds into its own
- * `cache-tmp-<rand>/`, then `renameSync`s onto `CACHE_ROOT`. Whichever rename
+ * `cache-tmp-<rand>/`, then `renameSync`s onto `cacheRoot`. Whichever rename
  * wins is authoritative; the loser sees `ENOTEMPTY` on its rename, removes
  * its tmp dir, and proceeds to hardlink from the winner.
  *
@@ -189,9 +199,9 @@ function bulkFiles(): { rel: string; sizeMb: number }[] {
  * directory is built in-place via copy and a warning is logged.
  */
 export function ensureCacheBuilt(): void {
-  if (cacheIsValid(CACHE_ROOT)) return
+  if (cacheIsValid(cacheRoot)) return
 
-  const tmpDir = fs.mkdtempSync(CACHE_TMP_PREFIX)
+  const tmpDir = fs.mkdtempSync(cacheTmpPrefix())
   try {
     fs.mkdirSync(path.join(tmpDir, 'left/bulk'), { recursive: true })
     for (const file of bulkFiles()) {
@@ -201,11 +211,11 @@ export function ensureCacheBuilt(): void {
       throw new Error(`Cache build verification failed in ${tmpDir}`)
     }
     try {
-      fs.renameSync(tmpDir, CACHE_ROOT)
+      fs.renameSync(tmpDir, cacheRoot)
     } catch (err: unknown) {
       const code = (err as NodeJS.ErrnoException).code
       if (code === 'ENOTEMPTY' || code === 'EEXIST' || code === 'EISDIR') {
-        if (cacheIsValid(CACHE_ROOT)) {
+        if (cacheIsValid(cacheRoot)) {
           // Another concurrent builder won. Their cache is authoritative.
           fs.rmSync(tmpDir, { recursive: true, force: true })
         } else {
@@ -218,8 +228,8 @@ export function ensureCacheBuilt(): void {
           swapInCache(tmpDir)
         }
       } else if (code === 'EXDEV') {
-        console.warn(`Cache rename hit EXDEV; falling back to copy into ${CACHE_ROOT}`)
-        copyDirRecursive(tmpDir, CACHE_ROOT)
+        console.warn(`Cache rename hit EXDEV; falling back to copy into ${cacheRoot}`)
+        copyDirRecursive(tmpDir, cacheRoot)
         fs.rmSync(tmpDir, { recursive: true, force: true })
       } else {
         throw err
@@ -241,14 +251,14 @@ export function ensureCacheBuilt(): void {
  * gone just takes the name directly.
  */
 function swapInCache(tmpDir: string): void {
-  const aside = `${CACHE_TMP_PREFIX}stale-${String(process.pid)}-${String(Date.now())}`
+  const aside = `${cacheTmpPrefix()}stale-${String(process.pid)}-${String(Date.now())}`
   try {
-    fs.renameSync(CACHE_ROOT, aside)
+    fs.renameSync(cacheRoot, aside)
   } catch (err: unknown) {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
   }
   try {
-    fs.renameSync(tmpDir, CACHE_ROOT)
+    fs.renameSync(tmpDir, cacheRoot)
   } catch (err: unknown) {
     // Someone else got there between our two renames: theirs is as good as ours.
     const code = (err as NodeJS.ErrnoException).code
@@ -298,25 +308,35 @@ function cacheIsValid(root: string): boolean {
 /**
  * Hardlinks every bulk file from the cache into `targetRoot`.
  *
- * Falls back to `copyFileSync` on `EXDEV` (cross-filesystem; should not happen
- * for two paths under `/tmp` but we keep the safety net).
+ * `swapInCache` in another process leaves a moment with no cache at all, so a link that finds
+ * nothing makes sure the cache exists and tries once more.
  */
 function hardlinkBulkFromCache(targetRoot: string): void {
   for (const file of bulkFiles()) {
-    const cacheFile = path.join(CACHE_ROOT, file.rel)
+    const cacheFile = path.join(cacheRoot, file.rel)
     const fixtureFile = path.join(targetRoot, file.rel)
     fs.mkdirSync(path.dirname(fixtureFile), { recursive: true })
     try {
-      fs.linkSync(cacheFile, fixtureFile)
+      linkOrCopy(cacheFile, fixtureFile)
     } catch (err: unknown) {
-      const code = (err as NodeJS.ErrnoException).code
-      if (code === 'EXDEV') {
-        console.warn(`Hardlink hit EXDEV for ${fixtureFile}; falling back to copy`)
-        fs.copyFileSync(cacheFile, fixtureFile)
-      } else {
-        throw err
-      }
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
+      ensureCacheBuilt()
+      linkOrCopy(cacheFile, fixtureFile)
     }
+  }
+}
+
+/**
+ * Hardlinks `from` to `to`, or copies it on `EXDEV` (cross-filesystem; should not happen
+ * for two paths under `/tmp` but we keep the safety net).
+ */
+function linkOrCopy(from: string, to: string): void {
+  try {
+    fs.linkSync(from, to)
+  } catch (err: unknown) {
+    if ((err as NodeJS.ErrnoException).code !== 'EXDEV') throw err
+    console.warn(`Hardlink hit EXDEV for ${to}; falling back to copy`)
+    fs.copyFileSync(from, to)
   }
 }
 
@@ -431,7 +451,7 @@ export function restoreBulkFile(rootPath: string, rel: string, sizeMb: number): 
   const target = path.join(rootPath, rel)
   fs.mkdirSync(path.dirname(target), { recursive: true })
   fs.rmSync(target, { force: true })
-  const cacheFile = path.join(CACHE_ROOT, rel)
+  const cacheFile = path.join(cacheRoot, rel)
   try {
     fs.linkSync(cacheFile, target)
     return

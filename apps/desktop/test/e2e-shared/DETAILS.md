@@ -23,10 +23,14 @@ their own `/tmp/cmdr-e2e-fixtures-cache-tmp-<pid>/`, populate the deterministic 
   hardlink) it falls back to copy with a warning. Source of truth: `ensureCacheBuilt()` in `fixtures.ts`.
 
 A cache that got corrupted IN PLACE through a fixture hardlink self-heals: the rename onto a populated directory can't
-land, so `ensureCacheBuilt` re-reads `cacheIsValid(CACHE_ROOT)` on that failure. Valid means another builder genuinely
+land, so `ensureCacheBuilt` re-reads `cacheIsValid(cacheRoot)` on that failure. Valid means another builder genuinely
 won, and the tmp dir goes; invalid means the sitting cache is short, and `swapInCache` renames it aside, renames the new
 one into place, and deletes the old. Two builders racing there both write byte-identical zero-fill, so either order is
-correct.
+correct. Between its two renames no cache exists, so a process that already found the cache valid can still meet
+`ENOENT` on a link: `hardlinkBulkFromCache` then runs `ensureCacheBuilt` again and retries that link once.
+
+`fixtures.test.ts` removes and damages the cache, so it points itself at a private one (`setCacheRootForTests`). ❌
+Never remove the shared cache from a test: other test workers and live E2E runs build into it and link from it.
 
 **Gotcha**: self-healing repairs the CACHE, never the fixture trees already hardlinked to the old inode. A live E2E run
 keeps its short `left/bulk/large-1.dat` and fails the leak guard in whichever spec is finishing, blaming a spec that

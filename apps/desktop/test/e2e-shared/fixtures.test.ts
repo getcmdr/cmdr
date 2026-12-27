@@ -7,11 +7,23 @@
  * pattern. Cleaning up after each test keeps the global state honest.
  */
 
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterAll, afterEach, beforeAll, vi } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 import { execSync } from 'child_process'
-import { createFixtures, cleanupFixtures, getCacheRoot, ensureCacheBuilt } from './fixtures.js'
+import { createFixtures, cleanupFixtures, getCacheRoot, ensureCacheBuilt, setCacheRootForTests } from './fixtures.js'
+
+// These tests remove and damage the cache, so they get their own: the shared one belongs to every
+// test worker and E2E run on the machine.
+let ownCacheDir = ''
+beforeAll(() => {
+  ownCacheDir = fs.mkdtempSync(path.join(path.dirname(getCacheRoot()), 'cmdr-fixtures-test-'))
+  setCacheRootForTests(path.join(ownCacheDir, 'cache'))
+})
+afterAll(() => {
+  setCacheRootForTests(null)
+  fs.rmSync(ownCacheDir, { recursive: true, force: true })
+})
 
 const createdRoots: string[] = []
 
@@ -123,6 +135,50 @@ describe('cleanupFixtures safety guard', () => {
     fs.mkdirSync(perInstance)
     cleanupFixtures(perInstance)
     expect(fs.existsSync(perInstance)).toBe(false)
+  })
+})
+
+describe('a cache that goes missing between the build and the link', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  /** Takes the cache away right before the next `times` links, as another builder's swap does. */
+  function takeCacheAwayBeforeLinks(times: number) {
+    const link = fs.linkSync.bind(fs)
+    let left = times
+    return vi.spyOn(fs, 'linkSync').mockImplementation((from, to) => {
+      if (left > 0) {
+        left -= 1
+        fs.rmSync(getCacheRoot(), { recursive: true, force: true })
+      }
+      link(from, to)
+    })
+  }
+
+  it('builds the cache again and links from it', () => {
+    ensureCacheBuilt()
+    takeCacheAwayBeforeLinks(1)
+
+    const root = track(createFixtures('test-cache-gone'))
+
+    for (const rel of ['left/bulk/large-1.dat', 'left/bulk/medium-20.dat']) {
+      expect(fs.statSync(path.join(root, rel)).ino).toBe(fs.statSync(path.join(getCacheRoot(), rel)).ino)
+    }
+  })
+
+  it('gives up after one retry, with what the link said', () => {
+    ensureCacheBuilt()
+    const link = takeCacheAwayBeforeLinks(2)
+
+    expect(() => createFixtures('test-cache-gone-twice')).toThrow(expect.objectContaining({ code: 'ENOENT' }))
+
+    expect(link).toHaveBeenCalledTimes(2)
+    for (const entry of fs.readdirSync(path.dirname(getCacheRoot()))) {
+      if (entry.startsWith('cmdr-e2e-fixtures-test-cache-gone-twice-')) {
+        track(path.join(path.dirname(getCacheRoot()), entry))
+      }
+    }
   })
 })
 
