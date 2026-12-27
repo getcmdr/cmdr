@@ -175,11 +175,6 @@ impl OpStatus {
     /// The two statuses an op gets when ANOTHER suggestion took its file over: never in the live
     /// set, never selectable, and what leaves a group with nothing to offer.
     pub const RETIRED: [OpStatus; 2] = [OpStatus::Superseded, OpStatus::HandledElsewhere];
-
-    /// Whether another suggestion took this op's file over ([`OpStatus::RETIRED`]).
-    pub fn is_retired(self) -> bool {
-        Self::RETIRED.contains(&self)
-    }
 }
 
 impl ProposalVerb {
