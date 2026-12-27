@@ -828,6 +828,26 @@
   "@servers.sheet.tryNextcloudAddress": {
     "sourceHash": "1afdfc7"
   },
+  "servers.alreadySaved.title": "Bạn đã có “{name}”",
+  "@servers.alreadySaved.title": {
+    "sourceHash": "d891dc3"
+  },
+  "servers.alreadySaved.body": "Mở nguyên như đã lưu, hay cập nhật cài đặt đã lưu theo những gì bạn vừa nhập?",
+  "@servers.alreadySaved.body": {
+    "sourceHash": "7f92e1b"
+  },
+  "servers.alreadySaved.open": "Mở",
+  "@servers.alreadySaved.open": {
+    "sourceHash": "acfe1b4"
+  },
+  "servers.alreadySaved.update": "Cập nhật",
+  "@servers.alreadySaved.update": {
+    "sourceHash": "2f6a708"
+  },
+  "servers.alreadySaved.back": "Quay lại",
+  "@servers.alreadySaved.back": {
+    "sourceHash": "76900f1"
+  },
   "servers.hostKey.firstContactTitle": "Lần đầu kết nối tới {host}",
   "@servers.hostKey.firstContactTitle": {
     "sourceHash": "6282d68"

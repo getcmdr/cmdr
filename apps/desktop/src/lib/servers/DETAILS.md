@@ -583,6 +583,20 @@ somewhere else. Only "Add and open" moves a pane:
   `invalid_url`: `AddServerError` keeps an address that doesn't parse apart from a server that didn't answer, and only
   the second can be added anyway. ❌ Never the default.
 
+❗ **A server that's saved already is asked about first** (`asksAboutSaved` in `open-sign-in.ts`), before anything dials
+or writes, whichever button was pressed: saving it again replaces the saved entry, which silently lost the user and
+group ids someone had set for an NFS place (#1690). The backend mints the typed target's id and the saved list says
+whether it's taken; by PLACE, since an S3 bucket and an NFS export have ids of their own. The attempt answers
+`already_saved`, and `SavedServerStep.svelte` takes the form's place:
+
+- **"Open it"** closes as `open_saved` (❌ not `connected`, which is a live volume), changes nothing, and lands through
+  `onConnected` where picking the place's row would. The pane dials a saved place as it lands.
+- **"Update it"** runs the same round again with `replacesSaved`. The pin and the last-connected time stay.
+- **"Back"** is the form, with everything still typed.
+- **Once per server and sheet**: a first connect takes several rounds, and "Add anyway" can save the server and then
+  fail on its password. Neither asks again; another saved address typed after that does.
+- Return and the focus belong to "Open it", the default button. SMB is out: its add saves a host, not these settings.
+
 ❗ **SMB is the default**, the one that costs nothing when it's wrong: SMB browses with no account, so it asks the user
 for nothing, while defaulting to SFTP would put an account field in front of someone who typed a NAS name off a sticker.
 

@@ -828,6 +828,26 @@
   "@servers.sheet.tryNextcloudAddress": {
     "sourceHash": "1afdfc7"
   },
+  "servers.alreadySaved.title": "你已經有「{name}」了",
+  "@servers.alreadySaved.title": {
+    "sourceHash": "d891dc3"
+  },
+  "servers.alreadySaved.body": "要照原樣開啟，還是用你剛輸入的內容更新已儲存的設定？",
+  "@servers.alreadySaved.body": {
+    "sourceHash": "7f92e1b"
+  },
+  "servers.alreadySaved.open": "開啟",
+  "@servers.alreadySaved.open": {
+    "sourceHash": "acfe1b4"
+  },
+  "servers.alreadySaved.update": "更新",
+  "@servers.alreadySaved.update": {
+    "sourceHash": "2f6a708"
+  },
+  "servers.alreadySaved.back": "返回",
+  "@servers.alreadySaved.back": {
+    "sourceHash": "76900f1"
+  },
   "servers.hostKey.firstContactTitle": "第一次連線到 {host}",
   "@servers.hostKey.firstContactTitle": {
     "sourceHash": "6282d68"

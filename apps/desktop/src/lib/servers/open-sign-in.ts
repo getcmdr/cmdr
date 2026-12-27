@@ -46,10 +46,12 @@ import type { ServerProtocol } from '#lib/ipc/bindings.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import type { ConnectedPlace, SignInSeamRequest, SignInSeamResult } from './connect-flow'
 import type { ConnectRefusalKind } from './connect-refusals'
+import { pathForPickedVolume } from '#lib/file-explorer/navigation/picked-volume-path.js'
 import { parseServerAddress } from './address-parser'
 import { addressForAnotherAccount } from './server-form'
 import { parseServerPath, serverProtocolOfVolumeId } from './server-path-utils'
 import type {
+  SavedMatch,
   SignInAttempt,
   SignInAttemptOutcome,
   SignInEndpoint,
@@ -108,6 +110,10 @@ export type { ConnectedPlace }
  * closes on a live server while every pane stays put reads as a Connect that did
  * nothing. The caller picks the pane (the focused one, or the one showing the Servers list).
  *
+ * A server that's saved already is asked about before anything is dialed or written
+ * (`asksAboutSaved`). "Open it" lands in `onConnected` too, on a place that may not be live: the
+ * pane dials a saved place as it lands there.
+ *
  * `onAdded` is where an "Add" (or "Add anyway") lands: saved, with no pane moved.
  * The Servers list selects the new row; a door with no list on screen leaves it out, and
  * a toast says where the server went instead, so the add is never invisible.
@@ -123,8 +129,13 @@ export async function openAddServerSheet(options: {
     mode: 'add',
     prefill: options.prefill,
     protocol: options.protocol,
-    attempt: (submission, signal) => attemptAdd(submission, options.onSmbHandOff, signal),
+    attempt: asksAboutSaved((submission, signal) => attemptAdd(submission, options.onSmbHandOff, signal)),
   })
+  if (result.kind === 'open_saved') {
+    const path = await savedPlacePath(result.volumeId)
+    if (path) options.onConnected({ volumeId: result.volumeId, root: path })
+    else log.warn('The saved place {volumeId} went before it could be opened', { volumeId: result.volumeId })
+  }
   if (result.kind === 'connected') {
     const root = await placeRootOf(result.volumeId)
     if (root) options.onConnected({ volumeId: result.volumeId, root })
@@ -142,9 +153,54 @@ export async function openAddServerSheet(options: {
 async function savedNameOf(serverId: string): Promise<string> {
   try {
     const servers = await listSavedServers()
-    return servers.find((server) => server.id === serverId)?.displayName ?? serverId
+    return savedMatchIn(servers, serverId)?.name ?? serverId
   } catch {
     return serverId
+  }
+}
+
+/**
+ * What the saved list calls the place or server under `id`. ❗ By its places too: an S3 bucket and
+ * an NFS export are saved under ids of their own, not their account's or server's.
+ */
+function savedMatchIn(servers: SavedServer[], id: string): SavedMatch | null {
+  for (const server of servers) {
+    const place = server.places.find((p) => p.volumeId === id)
+    if (place) return { volumeId: id, name: place.name }
+    if (server.id === id) return { volumeId: id, name: server.displayName }
+  }
+  return null
+}
+
+/** Where a pane goes to open the saved place: where picking its row does, else its root. */
+async function savedPlacePath(volumeId: string): Promise<string | null> {
+  const volume = getVolumes().find((candidate) => candidate.id === volumeId)
+  return volume ? pathForPickedVolume(volume) : await placeRootOf(volumeId)
+}
+
+/**
+ * Stops an add whose server is saved already, before it dials or writes, so the sheet can ask:
+ * saving it again silently replaced the saved entry's settings (an NFS place's user and group ids).
+ *
+ * ❗ **Once per server and sheet.** One add takes several rounds (a host key, a certificate, a
+ * password), and "Add anyway" can save the server and then fail on its password. A server this
+ * sheet was let through for is never asked about again, however it got saved. Another address typed
+ * after that is another question.
+ */
+function asksAboutSaved(attempt: SignInAttempt): SignInAttempt {
+  const letThrough = new Set<string>()
+  return async (submission, signal) => {
+    if (submission.mode === 'add') {
+      const id = await savedServerId(submission.target)
+      if (id !== null && !letThrough.has(id)) {
+        const saved = submission.replacesSaved ? null : savedMatchIn(await listSavedServers(), id)
+        if (saved) return { kind: 'already_saved', saved }
+        letThrough.add(id)
+      }
+      // Closed during the lookup: the dial's own Cancel isn't armed yet.
+      if (signal.aborted) return { kind: 'cancelled' }
+    }
+    return await attempt(submission, signal)
   }
 }
 
@@ -474,7 +530,7 @@ async function savedIdOf(target: ServerTarget): Promise<string | null> {
   const id = await savedServerId(target)
   if (id === null) return null
   const servers = await listSavedServers()
-  return servers.some((server) => server.id === id) ? id : null
+  return savedMatchIn(servers, id) ? id : null
 }
 
 /** An absent place: the first dial, now carrying whatever the user typed. */

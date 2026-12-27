@@ -75,6 +75,8 @@ export type SignInSubmission =
       target: ServerTarget
       secret: SecretOffer | null
       intent: AddIntent
+      /** "Update it": the person saw that this server is saved, and wants what they typed over it. */
+      replacesSaved?: true
       /** Set once the secret field holds an SFTP key file's passphrase, so it's never sent as a password. */
       ssh?: SignInWith
     }
@@ -119,6 +121,12 @@ export type SignInSubmission =
       ssh?: SignInWith
     }
 
+/** The saved place an add would write over. */
+export interface SavedMatch {
+  volumeId: string
+  name: string
+}
+
 /**
  * How one round-trip ended, in the app's own words.
  *
@@ -144,6 +152,8 @@ export type SignInAttemptOutcome =
   | { kind: 'handed_off' }
   /** An add that only saved ("Add", "Add anyway"): the new server's id, for the Servers list to select it. */
   | { kind: 'added'; serverId: string }
+  /** An add whose server is saved already: nothing was dialed or written, and the sheet asks what to do. */
+  | { kind: 'already_saved'; saved: SavedMatch }
   | { kind: 'needs_host_key'; prompt: HostKeyPrompt }
   | { kind: 'needs_certificate'; prompt: CertificatePrompt }
   | { kind: 'host_key_revoked'; key: SftpHostKeyIdentity }
@@ -248,6 +258,8 @@ export type SignInSheetResult =
   | { kind: 'handed_off' }
   /** Add mode: saved and not opened. The new server's saved id. */
   | { kind: 'added'; serverId: string }
+  /** Add mode, "Open it": the server was saved already and stays as it is. ❗ Not `connected`, which is a live volume. */
+  | { kind: 'open_saved'; volumeId: string }
   /** "Use a different account…": the opener takes the person to the add sheet, at the same address. */
   | { kind: 'different_account' }
   /** Edit mode: the changes are written. */

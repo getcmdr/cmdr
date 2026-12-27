@@ -1175,6 +1175,29 @@
   "@servers.sheet.tryNextcloudAddress": {
     "description": "Button offered when a web address answers but doesn't speak WebDAV. It appends the path Nextcloud and ownCloud keep their files under. “Nextcloud” is a product name; keep it as-is. VERB phrase, imperative."
   },
+  "servers.alreadySaved.title": "You already have “{name}”",
+  "@servers.alreadySaved.title": {
+    "description": "Heading of a step in the “Add server” sheet, shown in place of the form when the server someone is adding is already saved in Cmdr.",
+    "placeholders": {
+      "name": "what the Servers list calls the saved server, a bucket, or an NFS export"
+    }
+  },
+  "servers.alreadySaved.body": "Open it as it is, or update its saved settings with what you just typed?",
+  "@servers.alreadySaved.body": {
+    "description": "The question under servers.alreadySaved.title. The two answers are the buttons servers.alreadySaved.open (nothing changes) and servers.alreadySaved.update (the typed settings replace the saved ones). 'it' is the saved server."
+  },
+  "servers.alreadySaved.open": "Open it",
+  "@servers.alreadySaved.open": {
+    "description": "The main button of the “already saved” step in the “Add server” sheet: opens the saved server in the pane and changes nothing. 'it' is the saved server."
+  },
+  "servers.alreadySaved.update": "Update it",
+  "@servers.alreadySaved.update": {
+    "description": "Button of the “already saved” step in the “Add server” sheet: replaces the saved server’s settings with what was typed, then carries on with the add. 'it' is the saved server."
+  },
+  "servers.alreadySaved.back": "Back",
+  "@servers.alreadySaved.back": {
+    "description": "Button of the “already saved” step in the “Add server” sheet: returns to the form with everything still typed in."
+  },
   "servers.hostKey.firstContactTitle": "First time connecting to {host}",
   "@servers.hostKey.firstContactTitle": {
     "description": "Heading of the step where the user approves a server's SSH identity key the first time. Routine, not alarming.",

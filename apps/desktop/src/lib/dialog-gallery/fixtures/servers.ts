@@ -41,6 +41,16 @@ export const serverSignInFixtures: Record<string, SignInSheetFixture | undefined
   add: {
     request: { mode: 'add', attempt: answering({ kind: 'refused', refusal: 'unreachable' }) },
   },
+  'add-already-saved': {
+    request: {
+      mode: 'add',
+      prefill: 'sftp://test_user_1@testnas.local',
+      attempt: answering({
+        kind: 'already_saved',
+        saved: { volumeId: 'sftp-testnas-local-22-test_user_1', name: 'Testnas' },
+      }),
+    },
+  },
   'add-prefilled': {
     request: {
       mode: 'add',

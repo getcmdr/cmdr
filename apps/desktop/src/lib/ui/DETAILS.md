@@ -434,6 +434,8 @@ the Mac markup and keys, so a convention change can't move them unnoticed.
     folder, unlock, go to folder, license activate and try again, sign in, crash report Send, the MTP and ptpcamerad
     Retry, the rename clash's Continue or Move-to-trash overwrite, the extension change's Use, and Change attributes'
     Change (only once a control is touched; `ChangeAttributesDialog.return-safety.svelte.test.ts`).
+  - Default on one step only: the add-server sheet's "already saved" step marks and focuses "Open it", which changes
+    nothing, so Return never writes over the saved server.
   - No default, unchanged: locked sources (Move anyway clears a Locked flag, so Return mustn't press it), the What's
     new, reminder, expiration, Move to Applications, SMB link consent, acknowledgements, About, About this, and
     suggested-ops dialogs (Return pressed nothing there before either), multi-rename and the bulk-rename review (Return
