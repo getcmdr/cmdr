@@ -120,11 +120,10 @@ so the recheck rules can be exercised on a bare ledger.)
 `create_scanned_dirs_at_destination` that fails): commit the ledger, emit `write-error`, keep going no further. The only
 thing cleaned is the partial, which `overwrite::stage_and_land_file` already removed on its way out — a local write
 never leaves one at a real filename. ❌ Never auto-reverse here: an Overwrite's original is gone the moment the new
-bytes take its name (`stage_and_land_file` step 4 deletes the aside), so deleting the replacement leaves the user with
-NEITHER copy, and a mid-batch read error would cost them every file the copy had already replaced. This matches the
-volume engine's error arm (`volume/copy.rs`, "keep completed files, clean up partial files"). The user still has the
-full reversal from history, where they choose it with the whole picture in front of them. Pinned by
-`copy/copy_failure_tests.rs`.
+bytes take its name (`stage_and_land_file`), so deleting the replacement leaves the user with NEITHER copy, and a
+mid-batch read error would cost them every file the copy had already replaced. This matches the volume engine's error
+arm (`volume/copy.rs`, "keep completed files, clean up partial files"). The user still has the full reversal from
+history, where they choose it with the whole picture in front of them. Pinned by `copy/copy_failure_tests.rs`.
 
 ### What the in-flight ledgers record
 
@@ -361,10 +360,10 @@ frontend therefore breaks either silent/clean reading and names both paths at `i
 
 ### Putting an original back that something holds
 
-An Overwrite sets the original aside first, and a cancel or a refused landing renames it home. A scanner or another app
-that opened it meanwhile refuses that rename (Windows mostly, and any share). `../put_back.rs` tries again at the three
-places an original goes home: `DisplacedEntry::restore`, `overwrite.rs` after a refused landing, and
-`DisplacedDestination::restore`.
+An Overwrite that takes two steps sets the original aside first, and a cancel or a refused landing renames it home. A
+scanner or another app that opened it meanwhile refuses that rename (Windows mostly, and any share). `../put_back.rs`
+tries again at the three places an original goes home: `DisplacedEntry::restore`, `overwrite.rs` after a refused
+landing, and `DisplacedDestination::restore`.
 
 - **The waits are the undo's** (`InUseWaits`), with ONE allowance for the whole operation (`put_back_waits.rs`, on the
   operation's state and shared with a synchronize run's parts), so a thousand held files wait no longer than two.
@@ -966,11 +965,11 @@ operation-level lexical verdict (`source.parent() == destination`) answers the w
 refuses a whole batch over one item, and it misses every non-lexical route to the same file. Every answer the conflict
 machinery can give for a self-collision is wrong, so a guard removed without the identity rule in the same change is a
 data-loss change: `Overwrite` (reachable from a configured default or an apply-to-all latch on an earlier real clash)
-sends the item through `stage_and_land_file`, whose replace path sets the destination aside and deletes it — when
-destination IS the source, that leaves same name, same bytes, a NEW inode, broken hard links, and a reset birth time;
-`Overwrite` on a directory is worse, since `safe_overwrite_dir` recreates the source empty and the copy then walks a
-file list pointing at the vanished original; `Stop` shows "this file conflicts with itself" with identical size and
-mtime on both sides; `Skip` silently does nothing.
+sends the item through `stage_and_land_file`, which replaces the destination with a copy of itself — when destination IS
+the source, that leaves same name, same bytes, a NEW inode, broken hard links, and a reset birth time; `Overwrite` on a
+directory is worse, since `safe_overwrite_dir` recreates the source empty and the copy then walks a file list pointing
+at the vanished original; `Stop` shows "this file conflicts with itself" with identical size and mtime on both sides;
+`Skip` silently does nothing.
 
 **Copy asks per TOP-LEVEL source, before the loop.** `copy_files_with_progress_inner` walks `sources` right after the
 transaction is opened and seeds `dir_remap` with `<dest>/<name>` → the free name. The loop below it iterates the scan's
@@ -1436,8 +1435,8 @@ only when it's refused does `stage_and_land_file` clear the temp (`cmdr_fs::meta
 fold what it cleared into the set. A plain file stays one `copyfile` + one `rename`
 (`metadata_matrix_tests.rs::a_plain_file_through_the_clone_arm_never_calls_the_metadata_helper`). A second refusal
 surfaces the FIRST error, and the cleared temp is removable. The set then goes on the final name (`PostLanding::Apply`),
-after the aside swap on an Overwrite, or back to the caller (`PostLanding::HandBack`): a cross-FS move's staging
-landing, because Phase 3 renames the item again, and a failed Phase 3's staging cleanup must be able to remove it.
+after an Overwrite's replace, or back to the caller (`PostLanding::HandBack`): a cross-FS move's staging landing,
+because Phase 3 renames the item again, and a failed Phase 3's staging cleanup must be able to remove it.
 `move_op/cross_fs.rs` keeps a sparse map (staged path → set, only for items that have one) and applies it at each item's
 final path after Phase 3, before the flush. **Accepted gap**: a crash between the landing and the post-landing step
 leaves the file without its ACL or flags, and nothing records that; the bytes are safe, and re-copying restores it.
@@ -1596,9 +1595,9 @@ Who waits for the pass and who syncs each file:
   fallback is never the ANSWER: xnu discards the volume sync's write errors (`handle_sync_volume` in
   `bsd/vfs/vfs_syscalls.c`, `main` as of 2026-11-12, read at the source), so only a per-file `fsync` can report one,
   which is also why the pass syncs by path rather than per volume.
-- **A landing that REPLACES an existing file syncs first** (`DeviceBarriers::hand_over`, before the original steps
-  aside), every strategy's temp, a clone's too: renaming unsynced bytes over the user's file means an OS crash can leave
-  neither version. A cross-FS move hands over everything still waiting before Phase 3 (`hand_over_written`), whose
+- **A landing that REPLACES an existing file syncs first** (`DeviceBarriers::hand_over`, before the original is
+  touched), every strategy's temp, a clone's too: renaming unsynced bytes over the user's file means an OS crash can
+  leave neither version. A cross-FS move hands over everything still waiting before Phase 3 (`hand_over_written`), whose
   renames move whole staged subtrees and whose merge Overwrites land staged files over the user's.
 - **A network mount syncs each file** (`smbfs`, `nfs`, `webdav`; no `MNT_LOCAL`). There the `fsync` IS the server's
   flush (no barrier tier follows it), so deferring buys nothing, and re-opening each file by path at the pass would cost

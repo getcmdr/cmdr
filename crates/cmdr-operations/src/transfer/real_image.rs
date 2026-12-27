@@ -305,6 +305,8 @@ async fn an_original_set_aside_when_the_drive_was_pulled_is_still_there_when_it_
     let op_id = OperationId::from_wire("op-real-image-aside");
     engine.status().register(&op_id, WriteOperationType::Copy, Vec::new());
 
+    // Only the two-step way sets an original aside.
+    state.scope().replace_hook().refuse();
     let park = state.scope().aside_park().park_next_overwrite();
     let sources = vec![source.clone()];
     let destination = volume.mount_point.clone();

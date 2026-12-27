@@ -173,6 +173,32 @@ pub(crate) fn filesystem_at(path: &Path) -> Option<cmdr_fs::filesystem_kind::Fil
 /// check and nothing else; a wrong "yes" would make an undo refuse every item it
 /// landed there.
 pub(crate) fn keeps_node_identity(path: &Path) -> bool {
+    is_on_a_known_disk_format(path)
+}
+
+/// Whether renaming a file onto another in `folder` leaves the old one or the new one at the
+/// name whenever the power goes, and replaces what's AT that name.
+///
+/// The same allowlist: each of these formats does it in one journaled or copy-on-write step.
+/// ❌ Not FAT32 or exFAT, which have no journal, so a driver that drops the old entry before it
+/// writes the new one can lose both. ❌ Not a share the OS mounted: a server may put the file
+/// where a link at the name LEADS (`hidden_links::replaces_in_one_step`, #2298). A wrong "no"
+/// costs an Overwrite two more calls.
+pub(crate) fn replaces_in_one_step(folder: &Path) -> bool {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        is_on_a_known_disk_format(folder) && !cmdr_fs::dir_read::hidden_loops::may_hide_links(folder)
+    }
+    #[cfg(target_family = "wasm")]
+    {
+        let _ = folder;
+        false
+    }
+}
+
+/// Whether `path` sits on a disk format this OS's own driver keeps in order: one with stable
+/// nodes and a journal (or copy on write).
+fn is_on_a_known_disk_format(path: &Path) -> bool {
     use cmdr_fs::filesystem_kind::FilesystemKind;
     filesystem_at(path).is_some_and(|filesystem| match filesystem.kind {
         FilesystemKind::Apfs
