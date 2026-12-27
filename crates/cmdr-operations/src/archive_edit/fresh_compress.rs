@@ -126,6 +126,11 @@ pub(super) async fn start(
     volume_ids.sort();
     volume_ids.dedup();
     let summary_source = source_paths.first().and_then(|path| label_of(path));
+    let footprint = crate::manager::Footprint::making(
+        crate::manager::places_on(&*source_volume, &source_paths),
+        false,
+        crate::manager::place_on(&*dest_volume, &archive_path),
+    );
     let descriptor = OperationDescriptor {
         operation_id: operation_id.clone(),
         operation_type: WriteOperationType::Compress,
@@ -142,6 +147,7 @@ pub(super) async fn start(
                 Some((&*dest_volume, &*archive_path)),
             )),
         },
+        footprint,
         // A new archive is this op's own file, so a rollback removes it; compressing
         // over an existing one is the same all-or-nothing rewrite as any zip edit.
         rollback_support: if net_new {

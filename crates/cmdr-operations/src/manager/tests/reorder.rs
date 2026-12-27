@@ -9,7 +9,7 @@
 use super::*;
 
 /// The ids of `mgr`'s live rows, in snapshot (= admission) order.
-fn order_of(mgr: &OperationManager) -> Vec<OperationId> {
+pub(super) fn order_of(mgr: &OperationManager) -> Vec<OperationId> {
     mgr.list()
         .into_iter()
         .map(|row| OperationId::from_wire(row.operation_id))
@@ -18,13 +18,13 @@ fn order_of(mgr: &OperationManager) -> Vec<OperationId> {
 
 /// A held operation on `engine`: registered, and released (settled) when the
 /// returned sender fires. Whether it runs or queues depends on its lanes.
-struct Held {
-    id: OperationId,
-    started: oneshot::Receiver<()>,
-    release: oneshot::Sender<()>,
+pub(super) struct Held {
+    pub(super) id: OperationId,
+    pub(super) started: oneshot::Receiver<()>,
+    pub(super) release: oneshot::Sender<()>,
 }
 
-fn hold(engine: &TestOperations, label: &str, lanes: Vec<&str>) -> Held {
+pub(super) fn hold(engine: &TestOperations, label: &str, lanes: Vec<&str>) -> Held {
     let id = OperationId::from_wire(label);
     let (started_tx, started_rx) = oneshot::channel();
     let (release_tx, release_rx) = oneshot::channel();
@@ -42,7 +42,7 @@ fn hold(engine: &TestOperations, label: &str, lanes: Vec<&str>) -> Held {
 
 /// One running op holding `lane`, then `waiting` ops queued behind it on the
 /// same lane, in registration order.
-async fn line(engine: &TestOperations, waiting: usize) -> (Held, Vec<Held>) {
+pub(super) async fn line(engine: &TestOperations, waiting: usize) -> (Held, Vec<Held>) {
     let lane = "lane".to_string();
     let mut running = hold(engine, "running", vec![&lane]);
     (&mut running.started).await.expect("the first op is admitted at once");
@@ -60,7 +60,7 @@ async fn line(engine: &TestOperations, waiting: usize) -> (Held, Vec<Held>) {
 
 /// Drops whatever is still queued, then lets the running op settle, so no test
 /// leaves a task parked on a oneshot.
-fn finish(engine: &TestOperations, running: Held, queued: Vec<Held>) {
+pub(super) fn finish(engine: &TestOperations, running: Held, queued: Vec<Held>) {
     for held in &queued {
         engine.manager().cancel_if_queued(&held.id);
     }

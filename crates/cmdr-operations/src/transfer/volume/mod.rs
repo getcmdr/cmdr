@@ -375,6 +375,7 @@ mod metadata_loss_tests;
 mod agent_link_tests;
 #[cfg(test)]
 mod copy_hold_tests;
+
 /// A selected local link copied to another volume lands as what it points at.
 #[cfg(test)]
 mod copy_selected_link_tests;
@@ -433,3 +434,6 @@ mod rename_merge_walk_tests;
 /// A source listing one name twice: the second item is a clash for the policy.
 #[cfg(test)]
 mod repeated_name_tests;
+/// Two copies on one drive at once, as "Start now" makes them.
+#[cfg(test)]
+mod started_beside_tests;

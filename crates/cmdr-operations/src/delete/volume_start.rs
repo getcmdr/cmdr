@@ -64,12 +64,17 @@ impl super::super::Operations {
             summary.items = Some(volume_items_at(&**volume, &sources, config.source_kinds, None));
         }
 
+        let footprint = manager::Footprint::changing(match &volume {
+            Some(volume) => manager::places_on(&**volume, &sources),
+            None => sources.iter().map(|source| source.wire().into_owned()).collect(),
+        });
         let descriptor = OperationDescriptor {
             operation_id: operation_id.clone(),
             operation_type: WriteOperationType::Delete,
             lanes: vec![lane],
             volume_ids: vec![volume_id.clone()],
             summary,
+            footprint,
             // Deleted is deleted; there's nothing for a rollback to put back.
             rollback_support: crate::types::RollbackSupport::NothingToPutBack,
             preview_id: config.preview_id.clone(),

@@ -230,12 +230,17 @@ impl crate::Operations {
             destination: None,
             items: None,
         };
+        let footprint = manager::Footprint::renaming(
+            rows.iter().map(|row| row.source.wire().into_owned()).collect(),
+            rows.iter().map(|row| row.destination.wire().into_owned()).collect(),
+        );
         let descriptor = OperationDescriptor {
             operation_id: operation_id.clone(),
             operation_type: WriteOperationType::Rename,
             lanes,
             volume_ids,
             summary,
+            footprint,
             // A rename moves no bytes: cancelling stops before the next name, and
             // the ones already renamed stay renamed.
             rollback_support: crate::types::RollbackSupport::InstantChange,

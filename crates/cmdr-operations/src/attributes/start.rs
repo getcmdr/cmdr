@@ -67,12 +67,14 @@ impl crate::Operations {
         let paths: Vec<AppPathBuf> = sources.iter().map(|(path, _)| path.clone()).collect();
         let mut summary = path_summary_at(&paths, None);
         summary.items = Some(volume_items_at(&*volume, &paths, None, None));
+        let footprint = manager::Footprint::changing(manager::places_on(&*volume, &paths));
         let descriptor = OperationDescriptor {
             operation_id: operation_id.clone(),
             operation_type: OP_TYPE,
             lanes: vec![volume.lane_key()],
             volume_ids: vec![volume_id.clone()],
             summary,
+            footprint,
             rollback_support: RollbackSupport::AttributeChange,
             preview_id: None,
             reverses: None,

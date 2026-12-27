@@ -307,6 +307,7 @@ impl crate::Operations {
             .map(|v| v.lane_key())
             .unwrap_or_else(|| LaneKey::new(request.parent_volume_id.as_str()));
 
+        let footprint = crate::manager::Footprint::changing(vec![request.archive_path.wire().into_owned()]);
         let descriptor = OperationDescriptor {
             operation_id: operation_id.clone(),
             operation_type: WriteOperationType::ArchiveEdit,
@@ -314,6 +315,7 @@ impl crate::Operations {
             // Mark the parent drive busy while editing (the manager drops `root`).
             volume_ids: vec![request.parent_volume_id.clone()],
             summary: request.summary,
+            footprint,
             // A zip edit is a whole-archive temp+rename rewrite: it either lands or
             // it doesn't, so there's no half-written state to reverse.
             rollback_support: crate::types::RollbackSupport::ArchiveRewrite,

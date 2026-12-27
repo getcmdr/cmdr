@@ -183,12 +183,18 @@ impl crate::Operations {
                 Some((&*dest_volume, &*dest_path)),
             )),
         };
+        let footprint = crate::manager::Footprint::transfer(
+            crate::manager::places_on(&*source_volume, &source_paths),
+            true,
+            crate::manager::place_on(&*dest_volume, &dest_path),
+        );
         let descriptor = OperationDescriptor {
             operation_id: operation_id.clone(),
             operation_type: WriteOperationType::Move,
             lanes,
             volume_ids: vec![source_volume_id.clone(), dest_volume_id],
             summary,
+            footprint,
             // Moving OUT of a zip rewrites the archive to drop the entries: that
             // rewrite is all-or-nothing, so there's nothing partial to reverse.
             rollback_support: crate::types::RollbackSupport::ArchiveMoveOut,

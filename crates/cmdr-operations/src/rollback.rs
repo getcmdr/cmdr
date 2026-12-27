@@ -709,6 +709,7 @@ impl crate::Operations {
                 destination: plan.summary.to.clone(),
                 items: None,
             },
+            footprint: crate::manager::Footprint::untold(),
             // This IS the reversal. Offering to roll back a rollback would ask the
             // engine to re-apply what the person just chose to undo.
             rollback_support: crate::types::RollbackSupport::IsReversal,

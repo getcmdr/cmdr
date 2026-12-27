@@ -79,6 +79,7 @@ impl ManagedOperationFixture {
         let settle_id = id.clone();
         engine.manager().spawn_managed(
             OperationDescriptor {
+                footprint: crate::manager::Footprint::untold(),
                 operation_id: id.clone(),
                 operation_type: WriteOperationType::Copy,
                 lanes: vec![lane.clone()],
@@ -521,6 +522,7 @@ async fn every_transfer_start_has_exactly_one_finish_however_the_op_ends() {
                 volume.clone(),
                 vec![LaneKey::new("gauge-lane".to_string())],
                 OperationSummaryText::default(),
+                crate::manager::Footprint::untold(),
                 None,
                 1,
                 None,
@@ -578,6 +580,7 @@ async fn a_panicking_op_task_finishes_its_transfer_start_exactly_once() {
     let id = op.clone();
     engine.manager().spawn_managed(
         OperationDescriptor {
+            footprint: crate::manager::Footprint::untold(),
             operation_id: op.clone(),
             operation_type: WriteOperationType::Copy,
             lanes: vec![LaneKey::new("gauge-panic-lane".to_string())],

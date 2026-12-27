@@ -111,12 +111,18 @@ impl crate::Operations {
             destination: Some(volume.name().to_string()),
             items: Some(items),
         };
+        let footprint = manager::Footprint::transfer(
+            manager::places_on(&*volume, &source_paths),
+            true,
+            manager::place_on(&*volume, &dest_path),
+        );
         let descriptor = manager::OperationDescriptor {
             operation_id: operation_id.clone(),
             operation_type: WriteOperationType::Move,
             lanes: vec![lane],
             volume_ids: vec![volume_id],
             summary,
+            footprint,
             // A same-volume move is a server-side rename-merge with no rollback:
             // it stops without reversing and reports `rolled_back: false`. Also
             // true where the volume's renames copy (`moves_by_copy`), decided only

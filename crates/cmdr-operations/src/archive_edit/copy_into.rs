@@ -410,6 +410,11 @@ impl crate::Operations {
             .map(|v| v.lane_key())
             .unwrap_or_else(|| LaneKey::new(parent_volume_id.as_str()));
         let summary_source = source_paths.first().and_then(|p| label_of(p));
+        let footprint = crate::manager::Footprint::making(
+            crate::manager::places_on(&*source_volume, &source_paths),
+            is_move,
+            archive_path.wire().into_owned(),
+        );
         let descriptor = OperationDescriptor {
             operation_id: operation_id.clone(),
             operation_type,
@@ -420,6 +425,7 @@ impl crate::Operations {
                 destination: None,
                 items: None,
             },
+            footprint,
             // A zip edit is a whole-archive temp+rename rewrite: it either lands or
             // it doesn't, so there's no half-written state to reverse.
             rollback_support: crate::types::RollbackSupport::ArchiveRewrite,

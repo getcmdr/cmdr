@@ -215,12 +215,18 @@ impl crate::Operations {
                 Some((&*dest_volume, &dest_path)),
             )),
         };
+        let footprint = manager::Footprint::transfer(
+            manager::places_on(&*source_volume, &source_paths),
+            false,
+            manager::place_on(&*dest_volume, &dest_path),
+        );
         let descriptor = manager::OperationDescriptor {
             operation_id: operation_id.clone(),
             operation_type: WriteOperationType::Copy,
             lanes,
             volume_ids: vec![source_volume_id, dest_volume_id],
             summary,
+            footprint,
             // Every file this writes is a NEW one at the destination, so cancelling
             // with rollback can delete them again (`cleanup.rs`).
             rollback_support: crate::types::RollbackSupport::Supported,

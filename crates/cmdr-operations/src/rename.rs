@@ -716,6 +716,7 @@ fn rename_descriptor(
             destination: Some(name(to)),
             items: None,
         },
+        footprint: crate::manager::Footprint::untold(),
         // An instant metadata op has no partial state, and no cancel path that
         // could catch it mid-flight.
         rollback_support: crate::types::RollbackSupport::InstantChange,

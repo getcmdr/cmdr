@@ -133,7 +133,7 @@ fn local_location_at(path: &AppPath) -> String {
 
 /// A native path as the app path its location text is built from: `from_native`, else the
 /// native row door (the text kept as spelled). `None` for one neither takes (empty, a `..`).
-fn app_of_native(path: &Path) -> Option<AppPathBuf> {
+pub(crate) fn app_of_native(path: &Path) -> Option<AppPathBuf> {
     #[cfg(not(target_family = "wasm"))]
     if let Ok(native) = AppPathBuf::from_native(path) {
         return Some(native);
