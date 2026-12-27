@@ -505,7 +505,8 @@ never need. What it does to a search: `src-tauri/src/search/DETAILS.md` § "One 
   Never in `RunInputs`, so no recent search or snapshot has it, and an agent's prefill turns it off
   (`applySearchPrefill`).
 - **Only Enter runs a query while it's on** (`scheduleSearch`): a debounced one doesn't walk, so its answer would be the
-  index's, under a switch that says otherwise.
+  index's, under a switch that says otherwise. For the same reason an index that finishes loading runs nothing then
+  (`runGatedSearch`), and an answer of the index that was still out leaves ⏎ on the search (`executeQuery`).
 - **It asks for all 10,000 rows at once** (`build-search-query.ts`), since a later page may have nothing to answer from.
 - **It doesn't wait for the index to load** (`isIndexReady`).
 
