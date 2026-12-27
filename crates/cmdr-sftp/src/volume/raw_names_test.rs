@@ -2,10 +2,12 @@
 //! gets for one, and what the server is asked for when it's handed back. ❗ A look-alike in
 //! either direction is another file. The same against OpenSSH: `integration_test.rs`.
 //!
-//! Unix only: on Windows the client reads names as text, so such a listing ends the session.
-#![cfg(unix)]
+//! Those cells are Unix only: on Windows the client reads names as text, so such a listing ends
+//! the session.
 
-use cmdr_fs::app_path::{AppNameBuf, AppPathBuf, PathArithmetic};
+#[cfg(unix)]
+use cmdr_fs::app_path::PathArithmetic;
+use cmdr_fs::app_path::{AppNameBuf, AppPathBuf};
 use cmdr_fs::volume::Volume;
 
 use super::super::testing::{app_at, approve_and_connect, fixture_host};
@@ -14,23 +16,30 @@ use crate::transport::test_peers::{Door, FakeSftp, RecordingServer};
 use crate::volume::SftpVolume;
 
 /// One byte apart, and both read as `caf` and a replacement character.
+#[cfg(unix)]
 const E_ACUTE: &[u8] = b"caf\xE9.txt";
+#[cfg(unix)]
 const E_GRAVE: &[u8] = b"caf\xE8.txt";
 /// What a lossy spelling would name.
+#[cfg(unix)]
 const LOSSY: &str = "caf\u{FFFD}.txt";
 
 const REMOVE: u8 = 13;
+#[cfg(unix)]
 const RENAME: u8 = 18;
+#[cfg(unix)]
 const OPENDIR: u8 = 11;
+#[cfg(unix)]
 const STAT: u8 = 17;
+#[cfg(unix)]
 const MKDIR: u8 = 14;
 
-async fn server() -> (RecordingServer, SftpVolume) {
+async fn server_holding(names: &'static [&'static [u8]]) -> (RecordingServer, SftpVolume) {
     let server = RecordingServer::start(Door {
         open: true,
         sftp: Some(FakeSftp {
             folders: &["/"],
-            names: &[E_ACUTE, E_GRAVE, b"plain.txt"],
+            names,
             ..FakeSftp::default()
         }),
         ..Door::default()
@@ -49,15 +58,16 @@ fn string(bytes: &[u8]) -> Vec<u8> {
 }
 
 /// The path a row carries, once it crossed IPC as text.
-fn sent_back(volume: &[cmdr_fs::entry::FileEntry], name: &[u8]) -> AppPathBuf {
+fn sent_back(rows: &[cmdr_fs::entry::FileEntry], name: &[u8]) -> AppPathBuf {
     let name = AppNameBuf::from_native_bytes(name).expect("a name");
-    let row = volume.iter().find(|row| *row.name == *name).expect("its row");
+    let row = rows.iter().find(|row| *row.name == *name).expect("its row");
     AppPathBuf::from_text(&row.path.wire()).expect("a row's path")
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn two_names_one_byte_apart_are_two_rows_and_each_request_names_its_own() {
-    let (server, volume) = server().await;
+    let (server, volume) = server_holding(&[E_ACUTE, E_GRAVE, b"plain.txt"]).await;
     let rows = volume.list_directory(&app_at(&volume, "/"), None).await.expect("lists");
     assert_eq!(rows.len(), 3, "{rows:?}");
     assert!(rows.iter().all(|row| row.name != LOSSY), "{rows:?}");
@@ -80,9 +90,10 @@ async fn two_names_one_byte_apart_are_two_rows_and_each_request_names_its_own() 
     assert_eq!(server.requests(REMOVE), vec![string(b"/caf\xE9.txt")]);
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn a_folder_with_such_a_name_is_made_and_listed_by_its_bytes() {
-    let (server, volume) = server().await;
+    let (server, volume) = server_holding(&[E_ACUTE, E_GRAVE, b"plain.txt"]).await;
     let folder = app_at(&volume, "/")
         .join(&AppNameBuf::from_native_bytes(b"d\xEDa").expect("a name"))
         .expect("joins");
@@ -94,4 +105,21 @@ async fn a_folder_with_such_a_name_is_made_and_listed_by_its_bytes() {
     assert_eq!(server.requests(OPENDIR), vec![string(b"/d\xEDa")]);
     volume.delete(&sent_back(&rows, E_ACUTE)).await.expect("deletes");
     assert_eq!(server.requests(REMOVE), vec![string(b"/d\xEDa/caf\xE9.txt")]);
+}
+
+/// A name that IS text, holding a character the app's escapes are made of: it's spelled
+/// escaped, and has to reach the server as the plain UTF-8 it was listed in. On every OS.
+#[tokio::test]
+async fn a_name_that_looks_like_an_escape_goes_back_as_it_was_listed() {
+    const LISTED: &str = "caf\u{10FEE9}.txt";
+    const NAMES: &[&[u8]] = &[LISTED.as_bytes()];
+    let (server, volume) = server_holding(NAMES).await;
+    let rows = volume.list_directory(&app_at(&volume, "/"), None).await.expect("lists");
+
+    volume
+        .delete(&sent_back(&rows, LISTED.as_bytes()))
+        .await
+        .expect("deletes");
+
+    assert_eq!(server.requests(REMOVE), vec![string(format!("/{LISTED}").as_bytes())]);
 }

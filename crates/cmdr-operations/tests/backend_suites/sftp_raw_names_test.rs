@@ -12,9 +12,8 @@ use std::time::Duration;
 
 use cmdr_fs::app_path::{AppName, AppNameBuf, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::testing::{TestDir, test_volume_id, wait_until_async};
+use cmdr_fs::testing::{test_volume_id, wait_until_async};
 use cmdr_fs::volume::{BackendKind, InMemoryVolume, Volume};
-use cmdr_local::LocalVolume;
 use cmdr_operation_log::rollback::{execute_rollback, rollback_operation};
 use cmdr_operation_log::types::{Initiator, OperationId};
 use cmdr_operations::testing::{
@@ -24,7 +23,7 @@ use cmdr_operations::{Operations, VolumeCopyConfig, WriteOperationConfig};
 
 use super::network_transfer_test_support::budget;
 use super::sftp_test_support::{SftpFixture, fixture_on};
-use super::suite_host::{engine_journaling_into, suite_engine, volume_host, volume_lookup, volumes};
+use super::suite_host::{engine_journaling_into, suite_engine, volume_lookup, volumes};
 
 /// The folder everything sits in: `día` in latin-1.
 const FOLDER: &[u8] = b"d\xEDa";
@@ -327,6 +326,9 @@ async fn sftp_integration_deleting_a_name_that_isnt_utf8_spares_its_look_alikes(
 #[cfg(target_os = "macos")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_mac_disk_refuses_a_name_that_isnt_utf8_and_says_so() {
+    use super::suite_host::volume_host;
+    use cmdr_fs::testing::TestDir;
+    use cmdr_local::LocalVolume;
     use cmdr_operations::ConflictResolution;
 
     let source: Arc<dyn Volume> = Arc::new(
