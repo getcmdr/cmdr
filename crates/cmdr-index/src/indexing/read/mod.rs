@@ -9,6 +9,8 @@
 //! - [`queries`]: the IPC read surface (status + dir-stats); no registry
 //!   mutation.
 //! - [`entry`]: one entry's row by path (the point read behind `folder_sizes`).
+//! - [`files_below`]: every file under a folder, for a caller that sums them up and
+//!   can stop the read at any row.
 //! - [`expected_totals`]: index-derived write-op progress-bar denominators.
 //! - [`pending_sizes`]: the per-directory "size updating" hourglass marked-set.
 //! - [`handles`]: the volume-keyed tables the two handles above live in, and the
@@ -18,6 +20,7 @@ pub(crate) mod coverage;
 pub(crate) mod enrichment;
 pub(crate) mod entry;
 pub mod expected_totals;
+pub(crate) mod files_below;
 mod handles;
 pub(crate) mod pending_sizes;
 pub(crate) mod queries;

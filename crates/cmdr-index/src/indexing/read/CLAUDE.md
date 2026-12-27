@@ -5,8 +5,8 @@ Serve recursive sizes, index status, and coverage back to the app. Everything he
 
 `enrichment.rs` the `ReadPool` type + `enrich_entries_with_index[_on_volume]`; `coverage.rs` the search frontier and
 `CoverageToken` (read-only — the WALK is `../lifecycle/cover/`); `queries.rs` the IPC read surface, no registry
-mutation; `expected_totals.rs` progress denominators; `pending_sizes.rs` the "size updating" hourglass; `handles.rs` the
-volume-keyed handle tables.
+mutation; `files_below.rs` a folder's files at any depth; `expected_totals.rs` progress denominators; `pending_sizes.rs`
+the "size updating" hourglass; `handles.rs` the volume-keyed handle tables.
 
 ## Must-knows
 
