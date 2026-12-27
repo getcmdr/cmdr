@@ -728,7 +728,7 @@ pub async fn execute_multi_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx,
     };
     let proposed = tokio::task::spawn_blocking(move || {
         let conn = cmdr_main_db::open_write_connection(&db_path)?;
-        cmdr_suggested_ops::propose(&conn, &sweep, std::slice::from_ref(&group), now_secs())
+        cmdr_suggested_ops::propose(&conn, &sweep, std::slice::from_ref(&group), crate::clock::now_secs())
     })
     .await
     .map_err(|e| ToolError::internal(e.to_string()))?
@@ -744,14 +744,6 @@ pub async fn execute_multi_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx,
         "protectedFiles": refused.len(),
         "note": "Nothing was renamed. The user reviews the proposal in Cmdr and approves or rejects it.",
     }))
-}
-
-fn now_secs() -> i64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
-        .unwrap_or(0)
 }
 
 /// Unused outside the schema's own test: the knob names, for the schema to stay in step.

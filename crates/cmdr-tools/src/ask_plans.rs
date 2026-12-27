@@ -11,6 +11,7 @@ use cmdr_agent_tools::{Caution, PlaceIdentity, WriteIntent};
 use cmdr_fs::volume::VolumeId;
 use cmdr_operations::{ConflictResolution, LeftBehind, PlannedWrite, Reversibility};
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Runtime};
 use tokio_util::sync::CancellationToken;
@@ -69,14 +70,29 @@ pub(super) fn open_plan(item: Option<&CursorItem>, opener: Option<String>) -> As
 }
 
 fn parse_cursor_item(payload: &str, expected_id: &str) -> Option<Result<Option<CursorItem>, String>> {
+    parse_described(
+        payload,
+        expected_id,
+        "item",
+        "The frontend couldn't say what's under the cursor",
+    )
+}
+
+/// The frontend's answer to a describe request: what it holds under `key`, `None` for another request's answer.
+fn parse_described<T: DeserializeOwned>(
+    payload: &str,
+    expected_id: &str,
+    key: &str,
+    not_ok: &str,
+) -> Option<Result<Option<T>, String>> {
     let resp = serde_json::from_str::<Value>(payload).ok()?;
     if resp.get("requestId").and_then(|v| v.as_str()) != Some(expected_id) {
         return None;
     }
     if resp.get("ok").and_then(|v| v.as_bool()) != Some(true) {
-        return Some(Err("The frontend couldn't say what's under the cursor".to_string()));
+        return Some(Err(not_ok.to_string()));
     }
-    Some(serde_json::from_value(resp.get("item").cloned().unwrap_or(Value::Null)).map_err(|e| e.to_string()))
+    Some(serde_json::from_value(resp.get(key).cloned().unwrap_or(Value::Null)).map_err(|e| e.to_string()))
 }
 
 pub(super) async fn plan_open_under_cursor<R: Runtime>(app: &AppHandle<R>, _ctx: &ToolCtx, _params: &Value) -> AskPlan {
@@ -245,14 +261,12 @@ fn value_text(value: &Value) -> String {
 }
 
 fn parse_setting_description(payload: &str, expected_id: &str) -> Option<Result<Option<SettingDescription>, String>> {
-    let resp = serde_json::from_str::<Value>(payload).ok()?;
-    if resp.get("requestId").and_then(|v| v.as_str()) != Some(expected_id) {
-        return None;
-    }
-    if resp.get("ok").and_then(|v| v.as_bool()) != Some(true) {
-        return Some(Err("The frontend couldn't describe the setting".to_string()));
-    }
-    Some(serde_json::from_value(resp.get("setting").cloned().unwrap_or(Value::Null)).map_err(|e| e.to_string()))
+    parse_described(
+        payload,
+        expected_id,
+        "setting",
+        "The frontend couldn't describe the setting",
+    )
 }
 
 pub(super) async fn plan_set_setting<R: Runtime>(app: &AppHandle<R>, _ctx: &ToolCtx, params: &Value) -> AskPlan {

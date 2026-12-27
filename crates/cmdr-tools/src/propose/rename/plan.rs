@@ -23,6 +23,7 @@ use super::rows::{
 };
 use super::store::{RenameDraft, RenameDraftRow, RenameProposalSnapshot};
 use crate::AgentToolResult;
+use crate::clock::now_secs;
 use crate::params::{ParamViolation, check_object, list_names};
 use crate::policy::ToolCtx;
 use crate::propose::evidence::{EvidenceRejection, EvidenceScope, ImageFactsLedger};
@@ -265,14 +266,6 @@ fn stage_draft<R: Runtime>(
         })?
         .ok_or_else(unavailable)
         .map_err(ProposalRefusal::from)
-}
-
-fn now_secs() -> i64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
 }
 
 pub(crate) async fn execute_propose_rename_plan<R: Runtime>(

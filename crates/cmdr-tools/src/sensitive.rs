@@ -376,16 +376,18 @@ fn check_autostart(path: &str, moved: &[Moved]) -> Result<(), WriteStop> {
     }
 }
 
-/// [`write_target_gate`] for a caller with no deadline of its own: the resolve runs on a thread
-/// that's abandoned at `budget` if a hung mount holds it, which fails closed.
-pub(crate) fn write_target_gate_within(path: &str, budget: Duration) -> Result<(), WriteStop> {
+/// `check` on a thread named `thread`, abandoned at `budget` if a hung mount holds it, which fails closed.
+fn checked_within<T: Send + 'static>(
+    thread: &str,
+    path: &str,
+    budget: Duration,
+    check: fn(&str) -> Result<T, WriteStop>,
+) -> Result<T, WriteStop> {
     let (send, answer) = channel();
     let owned = path.to_string();
-    let spawned = std::thread::Builder::new()
-        .name("sensitive-write-gate".into())
-        .spawn(move || {
-            let _ = send.send(write_target_gate(&owned));
-        });
+    let spawned = std::thread::Builder::new().name(thread.into()).spawn(move || {
+        let _ = send.send(check(&owned));
+    });
     if spawned.is_err() {
         return Err(WriteStop::Unchecked);
     }
@@ -393,6 +395,12 @@ pub(crate) fn write_target_gate_within(path: &str, budget: Duration) -> Result<(
         Ok(result) => result,
         Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => Err(WriteStop::Unchecked),
     }
+}
+
+/// [`write_target_gate`] for a caller with no deadline of its own: the resolve runs on a thread
+/// that's abandoned at `budget` if a hung mount holds it, which fails closed.
+pub(crate) fn write_target_gate_within(path: &str, budget: Duration) -> Result<(), WriteStop> {
+    checked_within("sensitive-write-gate", path, budget, write_target_gate)
 }
 
 /// Whether the item at `path` (app text) may be copied, moved, trashed, compressed, or renamed.
@@ -481,20 +489,7 @@ fn holds_on(path: &str, data_dir: Option<&Path>, moved: &[(Dir, PathBuf)]) -> Re
 
 /// [`holds`] on a thread abandoned at `budget`, failing closed.
 pub(crate) fn holds_within(path: &str, budget: Duration) -> Result<Vec<Holds>, WriteStop> {
-    let (send, answer) = channel();
-    let owned = path.to_string();
-    let spawned = std::thread::Builder::new()
-        .name("sensitive-holds".into())
-        .spawn(move || {
-            let _ = send.send(holds(&owned));
-        });
-    if spawned.is_err() {
-        return Err(WriteStop::Unchecked);
-    }
-    match answer.recv_timeout(budget) {
-        Ok(result) => result,
-        Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => Err(WriteStop::Unchecked),
-    }
+    checked_within("sensitive-holds", path, budget, holds)
 }
 
 /// What protected ground the entry at `path` (the source volume's own spelling) is where it sits,
@@ -609,20 +604,7 @@ pub(crate) fn physical_place(path: &str) -> Result<Physical, WriteStop> {
 
 /// [`physical_place`] on a thread abandoned at `budget`, failing closed.
 pub(crate) fn physical_place_within(path: &str, budget: Duration) -> Result<Physical, WriteStop> {
-    let (send, answer) = channel();
-    let owned = path.to_string();
-    let spawned = std::thread::Builder::new()
-        .name("sensitive-physical-place".into())
-        .spawn(move || {
-            let _ = send.send(physical_place(&owned));
-        });
-    if spawned.is_err() {
-        return Err(WriteStop::Unchecked);
-    }
-    match answer.recv_timeout(budget) {
-        Ok(result) => result,
-        Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => Err(WriteStop::Unchecked),
-    }
+    checked_within("sensitive-physical-place", path, budget, physical_place)
 }
 
 /// A PEM or PGP private key's armor line, either end. Case-sensitive, as the armor is: prose

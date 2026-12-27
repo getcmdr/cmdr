@@ -152,7 +152,7 @@ pub async fn propose_in_thread<R: Runtime>(
     proposer: Initiator,
     params: &Value,
 ) -> ToolResult {
-    let now = now_secs();
+    let now = crate::clock::now_secs();
     // One snapshot per call, in memory only: every place in every group resolves against it,
     // before the snapshot below stats a single source.
     let facts = (from_app().volumes.facts)().await;
@@ -192,14 +192,6 @@ pub async fn propose_in_thread<R: Runtime>(
         Err(ApplyRefusal::Internal(detail)) => Err(ToolError::internal(detail)),
         Err(refusal) => Ok(apply_refusal_content(&refusal)),
     }
-}
-
-pub(super) fn now_secs() -> i64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
 }
 
 // ── What comes back ───────────────────────────────────────────────────────────

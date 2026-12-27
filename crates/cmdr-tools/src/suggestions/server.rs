@@ -18,8 +18,7 @@ use tauri::{AppHandle, Manager, Runtime};
 
 use super::audience::Audience;
 use super::propose::{
-    ApplyRefusal, ProposeReport, ResolvedGroup, apply_refusal_content, check_amendable, now_secs, sweep_for,
-    write_group,
+    ApplyRefusal, ProposeReport, ResolvedGroup, apply_refusal_content, check_amendable, sweep_for, write_group,
 };
 use super::server_plan::{Known, ServerProblem, SshNames, plan_server};
 use crate::policy::{Caller, ToolCtx};
@@ -116,7 +115,7 @@ pub async fn propose_server_in_thread<R: Runtime>(
             origin,
             conversation_id,
             proposer,
-            now_secs(),
+            crate::clock::now_secs(),
         )
     })
     .await

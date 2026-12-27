@@ -300,16 +300,8 @@ pub(super) fn record_user_acceptance(
         group_id,
         proposal.revision,
         &cmdr_main_db::proposals::OpSelection::AllExcept { op_ids: deselected },
-        now_secs(),
+        crate::clock::now_secs(),
     )?))
-}
-
-fn now_secs() -> i64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
 }
 
 pub(super) struct PreflightOutcome {
