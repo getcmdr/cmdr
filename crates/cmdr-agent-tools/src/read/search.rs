@@ -286,6 +286,7 @@ impl Tool for SearchTool {
             include_path_ids: None,
             tags: request.tags.unwrap_or_default(),
             count_only: request.count_only.unwrap_or(false),
+            skip_index: false,
             limit: row_limit(request.limit),
             case_sensitive: request.case_sensitive,
             exclude_system_dirs: request.exclude_system_dirs,

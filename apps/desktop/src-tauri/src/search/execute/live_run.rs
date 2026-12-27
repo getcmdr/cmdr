@@ -15,7 +15,9 @@
 use cmdr_fs::volume::VolumeId;
 use std::collections::HashSet;
 
-use super::coverage::{CoverageQuestion, arena_for_coverage, coverage_kind, coverage_of, coverage_scopes};
+use super::coverage::{
+    CoverageQuestion, arena_for_coverage, coverage_kind, coverage_of, coverage_scopes, coverage_without_index,
+};
 use super::{ScopeError, Target, host_context, resolve_target, target_on};
 use crate::search::NameRules;
 use crate::search::disk_tags;
@@ -348,9 +350,15 @@ fn groundwork(
     run: &LiveRun,
 ) -> Result<Groundwork, (SearchRunError, String)> {
     let volume_id = &target.volume_id;
-    let question = coverage_of(volume_id, scopes);
-
-    let loaded = match arena_for_coverage(volume_id, target.from_scope, &question) {
+    let (question, load) = if query.skip_index {
+        log::info!("Live search: leaving the index of '{volume_id}' out, as asked");
+        (coverage_without_index(volume_id, scopes), VolumeLoad::NotIndexed)
+    } else {
+        let question = coverage_of(volume_id, scopes);
+        let load = arena_for_coverage(volume_id, target.from_scope, &question);
+        (question, load)
+    };
+    let loaded = match load {
         VolumeLoad::Loaded(loaded) => Some(loaded),
         // Not an error and not a gap: nothing is covered, so the frontier (the
         // scope itself) is the whole answer, and it gets read.
@@ -390,7 +398,7 @@ fn groundwork(
         &host_context(&weights, home_dir.as_deref()),
     )
     .map_err(|error| refused_by(error, volume_id))?;
-    if !question.frontier.is_empty() {
+    if !query.skip_index && !question.frontier.is_empty() {
         // The index can list these folders from here on, and the arena won't know.
         volumes::mark_shown_beyond(volume_id, &question.frontier);
     }

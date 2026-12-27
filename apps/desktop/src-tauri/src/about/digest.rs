@@ -260,6 +260,7 @@ fn files_under(place: &IndexPlace, modified_before: Option<u64>, limit: u32) -> 
         exclude_system_dirs: Some(false),
         tags: Vec::new(),
         count_only: false,
+        skip_index: false,
     };
     run_if_loaded(&query, &place.index_id)
 }

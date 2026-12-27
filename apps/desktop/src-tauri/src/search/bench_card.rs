@@ -42,6 +42,7 @@ fn card_query(scope: &str, modified_before: Option<u64>, limit: u32) -> SearchQu
         exclude_system_dirs: Some(false),
         tags: Vec::new(),
         count_only: false,
+        skip_index: false,
     }
 }
 

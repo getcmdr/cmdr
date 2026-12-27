@@ -70,6 +70,7 @@ fn query(pattern: &str, pattern_type: PatternType, count_only: bool) -> SearchQu
         include_path_ids: None,
         tags: Vec::new(),
         count_only,
+        skip_index: false,
         limit: 30,
         case_sensitive: None,
         // Excludes off: the synthetic tree has no `node_modules`, and this keeps the
@@ -428,6 +429,7 @@ fn bench_query_allocations() {
         let full = as_the_app_asks(pattern);
         let scan = SearchQuery {
             count_only: true,
+            skip_index: false,
             ..full.clone()
         };
         let bare_scan = SearchQuery {

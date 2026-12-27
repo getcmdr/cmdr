@@ -44,6 +44,7 @@ fn count_only(pattern: &str) -> SearchQuery {
         include_path_ids: None,
         tags: Vec::new(),
         count_only: true,
+        skip_index: false,
         limit: 30,
         // Case-insensitive, the macOS default, on every platform: that's the path that
         // folds names.
@@ -106,6 +107,7 @@ fn ranking_against_importance_weights_does_not_allocate_per_folder() {
     // The synthetic tree spreads the ~10,000 matches over thousands of folders.
     let query = SearchQuery {
         count_only: false,
+        skip_index: false,
         ..count_only("report")
     };
     let (cost, matches) = per_arena_cost(&query, true);

@@ -27,6 +27,7 @@ fn a_report_tokenizes_the_summarys_scope_and_exclusions() {
         include_path_ids: None,
         tags: Vec::new(),
         count_only: true,
+        skip_index: false,
         limit: 30,
         case_sensitive: Some(false),
         exclude_system_dirs: Some(false),

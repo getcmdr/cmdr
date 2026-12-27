@@ -88,6 +88,26 @@ fn coverage_within(volume_id: &VolumeId, scopes: &[String], most_folders: usize)
     Some(question)
 }
 
+/// The question of a search that leaves the index out (`SearchQuery::skip_index`): every scope is ground to
+/// read, however well the index knows it.
+///
+/// Except a scope Cmdr reads by no walk (a NAS snapshot tree), which a read takes for granted in what it's
+/// asked for. The index's other reasons are its own word, so the read finds them out again.
+pub(super) fn coverage_without_index(volume_id: &VolumeId, scopes: &[String]) -> CoverageQuestion {
+    let mut question = coverage_of(volume_id, scopes);
+    let mut declined = std::mem::take(&mut question.unreadable).declined;
+    declined.retain(|folder| scopes.contains(folder));
+    question.frontier = scopes
+        .iter()
+        .filter(|scope| !declined.contains(scope))
+        .cloned()
+        .collect();
+    question.frontier.sort_unstable();
+    question.frontier.dedup();
+    question.unreadable.declined = declined;
+    question
+}
+
 /// The scope paths to ask about: the query's own include paths, canonicalized the
 /// same way the index-side resolution canonicalizes them (a symlinked `/tmp` and
 /// the index's `/private/tmp` have to be the same folder), or the whole volume

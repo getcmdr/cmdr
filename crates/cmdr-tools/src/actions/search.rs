@@ -67,6 +67,7 @@ fn build_search_query_from_translate(
         include_path_ids: None,
         tags: translate_result.query.tags.clone(),
         count_only: false,
+        skip_index: false,
         include_paths,
         exclude_dir_names,
         limit,

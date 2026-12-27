@@ -106,6 +106,7 @@ fn bench_the_exclude_check() {
         let query = SearchQuery {
             name_pattern: Some("e".to_string()),
             count_only: true,
+            skip_index: false,
             ..base
         };
         let mut matches = 0;
