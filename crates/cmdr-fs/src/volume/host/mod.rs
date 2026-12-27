@@ -60,6 +60,7 @@
 //! - [`analytics`]: PII-free product counters.
 //! - [`scratch`]: room on the local disk, under a global budget, for a copy a
 //!   backend can't read in place (an archive inside an archive).
+//! - [`same_place`]: whether a place that came back is still the one it was.
 //! - [`VolumeHost::state_dir`]: a directory of the backend's own for durable
 //!   private state. NOT a trait — the host injects a path, the way it injects
 //!   the runtime.
@@ -76,6 +77,7 @@ pub mod host_keys;
 pub mod indexing;
 pub mod listings;
 pub mod runtime;
+pub mod same_place;
 pub mod scratch;
 pub mod settings;
 
@@ -92,13 +94,14 @@ use events::VolumeEventSink;
 use host_keys::HostKeys;
 use indexing::IndexNotifier;
 use listings::ListingHost;
+use same_place::SamePlace;
 use scratch::ScratchSpace;
 use settings::{BackendName, BackendSettings};
 
 /// Everything a storage backend asks its host, in one cheaply-cloned value.
 ///
 /// Build one per process with [`VolumeHost::builder`] and hand a clone to each
-/// backend. Cloning is ten `Arc` bumps and a `Handle` clone, so a backend can
+/// backend. Cloning is eleven `Arc` bumps and a `Handle` clone, so a backend can
 /// hold one per volume instance without thinking about it.
 #[derive(Clone)]
 pub struct VolumeHost {
@@ -113,6 +116,7 @@ pub struct VolumeHost {
     analytics: Arc<dyn AnalyticsSink>,
     settings: Arc<dyn BackendSettings>,
     scratch: Arc<dyn ScratchSpace>,
+    same_place: Arc<dyn SamePlace>,
     /// Where backends keep durable private state, one subdirectory each.
     /// `None` keeps everything in memory for the process's life.
     state_root: Option<PathBuf>,
@@ -146,6 +150,7 @@ impl VolumeHost {
             analytics: Arc::new(analytics::NoAnalytics),
             settings: Arc::new(settings::DefaultBackendSettings),
             scratch: Arc::new(scratch::NoScratch),
+            same_place: Arc::new(same_place::NothingProven),
             state_root: None,
         }
     }
@@ -228,6 +233,11 @@ impl VolumeHost {
     /// Room on the local disk for a short-lived copy, under the host's budget.
     pub fn scratch(&self) -> &dyn ScratchSpace {
         self.scratch.as_ref()
+    }
+
+    /// Whether a place that came back is still the one it was.
+    pub fn same_place(&self) -> &dyn SamePlace {
+        self.same_place.as_ref()
     }
 
     /// A directory this backend may keep durable private state in (S3's record
@@ -327,6 +337,13 @@ impl VolumeHostBuilder {
     #[must_use]
     pub fn scratch(mut self, scratch: Arc<dyn ScratchSpace>) -> Self {
         self.host.scratch = scratch;
+        self
+    }
+
+    /// Who judges whether a place that came back is still the one it was.
+    #[must_use]
+    pub fn same_place(mut self, same_place: Arc<dyn SamePlace>) -> Self {
+        self.host.same_place = same_place;
         self
     }
 

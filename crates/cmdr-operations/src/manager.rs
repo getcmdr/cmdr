@@ -689,6 +689,9 @@ impl OperationManager {
             if let Some(preview_id) = claimed_preview {
                 self.previews.abandon_claim(&preview_id);
             }
+            if let Some(state) = self.registry.get(operation_id) {
+                state.held_volumes.let_go_of_places();
+            }
             self.registry.forget(operation_id);
             self.status.unregister(operation_id);
             self.departures.notify_waiters();

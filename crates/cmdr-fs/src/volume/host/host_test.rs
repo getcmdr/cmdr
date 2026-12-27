@@ -15,6 +15,7 @@ use super::listings::{ListingHost, RecordingListings};
 use crate::app_path::AppPath;
 use crate::entry::FileEntry;
 use crate::volume::DirectoryChange;
+use crate::volume::host::same_place::PlaceLook;
 
 /// The promise that lets a backend hold a plain `VolumeHost` instead of an
 /// `Option<VolumeHost>`: with nothing installed, every seam still answers. A
@@ -72,6 +73,15 @@ fn a_detached_host_answers_every_seam() {
     );
     host.analytics().record("something_happened", &[("outcome", "fine")]);
     assert!(host.settings().max_concurrent_operations("smb") >= 1);
+    let look = PlaceLook {
+        server_guid: "a-guid".to_string(),
+        own: Some(900),
+        entries: [("reports".to_string(), 901)].into(),
+    };
+    assert!(
+        !host.same_place().is_the_same(&look, &look),
+        "nobody can judge it, so an operation waits rather than carry on into another place"
+    );
 }
 
 /// A backend spawns from places with no ambient runtime (a watcher's OS thread,

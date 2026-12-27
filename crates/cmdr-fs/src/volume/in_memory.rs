@@ -279,6 +279,8 @@ pub struct InMemoryVolume {
     index_walk_overrides: Vec<(AppPathBuf, IndexWalk)>,
     /// Live [`Volume::hold_for_transfer`] holds, when counting (`transfer_holds.rs`).
     transfer_holds: Option<Arc<std::sync::atomic::AtomicUsize>>,
+    /// Live [`Volume::hold_same_place`] holds (`transfer_holds.rs`).
+    same_place_holds: Arc<std::sync::atomic::AtomicUsize>,
     /// What [`Volume::list_directory`] reports as every FILE's modified time,
     /// whatever [`Volume::get_metadata`] answers: an object store's upload
     /// time. `None` (the default) lists the stored time. Set via
@@ -349,6 +351,7 @@ impl InMemoryVolume {
             write_refuses: MetadataClasses::NONE,
             index_walk_overrides: Vec::new(),
             transfer_holds: None,
+            same_place_holds: Arc::default(),
             listing_upload_secs: None,
             reports_landed_times: false,
             listed_dates: SupportedDates::ALL,

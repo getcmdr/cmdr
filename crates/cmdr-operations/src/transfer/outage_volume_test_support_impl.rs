@@ -219,6 +219,9 @@ impl Volume for OutageVolume {
         Some(&self.retirement)
     }
     /// One it can be told apart by; the tests flip [`OutageVolume::switch_off`] themselves.
+    fn hold_same_place(&self) -> Option<cmdr_fs::volume::TransferHold> {
+        self.inner.hold_same_place()
+    }
     fn off_switch(&self) -> Option<cmdr_fs::volume::OffSwitch> {
         struct NoSession;
         impl cmdr_fs::volume::SwitchesOff for NoSession {

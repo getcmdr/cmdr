@@ -2390,6 +2390,16 @@ pub trait Volume: Send + Sync {
         None
     }
 
+    /// Keeps this volume the place it is for as long as the answer lives: a reconnect that
+    /// can't prove it leads to the same place stays out, and is tried again. A write operation
+    /// takes one on every volume it names when it's registered, and drops it when it settles,
+    /// because it carries on by itself after an outage, and a move deletes originals.
+    ///
+    /// `None` (the default): this volume doesn't tell, so its reconnects aren't held to it.
+    fn hold_same_place(&self) -> Option<TransferHold> {
+        None
+    }
+
     /// Whether a running transfer reading from this volume should AUTO-YIELD to
     /// foreground device work mid-copy (don't start the next read window while
     /// foreground work is pending; resume from the current offset once it drains),

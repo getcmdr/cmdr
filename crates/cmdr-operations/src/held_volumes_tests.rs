@@ -179,6 +179,35 @@ async fn a_waiting_batch_rename_renames_nothing_over_the_mount() {
     assert_eq!(queue.names().await, ["a.txt", "b.txt"]);
 }
 
+/// From the moment it's registered: what drops while it waits its turn would lead it somewhere
+/// else as well.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_volume_is_held_to_its_place_from_the_queue_until_the_operation_settles() {
+    let mut queue = Queue::on(TestOperations::new()).await;
+    queue.occupy();
+    assert_eq!(queue.files.live_same_place_holds(), 0);
+    queue
+        .engine
+        .delete_files_start(
+            queue.events(),
+            app_paths_of(["/dir/a.txt"]),
+            WriteOperationConfig::default(),
+            Some(test_volume_id(SHARE)),
+            Initiator::User,
+            None,
+        )
+        .await
+        .expect("it queues");
+    assert_eq!(queue.files.live_same_place_holds(), 1, "it waits its turn");
+    drop(queue.release.take());
+    let files = Arc::clone(&queue.files);
+    wait_until_async(WAIT, "the place to be let go of", move || {
+        files.live_same_place_holds() == 0
+    })
+    .await;
+    assert_eq!(queue.names().await, ["b.txt"], "and only once it's done");
+}
+
 /// A queue can stand for hours, and a drive that leaves meanwhile isn't its to keep alive.
 #[test]
 fn a_volume_nobody_can_switch_off_is_not_held() {

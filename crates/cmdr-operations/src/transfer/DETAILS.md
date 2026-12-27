@@ -2849,6 +2849,11 @@ with no session to lose (a local disk, an OS-mounted share, MTP) answers `None` 
   (`NeedsSignIn`, or an auth refusal from the reconnect: dialing again risks locking the account). An item that stood
   still before the outage has that much less of it left; the lane's shared deadline below still ends it first when it's
   sooner.
+- **Back means the same place.** An operation holds every volume it names to the place it is (`Volume::hold_same_place`,
+  `held_volumes.rs`), from its registration, the queue included, until it settles. A backend that can tell (SMB:
+  `crates/cmdr-smb/DETAILS.md` § "Is it still the same share?") refuses a reconnect that isn't provably there, as one
+  more failed attempt, so the wait goes on and tries again. ❗ `free_and_remove` drops the holds, ❌ not the operation
+  state's `Drop`, which cleanup can put off.
 - **Cancelable at once.** Every await races `stop_work`, a reconnect attempt included; a cancel during the wait is
   reported as the cancel it is. A sibling's failure ends the wait the same way (the failure drain), and once the work
   has stopped a transport fault starts no wait at all and reads as the stop (`Cancelled`): a call the share cut off

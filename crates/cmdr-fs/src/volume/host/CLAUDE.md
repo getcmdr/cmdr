@@ -40,12 +40,11 @@ where credentials live, which runtime to spawn on, who to tell when a watch brea
 - One seam per file: `runtime.rs` (the injected `tokio::runtime::Handle`, not a trait), `events.rs` (`VolumeEventSink` +
   `VolumeConnection`), `credentials.rs` (`CredentialStore`), `host_keys.rs` (`HostKeys`), `certificates.rs`
   (`TrustedCertificates`), `indexing.rs` (`IndexNotifier` + `WatchGap`), `settings.rs` (`BackendSettings`),
-  `activity.rs` (`UserActivity`), `analytics.rs` (`AnalyticsSink`), `scratch.rs` (`ScratchSpace`). What each replaces:
-  `DETAILS.md` § "Seam by seam".
+  `activity.rs` (`UserActivity`), `analytics.rs` (`AnalyticsSink`), `scratch.rs` (`ScratchSpace`), `same_place.rs`
+  (`SamePlace`). What each replaces: `DETAILS.md` § "Seam by seam".
 - Each carries a recording or scripted fake under the `testing` feature.
 
-The other end is `apps/desktop/src-tauri/src/host_wiring/volumes.rs`, where Cmdr builds its host, each answer an adapter
-next to the subsystem that gives it.
+The other end is `apps/desktop/src-tauri/src/host_wiring/volumes.rs`, where Cmdr builds its host.
 
 Rationale, where the app answers each seam, and what deliberately isn't a seam: `DETAILS.md`. Read it before any
 non-trivial work here: editing, planning, reorganizing, or advising.

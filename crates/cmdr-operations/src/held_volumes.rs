@@ -12,16 +12,23 @@
 //! still fine, that dropped, or that was replaced by a newer connection answers from the
 //! registry, as always. Only a switched-off one answers as itself: every call on it
 //! fails with the reason, so the operation ends there and says why.
+//!
+//! It also asks each of them to stay the place it is until the operation settles
+//! ([`Volume::hold_same_place`]), so no reconnect in between leads it somewhere else.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
-use cmdr_fs::volume::{ConnectionState, Volume, VolumeId};
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::{ConnectionState, TransferHold, Volume, VolumeId};
 
 /// The volumes one operation names that a person can switch off, as they were when it was
 /// registered.
 // DEFAULT-OK: an operation nothing was noted for asks the registry alone.
 #[derive(Default)]
-pub(crate) struct HeldVolumes(OnceLock<Vec<(VolumeId, Arc<dyn Volume>)>>);
+pub(crate) struct HeldVolumes {
+    switchable: OnceLock<Vec<(VolumeId, Arc<dyn Volume>)>>,
+    same_places: Mutex<Vec<TransferHold>>,
+}
 
 impl HeldVolumes {
     /// Notes `volumes`, once: the first registration is when the operation started.
@@ -30,8 +37,18 @@ impl HeldVolumes {
     /// wait for hours behind others, and a drive or a phone that left meanwhile isn't its to
     /// keep alive.
     pub(crate) fn note(&self, volumes: Vec<(VolumeId, Arc<dyn Volume>)>) {
+        *self.same_places.lock_ignore_poison() = volumes
+            .iter()
+            .filter_map(|(_, volume)| volume.hold_same_place())
+            .collect();
         let switchable = volumes.into_iter().filter(|(_, volume)| volume.off_switch().is_some());
-        let _ = self.0.set(switchable.collect());
+        let _ = self.switchable.set(switchable.collect());
+    }
+
+    /// The operation settled, so where its volumes reconnect to is nothing to it any more. ❗ Not
+    /// left to the drop: what cleans up after an operation can keep its state for long.
+    pub(crate) fn let_go_of_places(&self) {
+        self.same_places.lock_ignore_poison().clear();
     }
 
     /// The volume noted under `volume_id`, if a person has switched it off since.
@@ -47,7 +64,7 @@ impl HeldVolumes {
     }
 
     fn all_switched_off(&self) -> impl Iterator<Item = &(VolumeId, Arc<dyn Volume>)> {
-        self.0
+        self.switchable
             .get()
             .into_iter()
             .flatten()

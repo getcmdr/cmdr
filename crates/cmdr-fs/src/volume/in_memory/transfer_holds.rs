@@ -22,6 +22,11 @@ impl InMemoryVolume {
             .map_or(0, |live| live.load(Ordering::SeqCst))
     }
 
+    /// How many holds [`Volume::hold_same_place`](crate::volume::Volume::hold_same_place) handed out are alive.
+    pub fn live_same_place_holds(&self) -> usize {
+        self.same_place_holds.load(Ordering::SeqCst)
+    }
+
     /// What [`Volume::hold_for_transfer`](crate::volume::Volume::hold_for_transfer) answers: a counted hold when counting.
     pub(super) fn transfer_hold(&self) -> Option<TransferHold> {
         self.transfer_holds.as_ref().map(TransferHold::counted)

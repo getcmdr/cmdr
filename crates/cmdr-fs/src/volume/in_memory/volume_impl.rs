@@ -1091,6 +1091,10 @@ impl Volume for InMemoryVolume {
         self.transfer_hold()
     }
 
+    fn hold_same_place(&self) -> Option<crate::volume::TransferHold> {
+        Some(crate::volume::TransferHold::counted(&self.same_place_holds))
+    }
+
     fn notify_mutation<'a>(
         &'a self,
         _volume_id: &'a VolumeId,
