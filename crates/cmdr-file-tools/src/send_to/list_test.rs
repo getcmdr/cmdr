@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use super::list::{MAX_APPS, note_used, remove, tidy_loaded};
+use super::list::{MAX_APPS, note_used, remove, set_letter, tidy_loaded};
 use super::{SendToEntry, SendToRefusal};
 use crate::open_rules::RuleApp;
 
@@ -18,7 +18,22 @@ fn entry(id: &str, last_used: u64) -> SendToEntry {
     SendToEntry {
         app: app(id),
         last_used,
+        letter: None,
     }
+}
+
+fn lettered(id: &str, last_used: u64, letter: &str) -> SendToEntry {
+    SendToEntry {
+        letter: Some(letter.to_string()),
+        ..entry(id, last_used)
+    }
+}
+
+/// Each app with its letter, `-` for none.
+fn letters(list: &[SendToEntry]) -> Vec<(&str, &str)> {
+    list.iter()
+        .map(|entry| (entry.app.display_name.as_str(), entry.letter.as_deref().unwrap_or("-")))
+        .collect()
 }
 
 fn names(list: &[SendToEntry]) -> Vec<&str> {
@@ -135,4 +150,99 @@ fn a_loaded_list_is_put_back_in_shape() {
     let (clean, dropped) = tidy_loaded(vec![entry("a", 2), entry("b", 1)]);
     assert_eq!(names(&clean), vec!["a", "b"]);
     assert_eq!(dropped, 0);
+}
+
+#[test]
+fn a_letter_is_kept_uppercase_and_cleared_with_none() {
+    let mut list = vec![entry("a", 2), entry("b", 1)];
+    set_letter(&mut list, app("b"), Some("f")).expect("a letter");
+    assert_eq!(letters(&list), vec![("a", "-"), ("b", "F")]);
+    set_letter(&mut list, app("b"), None).expect("cleared");
+    assert_eq!(letters(&list), vec![("a", "-"), ("b", "-")]);
+}
+
+#[test]
+fn only_one_letter_from_a_to_z_is_a_key() {
+    let mut list = vec![entry("a", 1)];
+    for key in ["", "1", "é", "ab", " "] {
+        assert_eq!(
+            set_letter(&mut list, app("a"), Some(key)),
+            Err(SendToRefusal::NotALetter)
+        );
+    }
+    assert_eq!(letters(&list), vec![("a", "-")]);
+}
+
+/// Letters don't reorder the list: an app that joins by getting one goes to the end, and a later
+/// pick moves it up like any other.
+#[test]
+fn an_app_that_joins_by_a_letter_goes_to_the_end() {
+    let mut list = vec![entry("a", 20), entry("b", 10)];
+    set_letter(&mut list, app("new"), Some("N")).expect("a letter");
+    set_letter(&mut list, app("newer"), Some("M")).expect("a letter");
+    assert_eq!(names(&list), vec!["a", "b", "new", "newer"]);
+    note_used(&mut list, app("new"), 30);
+    assert_eq!(
+        letters(&list),
+        vec![("new", "N"), ("a", "-"), ("b", "-"), ("newer", "M")]
+    );
+}
+
+/// Clearing the key of an app that isn't remembered has nothing to do, and doesn't add it.
+#[test]
+fn clearing_an_unlisted_apps_letter_adds_nothing() {
+    let mut list = vec![entry("a", 1)];
+    set_letter(&mut list, app("other"), None).expect("nothing to clear");
+    assert_eq!(names(&list), vec!["a"]);
+}
+
+/// An app with a letter stays however long ago it was used, and takes no place of the five.
+#[test]
+fn an_app_with_a_letter_stays_and_doesnt_count_toward_the_five() {
+    let mut list = vec![lettered("kept", 1, "K")];
+    for (index, id) in ["a", "b", "c", "d", "e", "f"].iter().enumerate() {
+        note_used(&mut list, app(id), 10 + index as u64);
+    }
+    assert_eq!(names(&list), vec!["f", "e", "d", "c", "b", "kept"]);
+}
+
+/// A taken letter moves at once, and the app that lost it counts toward the five again.
+#[test]
+fn a_taken_letter_moves_and_its_old_app_counts_again() {
+    let mut list = vec![
+        entry("a", 9),
+        entry("b", 8),
+        entry("c", 7),
+        entry("d", 6),
+        entry("e", 5),
+        lettered("old", 1, "K"),
+    ];
+    set_letter(&mut list, app("a"), Some("k")).expect("a letter");
+    // Five without a letter: b, c, d, e, and old.
+    assert_eq!(
+        letters(&list),
+        vec![("a", "K"), ("b", "-"), ("c", "-"), ("d", "-"), ("e", "-"), ("old", "-")]
+    );
+    set_letter(&mut list, app("new"), Some("K")).expect("a letter");
+    // Now six, so the least recently used goes.
+    assert_eq!(
+        letters(&list),
+        vec![("a", "-"), ("b", "-"), ("c", "-"), ("d", "-"), ("e", "-"), ("new", "K")]
+    );
+}
+
+/// A hand-edited file: a key that's no letter is dropped, a letter given twice stays with the app
+/// used last, and an app listed twice keeps its key.
+#[test]
+fn a_loaded_lists_letters_are_put_back_in_shape() {
+    let loaded = vec![
+        lettered("a", 1, "x"),
+        lettered("b", 9, "X"),
+        lettered("c", 8, "??"),
+        entry("d", 7),
+        lettered("d", 2, "D"),
+    ];
+    let (tidy, dropped) = tidy_loaded(loaded);
+    assert_eq!(letters(&tidy), vec![("b", "X"), ("c", "-"), ("d", "D"), ("a", "-")]);
+    assert_eq!(dropped, 1);
 }

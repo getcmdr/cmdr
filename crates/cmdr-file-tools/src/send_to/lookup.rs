@@ -34,7 +34,7 @@ const THREAD_STACK_SIZE: usize = 8 * 1024 * 1024;
 type Landed = Box<dyn FnOnce() + Send>;
 
 /// Answers kept per key, looked up off the calling thread.
-pub struct Lookup<K, T> {
+pub(crate) struct Lookup<K, T> {
     state: Arc<Mutex<State<K, T>>>,
 }
 
@@ -79,7 +79,7 @@ impl<K, T> Drop for RunningGuard<K, T> {
 
 /// What [`Lookup::get`] answers.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Answer<T> {
+pub(crate) enum Answer<T> {
     /// The answer for the key asked about, younger than its time to live.
     Fresh(T),
     /// An older answer (another key, or past its time to live), while a lookup for the key asked
@@ -91,7 +91,7 @@ pub enum Answer<T> {
 
 impl<T> Answer<T> {
     /// The answer, fresh or stale: what a caller that can live with an older one uses.
-    pub fn latest(self) -> Option<T> {
+    pub(crate) fn latest(self) -> Option<T> {
         match self {
             Self::Fresh(value) | Self::Stale(value) => Some(value),
             Self::Pending => None,
@@ -112,7 +112,7 @@ where
     /// `budget`. Past the budget, or when another lookup is already running (the caller doesn't
     /// wait then), the older answer if there is one, else [`Answer::Pending`]; a later call finds
     /// the fresh answer cached.
-    pub fn get<W>(&self, key: K, budget: Duration, work: W) -> Answer<T>
+    pub(crate) fn get<W>(&self, key: K, budget: Duration, work: W) -> Answer<T>
     where
         W: FnOnce() -> T + Send + 'static,
     {

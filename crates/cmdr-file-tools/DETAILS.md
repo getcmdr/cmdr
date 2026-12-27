@@ -33,10 +33,12 @@ field says what it's for.
 
 Capped at what the app names (`index-crate-isolation`). It's wide for its size because it's many small tools, each with
 one entry function and the wire types that function answers with; there's no engine behind them to hide more of. What
-only a tool's own parts use is `pub(crate)`. `default_app::check_rule_app` is there because an app that fetches a file
-first has to ask about its rule before any launcher can. `testing` (a feature, off in every shipped build) adds a tag
-write that leaves no history and a pool's busy count. A wire type's fields carry no doc line, since it would land in
-`bindings.ts`.
+only a tool's own parts use is `pub(crate)` (`send_to::lookup`, for one). `default_app::check_rule_app` is there because
+an app that fetches a file first has to ask about its rule before any launcher can. `send_to::list::set_letter`,
+`send_to::host::list_for_menu`, and `open_rules::rules::same_app` are public because the pane's "Open with" menu lives
+in the app and needs each: the second waits less than Settings' read, and the third keeps one rule for "the same app".
+`testing` (a feature, off in every shipped build) adds a tag write that leaves no history and a pool's busy count. A
+wire type's fields carry no doc line, since it would land in `bindings.ts`.
 
 ## Module map
 
@@ -317,17 +319,23 @@ already provider-agnostic: a streamed Drive file carries `SF_DATALESS` like any 
 "Open with"'s remembered apps (#772): the apps a person handed a folder or a mixed selection to, or picked with
 "Other…", listed first in the submenu next time, for folders too. Finder has no such list; Total Commander's "Send to"
 is the inspiration. macOS only in practice: the store and its commands are on every OS (like the open rules), but only
-macOS's menu remembers, and Settings' card hides behind `openWithRules`.
+macOS's menus remember (the right-click submenu and the pane's ⌃O menu, #2019), and Settings' card hides behind
+`openWithRules`.
 
 - **Backend-owned**, like the open rules and for the same reason: the menu that reads and writes it is Rust's. The file
-  is `send-to-apps.json`, `{ "version": 1, "apps": [{ "app": RuleApp, "lastUsed": <Unix seconds> }] }`, read on first
-  use, cached, written temp+rename through `state_recovery` (`StateFile::SendToApps`; a file that won't parse, or
-  carries another version, is set aside and the person told once). A hand edit that repeats an app or runs past five is
-  tidied on read with a log line.
-- **The list rules** (`list.rs`, tested on every OS): at most five, most recently used first; the same app (bundle id,
-  case-insensitively, when both have one, else the path: `open_rules::rules::same_app`) never twice, and a reuse moves
-  it up with the fresher path and name. A pick noted late never goes above a newer one (`note_used` places by
-  `lastUsed`).
+  is `send-to-apps.json`, `{ "version": 1, "apps": [{ "app": RuleApp, "lastUsed": <Unix seconds>, "letter": "P" }] }`
+  (`letter` only on an app that has one, so a file without letters loads as it is), read on first use, cached, written
+  temp+rename through `state_recovery` (`StateFile::SendToApps`; a file that won't parse, or carries another version, is
+  set aside and the person told once). A hand edit that repeats an app or a letter, or runs past five, is tidied on read
+  with a log line.
+- **The list rules** (`list.rs`, tested on every OS): at most five without a letter, most recently used first; the same
+  app (bundle id, case-insensitively, when both have one, else the path: `open_rules::rules::same_app`) never twice, and
+  a reuse moves it up with the fresher path and name. A pick noted late never goes above a newer one (`note_used` places
+  by `lastUsed`).
+- **Letters** (`list.rs::set_letter`): an app can have one key, A–Z, for the pane's menu. A lettered app stays until
+  it's removed or loses the letter, so it doesn't count toward the five. A letter doesn't reorder: an app that joins by
+  getting one goes to the end, since that's no use of it. A letter another app has moves at once, and that app counts
+  toward the five again. A reuse keeps the letter.
 - **Found by bundle id first**, like a rule's app (§ "Open rules"): the id follows an app an update moved, so an app
   remembered at `~/Downloads/Foo.app` may later open `/Applications/Foo.app` once LaunchServices knows that copy. The
   saved path is the fallback for a bundle with no id, or a copy LaunchServices doesn't list.
@@ -363,10 +371,14 @@ macOS's menu remembers, and Settings' card hides behind `openWithRules`.
   (`Lookup::get_or_call_back`), so when it lands `host.rs` re-reads and sends `send-to-changed`, nothing polls. At the
   same revision the card keeps the higher `seq`, so a slow command answer can't undo the correction.
 - **What the menu draws**: the entries the lookup finds, above the candidates and without repeating one
-  (`apps/desktop/src-tauri/src/menu/DETAILS.md`, the "Open with on a folder" entry). A gone app is left out of the menu
-  and shown as missing in Settings, never dropped from the file: it comes back with its disk.
+  (`apps/desktop/src-tauri/src/menu/DETAILS.md`, the "Open with on a folder" entry). A gone app is left out of the
+  right-click menu, dimmed in the pane's menu, and shown as missing in Settings, never dropped from the file: it comes
+  back with its disk.
+- **What the pane's menu reads** (`host::list_for_menu`): Settings' list, waiting 500 ms at most, since a person is
+  looking at it. A later answer arrives as `send-to-changed`.
 - **Settings** lists and removes (`send_to_list`, `send_to_remove`) on a card titled "Remembered apps": the UI's name
-  for the list, while the code keeps "Send to". There's no Add: an app joins from the menu.
+  for the list, while the code keeps "Send to". There's no Add: an app joins from a menu, and letters show in the pane's
+  menu only.
 
 ## Default app (`default_app.rs`)
 

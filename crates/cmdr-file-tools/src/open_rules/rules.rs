@@ -44,7 +44,7 @@ fn normalize_extensions(extensions: &[String]) -> Result<Vec<String>, OpenRuleRe
 
 /// Whether two rule apps are the same app: by bundle id (case-insensitively, as LaunchServices
 /// compares them) when both carry one, else by the saved path.
-pub(crate) fn same_app(a: &RuleApp, b: &RuleApp) -> bool {
+pub fn same_app(a: &RuleApp, b: &RuleApp) -> bool {
     match (&a.bundle_id, &b.bundle_id) {
         (Some(a_id), Some(b_id)) => a_id.eq_ignore_ascii_case(b_id),
         _ => a.path == b.path,

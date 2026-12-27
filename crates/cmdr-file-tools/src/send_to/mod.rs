@@ -1,8 +1,10 @@
 //! "Send to" (#772): the apps a person handed a folder or a mixed selection to through "Open
 //! with", or picked with its "Other…", remembered so they head the submenu next time, for
-//! folders too. At most five, most recently used first. Settings lists them and removes one.
+//! folders too. At most five, plus every app with a letter key in the pane's own "Open with" menu
+//! (#2019), most recently used first. Settings lists them and removes one.
 //!
-//! - `list.rs`: the pure list rules (use an app, remove one by identity, tidy a loaded file), and
+//! - `list.rs`: the pure list rules (use an app, give one a letter, remove one by identity, tidy a
+//!   loaded file), and
 //!   `remember.rs`: which picks join it. Both tested on every OS.
 //! - `store.rs`: `send-to-apps.json` in the app data dir, read lazily through
 //!   the app's `state_files`, cached, written temp+rename, with a revision per change.
@@ -19,7 +21,7 @@
 
 pub mod host;
 pub mod list;
-pub mod lookup;
+pub(crate) mod lookup;
 pub mod remember;
 pub mod store;
 
@@ -50,8 +52,12 @@ pub use store::SEND_TO;
 )]
 pub struct SendToEntry {
     pub app: RuleApp,
-    /// Unix seconds of the last time it was picked from the menu.
+    /// Unix seconds of the last time it was picked from the menu, 0 for an app that only got a letter.
     pub last_used: u64,
+    /// Its A–Z key in the "Open with" menu, uppercase. An app with one is kept for good
+    /// (`list.rs`). Absent in a file from before letters, which loads as it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub letter: Option<String>,
 }
 
 /// An entry as Settings shows it.
@@ -67,6 +73,8 @@ pub struct SendToView {
     pub status: SendToAppStatus,
     /// The app's icon as a WebP data URL, when it's found and has one.
     pub icon: Option<String>,
+    /// Its A–Z key in the "Open with" menu, uppercase.
+    pub letter: Option<String>,
 }
 
 /// What looking for a remembered app found, for Settings.
@@ -86,7 +94,7 @@ pub enum SendToAppStatus {
     NotCheckedYet,
 }
 
-/// The whole list as of one revision: what `send_to_list` and `send_to_remove` answer.
+/// The whole list as of one revision: what `send_to_list` and every change answer.
 #[derive(Clone, Debug, Serialize, Deserialize, specta::Type, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct SendToList {
@@ -107,4 +115,6 @@ pub struct SendToList {
 pub enum SendToRefusal {
     /// The app isn't in the list (already removed, from another click or window).
     NotListed,
+    /// The key isn't one letter from A to Z.
+    NotALetter,
 }

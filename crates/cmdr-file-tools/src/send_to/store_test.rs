@@ -3,7 +3,7 @@
 //! is tidied. That the app keeps the copy and tells the person is its
 //! `tool_wiring/state_files_test.rs`'.
 
-use super::list::{note_used, remove};
+use super::list::{note_used, remove, set_letter};
 use super::store::{FILENAME, SendToStore};
 use super::{SendToEntry, SendToRefusal};
 use crate::open_rules::RuleApp;
@@ -128,4 +128,40 @@ fn each_change_bumps_the_revision() {
     let (revision, apps) = store.snapshot();
     assert_eq!(revision, 1);
     assert_eq!(names(&apps), vec!["editor"]);
+}
+
+/// A file written before letters carries none, and loads as it is: nothing set aside, nothing lost.
+#[test]
+fn a_file_from_before_letters_loads_as_it_is() {
+    let dir = TestDir::new("send_to_no_letters");
+    let before = br#"{"version": 1, "apps": [
+        {"app": {"bundleId": "com.example.editor", "path": "/Applications/editor.app", "displayName": "editor"}, "lastUsed": 9},
+        {"app": {"bundleId": null, "path": "/Applications/tool.app", "displayName": "tool"}, "lastUsed": 5}
+    ]}"#;
+    std::fs::write(dir.join(FILENAME), before).expect("write");
+    let apps = attached(&dir).snapshot().1;
+    assert_eq!(names(&apps), vec!["editor", "tool"]);
+    assert!(apps.iter().all(|entry| entry.letter.is_none()));
+    assert_eq!(kept(&dir.join(FILENAME)), None);
+    assert_eq!(std::fs::read(dir.join(FILENAME)).expect("still there"), before);
+}
+
+#[test]
+fn letters_survive_a_restart_with_their_apps_past_the_five() {
+    let dir = TestDir::new("send_to_letters");
+    let store = attached(&dir);
+    store
+        .edit("a letter", |list| set_letter(list, app("kept"), Some("K")))
+        .expect("a letter");
+    for now in 1..=6 {
+        store
+            .edit("a pick", |list| {
+                note_used(list, app(&format!("app{now}")), now);
+                Ok(())
+            })
+            .expect("notes");
+    }
+    let apps = attached(&dir).snapshot().1;
+    assert_eq!(names(&apps), vec!["app6", "app5", "app4", "app3", "app2", "kept"]);
+    assert_eq!(apps[5].letter.as_deref(), Some("K"));
 }

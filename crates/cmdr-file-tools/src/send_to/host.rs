@@ -27,6 +27,10 @@ pub type Tell = Arc<dyn Fn(&str, &SendToList) + Send + Sync>;
 /// mount is the lookup that hangs), and when the lookup lands, the list goes out again.
 const VIEWS_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// How long the pane's "Open with" menu waits for the same: a person is looking at it, and what
+/// the last lookup knew serves meanwhile.
+const MENU_TIMEOUT: Duration = Duration::from_millis(500);
+
 /// The views per list revision and set of installed apps (`platform::apps_generation`), so a
 /// lookup stuck on a dead mount holds one thread, not one per read.
 static VIEWS: LazyLock<Lookup<(u32, u64), Vec<SendToView>>> = LazyLock::new(Lookup::default);
@@ -47,11 +51,13 @@ pub(super) fn views_with(
                 icon: icon(&path),
                 status: SendToAppStatus::Found { path },
                 app: entry.app,
+                letter: entry.letter,
             },
             None => SendToView {
                 app: entry.app,
                 status: SendToAppStatus::NotFound,
                 icon: None,
+                letter: entry.letter,
             },
         })
         .collect()
@@ -65,6 +71,7 @@ pub(super) fn not_checked(entries: &[SendToEntry]) -> Vec<SendToView> {
             app: entry.app.clone(),
             status: SendToAppStatus::NotCheckedYet,
             icon: None,
+            letter: entry.letter.clone(),
         })
         .collect()
 }
@@ -80,11 +87,13 @@ pub(super) fn carried_over(entries: &[SendToEntry], older: &[SendToView]) -> Vec
                     app: entry.app.clone(),
                     status: known.status.clone(),
                     icon: known.icon.clone(),
+                    letter: entry.letter.clone(),
                 },
                 None => SendToView {
                     app: entry.app.clone(),
                     status: SendToAppStatus::NotCheckedYet,
                     icon: None,
+                    letter: entry.letter.clone(),
                 },
             },
         )
@@ -100,11 +109,11 @@ fn numbered(revision: u32, apps: Vec<SendToView>) -> SendToList {
     }
 }
 
-/// The list at `revision` as Settings shows it, within [`VIEWS_TIMEOUT`]. Past it, or while
+/// The list at `revision` with each app looked up, within `wait`. Past it, or while
 /// another lookup is out, the last lookup's answer laid over the list ([`carried_over`]), or every
 /// app not checked yet before any lookup landed; once the lookup lands, [`announce_current`] tells
 /// every window. Blocking.
-fn list_at(tell: &Tell, revision: u32, entries: Vec<SendToEntry>) -> SendToList {
+fn list_at(tell: &Tell, revision: u32, entries: Vec<SendToEntry>, wait: Duration) -> SendToList {
     let key = (revision, platform::apps_generation());
     let landed = {
         let tell = Arc::clone(tell);
@@ -113,14 +122,14 @@ fn list_at(tell: &Tell, revision: u32, entries: Vec<SendToEntry>) -> SendToList 
     let looked_up = entries.clone();
     let apps = match VIEWS.get_or_call_back(
         key,
-        VIEWS_TIMEOUT,
+        wait,
         move || views_with(looked_up, platform::find_app, platform::app_icon),
         landed,
     ) {
         Answer::Fresh(views) => views,
         Answer::Stale(older) => carried_over(&entries, &older),
         Answer::Pending => {
-            log::warn!(target: LOG_TARGET, "Finding the Send to apps took over {VIEWS_TIMEOUT:?}, so they show as not checked yet");
+            log::warn!(target: LOG_TARGET, "Finding the Send to apps took over {wait:?}, so they show as not checked yet");
             not_checked(&entries)
         }
     };
@@ -132,13 +141,13 @@ fn list_at(tell: &Tell, revision: u32, entries: Vec<SendToEntry>) -> SendToList 
 /// own thread.
 fn announce_current(tell: &Tell) {
     let (revision, entries) = SEND_TO.snapshot();
-    tell("a late lookup", &list_at(tell, revision, entries));
+    tell("a late lookup", &list_at(tell, revision, entries, VIEWS_TIMEOUT));
 }
 
 /// [`list_at`] off the async workers. A lookup that stopped reads as not checked yet.
-async fn list_at_async(tell: Tell, revision: u32, entries: Vec<SendToEntry>) -> SendToList {
+async fn list_at_async(tell: Tell, revision: u32, entries: Vec<SendToEntry>, wait: Duration) -> SendToList {
     let fallback = not_checked(&entries);
-    tokio::task::spawn_blocking(move || list_at(&tell, revision, entries))
+    tokio::task::spawn_blocking(move || list_at(&tell, revision, entries, wait))
         .await
         .unwrap_or_else(|e| {
             log::warn!(target: LOG_TARGET, "Finding the Send to apps stopped: {e}");
@@ -148,6 +157,15 @@ async fn list_at_async(tell: Tell, revision: u32, entries: Vec<SendToEntry>) -> 
 
 /// Every entry, most recently used first, with where each app is now.
 pub async fn list(tell: Tell) -> SendToList {
+    list_within(tell, VIEWS_TIMEOUT).await
+}
+
+/// [`list()`] for the pane's "Open with" menu, which waits only [`MENU_TIMEOUT`].
+pub async fn list_for_menu(tell: Tell) -> SendToList {
+    list_within(tell, MENU_TIMEOUT).await
+}
+
+async fn list_within(tell: Tell, wait: Duration) -> SendToList {
     // The first use reads the file: off the async workers, like the views.
     let (revision, entries) = tokio::task::spawn_blocking(|| SEND_TO.snapshot())
         .await
@@ -155,7 +173,7 @@ pub async fn list(tell: Tell) -> SendToList {
             log::warn!(target: LOG_TARGET, "Reading the Send to apps stopped: {e}");
             (0, Vec::new())
         });
-    list_at_async(tell, revision, entries).await
+    list_at_async(tell, revision, entries, wait).await
 }
 
 /// Changes the list as one step (with `list.rs`' functions), saves it, and when it changed, hands
@@ -167,7 +185,7 @@ pub async fn change(
 ) -> Result<SendToList, SendToRefusal> {
     // A small local file, written under the store's lock: no wait worth a deadline.
     let edited = SEND_TO.edit(op, change)?;
-    let list = list_at_async(Arc::clone(&tell), edited.revision, edited.apps).await;
+    let list = list_at_async(Arc::clone(&tell), edited.revision, edited.apps, VIEWS_TIMEOUT).await;
     if edited.changed {
         tell(op, &list);
     }
@@ -185,7 +203,7 @@ pub fn note_used_blocking(tell: Tell, rule_app: RuleApp, now: u64) {
     });
     match noted {
         Ok(edited) => {
-            let list = list_at(&tell, edited.revision, edited.apps);
+            let list = list_at(&tell, edited.revision, edited.apps, VIEWS_TIMEOUT);
             if edited.changed {
                 tell(op, &list);
             }
