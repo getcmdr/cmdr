@@ -70,8 +70,10 @@ on, and whether its links are this computer's). `AgentScope` pairs a `ResolvedSc
   `-34018` is `MissingEntitlement`; anything else `Unreadable` (read, delete) or `SaveFailed` (write). The payload is
   the set's JSON; a full set (64 allowed, 256 denials) is under 400 KB.
 - **A test binary can't carry the profile**, so the real keychain calls are proven by G2b's probe and G12's signed
-  check. The cells fake the item behind `ItemOps`, and one real cell asserts an unentitled binary gets
-  `MissingEntitlement` on read, write, and delete under a test-only account (it can't reach anything real).
+  check. The cells fake the item behind `ItemOps`, and one real cell asserts an unentitled binary is
+  refused on read, write, and delete under a random test account. A logged-in session answers `-34018`; a session with
+  no data protection keychain (`launchctl managername` says `System`) answers `-25291` to all three and stores nothing
+  (verified on macOS 27.0.1, an ad hoc probe making the same calls, 2026-12-27).
 - **File format**: `cmdr-grants-v1 <hex HMAC-SHA256>\n<set JSON>`. The MAC covers the exact body bytes. The key
   (`agent-grants-key`, 32 random bytes) lives in `crate::secrets`, made on the first save. A missing key beside an
   existing file is `NotVerified`. A verified body that doesn't parse (another version, past a cap) is `Unparsable`;

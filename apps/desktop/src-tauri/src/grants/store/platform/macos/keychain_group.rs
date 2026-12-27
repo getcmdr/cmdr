@@ -8,8 +8,8 @@
 //!
 //! The real `SecItem*` calls need the profile, which a test binary can't carry. They're proven by G2b's probe (the
 //! same calls in a scratch bundle signed with the profile) and G12's signed check; the cells below cover what's pure
-//! (the item's identity, the status map, the store over a faked item) plus one real call that must come back
-//! `-34018` from an unentitled binary.
+//! (the item's identity, the status map, the store over a faked item) plus the real calls from an unentitled
+//! binary, which must all be refused.
 
 use std::path::Path;
 
@@ -148,6 +148,9 @@ mod tests {
     use super::*;
     use crate::grants::store::test_sets::{full_set, one_allowed};
 
+    /// `errSecNotAvailable`: this session has no keychain at all.
+    const NO_KEYCHAIN: i32 = -25291;
+
     /// A fake item: bytes in a cell, a fault to hand back, and a log of what was written.
     #[derive(Default)]
     struct FakeItem {
@@ -255,23 +258,26 @@ mod tests {
         );
     }
 
-    /// The one real call a test binary can make: it carries no profile, so the keychain must refuse it with
-    /// `-34018` before touching anything. Proves the query shape is accepted (not malformed) and the refusal maps.
-    /// The account is test-scoped; nothing of David's is reachable (there's no entitlement to reach it with).
+    /// The real calls a test binary can make: it carries no profile, so the keychain must refuse all three, whatever
+    /// session it runs in. A logged-in session answers `-34018`, which also proves the query shape is accepted (not
+    /// malformed) and the refusal maps. A session without a data protection keychain (launchd's `System` manager: a
+    /// headless account) answers `-25291` to every call, so nothing is stored there either.
     ///
-    /// Ignored by default: it needs a logged-in user's keychain session. The headless CI runner's keychain answers
-    /// differently (its write wasn't refused with an entitlement error), so there it proves nothing either way.
-    /// Production never depends on this: the backend is picked from the running code's own entitlement, never from
-    /// a keychain error (`store/mod.rs`). Run it locally with `cargo nextest run -p cmdr keychain_group --run-ignored all`.
+    /// The account is random, so no run meets a real item or another run's.
     #[test]
-    #[ignore = "needs a logged-in keychain session; run locally"]
-    fn an_unentitled_binary_is_refused_with_missing_entitlement_on_every_op() {
-        let item = SecItem::new("grants-v1-test-only-never-real".to_owned());
+    fn an_unentitled_binary_is_refused_on_every_op() {
+        let item = SecItem::new(format!("cmdr-test-{}", uuid::Uuid::new_v4()));
+        let status = generic_password(item.options()).map(|_| ()).map_err(|e| e.code());
         let read = item.read().map(|_| ());
         let write = item.write(b"x");
         let delete = item.delete();
-        assert_eq!(read, Err(StoreFault::MissingEntitlement), "read must be refused");
-        assert_eq!(write, Err(StoreFault::MissingEntitlement), "write must be refused");
-        assert_eq!(delete, Err(StoreFault::MissingEntitlement), "delete must be refused");
+        let (read_fault, write_fault) = match status {
+            Err(MISSING_ENTITLEMENT) => (StoreFault::MissingEntitlement, StoreFault::MissingEntitlement),
+            Err(NO_KEYCHAIN) => (StoreFault::Unreadable, StoreFault::SaveFailed),
+            other => panic!("expected a refusal, got {other:?}"),
+        };
+        assert_eq!(read, Err(read_fault), "read must be refused");
+        assert_eq!(write, Err(write_fault), "write must be refused");
+        assert_eq!(delete, Err(read_fault), "delete must be refused");
     }
 }
