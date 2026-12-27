@@ -1,9 +1,12 @@
-//! A file or folder whose name isn't UTF-8 stays in the index through live events, rescans, and
-//! storms (#2037). The index spells such a name with an escape the disk doesn't know, so every
-//! read has to go by the name's own bytes: by the escape, a file that's there looks deleted.
+//! A file or folder whose name the index can't store as it is stays in the index through live
+//! events, rescans, and storms (#2037). The index spells such a name with an escape the disk doesn't
+//! know, so every read has to go by the name's own bytes: by the escape, a file that's there looks
+//! deleted.
+//!
+//! On Linux that's a name that isn't UTF-8. APFS refuses those, so on macOS it's a name that holds
+//! a character of the escapes' own range, which takes the same road (and `bulk_children`).
 
-// Only Linux makes a non-UTF-8 name (APFS refuses it, NTFS names are UTF-16).
-#![cfg(target_os = "linux")]
+#![cfg(unix)] // NTFS names are UTF-16, so no byte string names a file there
 
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
@@ -13,10 +16,21 @@ use cmdr_fs::volume::root_volume_id;
 use super::*;
 use crate::indexing::paths::app_text::native_text;
 
-const FILE: &[u8] = b"caf\xe9.txt";
-const FILE_ROW: &str = "caf\u{10FEE9}.txt";
-const FOLDER: &[u8] = b"d\xe9p\xf4t";
-const FOLDER_ROW: &str = "d\u{10FEE9}p\u{10FEF4}t";
+#[cfg(not(target_os = "macos"))]
+mod names {
+    pub const FILE: &[u8] = b"caf\xe9.txt";
+    pub const FILE_ROW: &str = "caf\u{10FEE9}.txt";
+    pub const FOLDER: &[u8] = b"d\xe9p\xf4t";
+    pub const FOLDER_ROW: &str = "d\u{10FEE9}p\u{10FEF4}t";
+}
+#[cfg(target_os = "macos")]
+mod names {
+    pub const FILE: &[u8] = "caf\u{10FEE9}.txt".as_bytes();
+    pub const FILE_ROW: &str = "caf\u{10FEF4}\u{10FE8F}\u{10FEBB}\u{10FEA9}.txt";
+    pub const FOLDER: &[u8] = "d\u{10FEE9}t".as_bytes();
+    pub const FOLDER_ROW: &str = "d\u{10FEF4}\u{10FE8F}\u{10FEBB}\u{10FEA9}t";
+}
+use names::{FILE, FILE_ROW, FOLDER, FOLDER_ROW};
 
 /// A folder on disk with a row in an otherwise empty index.
 struct Indexed {

@@ -322,3 +322,53 @@ fn pick_none_when_all_throttled_then_eligible_after_window() {
         pick_and_collapse_rescan(&mut pending, &throttle, t0 + window).expect("eligible once the window elapses");
     assert_eq!(picked, PathBuf::from("/a"));
 }
+
+/// A build that deletes and remakes its folders over and over, each remade one asking for a walk
+/// (`events.rs::is_another_folder`, #2037), under the production bounds and on a simulated clock.
+/// `every` is how often the build runs; the answer is the number of walks in ten minutes.
+fn walks_in_ten_minutes_of_builds(folders: &[PathBuf], every: Duration) -> usize {
+    const WALK: Duration = Duration::from_millis(5);
+    let t0 = Instant::now();
+    let mut throttle = RescanThrottle::new();
+    let mut pending = HashSet::new();
+    let mut walks = 0;
+    for second in 0..600 {
+        let now = t0 + Duration::from_secs(second);
+        if second % every.as_secs() == 0 {
+            for folder in folders {
+                throttle.note_settle_deadline(folder, now + NEW_SUBTREE_SETTLE_DELAY);
+                pending.insert(folder.clone());
+            }
+        }
+        throttle.gc(&pending, now);
+        while let Some((picked, _)) = pick_and_collapse_rescan(&mut pending, &throttle, now) {
+            throttle.record_completion(&picked, now, WALK);
+            walks += 1;
+        }
+    }
+    walks
+}
+
+#[test]
+fn a_build_that_remakes_hundreds_of_folders_cannot_keep_the_drain_busy() {
+    let packages: Vec<PathBuf> = (0..200)
+        .map(|i| PathBuf::from(format!("/w/mono/packages/p{i}/dist")))
+        .collect();
+    assert_eq!(
+        walks_in_ten_minutes_of_builds(&packages, Duration::from_secs(10)),
+        0,
+        "folders remade before they settle are never walked"
+    );
+    let most = packages.len() * (600 / RESCAN_THROTTLE_WINDOW.as_secs() as usize);
+    let walks = walks_in_ten_minutes_of_builds(&packages, Duration::from_secs(40));
+    assert!(
+        walks > 0 && walks <= most,
+        "one walk a window for each folder at most: {walks}, and the bound is {most}"
+    );
+
+    // One output folder with everything in it is one walk, however many folders it holds.
+    let mut nested = vec![PathBuf::from("/w/app/dist")];
+    nested.extend((0..200).map(|i| PathBuf::from(format!("/w/app/dist/chunk{i}"))));
+    let walks = walks_in_ten_minutes_of_builds(&nested, Duration::from_secs(120));
+    assert_eq!(walks, 5, "one walk of `dist` a build");
+}

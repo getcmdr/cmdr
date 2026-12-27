@@ -889,10 +889,10 @@ async fn a_file_indexed_while_a_walk_holds_its_listing_stays_indexed() {
 /// A folder deleted and made again under its old name (`rm -rf dist`, then a build) is walked like
 /// any new one (#2037). Its row outlives the swap when both land in one batch, still marked listed,
 /// and inotify never reports a file written before the new folder's watch is up: without a walk,
-/// that file stays out of an index that calls the folder complete.
+/// that file stays out of an index that calls the folder complete. The other systems report every
+/// file, and FSEvents repeats "created" for a folder that stayed, so there it costs no walk.
 #[test]
-#[cfg(target_os = "linux")] // Only inotify watches each folder on its own
-fn a_folder_made_again_under_its_old_name_asks_for_a_walk() {
+fn a_folder_made_again_under_its_old_name_asks_for_a_walk_where_files_go_unreported() {
     let (writer, dir, conn) = setup_test_writer();
     let folder = non_excluded_tempdir();
     let text = native_text(folder.path()).into_owned();
@@ -906,7 +906,8 @@ fn a_folder_made_again_under_its_old_name_asks_for_a_walk() {
 
     // Deleted and created in one batch merge into a removal (`merge_fs_events`).
     for flags in [created_dir_flags(), removed_dir_flags()] {
-        assert_eq!(anchor_after(flags.clone()).as_deref(), Some(folder.path()), "{flags:?}");
+        let expected = cfg!(target_os = "linux").then(|| folder.path());
+        assert_eq!(anchor_after(flags.clone()).as_deref(), expected, "{flags:?}");
     }
     let touched = FsEventFlags {
         item_modified: true,
