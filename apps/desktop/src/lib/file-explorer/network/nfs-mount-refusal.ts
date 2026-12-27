@@ -1,13 +1,15 @@
 /**
- * The ways out of a pane that lead through the Servers list to the add sheet: a place whose
- * server was removed (`addServer` in `pane/connect/place-connect.svelte.ts`), and the way out of an NFS server-refusal screen (`nfsMountRefused`): the server turned this
- * Mac's mount away, and Cmdr's own NFS client often gets in where the mount can't. So the
- * screen's "Connect through Servers" opens the SAVED place that server and export already
- * are, when one is (the pane lands on it and dials, as a Servers row's open does), else takes
- * the pane to the Servers list and opens the add sheet on that server, NFS toggled, its
- * export filled in.
+ * The ways out of a pane that lead through the Servers list to the add sheet.
  *
- * ❗ The server comes from the mount table (`NfsMountSource`, the share's `f_mntfromname`),
+ * - A place whose server was removed (`addServer` in `pane/connect/place-connect.svelte.ts`):
+ *   the add sheet, filled in from the place's path.
+ * - An NFS server-refusal screen (`nfsMountRefused`): the server turned this Mac's mount away,
+ *   and Cmdr's own NFS client often gets in where the mount can't. So "Connect through
+ *   Servers" opens the SAVED place that server and export already are, when one is (the pane
+ *   lands on it and dials, as a Servers row's open does), else takes the pane to the Servers
+ *   list and opens the add sheet on that server, NFS toggled, its export filled in.
+ *
+ * ❗ An NFS server comes from the mount table (`NfsMountSource`, the share's `f_mntfromname`),
  * typed across IPC, ❌ never read out of the screen's words or asked of the server. Which
  * saved place it is, is the backend's match (`savedNfsPlaceForMount`), ❌ never one made here.
  */
