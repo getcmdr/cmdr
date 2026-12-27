@@ -8,9 +8,10 @@ entries. Every format shares ONE tree + query surface.
 
 ## Module map
 
-- `index.rs`: `ArchiveIndex` (tree, queries; zips' own: `index/zip_entries.rs`), `ArchiveNode`, the generic
-  `build_index<H>` seam, and `EntryStore`, the per-format dispatcher. `fits.rs`: would a plan open? `count.rs`: entries
-  without a tree. `raw.rs`: the parser contract, caps. Nothing imports back from `index` (DETAILS § Layering).
+- `index.rs`: `ArchiveIndex` (queries; zips' own: `index/zip_entries.rs`), the generic `build_index<H>` seam.
+  `index/tree.rs`: `ArchiveNode`, `build_tree`. `index/entry_store.rs`: `EntryStore`, per-format dispatch. `fits.rs`:
+  would a plan open? `count.rs`: entries without a tree. `raw.rs`: the parser contract, caps. Nothing imports back from
+  `index` (DETAILS § Layering).
 - `format.rs`: `open_decoder` (every codec), plus the naming vocabulary (`ArchiveFormat`, `format_for_name`), which
   lives in `crates/cmdr-fs/src/archive_format.rs` because `FileEntry.is_archive` reads it.
 - `zip.rs` / `tar.rs` / `sevenz.rs` / `compressed.rs` (a bare `.gz` as a one-file folder) / `lha.rs` / `cab.rs`: per-
