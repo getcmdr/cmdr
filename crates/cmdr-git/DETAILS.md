@@ -439,8 +439,8 @@ so browsing such a repo would run its commands. Cmdr only reads, so a filter buy
   (`repo::submodule_status`). `repo::dirty_submodule_paths` opens each submodule, strips it the same way, and walks its
   worktree itself (nested submodules included, `ignore = dirty|all` respected); status marks those paths `Modified`, and
   the chip's dirty check counts them.
-- ❌ Never call gix's `Repository::is_dirty` (it asks submodules "as configured") or open a repo around the cache.
-  `status_never_runs_a_repos_filter_driver` pins both paths.
+- Clippy bans gix's own `Repository::is_dirty`: it asks submodules "as configured". ❌ Never open a repo around the
+  cache. `status_never_runs_a_repos_filter_driver` pins both paths.
 
 ## A disk that goes away mid-read
 

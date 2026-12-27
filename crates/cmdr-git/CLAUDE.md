@@ -32,8 +32,8 @@ chip, and the read-only `Volume` that turns `.git/branches/`, `tags/`, `commits/
   `Lookup<T>`, and `found_or_not_found` folds a `None` into `VolumeError::NotFound` carrying the caller's path.
 - **The `.git/` landing listing is the HOST's, through `GitPortal::category_rows`.** ❌ Never serve those six rows from
   a `Volume`: a copy scan or delete walker seeing a row with no inode stops a repo delete half-way.
-- **A repo's own commands never run**: its `filter.<driver>` sections are stripped on open. ❌ Never call gix's
-  `Repository::is_dirty` or open a repo around the cache. `DETAILS.md` § "A repo's own commands never run".
+- **A repo's own commands never run**: its `filter.<driver>` sections are stripped on open. ❌ Never open a repo around
+  the cache. `DETAILS.md` § "A repo's own commands never run".
 - **Every `gix` call runs on `VolumeHost::runtime().spawn_blocking`**, ❌ never on the caller's async worker.
 - **A new entry point reading through `gix` takes a `GuardedRead`** (`over` its handle, or `begin` before discovery): a
   recovered page or a leaving volume answers `VolumeGone`; ❌ no memo stores what one refused. `DETAILS.md` § "A disk
