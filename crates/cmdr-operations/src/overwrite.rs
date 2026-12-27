@@ -45,6 +45,11 @@ use cmdr_fs::staging::StagingTemp;
 
 use super::displaced_entry::{DisplacedEntry, name_in_the_failure};
 pub(super) use super::displaced_entry::{displace_with_directory, rename_no_replace};
+use one_step::{OneStep, goes_in_one_step, replace_in_one_step};
+
+/// Whether one rename may replace the file in the way, and what its refusal means.
+#[path = "overwrite_one_step.rs"]
+mod one_step;
 
 /// What a write closure put at the staging path.
 pub(super) struct Staged {
@@ -229,7 +234,17 @@ where
 
     // Step 2, in one go where it can: the temp takes the name over the old file.
     if replacing && goes_in_one_step(dest) {
-        match replace_in_one_step(state, temp_path, dest, &mut landed) {
+        let land = || {
+            land_clearing_blockers(temp_path, &mut landed, || {
+                // Test seam: what a crash right here leaves, or a refusal. No-op in production.
+                #[cfg(test)]
+                if let Some(refusal) = state.scope().replace_hook().run(temp_path, dest) {
+                    return Err(refusal);
+                }
+                land_temp(temp_path, dest, true)
+            })
+        };
+        match replace_in_one_step(temp_path, dest, land) {
             OneStep::Landed => {
                 in_flight_temps::retire(state, &temp_record);
                 state.barriers.note_renamed(temp_path, dest);
@@ -401,93 +416,6 @@ fn put_on_landed(dest: &Path, bytes: u64, landed: LandedMetadata, post_landing: 
         }
     };
     Landed { bytes, handed_back }
-}
-
-/// How [`replace_in_one_step`] went.
-enum OneStep {
-    /// The new file is at the name.
-    Landed,
-    /// Refused, with both files where they were, in a way setting the original
-    /// aside may get past.
-    TakesTwo,
-    /// It didn't land and two steps wouldn't help: the old file stays at its name.
-    Failed(std::io::Error),
-}
-
-/// Whether one rename may replace what's at `dest`: a file or a link, on a disk
-/// that promises it ([`crate::local_disk::replaces_in_one_step`]), under the very
-/// name it's stored by.
-///
-/// ❗ The name, because a disk that ignores case keeps the OLD file's capitals
-/// through a replacing rename (verified on APFS, macOS 27.2.1, `rename(2)`,
-/// 2026-12-27), and an Overwrite gives the new one's. Anything that can't be told
-/// is a no: two steps are right everywhere.
-fn goes_in_one_step(dest: &Path) -> bool {
-    let (Ok(there), Some(folder), Some(name)) = (fs::symlink_metadata(dest), dest.parent(), dest.file_name()) else {
-        return false;
-    };
-    // A folder on any OS, a Windows junction included.
-    if there.is_dir() || !crate::local_disk::replaces_in_one_step(folder) {
-        return false;
-    }
-    if there.is_symlink() {
-        // Resolving it would name its target, so the folder says.
-        return cmdr_fs::dir_read::read_dir(folder)
-            .is_ok_and(|mut entries| entries.any(|entry| entry.is_ok_and(|entry| entry.file_name() == name)));
-    }
-    fs::canonicalize(dest).is_ok_and(|stored| stored.file_name() == Some(name))
-}
-
-/// Renames `temp` over `dest`: the name holds the whole old file until it holds
-/// the whole new one.
-///
-/// ❗ Only a refusal that's about the replacing itself earns the two steps (a
-/// file another program holds open on Windows, a filesystem without the call),
-/// and only while the temp is still there to land. A full disk or a failing drive
-/// would refuse the second of them too, with the original already off its name.
-fn replace_in_one_step(
-    state: &Arc<WriteOperationState>,
-    temp: &Path,
-    dest: &Path,
-    landed: &mut LandedMetadata,
-) -> OneStep {
-    use cmdr_fs::os_error::OsErrorClass;
-
-    #[cfg(not(test))]
-    let _ = state;
-    let refused = match land_clearing_blockers(temp, landed, || {
-        #[cfg(test)]
-        if let Some(refusal) = state.scope().replace_hook().run(temp, dest) {
-            return Err(refusal);
-        }
-        land_temp(temp, dest, true)
-    }) {
-        Ok(()) => return OneStep::Landed,
-        Err(e) => e,
-    };
-    let about_replacing = refused.kind() == std::io::ErrorKind::PermissionDenied
-        || matches!(
-            OsErrorClass::of_io(&refused),
-            Some(
-                OsErrorClass::InUseByAnotherApp
-                    | OsErrorClass::Busy
-                    | OsErrorClass::AlreadyExists
-                    | OsErrorClass::InvalidArgument
-                    | OsErrorClass::NotImplemented
-                    | OsErrorClass::Unsupported
-                    | OsErrorClass::OperationNotSupported
-            )
-        );
-    if about_replacing && fs::symlink_metadata(temp).is_ok() {
-        log::debug!(
-            target: "copy",
-            "{} can't be replaced in one step ({refused}), so it goes aside first",
-            LogPrivate::file_path(dest)
-        );
-        OneStep::TakesTwo
-    } else {
-        OneStep::Failed(refused)
-    }
 }
 
 /// Lands a symlink at `dest` over the file or link standing there, or on a held name:

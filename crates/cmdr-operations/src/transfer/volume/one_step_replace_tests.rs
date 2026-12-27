@@ -87,7 +87,7 @@ async fn assert_untouched(store: &InMemoryVolume, (source, dest, _): (&str, &str
     assert_eq!(
         bytes_at(store, dest).await.as_deref(),
         Some(OLD),
-        "{dest} keeps the old file"
+        "the old file stays at {dest}"
     );
     assert_eq!(
         bytes_at(store, source).await.as_deref(),
