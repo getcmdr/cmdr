@@ -25,8 +25,7 @@ and the "where to put a new command" routing map.
 
 ## Must-knows (invariants and guardrails)
 
-- **Always import from the `#lib/tauri-commands` barrel, never a sub-file directly.** Sub-file layout is internal and
-  shifts; the barrel is the stable contract.
+- **Always import from the `#lib/tauri-commands` barrel, never a sub-file directly.** Their layout shifts.
 - **Prefer the typed-bindings path for new commands.** Every wrapper delegates to `#lib/ipc/bindings`
   (`commands.commandName(args)`), unwrapping the `Result<T, E>`. Mechanical pass-throughs use the five `ipc-types.ts`
   helpers with lazy `() => commands.x` getters, so partial Vitest mocks and `vi.spyOn` keep working; JSDoc stays above
@@ -36,6 +35,8 @@ and the "where to put a new command" routing map.
   blocker.
 - **A wrapper or command needs a production caller, or an allowlist entry with a reason.** Tests and mocks don't count.
   `desktop-ipc-unused` enforces it; `DETAILS.md` § "Unused wrappers and commands".
+- **Re-export a wire type, ❌ never write its fields again** (`type-drift`, `../../../scripts/DETAILS.md` § "Type
+  drift").
 - **Event listeners return `UnlistenFn`; call it in `onDestroy` or you leak.**
 
   ```ts
@@ -69,5 +70,5 @@ and the "where to put a new command" routing map.
   `playwright-e2e` build can record instead of launch); see `file-actions.ts`.
 - Types from `#lib/file-explorer/types`.
 
-Per-file inventory and the new-command routing map: `DETAILS.md`. Read it before any non-trivial work here: editing,
+Per-file inventory and the new-command routing map: `DETAILS.md`. Read it before non-trivial work here: editing,
 planning, reorganizing, or advising.

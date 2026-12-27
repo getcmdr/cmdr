@@ -1,5 +1,4 @@
 import type { UnlistenFn } from '@tauri-apps/api/event'
-import type { ShownSizes, TagCoverage, TagRef } from '#lib/ipc/bindings.js'
 
 // Shared IPC types and wrapper helpers for backend communication.
 //
@@ -129,47 +128,4 @@ export function throwIpcError(error: unknown): never {
 // Search types
 // ============================================================================
 
-export type PatternType = 'glob' | 'regex'
-
-export interface SearchResult {
-  entries: SearchResultEntry[]
-  totalCount: number
-  /** Scope paths that couldn't be searched because their volume has no index (an unindexed NAS share, an ejected drive). Empty on a fully-covered search. */
-  uncoveredScopes?: string[]
-  /** Scope paths that routed to an indexed volume but weren't found in its index (a typo, a since-deleted folder). Empty when every scope path resolved. */
-  unresolvedScopes?: string[]
-  /** The one volume this search covered, as the backend's routing resolved it. Lets a caller act on a coverage gap against the right drive instead of re-deriving it from the path. */
-  targetVolumeId?: string
-  /** Whether the drive's Finder tags could answer a query with tags in it. */
-  tagCoverage?: TagCoverage
-}
-
-export interface SearchResultEntry {
-  name: string
-  path: string
-  parentPath: string
-  isDirectory: boolean
-  size: number | null
-  modifiedAt: number | null
-  iconId: string
-  /** What the hit's Size cell shows under each "Size display" setting, decided by the backend. */
-  shownSize: ShownSizes
-  /** Its Finder tags, in the order they were added. Absent when it has none. */
-  tags?: TagRef[]
-}
-
-export interface PrepareResult {
-  ready: boolean
-  entryCount: number
-  /**
-   * Whether a background load is in flight, so a `search-index-ready` naming this volume is
-   * coming. `false` alongside `ready: false` is the terminal "there is no index to load here":
-   * the dialog stops waiting and runs the search, which answers with its coverage gap named.
-   */
-  loading: boolean
-}
-
-export interface ParsedScope {
-  includePaths: string[]
-  excludePatterns: string[]
-}
+export type { ParsedScope, PatternType, PrepareResult, SearchResult, SearchResultEntry } from '#lib/ipc/bindings.js'

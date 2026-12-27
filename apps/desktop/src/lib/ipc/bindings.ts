@@ -12871,6 +12871,16 @@ export type CompressionInfoDto = {
   negotiated: boolean
 }
 
+/**
+ *  Outcome of a [`configure_ai`] call. Carries the secret-store failure (if any) rather than
+ *  failing the whole call: the rest of the config still applies, and the frontend needs the typed
+ *  error to tell the user their keyring is locked.
+ */
+export type ConfigureAiOutcome = {
+  // Set when the provider's key exists but couldn't be read from the OS secret store.
+  secretStoreError: AiApiKeyError | null
+}
+
 // What comparing a clash's two files found.
 export type ConflictCompareVerdict =
   /**
@@ -19539,6 +19549,20 @@ export type MayBeDeletedItems = {
   // The first [`Self::NAMED`] of them, as wire paths, for the message to name.
   paths: string[]
 }
+
+/**
+ *  Result of a server lifecycle transition, returned across the IPC boundary so the
+ *  frontend can react on a typed `kind` discriminant rather than parsing a message
+ *  (AGENTS.md § "No string-matching state classification"). Serializes as
+ *  `{"kind":"running","port":N}` / `{"kind":"stopped"}` / `{"kind":"portInUse","requested":N}`.
+ */
+export type McpServerOutcome =
+  // Server is running on this port.
+  | { kind: 'running'; port: number }
+  // Server is stopped.
+  | { kind: 'stopped' }
+  // The requested port was in use; the server's previous state is left unchanged.
+  | { kind: 'portInUse'; requested: number }
 
 /**
  *  `mcp-settings-close`: ask the settings window to close itself. Emitted via a
@@ -28243,6 +28267,16 @@ export type SharedName =
   | { kind: 'unknown' }
 
 /**
+ *  Why the frontend is showing the main window. Decides whether the show also brings Cmdr to the
+ *  front, which is a different question from whether the window becomes visible.
+ */
+export type ShowReason =
+  // The app started and this is the first time the window becomes visible.
+  | 'launch'
+  // A repair re-show after no frame landed on the first one.
+  | 'repaint-repair'
+
+/**
  *  `show-search-result-in-folder`: a snapshot context-menu click. The primary
  *  right-clicked path travels with the event so the frontend never rereads a
  *  potentially different cursor or selection after the native popup closes.
@@ -29867,6 +29901,19 @@ export type SuggestionChange =
    *  needs no reason of its own: it rides the `Proposed` or `Amended` that wrote it.
    */
   | 'handled_elsewhere'
+
+/**
+ *  Wire-format event for streaming folder suggestions.
+ *
+ *  Frontend renders `Suggestion` immediately; treats `Done`/`Cancelled`/`Failed` as
+ *  stream-end markers. `Failed` carries no message: the error is logged on the Rust
+ *  side, not surfaced to the user (suggestions are nice-to-have; graceful degrade).
+ */
+export type SuggestionStreamEvent =
+  | { type: 'suggestion'; name: string }
+  | { type: 'done' }
+  | { type: 'cancelled' }
+  | { type: 'failed' }
 
 // The pending suggestion set changed.
 export type SuggestionsChanged = {

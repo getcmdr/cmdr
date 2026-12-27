@@ -288,3 +288,18 @@ still quote Cmdr's own labels, and a key-wide mute would hide a later real misma
   consumers, because the wrapper knows the data dir and can write the port file BEFORE the consumer spawns. The race
   window (close → spawn → bind) is mitigated per-consumer: Vite uses `strictPort: true` so any collision is loud, and
   the Tauri-MCP plugin gets a post-bind connect-check on the Rust side that warns on mismatch.
+
+## Type drift
+
+`check-type-drift-lib.ts` compares each exported hand-written type with the wire type of its name in `bindings.ts`:
+fields, values, union members, and what may be absent. Three lists hold what a name alone can't decide:
+
+- `RENAMED`: the frontend's name for a wire type it mirrors. Still compared.
+- `FRONTEND_TYPES`: types the frontend made up, like a wrapper's handle, or a command's answer and refusal in one value.
+  Rust sends no such type.
+- `UNEXPORTED`: types Rust sends by a command the bindings can't describe, each with the reason. ❗ These CAN drift
+  unseen. Today that's the error report preview, whose manifest holds free-form values and elided fields.
+
+An alias of a type imported from the bindings (`export type X = WireType`) needs no entry: nothing in it is written by
+hand. **Prefer that, or a re-export, to a second copy of the fields.** A type a generic or streaming command sends gets
+into the bindings through `.typ::<…>()` in `src-tauri/src/ipc.rs`, so it's no reason for an entry either.

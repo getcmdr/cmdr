@@ -8,6 +8,7 @@ import {
   type RequestedSort,
   type SelectedRows,
   type ServicesSelection,
+  type ShowReason,
 } from '#lib/ipc/bindings.js'
 import type { ToggleableColumn } from '#lib/file-explorer/views/full-list-column-model.js'
 import type { SameKindTarget } from '#lib/file-explorer/selection/select-same-kind.js'
@@ -36,14 +37,6 @@ export const updateRightPaneState = forwardIpc(() => commands.updateRightPaneSta
  * Update focused pane for MCP context tools.
  */
 export const updateFocusedPane = forwardIpc(() => commands.updateFocusedPane)
-
-/** Tab info for MCP state sync. */
-export interface McpTabInfo {
-  id: string
-  path: string
-  pinned: boolean
-  active: boolean
-}
 
 /**
  * Update tab list for a pane (for MCP state reporting).
@@ -275,10 +268,9 @@ export const updateSortMenu = forwardIpc(() => commands.updateSortMenu)
 
 /**
  * Why the main window is being shown, which decides whether the show also brings Cmdr to the
- * front. Mirrors the `ShowReason` enum in `commands/window_ordering.rs`, which holds the
- * rationale for each.
+ * front. `ShowReason` in `commands/window_ordering.rs` holds the rationale for each.
  */
-export type MainWindowShowReason = 'launch' | 'repaint-repair'
+export type MainWindowShowReason = ShowReason
 
 /**
  * Shows the main window. Call it when the frontend is ready, to avoid a white flash.

@@ -7,6 +7,7 @@ import {
   commands,
   events,
   type Initiator,
+  type OperationDetail,
   type OperationRow,
   type OperationItemView,
   type OperationTreeRequest,
@@ -61,12 +62,7 @@ export const onOperationLogTreeBackfill = listenEvent(() => events.operationLogT
 export const onOperationLogTreeIndexesSettled = listenVoidEvent(() => events.operationLogTreeIndexesSettled)
 
 /** One operation's header plus a page of its items, dir prefixes resolved to full paths. */
-export interface OperationLogDetail {
-  operation: OperationRow
-  items: OperationItemView[]
-  /** Total item count across every `rowRole`, so the caller knows if more items exist. */
-  totalItems: number
-}
+export type OperationLogDetail = OperationDetail
 
 /**
  * The recent-operations feed (newest first), paged: the dialog's "last 50 + load 50

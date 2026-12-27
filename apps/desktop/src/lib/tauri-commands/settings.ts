@@ -1,7 +1,14 @@
 // Settings commands and AI-related commands
 
 import { Channel, invoke } from '@tauri-apps/api/core'
-import type { AiApiKeyError, RevealLogError, RevealSecurityLogError, ShownSizes } from '#lib/ipc/bindings.js'
+import type {
+  ConfigureAiOutcome,
+  McpServerOutcome,
+  RevealLogError,
+  RevealSecurityLogError,
+  ShownSizes,
+  SuggestionStreamEvent,
+} from '#lib/ipc/bindings.js'
 import { commands, events, type AutomatedRun } from '#lib/ipc/bindings.js'
 import { forwardIpc, listenEvent, listenVoidEvent, throwIpcError, unwrapIpc, unwrapVoidIpc } from './ipc-types'
 import { throwAiSecretError } from '#lib/settings/sections/ai-secret-error.js'
@@ -214,18 +221,8 @@ export const setArchiveExtensions = forwardIpc(() => commands.setArchiveExtensio
 // MCP server commands
 // ============================================================================
 
-/**
- * Result of an MCP server lifecycle transition. Mirrors the Rust `McpServerOutcome` enum
- * (`apps/desktop/src-tauri/src/mcp/server.rs`); the wire shape is pinned by the
- * `mcp_server_outcome_json_shape` Rust test. Discriminated on `kind` so callers branch on a
- * typed tag, never a message string (AGENTS.md § "No string-matching state classification").
- * Hand-maintained because `set_mcp_*` are generic over `R: Runtime` and excluded from the
- * specta bindings (see `lib/ipc/CLAUDE.md` § Excluded commands).
- */
-export type McpServerOutcome =
-  | { kind: 'running'; port: number }
-  | { kind: 'stopped' }
-  | { kind: 'portInUse'; requested: number }
+/** Result of an MCP server lifecycle transition. */
+export type { McpServerOutcome } from '#lib/ipc/bindings.js'
 
 /**
  * Starts or stops the HTTP door (debug and E2E builds; the agent socket is `setAgentsEnabled`'s). Pass the current port so it binds correctly on enable.
@@ -419,14 +416,7 @@ export const uninstallAi = forwardIpc(() => commands.uninstallAi)
 export const getAiRuntimeStatus = forwardIpc(() => commands.getAiRuntimeStatus)
 
 /** Outcome of a `configureAi` push. */
-export interface ConfigureAiOutcome {
-  /**
-   * Set when the provider's key exists but the OS secret store wouldn't hand it
-   * over. Typed, so the toast branches on the variant rather than on the store's
-   * own English (`describeSecretError`).
-   */
-  secretStoreError: AiApiKeyError | null
-}
+export type { ConfigureAiOutcome } from '#lib/ipc/bindings.js'
 
 /**
  * Pushes AI config to the backend. Starts the local server when the provider is local, the model is
@@ -592,12 +582,8 @@ export async function isForceOnboarding(): Promise<boolean> {
   }
 }
 
-/** Wire-format event for streaming folder suggestions. Mirrors the Rust enum. */
-export type SuggestionStreamEvent =
-  | { type: 'suggestion'; name: string }
-  | { type: 'done' }
-  | { type: 'cancelled' }
-  | { type: 'failed' }
+/** Wire-format event for streaming folder suggestions. */
+export type { SuggestionStreamEvent } from '#lib/ipc/bindings.js'
 
 /** Handle returned by `streamFolderSuggestions`. */
 export interface FolderSuggestionsStream {

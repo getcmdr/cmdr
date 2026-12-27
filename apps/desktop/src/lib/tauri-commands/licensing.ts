@@ -1,16 +1,12 @@
 // License commands
 
-import { commands, type LicenseActivationError as BindingsLicenseActivationError } from '#lib/ipc/bindings.js'
+import { commands, type AppStatus, type LicenseActivationError } from '#lib/ipc/bindings.js'
 import { forwardIpc, throwIpcError, unwrapIpc } from './ipc-types'
 
-/** License types */
-export type LicenseType = 'commercial_subscription' | 'commercial_perpetual'
+export type { LicenseType } from '#lib/ipc/bindings.js'
 
 /** Application license status */
-export type LicenseStatus =
-  | { type: 'personal'; showCommercialReminder: boolean }
-  | { type: 'commercial'; licenseType: LicenseType; organizationName: string | null; expiresAt: string | null }
-  | { type: 'expired'; organizationName: string | null; expiredAt: string; showModal: boolean }
+export type LicenseStatus = AppStatus
 
 /** License information from activation */
 export interface LicenseInfo {
@@ -31,17 +27,11 @@ export interface VerifyResult {
   shortCode: string | null
 }
 
-/**
- * Error codes from the license activation flow, read off the Rust `LicenseActivationError` enum's
- * bindings, so a new variant can't be missing here.
- */
-export type LicenseActivationErrorCode = BindingsLicenseActivationError['code']
-
 /** Typed activation error returned by the backend. */
-export interface LicenseActivationError {
-  code: LicenseActivationErrorCode
-  detail?: string
-}
+export type { LicenseActivationError } from '#lib/ipc/bindings.js'
+
+/** Error codes from the license activation flow. */
+export type LicenseActivationErrorCode = LicenseActivationError['code']
 
 /** Every code, exhaustive by type: a variant the enum gains fails to compile until it's listed. */
 const ACTIVATION_ERROR_CODES: Record<LicenseActivationErrorCode, true> = {

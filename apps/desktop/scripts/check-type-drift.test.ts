@@ -2,15 +2,16 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { findTypeDrift, FRONTEND_FILES, WIRE_FILE } from './check-type-drift-lib.ts'
+import { findTypeDrift, frontendFiles, WIRE_FILE } from './check-type-drift-lib.ts'
 
-const read = (file: string) => readFileSync(path.join(import.meta.dirname, '..', file), 'utf8')
+const desktopDir = path.join(import.meta.dirname, '..')
+const read = (file: string) => readFileSync(path.join(desktopDir, file), 'utf8')
 
 const drift = (wire: string, frontend: string) => findTypeDrift(wire, [frontend]).drift
 
 describe('the real types', () => {
   const wire = read(WIRE_FILE)
-  const frontend = FRONTEND_FILES.map(read)
+  const frontend = frontendFiles(desktopDir).map(read)
 
   it('match what Rust sends', () => {
     expect(findTypeDrift(wire, frontend).drift).toEqual([])
@@ -25,6 +26,11 @@ describe('the real types', () => {
     ['FileEntry', 'crates/cmdr-fs/src/entry.rs'],
     ['ShareInfo', 'crates/cmdr-smb/src/types.rs'],
     ['KnownNetworkShare', 'crates/cmdr-network/src/known_shares.rs'],
+    // The wrappers in `tauri-commands/`.
+    ['DirStats', 'src-tauri/src/indexing'],
+    ['LicenseInfo', 'src-tauri/src/licensing'],
+    ['VolumeList', 'src-tauri/src/commands/volumes.rs'],
+    ['VolumesChanged', 'src-tauri/src/volume_broadcast.rs'],
   ])('a field added to `%s` (%s) is seen', (name) => {
     const planted = wire.replace(`export type ${name} = {`, `export type ${name} = {\n  plantedField: number`)
     expect(planted).not.toBe(wire)
@@ -51,6 +57,31 @@ describe('the real types', () => {
   )
 })
 
+describe('which types are compared', () => {
+  it('leaves out an alias of a wire type, which has nothing written by hand', () => {
+    const bindings = "import { type ScanConflict, type ShareInfo as Wire } from '#lib/ipc/bindings.js'\n"
+    const wire = "export type ScanConflict = { path: string }\nexport type ShareInfo = { kind: 'a' }"
+    expect(drift(wire, `${bindings}export type Conflict = ScanConflict\nexport type Kind = Wire['kind']`)).toEqual([])
+    // Only from the bindings, and only while Rust still exports it.
+    expect(drift(wire, 'export type Conflict = ScanConflict')[0]).toContain('Rust exports no `Conflict`')
+    expect(drift('', `${bindings}export type Conflict = ScanConflict`)[0]).toContain('Rust exports no `Conflict`')
+  })
+
+  it('compares a name both of two files declare, in each', () => {
+    const { drift: found } = findTypeDrift('export type ShareInfo = { name: string; port: number }', [
+      'export interface ShareInfo { name: string }',
+      'export interface ShareInfo { name: string; port: number }',
+    ])
+    expect(found).toEqual(["ShareInfo.port: Rust has this field, the frontend's type doesn't"])
+  })
+
+  it('asks for the fields an interface inherits, which it would not see', () => {
+    expect(
+      drift('export type ShareInfo = { name: string }', 'export interface ShareInfo extends Named { port: number }'),
+    ).toEqual(["ShareInfo: write out the fields it inherits, so they're compared too"])
+  })
+})
+
 describe('what counts as drift', () => {
   it('a field or value only the frontend has', () => {
     expect(
@@ -75,6 +106,16 @@ describe('what counts as drift', () => {
         "export interface ShareInfo { kind: 'a' }",
       ),
     ).toEqual(["ShareInfo.kind: Rust has `'b'`, the frontend's type doesn't"])
+  })
+
+  it('a map of another value or key, whichever way it is spelled', () => {
+    const wire = 'export type ShareInfo = { ids: { [key in string]: number | null } }'
+    expect(drift(wire, 'export interface ShareInfo { ids: Record<string, number | null> }')).toEqual([])
+    expect(drift(wire, 'export interface ShareInfo { ids: Record<string, string | null> }')).toEqual([
+      "ShareInfo.ids[key]: Rust has `number`, the frontend's type doesn't",
+      "ShareInfo.ids[key]: the frontend's type has `string`, Rust doesn't",
+    ])
+    expect(drift(wire, 'export interface ShareInfo { ids: Record<number, number | null> }')).toHaveLength(2)
   })
 
   it('a field inside one member of a tagged union', () => {
