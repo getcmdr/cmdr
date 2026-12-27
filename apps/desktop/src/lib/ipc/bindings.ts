@@ -7478,12 +7478,6 @@ export const commands = {
    */
   saveSmbCredentials: (server: string, share: string | null, username: string, password: string) =>
     typedError<null, KeychainError>(__TAURI_INVOKE('save_smb_credentials', { server, share, username, password })),
-  /**
-   *  Whether a server-level password was already read this session, from the
-   *  in-memory cache only. ❗ Never touches the Keychain (`keychain::has_cached_credentials`):
-   *  the share list uses it to offer "Forget saved password" without costing a prompt.
-   */
-  hasCachedSmbCredentials: (server: string) => __TAURI_INVOKE<boolean>('has_cached_smb_credentials', { server }),
   // Deletes SMB credentials from the Keychain.
   deleteSmbCredentials: (server: string, share: string | null) =>
     typedError<null, KeychainError>(__TAURI_INVOKE('delete_smb_credentials', { server, share })),

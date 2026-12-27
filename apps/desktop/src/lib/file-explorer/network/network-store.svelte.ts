@@ -15,7 +15,6 @@ import {
   onNetworkHostLost,
   onNetworkHostResolved,
   onNetworkDiscoveryStateChanged,
-  hasCachedSmbCredentials,
   deleteSmbCredentials,
   setServersViewShown,
 } from '#lib/tauri-commands/index.js'
@@ -249,18 +248,6 @@ export function getCredentialStatus(serverName: string): CredentialStatus {
 export function setCredentialStatus(serverName: string, status: CredentialStatus): void {
   const key = serverName.toLowerCase()
   credentialStatuses.set(key, status)
-}
-
-/**
- * Marks a host `has_creds` when this session already READ its server-level password (a
- * listing's own lookup, a mount), from the backend's in-memory cache.
- *
- * ❗ Never a Keychain access: each can raise a system prompt, and the question (should
- * the share list offer "Forget saved password"?) is not worth one. So an unread
- * password leaves the status as it was, and the button waits for something to read it.
- */
-export async function noteCachedCredentials(serverName: string): Promise<void> {
-  if (await hasCachedSmbCredentials(serverName)) credentialStatuses.set(serverName.toLowerCase(), 'has_creds')
 }
 
 /**

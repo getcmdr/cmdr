@@ -34,8 +34,7 @@ manager. Signing in is `#lib/servers`' one sheet; this module only says what to 
   resolves to), ❌ never a host found by name or address (`server-row-of-entry.ts`).
 - **❌ The frontend never reads the Keychain**: each access can raise a system prompt, so the backend reads a server's
   stored password at most once per session, inside a listing or a mount the person started
-  (`crates/cmdr-network/src/share_list_sign_in.rs`). "Is one stored?" for a button reads the backend's in-memory cache
-  only (`noteCachedCredentials`); a menu never asks it.
+  (`crates/cmdr-network/src/share_list_sign_in.rs`). A menu never asks whether one is stored.
 - **`direct-connect.ts::connectDirectly` is the ONE upgrade flow** (the chip's yellow dot, the switcher's
   direct-connection switch, the fallback notice): route a new entry point through it. Every answer is a typed
   `UpgradeResult` status worded by `upgrade-messages.ts`; ❌ never toast `String(e)`.

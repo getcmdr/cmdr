@@ -207,12 +207,6 @@ export const saveSmbCredentials = unwrapVoidIpc(() => commands.saveSmbCredential
 export const isUsingCredentialFileFallback = forwardIpc(() => commands.isUsingCredentialFileFallback)
 
 /**
- * Whether a server-level password was already read this session (a listing or a
- * mount found it). ❗ Cache only: never touches the Keychain, so it costs no prompt.
- */
-export const hasCachedSmbCredentials = forwardIpc(() => commands.hasCachedSmbCredentials)
-
-/**
  * Deletes SMB credentials from the Keychain.
  * @param server Server hostname or IP
  * @param share Optional share name

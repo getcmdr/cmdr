@@ -365,7 +365,6 @@ export {
   forgetSmbLinkTarget,
   listSmbLinkConsents,
   saveSmbCredentials,
-  hasCachedSmbCredentials,
   deleteSmbCredentials,
   isUsingCredentialFileFallback,
   listSharesWithCredentials,

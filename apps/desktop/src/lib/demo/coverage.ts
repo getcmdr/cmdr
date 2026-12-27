@@ -172,7 +172,6 @@ export const notInDemo = {
   forgetSmbLinkTarget: NETWORK,
   listSmbLinkConsents: NETWORK,
   saveSmbCredentials: NETWORK,
-  hasCachedSmbCredentials: NETWORK,
   deleteSmbCredentials: NETWORK,
   isUsingCredentialFileFallback: NETWORK,
   listSharesWithCredentials: NETWORK,
