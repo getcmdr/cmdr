@@ -486,7 +486,7 @@ puts `coverage`, `scheduler::enrich`, and `writer` back in one import cycle. Spl
   path was already counted).
 - **Decrement** on deletion: GC / prune / retro-delete return the paths whose `media_status` row actually existed
   (`delete_rows_for_paths` collects the ones `DELETE` reported), and the writer `-1`s each parent dir (saturating, never
-  negative). `PurgeVolume` resets the whole aggregate.
+  negative).
 - **Subtree rollups**: `folder_coverage` returns each folder's `eligible` and `accounted` summed over the folder AND all
   descendant dirs (`rollup::build_subtree_rollup` adds each dir's count to itself and every ancestor — the one piece
   both halves share, which is why it's its own leaf file). The rollup is cached alongside the per-dir map

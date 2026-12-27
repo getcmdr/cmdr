@@ -57,19 +57,3 @@ fn seed_if_absent_never_clobbers_an_existing_entry() {
     assert_eq!(subtrees(&vid, &["/a".to_string()]), vec![6]);
     invalidate(&vid);
 }
-
-#[test]
-fn accounted_reset_empties_but_keeps_the_volume_seeded() {
-    let vid = test_volume_id("coverage-test-accounted-reset");
-    invalidate(&vid);
-    seed_if_absent(&vid, [("/a".to_string(), 3u64)].into_iter().collect());
-    reset(&vid);
-    assert_eq!(subtrees(&vid, &["/a".to_string()]), vec![0], "emptied");
-    assert!(
-        ACCOUNTED.lock_ignore_poison().contains_key(&vid),
-        "still seeded, so a later insert bumps from zero rather than re-scanning"
-    );
-    inc(&vid, "/a");
-    assert_eq!(subtrees(&vid, &["/a".to_string()]), vec![1]);
-    invalidate(&vid);
-}

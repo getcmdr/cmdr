@@ -548,10 +548,10 @@ invisible behind a `pub mod`:
   `scheduler` re-export of three `reclaim` types.
 - **Tooling-only, and now saying so**: `MeasureOutcome`, `recompute_index_to_db`, the whole `differential` module,
   `classify::under_floored_paths`, `scorer::extension_count`.
-- **Kept with the reason written down**: `MediaWriter::{rename_path, purge_volume}` and their `WriteMessage` variants
-  have no production sender — `rename_path`'s own doc says the rename-following hook it exists for isn't wired yet, so a
-  rename still manifests as GC(old) + enrich(new). Same shape as `WriteMessage::PropagateDeltaById` on the drive index:
-  a supported capability, not an accident.
+- **Kept with the reason written down**: `MediaWriter::rename_path` and its `WriteMessage` variant have no production
+  sender — `rename_path`'s own doc says the rename-following hook it exists for isn't wired yet, so a rename still
+  manifests as GC(old) + enrich(new). Same shape as `WriteMessage::PropagateDeltaById` on the drive index: a supported
+  capability, not an accident.
 - **`WriterRegistry::shutdown_all` has no caller, in either subsystem.** Its doc says "called on app teardown so the
   writer threads join", and no teardown path calls it. Not a data-loss gap (every write is flushed as it is applied, and
   each writer stops when its last handle drops), but the documented teardown does not happen. Wiring it is a

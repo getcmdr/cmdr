@@ -196,7 +196,7 @@ fn sibling(db_path: &Path, space: AnnSpace, ext: &str) -> PathBuf {
 
 /// Delete a volume's index, sidecar, and dirty marker for one space. Used by the
 /// disposable-cache paths: the media DB's schema-mismatch recreate, the CLIP
-/// delete-model prune, a volume purge, and the crashed-session wipe.
+/// delete-model prune, and the crashed-session wipe.
 pub(crate) fn delete_index_files(db_path: &Path, space: AnnSpace) {
     for path in [
         index_path(db_path, space),

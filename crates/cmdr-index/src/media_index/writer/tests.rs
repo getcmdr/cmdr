@@ -466,21 +466,3 @@ fn accounted_is_seeded_from_existing_rows_when_a_writer_spawns() {
     w2.shutdown();
     accounted::invalidate(&vid);
 }
-
-#[test]
-fn purge_resets_the_accounted_aggregate() {
-    let dir = tempfile::tempdir().expect("temp");
-    let vid = test_volume_id("writer-test-accounted-purge");
-    accounted::invalidate(&vid);
-    let w = writer(dir.path(), &vid);
-    upsert_state(&w, "/x/a.jpg", 1, EnrichmentState::Done);
-    upsert_state(&w, "/y/b.jpg", 1, EnrichmentState::Done);
-    assert_eq!(accounted(&vid, "/"), 2, "root rolls up both dirs");
-
-    w.purge_volume().expect("purge");
-    w.flush_blocking().expect("flush");
-    assert_eq!(accounted(&vid, "/"), 0, "purge zeroes the whole aggregate");
-
-    w.shutdown();
-    accounted::invalidate(&vid);
-}

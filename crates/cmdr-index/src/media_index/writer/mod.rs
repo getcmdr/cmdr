@@ -7,7 +7,7 @@
 //! This file holds the thread itself: the message enum, the cloneable handle, and the
 //! loop that applies each message. The SQL each message runs lives beside it, one file
 //! per job: [`upsert`] (record enrichment), [`prune`] (every delete path), and
-//! [`maintenance`] (rename, `VACUUM`, purge, WAL checkpoint). [`ann_pending`] holds the
+//! [`maintenance`] (rename, `VACUUM`, WAL checkpoint). [`ann_pending`] holds the
 //! ANN ops the loop buffers alongside its CLIP writes.
 //!
 //! ## Command surface
@@ -37,8 +37,6 @@
 //! - [`vacuum`](MediaWriter::vacuum): reclaim the free pages a prune leaves behind
 //!   (privacy: the deleted OCR text is gone from disk, not just logically). Blocking, and
 //!   a failed `VACUUM` comes back as an error.
-//! - [`purge_volume`](MediaWriter::purge_volume): drop all rows (the feature was
-//!   disabled and the user chose to delete `media.db`'s contents).
 //! - [`flush_ann_index`](MediaWriter::flush_ann_index): land the buffered ANN index
 //!   ops (plan M6). The writer thread is the ONE producer of incremental ANN
 //!   mutations, mirroring each CLIP write/delete it commits; see [`super::ann`].
@@ -62,7 +60,7 @@ use cmdr_fs::volume::VolumeId;
 use rusqlite::Connection;
 
 use ann_pending::AnnPending;
-use maintenance::{apply_purge, apply_rename, apply_vacuum, run_wal_checkpoint};
+use maintenance::{apply_rename, apply_vacuum, run_wal_checkpoint};
 use prune::{DeletedRow, apply_prune_all_clip, apply_prune_prefix, delete_rows_for_paths};
 pub use upsert::UpsertAnalysis;
 use upsert::{ClipWrite, apply_upsert, apply_upsert_clip};
@@ -151,17 +149,6 @@ enum WriteMessage {
     Vacuum {
         done: mpsc::Sender<Result<(), MediaStoreError>>,
     },
-    /// Drop every status and OCR row for this volume (disable + delete contents).
-    /// ❌ No production sender yet: the rename-following hook this exists for
-    /// isn't wired, so a rename still manifests as GC(old) + enrich(new). The
-    /// writer handles it and `writer/tests.rs` pins what it does. Keep it until
-    /// the capability is deliberately retired, not as a side effect of a
-    /// visibility change.
-    #[allow(
-        dead_code,
-        reason = "a supported writer message with no production sender yet; see above"
-    )]
-    PurgeVolume,
     /// Apply the buffered ANN ops to the on-disk index (plan M6) and reply once
     /// saved — a barrier. Called at the same seams that invalidate the resident
     /// vector cache, so the mmap view the query path reloads is current.
@@ -318,17 +305,6 @@ impl MediaWriter {
         let (tx, rx) = mpsc::channel();
         self.send(WriteMessage::Vacuum { done: tx })?;
         Self::await_reply(&rx)
-    }
-
-    /// Drop every status and OCR row for this volume. Schema stays.
-    /// ❌ No production caller yet: the rename-following hook this exists for
-    /// isn't wired, so a rename still manifests as GC(old) + enrich(new).
-    #[allow(
-        dead_code,
-        reason = "a supported writer call with no production caller yet; see above"
-    )]
-    pub fn purge_volume(&self) -> Result<(), MediaStoreError> {
-        self.send(WriteMessage::PurgeVolume)
     }
 
     /// Block until all prior messages are committed.
@@ -529,18 +505,6 @@ fn writer_loop(mut conn: Connection, receiver: mpsc::Receiver<WriteMessage>, vol
                     log::warn!(target: "media_index", "vacuum failed: {e}");
                 }
                 let _ = done.send(result);
-            }
-            WriteMessage::PurgeVolume => {
-                ann_pending.mark_dirty();
-                match apply_purge(&conn) {
-                    Ok(()) => {
-                        accounted::reset(&volume_id);
-                        // All rows are gone; the derivative index goes with them.
-                        ann::delete_index_files(&ann_pending.db_path, ann::AnnSpace::Clip);
-                        ann_pending.clear_after_delete();
-                    }
-                    Err(e) => log::warn!(target: "media_index", "purge_volume failed: {e}"),
-                }
             }
             WriteMessage::FlushAnn(done) => {
                 ann_pending.flush();

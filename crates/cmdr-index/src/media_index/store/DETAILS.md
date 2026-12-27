@@ -70,7 +70,7 @@ same `media_file` ids, so a rename needs no index touch at all (`../ann/DETAILS.
 The full read-path audit (every raw `path =` query against a media table became a `media_file` join): `read_status`,
 `read_all_status`, `read_status_paths`, `sum_bytes_for_paths`, `read_all_embeddings_from`, `read_embedding_for`,
 `read_tag_matches` (store); `search_ocr`, `facts_for_paths`, `images_with_tag` (read API); `scan_accounted` (coverage);
-the writer's upsert / GC / prune / prune-prefix / purge.
+the writer's upsert / GC / prune / prune-prefix.
 
 ## Testing
 

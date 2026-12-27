@@ -1,5 +1,5 @@
-//! Keeping the DB tidy: the O(1) rename, `VACUUM`, the whole-volume purge, and the WAL
-//! checkpoint. None of them writes enrichment data; they move or reclaim what's there.
+//! Keeping the DB tidy: the O(1) rename, `VACUUM`, and the WAL checkpoint. None of them
+//! writes enrichment data; they move or reclaim what's there.
 
 use std::time::Duration;
 
@@ -37,14 +37,6 @@ pub(super) fn apply_rename(conn: &mut Connection, old: &str, new: &str) -> Resul
 /// statement).
 pub(super) fn apply_vacuum(conn: &Connection) -> Result<(), MediaStoreError> {
     conn.execute_batch("VACUUM")?;
-    Ok(())
-}
-
-/// Drop every derived row. Schema stays.
-pub(super) fn apply_purge(conn: &Connection) -> Result<(), MediaStoreError> {
-    conn.execute_batch(
-        "DELETE FROM media_status; DELETE FROM media_ocr; DELETE FROM media_tags; DELETE FROM media_embedding; DELETE FROM media_clip_embedding; DELETE FROM media_file;",
-    )?;
     Ok(())
 }
 

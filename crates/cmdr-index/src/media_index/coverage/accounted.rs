@@ -7,7 +7,7 @@
 //!
 //! Maintained INCREMENTALLY: seeded once from a `media_status` scan, then bumped by the
 //! ONE writer thread per volume as rows are inserted (a genuinely-new `done`/`failed`)
-//! or deleted (GC/prune/purge). It reflects what enrichment has STORED, where the
+//! or deleted (GC/prune). It reflects what enrichment has STORED, where the
 //! eligible denominator reflects the live filesystem. That's why the two live in
 //! separate caches and separate files: merging them would let the walk-driven
 //! `replace_from_entries` wipe these incrementally-maintained counts, and would put the
@@ -155,17 +155,6 @@ pub(crate) fn dec(volume_id: &VolumeId, dir: &str) {
         if *count == 0 {
             entry.per_folder.remove(dir);
         }
-        entry.subtree = None;
-    }
-}
-
-/// Reset a volume's accounted counts to empty (every enriched row was dropped — the
-/// disable-and-purge path). Keeps the entry present (still seeded), so later inserts
-/// bump from zero. Invalidates the cached subtree rollup.
-pub(crate) fn reset(volume_id: &VolumeId) {
-    let mut cache = ACCOUNTED.lock_ignore_poison();
-    if let Some(entry) = cache.get_mut(volume_id) {
-        entry.per_folder.clear();
         entry.subtree = None;
     }
 }
