@@ -2317,6 +2317,10 @@
   "@errors.write.fileLocked.message": {
     "sourceHash": "84925b0"
   },
+  "errors.write.fileLocked.itemLocked": "L’élément {path} est verrouillé.",
+  "@errors.write.fileLocked.itemLocked": {
+    "sourceHash": "9a9549c"
+  },
   "errors.write.fileLocked.suggestion": "{platform, select, macos {Déverrouillez-le dans le Finder (Lire les informations > décochez Verrouillé) et réessayez.} windows {Le fichier est peut-être en lecture seule. Dans l’Explorateur de fichiers, ouvrez ses Propriétés, décochez « Lecture seule » et réessayez.} other {Le fichier est peut-être protégé. Vérifiez ses autorisations (par exemple via chmod ou votre gestionnaire de fichiers) et réessayez.}}",
   "@errors.write.fileLocked.suggestion": {
     "sourceHash": "2e9f5c6"
@@ -2465,9 +2469,9 @@
   "@errors.write.cantTellIfArchiveIsASource.suggestion": {
     "sourceHash": "2945bff"
   },
-  "errors.write.foldersNotWritable.title.one": "Impossible de supprimer {name}",
+  "errors.write.foldersNotWritable.title.one": "Impossible de supprimer « {name} »",
   "@errors.write.foldersNotWritable.title.one": {
-    "sourceHash": "814580f"
+    "sourceHash": "32252ce"
   },
   "errors.write.foldersNotWritable.title.some": "Impossible de supprimer {blockedText} des {totalText} éléments",
   "@errors.write.foldersNotWritable.title.some": {

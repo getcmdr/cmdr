@@ -2317,6 +2317,10 @@
   "@errors.write.fileLocked.message": {
     "sourceHash": "84925b0"
   },
+  "errors.write.fileLocked.itemLocked": "{path} is beveiligd.",
+  "@errors.write.fileLocked.itemLocked": {
+    "sourceHash": "9a9549c"
+  },
   "errors.write.fileLocked.suggestion": "{platform, select, macos {Ontgrendel het in Finder (‘Toon info’ > deselecteer ‘Beveiligd’) en probeer het opnieuw.} windows {Het bestand is misschien alleen-lezen. Open in Verkenner de ‘Eigenschappen’ ervan, vink ‘Alleen-lezen’ uit en probeer het opnieuw.} other {Het bestand is misschien beschermd. Controleer de bevoegdheden ervan (bijvoorbeeld via chmod of je bestandsbeheerder) en probeer het opnieuw.}}",
   "@errors.write.fileLocked.suggestion": {
     "sourceHash": "2e9f5c6"
@@ -2465,9 +2469,9 @@
   "@errors.write.cantTellIfArchiveIsASource.suggestion": {
     "sourceHash": "2945bff"
   },
-  "errors.write.foldersNotWritable.title.one": "Kan {name} niet verwijderen",
+  "errors.write.foldersNotWritable.title.one": "Kan ‘{name}’ niet verwijderen",
   "@errors.write.foldersNotWritable.title.one": {
-    "sourceHash": "814580f"
+    "sourceHash": "32252ce"
   },
   "errors.write.foldersNotWritable.title.some": "Kan {blockedText} van {totalText} onderdelen niet verwijderen",
   "@errors.write.foldersNotWritable.title.some": {

@@ -620,7 +620,7 @@ const cases: Case[] = [
     op: 'delete',
     mac: true,
     expected: {
-      title: 'Couldn’t access this location',
+      title: 'Can’t delete “p”',
       message: 'You don’t have permission to delete files here.',
       suggestion:
         'Check that you have write access to the parent folder. The file may be locked. Unlock it in Finder (Get Info > uncheck Locked) and try again.',
@@ -640,7 +640,7 @@ const cases: Case[] = [
     op: 'delete',
     mac: false,
     expected: {
-      title: 'Couldn’t access this location',
+      title: 'Can’t delete “p”',
       message: 'You don’t have permission to delete files here.',
       suggestion:
         'Check that you have write access to the parent folder. The file may be protected. Check its permissions (e.g. via chmod or your file manager) and try again.',
@@ -705,7 +705,7 @@ const cases: Case[] = [
     op: 'delete',
     mac: true,
     expected: {
-      title: 'Couldn’t access this location',
+      title: 'Can’t delete “a”',
       message: 'You don’t have permission to delete files here.',
       suggestion:
         'macOS protects this one itself, so administrator rights won’t change it. The item may be locked: select it in Finder, choose Get Info, and uncheck Locked.',
@@ -725,7 +725,7 @@ const cases: Case[] = [
     op: 'delete',
     mac: false,
     expected: {
-      title: 'Couldn’t access this location',
+      title: 'Can’t delete “x”',
       message: 'You don’t have permission to delete files here.',
       suggestion:
         'The system protects this one itself, so administrator rights won’t change it. The item may carry a protection flag that has to be cleared first.',
@@ -924,23 +924,23 @@ const cases: Case[] = [
   },
   {
     name: 'file_locked (macOS)',
-    error: { type: 'file_locked', path: '/p' },
+    error: { type: 'file_locked', path: '/work/app/<Locked>.txt' },
     op: 'delete',
     mac: true,
     expected: {
-      title: 'File is locked',
-      message: 'The file is locked and can’t be deleted.',
+      title: 'Can’t delete “<Locked>.txt”',
+      message: '/work/app/&lt;Locked&gt;.txt is locked.',
       suggestion: 'Unlock it in Finder (Get Info > uncheck Locked) and try again.',
     },
   },
   {
     name: 'file_locked (Linux)',
-    error: { type: 'file_locked', path: '/p' },
+    error: { type: 'file_locked', path: '/work/app/<Locked>.txt' },
     op: 'delete',
     mac: false,
     expected: {
-      title: 'File is locked',
-      message: 'The file is locked and can’t be deleted.',
+      title: 'Can’t delete “<Locked>.txt”',
+      message: '/work/app/&lt;Locked&gt;.txt is locked.',
       suggestion:
         'The file may be protected. Check its permissions (e.g. via chmod or your file manager) and try again.',
     },
@@ -1370,7 +1370,7 @@ const cases: Case[] = [
     },
     op: 'delete',
     expected: {
-      title: 'Can’t delete Test <App>.app',
+      title: 'Can’t delete “Test <App>.app”',
       message:
         'Test &lt;App&gt;.app, or a folder inside it, belongs to another user, so Cmdr can’t delete all of it. Nothing was deleted.',
       suggestion: 'Finder can delete everything after asking for an administrator’s password.',
@@ -1389,7 +1389,7 @@ const cases: Case[] = [
     },
     op: 'delete',
     expected: {
-      title: 'Can’t delete photos',
+      title: 'Can’t delete “photos”',
       message: 'photos, or a folder inside it, is read-only, so Cmdr can’t delete all of it. Nothing was deleted.',
       suggestion: 'Turn on write access in Finder’s Get Info, then try again.',
     },

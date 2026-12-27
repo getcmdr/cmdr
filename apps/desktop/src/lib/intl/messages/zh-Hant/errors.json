@@ -2317,6 +2317,10 @@
   "@errors.write.fileLocked.message": {
     "sourceHash": "84925b0"
   },
+  "errors.write.fileLocked.itemLocked": "{path} 已鎖定。",
+  "@errors.write.fileLocked.itemLocked": {
+    "sourceHash": "9a9549c"
+  },
   "errors.write.fileLocked.suggestion": "{platform, select, macos {在 Finder 裡把它解鎖（取得資訊 > 取消勾選「已鎖定」），然後再試一次。} windows {這個檔案可能是唯讀的。在檔案總管裡開啟它的「內容」，取消勾選「唯讀」，然後再試一次。} other {這個檔案可能受到保護。看看它的權限（例如用 chmod 或你的檔案管理程式），然後再試一次。}}",
   "@errors.write.fileLocked.suggestion": {
     "sourceHash": "2e9f5c6"
@@ -2465,9 +2469,9 @@
   "@errors.write.cantTellIfArchiveIsASource.suggestion": {
     "sourceHash": "2945bff"
   },
-  "errors.write.foldersNotWritable.title.one": "無法刪除 {name}",
+  "errors.write.foldersNotWritable.title.one": "無法刪除「{name}」",
   "@errors.write.foldersNotWritable.title.one": {
-    "sourceHash": "814580f"
+    "sourceHash": "32252ce"
   },
   "errors.write.foldersNotWritable.title.some": "{totalText} 個項目中有 {blockedText} 個無法刪除",
   "@errors.write.foldersNotWritable.title.some": {

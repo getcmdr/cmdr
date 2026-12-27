@@ -193,6 +193,11 @@ pub(crate) fn is_locked_item(path: &Path) -> bool {
     cmdr_fs::disk::symlink_metadata(verbatim(path)).is_ok_and(|meta| meta.is_file() && meta.permissions().readonly())
 }
 
+/// The read-only attribute, which anyone who may delete the file can clear.
+pub(crate) fn has_owner_lock(path: &Path) -> bool {
+    is_locked_item(path)
+}
+
 /// A read-only file: `std::fs::remove_file` deletes it anyway (it clears the
 /// attribute on the way, verified on Windows 10 22H2 with Rust 1.100, a permanent
 /// delete in the running app, 2026-11-21), and an Overwrite's rename carries it

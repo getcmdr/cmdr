@@ -3609,6 +3609,14 @@
   },
   "errors.write.fileLocked.title": "File is locked",
   "errors.write.fileLocked.message": "The file is locked and can’t be deleted.",
+  "errors.write.fileLocked.itemLocked": "{path} is locked.",
+  "@errors.write.fileLocked.itemLocked": {
+    "description": "First sentence of the explanation when a locked item keeps a permanent delete from going on, under the title errors.write.foldersNotWritable.title.one, which names it. It says where the item is, since it can sit deep inside the selected folder. The item can be a file or a folder. Locked is what macOS calls it; on Windows it’s a read-only file. errors.write.fileLocked.suggestion follows. Plain text.",
+    "placeholders": {
+      "path": "the full path of the locked item, inserted verbatim"
+    },
+    "screenshot": "transfer-error-file_locked.png"
+  },
   "errors.write.fileLocked.suggestion": "{platform, select, macos {Unlock it in Finder (Get Info > uncheck Locked) and try again.} windows {The file may be read-only. In File Explorer, open its Properties, clear “Read-only”, and try again.} other {The file may be protected. Check its permissions (e.g. via chmod or your file manager) and try again.}}",
   "@errors.write.fileLocked.suggestion": {
     "description": "Recovery suggestion for a locked or read-only file. Plain text. In the macOS branch, Apple localizes both \"Get Info\" (the Finder menu command) and \"Locked\" (the checkbox in its Info window), so write the menu path with your locale's Finder wording, and \"Finder\" as your locale's macOS calls it. The Windows branch quotes File Explorer's Properties and its \"Read-only\" attribute: use the names your language's Windows shows. The Linux branch keeps chmod, a command, as-is. The screenshot shows the macOS wording.",
@@ -3872,11 +3880,11 @@
     "description": "Recovery suggestion for the same dialog. Plain text. Ways forward: pick a different name for the new archive, save it in a different folder, or, when the person knows the existing archive is a different file, delete it by hand first and compress again.",
     "screenshot": "transfer-error-cant_tell_if_same_file-compress.png"
   },
-  "errors.write.foldersNotWritable.title.one": "Can’t delete {name}",
+  "errors.write.foldersNotWritable.title.one": "Can’t delete “{name}”",
   "@errors.write.foldersNotWritable.title.one": {
-    "description": "Title of the delete dialog (and of the error dialog) when a permanent delete of ONE selected item can't start, because it is, or holds, a folder Cmdr isn't allowed to change. Nothing was deleted. Plain text.",
+    "description": "Title of the delete dialog and of the error dialog when ONE item keeps a permanent delete from going on: it is, or holds, a folder Cmdr isn't allowed to change, or it's locked, or the system refused it. The item may be the one selected or something deep inside it. Plain text.",
     "placeholders": {
-      "name": "the name of the selected item, inserted verbatim"
+      "name": "the name of that item, shortened in the middle when it’s long"
     },
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."

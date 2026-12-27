@@ -2317,6 +2317,10 @@
   "@errors.write.fileLocked.message": {
     "sourceHash": "84925b0"
   },
+  "errors.write.fileLocked.itemLocked": "Объект {path} защищен.",
+  "@errors.write.fileLocked.itemLocked": {
+    "sourceHash": "9a9549c"
+  },
   "errors.write.fileLocked.suggestion": "{platform, select, macos {Снимите защиту в Finder (в окне «Свойства» снимите флажок «Защита») и повторите попытку.} windows {Возможно, файл доступен только для чтения. В Проводнике откройте его «Свойства», снимите флажок «Только чтение» и повторите попытку.} other {Файл может быть защищен. Проверьте права, например через chmod или файловый менеджер, и повторите попытку.}}",
   "@errors.write.fileLocked.suggestion": {
     "sourceHash": "2e9f5c6"
@@ -2465,9 +2469,9 @@
   "@errors.write.cantTellIfArchiveIsASource.suggestion": {
     "sourceHash": "2945bff"
   },
-  "errors.write.foldersNotWritable.title.one": "Не удается удалить {name}",
+  "errors.write.foldersNotWritable.title.one": "Не удается удалить «{name}»",
   "@errors.write.foldersNotWritable.title.one": {
-    "sourceHash": "814580f"
+    "sourceHash": "32252ce"
   },
   "errors.write.foldersNotWritable.title.some": "Не удается удалить объекты: {blockedText} из {totalText}",
   "@errors.write.foldersNotWritable.title.some": {

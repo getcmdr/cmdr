@@ -15,8 +15,7 @@ use std::sync::Arc;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::volume::Volume;
 
-use crate::error_classification::IoResultExt as _;
-use crate::local_disk::{ASKS_BEFORE_REMOVING, RemovalProbe, is_on_own_disk, removal_probe};
+use crate::local_disk::{ASKS_BEFORE_REMOVING, RemovalProbe, has_owner_lock, is_on_own_disk, removal_probe};
 use crate::state::WriteOperationState;
 use crate::types::{BlockedDeleteSource, FolderWriteBlock, WriteOperationError};
 use crate::validation::folder_write_refusal;
@@ -73,6 +72,8 @@ struct Ask<'a> {
     /// Whether what's in the folder is on one of this machine's own disks, where a question costs
     /// microseconds.
     on_own_disk: &'a dyn Fn(&Path) -> bool,
+    /// Whether it wears a lock the person can take off.
+    locked: &'a dyn Fn(&Path) -> bool,
 }
 
 impl Ask<'static> {
@@ -82,6 +83,7 @@ impl Ask<'static> {
         folder: &folder_write_refusal,
         block: &write_block_at,
         on_own_disk: &is_on_own_disk,
+        locked: &has_owner_lock,
     };
 }
 
@@ -90,9 +92,32 @@ impl Ask<'static> {
 pub(crate) struct CannotGo {
     /// The picked items holding a folder we can't change, in the order picked.
     pub blocked: Vec<BlockedDeleteSource>,
-    /// The first item refused for any other reason, with the OS's errno: a lock, an entry denying its
-    /// delete, a folder holding the selection that takes no changes, a read-only disk.
-    pub other: Option<(PathBuf, i32)>,
+    /// The first item refused for any other reason: a lock, an entry denying its delete, a folder
+    /// holding the selection that takes no changes, a read-only disk.
+    pub other: Option<OtherRefusal>,
+}
+
+/// An item the OS wouldn't let go, for a reason that isn't its folder's permissions.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct OtherRefusal {
+    pub item: PathBuf,
+    /// What the OS refuses it with.
+    pub errno: i32,
+    /// Which lock the person can take off is why: the item's own, or its folder's inside the selection.
+    pub locked: Option<PathBuf>,
+}
+
+impl OtherRefusal {
+    /// What the person is told: which item to unlock, else what the delete would have met there.
+    fn into_error(self) -> WriteOperationError {
+        if let Some(locked) = self.locked {
+            return WriteOperationError::FileLocked {
+                path: crate::wire_paths::engine_text(&locked),
+            };
+        }
+        let refused = std::io::Error::from_raw_os_error(self.errno);
+        crate::error_classification::classify_io_error(&refused, crate::wire_paths::engine_text(&self.item))
+    }
 }
 
 /// One folder the walk's items are in.
@@ -180,7 +205,20 @@ fn what_cannot_go<'a>(
             true => None,
         };
         let Some(block) = block else {
-            other.get_or_insert_with(|| (item.to_path_buf(), errno));
+            other.get_or_insert_with(|| {
+                // A locked folder keeps what's in it. ❌ Not the one holding the selection: nobody
+                // deletes that one, so its refusal stays the OS's.
+                let inside = (!folder.picked.is_empty()).then_some(parent);
+                let locked = [Some(item), inside]
+                    .into_iter()
+                    .flatten()
+                    .find(|path| (ask.locked)(path));
+                OtherRefusal {
+                    item: item.to_path_buf(),
+                    errno,
+                    locked: locked.map(Path::to_path_buf),
+                }
+            });
             continue;
         };
         folder.settled = true;
@@ -221,7 +259,7 @@ pub(super) fn refuse_what_cannot_go<'a>(
     // The item the message can name: one of the kind it leads with.
     let Some(first) = blocked.iter().find(owned_elsewhere).or_else(|| blocked.first()) else {
         return match other {
-            Some((item, errno)) => Err(std::io::Error::from_raw_os_error(errno)).with_path(&item),
+            Some(refusal) => Err(refusal.into_error()),
             None => Ok(()),
         };
     };

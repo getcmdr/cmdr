@@ -2317,6 +2317,10 @@
   "@errors.write.fileLocked.message": {
     "sourceHash": "84925b0"
   },
+  "errors.write.fileLocked.itemLocked": "Objektet {path} är låst.",
+  "@errors.write.fileLocked.itemLocked": {
+    "sourceHash": "9a9549c"
+  },
   "errors.write.fileLocked.suggestion": "{platform, select, macos {Lås upp den i Finder (Visa info > avmarkera Låst) och försök igen.} windows {Filen kan vara skrivskyddad. Öppna filens Egenskaper i Utforskaren, avmarkera ”Skrivskyddad” och försök igen.} other {Filen kan vara skyddad. Kontrollera dess behörigheter (t.ex. via chmod eller din filhanterare) och försök igen.}}",
   "@errors.write.fileLocked.suggestion": {
     "sourceHash": "2e9f5c6"
@@ -2465,9 +2469,9 @@
   "@errors.write.cantTellIfArchiveIsASource.suggestion": {
     "sourceHash": "2945bff"
   },
-  "errors.write.foldersNotWritable.title.one": "Det går inte att radera {name}",
+  "errors.write.foldersNotWritable.title.one": "Det går inte att radera ”{name}”",
   "@errors.write.foldersNotWritable.title.one": {
-    "sourceHash": "814580f"
+    "sourceHash": "32252ce"
   },
   "errors.write.foldersNotWritable.title.some": "Det går inte att radera {blockedText} av {totalText} objekt",
   "@errors.write.foldersNotWritable.title.some": {

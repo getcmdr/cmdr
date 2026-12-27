@@ -123,7 +123,7 @@ describe('DeleteDialog over items it can’t delete whole', () => {
       [{ path: '/work/app', block: 'ownedByAnotherUser' }],
     )
 
-    expect(target.textContent).toContain('Can’t delete app')
+    expect(target.textContent).toContain('Can’t delete “app”')
     expect(target.querySelector('[data-test="delete-blocked"]')?.textContent).toContain('belongs to another user')
     expect(footerButtons(target).some((label) => label.startsWith('Delete'))).toBe(false)
 

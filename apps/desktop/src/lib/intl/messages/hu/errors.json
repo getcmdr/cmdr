@@ -2317,6 +2317,10 @@
   "@errors.write.fileLocked.message": {
     "sourceHash": "84925b0"
   },
+  "errors.write.fileLocked.itemLocked": "Ez az elem zárolva van: {path}.",
+  "@errors.write.fileLocked.itemLocked": {
+    "sourceHash": "9a9549c"
+  },
   "errors.write.fileLocked.suggestion": "{platform, select, macos {Oldd fel a Finderben (Infó megjelenítése > vedd ki a „Zárolt” pipát), majd próbáld újra.} windows {Lehet, hogy a fájl csak olvasható. A Fájlkezelőben nyisd meg a Tulajdonságok ablakát, vedd ki az „Írásvédett” pipát, majd próbáld újra.} other {Lehet, hogy a fájl védett. Ellenőrizd az engedélyeit (például chmod paranccsal vagy a fájlkezelőddel), majd próbáld újra.}}",
   "@errors.write.fileLocked.suggestion": {
     "sourceHash": "2e9f5c6"
@@ -2465,9 +2469,9 @@
   "@errors.write.cantTellIfArchiveIsASource.suggestion": {
     "sourceHash": "2945bff"
   },
-  "errors.write.foldersNotWritable.title.one": "Nem törölhető: {name}",
+  "errors.write.foldersNotWritable.title.one": "Nem törölhető: „{name}”",
   "@errors.write.foldersNotWritable.title.one": {
-    "sourceHash": "814580f"
+    "sourceHash": "32252ce"
   },
   "errors.write.foldersNotWritable.title.some": "{totalText} elemből {blockedText} nem törölhető",
   "@errors.write.foldersNotWritable.title.some": {

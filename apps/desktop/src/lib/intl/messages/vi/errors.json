@@ -2317,6 +2317,10 @@
   "@errors.write.fileLocked.message": {
     "sourceHash": "84925b0"
   },
+  "errors.write.fileLocked.itemLocked": "{path} đang bị khóa.",
+  "@errors.write.fileLocked.itemLocked": {
+    "sourceHash": "9a9549c"
+  },
   "errors.write.fileLocked.suggestion": "{platform, select, macos {Mở khóa nó trong Finder (Lấy thông tin > bỏ chọn “Đã khóa”) rồi thử lại.} windows {Tệp có thể đang ở chế độ chỉ đọc. Trong File Explorer, mở Thuộc tính của tệp, bỏ chọn “Chỉ đọc” rồi thử lại.} other {Tệp có thể đang được bảo vệ. Kiểm tra quyền của nó (ví dụ qua chmod hoặc trình quản lý tệp của bạn) rồi thử lại.}}",
   "@errors.write.fileLocked.suggestion": {
     "sourceHash": "2e9f5c6"
@@ -2465,9 +2469,9 @@
   "@errors.write.cantTellIfArchiveIsASource.suggestion": {
     "sourceHash": "2945bff"
   },
-  "errors.write.foldersNotWritable.title.one": "Không thể xóa {name}",
+  "errors.write.foldersNotWritable.title.one": "Không thể xóa “{name}”",
   "@errors.write.foldersNotWritable.title.one": {
-    "sourceHash": "814580f"
+    "sourceHash": "32252ce"
   },
   "errors.write.foldersNotWritable.title.some": "Không thể xóa {blockedText} trong số {totalText} mục",
   "@errors.write.foldersNotWritable.title.some": {

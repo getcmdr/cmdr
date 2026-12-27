@@ -229,8 +229,10 @@ counting bar and a time left (`../scan-progress.ts`), never a write-phase-sized 
   (#1432). The link notice says "link" on Windows, where the listing can't tell a junction from a symlink, and "symlink"
   elsewhere.
 - **Locked files**: `trashItemAtURL` refuses a Locked item, and so does a permanent delete. Both say so and suggest
-  unlocking via Finder; the trash reads it as `TrashRefusalKind::Locked` (backend `delete/DETAILS.md` § "What a batch
-  trash reports").
+  unlocking via Finder. A delete's title names the locked item and its message has the path, since it can sit deep
+  inside the picked folder (`fileLockedMessage` in `../transfer/transfer-error-messages.ts`); any other refused
+  permission names its item in the title too. The trash reads it as `TrashRefusalKind::Locked` (backend
+  `delete/DETAILS.md` § "What a batch trash reports").
 - **No-trash volumes**: detected proactively via `supportsTrash`. The dialog forces permanent mode and shows a warning.
   If `trashItemAtURL` unexpectedly fails on a "supports trash" volume, the per-item error suggests Shift+F8.
 - **Partial failures**: the operation continues; successful items stay deleted/trashed, and a batch trash whose items

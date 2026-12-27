@@ -65,10 +65,10 @@
         onCopyAnyway !== undefined && operationType === 'copy' && error.type === 'insufficient_space',
     )
 
-    /** The item the file manager can do something about where Cmdr can't: another user's folder, or a
-     *  read-only one of the person's own. */
+    /** The item the file manager can do something about where Cmdr can't: another user's folder, a
+     *  read-only one of the person's own, or the locked item that stopped a delete. */
     const showPath = $derived(
-        error.type === 'folders_not_writable'
+        error.type === 'folders_not_writable' || (error.type === 'file_locked' && operationType === 'delete')
             ? error.path
             : error.type === 'trash_refused'
               ? (error.showPath ?? null)

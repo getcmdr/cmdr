@@ -2423,6 +2423,7 @@ export type MessageKey =
   | 'errors.write.fileInUse.message'
   | 'errors.write.fileInUse.suggestion'
   | 'errors.write.fileInUse.title'
+  | 'errors.write.fileLocked.itemLocked'
   | 'errors.write.fileLocked.message'
   | 'errors.write.fileLocked.suggestion'
   | 'errors.write.fileLocked.title'

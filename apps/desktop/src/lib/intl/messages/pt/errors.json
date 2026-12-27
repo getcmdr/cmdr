@@ -2317,6 +2317,10 @@
   "@errors.write.fileLocked.message": {
     "sourceHash": "84925b0"
   },
+  "errors.write.fileLocked.itemLocked": "O item {path} está bloqueado.",
+  "@errors.write.fileLocked.itemLocked": {
+    "sourceHash": "9a9549c"
+  },
   "errors.write.fileLocked.suggestion": "{platform, select, macos {Desbloqueie-o no Finder (Obter Informações > desmarque Bloqueado) e tente de novo.} windows {O arquivo pode estar como somente leitura. No Explorador de Arquivos, abra as Propriedades dele, desmarque “Somente leitura” e tente de novo.} other {O arquivo pode estar protegido. Verifique as permissões dele (por exemplo, via chmod ou seu gerenciador de arquivos) e tente de novo.}}",
   "@errors.write.fileLocked.suggestion": {
     "sourceHash": "2e9f5c6"
@@ -2465,9 +2469,9 @@
   "@errors.write.cantTellIfArchiveIsASource.suggestion": {
     "sourceHash": "2945bff"
   },
-  "errors.write.foldersNotWritable.title.one": "Não é possível apagar {name}",
+  "errors.write.foldersNotWritable.title.one": "Não é possível apagar “{name}”",
   "@errors.write.foldersNotWritable.title.one": {
-    "sourceHash": "814580f"
+    "sourceHash": "32252ce"
   },
   "errors.write.foldersNotWritable.title.some": "Não é possível apagar {blockedText} de {totalText} itens",
   "@errors.write.foldersNotWritable.title.some": {

@@ -2317,6 +2317,10 @@
   "@errors.write.fileLocked.message": {
     "sourceHash": "84925b0"
   },
+  "errors.write.fileLocked.itemLocked": "Елемент {path} замкнено.",
+  "@errors.write.fileLocked.itemLocked": {
+    "sourceHash": "9a9549c"
+  },
   "errors.write.fileLocked.suggestion": "{platform, select, macos {Відімкніть його у Finder: відкрийте «Досьє» і зніміть позначку «Замкнено», а тоді спробуйте ще раз.} windows {Можливо, файл доступний лише для читання. У Провіднику відкрийте його «Властивості», зніміть позначку «Тільки читання» і спробуйте ще раз.} other {Можливо, файл захищено. Перевірте його привілеї (наприклад, командою chmod або у файловому менеджері) і спробуйте ще раз.}}",
   "@errors.write.fileLocked.suggestion": {
     "sourceHash": "2e9f5c6"
@@ -2465,9 +2469,9 @@
   "@errors.write.cantTellIfArchiveIsASource.suggestion": {
     "sourceHash": "2945bff"
   },
-  "errors.write.foldersNotWritable.title.one": "Не вдається видалити {name}",
+  "errors.write.foldersNotWritable.title.one": "Не вдається видалити «{name}»",
   "@errors.write.foldersNotWritable.title.one": {
-    "sourceHash": "814580f"
+    "sourceHash": "32252ce"
   },
   "errors.write.foldersNotWritable.title.some": "Не вдається видалити елементи: {blockedText} з {totalText}",
   "@errors.write.foldersNotWritable.title.some": {

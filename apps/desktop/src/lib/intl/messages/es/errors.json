@@ -2317,6 +2317,10 @@
   "@errors.write.fileLocked.message": {
     "sourceHash": "84925b0"
   },
+  "errors.write.fileLocked.itemLocked": "El elemento {path} está bloqueado.",
+  "@errors.write.fileLocked.itemLocked": {
+    "sourceHash": "9a9549c"
+  },
   "errors.write.fileLocked.suggestion": "{platform, select, macos {Desbloquéalo en el Finder (Obtener información > desmarca Bloqueado) y vuelve a intentarlo.} windows {Puede que el archivo sea de solo lectura. En el Explorador de archivos, abre sus Propiedades, desmarca “Solo lectura” y vuelve a intentarlo.} other {Puede que el archivo esté protegido. Revisa sus permisos (por ejemplo, con chmod o tu gestor de archivos) y vuelve a intentarlo.}}",
   "@errors.write.fileLocked.suggestion": {
     "sourceHash": "2e9f5c6"
@@ -2465,9 +2469,9 @@
   "@errors.write.cantTellIfArchiveIsASource.suggestion": {
     "sourceHash": "2945bff"
   },
-  "errors.write.foldersNotWritable.title.one": "No se puede eliminar {name}",
+  "errors.write.foldersNotWritable.title.one": "No se puede eliminar “{name}”",
   "@errors.write.foldersNotWritable.title.one": {
-    "sourceHash": "814580f"
+    "sourceHash": "32252ce"
   },
   "errors.write.foldersNotWritable.title.some": "No es posible eliminar {blockedText} de {totalText} elementos",
   "@errors.write.foldersNotWritable.title.some": {

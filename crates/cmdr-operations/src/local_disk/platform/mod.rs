@@ -88,6 +88,7 @@ const _: fn(&Path) -> RemovalProbe = removal_probe;
 const _: fn(&Path) -> Option<u64> = free_bytes;
 const _: fn(&Path) -> Option<u64> = important_free_bytes;
 const _: fn(&Path) -> bool = is_locked_item;
+const _: fn(&Path) -> bool = has_owner_lock;
 const _: fn(&Path) -> bool = locked_against_removal;
 const _: bool = ASKS_ABOUT_LOCKS;
 const _: bool = ASKS_BEFORE_REMOVING;
@@ -125,6 +126,9 @@ pub(crate) use imp::create_dir_with_mode;
 pub(crate) use imp::folder_volume;
 /// The destination's physically free bytes for this user, the instant figure.
 pub(crate) use imp::free_bytes;
+/// Whether `path` itself wears a lock the person can take off without administrator rights: Finder's
+/// Locked, Windows' read-only file. ❌ Not one only the system or an administrator clears.
+pub(crate) use imp::has_owner_lock;
 /// Free bytes counting what the OS frees on demand (macOS's purgeable space): the
 /// slow, honest figure, asked only when [`free_bytes`] falls short. `None` where
 /// there's no such figure.

@@ -99,6 +99,14 @@ pub(crate) fn is_locked_item(path: &Path) -> bool {
     cmdr_fs::disk::symlink_metadata(path).is_ok_and(|meta| meta.st_flags() & LOCKS != 0)
 }
 
+/// Whether `path` wears Finder's Locked (`uchg`) and no system lock beside it.
+pub(crate) fn has_owner_lock(path: &Path) -> bool {
+    let BsdFlags::Read(flags) = bsd_flags(path) else {
+        return false;
+    };
+    flags & libc::UF_IMMUTABLE != 0 && flags & (libc::SF_IMMUTABLE | libc::SF_APPEND) == 0
+}
+
 /// macOS refuses a Locked item's unlink and rename itself (`EPERM`), and that refusal
 /// keeps its own flow, so nothing is refused up front here.
 pub(crate) fn locked_against_removal(_path: &Path) -> bool {
