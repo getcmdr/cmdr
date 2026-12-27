@@ -14,10 +14,17 @@ import { tick } from 'svelte'
 import SearchDialog from './SearchDialog.svelte'
 import { tString } from '#lib/intl/messages.svelte.js'
 import type { SearchQuery } from '#lib/tauri-commands/index.js'
-import { applySearchPrefill, buildSearchQuery, readRunInputs, setQuery } from './search-state.svelte'
+import {
+  applySearchPrefill,
+  buildSearchQuery,
+  readRunInputs,
+  setPendingIndexVolumeId,
+  setQuery,
+} from './search-state.svelte'
 import {
   dispatchKey,
   mountDialog,
+  prepareSearchIndexMock,
   resetSearchDialogTest,
   searchFilesMock,
   unmountAllDialogs,
@@ -109,6 +116,42 @@ describe('"Don’t use the index"', () => {
     await vi.advanceTimersByTimeAsync(5_000)
     expect(asked()).toHaveLength(1)
     expect(asked()[0].skipIndex).toBeUndefined()
+  })
+
+  it('keeps Enter for the search when an answer of the index lands after it was turned on', async () => {
+    const entry = { name: 'report.txt', path: '/Users/test/report.txt', parentPath: '/Users/test', isDirectory: false }
+    let land: (answer: unknown) => void = () => {}
+    searchFilesMock.mockImplementationOnce(() => new Promise((resolve) => (land = resolve as typeof land)))
+    const { overlay } = await mountDialog()
+    setQuery('report')
+    const toggle = await openToggle()
+    vi.useFakeTimers()
+    // On and off again: the way to a debounced run with the popover open.
+    toggle.click()
+    toggle.click()
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(asked()).toHaveLength(1)
+
+    toggle.click()
+    land({ entries: [entry], totalCount: 1 })
+    await vi.advanceTimersByTimeAsync(0)
+    dispatchKey(overlay, 'Enter')
+    await vi.advanceTimersByTimeAsync(0)
+    await settle()
+    expect(asked().map((query) => query.skipIndex ?? false)).toEqual([false, true])
+  })
+
+  it('starts nothing when the index finishes loading', async () => {
+    let land: (answer: { ready: boolean; entryCount: number }) => void = () => {}
+    prepareSearchIndexMock.mockImplementationOnce(() => new Promise((resolve) => (land = resolve)))
+    setPendingIndexVolumeId('root')
+    await mountDialog()
+    setQuery('report')
+    ;(await openToggle()).click()
+    await tick()
+    land({ ready: true, entryCount: 5 })
+    await settle()
+    expect(asked()).toHaveLength(0)
   })
 
   it('is off when the dialog opens next', async () => {

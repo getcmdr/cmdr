@@ -33,6 +33,7 @@ import {
   getPendingIndexVolumeId,
   getQuery,
   getScope,
+  getSkipIndex,
   getSizeFilter,
   getVolumeEntryCount,
   isVolumeIndexReady,
@@ -124,10 +125,11 @@ export function createSearchLifecycle(deps: SearchLifecycleDeps): SearchLifecycl
    *
    * A search already running stays as it is: it started before the gate shut, and the backend
    * waits for the load inside it. ❌ Never restart it: a second run reads as the person
-   * changing the question, which cancels quick find's move into the pane.
+   * changing the question, which cancels quick find's move into the pane. And with "Don't use the
+   * index" on, only Enter searches.
    */
   function runGatedSearch(volumeId: string): void {
-    if (volumeId !== targetVolumeId || getMode() === 'ai' || deps.hasRunInFlight()) return
+    if (volumeId !== targetVolumeId || getMode() === 'ai' || getSkipIndex() || deps.hasRunInFlight()) return
     if (getQuery().trim() || getSizeFilter() !== 'any' || getDateFilter() !== 'any') {
       searchQueryState.setRunOnMount(true)
     }

@@ -517,8 +517,9 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
       config.state.setResults(appendUnseen([], result.entries))
       config.state.setTotalCount(result.totalCount)
       config.state.setCursorIndex(0)
-      // D8: results just landed. ⏎ now owns "go-to-file" (when results > 0).
-      config.state.setLastDialogEvent('results-arrived')
+      // D8: results just landed. ⏎ now owns "go-to-file" (when results > 0). Not when "Don't use the
+      // index" went on meanwhile: this is the index's answer, and ⏎ is the only way to the other one.
+      if (!deps.getConfig().filterChipsExtras.skipIndex) config.state.setLastDialogEvent('results-arrived')
       config.state.setLastRunQuery(config.state.getQuery())
       if (!fromAiTranslation) {
         // Non-AI search completed cleanly. The AI strip belongs to the previous AI run, so
