@@ -212,6 +212,7 @@ pub(crate) fn launch_with<R: Runtime>(
         }
         if paths.is_empty() {
             log_not_launched(&target, format_args!("no row has a file here"));
+            announce_not_on_this_mac(app, target.app_name());
             return Launch::Not;
         }
         if let Err(e) = target.launch(&paths) {
