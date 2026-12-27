@@ -48,7 +48,7 @@ pub fn list_tree(
     // commit that touched it (or any file underneath, for subdirs). Falls
     // back to the snapshot date when an entry hasn't been touched within
     // the walk cap. See `snapshot_dates` for the algorithm.
-    let snapshot_secs = commit_committer_secs(&repo, commit_id);
+    let snapshot_secs = snapshot_dates::committer_secs(&repo, commit_id);
     let per_file_dates = snapshot_dates::decode_per_file_dates(handle, commit_id, sub_path).unwrap_or_default();
 
     let mut out = Vec::new();
@@ -155,7 +155,7 @@ pub fn get_tree_entry(
     let entry_secs = per_file_dates
         .get(leaf_name)
         .copied()
-        .or_else(|| commit_committer_secs(&repo, commit_id));
+        .or_else(|| snapshot_dates::committer_secs(&repo, commit_id));
     if let Some(s) = entry_secs {
         fe.modified_at = Some(s);
     }
@@ -176,13 +176,6 @@ fn split_parent_and_leaf(sub_path: &str) -> (&str, &str) {
         Some(idx) => (&sub_path[..idx], &sub_path[idx + 1..]),
         None => ("", sub_path),
     }
-}
-
-fn commit_committer_secs(repo: &gix::Repository, commit_id: gix::ObjectId) -> Option<u64> {
-    let commit = repo.find_commit(commit_id).ok()?;
-    let committer = commit.committer().ok()?;
-    let time = committer.time().ok()?;
-    u64::try_from(time.seconds).ok()
 }
 
 /// Resolves the commit's tree at `sub_path`, descending into nested trees.

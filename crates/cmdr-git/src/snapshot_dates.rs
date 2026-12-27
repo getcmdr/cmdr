@@ -341,7 +341,7 @@ fn first_parent(repo: &gix::Repository, id: ObjectId) -> Option<ObjectId> {
     commit.parent_ids().next().map(|p| p.detach())
 }
 
-fn committer_secs(repo: &gix::Repository, id: ObjectId) -> Option<u64> {
+pub(crate) fn committer_secs(repo: &gix::Repository, id: ObjectId) -> Option<u64> {
     let commit = repo.find_commit(id).ok()?;
     let committer = commit.committer().ok()?;
     let time = committer.time().ok()?;
