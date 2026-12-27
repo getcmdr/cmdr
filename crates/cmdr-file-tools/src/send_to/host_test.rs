@@ -15,6 +15,7 @@ fn entry(name: &str) -> SendToEntry {
             display_name: name.to_string(),
         },
         last_used: 1,
+        letter: None,
     }
 }
 
