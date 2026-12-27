@@ -29,8 +29,7 @@ search-generation bump. Other areas point here.
   (resetting it flips exact→"≥" on every file write); `propagate_min_subtree_epoch` fires on TREE-SHAPE changes only.
   Marks (`MarkDirsListed`) land BEFORE the aggregate. ❌ Never write `listed_epoch = 0` for a dir we listed but skipped.
 - **`Abandoned` is the one `unreadable_cause` Cmdr RETRIES** (`abandoned_retry.rs`, a persisted per-volume backoff armed
-  by the mark). ❌ Never a flat retry, ❌ never clear `Denied`/`Declined` (`refusal_recheck.rs` does `Denied`, once per
-  index).
+  by the mark). ❌ Never a flat retry, ❌ never clear `Denied`/`Declined` (bar `refusal_recheck.rs`).
 - **Full-aggregate source is sender-declared (`source: Maps|Sql`), ❌ never sniffed.** ONLY a fresh full scan sends
   `Maps` or feeds the maps (`InsertEntriesV2`); other walks send `InsertSubtreeEntries` and `Sql`. ❌ The subtree
   handler must not clear the accumulator.
@@ -49,4 +48,4 @@ search-generation bump. Other areas point here.
 - **The subtree handler QUEUES its ancestor roll-up** (`pending_rollups.rs`), drained when caught up, deepest first,
   each dir once, yielding; ❌ never one chain alone (`O(width²)`). A huge subtree is a stepped job (`subtree_jobs.rs`).
 
-Depth, caught-up point, heal, maintenance: `DETAILS.md`; read it before non-trivial work.
+Depth, heal, maintenance: `DETAILS.md`; read it before non-trivial work.
