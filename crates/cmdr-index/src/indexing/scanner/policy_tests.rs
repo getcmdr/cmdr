@@ -350,6 +350,16 @@ fn only_the_search_walk_pins_a_device() {
     assert_eq!(pinned(ScanRoot::Rebuild), None, "and neither does a rebuild");
 }
 
+/// What a search reads from `/` is what the boot index holds, so a separate `/home` on Linux is in it: there
+/// the exclusion gate decides which mounts are other drives. Any other drive still ends at its own device.
+#[test]
+fn a_ground_read_of_the_boot_tree_leaves_mounts_to_the_exclusion_gate() {
+    let pinned = |space| WalkPolicy::for_ground(&space, Path::new("/")).device;
+
+    assert_eq!(pinned(IndexPathSpace::root()), None);
+    assert_eq!(pinned(IndexPathSpace::mount_rooted("/")), device_of(Path::new("/")));
+}
+
 /// What the boundary probe costs: the same real tree walked with the pin on and
 /// with it off, so the difference IS the per-directory `lstat`.
 ///

@@ -8,7 +8,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 
 use super::walker::{DirTask, DirVisitor, RawDirEntry, WalkReadError, default_reader, walk};
-use super::{CoveredEntry, LOCAL_LIST_TIMEOUT, ScanRoot, WalkHeartbeat, WalkPolicy, guarded_config};
+use super::{CoveredEntry, LOCAL_LIST_TIMEOUT, WalkHeartbeat, WalkPolicy, guarded_config};
 use crate::indexing::IndexPathSpace;
 use crate::indexing::events::IndexEvent;
 use crate::indexing::hold::{HoldKind, VolumeWork};
@@ -40,8 +40,8 @@ pub(in crate::indexing) enum RootRead {
 
 /// Read `root`, which is `id` in `sink`, and everything in it. Blocks until the walk ends.
 ///
-/// The same policy, device pin, and stall guard as a cover walk's (`ScanRoot::Virgin`): what a search
-/// finds here has to be what an index of the ground would hold.
+/// The same rules and stall guard as a cover walk's, and its device pin off the boot tree
+/// ([`WalkPolicy::for_ground`]): what a search finds here has to be what an index of the ground would hold.
 pub(in crate::indexing) fn read_ground(
     root: &Path,
     id: i64,
@@ -51,7 +51,7 @@ pub(in crate::indexing) fn read_ground(
     heartbeat: &WalkHeartbeat,
 ) -> RootRead {
     let visitor = Arc::new(GroundVisitor {
-        policy: WalkPolicy::for_walk(ScanRoot::Virgin, space, root),
+        policy: WalkPolicy::for_ground(space, root),
         inodes_trustworthy: space.inodes_trustworthy(),
         sink: Arc::clone(&sink),
         seen_inodes: Mutex::new(HashSet::new()),
