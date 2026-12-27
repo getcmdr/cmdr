@@ -139,6 +139,7 @@ fn make_test_volume_from(
             write_checkpoints: checkpointed_write::WriteCheckpoints::default(),
             live_connection: liveness::LiveConnection::new(None),
             same_share: same_share::SameShare::default(),
+            came_back_at: std::sync::Mutex::new(None),
             active_mount_path: Arc::new(StdRwLock::new(mount_path)),
             host,
         }),

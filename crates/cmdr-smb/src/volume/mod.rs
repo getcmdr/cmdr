@@ -13,7 +13,7 @@
 //! keeps on the share-scoped inner state. `CLAUDE.md` has the must-knows,
 //! `DETAILS.md` the lifecycles and the decisions.
 
-use cmdr_fs::ignore_poison::RwLockIgnorePoison;
+use cmdr_fs::ignore_poison::{IgnorePoison, RwLockIgnorePoison};
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::settings::BackendName;
 use cmdr_fs::volume::{Retirement, VolumeId};
@@ -387,6 +387,8 @@ struct SmbVolumeInner {
     /// (`Volume::connection_liveness`) and how many bytes it has sent. Swapped in
     /// lockstep with `client`; see [`liveness::LiveConnection`].
     live_connection: liveness::LiveConnection,
+    /// When a lost connection last came back ([`SmbVolume::lost_sign_in`]).
+    came_back_at: std::sync::Mutex<Option<std::time::Instant>>,
     /// The share's transfer session: one extra smb2 session the byte-moving
     /// calls ride, so browsing stays responsive while a copy runs. Opened lazily
     /// by the first transfer, closed when the share goes idle. See
@@ -481,6 +483,7 @@ impl SmbVolume {
                 write_checkpoints: checkpointed_write::WriteCheckpoints::default(),
                 live_connection,
                 same_share: same_share::SameShare::default(),
+                came_back_at: std::sync::Mutex::new(None),
                 active_mount_path: Arc::new(StdRwLock::new(mount_path)),
                 host,
             }),
@@ -533,11 +536,23 @@ impl SmbVolume {
     /// Who a LOST connection was signed in to, and as whom; `None` while it's up. Lost is gone, or
     /// silent past every chance to answer, read off the socket: it's true before any call has
     /// failed on it and moved [`Volume::connection_state`](cmdr_fs::volume::Volume::connection_state).
-    /// No I/O, and `None` too in the instant a reconnect swaps the account.
-    pub fn lost_sign_in(&self) -> Option<SmbConnectionParams> {
+    /// One that was lost and came back less than `lately` ago counts too: what an outage leaves
+    /// behind can show up after it. No I/O, and `None` too in the instant a reconnect swaps the
+    /// account.
+    pub fn lost_sign_in(&self, lately: std::time::Duration) -> Option<SmbConnectionParams> {
+        let came_back = *self.inner.came_back_at.lock_ignore_poison();
+        let only_just_back = came_back.is_some_and(|at| at.elapsed() < lately);
         let lost = self.session_state() == ConnectionState::Disconnected || self.inner.live_connection.is_lost();
-        lost.then(|| self.inner.params.try_read().ok().map(|params| params.clone()))
+        (lost || only_just_back)
+            .then(|| self.inner.params.try_read().ok().map(|params| params.clone()))
             .flatten()
+    }
+
+    /// Test-only: the connection is lost, as after a server went away, and a reconnect may rebuild it.
+    #[cfg(any(test, feature = "testing"))]
+    pub async fn lose_session_for_test(&self) {
+        self.detach_session_for_test().await;
+        self.inner.transition_to_disconnected(self.inner.state.generation());
     }
 
     /// Test-only: drops the smb2 client session. After calling this, any code

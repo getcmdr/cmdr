@@ -373,6 +373,11 @@ impl SmbVolumeInner {
         let params_now = self.params.read().await.clone();
         self.spawn_watcher(&params_now, generation);
 
+        // An idle connection the server closed was no outage.
+        if revive.is_none() {
+            *self.came_back_at.lock_ignore_poison() = Some(std::time::Instant::now());
+        }
+
         // Flip state and emit. Doing this last means an observer that wakes
         // up on the event will see a fully-installed session.
         self.transition_to_direct(generation);
