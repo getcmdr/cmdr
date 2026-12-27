@@ -152,10 +152,9 @@ pub struct OperationRow {
     /// live reversal, which is how the history dialog offers it Pause and Cancel.
     pub inverse_op_id: Option<String>,
     /// The row reads `partially_rolled_back`, yet no rollback of it took anything back,
-    /// not even an empty folder it had made: every item was skipped or left out. The
-    /// state stays, since it admits another try, but calling it "partly rolled back"
-    /// would be untrue. `false` in every other state. Resolved like
-    /// [`Self::inverse_op_id`], not a column.
+    /// not even an empty folder it had made: every item was skipped or left out. The state stays,
+    /// since it admits another try, but calling it "partly rolled back" would be untrue. `false` in
+    /// every other state. Resolved like [`Self::inverse_op_id`], not a column.
     pub nothing_rolled_back: bool,
     pub source_volume_id: Option<VolumeId>,
     pub dest_volume_id: Option<VolumeId>,
@@ -163,9 +162,8 @@ pub struct OperationRow {
     pub ended_at: Option<i64>,
     pub item_count: u64,
     pub items_done: u64,
-    /// How many items it left out. `None` where that isn't known: one still running, one a
-    /// crash cut off, and one from before the log kept it, whose `items_done` may have
-    /// counted them.
+    /// How many items it left out. `None` where that isn't known: one still running, one a crash cut
+    /// off, and one from before the log kept it, whose `items_done` may have counted them.
     pub items_skipped: Option<u64>,
     /// Of `items_done`, how many a finished move only copied: their originals stayed because the
     /// device gives no dates. Goes down as a person has those deleted, and 0 for anything else.
@@ -173,9 +171,8 @@ pub struct OperationRow {
     pub bytes_total: u64,
     pub search_coverage: SearchCoverage,
     pub search_coverage_reason: Option<SearchCoverageReason>,
-    /// Which outside agent started this, when one was credited. `None` for a person's
-    /// operation, Ask Cmdr's, and any from before the journal recorded agents. Resolved
-    /// like [`Self::inverse_op_id`], from a table of its own.
+    /// Which outside agent started this, when one was credited. `None` for a person's operation, Ask
+    /// Cmdr's, and any from before the journal kept agents. From a table of its own, like `inverse_op_id`.
     pub agent: Option<OperationAgent>,
     pub dev_summary: Option<String>,
     /// The file an [`OpKind::Edit`] is about, as a pane draws its name, so its summary can say it. `None` for

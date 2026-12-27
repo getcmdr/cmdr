@@ -173,7 +173,6 @@ impl Volume for MtpVolume {
                     .map_err(cmdr_fs::entry::NotARow::into_volume_error)
             };
             if path_str.is_empty() || path_str == "/" || path_str == "." {
-                // Root: synthesize a directory entry
                 return root_entry();
             }
 

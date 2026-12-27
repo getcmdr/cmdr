@@ -12,8 +12,7 @@
 /// **A list** (`inner => name, root, …`): forwards exactly the named methods to
 /// the field `inner`. A method left off the list silently takes the TRAIT
 /// DEFAULT, which a double that lies about one answer sometimes wants and is a
-/// trap the rest of the time, so list every method whose answer the code under
-/// test reads.
+/// trap the rest of the time, so list every method the code under test asks.
 ///
 /// ```text
 /// impl Volume for LyingDest {
