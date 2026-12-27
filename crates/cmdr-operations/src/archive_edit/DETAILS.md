@@ -254,7 +254,7 @@ siblings that match this archive's own temp shape. ❗ It skips every temp the i
 (`in_flight_temps::is_recorded_on`, as the transfer's reap does): a recorded temp is a live upload of ours, or a landing
 rescue that couldn't leave temp space, whose temp holds the edit until the sweep lands it. Best-effort and non-blocking
 (a listing/delete failure is logged at debug, never fails or delays the edit); one round-trip, nothing on the read path.
-Pinned by the `remote_edit_*` reap tests in `remote_tests` (stale-same-archive reaped, fresh spared, other-archive
+Pinned by the `remote_edit_*` reap tests in `remote_reap_tests` (stale-same-archive reaped, fresh spared, other-archive
 ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
 
 - **Decision — age-gate the remote reap at 24 h (`REMOTE_TEMP_REAP_MIN_AGE`); the local reap has no threshold.** The

@@ -652,5 +652,11 @@ mod remote_changed_meanwhile_tests;
 #[path = "remote_outage_tests.rs"]
 mod remote_outage_tests;
 #[cfg(test)]
+#[path = "remote_reap_tests.rs"]
+mod remote_reap_tests;
+#[cfg(test)]
+#[path = "remote_test_support.rs"]
+mod remote_test_support;
+#[cfg(test)]
 #[path = "remote_tests.rs"]
 mod remote_tests;
