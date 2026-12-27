@@ -13,7 +13,9 @@ Phase 1 of #871. The comparison, plan, guards, and view are `crates/cmdr-sync/DE
 2. The `propose_sync` agent tool emits `mcp-sync` (`crates/cmdr-tools/src/actions/sync.rs`); `mcp-listeners.ts`
    validate-parses it (`sync-ask.ts` plus `parseStartedBy`) and dispatches the same command with the prefill and its
    round trip, answered by `answeringDialogOpen`. The tool then waits for `SoftDialogAppeared('synchronize-folders')`.
-3. `openSyncDialog` puts the request in `syncDialogState`; the page mounts `SyncDialog` inside its `DialogBoundary`.
+3. (The copy dialog's "Synchronize instead…" starts here, with its own request:
+   `../file-operations/transfer/transfer-sync-offer.ts`.) `openSyncDialog` puts the request in `syncDialogState`; the
+   page mounts `SyncDialog` inside its `DialogBoundary`.
 
 ## Last settings
 

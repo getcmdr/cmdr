@@ -966,3 +966,19 @@ describe('the home-folder guard, asked before any confirm UI', () => {
     expect(dialogs.showHomeFolderRefusal).toHaveBeenCalledWith('move', homeRefusal('rename'))
   })
 })
+
+describe('whether a transfer takes the whole folder', () => {
+  it.each([
+    { selectedIndices: [0, 1], allSelected: true, quickFilterActive: false, expected: true },
+    { selectedIndices: [0], allSelected: false, quickFilterActive: false, expected: undefined },
+    // Every row a filter left is still only part of the folder.
+    { selectedIndices: [0, 1], allSelected: true, quickFilterActive: true, expected: undefined },
+  ])('says $expected for $selectedIndices, all: $allSelected, filter: $quickFilterActive', async (pick) => {
+    buildFromSelectionSpy.mockResolvedValue({ operationType: 'copy' })
+    const paneRef = buildPaneRef({ listingId: 'lst-1', ...pick })
+    const access = buildAccess({ focusedPane: 'left', paneRefs: { left: paneRef }, volumes: [volume()] })
+    const dialogs = buildDialogs()
+    await create(access, dialogs).openTransferDialog('copy', { initiator: 'user' })
+    expect(dialogs.showTransfer.mock.calls[0][0].isWholeFolder).toBe(pick.expected)
+  })
+})

@@ -484,6 +484,14 @@
   "@fileOperations.transferDialog.mergeInfoSingle": {
     "sourceHash": "8331da7"
   },
+  "fileOperations.transferDialog.syncOffer": "Потрібна точна копія, без старих файлів у місці призначення?",
+  "@fileOperations.transferDialog.syncOffer": {
+    "sourceHash": "d8b30dc"
+  },
+  "fileOperations.transferDialog.syncOfferButton": "Синхронізувати натомість…",
+  "@fileOperations.transferDialog.syncOfferButton": {
+    "sourceHash": "f430b9a"
+  },
   "fileOperations.transferDialog.namedFolderHint": "{platform, select, windows {«{target}» — це наявна папка, тож «{name}» отримає її назву. Щоб покласти «{name}» усередину цієї папки, допишіть у кінці шляху «\\».} other {«{target}» — це наявна папка, тож «{name}» отримає її назву. Щоб покласти «{name}» усередину цієї папки, допишіть у кінці шляху «/».}}",
   "@fileOperations.transferDialog.namedFolderHint": {
     "sourceHash": "aaa65e6"

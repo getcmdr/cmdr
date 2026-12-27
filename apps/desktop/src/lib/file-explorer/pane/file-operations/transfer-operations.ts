@@ -32,6 +32,8 @@ export interface TransferDialogPropsData {
   fileCount: number
   folderCount: number
   sourceFolderPath: string
+  /** The pick is every row of `sourceFolderPath`, unfiltered, so a copy can offer Synchronize folders on it. */
+  isWholeFolder?: boolean
   sourceVolumeId: string
   destVolumeId: string
   /** An MCP caller's `onConflict`: the policy the dialog opens on, as a preset. */

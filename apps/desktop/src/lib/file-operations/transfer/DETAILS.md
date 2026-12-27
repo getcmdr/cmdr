@@ -320,6 +320,16 @@ destinations".
        `totalConflictCount > 0`. Without a known clash, a `mergeQuestion` line ("If a file inside them already exists:")
        ties the radios to the files INSIDE the merged folders, and the labels drop "all" ("Skip", "Ask for each"): with
        a count of zero, "Skip all" read as skipping the folders themselves.
+     - **A COPY that merges offers Synchronize folders** (`transfer-sync-offer.ts`), on the merge line. A copy never
+       takes away what the source no longer has, so build output copied over the last one piles up stale files that
+       clash with nothing, and no conflict can warn about them. The offer closes the dialog the way Cancel does, then
+       opens the sync dialog in Mirror right on the same folders; nothing runs until its review. It shows only for a
+       whole folder: one folder that merges (its full target, renamed or not), or everything in the source folder. That
+       second one is the opener's word (`isWholeFolder`), and a quick filter, a drop, a paste, or a search result never
+       says it: a mirror of a partial pick would copy and delete more than was picked. It names every option that
+       decides which files are looked at, or the last sync's filter would hide the stale files. No offer into an archive
+       or a read-only place, and none where one folder holds the other, which sync refuses. ❌ No "Replace folder" here,
+       and no tip in the conflict dialog (David, 2026-12-21): that would put a recursive delete inside copy.
      - **Top-level is where the check stops, deliberately.** Making it recursive means walking the whole destination
        tree before every copy, and the single listing it does today already runs for minutes on a big remote directory.
        Deep clashes are meant to surface mid-operation and get answered there, by the progress dialog or by the main

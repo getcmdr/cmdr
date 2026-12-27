@@ -3865,6 +3865,8 @@ export type MessageKey =
   | 'fileOperations.transferDialog.spaceInfo'
   | 'fileOperations.transferDialog.spaceInfoUnbounded'
   | 'fileOperations.transferDialog.streamsLeftBehind'
+  | 'fileOperations.transferDialog.syncOffer'
+  | 'fileOperations.transferDialog.syncOfferButton'
   | 'fileOperations.transferDialog.targetGroupTitle'
   | 'fileOperations.transferDialog.targetWillBeCreatedCopy'
   | 'fileOperations.transferDialog.targetWillBeCreatedMove'

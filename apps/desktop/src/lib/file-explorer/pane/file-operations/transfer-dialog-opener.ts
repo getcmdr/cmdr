@@ -196,12 +196,14 @@ export function createTransferDialogOpener(
     }
     const isLeft = pane === 'left'
     const generation = ref.getViewGeneration()
+    // A quick filter's rows are only some of the folder's, however many of them are selected.
+    const isWholeFolder = press.onSelection && ref.isAllSelected() && !ref.isQuickFilterActive()
     // As pressed, ❌ not as the pane stands now: a selection cleared while the rows settled would
     // otherwise turn into the cursor row.
     const props = press.onSelection
       ? await buildTransferPropsFromSelection(operationType, ref, isLeft, context)
       : await buildTransferPropsFromCursor(operationType, ref, isLeft, context)
-    return props ? { props, listingId, generation } : null
+    return props ? { props: { ...props, ...(isWholeFolder ? { isWholeFolder } : {}) }, listingId, generation } : null
   }
 
   /**

@@ -484,6 +484,14 @@
   "@fileOperations.transferDialog.mergeInfoSingle": {
     "sourceHash": "8331da7"
   },
+  "fileOperations.transferDialog.syncOffer": "Нужна точная копия, без старых файлов в месте назначения?",
+  "@fileOperations.transferDialog.syncOffer": {
+    "sourceHash": "d8b30dc"
+  },
+  "fileOperations.transferDialog.syncOfferButton": "Синхронизировать вместо этого…",
+  "@fileOperations.transferDialog.syncOfferButton": {
+    "sourceHash": "f430b9a"
+  },
   "fileOperations.transferDialog.namedFolderHint": "{platform, select, windows {«{target}» — существующая папка, поэтому «{name}» получит имя этой папки. Чтобы поместить «{name}» внутрь папки, добавьте «\\» в конец пути.} other {«{target}» — существующая папка, поэтому «{name}» получит имя этой папки. Чтобы поместить «{name}» внутрь папки, добавьте «/» в конец пути.}}",
   "@fileOperations.transferDialog.namedFolderHint": {
     "sourceHash": "aaa65e6"

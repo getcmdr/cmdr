@@ -485,6 +485,14 @@
   "@fileOperations.transferDialog.mergeInfoSingle": {
     "sourceHash": "8331da7"
   },
+  "fileOperations.transferDialog.syncOffer": "Chcete přesnou kopii bez starých souborů v cíli?",
+  "@fileOperations.transferDialog.syncOffer": {
+    "sourceHash": "d8b30dc"
+  },
+  "fileOperations.transferDialog.syncOfferButton": "Raději synchronizovat…",
+  "@fileOperations.transferDialog.syncOfferButton": {
+    "sourceHash": "f430b9a"
+  },
   "fileOperations.transferDialog.namedFolderHint": "{platform, select, windows {„{target}“ je existující složka, takže by položka „{name}“ dostala její název. Pokud chcete „{name}“ vložit dovnitř, ukončete cestu znakem „\\“.} other {„{target}“ je existující složka, takže by položka „{name}“ dostala její název. Pokud chcete „{name}“ vložit dovnitř, ukončete cestu znakem „/“.}}",
   "@fileOperations.transferDialog.namedFolderHint": {
     "sourceHash": "aaa65e6"
