@@ -618,10 +618,12 @@ pub(super) enum ConflictDecision {
     },
 }
 
-// The test files stay at the `transfer/` level (one is large and tracked in the
-// file-length allowlist by that path); `../` keeps the path stable. They're
+// The test files stay at the `transfer/` level through `../`. They're
 // still submodules of `transfer_driver` via these declarations, so their
 // `super::super::super::…` paths reach `cmdr-operations` as before.
+#[cfg(test)]
+#[path = "../transfer_driver_async_pause_tests.rs"]
+mod async_pause_tests;
 #[cfg(test)]
 #[path = "../transfer_driver_async_tests.rs"]
 mod async_tests;

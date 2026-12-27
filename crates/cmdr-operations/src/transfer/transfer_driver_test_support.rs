@@ -1,19 +1,24 @@
 //! Shared fixtures for the `transfer_driver.rs` test suites
 //! (`transfer_driver_pre_skip_tests.rs`, `transfer_driver_sync_tests.rs`,
-//! `transfer_driver_async_tests.rs`, `transfer_driver_concurrent_tests.rs`).
+//! `transfer_driver_async_tests.rs`, `transfer_driver_async_pause_tests.rs`,
+//! `transfer_driver_concurrent_tests.rs`).
 //!
 //! Items are `pub(super)` so the sibling test modules (all children of the
 //! `transfer_driver` module) can reach them through `super::test_support::…`.
 
 use super::super::super::state::WriteOperationState;
-use super::super::super::types::{ConflictResolution, TransferLeaves, WriteOperationPhase, WriteOperationType};
-use super::{DriverConfig, PreSkips, SourceLeaves};
+use super::super::super::types::{
+    ConflictResolution, TransferLeaves, WriteOperationError, WriteOperationPhase, WriteOperationType,
+};
+use super::{ConflictDecision, DriverConfig, NameAtDest, PreSkips, SourceLeaves, TransferOutcome};
 use crate::endings::LeftOut;
 use crate::testing::TestOperations;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use std::collections::HashSet;
+use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -103,3 +108,47 @@ pub(super) fn passing_by(sources: &HashSet<PathBuf>, leaves: SourceLeaves) -> Pr
     }
     skips
 }
+
+// ---------------------------------------------------------------------------
+// Closure-shape type aliases
+// ---------------------------------------------------------------------------
+//
+// The async driver bounds its closures as
+// `for<'a> FnMut(...) -> Pin<Box<dyn Future<...> + Send + 'a>>` rather than
+// `AsyncFnMut(...)` so the driver future is `Send` across `tokio::spawn`
+// (see `transfer_driver.rs` § "Closure-bound shape"). That shape doesn't
+// compose with `async ||` literals, so tests construct each per-call future
+// via `Box::pin(async move { ... })`. The type aliases below abbreviate the
+// return types so the test closures stay readable; the call sites still spell
+// out the lifetimes explicitly.
+
+/// Per-call future shape for `dest_meta_fetcher`.
+pub(super) type FetchFut<'a> = Pin<Box<dyn Future<Output = Result<NameAtDest, WriteOperationError>> + Send + 'a>>;
+
+/// A fetcher's answer for `p`: taken by an entry of `size` bytes AT `p`, or free
+/// there. These cells never respell, so both arms carry the path as asked.
+pub(super) fn answer(p: &AppPath, size: Option<u64>) -> FetchFut<'static> {
+    let p = p.to_owned();
+    Box::pin(async move {
+        Ok(match size {
+            Some(size) => NameAtDest::Taken { path: p, size },
+            None => NameAtDest::Free(p),
+        })
+    })
+}
+
+pub(super) fn free(p: &AppPath) -> FetchFut<'static> {
+    answer(p, None)
+}
+
+pub(super) fn taken(p: &AppPath, size: u64) -> FetchFut<'static> {
+    answer(p, Some(size))
+}
+
+/// Per-call future shape for `conflict_resolver`.
+pub(super) type ResolveFut<'a> =
+    Pin<Box<dyn Future<Output = Result<ConflictDecision, WriteOperationError>> + Send + 'a>>;
+
+/// Per-call future shape for `transfer_one`.
+pub(super) type TransferFut<'a> =
+    Pin<Box<dyn Future<Output = Result<TransferOutcome, WriteOperationError>> + Send + 'a>>;
