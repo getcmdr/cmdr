@@ -11,7 +11,8 @@
      *   2. **File operations** — the file-extension-change confirmation radio, what
      *      ⌘V does with non-file clipboard content, whether to skip the OS's junk
      *      files (`fileOperations.osJunkFiles`, what the copy, move, and compress
-     *      dialog's toggle starts from), the switch that skips the
+     *      dialog's toggle starts from), what happens to the originals a move leaves on
+     *      a device without dates (`fileOperations.undatedOriginals`), the switch that skips the
      *      copy/move/trash confirmations, whether Delete uses the trash at all
      *      (`fileOperations.useTrash`), and the copy/move dialog's starting "files
      *      already exist" choice (`fileOperations.defaultConflictPolicy`, which the
@@ -74,6 +75,7 @@
     const extensionChangesDef = getSettingDefinition('fileOperations.allowFileExtensionChanges') ?? defaultDef
     const pasteAsFileDef = getSettingDefinition('fileOperations.pasteClipboardAsFile') ?? defaultDef
     const osJunkFilesDef = getSettingDefinition('fileOperations.osJunkFiles') ?? defaultDef
+    const undatedOriginalsDef = getSettingDefinition('fileOperations.undatedOriginals') ?? defaultDef
     const skipConfirmationDef = getSettingDefinition('fileOperations.skipConfirmation') ?? defaultDef
     const useTrashDef = getSettingDefinition('fileOperations.useTrash') ?? defaultDef
     const conflictPolicyDef = getSettingDefinition('fileOperations.defaultConflictPolicy') ?? defaultDef
@@ -136,6 +138,7 @@
         'fileOperations.allowFileExtensionChanges',
         'fileOperations.pasteClipboardAsFile',
         'fileOperations.osJunkFiles',
+        'fileOperations.undatedOriginals',
         'fileOperations.skipConfirmation',
         'fileOperations.useTrash',
         'fileOperations.defaultConflictPolicy',
@@ -170,6 +173,16 @@
                     {searchQuery}
                 >
                     <SettingToggleGroup id="fileOperations.osJunkFiles" />
+                </SettingRow>
+            {/if}
+            {#if shouldShow('fileOperations.undatedOriginals')}
+                <SettingRow
+                    id="fileOperations.undatedOriginals"
+                    label={undatedOriginalsDef.label}
+                    description={undatedOriginalsDef.description}
+                    {searchQuery}
+                >
+                    <SettingToggleGroup id="fileOperations.undatedOriginals" />
                 </SettingRow>
             {/if}
             {#if shouldShow('fileOperations.skipConfirmation')}

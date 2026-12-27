@@ -83,6 +83,8 @@
     import type { LockedSourcesFixture } from './fixtures/locked-sources'
     import UnopenableArchiveDialog from '../file-operations/UnopenableArchiveDialog.svelte'
     import type { UnopenableArchiveFixture } from './fixtures/unopenable-archive'
+    import UndatedOriginalsDialog from '../file-operations/UndatedOriginalsDialog.svelte'
+    import type { UndatedOriginalsFixture } from './fixtures/undated-originals'
     import ChangeAttributesDialog from '../file-operations/attributes/ChangeAttributesDialog.svelte'
     import type { ChangeAttributesFixture } from './fixtures/attributes'
     import { getAppLogger } from '#lib/logging/logger.js'
@@ -135,6 +137,7 @@
         | { kind: 'sources-gone'; props: SourcesGoneFixture }
         | { kind: 'locked-sources'; props: LockedSourcesFixture }
         | { kind: 'unopenable-archive'; props: UnopenableArchiveFixture }
+        | { kind: 'undated-originals'; props: UndatedOriginalsFixture }
         | { kind: 'change-attributes'; props: ChangeAttributesFixture }
         | { kind: 'acknowledgements' }
         | { kind: 'commercial-reminder' }
@@ -312,6 +315,11 @@
         'unopenable-archive': (id) =>
             withFixture(fixtureRecords['unopenable-archive'][id], (f) => ({
                 kind: 'unopenable-archive',
+                props: f,
+            })),
+        'undated-originals': (id) =>
+            withFixture(fixtureRecords['undated-originals'][id], (f) => ({
+                kind: 'undated-originals',
                 props: f,
             })),
         'change-attributes': (id) =>
@@ -541,6 +549,14 @@
                 onMakeAnyway={closeGalleryDialog}
                 onMakeZip={closeGalleryDialog}
                 onCancel={closeGalleryDialog}
+            />
+        {:else if shown.kind === 'undated-originals'}
+            <UndatedOriginalsDialog
+                {...shown.props}
+                answering={false}
+                onKeep={closeGalleryDialog}
+                onDelete={closeGalleryDialog}
+                onDismiss={closeGalleryDialog}
             />
         {:else if shown.kind === 'change-attributes'}
             {@const answer = shown.props.answer}

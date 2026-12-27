@@ -478,6 +478,7 @@ export {
   answerLockedSources,
   onWriteUnopenableArchive,
   answerUnopenableArchive,
+  answerUndatedOriginals,
 } from './operations'
 export type {
   LockedSourcesAnswer,
@@ -491,6 +492,8 @@ export type {
   StartNowOutcome,
   RetryOutcome,
   SourcesGoneAnswerOutcome,
+  UndatedOriginalsAnswer,
+  UndatedOriginalsOutcome,
   UnopenableArchiveAnswer,
   UnopenableArchiveAnswerOutcome,
   WriteLockedSourcesEvent,

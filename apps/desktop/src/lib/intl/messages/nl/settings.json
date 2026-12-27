@@ -720,6 +720,30 @@
   "@settings.fileOperations.osJunkFiles.keywords": {
     "sourceHash": "952738c"
   },
+  "settings.fileOperations.undatedOriginals.label": "Originelen zonder datum na verplaatsen",
+  "@settings.fileOperations.undatedOriginals.label": {
+    "sourceHash": "1e70fa6"
+  },
+  "settings.fileOperations.undatedOriginals.description": "Sommige camera’s en e-readers geven geen datums voor hun bestanden. Cmdr kan dan niet bepalen of een origineel tijdens het verplaatsen gewijzigd is en kopieert het alleen. Kies wat er daarna met de originelen gebeurt. Verwijderen is definitief, en Cmdr behoudt de originelen die niet overeenkomen met hun kopie.",
+  "@settings.fileOperations.undatedOriginals.description": {
+    "sourceHash": "5a8c93f"
+  },
+  "settings.fileOperations.undatedOriginals.opt.keep": "Behoud",
+  "@settings.fileOperations.undatedOriginals.opt.keep": {
+    "sourceHash": "183f00f"
+  },
+  "settings.fileOperations.undatedOriginals.opt.delete": "Verwijder",
+  "@settings.fileOperations.undatedOriginals.opt.delete": {
+    "sourceHash": "e2d0a54"
+  },
+  "settings.fileOperations.undatedOriginals.opt.ask": "Vraag",
+  "@settings.fileOperations.undatedOriginals.opt.ask": {
+    "sourceHash": "b8c209c"
+  },
+  "settings.fileOperations.undatedOriginals.keywords": "camera, e-reader, telefoon, tijdstempel, wijzigingsdatum, kopie, restant, dubbel, bron, wissen, definitief",
+  "@settings.fileOperations.undatedOriginals.keywords": {
+    "sourceHash": "a3b44c9"
+  },
   "settings.fileOperations.skipConfirmation.label": "{platform, select, windows {Bevestiging overslaan bij kopiëren, verplaatsen en verwijderen} other {Bevestiging overslaan bij kopiëren, verplaatsen en naar prullenmand}}",
   "@settings.fileOperations.skipConfirmation.label": {
     "sourceHash": "f1b1b39"

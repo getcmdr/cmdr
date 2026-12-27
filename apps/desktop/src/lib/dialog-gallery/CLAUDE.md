@@ -8,7 +8,7 @@ translators.
 ## Module map
 
 - `gallery-registry.ts`: `DIALOG_GALLERY_ENTRIES` (one row per `SOFT_DIALOG_REGISTRY` id) +
-  `UNREGISTERED_OVERLAY_ENTRIES` (modal-looking overlays that aren't soft dialogs).
+  `UNREGISTERED_OVERLAY_ENTRIES` (modal-looking overlays that aren't soft dialogs). `gallery-types.ts`: a row's shape.
 - `gallery-state.svelte.ts`: the open-state store. `DialogGallery.svelte`: the main-window harness. `fixtures/`: fixture
   data per dialog, keyed dialog id → record in `fixtures/index.ts`.
 - `disk-fixture.ts`: the real fixture directory (debug-only Rust `dev_fixtures`) plus the focused pane's live listing,

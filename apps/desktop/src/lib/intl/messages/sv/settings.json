@@ -720,6 +720,30 @@
   "@settings.fileOperations.osJunkFiles.keywords": {
     "sourceHash": "952738c"
   },
+  "settings.fileOperations.undatedOriginals.label": "Original utan datum efter en flytt",
+  "@settings.fileOperations.undatedOriginals.label": {
+    "sourceHash": "1e70fa6"
+  },
+  "settings.fileOperations.undatedOriginals.description": "Vissa kameror och läsplattor anger inga datum för sina filer, så Cmdr kan inte avgöra om ett original ändrades under en flytt och kopierar det bara. Välj vad som händer med originalen efteråt. Raderingen är permanent, och Cmdr behåller dem som inte stämmer med sin kopia.",
+  "@settings.fileOperations.undatedOriginals.description": {
+    "sourceHash": "5a8c93f"
+  },
+  "settings.fileOperations.undatedOriginals.opt.keep": "Behåll",
+  "@settings.fileOperations.undatedOriginals.opt.keep": {
+    "sourceHash": "183f00f"
+  },
+  "settings.fileOperations.undatedOriginals.opt.delete": "Radera",
+  "@settings.fileOperations.undatedOriginals.opt.delete": {
+    "sourceHash": "e2d0a54"
+  },
+  "settings.fileOperations.undatedOriginals.opt.ask": "Fråga",
+  "@settings.fileOperations.undatedOriginals.opt.ask": {
+    "sourceHash": "b8c209c"
+  },
+  "settings.fileOperations.undatedOriginals.keywords": "kamera, läsplatta, e-boksläsare, telefon, tidsstämpel, kopia, rester, dubblett, källa, ta bort, permanent",
+  "@settings.fileOperations.undatedOriginals.keywords": {
+    "sourceHash": "a3b44c9"
+  },
   "settings.fileOperations.skipConfirmation.label": "{platform, select, windows {Hoppa över bekräftelse vid kopiering, flytt och radering} other {Hoppa över bekräftelse vid kopiering, flytt och flytt till papperskorgen}}",
   "@settings.fileOperations.skipConfirmation.label": {
     "sourceHash": "f1b1b39"

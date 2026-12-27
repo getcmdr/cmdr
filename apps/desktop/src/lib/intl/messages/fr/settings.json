@@ -719,6 +719,30 @@
   "@settings.fileOperations.osJunkFiles.keywords": {
     "sourceHash": "952738c"
   },
+  "settings.fileOperations.undatedOriginals.label": "Originaux sans date après un déplacement",
+  "@settings.fileOperations.undatedOriginals.label": {
+    "sourceHash": "1e70fa6"
+  },
+  "settings.fileOperations.undatedOriginals.description": "Certains appareils photo et certaines liseuses n’indiquent pas la date de leurs fichiers. Cmdr ne peut alors pas déterminer si un original a changé pendant un déplacement, et le copie seulement. Choisissez ce que deviennent ensuite les originaux. La suppression est définitive, et Cmdr conserve ceux qui ne correspondent pas à leur copie.",
+  "@settings.fileOperations.undatedOriginals.description": {
+    "sourceHash": "5a8c93f"
+  },
+  "settings.fileOperations.undatedOriginals.opt.keep": "Conserver",
+  "@settings.fileOperations.undatedOriginals.opt.keep": {
+    "sourceHash": "183f00f"
+  },
+  "settings.fileOperations.undatedOriginals.opt.delete": "Supprimer",
+  "@settings.fileOperations.undatedOriginals.opt.delete": {
+    "sourceHash": "e2d0a54"
+  },
+  "settings.fileOperations.undatedOriginals.opt.ask": "Demander",
+  "@settings.fileOperations.undatedOriginals.opt.ask": {
+    "sourceHash": "b8c209c"
+  },
+  "settings.fileOperations.undatedOriginals.keywords": "appareil photo, caméra, liseuse, téléphone, horodatage, copie, reste, doublon, source, effacer, définitif",
+  "@settings.fileOperations.undatedOriginals.keywords": {
+    "sourceHash": "a3b44c9"
+  },
   "settings.fileOperations.skipConfirmation.label": "{platform, select, windows {Ignorer la confirmation pour copier, déplacer et supprimer} other {Ignorer la confirmation pour copier, déplacer et placer dans la corbeille}}",
   "@settings.fileOperations.skipConfirmation.label": {
     "sourceHash": "f1b1b39"

@@ -42,6 +42,7 @@ function summaryOf(kind: OpKind, archiveSubkind: ArchiveSubkind | null, itemCoun
     itemCount,
     itemsDone: itemCount,
     itemsSkipped: 0,
+    originalsKept: 0,
     executionStatus: 'done',
   })
 }
@@ -67,6 +68,21 @@ describe('operationSummary', () => {
     expect(operationSummary({ ...undo, itemsSkipped: 2 })).toBe('Moved 3 items (2 skipped)')
   })
 
+  it('says what a move only copied, until those originals are gone', () => {
+    const move = {
+      kind: 'move',
+      archiveSubkind: null,
+      itemCount: 5,
+      itemsDone: 5,
+      itemsSkipped: 0,
+      executionStatus: 'done',
+    } as const
+    expect(operationSummary({ ...move, originalsKept: 2 })).toBe('Moved 3 items, copied 2')
+    expect(operationSummary({ ...move, originalsKept: 5 })).toBe('Copied 5 items')
+    expect(operationSummary({ ...move, originalsKept: 0 })).toBe('Moved 5 items')
+    expect(operationSummary({ ...move, itemsSkipped: 1, originalsKept: 2 })).toBe('Moved 3 items, copied 2 (1 skipped)')
+  })
+
   it('keeps the count of a row from before the log knew what was skipped, and claims nothing', () => {
     // Its `itemsDone` can't be trusted either: a finished delete once wrote 0.
     const old = { kind: 'delete', archiveSubkind: null, itemCount: 6, itemsDone: 0, executionStatus: 'done' } as const
@@ -81,6 +97,7 @@ describe('operationSummary', () => {
       itemCount: 1_200,
       itemsDone: 30,
       itemsSkipped: 7,
+      originalsKept: 0,
       executionStatus: 'canceled',
     })
     expect(summary).toBe('Copied 30 items, then canceled (1,200 planned)')
@@ -93,6 +110,7 @@ describe('operationSummary', () => {
       itemCount: 1_200,
       itemsDone: 1,
       itemsSkipped: null,
+      originalsKept: 0,
       executionStatus: 'failed',
     })
     expect(summary).toBe('Moved 1 item, then stopped (1,200 planned)')
@@ -108,6 +126,7 @@ describe('operationSummary', () => {
         itemCount: 0,
         itemsDone: 0,
         itemsSkipped: 0,
+        originalsKept: 0,
         executionStatus,
       })
     expect(summary('canceled')).toBe('Canceled editing an archive')
@@ -123,6 +142,7 @@ describe('operationSummary', () => {
         itemCount: 5,
         itemsDone: 2,
         itemsSkipped: null,
+        originalsKept: 0,
         executionStatus,
       })
       expect(summary).toBe('Copied 5 items')

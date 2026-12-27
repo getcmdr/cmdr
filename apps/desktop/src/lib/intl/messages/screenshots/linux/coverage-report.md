@@ -7,7 +7,7 @@ the same words. A key has a picture when OCR found its Linux text in one, and it
 rest are mostly states no capture stages (a refusal, a failed operation, a tooltip); their descriptions carry the
 context.
 
-**57 / 330 keys have a Linux picture.**
+**57 / 331 keys have a Linux picture.**
 
 | Area           | With a picture | Total |
 | -------------- | -------------: | ----: |
@@ -22,7 +22,7 @@ context.
 | errorReporter  |              0 |     1 |
 | errors         |             13 |    75 |
 | fileExplorer   |              5 |    56 |
-| fileOperations |              3 |     6 |
+| fileOperations |              3 |     7 |
 | licensing      |              1 |     1 |
 | lowDiskSpace   |              0 |     2 |
 | main           |              2 |     8 |

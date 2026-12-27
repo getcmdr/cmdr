@@ -3137,6 +3137,15 @@ export const commands = {
   answerUnopenableArchive: (operationId: string, answer: UnopenableArchiveAnswer) =>
     __TAURI_INVOKE<UnopenableArchiveAnswerOutcome>('answer_unopenable_archive', { operationId, answer }),
   /**
+   *  Answers what becomes of the originals a finished move left because their device
+   *  gives no dates (`AppearedDuringMove::undated_count` on its `write-complete`):
+   *  they stay, or a delete of its own looks at each once more and takes the ones
+   *  that still match their copies. The answer names the move and nothing else:
+   *  which files those are is the engine's own record.
+   */
+  answerUndatedOriginals: (operationId: string, answer: UndatedOriginalsAnswer) =>
+    __TAURI_INVOKE<UndatedOriginalsOutcome>('answer_undated_originals', { operationId, answer }),
+  /**
    *  Returns the thin operation registry snapshot (membership + lifecycle
    *  status) for the queue window. Live per-row progress comes from the separate
    *  `write-progress` stream; this snapshot stays thin.
@@ -10497,6 +10506,12 @@ export type AppearedDuringMove = {
    *  one of them.
    */
   unprovenCount: number
+  /**
+   *  How many of `unproven_count` stayed only because their device gives no dates,
+   *  and may go once somebody says so (`answer_undated_originals`). 0 when nothing
+   *  may.
+   */
+  undatedCount: number
   /**
    *  How many originals stayed because they wear something the archive doesn't hold: Finder
    *  tags, a comment, a custom icon, a resource fork, being hidden or locked, or Windows'
@@ -22277,6 +22292,11 @@ export type OperationRow = {
    *  counted them.
    */
   itemsSkipped: number | null
+  /**
+   *  Of `items_done`, how many a finished move only copied: their originals stayed because the
+   *  device gives no dates. Goes down as a person has those deleted, and 0 for anything else.
+   */
+  originalsKept: number
   bytesTotal: number
   searchCoverage: SearchCoverage
   searchCoverageReason: SearchCoverageReason | null
@@ -32394,6 +32414,42 @@ export type UnknownWhy =
    *  never downloads a file to describe it.
    */
   | 'onlineOnly'
+
+// The answer to a move's undated originals ([`super::AppearedDuringMove::undated_count`]).
+export type UndatedOriginalsAnswer =
+  // They stay, and nobody is asked again.
+  | 'keep'
+  // A person looked at the question and said to delete them for good.
+  | 'delete'
+  /**
+   *  Nobody was asked: the person's "Always do this" says to delete them. ❗ Good
+   *  for a move a person started, ❌ never for an agent's.
+   */
+  | 'delete_as_always'
+
+// What the backend did with an [`UndatedOriginalsAnswer`].
+export type UndatedOriginalsOutcome =
+  // They stay.
+  | { kind: 'kept' }
+  /**
+   *  A delete of its own runs now, or waits its turn. It looks at each file once
+   *  more, and keeps the ones that don't match their copies.
+   */
+  | {
+      kind: 'deleting'
+      // The delete's own id.
+      operationId: string
+    }
+  /**
+   *  An agent started the move, so only the person's own answer deletes. They
+   *  still wait for it.
+   */
+  | { kind: 'askThePerson' }
+  /**
+   *  Nothing waits under this id: it was answered, the move was undone, or Cmdr
+   *  was restarted since. They all stay.
+   */
+  | { kind: 'nothingWaits' }
 
 /**
  *  Why an unlock or a forget didn't reach a container. A wrong password is

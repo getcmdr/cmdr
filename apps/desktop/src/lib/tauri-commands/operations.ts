@@ -29,6 +29,8 @@ import type {
   TreeRowState,
   TreeWindow,
   WriteLockedSourcesEvent,
+  UndatedOriginalsAnswer,
+  UndatedOriginalsOutcome,
   UnopenableArchiveAnswer,
   UnopenableArchiveAnswerOutcome,
   WriteSourcesGoneEvent,
@@ -58,6 +60,8 @@ export type {
   TreeRowState,
   TreeWindow,
   WriteLockedSourcesEvent,
+  UndatedOriginalsAnswer,
+  UndatedOriginalsOutcome,
   UnopenableArchiveAnswer,
   UnopenableArchiveAnswerOutcome,
   WriteSourcesGoneEvent,
@@ -125,6 +129,11 @@ export const onWriteUnopenableArchive = listenEvent(() => events.writeUnopenable
  *  question offered one. The outcome says whether this answer is the one that
  *  reached it. */
 export const answerUnopenableArchive = forwardIpc(() => commands.answerUnopenableArchive)
+
+/** Answers what becomes of the originals a finished move left for want of a date
+ *  (`AppearedDuringMove.undatedCount`). It takes the move's id alone: which files may
+ *  go is the engine's record. */
+export const answerUndatedOriginals = forwardIpc(() => commands.answerUndatedOriginals)
 
 /** Cancel several operations at once (the "Cancel selected" action). Same
  *  keep-partials semantics as `cancelOperation`. */

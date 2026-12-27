@@ -48,6 +48,7 @@ import { selectionAddFixtures, selectionRemoveFixtures } from './selection'
 import { serverSignInFixtures } from './servers'
 import { sourcesGoneFixtures } from './sources-gone'
 import { lockedSourcesFixtures } from './locked-sources'
+import { undatedOriginalsFixtures } from './undated-originals'
 import { unopenableArchiveFixtures } from './unopenable-archive'
 import {
   bulkRenameFixtures,
@@ -99,6 +100,7 @@ export const fixtureRecords = {
   'sources-gone': sourcesGoneFixtures,
   'suggested-ops': suggestedOpsFixtures,
   'locked-sources': lockedSourcesFixtures,
+  'undated-originals': undatedOriginalsFixtures,
   'unopenable-archive': unopenableArchiveFixtures,
   'transfer-confirmation': transferFixtures,
   'transfer-error': transferErrorFixtures,

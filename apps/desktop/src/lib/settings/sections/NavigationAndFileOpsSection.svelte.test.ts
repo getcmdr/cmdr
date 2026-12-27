@@ -118,6 +118,7 @@ describe('NavigationAndFileOpsSection', () => {
     expect(fors).toContain('fileOperations.allowFileExtensionChanges')
     expect(fors).toContain('fileOperations.defaultConflictPolicy')
     expect(fors).toContain('fileOperations.useTrash')
+    expect(fors).toContain('fileOperations.undatedOriginals')
     expect(fors).toContain('behavior.textEditorApp')
     expect(fors).toContain('behavior.openTerminalHereApp')
     expect(fors).toContain('operationLog.enabled')

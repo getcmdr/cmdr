@@ -720,6 +720,30 @@
   "@settings.fileOperations.osJunkFiles.keywords": {
     "sourceHash": "952738c"
   },
+  "settings.fileOperations.undatedOriginals.label": "Originale ohne Datum nach dem Bewegen",
+  "@settings.fileOperations.undatedOriginals.label": {
+    "sourceHash": "1e70fa6"
+  },
+  "settings.fileOperations.undatedOriginals.description": "Manche Kameras und E-Reader geben für ihre Dateien kein Datum an. Dann kann Cmdr nicht feststellen, ob ein Original während des Bewegens geändert wurde, und kopiert es nur. Wähle aus, was danach mit den Originalen passiert. Das Löschen ist endgültig, und Cmdr behält alle, die nicht zu ihrer Kopie passen.",
+  "@settings.fileOperations.undatedOriginals.description": {
+    "sourceHash": "5a8c93f"
+  },
+  "settings.fileOperations.undatedOriginals.opt.keep": "Behalten",
+  "@settings.fileOperations.undatedOriginals.opt.keep": {
+    "sourceHash": "183f00f"
+  },
+  "settings.fileOperations.undatedOriginals.opt.delete": "Löschen",
+  "@settings.fileOperations.undatedOriginals.opt.delete": {
+    "sourceHash": "e2d0a54"
+  },
+  "settings.fileOperations.undatedOriginals.opt.ask": "Fragen",
+  "@settings.fileOperations.undatedOriginals.opt.ask": {
+    "sourceHash": "b8c209c"
+  },
+  "settings.fileOperations.undatedOriginals.keywords": "Kamera, E-Reader, Handy, Smartphone, Zeitstempel, Änderungsdatum, Kopie, Reste, doppelt, Quelle, entfernen, endgültig, verschieben",
+  "@settings.fileOperations.undatedOriginals.keywords": {
+    "sourceHash": "a3b44c9"
+  },
   "settings.fileOperations.skipConfirmation.label": "{platform, select, windows {Bestätigung für „Kopieren“, „Bewegen“ und „Löschen“ überspringen} other {Bestätigung für „Kopieren“, „Bewegen“ und „In den Papierkorb bewegen“ überspringen}}",
   "@settings.fileOperations.skipConfirmation.label": {
     "sourceHash": "f1b1b39"

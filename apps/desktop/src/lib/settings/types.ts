@@ -20,6 +20,7 @@ import type {
   ExtensionChangePolicy,
   PasteClipboardAsFileMode,
   OsJunkFilesPolicy,
+  UndatedOriginalsPolicy,
   DefaultConflictPolicy,
   DirectorySortMode,
   TypeToJumpMode,
@@ -441,6 +442,7 @@ export interface SettingsValues {
   'fileOperations.allowFileExtensionChanges': ExtensionChangePolicy
   'fileOperations.pasteClipboardAsFile': PasteClipboardAsFileMode
   'fileOperations.osJunkFiles': OsJunkFilesPolicy
+  'fileOperations.undatedOriginals': UndatedOriginalsPolicy
   'fileOperations.skipConfirmation': boolean
   'fileOperations.useTrash': boolean
   'fileOperations.defaultConflictPolicy': DefaultConflictPolicy

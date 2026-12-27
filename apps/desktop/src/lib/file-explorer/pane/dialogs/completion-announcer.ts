@@ -17,6 +17,7 @@ import {
 import TrashCompleteToastContent from '#lib/file-operations/delete/TrashCompleteToastContent.svelte'
 import { raiseTrashRefusedToast } from '#lib/file-operations/delete/trash-refused-toast.js'
 import AttributesCompleteToastContent from '#lib/file-operations/attributes/AttributesCompleteToastContent.svelte'
+import { leftBesidesUndated } from '#lib/file-operations/undated-originals-said.js'
 import { attributesCompleteToastId } from '#lib/file-operations/attributes/attributes-undo.js'
 import { raiseMayBeDeletedToast } from '#lib/file-operations/delete/may-be-deleted-toast.js'
 import { maybeShowAlreadyGoneToast } from '#lib/file-operations/delete/already-gone-toast.js'
@@ -202,7 +203,7 @@ export function createCompletionAnnouncer(deps: CompletionAnnouncerDeps) {
         filesSkipped,
         fileCount: props?.fileCount,
         folderCount: props?.folderCount,
-        appearedDuringMove,
+        appearedDuringMove: leftBesidesUndated(appearedDuringMove),
         topLevelSkipped,
         metadataLeftBehind,
         lockedKept,

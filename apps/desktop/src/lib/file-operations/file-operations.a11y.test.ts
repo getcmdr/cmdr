@@ -95,6 +95,7 @@ import LockedSourcesDialog from './LockedSourcesDialog.svelte'
 import LockedSourcesPrompt from './LockedSourcesPrompt.svelte'
 import UnopenableArchiveDialog from './UnopenableArchiveDialog.svelte'
 import UnopenableArchivePrompt from './UnopenableArchivePrompt.svelte'
+import UndatedOriginalsDialog from './UndatedOriginalsDialog.svelte'
 import TransferProgressReadout from './TransferProgressReadout.svelte'
 import ScanRateLine from './ScanRateLine.svelte'
 import NewEntryNameField from './NewEntryNameField.svelte'
@@ -397,6 +398,25 @@ describe('LockedSourcesPrompt a11y', () => {
     const dialog = target.querySelector('[role="dialog"]')
     expect(dialog?.getAttribute('aria-describedby')).toBe('locked-sources-message')
     expect(target.querySelector('#locked-sources-message')?.textContent).toContain('6 items you’re moving are locked')
+  })
+})
+
+/**
+ * Tier 3 a11y test for `UndatedOriginalsDialog.svelte`: what it's about, and that the delete is
+ * permanent, has to describe the dialog.
+ */
+describe('UndatedOriginalsDialog a11y', () => {
+  it('has no a11y violations, and describes itself with what it asks about', async () => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    const question = { operationId: 'op-1', count: 1_234, folderName: 'DCIM', severalFolders: true }
+    const answers = { onKeep: () => {}, onDelete: () => {}, onDismiss: () => {} }
+    mount(UndatedOriginalsDialog, { target, props: { question, answering: false, ...answers } })
+    await tick()
+    await expectNoA11yViolations(target)
+
+    const described = document.querySelector('[role="dialog"]')?.getAttribute('aria-describedby') ?? ''
+    expect(document.getElementById(described)?.textContent).toContain('Deleting them is permanent.')
   })
 })
 

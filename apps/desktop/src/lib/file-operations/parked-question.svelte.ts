@@ -52,6 +52,9 @@ export interface ParkedQuestionOptions<E extends ParkedQuestionEvent> {
   isBusy: (asking: E | undefined) => boolean
   /** The oldest question has to wait for the window to free up. */
   onHeld: (event: E) => void
+  /** The operation is over before it asks (`undated-originals.svelte.ts`), so its end takes no
+   *  question down. */
+  outlivesOperation?: boolean
 }
 
 export function createParkedQuestionHost<E extends ParkedQuestionEvent>(options: ParkedQuestionOptions<E>) {
@@ -87,7 +90,7 @@ export function createParkedQuestionHost<E extends ParkedQuestionEvent>(options:
 
   /** Drops questions whose operation is no longer live. */
   function reconcile(rows: OperationRow[]): void {
-    if (entries.length === 0) return
+    if (entries.length === 0 || options.outlivesOperation) return
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- transient local for one pass; nothing renders from it
     const live = new Set(rows.filter((r) => !isTerminalStatus(r.snapshot.status)).map((r) => r.snapshot.operationId))
     const gone: string[] = []
@@ -155,9 +158,9 @@ export function createParkedQuestionHost<E extends ParkedQuestionEvent>(options:
 
     reconcile,
 
-    /** Starts listening through `listen`, and reconciling against the rows.
-     *  Idempotent. */
-    async start(listen: (handle: (event: E) => void) => Promise<UnlistenFn>, handle: (event: E) => void) {
+    /** Starts listening through `listen`, and reconciling against the rows. `T`: what it hears, which
+     *  is the question itself for an operation that parks on it. Idempotent. */
+    async start<T = E>(listen: (handle: (event: T) => void) => Promise<UnlistenFn>, handle: (event: T) => void) {
       if (unlisten ?? stopEffects) return
       stopEffects = $effect.root(() => {
         $effect(() => {
