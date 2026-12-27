@@ -56,6 +56,14 @@
       "lines": 16,
       "reason": "TODO: the managed-op prologue, here between `route_archive_copy_into` and the move-out route: the `events_for_op` / `op_id_outer` / `state_for_op` / `progress_interval` clones, the `deferred` closure head, `ManagedTaskGuard::new`, the `settle_volume` computation feeding `WriteSettledGuard::new`, and the `await_claimed_preview` stop check. Extract `enter_managed_op(events, op_id, op_type, settle_volume, state) -> Option<ManagedOpGuards>` into `cmdr-operations/src/manager.rs`, returning both guards as one RAII value and `None` when the preview says stop, so each route's closure opens with a single `let Some(guards) = ... else { return; };`. It also makes the guard something a new route cannot forget, and a route missing `WriteSettledGuard` strands the pane. The `OperationDescriptor` literal above it stays per route, since only its shape is alike and every value differs."
     },
+    "crates/cmdr-operations/src/transfer/volume/copy_start.rs ↔ crates/cmdr-operations/src/transfer/volume/move_same.rs": {
+      "lines": 11,
+      "reason": "TODO: extract `enter_managed_op`, as the `copy_into.rs` ↔ `move_out.rs` entry describes: this is the same managed-op prologue. The clone is older than the entry: these files were over the 1,000 lines jscpd reads until they were split (#2600)."
+    },
+    "crates/cmdr-operations/src/transfer/volume/move.rs ↔ crates/cmdr-operations/src/transfer/volume/move_same.rs": {
+      "lines": 15,
+      "reason": "TODO: extract `enter_managed_op`, as the `copy_into.rs` ↔ `move_out.rs` entry describes: this is the same managed-op prologue. The clone is older than the entry: these files were over the 1,000 lines jscpd reads until they were split (#2600)."
+    },
     "crates/cmdr-s3/src/volume/volume_impl.rs ↔ crates/cmdr-sftp/src/volume/volume_impl.rs": {
       "lines": 15,
       "reason": "`Volume` / `ScanSource` trait boilerplate, token-identical: a one-line delegation in each backend. Folding it takes a macro emitting trait methods, which costs more lines than it removes and hides them from `codegraph_search` and go-to-definition."
