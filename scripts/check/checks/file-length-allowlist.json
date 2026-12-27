@@ -153,10 +153,6 @@
       "lines": 885,
       "reason": "The Windows disk's one `impl Volume` block, which Rust needs in one place, plus the constructors and the one crossing (`locate`) every method starts with. The bodies that change the disk are in `local_windows/mutations.rs`, and links, paths, renames, conflict scans, and write access have files of their own; what's left are reads of a few lines each and the docs saying what each method promises on Windows."
     },
-    "crates/cmdr-network/src/manual_servers.rs": {
-      "lines": 804,
-      "reason": "TODO: address parsing (`parse_server_address`, `parse_smb_url`, `extract_protocol`, `validate_host`, `parse_port`, `is_ip_address`) is its own concern. Moved into `manual_server_address.rs`, this file keeps the store and the discovery wiring and falls well under 800."
-    },
     "crates/cmdr-operations/src/archive_edit/remote_tests.rs": {
       "lines": 1223,
       "reason": "TODO: split by theme: the stale-temp reap cells (and their hostile-listing double) into their own `remote_reap_tests.rs` beside the swap and outage cells, sharing the zip fixtures through a small test-support module"
