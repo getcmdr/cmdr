@@ -280,6 +280,30 @@ describe('SignInSheet: connected, but the password was not kept', () => {
     await flush()
     expect(done).toEqual([{ kind: 'connected', volumeId: 'v' }])
   })
+
+  it('does the same for an SMB list or mount its caller took over, and closes as handed off', async () => {
+    const attempt = (): Promise<SignInAttemptOutcome> => Promise.resolve({ kind: 'handed_off', rememberRefused: true })
+    const { done } = await renderSheet({
+      mode: 'sign-in',
+      remembered: true,
+      endpoint: { ...endpoint, protocol: 'smb' },
+      shape: { kind: 'password' },
+      attempt,
+    })
+
+    typeInto(document.body.querySelector<HTMLInputElement>('#sign-in-secret') as HTMLInputElement, 'hunter2')
+    await tick()
+    buttonSaying('Sign in').click()
+    await flush()
+
+    expect(done).toEqual([])
+    expect(document.body.querySelector('#sign-in-secret-refusal')?.textContent).toContain(
+      'couldn’t store this password',
+    )
+    buttonSaying('Cancel').click()
+    await flush()
+    expect(done).toEqual([{ kind: 'handed_off' }])
+  })
 })
 
 /** A first-contact SSH host key for `testnas.local`, as the sheet's trust step takes it. */

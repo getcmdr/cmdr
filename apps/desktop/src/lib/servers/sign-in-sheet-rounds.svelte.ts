@@ -81,10 +81,11 @@ export function createSignInRounds(deps: SignInRoundsDeps) {
   let refusalShare = $state<string | null>(null)
   let refusalEjectReason = $state<string | null>(null)
   /**
-   * The volume a round connected while the Keychain refused its checked Remember box (#530).
-   * The sheet stays open on `secret_not_stored`, and leaving it reports this connection.
+   * What a round reached while the Keychain refused its checked Remember box (#530): a volume,
+   * or what an SMB caller took over. The sheet stays open on `secret_not_stored`, and leaving
+   * it reports this.
    */
-  let connectedUnremembered = $state<string | null>(null)
+  let reachedUnremembered = $state<Extract<SignInSheetResult, { kind: 'connected' | 'handed_off' }> | null>(null)
   /** Add mode: the server's last answer was about the key file's passphrase, so that's what the field takes. */
   let secretIsPassphrase = $state(false)
   /** The round out right now, which closing the sheet calls off. Plain, not `$state`: nothing renders it. */
@@ -185,13 +186,18 @@ export function createSignInRounds(deps: SignInRoundsDeps) {
         if (outcome.rememberRefused) {
           // The connection stands, but the checked box couldn't be kept: say so
           // rather than close as if it had (Cmdr's honest feedback).
-          connectedUnremembered = outcome.volumeId
+          reachedUnremembered = { kind: 'connected', volumeId: outcome.volumeId }
           await refuse('secret_not_stored')
           return
         }
         deps.close({ kind: 'connected', volumeId: outcome.volumeId })
         return
       case 'handed_off':
+        if (outcome.rememberRefused) {
+          reachedUnremembered = { kind: 'handed_off' }
+          await refuse('secret_not_stored')
+          return
+        }
         deps.close({ kind: 'handed_off' })
         return
       case 'added':
@@ -355,8 +361,8 @@ export function createSignInRounds(deps: SignInRoundsDeps) {
     get refusalRegion() {
       return refusalRegion
     },
-    get connectedUnremembered() {
-      return connectedUnremembered
+    get reachedUnremembered() {
+      return reachedUnremembered
     },
     get secretIsPassphrase() {
       return secretIsPassphrase

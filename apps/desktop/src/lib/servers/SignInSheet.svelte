@@ -374,8 +374,7 @@
         edit.callOffEject()
         rounds.callOff()
         // ❗ A round that connected already happened: leaving says so, ❌ never "cancelled".
-        const connected = rounds.connectedUnremembered
-        close(connected ? { kind: 'connected', volumeId: connected } : { kind: 'cancelled' })
+        close(rounds.reachedUnremembered ?? { kind: 'cancelled' })
     }
 
     /**

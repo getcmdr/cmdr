@@ -187,7 +187,9 @@ requests, so the endpoint header, the remembered username, and the refusal vocab
 
 The last two pass `guestAllowed: false`: an unauthenticated attempt is what just came back refused, so offering it again
 would be inert. All three answer `handed_off` on success (none of them connects a VOLUME), and hand anything that isn't
-a credential refusal back to the pane, which has the words and the retry for it.
+a credential refusal back to the pane, which has the words and the retry for it. ❗ A listing or a mount that worked
+while the Keychain refused the password answers `handed_off` with `rememberRefused`, ❌ never a refused listing: the
+sheet stays open on `secret_not_stored`, and sending the same account again only files it (`smb-sign-in.ts`).
 
 ❗ **`open-sign-in.ts` is where the standing picks the command**: a REGISTERED volume is mended with
 `reconnectVolumeWithCredentials`, an absent one is dialed with `connectSavedPlace`, and a typed server goes through
@@ -427,10 +429,11 @@ closes the sheet as `different_account`, and `open-sign-in.ts` opens the add she
   nothing was saved.
 - `secret_not_stored`: sign-in mode, the Remember box was on and the Keychain wouldn't store the password AFTER the
   round connected (the backend's typed `SignedInReply.rememberRefused`, #530). The connection stands: the sheet stays
-  open on this line under the password, and leaving it closes as `connected`. "Try again" (Sign in with the same account
-  and secret) only files it: `mendAttempt` calls `rememberVolumeSignIn`, ❌ never a second mend, which would find an
-  SFTP or SMB session live and save nothing (#603). A changed secret is unproven, so it mends again. Says how to sign in
-  without storing it. ❌ Not `authentication_rejected`: no server was asked anything.
+  open on this line under the password, and leaving it closes as `connected` (`handed_off` for an SMB list or mount).
+  "Try again" (Sign in with the same account and secret) only files it: `mendAttempt` calls `rememberVolumeSignIn`, ❌
+  never a second mend, which would find an SFTP or SMB session live and save nothing (#603). A changed secret is
+  unproven, so it mends again. Says how to sign in without storing it. ❌ Not `authentication_rejected`: no server was
+  asked anything.
 - `saved_secret_not_updated`: edit mode, the settings saved and the password write didn't. Says the changes are saved,
   so nobody re-saves an edit that landed.
 - `address_taken`: edit mode, the new address is another saved server's. Under `address`, naming that server

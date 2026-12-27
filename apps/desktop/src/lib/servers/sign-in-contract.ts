@@ -148,8 +148,11 @@ export type SignInAttemptOutcome =
    * no words for — a share list that loaded, a mount that went through, or a
    * refusal about the SHARE rather than the credential, which the pane renders
    * with its own retry.
+   *
+   * `rememberRefused`: SMB's `connected` one. The share list loaded or the share mounted, and
+   * the Keychain wouldn't keep the password, so the sheet stays open saying `secret_not_stored`.
    */
-  | { kind: 'handed_off' }
+  | { kind: 'handed_off'; rememberRefused?: true }
   /** An add that only saved ("Add", "Add anyway"): the new server's id, for the Servers list to select it. */
   | { kind: 'added'; serverId: string }
   /** An add whose server is saved already: nothing was dialed or written, and the sheet asks what to do. */

@@ -170,6 +170,39 @@ describe('a mount a credential answers', () => {
     expect(h.setSmbAccountPreference).toHaveBeenCalledWith(host, 'test_user_3')
   })
 
+  it('says the Keychain refused the password, and filing it again never mounts twice', async () => {
+    h.mountNetworkShare
+      .mockRejectedValueOnce(refused(authFailed))
+      .mockResolvedValueOnce({ mountPath: '/Volumes/testshare', alreadyMounted: false })
+    h.openSignInSheet.mockReturnValue(new Promise(() => {}))
+    const { mount } = create()
+    void mount.mount(testshare, null)
+    await vi.waitFor(() => {
+      expect(h.openSignInSheet).toHaveBeenCalled()
+    })
+    h.saveSmbCredentials.mockRejectedValueOnce(new Error('denied'))
+    const answer = {
+      mode: 'sign-in' as const,
+      secret: { secret: 'hunter2', remember: true },
+      username: 'test_user_3',
+    }
+
+    expect(await sheetRequest().attempt(answer)).toEqual({ kind: 'handed_off', rememberRefused: true })
+    const mounts = h.mountNetworkShare.mock.calls.length
+    expect(await sheetRequest().attempt(answer)).toEqual({ kind: 'handed_off' })
+    expect(h.mountNetworkShare).toHaveBeenCalledTimes(mounts)
+    expect(h.saveSmbCredentials).toHaveBeenCalledTimes(2)
+  })
+
+  it('still lands on a share that mounted when asking for its volume breaks down', async () => {
+    h.mountNetworkShare.mockResolvedValueOnce({ mountPath: '/Volumes/testshare', alreadyMounted: false })
+    h.resolvePathVolume.mockRejectedValueOnce(new Error('the bridge is gone'))
+    const { mount, onVolumeChange } = create()
+    await mount.mount(testshare, null)
+    expect(onVolumeChange).toHaveBeenCalledWith(expect.objectContaining({ targetPath: '/Volumes/testshare' }))
+    expect(mount.view).toBeNull()
+  })
+
   it('keeps the sheet open on a second refusal, and saves nothing', async () => {
     h.mountNetworkShare.mockRejectedValue(refused(authFailed))
     h.openSignInSheet.mockReturnValue(new Promise(() => {}))

@@ -37,7 +37,6 @@ import {
   isUsingCredentialFileFallback,
   listSharesWithCredentials,
   listSharesWithSystemSavedPassword,
-  saveSmbCredentials,
   setSmbAccountPreference,
   systemSavedSmbAccount,
   updateKnownShare,
@@ -45,9 +44,14 @@ import {
 import { addToast } from '#lib/ui/toast/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getNetworkTimeoutMs, getShareCacheTtlMs } from '#lib/settings/network-settings.js'
-import { openSmbSignInSheet, refusalForShareError, type SmbCredentialAnswer } from './smb-sign-in'
+import { openSmbSignInSheet, refusalForShareError, savedSmbPassword, type SmbCredentialAnswer } from './smb-sign-in'
+import { getAppLogger } from '#lib/logging/logger.js'
+import { failureOf } from '#lib/ipc/typed-failure.js'
+import { KeychainFailure } from '#lib/servers/keychain-failure.js'
 import type { ConnectRefusalKind } from '#lib/servers/connect-refusals.js'
 import type { SignedInAs } from './signed-in-as'
+
+const log = getAppLogger('fileExplorer')
 
 /** The server whose shares are being listed. */
 export interface ShareListServer {
@@ -63,7 +67,12 @@ export type ShareListAttempt =
    * It listed. ❗ No password rides back: the backend keeps the account as the server's
    * session credential, which the share list's re-list and a mount sign in with.
    */
-  | { kind: 'listed'; result: ShareListResult }
+  | {
+      kind: 'listed'
+      result: ShareListResult
+      /** The Remember box was on and the Keychain wouldn't keep the password. The list stands. */
+      rememberRefused?: true
+    }
   /** The server turned the CREDENTIAL away: the sheet stays up for another try. */
   | { kind: 'refused'; refusal: 'authentication_rejected' | 'needs_credentials' }
   /** Anything about the SERVER: the share list's own error state words it, with its retry. */
@@ -98,9 +107,10 @@ export async function listWithAccount(
   credentialSource: 'typed' | 'saved',
 ): Promise<ShareListAttempt> {
   const { host } = server
-  const { username, password, remember } = answer
+  const { username, password } = answer
+  let result: ShareListResult
   try {
-    const result = await listSharesWithCredentials(
+    result = await listSharesWithCredentials(
       host.id,
       host.hostname ?? host.name,
       host.ipAddress,
@@ -111,25 +121,6 @@ export async function listWithAccount(
       getNetworkTimeoutMs(),
       getShareCacheTtlMs(),
     )
-
-    setCredentialStatus(host.name, username ? 'has_creds' : 'no_creds')
-    setListedAccount(host.id, username !== null ? { kind: 'user', username } : { kind: 'guest' })
-    void setSmbAccountPreference(host, username).catch(() => {})
-
-    // ❗ Written only once the account has worked.
-    if (remember && username !== null && password !== null) {
-      await saveSmbCredentials(host.name, null, username, password)
-      await notifyIfUsingFileFallback()
-    }
-
-    await updateKnownShare(
-      host.name,
-      '', // Server-level, not share-specific
-      username ? 'credentials' : 'guest',
-      result.authMode === 'guest_allowed' ? 'guest_or_credentials' : 'credentials_only',
-      username,
-    )
-    return { kind: 'listed', result }
   } catch (e) {
     const error = shareListErrorOf(e)
     if (error.type === 'auth_failed') setCredentialStatus(host.name, 'failed')
@@ -137,6 +128,38 @@ export async function listWithAccount(
     if (refusal === 'authentication_rejected' || refusal === 'needs_credentials') return { kind: 'refused', refusal }
     return { kind: 'failed', error }
   }
+
+  // ❗ It listed, so nothing below is the SERVER's: ❌ never let it read as a refused listing.
+  const kept = await noteAccountThatListed(host, answer, result)
+  return { kind: 'listed', result, ...(kept ? {} : { rememberRefused: true as const }) }
+}
+
+/** Leaves the server's record behind after a listing. `false`: the Keychain wouldn't keep the password. */
+async function noteAccountThatListed(
+  host: NetworkHost,
+  { username, password, remember }: SmbCredentialAnswer,
+  result: ShareListResult,
+): Promise<boolean> {
+  setCredentialStatus(host.name, username ? 'has_creds' : 'no_creds')
+  setListedAccount(host.id, username !== null ? { kind: 'user', username } : { kind: 'guest' })
+  void setSmbAccountPreference(host, username).catch(() => {})
+
+  // ❗ Written only once the account has worked.
+  const saves = remember && username !== null && password !== null
+  const kept = !saves || (await savedSmbPassword(host, username, password))
+  try {
+    if (saves && kept) await notifyIfUsingFileFallback()
+    await updateKnownShare(
+      host.name,
+      '', // Server-level, not share-specific
+      username ? 'credentials' : 'guest',
+      result.authMode === 'guest_allowed' ? 'guest_or_credentials' : 'credentials_only',
+      username,
+    )
+  } catch (e) {
+    log.warn('Noting the account a share list opened with broke down: {error}', { error: e })
+  }
+  return kept
 }
 
 /** Whether a listing's sign-in sheet is up (`sheetRound`), so a list stops offering rows behind it. */
@@ -175,7 +198,8 @@ async function sheetRound(
         const attempt = await listWithAccount(server, answer, 'typed')
         if (attempt.kind === 'refused') return attempt
         closing = attempt
-        return { kind: 'handed_off' }
+        const rememberRefused = attempt.kind === 'listed' && attempt.rememberRefused
+        return { kind: 'handed_off', ...(rememberRefused && { rememberRefused }) }
       },
       alternative: saved?.canTry
         ? {
@@ -312,7 +336,7 @@ export async function forgetPassword(server: ShareListServer): Promise<boolean> 
 
 /** The credential store's typed "nothing under that name" (`KeychainError::NotFound`, its `type` tag). */
 function isNothingStored(e: unknown): boolean {
-  return typeof e === 'object' && e !== null && (e as { type?: unknown }).type === 'not_found'
+  return failureOf(KeychainFailure, e)?.type === 'not_found'
 }
 
 /**

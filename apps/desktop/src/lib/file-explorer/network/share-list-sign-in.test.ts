@@ -8,6 +8,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { NetworkHost, ShareInfo, ShareListResult } from '../types'
 import { ShareListFailure } from './share-list-error'
+import { KeychainFailure } from '#lib/servers/keychain-failure.js'
 import {
   askToList,
   askToSignInToList,
@@ -168,6 +169,39 @@ describe('askToList: the LISTING needs a sign-in', () => {
     )
     expect(h.saveSmbCredentials).toHaveBeenCalledWith('Testnas', null, 'test_user_3', 'hunter2')
     await pending
+  })
+
+  it('says the Keychain refused the password when the list came up, ❌ never that the server did', async () => {
+    h.listSharesWithCredentials.mockResolvedValue(listed('creds_required'))
+    h.saveSmbCredentials.mockRejectedValueOnce(
+      new KeychainFailure({ type: 'access_denied', message: 'User interaction is not allowed' }),
+    )
+    let close: (result: { kind: string }) => void = () => {}
+    h.openSignInSheet.mockReturnValue(
+      new Promise((resolve) => {
+        close = resolve
+      }),
+    )
+    const pending = askToList(server, { refusal: 'needs_credentials', guestAllowed: false })
+    await vi.waitFor(() => {
+      expect(h.openSignInSheet).toHaveBeenCalled()
+    })
+    const typed = {
+      mode: 'sign-in' as const,
+      secret: { secret: 'hunter2', remember: true },
+      username: 'test_user_3',
+    }
+
+    expect(await sheetRequest().attempt(typed)).toEqual({ kind: 'handed_off', rememberRefused: true })
+    expect(h.updateKnownShare).toHaveBeenCalled()
+
+    // "Try again" only files the password: the list is already here.
+    expect(await sheetRequest().attempt(typed)).toEqual({ kind: 'handed_off' })
+    expect(h.listSharesWithCredentials).toHaveBeenCalledOnce()
+    expect(h.saveSmbCredentials).toHaveBeenCalledTimes(2)
+
+    close({ kind: 'handed_off' })
+    expect(await pending).toMatchObject({ kind: 'listed' })
   })
 
   it('keeps the sheet open on a password the server refused, and saves nothing', async () => {
@@ -448,7 +482,9 @@ describe('one ask at a time', () => {
 describe('Forget saved password, when there was none', () => {
   /** Offered unconditionally (no Keychain read to decide), so the store's typed `not_found` answers. */
   it('says there was none, by the server’s label, and counts it as none stored', async () => {
-    h.forgetCredentials.mockRejectedValueOnce(Object.assign(new Error('Credentials not found'), { type: 'not_found' }))
+    h.forgetCredentials.mockRejectedValueOnce(
+      new KeychainFailure({ type: 'not_found', message: 'Credentials not found' }),
+    )
     expect(await forgetPassword(server)).toBe(true)
     expect(h.addToast).toHaveBeenCalledExactlyOnceWith('There was no saved password for My NAS.', { level: 'info' })
     expect(h.setCredentialStatus).toHaveBeenCalledWith('Testnas', 'no_creds')

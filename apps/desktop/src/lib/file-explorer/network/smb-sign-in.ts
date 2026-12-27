@@ -22,7 +22,7 @@
  * been shown.
  */
 
-import { getKnownShareByName, getUsernameHint } from '#lib/tauri-commands/index.js'
+import { getKnownShareByName, getUsernameHint, saveSmbCredentials } from '#lib/tauri-commands/index.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import type { MountError, ShareListError } from '../types'
 import { openSignInSheet } from '#lib/servers/sign-in-sheet-state.svelte.js'
@@ -97,9 +97,45 @@ export async function openSmbSignInSheet(request: SmbSignInRequest): Promise<Sig
     shape: { kind: 'username_password', guestAllowed: request.guestAllowed },
     remembered: true,
     refusal: request.refusal,
-    attempt: (submission) => request.attempt(answerFrom(submission)),
+    attempt: refilingOnly(request),
     alternative: request.alternative,
   })
+}
+
+/**
+ * Files a password that just got in, under the server. Answers whether the Keychain kept it
+ * (someone clicked Deny, the keychain is locked, Linux has no secret service); `false` is the
+ * caller's `rememberRefused`, ❌ never a refused connection.
+ */
+export async function savedSmbPassword(host: SmbSignInHost, username: string, password: string): Promise<boolean> {
+  try {
+    await saveSmbCredentials(host.name, null, username, password)
+    return true
+  } catch (e) {
+    log.warn('The account got in, but its password was not saved: {error}', { error: e })
+    return false
+  }
+}
+
+/**
+ * The caller's attempt, except that a round answering `rememberRefused` with the SAME account
+ * and password again ("Try again", or the box turned off) only files it: that account already
+ * got in, and mounting or listing once more proves nothing (`mendAttempt`'s rule in
+ * `open-sign-in.ts`).
+ */
+function refilingOnly(request: SmbSignInRequest): (submission: SignInSubmission) => Promise<SignInAttemptOutcome> {
+  let unsaved: SmbCredentialAnswer | null = null
+  return async (submission) => {
+    const answer = answerFrom(submission)
+    const { username, password } = answer
+    if (username !== null && password !== null && unsaved?.username === username && unsaved.password === password) {
+      const kept = !answer.remember || (await savedSmbPassword(request.host, username, password))
+      return { kind: 'handed_off', ...(kept ? {} : { rememberRefused: true as const }) }
+    }
+    const outcome = await request.attempt(answer)
+    unsaved = outcome.kind === 'handed_off' && outcome.rememberRefused ? answer : null
+    return outcome
+  }
 }
 
 /**

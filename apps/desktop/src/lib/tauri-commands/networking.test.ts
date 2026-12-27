@@ -6,13 +6,17 @@
 
 import { describe, it, expect, vi } from 'vitest'
 
-vi.mock('#lib/ipc/bindings.js', () => ({ commands: { getSmbShareParent: vi.fn() } }))
+vi.mock('#lib/ipc/bindings.js', () => ({
+  commands: { getSmbShareParent: vi.fn(), saveSmbCredentials: vi.fn(), deleteSmbCredentials: vi.fn() },
+}))
 vi.mock('#lib/logging/logger.js', () => ({
   getAppLogger: () => ({ warn: vi.fn(), info: vi.fn(), debug: vi.fn(), error: vi.fn() }),
 }))
 
 import { commands, type ShareParent as ShareParentWire } from '#lib/ipc/bindings.js'
-import { getSmbShareParent, shareParentFromWire } from './networking'
+import { deleteSmbCredentials, getSmbShareParent, saveSmbCredentials, shareParentFromWire } from './networking'
+import { failureOf } from '#lib/ipc/typed-failure.js'
+import { KeychainFailure } from '#lib/servers/keychain-failure.js'
 
 function wire(hostname: string | null, ipAddress: string | null): ShareParentWire {
   return {
@@ -52,5 +56,19 @@ describe('getSmbShareParent', () => {
     vi.mocked(commands.getSmbShareParent).mockResolvedValueOnce(null)
 
     expect(await getSmbShareParent('root')).toBeNull()
+  })
+})
+
+describe('SMB credential wrappers', () => {
+  it('carry the Keychain’s typed refusal, as the other protocols’ do', async () => {
+    const denied = { type: 'access_denied' as const, message: 'denied' }
+    vi.mocked(commands.saveSmbCredentials).mockResolvedValueOnce({ status: 'error', error: denied })
+    const refusal: unknown = await saveSmbCredentials('Testnas', null, 'test_user_1', 'pa55').catch((e: unknown) => e)
+    expect(failureOf(KeychainFailure, refusal)).toEqual(denied)
+
+    const missing = { type: 'not_found' as const, message: 'nothing stored' }
+    vi.mocked(commands.deleteSmbCredentials).mockResolvedValueOnce({ status: 'error', error: missing })
+    const nothing: unknown = await deleteSmbCredentials('Testnas', null).catch((e: unknown) => e)
+    expect(failureOf(KeychainFailure, nothing)).toEqual(missing)
   })
 })

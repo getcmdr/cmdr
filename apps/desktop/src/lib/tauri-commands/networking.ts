@@ -18,6 +18,7 @@ import type {
 } from '#lib/ipc/bindings.js'
 import { forwardIpc, listenEvent, unwrapIpc, unwrapVoidIpc } from './ipc-types'
 import { throwAddServerError } from '#lib/servers/add-server-error.js'
+import { throwKeychainError } from '#lib/servers/keychain-failure.js'
 import type {
   AuthOptions,
   ConnectionMode,
@@ -200,8 +201,10 @@ export const listSmbLinkConsents = forwardIpc(() => commands.listSmbLinkConsents
  * @param share Optional share name (null for server-level credentials)
  * @param username Username for authentication
  * @param password Password for authentication
+ *
+ * Throws a `KeychainFailure` if the store refused.
  */
-export const saveSmbCredentials = unwrapVoidIpc(() => commands.saveSmbCredentials)
+export const saveSmbCredentials = unwrapVoidIpc(() => commands.saveSmbCredentials, throwKeychainError)
 
 /** Returns whether credential storage is using an encrypted file fallback instead of the system keyring. */
 export const isUsingCredentialFileFallback = forwardIpc(() => commands.isUsingCredentialFileFallback)
@@ -216,8 +219,10 @@ export const hasCachedSmbCredentials = forwardIpc(() => commands.hasCachedSmbCre
  * Deletes SMB credentials from the Keychain.
  * @param server Server hostname or IP
  * @param share Optional share name
+ *
+ * Throws a `KeychainFailure` if the store refused, or held nothing under that name (`not_found`).
  */
-export const deleteSmbCredentials = unwrapVoidIpc(() => commands.deleteSmbCredentials)
+export const deleteSmbCredentials = unwrapVoidIpc(() => commands.deleteSmbCredentials, throwKeychainError)
 
 /**
  * Lists shares on a host using provided credentials.

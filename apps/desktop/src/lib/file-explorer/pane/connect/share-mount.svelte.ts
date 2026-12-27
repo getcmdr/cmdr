@@ -20,7 +20,6 @@ import {
   mountNetworkShare,
   newServerAttemptId,
   resolvePathVolume,
-  saveSmbCredentials,
   setSmbAccountPreference,
 } from '#lib/tauri-commands/index.js'
 import type { MountErrorInfo } from '#lib/ipc/bindings.js'
@@ -29,7 +28,12 @@ import { getAppLogger } from '#lib/logging/logger.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { eventMatchesCommand } from '#lib/shortcuts/index.js'
 import { claimKey } from '#lib/shortcuts/claim-key.js'
-import { isMountSignInQuestion, openSmbSignInSheet, refusalForMountError } from '../../network/smb-sign-in'
+import {
+  isMountSignInQuestion,
+  openSmbSignInSheet,
+  refusalForMountError,
+  savedSmbPassword,
+} from '../../network/smb-sign-in'
 import { allowDirectConnection } from '../../network/allow-direct-connection'
 import { asMountError } from '../../network/mount-error'
 import { renderMountError } from '../../network/mount-error-messages'
@@ -355,11 +359,8 @@ export function createShareMount(deps: ShareMountDeps): ShareMount {
       // open asked for the password on every mount (cmdr-reports#27).
       if (credentials) void setSmbAccountPreference(on.host, credentials.username).catch(() => {})
       if (credentials && answer.remember && answer.password !== null) {
-        try {
-          await saveSmbCredentials(on.host.name, null, credentials.username, answer.password)
-        } catch (e) {
-          log.warn('Mount succeeded but saving credentials failed: {error}', { error: e })
-        }
+        const saved = await savedSmbPassword(on.host, credentials.username, answer.password)
+        if (!saved) return { kind: 'handed_off', rememberRefused: true }
       }
       return { kind: 'handed_off' }
     }
