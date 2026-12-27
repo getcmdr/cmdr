@@ -65,8 +65,6 @@ const CARRIED_SYSTEM_HEADERS: [&str; 5] = [
 pub(super) struct SourceObject {
     pub size: u64,
     pub etag: Option<String>,
-    /// Whether it carries its own `x-amz-meta-mtime`.
-    pub has_mtime: bool,
     /// Its date: `x-amz-meta-mtime` when it parses, else `Last-Modified`.
     pub mtime: Option<SystemTime>,
     /// The headers a copy that restates metadata carries over.
@@ -88,7 +86,6 @@ impl SourceObject {
         Self {
             size: head.object_length().unwrap_or(0),
             etag: head.header("etag").map(str::to_string),
-            has_mtime: head.header(MTIME_HEADER).is_some(),
             mtime: stored_mtime(head.header(MTIME_HEADER), head.header("last-modified")),
             carried,
         }
