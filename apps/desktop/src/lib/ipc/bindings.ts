@@ -21843,6 +21843,38 @@ export type NotRollbackableReason =
    */
   | 'originalNoLongerKept'
 
+/**
+ *  The items a copy or move left out because each failed for good, while the rest went on.
+ *
+ *  ❗ An operation that has one didn't do all it was asked, whatever event it ended with.
+ */
+export type NotTransferred = {
+  /**
+   *  How many files these are, the ones `items` has no room for included: a folder that failed
+   *  whole counts every file in it. Never 0.
+   */
+  files: number
+  // The first ones, in the order they failed. Capped, so `files` can be far more.
+  items: NotTransferredItem[]
+}
+
+// One item a copy or move couldn't transfer.
+export type NotTransferredItem = {
+  // Where it is, on the source: a move left it there, and every folder above it.
+  path: string
+  // Whether it's a folder, none of which was transferred.
+  isFolder: boolean
+  // How many files it is: 1, or what a folder holds.
+  files: number
+  // Why. Its own `path` may name the destination, where that is what refused.
+  reason: WriteOperationError
+  /**
+   *  Something that was at the destination before still has the name this was to take: after a
+   *  failed Overwrite, the original.
+   */
+  originalStands: boolean
+}
+
 // Whether the OS will show Cmdr's notifications.
 export type NotificationPermission =
   // The user allowed them (including macOS's quiet "provisional" delivery).
@@ -35516,6 +35548,12 @@ export type WriteCompleteEvent = {
    *  (`NothingLeft`) said so already.
    */
   nothingLeft?: boolean
+  /**
+   *  What a copy or move couldn't transfer and carried on past, each with its reason. `None`, the
+   *  ordinary case, means it left nothing out for a failure. ❗ With one, the operation didn't do
+   *  all it was asked. Its files are among `files_skipped`. See [`NotTransferred`].
+   */
+  notTransferred?: NotTransferred | null
 }
 
 /**
@@ -35680,6 +35718,11 @@ export type WriteErrorEvent = {
    *  `WriteCompleteEvent::may_be_deleted` says for one that ran through.
    */
   mayBeDeleted?: MayBeDeletedItems | null
+  /**
+   *  What a copy or move had failed on and carried on past before it stopped, as
+   *  `WriteCompleteEvent::not_transferred` says for one that ran through.
+   */
+  notTransferred?: NotTransferred | null
 }
 
 /**

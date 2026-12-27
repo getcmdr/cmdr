@@ -81,6 +81,9 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
   and the instant ops. `leftover_cleanup.rs` is the background pass that finishes a stopped transfer's cleanup (§ "File
   writes are staged"), one level above `volume/` because its engine store (`LeftoverCleanups`, in `EngineStores`) is the
   crate root's.
+- **`failed_local.rs` is what a local copy or move looks at on disk before it goes on without a failed item**
+  (`../../DETAILS.md` § "Carrying on past a file that fails"). `copy/dir_remap.rs` follows a folder that landed under
+  another name than its own.
 - **`transfer_probe_ends.rs` is what the probe asks the two volumes**, another `#[path]` child: `TransferEnds` (the
   source and destination, held only for their connections' liveness and the source's received-byte count) and
   `InboundWindow` (the receive rate across the last few ticks, pure and tested on its own).
@@ -3406,13 +3409,10 @@ visible: a `warn` per run again with its number and the wait; an `info` when a f
 error-level line with the full task row when the watchdog ends a wait; `TaskPhase::WaitingToRetry` naming the backoff;
 and `retries=N` (plus `stall-aborts=N`) on every task row in `render_dump`.
 
-### Not done here: continuing PAST a file that fails
+### Once the runs are spent
 
-A file that fails ends the operation. Skipping it and carrying on would need a terminal event shape that can say
-"finished, with N files missing", a frontend that shows which ones, and journal semantics for a partially-successful op
-— and, more importantly, a product decision about whether a user wants 700 files copied with three quietly absent. That
-is a bigger change than the retry policy asked for and a worse default to guess at, so it is deliberately left for David
-to call.
+The file has failed for good, and that ends the operation. An engine built to carry on lists it and goes on with the
+rest: `../../DETAILS.md` § "Carrying on past a file that fails".
 
 ## Two tiers of cancel
 
