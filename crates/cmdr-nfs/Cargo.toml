@@ -18,17 +18,14 @@ workspace = true
 # "This is a test build." Widens `volume::testing` (the Docker fixture
 # connection) from `#[cfg(test)]`-only to `pub`, so the write engine's NFS suites (`cmdr-operations`' `tests/backend_suites/`) share
 # one set of fixtures with this crate's own. Forwards `cmdr-fs/testing`.
-#
-# Never enable in a production build.
 testing = ["cmdr-fs/testing"]
 # Lets `CMDR_NFS_PORTMAP_PORT` move where `NfsServer::new` asks the portmapper,
 # so the app's E2E build reaches the Docker fixture's relocated `rpcbind`
-# (`params.rs`). Never enable in a production build; the app's `playwright-e2e`
+# (`params.rs`). The app's `playwright-e2e`
 # forwards to it.
 playwright-e2e = []
 # Exposes `fuzzing`, the entry point the `nfs_reply` target in `fuzz/` (repo
-# root) drives: every reply decoder over one record. Never enable in a
-# production build.
+# root) drives: every reply decoder over one record.
 fuzzing = []
 # Compiles `volume::live_nas_test`, the manual pass against a real NAS
 # (DETAILS.md § "Live NAS pass"). Off by default because the fixture lane runs

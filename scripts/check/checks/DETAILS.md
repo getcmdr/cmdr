@@ -2927,17 +2927,18 @@ below it. A tracker that only knew the literal form would read six test doubles 
   one above a wrapped multi-line attribute, count too) counts as a gated door, never as public API, so a fuzz entry
   point doesn't eat a crate's ceiling. See `crates/cmdr-index/src/indexing/handle/DETAILS.md` for what each index number
   means, the crate's own entry in `index-crate-isolation.go` for the backend ones, and why raising any of them needs
-  David's say-so), operations-local-disk-boundary (`cmdr-operations` names `libc`, `cmdr_local`, `objc2`, `xattr`,
-  `trash`, `dirs`, or `std::os::unix` only in `local_disk/` and the local-engine trees `operationsLocalDiskModules`
-  lists, since the crate builds for the browser demo, which has no local disk; test files and `#[cfg(test)]` modules are
-  exempt), nextest-filter-coverage (every `test(...)` atom in `.config/nextest.toml` still selects a live test, so a
-  per-test cap or `test-group` can't be silently detached by a module move; it lists the workspace's tests with
-  `cargo nextest list --run-ignored all` and names where a stale atom's leaf went. It judges the HOST platform, so a
-  filter for a macOS-only test looks deleted on the Linux lane: those carry
-  `# allowed-unmatched-nextest-filter: macos-only, <why>`, which excuses the filter everywhere except the platform it
-  names, so the lane that does compile the test still catches a rename. Atoms are read from `filter =` declarations
-  only, never from comments quoting one). The crates' code is also covered by the desktop Rust lanes above, which all
-  run workspace-wide; this scope is for checks about the crate boundary itself.
+  David's say-so; it also fails when a release build of a shipped package resolves a test-only feature such as
+  `testing`, asked of `cargo tree` without dev-dependencies: `release-features.go`), operations-local-disk-boundary
+  (`cmdr-operations` names `libc`, `cmdr_local`, `objc2`, `xattr`, `trash`, `dirs`, or `std::os::unix` only in
+  `local_disk/` and the local-engine trees `operationsLocalDiskModules` lists, since the crate builds for the browser
+  demo, which has no local disk; test files and `#[cfg(test)]` modules are exempt), nextest-filter-coverage (every
+  `test(...)` atom in `.config/nextest.toml` still selects a live test, so a per-test cap or `test-group` can't be
+  silently detached by a module move; it lists the workspace's tests with `cargo nextest list --run-ignored all` and
+  names where a stale atom's leaf went. It judges the HOST platform, so a filter for a macOS-only test looks deleted on
+  the Linux lane: those carry `# allowed-unmatched-nextest-filter: macos-only, <why>`, which excuses the filter
+  everywhere except the platform it names, so the lane that does compile the test still catches a rename. Atoms are read
+  from `filter =` declarations only, never from comments quoting one). The crates' code is also covered by the desktop
+  Rust lanes above, which all run workspace-wide; this scope is for checks about the crate boundary itself.
 - **Desktop / Svelte**: svelte-kit-sync, eslint-typecheck-svelte, eslint-typecheck-typescript, stylelint, css-unused,
   a11y-contrast, a11y-coverage (every component has a tier-3 a11y test, colocated or in a directory-level
   `*.a11y.test.ts` that imports it), ui-primitive-coverage (every top-level `lib/ui/*.svelte` primitive has a Debug >

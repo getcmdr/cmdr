@@ -22,8 +22,8 @@ workspace = true
 # while a crate compiles its OWN test target.
 testing = ["cmdr-fs/testing"]
 # `Volume::inject_error`, which lets a Playwright spec make the next local
-# `list_directory` fail with a chosen errno. Never enable in a production build;
-# the app's `playwright-e2e` forwards to it.
+# `list_directory` fail with a chosen errno.
+# The app's `playwright-e2e` forwards to it.
 playwright-e2e = ["cmdr-fs/playwright-e2e"]
 
 [dependencies]

@@ -96,11 +96,9 @@ uuid = { version = "1.29.3", features = ["v4"], optional = true }
 # app's S3 suites share one set of fixtures with this crate's own. Forwards
 # `cmdr-fs/testing` because the fixtures are built on `InMemoryCredentials` and
 # `RecordingVolumeEvents`.
-#
-# Never enable in a production build.
 testing = ["cmdr-fs/testing", "dep:uuid"]
 # Exposes `fuzzing`, the entry points the fuzz targets in `fuzz/` (repo root)
-# drive. Never enable in a production build.
+# drive.
 fuzzing = []
 
 [dev-dependencies]

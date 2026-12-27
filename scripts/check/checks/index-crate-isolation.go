@@ -663,6 +663,13 @@ func RunIndexCrateIsolation(ctx *CheckContext) (CheckResult, error) {
 		return CheckResult{}, err
 	}
 	problems := isolationViolations(graph, guardedIndexCrates, forbiddenForIndexCrates)
+	featureProblems, err := releaseFeatureViolations(ctx.RootDir)
+	if err != nil {
+		return CheckResult{}, err
+	}
+	if len(featureProblems) > 0 {
+		return CheckResult{}, fmt.Errorf("test-only features in a release build:\n  %s", strings.Join(featureProblems, "\n  "))
+	}
 
 	var summaries []string
 	for _, crate := range surfaceGuardedCrates {
@@ -693,6 +700,6 @@ func RunIndexCrateIsolation(ctx *CheckContext) (CheckResult, error) {
 			len(problems), Pluralize(len(problems), "problem", "problems"), strings.Join(problems, "\n  "))
 	}
 
-	return Success(fmt.Sprintf("no tauri in %s; %s",
-		strings.Join(guardedIndexCrates, ", "), strings.Join(summaries, "; "))), nil
+	return Success(fmt.Sprintf("no test-only feature in a release of %s; no tauri in %s; %s",
+		strings.Join(releasePackages, ", "), strings.Join(guardedIndexCrates, ", "), strings.Join(summaries, "; "))), nil
 }

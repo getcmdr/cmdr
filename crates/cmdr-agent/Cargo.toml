@@ -13,7 +13,7 @@ workspace = true
 
 [features]
 # The app's E2E feature: publishes the hold on tool calls a spec steers, and lets a message steer the
-# scripted fake in a release build. Never enable it in a production build.
+# scripted fake in a release build.
 playwright-e2e = []
 # "This is a test build." The app turns it on through a dev-dependency, which keeps it off in
 # every shipped build. It publishes `testing`: what the cells that need the running app

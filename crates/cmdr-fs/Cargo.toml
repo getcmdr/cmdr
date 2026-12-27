@@ -14,8 +14,7 @@ workspace = true
 [features]
 # The `Volume::inject_error` E2E hook (and `InMemoryVolume`'s implementation of
 # it), which lets a Playwright spec make the next `list_directory` fail with a
-# chosen errno. The app's feature of the same name turns this one on; never
-# enable it in a production build.
+# chosen errno. The app's feature of the same name turns this one on.
 playwright-e2e = []
 # "This is a test build." Consumers turn it on through a dev-dependency, which
 # keeps it off in every shipped build. Three effects:

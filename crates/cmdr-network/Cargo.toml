@@ -13,10 +13,10 @@ workspace = true
 
 [features]
 # A spec stubs a server's refusal, and counts how often a server's shares were asked for.
-# Never enable in a production build; the app's `playwright-e2e` forwards to it.
+# The app's `playwright-e2e` forwards to it.
 playwright-e2e = []
-# The Docker SMB servers, found as if mDNS had heard of them (`virtual_smb_hosts`). Never
-# enable in a production build; the app's `smb-e2e` forwards to it.
+# The Docker SMB servers, found as if mDNS had heard of them (`virtual_smb_hosts`).
+# The app's `smb-e2e` forwards to it.
 smb-e2e = ["cmdr-smb/testing"]
 # "This is a test build." The app turns it on through a dev-dependency, which keeps it
 # off in every shipped build. It publishes `testing` (a network of a test's own, and the

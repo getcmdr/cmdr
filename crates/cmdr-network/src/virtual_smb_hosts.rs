@@ -4,7 +4,7 @@
 //! containers so that Playwright E2E tests can exercise the full network UI
 //! flow without real hardware or mDNS discovery.
 //!
-//! Gated behind `--features smb-e2e`. Never enable in production builds.
+//! Gated behind `--features smb-e2e`.
 //!
 //! Ports are resolved in order: `SMB_E2E_{SERVICE}_PORT` (test-suite contract,
 //! same var the frontend fixture reads) → `smb2::testing::*_port()` (which

@@ -4,7 +4,7 @@
 //! Playwright E2E tests (and `CMDR_VIRTUAL_MTP=1 pnpm dev` dev sessions) can
 //! exercise the full MTP UI flow without real hardware.
 //!
-//! Gated behind `--features virtual-mtp`. Never compiled into production builds.
+//! Gated behind `--features virtual-mtp`.
 //! What a Rust cell must not break when it drives one is `DETAILS.md` § "Three
 //! properties a cell must not break"; the dev workflow is
 //! `docs/tooling/virtual-mtp.md`.

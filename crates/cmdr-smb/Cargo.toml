@@ -26,8 +26,6 @@ workspace = true
 #    share one set of fixtures with this crate's own instead of growing a second,
 #    drifting copy. `blake3` comes along for the hashers, and tokio's `io-util` for
 #    the in-memory server (`volume/testing/memory_server.rs`), whose keepalive is `socket2`'s.
-#
-# Never enable in a production build.
 testing = ["smb2/testing", "dep:blake3", "dep:socket2", "tokio/io-util"]
 
 [dependencies]

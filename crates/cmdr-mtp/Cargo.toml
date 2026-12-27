@@ -25,14 +25,11 @@ workspace = true
 # `tempfile` comes along because `VirtualDeviceFixture` owns a scratch dir. It's a
 # NORMAL optional dependency rather than a dev one for the reason the app's is:
 # the fixture lives in the LIB, and a lib target can't see dev-dependencies.
-#
-# Never enable in a production build.
 testing = ["cmdr-fs/testing", "dep:tempfile"]
 # The `mtp-rs` virtual device: a fake Android phone backed by local directories,
 # registered in-process. It carries the whole session layer through connect,
 # browse, transfer, mutation, and unplug with no hardware, which is the only way
 # any of that is testable at all. The app forwards it as `virtual-mtp`.
-# Never enable in a production build.
 virtual-device = ["mtp-rs/virtual-device"]
 
 [dependencies]

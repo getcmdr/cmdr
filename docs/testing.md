@@ -191,13 +191,13 @@ cell that only runs where it was written leaves the others untested.
 
 `cfg(test)` is set only while a crate compiles its OWN tests, so a fake, a fixture, or a test-only gate that another
 crate's tests reach (the app's, or the write engine's reaching `cmdr-local`) is `any(test, feature = "testing")`, and
-the consumer turns `testing` on through its `[dev-dependencies]`, which keeps it off in every shipped build. A gate left
-on `cfg(test)` alone silently runs the production path in the consumer's tests (`crates/cmdr-local/DETAILS.md` § "A
-consumer's test build is a test build here too" has the #357 stall that taught it). The `testing` module a crate exports
-counts apart from its capped surface (`index-crate-isolation`), but it's still a review question: it widens exactly what
-a consumer's cells reach. A crate with a handle exports an engine a test owns
-(`cmdr_operations::testing::TestOperations`, `cmdr_listing::testing::TestEngine`), so a test never shares engine state
-with its neighbors.
+the consumer turns `testing` on through its `[dev-dependencies]`, which keeps it off in every shipped build
+(`index-crate-isolation` asks cargo). A gate left on `cfg(test)` alone silently runs the production path in the
+consumer's tests (`crates/cmdr-local/DETAILS.md` § "A consumer's test build is a test build here too" has the #357 stall
+that taught it). The `testing` module a crate exports counts apart from its capped surface (`index-crate-isolation`),
+but it's still a review question: it widens exactly what a consumer's cells reach. A crate with a handle exports an
+engine a test owns (`cmdr_operations::testing::TestOperations`, `cmdr_listing::testing::TestEngine`), so a test never
+shares engine state with its neighbors.
 
 ## The app data dir under test (Rust)
 

@@ -21,8 +21,6 @@ workspace = true
 # Forwards `cmdr-fs/testing` because the fixtures are built on the doubles that
 # live there: `InMemoryHostKeys` (which remembers an approval, where the detached
 # host deliberately doesn't) and `InMemoryCredentials`.
-#
-# Never enable in a production build.
 testing = ["cmdr-fs/testing"]
 
 [dependencies]

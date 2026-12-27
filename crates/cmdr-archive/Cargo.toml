@@ -21,8 +21,7 @@ workspace = true
 # forward.
 testing = ["sevenz-rust2/compress"]
 # Exposes `fuzzing`, the entry point the `rar_headers` target in `fuzz/` (repo
-# root) drives: the RAR header parser and walk over raw bytes. Never enable in a
-# production build.
+# root) drives: the RAR header parser and walk over raw bytes.
 fuzzing = []
 
 [dependencies]

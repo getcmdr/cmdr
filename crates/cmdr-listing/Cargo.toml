@@ -20,8 +20,7 @@ workspace = true
 # only while a crate compiles its OWN test target.
 testing = ["cmdr-fs/testing"]
 # `Listings::flush_pending_diffs`, which the host's E2E bridge calls so a test
-# sees a pane's diff without waiting out the 50 ms coalescing window. Never
-# enable in a production build; the app's `playwright-e2e` forwards to it.
+# sees a pane's diff without waiting out the 50 ms coalescing window. The app's `playwright-e2e` forwards to it.
 playwright-e2e = []
 
 [dependencies]

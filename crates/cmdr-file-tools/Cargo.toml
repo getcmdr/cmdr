@@ -13,7 +13,7 @@ workspace = true
 
 [features]
 # Every launch records its file in `open_mock` instead of starting an app, so an E2E run
-# piles up no windows. Never enable in a production build; the app's `playwright-e2e`
+# piles up no windows. The app's `playwright-e2e`
 # forwards to it.
 playwright-e2e = []
 # "This is a test build." The app turns it on through a dev-dependency, which keeps it

@@ -22,8 +22,6 @@ workspace = true
 # No `tempfile` rides along, unlike `cmdr-mtp`'s: a `Fixture`'s directory is
 # deliberately KEPT when a test panics, so `TestDir`'s drop is the wrong shape
 # and `test_fixtures::temp_dir` mints the path itself.
-#
-# Never enable in a production build.
 testing = ["cmdr-fs/testing"]
 
 [dependencies]

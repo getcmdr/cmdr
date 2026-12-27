@@ -13,7 +13,7 @@ workspace = true
 
 [features]
 # The app's E2E feature: publishes `suggestions::stage_for_test`, which a spec stages a
-# suggestion through. Never enable it in a production build.
+# suggestion through.
 playwright-e2e = []
 # "This is a test build." The app turns it on through a dev-dependency, which keeps it off in
 # every shipped build. It publishes `testing`: what the tool cells that need the running app

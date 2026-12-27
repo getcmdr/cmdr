@@ -17,12 +17,10 @@ workspace = true
 # app's ADB suites — the ones driving the transfer pipeline and the volume
 # registry, which belong on that side of the seam — share one set of fixtures
 # with this crate's own instead of growing a second, drifting copy.
-#
-# Never enable in a production build.
 testing = ["cmdr-fs/testing", "dep:lz4_flex"]
 # Exposes `fuzzing`, the entry points the fuzz targets in `fuzz/` (repo root)
 # drive: the sync and shell v2 readers fed from an in-memory script instead of
-# a socket. Never enable in a production build.
+# a socket.
 fuzzing = []
 
 [dependencies]

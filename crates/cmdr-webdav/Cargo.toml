@@ -22,11 +22,9 @@ ignored = ["md-5"]
 # the app's WebDAV suites share one set of fixtures with this crate's own
 # instead of growing a second, drifting copy. Forwards `cmdr-fs/testing` because
 # the fixtures are built on `InMemoryCredentials` and `RecordingVolumeEvents`.
-#
-# Never enable in a production build.
 testing = ["cmdr-fs/testing"]
 # Exposes `fuzzing`, the entry points the fuzz targets in `fuzz/` (repo root)
-# drive. Never enable in a production build.
+# drive.
 fuzzing = []
 
 [dependencies]

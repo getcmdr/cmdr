@@ -20,15 +20,16 @@ workspace = true
 # installs: `crates/cmdr-fs/DETAILS.md` § "Which global allocator". A check lane
 # builds and clippies this feature so the unused path can't rot.
 mimalloc = ["cmdr-fs/mimalloc"]
-# Playwright E2E testing plugin (socket bridge to real webview). Never enable in production builds.
+# The test-only features below never reach a release (`index-crate-isolation` asks cargo).
+# Playwright E2E testing plugin (socket bridge to real webview).
 playwright-e2e = ["dep:tauri-plugin-playwright", "cmdr-drives/playwright-e2e", "cmdr-file-tools/playwright-e2e", "cmdr-fs/playwright-e2e", "cmdr-index/playwright-e2e", "cmdr-listing/playwright-e2e", "cmdr-local/playwright-e2e", "cmdr-network/playwright-e2e", "cmdr-nfs/playwright-e2e", "cmdr-tools/playwright-e2e", "cmdr-agent/playwright-e2e"]
-# Virtual MTP device for E2E testing (registers a fake Android device). Never enable in production builds.
+# Virtual MTP device for E2E testing (registers a fake Android device).
 #
 # It forwards through `cmdr-mtp`, which owns the session layer and the virtual
 # device's registration, rather than naming `mtp-rs/virtual-device` directly: the
 # app has no `mtp-rs` dependency of its own any more.
 virtual-mtp = ["cmdr-mtp/virtual-device"]
-# Virtual SMB hosts for E2E testing (injects synthetic network hosts). Never enable in production builds.
+# Virtual SMB hosts for E2E testing (injects synthetic network hosts).
 #
 # It forwards through `cmdr-smb`, which owns the SMB protocol layer, rather than
 # naming `smb2/testing` directly: cargo unifies features across the graph, so the
