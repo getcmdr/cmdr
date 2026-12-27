@@ -70,11 +70,12 @@ compile without was opened. Argue a new public item here first.
 
 - **Discovery**: `mdns_discovery.rs`: Pure Rust mDNS using `mdns-sd` crate. Cross-platform. `discovery_gate.rs` decides
   when it browses and `discovery_cache.rs` holds what it found (§ "Discovery runs only while something needs it").
-- **Manual servers**: `manual_servers.rs`: User-added servers via the "Add server" sheet. Parses addresses, checks TCP
-  reachability (`manual_servers_reachability.rs`), persists to `manual-servers.json`, and injects synthetic
-  `NetworkHost` entries with `source: Manual` into the discovery cache as pinned hosts, except one saved without contact
-  until its first mount (§ "A manual server saved without contact"). Loaded at startup. An entry's `displayName` is a
-  name a person typed, read through `label()` / `is_named()` (§ "A manual server's name").
+- **Manual servers**: `manual_servers.rs`: User-added servers via the "Add server" sheet. Parses addresses
+  (`manual_servers_address.rs`), checks TCP reachability (`manual_servers_reachability.rs`), persists to
+  `manual-servers.json`, and injects synthetic `NetworkHost` entries with `source: Manual` into the discovery cache as
+  pinned hosts, except one saved without contact until its first mount (§ "A manual server saved without contact").
+  Loaded at startup. An entry's `displayName` is a name a person typed, read through `label()` / `is_named()` (§ "A
+  manual server's name").
 - **E2E testing**: `virtual_smb_hosts.rs`: Injects 14 synthetic `NetworkHost` entries for smb2's consumer Docker
   containers. Hosts come from `SMB_E2E_{SVC}_HOST` (default `localhost`). Ports come from `SMB_E2E_{SVC}_PORT` when set,
   else `smb2::testing::*_port()` (which reads `SMB_CONSUMER_*_PORT`, default 10480+). `SMB_E2E_*_PORT` is the test-suite
@@ -2169,8 +2170,8 @@ exports back under one Servers row per server, whose id is its root export's pla
   `Nothing` for a saved export that isn't connected (its fallback would be `Password`). Refusals are typed
   (`NfsConnection`: `ExportNotFound`, `ExportRefused`, `ReservedPortRequired`, `NoNfsV3`, `TimedOut`, `Unreachable`),
   and the frontend words each one (`apps/desktop/src/lib/servers/DETAILS.md` § "NFS in add mode").
-- **`manual_servers.rs` stays SMB-only**: an `nfs://` from Go to path or ⌘K opens the add sheet on NFS, which dials
-  through `connect_server`.
+- **`manual_servers_address.rs` stays SMB-only**: an `nfs://` from Go to path or ⌘K opens the add sheet on NFS, which
+  dials through `connect_server`.
 
 ### Moving a pin takes its own writer
 
