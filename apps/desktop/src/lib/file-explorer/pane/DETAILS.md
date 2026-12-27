@@ -886,11 +886,10 @@ There's no Search-specific capabilities shim — `lib/search/capabilities.ts` ke
   `syncsToMcp`. The deps interface carries a single `getSyncsToMcp()` accessor (FilePane supplies it from its derived
   caps); every kind mirrors today. A search-results pane DOES mirror even with no backend listing: its rows come off the
   frontend snapshot through `snapshot-mcp-rows.ts` (basename in `name`, absolute path in `path`, no recursive fields),
-  its `totalFiles` is the snapshot's own count, and `hasParentRow: false` tells the backend gate that one counted row is
-  one real file. ❌ Don't turn that push back off: MCP's copy/move/delete pre-check reasons on this store, so a pane
-  that pushes nothing leaves it describing whatever directory the pane came FROM, and an old cursor parked on that
-  directory's `..` refused a delete over rows the user could see. Gate: `crates/cmdr-tools/src/actions/DETAILS.md` §
-  "Empty-operation fast-fail".
+  its `totalFiles` is the snapshot's own count, and `hasParentRow: false` says that one counted row is one real file. ❌
+  Don't turn that push back off: the tools' selection check reads this store, so a pane that pushes nothing leaves it
+  describing whatever directory the pane came FROM, and a tool would judge by that one's selection. The check:
+  `crates/cmdr-tools/src/actions/DETAILS.md` § "Nothing selected".
 - **The mirrored rows carry the pane's OWN "is this size still moving" answer**, as `recursiveSizeUpdating`.
   `inFluxAnswerFor(volumeId)` composes it exactly as `FullList` composes its hourglass
   (`aggregating || under a walk || this dir's own pending writes`), resolved once per push and asked per row, so a row

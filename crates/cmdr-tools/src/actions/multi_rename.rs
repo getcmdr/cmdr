@@ -5,7 +5,7 @@
 //!   `MultiRenameSpec`'s own, so a field the sheet gains is a schema line here, not a mapping.
 //!   Unset, a knob takes the sheet's blank value (`[N]` / `[E]`, nothing replaced, case as is).
 //! - **The files are the pane's, resolved the way every pane tool does it**
-//!   (`pane_target_paths`): `names`, else the selection, else the cursor item.
+//!   (`pane_target_paths`): `names`, else the selection, else a refusal.
 //! - **The preview is the sheet's own** (`multi_rename::plan::preview_names`), against the
 //!   folder's entries as the pane's listing holds them, so a row's status here is the status
 //!   the sheet would show. A dry run pages it with `start` / `limit`.
@@ -27,7 +27,10 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Runtime};
 
-use super::{ToolError, ToolResult, fit_to_result_budget, flush_pane_state, pane_target_paths, target_pane_state};
+use super::{
+    ToolError, ToolResult, fit_to_result_budget, flush_pane_state, pane_target_paths, refuse_without_selection,
+    target_pane_state,
+};
 use crate::policy::{CallFacts, Caller, Refusal, ToolCtx, Verdict, admit, note_content_read};
 use crate::read::inspect::Held;
 use crate::refusal_tokens;
@@ -573,6 +576,9 @@ pub async fn execute_multi_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx,
     let (pane, _) = target_pane_state(app, params)?;
     flush_pane_state(app, &pane).await?;
     let (_, state) = target_pane_state(app, &json!({ "pane": pane }))?;
+    if request.names.is_none() {
+        refuse_without_selection(&state, &pane, "rename")?;
+    }
     let volume_id = state
         .volume_id
         .clone()

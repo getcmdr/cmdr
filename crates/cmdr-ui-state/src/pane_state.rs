@@ -227,8 +227,7 @@ pub struct PaneState {
     /// it, "one counted row" is ambiguous: an empty folder pushes zero rendered
     /// files with `total_files: 1` (the parent), while a parentless pane — a
     /// search-results snapshot, or any pane at a volume root — counting one row
-    /// holds one real file. The gate in `executor::file_ops` reads it to tell the
-    /// two apart instead of guessing from the count.
+    /// holds one real file.
     #[serde(default)]
     pub has_parent_row: bool,
     /// The first loaded row, among all rows.

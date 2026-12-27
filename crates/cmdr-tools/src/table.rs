@@ -93,7 +93,7 @@ mcp_tools! {
     "move_cursor" => {
         id: MoveCursor,
         brief: "Move a pane's cursor to a row, by filename or index.",
-        desc: "Focus a pane and move its cursor to a row, by filename (safest) or index + rowRevision. A rename then acts on this row, and so does a delete or compress with nothing selected.",
+        desc: "Focus a pane and move its cursor to a row, by filename (safest) or index + rowRevision. A rename then acts on this row; every other file tool needs a selection (select).",
         schema: schemas::move_cursor_schema(),
         subject: SubjectSpec::Pane,
         access: Access::AppState,
@@ -153,7 +153,7 @@ mcp_tools! {
     "compress" => {
         id: Compress,
         brief: "Open the dialog that zips the selection, for a person to confirm.",
-        desc: "Open the dialog that zips a pane's selection (else its cursor item) into a new archive in the other pane. A person confirms it, so nothing has happened yet when this returns.",
+        desc: "Open the dialog that zips a pane's selection into a new archive in the other pane. A person confirms it, so nothing has happened yet when this returns. Refuses with nothing selected; compress_items takes paths.",
         schema: schemas::compress_schema(),
         subject: SubjectSpec::Pane,
         access: Access::Initiate,
@@ -163,8 +163,8 @@ mcp_tools! {
     },
     "delete" => {
         id: Delete,
-        brief: "Open the delete dialog for a pane's selection or cursor item, for a person to confirm.",
-        desc: "Open the dialog that deletes a pane's selection (else its cursor item). A person confirms it, so nothing has happened yet when this returns. mode presets trash vs permanent; omit for the pane's default.",
+        brief: "Open the delete dialog for a pane's selection, for a person to confirm.",
+        desc: "Open the dialog that deletes a pane's selection. A person confirms it, so nothing has happened yet when this returns. Refuses with nothing selected; trash_items takes paths. mode presets trash vs permanent; omit for the pane's default.",
         schema: schemas::delete_schema(),
         subject: SubjectSpec::Pane,
         access: Access::Initiate,
@@ -175,7 +175,7 @@ mcp_tools! {
     "change_attributes" => {
         id: ChangeAttributes,
         brief: "Open Change attributes prefilled, for a person to confirm.",
-        desc: "Open the Change attributes dialog on a pane's selection (else its cursor item), prefilled with the change you name: mode or symbolic for permissions, macOS flags, DOS attributes, and whether it also reaches inside folders. Only what you name is changed; every other bit keeps each item's own value. A person confirms it, so nothing has happened yet when this returns; operations_rollback undoes a finished run.",
+        desc: "Open the Change attributes dialog on a pane's selection, prefilled with the change you name: mode or symbolic for permissions, macOS flags, DOS attributes, and whether it also reaches inside folders. Only what you name is changed; every other bit keeps each item's own value. A person confirms it, so nothing has happened yet when this returns; operations_rollback undoes a finished run. Refuses with nothing selected.",
         schema: schemas::change_attributes_schema(),
         subject: SubjectSpec::Pane,
         access: Access::Initiate,
@@ -201,7 +201,7 @@ mcp_tools! {
     "multi_rename" => {
         id: MultiRename,
         brief: "Preview a pattern rename of a pane's files, or stage it for a person to review.",
-        desc: "Pattern-rename the pane's files with the Multi-Rename Tool's settings (masks, search and replace, case, counter; every one optional). dryRun (default) previews each row's new name and status, paged with start/limit. dryRun false stages every ready row as ONE rename proposal for the user to review and approve in Cmdr; it never renames anything itself.",
+        desc: "Pattern-rename the pane's files (names, else its selection; refuses with neither) with the Multi-Rename Tool's settings (masks, search and replace, case, counter; every one optional). dryRun (default) previews each row's new name and status, paged with start/limit. dryRun false stages every ready row as ONE rename proposal for the user to review and approve in Cmdr; it never renames anything itself.",
         schema: schemas::multi_rename_schema(),
         subject: SubjectSpec::Custom,
         access: Access::Propose,
@@ -247,7 +247,7 @@ mcp_tools! {
     "tag" => {
         id: Tag,
         brief: "Set, toggle, clear, add, remove, or rename macOS Finder tags. operations_rollback undoes it.",
-        desc: "Change macOS Finder tags on files by name (else selection, else cursor). set: exact colors \
+        desc: "Change macOS Finder tags on files by name (else selection; refuses with neither). set: exact colors \
                (keeps colorless tags). toggle: flip each color. clear: remove all. add / remove: \
                named tags, one write per file. rename: a tag across the pane's folder, as a \
                background operation (await it by operationId). Tags show in cmdr://state as \

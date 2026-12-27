@@ -136,7 +136,7 @@
     },
     {
       "name": "move_cursor",
-      "description": "Focus a pane and move its cursor to a row, by filename (safest) or index + rowRevision. A rename then acts on this row, and so does a delete or compress with nothing selected.",
+      "description": "Focus a pane and move its cursor to a row, by filename (safest) or index + rowRevision. A rename then acts on this row; every other file tool needs a selection (select).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -313,7 +313,7 @@
     },
     {
       "name": "compress",
-      "description": "Open the dialog that zips a pane's selection (else its cursor item) into a new archive in the other pane. A person confirms it, so nothing has happened yet when this returns.",
+      "description": "Open the dialog that zips a pane's selection into a new archive in the other pane. A person confirms it, so nothing has happened yet when this returns. Refuses with nothing selected; compress_items takes paths.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -337,7 +337,7 @@
     },
     {
       "name": "delete",
-      "description": "Open the dialog that deletes a pane's selection (else its cursor item). A person confirms it, so nothing has happened yet when this returns. mode presets trash vs permanent; omit for the pane's default.",
+      "description": "Open the dialog that deletes a pane's selection. A person confirms it, so nothing has happened yet when this returns. Refuses with nothing selected; trash_items takes paths. mode presets trash vs permanent; omit for the pane's default.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -369,7 +369,7 @@
     },
     {
       "name": "change_attributes",
-      "description": "Open the Change attributes dialog on a pane's selection (else its cursor item), prefilled with the change you name: mode or symbolic for permissions, macOS flags, DOS attributes, and whether it also reaches inside folders. Only what you name is changed; every other bit keeps each item's own value. A person confirms it, so nothing has happened yet when this returns; operations_rollback undoes a finished run.",
+      "description": "Open the Change attributes dialog on a pane's selection, prefilled with the change you name: mode or symbolic for permissions, macOS flags, DOS attributes, and whether it also reaches inside folders. Only what you name is changed; every other bit keeps each item's own value. A person confirms it, so nothing has happened yet when this returns; operations_rollback undoes a finished run. Refuses with nothing selected.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -379,7 +379,7 @@
               "left",
               "right"
             ],
-            "description": "The pane whose selection (else cursor item) the dialog opens on."
+            "description": "The pane whose selection the dialog opens on."
           },
           "mode": {
             "type": "string",
@@ -495,7 +495,7 @@
     },
     {
       "name": "multi_rename",
-      "description": "Pattern-rename the pane's files with the Multi-Rename Tool's settings (masks, search and replace, case, counter; every one optional). dryRun (default) previews each row's new name and status, paged with start/limit. dryRun false stages every ready row as ONE rename proposal for the user to review and approve in Cmdr; it never renames anything itself.",
+      "description": "Pattern-rename the pane's files (names, else its selection; refuses with neither) with the Multi-Rename Tool's settings (masks, search and replace, case, counter; every one optional). dryRun (default) previews each row's new name and status, paged with start/limit. dryRun false stages every ready row as ONE rename proposal for the user to review and approve in Cmdr; it never renames anything itself.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -512,7 +512,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Filenames in the pane's folder, in rename order (what [C] counts by). Defaults to the selection, else the cursor item."
+            "description": "Filenames in the pane's folder, in rename order (what [C] counts by). Defaults to the selection; with neither, the call is refused."
           },
           "nameMask": {
             "type": "string",
@@ -679,7 +679,7 @@
     },
     {
       "name": "tag",
-      "description": "Change macOS Finder tags on files by name (else selection, else cursor). set: exact colors (keeps colorless tags). toggle: flip each color. clear: remove all. add / remove: named tags, one write per file. rename: a tag across the pane's folder, as a background operation (await it by operationId). Tags show in cmdr://state as [tags:red,blue]. operations_rollback restores prior tags. A person confirms first only for a rename with scope spotlight (every file on this disk).",
+      "description": "Change macOS Finder tags on files by name (else selection; refuses with neither). set: exact colors (keeps colorless tags). toggle: flip each color. clear: remove all. add / remove: named tags, one write per file. rename: a tag across the pane's folder, as a background operation (await it by operationId). Tags show in cmdr://state as [tags:red,blue]. operations_rollback restores prior tags. A person confirms first only for a rename with scope spotlight (every file on this disk).",
       "inputSchema": {
         "type": "object",
         "properties": {

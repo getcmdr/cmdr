@@ -370,9 +370,10 @@ payload, the `IOAccelerator`-is-the-Rust-heap trap, and the `vmmap` fallback for
 
 ## Pattern-renaming a batch of files
 
-`multi_rename` runs the Multi-Rename Tool's (⌃M) settings over the pane's files (`names`, else the selection, else the
-cursor item). Every sheet knob is optional. A dry run (the default) previews each row's new name and status, paged;
-`dryRun: false` stages the ready rows as ONE rename proposal the user reviews and approves in Cmdr. It never renames.
+`multi_rename` runs the Multi-Rename Tool's (⌃M) settings over the pane's files (`names`, else the selection; with
+neither it refuses, `noSelection`). Every sheet knob is optional. A dry run (the default) previews each row's new name
+and status, paged; `dryRun: false` stages the ready rows as ONE rename proposal the user reviews and approves in Cmdr.
+It never renames.
 
 ```bash
 ./scripts/mcp-call.sh multi_rename '{"nameMask":"Lisbon [C:3]","limit":10}'            # preview the first 10 rows

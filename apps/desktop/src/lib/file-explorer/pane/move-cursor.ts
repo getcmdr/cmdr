@@ -83,11 +83,10 @@ export async function moveCursorToTarget(
   deps.settleFocus(by)
 
   // Flush the new cursor position to the backend's PaneStateStore BEFORE the
-  // round-trip replies ok, so a follow-up tool call (move_cursor → copy/move/
-  // delete) reads fresh state. Without this, the cursor lives only in FE state
-  // until the debounced pane→MCP sync fires; the immediately-following file-op
-  // runs `check_operation_has_target` against a stale store (cursor still on
-  // `..`) and rejects with "Nothing to copy". This mirrors `select`, which
+  // round-trip replies ok, so a follow-up tool call (move_cursor → rename or
+  // open_under_cursor) reads fresh state. Without this, the cursor lives only in FE
+  // state until the debounced pane→MCP sync fires, and the tool right after would
+  // act on the row the cursor just left. This mirrors `select`, which
   // flushes for the same reason (see pane-commands.ts handleMcpSelect*). Not a
   // per-keystroke path — keyboard cursor moves use `setCursorIndex` directly via
   // handleKeyDown, never this exported MCP/search entry.

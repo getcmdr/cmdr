@@ -86,7 +86,7 @@ pub fn change_attributes_schema() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "pane": pane_prop("The pane whose selection (else cursor item) the dialog opens on."),
+            "pane": pane_prop("The pane whose selection the dialog opens on."),
             "mode": {
                 "type": "string",
                 "description": "Octal mode: three digits set the nine rwx bits (644), four also set setuid, setgid, and sticky (4755). Not with symbolic."

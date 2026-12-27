@@ -28,23 +28,17 @@ fn servers_with_action_row(cursor_index: usize) -> PaneState {
 }
 
 #[test]
-fn an_operation_with_the_cursor_on_the_action_row_has_nothing_to_act_on() {
-    let msg = file_ops::empty_operation_error(&servers_with_action_row(1), "left", "copy").expect("should reject");
-    assert!(msg.contains("Nothing to copy"));
-    assert!(msg.contains("action row"));
-    // On a real row, the cursor fallback proceeds as ever.
-    assert!(file_ops::empty_operation_error(&servers_with_action_row(0), "left", "copy").is_none());
-}
-
-#[test]
 fn target_paths_never_take_the_action_row() {
-    let err = resolve_pane_target_paths(&servers_with_action_row(1), None).expect_err("cursor on the action row");
-    assert_eq!(err.code, INVALID_PARAMS);
-    // By name, it's no item either.
+    // Nothing selected is nothing to act on, whichever row the cursor is on.
+    for cursor in [0, 1] {
+        let err = resolve_pane_target_paths(&servers_with_action_row(cursor), None).expect_err("no selection");
+        assert_eq!(err.data, Some(json!({ "refusal": "noSelection" })));
+    }
     let names = vec!["+ Add server…".to_string()];
     assert!(resolve_pane_target_paths(&servers_with_action_row(0), Some(&names)).is_err());
+    let real = vec!["Testnas".to_string()];
     assert_eq!(
-        resolve_pane_target_paths(&servers_with_action_row(0), None).expect("the real row"),
+        resolve_pane_target_paths(&servers_with_action_row(0), Some(&real)).expect("the real row"),
         vec!["smb://testnas".to_string()]
     );
 }

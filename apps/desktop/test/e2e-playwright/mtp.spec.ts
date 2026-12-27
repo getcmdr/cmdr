@@ -484,8 +484,8 @@ test.describe('MTP file operations', () => {
     expect(fs.existsSync(path.join(MTP_FIXTURE_ROOT, 'internal', 'DCIM', 'photo-001.jpg'))).toBe(true)
     expect(fs.existsSync(path.join(MTP_FIXTURE_ROOT, 'internal', 'DCIM', 'Burst', 'burst-001.jpg'))).toBe(true)
 
-    // Move cursor to DCIM and delete
-    await mcpCall('move_cursor', { pane: 'left', filename: 'DCIM' })
+    // Select DCIM and delete it (the tool never takes the cursor's row)
+    await mcpCall('select', { pane: 'left', names: ['DCIM'] })
     await mcpConfirmedDelete('left')
 
     // MTP recursive delete is fire-and-forget. Poll the backing dir.

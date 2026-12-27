@@ -90,12 +90,12 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
   `apps/desktop/src-tauri/src/system_memory/platform/diagnostics.rs` module docs and `docs/tooling/memory-debugging.md`.
 - **`multi_rename.rs`**: `multi_rename`, the Multi-Rename Tool (⌃M) for an external agent, `Access::Propose`. Every
   sheet knob is an optional param under `MultiRenameSpec`'s own camelCase name (a test pins the schema declares each).
-  Files come from `resolve_pane_target_paths` (`names`, else the selection, else the cursor item); the preview is the
-  sheet's own `multi_rename::plan::preview_names` against the pane's cached listing, so a status here is the sheet's. A
-  mask with a `[=source.field]` reads the files' EXIF and tags inline (`read_media`) through the sheet's own
-  `SessionMedia` cache and loader (`crates/cmdr-multi-rename/DETAILS.md` § Media fields; its own loader is the desktop
-  host's `loader_through` over `Handle::current()`, with a no-op emit, so it sends no progress event), seeded from the
-  same listing entries the preview runs on, so values, `NoValue` / `Unreadable`, and the `|modified` fallback are the
+  Files come from `resolve_pane_target_paths` (`names`, else the selection); the preview is the sheet's own
+  `multi_rename::plan::preview_names` against the pane's cached listing, so a status here is the sheet's. A mask with a
+  `[=source.field]` reads the files' EXIF and tags inline (`read_media`) through the sheet's own `SessionMedia` cache
+  and loader (`crates/cmdr-multi-rename/DETAILS.md` § Media fields; its own loader is the desktop host's
+  `loader_through` over `Handle::current()`, with a no-op emit, so it sends no progress event), seeded from the same
+  listing entries the preview runs on, so values, `NoValue` / `Unreadable`, and the `|modified` fallback are the
   sheet's. **Decision:** an open sheet over the same folder lends what it already read
   (`app_multi_rename().media_over` + `SessionMedia::adopt_where`, matched by listing size and mtime); the rest is read
   before answering, at most `MAX_MEDIA_READS` (2,000) files left to read, else `refusal: "invalidSpec"` with
@@ -138,8 +138,7 @@ elapsed budget on timeout.
   `change_attributes`, `rename`, and a `mkdir` or `mkfile` with no name, AFTER a round trip the frontend answers once
   the dialog is up or with why it isn't. The round trip's budget has to outlast the frontend's wait for its rows
   (`ROW_SETTLE_BUDGET_MS`). They answer `{ awaitingPerson, dialog, next }`. Each names its required `pane`, because
-  focus moves silently, and `copy`, `move`, and `tag` refuse a pane with no selection (`refuse_without_selection`), with
-  no fallback to the cursor.
+  focus moves silently, and the ones that act on a selection refuse a pane without one (§ Nothing selected).
 - **`SoftDialogDisappeared(id)`**: fires when a soft dialog with that id is no longer tracked. Used by
   `dialog close <confirmation>` (the FE `ModalDialog` fires `notifyDialogClosed` on unmount), and by
   `dialog_confirm <transfer|delete>`, AFTER its round-trip: the press carries the request id into the start, which
@@ -262,17 +261,14 @@ No handler here sees an agent's `..`: the dispatch resolves every declared path 
 pane where the volume says `x/link/../y` leads, and a pane never stands on a path holding a `..` (every row under it
 would refuse its delete, trash, or move as a bug, `apps/desktop/src-tauri/src/commands/DETAILS.md` § "Sent paths").
 
-## Empty-operation fast-fail (`file_ops.rs`)
+## Nothing selected (`refuse_without_selection`)
 
-`empty_operation_error` (pure, unit-tested), for `delete`, `compress`, and `change_attributes`, mirrors the FE fallback
-semantics: a selection wins; no selection falls back to the cursor file; cursor on `..` (or an empty pane) means nothing
-could open, so the tool rejects fast. Unsynced state (`path` empty) passes through. `fresh_pane_state` flushes the pane
-first, so these and `copy` / `move`'s selection check read what the pane holds now.
-
-"Empty pane" is `files` empty AND no actionable rows, where actionable is `total_files` minus the `..` row the pane's
-`has_parent_row` declares. ❌ Don't go back to reading `total_files <= 1` as "only the parent": a search-results
-snapshot pane and a pane at a volume root have no `..`, so one counted row there is one real file, and the shortcut
-refused a delete over a file the user could see.
+`copy`, `move`, `delete`, `compress`, and `change_attributes` go through `pane_with_selection` (`file_ops.rs`), which
+flushes the pane first, so the check reads what the pane holds now; `tag` and `multi_rename` check the same way when no
+`names` came. A pane with no selection is refused with `data.refusal: "noSelection"`, and the message says the way past:
+`select`, or the tool or parameter that names the files. **Decision (#2369)**: ❌ no fallback to the file under the
+cursor. **Why**: focus and cursor move silently, so an agent's `delete` could take a file nobody named. Only the tools
+refuse: a person's own keys and menus still take the cursor row (`file-operation-commands.ts`).
 
 ## The tool surface
 
@@ -298,33 +294,31 @@ The semantic tools, grouped by category:
 - File operations (8): `copy`, `move`, `delete`, `change_attributes`, `rename`, `mkdir`, `mkfile`, `refresh` (a
   round-trip that forces a backend re-read of the focused pane's listing on every volume, watcher-backed MTP/SMB
   included; the same command the user's ⌘R runs, so in the network browser it re-scans hosts).
-  `copy`/`move`/`delete`/`change_attributes` fast-fail with the real cause when there's nothing to act on (no selection
-  and the cursor is on `..`, or the pane shows no files) instead of a misleading ack timeout. `pane` is required on all
-  of them but `refresh`. `copy`, `move`, `compress`, `delete`, and `change_attributes` open their dialog and answer
-  `{ awaitingPerson: true, dialog, next }` (`open_dialog`), with `next` saying how to check the outcome; `copy` and
-  `move` refuse a pane with no selection (`data.refusal: "noSelection"`). `dialog_confirm` is the way past a person, and
-  answers with the spawned `operationId` (the FE replies with the id the manager minted) so a direct client can drive
-  `queue` / `await operation_complete` next. `onConflict` on `copy` and `move` is a `preset`: it takes the remembered
-  policy's place for that dialog, wears the overwrite note, never saves, and falls back to `stop` until its radios are
-  on screen, so an Enter during the check can't send a model-chosen overwrite. It governs clashing **files only** —
-  folders always merge (a source folder landing on a same-named dest folder merges into it; the policy then applies to
-  the files inside). `rename` (`pane` and `newName` required; optional `name`, defaulting to the cursor item) is a
-  round-trip: the backend moves the cursor to the target row, and the FE starts the inline rename editor prefilled with
-  `newName` for a person to review (`StartRenameOptions.initialName`, pinned to the row via `expectedName`). `mkdir` /
-  `mkfile` are `LightWrite`: no `name` opens the naming dialog; a `name` creates directly — a round-trip where the FE
-  calls `create_directory` / `create_file` with its LIVE path for that pane (never a backend `PaneStateStore` read,
-  which lags a nav by the debounced sync and could create in the pane's previous directory), returning OK or an honest
-  conflict error. `delete`'s `mode` (`trash` | `delete`) presets the dialog's trash/permanent toggle. `mode` maps to the
-  FE's `permanent` bool (a typed IPC flag) and only rides the event when given — omitted, the FE applies its per-volume
-  default (trash where supported, forced permanent on no-trash volumes and inside archives), so the volume clamp stays
-  single-sourced in the FE. `change_attributes` (`attributes.rs`) opens Change attributes prefilled: its params (`mode`
-  octal OR `symbolic` chmod clauses, the flag and DOS on/off lists, `inside`, `smartExecute`) become the dialog's own
-  wire `AttributeChangeRequest` in Rust (`request_from_params`, `parse_symbolic`, unit-tested, plus properties:
-  generated clauses read as `chmod` applies them, and only three or four octal digits read as a mode, never a signed
-  `+64`), and the FE sets exactly those controls as if clicked (`attributes-form.ts::withPrefill`), so the Change a
-  person presses sends what a person's clicks would. Symbolic differs from `chmod` twice: no `who` means everyone (no
-  umask), and `X` only turns execute on, as the dialog's smart execute. A malformed or contradictory change refuses
-  before anything opens.
+  `copy`/`move`/`delete`/`change_attributes` refuse a pane with no selection (§ Nothing selected). `pane` is required on
+  all of them but `refresh`. `copy`, `move`, `compress`, `delete`, and `change_attributes` open their dialog and answer
+  `{ awaitingPerson: true, dialog, next }` (`open_dialog`), with `next` saying how to check the outcome.
+  `dialog_confirm` is the way past a person, and answers with the spawned `operationId` (the FE replies with the id the
+  manager minted) so a direct client can drive `queue` / `await operation_complete` next. `onConflict` on `copy` and
+  `move` is a `preset`: it takes the remembered policy's place for that dialog, wears the overwrite note, never saves,
+  and falls back to `stop` until its radios are on screen, so an Enter during the check can't send a model-chosen
+  overwrite. It governs clashing **files only** — folders always merge (a source folder landing on a same-named dest
+  folder merges into it; the policy then applies to the files inside). `rename` (`pane` and `newName` required; optional
+  `name`, defaulting to the cursor item) is a round-trip: the backend moves the cursor to the target row, and the FE
+  starts the inline rename editor prefilled with `newName` for a person to review (`StartRenameOptions.initialName`,
+  pinned to the row via `expectedName`). `mkdir` / `mkfile` are `LightWrite`: no `name` opens the naming dialog; a
+  `name` creates directly — a round-trip where the FE calls `create_directory` / `create_file` with its LIVE path for
+  that pane (never a backend `PaneStateStore` read, which lags a nav by the debounced sync and could create in the
+  pane's previous directory), returning OK or an honest conflict error. `delete`'s `mode` (`trash` | `delete`) presets
+  the dialog's trash/permanent toggle. `mode` maps to the FE's `permanent` bool (a typed IPC flag) and only rides the
+  event when given — omitted, the FE applies its per-volume default (trash where supported, forced permanent on no-trash
+  volumes and inside archives), so the volume clamp stays single-sourced in the FE. `change_attributes`
+  (`attributes.rs`) opens Change attributes prefilled: its params (`mode` octal OR `symbolic` chmod clauses, the flag
+  and DOS on/off lists, `inside`, `smartExecute`) become the dialog's own wire `AttributeChangeRequest` in Rust
+  (`request_from_params`, `parse_symbolic`, unit-tested, plus properties: generated clauses read as `chmod` applies
+  them, and only three or four octal digits read as a mode, never a signed `+64`), and the FE sets exactly those
+  controls as if clicked (`attributes-form.ts::withPrefill`), so the Change a person presses sends what a person's
+  clicks would. Symbolic differs from `chmod` twice: no `who` means everyone (no umask), and `X` only turns execute on,
+  as the dialog's smart execute. A malformed or contradictory change refuses before anything opens.
 - Tags (1): `tag` (`action` = `set` | `toggle` | `clear`, `colors` array of the seven Finder color names, required
   `pane`, optional `names` (default selection, and it refuses with neither, since focus moves silently and `clear` would
   wipe tags on a file nobody asked about)). A thin adapter over `file_system::tags_io` (`toggle_colors` / `apply_merge`

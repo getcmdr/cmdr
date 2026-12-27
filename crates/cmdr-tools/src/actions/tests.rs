@@ -81,13 +81,6 @@ fn pane_state_with(files: Vec<(&str, bool)>, cursor_index: usize, selected: Vec<
 }
 
 #[test]
-fn test_empty_operation_error_selection_wins() {
-    let mut state = pane_state_with(vec![("..", true), ("a.txt", false)], 0, vec![1]);
-    state.total_files = 2;
-    assert!(file_ops::empty_operation_error(&state, "left", "delete").is_none());
-}
-
-#[test]
 fn a_select_all_range_resolves_through_the_window_or_refuses_honestly() {
     use cmdr_ui_state::pane_state::PaneSelection;
     let files = vec![("..", true), ("a.txt", false), ("b.txt", false), ("c.txt", false)];
@@ -108,7 +101,7 @@ fn a_select_all_range_resolves_through_the_window_or_refuses_honestly() {
         except: vec![],
     };
     assert!(resolve_pane_target_paths(&state, None).is_err());
-    assert!(file_ops::empty_operation_error(&state, "left", "delete").is_none());
+    assert!(refuse_without_selection(&state, "left", "delete").is_ok());
 }
 
 /// Search results come from many folders, so a name can fit several rows. Taking the first one
@@ -141,97 +134,6 @@ fn a_name_several_rows_share_is_refused_and_so_is_the_parent_row() {
             Some(json!({ "refusal": "ambiguousName", "paths": ["/a/notes.txt", "/b/notes.txt"] }))
         );
     }
-}
-
-#[test]
-fn test_empty_operation_error_cursor_on_parent() {
-    // Pre-fix this surfaced as a misleading 1500 ms "frontend may be stalled" timeout.
-    let mut state = pane_state_with(vec![("..", true), ("a.txt", false)], 0, vec![]);
-    state.total_files = 2;
-    let msg = file_ops::empty_operation_error(&state, "left", "delete").expect("should reject");
-    assert!(msg.contains("Nothing to delete"));
-    assert!(msg.contains("parent entry"));
-}
-
-#[test]
-fn test_empty_operation_error_cursor_fallback_proceeds() {
-    let mut state = pane_state_with(vec![("..", true), ("a.txt", false)], 1, vec![]);
-    state.total_files = 2;
-    assert!(file_ops::empty_operation_error(&state, "left", "delete").is_none());
-}
-
-#[test]
-fn test_empty_operation_error_empty_pane() {
-    // Synced empty volume root: zero files, zero total
-    let state = pane_state_with(vec![], 0, vec![]);
-    let msg = file_ops::empty_operation_error(&state, "right", "compress").expect("should reject");
-    assert!(msg.contains("the right pane shows no files"));
-}
-
-#[test]
-fn test_empty_operation_error_empty_dir_with_unrendered_parent() {
-    // Synced empty dir: the FE renders the empty-state overlay (no rows, not even `..`),
-    // so the push has zero files while total_files still counts the parent entry.
-    let mut state = pane_state_with(vec![], 0, vec![]);
-    state.total_files = 1;
-    state.has_parent_row = true;
-    let msg = file_ops::empty_operation_error(&state, "left", "delete").expect("should reject");
-    assert!(msg.contains("shows no files"));
-}
-
-#[test]
-fn a_parentless_pane_holding_one_row_is_not_an_empty_pane() {
-    // `total_files == 1` reads as "only the parent entry" ONLY on a pane that has
-    // one. A search-results snapshot has no `..` row, and neither does a pane at a
-    // volume root, so one counted row there is one real file. Refusing the delete
-    // would be a false "shows no files" over a file the user can see.
-    let mut state = pane_state_with(vec![], 0, vec![]);
-    state.total_files = 1;
-    state.has_parent_row = false;
-    assert!(file_ops::empty_operation_error(&state, "left", "delete").is_none());
-}
-
-#[test]
-fn a_snapshot_pane_with_rows_and_no_selection_falls_back_to_its_cursor_row() {
-    // The shape a search-results pane pushes: no `..` row, real result rows, the
-    // cursor on one of them, nothing selected. The op resolves the cursor row, so
-    // the gate must let it through. Before the pane synced to MCP at all, the store
-    // still held the directory it came FROM, and a cursor parked on that pane's `..`
-    // refused an MCP delete the user could plainly see a target for.
-    let mut state = pane_state_with(vec![("a.txt", false), ("b.txt", false)], 1, vec![]);
-    state.path = "search-results://snap-1".to_string();
-    state.total_files = 2;
-    state.has_parent_row = false;
-    assert!(file_ops::empty_operation_error(&state, "left", "delete").is_none());
-}
-
-#[test]
-fn an_empty_snapshot_pane_still_reports_it_has_nothing_to_act_on() {
-    let mut state = pane_state_with(vec![], 0, vec![]);
-    state.path = "search-results://snap-empty".to_string();
-    state.total_files = 0;
-    state.has_parent_row = false;
-    let msg = file_ops::empty_operation_error(&state, "left", "delete").expect("should reject");
-    assert!(msg.contains("shows no files"));
-}
-
-#[test]
-fn test_empty_operation_error_unsynced_state_passes_through() {
-    // Default state (no push yet, path empty): the FE is the authority, don't reject.
-    let mut state = pane_state_with(vec![], 0, vec![]);
-    state.path = String::new();
-    assert!(file_ops::empty_operation_error(&state, "left", "delete").is_none());
-}
-
-#[test]
-fn test_empty_operation_error_cursor_outside_loaded_window() {
-    // Cursor at global index 5 but the loaded window starts at 100: we can't see the
-    // entry, so the FE stays the authority and the operation proceeds.
-    let mut state = pane_state_with(vec![("z.txt", false)], 5, vec![]);
-    state.loaded_start = 100;
-    state.loaded_end = 101;
-    state.total_files = 200;
-    assert!(file_ops::empty_operation_error(&state, "left", "delete").is_none());
 }
 
 #[test]
@@ -856,7 +758,8 @@ fn opening_a_dialog_answers_that_a_person_is_deciding() {
     assert!(next.contains("cmdr://state"), "{next}");
 }
 
-/// `copy`, `move`, and `tag` aim only at what's selected, in the pane they name.
+/// Every tool that acts on a selection aims only at what's selected, in the pane it names. The four of
+/// #2369 through their handlers: `no_selection_tests.rs`.
 #[test]
 fn acting_on_a_selection_refuses_a_pane_with_none() {
     let mut state = pane_state_with(vec![("a.txt", false), ("b.txt", false)], 0, vec![]);

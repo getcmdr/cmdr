@@ -48,6 +48,8 @@ pub use tool_error::{ToolError, ToolResult};
 #[cfg(test)]
 mod action_row_tests;
 #[cfg(test)]
+mod no_selection_tests;
+#[cfg(test)]
 mod round_trip_tests;
 #[cfg(test)]
 mod row_number_tests;
@@ -202,12 +204,24 @@ pub(super) fn row_revision_param(params: &Value, with: &str) -> Result<u64, Tool
 
 /// Refuses a tool that acts on a pane's selection when that pane has none. Falling back to the
 /// cursor would aim at whatever the row happens to be: `select` left, `nav_to_path` right, and
-/// `tag clear` wipes the right pane's cursor item, a file nobody asked about.
+/// `tag clear` wipes the right pane's cursor item, a file nobody asked about. The message names the
+/// way to say which files without a selection, where there is one.
 pub(super) fn refuse_without_selection(state: &PaneState, pane: &str, verb: &str) -> Result<(), ToolError> {
     if state.selection.is_empty() {
+        let by_name = match verb {
+            "copy" => ", or copy_items, which takes paths",
+            "move" => ", or move_items, which takes paths",
+            "delete" => ", or trash_items, which takes paths",
+            "compress" => ", or compress_items, which takes paths",
+            "rename" | "tag" => ", or pass 'names'",
+            _ => "",
+        };
         return Err(ToolError::refused(
             refusal_tokens::NO_SELECTION,
-            format!("Nothing to {verb}: nothing is selected in the {pane} pane. Use select first."),
+            format!(
+                "Nothing to {verb}: nothing is selected in the {pane} pane, and the file under the cursor doesn't \
+                 count. Use select first{by_name}."
+            ),
         ));
     }
     Ok(())
@@ -248,11 +262,11 @@ pub(super) fn row_named<'a>(state: &'a PaneState, name: &str) -> Result<Option<&
 }
 
 /// Resolve the absolute paths a pane tool should act on: explicit `names` win,
-/// else the current selection, else the item under the cursor.
+/// else the current selection. ❌ Never the item under the cursor (`refuse_without_selection`).
 ///
 /// Paths come from the last-synced pane state, so the loaded window is the
-/// authority: a `name` not in the listing, or a selection/cursor outside the
-/// loaded window, is an honest error rather than a silent miss.
+/// authority: a `name` not in the listing, or a selection outside the loaded
+/// window, is an honest error rather than a silent miss.
 pub(super) fn resolve_pane_target_paths(state: &PaneState, names: Option<&[String]>) -> Result<Vec<String>, ToolError> {
     if let Some(names) = names {
         if names.is_empty() {
@@ -276,32 +290,20 @@ pub(super) fn resolve_pane_target_paths(state: &PaneState, names: Option<&[Strin
         return Ok(paths);
     }
 
-    if !state.selection.is_empty() {
-        let rows = state.selected_window_rows().unwrap_or_default();
-        let paths: Vec<String> = rows.iter().map(|entry| entry.path.clone()).collect();
-        if paths.is_empty() {
-            return Err(ToolError::invalid_params(
-                "some selected items aren't in the loaded window; pass 'names' explicitly",
-            ));
-        }
-        return Ok(paths);
-    }
-
-    let entry = state
-        .cursor_index
-        .checked_sub(state.loaded_start)
-        .and_then(|i| state.files.get(i))
-        // A kind's trailing action row ("Add server…") is no item to act on.
-        .filter(|entry| !entry.is_action())
-        .ok_or_else(|| {
-            ToolError::invalid_params("nothing is selected and the cursor isn't on a listed item; pass 'names'")
-        })?;
-    if entry.name == ".." {
-        return Err(ToolError::invalid_params(
-            "the cursor is on the parent entry (..); select files or pass 'names'",
+    if state.selection.is_empty() {
+        return Err(ToolError::refused(
+            refusal_tokens::NO_SELECTION,
+            "Nothing is selected. Use select first, or pass 'names'.",
         ));
     }
-    Ok(vec![entry.path.clone()])
+    let rows = state.selected_window_rows().unwrap_or_default();
+    let paths: Vec<String> = rows.iter().map(|entry| entry.path.clone()).collect();
+    if paths.is_empty() {
+        return Err(ToolError::invalid_params(
+            "some selected items aren't in the loaded window; pass 'names' explicitly",
+        ));
+    }
+    Ok(paths)
 }
 
 /// Expands a leading `~` in an agent-supplied path to the user's home directory.

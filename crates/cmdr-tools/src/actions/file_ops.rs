@@ -59,23 +59,16 @@ async fn fresh_pane_state<R: Runtime>(
     target_pane_state(app, params)
 }
 
-/// Pre-checks that a delete or compress has something to act on, so an empty operation fails fast
-/// with the real cause.
-///
-/// Mirrors the FE fallback semantics (`file-operation-commands.ts`): a selection wins; with no
-/// selection the operation falls back to the cursor file — except when the cursor is on the parent
-/// entry (`..`), which the FE silently skips. When the cursor is outside the loaded window we can't
-/// inspect the entry, so we let the FE decide (it has the full listing).
-pub(super) async fn check_operation_has_target<R: Runtime>(
+/// The named pane, once its fresh state shows a selection: what every tool that opens a dialog on
+/// one acts on. ❌ Never the file under the cursor instead, though a person's own keys take it.
+pub(super) async fn pane_with_selection<R: Runtime>(
     app: &AppHandle<R>,
     params: &Value,
     verb: &str,
-) -> Result<(), ToolError> {
+) -> Result<String, ToolError> {
     let (pane, state) = fresh_pane_state(app, params).await?;
-    match empty_operation_error(&state, &pane, verb) {
-        Some(message) => Err(ToolError::invalid_params(message)),
-        None => Ok(()),
-    }
+    super::refuse_without_selection(&state, &pane, verb)?;
+    Ok(pane)
 }
 
 /// Reads and validates `copy` and `move`'s `onConflict`. ❌ No default: with none named, the dialog
@@ -98,58 +91,12 @@ async fn open_transfer_dialog<R: Runtime>(
 ) -> ToolResult {
     refuse_while_dialog_blocks(app, verb)?;
     let on_conflict = preset_on_conflict(params)?;
-    let (pane, state) = fresh_pane_state(app, params).await?;
-    super::refuse_without_selection(&state, &pane, verb)?;
+    let pane = pane_with_selection(app, params, verb).await?;
     let mut payload = json!({ "pane": pane });
     if let Some(policy) = on_conflict {
         payload["onConflict"] = policy.into();
     }
     open_dialog(app, verb, event, ctx.stamp(payload), TRANSFER_DIALOG).await
-}
-
-/// Pure decision core of `check_operation_has_target`. Returns the rejection message
-/// for an operation that can't possibly have a target, or `None` to proceed.
-pub(super) fn empty_operation_error(
-    state: &cmdr_ui_state::pane_state::PaneState,
-    pane: &str,
-    verb: &str,
-) -> Option<String> {
-    if state.path.is_empty() {
-        return None; // No state push has landed yet; the FE is the authority.
-    }
-    if !state.selection.is_empty() {
-        return None;
-    }
-    let window_index = state.cursor_index.checked_sub(state.loaded_start);
-    if let Some(entry) = window_index.and_then(|i| state.files.get(i))
-        && entry.name == ".."
-    {
-        return Some(format!(
-            "Nothing to {verb}: no files are selected in the {pane} pane and the cursor is on the parent entry (..). Use select or move_cursor first."
-        ));
-    }
-    if let Some(entry) = window_index.and_then(|i| state.files.get(i))
-        && entry.is_action()
-    {
-        return Some(format!(
-            "Nothing to {verb}: no files are selected in the {pane} pane and the cursor is on the \"{}\" action row, not a file. Use select or move_cursor first.",
-            entry.name
-        ));
-    }
-    // An empty folder renders no file rows at all (the FE shows an empty-state overlay
-    // instead, and skips even the `..` row), so the push carries zero files while
-    // `total_files` still counts the parent entry. Nothing is actionable either way.
-    // Subtract that parent row only where the pane HAS one: a search-results snapshot
-    // and a pane at a volume root have none, so a single counted row there is a real
-    // file, and refusing it would be a false "shows no files" over something the user
-    // can see.
-    let actionable_rows = state.total_files.saturating_sub(usize::from(state.has_parent_row));
-    if state.files.is_empty() && actionable_rows == 0 {
-        return Some(format!(
-            "Nothing to {verb}: the {pane} pane shows no files and nothing is selected."
-        ));
-    }
-    None
 }
 
 /// Execute copy command: opens the transfer dialog for a person to confirm.
@@ -166,12 +113,11 @@ pub async fn execute_move<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params:
 }
 
 /// Execute compress command: opens the SAME transfer dialog as copy/move (in compress mode), packing
-/// the named pane's cursor item or selection into a new zip at the other pane's path. Same ack contract
+/// the named pane's selection into a new zip at the other pane's path. Same ack contract
 /// as `copy`.
 pub async fn execute_compress<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     refuse_while_dialog_blocks(app, "compress")?;
-    check_operation_has_target(app, params, "compress").await?;
-    let pane = required_pane_param(params)?;
+    let pane = pane_with_selection(app, params, "compress").await?;
     // No `onConflict` param, unlike copy/move: compress creates ONE new archive, so
     // there are no inner-file conflicts to resolve, and an existing TARGET archive is
     // the dialog's overwrite affordance, not a policy. A param here would imply
@@ -198,8 +144,8 @@ pub async fn execute_compress<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, par
 pub async fn execute_delete<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     refuse_while_dialog_blocks(app, "delete")?;
     let permanent = delete_permanent_from_mode(params)?;
-    check_operation_has_target(app, params, "delete").await?;
-    let mut payload = json!({ "pane": required_pane_param(params)? });
+    let pane = pane_with_selection(app, params, "delete").await?;
+    let mut payload = json!({ "pane": pane });
     if let Some(p) = permanent {
         payload["permanent"] = json!(p);
     }

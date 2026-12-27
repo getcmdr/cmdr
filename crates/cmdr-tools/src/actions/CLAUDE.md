@@ -42,8 +42,8 @@ The handlers shared with outside clients. Dispatch (`execute_tool`) is generated
   blocker in the TYPED `data.blockingDialog`. ❌ Never widen it to `queue` or `dialog`: steering a RUNNING operation is
   what an agent needs then. `operations_rollback` refuses from the frontend (DETAILS.md § `operations_rollback`).
   `src/lib/file-explorer/pane/DETAILS.md` § "The operation-start gate".
-- **Tools that start something require `pane`, and `copy`, `move`, and `tag` refuse without a selection**: focus moves
-  silently. ❌ Never fall back to focus or the cursor. DETAILS.md § Ack contract.
+- **Tools that start something require `pane`, and those that act on a selection refuse without one**: focus moves
+  silently. ❌ Never fall back to focus or the cursor. DETAILS.md § Nothing selected.
 - **Opening a dialog answers `{ awaitingPerson, dialog }`** (`open_dialog`), ❌ never an "OK" a model reads as done.
 - **A window-based dialog can only be closed with FE opt-in**: `dialog close settings` needs that window listening for
   `mcp-settings-close`, else the backend polls for `WindowDisappeared` and times out. Same for any new one.

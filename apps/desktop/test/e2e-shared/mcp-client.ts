@@ -114,7 +114,7 @@ export function mcpConfirmedMove(pane: 'left' | 'right', confirm?: Record<string
   return mcpConfirmed('move', { pane }, confirm)
 }
 
-/** `delete` a pane's selection or cursor item, then press its dialog. See {@link mcpConfirmed}. */
+/** `delete` a pane's selection, then press its dialog. See {@link mcpConfirmed}. */
 export function mcpConfirmedDelete(pane: 'left' | 'right', mode?: 'trash' | 'delete'): Promise<string> {
   return mcpConfirmed('delete', mode === undefined ? { pane } : { pane, mode })
 }

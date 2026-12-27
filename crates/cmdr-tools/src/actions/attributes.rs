@@ -1,5 +1,5 @@
-//! `change_attributes`: opens the Change attributes dialog on a pane's selection (else its cursor
-//! item), prefilled with the change the caller named, for a person to confirm.
+//! `change_attributes`: opens the Change attributes dialog on a pane's selection, prefilled with the
+//! change the caller named, for a person to confirm.
 //!
 //! The params become the dialog's own wire request (`AttributeChangeRequest`), so the dialog marks
 //! exactly those controls touched and a person sees, and confirms, the same change the Change
@@ -8,8 +8,8 @@
 use serde_json::{Value, json};
 use tauri::{AppHandle, Runtime};
 
-use super::file_ops::{check_operation_has_target, open_dialog};
-use super::{ToolError, ToolResult, refuse_while_dialog_blocks, required_pane_param};
+use super::file_ops::{open_dialog, pane_with_selection};
+use super::{ToolError, ToolResult, refuse_while_dialog_blocks};
 use crate::policy::ToolCtx;
 use cmdr_operations::{AttributeChangeRequest, AttributeDos, AttributeFlag, AttributesInsideChoice};
 
@@ -19,8 +19,7 @@ const ATTRIBUTES_DIALOG: &str = "change-attributes";
 pub async fn execute_change_attributes<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     refuse_while_dialog_blocks(app, "change attributes")?;
     let prefill = request_from_params(params)?;
-    check_operation_has_target(app, params, "change attributes").await?;
-    let pane = required_pane_param(params)?;
+    let pane = pane_with_selection(app, params, "change attributes").await?;
     let prefill =
         serde_json::to_value(prefill).map_err(|e| ToolError::internal(format!("Couldn't encode the change: {e}")))?;
     open_dialog(
