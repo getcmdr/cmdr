@@ -497,6 +497,66 @@ describe('runAiSearch', () => {
     expect(calls.runQuery).toBe(1)
   })
 
+  /** An AI run whose translation is still out, with `answer` to land it. */
+  function translating(filter: 'none' | 'size') {
+    const apply = vi.fn(() => ['size'])
+    let answer: (result: AiTranslateResult) => void = () => {}
+    const harness = makeRunner({
+      query: 'big photos',
+      translateAi: () => new Promise((resolve) => (answer = resolve)),
+    })
+    harness.config.state.setMode('ai')
+    if (filter === 'size') {
+      harness.config.state.setSizeFilter('gte')
+      harness.config.state.setSizeValue('1')
+    }
+    const run = harness.runner.runAiSearch('big photos')
+    return {
+      ...harness,
+      apply,
+      land: async () => {
+        answer({ caveat: 'hm', apply })
+        await run
+      },
+    }
+  }
+
+  it.each(['none', 'size'] as const)(
+    'ignores the answer once the bar emptied meanwhile (standing filter: %s) (#2050)',
+    async (filter) => {
+      const { runner, config, calls, apply, land } = translating(filter)
+      config.state.setQuery('')
+      runner.scheduleSearch()
+
+      expect(config.state.getIsSearching()).toBe(false)
+      expect(config.state.getLastAiPrompt()).toBeNull()
+      expect(runner.hasSearched).toBe(false)
+
+      await land()
+      expect(apply).not.toHaveBeenCalled()
+      expect(calls.runQuery).toBe(0)
+      expect(runner.highlightedFields.size).toBe(0)
+      expect(config.state.getLastAiCaveat()).toBeNull()
+    },
+  )
+
+  it('ignores the answer after ⌘N, which empties the bar too', async () => {
+    const { runner, config, calls, apply, land } = translating('size')
+    config.state.clearCore()
+    runner.resetToEmptyState()
+    await land()
+    expect(apply).not.toHaveBeenCalled()
+    expect(calls.runQuery).toBe(0)
+  })
+
+  it('still takes the answer when the prompt was only edited', async () => {
+    const { runner, config, apply, land } = translating('none')
+    config.state.setQuery('big photos of')
+    runner.scheduleSearch()
+    await land()
+    expect(apply).toHaveBeenCalledOnce()
+  })
+
   it('treats a null translation as a benign no-op, spinner off', async () => {
     const { runner, config, calls } = makeRunner({ query: 'big photos', translateAi: () => Promise.resolve(null) })
     await runner.runAiSearch('big photos')
