@@ -663,6 +663,14 @@
   "@queryUi.scope.toggle.caseSensitiveAria": {
     "sourceHash": "2700434"
   },
+  "queryUi.scope.toggle.skipIndex": "Không dùng chỉ mục",
+  "@queryUi.scope.toggle.skipIndex": {
+    "sourceHash": "c4222ee"
+  },
+  "queryUi.scope.toggle.skipIndexTooltip": "Không dùng chỉ mục: đọc trực tiếp ổ đĩa, sẽ lâu hơn. Đây là cách dự phòng khi chỉ mục có vấn đề. Nếu có lúc bạn cần đến, vui lòng gửi báo cáo trục trặc.",
+  "@queryUi.scope.toggle.skipIndexTooltip": {
+    "sourceHash": "42b4786"
+  },
   "queryUi.scope.useCurrentFolder": "Dùng thư mục hiện tại",
   "@queryUi.scope.useCurrentFolder": {
     "sourceHash": "3df292c"

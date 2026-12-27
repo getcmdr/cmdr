@@ -212,7 +212,7 @@
             query,
             lastRunQuery: config.state.getLastRunQuery(),
             mode,
-            autoApplyEnabled,
+            autoApplyEnabled: autoApplyEnabled && !config.filterChipsExtras.skipIndex,
         }),
     )
 
@@ -743,6 +743,8 @@
             onInput={inputHandler}
             onToggleCaseSensitive={config.filterChipsExtras.onToggleCaseSensitive}
             onToggleExcludeSystemDirs={config.filterChipsExtras.onToggleExcludeSystemDirs}
+            skipIndex={config.filterChipsExtras.skipIndex}
+            onToggleSkipIndex={config.filterChipsExtras.onToggleSkipIndex}
             onSetScope={config.filterChipsExtras.onSetScope}
             onClearAiPattern={config.filterChipsExtras.onClearAiPattern}
             scheduleSearch={runner.scheduleSearch}

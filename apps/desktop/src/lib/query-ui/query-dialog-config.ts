@@ -147,6 +147,13 @@ export interface QueryDialogFilterChipsExtras {
   countOnly?: boolean
   /** Toggles count-only mode. Presence gates the toggle's render (Search-only). */
   onToggleCountOnly?: () => void
+  /**
+   * "Don't use the index" is on: the search reads the disk. While it is, only Enter runs a
+   * query, since a debounced one answers from the index.
+   */
+  skipIndex?: boolean
+  /** Toggles it. Presence gates the toggle's render (Search-only). */
+  onToggleSkipIndex?: () => void
 }
 
 /** Optional action button: primary (⌥⏎ in Search), secondary (⏎ in Search). */

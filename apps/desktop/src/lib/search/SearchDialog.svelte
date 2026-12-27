@@ -47,6 +47,8 @@
         getHiddenInSystemDirs,
         getCountOnly,
         setCountOnly,
+        getSkipIndex,
+        setSkipIndex,
         getLastAiPattern,
         getLastAiPatternKind,
     } from './search-state.svelte'
@@ -137,6 +139,9 @@
         onGrantFullDiskAccess,
         searchVolume = { volumeId: ROOT_VOLUME_ID, mountRoot: '/', isNetwork: false },
     }: Props = $props()
+
+    // Before anything below can run a search: the switch is for one stay in the dialog.
+    setSkipIndex(false)
 
     // Live mirror of the AI provider setting. Drives `aiEnabled` reactively so toggling
     // in the settings window flips the AI chip in real time without reopening the dialog.
@@ -323,6 +328,7 @@
         scope: getScope(),
         excludeSystemDirs: getExcludeSystemDirs(),
         countOnly: getCountOnly(),
+        skipIndex: getSkipIndex(),
         scopePresets,
         defaultScope: { path: defaultScope.path, label: defaultScopeLabel(defaultScope.kind) },
         systemDirExcludeTooltip: lifecycle.systemDirExcludeTooltip,
@@ -336,6 +342,9 @@
         },
         onToggleCountOnly: () => {
             setCountOnly(!getCountOnly())
+        },
+        onToggleSkipIndex: () => {
+            setSkipIndex(!getSkipIndex())
         },
         onSetScope: setScope,
         onClearAiPattern: clearAiPattern,
@@ -392,7 +401,8 @@
         entriesScanned: lifecycle.entriesScanned,
         indexEntryCount: lifecycle.indexEntryCount,
         isIndexAvailable: lifecycle.isIndexAvailable,
-        isIndexReady: lifecycle.isIndexReady,
+        // A search that leaves the index out has nothing to wait for.
+        isIndexReady: lifecycle.isIndexReady || getSkipIndex(),
 
         runQuery: runners.runQuery,
         loadMore: runners.loadMore,

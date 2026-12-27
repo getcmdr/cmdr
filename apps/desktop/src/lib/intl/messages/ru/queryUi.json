@@ -661,6 +661,14 @@
   "@queryUi.scope.toggle.caseSensitiveAria": {
     "sourceHash": "2700434"
   },
+  "queryUi.scope.toggle.skipIndex": "Не использовать индекс",
+  "@queryUi.scope.toggle.skipIndex": {
+    "sourceHash": "c4222ee"
+  },
+  "queryUi.scope.toggle.skipIndexTooltip": "Не использовать индекс: искать прямо на диске, это дольше. Это запасной вариант на случай, если с индексом что-то не так. Если он вам понадобится, отправьте, пожалуйста, отчет об ошибке.",
+  "@queryUi.scope.toggle.skipIndexTooltip": {
+    "sourceHash": "42b4786"
+  },
   "queryUi.scope.useCurrentFolder": "Использовать текущую папку",
   "@queryUi.scope.useCurrentFolder": {
     "sourceHash": "3df292c"

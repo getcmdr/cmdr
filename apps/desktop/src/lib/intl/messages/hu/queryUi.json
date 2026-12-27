@@ -663,6 +663,14 @@
   "@queryUi.scope.toggle.caseSensitiveAria": {
     "sourceHash": "2700434"
   },
+  "queryUi.scope.toggle.skipIndex": "Az index kihagyása",
+  "@queryUi.scope.toggle.skipIndex": {
+    "sourceHash": "c4222ee"
+  },
+  "queryUi.scope.toggle.skipIndexTooltip": "Az index kihagyása: keresés közvetlenül a lemezen, ami tovább tart. Ez tartalék megoldás arra az esetre, ha valami baj van az indexszel. Ha valaha szükséged lesz rá, kérjük, küldj hibajelentést.",
+  "@queryUi.scope.toggle.skipIndexTooltip": {
+    "sourceHash": "42b4786"
+  },
   "queryUi.scope.useCurrentFolder": "Aktuális mappa használata",
   "@queryUi.scope.useCurrentFolder": {
     "sourceHash": "3df292c"

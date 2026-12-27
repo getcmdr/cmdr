@@ -662,6 +662,14 @@
   "@queryUi.scope.toggle.caseSensitiveAria": {
     "sourceHash": "2700434"
   },
+  "queryUi.scope.toggle.skipIndex": "Index nicht verwenden",
+  "@queryUi.scope.toggle.skipIndex": {
+    "sourceHash": "c4222ee"
+  },
+  "queryUi.scope.toggle.skipIndexTooltip": "Index nicht verwenden: direkt auf dem Laufwerk suchen, was länger dauert. Das ist eine Notlösung für den Fall, dass mit dem Index etwas nicht stimmt. Wenn du sie je brauchst, sende bitte einen Fehlerbericht.",
+  "@queryUi.scope.toggle.skipIndexTooltip": {
+    "sourceHash": "42b4786"
+  },
   "queryUi.scope.useCurrentFolder": "Aktuellen Ordner verwenden",
   "@queryUi.scope.useCurrentFolder": {
     "sourceHash": "3df292c"

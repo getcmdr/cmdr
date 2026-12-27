@@ -49,6 +49,12 @@ export interface SearchExtrasState {
   /** Count-only mode: run the search and show just the total, no result list. */
   getCountOnly(): boolean
   setCountOnly(value: boolean): void
+  /**
+   * "Don't use the index": the next runs read the disk, a backup for an index that's wrong. Off
+   * again each time the dialog opens, and ❌ never in {@link RunInputs}, so no recent search has it.
+   */
+  getSkipIndex(): boolean
+  setSkipIndex(value: boolean): void
 
   // Index lifecycle. Lives here (Search-only) because Selection has no whole-drive index.
   // Readiness is PER VOLUME: a search covers one volume, so "ready" is only ever true
@@ -122,6 +128,7 @@ export function createSearchExtrasState(): SearchExtrasState {
   let scope = $state('')
   let excludeSystemDirs = $state(true)
   let countOnly = $state(false)
+  let skipIndex = $state(false)
   /**
    * Volume id → indexed entry count for every arena that has landed. One mutated
    * `SvelteMap` for the instance's whole life: it's reactive per key, so a reader
@@ -152,6 +159,10 @@ export function createSearchExtrasState(): SearchExtrasState {
     getCountOnly: () => countOnly,
     setCountOnly: (v) => {
       countOnly = v
+    },
+    getSkipIndex: () => skipIndex,
+    setSkipIndex: (v) => {
+      skipIndex = v
     },
 
     isVolumeReady: (volumeId) => readyVolumes.has(volumeId),
@@ -207,6 +218,7 @@ export function createSearchExtrasState(): SearchExtrasState {
       scope = ''
       excludeSystemDirs = true
       countOnly = false
+      skipIndex = false
       coverageNote = null
       hiddenInSystemDirs = 0
       // The results go with ⌘N (`clearCore`), so what described them goes too.

@@ -659,6 +659,14 @@
   "@queryUi.scope.toggle.caseSensitiveAria": {
     "sourceHash": "2700434"
   },
+  "queryUi.scope.toggle.skipIndex": "不使用索引",
+  "@queryUi.scope.toggle.skipIndex": {
+    "sourceHash": "c4222ee"
+  },
+  "queryUi.scope.toggle.skipIndexTooltip": "不使用索引：直接讀取磁碟，需要更久。這是索引出問題時的備用方法。如果你需要用到它，請傳送錯誤報告。",
+  "@queryUi.scope.toggle.skipIndexTooltip": {
+    "sourceHash": "42b4786"
+  },
   "queryUi.scope.useCurrentFolder": "使用目前的資料夾",
   "@queryUi.scope.useCurrentFolder": {
     "sourceHash": "3df292c"

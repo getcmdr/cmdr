@@ -1157,6 +1157,19 @@
     "screenshotNote": "Cmdr’s search, select, and filter surfaces are one shared dialog: a mode row at the top, the query bar, the scope and filter controls under it, and results below. This shows that dialog; your string is one of those controls, one of the filter or date options, or a line in the results area.",
     "visibility": "screenReader"
   },
+  "queryUi.scope.toggle.skipIndex": "Don’t use the index",
+  "@queryUi.scope.toggle.skipIndex": {
+    "description": "Accessibility label of a small icon-only on/off button in the scope popover. When on, the search reads the disk itself and ignores Cmdr's index (the saved list of files that makes searches instant). The button's state (pressed or not) is announced separately. Use the language's established word for Cmdr's index.",
+    "screenshot": "search-dialog.png",
+    "screenshotNote": "Cmdr’s search, select, and filter surfaces are one shared dialog: a mode row at the top, the query bar, the scope and filter controls under it, and results below. This shows that dialog; your string is one of those controls, one of the filter or date options, or a line in the results area.",
+    "visibility": "screenReader"
+  },
+  "queryUi.scope.toggle.skipIndexTooltip": "Don’t use the index: read the disk itself, which takes longer. This is a fallback in case something is wrong with the index. If you ever need it, please send an error report.",
+  "@queryUi.scope.toggle.skipIndexTooltip": {
+    "description": "Tooltip of the same icon-only button (queryUi.scope.toggle.skipIndex); its first words repeat that name, so translate them the same way. The index is Cmdr's saved list of files. The tooltip says this is a fallback for when the index gives wrong results, not the usual way to search, and asks people to report such a case with the Help menu's 'Send error report…', so use that item's word for an error report.",
+    "screenshot": "search-dialog.png",
+    "screenshotNote": "Cmdr’s search, select, and filter surfaces are one shared dialog: a mode row at the top, the query bar, the scope and filter controls under it, and results below. This shows that dialog; your string is one of those controls, one of the filter or date options, or a line in the results area."
+  },
   "queryUi.scope.useCurrentFolder": "Use current folder",
   "@queryUi.scope.useCurrentFolder": {
     "description": "Footer button in the scope popover that sets the search scope to the folder currently open in the active pane. A keyboard-shortcut glyph appears next to it.",

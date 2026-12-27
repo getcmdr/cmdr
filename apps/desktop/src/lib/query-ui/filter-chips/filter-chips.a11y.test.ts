@@ -263,6 +263,8 @@ describe('ScopeFilterPopover a11y', () => {
       onSetScope: () => {},
       onToggleCaseSensitive: () => {},
       onToggleExcludeSystemDirs: () => {},
+      skipIndex: false,
+      onToggleSkipIndex: () => {},
       scheduleSearch: () => {},
       ...overrides,
     }
@@ -279,13 +281,14 @@ describe('ScopeFilterPopover a11y', () => {
     target.remove()
   })
 
-  it('open with scope text and both toggles has no a11y violations', async () => {
+  it('open with scope text and every toggle has no a11y violations', async () => {
     const target = document.createElement('div')
     document.body.appendChild(target)
     const props = makeProps({
       open: true,
       scope: '/Users/test/Documents\n!/Users/test/Documents/archive',
       caseSensitive: true,
+      skipIndex: true,
     })
     target.appendChild(props.anchor)
     mount(ScopeFilterPopover, { target, props })

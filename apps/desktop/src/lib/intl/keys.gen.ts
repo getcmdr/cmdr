@@ -5395,6 +5395,8 @@ export type MessageKey =
   | 'queryUi.scope.toggle.caseSensitive'
   | 'queryUi.scope.toggle.caseSensitiveAria'
   | 'queryUi.scope.toggle.hideBoring'
+  | 'queryUi.scope.toggle.skipIndex'
+  | 'queryUi.scope.toggle.skipIndexTooltip'
   | 'queryUi.scope.useCurrentFolder'
   | 'queryUi.size.aria.comparator'
   | 'queryUi.size.aria.customMax'

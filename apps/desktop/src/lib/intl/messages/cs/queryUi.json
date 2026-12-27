@@ -660,6 +660,14 @@
   "@queryUi.scope.toggle.caseSensitiveAria": {
     "sourceHash": "2700434"
   },
+  "queryUi.scope.toggle.skipIndex": "Nepoužívat index",
+  "@queryUi.scope.toggle.skipIndex": {
+    "sourceHash": "c4222ee"
+  },
+  "queryUi.scope.toggle.skipIndexTooltip": "Nepoužívat index: prohledat přímo disk, což trvá déle. Je to záložní možnost pro případ, že s indexem není něco v pořádku. Pokud ji někdy budete potřebovat, pošlete prosím zprávu o chybě.",
+  "@queryUi.scope.toggle.skipIndexTooltip": {
+    "sourceHash": "42b4786"
+  },
   "queryUi.scope.useCurrentFolder": "Použít aktuální složku",
   "@queryUi.scope.useCurrentFolder": {
     "sourceHash": "3df292c"

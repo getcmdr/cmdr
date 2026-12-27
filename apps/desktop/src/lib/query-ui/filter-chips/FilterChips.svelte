@@ -96,6 +96,9 @@
         onInput: (setter: (v: string) => void, search?: boolean) => (e: Event) => void
         onToggleCaseSensitive: () => void
         onToggleExcludeSystemDirs: () => void
+        /** "Don't use the index" and its toggle, which renders where a consumer passes one (Search). */
+        skipIndex?: boolean
+        onToggleSkipIndex?: () => void
         onSetScope: (path: string) => void
         /**
          * Called when the user clicks the Pattern chip's `×` while in AI mode. Search clears
@@ -139,6 +142,8 @@
         onInput,
         onToggleCaseSensitive,
         onToggleExcludeSystemDirs,
+        skipIndex = false,
+        onToggleSkipIndex,
         onSetScope,
         onClearAiPattern,
         scheduleSearch,
@@ -281,6 +286,13 @@
         setDateFilter('any')
         setDateValue('')
         setDateValueMax('')
+        scheduleSearch()
+    }
+
+    /** Another way to answer the same question, so ⏎ runs it again rather than opening a row. */
+    function toggleSkipIndex(): void {
+        onToggleSkipIndex?.()
+        filterState.setLastDialogEvent('filter-edited')
         scheduleSearch()
     }
 
@@ -441,6 +453,8 @@
         {onSetScope}
         {onToggleCaseSensitive}
         {onToggleExcludeSystemDirs}
+        {skipIndex}
+        onToggleSkipIndex={onToggleSkipIndex ? toggleSkipIndex : undefined}
         {scheduleSearch}
     />
 {/if}

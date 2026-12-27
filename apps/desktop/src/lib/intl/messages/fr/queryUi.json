@@ -662,6 +662,14 @@
   "@queryUi.scope.toggle.caseSensitiveAria": {
     "sourceHash": "2700434"
   },
+  "queryUi.scope.toggle.skipIndex": "Ne pas utiliser l’index",
+  "@queryUi.scope.toggle.skipIndex": {
+    "sourceHash": "c4222ee"
+  },
+  "queryUi.scope.toggle.skipIndexTooltip": "Ne pas utiliser l’index : lire directement le disque, ce qui prend plus de temps. C’est une solution de secours au cas où l’index aurait un problème. Si vous en avez besoin un jour, merci d’envoyer un rapport d’incident.",
+  "@queryUi.scope.toggle.skipIndexTooltip": {
+    "sourceHash": "42b4786"
+  },
   "queryUi.scope.useCurrentFolder": "Utiliser le dossier actuel",
   "@queryUi.scope.useCurrentFolder": {
     "sourceHash": "3df292c"
