@@ -2425,7 +2425,9 @@ pane renders the standard list.
   are dead, so Enter on a retained row starts nothing); one mount at a time. A refused mount's sign-in sheet opens over
   the calm `signed_out` state, and cancelling it STAYS there with focus on its Sign in (`RemoteConnectView.focusSignIn`,
   through the same `focusSignIn` dep the error screen uses; the state's action row is pane chrome), as a refused
-  listing's does below.
+  listing's does below. ❗ A refusal belongs to the share list the mount was asked from, and the pane can leave while
+  the mount or its sheet is still out (an agent moves it): the refusal then goes with `reset`, however late it comes,
+  and the sheet's answer is mounted on the server it was asked for, ❌ never on the one the pane shows by then.
 - **A sign-in refusal** (`shareListSignIn`) is the calm error screen: no assertive alert, the server by its friendly
   label, Sign in (`share-list-sign-in.ts::askToSignInToList`, then Retry), no Try again. It's final like an access
   refusal (`#lib/error-messages/access-refusal.ts`): ❌ never the existence probe, whose cache-only "no" walked the pane
