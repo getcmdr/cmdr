@@ -164,28 +164,30 @@ The full top-level inventory is here:
   `rt.rs` (the clocks, timers, and yields, over `cmdr_fs::rt`; `host/DETAILS.md`), `handle.rs` (building an `Operations`
   and reaching its parts), `scope.rs` (`OpScope`, what one operation reaches its engine through), `host/` (what the
   engine needs from the app: the runtime, the volumes, the engine-wide events, and the optional seams, § "The engine's
-  host"), `manager.rs` (registry + lane admission; what the queue window asks in `manager/queue_api.rs`, its request
-  answers in `manager/wire.rs`, reordering the line in `manager/reorder.rs`, a task's safety nets in
-  `manager/guards.rs`, and a retained failure's way to start again in `manager/retry.rs`, § "Retained failures"),
-  `state.rs` (`WriteOperationState`, plus `state/settled_guard.rs`: the settle guard, `state/registry.rs`:
-  `WriteOperationRegistry` and its walks, and `state/controls.rs`: the by-id cancel / abort / pause / resume /
-  conflict-answer entry points, re-exported through `state`, and `state/activity.rs`: the one wait classifier, § "Naming
-  a wait"), `outage_slot.rs` (which volume the operation waits on to come back, and how patiently:
-  `src/transfer/DETAILS.md` § "Waiting out a volume that went away"), `status_cache.rs` (the status cache, the
-  busy-volumes set it derives, the external drag-out seam, and `get_operation_status`), `summary.rs` (what the queue row
-  says an operation acts on, § "What a row says it acts on"), `operation_intent.rs` (`OperationIntent`, `PauseGate`),
-  `sync_primitives.rs` (std's sync primitives, or Shuttle's under `--features shuttle`, § "Thread interleavings
-  (Shuttle)"), `human_wait.rs` (how long a person, or a volume that left, has kept the operation waiting),
-  `stream_losses.rs` (the extra data streams a FAT or exFAT destination drops, § "Extra data streams" in
-  `src/transfer/DETAILS.md`), `metadata_losses.rs` (per-class counts of the metadata a destination couldn't keep, for
-  the completion's note: `src/transfer/volume/DETAILS.md` § "Copies keep the source's metadata"), `metadata_walk.rs`
-  (what Change attributes and Tag rename share: the walk's `Stop`, the ChangingAttributes progress frame, and the
-  terminal event), `mounted_walk.rs` (keeps a walk over a volume out of a link back up its own path on a share the OS
-  mounted), `mount_boundary.rs` (where a delete's walk stops: `src/delete/DETAILS.md` § "A mount is a wall"; a Change
-  attributes walk steps around one instead), `home_folder.rs` (the home folder no delete, trash, move, or rename
-  touches: `src/delete/DETAILS.md` § "The home folder stays"), `archive_edit/` (the zip-edit driver), `attributes/`
-  (Change attributes, the recursive mode, flags, and DOS change: `src/attributes/DETAILS.md`), `tag_rename/` (renaming a
-  Finder tag across files, and the dialog's count: `src/tag_rename/CLAUDE.md`).
+  host"), `manager.rs` (registry + lane admission; what an op brings to it in `manager/descriptor.rs`, what it answers
+  about the ops it holds in `manager/lookups.rs`, the snapshot and broadcast in `manager/snapshots.rs`, the failures it
+  keeps in `manager/failures.rs`, what the queue window asks in `manager/queue_api.rs`, its request answers in
+  `manager/wire.rs`, reordering the line in `manager/reorder.rs`, a task's safety nets in `manager/guards.rs`, and a
+  retained failure's way to start again in `manager/retry.rs`, § "Retained failures"), `state.rs`
+  (`WriteOperationState`, plus `state/settled_guard.rs`: the settle guard, `state/registry.rs`: `WriteOperationRegistry`
+  and its walks, and `state/controls.rs`: the by-id cancel / abort / pause / resume / conflict-answer entry points,
+  re-exported through `state`, and `state/activity.rs`: the one wait classifier, § "Naming a wait"), `outage_slot.rs`
+  (which volume the operation waits on to come back, and how patiently: `src/transfer/DETAILS.md` § "Waiting out a
+  volume that went away"), `status_cache.rs` (the status cache, the busy-volumes set it derives, the external drag-out
+  seam, and `get_operation_status`), `summary.rs` (what the queue row says an operation acts on, § "What a row says it
+  acts on"), `operation_intent.rs` (`OperationIntent`, `PauseGate`), `sync_primitives.rs` (std's sync primitives, or
+  Shuttle's under `--features shuttle`, § "Thread interleavings (Shuttle)"), `human_wait.rs` (how long a person, or a
+  volume that left, has kept the operation waiting), `stream_losses.rs` (the extra data streams a FAT or exFAT
+  destination drops, § "Extra data streams" in `src/transfer/DETAILS.md`), `metadata_losses.rs` (per-class counts of the
+  metadata a destination couldn't keep, for the completion's note: `src/transfer/volume/DETAILS.md` § "Copies keep the
+  source's metadata"), `metadata_walk.rs` (what Change attributes and Tag rename share: the walk's `Stop`, the
+  ChangingAttributes progress frame, and the terminal event), `mounted_walk.rs` (keeps a walk over a volume out of a
+  link back up its own path on a share the OS mounted), `mount_boundary.rs` (where a delete's walk stops:
+  `src/delete/DETAILS.md` § "A mount is a wall"; a Change attributes walk steps around one instead), `home_folder.rs`
+  (the home folder no delete, trash, move, or rename touches: `src/delete/DETAILS.md` § "The home folder stays"),
+  `archive_edit/` (the zip-edit driver), `attributes/` (Change attributes, the recursive mode, flags, and DOS change:
+  `src/attributes/DETAILS.md`), `tag_rename/` (renaming a Finder tag across files, and the dialog's count:
+  `src/tag_rename/CLAUDE.md`).
 - What a moving compress packed, for the delete of its originals: `packed_originals.rs`, `packed_attributes.rs` for what
   a server's file wears, `held_by_archive.rs` for the same question about a move into a zip
   (`src/archive_edit/DETAILS.md` § "The driver, op by op"), and `sidecar_pairs.rs` for the `._name` files that go along
@@ -2566,7 +2568,8 @@ at registration by `summary.rs` (`path_summary` for local ops, `volume_items_at`
 record is deleted on settle, and `write-error` only reaches a window that is listening at that moment — and the queue
 window being closed is the exact scenario this is for. So the manager keeps a bounded list of failures OUT OF BAND —
 `ManagerInner::failures`, a `VecDeque<RetainedFailure>` (the row plus its way to start again, `manager/retry.rs`) capped
-at `FAILURE_CAPACITY = 20`, oldest evicted first — and `snapshot()` appends them after the live rows.
+at `FAILURE_CAPACITY = 20` (`manager/failures.rs`), oldest evicted first — and `snapshot()` appends them after the live
+rows.
 
 - **`free_and_remove` is untouched.** Admission, laning, the busy-volumes set, and settling behave exactly as before: a
   failed op frees its lane slots, cleans its caches, deletes its record, and admits the next op on the same `on_settled`

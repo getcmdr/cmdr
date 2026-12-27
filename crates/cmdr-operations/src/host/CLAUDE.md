@@ -20,7 +20,7 @@ and `announce` / `announce_app_on`; `testing.rs` holds the fakes (`RecordingEngi
   `OwnWrites` and `Pacing` are the per-file ones; the Criterion bench is the referee.
 - **❌ No seam, sink, or observer call while an engine lock is held.** Three exceptions, all so a stale report can never
   land last: the busy set reports under its dedupe lock (`EngineEvents`), the queue snapshot under the manager's `sent`
-  lock (`manager.rs::emit_changed`), and a transfer's progress under its ledger's `sent` lock
+  lock (`manager/snapshots.rs::emit_changed`), and a transfer's progress under its ledger's `sent` lock
   (`transfer_driver/progress.rs::LeafProgressLedger::emit`).
 - **A seam trait and its value types live here or in `types/`**, ❌ never in a module that calls the seam, or the two
   weld into a cycle `module-cycles` reports.

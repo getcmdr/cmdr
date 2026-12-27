@@ -6,6 +6,7 @@
 //! `use super::*`.
 
 use super::*;
+use crate::manager::failures::FAILURE_CAPACITY;
 use crate::types::{RetryOutcome, WriteOperationStartResult};
 
 /// A representative real failure.

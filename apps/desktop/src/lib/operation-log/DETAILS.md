@@ -385,8 +385,8 @@ reads, leaving the same state over other outcomes) and re-reads its tree when an
 which described a state that's gone. `RollbackControls` only follows the live reversal and reports nothing back.
 
 What can still be missed: a reversal started elsewhere that is over so quickly that the backend's registration snapshot
-is dropped as stale (`crates/cmdr-operations/src/manager.rs`, `emit_changed`). The row then says "Can roll back" until
-the next open, and a press on it is refused with the reason.
+is dropped as stale (`crates/cmdr-operations/src/manager/snapshots.rs`, `emit_changed`). The row then says "Can roll
+back" until the next open, and a press on it is refused with the reason.
 
 **Rollbacks are never listed.** A rollback is not itself undoable (`crates/cmdr-operation-log/DETAILS.md`), so the
 backend leaves inverse operations out of the list and search; the original's `inverseOpId` still names its running

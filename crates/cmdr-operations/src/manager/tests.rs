@@ -9,9 +9,10 @@
 
 use super::*;
 use crate::testing::TestOperations;
-use crate::types::WriteOperationError;
+use crate::types::{WriteOperationError, WriteOperationType};
 use cmdr_fs::testing::{test_volume_id, wait_until_async};
 use cmdr_fs::volume::{VolumeId, root_volume_id};
+use std::pin::Pin;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 use tokio::sync::oneshot;

@@ -70,13 +70,12 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::future::Future;
-use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{LaneKey, VolumeId};
-use cmdr_operation_log::types::{OpKind, OperationId};
+use cmdr_operation_log::types::OperationId;
 
 use super::finished_trees::FinishedTrees;
 use super::host::{EngineHost, OperationErrorReport};
@@ -84,13 +83,18 @@ use super::scan_cache::{self, ScanPreviews};
 use super::state::{WriteOperationRegistry, WriteOperationState};
 use super::status_cache::StatusCache;
 pub(crate) use super::types::RollbackSupport;
-use super::types::{LifecycleStatus, ProgressAxis, WriteOperationError, WriteOperationType};
+use super::types::{LifecycleStatus, ProgressAxis};
 
+mod descriptor;
+mod failures;
 mod guards;
+mod lookups;
 mod reorder;
+mod snapshots;
 mod wire;
 pub(crate) use super::types::OperationItems;
 pub use super::types::{OperationSnapshot, OperationSummaryText, OperationsChanged};
+pub(crate) use descriptor::{DeferredStart, OperationDescriptor};
 use guards::InstantTaskGuard;
 pub(crate) use guards::ManagedTaskGuard;
 pub use wire::{PauseAllOutcome, PauseOutcome, QueueMoveDirection, QueueMoveOutcome};
@@ -104,51 +108,6 @@ pub(crate) use retry::StartAgain;
 // What the queue window asks an engine: list, cancel, pause, resume, reorder,
 // dismiss.
 mod queue_api;
-
-/// What the manager needs to know about an op to register, schedule, and
-/// surface it. The deferred start is held separately so the descriptor stays
-/// cheaply cloneable for the `operations-changed` snapshot.
-pub(crate) struct OperationDescriptor {
-    pub operation_id: OperationId,
-    pub operation_type: WriteOperationType,
-    /// Lanes this op occupies while running (deduped; usually 1 or 2). Source
-    /// and destination volume lanes.
-    pub lanes: Vec<LaneKey>,
-    /// Volume IDs to mark busy while the op runs (eject guard). Empty for pure
-    /// same-`root` local ops. What `StatusCache::register` marks busy.
-    pub volume_ids: Vec<VolumeId>,
-    /// Short source→dest summary for the queue window. Best-effort.
-    pub summary: OperationSummaryText,
-    /// Whether cancelling this op can also UNDO what it wrote, and if not, why.
-    /// DETAILS § "Rollback availability".
-    ///
-    /// A promise about the OPERATION, not about its current phase: it stays
-    /// `Supported` through the scan-wait, when there is nothing to undo yet.
-    /// Whether to OFFER Rollback is a view decision keyed on the progress phase.
-    pub rollback_support: RollbackSupport,
-    /// The scan preview this op intends to consume, from the confirming
-    /// dialog. Claimed at registration so the op can wait on the walk instead
-    /// of racing a second one down the same tree. `None` for an op with no
-    /// preview (MCP, drag-and-drop, an instant op).
-    pub preview_id: Option<String>,
-    /// Set only when this op IS the reversal of a finished one, to the kind of
-    /// the operation it reverses. `None` on every ordinary op, and on the
-    /// in-flight `RollingBack` phase of a cancelled copy (that one reverses
-    /// ITSELF, and the transfer dialog it already sits in says so).
-    ///
-    /// The ORIGINAL kind, not the inverse: the frontend feeds it to the same
-    /// `rollbackConfirmVariant` map that worded the confirmation, so the
-    /// running bar cannot contradict what the question promised.
-    /// `apps/desktop/src/lib/file-operations/reversal-wording.ts`.
-    pub reverses: Option<OpKind>,
-}
-
-/// A deferred start: data describing how to begin the real work. Spawned only
-/// on admission, which hands it the engine: a queued start holds none, so a
-/// dropped engine with a queued op ends. The future it returns owns the whole op
-/// (settle guard, the actual transfer/delete, terminal-event emit) and ends by
-/// calling `OperationManager::on_settled(id)`.
-pub(crate) type DeferredStart = Box<dyn FnOnce(super::Operations) -> Pin<Box<dyn Future<Output = ()> + Send>> + Send>;
 
 struct OpRecord {
     descriptor: OperationDescriptor,
@@ -188,7 +147,7 @@ struct ManagerInner {
     /// its count is 0. A `HashMap` (not a set) keeps the door open for budgets
     /// > 1 in v2 without reshaping the reservation logic.
     lane_use: HashMap<LaneKey, usize>,
-    /// Retained failures, oldest first, capped at [`FAILURE_CAPACITY`]. The one
+    /// Retained failures, oldest first, capped at [`failures::FAILURE_CAPACITY`]. The one
     /// piece of manager state whose lifetime ISN'T "while the op runs": a
     /// failure must outlive its record so the user can still read the reason
     /// after the operation settled. Out-of-band on purpose — `free_and_remove`'s
@@ -221,56 +180,11 @@ impl ManagerInner {
             }
         }
     }
-
-    /// Builds the thin snapshot for `operations-changed`: the live records in
-    /// FIFO order, then the retained failures in failure order.
-    ///
-    /// ⚠️ A failure whose record is STILL LIVE is skipped, and that's
-    /// load-bearing: `emit_error` fires inside the op's own task, before
-    /// `on_settled` removes the record, so for a moment the same operation is
-    /// both running and failed. Emitting both rows would put one `operationId`
-    /// in the list twice, and the queue window's keyed `{#each}` throws on a
-    /// duplicate key. The failure row surfaces on `on_settled`'s existing emit,
-    /// which is the honest moment anyway: until then the op hasn't stopped.
-    fn snapshot(&self) -> Vec<OperationSnapshot> {
-        let live = self
-            .order
-            .iter()
-            .filter_map(|id| self.records.get(id))
-            .map(|rec| OperationSnapshot {
-                operation_id: rec.descriptor.operation_id.to_string(),
-                operation_type: rec.descriptor.operation_type,
-                status: rec.status,
-                source: rec.descriptor.summary.source.clone(),
-                destination: rec.descriptor.summary.destination.clone(),
-                rollback_support: rec.descriptor.rollback_support,
-                reverses: rec.descriptor.reverses,
-                error: None,
-                can_retry: false,
-                items: rec.descriptor.summary.items.clone(),
-                // Read off the operation's state by `OperationManager::list`.
-                conflict_policy: None,
-                started_at: None,
-            });
-        let settled_failures = self
-            .failures
-            .iter()
-            .filter(|failure| !self.records.contains_key(failure.snapshot.operation_id.as_str()))
-            .map(RetainedFailure::row);
-        live.chain(settled_failures).collect()
-    }
 }
 
 /// Lane budget per lane in v1: serialize within a lane. v2 makes this
 /// per-lane and configurable (e.g. FTP = min(5, server limit)).
 const LANE_BUDGET: usize = 1;
-
-/// How many failed operations stay readable after they settle. Mirrors
-/// `ui_state::terminal_ops::CAPACITY` and its reasoning: enough that a user coming
-/// back from lunch still finds what went wrong, small enough that a busy batch
-/// session pays a bounded memory cost. Runtime-only — a restart clears them, and
-/// the operation log is where a failure lives permanently.
-const FAILURE_CAPACITY: usize = 20;
 
 /// The single coordinator. Holds the registry, the FIFO order, and the lane
 /// table under one mutex (the critical sections are tiny — register, admit,
@@ -848,236 +762,9 @@ impl OperationManager {
         &self.host
     }
 
-    /// The preview this op claimed, if it still holds one.
-    pub(super) fn claimed_preview_of(&self, operation_id: &OperationId) -> Option<String> {
-        self.inner
-            .lock_ignore_poison()
-            .records
-            .get(operation_id)?
-            .claimed_preview
-            .clone()
-    }
-
-    /// This op's type, for a surface that has only its id. `None` once the
-    /// record is gone.
     /// Settled operations' trees, for a view that asks after the settle.
     pub(crate) fn finished_trees(&self) -> &FinishedTrees {
         &self.finished_trees
-    }
-
-    pub(super) fn operation_type_of(&self, operation_id: &OperationId) -> Option<WriteOperationType> {
-        self.inner
-            .lock_ignore_poison()
-            .records
-            .get(operation_id)
-            .map(|rec| rec.descriptor.operation_type)
-    }
-
-    /// Whether the op is parked on its scan preview. The progress bridge reads
-    /// it so a tick that raced the end of the wait can't land afterwards and
-    /// drag the phase back to `scanning`.
-    pub(crate) fn is_in_scan_wait(&self, operation_id: &OperationId) -> bool {
-        self.inner
-            .lock_ignore_poison()
-            .records
-            .get(operation_id)
-            .is_some_and(|rec| rec.in_scan_wait)
-    }
-
-    /// Retains a failed operation so its reason outlives the record. Called from
-    /// the app's `TauriEventSink::emit_error`, next to the terminal-ops ring. Three things
-    /// it deliberately does NOT do (rationale: DETAILS § "Retained failures"):
-    ///
-    /// - **Retain a non-failure**: `write-error` also carries `Cancelled` and
-    ///   `ArchiveNeedsPassword` (a recoverable prompt). Excluded by typed
-    ///   variant, never by message text. A synchronize run's password stop IS one:
-    ///   the prompt starts a transfer again, and it has no way to start a run.
-    /// - **Overwrite an existing entry**: `write-error` can fire twice for one
-    ///   op, and the FIRST error is the one that stopped it.
-    /// - **Emit while the record is LIVE**: the snapshot would carry the same
-    ///   `operation_id` twice (see [`ManagerInner::snapshot`]), and `on_settled`
-    ///   always comes to emit it. With the record already GONE it DOES emit: no
-    ///   duplicate is possible, and nothing else would broadcast the row.
-    pub(crate) fn retain_failure(
-        &self,
-        operation_id: &OperationId,
-        operation_type: WriteOperationType,
-        error: &WriteOperationError,
-    ) {
-        let is_told_elsewhere = match error {
-            WriteOperationError::Cancelled { .. } => true,
-            WriteOperationError::ArchiveNeedsPassword { .. } => operation_type != WriteOperationType::Sync,
-            _ => false,
-        };
-        if is_told_elsewhere {
-            return;
-        }
-
-        // Everything below runs inside this block so the lock is released before
-        // the log call and the emit: the manager's critical sections stay tiny,
-        // and a logger doing file I/O must never hold up admission.
-        let record_gone = {
-            let mut inner = self.inner.lock_ignore_poison();
-            if inner
-                .failures
-                .iter()
-                .any(|f| f.snapshot.operation_id == operation_id.as_str())
-            {
-                return;
-            }
-
-            // Prefer the live record's descriptor, so the failed row reads like the
-            // running row it replaces. It's gone only if the op settled before its
-            // own error event landed, and then the event's own type is all there is.
-            let (operation_type, summary, reverses, retry, record_gone) = match inner.records.get(operation_id) {
-                Some(rec) => (
-                    rec.descriptor.operation_type,
-                    rec.descriptor.summary.clone(),
-                    rec.descriptor.reverses,
-                    rec.retry.clone(),
-                    false,
-                ),
-                None => (operation_type, OperationSummaryText::default(), None, None, true),
-            };
-
-            if inner.failures.len() == FAILURE_CAPACITY {
-                inner.failures.pop_front();
-            }
-            inner.failures.push_back(RetainedFailure::new(
-                OperationSnapshot {
-                    operation_id: operation_id.to_string(),
-                    operation_type,
-                    status: LifecycleStatus::Failed,
-                    source: summary.source,
-                    destination: summary.destination,
-                    // A settled failure offers no rollback from this row: the op is over,
-                    // and there's no live intent machine left to reverse it.
-                    rollback_support: RollbackSupport::Settled,
-                    // Kept from the live record: a reversal that stopped early is still
-                    // a reversal, and the row that explains it must not rename itself.
-                    reverses,
-                    error: Some(error.clone()),
-                    // Filled in by `RetainedFailure::row` from the recipe it holds.
-                    can_retry: false,
-                    items: summary.items,
-                    conflict_policy: None,
-                    started_at: None,
-                },
-                retry,
-            ));
-            record_gone
-        };
-        log::info!(target: "op_manager", "retain failure op={operation_id}");
-        // No record means no `on_settled` to carry the row out, so without this
-        // there'd be no toast and no chip until the queue window next opens.
-        if record_gone {
-            self.emit_changed();
-        }
-    }
-
-    /// Drops one retained failure and re-broadcasts. Unknown id: a no-op that
-    /// doesn't broadcast either.
-    pub(crate) fn dismiss_failure(&self, operation_id: &OperationId) {
-        let removed = {
-            let mut inner = self.inner.lock_ignore_poison();
-            let before = inner.failures.len();
-            inner
-                .failures
-                .retain(|f| f.snapshot.operation_id != operation_id.as_str());
-            inner.failures.len() != before
-        };
-        if removed {
-            self.emit_changed();
-        }
-    }
-
-    /// Drops every retained failure and re-broadcasts. No-op (and no broadcast)
-    /// when nothing is retained.
-    pub(crate) fn dismiss_all_failures(&self) {
-        let removed = {
-            let mut inner = self.inner.lock_ignore_poison();
-            let had_any = !inner.failures.is_empty();
-            inner.failures.clear();
-            had_any
-        };
-        if removed {
-            self.emit_changed();
-        }
-    }
-
-    /// Ids of all currently `Running` (not Paused) ops, for `pause_all`.
-    pub(super) fn running_ids(&self) -> Vec<OperationId> {
-        let inner = self.inner.lock_ignore_poison();
-        inner
-            .order
-            .iter()
-            .filter(|id| {
-                inner
-                    .records
-                    .get(*id)
-                    .is_some_and(|r| r.status == LifecycleStatus::Running)
-            })
-            .cloned()
-            .collect()
-    }
-
-    /// Ids of all currently `Paused` ops, for `resume_all`.
-    fn paused_ids(&self) -> Vec<OperationId> {
-        let inner = self.inner.lock_ignore_poison();
-        inner
-            .order
-            .iter()
-            .filter(|id| {
-                inner
-                    .records
-                    .get(*id)
-                    .is_some_and(|r| r.status == LifecycleStatus::Paused)
-            })
-            .cloned()
-            .collect()
-    }
-
-    /// Whether any op the manager holds, Queued, Running, or Paused, names
-    /// `volume_id` as its source or destination.
-    fn names_volume(&self, volume_id: &VolumeId) -> bool {
-        self.inner
-            .lock_ignore_poison()
-            .records
-            .values()
-            .any(|r| r.descriptor.volume_ids.iter().any(|id| id == volume_id))
-    }
-
-    /// The thin registry snapshot (membership + status), FIFO order.
-    pub(crate) fn list(&self) -> Vec<OperationSnapshot> {
-        self.numbered_list().1
-    }
-
-    /// [`Self::list`] with the snapshot's number: a higher one was read off
-    /// the records later.
-    fn numbered_list(&self) -> (u64, Vec<OperationSnapshot>) {
-        let (number, mut rows) = {
-            let mut inner = self.inner.lock_ignore_poison();
-            inner.snapshots += 1;
-            (inner.snapshots, inner.snapshot())
-        };
-        // The live policy is the operation's own state, and the start time is the
-        // status cache's admission stamp, both joined here after the records lock
-        // is released. A retained failure has neither left, so its row keeps
-        // `None` for both.
-        for row in rows.iter_mut().filter(|row| row.status != LifecycleStatus::Failed) {
-            let operation_id = OperationId::from_wire(row.operation_id.as_str());
-            if let Some(state) = self.registry.get(&operation_id) {
-                row.conflict_policy = state.conflict_policy.current();
-            }
-            row.started_at = self.status.snapshot(&operation_id, None).map(|s| s.started_at);
-        }
-        (number, rows)
-    }
-
-    /// Re-broadcasts `operations-changed` for a change the records don't hold:
-    /// an operation's latched conflict policy (`conflict_policy_cell.rs`).
-    pub(crate) fn broadcast_changed(&self) {
-        self.emit_changed();
     }
 
     /// Test-only: lanes currently reserved (in-use count per lane).
@@ -1099,48 +786,10 @@ impl OperationManager {
         self.admission_passes.load(Ordering::SeqCst)
     }
 
-    /// The lifecycle status of a LIVE record, or `None` once the op has settled
-    /// and left the registry.
-    ///
-    /// Deliberately records-only, so `None` means one thing: the manager no
-    /// longer tracks this operation. A retained failure is not consulted because
-    /// it can't be reached this way — a failure is retained from the same
-    /// cleanup that unregisters the status-cache row, so the one caller that
-    /// joins by id (`status_cache::get_operation_status`) has already returned
-    /// `None` by then. `snapshot()` is where the two sources are joined.
-    pub(crate) fn lifecycle_status(&self, operation_id: &OperationId) -> Option<LifecycleStatus> {
-        self.inner
-            .lock_ignore_poison()
-            .records
-            .get(operation_id)
-            .map(|r| r.status)
-    }
-
     /// `operations-changed` broadcasts attempted so far. See [`Self::emits`].
     #[cfg(test)]
     pub(crate) fn emit_count(&self) -> u64 {
         self.emits.load(Ordering::SeqCst)
-    }
-
-    /// Tells the host the queue as it stands. Broadcasts race (a quick
-    /// operation settles on the runtime while its registration is still
-    /// broadcasting on the caller's thread), so each snapshot is numbered under
-    /// the records lock, and one older than what the host already heard is
-    /// dropped: the newer one said everything it would, and landing after it
-    /// would leave every queue view on a list that no longer holds.
-    ///
-    /// The host call runs under the `sent` lock, the documented exception to
-    /// `src/host/CLAUDE.md`'s rule, for the same reason as the busy set's: a
-    /// stale snapshot must never land last.
-    fn emit_changed(&self) {
-        self.emits.fetch_add(1, Ordering::SeqCst);
-        let (number, operations) = self.numbered_list();
-        let mut sent = self.sent.lock_ignore_poison();
-        if number < *sent {
-            return;
-        }
-        *sent = number;
-        self.host.events().operations_changed(OperationsChanged { operations });
     }
 }
 
