@@ -5,6 +5,7 @@
 use std::time::Duration;
 
 use cmdr_fs::deadline::{blocking_typed_result_with_timeout, blocking_with_timeout};
+use cmdr_listing::Listings;
 use tauri::AppHandle;
 
 use super::super::{Offered, OpenWithOutcome, OpenWithRows};
@@ -29,15 +30,15 @@ const OFFERED_TIMEOUT: Duration = Duration::from_secs(2);
 const FIND_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// [`super::is_offered`]. In memory.
-pub(crate) fn is_offered(app: &AppHandle, rows: &OpenWithRows) -> bool {
+pub(crate) fn is_offered(app: &AppHandle, listings: &Listings, rows: &OpenWithRows) -> bool {
     // A folder on a server or a phone has no path another app reads. The right-click menu offers
     // "Open with" over one and says so at the pick.
     let is_out_of_reach = rows.hold_a_folder && !listing_paths_reach_other_apps(rows.listing_id.as_ref());
-    !is_out_of_reach && !split(app, rows).hold_a_folder_only_cmdr_reads
+    !is_out_of_reach && !split(app, listings, rows).hold_a_folder_only_cmdr_reads
 }
 
 /// The rows by how an app gets each, as the right-click menu splits them.
-fn split(app: &AppHandle, rows: &OpenWithRows) -> RowsForApps {
+fn split(app: &AppHandle, listings: &Listings, rows: &OpenWithRows) -> RowsForApps {
     // Search results have no listing to ask, but a lone row's kind is known.
     let known = match rows.paths.as_slice() {
         [row] => Some((row.as_str(), rows.hold_a_folder)),
@@ -45,7 +46,7 @@ fn split(app: &AppHandle, rows: &OpenWithRows) -> RowsForApps {
     };
     rows_for_apps(
         RemoteEditing::of(app).as_deref(),
-        crate::listing_host::listings(),
+        listings,
         &rows.paths,
         rows.listing_id.as_ref(),
         known,
@@ -53,8 +54,8 @@ fn split(app: &AppHandle, rows: &OpenWithRows) -> RowsForApps {
 }
 
 /// [`super::offered`].
-pub(crate) async fn offered(app: &AppHandle, rows: OpenWithRows) -> Option<Offered> {
-    let split = split(app, &rows);
+pub(crate) async fn offered(app: &AppHandle, listings: &Listings, rows: OpenWithRows) -> Option<Offered> {
+    let split = split(app, listings, &rows);
     let answer = blocking_with_timeout(OFFERED_TIMEOUT, None, move || {
         let menu = compute_open_with_menu(paths_to_ask_about(&split.native, &split.server_file_names));
         Some(Offered {
@@ -84,8 +85,13 @@ fn as_choice(candidate: AppCandidate) -> OpenRuleAppChoice {
 }
 
 /// [`super::open_with`].
-pub(crate) async fn open_with(app: &AppHandle, picked: RuleApp, rows: OpenWithRows) -> OpenWithOutcome {
-    if !is_offered(app, &rows) {
+pub(crate) async fn open_with(
+    app: &AppHandle,
+    listings: &Listings,
+    picked: RuleApp,
+    rows: OpenWithRows,
+) -> OpenWithOutcome {
+    if !is_offered(app, listings, &rows) {
         return OpenWithOutcome::FolderOnlyCmdrReads;
     }
     let found = blocking_typed_result_with_timeout(
@@ -116,8 +122,8 @@ pub(crate) async fn open_with(app: &AppHandle, picked: RuleApp, rows: OpenWithRo
 }
 
 /// [`super::open_with_other`].
-pub(crate) async fn open_with_other(app: &AppHandle, rows: OpenWithRows) -> OpenWithOutcome {
-    if !is_offered(app, &rows) {
+pub(crate) async fn open_with_other(app: &AppHandle, listings: &Listings, rows: OpenWithRows) -> OpenWithOutcome {
+    if !is_offered(app, listings, &rows) {
         return OpenWithOutcome::FolderOnlyCmdrReads;
     }
     let handle = app.clone();

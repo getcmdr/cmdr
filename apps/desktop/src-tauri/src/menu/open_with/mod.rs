@@ -160,7 +160,7 @@ pub(crate) fn listed_row_is_folder(
 
 /// The rows a menu's "Open with" acts on, split by how an app gets each. The right-click menu and the
 /// pane's own (`menu/pane_open_with/`) both ask here, so they offer the same over the same rows.
-#[cfg(any(target_os = "macos", test))]
+#[allow(dead_code, reason = "only macOS's menus split their rows here")]
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct RowsForApps {
     /// The rows with a path of their own on this Mac, or inside something that has one.
@@ -174,7 +174,7 @@ pub(crate) struct RowsForApps {
 
 /// Splits `rows` for a menu. `known` is a row whose kind the caller already has, for a listing that
 /// doesn't hold it. In memory: the route is read off each path, a kind off the pane's listing.
-#[cfg(any(target_os = "macos", test))]
+#[allow(dead_code, reason = "only macOS's menus split their rows here")]
 pub(crate) fn rows_for_apps(
     editing: Option<&RemoteEditing>,
     listings: &Listings,

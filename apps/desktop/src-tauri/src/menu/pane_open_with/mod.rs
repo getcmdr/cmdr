@@ -3,7 +3,7 @@
 //! `menu::open_with::launch_with`, so archive copies, refusals, and what's remembered are the same.
 //! macOS only: elsewhere it lists nothing and opens nothing (`platform/none.rs`).
 
-use cmdr_listing::ListingId;
+use cmdr_listing::{ListingId, Listings};
 use serde::Serialize;
 use tauri::AppHandle;
 
@@ -81,8 +81,8 @@ fn each_once(offered: Vec<OpenRuleAppChoice>) -> Vec<OpenRuleAppChoice> {
 }
 
 /// The OS's apps for `rows`.
-pub(crate) async fn apps(app: &AppHandle, rows: OpenWithRows) -> OpenWithMenuApps {
-    platform::offered(app, rows)
+pub(crate) async fn apps(app: &AppHandle, listings: &Listings, rows: OpenWithRows) -> OpenWithMenuApps {
+    platform::offered(app, listings, rows)
         .await
         .map_or_else(OpenWithMenuApps::default, |answer| OpenWithMenuApps {
             suggested: each_once(answer.choices),
@@ -91,11 +91,16 @@ pub(crate) async fn apps(app: &AppHandle, rows: OpenWithRows) -> OpenWithMenuApp
 }
 
 /// Opens `rows` with `picked`, wherever that app is now.
-pub(crate) async fn open_with(app: &AppHandle, picked: RuleApp, rows: OpenWithRows) -> OpenWithOutcome {
-    platform::open_with(app, picked, rows).await
+pub(crate) async fn open_with(
+    app: &AppHandle,
+    listings: &Listings,
+    picked: RuleApp,
+    rows: OpenWithRows,
+) -> OpenWithOutcome {
+    platform::open_with(app, listings, picked, rows).await
 }
 
 /// Opens `rows` with an app the person picks in a panel.
-pub(crate) async fn open_with_other(app: &AppHandle, rows: OpenWithRows) -> OpenWithOutcome {
-    platform::open_with_other(app, rows).await
+pub(crate) async fn open_with_other(app: &AppHandle, listings: &Listings, rows: OpenWithRows) -> OpenWithOutcome {
+    platform::open_with_other(app, listings, rows).await
 }

@@ -11,6 +11,7 @@ use crate::file_system::open_rules::RuleApp;
 use crate::file_system::send_to::list::{remove, set_letter};
 use crate::file_system::send_to::{SendToList, SendToRefusal};
 use crate::file_system::tool_wiring::send_to as wiring;
+use crate::listing_host::listings;
 use crate::menu::pane_open_with::{self, OpenWithMenuApps, OpenWithOutcome};
 
 /// The rows a pick opens, as the pane had them when the menu went up.
@@ -69,7 +70,7 @@ pub async fn send_to_set_letter(
 #[tauri::command]
 #[specta::specta]
 pub async fn open_with_menu_offered(app: AppHandle, rows: OpenWithMenuRows) -> bool {
-    pane_open_with::platform::is_offered(&app, &rows.into_rows())
+    pane_open_with::platform::is_offered(&app, listings(), &rows.into_rows())
 }
 
 /// The remembered apps for the pane's "Open with" menu. A stalled lookup doesn't hold them up for
@@ -84,19 +85,19 @@ pub async fn open_with_menu_remembered(app: AppHandle) -> SendToList {
 #[tauri::command]
 #[specta::specta]
 pub async fn open_with_menu_apps(app: AppHandle, rows: OpenWithMenuRows) -> OpenWithMenuApps {
-    pane_open_with::apps(&app, rows.into_rows()).await
+    pane_open_with::apps(&app, listings(), rows.into_rows()).await
 }
 
 /// Opens `rows` with `picked`, found again first: one that's gone opens nothing.
 #[tauri::command]
 #[specta::specta]
 pub async fn open_with_menu_pick(app: AppHandle, picked: RuleApp, rows: OpenWithMenuRows) -> OpenWithOutcome {
-    pane_open_with::open_with(&app, picked, rows.into_rows()).await
+    pane_open_with::open_with(&app, listings(), picked, rows.into_rows()).await
 }
 
 /// Opens `rows` with an app the person picks in macOS's panel ("Other…").
 #[tauri::command]
 #[specta::specta]
 pub async fn open_with_menu_pick_other(app: AppHandle, rows: OpenWithMenuRows) -> OpenWithOutcome {
-    pane_open_with::open_with_other(&app, rows.into_rows()).await
+    pane_open_with::open_with_other(&app, listings(), rows.into_rows()).await
 }
