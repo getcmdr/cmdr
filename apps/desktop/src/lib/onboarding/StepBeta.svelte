@@ -109,8 +109,7 @@
 
     /**
      * Timers armed by `openAndTick`, cleared on destroy. A tick landing after the wizard
-     * closed would write into state `closeWizard()` has already reset, so the next launch
-     * would open on a checklist that ticks itself.
+     * closed and opened again would tick a row in the fresh checklist by itself.
      */
     const tickTimers: number[] = []
     /** Set on destroy, so a page that opens after the step is gone arms no timer to clear. */

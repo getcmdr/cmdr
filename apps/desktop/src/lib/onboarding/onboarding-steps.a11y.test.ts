@@ -18,7 +18,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { mount, tick, unmount, flushSync } from 'svelte'
 import {
-  closeWizard,
   resetForTesting,
   openWizard,
   setCurrentStep,
@@ -140,7 +139,6 @@ afterEach(async () => {
     mounted.target.remove()
     mounted = undefined
   }
-  closeWizard()
   resetForTesting()
 })
 
@@ -216,7 +214,6 @@ describe('StepFda a11y', () => {
     // Same reason as in `StepFda.test.ts`: off macOS the safety-net guard would short-circuit
     // the render.
     onTestFinished(withPlatform('macos'))
-    closeWizard()
     resetForTesting()
     openWizard('first-launch')
   })
@@ -269,7 +266,6 @@ describe('StepAi a11y', () => {
     stubs.settingsMap['ai.cloudProviderConfigs'] = '{}'
     stubs.settingsMap['ai.localContextSize'] = '4096'
     stubs.getSetting = (id: string) => stubs.settingsMap[id] ?? ''
-    closeWizard()
     resetForTesting()
     openWizard('force')
     setCurrentStep(2)
@@ -325,7 +321,6 @@ describe('StepBeta a11y', () => {
     stubs.settingsMap['onboarding.termsAcceptedVersion'] = ''
     stubs.settingsMap['onboarding.termsAcceptedAt'] = ''
     stubs.getSetting = (id: string) => stubs.settingsMap[id]
-    closeWizard()
     resetForTesting()
     openWizard('force')
     setCurrentStep(3)
@@ -382,7 +377,6 @@ describe('StepOptional a11y', () => {
     stubs.settingsMap['updates.autoCheck'] = true
     stubs.settingsMap['fileOperations.mtpEnabled'] = true
     stubs.getSetting = (id: string) => stubs.settingsMap[id]
-    closeWizard()
     resetForTesting()
     openWizard('force')
     setCurrentStep(3)

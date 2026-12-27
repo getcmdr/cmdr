@@ -108,9 +108,12 @@ export interface WizardFooterButton {
 export type BetaChecklistItem = 'star' | 'alternativeTo' | 'email'
 
 interface OnboardingStateData {
-  /** `null` when the wizard is closed; an integer step when open. */
+  /**
+   * `null` until the wizard first opens. It closes by being unmounted, which leaves the step where it was
+   * (`isWizardOnFdaStep`); `openWizard()` sets it afresh.
+   */
   currentStep: OnboardingStep | null
-  /** What opened the wizard. `null` when closed. */
+  /** What opened the wizard. `null` until it first opens. */
   source: OnboardingSource | null
   /** Step 1 variant. Driven from persisted flags + the FDA probe on open. */
   step1Variant: Step1Variant
@@ -135,7 +138,7 @@ interface OnboardingStateData {
    * If set, the wizard renders these buttons in the footer's right slot instead of
    * its default single primary button. The AI step registers its "Go to open beta"
    * forward button here, the Optional step its "Start using Cmdr" finish button. Reset
-   * to `null` on `closeWizard()` / `previousStep()` / step transitions so stale
+   * to `null` on `openWizard()` / `previousStep()` / step transitions so stale
    * handlers never linger.
    */
   footerOverride: WizardFooterButton[] | null
@@ -290,20 +293,6 @@ export function openWizard(source: OnboardingSource, ctx: ResumeContext | null =
   state.step1FooterMode = 'decide'
   state.step1Granted = false
   state.stepTwoBanner = stepTwoBannerFor(ctx)
-}
-
-export function closeWizard(): void {
-  state.currentStep = null
-  state.source = null
-  state.step1Variant = 'first-ask'
-  state.step1FooterMode = 'decide'
-  state.step1Granted = false
-  state.stepTwoBanner = 'stuck'
-  state.aiStepSkipped = false
-  state.footerOverride = null
-  state.footerNote = null
-  state.betaChecklist = { star: false, alternativeTo: false, email: false }
-  state.finishRequestTick = 0
 }
 
 /**
@@ -465,7 +454,7 @@ export function requestWizardComplete(): void {
   state.finishRequestTick++
 }
 
-/** Reset to closed. For use in tests only. */
+/** Reset to never opened. For use in tests only. */
 export function resetForTesting(): void {
   state.currentStep = null
   state.source = null

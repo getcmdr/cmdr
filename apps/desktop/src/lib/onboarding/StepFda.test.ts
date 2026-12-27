@@ -11,13 +11,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 
 import { withCapabilities, withPlatform } from '#lib/platform/test-platform.js'
 import { mount, tick, unmount, flushSync } from 'svelte'
 import StepFda from './StepFda.svelte'
-import {
-  closeWizard,
-  resetForTesting,
-  openWizard,
-  setStep1Variant,
-  getOnboardingState,
-} from './onboarding-state.svelte'
+import { resetForTesting, openWizard, setStep1Variant, getOnboardingState } from './onboarding-state.svelte'
 
 const checkFullDiskAccess = vi.fn<() => Promise<boolean>>(() => Promise.resolve(false))
 const checkFullDiskAccessQuiet = vi.fn<() => Promise<boolean>>(() => Promise.resolve(false))
@@ -82,7 +76,6 @@ describe('StepFda', () => {
   let mounted: ReturnType<typeof mountStep> | undefined
 
   beforeEach(() => {
-    closeWizard()
     resetForTesting()
     openWizard('first-launch')
     checkFullDiskAccess.mockClear()
@@ -104,7 +97,6 @@ describe('StepFda', () => {
       mounted.target.remove()
       mounted = undefined
     }
-    closeWizard()
     resetForTesting()
   })
 
@@ -286,7 +278,6 @@ describe('StepFda on Linux', () => {
   beforeEach(() => {
     onTestFinished(withPlatform('linux'))
     onTestFinished(withCapabilities())
-    closeWizard()
     resetForTesting()
     openWizard('first-launch')
     setStep1Variant('first-ask')
@@ -295,7 +286,6 @@ describe('StepFda on Linux', () => {
   })
 
   afterEach(() => {
-    closeWizard()
     resetForTesting()
   })
 

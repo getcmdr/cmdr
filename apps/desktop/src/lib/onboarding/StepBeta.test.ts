@@ -85,7 +85,7 @@ vi.mock('#lib/managed-policy/managed-policy.svelte.js', async (importOriginal) =
 }))
 
 import StepBeta from './StepBeta.svelte'
-import { closeWizard, resetForTesting, openWizard, setCurrentStep, getOnboardingState } from './onboarding-state.svelte'
+import { resetForTesting, openWizard, setCurrentStep, getOnboardingState } from './onboarding-state.svelte'
 import { TERMS_VERSION, TERMS_URL } from '#lib/legal/terms.js'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 
@@ -165,7 +165,6 @@ describe('StepBeta', () => {
     // calls it; stub it so we can assert both that it ran and how it was asked to animate.
     scrollIntoViewSpy = vi.fn<(options?: boolean | ScrollIntoViewOptions) => void>()
     Element.prototype.scrollIntoView = scrollIntoViewSpy
-    closeWizard()
     resetForTesting()
     openWizard('force')
     setCurrentStep(3)
@@ -177,7 +176,6 @@ describe('StepBeta', () => {
       mounted.target.remove()
       mounted = undefined
     }
-    closeWizard()
     resetForTesting()
   })
 
@@ -525,7 +523,6 @@ describe('StepBeta under an organization’s policy', () => {
 
   beforeEach(() => {
     settingsMap['analytics.enabled'] = true
-    closeWizard()
     resetForTesting()
     openWizard('force')
     setCurrentStep(3)
@@ -538,7 +535,6 @@ describe('StepBeta under an organization’s policy', () => {
       mounted.target.remove()
       mounted = undefined
     }
-    closeWizard()
     resetForTesting()
   })
 

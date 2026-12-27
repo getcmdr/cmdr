@@ -21,7 +21,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, tick, unmount, flushSync } from 'svelte'
 import OnboardingWizard from './OnboardingWizard.svelte'
 import {
-  closeWizard,
   getOnboardingState,
   resetForTesting,
   openWizard,
@@ -146,7 +145,6 @@ describe('OnboardingWizard', () => {
   let mounted: ReturnType<typeof mountWizard> | undefined
 
   beforeEach(() => {
-    closeWizard()
     resetForTesting()
     _resetOpenDialogsForTesting()
     policyLocks.clear()
@@ -158,7 +156,6 @@ describe('OnboardingWizard', () => {
       mounted.target.remove()
       mounted = undefined
     }
-    closeWizard()
     resetForTesting()
   })
 

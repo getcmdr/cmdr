@@ -17,7 +17,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, tick, unmount, flushSync } from 'svelte'
 import StepOptional from './StepOptional.svelte'
-import { closeWizard, resetForTesting, openWizard, setCurrentStep, getOnboardingState } from './onboarding-state.svelte'
+import { resetForTesting, openWizard, setCurrentStep, getOnboardingState } from './onboarding-state.svelte'
 
 // In-memory settings store. `setSetting` mutates the map AND records the call so we
 // can assert which IDs got written.
@@ -71,7 +71,6 @@ describe('StepOptional', () => {
     settingsMap['updates.autoCheck'] = true
     settingsMap['fileOperations.mtpEnabled'] = true
     setSetting.mockClear()
-    closeWizard()
     resetForTesting()
     openWizard('force')
     setCurrentStep(3)
@@ -83,7 +82,6 @@ describe('StepOptional', () => {
       mounted.target.remove()
       mounted = undefined
     }
-    closeWizard()
     resetForTesting()
   })
 

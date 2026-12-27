@@ -37,7 +37,6 @@ import type { SettingLock } from '#lib/ipc/bindings.js'
 import { lockAllowsWrite, lockedValue } from '#lib/managed-policy/overlay.js'
 import StepAi from './StepAi.svelte'
 import {
-  closeWizard,
   resetForTesting,
   openWizard,
   setStepTwoBanner,
@@ -251,7 +250,6 @@ describe('StepAi', () => {
 
   beforeEach(() => {
     resetSettings()
-    closeWizard()
     resetForTesting()
     policyLocks.clear()
     // Land us on step 2 with a default banner; tests override per case.
@@ -304,7 +302,6 @@ describe('StepAi', () => {
       mounted.target.remove()
       mounted = undefined
     }
-    closeWizard()
     resetForTesting()
   })
 
