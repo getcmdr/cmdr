@@ -151,7 +151,7 @@ impl SftpVolume {
         let auto_reconnect = inner.auto_reconnect.load(Ordering::Relaxed);
         inner.host.runtime().spawn(async move {
             // Dropping the transport IS the shutdown; the engine's own drop
-            // orders it and both its tasks exit. ❌ Never `Sftp::close()` here:
+            // orders it and both its tasks exit. Not `Sftp::close()`:
             // it hangs forever over a `russh` channel (`DETAILS.md` § hazard 1).
             inner.drop_dead_session().await;
             drop(inner);

@@ -14,7 +14,7 @@ Cmdr's SFTP backend: one SSH connection and one SFTP channel per volume. No `tau
 ## Must-knows
 
 - **❗ Keep `russh` in `transport`.** A bump stays one place's problem.
-- **❌ Never call `Sftp::close()`** — it hangs forever over a `russh` channel; dropping the session IS the shutdown.
+- **Dropping the session IS the shutdown**; clippy bans `Sftp::close()`, which hangs forever over a `russh` channel.
 - **❗ `File::close()` is the opposite: awaited, and only by its LAST clone.** A surviving clone makes it a silent
   no-op, and the upload loses bytes.
 - **❗ A hello that never arrives ends in `transport::stop_engine`, ❌ never a bare `drop(session)`**: the engine's

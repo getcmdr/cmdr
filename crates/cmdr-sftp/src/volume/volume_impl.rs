@@ -563,7 +563,7 @@ impl Volume for SftpVolume {
         // moved, so it can't report a disconnect for a volume that is leaving.
         self.inner.connection.mark_gone_silently();
         // Dropping the transport IS the shutdown, and it needs an async context to
-        // take the session out of its lock. ❌ Never `Sftp::close()`: it awaits a
+        // take the session out of its lock. Not `Sftp::close()`: it awaits a
         // read task that a `russh` channel never ends, so it hangs forever.
         let inner = Arc::clone(&self.inner);
         inner.host.runtime().clone().spawn(async move {
