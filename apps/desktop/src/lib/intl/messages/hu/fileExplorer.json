@@ -2183,6 +2183,14 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
+  "fileExplorer.navigation.volumeColor": "Panel színe",
+  "@fileExplorer.navigation.volumeColor": {
+    "sourceHash": "e7c6eec"
+  },
+  "fileExplorer.navigation.noVolumeColor": "Nincs szín",
+  "@fileExplorer.navigation.noVolumeColor": {
+    "sourceHash": "e3a821f"
+  },
   "fileExplorer.shareParentRow.hint": "A „..” {server} megosztásaihoz vitt. Nem szeretnéd itt látni? Kapcsold ki lent, vagy bármikor a kötetválasztóban, a megosztás menüjében.",
   "@fileExplorer.shareParentRow.hint": {
     "sourceHash": "9a36c30"

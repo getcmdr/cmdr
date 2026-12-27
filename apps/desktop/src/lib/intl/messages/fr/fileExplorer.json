@@ -2193,6 +2193,14 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
+  "fileExplorer.navigation.volumeColor": "Couleur du panneau",
+  "@fileExplorer.navigation.volumeColor": {
+    "sourceHash": "e7c6eec"
+  },
+  "fileExplorer.navigation.noVolumeColor": "Aucune couleur",
+  "@fileExplorer.navigation.noVolumeColor": {
+    "sourceHash": "e3a821f"
+  },
   "fileExplorer.shareParentRow.hint": "« .. » a ouvert la liste des partages du serveur {server}. Vous ne voulez pas de « .. » ici ? Désactivez-le ci-dessous, ou à tout moment dans le menu du partage, dans le sélecteur de volume.",
   "@fileExplorer.shareParentRow.hint": {
     "sourceHash": "9a36c30"

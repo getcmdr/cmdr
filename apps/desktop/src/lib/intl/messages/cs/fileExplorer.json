@@ -2185,6 +2185,14 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
+  "fileExplorer.navigation.volumeColor": "Barva panelu",
+  "@fileExplorer.navigation.volumeColor": {
+    "sourceHash": "e7c6eec"
+  },
+  "fileExplorer.navigation.noVolumeColor": "Bez barvy",
+  "@fileExplorer.navigation.noVolumeColor": {
+    "sourceHash": "e3a821f"
+  },
   "fileExplorer.shareParentRow.hint": "Položka „..“ vás zavedla ke sdíleným složkám na serveru „{server}“. Nechcete ji tu mít? Vypněte ji níže, nebo kdykoli v nabídce sdílené složky v přepínači svazků.",
   "@fileExplorer.shareParentRow.hint": {
     "sourceHash": "9a36c30"

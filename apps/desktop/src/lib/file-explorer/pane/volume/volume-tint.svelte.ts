@@ -1,12 +1,11 @@
 /**
- * Per-pane background tinting by volume type.
+ * Per-pane background tinting: the volume's own color, else its type's.
  *
- * Three reactive state slots track the current values of
- * `appearance.tint{Local,Smb,Mtp}` (`tintSmb` covers every server kind). `FilePane.svelte` calls
- * `getPaneTintBg(...)` on every render of its volume info; the call resolves
- * the pane's volume kind and returns either a `color-mix(...)` expression
- * (modern WebKit) or a precomputed sRGB hex (old WebKit), or `null` when the
- * user picked "none" for that kind.
+ * Reactive state slots track `appearance.volumeColors` (one color per volume, `volume-colors.ts`)
+ * and `appearance.tint{Local,Smb,Mtp}` (`tintSmb` covers every server kind). `FilePane.svelte` calls
+ * `getPaneTintBg(...)` for the volume its path bar names; the call takes that volume's own color,
+ * else its kind's, and returns either a `color-mix(...)` expression (modern WebKit) or a
+ * precomputed sRGB hex (old WebKit), or `null` when neither is set.
  *
  * Two implementations, picked once at module load:
  * - Modern path: returns the `color-mix(in oklch, ...)` string over the pane
@@ -35,10 +34,13 @@ import { hasColorMix } from '#lib/utils/webkit-compat.js'
 import { dependOn } from '#lib/utils/reactivity.js'
 import { mixSrgb } from '#lib/utils/srgb-mix.js'
 import { paneTintMix } from './pane-tint-mix.js'
+import { parseVolumeColors, type VolumeColor } from './volume-colors.js'
 
 let tintLocal = $state<VolumeTintColor>('none')
 let tintSmb = $state<VolumeTintColor>('none')
 let tintMtp = $state<VolumeTintColor>('none')
+// Replaced whole on every change, so it needs no deep reactivity.
+let volumeColors = $state.raw<ReadonlyMap<string, VolumeColor>>(new Map())
 // Reactive trigger so `getPaneTintBg`'s `$derived` callers recompute when the
 // color scheme or Increase contrast flips. Only meaningful on the old-WebKit
 // branch (the modern `color-mix()` string is re-evaluated by CSS at paint).
@@ -55,6 +57,7 @@ export function initVolumeTints(): void {
   tintLocal = getSetting('appearance.tintLocal')
   tintSmb = getSetting('appearance.tintSmb')
   tintMtp = getSetting('appearance.tintMtp')
+  volumeColors = parseVolumeColors(getSetting('appearance.volumeColors'))
   unsubs.push(
     onSpecificSettingChange('appearance.tintLocal', (v) => {
       tintLocal = v
@@ -64,6 +67,9 @@ export function initVolumeTints(): void {
     }),
     onSpecificSettingChange('appearance.tintMtp', (v) => {
       tintMtp = v
+    }),
+    onSpecificSettingChange('appearance.volumeColors', (v) => {
+      volumeColors = parseVolumeColors(v)
     }),
   )
   // Only the JS-mix branch needs to listen to media changes — the CSS-mix
@@ -149,6 +155,20 @@ function tintForKind(kind: VolumeKind): VolumeTintColor {
   return 'none'
 }
 
+/** The color this volume was given in the volume switcher, or `null` for none (reactive). */
+export function getVolumeColor(volumeId: string): VolumeColor | null {
+  return volumeColors.get(volumeId) ?? null
+}
+
+/** The tint a pane on this volume shows: its own color, else its kind's from Settings (reactive). */
+function tintFor(
+  volumeId: string,
+  fsType: string | undefined,
+  category: LocationCategory | undefined,
+): VolumeTintColor {
+  return getVolumeColor(volumeId) ?? tintForKind(volumeKindFor(volumeId, fsType, category))
+}
+
 function readCssVar(name: string): string {
   if (typeof window === 'undefined') return ''
   return window.getComputedStyle(document.documentElement).getPropertyValue(name).trim()
@@ -185,7 +205,7 @@ function computeTintHex(tint: VolumeTintColor): string | null {
 
 /**
  * Reactive: returns the `background-color` value for the pane, or `null`
- * when no tint is configured for this volume's kind.
+ * when neither this volume nor its kind has a tint.
  *
  * On modern WebKit (the default) the returned string is a `color-mix(...)`
  * expression that CSS re-evaluates on every paint, so the dark/light swap
@@ -199,8 +219,7 @@ export function getPaneTintBg(
   fsType: string | undefined,
   category: LocationCategory | undefined,
 ): string | null {
-  const kind = volumeKindFor(volumeId, fsType, category)
-  const tint = tintForKind(kind)
+  const tint = tintFor(volumeId, fsType, category)
   if (tint === 'none') return null
   if (hasColorMix) {
     return paneTintMix(tint)
@@ -222,8 +241,7 @@ export function getPaneTintName(
   fsType: string | undefined,
   category: LocationCategory | undefined,
 ): VolumeTintColor | null {
-  const kind = volumeKindFor(volumeId, fsType, category)
-  const tint = tintForKind(kind)
+  const tint = tintFor(volumeId, fsType, category)
   if (tint === 'none') return null
   // Touch the reactive trigger for the old-WebKit path so callers stay
   // reactive to media flips (same rationale as `getPaneTintBg`).

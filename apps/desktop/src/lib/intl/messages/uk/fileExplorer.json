@@ -2182,6 +2182,14 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
+  "fileExplorer.navigation.volumeColor": "Колір панелі",
+  "@fileExplorer.navigation.volumeColor": {
+    "sourceHash": "e7c6eec"
+  },
+  "fileExplorer.navigation.noVolumeColor": "Без кольору",
+  "@fileExplorer.navigation.noVolumeColor": {
+    "sourceHash": "e3a821f"
+  },
   "fileExplorer.shareParentRow.hint": "Через «..» ви перейшли до спільних папок сервера «{server}». Не хочете бачити тут «..»? Вимкніть цей рядок нижче або будь-коли в меню спільної папки в перемикачі томів.",
   "@fileExplorer.shareParentRow.hint": {
     "sourceHash": "9a36c30"

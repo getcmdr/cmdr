@@ -382,6 +382,14 @@
   "@settings.appearance.tintMtp.keywords": {
     "sourceHash": "332d7b6"
   },
+  "settings.appearance.volumeColors.label": "Couleurs des volumes",
+  "@settings.appearance.volumeColors.label": {
+    "sourceHash": "bb2d8e6"
+  },
+  "settings.appearance.volumeColors.description": "Pour colorer un seul volume, choisissez une couleur dans son menu, dans le sélecteur de volume.",
+  "@settings.appearance.volumeColors.description": {
+    "sourceHash": "ef70f9b"
+  },
   "settings.appearance.textSize.label": "Taille du texte",
   "@settings.appearance.textSize.label": {
     "sourceHash": "d68761c"

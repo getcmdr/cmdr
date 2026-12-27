@@ -2186,6 +2186,14 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
+  "fileExplorer.navigation.volumeColor": "Màu khung",
+  "@fileExplorer.navigation.volumeColor": {
+    "sourceHash": "e7c6eec"
+  },
+  "fileExplorer.navigation.noVolumeColor": "Không màu",
+  "@fileExplorer.navigation.noVolumeColor": {
+    "sourceHash": "e3a821f"
+  },
   "fileExplorer.shareParentRow.hint": "“..” đã đưa bạn tới các mục chia sẻ của {server}. Không muốn thấy “..” ở đây? Hãy tắt bên dưới, hoặc tắt bất cứ lúc nào trong menu của mục chia sẻ ở bộ chọn ổ đĩa.",
   "@fileExplorer.shareParentRow.hint": {
     "sourceHash": "9a36c30"

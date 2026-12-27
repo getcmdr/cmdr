@@ -2179,6 +2179,14 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
+  "fileExplorer.navigation.volumeColor": "窗格顏色",
+  "@fileExplorer.navigation.volumeColor": {
+    "sourceHash": "e7c6eec"
+  },
+  "fileExplorer.navigation.noVolumeColor": "沒有顏色",
+  "@fileExplorer.navigation.noVolumeColor": {
+    "sourceHash": "e3a821f"
+  },
   "fileExplorer.shareParentRow.hint": "「..」帶你來到了 {server} 的共享資料夾。不想在這裡看到「..」？在下面關閉它，或隨時到卷宗切換器裡這個共享資料夾的選單關閉。",
   "@fileExplorer.shareParentRow.hint": {
     "sourceHash": "9a36c30"

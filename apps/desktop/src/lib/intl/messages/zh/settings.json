@@ -381,6 +381,14 @@
   "@settings.appearance.tintMtp.keywords": {
     "sourceHash": "332d7b6"
   },
+  "settings.appearance.volumeColors.label": "宗卷颜色",
+  "@settings.appearance.volumeColors.label": {
+    "sourceHash": "bb2d8e6"
+  },
+  "settings.appearance.volumeColors.description": "要为单个宗卷设置颜色，请在宗卷选择器里这个宗卷的菜单中选择一种颜色。",
+  "@settings.appearance.volumeColors.description": {
+    "sourceHash": "ef70f9b"
+  },
   "settings.appearance.textSize.label": "文本大小",
   "@settings.appearance.textSize.label": {
     "sourceHash": "d68761c"

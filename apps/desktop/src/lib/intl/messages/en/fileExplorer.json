@@ -3482,6 +3482,14 @@
     "screenshot": "pane-volume-chooser.png",
     "visibility": "tooltip"
   },
+  "fileExplorer.navigation.volumeColor": "Pane color",
+  "@fileExplorer.navigation.volumeColor": {
+    "description": "Heading over a small grid of color samples in the submenu of a volume's row in the volume switcher (a drive, a cloud folder, a server, a phone). The picked color faintly tints the background of every pane that shows this volume. \"pane\" is one of Cmdr's two side-by-side file lists: use the same word as in Settings > Appearance > Colors and formats > Pane tints. Also read by screen readers as the name of the color group."
+  },
+  "fileExplorer.navigation.noVolumeColor": "No color",
+  "@fileExplorer.navigation.noVolumeColor": {
+    "description": "Menu item under the color grid in a volume's submenu in the volume switcher. Takes this volume's own color away, so its panes go back to the tint picked in Settings for its kind of volume. Wears the checkmark while the volume has no color of its own."
+  },
   "fileExplorer.shareParentRow.hint": "“..” took you to {server}’s shares. Don’t want it here? Turn it off below, or any time in the share’s menu in the volume switcher.",
   "@fileExplorer.shareParentRow.hint": {
     "description": "Text of a one-time notification, shown the first time someone opens “..” in a network share’s top folder and lands on the list of that server’s shares. “It” is that “..” row in the share’s top folder. “Turn it off below” points at the buttons under the text (fileExplorer.shareParentRow.turnOffForShare and .turnOffForAll). “The share’s menu in the volume switcher” is the submenu of the share’s row in the drive list that opens from the pane’s header. Keep “..” as written.",

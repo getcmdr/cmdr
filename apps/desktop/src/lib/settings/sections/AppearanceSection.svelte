@@ -355,10 +355,14 @@
         </SectionCard>
     {/if}
 
-    {#if anyVisible(shouldShow, 'appearance.tintLocal', 'appearance.tintSmb', 'appearance.tintMtp')}
+    {#if anyVisible(shouldShow, 'appearance.tintLocal', 'appearance.tintSmb', 'appearance.tintMtp', 'appearance.volumeColors')}
         <SectionCard label={tString('settings.appearance.card.paneTints')}>
             <p class="tint-group-description">
                 {tString('settings.appearance.tintGroupDescription')}
+                {#if shouldShow('appearance.volumeColors')}
+                    <!-- Picked per volume in the volume switcher, so there's no control for it here. -->
+                    <br />{tString('settings.appearance.volumeColors.description')}
+                {/if}
             </p>
             {#if shouldShow('appearance.tintLocal')}
                 <SettingRow

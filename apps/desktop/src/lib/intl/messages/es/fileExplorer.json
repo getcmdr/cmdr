@@ -2186,6 +2186,14 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
+  "fileExplorer.navigation.volumeColor": "Color del panel",
+  "@fileExplorer.navigation.volumeColor": {
+    "sourceHash": "e7c6eec"
+  },
+  "fileExplorer.navigation.noVolumeColor": "Sin color",
+  "@fileExplorer.navigation.noVolumeColor": {
+    "sourceHash": "e3a821f"
+  },
   "fileExplorer.shareParentRow.hint": "“..” te ha llevado a los recursos compartidos de {server}. ¿No lo quieres aquí? Desactívalo abajo o, cuando quieras, desde el menú del recurso compartido en el selector de volúmenes.",
   "@fileExplorer.shareParentRow.hint": {
     "sourceHash": "9a36c30"

@@ -219,6 +219,7 @@ function keyOf(entry: ServerRowMenuEntry): string {
   if (entry.type === 'fix') return entry.fix
   if (entry.type === 'toggle') return entry.toggle
   if (entry.type === 'account') return `account:${entry.account}`
+  if (entry.type === 'color') return `color:${entry.color ?? 'none'}`
   return `share:${entry.share}`
 }
 

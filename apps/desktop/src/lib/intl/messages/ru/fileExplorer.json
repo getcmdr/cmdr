@@ -2182,6 +2182,14 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
+  "fileExplorer.navigation.volumeColor": "Цвет панели",
+  "@fileExplorer.navigation.volumeColor": {
+    "sourceHash": "e7c6eec"
+  },
+  "fileExplorer.navigation.noVolumeColor": "Без цвета",
+  "@fileExplorer.navigation.noVolumeColor": {
+    "sourceHash": "e3a821f"
+  },
   "fileExplorer.shareParentRow.hint": "Через «..» вы попали к общим папкам на сервере {server}. Не хотите видеть здесь «..»? Выключите «..» ниже или в любой момент в меню общей папки в переключателе томов.",
   "@fileExplorer.shareParentRow.hint": {
     "sourceHash": "9a36c30"

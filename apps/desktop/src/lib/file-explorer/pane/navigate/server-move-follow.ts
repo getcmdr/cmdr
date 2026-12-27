@@ -28,8 +28,8 @@
  *    (a dial to the old URL still out, which the move called off).
  * 4. A tab no pane is showing is respelled in place and its pane's tabs saved.
  * 5. `lastUsedPaths` moves to the new id.
- * 6. Per-volume settings keyed by id (the media index's network opt-in and "always
- *    index" choice) move to the new id.
+ * 6. Per-volume settings keyed by id (the volume's color, and the media index's network
+ *    opt-in and "always index" choice) move to the new id.
  *
  * Each window's explorer subscribes on its own. Every step is idempotent, so two
  * windows following one move agree.
@@ -54,7 +54,7 @@ export interface ServerMoveFollowDeps {
   getLastUsedPath: (volumeId: string) => Promise<string | undefined>
   saveLastUsedPath: (record: Location) => Promise<void>
   forgetLastUsedPath: (volumeId: string) => Promise<void>
-  /** Carries per-volume settings keyed by id (the media index's choices) to a place's new id. */
+  /** Carries per-volume settings keyed by id (its color, the media index's choices) to a place's new id. */
   followVolumePrefs: (ids: { oldVolumeId: string; newVolumeId: string }) => Promise<void>
 }
 
