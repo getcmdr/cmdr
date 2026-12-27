@@ -1,8 +1,3 @@
-// Some helpers (`find_newlines`, `EncodingGroup`, `decode_line` re-exports) are
-// consumed by tests and FE-facing IPC layers; the `#[deny(unused)]` lint at the
-// crate root would flag them otherwise.
-#![allow(dead_code, reason = "module-level helpers used by tests and IPC consumers")]
-
 //! File encoding detection, newline scanning, and per-line decoding.
 //!
 //! Three concerns live here:
@@ -11,7 +6,7 @@
 //!    label metadata. Auto-detection via `detect()` reads the first 64 KB of a
 //!    file (BOM sniff + UTF-8 fast path + UTF-16 parity heuristic + Western
 //!    Latin-1 fallback).
-//! 2. `NewlineScanner` / `find_newlines` — emits the absolute byte offset of
+//! 2. `NewlineScanner` — emits the absolute byte offset of
 //!    every `0x0A` byte that constitutes a `U+000A` code unit. ASCII-compatible
 //!    encodings use the SIMD-accelerated `memchr` fast path; UTF-16 uses an
 //!    explicit alignment / carry-byte scanner so a code unit straddling a chunk
@@ -311,10 +306,8 @@ fn utf16_looks_like_text(buf: &[u8], encoding: FileEncoding) -> bool {
     (control as f64 / total_pairs as f64) <= UTF16_MAX_CONTROL_RATIO
 }
 
-/// Stateless convenience for finding newline byte offsets in a single buffer.
-///
-/// Used by `FullLoadBackend` (the whole file fits in memory) and tests. For
-/// streaming reads use [`NewlineScanner`].
+/// Newline byte offsets in a single buffer, for the tests of [`NewlineScanner`].
+#[cfg(test)]
 pub fn find_newlines(buf: &[u8], encoding: FileEncoding) -> Vec<usize> {
     if encoding.is_ascii_newline_compatible() {
         return memchr::memchr_iter(b'\n', buf).collect();

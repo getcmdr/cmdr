@@ -122,11 +122,6 @@ impl MediaTokens {
         self.mint(MediaSource::Volume(media))
     }
 
-    /// Mints a token over bytes the handler fetches on the first request.
-    pub fn mint_deferred_token(&self, source: Arc<dyn DeferredMedia>) -> String {
-        self.mint(MediaSource::Deferred(source))
-    }
-
     /// Mints a token over whatever `source` names.
     pub fn mint(&self, source: MediaSource) -> String {
         let bytes: [u8; 16] = rand::rng().random();

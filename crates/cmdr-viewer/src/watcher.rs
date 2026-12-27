@@ -1,8 +1,3 @@
-#![allow(
-    dead_code,
-    reason = "Subscriber side wires up during session integration in this milestone"
-)]
-
 //! Viewer file watcher: shared `notify-debouncer-full` singleton with one
 //! `Subscription` per `ViewerSession`.
 //!
@@ -84,13 +79,12 @@ pub struct ViewerSubscription {
 
 impl ViewerSubscription {
     /// Returns the next event without blocking.
-    #[allow(dead_code, reason = "exposed for session manager and integration tests")]
+    #[cfg(test)]
     pub fn try_recv(&self) -> Option<WatcherEvent> {
         self.rx.try_recv().ok()
     }
 
     /// Waits up to `timeout` for the next event.
-    #[allow(dead_code, reason = "used by integration tests")]
     pub fn recv_timeout(&self, timeout: Duration) -> Option<WatcherEvent> {
         self.rx.recv_timeout(timeout).ok()
     }

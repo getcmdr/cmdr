@@ -34,7 +34,6 @@ use super::{
 static OPEN_CALL_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 #[cfg(test)]
-#[allow(dead_code, reason = "consumed by session_encoding_test instant-swap test")]
 pub fn test_only_open_call_count() -> usize {
     OPEN_CALL_COUNT.load(Ordering::Relaxed)
 }

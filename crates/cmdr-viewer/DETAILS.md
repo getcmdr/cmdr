@@ -49,8 +49,8 @@ binary-warning classifier.
   UTF-8 offset clamp (surrogate-safe) and byte-offset seeks between chunks to keep `ByteSeek` honest
 - `encoding.rs`: `FileEncoding` enum (UTF-8, UTF-8 with BOM, Windows-1252, ISO-8859-1, Mac Roman, US-ASCII, UTF-16 LE,
   UTF-16 BE), BOM + 64 KB heuristic detection, `NewlineScanner` with carry-byte state for UTF-16 chunked reads,
-  `find_newlines` / `decode_line`, `same_byte_layout` predicate. `NewlineScanner::feed` throughput numbers anchoring the
-  large-log open budget: `docs/notes/viewer-encoding-bench.md`
+  `decode_line`, `same_byte_layout` predicate. `NewlineScanner::feed` throughput numbers anchoring the large-log open
+  budget: `docs/notes/viewer-encoding-bench.md`
 - `full_load.rs`: loads the entire file (<1MB) and splits it into rows at load time, each with its own byte offset; a
   seek is a binary search over those offsets
 - `byte_seek.rs`: seeks by byte offset through `RowRuler` (instant open, no scan). Row numbers ride `bytes_per_row`, one
@@ -509,10 +509,11 @@ answer is always waiting when the marker comes up (`PendingImage`).
 - Absolute paths, `file:`, and every other scheme: `Blocked`, for the reason images block them.
 
 **An image's bytes are fetched on the webview's first request, never during the render.** Each image gets a deferred
-`cmdr-media://` token (`media::DeferredMedia`, `mint_deferred_token`); a repeated source shares one. The scheme handler
-runs `fetch` on a blocking thread with no total deadline, only a 45 s stall rule (`media_protocol::fetch_deferred`, the
-viewer pull's numbers and reasons), then serves the file like any media token. So the text shows at once and each
-picture fills in as it arrives; a picture that can't be had answers 404 and the frontend shows a placeholder.
+`cmdr-media://` token (`media::DeferredMedia`, `MediaSource::Deferred`); a repeated source shares one. The scheme
+handler runs `fetch` on a blocking thread with no total deadline, only a 45 s stall rule
+(`media_protocol::fetch_deferred`, the viewer pull's numbers and reasons), then serves the file like any media token. So
+the text shows at once and each picture fills in as it arrives; a picture that can't be had answers 404 and the frontend
+shows a placeholder.
 
 - `VolumeImage` goes through `materialize::materialize_markdown_image`: served in place when the OS can open it, else
   pulled into a temp (a phone, a zip, a share whose mount went away) under `IMAGE_CAP_BYTES` (32 MiB), watched by its

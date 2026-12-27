@@ -111,17 +111,6 @@ impl FullLoadBackend {
         }
     }
 
-    /// `extend_to` doesn't apply to FullLoad: on an append, the session's
-    /// `apply_tail_extend` reopens the file instead (FullLoad again, or ByteSeek
-    /// past `FULL_LOAD_THRESHOLD`). Calling it is a bug; we panic so the call
-    /// site surfaces fast rather than silently dropping the append.
-    #[allow(dead_code, reason = "called by session::tail_mode_extend defensively")]
-    pub fn extend_to(&self, _new_size: u64, _cancel: &AtomicBool) -> Self {
-        unreachable!(
-            "FullLoadBackend::extend_to should never be called: sessions escalate to ByteSeek before extending"
-        )
-    }
-
     /// Create from in-memory UTF-8 content (for testing). Always opens as UTF-8 with
     /// the legacy split-on-`\n` semantics that pre-encoding tests rely on.
     #[cfg(test)]
