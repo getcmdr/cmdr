@@ -127,7 +127,8 @@ export function createThrottle(fn: () => void, delayMs: number) {
     const now = Date.now()
     const elapsed = now - lastFireTime
 
-    if (elapsed >= delayMs) {
+    // Negative: the clock jumped back, and waiting the jump out could hold the call for hours.
+    if (elapsed >= delayMs || elapsed < 0) {
       lastFireTime = now
       if (timer !== null) {
         clearTimeout(timer)

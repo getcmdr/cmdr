@@ -150,6 +150,15 @@ describe('createThrottle', () => {
     expect(fn).toHaveBeenCalledOnce()
   })
 
+  it('fires at once after the clock jumped back, rather than waiting the jump out', () => {
+    const fn = vi.fn()
+    const throttled = createThrottle(fn, 100)
+    throttled.call()
+    vi.setSystemTime(Date.now() - 60 * 60 * 1000)
+    throttled.call()
+    expect(fn).toHaveBeenCalledTimes(2)
+  })
+
   it('suppresses calls within the delay window, fires trailing', () => {
     const fn = vi.fn()
     const throttled = createThrottle(fn, 100)
