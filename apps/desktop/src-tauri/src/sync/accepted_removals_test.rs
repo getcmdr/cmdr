@@ -87,6 +87,15 @@ async fn review(sessions: &SyncSessions, id: &str) -> SyncReview {
     sessions.review(id, SyncSettings::default()).await.expect("a review")
 }
 
+/// Whether both say the same to a person, whichever plan each is of.
+fn reads_the_same(a: &SyncReview, b: &SyncReview) -> bool {
+    let of_one_plan = |review: &SyncReview| SyncReview {
+        plan_revision: 0,
+        ..review.clone()
+    };
+    of_one_plan(a) == of_one_plan(b)
+}
+
 async fn extras_left(right: &Disk) -> usize {
     let mut left = 0;
     for n in 0..EXTRAS {
@@ -165,10 +174,7 @@ async fn accepting_one_plan_never_starts_another_with_the_same_counts() {
         Err(SyncError::ReviewChanged { review }) => *review,
         other => panic!("expected the new review, got {other:?}"),
     };
-    assert!(
-        new.tells_the_same_as(&accepted),
-        "the case this is about: equal reviews"
-    );
+    assert!(reads_the_same(&new, &accepted), "the case this is about: equal reviews");
     assert_ne!(new.plan_revision, accepted.plan_revision);
     assert_eq!(extras_left(&right).await, 12);
 
@@ -278,7 +284,7 @@ async fn a_word_given_in_another_session_names_no_plan_here() {
     let sessions = store();
     let (_, elsewhere) = mirror(&sessions, &left, &right).await;
     let (id, here) = mirror(&sessions, &left, &right).await;
-    assert!(here.tells_the_same_as(&elsewhere));
+    assert!(reads_the_same(&here, &elsewhere));
 
     assert!(matches!(
         plainly(&sessions, &id, accepting(&elsewhere)).await,
@@ -337,10 +343,10 @@ async fn a_setting_changed_since_needs_a_new_word() {
     assert_eq!(extras_left(&right).await, 12);
 }
 
-// The revision is for the word alone: a plan inside the limit whose review reads the same
-// starts, as it always did, though its revision moved since.
+// Inside the limit nobody asks, so the review is all the person has: a plan that reads the same and
+// takes another file is one they never saw.
 #[tokio::test]
-async fn a_moved_revision_alone_is_no_changed_review() {
+async fn a_plan_that_only_reads_like_the_reviewed_one_never_starts() {
     let (left, right) = over_the_limit().await;
     let sessions = store();
     let (id, _) = mirror(&sessions, &left, &right).await;
@@ -349,12 +355,121 @@ async fn a_moved_revision_alone_is_no_changed_review() {
     }
     let shown = review(&sessions, &id).await;
     assert!(shown.guards.refusals.is_empty(), "{:?}", shown.guards.refusals);
-    sessions.set_filters(&id, SyncShowFilters::default()).expect("filters");
+    pick(&sessions, &id, "extra00", None);
+    pick(&sessions, &id, "extra11", Some(PlanAction::Skip));
 
+    match plainly(&sessions, &id, StartConsent::default()).await {
+        Err(SyncError::ReviewChanged { review }) => assert!(reads_the_same(&review, &shown)),
+        other => panic!("expected the new review, got {other:?}"),
+    }
+    assert_eq!(extras_left(&right).await, 12);
+
+    // Shown now, it's theirs to start.
     plainly(&sessions, &id, StartConsent::default())
         .await
         .expect("the run starts");
-    assert_eq!(extras_left(&right).await, 9);
+    assert!(right.has("/R/extra11").await && !right.has("/R/extra00").await);
+}
+
+// A start asks both drives first, and the plan can move meanwhile: a pick, a re-plan, a re-walk that
+// lands. The guards then read the plan as it is, and what they read is what runs.
+#[tokio::test]
+async fn a_plan_that_moves_while_a_start_asks_the_drives_never_runs() {
+    let (left, right) = over_the_limit().await;
+    let sessions = store();
+    for word in [true, false] {
+        let (id, _) = mirror(&sessions, &left, &right).await;
+        let skipped = if word { 1 } else { 9 };
+        for n in 0..skipped {
+            pick(&sessions, &id, &format!("extra{n:02}"), Some(PlanAction::Skip));
+        }
+        let shown = review(&sessions, &id).await;
+        assert_eq!(shown.guards.refusals.is_empty(), !word);
+        let consent = if word {
+            accepting(&shown)
+        } else {
+            StartConsent::default()
+        };
+
+        let mut starting = std::pin::pin!(plainly(&sessions, &id, consent));
+        assert!(
+            futures_util::poll!(starting.as_mut()).is_pending(),
+            "the drives haven't answered yet"
+        );
+        pick(&sessions, &id, "extra00", None);
+        pick(&sessions, &id, "extra11", Some(PlanAction::Skip));
+
+        assert!(
+            matches!(starting.await, Err(SyncError::ReviewChanged { .. })),
+            "with a word: {word}"
+        );
+    }
+    assert_eq!(extras_left(&right).await, 12);
+}
+
+// The word is for the count alone: a source with nothing but its own set-aside deletes is the empty one.
+#[tokio::test]
+async fn a_source_holding_only_its_set_aside_folder_never_empties_the_other_side() {
+    let (left, right) = over_the_limit().await;
+    left.file("/bare/.cmdr-sync/deleted/2026-12-01 100000/old.txt", b"o", 1)
+        .await;
+    let sessions = store();
+    let hidden = CompareOptions {
+        include_hidden: true,
+        ..options()
+    };
+    let (id, ready) = opened(
+        &sessions,
+        left.at("/bare"),
+        right.at("/R"),
+        SyncMode::MirrorRight,
+        hidden,
+    )
+    .await;
+    let shown = ready.expect("ready").review;
+    match plainly(&sessions, &id, accepting(&shown)).await {
+        Err(SyncError::GuardRefused { refusals }) => assert!(
+            refusals.contains(&GuardRefusal::EmptySideWouldMirror { side: SyncSide::Left }),
+            "{refusals:?}"
+        ),
+        other => panic!("expected the guards' refusal, got {other:?}"),
+    }
+    assert_eq!(extras_left(&right).await, 12);
+}
+
+#[tokio::test]
+async fn a_word_never_starts_a_run_from_a_drive_that_left() {
+    let (left, right) = over_the_limit().await;
+    let sessions = store();
+    let (id, shown) = mirror(&sessions, &left, &right).await;
+    drop(left);
+    assert!(matches!(
+        plainly(&sessions, &id, accepting(&shown)).await,
+        Err(SyncError::CouldntStart { .. })
+    ));
+    assert_eq!(extras_left(&right).await, 12);
+}
+
+// The folder holds 14 files; the filter leaves ten of them.
+#[tokio::test]
+async fn a_filter_never_makes_the_folder_a_small_one() {
+    let (left, right) = over_the_limit().await;
+    left.file("/L/extra99", b"x", 100).await;
+    let sessions = store();
+    let few = CompareOptions {
+        filter: NameFilter {
+            include: vec!["extra*".to_owned()],
+            exclude: vec!["extra0?".to_owned()],
+        },
+        ..options()
+    };
+    let (id, ready) = opened(&sessions, left.at("/L"), right.at("/R"), SyncMode::MirrorRight, few).await;
+    assert_only_the_limit(&ready.expect("ready").review.guards.refusals, 2);
+    assert!(matches!(
+        plainly(&sessions, &id, StartConsent::default()).await,
+        Err(SyncError::GuardRefused { .. })
+    ));
+    assert_eq!(extras_left(&right).await, 12);
 }
 
 #[tokio::test]

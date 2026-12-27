@@ -80,23 +80,10 @@ pub struct SyncReview {
     pub guards: GuardOutcome,
     /// How each side's deletes go.
     pub deletes: SyncDeleteRoutes,
-    /// Which plan this review is of. A person's word for removals past the limit names
-    /// it (`sync_start`'s `accepted_removals_plan`), and any change since makes it another plan.
+    /// Which plan this review is of; any change since makes it another. A start runs only the
+    /// plan last reviewed, and a person's word for removals past the limit names it
+    /// (`sync_start`'s `accepted_removals_plan`).
     pub plan_revision: u64,
-}
-
-impl SyncReview {
-    /// Whether both reviews tell the person the same. ❌ Leaves out `plan_revision`: a
-    /// change that reads the same as before isn't news, only a new plan to accept.
-    pub(crate) fn tells_the_same_as(&self, other: &Self) -> bool {
-        let Self {
-            summary,
-            guards,
-            deletes,
-            plan_revision: _,
-        } = self;
-        *summary == other.summary && *guards == other.guards && *deletes == other.deletes
-    }
 }
 
 /// One window of the grid.

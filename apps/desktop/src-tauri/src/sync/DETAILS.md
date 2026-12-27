@@ -54,7 +54,7 @@ adds between them.
 
 `review` reads each side's facts now (`facts.rs`) and the settings as given, then runs `plan::summarize` and
 `guards::check`. The answer is remembered as the one the frontend shows (every `SyncReady` and `sync_summary`). It
-names its plan (`planRevision`, § "Deletes past the limit"). Decision/Why read at each review, not at open: the guards exist to catch the world changing under a
+names its plan (`planRevision`, below). Decision/Why read at each review, not at open: the guards exist to catch the world changing under a
 plan (a share that went read-only, a drive swapped), and the confirmation is the last look the person gets.
 
 - **Writable**: `Volume` write access with a five-second wait. A slow answer counts as writable: the engine asks again
@@ -65,8 +65,15 @@ plan (a share that went read-only, a drive swapped), and the confirmation is the
 - **Decision/Why the start reads the review again and holds it to the one shown**: a trash that went away, a share
   gone read-only, a route, or a setting changed between the review and Start would change where deletes go or what
   the guards say, under a confirmation the person never saw. `start` reads a fresh review (not remembered) and, when it
-  doesn't tell the same as the one shown (`tells_the_same_as`: everything but `planRevision`), refuses with `ReviewChanged` carrying it (now remembered as shown); the dialog re-shows the
+  isn't the one shown, refuses with `ReviewChanged` carrying it (now remembered as shown); the dialog re-shows the
   review instead of starting.
+- **`planRevision` is part of that**: unpick one delete and pick another, and the counts read the same while another
+  file goes. `State::plan_revision` is new after every change to what a person could have reviewed: a pick, a reset, a
+  re-plan, a re-walk, a re-classify, each pair the content pass settles, the show filters (which only cost the dialog
+  one more read). A new writer of the rows sets it too. It's drawn from the store's one counter (`PlanRevisions`), so no
+  two sessions share one. Finer than the generation, which only says whether row ids still name the same rows.
+- **The plan that runs is the one the guards checked**: `start` reads the drives first, then reviews, compares, and
+  drafts under ONE lock (`State::review`, `State::approved`), so no change fits in between.
 - **Overlapping roots** (`facts::roots_overlap`): the same volume id, or two volumes with a `local_path()` (one host
   namespace), and one root at or under the other by `AppPath::same_root` and folded names (`fold_name`). Folding on a
   case-sensitive volume refuses two folders that differ only in case: the safe mistake. Refused at open
@@ -79,19 +86,10 @@ plan (a share that went read-only, a drive swapped), and the confirmation is the
 `TooManyRemovals` is the one refusal a person can answer: the review's switch ("Delete 12 items anyway"), sent as
 `sync_start`'s `acceptedRemovalsPlan` (`StartConsent::removals_of_plan`).
 
-- **It names a plan, ❌ never "the limit is off"**: the `planRevision` of the review it was given on. Decision/Why not
-  the counts: unpick one delete and pick another, and the review reads the same while another file goes.
-- **`State::plan_revision` is new after every change** to what a person could have reviewed: a pick, a reset, a re-plan,
-  a re-walk, a re-classify, each pair the content pass settles, the show filters. A new writer of the rows sets it too.
-  It's drawn from the store's one counter (`PlanRevisions`), so a word given in one session never names a plan in another (a
-  swap opens a new session). Finer than the generation, which only says whether row ids still name the same rows.
-- **What a start answers**: no word, `GuardRefused`. A word for another plan, `ReviewChanged` with the new review, even
-  where both read the same. The right word beside any other refusal, `GuardRefused` with all of them
+- **It names a plan, ❌ never "the limit is off"**: the `planRevision` (§ "The review") of the review it was given on, so
+  a word given before a swap, which opens a new session, names nothing after it.
+- **What a start answers**: no word, `GuardRefused`. A word for another plan, `ReviewChanged` with the new review. The right word beside any other refusal, `GuardRefused` with all of them
   (`only_the_removal_limit`, an exhaustive match).
-- **The revision alone is no changed review**: a plan the guards let through starts though its revision moved, so a show
-  filter pressed on the review step costs nobody a second look.
-- **The plan that runs is the one the guards checked**: `start` drafts it only while the revision is still the review's.
-  A pick between the two answers `ReviewChanged`.
 - **The session keeps nothing**: each start needs the word again. Who can give it: `sync_start` is the dialog's IPC alone.
   `propose_sync`'s schema has no field for it, `parseSyncAsk` drops one, `Proposal` holds none, and `dialog_confirm`
   doesn't press this dialog.
@@ -178,7 +176,8 @@ both tools is `crates/cmdr-tools/DETAILS.md` § "Adding a tool".
   mode's promise (the mode stays, the review warns), a mode change that keeps the person's changes, option rework, stale row ids, overlapping roots, a start after the review changed, the content pass and its cancel,
   per-side open errors, the guards and both settings, walk progress, and close and eviction.
 - `accepted_removals_test`: the person's word for deletes past the limit: right, missing, stale, from another session,
-  beside another refusal, for a plan that reads the same, and on an agent's proposal; and the small side.
+  beside another refusal, for a plan that reads the same, for one that moves while a start asks the drives, from a drive
+  that left, and on an agent's proposal; and the small side.
 - `run_test`: starts through the write engine on a real disk: a mirror, set-aside deletes, a skipped row, a target or
   source changed after the comparison, a folder holding hidden entries kept, type replacements as units, and a plan
   with nothing to do.

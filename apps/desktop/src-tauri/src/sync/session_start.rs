@@ -5,14 +5,14 @@
 use std::sync::Arc;
 
 use cmdr_operations::{OperationEventSink, Operations, SyncRun};
-use cmdr_sync::guards::{GuardLimits, GuardRefusal, check};
+use cmdr_sync::guards::{GuardLimits, GuardRefusal, SideFacts, check};
 use cmdr_sync::plan::summarize;
 
 use super::super::error::SyncError;
 use super::super::facts::side_facts;
-use super::super::steps::{bind_sources, draft, set_aside_folder, set_aside_stamp};
-use super::super::wire::{SyncDeleteRoutes, SyncReview, SyncStartedAnswer};
-use super::{Session, SyncSessions};
+use super::super::steps::{Drafts, bind_sources, draft, set_aside_folder, set_aside_stamp};
+use super::super::wire::{SyncDeleteRoutes, SyncDeleteVia, SyncReview, SyncStartedAnswer};
+use super::{Session, State, SyncSessions};
 use crate::ignore_poison::IgnorePoison;
 use crate::settings::SyncSettings;
 
@@ -49,8 +49,10 @@ impl SyncSessions {
     /// holds the run to it.
     pub(crate) async fn review(&self, id: &str, settings: SyncSettings) -> Result<SyncReview, SyncError> {
         let session = self.get(id)?;
-        let review = read_review(&session, settings).await?;
-        session.state.lock_ignore_poison().shown_review = Some(review.clone());
+        let facts = read_facts(&session, settings).await;
+        let mut state = session.state.lock_ignore_poison();
+        let review = state.review(&facts, settings)?;
+        state.shown_review = Some(review.clone());
         Ok(review)
     }
 
@@ -76,49 +78,21 @@ impl SyncSessions {
         // The facts and settings again, now: a route, a writable side, or a trash
         // that changed since the review the person saw changes what the run does,
         // so it shows them the new one instead of starting.
-        let review = read_review(&session, settings).await?;
-        {
+        let facts = read_facts(&session, settings).await;
+        // ❗ One lock from the plan's review to its drafts, ❌ no `await` and no second lock in
+        // between: whatever changes the plan (a pick, a re-plan, a job landing) comes before both,
+        // and the review is another one, or after, and changes nothing that runs.
+        let (drafts, deletes, left, right, initiator) = {
             let mut state = session.state.lock_ignore_poison();
-            let shown = state
-                .shown_review
-                .as_ref()
-                .is_some_and(|shown| shown.tells_the_same_as(&review));
-            // A word given for another plan is as stale as another review, even where
-            // the two read the same: other files go.
-            let stale_word = consent
-                .removals_of_plan
-                .is_some_and(|accepted| accepted != review.plan_revision);
-            if !shown || stale_word {
-                state.shown_review = Some(review.clone());
-                return Err(SyncError::ReviewChanged {
-                    review: Box::new(review),
-                });
-            }
-        }
-        let accepted =
-            consent.removals_of_plan == Some(review.plan_revision) && only_the_removal_limit(&review.guards.refusals);
-        if !review.guards.refusals.is_empty() && !accepted {
-            return Err(SyncError::GuardRefused {
-                refusals: review.guards.refusals,
-            });
-        }
-        let drafted = {
-            let state = session.state.lock_ignore_poison();
-            let c = state.compared.as_ref().ok_or(SyncError::NotReady)?;
-            // Only the plan the guards checked, ❌ never one a pick made since.
-            (state.plan_revision == review.plan_revision).then(|| {
-                (
-                    draft(&c.pairs, &c.left, &c.right, state.mode),
-                    state.left.clone(),
-                    state.right.clone(),
-                    state.credited(),
-                )
-            })
-        };
-        let Some((drafts, left, right, initiator)) = drafted else {
-            return Err(SyncError::ReviewChanged {
-                review: Box::new(self.review(id, settings).await?),
-            });
+            let review = state.review(&facts, settings)?;
+            let drafts = state.approved(&review, consent)?;
+            (
+                drafts,
+                review.deletes,
+                state.left.clone(),
+                state.right.clone(),
+                state.credited(),
+            )
         };
         if drafts.outside_mode > 0 {
             return Err(SyncError::GuardRefused {
@@ -136,7 +110,7 @@ impl SyncSessions {
             jiff::Timestamp::now(),
             cmdr_fs::timestamps::local_offset_now(),
         ));
-        let bound = bind_sources(drafts, &left, &right, review.deletes, &aside, &self.runtime, &cancel).await;
+        let bound = bind_sources(drafts, &left, &right, deletes, &aside, &self.runtime, &cancel).await;
         let Some((steps, changed_since_comparison)) = bound else {
             session.end_job(seq, Err(SyncError::Cancelled));
             return Err(SyncError::Cancelled);
@@ -171,28 +145,65 @@ impl SyncSessions {
     }
 }
 
-/// A review read now: each side's facts (whether it takes writes, where its deletes
-/// go, the route, and whether the roots overlap) and the plan's summary and guards.
-async fn read_review(session: &Session, settings: SyncSettings) -> Result<SyncReview, SyncError> {
+/// Each side's facts and how its deletes go.
+struct Facts {
+    left: (SideFacts, SyncDeleteVia),
+    right: (SideFacts, SyncDeleteVia),
+}
+
+/// Each side's facts, read now: whether it takes writes, where its deletes go, the
+/// route, and whether the roots overlap.
+async fn read_facts(session: &Session, settings: SyncSettings) -> Facts {
     let (left, right) = {
         let state = session.state.lock_ignore_poison();
         (state.left.clone(), state.right.clone())
     };
-    let (left_facts, left_via) = side_facts(&left, &right, settings.no_trash_target).await;
-    let (right_facts, right_via) = side_facts(&right, &left, settings.no_trash_target).await;
-    let limits = GuardLimits {
-        max_removal_percent: settings.max_removal_percent,
-    };
-    let state = session.state.lock_ignore_poison();
-    let (mode, plan_revision) = (state.mode, state.plan_revision);
-    let c = state.compared.as_ref().ok_or(SyncError::NotReady)?;
-    Ok(SyncReview {
-        summary: summarize(&c.pairs, &c.left, &c.right, left_facts.has_trash, right_facts.has_trash),
-        guards: check(&c.pairs, &c.left, &c.right, mode, left_facts, right_facts, limits),
-        deletes: SyncDeleteRoutes {
-            left: left_via,
-            right: right_via,
-        },
-        plan_revision,
-    })
+    Facts {
+        left: side_facts(&left, &right, settings.no_trash_target).await,
+        right: side_facts(&right, &left, settings.no_trash_target).await,
+    }
+}
+
+impl State {
+    /// The review of the plan as it stands: its summary and what the guards say.
+    fn review(&self, facts: &Facts, settings: SyncSettings) -> Result<SyncReview, SyncError> {
+        let (left_facts, left_via) = facts.left;
+        let (right_facts, right_via) = facts.right;
+        let limits = GuardLimits {
+            max_removal_percent: settings.max_removal_percent,
+        };
+        let c = self.compared.as_ref().ok_or(SyncError::NotReady)?;
+        Ok(SyncReview {
+            summary: summarize(&c.pairs, &c.left, &c.right, left_facts.has_trash, right_facts.has_trash),
+            guards: check(&c.pairs, &c.left, &c.right, self.mode, left_facts, right_facts, limits),
+            deletes: SyncDeleteRoutes {
+                left: left_via,
+                right: right_via,
+            },
+            plan_revision: self.plan_revision,
+        })
+    }
+
+    /// The plan's drafts, when the person saw `review` of it and nothing they didn't answer stops
+    /// it. Else why not: another review than the one shown (which this one now is), a word given for
+    /// another plan, or a refusal.
+    fn approved(&mut self, review: &SyncReview, consent: StartConsent) -> Result<Drafts, SyncError> {
+        // The plan's revision counts, though the two may read the same: other files go.
+        let shown = self.shown_review.as_ref() == Some(review);
+        let word = consent.removals_of_plan;
+        if !shown || word.is_some_and(|accepted| accepted != review.plan_revision) {
+            self.shown_review = Some(review.clone());
+            return Err(SyncError::ReviewChanged {
+                review: Box::new(review.clone()),
+            });
+        }
+        let refusals = &review.guards.refusals;
+        if !refusals.is_empty() && !(word.is_some() && only_the_removal_limit(refusals)) {
+            return Err(SyncError::GuardRefused {
+                refusals: refusals.clone(),
+            });
+        }
+        let c = self.compared.as_ref().ok_or(SyncError::NotReady)?;
+        Ok(draft(&c.pairs, &c.left, &c.right, self.mode))
+    }
 }
