@@ -31,10 +31,11 @@ pub(crate) fn matches_walked(compiled: &CompiledQuery, entry: &CoveredEntry) -> 
 
 /// The name a walked entry matches under.
 ///
-/// Byte-identical to the name the index would have stored for the same entry, lossy
-/// conversion and the nameless-path fallback included: the local walker derives its
-/// row name from the same path the same way (`indexing/scanner/insert_visitor.rs`),
-/// and the trait walk's row name is the listing's `name`, which is that path's last
+/// Byte-identical to the name the index would have stored for the same entry, the
+/// nameless-path fallback included: a ground read hands over each path as the index's
+/// text for it (`cmdr-index`'s `ground_read/DETAILS.md` § "What crosses"), a non-UTF-8
+/// name's escapes included, so nothing is lost in reading it as text here, and the
+/// trait walk's row name is the listing's `name`, which is that path's last
 /// component. ❌ Don't "improve" this alone — a name derived two ways is the fork
 /// the matcher exists to prevent, and the RESULT ROW takes its name from here too
 /// (`live.rs::live_result_entry`), so a row can't be named differently from the

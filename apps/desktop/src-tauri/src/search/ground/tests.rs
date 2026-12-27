@@ -869,6 +869,7 @@ fn a_folder_inside_another_is_read_with_it() {
     }
 }
 
+mod boot_disk;
 mod gaps;
 mod scan_bench;
 
