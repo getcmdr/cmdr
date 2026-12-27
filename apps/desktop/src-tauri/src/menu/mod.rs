@@ -22,8 +22,10 @@
 //!   enabled state, over `cmdr_menu::enabled`), `set_menu_context`, and the macOS app-menu-bar swap
 //!   between main and viewer.
 //! - `menu_handlers.rs`: `handle_menu_event`, the `.on_menu_event` dispatcher wired into the Tauri
-//!   builder, plus the macOS post-construction helpers it shares a platform with
-//!   (`cleanup_macos_menus`, `set_macos_menu_icons`, and the responder-chain edit actions).
+//!   builder.
+//! - `edit_road.rs`: where an Edit row's pick goes, over `native_edit.rs`, the row-to-selector map.
+//! - `macos_passes.rs` (macOS): what the app asks of AppKit for the installed bar: the passes, on the
+//!   main thread or hopping there from a command, and an Edit row's selector.
 //! - `accelerators.rs`: `frontend_shortcut_to_accelerator` (the
 //!   crate's conversions for this platform), and `update_menu_item_accelerator` (swapping one on a
 //!   live item).
@@ -63,6 +65,7 @@ mod context_menu_slots;
 mod context_rows;
 #[cfg(target_os = "macos")]
 mod display_accelerators;
+mod edit_road;
 mod file_context_menu;
 #[cfg(target_os = "macos")]
 mod file_provider_items;
@@ -76,11 +79,14 @@ mod item_states;
 // rules cover the menu bar and the Dock tile menu. Everything else here stays internal.
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_appkit;
+#[cfg(target_os = "macos")]
+mod macos_passes;
 mod menu_bar_builder;
 mod menu_handlers;
 mod menu_items;
 // The viewer's native bar: macOS only (the file says so itself); elsewhere the viewer page draws it.
 mod menu_structure;
+mod native_edit;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub mod open_with;
 pub(crate) mod page_bar;
@@ -149,18 +155,16 @@ pub(crate) use hidden_files::toggle_hidden_files;
 pub(crate) use item_states::{apply_menu_item_states, set_menu_context};
 #[cfg(target_os = "macos")]
 pub(crate) use item_states::{note_viewer_search_focus, swap_to_main_menu, swap_to_viewer_menu};
-pub use menu_bar_builder::build_menu;
-pub use menu_handlers::handle_menu_event;
-pub(crate) use menu_handlers::native_edit_selector_for_viewer_page;
 #[cfg(target_os = "macos")]
-pub(crate) use menu_handlers::send_native_edit_selector;
-#[cfg(target_os = "macos")]
-pub use menu_handlers::{
-    cleanup_macos_menus, cleanup_macos_menus_from_command, set_display_accelerators,
+pub(crate) use macos_passes::{
+    cleanup_macos_menus, cleanup_macos_menus_from_command, send_native_edit_selector, set_display_accelerators,
     set_display_accelerators_from_command, set_macos_menu_icons, set_macos_menu_icons_from_command,
 };
+pub use menu_bar_builder::build_menu;
+pub use menu_handlers::handle_menu_event;
 pub(crate) use menu_items::{DetachWord, detach_word_for_volume_id};
 pub use menu_items::{SameKindTarget, TrashUndoTarget, pin_tab_label, same_kind_menu_label, undo_trash_menu_label};
+pub(crate) use native_edit::native_edit_selector_for_viewer_page;
 pub use rebuild::rebuild_menu_bar;
 #[cfg(target_os = "macos")]
 pub use services_context::lend_services_menu;

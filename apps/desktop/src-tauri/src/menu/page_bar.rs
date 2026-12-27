@@ -23,9 +23,8 @@ use tauri_specta::Event as _;
 
 use crate::ignore_poison::IgnorePoison;
 
-use super::menu_handlers::{
-    EditRoad, FocusedWindows, NativeEditSelector, edit_road, native_edit_selector_for, windows_of_page,
-};
+use super::edit_road::{EditRoad, FocusedWindows, edit_road, windows_of_page};
+use super::native_edit::{NativeEditSelector, native_edit_selector_for};
 use super::{MenuState, cloned_handle};
 
 /// The page bar's last answer and its revision. Lives in `MenuState.page_bar`.

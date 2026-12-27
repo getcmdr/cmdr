@@ -142,7 +142,7 @@
       "outsideSeam": 4
     },
     "apps/desktop/src-tauri/src/menu/menu_handlers.rs": {
-      "outsideSeam": 13
+      "outsideSeam": 5
     },
     "apps/desktop/src-tauri/src/menu/menu_structure.rs": {
       "outsideSeam": 1
