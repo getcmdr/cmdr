@@ -20,6 +20,7 @@ import type { ConflictPrompt } from './operation-conflict.svelte'
 import type { SourcesGonePrompt as SourcesGonePromptState } from './sources-gone.svelte'
 import type { LockedSourcesPrompt as LockedSourcesPromptState } from './locked-sources.svelte'
 import type { UnopenableArchivePrompt as UnopenableArchivePromptState } from './unopenable-archive.svelte'
+import type { UndatedOriginalsPrompt as UndatedOriginalsPromptState } from './undated-originals.svelte'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 import { seconds } from '#lib/units/index.js'
 
@@ -66,6 +67,16 @@ vi.mock('./unopenable-archive.svelte', () => ({
   cancelUnopenableArchivePrompt: vi.fn(() => Promise.resolve()),
 }))
 
+let undatedOriginalsPrompt: UndatedOriginalsPromptState | null = null
+
+vi.mock('./undated-originals.svelte', () => ({
+  getUndatedOriginalsPrompt: () => undatedOriginalsPrompt,
+  isAnsweringUndatedOriginals: () => false,
+  keepUndatedOriginals: vi.fn(() => Promise.resolve()),
+  deleteUndatedOriginals: vi.fn(() => Promise.resolve()),
+  dismissUndatedOriginals: vi.fn(() => Promise.resolve()),
+}))
+
 vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   notifyDialogOpened: vi.fn(() => Promise.resolve()),
@@ -96,6 +107,7 @@ import LockedSourcesPrompt from './LockedSourcesPrompt.svelte'
 import UnopenableArchiveDialog from './UnopenableArchiveDialog.svelte'
 import UnopenableArchivePrompt from './UnopenableArchivePrompt.svelte'
 import UndatedOriginalsDialog from './UndatedOriginalsDialog.svelte'
+import UndatedOriginalsPrompt from './UndatedOriginalsPrompt.svelte'
 import TransferProgressReadout from './TransferProgressReadout.svelte'
 import ScanRateLine from './ScanRateLine.svelte'
 import NewEntryNameField from './NewEntryNameField.svelte'
@@ -402,21 +414,31 @@ describe('LockedSourcesPrompt a11y', () => {
 })
 
 /**
- * Tier 3 a11y test for `UndatedOriginalsDialog.svelte`: what it's about, and that the delete is
- * permanent, has to describe the dialog.
+ * Tier 3 a11y test for `UndatedOriginalsPrompt.svelte` and the `UndatedOriginalsDialog` it mounts:
+ * what it's about, and that the delete is permanent, has to describe the dialog.
  */
-describe('UndatedOriginalsDialog a11y', () => {
+describe('UndatedOriginalsPrompt a11y', () => {
   it('has no a11y violations, and describes itself with what it asks about', async () => {
     const target = document.createElement('div')
     document.body.appendChild(target)
     const question = { operationId: 'op-1', count: 1_234, folderName: 'DCIM', severalFolders: true }
-    const answers = { onKeep: () => {}, onDelete: () => {}, onDismiss: () => {} }
-    mount(UndatedOriginalsDialog, { target, props: { question, answering: false, ...answers } })
+    undatedOriginalsPrompt = { operationId: 'op-1', event: question, snapshot: null }
+    mount(UndatedOriginalsPrompt, { target })
     await tick()
     await expectNoA11yViolations(target)
 
     const described = document.querySelector('[role="dialog"]')?.getAttribute('aria-describedby') ?? ''
     expect(document.getElementById(described)?.textContent).toContain('Deleting them is permanent.')
+  })
+
+  it('has no a11y violations while an answer is on its way', async () => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    const question = { operationId: 'op-1', count: 1, folderName: 'DCIM', severalFolders: false }
+    const answers = { onKeep: () => {}, onDelete: () => {}, onDismiss: () => {} }
+    mount(UndatedOriginalsDialog, { target, props: { question, answering: true, ...answers } })
+    await tick()
+    await expectNoA11yViolations(target)
   })
 })
 
