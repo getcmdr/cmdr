@@ -24,6 +24,12 @@ use crate::plan::ModeDeviation;
 /// percent: [`GuardLimits::max_removal_percent`]'s default.
 pub const DEFAULT_MAX_REMOVAL_PERCENT: u8 = 50;
 
+/// A side with at most this many compared entries isn't held to
+/// [`GuardLimits::max_removal_percent`]: two deletes of three files pass any
+/// percentage and say nothing about an accident. Only while the other side
+/// compares a file or a link (`Tally::outside_the_limit`).
+const SMALL_SIDE_MAX_ENTRIES: u64 = 10;
+
 /// The limits a plan is held to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GuardLimits {
@@ -77,7 +83,8 @@ pub struct SideFacts {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum GuardRefusal {
-    /// The run would delete more of one side than the limit allows.
+    /// The run would delete more of one side than the limit allows. The one refusal
+    /// a person may answer ([`Self::person_may_accept`]).
     TooManyRemovals {
         /// The side losing entries.
         side: SyncSide,
@@ -119,6 +126,21 @@ pub enum GuardRefusal {
         /// What serves that root.
         route: SyncRoute,
     },
+}
+
+impl GuardRefusal {
+    /// Whether a person's word for the plan shown lifts this refusal. Exhaustive, so a
+    /// new refusal is decided here; every other one stands whatever anybody says.
+    pub fn person_may_accept(&self) -> bool {
+        match self {
+            Self::TooManyRemovals { .. } => true,
+            Self::EmptySideWouldMirror { .. }
+            | Self::ReadOnlyTarget { .. }
+            | Self::RootsOverlap
+            | Self::ActionOutsideMode { .. }
+            | Self::RootInsideRoute { .. } => false,
+        }
+    }
 }
 
 /// Something the confirmation shows before a run, which doesn't stop it.
@@ -172,7 +194,7 @@ pub struct GuardOutcome {
 /// mirror source against a target with entries; a written
 /// side that's read-only or inside a route; a side losing more than the limit
 /// (deletes, plus copies that replace an entry of another kind, against that
-/// side's compared entries). Warnings, in the confirmation's order: the person's
+/// side's compared entries; a very small side is let past it). Warnings, in the confirmation's order: the person's
 /// changes past the mode's promise, older copies over newer ones, permanent deletes
 /// per side, unreadable folders, and S3's upload-time
 /// dates (only when a pair was told apart by date).
@@ -185,7 +207,7 @@ pub fn check(
     right_facts: SideFacts,
     limits: GuardLimits,
 ) -> GuardOutcome {
-    let tally = Tally::of(pairs);
+    let tally = Tally::of(pairs, left, right);
     let mut outcome = GuardOutcome::default();
 
     if left_facts.overlaps_other_root || right_facts.overlaps_other_root {
@@ -218,6 +240,7 @@ pub fn check(
         let removing = tally.removals[at];
         if limits.max_removal_percent < 100
             && removing > 0
+            && !tally.outside_the_limit(side)
             && u128::from(removing) * 100 > u128::from(total) * u128::from(limits.max_removal_percent)
         {
             outcome.refusals.push(GuardRefusal::TooManyRemovals {
@@ -283,23 +306,32 @@ struct Tally {
     /// whole walked tree: a filter would leave the files it skips counting as
     /// "kept", and a mirror could delete every file it does match under the limit.
     compared: [u64; 2],
+    /// Whether each side has a file or a link in the rows that was told apart from the
+    /// other side's. ❌ Not a folder: folders pass any name filter, and an empty mount
+    /// point is one, so a side of folders alone says nothing about what's gone.
+    compares_a_file: [bool; 2],
     older_overwrites_newer: u64,
     /// A pair was told apart by date, so the dates mattered.
     dated: bool,
 }
 
 impl Tally {
-    fn of(pairs: &SyncPairs) -> Self {
+    fn of(pairs: &SyncPairs, left: &SyncTree, right: &SyncTree) -> Self {
         let mut tally = Self {
             writes: [false; 2],
             removals: [0; 2],
             compared: [0; 2],
+            compares_a_file: [false; 2],
             older_overwrites_newer: 0,
             dated: false,
         };
         for (_, row) in pairs.iter() {
             tally.compared[0] += u64::from(row.left.is_some());
             tally.compared[1] += u64::from(row.right.is_some());
+            for (at, tree, node) in [(0, left, row.left), (1, right, row.right)] {
+                tally.compares_a_file[at] |=
+                    row.verdict != Verdict::Unknown && node.is_some_and(|id| tree.node(id).kind != NodeKind::Dir);
+            }
             // Told apart by date: a newer side, or a differing pair whose times
             // picked update's default (`plan::default_action`).
             tally.dated |= matches!(row.verdict, Verdict::LeftNewer | Verdict::RightNewer)
@@ -322,6 +354,15 @@ impl Tally {
             tally.removals[at] += u64::from(removes);
         }
         tally
+    }
+
+    /// Whether `side` is too small for a percentage to mean anything. ❌ Never while the
+    /// other side compares no file: then "everything goes" is a filter that matches
+    /// nothing there, or an unplugged drive whose mount point holds a hidden file, and
+    /// [`GuardRefusal::EmptySideWouldMirror`] sees neither. The limit is what stops them.
+    fn outside_the_limit(&self, side: SyncSide) -> bool {
+        let at = side_index(side);
+        self.compared[at] <= SMALL_SIDE_MAX_ENTRIES && self.compares_a_file[1 - at]
     }
 }
 
