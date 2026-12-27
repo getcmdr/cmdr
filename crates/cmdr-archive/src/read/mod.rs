@@ -26,15 +26,6 @@
 //! Zip Slip guarantee, the cache key, off-executor decompression, the multi-format
 //! seam and codecs).
 
-// A few of this module's public items are part of the reading core's API but
-// aren't referenced outside their own submodule or the tests yet (the Zip Slip
-// sanitizer surface, the in-memory `BytesSource`). `#![deny(unused)]` at the
-// crate root would flag those re-exports; relax `unused_imports` here.
-#![allow(
-    unused_imports,
-    reason = "Zip Slip sanitizer surface and the in-memory BytesSource are public API not yet consumed outside this module"
-)]
-
 mod cab;
 mod cab_codec;
 mod cab_header;

@@ -5,7 +5,7 @@
 //! None of them touches `ArchiveVolume`'s fields; they depend only on the
 //! reading core's types and [`to_volume_error`].
 
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, Namer, PathArithmetic, is_escape};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer};
 use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;

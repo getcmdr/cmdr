@@ -3,7 +3,7 @@
 //! host reaches it through the [`PasswordLocked`] seam after the frontend prompts.
 
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::volume::{PasswordLocked, UnlockOutcome, Volume, VolumeError};
+use cmdr_fs::volume::{PasswordLocked, UnlockOutcome, VolumeError};
 use std::future::Future;
 use std::pin::Pin;
 use zeroize::Zeroizing;

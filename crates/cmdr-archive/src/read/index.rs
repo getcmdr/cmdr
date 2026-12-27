@@ -18,7 +18,7 @@
 //! reader through it, and [`ArchiveIndex::open_subtree_extract`] picks the
 //! format's one-pass producer for [`super::extract`]'s channel.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use cmdr_fs::log_error::LogError;

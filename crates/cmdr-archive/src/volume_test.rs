@@ -6,11 +6,10 @@
 use cmdr_fs::app_path;
 use cmdr_fs::testing::test_volume_id;
 use std::ops::ControlFlow;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use super::*;
+use crate::read::ArchiveError;
 use crate::test_fixtures::{
     FixtureFile, build_encrypted_7z, build_zip, build_zipcrypto_zip, deflated, dir, encrypted_entry,
     overstate_record_count, set_first_entry_encrypted, stored, with_unix_mode,
@@ -253,7 +252,7 @@ async fn a_symlink_entry_hands_out_its_target_and_no_bytes() {
     assert!(volume.links_land_last());
 
     let target = volume.read_link_target(&at(volume.root(), "link.txt")).await;
-    assert_eq!(target.expect("reads"), Some(std::path::PathBuf::from("real.txt")));
+    assert_eq!(target.expect("reads"), Some(PathBuf::from("real.txt")));
     let of_a_file = volume.read_link_target(&at(volume.root(), "real.txt")).await;
     assert_eq!(of_a_file.expect("reads"), None);
 

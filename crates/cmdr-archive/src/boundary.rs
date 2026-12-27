@@ -23,7 +23,7 @@
 
 use std::path::{Path, PathBuf};
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, NativeRefusal, PathArithmetic, RelativeAppPathBuf};
+use cmdr_fs::app_path::{AppPath, NativeRefusal};
 use cmdr_fs::archive_format::Compression;
 use cmdr_fs::log_private::LogPrivate;
 
@@ -196,20 +196,6 @@ pub fn path_crosses_archive_boundary(path: &Path) -> bool {
 /// read-only / extract-routed / non-materializable.
 pub fn path_is_inside_archive(path: &Path) -> bool {
     confirm_archive_boundary(path).is_some_and(|(_zip, inner)| !inner.as_os_str().is_empty())
-}
-
-/// True when a path targets an archive FILE Cmdr tried to browse — the archive
-/// component exists and is a regular file (not a directory that merely shares the
-/// name). Path + a cheap stat, no magic check: the caller pairs it with the
-/// listing error kind to decide whether a FAILED listing was a damaged/mislabeled
-/// archive (`NotSupported`/`IoError`) versus a valid archive with a missing inner
-/// path (`NotFound`). A real directory named `foo.zip` returns false — it lists
-/// like any folder.
-pub fn path_targets_archive_file(path: &Path) -> bool {
-    let Some((archive_path, _inner)) = archive_boundary_candidate(path) else {
-        return false;
-    };
-    cmdr_fs::disk::metadata(&archive_path).is_ok_and(|meta| meta.is_file())
 }
 
 /// Where the local backing file of an archive at `path` lives on this machine:

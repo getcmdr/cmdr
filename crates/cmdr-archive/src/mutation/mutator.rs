@@ -30,14 +30,12 @@
 //! writes just the new entries and a whole new directory behind it
 //! ([`super::tail`]). The swap and its guarantees are the same.
 
-use cmdr_fs::log_error::{ErrorLogText, ErrorText, write_plain};
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 use jiff::tz::TimeZone;
-use uuid::Uuid;
 use zip::write::{FullFileOptions, SimpleFileOptions};
 use zip::{CompressionMethod, System, ZipArchive, ZipWriter};
 
@@ -45,9 +43,7 @@ use zip::{CompressionMethod, System, ZipArchive, ZipWriter};
 /// (the app-wide scratch convention, shortened when it wouldn't fit); the
 /// sibling placement keeps the final rename atomic on one filesystem.
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::metadata::{
-    self, LandedMetadata, LocalCarried, StagedItem, StagedTimes, apply_landed, apply_staged_local,
-};
+use cmdr_fs::metadata::{LandedMetadata, LocalCarried, StagedItem, StagedTimes, apply_landed, apply_staged_local};
 use cmdr_fs::staging::{StagingTemp, is_staging_temp_in_flight, temp_sibling_prefix};
 
 pub use super::changeset::{AddEntry, AddSource, Changeset, MutationError};

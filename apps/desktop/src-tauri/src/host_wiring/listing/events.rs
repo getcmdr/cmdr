@@ -565,10 +565,9 @@ fn reads_as_unreadable_archive(e: &VolumeError, targets_archive: impl FnOnce() -
 }
 
 /// Whether a failed listing's `path` crosses into an archive FILE (the part
-/// before the boundary exists and is a regular file), as
-/// `cmdr_archive::path_targets_archive_file` answers it: the split by the app
+/// before the boundary exists and is a regular file): the split by the app
 /// path's own text, then one stat of the archive's native file. A server URL has
-/// no native file, so it answers no, as the stat of its text did.
+/// no native file, so it answers no.
 fn targets_archive_file(path: &AppPath) -> bool {
     let Some((archive, _inner)) = cmdr_fs::archive_format::archive_boundary_candidate_at(path) else {
         return false;

@@ -18,7 +18,6 @@
 //! commit that added it, ruling out a decoder bug for ERR-C48MB.
 
 use super::archive_test::{bytes_source, parse};
-use super::*;
 use cmdr_fs::rt::Runtime;
 use std::io::Write as _;
 

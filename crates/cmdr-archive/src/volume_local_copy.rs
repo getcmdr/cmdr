@@ -24,7 +24,7 @@ use std::path::PathBuf;
 
 use cmdr_fs::rt;
 use cmdr_fs::volume::host::scratch::{ScratchDir, ScratchRefusal};
-use cmdr_fs::volume::{ListingPhase, ListingProgress, Volume, VolumeError};
+use cmdr_fs::volume::{ListingPhase, ListingProgress, VolumeError};
 
 use super::paths::root_row_text;
 use super::read_progress::REPORT_EVERY;

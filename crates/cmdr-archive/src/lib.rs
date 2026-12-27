@@ -6,14 +6,6 @@
 // contract — its API is a deliverable rather than a side effect.
 #![warn(unused_crate_dependencies)]
 #![deny(missing_docs)]
-// This facade re-exports the reading core's full public surface for a uniform
-// `cmdr_archive::` path, but some names are consumed only inside a submodule or by
-// test code (the Zip Slip sanitizer surface, the in-memory `BytesSource`), so the
-// workspace lint set's `deny(unused)` would flag those re-exports.
-#![allow(
-    unused_imports,
-    reason = "facade re-exports the reading core's full surface; some names are consumed only within a submodule or in tests"
-)]
 // `clippy.toml` refuses an ambient spawn, clock read, or timer in the archive; a
 // test drives it from threads and tasks of its own, as a host does.
 #![cfg_attr(
@@ -96,9 +88,7 @@ pub mod test_fixtures;
 // there — while it lives under `mutation/`.
 pub use mutation::mutator;
 
-pub use boundary::{
-    has_supported_archive_extension, path_crosses_archive_boundary, path_is_inside_archive, path_targets_archive_file,
-};
+pub use boundary::{has_supported_archive_extension, path_crosses_archive_boundary, path_is_inside_archive};
 pub use confirmer::{AddedFormatMemo, ArchiveConfirmer};
 pub use read::{
     ArchiveByteSource, ArchiveEntryReader, ArchiveError, ArchiveFormat, ArchiveIndex, ArchiveIndexCache, ArchiveNode,

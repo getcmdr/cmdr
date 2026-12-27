@@ -44,10 +44,7 @@ use std::sync::{Arc, Mutex};
 
 use zeroize::Zeroizing;
 
-use super::{
-    ArchiveByteSource, ArchiveError, ArchiveFormat, ArchiveIndex, ArchiveIndexCache, ArchiveNode, LinkPointsAt,
-    LocalFileSource,
-};
+use super::{ArchiveByteSource, ArchiveFormat, ArchiveIndex, ArchiveIndexCache, ArchiveNode, LinkPointsAt};
 use crate::read::HeaderTarget;
 use cmdr_fs::archive_format::has_supported_archive_extension;
 use cmdr_fs::entry::FileEntry;
@@ -58,13 +55,11 @@ use cmdr_fs::metadata::{CarriedMetadata, MetadataClasses};
 use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{
-    BatchScanResult, CopyScanResult, DirectoryCreation, LaneKey, ListingProgress, LockedContainer, PasswordLocked,
-    ScanBoundary, SequentialExtract, SpaceInfo, UnlockOutcome, Volume, VolumeError, VolumeId, VolumeReadStream,
-    WatchCoverage, XattrNames,
+    BatchScanResult, CopyScanResult, DirectoryCreation, LaneKey, ListingProgress, PasswordLocked, ScanBoundary,
+    SequentialExtract, SpaceInfo, Volume, VolumeError, VolumeId, VolumeReadStream, WatchCoverage, XattrNames,
 };
 use errors::to_volume_error;
 use paths::{entry_path, root_row_text};
-use remote_source::VolumeByteSource;
 use streams::{ArchiveSequentialExtract, ArchiveVolumeReadStream};
 
 #[path = "volume_errors.rs"]

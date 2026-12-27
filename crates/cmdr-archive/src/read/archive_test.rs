@@ -5,9 +5,8 @@ use std::sync::Arc;
 
 use super::*;
 use crate::test_fixtures::{
-    FixtureFile, build_aes_zip, build_zip, build_zipcrypto_zip, cloak_first_central_name, deflated, dir,
-    encrypted_entry, overstate_record_count, patch_equal_len, plain_entry, set_first_entry_encrypted, stored,
-    zip64_stored,
+    build_aes_zip, build_zip, build_zipcrypto_zip, cloak_first_central_name, deflated, dir, encrypted_entry,
+    overstate_record_count, patch_equal_len, plain_entry, set_first_entry_encrypted, stored, zip64_stored,
 };
 use cmdr_fs::rt::Runtime;
 use cmdr_fs::testing::TestDir;

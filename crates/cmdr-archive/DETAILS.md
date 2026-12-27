@@ -453,10 +453,8 @@ An `ArchiveVolume` is never constructed here directly in production — it's min
 - **The host's routing confirms typed**: `ArchiveConfirmer`'s `confirm_on_parent`, `confirm_remote`, and
   `confirm_on_disk` (the sync local confirm, for `resolve_local_only` and the location resolver) take app paths, and
   `ArchiveVolume::new_at` is the constructor the route mints with; the `std::path` forms of those three are gone from
-  the surface. The other typed forms (`path_crosses_archive_boundary_at`, `path_is_inside_archive_at`,
-  `path_targets_archive_file_at`) stay `pub(crate)` beside their `std::path` twins (tested here, `expect(dead_code)`
-  outside tests): the crate's surface cap (`index-crate-isolation`) has no headroom, so each turns `pub` with the
-  consumer that switches to it (the operations engine), as its old form goes. The typed split
+  the surface. `path_crosses_archive_boundary` (an operation's create asks it) and `path_is_inside_archive` (only tests
+  do) have only their `std::path` form; routing goes through the parent-aware `VolumeManager` pair. The typed split
   (`cmdr_fs::archive_format`'s `archive_boundary_candidate_at`, beside the `std::path` split, so the browser demo asks
   it too) reads the canonical twin's text left to right, root included, as the `std::path` split reads components, and
   reads each name as its native text (`AppName::native_text`: a byte-escaped name is checked by its decoded bytes, so a
