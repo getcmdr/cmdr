@@ -979,6 +979,7 @@ describe('whether a transfer takes the whole folder', () => {
     const access = buildAccess({ focusedPane: 'left', paneRefs: { left: paneRef }, volumes: [volume()] })
     const dialogs = buildDialogs()
     await create(access, dialogs).openTransferDialog('copy', { initiator: 'user' })
-    expect(dialogs.showTransfer.mock.calls[0][0].isWholeFolder).toBe(pick.expected)
+    const [props] = dialogs.showTransfer.mock.calls[0] as [{ isWholeFolder?: boolean }]
+    expect(props.isWholeFolder).toBe(pick.expected)
   })
 })

@@ -485,7 +485,7 @@
   "@fileOperations.transferDialog.mergeInfoSingle": {
     "sourceHash": "8331da7"
   },
-  "fileOperations.transferDialog.syncOffer": "Chcete přesnou kopii bez starých souborů v cíli?",
+  "fileOperations.transferDialog.syncOffer": "Chcete přesnou kopii bez starých souborů v cíli?",
   "@fileOperations.transferDialog.syncOffer": {
     "sourceHash": "d8b30dc"
   },

@@ -490,7 +490,7 @@
   "@fileOperations.transferDialog.syncOffer": {
     "sourceHash": "d8b30dc"
   },
-  "fileOperations.transferDialog.syncOfferButton": "Stattdessen synchronisieren …",
+  "fileOperations.transferDialog.syncOfferButton": "Stattdessen synchronisieren …",
   "@fileOperations.transferDialog.syncOfferButton": {
     "sourceHash": "f430b9a"
   },
