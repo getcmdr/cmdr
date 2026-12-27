@@ -313,9 +313,11 @@ impl Index {
         crate::indexing::read::entry::get_entry_on_volume(volume_id, path).map_err(Into::into)
     }
 
-    /// Hand `each` every file anywhere under `path`: its name, and the bytes it adds to
-    /// the folder's [`dir_stats`](Self::dir_stats) (`Some(0)` for a link or a second name
-    /// of a hard-linked file, `None` when the index doesn't know the size).
+    /// Hand `each` every file anywhere under `path`: its name, `false`, and the bytes it
+    /// adds to the folder's [`dir_stats`](Self::dir_stats) (`Some(0)` for a link or a second
+    /// name of a hard-linked file, `None` when the index doesn't know the size). A file in a
+    /// macOS package below `path` (`Editor.app`, told by the folder's name on every OS) comes
+    /// with the outermost package's name and `true` instead of its own.
     ///
     /// For a question the folder's totals can't answer, asked while somebody waits, so
     /// `go_on` decides how far it goes: it hears how many files were handed over before
@@ -328,7 +330,7 @@ impl Index {
         volume_id: &VolumeId,
         path: &str,
         go_on: impl FnMut(u64) -> ControlFlow<B>,
-        each: impl FnMut(&str, Option<u64>),
+        each: impl FnMut(&str, bool, Option<u64>),
     ) -> Result<Option<ControlFlow<B>>, IndexError> {
         crate::indexing::read::files_below::read_files_below_on_volume(volume_id, path, go_on, each).map_err(Into::into)
     }

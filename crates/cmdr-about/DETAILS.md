@@ -348,6 +348,12 @@ filters `app_with_id` to this disk outside the Trash (`apps/desktop/src-tauri/sr
 - **`MainKinds::of`**: the one to three kinds that hold most of the bytes over the whole subtree ("Mostly images and
   videos, 38 GB"). It runs the host's read of the files, so the rule about a read that stopped short sits with the
   others.
+  - **A file in a macOS package counts as the package** (`ChildKind::of_package`), so a folder of apps is "Mostly apps
+    or programs", not the images and code in them (#1180). A photo library is images, an `.rtfd` a document, a `.pkg` an
+    archive like the file of that name, an Xcode project code; every other package is code that runs, so an app. Which
+    folder is a package is the host's read to say (`crates/cmdr-index/src/indexing/read/DETAILS.md` § Every file under a
+    folder). The kind mix over the direct children doesn't share this: there an `.app` is an app and every other package
+    a folder, and a model reads it, so changing it owes a rerun of the verdict's eval.
   - **The fewest kinds, biggest first, that together reach 70% of the bytes, three at most**, and `bytes` is theirs
     together, not the folder's. When three don't reach it, `kinds` is empty (a mix) and `bytes` is every file's (David,
     2026-12-22, #1180). Kinds of one size go by file count, then declaration order, so two reads never swap them.

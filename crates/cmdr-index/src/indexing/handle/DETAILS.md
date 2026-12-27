@@ -210,7 +210,7 @@ Added 2026-12-27 (#1180), `HandleMethods` 44 → 45 with no new root promise. Th
 kinds of files hold most of a folder's bytes, over its whole subtree.
 **`read_files_below(volume_id, path, go_on, each)`** streams the subtree's files through the same reader, routing, and
 stored-index fallback as `dir_stats`, and the caller sums them: which extension is which kind is the card's rule, not
-the index's.
+the index's. What it does say is which macOS package a file is in, since only the walk sees the folders above it.
 
 Why no disposition fits: `dir_stats` has totals and no kinds, and a stored aggregate was decided against; a loop of
 `list_children` allocates every row, refuses a subtree at its first unlisted folder, and can't be stopped inside a big
