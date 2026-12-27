@@ -17,6 +17,8 @@ export type MenuAction =
   | { kind: 'closeSubmenu' }
   /** Move the cursor WITHIN an open submenu, which has its own. */
   | { kind: 'moveSubmenu'; delta: -1 | 1 }
+  /** Move the cursor along a line of swatches in an open submenu. */
+  | { kind: 'moveSubmenuSideways'; delta: -1 | 1 }
   /** Consumed on purpose so it can't reach the parent menu (ArrowRight inside a submenu). */
   | { kind: 'absorb' }
   | { kind: 'reorder'; delta: -1 | 1 }
@@ -41,6 +43,8 @@ export interface MenuKeyContext {
    * reached in), so the arrows walk its rows.
    */
   submenu: 'closed' | 'shown' | 'entered'
+  /** In an entered submenu, whether the cursor has a swatch beside it to its left and right. */
+  swatchBeside?: { left: boolean; right: boolean }
   /** The highlighted row sits in a `reorderable` section, so ⌥↑/⌥↓ move it. */
   reorderable: boolean
   /** The highlighted row IS a section's disclosure row, open or folded. */
@@ -96,6 +100,83 @@ export function nextValue(values: readonly string[], current: string | null, del
   if (index < 0) return delta > 0 ? values[0] : values[values.length - 1]
   const next = (index + delta + values.length) % values.length
   return values[next]
+}
+
+/** Swatches to a line of a submenu's color grid. */
+export const SWATCH_COLUMNS = 6
+
+/** Rows of a submenu drawn alike and in a row: a color grid's cells, or text rows. */
+export interface SubmenuRun<T> {
+  swatches: boolean
+  items: MenuItem<T>[]
+}
+
+/** A submenu's rows between two rules or headings. */
+export interface SubmenuGroup<T> {
+  heading?: string
+  /** A rule sits above the group. */
+  ruled: boolean
+  runs: SubmenuRun<T>[]
+}
+
+/** A submenu's flat rows as the surface draws them. */
+export function submenuGroups<T>(items: readonly MenuItem<T>[]): SubmenuGroup<T>[] {
+  const groups: SubmenuGroup<T>[] = []
+  for (const item of items) {
+    if (groups.length === 0 || item.separatorBefore || item.groupHeading !== undefined) {
+      groups.push({ heading: item.groupHeading, ruled: item.separatorBefore === true, runs: [] })
+    }
+    const { runs } = groups[groups.length - 1]
+    const swatches = item.swatch !== undefined
+    if (runs.at(-1)?.swatches !== swatches) runs.push({ swatches, items: [] })
+    runs[runs.length - 1].items.push(item)
+  }
+  return groups
+}
+
+/** The lines ↑ and ↓ step through: one per text row, one per `SWATCH_COLUMNS` swatches. */
+function submenuLines<T>(items: readonly MenuItem<T>[]): { grid: number | null; cells: MenuItem<T>[] }[] {
+  return submenuGroups(items)
+    .flatMap((group) => group.runs)
+    .flatMap((run, grid) => {
+      if (!run.swatches) return run.items.map((item) => ({ grid: null, cells: [item] }))
+      const lines: { grid: number | null; cells: MenuItem<T>[] }[] = []
+      for (let at = 0; at < run.items.length; at += SWATCH_COLUMNS) {
+        lines.push({ grid, cells: run.items.slice(at, at + SWATCH_COLUMNS) })
+      }
+      return lines
+    })
+    .map(({ grid, cells }) => ({ grid, cells: cells.filter((cell) => !cell.disabled) }))
+    .filter(({ cells }) => cells.length > 0)
+}
+
+/**
+ * Where ↑ or ↓ takes an open submenu's cursor, wrapping at both ends and skipping disabled rows.
+ * Inside a color grid it keeps its column; into one, it lands on the line's first color. With no
+ * cursor yet it enters at the near end.
+ */
+export function nextSubmenuValue<T>(
+  items: readonly MenuItem<T>[],
+  current: string | null,
+  delta: -1 | 1,
+): string | null {
+  const lines = submenuLines(items)
+  if (lines.length === 0) return null
+  const from = lines.findIndex((line) => line.cells.some((cell) => cell.value === current))
+  if (from < 0) return lines[delta > 0 ? 0 : lines.length - 1].cells[0].value
+  const line = lines[(from + delta + lines.length) % lines.length]
+  const sameGrid = line.grid !== null && line.grid === lines[from].grid
+  const column = sameGrid ? lines[from].cells.findIndex((cell) => cell.value === current) : 0
+  return line.cells[Math.min(column, line.cells.length - 1)].value
+}
+
+/** The swatch `delta` beside the cursor on its own line, or null at the line's end and on a text row. */
+export function swatchBeside<T>(items: readonly MenuItem<T>[], current: string | null, delta: -1 | 1): string | null {
+  for (const { cells } of submenuLines(items)) {
+    const at = cells.findIndex((cell) => cell.value === current)
+    if (at >= 0) return at + delta >= 0 && at + delta < cells.length ? cells[at + delta].value : null
+  }
+  return null
 }
 
 /** The section a row belongs to, plus its index WITHIN that section (disabled rows counted). */
@@ -173,9 +254,10 @@ function isReorderCombo(event: KeyboardEvent): boolean {
 }
 
 /** An entered submenu owns the cursor keys: it has its own cursor, and its own rows to walk. */
-function submenuKeyAction(key: string): MenuAction {
+function submenuKeyAction(key: string, swatchBeside: MenuKeyContext['swatchBeside']): MenuAction {
   switch (key) {
     case 'ArrowLeft':
+      return swatchBeside?.left ? { kind: 'moveSubmenuSideways', delta: -1 } : { kind: 'closeSubmenu' }
     case 'Escape':
       return { kind: 'closeSubmenu' }
     case 'Enter':
@@ -186,9 +268,9 @@ function submenuKeyAction(key: string): MenuAction {
     case 'ArrowDown':
       return { kind: 'moveSubmenu', delta: 1 }
     case 'ArrowRight':
-      // One level only, so there is nothing further right: swallow it rather than letting it
-      // reach the parent list and move the cursor behind the open submenu.
-      return { kind: 'absorb' }
+      // One level only, so past the last swatch there is nothing further right: swallow it rather
+      // than letting it reach the parent list and move the cursor behind the open submenu.
+      return swatchBeside?.right ? { kind: 'moveSubmenuSideways', delta: 1 } : { kind: 'absorb' }
     default:
       return { kind: 'none' }
   }
@@ -271,7 +353,7 @@ export function menuKeyAction(event: KeyboardEvent, context: MenuKeyContext): Me
   if (char !== null) return { kind: 'accelerator', char }
   switch (context.submenu) {
     case 'entered':
-      return submenuKeyAction(event.key)
+      return submenuKeyAction(event.key, context.swatchBeside)
     case 'shown':
       return shownSubmenuKeyAction(event.key)
     case 'closed':

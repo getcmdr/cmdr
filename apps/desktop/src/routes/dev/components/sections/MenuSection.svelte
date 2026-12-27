@@ -15,6 +15,10 @@
     /** The submenu's two toggles: one starts on and one off, so both states show at once. */
     const shareToggles = $state({ fast: true, reconnect: false })
 
+    /** The submenu's color grid: one choice of several, with "No color" as text under it. */
+    const COLORS = ['Red', 'Orange', 'Amber', 'Green', 'Teal', 'Blue', 'Purple', 'Pink']
+    let shareColor = $state<string | null>('Teal')
+
     let lastChoice = $state<string | null>(null)
     let renaming = $state<string | null>(null)
     let renameDraft = $state('')
@@ -66,6 +70,15 @@
                             label: 'Reconnect on wake',
                             check: { kind: 'toggle', checked: shareToggles.reconnect },
                         },
+                        ...COLORS.map((name, index) => ({
+                            value: `color-${name}`,
+                            label: name,
+                            swatch: `var(--color-tint-${name.toLowerCase()})`,
+                            check: { kind: 'choice' as const, checked: shareColor === name },
+                            separatorBefore: index === 0,
+                            groupHeading: index === 0 ? 'Color' : undefined,
+                        })),
+                        { value: 'color-none', label: 'No color', check: { kind: 'choice', checked: shareColor === null } },
                     ],
                 },
             ],
@@ -79,6 +92,7 @@
             lastChoice = item.label
             if (item.value === 'fast-connection') shareToggles.fast = !shareToggles.fast
             if (item.value === 'auto-reconnect') shareToggles.reconnect = !shareToggles.reconnect
+            if (item.check?.kind === 'choice') shareColor = item.swatch === undefined ? null : item.label
         },
         onReorder: ({ orderedValues }) => {
             places = orderedValues.map((value) => places.find((place) => place.value === value)).filter((p) => p != null)
@@ -131,7 +145,7 @@
             The house menu: sections with headings, a checkmark column, disabled rows, an empty section, a submenu,
             and a reorderable section (drag a place, or ⌥↑/⌥↓). Hover or right-click "Team share", or press → on it:
             its submenu holds a greyed action with a tooltip, a "Pin" that keeps the menu open when picked, a plain
-            action, a rule, and two toggles (one on, one off) that flip when picked. The three row snippets are all in
+            action, a rule, two toggles (one on, one off) that flip when picked, and a color grid. The three row snippets are all in
             use below: a rename field for <code>label</code>, a badge for <code>trailing</code>, and a disk-space line
             for <code>below</code>.
         </p>

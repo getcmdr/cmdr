@@ -480,7 +480,7 @@ describe('Menu a11y', () => {
   // inside the open submenu. The current row hosts its own button (the switcher's eject), which
   // is why it isn't a `menuitemradio`: that role's children are presentational, and axe's
   // `nested-interactive` flags the button it would hide.
-  it('toggle rows, on and off, and a current row hosting a button have no a11y violations', async () => {
+  it('toggle rows, on and off, a color grid, and a current row hosting a button have no a11y violations', async () => {
     const sections: MenuSection[] = [
       {
         id: 'volumes',
@@ -493,6 +493,15 @@ describe('Menu a11y', () => {
               { value: 'open', label: 'Open' },
               { value: 'fast', label: 'Use the fast connection', check: { kind: 'toggle', checked: true } },
               { value: 'wake', label: 'Reconnect automatically', check: { kind: 'toggle', checked: false } },
+              {
+                value: 'red',
+                label: 'Red',
+                swatch: 'red',
+                check: { kind: 'choice', checked: true },
+                separatorBefore: true,
+                groupHeading: 'Color',
+              },
+              { value: 'none', label: 'No color', check: { kind: 'choice', checked: false } },
             ],
           },
         ],
@@ -511,6 +520,7 @@ describe('Menu a11y', () => {
     await tick()
     await tick()
     expect(document.querySelectorAll('[data-menu-submenu] [role="menuitemcheckbox"]')).toHaveLength(2)
+    expect(document.querySelectorAll('[role="group"][aria-label="Color"] [role="menuitemradio"]')).toHaveLength(2)
     expect(document.querySelector('[aria-current="location"] button')).not.toBeNull()
     await expectNoA11yViolations(document.body)
     menu.destroy()

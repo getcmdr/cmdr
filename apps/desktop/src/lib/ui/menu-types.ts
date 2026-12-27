@@ -26,11 +26,17 @@ export type MenuIcon = { lucide: IconName } | { src: string }
  * - `current`: this row is where you are (the volume the pane is on). The row stays a plain
  *   `menuitem`, drawn checked, with `aria-current="location"`.
  *
- * ❗ Not a `menuitemradio` for `current`: a checkbox or radio menu item's children are
+ * - `choice`: one of a set where exactly one is on (a volume's color). The row is a
+ *   `menuitemradio` with `aria-checked`, on or off, for the same reason a toggle says both.
+ *
+ * ❗ Not a `choice` for `current`: a checkbox or radio menu item's children are
  * presentational, so the eject button a volume row hosts would vanish for VoiceOver (axe's
- * `nested-interactive`). For the same reason a `toggle` row must not host its own controls.
+ * `nested-interactive`). For the same reason a `toggle` or `choice` row must not host its own controls.
  */
-export type MenuItemCheck = { kind: 'toggle'; checked: boolean } | { kind: 'current' }
+export type MenuItemCheck =
+  | { kind: 'toggle'; checked: boolean }
+  | { kind: 'choice'; checked: boolean }
+  | { kind: 'current' }
 
 /** One row. `value` is the stable identity: it's what `onSelect` emits and what the highlight tracks. */
 export interface MenuItem<T = unknown> {
@@ -68,6 +74,17 @@ export interface MenuItem<T = unknown> {
   keepsMenuOpen?: boolean
   /** Draws a rule above this row. Submenu rows only: a top-level list splits into sections. */
   separatorBefore?: boolean
+  /**
+   * A heading above this row, naming it and the rows after it up to the next rule as one group,
+   * for sight and for assistive tech. Submenu rows only.
+   */
+  groupHeading?: string
+  /**
+   * A CSS color, which makes the row one cell of a color grid: consecutive ones lay out
+   * `SWATCH_COLUMNS` to a line, and all four arrows walk them. The cell shows no text, so `label`
+   * is its tooltip and its spoken name. Submenu rows only.
+   */
+  swatch?: string
   data?: T
 }
 

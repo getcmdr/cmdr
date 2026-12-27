@@ -22,13 +22,15 @@
     import { dependOn } from '#lib/utils/reactivity.js'
     import { Portal } from '@ark-ui/svelte/portal'
     import Icon from './Icon.svelte'
+    import MenuSwatches from './MenuSwatches.svelte'
     import ShortcutChip from './ShortcutChip.svelte'
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import { formatInteger } from '#lib/intl/number-format.js'
     import { usePortalTarget } from './portal-target'
     import { placeBesideRow, placeOffAnchor, type PlacementRect } from './anchored-placement'
     import type { MenuController } from './menu-controller.svelte'
-    import { disclosureRowValue } from './menu-navigation'
+    import { disclosureRowValue, submenuGroups, type SubmenuRun } from './menu-navigation'
+    import { rowA11y, showsCheckmark } from './menu-row'
     import { createDeferredActiveDescendant, focusLaidOut } from './deferred-active-descendant.svelte'
     import type { MenuItem, MenuRowContext, MenuSection } from './menu-types'
 
@@ -294,29 +296,6 @@
         return target?.closest('button, a, input, select, textarea') != null
     }
 
-    /**
-     * What a row says to assistive tech, top-level and submenu alike (see `MenuItemCheck`). A
-     * toggle is a `menuitemcheckbox` whether or not it's on, so VoiceOver says "unchecked" on an
-     * off one too; both containers qualify as its owner (a top-level row sits in a section's
-     * `role="group"` inside the `role="menu"`, a submenu row in the submenu's `role="menu"`).
-     */
-    function rowA11y(item: MenuItem<unknown>): {
-        role: 'menuitem' | 'menuitemcheckbox'
-        checked: 'true' | 'false' | undefined
-        current: 'location' | undefined
-    } {
-        const check = item.check
-        if (check?.kind === 'toggle') {
-            return { role: 'menuitemcheckbox', checked: check.checked ? 'true' : 'false', current: undefined }
-        }
-        return { role: 'menuitem', checked: undefined, current: check?.kind === 'current' ? 'location' : undefined }
-    }
-
-    /** Whether the row draws its checkmark: an on toggle, or the row you're on. */
-    function showsCheckmark(item: MenuItem<unknown>): boolean {
-        return item.check?.kind === 'current' || (item.check?.kind === 'toggle' && item.check.checked)
-    }
-
     function rowContext(section: MenuSection<T>, item: MenuItem<T>, index: number): MenuRowContext<T> {
         return {
             item,
@@ -370,6 +349,16 @@
         menu.submenuHighlightedValue ?? (menu.submenuEntered ? (submenuItems[0]?.value ?? null) : null),
     )
 
+    /** The same for a submenu taller than the window: its cursor stays on screen. */
+    $effect(() => {
+        const value = menu.submenuHighlightedValue
+        const el = submenuEl
+        if (value === null || !el || !menu.keyboardMode) return
+        void tick().then(() => {
+            el.querySelector(`[data-menu-row="${CSS.escape(value)}"]`)?.scrollIntoView({ block: 'nearest' })
+        })
+    })
+
     /**
      * Focus follows the cursor into the submenu once it's entered (`→`, or the pointer reached
      * one of its rows); `beforeSubmenuLeave` hands it back. A hover-opened submenu is only
@@ -419,6 +408,61 @@
     {:else if withIcons}
         <span class="menu-icon-placeholder"></span>
     {/if}
+{/snippet}
+
+{#snippet submenuRow(child: MenuItem<T>)}
+    {@const a11y = rowA11y(child)}
+    <!-- svelte-ignore a11y_mouse_events_have_key_events -->
+    <div
+        id={submenuRowId(child.value)}
+        class="menu-row"
+        class:is-highlighted={menu.submenuHighlightedValue === child.value}
+        class:is-disabled={child.disabled}
+        role={a11y.role}
+        tabindex="-1"
+        aria-checked={a11y.checked}
+        aria-current={a11y.current}
+        aria-disabled={child.disabled ? 'true' : undefined}
+        data-menu-row={child.value}
+        data-highlighted={menu.submenuHighlightedValue === child.value ? '' : undefined}
+        data-checked={showsCheckmark(child) ? '' : undefined}
+        data-disabled={child.disabled ? '' : undefined}
+        use:tooltip={child.tooltip ?? ''}
+        onmousedown={(event: MouseEvent) => {
+            // Focus stays on a surface: this row unmounts after a pick, and
+            // focus on a node that left the document drops to <body>.
+            event.preventDefault()
+        }}
+        onmouseover={() => {
+            menu.surface.hoverSubmenu(child.value)
+        }}
+        onclick={() => {
+            menu.surface.activate(child.value)
+        }}
+    >
+        <!-- eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Svelte {@render} syntax -->
+        {@render rowLead(child, false, submenuHasIcons)}
+        <span class="menu-label">{child.label}</span>
+    </div>
+{/snippet}
+
+{#snippet submenuRuns(runs: SubmenuRun<T>[])}
+    {#each runs as run, runIndex (runIndex)}
+        {#if run.swatches}
+            <MenuSwatches
+                items={run.items}
+                highlightedValue={menu.submenuHighlightedValue}
+                rowId={submenuRowId}
+                onhover={menu.surface.hoverSubmenu}
+                onpick={menu.surface.activate}
+            />
+        {:else}
+            {#each run.items as child (child.value)}
+                <!-- eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Svelte {@render} syntax -->
+                {@render submenuRow(child)}
+            {/each}
+        {/if}
+    {/each}
 {/snippet}
 
 {#if menu.isOpen}
@@ -608,43 +652,20 @@
                     menu.surface.closeSubmenu()
                 }}
             >
-                {#each submenuItems as child (child.value)}
-                    {@const childA11y = rowA11y(child)}
-                    {#if child.separatorBefore}
+                {#each submenuGroups(submenuItems) as group, groupIndex (groupIndex)}
+                    {#if group.ruled}
                         <div class="menu-separator" role="separator"></div>
                     {/if}
-                    <!-- svelte-ignore a11y_mouse_events_have_key_events -->
-                    <div
-                        id={submenuRowId(child.value)}
-                        class="menu-row"
-                        class:is-highlighted={menu.submenuHighlightedValue === child.value}
-                        class:is-disabled={child.disabled}
-                        role={childA11y.role}
-                        tabindex="-1"
-                        aria-checked={childA11y.checked}
-                        aria-current={childA11y.current}
-                        aria-disabled={child.disabled ? 'true' : undefined}
-                        data-menu-row={child.value}
-                        data-highlighted={menu.submenuHighlightedValue === child.value ? '' : undefined}
-                        data-checked={showsCheckmark(child) ? '' : undefined}
-                        data-disabled={child.disabled ? '' : undefined}
-                        use:tooltip={child.tooltip ?? ''}
-                        onmousedown={(event: MouseEvent) => {
-                            // Focus stays on a surface: this row unmounts after a pick, and
-                            // focus on a node that left the document drops to <body>.
-                            event.preventDefault()
-                        }}
-                        onmouseover={() => {
-                            menu.surface.hoverSubmenu(child.value)
-                        }}
-                        onclick={() => {
-                            menu.surface.activate(child.value)
-                        }}
-                    >
+                    {#if group.heading}
+                        <div role="group" aria-label={group.heading}>
+                            <div class="menu-heading" data-menu-heading="" aria-hidden="true">{group.heading}</div>
+                            <!-- eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Svelte {@render} syntax -->
+                            {@render submenuRuns(group.runs)}
+                        </div>
+                    {:else}
                         <!-- eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Svelte {@render} syntax -->
-                        {@render rowLead(child, false, submenuHasIcons)}
-                        <span class="menu-label">{child.label}</span>
-                    </div>
+                        {@render submenuRuns(group.runs)}
+                    {/if}
                 {/each}
             </div>
         {/if}

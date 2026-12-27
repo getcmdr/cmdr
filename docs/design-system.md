@@ -1104,6 +1104,9 @@ appears only in a menu that uses it, and every row there reserves it, so the lab
 solid accent fill), and `:hover` is suppressed while the keyboard is driving, so a resting mouse can't paint a second
 cursor. A submenu takes its parent row's highlight rather than adding one.
 
+**Color grid:** a submenu can end in a grid of `ColorSwatch`es, six to a line, under a section heading. The cursor is
+the same `--color-accent-subtle` wash behind the swatch, and the swatch's name is its tooltip.
+
 **Reorder:** a section marked `reorderable` moves rows by drag or ⌥↑/⌥↓; the drop-line cue is a 2px `--color-accent`
 inset border on the row bordering the gap.
 
@@ -1189,6 +1192,13 @@ drifting to four sizes is what the component exists to stop.
 takes focus, because these sit in recycled virtual-scroll rows where a tab stop per row would wreck the keyboard model
 of a 10,000-entry list. If the glyph should open something on Tab as well as hover, it's an `InfoTip`. A glyph that
 means nothing on its own (a banner's or a dialog header's leading mark) is neither: it's a bare `<Icon>` in a `<span>`.
+
+### Color swatch (app)
+
+`ColorSwatch.svelte` is the round 24px color sample both color grids draw: Settings > Pane tints and a volume's "Pane
+color" in the volume switcher. The picked one wears a 1px `--color-accent` ring set 2px off the circle, and `null` draws
+an empty, struck-through circle for "no color". It's hidden from assistive tech, so the cell around it carries the
+color's name and whether it's picked, ❌ never the hue alone.
 
 ### Column list (app)
 

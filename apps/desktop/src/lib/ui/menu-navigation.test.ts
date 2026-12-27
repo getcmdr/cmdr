@@ -6,10 +6,13 @@ import {
   itemByAccelerator,
   menuKeyAction,
   navigableValues,
+  nextSubmenuValue,
   nextValue,
   sectionOf,
+  submenuGroups,
+  swatchBeside,
 } from './menu-navigation'
-import type { MenuSection } from './menu-types'
+import type { MenuItem, MenuSection } from './menu-types'
 
 /** Three sections: a reorderable one, a plain one holding a disabled row, and an empty one. */
 const sections: MenuSection[] = [
@@ -314,5 +317,64 @@ describe('disclosure sections', () => {
     expect(menuKeyAction(key('ArrowLeft'), inside)).toEqual({ kind: 'toDisclosure' })
     // → still opens the row's own submenu.
     expect(menuKeyAction(key('ArrowRight'), inside)).toEqual({ kind: 'openSubmenu' })
+  })
+})
+
+describe('a submenu with a color grid', () => {
+  /** Two text rows, a grid of eight (six to a line), and a text row under it. */
+  const swatches = Array.from({ length: 8 }, (_, i): MenuItem => ({ value: `c${String(i)}`, label: '', swatch: 'red' }))
+  const items: MenuItem[] = [
+    { value: 'eject', label: 'Eject' },
+    { value: 'busy', label: 'Busy', disabled: true },
+    { ...swatches[0], separatorBefore: true, groupHeading: 'Color' },
+    ...swatches.slice(1),
+    { value: 'none', label: 'No color' },
+  ]
+
+  it('groups the rows by rule and heading, and the swatches into one run', () => {
+    expect(
+      submenuGroups(items).map((group) => ({ ...group, runs: group.runs.map((run) => run.items.length) })),
+    ).toEqual([
+      { heading: undefined, ruled: false, runs: [2] },
+      { heading: 'Color', ruled: true, runs: [8, 1] },
+    ])
+  })
+
+  it('↓ and ↑ go by line: into the grid at its first color, down a column, and out to the next row', () => {
+    const down = (from: string | null) => nextSubmenuValue(items, from, 1)
+    const up = (from: string | null) => nextSubmenuValue(items, from, -1)
+    expect([down(null), down('eject'), down('c1'), down('c7'), down('none')]).toEqual([
+      'eject',
+      'c0',
+      'c7',
+      'none',
+      'eject',
+    ])
+    // A short last line has nothing under its missing columns: the nearest color takes the cursor.
+    expect(down('c5')).toBe('c7')
+    expect([up(null), up('none'), up('c7'), up('c3'), up('eject')]).toEqual(['none', 'c6', 'c1', 'eject', 'none'])
+  })
+
+  it('→ and ← stay on their line', () => {
+    expect([swatchBeside(items, 'c0', 1), swatchBeside(items, 'c5', 1), swatchBeside(items, 'c7', 1)]).toEqual([
+      'c1',
+      null,
+      null,
+    ])
+    expect([swatchBeside(items, 'c1', -1), swatchBeside(items, 'c6', -1), swatchBeside(items, 'eject', 1)]).toEqual([
+      'c0',
+      null,
+      null,
+    ])
+  })
+
+  it('← leaves the submenu only from the first column, and → never leaves it', () => {
+    const at = (left: boolean, right: boolean) =>
+      ({ hasSubmenu: true, submenu: 'entered', reorderable: false, swatchBeside: { left, right } }) as const
+    expect(menuKeyAction(key('ArrowLeft'), at(true, true))).toEqual({ kind: 'moveSubmenuSideways', delta: -1 })
+    expect(menuKeyAction(key('ArrowLeft'), at(false, true))).toEqual({ kind: 'closeSubmenu' })
+    expect(menuKeyAction(key('ArrowRight'), at(true, true))).toEqual({ kind: 'moveSubmenuSideways', delta: 1 })
+    expect(menuKeyAction(key('ArrowRight'), at(true, false))).toEqual({ kind: 'absorb' })
+    expect(menuKeyAction(key('Escape'), at(true, true))).toEqual({ kind: 'closeSubmenu' })
   })
 })
