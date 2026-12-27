@@ -118,6 +118,11 @@ impl crate::Operations {
         if run.right_volume_id != run.left_volume_id {
             volume_ids.push(run.right_volume_id.clone());
         }
+        // Either folder can gain, lose, and replace files.
+        let footprint = crate::manager::Footprint::changing(vec![
+            crate::manager::place_on(&*left, &run.left_root),
+            crate::manager::place_on(&*right, &run.right_root),
+        ]);
         let descriptor = OperationDescriptor {
             operation_id: operation_id.clone(),
             operation_type: WriteOperationType::Sync,
@@ -128,6 +133,7 @@ impl crate::Operations {
                 destination: Some(right.name().to_string()),
                 items: None,
             },
+            footprint,
             rollback_support: RollbackSupport::Synchronize,
             preview_id: None,
             reverses: None,

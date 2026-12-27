@@ -5,6 +5,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 use super::super::types::{OperationSummaryText, RollbackSupport, WriteOperationType};
+use super::Footprint;
 use cmdr_fs::volume::{LaneKey, VolumeId};
 use cmdr_operation_log::types::{OpKind, OperationId};
 
@@ -22,6 +23,9 @@ pub(crate) struct OperationDescriptor {
     pub volume_ids: Vec<VolumeId>,
     /// Short source→dest summary for the queue window. Best-effort.
     pub summary: OperationSummaryText,
+    /// The places it reads, changes, and writes, for "Start now"'s question about
+    /// order (`footprint.rs`).
+    pub footprint: Footprint,
     /// Whether cancelling this op can also UNDO what it wrote, and if not, why.
     /// DETAILS § "Rollback availability".
     ///

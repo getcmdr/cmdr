@@ -24,7 +24,7 @@ use super::delete::packed_trash;
 use super::delete::trash::trash_files_with_progress;
 use super::ending_said::EndingSaid;
 use super::host::{OperationVolumes, SinkDecorator};
-use super::manager::{self, OperationDescriptor, OperationSummaryText};
+use super::manager::{self, Footprint, OperationDescriptor, OperationSummaryText, local_place, local_places};
 use super::preflight::{Preflight, read_sources, refuse_missing};
 use super::refused_destination::refuse_unholdable_destination;
 use super::reversal::{OnDisk, remove_local_dir_if_empty};
@@ -67,6 +67,7 @@ impl Operations {
         volume_ids: Vec<VolumeId>,
         lanes: Vec<LaneKey>,
         summary: OperationSummaryText,
+        footprint: Footprint,
         // The confirming dialog's scan preview, claimed at registration so the op
         // awaits the walk instead of racing a second one down the same tree.
         preview_id: Option<String>,
@@ -126,6 +127,7 @@ impl Operations {
             lanes,
             volume_ids,
             summary,
+            footprint,
             rollback_support: local_rollback_support(operation_type),
             preview_id,
             reverses: None,
@@ -319,6 +321,7 @@ impl Operations {
 
         let lanes = lanes.unwrap_or_else(|| local_lanes(&volume_ids));
         let summary = path_summary(&sources, Some(&destination), config.source_kinds);
+        let footprint = Footprint::transfer(local_places(&sources), false, local_place(&destination));
         self.start_write_operation(
             events,
             WriteOperationType::Copy,
@@ -327,6 +330,7 @@ impl Operations {
             volume_ids,
             lanes,
             summary,
+            footprint,
             config.preview_id.clone(),
             sources.len() as u64,
             sides,
@@ -411,6 +415,7 @@ impl Operations {
         clock.lap("the rename probe");
         let lanes = lanes.unwrap_or_else(|| local_lanes(&volume_ids));
         let summary = path_summary(&sources, Some(&destination), config.source_kinds);
+        let footprint = Footprint::transfer(local_places(&sources), true, local_place(&destination));
         let mut op_clock = clock.clone();
         let started = self
             .start_write_operation(
@@ -421,6 +426,7 @@ impl Operations {
                 volume_ids,
                 lanes,
                 summary,
+                footprint,
                 config.preview_id.clone(),
                 sources.len() as u64,
                 sides,
@@ -515,6 +521,7 @@ impl Operations {
         {
             // Local same-`root` delete: no ejectable volume involved.
             let summary = path_summary(&sources, None, config.source_kinds);
+            let footprint = Footprint::changing(local_places(&sources));
             self.start_write_operation(
                 events,
                 WriteOperationType::Delete,
@@ -523,6 +530,7 @@ impl Operations {
                 vec![],
                 vec![LaneKey::new(cmdr_fs::volume::DEFAULT_VOLUME_ID)],
                 summary,
+                footprint,
                 config.preview_id.clone(),
                 sources.len() as u64,
                 // One side only: a delete has no destination volume.
@@ -584,6 +592,7 @@ impl Operations {
         let config = config.held_to_its_answers();
         // Trash always targets the local macOS Trash; no ejectable volume involved.
         let summary = path_summary(&sources, None, config.source_kinds);
+        let footprint = Footprint::changing(local_places(&sources));
         let finder = crate::delete::trash::FinderFallback::from_config(config.ask_finder_to_trash);
         self.start_write_operation(
             events,
@@ -593,6 +602,7 @@ impl Operations {
             vec![],
             vec![LaneKey::new(cmdr_fs::volume::DEFAULT_VOLUME_ID)],
             summary,
+            footprint,
             None,
             sources.len() as u64,
             // One side only: trash lands in the OS trash of the source's own drive.

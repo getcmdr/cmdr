@@ -316,6 +316,7 @@ pub use event_sinks::{OperationEventSink, ScanPreviewEventSink};
 // The queue: `operations-changed`'s payload and what the queue controls answer.
 pub use manager::{
     OperationSnapshot, OperationsChanged, PauseAllOutcome, PauseOutcome, QueueMoveDirection, QueueMoveOutcome,
+    StartNowOutcome,
 };
 
 // The live transfer tree's one IPC answer: a window of rows for the dialog and

@@ -1,10 +1,10 @@
 //! What the queue window, the MCP `queue` tool, and the volume guards ask an
-//! engine about its operations: list them, cancel, pause, resume, reorder,
+//! engine about its operations: list them, cancel, pause, resume, reorder, start now,
 //! dismiss a failure, and whether any still needs a volume. Each is an
 //! [`Operations`] method over the engine's manager and registry.
 
 use super::super::Operations;
-use super::{OperationSnapshot, PauseAllOutcome, PauseOutcome, QueueMoveDirection, QueueMoveOutcome};
+use super::{OperationSnapshot, PauseAllOutcome, PauseOutcome, QueueMoveDirection, QueueMoveOutcome, StartNowOutcome};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::VolumeId;
 use cmdr_operation_log::types::OperationId;
@@ -145,6 +145,18 @@ impl Operations {
     /// drag-to-reorder.
     pub fn place_queued_operation(&self, operation_id: &OperationId, position: u32) -> QueueMoveOutcome {
         self.manager().place_queued(operation_id, position)
+    }
+
+    /// Starts a waiting operation at once, beside whatever runs or is paused on
+    /// its drives. Backs `start_queued_operation_now(id, confirmed)`, the queue
+    /// window's "Start now", and the MCP `queue` tool's `start_now`.
+    ///
+    /// Without `confirmed`, one that works with the same files as an unfinished
+    /// operation ahead of it stays put and answers
+    /// [`StartNowOutcome::SharesFiles`], for the caller to ask a person first.
+    /// It compares every path of both, so call it off the main thread.
+    pub fn start_queued_operation_now(&self, operation_id: &OperationId, confirmed: bool) -> StartNowOutcome {
+        self.manager().start_queued_now(operation_id, confirmed)
     }
 
     /// Drops one retained failure and re-broadcasts the snapshot. Backs

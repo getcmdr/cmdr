@@ -61,12 +61,14 @@ impl crate::Operations {
 
         let operation_id = cmdr_operation_log::new_operation_id();
         let state = Arc::new(self.new_operation_state(Duration::from_millis(config.progress_interval_ms)));
+        let footprint = manager::Footprint::changing(manager::places_on(&*volume, &roots));
         let descriptor = OperationDescriptor {
             operation_id: operation_id.clone(),
             operation_type: OP_TYPE,
             lanes: vec![volume.lane_key()],
             volume_ids: vec![volume_id.clone()],
             summary: path_summary_at(&roots, None),
+            footprint,
             rollback_support: RollbackSupport::AttributeChange,
             preview_id: None,
             reverses: None,

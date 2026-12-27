@@ -291,12 +291,18 @@ impl crate::Operations {
             destination: Some(dest_volume.name().to_string()),
             items: Some(items),
         };
+        let footprint = manager::Footprint::transfer(
+            manager::places_on(&*source_volume, &source_paths),
+            true,
+            manager::place_on(&*dest_volume, &dest_path),
+        );
         let descriptor = manager::OperationDescriptor {
             operation_id: operation_id.clone(),
             operation_type: WriteOperationType::Move,
             lanes,
             volume_ids: vec![source_volume_id, dest_volume_id],
             summary,
+            footprint,
             // A cross-volume move copies and deletes the source PER FILE, and this
             // driver never reverses: its `PostLoopIntent::Cancelled` arm treats
             // Stopped and RollingBack alike, leaving what's at the destination

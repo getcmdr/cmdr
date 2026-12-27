@@ -121,3 +121,20 @@ pub enum QueueMoveOutcome {
     /// waiting operation has a place in line to change.
     NotQueued,
 }
+
+/// What "Start now" on a waiting operation did. Like [`PauseOutcome`], it rides
+/// out to the caller so nobody announces a start that didn't happen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "snake_case")]
+pub enum StartNowOutcome {
+    /// It runs now, beside whatever else is on its drives.
+    Started,
+    /// Nothing changed: an unfinished operation ahead of it works with the same
+    /// files or folder, so the order may matter. Ask, then send it confirmed.
+    SharesFiles,
+    /// Nothing changed: one of its drives is being ejected.
+    DriveEjecting,
+    /// Nothing changed: it isn't waiting (running, paused, settled, or never
+    /// registered).
+    NotQueued,
+}
