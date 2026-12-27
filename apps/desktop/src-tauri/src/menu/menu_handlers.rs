@@ -2,15 +2,11 @@
 //!
 //! `handle_menu_event` is the `.on_menu_event` dispatcher wired into the Tauri
 //! builder: it maps a clicked item's ID to a command, a settings toggle, or a
-//! native responder-chain action. The macOS post-construction passes live here
-//! too (`cleanup_macos_menus`, `set_macos_menu_icons`, `set_display_accelerators`),
-//! since they share this file's platform seam onto AppKit.
+//! focused field's text edit (`edit_road.rs` decides which an Edit row gets).
 //!
-//! The other two live-update lanes moved out: `accelerators.rs` for shortcut
-//! strings, `view_mode_items.rs` for the per-pane view-mode items.
+//! The live-update lanes: `accelerators.rs` for shortcut strings, `view_mode_items.rs`
+//! for the per-pane view-mode items, `macos_passes.rs` for the macOS passes.
 
-#[cfg(target_os = "macos")]
-use tauri::Runtime;
 use tauri::{AppHandle, Manager};
 
 use std::sync::atomic::Ordering;
@@ -23,249 +19,14 @@ use cmdr_menu::click::{BarClick, bar_click};
 use cmdr_menu::context::click::{ContextClick, VolumeAction, context_click};
 use cmdr_menu::spec::{Pane, Platform};
 
+use super::edit_road::{FocusedWindows, edit_road, focused_windows, run_edit_road, windows_of_page};
+use super::native_edit::native_edit_selector_for;
 use super::{
-    CLOSE_TAB_ID, CommandScope, EDIT_COPY_ID, EDIT_CUT_ID, EDIT_PASTE_ID, EDIT_UNDO_ID, MediaIndexFolderChoice,
-    MediaIndexFolderExclusion, MenuSort, MenuState, SELECT_ALL_ID, SHOW_HIDDEN_FILES_ID, SettingsChanged,
-    VIEW_SET_MODE_COMMAND_ID, VIEW_SHOW_HIDDEN_COMMAND_ID, VIEWER_CLOSE_ID, VIEWER_EDIT_COPY_ID, VIEWER_EDIT_CUT_ID,
-    VIEWER_EDIT_PASTE_ID, VIEWER_GO_BACK_ID, VIEWER_GO_FORWARD_ID, VIEWER_SELECT_ALL_ID, VIEWER_WORD_WRAP_ID,
+    CLOSE_TAB_ID, CommandScope, MediaIndexFolderChoice, MediaIndexFolderExclusion, MenuSort, MenuState,
+    SHOW_HIDDEN_FILES_ID, SettingsChanged, VIEW_SET_MODE_COMMAND_ID, VIEW_SHOW_HIDDEN_COMMAND_ID, VIEWER_CLOSE_ID,
+    VIEWER_EDIT_COPY_ID, VIEWER_GO_BACK_ID, VIEWER_GO_FORWARD_ID, VIEWER_SELECT_ALL_ID, VIEWER_WORD_WRAP_ID,
     ViewModeChanged, menu_id_to_command,
 };
-
-/// Removes macOS system-injected items from the Edit menu and registers the Help menu.
-///
-/// macOS AppKit automatically injects Writing Tools, AutoFill, Start Dictation, and Emoji & Symbols
-/// into any menu it takes for an Edit menu. It also only shows the Help menu search field when a
-/// menu is registered via `NSApplication.setHelpMenu:`. Both of these happen at the AppKit level
-/// regardless of how the menu is constructed, so we fix them post-construction via native API
-/// calls. Acts on whichever menu bar is installed (`app.menu()`), finding both menus by ID.
-#[cfg(target_os = "macos")]
-pub fn cleanup_macos_menus<R: Runtime>(app: &AppHandle<R>) {
-    super::macos_appkit::cleanup_macos_menus(app);
-}
-
-/// Runs [`cleanup_macos_menus`] on the main thread, for callers running on a Tauri command thread.
-///
-/// `cleanup_macos_menus` (and `set_macos_menu_icons`) touch AppKit and must run on the main thread.
-/// At startup `lib.rs` already runs in the `setup` hook on the main thread, so it calls them
-/// directly; Tauri command handlers run on a worker thread, so they hop via `run_on_main_thread`.
-/// Fire-and-forget: the cleanup is a UI tidy-up, so a failed hop only leaves the OS-injected Edit
-/// items in place, never a broken state.
-#[cfg(target_os = "macos")]
-pub fn cleanup_macos_menus_from_command<R: Runtime>(app: &AppHandle<R>) {
-    let handle = app.clone();
-    if let Err(e) = app.run_on_main_thread(move || cleanup_macos_menus(&handle)) {
-        log::warn!(target: "menu", "Failed to dispatch macOS menu cleanup to the main thread: {e}");
-    }
-}
-
-/// Sets SF Symbol icons on menu items post-construction via native AppKit API.
-///
-/// Tauri's menu API doesn't support SF Symbols, so we walk the NSMenu hierarchy after
-/// construction and call `NSImage(systemSymbolName:accessibilityDescription:)` + `setImage:`
-/// on each item. Which item gets which symbol is keyed by menu item ID; the ID is resolved to the
-/// item's current title only to find it on the AppKit side, which knows no other index.
-#[cfg(target_os = "macos")]
-pub fn set_macos_menu_icons<R: Runtime>(app: &AppHandle<R>) {
-    super::macos_appkit::set_macos_menu_icons(app);
-}
-
-/// Runs [`set_macos_menu_icons`] on the main thread, for callers running on a Tauri command thread.
-///
-/// Same fire-and-forget contract as [`cleanup_macos_menus_from_command`]: a failed hop costs icons,
-/// never correctness.
-#[cfg(target_os = "macos")]
-pub fn set_macos_menu_icons_from_command<R: Runtime>(app: &AppHandle<R>) {
-    let handle = app.clone();
-    if let Err(e) = app.run_on_main_thread(move || set_macos_menu_icons(&handle)) {
-        log::warn!(target: "menu", "Failed to dispatch macOS menu icons to the main thread: {e}");
-    }
-}
-
-/// Draws the display-only accelerators on the installed menu bar, post-construction via AppKit.
-///
-/// The counterpart of [`set_macos_menu_icons`] for the shortcuts a menu item can only SHOW
-/// (`menu_spec::ItemSpec::display_accelerator`), and it has to run everywhere that one does:
-/// neither an attributed title nor an image survives a fresh `NSMenuItem`.
-#[cfg(target_os = "macos")]
-pub fn set_display_accelerators<R: Runtime>(app: &AppHandle<R>, menu_state: &MenuState<R>) {
-    super::display_accelerators::set_display_accelerators(app, menu_state);
-}
-
-/// Runs [`set_display_accelerators`] on the main thread, for callers on a Tauri command thread.
-///
-/// Same fire-and-forget contract as [`set_macos_menu_icons_from_command`]: a failed hop costs a
-/// glyph until the next menu-bar swap, never correctness. Reads `MenuState` inside the hop, which
-/// is safe because every caller of this variant runs long after `app.manage`.
-#[cfg(target_os = "macos")]
-pub fn set_display_accelerators_from_command<R: Runtime>(app: &AppHandle<R>) {
-    let handle = app.clone();
-    let dispatched = app.run_on_main_thread(move || {
-        let menu_state = handle.state::<MenuState<R>>();
-        set_display_accelerators(&handle, &menu_state);
-    });
-    if let Err(e) = dispatched {
-        log::warn!(target: "menu", "Failed to dispatch the menu bar's display accelerators to the main thread: {e}");
-    }
-}
-
-/// A native text-editing selector a Custom menu item forwards to the first responder.
-///
-/// A typed variant rather than the selector's name as a string, so the id → selector decision
-/// can be tested on every platform while `sel!` stays macOS-only.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum NativeEditSelector {
-    Undo,
-    Cut,
-    Copy,
-    Paste,
-    SelectAll,
-}
-
-/// The native selector menu item `menu_id` forwards, or `None` when it forwards none.
-///
-/// Both bars are in here. The main bar's Edit / Select items take this lane only outside the
-/// main window (`handle_menu_event`), while the viewer bar's Cut and Paste always do: the
-/// viewer's search box is the only editable field in that window. ❗ The viewer bar's Copy and
-/// Select all are deliberately absent — they act on the viewer's own offset-based selection,
-/// which no native selector can reach (`viewer_edit_action_for`).
-pub(crate) fn native_edit_selector_for(menu_id: &str) -> Option<NativeEditSelector> {
-    match menu_id {
-        EDIT_UNDO_ID => Some(NativeEditSelector::Undo),
-        EDIT_CUT_ID | VIEWER_EDIT_CUT_ID => Some(NativeEditSelector::Cut),
-        EDIT_COPY_ID => Some(NativeEditSelector::Copy),
-        EDIT_PASTE_ID | VIEWER_EDIT_PASTE_ID => Some(NativeEditSelector::Paste),
-        SELECT_ALL_ID => Some(NativeEditSelector::SelectAll),
-        _ => None,
-    }
-}
-
-/// Which windows hold focus, as far as the Edit rows care.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) struct FocusedWindows {
-    pub main: bool,
-    pub queue: bool,
-}
-
-pub(crate) fn focused_windows(app: &AppHandle<tauri::Wry>) -> FocusedWindows {
-    let focused = |label: &str| {
-        app.get_webview_window(label)
-            .is_some_and(|w| w.is_focused().unwrap_or(false))
-    };
-    FocusedWindows {
-        main: focused("main"),
-        queue: focused("queue"),
-    }
-}
-
-/// Where an Edit row's pick goes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum EditRoad {
-    /// The main window decides between file and text semantics (`execute-command`).
-    MainCommand(&'static str),
-    /// The queue selects its rows, never its text.
-    QueueSelectAll,
-    /// The focused window's focused text field does the edit: on macOS the responder chain
-    /// (`super::focused_field_edit`), elsewhere the page itself (`page_bar::pick` hands it back).
-    FieldEdit(NativeEditSelector),
-}
-
-/// Where Edit row `menu_id`'s pick goes with `focus`, or `None` for a row that isn't one.
-///
-/// - The viewer bar's Cut and Paste always edit its search box, the only editable thing in that
-///   window (and why they're greyed while it lacks focus). ❗ Never the main bar's rule: that one
-///   asks whether the MAIN window is focused, and a viewer pick would answer no and land in the same
-///   place by accident rather than by rule.
-/// - The main bar's five go through `execute-command` in the main window, so the frontend decides
-///   between file and text semantics (Undo: the focused field's text, else the operation log). Select all in the queue checks its rows. Anywhere else the
-///   focused field does the text edit: without it, ⌘A would be dead in a Settings field on macOS
-///   (the accelerator fires before the webview sees the key, and the file-scoped guard drops it).
-pub(crate) fn edit_road(menu_id: &str, focus: FocusedWindows) -> Option<EditRoad> {
-    if menu_id == VIEWER_EDIT_CUT_ID || menu_id == VIEWER_EDIT_PASTE_ID {
-        return native_edit_selector_for(menu_id).map(EditRoad::FieldEdit);
-    }
-    let command_id = match menu_id {
-        EDIT_UNDO_ID => "edit.undo",
-        EDIT_CUT_ID => "edit.cut",
-        EDIT_COPY_ID => "edit.copy",
-        EDIT_PASTE_ID => "edit.paste",
-        SELECT_ALL_ID => "selection.selectAll",
-        _ => return None,
-    };
-    if focus.main {
-        return Some(EditRoad::MainCommand(command_id));
-    }
-    if menu_id == SELECT_ALL_ID && focus.queue {
-        return Some(EditRoad::QueueSelectAll);
-    }
-    native_edit_selector_for(menu_id).map(EditRoad::FieldEdit)
-}
-
-/// Runs an Edit row's `road`.
-fn run_edit_road(app: &AppHandle<tauri::Wry>, road: EditRoad) {
-    use tauri_specta::Event as _;
-    match road {
-        EditRoad::MainCommand(command_id) => {
-            // A page bar's click on an Edit row says `MenuBar` too, ❌ not its own `BarClick`: an open
-            // dialog's menu claim on Select all (`SyncDialog`, the operation log) hears only that road.
-            let _ = crate::window_events::ExecuteCommand::new(command_id, crate::window_events::CommandRoad::MenuBar)
-                .emit_to(app, "main");
-        }
-        // On macOS the queue's own keydown never sees ⌘A (the native accelerator fires first), so
-        // this event is the key's only road there. Off macOS no bar wears the key, and the queue's
-        // keydown runs it (`routes/queue/+page.svelte`); a page bar's pick still lands here.
-        EditRoad::QueueSelectAll => {
-            if let Err(e) = crate::window_events::QueueSelectAll.emit_to(app, "queue") {
-                log::warn!(target: "menu", "failed to emit queue-select-all: {e}");
-            }
-        }
-        // macOS sends the selector down the responder chain, as a Predefined item would. Elsewhere
-        // only a page's pick reaches an Edit row, and `page_bar::pick` hands the edit back to the page
-        // before it gets here; the seam's Windows and Linux arms run nothing.
-        EditRoad::FieldEdit(selector) => super::focused_field_edit::run_in_focused_window(app, selector),
-    }
-}
-
-/// The native selector the viewer page asks for when the view on screen keeps its selection
-/// where only the responder chain reaches it: the PDF embed (`viewer_forward_edit_action_to_page`).
-pub(crate) fn native_edit_selector_for_viewer_page(action: ViewerEditActionKind) -> NativeEditSelector {
-    match action {
-        ViewerEditActionKind::Copy => NativeEditSelector::Copy,
-        ViewerEditActionKind::SelectAll => NativeEditSelector::SelectAll,
-    }
-}
-
-/// Sends `selector` to the key window's first responder, exactly like a Predefined menu item.
-#[cfg(target_os = "macos")]
-pub(crate) fn send_native_edit_selector(selector: NativeEditSelector) {
-    use objc2::sel;
-    use objc2_app_kit::NSApplication;
-
-    let selector = match selector {
-        NativeEditSelector::Undo => sel!(undo:),
-        NativeEditSelector::Cut => sel!(cut:),
-        NativeEditSelector::Copy => sel!(copy:),
-        NativeEditSelector::Paste => sel!(paste:),
-        NativeEditSelector::SelectAll => sel!(selectAll:),
-    };
-
-    let mtm = objc2::MainThreadMarker::new().expect("send_native_edit_selector must be called from the main thread");
-    let ns_app = NSApplication::sharedApplication(mtm);
-
-    // sendAction:to:from: with nil `to` sends to the first responder, exactly like
-    // PredefinedMenuItems do internally. This lets WKWebView handle text clipboard natively.
-    // SAFETY: `ns_app` is the live `sharedApplication` singleton; `sendAction:to:from:` takes
-    // `(SEL, id, id)` — `selector` is one of the responder-chain editing selectors matched above, and
-    // both `to`/`from` are nil (routes to the first responder). Returns `BOOL`, decoded as `bool`. On
-    // the main thread (the `MainThreadMarker` above asserts it), as AppKit requires.
-    unsafe {
-        let _: bool = objc2::msg_send![
-            &ns_app,
-            sendAction: selector,
-            to: std::ptr::null::<objc2::runtime::AnyObject>(),
-            from: std::ptr::null::<objc2::runtime::AnyObject>(),
-        ];
-    }
-}
 
 /// The label of the viewer window that currently has focus, if one does.
 ///
@@ -374,14 +135,6 @@ impl PickSource {
             PickWindow::Page(label) => label.starts_with("viewer-").then(|| label.clone()),
             PickWindow::Focused => focused_viewer_label(app),
         }
-    }
-}
-
-/// What `edit_road` hears for a pick from the page in window `label`.
-pub(crate) fn windows_of_page(label: &str) -> FocusedWindows {
-    FocusedWindows {
-        main: label == "main",
-        queue: label == "queue",
     }
 }
 
@@ -956,87 +709,6 @@ mod viewer_edit_action_tests {
         assert_eq!(viewer_context_action_for(VIEWER_SELECT_ALL_ID), None);
         assert_eq!(viewer_edit_action_for(VIEWER_CONTEXT_COPY_ID), None);
         assert_eq!(viewer_edit_action_for(VIEWER_CONTEXT_SELECT_ALL_ID), None);
-    }
-}
-
-#[cfg(test)]
-mod native_edit_selector_tests {
-    use super::*;
-
-    /// The guarantee the viewer's Cut and Paste exist for: whatever else changes about them,
-    /// the click still ends as `cut:` / `paste:` on the first responder, which is the search
-    /// box. Trimming these two once left ⌘X / ⌘V dead in the viewer's search field.
-    #[test]
-    fn the_viewer_bars_cut_and_paste_forward_the_native_selector() {
-        assert_eq!(
-            native_edit_selector_for(VIEWER_EDIT_CUT_ID),
-            Some(NativeEditSelector::Cut)
-        );
-        assert_eq!(
-            native_edit_selector_for(VIEWER_EDIT_PASTE_ID),
-            Some(NativeEditSelector::Paste)
-        );
-    }
-
-    #[test]
-    fn the_main_bars_four_edit_items_keep_their_selectors() {
-        assert_eq!(native_edit_selector_for(EDIT_CUT_ID), Some(NativeEditSelector::Cut));
-        assert_eq!(native_edit_selector_for(EDIT_COPY_ID), Some(NativeEditSelector::Copy));
-        assert_eq!(native_edit_selector_for(EDIT_PASTE_ID), Some(NativeEditSelector::Paste));
-        assert_eq!(
-            native_edit_selector_for(SELECT_ALL_ID),
-            Some(NativeEditSelector::SelectAll)
-        );
-    }
-
-    /// ⌘Z (Edit > Undo, Custom on macOS) asks the main window, whose frontend undoes a focused
-    /// field's text or else opens the operation log: ❌ never AppKit's `undo:` there, which reaches
-    /// WebKit's document-wide undo stack and could revert a field that has lost focus. Every other
-    /// window (Settings, the queue) has only text to undo, so the responder chain takes it.
-    #[test]
-    fn undo_asks_the_main_window_and_sends_undo_to_a_field_anywhere_else() {
-        let main = FocusedWindows {
-            main: true,
-            queue: false,
-        };
-        assert_eq!(edit_road(EDIT_UNDO_ID, main), Some(EditRoad::MainCommand("edit.undo")));
-        for elsewhere in [
-            FocusedWindows::default(),
-            FocusedWindows {
-                main: false,
-                queue: true,
-            },
-        ] {
-            assert_eq!(
-                edit_road(EDIT_UNDO_ID, elsewhere),
-                Some(EditRoad::FieldEdit(NativeEditSelector::Undo))
-            );
-        }
-    }
-
-    /// The PDF view's Copy and Select all go native: its text lives in the embed, which only
-    /// the responder chain reaches, and a Copy anywhere else would miss it.
-    #[test]
-    fn the_viewer_pages_pdf_copy_and_select_all_map_to_the_native_pair() {
-        assert_eq!(
-            native_edit_selector_for_viewer_page(ViewerEditActionKind::Copy),
-            NativeEditSelector::Copy
-        );
-        assert_eq!(
-            native_edit_selector_for_viewer_page(ViewerEditActionKind::SelectAll),
-            NativeEditSelector::SelectAll
-        );
-    }
-
-    /// ❗ The viewer's Copy and Select all act on its own offset-based selection, which lives
-    /// outside the DOM the responder chain reaches. A native selector would land on the status
-    /// bar instead, which is the bug `viewer_edit_action_for` exists to avoid.
-    #[test]
-    fn the_viewer_bars_copy_and_select_all_forward_nothing() {
-        assert_eq!(native_edit_selector_for(VIEWER_EDIT_COPY_ID), None);
-        assert_eq!(native_edit_selector_for(VIEWER_SELECT_ALL_ID), None);
-        assert_eq!(native_edit_selector_for(VIEWER_WORD_WRAP_ID), None);
-        assert_eq!(native_edit_selector_for("unknown_id"), None);
     }
 }
 
