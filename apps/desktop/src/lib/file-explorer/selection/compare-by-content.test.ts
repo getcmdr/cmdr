@@ -113,10 +113,7 @@ describe('refusals', () => {
   it('toasts and opens nothing for a third selected file', async () => {
     readPressedRows.mockResolvedValue(selected(file('a'), file('b'), file('c')))
     await compareByContent(deps(pane({ volumeId: 'root' }), pane({ volumeId: 'root' })))
-    expect(addToast).toHaveBeenCalledWith(
-      'compare.entry.tooMany',
-      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
-    )
+    expect(addToast).toHaveBeenCalledWith('compare.entry.tooMany', { level: 'info', id: 'compare-by-content' })
     expect(openCompareWindow).not.toHaveBeenCalled()
   })
 
@@ -124,30 +121,21 @@ describe('refusals', () => {
     const left = pane({ volumeId: 'root', cursor: folder })
     const right = pane({ volumeId: 'root', cursor: file('r.txt') })
     await compareByContent(deps(left, right))
-    expect(addToast).toHaveBeenCalledWith(
-      'compare.entry.directory',
-      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
-    )
+    expect(addToast).toHaveBeenCalledWith('compare.entry.directory', { level: 'info', id: 'compare-by-content' })
     expect(openCompareWindow).not.toHaveBeenCalled()
   })
 
   it('toasts for a selected folder', async () => {
     readPressedRows.mockResolvedValue(selected(file('a'), folder))
     await compareByContent(deps(pane({ volumeId: 'root' }), pane({ volumeId: 'root' })))
-    expect(addToast).toHaveBeenCalledWith(
-      'compare.entry.directory',
-      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
-    )
+    expect(addToast).toHaveBeenCalledWith('compare.entry.directory', { level: 'info', id: 'compare-by-content' })
   })
 
   it('toasts when a pane has no file under its cursor', async () => {
     const left = pane({ volumeId: 'root', cursor: file('l.txt') })
     const right = pane({ volumeId: 'root', cursor: null })
     await compareByContent(deps(left, right))
-    expect(addToast).toHaveBeenCalledWith(
-      'compare.entry.needsTwoFiles',
-      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
-    )
+    expect(addToast).toHaveBeenCalledWith('compare.entry.needsTwoFiles', { level: 'info', id: 'compare-by-content' })
     expect(openCompareWindow).not.toHaveBeenCalled()
   })
 
@@ -155,10 +143,7 @@ describe('refusals', () => {
     const left = pane({ volumeId: 'search-results', listingId: '', cursor: file('l.txt') })
     const right = pane({ volumeId: 'root', cursor: file('r.txt') })
     await compareByContent(deps(left, right))
-    expect(addToast).toHaveBeenCalledWith(
-      'compare.entry.unsupportedPane',
-      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
-    )
+    expect(addToast).toHaveBeenCalledWith('compare.entry.unsupportedPane', { level: 'info', id: 'compare-by-content' })
     expect(openCompareWindow).not.toHaveBeenCalled()
   })
 

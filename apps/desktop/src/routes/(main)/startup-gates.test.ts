@@ -413,10 +413,7 @@ describe('maybeFireUpgradeNudge', () => {
   it('fires the toast once and records it', () => {
     maybeFireUpgradeNudge()
 
-    expect(mocks.addToast).toHaveBeenCalledWith(
-      'main.upgradeNudge',
-      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
-    )
+    expect(mocks.addToast).toHaveBeenCalledWith('main.upgradeNudge', { level: 'info' })
     expect(mocks.setSetting).toHaveBeenCalledWith('onboarding.upgradeNudgeShown', true)
   })
 
@@ -425,10 +422,7 @@ describe('maybeFireUpgradeNudge', () => {
 
     maybeFireUpgradeNudge()
 
-    expect(mocks.addToast).toHaveBeenCalledWith(
-      'main.upgradeNudge',
-      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
-    )
+    expect(mocks.addToast).toHaveBeenCalledWith('main.upgradeNudge', { level: 'info' })
   })
 
   it('stays quiet once it has already fired', () => {

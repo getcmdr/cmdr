@@ -146,13 +146,9 @@ describe('file.quickLook on the Servers list', () => {
     vi.mocked(getFocusedPanePath).mockReturnValue('/x')
     expect(quickLookOpen).not.toHaveBeenCalled()
     expect(quickLookState.isOpen).toBe(false)
-    expect(addToast).toHaveBeenCalledWith(
-      expect.stringContaining('testnas'),
-      expect.objectContaining({
-        level: 'info',
-        id: 'servers-not-a-file',
-        timeoutMs: 15_000,
-      }),
-    )
+    expect(addToast).toHaveBeenCalledWith(expect.stringContaining('testnas'), {
+      level: 'info',
+      id: 'servers-not-a-file',
+    })
   })
 })

@@ -40,7 +40,10 @@ vi.mock('#lib/tauri-commands/index.js', async () => ({
   ).asListingLookupError,
 }))
 vi.mock('../views/file-list-utils', () => ({ updateIndexSizesInPlace: listUtils.updateIndexSizesInPlace }))
-vi.mock('../pane/file-operations/operation-start-gate', () => ({ announceRowsStillSettling: announceSpy }))
+vi.mock('../pane/file-operations/operation-start-gate', () => ({
+  announceRowsStillSettling: announceSpy,
+  retireRowsRefusal: vi.fn(),
+}))
 
 import { createSelectionInfoFeed, type SelectionInfoFeed } from './selection-info-feed.svelte'
 import { PRESS_RETRY_MS, ROW_SETTLE_BUDGET_MS } from '../pane/listing/pressed-rows'

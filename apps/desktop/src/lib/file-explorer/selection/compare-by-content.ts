@@ -13,7 +13,7 @@ import { getSelectionEntries } from '#lib/tauri-commands/index.js'
 import { resolveCompareInputs, type CompareCandidate, type CompareRefusal } from '#lib/file-compare/compare-inputs.js'
 import { openCompareWindow } from '#lib/file-compare/open-compare.js'
 import { addToast } from '#lib/ui/toast/index.js'
-import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
+import { retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { readPressedRows, type PressedRows } from '../pane/listing/pressed-rows'
@@ -40,7 +40,7 @@ const TOAST_ID = 'compare-by-content'
 function refuse(reason: keyof typeof REFUSAL_TOASTS): void {
   addToast(REFUSAL_TOASTS[reason](), {
     level: 'info',
-    ...(reason === 'couldNotRead' ? { id: TOAST_ID } : nextStepToast(TOAST_ID)),
+    id: TOAST_ID,
   })
 }
 

@@ -12,7 +12,7 @@ vi.mock('#lib/tauri-commands/index.js', async () => ({
   ...ipc,
 }))
 const announceSelectionUnchanged = vi.hoisted(() => vi.fn())
-vi.mock('../file-operations/operation-start-gate', () => ({ announceSelectionUnchanged }))
+vi.mock('../file-operations/operation-start-gate', () => ({ announceSelectionUnchanged, retireRowsRefusal: vi.fn() }))
 vi.mock('#lib/settings/reactive-settings.svelte.js', () => ({ getShowVirtualGitPortal: () => true }))
 
 import { createBusyFolder } from './busy-folder.test-fixtures'

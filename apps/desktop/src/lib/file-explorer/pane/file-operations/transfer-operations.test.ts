@@ -22,7 +22,7 @@ vi.mock('#lib/tauri-commands/index.js', async () => {
     asListingLookupError: actual.asListingLookupError,
   }
 })
-vi.mock('./operation-start-gate', () => ({ announceRowsStillSettling: vi.fn() }))
+vi.mock('./operation-start-gate', () => ({ announceRowsStillSettling: vi.fn(), retireRowsRefusal: vi.fn() }))
 
 const { getSelectionSnapshot, getSelectionEntries } = await import('#lib/tauri-commands/index.js')
 const { announceRowsStillSettling } = await import('./operation-start-gate')

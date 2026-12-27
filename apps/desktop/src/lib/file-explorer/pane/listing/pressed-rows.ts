@@ -23,7 +23,11 @@ import {
   toBackendCursorIndex,
   toBackendSelectionOrCursor,
 } from '#lib/file-operations/transfer/transfer-dialog-utils.js'
-import { announceRowsStillSettling, announceSelectionUnchanged } from '../file-operations/operation-start-gate'
+import {
+  announceRowsStillSettling,
+  announceSelectionUnchanged,
+  retireRowsRefusal,
+} from '../file-operations/operation-start-gate'
 
 /**
  * How long a press waits for the pane's rows to settle before saying why nothing
@@ -146,7 +150,9 @@ async function readSettledRows<T>(
     if (backendRows.length === 0) return { kind: 'none' }
     const expectedSequence = pane.getLastSequence()
     try {
-      return { kind: 'read', value: await read({ listingId, backendRows, expectedSequence }), onSelection }
+      const value = await read({ listingId, backendRows, expectedSequence })
+      retireRowsRefusal()
+      return { kind: 'read', value, onSelection }
     } catch (error) {
       const refusal = asListingLookupError(error)
       if (!refusal) throw error

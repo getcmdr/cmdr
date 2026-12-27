@@ -139,10 +139,10 @@ describe('compareDirectories', () => {
     await compareDirectories(deps(paneRef('L', false), paneRef('', false)), 'newerAndMissing')
 
     expect(ipc.compareDirectories).not.toHaveBeenCalled()
-    expect(addToast).toHaveBeenCalledWith(
-      'fileExplorer.compareDirectories.needsTwoFolders',
-      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
-    )
+    expect(addToast).toHaveBeenCalledWith('fileExplorer.compareDirectories.needsTwoFolders', {
+      level: 'info',
+      id: 'compare-directories',
+    })
   })
 
   it('drops the answer when a pane moved to another folder meanwhile', async () => {

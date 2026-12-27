@@ -30,7 +30,10 @@ vi.mock('#lib/search/snapshot-store.svelte.js', () => ({
   snapshotIdFromPanePath: (path: string) =>
     path.startsWith('search-results://') ? path.slice('search-results://'.length) : null,
 }))
-vi.mock('../pane/file-operations/operation-start-gate', () => ({ announceRowsStillSettling: announceSpy }))
+vi.mock('../pane/file-operations/operation-start-gate', () => ({
+  announceRowsStillSettling: announceSpy,
+  retireRowsRefusal: vi.fn(),
+}))
 // Empty store: a real id ('root') classifies as the listable `local` kind.
 vi.mock('#lib/stores/volume-store.svelte.js', () => ({ getVolumes: () => [] }))
 

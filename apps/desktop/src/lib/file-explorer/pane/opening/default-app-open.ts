@@ -167,5 +167,5 @@ function explainNotOnThisMac(): void {
     viewKey === undefined
       ? tString('fileExplorer.open.notOnThisMacWithoutKey')
       : tString('fileExplorer.open.notOnThisMac', { viewKey })
-  addToast(message, { level: 'info', ...nextStepToast(OPENING_TOAST_ID) })
+  addToast(message, { id: OPENING_TOAST_ID, level: 'info', timeoutMs: NOTICE_TIMEOUT_MS })
 }

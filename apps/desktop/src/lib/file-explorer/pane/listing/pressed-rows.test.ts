@@ -8,7 +8,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const { announceSpy } = vi.hoisted(() => ({ announceSpy: vi.fn() }))
-vi.mock('../file-operations/operation-start-gate', () => ({ announceRowsStillSettling: announceSpy }))
+vi.mock('../file-operations/operation-start-gate', () => ({
+  announceRowsStillSettling: announceSpy,
+  retireRowsRefusal: vi.fn(),
+}))
 vi.mock('#lib/tauri-commands/index.js', async () => ({
   asListingLookupError: (
     await vi.importActual<typeof import('#lib/tauri-commands/listing-gone.js')>('#lib/tauri-commands/listing-gone.js')

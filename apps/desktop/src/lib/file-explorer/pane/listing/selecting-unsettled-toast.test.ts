@@ -18,6 +18,8 @@ vi.mock('#lib/logging/logger.js', () => ({
   getAppLogger: () => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }),
 }))
 
+import { addToast as putUp, clearAllToasts, getToasts } from '#lib/ui/toast/toast-store.svelte.js'
+import { nextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { createSelectionState } from '../../selection/selection-state.svelte'
 import { createBusyFolder } from './busy-folder.test-fixtures'
 import { applyBesideOverlayRows } from './overlay-rows'
@@ -119,5 +121,39 @@ describe('a press on rows that never settle', () => {
     await vi.advanceTimersByTimeAsync(5000)
     await expect(pressed).resolves.toEqual({ kind: 'refused' })
     expect(addToast).toHaveBeenCalledExactlyOnceWith(UPDATING, { level: 'info' })
+  })
+})
+
+describe('“open the folder again”, once the rows are ready', () => {
+  beforeEach(() => {
+    clearAllToasts()
+    putUp(NEVER_READY, nextStepToast('rows-never-ready'))
+  })
+
+  /** The same folder, holding still. */
+  function calmFolder() {
+    const folder = createBusyFolder({ names: ['config', 'data'], hasParent: true })
+    ipc.findFileIndices.mockImplementation(folder.findFileIndices)
+    return folder
+  }
+
+  it('goes when a select all works', async () => {
+    const folder = calmFolder()
+    const where = {
+      listingId: folder.pane.getListingId(),
+      includeHidden: true,
+      panePath: '/r',
+      paneKind: 'local' as const,
+      hasParent: true,
+    }
+    await expect(applyBesideOverlayRows(folder.rowState, where, () => {})).resolves.toBe(true)
+    expect(getToasts()).toEqual([])
+  })
+
+  it('goes when a press reads its rows', async () => {
+    const folder = calmFolder()
+    const pane = { ...folder.pane, getCursorIndex: () => 1, getLastSequence: () => 0 }
+    await expect(readCursorRow(pane, () => Promise.resolve('read'))).resolves.toMatchObject({ kind: 'read' })
+    expect(getToasts()).toEqual([])
   })
 })

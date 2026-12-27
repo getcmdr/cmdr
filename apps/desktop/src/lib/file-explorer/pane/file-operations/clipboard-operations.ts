@@ -276,7 +276,7 @@ export function createClipboardOperations(
   function refusedAsSource(state: { volumeId: string; path: string }): boolean {
     const source = checkTransferSourceGuard(state.volumeId, state.path)
     if (source.ok) return false
-    addToast(source.alert.message, { level: 'info', ...nextStepToast(COPY_TOAST_ID) })
+    addToast(source.alert.message, { level: 'info', id: COPY_TOAST_ID })
     return true
   }
 
@@ -398,7 +398,7 @@ export function createClipboardOperations(
     if (snapshotClip) {
       const refusal = snapshotClipboardRefusal(snapshotClip)
       if (refusal.refused) {
-        addToast(copyOutRefusalToast(refusal.family), { level: 'info', ...nextStepToast(COPY_TOAST_ID) })
+        addToast(copyOutRefusalToast(refusal.family), { level: 'info', id: COPY_TOAST_ID })
         return
       }
       try {
@@ -419,13 +419,13 @@ export function createClipboardOperations(
 
     const copyOutHint = routedCopyOutHint(state.volumeId, state.path)
     if (copyOutHint) {
-      addToast(copyOutHint, { level: 'info', ...nextStepToast(COPY_TOAST_ID) })
+      addToast(copyOutHint, { level: 'info', id: COPY_TOAST_ID })
       return
     }
 
     const copyFamily = copyOutRefusalFamily(state.volumeId, state.path)
     if (copyFamily) {
-      addToast(copyOutRefusalToast(copyFamily), { level: 'info', ...nextStepToast(COPY_TOAST_ID) })
+      addToast(copyOutRefusalToast(copyFamily), { level: 'info', id: COPY_TOAST_ID })
       return
     }
 
@@ -448,7 +448,7 @@ export function createClipboardOperations(
     if (snapshotClip) {
       const refusal = snapshotClipboardRefusal(snapshotClip)
       if (refusal.refused) {
-        addToast(moveOutRefusalToast(refusal.family), { level: 'info', ...nextStepToast(COPY_TOAST_ID) })
+        addToast(moveOutRefusalToast(refusal.family), { level: 'info', id: COPY_TOAST_ID })
         return
       }
       try {
@@ -469,13 +469,13 @@ export function createClipboardOperations(
 
     const copyOutHint = routedCopyOutHint(state.volumeId, state.path)
     if (copyOutHint) {
-      addToast(copyOutHint, { level: 'info', ...nextStepToast(COPY_TOAST_ID) })
+      addToast(copyOutHint, { level: 'info', id: COPY_TOAST_ID })
       return
     }
 
     const cutFamily = copyOutRefusalFamily(state.volumeId, state.path)
     if (cutFamily) {
-      addToast(moveOutRefusalToast(cutFamily), { level: 'info', ...nextStepToast(COPY_TOAST_ID) })
+      addToast(moveOutRefusalToast(cutFamily), { level: 'info', id: COPY_TOAST_ID })
       return
     }
 
@@ -509,7 +509,7 @@ export function createClipboardOperations(
       // Paste-as-file feedback describes the focused pane's directory, so tag it.
       originPane: focused,
       onNothingCreated: () =>
-        addToastForPane(focused, noFilesOnClipboardMessage(), { level: 'warn', ...nextStepToast(PASTE_TOAST_ID) }),
+        addToastForPane(focused, noFilesOnClipboardMessage(), { level: 'warn', id: PASTE_TOAST_ID }),
     })
   }
 
@@ -532,7 +532,7 @@ export function createClipboardOperations(
     const volumeId = access.getPaneVolumeId(focused)
     const destFamily = schemePathClipboardFamily(volumeId)
     if (destFamily) {
-      addToastForPane(focused, copyInRefusalToast(destFamily), { level: 'info', ...nextStepToast(PASTE_TOAST_ID) })
+      addToastForPane(focused, copyInRefusalToast(destFamily), { level: 'info', id: PASTE_TOAST_ID })
       return true
     }
 
@@ -544,7 +544,7 @@ export function createClipboardOperations(
     const guard = checkTransferDestinationGuard(volumeId, access.getVolumes(), destPath)
     if (!guard.ok) {
       if (guard.toast) {
-        addToastForPane(focused, guard.toast.message, { level: guard.toast.level, ...nextStepToast(PASTE_TOAST_ID) })
+        addToastForPane(focused, guard.toast.message, { level: guard.toast.level, id: PASTE_TOAST_ID })
       } else dialogs.showAlert(guard.alert.title, guard.alert.message)
       return true
     }

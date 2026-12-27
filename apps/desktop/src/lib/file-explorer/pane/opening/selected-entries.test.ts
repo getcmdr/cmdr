@@ -6,7 +6,10 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   getSelectionEntries: m.getSelectionEntries,
   asListingLookupError: () => null,
 }))
-vi.mock('../file-operations/operation-start-gate', () => ({ announceRowsStillSettling: vi.fn() }))
+vi.mock('../file-operations/operation-start-gate', () => ({
+  announceRowsStillSettling: vi.fn(),
+  retireRowsRefusal: vi.fn(),
+}))
 
 import type { FileEntry } from '../../types'
 import { readSelectedEntries, type SelectedEntriesPane } from './selected-entries'

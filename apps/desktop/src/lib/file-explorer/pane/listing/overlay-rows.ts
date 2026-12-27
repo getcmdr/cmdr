@@ -17,7 +17,7 @@ import { VIRTUAL_GIT_CATEGORIES } from '../../git/path-detection'
 import { RESTIC_VIEW_FOLDER_NAME } from '../../restic/path-detection'
 import type { VolumeKind } from '../volume/volume-capabilities'
 import { lastName } from '#lib/path/grammar.js'
-import { announceSelectionUnchanged } from '../file-operations/operation-start-gate'
+import { announceSelectionUnchanged, retireRowsRefusal } from '../file-operations/operation-start-gate'
 import type { PaneRowState } from './pane-row-state'
 import { applyOnceRowsHold } from './settled-rows'
 
@@ -113,7 +113,10 @@ export async function applyBesideOverlayRows(
     if (Object.keys(await findCandidateRows(lookup)).length > 0) {
       const write = { read: () => findOverlayRowIndices(lookup), apply, isWanted: stillShown }
       const outcome = await applyOnceRowsHold(rowState, write, deadline)
-      if (outcome === 'applied') return true
+      if (outcome === 'applied') {
+        retireRowsRefusal()
+        return true
+      }
       if (outcome === 'keptChanging') announceSelectionUnchanged(rowState.unsettledBy())
       return false
     }
@@ -122,5 +125,6 @@ export async function applyBesideOverlayRows(
   }
   if (!stillShown() || (deadline !== undefined && Date.now() > deadline)) return false
   apply(new Set())
+  retireRowsRefusal()
   return true
 }

@@ -42,9 +42,9 @@ export async function indexUncoveredDrive(volumeId: string, driveName: string): 
     } else if (res.status === 'ok' && res.data.status === 'indexing_disabled') {
       addToast(tString('search.coverage.toast.indexingOff'), { level: 'info', ...nextStepToast(id) })
     } else {
-      addToast(tString('search.coverage.toast.notStarted', { drive }), { level: 'warn', ...nextStepToast(id) })
+      addToast(tString('search.coverage.toast.notStarted', { drive }), { level: 'warn', id })
     }
   } catch {
-    addToast(tString('search.coverage.toast.notStarted', { drive }), { level: 'warn', ...nextStepToast(id) })
+    addToast(tString('search.coverage.toast.notStarted', { drive }), { level: 'warn', id })
   }
 }

@@ -109,7 +109,8 @@ function raiseNotOnThisMacNotice({ appName }: OpenWithNotOnThisMac): void {
   const message = notOnThisMacText(appName, viewKey)
   addToast(message, {
     level: 'info',
-    ...nextStepToast('open-with-not-on-this-mac'),
+    timeoutMs: NOTICE_TIMEOUT_MS,
+    id: 'open-with-not-on-this-mac',
   })
 }
 

@@ -20,7 +20,7 @@ import {
   type CompareDirectoriesResult,
 } from '#lib/tauri-commands/index.js'
 import { addToast } from '#lib/ui/toast/index.js'
-import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
+import { retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { formatNumber } from '#lib/file-explorer/selection/selection-info-utils.js'
 import { getAppLogger } from '#lib/logging/logger.js'
@@ -64,7 +64,7 @@ export async function compareDirectories(deps: CompareDirectoriesDeps, mode: Com
   if (!asked) {
     addToast(tString('fileExplorer.compareDirectories.needsTwoFolders'), {
       level: 'info',
-      ...nextStepToast('compare-directories'),
+      id: 'compare-directories',
     })
     return
   }

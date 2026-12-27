@@ -2,7 +2,6 @@ import { createDirectory, createFile, getDeleteSelection, type Initiator } from 
 import { refuseIfPaneMoved } from './typed-refusal'
 import { pluralize } from '#lib/utils/pluralize.js'
 import { addToast } from '#lib/ui/toast/index.js'
-import { nextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getSnapshot, resolveSnapshotEntries, snapshotIdFromPanePath } from '#lib/search/snapshot-store.svelte.js'
 import { resolveSnapshotSourceVolume } from '../search-results/snapshot-source-volume'
@@ -428,8 +427,7 @@ export function createFileOperationCommands(
     if (!guard.ok) {
       const message = guard.toast ? guard.toast.message : guard.alert.message
       refuseOpening(args.mcpRequestId, { kind: 'destination', message }, () => {
-        if (guard.toast)
-          addToast(guard.toast.message, { level: guard.toast.level, ...nextStepToast('transfer-destination-refused') })
+        if (guard.toast) addToast(guard.toast.message, { level: guard.toast.level, id: 'transfer-destination-refused' })
         else dialogs.showAlert(guard.alert.title, guard.alert.message)
       })
       return false

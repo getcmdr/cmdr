@@ -255,7 +255,7 @@ export function createViewerCopyOrchestrator(deps: CopyOrchestratorDeps) {
    */
   function reportNothingToCopy(view: string, branch: string): void {
     log.debug('Copy found nothing selected: view={view}, branch={branch}', { view, branch })
-    addToast(tString('viewer.copy.nothingSelected'), { level: 'info', ...nextStepToast(COPY_TOAST_ID) })
+    addToast(tString('viewer.copy.nothingSelected'), { level: 'info', id: COPY_TOAST_ID })
   }
 
   /**

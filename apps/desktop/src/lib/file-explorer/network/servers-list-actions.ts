@@ -43,7 +43,7 @@ import { isVolumeBusy } from '#lib/stores/volume-busy-store.svelte.js'
 import { confirmDialog, confirmWithCheckbox } from '#lib/utils/confirm-dialog.js'
 import { openEditServerSheet } from '#lib/servers/open-sign-in.js'
 import { addToast } from '#lib/ui/toast/index.js'
-import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
+import { retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import type { ServerRow } from './server-row-of-entry'
 import { shareListServerLabel } from './share-list-label'
@@ -122,7 +122,7 @@ export async function editServerInView(view: { row: ServerRow | null; shareListP
   }
   const path = view.shareListPath
   if (!path) {
-    addToast(tString('servers.hub.editPickHint'), { ...EDIT_HINT, ...nextStepToast(EDIT_HINT.id) })
+    addToast(tString('servers.hub.editPickHint'), EDIT_HINT)
     return
   }
   const name = shareListServerLabel(path) ?? path

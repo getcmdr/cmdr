@@ -272,8 +272,7 @@ export function createDragDropController(deps: DragDropControllerDeps) {
 
     const guard = checkTransferDestinationGuard(destVolId, access.getVolumes(), destPath)
     if (!guard.ok) {
-      if (guard.toast)
-        addToast(guard.toast.message, { level: guard.toast.level, ...nextStepToast('transfer-destination-refused') })
+      if (guard.toast) addToast(guard.toast.message, { level: guard.toast.level, id: 'transfer-destination-refused' })
       else dialogs.showAlert(guard.alert.title, guard.alert.message)
       return false
     }

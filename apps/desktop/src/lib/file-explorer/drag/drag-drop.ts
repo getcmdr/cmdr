@@ -33,7 +33,6 @@ import { renderDragImage } from './drag-image-renderer'
 import { isTouchPress } from './touch-hold'
 import { checkTransferSourceGuard } from '../pane/file-operations/transfer-entry'
 import { addToast } from '#lib/ui/toast/index.js'
-import { nextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { convention } from '#lib/platform/index.js'
 
 /**
@@ -481,7 +480,7 @@ export function startSelectionDragTracking(
       // press stays a click (its selection lands), and nothing reaches the pasteboard.
       const refusal = dragSourceRefusal(ctx)
       if (refusal !== null) {
-        addToast(refusal, { level: 'info', ...nextStepToast('drag-refused') })
+        addToast(refusal, { level: 'info', id: 'drag-refused' })
         cbs.onDragCancel?.()
         cancelDragTracking()
         return

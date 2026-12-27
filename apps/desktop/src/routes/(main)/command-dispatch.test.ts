@@ -285,13 +285,10 @@ describe('handleCommandExecute — blockedByCapabilities (search-results / netwo
 
       expect(ranBy, `${id} must be blocked before the explorer call`).not.toHaveBeenCalled()
       // The exact string, byte-for-byte.
-      expect(addToast, `${id} must surface the toast`).toHaveBeenCalledExactlyOnceWith(
-        searchResultsNotAFolderToast(),
-        expect.objectContaining({
-          level: 'info',
-          timeoutMs: 15_000,
-        }),
-      )
+      expect(addToast, `${id} must surface the toast`).toHaveBeenCalledExactlyOnceWith(searchResultsNotAFolderToast(), {
+        level: 'info',
+        id: 'search-results-not-a-folder',
+      })
     }
   })
 

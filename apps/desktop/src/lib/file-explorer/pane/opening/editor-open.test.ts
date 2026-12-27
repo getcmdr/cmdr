@@ -41,7 +41,7 @@ describe('openInEditorOrExplain: the guard', () => {
     expect(openFileInEditor).not.toHaveBeenCalled()
     expect(addToast).toHaveBeenCalledExactlyOnceWith(
       'Cmdr can’t open this file in an editor yet, because it isn’t a regular file on your computer. Press Ctrl+Shift+V to view it.',
-      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
+      { level: 'info', id: 'editor-not-on-this-mac' },
     )
   })
 
@@ -52,7 +52,7 @@ describe('openInEditorOrExplain: the guard', () => {
 
     expect(addToast).toHaveBeenCalledExactlyOnceWith(
       'Cmdr can’t open this file in an editor yet, because it isn’t a regular file on your computer. View it with the View command instead.',
-      expect.objectContaining({ level: 'info', timeoutMs: 15_000 }),
+      { level: 'info', id: 'editor-not-on-this-mac' },
     )
   })
 

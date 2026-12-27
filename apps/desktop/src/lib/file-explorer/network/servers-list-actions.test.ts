@@ -709,14 +709,10 @@ describe('editServerInView', () => {
 
   it('asks for a server when the cursor is on Add server…', async () => {
     await editServerInView({ row: null, shareListPath: null })
-    expect(addToast).toHaveBeenCalledExactlyOnceWith(
-      'Select a server to edit it.',
-      expect.objectContaining({
-        level: 'info',
-        id: 'servers-edit-hint',
-        timeoutMs: 15_000,
-      }),
-    )
+    expect(addToast).toHaveBeenCalledExactlyOnceWith('Select a server to edit it.', {
+      level: 'info',
+      id: 'servers-edit-hint',
+    })
   })
 })
 

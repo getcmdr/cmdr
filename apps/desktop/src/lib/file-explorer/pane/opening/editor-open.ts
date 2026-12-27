@@ -19,7 +19,7 @@
  */
 
 import { addToast } from '#lib/ui/toast/index.js'
-import { nextStepToast, retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
+import { retireNextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { openFileInEditor } from '#lib/text-editor/open-file-in-editor.js'
 import { viewShortcut } from './default-app-open'
@@ -50,7 +50,7 @@ export async function openInEditorOrExplain(volumeId: string, rowPath: string): 
       viewKey === undefined
         ? tString('fileExplorer.edit.notOnThisMacWithoutKey')
         : tString('fileExplorer.edit.notOnThisMacWithKey', { viewKey })
-    addToast(message, { level: 'info', ...nextStepToast('editor-not-on-this-mac') })
+    addToast(message, { level: 'info', id: 'editor-not-on-this-mac' })
     return 'refusedNotOnThisMac'
   }
   retireNextStepToast('editor-not-on-this-mac')

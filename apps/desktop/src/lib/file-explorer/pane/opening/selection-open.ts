@@ -23,7 +23,6 @@ import type { SelectedEntriesWant } from './selected-entries'
 import { openSelection, type ClosedFile } from '#lib/tauri-commands/index.js'
 import { getSetting, setSetting } from '#lib/settings/index.js'
 import { addToast } from '#lib/ui/toast/index.js'
-import { nextStepToast } from '#lib/ui/toast/next-step-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { formatInteger } from '#lib/intl/number-format.js'
 import { getAppLogger } from '#lib/logging/logger.js'
@@ -106,7 +105,7 @@ export function createSelectionOpen(deps: SelectionOpenDeps): SelectionOpen {
     }
     if (count > MAX_FILES_AT_ONCE) {
       addToast(tString('fileExplorer.openSelection.tooMany', { maxText: formatInteger(MAX_FILES_AT_ONCE) }), {
-        ...nextStepToast(OPENING_TOAST_ID),
+        id: OPENING_TOAST_ID,
         level: 'info',
       })
       return

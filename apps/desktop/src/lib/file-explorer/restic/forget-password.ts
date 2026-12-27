@@ -79,7 +79,7 @@ const TOAST_ID = 'forget-backup-password'
 export async function forgetResticPassword(explorer: ForgetPasswordExplorer): Promise<void> {
   const repo = await targetRepo(explorer)
   if (!repo) {
-    addToast(tString('fileExplorer.restic.forgetPassword.noBackup'), { level: 'info', ...nextStepToast(TOAST_ID) })
+    addToast(tString('fileExplorer.restic.forgetPassword.noBackup'), { level: 'info', id: TOAST_ID })
     return
   }
   const name = repoName(repo.root)
