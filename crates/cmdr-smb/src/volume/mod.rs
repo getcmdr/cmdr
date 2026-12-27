@@ -748,6 +748,8 @@ mod retirement_test;
 #[cfg(test)]
 mod session_integration_test;
 #[cfg(test)]
+mod small_write_integration_test;
+#[cfg(test)]
 mod test_support;
 #[cfg(test)]
 mod unicode_names_integration_test;
