@@ -3615,7 +3615,8 @@
     "placeholders": {
       "path": "the full path of the locked item, inserted verbatim"
     },
-    "screenshot": "transfer-error-file_locked.png"
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "errors.write.fileLocked.suggestion": "{platform, select, macos {Unlock it in Finder (Get Info > uncheck Locked) and try again.} windows {The file may be read-only. In File Explorer, open its Properties, clear “Read-only”, and try again.} other {The file may be protected. Check its permissions (e.g. via chmod or your file manager) and try again.}}",
   "@errors.write.fileLocked.suggestion": {
