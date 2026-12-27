@@ -32269,6 +32269,42 @@ export type UnbuiltReason =
   // A rollback of it is running. A backfill would restart on every outcome batch.
   | 'rollingBack'
 
+// The answer to a move's undated originals ([`super::AppearedDuringMove::undated_count`]).
+export type UndatedOriginalsAnswer =
+  // They stay, and nobody is asked again.
+  | 'keep'
+  // A person looked at the question and said to delete them for good.
+  | 'delete'
+  /**
+   *  Nobody was asked: the person's "Always do this" says to delete them. ❗ Good
+   *  for a move a person started, ❌ never for an agent's.
+   */
+  | 'delete_as_always'
+
+// What the backend did with an [`UndatedOriginalsAnswer`].
+export type UndatedOriginalsOutcome =
+  // They stay.
+  | { kind: 'kept' }
+  /**
+   *  A delete of its own runs now, or waits its turn. It looks at each file once
+   *  more, and keeps the ones that don't match their copies.
+   */
+  | {
+      kind: 'deleting'
+      // The delete's own id.
+      operationId: string
+    }
+  /**
+   *  An agent started the move, so only the person's own answer deletes. They
+   *  still wait for it.
+   */
+  | { kind: 'askThePerson' }
+  /**
+   *  Nothing waits under this id: it was answered, the move was undone, or Cmdr
+   *  was restarted since. They all stay.
+   */
+  | { kind: 'nothingWaits' }
+
 /**
  *  Why a row's arrow shows `?` (the plan left it to the person), or why the
  *  comparison couldn't see into an unknown row whatever its action. The dialog
@@ -32414,42 +32450,6 @@ export type UnknownWhy =
    *  never downloads a file to describe it.
    */
   | 'onlineOnly'
-
-// The answer to a move's undated originals ([`super::AppearedDuringMove::undated_count`]).
-export type UndatedOriginalsAnswer =
-  // They stay, and nobody is asked again.
-  | 'keep'
-  // A person looked at the question and said to delete them for good.
-  | 'delete'
-  /**
-   *  Nobody was asked: the person's "Always do this" says to delete them. ❗ Good
-   *  for a move a person started, ❌ never for an agent's.
-   */
-  | 'delete_as_always'
-
-// What the backend did with an [`UndatedOriginalsAnswer`].
-export type UndatedOriginalsOutcome =
-  // They stay.
-  | { kind: 'kept' }
-  /**
-   *  A delete of its own runs now, or waits its turn. It looks at each file once
-   *  more, and keeps the ones that don't match their copies.
-   */
-  | {
-      kind: 'deleting'
-      // The delete's own id.
-      operationId: string
-    }
-  /**
-   *  An agent started the move, so only the person's own answer deletes. They
-   *  still wait for it.
-   */
-  | { kind: 'askThePerson' }
-  /**
-   *  Nothing waits under this id: it was answered, the move was undone, or Cmdr
-   *  was restarted since. They all stay.
-   */
-  | { kind: 'nothingWaits' }
 
 /**
  *  Why an unlock or a forget didn't reach a container. A wrong password is
