@@ -16,7 +16,6 @@
         href?: string
         target?: string
         rel?: string
-        type?: 'button' | 'submit'
         disabled?: boolean
         onclick?: (e: MouseEvent) => void
         'aria-label'?: string
@@ -40,7 +39,6 @@
         href,
         target,
         rel,
-        type = 'button',
         disabled = false,
         onclick,
         'aria-label': ariaLabel,
@@ -69,7 +67,7 @@
 {:else}
     <button
         class="link-button"
-        {type}
+        type="button"
         {disabled}
         {onclick}
         aria-label={ariaLabel}

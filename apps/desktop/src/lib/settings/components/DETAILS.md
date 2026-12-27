@@ -34,11 +34,11 @@ disabled. Pick the inner control by shape:
   carrying a control on its own line (`itemTrailing`, as Brief mode's "Limit to" does). Keep the list wrapper-free: a
   section's own wrapper with a `width` or `min-width` widens the list past its options and leaves its right edge short
   of the card's.
-- **Every field in Settings is one text line tall.** `SettingNumberInput`, `SettingTextInput`, and
-  `SettingPasswordInput` default to `size: 'compact'` (`ui/NumberInput`'s and `ui/TextInput`'s `--font-size-sm` box), so
-  a field sits level with its label or radio option; a raw `TextInput` on a settings row passes `size="compact"` itself
-  (the beta email, `SettingSelect`'s custom value). `regular` is for a stacked form: the provider setup steps, shared
-  with onboarding, pass it to keep onboarding's full-height fields.
+- **Every field in Settings is one text line tall.** `SettingNumberInput` is always `size: 'compact'`, and
+  `SettingTextInput` and `SettingPasswordInput` default to it (`ui/NumberInput`'s and `ui/TextInput`'s `--font-size-sm`
+  box), so a field sits level with its label or radio option; a raw `TextInput` on a settings row passes
+  `size="compact"` itself (the beta email, `SettingSelect`'s custom value). `regular` is for a stacked form: the
+  provider setup steps, shared with onboarding, pass it to keep onboarding's full-height fields.
 - `SettingSlider` vs `SettingNumberInput`: see the next section, and § Index-mapped stops for the discrete mode. A
   `duration` setting on the number input edits in `constraints.unit` while the store stays in ms (`durationValueToMs` /
   `msToDurationValue`).

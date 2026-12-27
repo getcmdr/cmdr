@@ -42,13 +42,9 @@
         actions?: Snippet
         /** Drawn under the row, across the bar (the viewer's progress bar). */
         footer?: Snippet
-        /** Previous / Next have a match to go to. Defaults to `total > 0`. */
-        canNavigate?: boolean
         onPrevious: () => void
         onNext: () => void
         onClose: () => void
-        /** The field's own keys, for an owner that hears them on the field. */
-        onkeydown?: (event: KeyboardEvent) => void
         onfocus?: () => void
         onblur?: () => void
         /** Label and tooltip overrides, for an owner with its own (translated) wording. */
@@ -56,8 +52,6 @@
         nextLabel?: string
         closeLabel?: string
         closeTooltip?: string
-        previousShortcut?: string
-        nextShortcut?: string
     }
 
     /* eslint-disable prefer-const -- $bindable() requires `let` destructuring */
@@ -74,23 +68,19 @@
         options,
         actions,
         footer,
-        canNavigate,
         onPrevious,
         onNext,
         onClose,
-        onkeydown,
         onfocus,
         onblur,
         previousLabel,
         nextLabel,
         closeLabel,
         closeTooltip,
-        previousShortcut = '⇧Enter',
-        nextShortcut = 'Enter',
     }: Props = $props()
     /* eslint-enable prefer-const */
 
-    const navigable = $derived(canNavigate ?? total > 0)
+    const navigable = $derived(total > 0)
     const previousText = $derived(previousLabel ?? tString('ui.findBar.previous'))
     const nextText = $derived(nextLabel ?? tString('ui.findBar.next'))
     const closeText = $derived(closeLabel ?? tString('ui.findBar.close'))
@@ -110,7 +100,6 @@
         autocapitalize="off"
         autocorrect="off"
         spellcheck={false}
-        {onkeydown}
         onfocus={() => onfocus?.()}
         onblur={() => onblur?.()}
     />
@@ -130,14 +119,14 @@
         onclick={onPrevious}
         disabled={!navigable}
         aria-label={previousText}
-        use:tooltip={{ text: previousText, shortcut: previousShortcut }}>&#x25B2;</button
+        use:tooltip={{ text: previousText, shortcut: '⇧Enter' }}>&#x25B2;</button
     >
     <button
         type="button"
         onclick={onNext}
         disabled={!navigable}
         aria-label={nextText}
-        use:tooltip={{ text: nextText, shortcut: nextShortcut }}>&#x25BC;</button
+        use:tooltip={{ text: nextText, shortcut: 'Enter' }}>&#x25BC;</button
     >
     <button type="button" onclick={onClose} aria-label={closeText} use:tooltip={{ text: closeTip, shortcut: 'Esc' }}
         >&#x2715;</button

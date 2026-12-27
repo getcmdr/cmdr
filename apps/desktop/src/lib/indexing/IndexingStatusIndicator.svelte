@@ -144,7 +144,7 @@
                 <!-- Image indexing joins as a sibling row kind: one block per
                  actively-enriching or paused volume, below the drive rows. -->
                 {#each enrichVolumes as enrich (enrich.volumeId)}
-                    <IndexingEnrichRow activity={enrich} driveName={driveName(enrich.volumeId)} showHeading={true} />
+                    <IndexingEnrichRow activity={enrich} driveName={driveName(enrich.volumeId)} />
                 {/each}
                 {#if enrichQueued}
                     <span class="enrich-queued">{tString('indexing.enrich.queued')}</span>

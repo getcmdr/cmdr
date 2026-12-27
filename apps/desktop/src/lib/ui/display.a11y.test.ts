@@ -660,9 +660,9 @@ describe('Size a11y', () => {
     await expectNoA11yViolations(target)
   })
 
-  it('null bytes (renders fallback) has no a11y violations', async () => {
+  it('null bytes (renders nothing) has no a11y violations', async () => {
     const target = container()
-    mount(Size, { target, props: { bytes: null, fallback: '—' } })
+    mount(Size, { target, props: { bytes: null } })
     await tick()
     await expectNoA11yViolations(target)
   })

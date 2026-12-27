@@ -167,7 +167,6 @@ Props:
 | `dialogId`             | `SoftDialogId?`               | Auto-calls `notifyDialogOpened`/`notifyDialogClosed` on mount/destroy          |
 | `onclose`              | `() => void`?                 | Renders × button; also called on Escape                                        |
 | `onescape`             | `() => void`?                 | Escape runs this instead of `onclose` (needs `onclose`; × unchanged)           |
-| `draggable`            | `boolean`                     | Default `true`. Title bar drag moves the dialog.                               |
 | `blur`                 | `boolean`                     | `true` → 0.6 opacity + `backdrop-filter: blur(4px)` overlay                    |
 | `containerStyle`       | `string`                      | Inline style appended to the dialog element (for sizing, colors)               |
 | `role`                 | `'dialog'` \| `'alertdialog'` | Default `'dialog'`                                                             |
@@ -1245,7 +1244,7 @@ the tokens don't carry, mirror it in both.
 
 - **Presentational, keys stay with the owner.** The viewer hears Enter / ⇧Enter / Escape at its window
   (`routes/viewer/viewer-keyboard.ts`); the Ask Cmdr rail hears them on its own element
-  (`../ask-cmdr/ask-cmdr-find.svelte.ts`). The bar only passes `onkeydown` through to its field.
+  (`../ask-cmdr/ask-cmdr-find.svelte.ts`).
 - **The root's `.search-bar` class is a contract**: the viewer's copy handler lets a copy inside it through, and the
   viewer's E2E specs find the field by it. Its button chrome is `:global`, so an owner's snippet buttons (the viewer's
   toggles and Stop) wear it too.
@@ -2224,8 +2223,8 @@ passes its own, since "Copy command to clipboard" would be a lie to a screen rea
 
 ## Size
 
-`Size.svelte`: canonical inline byte-count renderer. Takes `bytes: number | null | undefined` and optional `fallback`
-(default `''`). Always human-friendly (`"1.02 MB"`), always carrying its tier class
+`Size.svelte`: canonical inline byte-count renderer. Takes `bytes: number | null | undefined` (nothing for no count).
+Always human-friendly (`"1.02 MB"`), always carrying its tier class
 (`size-bytes`/`size-kb`/`size-mb`/`size-gb`/`size-tb`). Respects the `appearance.fileSizeFormat` setting (binary vs.
 decimal) and follows "Size colors" in every window, via the `data-size-colors` attribute on `<html>`: with None, the
 tier classes draw plain.
@@ -2441,10 +2440,9 @@ input (`null` / `undefined`) renders nothing.
 
 Props:
 
-| Prop         | Type                          | Notes                                                                                   |
-| ------------ | ----------------------------- | --------------------------------------------------------------------------------------- |
-| `modifiedAt` | `number \| null \| undefined` | Unix timestamp in seconds (matches `FileEntry`)                                         |
-| `class`      | `string?`                     | Optional class on the outer `<span>` wrapper, in case the parent needs to scope spacing |
+| Prop         | Type                          | Notes                                           |
+| ------------ | ----------------------------- | ----------------------------------------------- |
+| `modifiedAt` | `number \| null \| undefined` | Unix timestamp in seconds (matches `FileEntry`) |
 
 Use this anywhere you'd otherwise reach for `formatDateTime` or hand-roll a date string. The one consumer that opts out
 is `FullList.svelte`: it renders the segments straight into its own virtual-scroll grid cell, but it uses the same
@@ -2712,11 +2710,10 @@ primitive directly.
 
 ## Checkbox
 
-A presentational wrapper over Ark's `Checkbox`. Props: `checked` (bindable), `disabled`, `indeterminate`, `id`,
-`ariaLabel`, `required` (`aria-required` on the control; a visible asterisk elsewhere is decoration only),
-`onCheckedChange`, `tabindex` (on the hidden input; `-1` for a row whose own key checks it, like the operation queue's
-Space), `children` (an inline label right of the box). Ark's root is a `<label>`, so the label text toggles the box for
-free.
+A presentational wrapper over Ark's `Checkbox`. Props: `checked` (bindable), `disabled`, `indeterminate`, `ariaLabel`,
+`required` (`aria-required` on the control; a visible asterisk elsewhere is decoration only), `onCheckedChange`,
+`tabindex` (on the hidden input; `-1` for a row whose own key checks it, like the operation queue's Space), `children`
+(an inline label right of the box). Ark's root is a `<label>`, so the label text toggles the box for free.
 
 **The indicator's size is fixed and its glyphs are toggled with `visibility`, never `display`.** The root is
 `inline-flex`, so the line it sits on takes its baseline from the first flex item's first child, the indicator. An empty
@@ -2841,8 +2838,8 @@ after it. Props: `value` / `onChange` (numbers, not Ark's strings), `min` / `max
 `size: 'compact'` (default `regular`, a text field's height) shrinks the input and steppers to a `--font-size-sm` line
 plus a hairline of padding, about 21px against a radio option's 25px row, with a `--radius-md` corner. Use it wherever
 the stepper sits inline with a radio option or label text, where the full field towers over the words beside it; every
-Settings stepper does (`SettingNumberInput` defaults to it). `TextInput`'s `size: 'compact'` is the same box, so a field
-and a stepper on neighboring rows match. Frame, focus ring, and stepper behavior stay the same.
+Settings stepper does (`SettingNumberInput` is always `compact`). `TextInput`'s `size: 'compact'` is the same box, so a
+field and a stepper on neighboring rows match. Frame, focus ring, and stepper behavior stay the same.
 
 The component owns two behaviors so no caller has to: it clamps every emitted value into `[min, max]`, and it SWALLOWS
 an emptied field (`NaN`) instead of committing it, leaving Ark's `clampValueOnBlur` to restore a real value when focus

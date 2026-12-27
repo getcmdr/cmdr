@@ -5,7 +5,7 @@
 
   type Props = {
     /** Currently active encoding (drives the selected value). Empty when there's no text
-     *  session yet (media mode), so the picker shows its `placeholder`, disabled. */
+     *  session yet (media mode), so the picker shows its placeholder, disabled. */
     value: FileEncoding | ''
     /** Encoding that auto-detection picked at session open. Gets a "(Detected)" marker. */
     detected: FileEncoding
@@ -13,8 +13,6 @@
     options: EncodingChoice[]
     /** Whether the picker is currently disabled (for example during a rebuild, or in media mode). */
     disabled?: boolean
-    /** Shown when nothing is selected (media mode, before any text session exists). */
-    placeholder?: string
     /** Called when the user picks a different encoding. */
     onChange: (encoding: FileEncoding) => void
   }
@@ -24,7 +22,6 @@
     detected,
     options,
     disabled = false,
-    placeholder = tString('viewer.toolbar.encoding.placeholder'),
     onChange,
   }: Props = $props()
 
@@ -59,7 +56,7 @@
   {items}
   {value}
   {disabled}
-  {placeholder}
+  placeholder={tString('viewer.toolbar.encoding.placeholder')}
   ariaLabel={tString('viewer.toolbar.encoding.placeholder')}
   onChange={handleChange}
 />

@@ -34,7 +34,6 @@
         valuePlaceholder?: string
         /** Values are credentials: masked, with a reveal toggle per row. */
         secretValues?: boolean
-        disabled?: boolean
         /** Prefixes the DOM ids this renders, so two lists on a page can't collide. */
         idPrefix: string
     }
@@ -52,7 +51,6 @@
         namePlaceholder = '',
         valuePlaceholder = '',
         secretValues = false,
-        disabled = false,
         idPrefix,
     }: Props = $props()
 
@@ -113,7 +111,6 @@
                             mono
                             autocomplete="off"
                             spellcheck={false}
-                            {disabled}
                             containerStyle="flex: 2 1 0; min-width: 0"
                         />
                         <TextInput
@@ -129,7 +126,6 @@
                             mono
                             autocomplete="off"
                             spellcheck={false}
-                            {disabled}
                             containerStyle="flex: 3 1 0; min-width: 0"
                         >
                             {#snippet trailing()}
@@ -143,7 +139,6 @@
                                                 ? revealed.filter((id) => id !== row.id)
                                                 : [...revealed, row.id]
                                         }}
-                                        {disabled}
                                         aria-label={toggleLabel}
                                         use:tooltip={toggleLabel}
                                     >
@@ -158,7 +153,6 @@
                             onclick={() => {
                                 remove(row.id)
                             }}
-                            {disabled}
                             aria-label={removeName}
                             use:tooltip={removeName}
                         >
@@ -173,7 +167,7 @@
         </ul>
     {/if}
     <div class="add">
-        <Button size="mini" onclick={add} {disabled}>
+        <Button size="mini" onclick={add}>
             <Icon name="plus" size={12} aria-hidden="true" />
             {addLabel}
         </Button>
@@ -215,14 +209,9 @@
         color: var(--color-text-tertiary);
     }
 
-    .row-button:hover:not(:disabled) {
+    .row-button:hover {
         color: var(--color-text-primary);
         background: var(--color-bg-tertiary);
-    }
-
-    .row-button:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
     }
 
     .row-error {

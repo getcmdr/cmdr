@@ -271,7 +271,6 @@ describe('IndexingEnrichRow a11y', () => {
   const baseProps = {
     activity: enrichActivity(),
     driveName: 'Macintosh HD',
-    showHeading: true,
   }
 
   async function mountRow(props: Record<string, unknown>): Promise<HTMLDivElement> {
@@ -307,13 +306,6 @@ describe('IndexingEnrichRow a11y', () => {
   it('without a total (indeterminate) renders no bar and has no violations', async () => {
     const target = await mountRow({ activity: enrichActivity({ total: 0, bytesTotal: 0 }) })
     expect(target.querySelector('[role="progressbar"]')).toBeNull()
-    await expectNoA11yViolations(target)
-    target.remove()
-  })
-
-  it('with the heading hidden has no violations', async () => {
-    const target = await mountRow({ activity: enrichActivity(), showHeading: false })
-    expect(target.querySelector('.enrich-heading')).toBeNull()
     await expectNoA11yViolations(target)
     target.remove()
   })

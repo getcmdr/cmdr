@@ -16,7 +16,6 @@
         disabled?: boolean
         /** Renders the mixed (dash) state; overrides `checked` visually while set. */
         indeterminate?: boolean
-        id?: string
         /** Accessible name when there's no visible `children` label. */
         ariaLabel?: string
         /** Id of an element that explains the control, for example why it's disabled. */
@@ -46,7 +45,6 @@
         checked = $bindable(false),
         disabled = false,
         indeterminate = false,
-        id,
         ariaLabel,
         ariaDescribedBy,
         required = false,
@@ -83,7 +81,6 @@
         onCheckedChange?.(checked)
     }}
     {disabled}
-    {id}
 >
     <Checkbox.Control class="checkbox-control">
         <Checkbox.Indicator class="checkbox-indicator">

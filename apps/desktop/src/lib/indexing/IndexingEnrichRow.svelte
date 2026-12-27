@@ -24,10 +24,8 @@
     interface Props {
         activity: VolumeEnrichActivity
         driveName: string
-        /** Show the drive-name heading (on for the corner indicator). */
-        showHeading: boolean
     }
-    const { activity, driveName, showHeading }: Props = $props()
+    const { activity, driveName }: Props = $props()
 
     const done = $derived(activity.done)
     const total = $derived(activity.total)
@@ -109,9 +107,7 @@
 </script>
 
 <div class="enrich-row">
-    {#if showHeading}
-        <span class="enrich-heading">{tString('indexing.drive.heading', { name: driveName })}</span>
-    {/if}
+    <span class="enrich-heading">{tString('indexing.drive.heading', { name: driveName })}</span>
     <span class="enrich-label">{tString('indexing.enrich.label')}</span>
     <span class="enrich-status">{statusLine}</span>
     {#if paused === null}

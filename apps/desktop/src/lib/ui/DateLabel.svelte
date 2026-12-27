@@ -18,16 +18,14 @@
     interface Props {
         /** Unix timestamp in seconds (matching the FileEntry convention). */
         modifiedAt: number | null | undefined
-        /** Optional class for the outer wrapper, in case the parent needs to scope it. */
-        class?: string
     }
 
-    const { modifiedAt, class: className = '' }: Props = $props()
+    const { modifiedAt }: Props = $props()
 
     const d = $derived(formattedDate(modifiedAt))
 </script>
 
-<span class="date-label {className}">
+<span class="date-label">
     {#if d.text === ''}
         <!-- Empty state: render nothing (matches the previous formatDateTime behavior). -->
     {:else}

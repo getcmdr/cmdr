@@ -248,14 +248,13 @@ describe('ModalDialog a11y', () => {
     await expectNoA11yViolations(target)
   })
 
-  it('renders without violations with blur overlay and draggable=false', async () => {
+  it('renders without violations with blur overlay', async () => {
     const target = container()
     mount(ModalDialog, {
       target,
       props: {
         titleId: 'test-dialog-title',
         blur: true,
-        draggable: false,
         title: titleSnippet,
         children: bodySnippet,
       },

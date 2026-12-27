@@ -165,13 +165,6 @@ describe('LinkButton a11y', () => {
     await expectNoA11yViolations(target)
   })
 
-  it('submit type has no a11y violations', async () => {
-    const target = container()
-    mount(LinkButton, { target, props: { type: 'submit', children: snip('Submit') } })
-    await tick()
-    await expectNoA11yViolations(target)
-  })
-
   // An override still holds the visible words, unbroken and in order (WCAG 2.5.3).
   it('aria-label override has no a11y violations', async () => {
     const target = container()

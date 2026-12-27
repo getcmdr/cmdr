@@ -32,7 +32,7 @@
         <h4 class="mi-progress-title type-panel-title">{tString('settings.mediaIndex.progressSummary.title')}</h4>
         <div class="mi-progress-rows">
             {#each enrichVolumes as enrich (enrich.volumeId)}
-                <IndexingEnrichRow activity={enrich} driveName={driveName(enrich.volumeId)} showHeading={true} />
+                <IndexingEnrichRow activity={enrich} driveName={driveName(enrich.volumeId)} />
             {/each}
         </div>
     </div>

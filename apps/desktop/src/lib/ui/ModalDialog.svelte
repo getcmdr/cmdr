@@ -72,7 +72,6 @@
         /** MCP dialog tracking: sends notifyDialogOpened/Closed on mount/destroy */
         dialogId?: SoftDialogId
         role?: 'dialog' | 'alertdialog'
-        draggable?: boolean
         /** Use blurred overlay (0.6 opacity + backdrop-filter) instead of plain 0.4 opacity */
         blur?: boolean
         ariaDescribedby?: string
@@ -201,7 +200,6 @@
         footerNote,
         dialogId,
         role = 'dialog',
-        draggable = true,
         blur = false,
         ariaDescribedby,
         announceTitleChanges = false,
@@ -466,7 +464,6 @@
      * panel picks it back up once it returns past where the panel stopped.
      */
     function handleTitlePointerDown(event: PointerEvent) {
-        if (!draggable) return
         if ((event.target as HTMLElement).tagName === 'BUTTON') return
 
         event.preventDefault()
@@ -797,7 +794,7 @@
         -->
         <div class="modal-content">
             <!-- svelte-ignore a11y_no_static_element_interactions -->
-            <div class="dialog-title-bar" class:draggable bind:this={titleBarElement} onpointerdown={handleTitlePointerDown}>
+            <div class="dialog-title-bar draggable" bind:this={titleBarElement} onpointerdown={handleTitlePointerDown}>
                 <h2
                     id={titleId}
                     aria-live={announceTitleChanges ? 'polite' : undefined}
