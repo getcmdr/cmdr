@@ -156,7 +156,7 @@
     {
       "property": "fuzz:write_sequences",
       "why": "an agent's same-volume move merges a folder into its namesake instead of skipping it, which ends the undo",
-      "file": "crates/cmdr-operations/src/transfer/volume/move_same.rs",
+      "file": "crates/cmdr-operations/src/transfer/volume/move_same_item.rs",
       "find": "if source_is_dir && dest_item_is_dir && state.skips_folder_merges() {",
       "replace": "if source_is_dir && dest_item_is_dir && state.skips_folder_merges() && false {",
       "input": "fuzz/seeds/write_sequences/an-agents-move-of-a-folder-onto-its-copy-leaves-the-folder-whole",

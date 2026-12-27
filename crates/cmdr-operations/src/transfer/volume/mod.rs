@@ -58,6 +58,7 @@ mod move_cross;
 mod move_file;
 mod move_hints;
 mod move_same;
+mod move_same_item;
 mod naming;
 mod piped_file;
 mod preflight;

@@ -2144,7 +2144,7 @@ M8a.
   over a merge as `DirectoryMerge`. A person's move has no answers and merges as it always did, pinned by
   `move_journal_tests.rs` and `rename_merge_tests.rs`). It's the clash it is: the skip list names the source with a
   `folder` destination, the source stays, and nothing journals a merge. One check per engine, where each used to merge:
-  `same_fs.rs` (right after the rename refused), `transfer/volume/move_same.rs` (in the transfer closure, so a folder
+  `same_fs.rs` (right after the rename refused), `transfer/volume/move_same_item.rs` (at the item itself, so a folder
   born after the resolver's look skips too), `transfer/volume/move_cross.rs` (the same closure check, and once before
   the scan, only when both ends are one volume: a move whose renames copy, an object store's), and `cross_fs.rs`'
   phase 3. The per-leaf move between two volumes still merges its folders' files (a copy's rows, rollbackable).
@@ -3909,7 +3909,7 @@ it:
   or a changed file keeps the source standing), ❌ never inferred from "it was a move" and ❌ never a fresh probe: on an
   object store every probe is a billed request the S3 estimate suites count. Pinned by
   `transfer/volume/copy_tree_rows_tests.rs`.
-- **A same-volume rename move** reports `Done` per renamed item (`move_same.rs::landed_whole`). A plain rename that
+- **A same-volume rename move** reports `Done` per renamed item (`move_same_item.rs::landed_whole`). A plain rename that
   returned `Ok` took the item whole (`source_removed: true`); a rename-merge asks the volume, since it leaves the source
   folder standing around a skipped child.
 

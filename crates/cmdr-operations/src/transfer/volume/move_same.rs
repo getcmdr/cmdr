@@ -3,15 +3,16 @@
 //! A same-volume move transfers zero bytes — each top-level item is renamed
 //! into the destination (MTP MoveObject is one USB command), directory clashes
 //! rename-merge child by child. The cross-volume path and the move dispatcher
-//! live in `volume::r#move`; this module holds the rename body, its background
-//! task wrapper, and the per-item operation-log journaling.
+//! live in `volume::r#move`; this module holds the move around the
+//! items and its background task wrapper. One item's rename or merge, with its operation-log
+//! journaling, is `move_same_item.rs`.
 //!
 //! ❗ On a volume where an entry's rename isn't one call (`Volume::rename_work`:
 //! an object store's folder or big file), the whole move runs through the
 //! copy-then-delete engine instead (`moves_by_copy`, `DETAILS.md` § "A
 //! same-volume move whose renames copy").
 
-use super::super::super::endings::{ItemEnding, LeftOut, NotLanded, Stayed};
+use super::super::super::endings::{ItemEnding, LeftOut};
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_operation_log::types::OperationId;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -35,62 +36,25 @@ use super::super::super::types::{
     WriteOperationStartResult, WriteOperationType, WriteSourceItemDoneEvent,
 };
 use super::super::transfer_driver::{
-    ConflictDecision, ConflictDecisionInput, DriverConfig, PostLoopIntent, PreSkips, ResolveFut, SourceLeaves,
-    SourceVerdict, TransferContext, TransferFut, TransferOutcome, build_pre_skip_set, drive_transfer_serial_async,
-    emit_source_outcome,
+    ConflictDecision, ConflictDecisionInput, DriverConfig, PostLoopIntent, PreSkips, ResolveFut, TransferContext,
+    TransferFut, build_pre_skip_set, drive_transfer_serial_async,
 };
-use super::super::volume_outage::{OutageFailure, through_outages};
+use super::super::volume_outage::through_outages;
 use super::conflict::{ClashOutcome, resolve_volume_conflict};
-use super::cut_off_rename::{moved_source_is_a_folder, name_an_item_already_moved, rename_riding_out_drops};
+use super::cut_off_rename::moved_source_is_a_folder;
 use super::displaced_destination::{DisplacedDestination, displace_destination};
 use super::item_identity::is_already_at;
 use super::listed_name::{TopLevel, top_level};
 use super::move_hints::{move_sources_in_order, top_level_move_hints};
-use super::preflight::{SourceHint, entry_kind_through_outages};
+use super::move_same_item::{SameVolumeItem, move_same_volume_item};
+use super::preflight::SourceHint;
 use super::rename_carries::refuse_what_a_rename_carries;
-use super::rename_merge::{RenameMergeCtx, rename_merge_directory};
 use super::strategy::Replaces;
 use super::transfer_error::{PathRole, PathedVolumeError, WriteFailure};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::{EntryKind, RenameWork, Volume, VolumeError, VolumeId};
-use cmdr_operation_log::types::{NotRollbackableReason, OpKind};
-
-/// One item's rename landed: its row is done, and its verdict says whether the
-/// source is gone. The caller answers that: a plain rename that returned `Ok`
-/// took the item, and a rename-merge asks the volume, because it leaves the
-/// source folder standing around any child it skipped (❌ never a probe per
-/// plain rename: on an object store it's a billed request).
-fn landed_whole(
-    state: &WriteOperationState,
-    events: &dyn OperationEventSink,
-    operation_id: &OperationId,
-    source: &AppPath,
-    source_removed: bool,
-) {
-    landed_with(state, events, operation_id, source, source_removed, 1);
-}
-
-/// [`landed_whole`] for one that counts as `items`.
-fn landed_with(
-    state: &WriteOperationState,
-    events: &dyn OperationEventSink,
-    operation_id: &OperationId,
-    source: &AppPath,
-    source_removed: bool,
-    items: usize,
-) {
-    let tree = state.transfer_tree.reporter();
-    tree.complete_whole(tree.source(source));
-    landed(state, items);
-    emit_source_outcome(events, operation_id, source, SourceVerdict::Done, source_removed);
-}
-
-/// Records `items` picked items as where they were asked to go. A rename moves no bytes.
-fn landed(state: &WriteOperationState, items: usize) {
-    let stayed = Stayed::Nothing;
-    state.settle(ItemEnding::Landed { bytes: 0, stayed }, items);
-}
+use cmdr_fs::volume::{RenameWork, Volume, VolumeId};
+use cmdr_operation_log::types::OpKind;
 
 impl crate::Operations {
     /// Moves files within the same volume using native `Volume::rename`.
@@ -300,55 +264,6 @@ async fn moves_by_copy(
         }
     }
     Ok(false)
-}
-
-/// The date of a moved link, for its row: a listing gives it no size, so nothing else there says
-/// it's still the link that moved. `None` for anything else, and on a server whose stat answers for
-/// what a link leads to.
-async fn moved_link_date(volume: &dyn Volume, link: &AppPath) -> Option<i64> {
-    let entry = volume.get_metadata(link).await.ok().filter(|entry| entry.is_symlink)?;
-    entry.modified_at.and_then(|secs| i64::try_from(secs).ok())
-}
-
-/// Journal one moved top-level item of a same-volume move: the `rollback_unit`
-/// row (one rename-back reverses the whole subtree) plus the buffered `search_only`
-/// leaves. `overwrote` is the OR of the top-level file→file overwrite (recorded in
-/// `overwritten_sources` by the resolver) and any deep-merge overwrite (via
-/// `merge_overwrote`) — either makes the move `not_rollbackable`. No-ops without a
-/// journal target.
-#[allow(clippy::too_many_arguments, reason = "the fields of one journaled moved item")]
-fn journal_same_volume_moved_item(
-    scope: &crate::scope::OpScope,
-    journal_volumes: Option<&(VolumeId, VolumeId)>,
-    overwritten_sources: &std::sync::Mutex<HashSet<AppPathBuf>>,
-    merge_overwrote: &std::sync::atomic::AtomicBool,
-    entry_type: cmdr_operation_log::types::EntryType,
-    source: &AppPath,
-    dest: &AppPath,
-    (size, date): (Option<i64>, Option<i64>),
-    buffered: Option<&super::super::super::journal_search::BufferedLeaves>,
-) {
-    let Some((src_vol, dst_vol)) = journal_volumes else {
-        return;
-    };
-    let overwrote = merge_overwrote.load(std::sync::atomic::Ordering::Relaxed)
-        || overwritten_sources.lock_ignore_poison().contains(source);
-    // Split by the app path, so a POSIX server's `a\b.txt` journals as the one name it
-    // is on Windows too (#1381).
-    journal::record_volume_leaf(
-        scope,
-        entry_type,
-        src_vol,
-        source,
-        Some((dst_vol, dest)),
-        size,
-        date,
-        overwrote,
-        cmdr_operation_log::types::ItemOutcome::Done,
-    );
-    if let Some(buf) = buffered {
-        super::super::super::journal_search::persist_and_note_at(scope, src_vol, source, dst_vol, Some(dest), buf);
-    }
 }
 
 /// Internal same-volume rename body. Takes a sink for event emission so unit
@@ -583,418 +498,207 @@ pub async fn move_within_same_volume_with_progress(
     let config_owned: VolumeCopyConfig = config.clone();
     let operation_id_owned = operation_id.clone();
 
-    let outcome =
-        drive_transfer_serial_async(
-            &*events,
-            state,
-            operation_id,
-            source_paths,
-            dest_app,
-            total_files,
-            total_bytes,
-            &pre_skips,
-            &driver_config,
-            // A same-volume move keeps the entry it moves, name and all.
-            super::landing::top_level_precheck(state, &volume, None, super::landing::NewName::Keep),
-            {
+    let outcome = drive_transfer_serial_async(
+        &*events,
+        state,
+        operation_id,
+        source_paths,
+        dest_app,
+        total_files,
+        total_bytes,
+        &pre_skips,
+        &driver_config,
+        // A same-volume move keeps the entry it moves, name and all.
+        super::landing::top_level_precheck(state, &volume, None, super::landing::NewName::Keep),
+        {
+            let volume = Arc::clone(&volume);
+            let state = Arc::clone(state);
+            let events = Arc::clone(&events);
+            let apply_to_all = Arc::clone(&apply_to_all_cell);
+            let source_hints = Arc::clone(&source_hints);
+            let config = config_owned.clone();
+            let operation_id = operation_id_owned.clone();
+            let overwritten_sources = Arc::clone(&overwritten_sources);
+            let displaced_dests = Arc::clone(&displaced_dests);
+            move |input: ConflictDecisionInput<'_>| -> ResolveFut<'_> {
                 let volume = Arc::clone(&volume);
-                let state = Arc::clone(state);
+                let state = Arc::clone(&state);
                 let events = Arc::clone(&events);
-                let apply_to_all = Arc::clone(&apply_to_all_cell);
+                let apply_to_all = Arc::clone(&apply_to_all);
                 let source_hints = Arc::clone(&source_hints);
-                let config = config_owned.clone();
-                let operation_id = operation_id_owned.clone();
+                let config = config.clone();
                 let overwritten_sources = Arc::clone(&overwritten_sources);
                 let displaced_dests = Arc::clone(&displaced_dests);
-                move |input: ConflictDecisionInput<'_>| -> ResolveFut<'_> {
-                    let volume = Arc::clone(&volume);
-                    let state = Arc::clone(&state);
-                    let events = Arc::clone(&events);
-                    let apply_to_all = Arc::clone(&apply_to_all);
-                    let source_hints = Arc::clone(&source_hints);
-                    let config = config.clone();
-                    let overwritten_sources = Arc::clone(&overwritten_sources);
-                    let displaced_dests = Arc::clone(&displaced_dests);
-                    let operation_id = operation_id.clone();
-                    let (source_app, initial_dest_app) =
-                        (input.source_path.to_owned(), input.initial_dest_path.to_owned());
-                    let dest_size_hint = input.dest_size_hint;
-                    Box::pin(async move {
-                        log::debug!(
-                            "move_within_same_volume: conflict detected at {}",
-                            LogPrivate::path(&initial_dest_app)
-                        );
-                        let source_hint = source_hints.get(&source_app).copied();
-                        let source_size_hint = source_hint.and_then(|h| h.size);
-                        // Always `Some`: the resolver's own fallback probe is
-                        // `Volume::is_directory`, which some backends answer by
-                        // following a link, and a link meeting a folder must reach
-                        // it as the type clash it is.
-                        let source_is_directory_hint = Some(
-                            moved_source_is_a_folder(&state, &volume, &source_app, &initial_dest_app, source_hint)
-                                .await?,
-                        );
-                        // Same volume on both sides; pass `&volume` twice.
-                        let resolved = resolve_volume_conflict(
-                            &volume,
-                            &source_app,
-                            &volume,
-                            &initial_dest_app,
-                            &config,
-                            &*events,
-                            &operation_id,
-                            &state,
-                            &apply_to_all,
-                            source_size_hint,
-                            dest_size_hint,
-                            source_is_directory_hint,
-                            None,
-                        )
-                        .await;
-                        let resolved = resolved.map_err(|e| e.into_write_error())?;
-                        Ok(match resolved {
-                            ClashOutcome::Leave(why) => {
-                                log::debug!(
-                                    "move_within_same_volume: skipping {} due to conflict resolution",
-                                    LogPrivate::path(&source_app)
-                                );
-                                // A rename moves no bytes (the byte axis stays at 0),
-                                // so a skip credits 0 bytes — the file counter alone
-                                // tracks progress on this path.
-                                ConflictDecision::Skip {
-                                    leaves: SourceHint::leaves_of(source_hint),
-                                    why,
-                                }
+                let operation_id = operation_id.clone();
+                let (source_app, initial_dest_app) = (input.source_path.to_owned(), input.initial_dest_path.to_owned());
+                let dest_size_hint = input.dest_size_hint;
+                Box::pin(async move {
+                    log::debug!(
+                        "move_within_same_volume: conflict detected at {}",
+                        LogPrivate::path(&initial_dest_app)
+                    );
+                    let source_hint = source_hints.get(&source_app).copied();
+                    let source_size_hint = source_hint.and_then(|h| h.size);
+                    // Always `Some`: the resolver's own fallback probe is
+                    // `Volume::is_directory`, which some backends answer by
+                    // following a link, and a link meeting a folder must reach
+                    // it as the type clash it is.
+                    let source_is_directory_hint = Some(
+                        moved_source_is_a_folder(&state, &volume, &source_app, &initial_dest_app, source_hint).await?,
+                    );
+                    // Same volume on both sides; pass `&volume` twice.
+                    let resolved = resolve_volume_conflict(
+                        &volume,
+                        &source_app,
+                        &volume,
+                        &initial_dest_app,
+                        &config,
+                        &*events,
+                        &operation_id,
+                        &state,
+                        &apply_to_all,
+                        source_size_hint,
+                        dest_size_hint,
+                        source_is_directory_hint,
+                        None,
+                    )
+                    .await;
+                    let resolved = resolved.map_err(|e| e.into_write_error())?;
+                    Ok(match resolved {
+                        ClashOutcome::Leave(why) => {
+                            log::debug!(
+                                "move_within_same_volume: skipping {} due to conflict resolution",
+                                LogPrivate::path(&source_app)
+                            );
+                            // A rename moves no bytes (the byte axis stays at 0),
+                            // so a skip credits 0 bytes — the file counter alone
+                            // tracks progress on this path.
+                            ConflictDecision::Skip {
+                                leaves: SourceHint::leaves_of(source_hint),
+                                why,
                             }
-                            ClashOutcome::Land(rc) => {
-                                // Same-volume move replaces by renaming the SOURCE
-                                // onto the name, so it never needs the cross-volume
-                                // temp for the new bytes. It does need the name free:
-                                // `rename(force=false)` can't replace, and MTP's
-                                // `force = true` doesn't delete an existing dest
-                                // either. When the resolver hands back a
-                                // file→file Overwrite (`Replaces::replaced_file`) the
-                                // original goes ASIDE here and the rename lands in the
-                                // closure. For dir-merge / Rename there's none and the
-                                // resolved path is used as-is.
-                                match rc.replaces.replaced_file(&rc.write_path) {
-                                    Some(orig) => {
-                                        // A file→file overwrite: record it so the journal
-                                        // finalizes this move `not_rollbackable` (the
-                                        // replaced original is gone).
+                        }
+                        ClashOutcome::Land(rc) => {
+                            // Same-volume move replaces by renaming the SOURCE
+                            // onto the name, so it never needs the cross-volume
+                            // temp for the new bytes. It does need the name free:
+                            // `rename(force=false)` can't replace, and MTP's
+                            // `force = true` doesn't delete an existing dest
+                            // either. When the resolver hands back a
+                            // file→file Overwrite (`Replaces::replaced_file`) the
+                            // original goes ASIDE here and the rename lands in the
+                            // closure. For dir-merge / Rename there's none and the
+                            // resolved path is used as-is.
+                            match rc.replaces.replaced_file(&rc.write_path) {
+                                Some(orig) => {
+                                    // A file→file overwrite: record it so the journal
+                                    // finalizes this move `not_rollbackable` (the
+                                    // replaced original is gone).
+                                    overwritten_sources.lock_ignore_poison().insert(source_app.clone());
+                                    // ❗ Renamed ASIDE, never deleted. The rename
+                                    // that replaces it is a separate call the
+                                    // backend can refuse, and a delete makes that
+                                    // refusal fatal to the user's file.
+                                    if let Some(displaced) =
+                                        displace_destination(&state, &volume, &rc.write_path, false)
+                                            .await
+                                            .map_err(|e| e.into_write_error())?
+                                    {
+                                        displaced_dests
+                                            .lock_ignore_poison()
+                                            .insert(source_app.clone(), displaced);
+                                    }
+                                    ConflictDecision::Proceed {
+                                        dest_path: orig,
+                                        replaces: Replaces::Nothing,
+                                        dest_name_claimed: false,
+                                    }
+                                }
+                                None => {
+                                    // A `Rename` on a local-FS volume reserves the
+                                    // new name with a zero-byte placeholder
+                                    // (`naming.rs`), which `rename(force=false)`
+                                    // would refuse. It's this op's own file, so it
+                                    // goes, ❗ only while it's still EMPTY: one
+                                    // someone wrote into is theirs, stays, and
+                                    // the no-replace rename refuses it as a clash.
+                                    if rc.reserved_placeholder {
+                                        super::naming::take_back_reservation(
+                                            &volume,
+                                            &rc.write_path,
+                                            &state.claimed_names,
+                                        )
+                                        .await;
+                                    }
+                                    // A cross-type Overwrite's aside: the rename
+                                    // in the closure answers for it too.
+                                    if let Some(displaced) = rc.displaced {
                                         overwritten_sources.lock_ignore_poison().insert(source_app.clone());
-                                        // ❗ Renamed ASIDE, never deleted. The rename
-                                        // that replaces it is a separate call the
-                                        // backend can refuse, and a delete makes that
-                                        // refusal fatal to the user's file.
-                                        if let Some(displaced) =
-                                            displace_destination(&state, &volume, &rc.write_path, false)
-                                                .await
-                                                .map_err(|e| e.into_write_error())?
-                                        {
-                                            displaced_dests
-                                                .lock_ignore_poison()
-                                                .insert(source_app.clone(), displaced);
-                                        }
-                                        ConflictDecision::Proceed {
-                                            dest_path: orig,
-                                            replaces: Replaces::Nothing,
-                                            dest_name_claimed: false,
-                                        }
+                                        displaced_dests
+                                            .lock_ignore_poison()
+                                            .insert(source_app.clone(), displaced);
                                     }
-                                    None => {
-                                        // A `Rename` on a local-FS volume reserves the
-                                        // new name with a zero-byte placeholder
-                                        // (`naming.rs`), which `rename(force=false)`
-                                        // would refuse. It's this op's own file, so it
-                                        // goes, ❗ only while it's still EMPTY: one
-                                        // someone wrote into is theirs, stays, and
-                                        // the no-replace rename refuses it as a clash.
-                                        if rc.reserved_placeholder {
-                                            super::naming::take_back_reservation(
-                                                &volume,
-                                                &rc.write_path,
-                                                &state.claimed_names,
-                                            )
-                                            .await;
-                                        }
-                                        // A cross-type Overwrite's aside: the rename
-                                        // in the closure answers for it too.
-                                        if let Some(displaced) = rc.displaced {
-                                            overwritten_sources.lock_ignore_poison().insert(source_app.clone());
-                                            displaced_dests
-                                                .lock_ignore_poison()
-                                                .insert(source_app.clone(), displaced);
-                                        }
-                                        ConflictDecision::Proceed {
-                                            dest_path: rc.write_path,
-                                            replaces: Replaces::Nothing,
-                                            dest_name_claimed: false,
-                                        }
+                                    ConflictDecision::Proceed {
+                                        dest_path: rc.write_path,
+                                        replaces: Replaces::Nothing,
+                                        dest_name_claimed: false,
                                     }
                                 }
                             }
-                        })
+                        }
                     })
-                }
-            },
-            {
+                })
+            }
+        },
+        {
+            let volume = Arc::clone(&volume);
+            let source_hints = Arc::clone(&source_hints);
+            let state = Arc::clone(state);
+            let events = Arc::clone(&events);
+            let apply_to_all = Arc::clone(&apply_to_all_cell);
+            let config_for_merge = config_owned.clone();
+            let operation_id = operation_id_owned.clone();
+            let journal_volumes = journal_volumes.clone();
+            let overwritten_sources = Arc::clone(&overwritten_sources);
+            let displaced_dests = Arc::clone(&displaced_dests);
+            move |ctx: TransferContext<'_, AppPath>| -> TransferFut<'_> {
                 let volume = Arc::clone(&volume);
                 let source_hints = Arc::clone(&source_hints);
-                let state = Arc::clone(state);
+                let state = Arc::clone(&state);
                 let events = Arc::clone(&events);
-                let apply_to_all = Arc::clone(&apply_to_all_cell);
-                let config_for_merge = config_owned.clone();
-                let operation_id = operation_id_owned.clone();
+                let apply_to_all = Arc::clone(&apply_to_all);
+                let config_for_merge = config_for_merge.clone();
+                let operation_id = operation_id.clone();
                 let journal_volumes = journal_volumes.clone();
                 let overwritten_sources = Arc::clone(&overwritten_sources);
                 let displaced_dests = Arc::clone(&displaced_dests);
-                move |ctx: TransferContext<'_, AppPath>| -> TransferFut<'_> {
-                    let volume = Arc::clone(&volume);
-                    let source_hints = Arc::clone(&source_hints);
-                    let state = Arc::clone(&state);
-                    let events = Arc::clone(&events);
-                    let apply_to_all = Arc::clone(&apply_to_all);
-                    let config_for_merge = config_for_merge.clone();
-                    let operation_id = operation_id.clone();
-                    let journal_volumes = journal_volumes.clone();
-                    let overwritten_sources = Arc::clone(&overwritten_sources);
-                    let displaced_dests = Arc::clone(&displaced_dests);
-                    // Both item paths as the driver hands them.
-                    let source_app = ctx.source_path.to_owned();
-                    let dest_item_app = ctx
-                        .dest_path
-                        .expect("async driver always supplies dest_path")
-                        .to_owned();
-                    // A same-volume name always joins (a drive volume lists no `\`); failed, never written, if not.
-                    let dest_name_refused = ctx.dest_name_refused;
-                    Box::pin(async move {
-                        if dest_name_refused {
-                            return Err(super::refused_item::name_refused_at(&dest_item_app).into_write_error());
-                        }
-                        // Source type from the top-level hint; falls back to the
-                        // volume's `entry_kind` only when no hint reached us (a
-                        // source missing from its parent listing). A rename moves zero
-                        // bytes, so the byte axis stays at 0 throughout — no size
-                        // lookup needed. ❌ Not `.unwrap_or(false)`: a guessed `false`
-                        // sends a folder-onto-folder collision through
-                        // `resolve_volume_conflict` instead of `rename_merge_directory`
-                        // and mislabels the journal row's entry type. And ❌ not
-                        // `resolve_source_is_directory` either: its probe follows a
-                        // link on some backends, and a link here moves as the link.
-                        let hint = source_hints.get(&source_app).copied();
-                        let source_is_dir =
-                            moved_source_is_a_folder(&state, &volume, &source_app, &dest_item_app, hint).await?;
-
-                        // Operation-log: a same-volume move is a same-FS-style move, so
-                        // the top-level item is the `rollback_unit` row and the subtree's
-                        // descendants are `search_only` leaves. Enumerate them from the
-                        // drive index BEFORE the rename (the reconciler prunes the moved
-                        // subtree on its FSEvent); persist only after the item succeeds.
-                        // A volume with no index downgrades to `index_absent`. `None`
-                        // journal target (tests) skips all of this.
-                        let entry_type = if source_is_dir {
-                            cmdr_operation_log::types::EntryType::Dir
-                        } else {
-                            cmdr_operation_log::types::EntryType::File
-                        };
-                        let row_size = hint.and_then(|h| h.size).and_then(|size| i64::try_from(size).ok());
-                        let buffered_leaves = journal_volumes.as_ref().filter(|_| source_is_dir).map(|(src_vol, _)| {
-                            super::super::super::journal_search::enumerate_subtree_for_search_at(
-                                state.scope().host().index(),
-                                src_vol,
-                                &source_app,
-                                super::super::super::journal_search::SEARCH_LEAF_CAP,
-                            )
-                        });
-                        // Deep-merge overwrites cross to this record point through the
-                        // merge ctx's flag; a top-level file→file overwrite through the
-                        // resolver's `overwritten_sources` set.
-                        let merge_overwrote = std::sync::atomic::AtomicBool::new(false);
-
-                        // Dir-vs-dir collision: the resolver short-circuited to a
-                        // merge (no prompt for the folder), handing back the existing
-                        // dest dir as the target. A flat `rename` would fail
-                        // `AlreadyExists`, so walk the source level by level and
-                        // rename each child into the merged destination instead.
-                        // Files / cross-type clashes inside follow the file policy.
-                        // Same rule for the destination: the guard on the whole
-                        // rename-merge branch can't be decided on a guess either.
-                        // "It isn't there" IS an answer (no collision, so a plain
-                        // rename); anything else fails the item. A LINK at the
-                        // destination is a leaf like any other, ❌ never merged
-                        // through: the files would land in its target.
-                        let dest_item_is_dir =
-                            match entry_kind_through_outages(&state, &volume, &dest_item_app, PathRole::Destination)
-                                .await
-                            {
-                                Ok(kind) => kind == EntryKind::Directory,
-                                Err(e) if matches!(e.volume_error(), VolumeError::NotFound(_)) => false,
-                                Err(e) => return Err(e.into_write_error()),
-                            };
-                        if source_is_dir && dest_item_is_dir && state.skips_folder_merges() {
-                            // An agent's move leaves the folder where it is: the merge below
-                            // would end the undo (`DirectoryMerge`), and the resolver can't have
-                            // seen a folder born after its look. Skipped as the clash it is.
-                            super::conflict::note_folder_clash_skip(&state, &source_app);
-                            return Ok(TransferOutcome::Skipped {
-                                leaves: SourceLeaves::scanned(true, 1, 0),
-                                why: NotLanded::ALREADY_THERE,
-                            });
-                        }
-                        if source_is_dir && dest_item_is_dir {
-                            let moved_any = std::sync::atomic::AtomicBool::new(false);
-                            let renamed = std::sync::atomic::AtomicUsize::new(0);
-                            let left_any = std::sync::atomic::AtomicBool::new(false);
-                            let merge_ctx = RenameMergeCtx {
-                                volume: &volume,
-                                events: &*events,
-                                operation_id: &operation_id,
-                                config: &config_for_merge,
-                                state: &state,
-                                apply_to_all: &apply_to_all,
-                                overwrote: &merge_overwrote,
-                                moved_any: &moved_any,
-                                renamed: &renamed,
-                                left_any: &left_any,
-                            };
-                            // Register both halves of every deep child rename with
-                            // the downloads watcher's ignore set. No-ops on
-                            // non-local volumes.
-                            let note = |from: &AppPath, to: &AppPath| {
-                                state.scope().host().announce_app_on(&*volume, from);
-                                state.scope().host().announce_app_on(&*volume, to);
-                            };
-                            let explained_before = state.endings.left_for_a_reason();
-                            let merged = rename_merge_directory(&merge_ctx, &source_app, &dest_item_app, &note).await;
-                            // One that stopped partway moved children no row names. As the local
-                            // twin in `move_op/same_fs.rs`.
-                            if merged.is_err() && moved_any.load(std::sync::atomic::Ordering::Relaxed) {
-                                journal::note_not_rollbackable(state.scope(), NotRollbackableReason::DirectoryMerge);
-                                let renamed = renamed.load(std::sync::atomic::Ordering::Relaxed);
-                                state.endings.merge_broke_off(renamed);
-                            }
-                            merged?;
-                            // Every child stayed, so the folder moved nothing: it's skipped, like one
-                            // refused whole. The merge counted each child.
-                            if left_any.load(std::sync::atomic::Ordering::Relaxed)
-                                && !moved_any.load(std::sync::atomic::Ordering::Relaxed)
-                            {
-                                let tree = state.transfer_tree.reporter();
-                                tree.skip_whole(tree.source(&source_app));
-                                state.endings.source_left_out(true);
-                                let verdict = SourceVerdict::Skipped(None);
-                                emit_source_outcome(&*events, &operation_id, &source_app, verdict, false);
-                                return Ok(TransferOutcome::Transferred { bytes: 0 });
-                            }
-                            // The row below names the PRE-EXISTING destination folder,
-                            // which also holds files this operation never touched, so
-                            // renaming it back would carry them off to the source. The
-                            // disqualifying condition is "merged", not "overwrote
-                            // something" — a merge that overwrote nothing fails the
-                            // same way. Mirrors the local path in `move_op.rs`;
-                            // rationale in `crates/cmdr-operation-log/DETAILS.md` § "Why a
-                            // directory merge isn't reversible".
-                            journal::note_not_rollbackable(state.scope(), NotRollbackableReason::DirectoryMerge);
-                            journal_same_volume_moved_item(
-                                state.scope(),
-                                journal_volumes.as_ref(),
-                                &overwritten_sources,
-                                &merge_overwrote,
-                                entry_type,
-                                &source_app,
-                                &dest_item_app,
-                                (row_size, None),
-                                buffered_leaves.as_ref(),
-                            );
-                            // Only a NotFound says it's gone: `exists` reads any
-                            // failure as "gone" on most backends, and "we couldn't
-                            // look" is no evidence (`../../DETAILS.md` §
-                            // "Per-source outcomes").
-                            let source_removed = matches!(
-                                entry_kind_through_outages(&state, &volume, &source_app, PathRole::Source).await,
-                                Err(e) if matches!(e.volume_error(), VolumeError::NotFound(_))
-                            );
-                            // A folder that still stands for a reason of its own isn't one that moved, so
-                            // what counts is the items of it that did.
-                            let kept = !source_removed && state.endings.left_for_a_reason() > explained_before;
-                            let items = if kept {
-                                state.endings.folder_kept();
-                                let items = renamed.load(std::sync::atomic::Ordering::Relaxed);
-                                state.endings.came_apart(items);
-                                items
-                            } else {
-                                1
-                            };
-                            landed_with(&state, &*events, &operation_id, &source_app, source_removed, items);
-                            // A rename moves no bytes: the item counts 1 (driver's
-                            // milestone), the byte axis stays at 0.
-                            return Ok(TransferOutcome::Transferred { bytes: 0 });
-                        }
-
-                        // Register both halves with the downloads watcher's
-                        // ignore set when the volume is local-FS-backed.
-                        // No-ops otherwise. Same rationale as `commands/rename.rs`:
-                        // suppress both the arrival and the move-out.
-                        state.scope().host().announce_app_on(&*volume, &source_app);
-                        state.scope().host().announce_app_on(&*volume, &dest_item_app);
-
-                        // The file this rename is replacing, if any, is sitting
-                        // under its `.cmdr-temp-<uuid>` aside waiting to hear whether
-                        // the rename landed.
-                        let displaced = displaced_dests.lock_ignore_poison().remove(&source_app);
-                        // A rename whose reply a dropped session swallowed is
-                        // settled from both ends once the share is back
-                        // (`cut_off_rename.rs`, ERR-QYM6X), ❌ never failed blind.
-                        if let Err(e) = rename_riding_out_drops(&state, &volume, &source_app, &dest_item_app).await {
-                            let cause =
-                                name_an_item_already_moved(&*volume, &source_app, &dest_item_app, e.into_write_error())
-                                    .await;
-                            let Some(displaced) = displaced else { return Err(cause) };
-                            return Err(match displaced.restore(&volume).await {
-                                // Home, and the move simply failed.
-                                None => cause,
-                                // It couldn't go home, so the failure has to say
-                                // where their file actually is.
-                                Some(kept) => WriteOperationError::OriginalsKeptAside {
-                                    cause: Box::new(cause),
-                                    recovered: vec![kept.of(&*dest_item_app)],
-                                },
-                            });
-                        }
-                        if let Some(displaced) = displaced {
-                            displaced.discard(&volume).await;
-                        }
-
-                        let row_date = match row_size {
-                            None if !source_is_dir && journal_volumes.is_some() => {
-                                moved_link_date(&*volume, &dest_item_app).await
-                            }
-                            _ => None,
-                        };
-                        journal_same_volume_moved_item(
-                            state.scope(),
-                            journal_volumes.as_ref(),
-                            &overwritten_sources,
-                            &merge_overwrote,
-                            entry_type,
-                            &source_app,
-                            &dest_item_app,
-                            (row_size, row_date),
-                            buffered_leaves.as_ref(),
-                        );
-
-                        // The rename returned `Ok`: the item left its source whole.
-                        landed_whole(&state, &*events, &operation_id, &source_app, true);
-                        // Per-file milestone emit (bumped `files_done`) lives in the
-                        // driver's `Transferred` arm. A rename moves no bytes, so the
-                        // byte axis stays at 0.
-                        Ok(TransferOutcome::Transferred { bytes: 0 })
-                    })
-                }
-            },
-        )
-        .await;
+                // Both item paths as the driver hands them.
+                let source_app = ctx.source_path.to_owned();
+                let dest_item_app = ctx
+                    .dest_path
+                    .expect("async driver always supplies dest_path")
+                    .to_owned();
+                // A same-volume name always joins (a drive volume lists no `\`); failed, never written, if not.
+                let dest_name_refused = ctx.dest_name_refused;
+                Box::pin(move_same_volume_item(SameVolumeItem {
+                    volume,
+                    source_hints,
+                    state,
+                    events,
+                    apply_to_all,
+                    config: config_for_merge,
+                    operation_id,
+                    journal_volumes,
+                    overwritten_sources,
+                    displaced_dests,
+                    source_app,
+                    dest_item_app,
+                    dest_name_refused,
+                }))
+            }
+        },
+    )
+    .await;
 
     // Anything still in here belongs to an item whose replacing rename never
     // ran (a cancel, or a failure between the resolver and the rename), so the

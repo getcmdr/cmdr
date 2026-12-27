@@ -44,12 +44,12 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
   (`copy_start.rs`), its phases (`copy.rs` + the two drivers, serial in `copy_serial.rs` and concurrent across
   `copy_concurrent{,_context,_source,_task,_settle}.rs`), move (`move.rs`, declared `mod r#move;` because `move` is a
   keyword, and only the strategy dispatcher; the cross-volume copy-then-delete engine it routes to is `move_cross.rs`,
-  plus `move_same.rs` and `rename_merge.rs` for the same-volume rename path), the merge/staging engine (`strategy.rs`,
-  `stream_pipe.rs`, `sequential_extract.rs`), and the supporting `conflict.rs`, `cleanup.rs`, `preflight.rs` (with
-  `scan_wait.rs`, its outage wait), `transfer_error.rs`. Every one of those is PRIVATE to `volume`; `mod.rs` re-exports
-  the nine items outside code calls, so a caller writes `transfer::volume::<item>`. Adding a caller means adding a
-  re-export, not widening a submodule — that boundary is what lets the engine's internals move without a repo-wide
-  rename, and it is why the `r#move` escape never appears outside this directory.
+  plus `move_same.rs`, `move_same_item.rs`, and `rename_merge.rs` for the same-volume rename path), the merge/staging
+  engine (`strategy.rs`, `stream_pipe.rs`, `sequential_extract.rs`), and the supporting `conflict.rs`, `cleanup.rs`,
+  `preflight.rs` (with `scan_wait.rs`, its outage wait), `transfer_error.rs`. Every one of those is PRIVATE to `volume`;
+  `mod.rs` re-exports the nine items outside code calls, so a caller writes `transfer::volume::<item>`. Adding a caller
+  means adding a re-export, not widening a submodule — that boundary is what lets the engine's internals move without a
+  repo-wide rename, and it is why the `r#move` escape never appears outside this directory.
 - **`transfer_driver_*_tests.rs` sit at the `transfer/` level, wired in as submodules via `#[path = "../…"]`.** That is
   incidental, not load-bearing: `file-length` allowlist keys are plain paths and get re-pathed with the file (the
   `volume/` move did exactly that for eight entries), so it is no reason to keep or to move them.
