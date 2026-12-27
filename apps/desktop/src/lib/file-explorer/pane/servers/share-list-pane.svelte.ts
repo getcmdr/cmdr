@@ -142,6 +142,24 @@ export function createShareListPane(deps: ShareListPaneDeps): ShareListPane {
     })
   })
 
+  // A refused mount belongs to the share list it was asked from: anywhere else it's gone, or its
+  // screen covers the Servers list and every other server's shares until Go back.
+  // Not `$state`, like `mirroredMountError`.
+  let refusedOn: string | null = null
+  $effect(() => {
+    const path = deps.getCurrentPath()
+    if (mount.mountErrorInfo === null) {
+      refusedOn = null
+      return
+    }
+    refusedOn ??= path
+    if (onShareList && sameShareList(refusedOn, path)) return
+    refusedOn = null
+    untrack(() => {
+      mount.reset()
+    })
+  })
+
   // A sign-in refusal on a share list the person opened asks for an account, once.
   $effect(() => {
     const friendly = deps.getFriendlyError()
