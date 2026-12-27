@@ -2,6 +2,7 @@
 
 mod ground;
 mod run;
+mod score;
 
 use std::sync::Arc;
 

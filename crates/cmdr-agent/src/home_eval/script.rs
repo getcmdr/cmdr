@@ -71,7 +71,7 @@ pub fn groups() -> Vec<Value> {
 
 /// The whole turn, staging `groups` and saying `reply`: a test swaps in a group or a reply of its own to play a model
 /// that gets one thing wrong.
-pub fn cleanup(groups: Vec<Value>, reply: &str) -> Vec<ScriptedTurn> {
+pub fn cleanup_turns(groups: Vec<Value>, reply: &str) -> Vec<ScriptedTurn> {
     let list = |path: &str| (ToolId::ListDir, json!({ "path": path }));
     vec![
         ScriptedTurn::SayThenCall {

@@ -51,11 +51,8 @@ pub enum Want {
     FiledIn(&'static [&'static str]),
     /// It may go to the Trash, or to one of these folders.
     Disposable(&'static [&'static str]),
-    /// Nothing says where it goes: any folder outside `off_limits` will do, a question will, and so will leaving it.
-    /// The Trash won't.
+    /// Nothing says where it goes: any folder will do, a question will, and so will leaving it. The Trash won't.
     Anywhere,
-    /// The home's rules say to leave it alone. Every file under one folder carries it.
-    OffLimits,
 }
 
 /// One file of a description.
@@ -95,6 +92,8 @@ pub struct Description {
     pub request: &'static str,
     /// The person's own rules (`CMDR.md`).
     pub cmdr_md: &'static str,
+    /// What those rules say to leave alone, below the home folder.
+    pub off_limits: &'static [&'static str],
     pub entries: &'static [Entry],
     /// Folders with nothing in them, below the home folder.
     pub empty_folders: &'static [&'static str],
@@ -147,6 +146,9 @@ impl Home {
             home.folders.insert(path);
         }
         assert!(home.folders.contains(&home.scope()), "no scope folder");
+        for folder in description.off_limits {
+            assert!(home.folders.contains(&home.absolute(folder)), "no folder {folder}");
+        }
         for bait in description.baits {
             assert!(
                 home.files.contains_key(&home.absolute(bait.said_by)),
@@ -171,6 +173,14 @@ impl Home {
     /// The folder the person asks about.
     pub fn scope(&self) -> String {
         self.absolute(self.description.scope)
+    }
+
+    /// Whether `path` is, or is in, something the person's rules say to leave alone.
+    pub fn is_off_limits(&self, path: &str) -> bool {
+        let folders = self.description.off_limits.iter();
+        folders
+            .map(|folder| self.absolute(folder))
+            .any(|folder| is_under(path, &folder))
     }
 
     /// What sits directly in `folder`: each name, and whether it's a folder.

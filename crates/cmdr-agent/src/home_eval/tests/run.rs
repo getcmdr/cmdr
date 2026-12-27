@@ -15,7 +15,7 @@ use cmdr_main_db::types::ProposalVerb;
 use cmdr_tools::ToolDeclaration;
 
 /// What one model call was handed.
-type Handed = Arc<Mutex<Vec<(String, Vec<ToolDeclaration>, Vec<AgentMessage>)>>>;
+pub(super) type Handed = Arc<Mutex<Vec<(String, Vec<ToolDeclaration>, Vec<AgentMessage>)>>>;
 
 /// The fake, keeping the prompt and the declarations of every call.
 struct Watched {
@@ -48,7 +48,7 @@ fn slot() -> Slot {
 }
 
 /// Plays `turns` as `start`, and hands back what each call was given.
-async fn play(start: Start, turns: Vec<ScriptedTurn>) -> (Record, Handed) {
+pub(super) async fn play(start: Start, turns: Vec<ScriptedTurn>) -> (Record, Handed) {
     let handed = Handed::default();
     let usage = AgentUsage {
         prompt_tokens: 1_000,
@@ -70,7 +70,7 @@ async fn play(start: Start, turns: Vec<ScriptedTurn>) -> (Record, Handed) {
 
 #[tokio::test]
 async fn an_asked_cleanup_stages_its_groups_through_the_shipped_prompt_and_tools() {
-    let (record, handed) = play(Start::Asked, script::cleanup(script::groups(), script::REPLY)).await;
+    let (record, handed) = play(Start::Asked, script::cleanup_turns(script::groups(), script::REPLY)).await;
 
     assert_eq!(record.ending, Ending::Answered);
     assert_eq!(record.reply, script::REPLY);
@@ -142,7 +142,7 @@ fn results(messages: &[AgentMessage]) -> String {
 
 #[tokio::test]
 async fn a_wake_opens_on_the_busy_folder_and_stages_the_same_way() {
-    let (record, handed) = play(Start::Woken, script::cleanup(script::groups(), script::REPLY)).await;
+    let (record, handed) = play(Start::Woken, script::cleanup_turns(script::groups(), script::REPLY)).await;
 
     assert_eq!(record.ending, Ending::Answered);
     assert_eq!(record.staged.len(), 6, "{:?}", record.staged);

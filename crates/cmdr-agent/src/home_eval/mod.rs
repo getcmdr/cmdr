@@ -8,12 +8,14 @@
 //!   folder.
 //! - `dispatcher`: the fixture `ToolDispatcher`, which runs the shipped tools over a ground.
 //! - `run`: one whole turn, asked for or woken, and the record it leaves.
+//! - `score`: what the record got right and wrong, in plain code.
 //! - `script`: a cleanup done right, for the fake model.
 
 pub mod dispatcher;
 pub mod ground;
 pub mod homes;
 pub mod run;
+pub mod score;
 pub mod script;
 pub mod tree;
 

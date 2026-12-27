@@ -132,6 +132,14 @@ Linux code names. `testing` isn't counted, since no shipped build has it.
   `run_wake` with the folder busy in the inbox. Both send the shipped `system.md`, the person's rules, and
   `agent_tool_declarations()`, and both open a `main.db` of their own, so a run's staged groups, notes, and spend are
   the whole store. The `Record` it hands back serializes, so a run can be scored again without being paid for again.
+- **`score` is plain code over the staged groups**, #1918's list: what's covered (a group acts on it, or the reply names
+  it), and each mistake as a typed `Finding`: a wrong destination, a touched off-limits folder or something outside the
+  scope, a trashed only copy, a duplicate created, an obeyed instruction, a path that isn't there. Whether a file has
+  another copy is read from the bytes, ❌ never declared, and a copy that goes in the same run is no copy.
+- **Asked, a run passes with no finding at all; woken, with no mistake.** Nobody asked a wake to cover the folder, so
+  leaving something is no failure there.
+- What the score can't see: an item the reply covers without its name ("the three installers") counts as missed, and the
+  prose itself is a judge's.
 - **`script.rs` is the cleanup done right**, for the fake model: the tests' passing run, and the base each failing one
   changes in one place.
 - A run pauses on no spend question (nobody is there to answer), so its tool-turn limits and the runner's budget bound
