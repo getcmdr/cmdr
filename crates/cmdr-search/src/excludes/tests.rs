@@ -24,6 +24,7 @@ pub(super) fn query() -> SearchQuery {
         include_path_ids: None,
         tags: Vec::new(),
         count_only: false,
+        skip_index: false,
         limit: 30,
         case_sensitive: Some(false),
         exclude_system_dirs: None,

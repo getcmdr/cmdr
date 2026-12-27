@@ -68,6 +68,7 @@ fn largest_files(limit: u32) -> SearchQuery {
         include_path_ids: None,
         tags: Vec::new(),
         count_only: false,
+        skip_index: false,
         limit,
         case_sensitive: None,
         exclude_system_dirs: Some(false),
@@ -140,6 +141,7 @@ fn medium_folder(index: &SearchIndex, ctx: &SearchContext<'_>) -> i64 {
     let count = |id: i64| {
         let query = SearchQuery {
             count_only: true,
+            skip_index: false,
             ..largest_files(8)
         };
         search_ranked(index, &query, &ResolvedScope::Ids(vec![id]), ctx, "", None)

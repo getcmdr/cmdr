@@ -282,6 +282,7 @@ fn query(folder: &str, pattern: &str) -> SearchQuery {
         include_path_ids: None,
         tags: Vec::new(),
         count_only: false,
+        skip_index: false,
         limit: 10_000,
         case_sensitive: Some(false),
         exclude_system_dirs: Some(false),
@@ -872,6 +873,7 @@ fn a_folder_inside_another_is_read_with_it() {
 mod boot_disk;
 mod gaps;
 mod scan_bench;
+mod skip_index;
 
 // ── Any order of searches and indexing ───────────────────────────────
 

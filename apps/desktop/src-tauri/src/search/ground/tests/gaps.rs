@@ -12,6 +12,11 @@ use cmdr_search::run::SearchRunCoverage;
 pub(super) fn enter_and_hear(folders: &[&str], pattern: &str) -> (Vec<String>, SearchRunCoverage) {
     let mut query = query("", pattern);
     query.include_paths = Some(folders.iter().map(|folder| at(folder)).collect());
+    hear(query)
+}
+
+/// The same for a query as it stands.
+pub(super) fn hear(query: SearchQuery) -> (Vec<String>, SearchRunCoverage) {
     let sink = CollectorSearchEventSink::default();
     let ran = run_live_into(
         "heard",

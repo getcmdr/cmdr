@@ -84,6 +84,7 @@ impl OpSelector {
             exclude_system_dirs: Some(false),
             tags: Vec::new(),
             count_only: false,
+            skip_index: false,
         };
         // `Arena { entries: 0 }` never refuses a broad selector: the scope is one subtree the
         // agent named, and "everything in this folder" is a legitimate proposal.

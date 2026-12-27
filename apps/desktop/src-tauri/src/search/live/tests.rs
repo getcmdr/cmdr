@@ -43,6 +43,7 @@ fn query(stem: &str) -> SearchQuery {
         include_path_ids: None,
         tags: Vec::new(),
         count_only: false,
+        skip_index: false,
         limit: 30,
         case_sensitive: Some(false),
         exclude_system_dirs: Some(false),
@@ -445,6 +446,7 @@ fn what_the_index_answered_for_is_not_reported_again() {
     let run = run_for_test(&test_volume_id("answered"));
     let q = SearchQuery {
         count_only: true,
+        skip_index: false,
         ..query("report")
     };
     let sink = CollectorSearchEventSink::default();
@@ -590,6 +592,7 @@ fn a_count_only_run_counts_without_building_a_single_row() {
     let run = run_for_test(&test_volume_id("count-only"));
     let q = SearchQuery {
         count_only: true,
+        skip_index: false,
         ..query("f")
     };
     let driven = drive(&run, &q, Vec::new(), 0, |tx| {

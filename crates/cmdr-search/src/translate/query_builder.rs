@@ -74,6 +74,7 @@ pub fn build_search_query(parsed: &ParsedLlmResponse, days: &impl LocalDays, hom
         include_path_ids: None,
         tags: parsed.tags.as_deref().map(tag_names).unwrap_or_default(),
         count_only: false,
+        skip_index: false,
         limit: 30,
         case_sensitive: None,
         exclude_system_dirs: if include_system_dirs { Some(false) } else { None },

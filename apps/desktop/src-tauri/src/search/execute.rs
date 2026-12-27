@@ -205,7 +205,12 @@ pub(crate) fn run_blocking(query: SearchQuery) -> Result<SearchResult, String> {
 
     // For folders an earlier search read, which the index still doesn't cover. Asked in the live run's
     // order: the coverage answer first, then an arena that can honor it.
-    let (load, plan, frontier) = if ground::has_any(&target.volume_id) {
+    let (load, plan, frontier) = if query.skip_index {
+        // More rows of a search that read the disk. What it kept has them, and ❌ never the index.
+        let question = coverage::coverage_without_index(&target.volume_id, &coverage::coverage_scopes(&target));
+        let plan = ground::from_memory(&target.volume_id, &question.frontier);
+        (VolumeLoad::NotIndexed, plan, Vec::new())
+    } else if ground::has_any(&target.volume_id) {
         let question = coverage::coverage_of(&target.volume_id, &coverage::coverage_scopes(&target));
         let load = coverage::arena_for_coverage(&target.volume_id, target.from_scope, &question);
         let plan = ground::from_memory(&target.volume_id, &question.frontier);
@@ -234,7 +239,7 @@ pub(crate) fn run_blocking(query: SearchQuery) -> Result<SearchResult, String> {
     let Some(half) = answer.half else {
         return Ok(uncovered_result(target, tag_coverage));
     };
-    if plan.has_pieces() {
+    if !query.skip_index && plan.has_pieces() {
         volumes::mark_shown_beyond(&target.volume_id, &frontier);
     }
 

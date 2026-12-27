@@ -409,6 +409,7 @@ fn base() -> SearchQuery {
         include_path_ids: None,
         tags: Vec::new(),
         count_only: false,
+        skip_index: false,
         limit: 30,
         case_sensitive: None,
         exclude_system_dirs: Some(false),
@@ -629,6 +630,7 @@ pub(super) fn cases() -> Vec<(&'static str, Volume, SearchQuery)> {
             Root,
             SearchQuery {
                 count_only: true,
+                skip_index: false,
                 ..all()
             },
         ),
@@ -637,6 +639,7 @@ pub(super) fn cases() -> Vec<(&'static str, Volume, SearchQuery)> {
             Root,
             SearchQuery {
                 count_only: true,
+                skip_index: false,
                 min_size: Some(1_000_000),
                 ..base()
             },

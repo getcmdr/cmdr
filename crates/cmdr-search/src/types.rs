@@ -60,6 +60,10 @@ pub struct SearchQuery {
     /// See `engine::search` for the exact-count contract with directory size filters.
     #[serde(default)]
     pub count_only: bool,
+    /// Leave the drive's index out and read the disk itself: the dialog's "Don't use the index", a
+    /// backup for an index that's wrong. ❌ Never set for an agent, whose tools don't offer it.
+    #[serde(default)]
+    pub skip_index: bool,
     /// Finder tags, by name: a match carries ANY of them. Empty asks nothing of the tags.
     ///
     /// Judged beside the per-entry predicates ([`crate::matcher::CompiledQuery`]), since a
@@ -334,6 +338,7 @@ mod tests {
             exclude_system_dirs: None,
             tags: Vec::new(),
             count_only: false,
+            skip_index: false,
         }
     }
 
@@ -377,6 +382,7 @@ mod tests {
             include_path_ids: None,
             tags: Vec::new(),
             count_only: false,
+            skip_index: false,
             limit: 30,
             case_sensitive: None,
             exclude_system_dirs: Some(false),
