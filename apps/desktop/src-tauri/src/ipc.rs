@@ -1237,6 +1237,12 @@ pub fn builder() -> Builder<tauri::Wry> {
         // (`platform/frontend.rs`); exported so `#lib/platform` types what it reads.
         .typ::<crate::platform::PlatformCapabilities>()
         .typ::<crate::platform::PlatformConventions>()
+        // What the generic `set_mcp_*`, `configure_ai`, and `show_main_window` answer or take, and
+        // what `stream_folder_suggestions` sends: exported so the frontend's wrappers can't drift.
+        .typ::<crate::mcp::McpServerOutcome>()
+        .typ::<crate::ai::manager::ConfigureAiOutcome>()
+        .typ::<crate::commands::window_ordering::ShowReason>()
+        .typ::<crate::ai::suggestions::SuggestionStreamEvent>()
         // What `about_start` streams over its channel, which specta can't describe from the
         // command: exported so the card's state slice types every event.
         .typ::<crate::about::AboutEvent>()

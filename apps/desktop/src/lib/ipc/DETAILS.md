@@ -250,8 +250,10 @@ These commands stay on raw `invoke()` for now. Each call site has:
 
 The table names the representative cases; the complete list is `ipc_command_manifest!` in `src-tauri/src/ipc.rs`. Many
 more commands are generic over `<R: Runtime>` like `store_font_metrics` (the menu-sync commands, `configure_ai`,
-`start_ai_server`, `start_ai_download`, …). A generic command that rejects with a typed error still crosses as
-`unknown`, so its caller restores the type (`#lib/ai/local-ai-error.ts` for the two local-AI ones).
+`start_ai_server`, `start_ai_download`, …). What such a command sends or takes still gets into the bindings when
+`builder()` names it with `.typ::<…>()`, so its wrapper imports the type instead of copying it. A generic command that
+rejects with a typed error still crosses as `unknown`, so its caller restores the type (`#lib/ai/local-ai-error.ts` for
+the two local-AI ones).
 
 A new raw `invoke` also needs a browser-demo answer or a reason it's left out, or
 `apps/desktop/src/lib/demo/ipc-calls.test.ts` fails (`apps/desktop/src/lib/demo/DETAILS.md` § Answering a command).

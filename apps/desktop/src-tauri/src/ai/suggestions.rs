@@ -92,8 +92,8 @@ pub(super) fn sanitize_one_line(raw: &str) -> Option<String> {
 /// Frontend renders `Suggestion` immediately; treats `Done`/`Cancelled`/`Failed` as
 /// stream-end markers. `Failed` carries no message: the error is logged on the Rust
 /// side, not surfaced to the user (suggestions are nice-to-have; graceful degrade).
-#[derive(Clone, Serialize)]
-#[serde(tag = "type", rename_all = "camelCase")]
+#[derive(Clone, Serialize, specta::Type)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum SuggestionStreamEvent {
     Suggestion { name: String },
     Done,

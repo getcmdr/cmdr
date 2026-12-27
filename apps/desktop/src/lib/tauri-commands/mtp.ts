@@ -3,6 +3,7 @@
 import {
   commands,
   events,
+  type ConnectedDeviceInfo,
   type ExtractLanding,
   type Initiator,
   type ItemKinds,
@@ -11,7 +12,7 @@ import {
   type MtpDeviceDisconnected,
   type MtpExclusiveAccessError,
   type MtpPermissionError,
-  type MtpStorageInfo as MtpStorageInfoBinding,
+  type ScanConflict,
   type SpaceShortfall,
 } from '#lib/ipc/bindings.js'
 import type { ConflictResolution, WriteOperationStartResult } from '../file-explorer/types'
@@ -23,50 +24,10 @@ import { forwardIpc, listenEvent, throwIpcError } from './ipc-types'
  */
 export const setMtpEnabled = forwardIpc(() => commands.setMtpEnabled)
 
-/** Information about a connected MTP device. */
-export interface MtpDeviceInfo {
-  /** Unique identifier for the device (format: "mtp-{locationId}"). */
-  id: string
-  /** Physical USB location identifier. Stable for a given port. */
-  locationId: number
-  /** USB vendor ID (for example, 0x18d1 for Google). */
-  vendorId: number
-  /** USB product ID. */
-  productId: number
-  /** Device manufacturer name, if available. */
-  manufacturer?: string
-  /** Device product name, if available. */
-  product?: string
-  /** USB serial number, if available. */
-  serialNumber?: string
-}
-
-/**
- * Information about a storage area on an MTP device.
- * Aliased to the `tauri-specta`-generated type so it matches the
- * `mtp-device-connected` event payload's nested storages exactly.
- */
-export type MtpStorageInfo = MtpStorageInfoBinding
+export type { MtpConnectionError, MtpDeviceInfo, MtpStorageInfo } from '#lib/ipc/bindings.js'
 
 /** Information about a connected MTP device including its storages. */
-export interface ConnectedMtpDeviceInfo {
-  /** Device information. */
-  device: MtpDeviceInfo
-  /** Available storages on the device. */
-  storages: MtpStorageInfo[]
-}
-
-/** Error types for MTP connection operations. */
-export type MtpConnectionError =
-  | { type: 'deviceNotFound'; deviceId: string }
-  | { type: 'notConnected'; deviceId: string }
-  | { type: 'exclusiveAccess'; deviceId: string; blockingProcess?: string }
-  | { type: 'permissionDenied'; deviceId: string }
-  | { type: 'timeout'; deviceId: string }
-  | { type: 'disconnected'; deviceId: string }
-  | { type: 'protocol'; deviceId: string; message: string }
-  | { type: 'other'; deviceId: string; message: string }
-  | { type: 'notSupported'; message: string }
+export type ConnectedMtpDeviceInfo = ConnectedDeviceInfo
 
 /**
  * Connects to an MTP device by ID.
@@ -83,7 +44,7 @@ export async function connectMtpDevice(deviceId: string): Promise<ConnectedMtpDe
     // oxlint-disable-next-line typescript/only-throw-error -- tagged-union MtpConnectionError, discriminated on `type` by the caller
     throw res.error
   }
-  return res.data as ConnectedMtpDeviceInfo
+  return res.data
 }
 
 /**
@@ -132,20 +93,7 @@ export const onMtpDeviceDisconnected = listenEvent(() => events.mtpDeviceDisconn
 // ============================================================================
 
 /** Conflict information for a file that already exists at destination. */
-export interface VolumeConflictInfo {
-  sourcePath: string
-  destPath: string
-  sourceSize: number
-  destSize: number
-  sourceModified: number | null
-  destModified: number | null
-  /** `true` when the source item is a directory. Lets the FE classify a
-   *  dir-vs-dir collision as a silent merge ("will merge") instead of a
-   *  conflict. */
-  sourceIsDirectory: boolean
-  /** `true` when the destination item is a directory. See `sourceIsDirectory`. */
-  destIsDirectory: boolean
-}
+export type VolumeConflictInfo = ScanConflict
 
 /** Configuration for volume copy operations. */
 export interface VolumeCopyConfig {

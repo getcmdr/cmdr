@@ -8,12 +8,13 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { findTypeDrift, FRONTEND_FILES, WIRE_FILE } from './check-type-drift-lib.ts'
+import { findTypeDrift, frontendFiles, WIRE_FILE } from './check-type-drift-lib.ts'
 
 // A missing file throws, so a moved one can't drop out of the comparison.
-const read = (file: string) => readFileSync(path.join(import.meta.dirname, '..', file), 'utf8')
+const desktopDir = path.join(import.meta.dirname, '..')
+const read = (file: string) => readFileSync(path.join(desktopDir, file), 'utf8')
 
-const { compared, drift } = findTypeDrift(read(WIRE_FILE), FRONTEND_FILES.map(read))
+const { compared, drift } = findTypeDrift(read(WIRE_FILE), frontendFiles(desktopDir).map(read))
 
 if (drift.length > 0) {
   console.log(`These hand-written types don't match what Rust sends (${WIRE_FILE}):\n`)

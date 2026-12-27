@@ -6,30 +6,51 @@
  * stale at the next file split, and a type that moved out stops being compared without a word.
  *
  * Every exported type of a hand-written file is compared with the wire type of the same name. One
- * with no wire type has to be in `FRONTEND_TYPES` or `RENAMED`, so a rename in Rust fails here.
+ * with no wire type has to be in `FRONTEND_TYPES` or `RENAMED`, so a rename in Rust fails here, or in
+ * `UNEXPORTED` when Rust sends it where the bindings can't reach. An alias of a wire type imported from
+ * the bindings has nothing written by hand, so it can't drift; prefer that to a second copy of the fields.
  *
  * What counts as drift: a field, a value, or a union member that only one side has; a different
  * type; and a wire `null` or optional the frontend's type says is always there. The other way round
  * is fine: a frontend type may allow a field to be absent, for the rows it makes itself.
  */
 
+import { readdirSync } from 'node:fs'
+import path from 'node:path'
+
 import ts from 'typescript'
 
 /** The generated wire types, relative to `apps/desktop`. */
 export const WIRE_FILE = 'src/lib/ipc/bindings.ts'
+const BINDINGS_MODULE = '#lib/ipc/bindings.js'
 
-/** The hand-written barrel and the two vocabularies it re-exports from their owners. */
-export const FRONTEND_FILES = [
+/** The explorer's hand-written barrel and the two vocabularies it re-exports from their owners. */
+const VOCABULARY_FILES = [
   'src/lib/file-explorer/types.ts',
   'src/lib/file-explorer/network/types.ts',
   'src/lib/file-operations/write-operation-types.ts',
 ]
 
+/** The command and event wrappers: every module here is compared, a new one from the day it's added. */
+const WRAPPERS_DIR = 'src/lib/tauri-commands'
+
+/** Every file whose exported types are compared, relative to `desktopDir`. */
+export function frontendFiles(desktopDir: string): string[] {
+  const wrappers = readdirSync(path.join(desktopDir, WRAPPERS_DIR))
+    .filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'))
+    .sort()
+  return [...VOCABULARY_FILES, ...wrappers.map((name) => `${WRAPPERS_DIR}/${name}`)]
+}
+
 /** Frontend type → the wire type it mirrors under another name. */
 export const RENAMED: Readonly<Record<string, string>> = {
   VolumeInfo: 'LocationInfo',
   VolumeBackendCapabilities: 'VolumeCapabilities',
+  VolumeListing: 'VolumeList',
+  VolumesChangedPayload: 'VolumesChanged',
 }
+
+const MANIFEST_REASON = "the error report's manifest holds free-form setting values and fields left out when empty"
 
 /** Types the frontend made up for itself: nothing in Rust to compare them with. */
 const FRONTEND_TYPES = new Set([
@@ -40,7 +61,40 @@ const FRONTEND_TYPES = new Set([
   'TransferOperationType',
   'UsbSpeedDisplay',
   'VisibleRangePayload',
+  // What a wrapper hands its caller: a handle, a callback, options, or an argument it takes apart.
+  'AboutRequestHandle',
+  'CompareInput',
+  'ContextMenuDrawer',
+  'FolderSuggestionsStream',
+  'MutationWaitOptions',
+  // A command's typed answer and its typed refusal in one value, each half a wire type.
+  'AskCmdrSendOutcome',
+  'AskCmdrToolResult',
+  'AttributesReadFailure',
+  'AttributesSummaryAnswer',
+  'MultiRenameResult',
+  'ScanPreviewStart',
+  'SuggestedOpLiveFactsAnswer',
+  'SyncResult',
+  'TransferTreeAnswer',
+  // A wire type with fields the wrapper changes on the way in, the rest taken from the wire type itself.
+  'AppPathDragDropEvent',
+  'SavedSftpServer',
+  'SavedWebdavServer',
+  'ShareParent',
 ])
+
+/**
+ * Types Rust does send, by a command the bindings leave out, so there's nothing to compare them with. ❗ They CAN
+ * drift unseen: each needs the reason it can't be exported, and leaves once it can (`src/lib/ipc/DETAILS.md` §
+ * "Excluded commands").
+ */
+const UNEXPORTED: Readonly<Record<string, string>> = {
+  ActiveSettingsSnapshot: MANIFEST_REASON,
+  AutoSentReport: MANIFEST_REASON,
+  BundleManifest: MANIFEST_REASON,
+  PreviewPayload: MANIFEST_REASON,
+}
 
 /** `Type.field`s the frontend fills in itself, so Rust never sends them. */
 const FRONTEND_FIELDS = new Set<string>([
@@ -78,12 +132,13 @@ function declaredTypes(text: string): Types {
 /** Compares each hand-written source with the wire types. Returns the names compared and every drift found. */
 export function findTypeDrift(wireText: string, frontendTexts: string[]): { compared: string[]; drift: string[] } {
   const wire = declaredTypes(wireText)
-  const frontend = new Map(frontendTexts.flatMap((text) => [...declaredTypes(text)]))
-  const comparison: Comparison = { wire, frontend, drift: [] }
+  const declared = frontendTexts.flatMap((text) => [...declaredTypes(text)])
+  const comparison: Comparison = { wire, frontend: new Map(declared), drift: [] }
   const compared: string[] = []
 
-  for (const [name, declaration] of frontend) {
-    if (FRONTEND_TYPES.has(name)) continue
+  // ❗ Over every declaration, not the map: two files can declare one name.
+  for (const [name, declaration] of declared) {
+    if (FRONTEND_TYPES.has(name) || name in UNEXPORTED || isWireAlias(declaration, wire)) continue
     const wireName = RENAMED[name] ?? name
     const wireDeclaration = wire.get(wireName)
     if (!wireDeclaration) {
@@ -98,7 +153,34 @@ export function findTypeDrift(wireText: string, frontendTexts: string[]): { comp
   return { compared, drift: comparison.drift }
 }
 
+/** `export type X = Y`, or `Y['field']`, where `Y` is a wire type the file imports from the bindings. */
+function isWireAlias(declaration: TypeDeclaration, wire: Types): boolean {
+  if (!ts.isTypeAliasDeclaration(declaration)) return false
+  let target = declaration.type
+  while (ts.isIndexedAccessTypeNode(target)) target = target.objectType
+  const local = referenceName(target)
+  const imported = local === null ? undefined : wireImports(declaration.getSourceFile()).get(local)
+  return imported !== undefined && wire.has(imported)
+}
+
+/** What a file imports from the bindings, by its local name. */
+function wireImports(file: ts.SourceFile): Map<string, string> {
+  const imports = new Map<string, string>()
+  for (const statement of file.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue
+    if (statement.moduleSpecifier.text !== BINDINGS_MODULE) continue
+    const named = statement.importClause?.namedBindings
+    if (!named || !ts.isNamedImports(named)) continue
+    for (const { name, propertyName } of named.elements) imports.set(name.text, (propertyName ?? name).text)
+  }
+  return imports
+}
+
 function compareDeclarations(comparison: Comparison, at: string, wire: TypeDeclaration, frontend: TypeDeclaration) {
+  if (ts.isInterfaceDeclaration(frontend) && frontend.heritageClauses) {
+    comparison.drift.push(`${at}: write out the fields it inherits, so they're compared too`)
+    return
+  }
   const wireFields = fieldsOf(wire)
   const frontendFields = fieldsOf(frontend)
   if (wireFields && frontendFields) {
@@ -186,6 +268,11 @@ function compareTypes(comparison: Comparison, at: string, wire: Shape, frontend:
       compareFields(comparison, key === OBJECT ? at : `${at} ${key}`, wireFields, frontendFields)
     } else if (ts.isArrayTypeNode(member) && ts.isArrayTypeNode(other)) {
       compareTypes(comparison, `${at}[]`, shapeOf(member.elementType), shapeOf(other.elementType))
+    } else {
+      const [wireValue, frontendValue] = [mapOf(member)?.value, mapOf(other)?.value]
+      if (wireValue && frontendValue) {
+        compareTypes(comparison, `${at}[key]`, shapeOf(wireValue), shapeOf(frontendValue))
+      }
     }
   }
   for (const key of frontendMembers.keys()) {
@@ -226,8 +313,21 @@ function withoutReadonly(type: ts.TypeNode): ts.TypeNode {
   return ts.isTypeOperatorNode(type) && type.operator === ts.SyntaxKind.ReadonlyKeyword ? type.type : type
 }
 
+/** A map's two types, in either spelling: the bindings' `{ [key in K]: V }` or `Record<K, V>`. */
+function mapOf(type: ts.TypeNode): { key: ts.TypeNode; value: ts.TypeNode } | null {
+  if (ts.isMappedTypeNode(type)) {
+    const key = type.typeParameter.constraint
+    return key && type.type ? { key, value: type.type } : null
+  }
+  if (!ts.isTypeReferenceNode(type) || type.typeName.getText() !== 'Record') return null
+  const [key, value] = type.typeArguments ?? []
+  return key && value ? { key, value } : null
+}
+
 function memberKey(type: ts.TypeNode): string {
   if (ts.isArrayTypeNode(type)) return 'a list'
+  const map = mapOf(type)
+  if (map) return `a map by \`${map.key.getText()}\``
   if (!ts.isTypeLiteralNode(type)) return `\`${type.getText()}\``
   for (const member of type.members) {
     if (!ts.isPropertySignature(member) || !member.type) continue

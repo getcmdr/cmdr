@@ -20,6 +20,10 @@ export interface ActiveSettingsSnapshot {
   verboseLogging: boolean | null
 }
 
+/**
+ * What the dialog shows of the report's manifest. Rust sends more (`BundleManifest` in `error_reporter/mod.rs`), and no
+ * check compares the two (`UNEXPORTED` in `scripts/check-type-drift-lib.ts`).
+ */
 export interface BundleManifest {
   id: string
   kind: 'user' | 'auto'

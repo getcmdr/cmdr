@@ -11,7 +11,7 @@ launch boundary and the llama-server fetch.
 - **`instance-id.ts`**: the wrapper's pure helpers. **`local-release-signing.ts`**: how a local macOS release build
   signs (Developer ID plus the release entitlements and profile when that identity is here, else "Cmdr Dev"; DETAILS)
 - **`download-llama-server.go`**: build-time llama-server downloader, invoked from `src-tauri/build.rs`
-- **`check-type-drift.ts`**: fast-lane check for hand-written types drifting from `bindings.ts`
+- **`check-type-drift.ts`** (+ `-lib.ts`): hand-written types drifting from `bindings.ts`. DETAILS § "Type drift"
 - **`gen-shipped-locales.ts`** (+ `-lib.ts`): the Rust locale resolver's tables: shipped catalogs with their CLDR
   scripts, plus `cldr-core`'s parent-locale overrides (`pnpm intl:shipped-locales`, `shipped-locales-fresh`)
 - **`gen-native-strings.ts`** (+ `-lib.ts`): the catalog subset Rust draws itself (`menu.`, window title,

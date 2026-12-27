@@ -1,28 +1,13 @@
 // Rename-related Tauri command wrappers
 
-import { commands, type Initiator, type RenameByMove, type ValidationError } from '#lib/ipc/bindings.js'
+import { commands, type ConflictFileInfo, type Initiator, type RenameValidityResult } from '#lib/ipc/bindings.js'
 import { throwMutationError } from '#lib/file-operations/mutation-error.js'
 import { forwardIpc, unwrapIpc } from './ipc-types'
 import { awaitMutation, type MutationWaitOptions } from './mutation-reply'
 
-export interface RenameConflictFileInfo {
-  name: string
-  size: number
-  /** Unix timestamp in seconds, or null if unavailable. */
-  modified: number | null
-  isDirectory: boolean
-}
+export type { RenameValidityResult } from '#lib/ipc/bindings.js'
 
-export interface RenameValidityResult {
-  valid: boolean
-  error: ValidationError | null
-  hasConflict: boolean
-  isCaseOnlyRename: boolean
-  conflict: RenameConflictFileInfo | null
-  /** Set only when this rename copies (an S3 folder or big file): what it would
-   *  move, and whether it's big enough to confirm in the Move dialog first. */
-  byMove: RenameByMove | null
-}
+export type RenameConflictFileInfo = ConflictFileInfo
 
 /**
  * Throws a `MutationFailure` carrying the backend's typed refusal.

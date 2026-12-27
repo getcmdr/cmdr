@@ -25,7 +25,9 @@ const log = getAppLogger('storage')
 export const DEFAULT_VOLUME_ID = 'root'
 
 /** The volume list plus the location picker's letters by row id (`src-tauri/src/favorites/letters.rs`). */
-export interface VolumeListing extends TimedOut<VolumeInfo[]> {
+export interface VolumeListing {
+  data: VolumeInfo[]
+  timedOut: boolean
   shortcuts: Record<string, string>
 }
 

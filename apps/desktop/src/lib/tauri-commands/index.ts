@@ -304,7 +304,7 @@ export {
   updateMenuAccelerator,
   setUiLanguage,
 } from './app-state'
-export type { PaneFileEntry, PaneState, McpTabInfo, RequestedSort, SelectedRows, ServicesSelection } from './app-state'
+export type { PaneFileEntry, PaneState, RequestedSort, SelectedRows, ServicesSelection } from './app-state'
 
 // Shared IPC types (timeout-aware wrappers)
 export type { TimedOut } from './ipc-types'
