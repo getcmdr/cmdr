@@ -162,8 +162,8 @@
       "reason": "Just over: `WriteOperationState` is one struct of per-operation state (each field documented where it's declared) plus the one constructor that lists them all, and the device-barrier tracker (#1145) and an agent's start answers (#1993) tipped it past 800. Bumped 2026-12-24 for the hidden-links answer (#2298), with what batches 6 to 9 added. Its behavior already lives in `state/` children (`activity.rs`, `answers.rs`); what's left is the field list and its initializer, which read worse split."
     },
     "crates/cmdr-operations/src/transfer/move_op/cross_fs.rs": {
-      "lines": 800,
-      "reason": "TODO: at the limit after the typed app path crossings and 36d's same-file refusal met in one merge; move the post-move source sweep (the carried-link removal and its helpers) into a `cross_fs/sweep.rs` child next time this file grows"
+      "lines": 878,
+      "reason": "`move_with_staging` is one function of about 780 lines, and its five phases (scan, stage, rename into place, delete the originals, retire the staging folder) belong in one place: their order IS the data-safety guarantee, and about 20 locals (the landed ledger, the skipped sources, the landings, the deferred metadata) run from the staging loop to the sweep. What can stand alone already does: the sweep in `source_sweep.rs`, a stop in `cross_fs_stop.rs`, the endings in `cross_fs_endings.rs`, and the folders' history rows in `cross_fs_folders.rs`. A cut between phases would pass those locals through a struct as wide as the function and hide the order."
     },
     "crates/cmdr-operations/src/transfer/transfer_driver_async_tests.rs": {
       "lines": 1289,
