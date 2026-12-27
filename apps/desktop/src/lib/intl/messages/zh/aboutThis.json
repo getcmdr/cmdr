@@ -958,6 +958,34 @@
   "@aboutThis.childKind.other": {
     "sourceHash": "473df3e"
   },
+  "aboutThis.mainKind.image": "图像",
+  "@aboutThis.mainKind.image": {
+    "sourceHash": "21b2eed"
+  },
+  "aboutThis.mainKind.video": "视频",
+  "@aboutThis.mainKind.video": {
+    "sourceHash": "26760e7"
+  },
+  "aboutThis.mainKind.audio": "音频文件",
+  "@aboutThis.mainKind.audio": {
+    "sourceHash": "7127b85"
+  },
+  "aboutThis.mainKind.document": "文稿",
+  "@aboutThis.mainKind.document": {
+    "sourceHash": "9b16b44"
+  },
+  "aboutThis.mainKind.archive": "压缩文件或磁盘映像",
+  "@aboutThis.mainKind.archive": {
+    "sourceHash": "2af1743"
+  },
+  "aboutThis.mainKind.code": "代码文件",
+  "@aboutThis.mainKind.code": {
+    "sourceHash": "fbef147"
+  },
+  "aboutThis.mainKind.app": "App 或程序",
+  "@aboutThis.mainKind.app": {
+    "sourceHash": "d8bf976"
+  },
   "aboutThis.folderClass.dependencies": "软件包管理器放在这里的已安装软件包",
   "@aboutThis.folderClass.dependencies": {
     "sourceHash": "b4a2d34"
@@ -997,6 +1025,18 @@
   "aboutThis.contents.unchanged": "{atLeast, select, yes {其中至少 {percent} 一年内没有改动（<size></size>）} other {其中 {percent} 一年内没有改动（<size></size>）}}",
   "@aboutThis.contents.unchanged": {
     "sourceHash": "811264b"
+  },
+  "aboutThis.contents.mainKinds": "{atLeast, select, yes {主要种类：{kinds}，至少 <size></size>} other {主要种类：{kinds}，<size></size>}}",
+  "@aboutThis.contents.mainKinds": {
+    "sourceHash": "40405ec"
+  },
+  "aboutThis.contents.mixedKinds": "{atLeast, select, yes {多种文件混合，至少 <size></size>} other {多种文件混合，<size></size>}}",
+  "@aboutThis.contents.mixedKinds": {
+    "sourceHash": "58f02be"
+  },
+  "aboutThis.contents.mainKindsUnknown": "Cmdr 无法判断更深处有哪些种类的文件。",
+  "@aboutThis.contents.mainKindsUnknown": {
+    "sourceHash": "fd68105"
   },
   "aboutThis.appData.summary": "{count, plural, =0 {Cmdr 的索引里没有找到} other {{atLeast, select, yes {{countText} 个文件夹中至少 <size></size>} other {{countText} 个文件夹中共 <size></size>}}}}",
   "@aboutThis.appData.summary": {
@@ -1427,5 +1467,9 @@
   "aboutThis.unknown.onlineOnly": "仅存在云端，所以 Cmdr 没有为了查看而下载它",
   "@aboutThis.unknown.onlineOnly": {
     "sourceHash": "347baa0"
+  },
+  "aboutThis.unknown.tooManyFiles": "里面的文件太多，无法按种类统计",
+  "@aboutThis.unknown.tooManyFiles": {
+    "sourceHash": "f09e2dd"
   }
 }

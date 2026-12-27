@@ -556,6 +556,7 @@ pub(super) fn digest(
         Fact::Known(children.iter().map(row).collect()),
         Fact::Known(largest.iter().map(row).collect()),
         unchanged,
+        Fact::Known(None),
         class,
     )))
 }

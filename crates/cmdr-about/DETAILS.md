@@ -345,6 +345,20 @@ filters `app_with_id` to this disk outside the Trash (`apps/desktop/src-tauri/sr
 - **`ByteShare::unchanged`**: the share of the folder's bytes in files untouched for `UNCHANGED_FOR_SECS` (a year). Over
   a lower-bound total it's `Unknown(NotIndexed)`: the untouched bytes may sit in the part nobody listed. It's `at_least`
   when the host counted only the largest untouched files, and it never exceeds the total.
+- **`MainKinds::of`**: the one to three kinds that hold most of the bytes over the whole subtree ("Mostly images and
+  videos, 38 GB"). It runs the host's read of the files, so the rule about a read that stopped short sits with the
+  others.
+  - **The fewest kinds, biggest first, that together reach 70% of the bytes, three at most**, and `bytes` is theirs
+    together, not the folder's. When three don't reach it, `kinds` is empty (a mix) and `bytes` is every file's (David,
+    2026-12-22, #1180). Kinds of one size go by file count, then declaration order, so two reads never swap them.
+  - **Decision: `Other` counts toward the whole and is never named.** "Mostly other files" tells nobody anything. A mix
+    then holds at least two kinds, except where `Other` alone is 70% or more: that's `Known(None)`, no line, because one
+    38 GB `.blend` isn't "a mix", and the size already has its row.
+  - **`at_least`** when the folder's total is a lower bound or any file came without a size. Zero bytes is `Known(None)`
+    for a folder known whole, and `Unknown(NotIndexed)` where something may be missing, ❌ never "nothing".
+  - **A read that stopped short names nothing**: the files it got to are whichever folder came first.
+  - On the wire it's `Option<Fact<MainKinds>>`: `None` is "nothing to say", so a card stored before the field reads
+    back.
 - **`app_data_place`**: the owner rule run the other way. A Library child counts as the app's only when its NAME names
   the app's id or one of its own (`<id>.<extension>`), in `APP_DATA_PLACES` (Application Support, Containers, Group
   Containers, Caches, HTTPStorages, Saved Application State, Logs). ❌ Never a folder named by name alone
@@ -424,10 +438,11 @@ agent tool's description asks for it too.
   keeps the folder, no new text from the item), so no consent bump; download time and app, and the archive a record is
   from; Cmdr's operation with its source path and volume name; last opened and use count; the default app; importance
   band, staleness, the scorer's reasons, and visits; the owner claim and its how; git root, branch, status; a folder's
-  size, class, children and largest files by name and size, kind mix, unchanged share; an app's Library folders by name,
-  place, and size; a portal entry's snapshot; a picture's index tags as `taggedAs` and its recognized text's first lines
-  as `recognizedText` (renamed from the payload's `tags` and `textLines` on purpose, so the key itself says they're
-  labels and found text, never a description; the verdict's prompt says the same, § The plan says why).
+  size, class, children and largest files by name and size, kind mix, unchanged share (❌ not the main kinds: they stay
+  on the card, and sending them owes a rerun of the verdict's eval); an app's Library folders by name, place, and size;
+  a portal entry's snapshot; a picture's index tags as `taggedAs` and its recognized text's first lines as
+  `recognizedText` (renamed from the payload's `tags` and `textLines` on purpose, so the key itself says they're labels
+  and found text, never a description; the verdict's prompt says the same, § The plan says why).
 - **Redacted**: each download source to `redact_for_egress` (a host, or a kind with no text).
 - **Dropped**: every raw `path` kept for navigating (an owner's app bundle, a digest child, a largest file, a Library
   folder: the largest files' paths would map a folder's whole subtree), the prominence, and identity's `mode` (the
@@ -549,6 +564,12 @@ live in the host, plus one wire type:
 - **`app_data_place` and `APP_DATA_PLACES`**: which Library folders are an app's, the owner rule run the other way.
 - **`SHOWN_CHILDREN` and `UNCHANGED_FOR_SECS`**: how many the digest names and what "untouched" means, so the host asks
   the search core for exactly that. `ChildKind::of_name` stays inside the crate: only the digest reads it.
+
+Raised 158 → 160 by a folder's main kinds (#1180):
+
+- **`MainKinds`**: a wire type, the "Mostly images and videos, 38 GB" line.
+- **`MainKinds::of`**: how much "mostly" is, how many kinds it names, that `Other` is never one of them, and when it's
+  "at least" or can't be told. It takes the host's read as a closure, so no histogram type is public.
 
 Raised 129 → 132 by items Cmdr reaches through their volume:
 

@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushSync, mount, tick, unmount } from 'svelte'
 import AboutPlaceList from './AboutPlaceList.svelte'
 import AboutThisDialog from './AboutThisDialog.svelte'
-import type { AboutGoTarget } from './about-card'
+import type { AboutCardData, AboutGoTarget } from './about-card'
+import type { FolderDigest } from '#lib/ipc/bindings.js'
 import { aboutThisFixtures } from '#lib/dialog-gallery/fixtures/about-this.js'
 
 vi.mock('#lib/tauri-commands/index.js', () => ({
@@ -24,9 +25,16 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-async function render(id: string, onGoTo: (target: AboutGoTarget) => void = () => {}): Promise<HTMLElement> {
+function render(id: string, onGoTo?: (target: AboutGoTarget) => void): Promise<HTMLElement> {
   const card = aboutThisFixtures[id]
   if (!card) throw new Error(`no fixture ${id}`)
+  return renderCard(card, onGoTo)
+}
+
+async function renderCard(
+  card: AboutCardData,
+  onGoTo: (target: AboutGoTarget) => void = () => {},
+): Promise<HTMLElement> {
   const target = document.createElement('div')
   document.body.appendChild(target)
   mounted = mount(AboutThisDialog, {
@@ -92,6 +100,66 @@ describe("What's inside", () => {
     ])
   })
 
+  describe('the main kinds', () => {
+    /** The Downloads card with `mainKinds` in its digest, and the line it draws. */
+    async function mainKindsLine(mainKinds: FolderDigest['mainKinds']): Promise<HTMLElement | null> {
+      const card = aboutThisFixtures['standard-folder']
+      const digest = card?.facts.folderDigest
+      if (!card || digest?.kind !== 'folderDigest' || digest.fact.state !== 'known') throw new Error('no digest')
+      const value = { ...digest.fact.value, mainKinds }
+      const facts = {
+        ...card.facts,
+        folderDigest: { kind: 'folderDigest' as const, fact: { state: 'known' as const, value } },
+      }
+      const target = await renderCard({ ...card, facts })
+      return target.querySelector<HTMLElement>('[data-main-kinds]')
+    }
+
+    it('names them in order, with their size together', async () => {
+      const line = await mainKindsLine({
+        state: 'known',
+        value: { kinds: ['image', 'video'], bytes: 38_000_000_000, atLeast: false },
+      })
+      expect(line && text(line)).toBe('Mostly images and videos, 38.00 GB')
+    })
+
+    it('says at least where the size may be bigger', async () => {
+      const line = await mainKindsLine({
+        state: 'known',
+        value: { kinds: ['archive'], bytes: 2_500_000_000, atLeast: true },
+      })
+      expect(line && text(line)).toBe('Mostly archives or disk images, at least 2.50 GB')
+    })
+
+    it('calls it a mix where no few kinds hold most of it', async () => {
+      const exact = await mainKindsLine({ state: 'known', value: { kinds: [], bytes: 2_500_000_000, atLeast: false } })
+      expect(exact && text(exact)).toBe('A mix of files, 2.50 GB')
+      if (mounted) void unmount(mounted)
+      document.body.innerHTML = ''
+      const lower = await mainKindsLine({ state: 'known', value: { kinds: [], bytes: 2_500_000_000, atLeast: true } })
+      expect(lower && text(lower)).toBe('A mix of files, at least 2.50 GB')
+    })
+
+    it('says why it can’t tell, never nothing', async () => {
+      const tooMany = await mainKindsLine({ state: 'unknown', value: { why: 'tooManyFiles', prominence: 'routine' } })
+      expect(tooMany && text(tooMany)).toBe('Too many files inside to add up by kind')
+      if (mounted) void unmount(mounted)
+      document.body.innerHTML = ''
+      const late = await mainKindsLine({ state: 'unknown', value: { why: 'timedOut', prominence: 'notable' } })
+      expect(late && text(late)).toBe('Cmdr couldn’t tell what kinds of files are deeper inside.')
+    })
+
+    it('draws no line where there’s nothing to say', async () => {
+      expect(await mainKindsLine(null)).toBeNull()
+    })
+
+    // The line above already says the folder isn't indexed.
+    it('draws no line under a folder the index hasn’t listed', async () => {
+      const target = await render('not-indexed-folder')
+      expect(target.querySelector('[data-main-kinds]')).toBeNull()
+    })
+  })
+
   it('says what node_modules is', async () => {
     const target = await render('node-modules')
     expect(text(section(target, 'contents'))).toContain('Installed packages a package manager put here')
@@ -125,7 +193,7 @@ describe("What's inside", () => {
     flushSync()
     await tick()
     const reserved = document.querySelector<HTMLElement>('[data-section="contents"] dl')?.style.minHeight
-    expect(reserved).toContain('19')
+    expect(reserved).toContain('20')
     void unmount(mountedCard)
     document.body.innerHTML = ''
     const landed = { ...folder, settled: false }

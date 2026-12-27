@@ -466,6 +466,7 @@ fn biggest_card() -> AboutCard {
             Fact::Known(children.clone()),
             Fact::Known(children),
             ByteShare::unchanged(1_000_000, false, &Fact::Known(size(5_000_000_000))),
+            Fact::Known(None),
             FolderClass::Plain,
         ))),
         app_data: Some(AppData::of(folders, vec![OwnerPlace::Logs])),

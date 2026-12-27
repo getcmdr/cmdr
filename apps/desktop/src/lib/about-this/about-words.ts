@@ -70,6 +70,7 @@ export const UNKNOWN_WHY: Record<UnknownWhy, MessageKey> = {
   refusedInBackground: 'aboutThis.unknown.refusedInBackground',
   indexingOff: 'aboutThis.unknown.indexingOff',
   onlineOnly: 'aboutThis.unknown.onlineOnly',
+  tooManyFiles: 'aboutThis.unknown.tooManyFiles',
 }
 
 /** Where a row says an absence in its own words; every other reason takes `UNKNOWN_WHY`. */
@@ -265,6 +266,27 @@ export const CHILD_KIND: Record<ChildKind, MessageKey> = {
   code: 'aboutThis.childKind.code',
   app: 'aboutThis.childKind.app',
   other: 'aboutThis.childKind.other',
+}
+
+/** The kinds the "Mostly …" line names, with no count. Rust never names `folder` or `other` there. */
+const MAIN_KIND: Partial<Record<ChildKind, MessageKey>> = {
+  image: 'aboutThis.mainKind.image',
+  video: 'aboutThis.mainKind.video',
+  audio: 'aboutThis.mainKind.audio',
+  document: 'aboutThis.mainKind.document',
+  archive: 'aboutThis.mainKind.archive',
+  code: 'aboutThis.mainKind.code',
+  app: 'aboutThis.mainKind.app',
+}
+
+/** The words for a folder's main kinds, in the order Rust ranked them. */
+export function mainKindKeys(kinds: ChildKind[]): MessageKey[] {
+  return kinds.flatMap((kind) => MAIN_KIND[kind] ?? [])
+}
+
+/** Why Cmdr can't tell a folder's main kinds, said about them: the shared words would read as about the whole folder. */
+export function mainKindsAbsenceKey(why: UnknownWhy): MessageKey {
+  return why === 'tooManyFiles' ? UNKNOWN_WHY.tooManyFiles : 'aboutThis.contents.mainKindsUnknown'
 }
 
 /** A folder's class, worded; a plain folder says nothing about it. */
