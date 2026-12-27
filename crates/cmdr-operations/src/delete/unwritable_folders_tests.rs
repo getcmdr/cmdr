@@ -204,6 +204,7 @@ fn a_locked_item_is_named_and_so_is_a_locked_folder_in_the_selection() {
     for lock in ["/disk/picked/inner/2.txt", "/disk/picked/inner"] {
         let error = refused_over(Some(lock));
         assert!(
+            // allowed-native-text: the error's words spell the OS's own path, compared as one
             matches!(&error, WriteOperationError::FileLocked { path } if Path::new(path) == Path::new(lock)),
             "{lock}: {error:?}"
         );
