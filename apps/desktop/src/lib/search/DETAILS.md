@@ -623,19 +623,24 @@ Click on the footer's "Open in pane" button promotes the current result set into
 `search-results://<id>` virtual volume. `snapshot-promotion.ts::promoteResultsToPane`:
 
 1. Asks the index the run's own question again with the pane's row ceiling (`snapshot-fill.ts`), and builds the
-   `SearchSnapshot` from THAT answer plus live state (`getMode()` / `getQuery()` / filters / scope / flags), live run or
-   not: the index answers for what it covers right away, and a still-running walk appends on top and tops the pane up at
-   its end. The rows on screen are the fallback: a failed ask, or an answer no bigger than them. ❌ Never promote
-   `getResults()` alone — it holds the pages the dialog has scrolled through, and the pane holds 10,000. The live run is
-   read AFTER that ask (a getter), so a walk that ended meanwhile isn't handed off.
+   `SearchSnapshot` from THAT answer plus the run's own inputs, live run or not: the index answers for what it covers
+   right away, and a still-running walk appends on top and tops the pane up at its end. The rows on screen are the
+   fallback: a failed ask, or an answer no bigger than them. ❌ Never promote `getResults()` alone — it holds the pages
+   the dialog has scrolled through, and the pane holds 10,000. The live run is read AFTER that ask (a getter), so a walk
+   that ended meanwhile isn't handed off.
 2. Mints a fresh id via `nextSnapshotId()` and stores via `getOrCreate(id, snapshot)`.
 3. Pins the snapshot via `setLastAttemptId(id)` so refcount stays ≥1 even before history pushes.
 4. Calls `persistRecentSearch()` (who else does: § "Search-specific decisions"). For AI mode, the entry's `query`
-   carries the original natural-language prompt (via `getLastAiPrompt()`), not the AI's translated pattern.
+   carries the original natural-language prompt (the run's `aiPrompt`), not the AI's translated pattern.
 5. Returns the id, and the wrapper hands it to the host via `onShowAllInMainWindow?.(id, { inPlace })` (`+page.svelte` →
    `DualPaneExplorer.openSearchSnapshotInPane`), which opens a NEW TAB for ⌥⏎ (`inPlace: false`) and routes it through
    the `navigate({ to: { snapshot }, source: 'user' })` transaction so pinned-tab fork / focus / history-push all apply
    uniformly.
+
+**The run speaks, ❌ never the bar.** The full-row ask, a handed-off walk's top-up, the label, the stored record, and
+the recent search (for "Go to file" too) all read `getLastRun()`, because the bar and chips may have been edited since
+without a run, and then the pane would fill with another question's rows. An edit still inside its auto-apply debounce
+is one the person expects to count, so the shared dialog runs it first (`settleAutoApply` in `query-runner.svelte.ts`).
 
 **⌥⏎'s results get a tab of their own** (quick find reuses the current one, below), via the same clone trick `⌘T` uses:
 the copy goes to the LEFT holding the folder, and the active tab (the one that becomes the snapshot pane) is the one ⌘W

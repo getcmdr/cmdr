@@ -19,7 +19,7 @@
 
 import type { SearchResultEntry, SearchQuery, HistoryEntry, HistoryFilters } from '#lib/tauri-commands/index.js'
 import { createQueryFilterState } from '#lib/query-ui/query-filter-state.svelte.js'
-import { createSearchExtrasState, type LastRun } from './search-extras-state.svelte'
+import { createSearchExtrasState, type LastRun, type RunInputs } from './search-extras-state.svelte'
 import type { CoverageNote } from './coverage-note'
 import { buildSearchQuery as buildSearchQueryImpl } from './build-search-query'
 
@@ -170,7 +170,8 @@ export const setResultsVolumeId = (v: string | null): void => {
   extras.setResultsVolumeId(v)
 }
 
-// The run the results on screen came from (extras): what paging re-asks.
+// The run the results on screen came from (extras): what paging, "Show all", and the
+// recent searches go by.
 export const getLastRun = (): LastRun | null => extras.getLastRun()
 export const setLastRun = (v: LastRun | null): void => {
   extras.setLastRun(v)
@@ -221,6 +222,21 @@ export function buildSearchQuery(): SearchQuery {
  */
 export function buildHistoryFilters(): HistoryFilters {
   return core.readHistoryFilters()
+}
+
+/** The bar and the chips as they stand, for the run about to read them. */
+export function readRunInputs(): RunInputs {
+  const isAi = core.getMode() === 'ai'
+  return {
+    mode: core.getMode(),
+    query: core.getQuery(),
+    aiPrompt: isAi ? core.getLastAiPrompt() : null,
+    aiLabel: isAi ? extras.getLastAiLabel() : null,
+    filters: buildHistoryFilters(),
+    scope: extras.getScope(),
+    caseSensitive: core.getCaseSensitive(),
+    excludeSystemDirs: extras.getExcludeSystemDirs(),
+  }
 }
 
 /**
