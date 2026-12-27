@@ -16,25 +16,15 @@ pub(super) struct DeletedRow {
 }
 
 /// Delete the status + text + tag + embedding + clip-embedding rows for each path in one
-/// transaction. Returns the rows whose `media_status` row actually existed and was
-/// deleted, so the caller decrements the accounted aggregate once per genuinely-removed
-/// row (a GC of a path with no row moves nothing) and removes the matching ANN keys.
-pub(super) fn apply_gc(conn: &mut Connection, paths: &[String]) -> Result<Vec<DeletedRow>, MediaStoreError> {
-    delete_rows_for_paths(conn, paths)
-}
-
-/// Prune the four tables for an explicit path list in one transaction (the same delete
-/// primitive GC uses, reused for the user-explicit prune). Returns the rows actually
-/// removed, so the count matches the images the user removed and the caller can
-/// decrement the accounted aggregate (and the ANN keys) per removed row.
-pub(super) fn apply_prune_paths(conn: &mut Connection, paths: &[String]) -> Result<Vec<DeletedRow>, MediaStoreError> {
-    delete_rows_for_paths(conn, paths)
-}
-
-/// Delete every table's rows for each path in one transaction, returning the rows whose
-/// `media_status` row existed (so `delete_status.execute` reported a removal). Shared by
-/// GC and the explicit prune so both report the SAME "rows that actually left" set.
-fn delete_rows_for_paths(conn: &mut Connection, paths: &[String]) -> Result<Vec<DeletedRow>, MediaStoreError> {
+/// transaction. Returns the rows whose `media_status` row actually existed (so
+/// `delete_status.execute` reported a removal), so the caller decrements the accounted
+/// aggregate once per genuinely-removed row (a path with no row moves nothing) and
+/// removes the matching ANN keys. GC and the explicit prune both call it, so both report
+/// the SAME "rows that actually left" set.
+pub(super) fn delete_rows_for_paths(
+    conn: &mut Connection,
+    paths: &[String],
+) -> Result<Vec<DeletedRow>, MediaStoreError> {
     let tx = conn.transaction()?;
     let mut deleted = Vec::new();
     {
@@ -75,7 +65,7 @@ fn delete_rows_for_paths(conn: &mut Connection, paths: &[String]) -> Result<Vec<
 /// writer thread from the CURRENT committed `media_status` paths, filtered by the SAME
 /// trailing-slash-safe [`path_is_within`](crate::media_index::network::config::path_is_within)
 /// the exclusion veto uses (so the delete set can't drift from what the veto forbids), then
-/// deleted via [`apply_prune_paths`]. An empty `prefix` matches every path (the whole
+/// deleted via [`delete_rows_for_paths`]. An empty `prefix` matches every path (the whole
 /// volume — the user excluded the mount root). Returns the paths actually removed (for
 /// the accounted decrement + the delete count).
 pub(super) fn apply_prune_prefix(conn: &mut Connection, prefix: &str) -> Result<Vec<DeletedRow>, MediaStoreError> {
@@ -91,7 +81,7 @@ pub(super) fn apply_prune_prefix(conn: &mut Connection, prefix: &str) -> Result<
         }
         out
     };
-    apply_prune_paths(conn, &doomed)
+    delete_rows_for_paths(conn, &doomed)
 }
 
 /// Delete every `media_clip_embedding` row and reset every `media_status.clip_stamp` to

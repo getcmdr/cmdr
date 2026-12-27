@@ -623,7 +623,7 @@ Image-enrichment publisher). `events.rs` defines two typed Tauri events + the em
   every path the FE row sticks at "enriching" (the `index-scan-aborted` stuck-row bug). The local pass distinguishes
   cancel from completion via `PassSummary.cancelled`; the network pass maps its `NetworkPassOutcome`.
 
-The scheduler holds an `Arc<dyn EventSink>` (the real one wired in `start` via `new_with_events`, a `NoopEventSink` in
+The scheduler holds an `Arc<dyn EventSink>` (the real one wired in `start` via `new_with_factory`, a `NoopEventSink` in
 unit tests via `new`), so a pass reports nothing under test. `pass_emitters` builds the throttled progress sink + the
 terminal guard from it. The wire payloads live app-side in `events/index_mapping.rs`; this area produces only the typed
 values.

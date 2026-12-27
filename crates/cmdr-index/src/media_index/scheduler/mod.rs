@@ -168,7 +168,9 @@ impl MediaScheduler {
     }
 
     /// The full constructor: the representative backend, the extra-worker `factory`, and
-    /// the sink progress + terminal reports go to. `new` and `start` funnel here.
+    /// the sink progress + terminal reports go to. `new` and `start` funnel here. `start`
+    /// passes a factory that makes INDEPENDENT real backends (each its own Vision thread),
+    /// not clones of one, so parallel workers don't share it.
     fn new_with_factory(
         data_dir: PathBuf,
         backend: Arc<dyn VisionBackend>,
@@ -188,19 +190,6 @@ impl MediaScheduler {
             owed_purges: Mutex::new(HashMap::new()),
             purge_serial: Mutex::new(()),
         }
-    }
-
-    /// Construct a scheduler wired to `events` (progress + terminal reports) with an
-    /// explicit extra-worker `factory` — production's constructor, so parallel workers get
-    /// INDEPENDENT real backends (each its own Vision thread), not clones of one. Used by
-    /// [`start`](MediaScheduler::start).
-    fn new_with_events(
-        data_dir: PathBuf,
-        backend: Arc<dyn VisionBackend>,
-        backend_factory: BackendFactory,
-        events: Arc<dyn EventSink>,
-    ) -> Self {
-        Self::new_with_factory(data_dir, backend, backend_factory, events)
     }
 
     /// Build the throttled progress sink + terminal guard for a pass: the sink reports

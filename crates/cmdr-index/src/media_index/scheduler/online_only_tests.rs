@@ -72,7 +72,7 @@ impl Library {
         let backend: Arc<dyn VisionBackend> = Arc::new(backend);
         let shared = Arc::clone(&backend);
         let factory: BackendFactory = Arc::new(move || Arc::clone(&shared));
-        MediaScheduler::new_with_events(self.data.path().to_path_buf(), backend, factory, events)
+        MediaScheduler::new_with_factory(self.data.path().to_path_buf(), backend, factory, events)
             .over_files(self.files.clone())
     }
 

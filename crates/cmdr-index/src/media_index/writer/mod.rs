@@ -63,7 +63,7 @@ use rusqlite::Connection;
 
 use ann_pending::AnnPending;
 use maintenance::{apply_purge, apply_rename, apply_vacuum, run_wal_checkpoint};
-use prune::{DeletedRow, apply_gc, apply_prune_all_clip, apply_prune_paths, apply_prune_prefix};
+use prune::{DeletedRow, apply_prune_all_clip, apply_prune_prefix, delete_rows_for_paths};
 pub use upsert::UpsertAnalysis;
 use upsert::{ClipWrite, apply_upsert, apply_upsert_clip};
 
@@ -459,7 +459,7 @@ fn writer_loop(mut conn: Connection, receiver: mpsc::Receiver<WriteMessage>, vol
             }
             WriteMessage::GcPaths { paths } => {
                 ann_pending.mark_dirty();
-                match apply_gc(&mut conn, &paths) {
+                match delete_rows_for_paths(&mut conn, &paths) {
                     Ok(deleted) => note_deleted(&volume_id, &mut ann_pending, &deleted),
                     Err(e) => log::warn!(target: "media_index", "gc failed ({} paths): {e}", paths.len()),
                 }
@@ -471,7 +471,7 @@ fn writer_loop(mut conn: Connection, receiver: mpsc::Receiver<WriteMessage>, vol
             // a flaky test rather than the stale folder count it is.
             WriteMessage::PrunePaths { paths, done } => {
                 ann_pending.mark_dirty();
-                let result = apply_prune_paths(&mut conn, &paths);
+                let result = delete_rows_for_paths(&mut conn, &paths);
                 match &result {
                     Ok(deleted) => note_deleted(&volume_id, &mut ann_pending, deleted),
                     Err(e) => log::warn!(target: "media_index", "prune ({} paths) failed: {e}", paths.len()),

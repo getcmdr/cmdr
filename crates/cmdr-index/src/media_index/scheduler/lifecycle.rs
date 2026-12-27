@@ -280,7 +280,7 @@ fn start_with_backends(backend: Arc<dyn VisionBackend>, factory: BackendFactory)
 
     log::info!(target: "media_index", "media enrichment scheduler starting");
     let events = crate::indexing::host::events::current();
-    let scheduler = Arc::new(MediaScheduler::new_with_events(data_dir, backend, factory, events));
+    let scheduler = Arc::new(MediaScheduler::new_with_factory(data_dir, backend, factory, events));
 
     // Subscribe to registrations FIRST (before the sweep) so a volume registering in
     // the gap isn't dropped (late-registering volumes).
