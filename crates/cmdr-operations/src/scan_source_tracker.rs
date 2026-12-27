@@ -103,7 +103,7 @@ pub(super) fn count_left_behind(
     };
     // The folders above what stayed for a reason of its own.
     let mut kept: HashSet<&Path> = HashSet::new();
-    for (path, _) in left.iter().filter(|(_, why)| why.reason().is_some()) {
+    for (path, _) in left.iter().filter(|(_, why)| why.has_own_reason()) {
         for above in path.ancestors().skip(1) {
             if !kept.insert(above) {
                 break;
@@ -195,6 +195,8 @@ pub(super) struct SourceItemTracker {
     /// Sources at least one of whose files actually landed. A source missing
     /// here when its count completes had every file walked past.
     landed_something: HashSet<PathBuf>,
+    /// Sources at least one of whose files failed, in an operation that went on.
+    failed: HashSet<PathBuf>,
     /// Why the files so far of each source that landed nothing stayed: `Err` once two differ.
     reasons: HashMap<PathBuf, Result<NotLanded, ()>>,
     /// Running tally of the top-level sources that finished having landed
@@ -208,6 +210,7 @@ impl SourceItemTracker {
             totals: build_source_file_counts(files),
             processed: HashMap::new(),
             landed_something: HashSet::new(),
+            failed: HashSet::new(),
             reasons: HashMap::new(),
             skipped: TopLevelSkipped::default(),
         }
@@ -228,7 +231,8 @@ impl SourceItemTracker {
     ///
     /// A source counts as `Done` if ANY of its files landed: the skip is
     /// per-file, so one refused child inside a folder doesn't make the whole
-    /// folder a skip. Only a source that landed nothing reports `Skipped`.
+    /// folder a skip. Only a source that landed nothing reports `Skipped`. One failed child does make
+    /// it `Failed`.
     pub(crate) fn record(&mut self, file_info: &FileInfo, verdict: FileVerdict) -> Option<FinishedSource> {
         let source_path = top_level_source_path(file_info);
         match verdict {
@@ -236,6 +240,9 @@ impl SourceItemTracker {
                 self.landed_something.insert(source_path.clone());
             }
             FileVerdict::Skipped(why) => {
+                if why == NotLanded::FAILED {
+                    self.failed.insert(source_path.clone());
+                }
                 let shared = self.reasons.entry(source_path.clone()).or_insert(Ok(why));
                 if *shared != Ok(why) {
                     *shared = Err(());
@@ -267,6 +274,10 @@ impl SourceItemTracker {
         let reason = match (outcome, reason) {
             (SourceItemOutcome::Skipped, Some(Ok(why))) => why.reason(),
             _ => None,
+        };
+        let outcome = match self.failed.contains(&source_path) {
+            true => SourceItemOutcome::Failed,
+            false => outcome,
         };
         Some(FinishedSource {
             source_path,

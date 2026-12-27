@@ -648,6 +648,8 @@ struct Held {
 impl DisplacedLedger {
     /// Takes custody of an aside the resolver made.
     pub(super) fn hold(&self, displaced: DisplacedDestination) {
+        let place = failed_path_text(&displaced.original_app);
+        displaced.state.carry_on.note_replaced(place);
         self.held.lock_ignore_poison().push(Held {
             displaced,
             landed: false,

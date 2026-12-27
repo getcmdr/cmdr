@@ -18,6 +18,8 @@ pub(super) mod copy;
 pub(super) mod copy_strategy;
 pub(super) mod cut_off_call;
 pub(super) mod dest_name_index;
+#[cfg(not(target_family = "wasm"))]
+mod failed_local;
 pub(crate) mod interrupted_landing;
 pub(super) mod left_in_source;
 pub(super) mod leftover_cleanup;

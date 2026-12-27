@@ -28,13 +28,15 @@ use super::super::transfer_driver::SourceProgress;
 use super::super::volume_outage::{
     self, OutageEnd, OutageFailure, StartedOn, last_look, lost_connection, run_again, wait_to_run_again,
 };
+use super::failed_item::{Ends, Failed};
 use super::folder_metadata::{FolderMetadata, SourceFolderDates};
 use super::merge::copy_directory_streaming;
 use super::merge_ctx::{CreatedPaths, MergeCtx};
+use super::merge_leaves::leave_failed_leaf;
 use super::piped_file::{PipedFile, landed_at_final_name, unix_seconds};
 use super::stoppable_extract::stoppable_extract;
 use super::strategy::{LandingName, Replaces, resolve_staging, staging_for};
-use super::transfer_error::{AtPath, PathedVolumeError, failed_path_text};
+use super::transfer_error::{AtPath, PathRole, PathedVolumeError, failed_path_text};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{ExtractStep, Volume, VolumeError};
 
@@ -93,6 +95,13 @@ impl ExtractPlan {
     /// duplicate archive member with the same path is served once.
     fn take(&self, source_path: &AppPath) -> Option<PlannedWrite> {
         self.writes.lock_ignore_poison().remove(source_path)
+    }
+
+    /// Takes every planned file the data pass hasn't got to, by path.
+    fn take_the_rest(&self) -> Vec<(AppPathBuf, PlannedWrite)> {
+        let mut rest: Vec<_> = self.writes.lock_ignore_poison().drain().collect();
+        rest.sort_by_cached_key(|(path, _)| failed_path_text(path));
+        rest
     }
 
     /// The planned file the data pass never got to, first by path so the error
@@ -164,21 +173,46 @@ pub(super) async fn extract_sequential_subtree(
     let wanted = plan.planned_sources();
     let mut total_bytes = 0u64;
     if !wanted.is_empty() {
-        let extractor = source_volume
+        let opened = source_volume
             .open_sequential_extract(&wanted)
             .await
-            .at_source(source_path)?;
-        total_bytes = land_members(
-            extractor,
-            &plan,
-            source_volume,
-            source_path,
-            dest_volume,
+            .at_source(source_path);
+        let landed = match opened {
+            Ok(extractor) => {
+                land_members(
+                    extractor,
+                    &plan,
+                    source_volume,
+                    source_path,
+                    dest_volume,
+                    state,
+                    created,
+                    progress,
+                    &mut total_bytes,
+                )
+                .await
+            }
+            Err(e) => Err(e),
+        };
+        let ends = Ends {
             state,
-            created,
-            progress,
-        )
-        .await?;
+            source: source_volume,
+            destination: dest_volume,
+        };
+        // A pass that ended without a file it was asked for ran into damage that read as the archive's end
+        // (zeros do, in a tar).
+        let landed = landed.and_then(|()| match plan.first_undelivered() {
+            Some(missing) if state.carry_on.is_on() => {
+                let ended = VolumeError::ArchiveDamaged("The archive ended before this entry".into());
+                Err(PathedVolumeError::new(PathRole::Source, &missing, ended))
+            }
+            _ => Ok(()),
+        });
+        if let Err(e) = landed
+            && !leave_the_rest(ends, &plan, created, progress, &e).await
+        {
+            return Err(e);
+        }
     }
 
     // ❗ The producer ended cleanly, but a planned file it never delivered would
@@ -202,10 +236,38 @@ pub(super) async fn extract_sequential_subtree(
     Ok(total_bytes)
 }
 
+/// The one stream broke with `error`, so every file still in `plan` can't be read: each goes on the
+/// list of an operation that carries on past a failure (`../../carry_on.rs`), which then ends as this
+/// one. `false`: the failure stands, damage in the archive being the only one this is about.
+async fn leave_the_rest(
+    ends: Ends<'_>,
+    plan: &ExtractPlan,
+    created: &CreatedPaths,
+    progress: &Arc<SourceProgress>,
+    error: &PathedVolumeError,
+) -> bool {
+    if !ends.state.carry_on.is_on() || !matches!(error.error, VolumeError::ArchiveDamaged(_)) {
+        return false;
+    }
+    for (member, planned) in plan.take_the_rest() {
+        // Named by the member, ❌ not by the one the stream broke in.
+        let its_own = PathedVolumeError::new(PathRole::Source, &member, error.error.clone());
+        if !leaves_member_out(ends, created, progress, &member, &planned, &its_own).await {
+            return false;
+        }
+    }
+    let stopped = error.clone().into_write_error();
+    ends.state.carry_on.note_broken_archive(stopped);
+    true
+}
+
 /// The data pass: lands each member `extractor` yields that `plan` kept, in
 /// ARCHIVE order, through the destination's `write_from_stream`, draining the
-/// rest. Returns the bytes landed. Shared by a folder's one-pass extract and a
-/// selection of top-level files (`sequential_batch.rs`), so both write the same way.
+/// rest. Adds the bytes landed to `total_bytes`, whatever it answers.
+///
+/// A member that fails on its own goes on the list of an operation that carries on past a failure, and
+/// the pass goes on. One whose bytes didn't decode ends as that failure once the pass is through, since
+/// the reader has nothing to yield after it ([`leave_the_rest`] takes it from there).
 #[allow(
     clippy::too_many_arguments,
     reason = "The data pass needs the extractor, the plan, both volumes, the op state, the rollback ledger, and the progress accounting; a struct would only rename them."
@@ -219,8 +281,14 @@ pub(super) async fn land_members(
     state: &Arc<WriteOperationState>,
     created: &CreatedPaths,
     progress: &Arc<SourceProgress>,
-) -> Result<u64, PathedVolumeError> {
-    let mut total_bytes = 0u64;
+    total_bytes: &mut u64,
+) -> Result<(), PathedVolumeError> {
+    let ends = Ends {
+        state,
+        source: source_volume,
+        destination: dest_volume,
+    };
+    let mut damage = None;
     let mut extractor = stoppable_extract(extractor, &state.stop_work);
     loop {
         let step = extractor.step().await.at_source(source_path)?;
@@ -289,7 +357,14 @@ pub(super) async fn land_members(
             Ok(arrived) => arrived,
             Err(failure) => {
                 staged.abandon(dest_volume).await;
-                return Err(source_reads.label(failure.error, member_path, dest_path));
+                let error = source_reads.label(failure.error, member_path, dest_path);
+                if !leaves_member_out(ends, created, progress, member_path, &planned, &error).await {
+                    return Err(error);
+                }
+                if matches!(error.error, VolumeError::ArchiveDamaged(_)) {
+                    damage.get_or_insert(error);
+                }
+                continue;
             }
         };
         let wrote_to = match arrived.is_landed() {
@@ -302,7 +377,11 @@ pub(super) async fn land_members(
             arrival,
             restamp,
         } = arrived;
-        let settled_later = land_member(state, dest_volume, staged, (arrival, written.bytes), dest_path).await?;
+        let settled_later = match land_member(state, dest_volume, staged, (arrival, written.bytes), dest_path).await {
+            Ok(settled_later) => settled_later,
+            Err(error) if leaves_member_out(ends, created, progress, member_path, &planned, &error).await => continue,
+            Err(error) => return Err(error),
+        };
         // A landing settled after a cut may have come before the file's dates.
         let lost = match restamp.filter(|_| settled_later) {
             Some(stamp) => lost.union(stamp.put_on(&**dest_volume, dest_path).await),
@@ -335,10 +414,33 @@ pub(super) async fn land_members(
                 unsynced: written.is_unsynced(),
             },
         );
-        total_bytes += bytes;
+        *total_bytes += bytes;
         leaf.complete(bytes);
     }
-    Ok(total_bytes)
+    damage.map_or(Ok(()), Err)
+}
+
+/// Whether the pass goes on without one member that failed (`failed_item.rs`).
+async fn leaves_member_out(
+    ends: Ends<'_>,
+    created: &CreatedPaths,
+    progress: &Arc<SourceProgress>,
+    member: &AppPath,
+    planned: &PlannedWrite,
+    error: &PathedVolumeError,
+) -> bool {
+    let failed = Failed {
+        source: member,
+        dest: &planned.dest_path,
+        is_folder: false,
+        files: 1,
+        replaces: planned.replaces.overwrites(),
+    };
+    if !ends.leaves_out(failed, error).await {
+        return false;
+    }
+    leave_failed_leaf(created, progress, member.to_owned(), 0, planned.row);
+    true
 }
 
 /// Gives one member's written temp its name, riding out an outage the landing

@@ -500,10 +500,16 @@ impl CreatedPaths {
         !self.skipped_sources.lock_ignore_poison().is_empty()
     }
 
+    /// Whether something stayed because it failed (`../../carry_on.rs`).
+    pub(super) fn any_failed(&self) -> bool {
+        let skipped = self.skipped_sources.lock_ignore_poison();
+        skipped.iter().any(|(_, why)| *why == NotLanded::FAILED)
+    }
+
     /// Whether something stayed for a reason of its own, ❌ not a clash.
     pub(super) fn left_for_a_reason(&self) -> bool {
         let skipped = self.skipped_sources.lock_ignore_poison();
-        skipped.iter().any(|(_, why)| why.reason().is_some())
+        skipped.iter().any(|(_, why)| why.has_own_reason())
     }
 
     /// The FILES this copy left out, by why.

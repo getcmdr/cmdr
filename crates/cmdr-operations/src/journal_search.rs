@@ -68,6 +68,16 @@ pub(super) fn enumerate_subtree_for_search(
     index.search_leaves(volume_id, abs_source, cap)
 }
 
+/// For a folder that moved without everything in it: the index can't say which of its leaves stayed, so
+/// none is recorded as moved, and the history says that its search covers the folder alone.
+pub(super) fn note_leaves_left_out(scope: &super::scope::OpScope) {
+    super::journal::note_coverage(
+        scope,
+        SearchCoverage::TopLevelOnly,
+        Some(SearchCoverageReason::SearchRowIncomplete),
+    );
+}
+
 /// Persist the buffered `search_only` leaves (ONLY call this after the top-level
 /// item's mutation succeeded) and note any coverage downgrade on the op. Each leaf
 /// is rebased onto the source root (`abs_source`) and, when known, the dest root

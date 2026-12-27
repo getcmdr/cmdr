@@ -27,6 +27,7 @@
             "lockedKept": null,
             "mayBeDeleted": null,
             "metadataLeftBehind": null,
+            "notTransferred": null,
             "nothingLeft": false,
             "operationId": "<volatile>",
             "operationType": "copy",
