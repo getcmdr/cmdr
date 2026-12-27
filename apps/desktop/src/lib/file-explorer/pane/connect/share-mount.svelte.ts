@@ -215,11 +215,16 @@ export function createShareMount(deps: ShareMountDeps): ShareMount {
   /**
    * Mounts `share` and takes the pane to it. Answers the failure rather than throwing, so a
    * caller inside the sign-in sheet can offer a retry and one outside it can show the refusal.
+   *
+   * ❗ `on` is the server the share was picked on, ❌ never read here: the pane can be on another
+   * server's list by the time the sheet is answered, and that one would get the password.
    */
-  async function mountShare(share: ShareInfo, credentials: ShareMountCredentials | null): Promise<MountError | null> {
-    const current = deps.getServer()
-    if (!current) return null
-    const { host, label } = current
+  async function mountShare(
+    share: ShareInfo,
+    credentials: ShareMountCredentials | null,
+    on: ShareMountServer,
+  ): Promise<MountError | null> {
+    const { host, label } = on
 
     const server = resolveServerAddress(host)
     const target: MountTarget = {
@@ -262,7 +267,7 @@ export function createShareMount(deps: ShareMountDeps): ShareMount {
       // a state snapshot into the error-report bundle for every unreachable NAS).
       log.warn('Mount of {share} on {host} did not go through: {error}', {
         share: share.name,
-        host: deps.getServer()?.host.name ?? 'unknown host',
+        host: host.name,
         // Raw: `describeForLog` renders it as JSON with `server`, `share`, and `username`
         // marked. Pre-stringified, it reached the bridge as one unmarked string.
         error: mountError,
@@ -275,8 +280,10 @@ export function createShareMount(deps: ShareMountDeps): ShareMount {
   }
 
   async function mount(share: ShareInfo, credentials: ShareMountCredentials | null) {
-    const error = await mountShare(share, credentials)
-    if (error && isMountSignInQuestion(error)) await askForMountCredentials(share, error)
+    const on = deps.getServer()
+    if (!on) return
+    const error = await mountShare(share, credentials, on)
+    if (error && isMountSignInQuestion(error)) await askForMountCredentials(share, error, on)
   }
 
   /**
@@ -290,25 +297,23 @@ export function createShareMount(deps: ShareMountDeps): ShareMount {
    * that landing. Only a first refusal with no such state (a rejected account: Try again and
    * Go back) goes back to the share list.
    */
-  async function askForMountCredentials(share: ShareInfo, firstError: MountError) {
-    const current = deps.getServer()
+  async function askForMountCredentials(share: ShareInfo, firstError: MountError, on: ShareMountServer) {
     // ❗ One ask at a time. A second `openSignInSheet` closes the first as `cancelled`, and
     // this caller reads that as "the person said no" and clears the failure behind a sheet
     // that's still up.
-    if (!current || signingIn) return
-    const { host } = current
+    if (signingIn) return
     signingIn = true
     try {
       const result = await openSmbSignInSheet({
-        host,
-        label: current.label,
+        host: on.host,
+        label: on.label,
         shareName: share.name,
         // ❗ No guest option: an unauthenticated mount is exactly what just came back
         // refused, so offering it again would be inert.
         guestAllowed: false,
         initialUsername: lastMountAttempt?.username ?? undefined,
         refusal: refusalForMountError(firstError),
-        attempt: (answer) => remountWith(share, host, answer),
+        attempt: (answer) => remountWith(share, on, answer),
       })
       if (result.kind === 'cancelled') leaveCancelledAsk(firstError)
     } finally {
@@ -318,6 +323,9 @@ export function createShareMount(deps: ShareMountDeps): ShareMount {
 
   /** Where a cancelled ask lands: the calm sign-in state it opened over, else the share list. */
   function leaveCancelledAsk(firstError: MountError) {
+    // The pane left meanwhile (`reset`): there's no state to land on, and a refusal without one
+    // would take every key.
+    if (!lastMountAttempt) return
     if (firstError.type !== 'auth_required') {
       back()
       return
@@ -329,19 +337,19 @@ export function createShareMount(deps: ShareMountDeps): ShareMount {
   /** One mount round-trip with what the person offered, remembering the credential ❗ only once it went through. */
   async function remountWith(
     share: ShareInfo,
-    host: NetworkHost,
+    on: ShareMountServer,
     answer: { username: string | null; password: string | null; remember: boolean },
   ): Promise<SignInAttemptOutcome> {
     const credentials = answer.username === null ? null : { username: answer.username, password: answer.password ?? '' }
-    const error = await mountShare(share, credentials)
+    const error = await mountShare(share, credentials, on)
     if (!error) {
       // ❗ The account that got in becomes the host's account, as "Sign in as…" does, so the
       // next visit lists and mounts as it. Without this, a share guests can list but not
       // open asked for the password on every mount (cmdr-reports#27).
-      if (credentials) void setSmbAccountPreference(host, credentials.username).catch(() => {})
+      if (credentials) void setSmbAccountPreference(on.host, credentials.username).catch(() => {})
       if (credentials && answer.remember && answer.password !== null) {
         try {
-          await saveSmbCredentials(host.name, null, credentials.username, answer.password)
+          await saveSmbCredentials(on.host.name, null, credentials.username, answer.password)
         } catch (e) {
           log.warn('Mount succeeded but saving credentials failed: {error}', { error: e })
         }
@@ -360,7 +368,8 @@ export function createShareMount(deps: ShareMountDeps): ShareMount {
 
   /** The calm sign-in state's button: asks again, for the share that wanted an account. */
   function signInAgain() {
-    if (lastMountAttempt && mountError) void askForMountCredentials(lastMountAttempt.share, mountError)
+    const on = deps.getServer()
+    if (on && lastMountAttempt && mountError) void askForMountCredentials(lastMountAttempt.share, mountError, on)
   }
 
   function retry() {

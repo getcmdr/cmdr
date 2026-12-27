@@ -144,21 +144,22 @@ export function createShareListPane(deps: ShareListPaneDeps): ShareListPane {
 
   // A refused mount belongs to the share list it was asked from: anywhere else it's gone, or its
   // screen covers the Servers list and every other server's shares until Go back.
+  // ❗ Asked from, ❌ not refused on: the answer can come once the pane is somewhere else.
   // Not `$state`, like `mirroredMountError`.
-  let refusedOn: string | null = null
+  let mountAskedOn = ''
   $effect(() => {
     const path = deps.getCurrentPath()
-    if (mount.mountErrorInfo === null) {
-      refusedOn = null
-      return
-    }
-    refusedOn ??= path
-    if (onShareList && sameShareList(refusedOn, path)) return
-    refusedOn = null
+    if (mount.mountErrorInfo === null || (onShareList && sameShareList(mountAskedOn, path))) return
     untrack(() => {
       mount.reset()
     })
   })
+
+  /** Mounts a share of the list on screen. */
+  function mountFromHere(share: ShareInfo): void {
+    mountAskedOn = deps.getCurrentPath()
+    void mount.mount(share, null)
+  }
 
   // A sign-in refusal on a share list the person opened asks for an account, once.
   $effect(() => {
@@ -232,14 +233,14 @@ export function createShareListPane(deps: ShareListPaneDeps): ShareListPane {
     const row = await rowToMount({ ...arrival, mount: shareName })
     if (!sameShareList(deps.getCurrentPath(), path)) return
     if (row) {
-      void mount.mount(row.share, null)
+      mountFromHere(row.share)
       return
     }
     // ❗ A hidden share (`C$`, `ADMIN$`) is a hidden row, off the rows while hidden files
     // are hidden, so its absence says nothing: the server answers for it, and a typo comes
     // back as the mount's own "no share called" (cmdr-reports#134).
     if (isHiddenShareName(shareName)) {
-      void mount.mount({ name: shareName, isDisk: true, comment: null }, null)
+      mountFromHere({ name: shareName, isDisk: true, comment: null })
       return
     }
     addToast(
@@ -268,7 +269,7 @@ export function createShareListPane(deps: ShareListPaneDeps): ShareListPane {
       }
       if (!onShareList) return false
       // ❗ One mount at a time: Enter or MCP on a row the wait still covers starts nothing.
-      if (mount.view === null) void mount.mount(shareOf(entry), null)
+      if (mount.view === null) mountFromHere(shareOf(entry))
       return true
     },
     openServer: (host, arrival = {}) => {

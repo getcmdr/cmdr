@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
   askToSignInToList: vi.fn(),
   showShareParentHintOnce: vi.fn(),
   addToast: vi.fn(() => 'id'),
+  openSignInSheet: vi.fn(),
   hosts: [] as NetworkHost[],
 }))
 
@@ -32,6 +33,8 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   saveSmbCredentials: vi.fn(() => Promise.resolve()),
   setSmbAccountPreference: vi.fn(() => Promise.resolve(true)),
   shareListHost: h.shareListHost,
+  getUsernameHint: vi.fn(() => Promise.resolve(null)),
+  getKnownShareByName: vi.fn(() => Promise.resolve(null)),
 }))
 vi.mock('../../network/network-store.svelte', () => ({
   getNetworkHosts: () => h.hosts,
@@ -43,9 +46,10 @@ vi.mock('../../network/share-list-sign-in', () => ({ askToSignInToList: h.askToS
 vi.mock('../../network/share-parent-hint', () => ({ showShareParentHintOnce: h.showShareParentHintOnce }))
 vi.mock('#lib/ui/toast/index.js', () => ({ addToast: h.addToast }))
 vi.mock('#lib/settings/network-settings.js', () => ({ getMountTimeoutMs: () => 15000 }))
-vi.mock('#lib/servers/sign-in-sheet-state.svelte.js', () => ({ openSignInSheet: vi.fn() }))
+vi.mock('#lib/servers/sign-in-sheet-state.svelte.js', () => ({ openSignInSheet: h.openSignInSheet }))
 
 import { createShareListPane, type ShareListPane } from './share-list-pane.svelte'
+import { MountFailure } from '../../network/mount-error'
 import { createPaneRowState } from '../listing/pane-row-state'
 import { dropShareListArrivalOff, queueShareListArrival, shareListArrivalFor } from './share-list-arrival.svelte'
 
@@ -424,7 +428,7 @@ describe('a sign-in refusal', () => {
 
 describe('a refused mount', () => {
   async function refused() {
-    h.mountNetworkShare.mockRejectedValue({ type: 'host_unreachable', server: 'testnas.local' })
+    h.mountNetworkShare.mockRejectedValue(new MountFailure({ type: 'host_unreachable', server: 'testnas.local' }))
     const created = create()
     created.pane.openShare(shareRow('public'))
     await vi.waitFor(() => {
@@ -455,5 +459,85 @@ describe('a refused mount', () => {
     state.path = 'smb://testnas'
     flushSync()
     expect(pane.mount.view).toBeNull()
+  })
+
+  it('shows nowhere when the answer comes only after the pane went to another server', async () => {
+    let refuse!: (error: unknown) => void
+    h.mountNetworkShare.mockReturnValue(
+      new Promise((_, reject) => {
+        refuse = reject
+      }),
+    )
+    const { pane, state } = create()
+    pane.openShare(shareRow('public'))
+    flushSync()
+    state.path = 'smb://othernas'
+    flushSync()
+    refuse(new MountFailure({ type: 'host_unreachable', server: 'testnas.local' }))
+    await vi.waitFor(() => {
+      expect(pane.mount.view?.state.kind).not.toBe('connecting')
+    })
+    flushSync()
+    expect(pane.mount.view).toBeNull()
+  })
+
+  it('leaves the keyboard alone when the sign-in it asked for is cancelled after the pane left', async () => {
+    let cancel!: () => void
+    h.openSignInSheet.mockReturnValue(
+      new Promise((resolve) => {
+        cancel = () => {
+          resolve({ kind: 'cancelled' })
+        }
+      }),
+    )
+    h.mountNetworkShare.mockRejectedValue(
+      new MountFailure({ type: 'auth_required', server: 'testnas.local', share: 'public' }),
+    )
+    const { pane, state, focusSignIn } = create()
+    pane.openShare(shareRow('public'))
+    await vi.waitFor(() => {
+      expect(pane.mount.signingIn).toBe(true)
+    })
+    state.volumeId = 'root'
+    state.path = '/Users/test_user_1'
+    flushSync()
+    cancel()
+    await vi.waitFor(() => {
+      expect(pane.mount.signingIn).toBe(false)
+    })
+    expect(pane.mount.view).toBeNull()
+    expect(pane.mount.handleKeyDown(new KeyboardEvent('keydown', { key: 'ArrowDown' }))).toBe(false)
+    expect(focusSignIn).not.toHaveBeenCalled()
+  })
+
+  it('sends an account typed for one server to that server only', async () => {
+    h.hosts = [
+      testnas,
+      { ...testnas, id: 'othernas-id', name: 'Othernas', hostname: 'othernas.local', ipAddress: undefined },
+    ]
+    let answer!: () => Promise<unknown>
+    h.openSignInSheet.mockImplementation(
+      (ask: { attempt: (typed: object) => Promise<unknown> }) =>
+        new Promise(() => {
+          answer = () =>
+            ask.attempt({
+              mode: 'sign-in',
+              username: 'test_user_1',
+              secret: { secret: 'secret', remember: false },
+            })
+        }),
+    )
+    h.mountNetworkShare.mockRejectedValue(
+      new MountFailure({ type: 'auth_required', server: 'testnas.local', share: 'public' }),
+    )
+    const { pane, state } = create()
+    pane.openShare(shareRow('public'))
+    await vi.waitFor(() => {
+      expect(pane.mount.signingIn).toBe(true)
+    })
+    state.path = 'smb://othernas'
+    flushSync()
+    await answer()
+    expect(h.mountNetworkShare.mock.calls.map((call: unknown[]) => call[0])).toEqual(['192.168.50.10', '192.168.50.10'])
   })
 })

@@ -145,8 +145,6 @@ fn the_host_is_the_saved_server_when_the_mount_is_spelled_by_another_address() {
     assert_eq!(found.id, saved.id);
 }
 
-/// With the saved server nowhere in the host list yet, `..` still leads somewhere its
-/// share list resolves: the host made from the mount.
 /// A saved share names a server off 445 with its port, which the mount carries too.
 #[test]
 fn a_saved_server_with_its_port_is_named_and_found_with_it_once() {
@@ -163,6 +161,8 @@ fn a_saved_server_with_its_port_is_named_and_found_with_it_once() {
     );
 }
 
+/// With the saved server nowhere in the host list yet, `..` still leads somewhere its
+/// share list resolves: the host made from the mount.
 #[test]
 fn a_saved_server_no_host_knows_falls_back_to_the_mounts_own() {
     let made = host_for_mount(&mount("fd00::1", "media"), Some("testnas"), &[]);
