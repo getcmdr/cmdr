@@ -176,6 +176,10 @@
   "@queue.startNow.driveEjecting": {
     "sourceHash": "60fa3b8"
   },
+  "queue.startNow.sameArchive": "Toujours en attente : elle modifie la même archive que l’opération placée avant elle.",
+  "@queue.startNow.sameArchive": {
+    "sourceHash": "9686b30"
+  },
   "queue.toolbar.pauseAll": "Tout mettre en pause",
   "@queue.toolbar.pauseAll": {
     "sourceHash": "0b6258b"

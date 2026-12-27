@@ -305,10 +305,8 @@ impl crate::Operations {
             .map(|v| v.lane_key())
             .unwrap_or_else(|| LaneKey::new(request.parent_volume_id.as_str()));
 
-        let footprint = crate::manager::Footprint::changing(vec![crate::manager::place_of(
-            parent.as_deref(),
-            &request.archive_path,
-        )]);
+        let footprint =
+            crate::manager::Footprint::editing(crate::manager::place_of(parent.as_deref(), &request.archive_path));
         let descriptor = OperationDescriptor {
             operation_id: operation_id.clone(),
             operation_type: WriteOperationType::ArchiveEdit,

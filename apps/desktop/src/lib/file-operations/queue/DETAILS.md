@@ -546,6 +546,9 @@ paused on its drives (`crates/cmdr-operations/DETAILS.md` § "Starting one now")
 - **The question goes when the row stops waiting**: its turn came, and there's nothing left to ask.
 - **The answer is announced** in the page's live region, since the row changes without a word: started, or still waiting
   while its drive is being ejected. `not_queued` says nothing; the row's status does.
+- **`same_archive` is a toast everyone sees**: an operation that already runs or is paused rewrites the same archive,
+  and no yes starts a second one, even when the question was up. The toast speaks for itself, so ❌ don't announce it
+  too. The window's own `ToastContainer` is in `routes/queue/+layout.svelte`.
 - The progress dialog has no Start now: an operation that has to wait leaves it for the queue at once.
 
 ## The row's right-click menu

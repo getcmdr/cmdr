@@ -34,6 +34,7 @@
     import { queueKeyAction } from './queue-keys'
     import type { QueueRowOwnMenuFacts } from './queue-row-menu'
     import { QUEUE_ROW_KEYS } from '../decision-keys'
+    import { addToast } from '#lib/ui/toast/index.js'
     import { getAppLogger } from '#lib/logging/logger.js'
 
     const log = getAppLogger('queue')
@@ -358,6 +359,10 @@
                 return
             case 'drive_ejecting':
                 onAnnounce?.(tString('queue.startNow.driveEjecting'))
+                return
+            // Something the person has to see, whoever they are: they may have just said yes.
+            case 'same_archive':
+                addToast(tString('queue.startNow.sameArchive'), { level: 'info', id: 'start-now-same-archive' })
                 return
             // `not_queued`: it started or ended on its own, and the row says which.
             default:

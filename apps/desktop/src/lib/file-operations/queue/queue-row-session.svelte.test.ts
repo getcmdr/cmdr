@@ -28,6 +28,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, unmount, flushSync } from 'svelte'
 import type { OperationSnapshot, StartNowOutcome, WriteProgressEvent } from '#lib/ipc/bindings.js'
 import type { TransferTreeAnswer, TransferTreeViewRequest } from '#lib/tauri-commands/index.js'
+import { clearAllToasts, getToasts } from '#lib/ui/toast/index.js'
 import { oneCopyingFile } from '../transfer-tree/fixtures/one-copying-file'
 
 const { commandMocks } = vi.hoisted(() => ({
@@ -540,6 +541,10 @@ describe('a running row’s tree', () => {
 })
 
 describe('Start now', () => {
+  afterEach(() => {
+    clearAllToasts()
+  })
+
   const question = () => target.querySelector('[data-dialog-id="start-now-confirmation"]')
   const answer = (word: string) =>
     [...(question()?.querySelectorAll('button') ?? [])].find((b) => b.textContent.trim() === word)
@@ -612,5 +617,25 @@ describe('Start now', () => {
     await press('drive_ejecting', said)
     expect(question()).toBeNull()
     expect(said).toHaveBeenCalledWith('Still waiting: its drive is being ejected.')
+  })
+
+  const STILL_WAITING = 'Still waiting: it changes the same archive as the operation ahead of it.'
+  const shownToasts = () => getToasts().map((toast) => toast.content)
+
+  it('shows everyone why it keeps waiting for the archive, and asks nothing', async () => {
+    const said = vi.fn()
+    await press('same_archive', said)
+    expect(question()).toBeNull()
+    expect(shownToasts()).toEqual([STILL_WAITING])
+    expect(said, 'the toast speaks for itself').not.toHaveBeenCalled()
+  })
+
+  it('shows it too when the archive got busy while the question was up', async () => {
+    await press('shares_files')
+    commandMocks.startQueuedOperationNow.mockResolvedValueOnce('same_archive')
+    answer('Start now')?.click()
+    await vi.waitFor(() => {
+      expect(shownToasts()).toEqual([STILL_WAITING])
+    })
   })
 })

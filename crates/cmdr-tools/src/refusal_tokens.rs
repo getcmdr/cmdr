@@ -250,6 +250,9 @@ pub(crate) const NOT_WAITING: RefusalToken = RefusalToken("notWaiting");
 /// `orderMatters` (from `queue`): `start_now`, and the operation works, or may work, with the same files as an unfinished one ahead of it; only a person can start it early.
 pub(crate) const ORDER_MATTERS: RefusalToken = RefusalToken("orderMatters");
 
+/// `sameArchive` (from `queue`): `start_now`, and an operation that already runs or is paused rewrites the same archive; nobody can start it early.
+pub(crate) const SAME_ARCHIVE: RefusalToken = RefusalToken("sameArchive");
+
 /// `driveEjecting` (from `queue`): `start_now`, and one of the operation's drives is being ejected.
 pub(crate) const DRIVE_EJECTING: RefusalToken = RefusalToken("driveEjecting");
 
@@ -592,6 +595,7 @@ pub(crate) const ALL: &[RefusalToken] = &[
     RESTORE_UNCHECKED,
     ROWS_CHANGED,
     ROWS_UNSETTLED,
+    SAME_ARCHIVE,
     SCOPE_SPANS_VOLUMES,
     SELECTION,
     SET_BY_THEME,

@@ -408,11 +408,13 @@ impl crate::Operations {
             .map(|v| v.lane_key())
             .unwrap_or_else(|| LaneKey::new(parent_volume_id.as_str()));
         let summary_source = source_paths.first().and_then(|p| label_of(p));
+        let archive_place = crate::manager::place_of(parent.as_deref(), &archive_path);
         let footprint = crate::manager::Footprint::making(
             crate::manager::places_on(&*source_volume, &source_paths),
             is_move,
-            crate::manager::place_of(parent.as_deref(), &archive_path),
-        );
+            archive_place.clone(),
+        )
+        .rewriting(archive_place);
         let descriptor = OperationDescriptor {
             operation_id: operation_id.clone(),
             operation_type,

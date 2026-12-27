@@ -23,6 +23,8 @@ pub(crate) struct Footprint {
     /// The names a transfer lands in its folder, in its sources' order. Empty when `writes`
     /// are the very files.
     lands: Arc<[String]>,
+    /// The archive it rewrites whole, whatever it does to it ([`Self::rewriting`]).
+    rewrites: Option<String>,
     /// It touches files, and only its journal rows know which.
     unknown: bool,
     /// Where each of its volumes was rooted when it joined the line ([`Self::rooted_at`]).
@@ -65,9 +67,21 @@ impl Footprint {
     /// the whole zip, so it depends on whatever else reads or edits any of it.
     pub(crate) fn moving_out(archive: String, entries: Vec<String>, into: String) -> Self {
         Self {
-            reads: vec![archive].into(),
-            ..Self::transfer(entries, true, into)
+            reads: vec![archive.clone()].into(),
+            ..Self::transfer(entries, true, into).rewriting(archive)
         }
+    }
+
+    /// Something inside the archive at `archive` changes: an entry goes, comes, or gets
+    /// another name.
+    pub(crate) fn editing(archive: String) -> Self {
+        Self::changing(vec![archive.clone()]).rewriting(archive)
+    }
+
+    /// It puts a new version of the whole archive at `archive` in place of the one there.
+    pub(crate) fn rewriting(mut self, archive: String) -> Self {
+        self.rewrites = Some(archive);
+        self
     }
 
     /// `sources` go into, or become, the one file `makes`.
@@ -96,6 +110,7 @@ impl Footprint {
             changes_reads,
             writes: writes.into(),
             lands: Arc::default(),
+            rewrites: None,
             unknown: false,
             roots: Arc::default(),
         }
@@ -113,9 +128,11 @@ impl Footprint {
         self
     }
 
-    /// The operation settled for another file to make than it joined the line with.
+    /// The operation settled for another file to make than it joined the line with: one
+    /// that isn't there yet, so it rewrites none.
     pub(super) fn now_makes(&mut self, place: String) {
         self.writes = vec![place].into();
+        self.rewrites = None;
     }
 
     /// Notes each volume's root as the operation's paths spell it. A share that got (or
@@ -151,6 +168,22 @@ impl Footprint {
             return OrderMatters::CannotTell;
         }
         OrderMatters::No
+    }
+
+    /// Whether both rewrite one archive. Run side by side, one's change could be lost, so
+    /// nobody may start them that way, whatever a person says. A share spelled by its mount
+    /// in one and by its address in the other is seen through: both know its root.
+    pub(super) fn rewrites_the_same_archive_as(&self, other: &Self) -> bool {
+        let (Some(own), Some(theirs)) = (&self.rewrites, &other.rewrites) else {
+            return false;
+        };
+        let (own, theirs) = (key(own), key(theirs));
+        own == theirs
+            || self.roots.iter().any(|(id, root)| {
+                other.roots.iter().any(|(their_id, their_root)| {
+                    id == their_id && below(&own, root).is_some_and(|at| below(&theirs, their_root) == Some(at))
+                })
+            })
     }
 
     fn touches_no_files(&self) -> bool {
@@ -210,6 +243,11 @@ fn keys(places: &[String]) -> HashSet<String> {
 /// tells them apart, two names count as one here: a question too many, no harm.
 fn key(place: &str) -> String {
     fold_name(place.trim_end_matches('/')).into_owned()
+}
+
+/// What's left of the key `place` below `root`, or `None` when it isn't in there.
+fn below<'a>(place: &'a str, root: &str) -> Option<&'a str> {
+    place.strip_prefix(key(root).as_str())?.strip_prefix('/')
 }
 
 /// `path` on `volume`, whole: a path given relative to the root is anchored on it.
@@ -327,6 +365,69 @@ mod tests {
         assert!(depends(&earlier, &copy(&["/z/a.zip/y"], "/other")));
         assert!(depends(&earlier, &copy(&["/else/x"], "/dst")), "by the name it lands");
         assert!(!depends(&earlier, &copy(&["/z/b.zip/y"], "/dst")));
+    }
+
+    /// Both answers, which have to be the same.
+    #[track_caller]
+    fn one_archive(a: &Footprint, b: &Footprint) -> bool {
+        let answer = a.rewrites_the_same_archive_as(b);
+        assert_eq!(
+            answer,
+            b.rewrites_the_same_archive_as(a),
+            "order doesn't change the answer"
+        );
+        answer
+    }
+
+    #[test]
+    fn only_two_that_rewrite_one_archive_are_told_so() {
+        let edit = |archive: &str| Footprint::editing(archive.to_string());
+        let out = Footprint::moving_out("/z/a.zip".to_string(), texts(&["/z/a.zip/x"]), "/dst".to_string());
+        let into = Footprint::making(texts(&["/s/x"]), true, "/z/a.zip".to_string()).rewriting("/z/a.zip".to_string());
+        assert!(one_archive(&edit("/z/a.zip"), &edit("/Z/A.zip")));
+        assert!(one_archive(&out, &edit("/z/a.zip")) && one_archive(&out, &into));
+        assert!(!one_archive(&edit("/z/a.zip"), &edit("/z/b.zip")));
+        assert!(
+            !one_archive(&edit("/z/a.zip"), &copy(&["/z/a.zip/x"], "/dst")),
+            "reads it"
+        );
+        assert!(!one_archive(&edit("/z/a.zip"), &delete(&["/z/a.zip"])), "removes it");
+        assert!(!one_archive(&Footprint::unknown(), &edit("/z/a.zip")));
+        assert!(
+            !one_archive(&copy(&["/a"], "/b"), &copy(&["/a"], "/b")),
+            "neither has one"
+        );
+    }
+
+    #[test]
+    fn a_compress_that_settles_for_a_new_file_rewrites_none() {
+        let mut packs =
+            Footprint::making(texts(&["/s/x"]), false, "/z/a.7z".to_string()).rewriting("/z/a.7z".to_string());
+        packs.now_makes("/z/a.zip".to_string());
+        assert!(!one_archive(&packs, &Footprint::editing("/z/a.7z".to_string())));
+    }
+
+    #[test]
+    fn one_archive_on_a_share_spelled_two_ways_is_one() {
+        let edit = |id: &str, root: &str, archive: &str| {
+            let mut footprint = Footprint::editing(archive.to_string());
+            footprint.rooted_at(vec![(VolumeId::from_wire(id), root.to_string())]);
+            footprint
+        };
+        let direct = edit("share", "smb-in-app://nas/x", "smb-in-app://nas/x/docs/a.zip");
+        assert!(one_archive(
+            &direct,
+            &edit("share", "/Volumes/x", "/Volumes/x/docs/a.zip")
+        ));
+        assert!(!one_archive(&direct, &edit("share", "/Volumes/x", "/Volumes/x/a.zip")));
+        assert!(!one_archive(
+            &direct,
+            &edit("share", "/Volumes/x", "/Volumes/xy/docs/a.zip")
+        ));
+        assert!(!one_archive(
+            &direct,
+            &edit("other", "/Volumes/x", "/Volumes/x/docs/a.zip")
+        ));
     }
 
     #[test]

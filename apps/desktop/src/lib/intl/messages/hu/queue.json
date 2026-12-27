@@ -175,6 +175,10 @@
   "@queue.startNow.driveEjecting": {
     "sourceHash": "60fa3b8"
   },
+  "queue.startNow.sameArchive": "Még várakozik: ugyanazt az archívumot módosítja, mint az előtte álló művelet.",
+  "@queue.startNow.sameArchive": {
+    "sourceHash": "9686b30"
+  },
   "queue.toolbar.pauseAll": "Mindet szünetelteti",
   "@queue.toolbar.pauseAll": {
     "sourceHash": "0b6258b"

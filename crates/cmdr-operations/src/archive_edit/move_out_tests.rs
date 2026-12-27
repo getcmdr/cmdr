@@ -90,7 +90,7 @@ impl Volume for FailingWriteVolume {
 /// otherwise defaults its lane to its root `/` — shared across every instance,
 /// serializing the whole move-out suite onto one lane (see
 /// `test_support::unique_lane_id` for the isolation rationale).
-fn archive_source_volume(archive_path: &Path) -> Arc<dyn Volume> {
+pub(super) fn archive_source_volume(archive_path: &Path) -> Arc<dyn Volume> {
     use cmdr_archive::{ArchiveFormat, ArchiveVolume};
     use cmdr_fs::volume::InMemoryVolume;
     use cmdr_fs::volume::host::VolumeHost;
@@ -107,7 +107,7 @@ fn archive_source_volume(archive_path: &Path) -> Arc<dyn Volume> {
     ))
 }
 
-fn move_out_config() -> crate::VolumeCopyConfig {
+pub(super) fn move_out_config() -> crate::VolumeCopyConfig {
     crate::VolumeCopyConfig {
         progress_interval_ms: 0,
         ..Default::default()
