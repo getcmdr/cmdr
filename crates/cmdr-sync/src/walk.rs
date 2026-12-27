@@ -32,9 +32,12 @@
 //!   no listing shows, a phone that won't describe an item) is marked (`SyncTree::may_hold_more`), so nothing it doesn't list reads as
 //!   missing.
 //! - Reads only entries' names, kinds, sizes, and modification times: a
-//!   `SyncNode`, ❌ never a `FileEntry` per node.
+//!   `SyncNode`, ❌ never a `FileEntry` per node. Two symlinks that face each other have their
+//!   targets read as well, once both trees are whole (`walk/link_targets.rs`).
 //!
 //! Why each choice: `DETAILS.md` § "The walk".
+
+mod link_targets;
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -133,10 +136,15 @@ pub async fn walk_pair(
         cancel: &walk,
         stall_limit: LISTING_STALL_LIMIT,
     };
-    let walked = futures_util::future::try_join(
-        SideWalk::new(SyncSide::Left, left, options, on_progress).run(&reads),
-        SideWalk::new(SyncSide::Right, right, options, on_progress).run(&reads),
-    )
+    let walked = async {
+        let mut trees = futures_util::future::try_join(
+            SideWalk::new(SyncSide::Left, left.clone(), options, on_progress).run(&reads),
+            SideWalk::new(SyncSide::Right, right.clone(), options, on_progress).run(&reads),
+        )
+        .await?;
+        link_targets::read_facing((&left, &right), &mut trees, options, &reads).await?;
+        Ok(trees)
+    }
     .await;
     if cancel.is_cancelled() {
         return Err(WalkError::Cancelled);

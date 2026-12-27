@@ -10,7 +10,8 @@ plan an action per pair, check the plan, and keep saved presets. Tauri-free. The
   `SyncMode`, `PlanAction`, and `SyncPairs` (the pair rows).
 - Pure: **classify.rs** (pairing and verdicts, which ⇧F2 shares), **plan.rs** (mode to actions), **guards.rs** (refusals
   and warnings), **presets.rs** (`sync-presets.json`'s types and list ops), **view.rs** (the dialog's treegrid).
-- Host-only (`cmdr_host`): **walk.rs** (both trees at once), **content.rs** (byte for byte).
+- Host-only (`cmdr_host`): **walk.rs** (both trees at once, then what facing links hold), **content.rs** (byte for
+  byte).
 
 ## Must-knows
 

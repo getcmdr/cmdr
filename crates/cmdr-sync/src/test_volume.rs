@@ -47,6 +47,7 @@ pub(crate) struct Seen {
     pub(crate) chunks_read: AtomicUsize,
     pub(crate) streams_released: AtomicUsize,
     pub(crate) kind_asks: AtomicUsize,
+    pub(crate) targets_read: AtomicUsize,
 }
 
 pub(crate) struct ScriptedVolume {
@@ -58,6 +59,8 @@ pub(crate) struct ScriptedVolume {
     list_delay: Option<Duration>,
     failing_lists: HashSet<String>,
     silent_lists: HashSet<String>,
+    /// No question about a link's target is ever answered.
+    silent_targets: bool,
     /// A folder row at the key lists as the folder at the value (a link Samba
     /// shows as a plain folder).
     aliases: Vec<(String, String)>,
@@ -88,6 +91,7 @@ impl ScriptedVolume {
             list_delay: None,
             failing_lists: HashSet::new(),
             silent_lists: HashSet::new(),
+            silent_targets: false,
             aliases: Vec::new(),
             reads: HashMap::new(),
             stat_links: HashSet::new(),
@@ -134,6 +138,11 @@ impl ScriptedVolume {
 
     pub(crate) fn silent_list(mut self, at: &str) -> Self {
         self.silent_lists.insert(at.to_owned());
+        self
+    }
+
+    pub(crate) fn silent_targets(mut self) -> Self {
+        self.silent_targets = true;
         self
     }
 
@@ -329,6 +338,19 @@ impl Volume for ScriptedVolume {
         Box::pin(async move {
             self.names_nodes
                 .then(|| FileId::from_stored(1, u128::from(self.node_of(&self.resolve(&path.wire())))))
+        })
+    }
+
+    fn read_link_target<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<std::path::PathBuf>, VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            self.seen.targets_read.fetch_add(1, Ordering::SeqCst);
+            if self.silent_targets {
+                std::future::pending::<()>().await;
+            }
+            self.inner.read_link_target(path).await
         })
     }
 

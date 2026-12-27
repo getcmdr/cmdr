@@ -37,6 +37,8 @@ A sync can hold two trees of 1M+ entries each, plus a row per pair, for as long 
   is its node's, the folders above it are its parent rows', and each side's real spelling comes from that side's tree,
   since a folded match pairs `Report` with `REPORT`. A `Vec<String>` per row would cost more than the row and the node
   together.
+- **A link's target sits beside the tree** (`SyncTree::link_targets`, a map by id), and only for a link that faces a
+  link: links are rare, so a field in every node would cost more.
 - **Rows are in depth-first pre-order**, so a folder's subtree is one contiguous run: a grid collapses a folder by
   skipping a run, and the run deletes or copies a whole one-sided folder at once.
 
@@ -85,8 +87,13 @@ oracle pins them.
   `ignore_hour_shift`) is the same time, and then the sizes say `Equal` or `Differs`. Times further apart name the newer
   side whatever the sizes, since a newer time is a fact without them; that's also what ⇧F2 always marked. A time or size
   the rule needs and lacks is `Unknown`. Size only never names a newer side. Content: equal sizes are `ContentPending`
-  (the content pass settles them), different ones `Differs`; a symlink pair compares by date and size there, since the
-  content pass would read the link's target.
+  (the content pass settles them), different ones `Differs`; a symlink pair never goes there, since the content pass
+  would read the link's target.
+- **Two links that hold the same target are `Equal`, under every rule** (`classify::compare_links`, #2338). **Why**: a
+  copied link is a new link, dated when it was made, and a local listing gives it no size, so by date and size a synced
+  link would come back on every comparison. Links holding different targets are never `Equal`: a date apart names the
+  newer side, else `Differs`. Where a target wasn't read (§ "The walk"), the pair goes by date and size. ⇧F2 reads no
+  targets, so it always does.
 - **Unread is `Unknown`, all the way down.** A folder whose listing either side failed (or never read: a loop `Descent`
   refused) is `Unknown`, and so is every row under it, from whichever side was read. ❌ Never `LeftOnly` / `RightOnly`:
   those plan a mirror's deletes against files nobody saw.
@@ -277,6 +284,10 @@ and rows and answers a window of `SyncRow`s at a time.
   limit**: a link nothing tells from a folder (on a mounted share without a direct connection, any but one back up its
   own path; over one, see `crates/cmdr-smb/DETAILS.md` § "Which servers name a link") is entered, as F8's own delete
   walk would. With no recursive delete, a run still deletes only files it listed and the person reviewed there.
+- **Links that face each other are read after both trees are in** (`walk/link_targets.rs`): one `read_link_target` per
+  link, as many at once as the side lists folders, each in its own task under the stall limit. One silent read, or a
+  volume that reads no links, ends that side's reading, and the pairs without a target go by date and size. An archive's
+  aren't read (`Volume::links_land_last`): a 7z target can cost a decode. ❌ A target is only compared, never followed.
 - **Paths are the root joined with listed names** (`AppName::from_listed_text`), the same paths the run rebuilds from
   the tree, so what the walk read is what the run addresses. A row whose name isn't one plain name is left out.
 - **A failed or silent listing marks its folder unreadable and the walk goes on**, even when the whole volume left:
