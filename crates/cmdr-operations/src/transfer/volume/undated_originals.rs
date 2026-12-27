@@ -275,7 +275,7 @@ impl UndatedNotes {
 
     /// What the move leaves the person to decide, once all of it is done. `None` for nothing, and
     /// when a volume was connected anew meanwhile.
-    pub(super) fn into_originals(&self, state: &WriteOperationState) -> Option<UndatedOriginals> {
+    pub(super) fn take_originals(&self, state: &WriteOperationState) -> Option<UndatedOriginals> {
         let Noted { sources, copies } = std::mem::take(&mut *self.noted.lock_ignore_poison());
         // The original's tags or streams may be nowhere but on it, and which file's they are nobody kept.
         if copies.is_empty() || state.metadata_losses.lost_attributes() {
@@ -414,7 +414,8 @@ impl UndatedOriginalsStore {
         Ok(Some(waiting.remove(at).1))
     }
 
-    /// Nobody may delete what `moved_by` left any more.
+    /// Nobody may delete what `moved_by` left any more: it's being taken back, so soon its originals are
+    /// all there is of those files.
     pub(crate) fn forget(&self, moved_by: &OperationId) {
         self.waiting.lock_ignore_poison().retain(|(id, _)| id != moved_by);
     }

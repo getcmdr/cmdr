@@ -85,7 +85,11 @@ pub async fn cancel_operations(operation_ids: Vec<String>) {
 
 async fn cancel_off_the_main_thread(operation_ids: Vec<OperationId>) {
     let Ok(engine) = operations() else { return };
-    let cancel = tauri::async_runtime::spawn_blocking(move || engine.cancel_operations(&operation_ids));
+    let cancel = tauri::async_runtime::spawn_blocking(move || {
+        for id in &operation_ids {
+            engine.cancel_operation(id);
+        }
+    });
     if let Err(e) = cancel.await {
         log::warn!("cancelling operations didn't finish: {e}");
     }

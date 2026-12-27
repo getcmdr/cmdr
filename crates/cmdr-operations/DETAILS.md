@@ -1934,34 +1934,34 @@ Root promises (142), by who needs them:
   by the agent's proposal so a bad name refuses while the model can still fix the call. The alternative was a second
   copy of the rules app-side, which is how a proposal and the start would come to disagree; the function itself is an
   associated fn on the already-public `TransferLeaves`, so it costs no promise.
-- **The wire vocabulary** (51): the payloads, configs, and typed outcomes from `types` that cross IPC unchanged
+- **The wire vocabulary** (53): the payloads, configs, and typed outcomes from `types` that cross IPC unchanged
   (`WriteOperationConfig`, `VolumeCopyConfig`, `WriteOperationError`, the `Write*Event` and `ScanPreview*Event`
   payloads, `ConflictResolution`, `LifecycleStatus`, `OperationStatus`, …). The Locked-items question added three (its
   event, `LockedSourcesAnswer`, and `LockedSourcesAnswerOutcome`), the same shape as the sources-gone question's, and
-  the unopenable-archive one four (those three and `AskedAboutArchive`, what its completion says). `MayBeDeletedItems`
-  is what the app's `move_to_trash` command returns, and `RenamedItemBack` what the host tells the person when the sweep
-  gave a batch rename's item its name back. `KnownSize` (exact, or only a floor) is `WriteConflictEvent`'s two sizes and
-  `OperationIndex::recursive_size`'s answer, so the app's index adapter and the MCP state resource name it; a bare `u64`
-  plus a flag would let a reader take a partly counted folder's floor for its size, which is how a 40 GB folder read as
-  12 KB on the replace prompt (#528). `TransferLeaves` is the type of both transfer configs' `leaves` field: on the wire
-  it's the single `destinationName`, and the per-source map only Rust builds (the agent's approval bridge, and the app's
-  SMB and MTP filing cells) needs its constructor named. `HomeFolderAction` is `check_home_folder_guard`'s argument (the
-  home-folder guard below). `LinkDoubt` is what `OperationVolumes::connect_share` refuses with. `CompressEncryption` is
+  the unopenable-archive one four (those three and `AskedAboutArchive`, what its completion says). A move's undated
+  originals take two, the person's answer and what became of it (`UndatedOriginalsAnswer`, `UndatedOriginalsOutcome`):
+  the question itself is a count on the completion. `MayBeDeletedItems` is what the app's `move_to_trash` command
+  returns, and `RenamedItemBack` what the host tells the person when the sweep gave a batch rename's item its name back.
+  `KnownSize` (exact, or only a floor) is `WriteConflictEvent`'s two sizes and `OperationIndex::recursive_size`'s
+  answer, so the app's index adapter and the MCP state resource name it; a bare `u64` plus a flag would let a reader
+  take a partly counted folder's floor for its size, which is how a 40 GB folder read as 12 KB on the replace prompt
+  (#528). `TransferLeaves` is the type of both transfer configs' `leaves` field: on the wire it's the single
+  `destinationName`, and the per-source map only Rust builds (the agent's approval bridge, and the app's SMB and MTP
+  filing cells) needs its constructor named. `HomeFolderAction` is `check_home_folder_guard`'s argument (the home-folder
+  guard below). `LinkDoubt` is what `OperationVolumes::connect_share` refuses with. `CompressEncryption` is
   `compress_files`' own argument, beside its config rather than in it: the config is `Debug` and rides retry recipes,
   and this carries a password (its `ArchivePassword` has a redacting `Debug` and no `Serialize`, and is reachable only
   through the field, so it costs no promise). `ipc.rs` registers them; `bindings.ts` is generated from them, so none can
   go private without the frontend losing a type.
-- **An agent's write, answered at start** (14): `plan_reversibility`'s vocabulary (`ReversibilityQuery`, `PlannedWrite`,
+- **An agent's write, answered at start** (13): `plan_reversibility`'s vocabulary (`ReversibilityQuery`, `PlannedWrite`,
   `Reversibility`, `ReversibilityUnknown`), the start config that never parks on a person (`StartAnswers`,
   `ClashAnswer`, whose two answers make `Stop` and the Overwrite family unrepresentable, and `AgreedGround`, exactly
   what a person's yes covered), the skip list `write-settled` carries (`SkippedItems`, `SkippedItem`, `SkipCause`,
   `DestinationEntry`), which the path-addressed tools read typed, and `protected_a_move_carries`' answer
-  (`CarriedProtected`, `CarryUnchecked`): the engine owns which moves rename and the walk it repeats after admission, so
-  the tools' question names what the engine would refuse (#1993, § "An agent's write: answers at start"), and
-  `LeftBehind`, `a_move_leaves_behind`' answer: what a move that copies won't take, and whether the look covered
-  everything (#2276).
-- **Renaming a Finder tag across files** (3): `TagRenameConfig`, `TagRenameReach`, and `TagRenameCount`
-  (`src/tag_rename/CLAUDE.md`).
+  (`CarriedProtected`): the engine owns which moves rename and the walk it repeats after admission, so the tools'
+  question names what the engine would refuse (#1993, § "An agent's write: answers at start"), and `LeftBehind`,
+  `a_move_leaves_behind`' answer: what a move that copies won't take, and whether the look covered everything (#2276).
+- **Renaming a Finder tag across files** (2): `TagRenameConfig` and `TagRenameReach` (`src/tag_rename/CLAUDE.md`).
 - **Comparing a clash's files** (4): `CompareVolumes` (`WriteConflictEvent::compare_volumes`), `ConflictCompareVerdict`,
   and the two payloads `EngineEvents` takes (`WriteConflictCompareProgressEvent`, `WriteConflictComparedEvent`).
 - **`host`** (1): the public module below.
@@ -2000,8 +2000,8 @@ verbs read one-to-one:
   and `move_merges_folders` (whether its folders merge at all) (§ "An agent's write: answers at start").
 - **The queue and one operation's controls**: `list_operations`, `operation_left_the_list` (an ended operation leaves
   the list a moment after its end is announced: `operations_rollback` waits for it), `latest_operation_progress`,
-  `get_operation_status`, `operations_need_volume`, `cancel_operation`, `cancel_operations`, `cancel_write_operation`,
-  `pause_operation`, `resume_operation`, `pause_all`, `resume_all`, `move_queued_operation`, `place_queued_operation`,
+  `get_operation_status`, `operations_need_volume`, `cancel_operation`, `cancel_write_operation`, `pause_operation`,
+  `resume_operation`, `pause_all`, `resume_all`, `move_queued_operation`, `place_queued_operation`,
   `start_queued_operation_now`, `retry_failed_operation`, `dismiss_failed_operation`, `dismiss_all_failed_operations`,
   `resolve_write_conflict`, `pending_write_conflict`, `retry_conflict_compare`, `continue_without_gone_sources`,
   `pending_sources_gone`, `answer_locked_sources`, `pending_locked_sources`, `answer_unopenable_archive`,

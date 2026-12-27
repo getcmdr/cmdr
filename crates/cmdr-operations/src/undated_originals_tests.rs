@@ -34,6 +34,9 @@ fn at(path: &str) -> &AppPath {
 /// What somebody does to the device at one moment of an operation.
 type Meanwhile = Box<dyn Fn(&InMemoryVolume) + Send + Sync>;
 
+/// A case of doubt: what it is, and somebody bringing it about.
+type Doubt = (&'static str, fn(&Rig));
+
 /// A camera: it numbers its files, and dates none but the ones in `dated`.
 struct Camera {
     inner: Arc<InMemoryVolume>,
@@ -51,6 +54,8 @@ struct Camera {
     meanwhile: Mutex<Option<(usize, Meanwhile)>>,
     /// Runs right after the first file went.
     after_a_delete: Mutex<Option<Meanwhile>>,
+    /// Every file it was asked to delete.
+    asked_to_delete: Mutex<Vec<AppPathBuf>>,
 }
 
 impl Camera {
@@ -66,6 +71,7 @@ impl Camera {
             listings: AtomicUsize::new(0),
             meanwhile: Mutex::default(),
             after_a_delete: Mutex::default(),
+            asked_to_delete: Mutex::default(),
         })
     }
 
@@ -142,12 +148,22 @@ crate::forward_volume_methods!(impl Volume for Camera, inner => every_other_meth
     }
     fn delete<'a>(&'a self, path: &'a AppPath) -> Answering<'a, ()> {
         Box::pin(async move {
+            self.asked_to_delete.lock_ignore_poison().push(path.to_owned());
             let gone = self.inner.delete(path).await;
             let after = self.after_a_delete.lock_ignore_poison().take();
             if let Some(after) = after {
                 after(&self.inner);
             }
             gone
+        })
+    }
+    // As some servers do: with whatever is in it.
+    fn delete_directory<'a>(&'a self, path: &'a AppPath, cancel: Option<&'a CancellationToken>) -> Answering<'a, ()> {
+        Box::pin(async move {
+            for row in self.inner.list_directory(path, None).await? {
+                self.inner.delete(row.path.as_app_path()).await?;
+            }
+            self.inner.delete_directory(path, cancel).await
         })
     }
     fn delete_files<'a>(
@@ -314,7 +330,7 @@ async fn originals_that_match_their_copies_go_and_so_do_the_folders_they_leave_e
 /// copy, another one than the move saw.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_original_in_any_doubt_stays_while_the_others_go() {
-    let doubts: [(&str, fn(&Rig)); 9] = [
+    let doubts: [Doubt; 9] = [
         ("the original got longer", |rig| {
             rig.camera
                 .inner
@@ -374,7 +390,7 @@ async fn an_original_in_any_doubt_stays_while_the_others_go() {
 /// The same for an original picked by itself, which no folder's listing speaks for.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_file_picked_by_itself_stays_in_doubt_too() {
-    let doubts: [(&str, fn(&Rig)); 4] = [
+    let doubts: [Doubt; 4] = [
         ("the original got longer", |rig| {
             rig.camera
                 .inner
@@ -406,7 +422,7 @@ async fn a_file_picked_by_itself_stays_in_doubt_too() {
 /// another device can come up under the same id.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_device_connected_anew_keeps_everything() {
-    let anew: [(&str, fn(&Rig)); 3] = [
+    let anew: [Doubt; 3] = [
         ("other numbers", |rig| {
             rig.camera.numbered_from.store(1_000, Ordering::SeqCst);
         }),
@@ -437,18 +453,62 @@ async fn a_device_connected_anew_keeps_everything() {
 /// ❗ The look is right before each file's own delete, ❌ not once for all of them.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn what_changes_while_the_others_go_stays() {
+    // `/dcim/100/a.jpg` goes first.
+    for (saved, copy) in [
+        ("/dcim/100/b.jpg", None),
+        (FILES[2], None),
+        (FILES[2], Some("/dcim/c.jpg")),
+    ] {
+        let rig = Rig::new().await;
+        let moved = rig.move_away("/dcim").await;
+        let drive = Arc::clone(&rig.drive);
+        *rig.camera.after_a_delete.lock_ignore_poison() = Some(Box::new(move |camera| {
+            let (volume, at_path) = copy.map_or((camera, saved), |copy| (&*drive, copy));
+            volume.replace_file_from_outside(at(at_path), b"longer".to_vec(), 5);
+        }));
+
+        rig.delete(&moved).await;
+
+        assert_eq!(rig.left_on_the_camera().await, [saved], "copy: {copy:?}");
+    }
+}
+
+/// ❗ Some servers delete a folder with everything in it, so nothing may have turned up there since.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_that_turns_up_while_the_others_go_keeps_its_folder() {
     let rig = Rig::new().await;
     let moved = rig.move_away("/dcim").await;
-    let saved = "/dcim/c.jpg";
-    let (camera, drive) = (Arc::clone(&rig.camera), Arc::clone(&rig.drive));
-    // `/dcim/100` goes first, and the copy of the one in `/dcim` goes missing then.
-    *camera.after_a_delete.lock_ignore_poison() = Some(Box::new(move |_| {
-        drive.replace_file_from_outside(at(saved), b"longer".to_vec(), 5);
+    *rig.camera.after_a_delete.lock_ignore_poison() = Some(Box::new(|camera| {
+        futures_util::future::FutureExt::now_or_never(camera.create_file(at("/dcim/100/new.jpg"), b"new"))
+            .expect("memory answers at once")
+            .expect("new");
     }));
 
     rig.delete(&moved).await;
 
-    assert_eq!(rig.left_on_the_camera().await, [saved]);
+    assert_eq!(rig.left_on_the_camera().await, [""; 0]);
+    assert!(rig.camera.has("/dcim/100/new.jpg").await);
+}
+
+/// One that somebody took meanwhile isn't deleted by its name: another file may turn up there.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_original_thats_gone_already_is_never_asked_for_by_name() {
+    for source in ["/dcim", FILES[2]] {
+        let rig = Rig::new().await;
+        let moved = rig.move_away(source).await;
+        rig.camera.inner.delete(at(FILES[2])).await.expect("somebody takes it");
+
+        let (_, deleted) = rig.delete(&moved).await;
+
+        assert!(
+            !rig.camera
+                .asked_to_delete
+                .lock_ignore_poison()
+                .contains(&at(FILES[2]).to_owned()),
+            "{source}"
+        );
+        assert_eq!(stayed(&deleted), 0, "{source}");
+    }
 }
 
 /// Only what lacks a date and nothing else is offered: ❌ not one that changed, that turned up, that
@@ -489,6 +549,23 @@ async fn nothing_but_a_missing_date_puts_an_original_up_for_a_delete() {
     rig.camera.sizeless.lock_ignore_poison().insert(at(FILES[0]).to_owned());
     let (_, done) = rig.move_as("/dcim", Initiator::User, VolumeCopyConfig::default()).await;
     assert_eq!((stayed(&done), asked_about(&done)), (3, 2));
+}
+
+/// A copy that somebody saved over before the move was done isn't one to delete an original for.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_copy_that_changed_before_the_move_was_done_puts_no_original_up() {
+    let rig = Rig::new().await;
+    let drive = Arc::clone(&rig.drive);
+    let walk = 2;
+    *rig.camera.meanwhile.lock_ignore_poison() = Some((
+        walk + 1,
+        Box::new(move |_| drive.replace_file_from_outside(at("/dcim/c.jpg"), b"longer".to_vec(), 5)),
+    ));
+
+    let moved = rig.move_away("/dcim").await;
+    rig.delete(&moved).await;
+
+    assert_eq!(rig.left_on_the_camera().await, [FILES[2]]);
 }
 
 /// A name that was taken at the destination: the copy is the one the move wrote, whatever its name.

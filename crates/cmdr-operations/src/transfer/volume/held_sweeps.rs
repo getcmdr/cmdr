@@ -403,7 +403,7 @@ impl HeldSweeps {
 
     /// What this move leaves the person to decide about, once it's done with everything.
     pub(super) fn undated_originals(&self) -> Option<UndatedOriginals> {
-        self.undated.as_ref()?.into_originals(&self.state)
+        self.undated.as_ref()?.take_originals(&self.state)
     }
 
     /// Journals one swept source's leaves under the REAL volume ids: a file
