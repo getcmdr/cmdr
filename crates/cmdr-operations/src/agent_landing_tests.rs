@@ -48,6 +48,7 @@ impl ProtectedEntries for AgentRules {
             repo_hooks: hooks && !os,
             private: judged.contains("/.ssh/"),
             cmdr_data: judged.contains("/com.veszelovszki.cmdr/"),
+            ..Grounds::NONE
         }
     }
 }
@@ -774,3 +775,7 @@ async fn a_plan_that_cannot_tell_how_a_source_renames_fails_closed() {
         Err("/src/gone".to_string())
     );
 }
+
+/// A place nobody can look at ends the operation before anything moves.
+#[path = "unchecked_ground_tests.rs"]
+mod unchecked_ground_tests;

@@ -165,7 +165,7 @@ pub(super) async fn start(
             let task_guard = ManagedTaskGuard::new(ops.manager(), op_id.clone());
             let settle_volume = (parent_volume_id.as_str() != "root").then(|| parent_volume_id.clone());
             let _settled = WriteSettledGuard::new(Arc::clone(&events), op_id.clone(), COMPRESS, settle_volume)
-                .reporting_skips(&state.skips);
+                .reporting_skips(&state);
             // What the source keeps warm for this transfer, held until it settles
             // (`Volume::hold_for_transfer`).
             let _source_hold = source_volume.hold_for_transfer();

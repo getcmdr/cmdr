@@ -26,6 +26,7 @@ use cmdr_fs::volume::{EntryKind, RenameWork, Volume, VolumeError, VolumeId};
 use tokio_util::sync::CancellationToken;
 
 use crate::host::ProtectedEntries;
+use crate::protected_check::{self, Verdict};
 use crate::reversibility::TransferShape;
 use crate::transfer::volume::{ListedName, listed_path};
 use crate::types::{ClashAnswer, SKIP_LIST_CAP, SkipCause, SkippedItem, SkippedItems, StartAnswers};
@@ -223,16 +224,25 @@ impl Look {
         let at = listed_path(entry)?.into_owned();
         let name = entry.name.wire();
         // A name the landing folder can't hold stays out, as the walk's own check has it.
-        let lands_out = ListedName::new(&name)
+        let landing = ListedName::new(&name)
             .map_err(VolumeError::from)
             .and_then(|name| name.under(&folder.lands))
-            .map_or(true, |landing| {
-                let grounds = self.protected.lands_in(&landing, is_folder);
-                self.answers.agreed.keeps_out(&landing, grounds, || !folder.made_here)
-            });
-        if lands_out || self.protected.sits_in(&at, is_folder).any() {
-            self.note(&at, SkipCause::Protected);
-            return Ok(None);
+            .ok();
+        let verdict = protected_check::judge(
+            &*self.protected,
+            &at,
+            is_folder,
+            landing.as_deref(),
+            |landing, grounds| self.answers.agreed.keeps_out(landing, grounds, || !folder.made_here),
+        );
+        match verdict {
+            Verdict::Goes => {}
+            Verdict::StaysOut => {
+                self.note(&at, SkipCause::Protected);
+                return Ok(None);
+            }
+            // The move will wait for an answer; this look can't.
+            Verdict::CantTell { at, why, .. } => return Err(protected_check::no_answer(&at, why)),
         }
         if entry.is_symlink && self.links_stay {
             self.note(&at, SkipCause::Link);
@@ -248,6 +258,8 @@ impl Look {
         self.found.lock_ignore_poison().push(SkippedItem {
             path: at.wire().into_owned(),
             reason,
+            whole_folder: false,
+            files_inside: None,
         });
     }
 
@@ -257,7 +269,11 @@ impl Look {
         let total = items.len() as u64;
         items.truncate(SKIP_LIST_CAP);
         LeftBehind {
-            left: SkippedItems { items, total },
+            left: SkippedItems {
+                items,
+                total,
+                not_done: None,
+            },
             complete,
         }
     }

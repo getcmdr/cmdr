@@ -26,6 +26,7 @@
 //! conflicts, and `DETAILS.md` § "Scan-as-you-merge".
 
 use super::super::super::endings::{LeftOut, NotLanded};
+use super::super::super::protected_check;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::collections::HashSet;
 use std::path::Path;
@@ -58,6 +59,8 @@ use super::strategy::{LandingName, staging_for};
 use super::transfer_error::{AtPath, PathRole, PathedVolumeError, failed_path_text};
 use super::unreached_rows::take_out_unreached;
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::log_error::LogError;
+use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{DirectoryCreation, EntryKind, Volume, VolumeError};
 use cmdr_operation_log::types::SkipReason;
 
@@ -691,23 +694,40 @@ impl<'a> Walk<'a, '_> {
             // there (`app/.git/hooks/x` merging into a repo, `Library/LaunchAgents` into a home),
             // or Cmdr's data, each by name (`host::ProtectedEntries`). A level this walk made held
             // nothing, so a landing in it merges into nothing.
-            if let Some(protected) = state.protected.as_deref() {
+            // ❗ A share that's gone can't be looked at: the walk waits for it, ❌ never lets the
+            // entry through, and ❌ never calls it protected (`crate::protected_check`).
+            if state.protected.is_some() {
                 let is_folder = merges_as_a_directory(entry);
-                let lands_out = name.under(join_dir).map_or(true, |landing| {
-                    let grounds = protected.lands_in(&landing, is_folder);
-                    state.landing_stays_out(&landing, grounds, || !level_made_here)
-                });
-                if lands_out || protected.sits_in(&child_source, is_folder).any() {
+                let landing = name.under(join_dir).ok();
+                let judged = protected_check::Entry {
+                    source: &child_source,
+                    is_folder,
+                    landing: landing.as_deref(),
+                    into_a_new_folder: level_made_here,
+                };
+                let failed_at = |end, at: &AppPath, error| {
+                    let role = match end {
+                        protected_check::End::Source => PathRole::Source,
+                        protected_check::End::Destination => PathRole::Destination,
+                    };
+                    PathedVolumeError::new(role, at, error)
+                };
+                let asked = protected_check::stays_out(state, source_volume, dest_volume, &judged, failed_at);
+                if pool.drive(asked).await? {
                     let child_row = tree_level.child(&name_text, is_folder, entry.size.unwrap_or(0));
-                    leave_out(
-                        state,
-                        created,
-                        progress,
-                        entry,
-                        &child_source,
-                        child_row,
-                        LeftByAgent::Protected,
-                    );
+                    if is_folder {
+                        leave_folder_out(pool, state, created, progress, source_volume, &child_source, child_row).await;
+                    } else {
+                        leave_out(
+                            state,
+                            created,
+                            progress,
+                            entry,
+                            &child_source,
+                            child_row,
+                            LeftByAgent::Protected,
+                        );
+                    }
                     continue;
                 }
             }
@@ -1179,8 +1199,7 @@ enum LeftByAgent {
 
 /// Leaves one child of an agent's walk where it is: named in the skip list with `cause`, kept by a
 /// move's sweep (`CreatedPaths::record_skip`, so its folder stays and nothing reads as "appeared"),
-/// and credited to the bars like any skip. A folder's subtree bytes stay in the scan's totals,
-/// which ran before and without the check.
+/// and credited to the bars like any skip. A protected folder is [`leave_folder_out`]'s.
 fn leave_out(
     state: &WriteOperationState,
     created: &CreatedPaths,
@@ -1202,6 +1221,40 @@ fn leave_out(
     let skipped_bytes = if entry.is_directory { 0 } else { entry.size.unwrap_or(0) };
     created.record_skip(child.to_owned(), why);
     progress.skip_leaf(skipped_bytes, node, why);
+}
+
+/// [`leave_out`] for a protected folder, which stays with everything in it: every file under it
+/// counts as left out (one `scan_for_copy`, paid only here), so the counts add up to what the scan
+/// planned. One entry for a whole folder once hid most of what a move had left behind (#2594).
+async fn leave_folder_out(
+    pool: &mut LeafPool<'_>,
+    state: &Arc<WriteOperationState>,
+    created: &CreatedPaths,
+    progress: &Arc<SourceProgress>,
+    source_volume: &Arc<dyn Volume>,
+    folder: &AppPath,
+    node: Option<NodeId>,
+) {
+    let why = NotLanded::because(SkipReason::Protected);
+    let volumes = [source_volume];
+    let counted = through_outages(state, &volumes, || source_volume.scan_for_copy(folder));
+    let (files, bytes, held) = match pool.drive(counted).await {
+        Ok(scan) => (scan.file_count, scan.total_bytes, Some(scan.file_count as u64)),
+        // It stays either way; only its count is missing, which the list says.
+        Err(e) => {
+            log::warn!(
+                "merge: couldn't count the folder left out {}: {}",
+                LogPrivate::path(folder),
+                LogError(&e)
+            );
+            (0, 0, None)
+        }
+    };
+    state
+        .skips
+        .record_folder(failed_path_text(folder), SkipCause::Protected, held);
+    created.record_skipped_subtree(folder.to_owned(), files, why);
+    progress.skip_leaves(files, bytes, node, why);
 }
 
 /// Whether this backend's `create_directory` reliably returns

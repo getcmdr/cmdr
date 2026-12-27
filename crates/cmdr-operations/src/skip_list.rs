@@ -30,10 +30,29 @@ impl SkipList {
     /// Records that the operation left `path` out, for `reason`. Named while
     /// under the cap, counted always.
     pub(crate) fn record(&self, path: String, reason: SkipCause) {
+        self.push(SkippedItem {
+            path,
+            reason,
+            whole_folder: false,
+            files_inside: None,
+        });
+    }
+
+    /// [`Self::record`] for a folder left out with everything in it: `files` of them, where counted.
+    pub(crate) fn record_folder(&self, path: String, reason: SkipCause, files: Option<u64>) {
+        self.push(SkippedItem {
+            path,
+            reason,
+            whole_folder: true,
+            files_inside: files,
+        });
+    }
+
+    fn push(&self, item: SkippedItem) {
         let mut named = self.named.lock_ignore_poison();
         self.total.fetch_add(1, Ordering::Relaxed);
         if named.len() < SKIP_LIST_CAP {
-            named.push(SkippedItem { path, reason });
+            named.push(item);
         }
     }
 
@@ -43,6 +62,7 @@ impl SkipList {
         SkippedItems {
             items: named.clone(),
             total: self.total.load(Ordering::Relaxed),
+            not_done: None,
         }
     }
 }

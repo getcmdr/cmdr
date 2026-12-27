@@ -192,7 +192,7 @@ impl ContentGate for FsGate {
             private: parts.contains(&".ssh"),
             autostart: hooks || os,
             repo_hooks: hooks && !os,
-            cmdr_data: false,
+            ..Grounds::NONE
         }
     }
 }

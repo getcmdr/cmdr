@@ -935,6 +935,10 @@ mod mounted_dates_tests;
 // Both drivers' in-flight tables, pinned side by side: a folder fans out the
 // same way whether it is moved or copied, so the table it renders is one
 // subject rather than two.
+/// An agent's move whose destination share drops as a landing is checked (#2594).
+#[cfg(test)]
+#[path = "agent_move_outage_tests.rs"]
+mod agent_move_outage_tests;
 /// A copy and a move that leave OS junk files out (#314, #1305).
 #[cfg(test)]
 #[path = "move_os_junk_tests.rs"]

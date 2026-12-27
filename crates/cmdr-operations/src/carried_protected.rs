@@ -28,11 +28,12 @@ use std::path::{Path, PathBuf};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::dir_read::hidden_loops::{Entering, FolderFacts, LoopGuard, Place, too_deep_error};
 use cmdr_fs::file_identity::{NodeStat, device_of};
-use cmdr_fs::volume::{RenameWork, Volume, VolumeId};
+use cmdr_fs::volume::{RenameWork, Volume, VolumeError, VolumeId};
 
 use crate::host::{Grounds, ProtectedEntries};
+use crate::protected_check::{self, Unchecked};
 use crate::target_names::TargetNames;
-use crate::transfer::volume::{ListedName, listed_path};
+use crate::transfer::volume::{ListedName, PathRole, listed_path, map_volume_error};
 use crate::types::{AgreedGround, WriteOperationError};
 
 /// A protected entry a renaming move would carry, its path in app text (`AppPath::wire`), the
@@ -119,11 +120,21 @@ fn landing_matters(grounds: Grounds, sits: Grounds, folder_existed: impl FnOnce(
     grounds.any() && (!(grounds.merges_only_into_what_was_there() || relocates_itself) || folder_existed())
 }
 
+/// Fails closed on an entry nobody could look at: a rename would take it along unjudged, and
+/// calling it protected would be a guess (`crate::protected_check`). What its name says alone is
+/// an answer.
+fn looked_at(grounds: Grounds, at: Option<&AppPath>) -> Result<Grounds, VolumeError> {
+    match (Unchecked::of(grounds), at) {
+        (Some(why), Some(at)) if !grounds.known().any() => Err(protected_check::no_answer(at, why)),
+        _ => Ok(grounds.known()),
+    }
+}
+
 /// The protected entries under any of `sources` (native paths, each landing at
 /// `destination/<its name>`; a `None` destination is a trash, which lands nowhere a rule names, so
 /// only where an entry sits is asked), walking folders only and never entering a link: all of them
 /// for a plan, or the first one `walking` doesn't cover. `Err` is a folder that couldn't be
-/// listed, or a cancel.
+/// listed, an entry nobody could look at, or a cancel.
 pub(crate) fn carried_local(
     protected: &dyn ProtectedEntries,
     walking: Walking<'_>,
@@ -193,6 +204,13 @@ pub(crate) fn carried_local(
                     .as_deref()
                     .map_or(unjudged, |app| protected.lands_in(app, is_folder)),
             };
+            let unanswered = |path: &Path, role| {
+                let path = crate::wire_paths::engine_text(path);
+                move |e| map_volume_error(&path, role, e)
+            };
+            let sits = looked_at(sits, child_app.as_deref()).map_err(unanswered(&child, PathRole::Source))?;
+            let lands_grounds = looked_at(lands_grounds, landing_app.as_ref().and_then(Option::as_deref))
+                .map_err(unanswered(landing.as_deref().unwrap_or(&child), PathRole::Destination))?;
             let mut held = false;
             if sits.any() {
                 let hit = CarriedProtected::Holds {
@@ -244,10 +262,10 @@ pub(crate) async fn carried_on(
     sources: &[AppPathBuf],
     destination: &AppPath,
     names: &TargetNames,
-) -> Result<Vec<CarriedProtected>, (AppPathBuf, cmdr_fs::volume::VolumeError)> {
+) -> Result<Vec<CarriedProtected>, (AppPathBuf, VolumeError)> {
     let under = |dir: &AppPath, name: &str| {
         ListedName::new(name)
-            .map_err(cmdr_fs::volume::VolumeError::from)
+            .map_err(VolumeError::from)
             .and_then(|name| name.under(dir))
     };
     let mut stack: Vec<(AppPathBuf, AppPathBuf)> = Vec::new();
@@ -282,6 +300,8 @@ pub(crate) async fn carried_on(
                 },
                 |landing| protected.lands_in(landing, is_folder),
             );
+            let sits = looked_at(sits, Some(&child)).map_err(|e| (child.clone(), e))?;
+            let lands_grounds = looked_at(lands_grounds, landing.as_deref()).map_err(|e| (child.clone(), e))?;
             let mut held = false;
             if sits.any() {
                 let hit = CarriedProtected::Holds {
@@ -319,6 +339,11 @@ pub(crate) async fn carried_on(
             {
                 stack.push((child, landing));
             }
+        }
+        // A mount that went away with its share reads as a folder nobody made yet, so what the
+        // check said of this level is no answer.
+        if volume.connection_state().is_some_and(|state| !state.is_live()) {
+            return Err((dir.clone(), protected_check::no_answer(&dir, Unchecked::NoAnswer)));
         }
     }
     Ok(found)

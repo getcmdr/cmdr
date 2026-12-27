@@ -1,4 +1,5 @@
-//! Where this OS keeps the per-user dirs it lets a person or an admin move. A platform seam
+//! Where this OS keeps the per-user dirs it lets a person or an admin move, and where it mounts
+//! disks. A platform seam
 //! (`docs/guides/platform-seams.md`).
 //!
 //! The rules in `crates/cmdr-tools/src/sensitive/rules.rs` spell each dir the way a home folder holds it (`.config`,
@@ -7,7 +8,7 @@
 //! file server. Each arm names the variables its OS and the tools on it follow.
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::rules::Dir;
 
@@ -19,11 +20,16 @@ mod imp;
 /// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
 fn _signatures() {
     let _: fn() -> Vec<(Dir, PathBuf)> = moved_dirs;
+    let _: fn(&Path) -> bool = is_gone_mount;
 }
 
 /// The per-user dirs this process's environment places somewhere, as absolute paths. Reads the
 /// environment only, never the disk, so it can't hang on a dead mount.
 pub(super) use imp::moved_dirs;
+
+/// Whether `folder`, which isn't there, is where a disk or share was mounted: its files are
+/// somewhere, out of reach, ❌ so it's no folder yet to be made.
+pub(super) use imp::is_gone_mount;
 
 /// The XDG base dirs. Command-line tools follow them on every OS, macOS and Windows included:
 /// `gh` reads `$XDG_CONFIG_HOME/gh` before `%AppData%\GitHub CLI` (verified on gh 2.x,

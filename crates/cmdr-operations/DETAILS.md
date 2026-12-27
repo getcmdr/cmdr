@@ -269,23 +269,24 @@ The full top-level inventory is here:
   reports"), `overwrite.rs` (tests in `overwrite_tests.rs`), `look_alike.rs` (a name a byte-exact volume holds in
   another Unicode spelling, and where a new folder, file, or rename target goes; § "Look-alike names"). An agent's write
   (§ "An agent's write: answers at start"): `src/types/start_answers.rs` (`StartAnswers` and the skip list's types),
-  `src/state/answers.rs`, `skip_list.rs` (the per-operation collector), and `reversibility.rs` (`plan_reversibility`).
-  `removal.rs` (questions asked right before a person's own entry goes; `removal/replace.rs`: whether an Overwrite would
-  destroy what the incoming link leads to; rule in `src/transfer/DETAILS.md` § "A link never replaces what it leads to";
-  `removal/placeholder.rs`: whether the file holding a name for "Keep both" is still Cmdr's own empty one, and clearing
-  it; same doc, "One rule clears a held name"; `removal/stamp.rs`: whether a file is still the one somebody looked at
-  before, § "One answer to 'is this still the same file?'"; `removal/side_by_side.rs`: how many originals go together on
-  a server, and what their turns add up to, `src/delete/DETAILS.md` § "Originals a compress packed").
-  `mounted_dates.rs`: has a mounted share show a file's real date before either look (same section). `endings.rs`
-  records how each item ended (§ "One ending per item"; the event's types are in `src/types/skipped.rs`). Cancellation
-  and durability: `cancellable.rs`, `rollback.rs`, `durability.rs`. `rollback.rs` wears two hats: the history dialog's
-  reversal, and the executor the operation-log engine injects (its two in-place acts, a tag undo's xattr write and an
-  attributes undo, in `rollback/in_place_acts.rs`). `put_back.rs` (+ `put_back_waits.rs`) tries again when something
-  holds an original this operation set aside (`src/transfer/DETAILS.md` § "Putting an original back that something
-  holds"). `trash_landing.rs` says where a trashed item is, as far as the OS told (`src/delete/DETAILS.md`).
-  `dispatch_rollback` takes the Operation log tree's `RollbackSelection` (`None` = the whole operation, which MCP and
-  undo always pass) and hands it to the log's gate and its executor, which normalize it and only drop rows from the
-  stream (`crates/cmdr-operation-log/DETAILS.md` § "The selection").
+  `src/state/answers.rs`, `skip_list.rs` (the per-operation collector), `protected_check.rs` (judging one entry, and a
+  check nobody could make), and `reversibility.rs` (`plan_reversibility`). `removal.rs` (questions asked right before a
+  person's own entry goes; `removal/replace.rs`: whether an Overwrite would destroy what the incoming link leads to;
+  rule in `src/transfer/DETAILS.md` § "A link never replaces what it leads to"; `removal/placeholder.rs`: whether the
+  file holding a name for "Keep both" is still Cmdr's own empty one, and clearing it; same doc, "One rule clears a held
+  name"; `removal/stamp.rs`: whether a file is still the one somebody looked at before, § "One answer to 'is this still
+  the same file?'"; `removal/side_by_side.rs`: how many originals go together on a server, and what their turns add up
+  to, `src/delete/DETAILS.md` § "Originals a compress packed"). `mounted_dates.rs`: has a mounted share show a file's
+  real date before either look (same section). `endings.rs` records how each item ended (§ "One ending per item"; the
+  event's types are in `src/types/skipped.rs`). Cancellation and durability: `cancellable.rs`, `rollback.rs`,
+  `durability.rs`. `rollback.rs` wears two hats: the history dialog's reversal, and the executor the operation-log
+  engine injects (its two in-place acts, a tag undo's xattr write and an attributes undo, in
+  `rollback/in_place_acts.rs`). `put_back.rs` (+ `put_back_waits.rs`) tries again when something holds an original this
+  operation set aside (`src/transfer/DETAILS.md` § "Putting an original back that something holds"). `trash_landing.rs`
+  says where a trashed item is, as far as the OS told (`src/delete/DETAILS.md`). `dispatch_rollback` takes the Operation
+  log tree's `RollbackSelection` (`None` = the whole operation, which MCP and undo always pass) and hands it to the
+  log's gate and its executor, which normalize it and only drop rows from the stream
+  (`crates/cmdr-operation-log/DETAILS.md` § "The selection").
 - Vocabulary and edges: `types.rs` (+ `types/events.rs`, every event payload the app broadcasts, and `types/errors.rs`,
   `WriteOperationError` with the typed payloads its variants carry, and `types/kept_aside.rs`, `RecoveredOriginal` and
   its `KeptAsideReason`, `src/types/trashed_items.rs`, what a trash couldn't take and what it may have deleted for good,
@@ -2051,10 +2052,13 @@ M8a.
   agent's walk that would have to follow one, and any transfer's link whose target is gone, `stream_pipe.rs`),
   `linkToDestination` and `linkUnverifiable` (an Overwrite by a link that kept both, `src/transfer/DETAILS.md` § "A link
   never replaces what it leads to"), `sourceGone`, `nameRefused` (whether a person skipped it, their "Skip all" did, or
-  nobody was there to ask). Capped at `SKIP_LIST_CAP` (100) named, counted past it.
-  `WriteSettledGuard:: reporting_skips` carries it on `write-settled` for a copy, a move, and a fresh compress; every
-  other operation's `skipped` is `None` (it keeps no list), ❌ never a wrong zero. A person's copy records too: the
-  field is additive (`null` on the wire when `None`; specta's unified mode can't express `skip_serializing_if`).
+  nobody was there to ask). Capped at `SKIP_LIST_CAP` (100) named, counted past it. A protected folder is one entry that
+  says how many files it holds (`SkippedItem::files_inside`), since it stays with all of them.
+  `WriteSettledGuard:: reporting_skips` carries it on `write-settled` for a copy, a move, and a fresh compress, with how
+  many items a copy or move didn't do, whyever (`SkippedItems::not_done` from `Endings::not_done`: a stopped one's list
+  names what it chose to leave, ❌ never what it didn't reach). Neither addition crosses the wire; every other
+  operation's `skipped` is `None` (it keeps no list), ❌ never a wrong zero. A person's copy records too: the field is
+  additive (`null` on the wire when `None`; specta's unified mode can't express `skip_serializing_if`).
 - **The leave-out hook**: `host::ProtectedEntries`, the app's sensitive rules (`host_wiring::operations::install` takes
   it from `lib.rs`, answered by `cmdr_tools::hosted::content_gate`), two questions per entry, each answering the kinds
   of ground (`host::Grounds`: private, autostart, Cmdr's data): `sits_in` (where it sits) and `lands_in` (where it would
@@ -2065,8 +2069,25 @@ M8a.
   (`archive_edit/fresh_plan.rs`, source side only). `leaving_out_protected` sets `WriteOperationState::protected` only
   for an operation with answers; every copy's, compress's, and move's start chains it. A move that copies (across
   volumes or filesystems, or a volume whose renames copy) sweeps a ledger, so a left-out child stays in its source
-  folder (`created.record_skip`, so nothing reads as "appeared"). Gap: on the volume engine the backend's scan ran
-  without the check, so a left-out entry's bytes stay in the transfer's totals.
+  folder (`created.record_skip`, so nothing reads as "appeared"). On the volume engine the backend's scan ran without
+  the check, so the totals hold a left-out folder's files: `merge.rs::leave_folder_out` counts them (one
+  `scan_for_copy`, only for such a folder) and credits them as skipped, so the counts add up to the plan.
+- ❗ **A check nobody can make is no answer** (`protected_check.rs`): the host looks at the entry's real place, so with
+  a share gone it says `Grounds::no_answer` or `refused`, ❌ never a kind it might be. Read as "private", it once ended
+  a move as done with whole folders left out (#2594). Nothing passes on it, and nothing is called protected for it:
+  - The volume walks (`merge.rs`, `rename_carries.rs`, `fresh_plan.rs`) wait for the share (`transfer/volume_outage.rs`)
+    and ask again. A wait that ends without it (Cancel, the budget, a switched-off connection, a sign-in, access
+    refused) ends the operation with that reason. `stays_out` asks again off the async thread, so a hung mount never
+    holds a Cancel.
+  - While an end's connection is down, even a clean answer counts as none: a mount that went away reads as a folder
+    nobody made yet, judged by its name alone.
+  - The local engine has no share to wait for: its scan (`scan.rs`) and its rename walk (`carried_local`) fail before
+    anything moves. The plan-time looks say they couldn't tell (`CarryUnchecked`, `complete: false`).
+  - What the name says is enough: a `.ssh` stays out without an answer.
+
+  Pinned by `src/transfer/volume/agent_move_outage_tests.rs`, `unchecked_ground_tests.rs`, and
+  `protected_check_tests.rs`.
+
 - **A landing is judged against what the person agreed to** (`WriteOperationState::landing_stays_out`): an entry landing
   in protected or autostart ground stays out unless `StartAnswers::agreed` (an `AgreedGround`, the places and kinds the
   question named) covers that place and every kind there; Cmdr's data always stays out. Only a repository's hooks

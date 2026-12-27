@@ -177,7 +177,7 @@ impl crate::Operations {
                     WriteOperationType::Move,
                     Some(settled_volume_id),
                 )
-                .reporting_skips(&state.skips);
+                .reporting_skips(&state);
 
                 // Wait out the confirming dialog's scan before journaling or
                 // touching either device; see `cmdr_operations::start_write_operation`.

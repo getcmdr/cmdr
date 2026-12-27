@@ -5,8 +5,8 @@ use cmdr_operation_log::types::OperationId;
 use std::sync::Arc;
 
 use super::super::host::OperationEventSink;
-use super::super::skip_list::SkipList;
-use super::super::types::{WriteOperationType, WriteSettledEvent};
+use super::super::types::{SkippedItems, WriteOperationType, WriteSettledEvent};
+use super::WriteOperationState;
 
 /// RAII guard that emits exactly one `write-settled` event when dropped.
 ///
@@ -28,9 +28,9 @@ struct WriteSettledGuardInner {
     operation_id: OperationId,
     operation_type: WriteOperationType,
     volume_id: Option<VolumeId>,
-    /// The operation's skip list, carried on the event, for a transfer that
+    /// The operation whose skip list the event carries, for a transfer that
     /// keeps one ([`WriteSettledGuard::reporting_skips`]).
-    skips: Option<Arc<SkipList>>,
+    skips_of: Option<Arc<WriteOperationState>>,
 }
 
 impl WriteSettledGuard {
@@ -48,17 +48,18 @@ impl WriteSettledGuard {
                 operation_id,
                 operation_type,
                 volume_id,
-                skips: None,
+                skips_of: None,
             }),
         }
     }
 
-    /// Carries `skips` (the operation's `WriteOperationState::skips`) on the
-    /// event, read when it fires, so it holds every skip the operation made
-    /// however it ended. A copy's, move's, and compress's starts chain this.
-    pub(crate) fn reporting_skips(mut self, skips: &Arc<SkipList>) -> Self {
+    /// Carries the skip list of `state`'s operation on the event, read when it
+    /// fires, so it holds every skip the operation made however it ended, and
+    /// how many items a copy or move didn't do. A copy's, move's, and
+    /// compress's starts chain this.
+    pub(crate) fn reporting_skips(mut self, state: &Arc<WriteOperationState>) -> Self {
         if let Some(inner) = self.inner.as_mut() {
-            inner.skips = Some(Arc::clone(skips));
+            inner.skips_of = Some(Arc::clone(state));
         }
         self
     }
@@ -71,7 +72,10 @@ impl Drop for WriteSettledGuard {
             operation_id: inner.operation_id.to_string(),
             operation_type: inner.operation_type,
             volume_id: inner.volume_id,
-            skipped: inner.skips.map(|skips| skips.snapshot()),
+            skipped: inner.skips_of.map(|state| SkippedItems {
+                not_done: state.endings.not_done(inner.operation_type),
+                ..state.skips.snapshot()
+            }),
         });
     }
 }

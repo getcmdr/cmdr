@@ -154,7 +154,7 @@ impl Operations {
                 let settled_guard = WriteSettledGuard::new(Arc::clone(&events), op_id.clone(), operation_type, None);
                 // A copy or move names what it left out; a delete or trash keeps no list.
                 let _settled_guard = match operation_type {
-                    WriteOperationType::Copy | WriteOperationType::Move => settled_guard.reporting_skips(&state.skips),
+                    WriteOperationType::Copy | WriteOperationType::Move => settled_guard.reporting_skips(&state),
                     _ => settled_guard,
                 };
 

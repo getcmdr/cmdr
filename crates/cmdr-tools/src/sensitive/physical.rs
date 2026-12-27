@@ -17,7 +17,11 @@
 //!   pays the full resolve once and an `lstat` per new folder after that.
 //! - **Off the caller's thread, with a deadline that fails closed**: a miss resolves on a thread of
 //!   its own and waits at most [`BUDGET`]; a mount that doesn't answer reads as [`Spelling::Unchecked`],
-//!   which the callers count as protected. The answer is cached too, so a hung folder costs one wait.
+//!   which the callers hand on as `Grounds::no_answer`: never let through, ❌ and never called
+//!   protected, since the engine waits for the share and asks again (#2594). That "no answer" isn't
+//!   remembered, so the share's return is seen at once; a late answer is.
+//! - **A mount that's gone is no answer either** (`platform::is_gone_mount`): its folder went with it, and a
+//!   folder that isn't there would be judged by its name alone.
 //! - A folder's answer is trusted for [`FRESH_FOR`]. No agent tool creates a link, so a link swapped
 //!   inside that window is somebody else's doing, and the next operation sees it.
 
@@ -28,6 +32,8 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use cmdr_fs::ignore_poison::IgnorePoison as _;
+use cmdr_operations::host::Grounds;
+
 use cmdr_fs::physical_walk::{WalkStop, resolve_physical, root_of, steps_of};
 
 /// How long a folder's resolved place is trusted.
@@ -44,15 +50,17 @@ pub(super) enum Spelling {
     Same,
     /// Where it really is.
     Real(String),
+    /// Really somewhere the app has no spelling for, so no rule can judge it.
+    NoAppText,
     /// Nothing proved where its folder goes in time: fail closed.
-    Unchecked,
+    Unchecked(Grounds),
 }
 
 /// A folder's place.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Place {
     Real(PathBuf),
-    Unchecked,
+    Unchecked(Grounds),
 }
 
 /// What folders resolved to, and when.
@@ -78,6 +86,9 @@ impl Cache {
     }
 
     fn remember(&self, folder: &Path, place: &Place) {
+        if matches!(place, Place::Unchecked(_)) {
+            return;
+        }
         let mut table = self.folders.lock_ignore_poison();
         if table.len() >= MAX_FOLDERS {
             table.clear();
@@ -95,7 +106,7 @@ impl Cache {
         let place = match (folder.parent(), folder.file_name()) {
             (Some(parent), Some(name)) => match self.place_of(parent) {
                 Place::Real(parent_real) => step(&parent_real, name, folder),
-                Place::Unchecked => Place::Unchecked,
+                unchecked @ Place::Unchecked(_) => unchecked,
             },
             // A root has no links in it.
             _ => Place::Real(folder.to_path_buf()),
@@ -110,6 +121,9 @@ fn step(parent_real: &Path, name: &std::ffi::OsStr, folder: &Path) -> Place {
     let candidate = parent_real.join(name);
     match std::fs::symlink_metadata(&candidate) {
         Ok(meta) if !meta.is_symlink() => Place::Real(candidate),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound && super::platform::is_gone_mount(&candidate) => {
+            Place::Unchecked(Grounds::NO_ANSWER)
+        }
         // Missing: it will be created as a real folder, so the tail stays where it is.
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Place::Real(candidate),
         // A step under a plain file is a place inside an archive (`photos.zip/docs`): no disk link can
@@ -119,9 +133,18 @@ fn step(parent_real: &Path, name: &std::ffi::OsStr, folder: &Path) -> Place {
             Ok(real) => Place::Real(real),
             // A link that leads nowhere yet: its target's missing tail is the same story as a missing
             // folder, but nothing says where it ends, so it isn't proved.
-            Err(WalkStop::Io { .. } | WalkStop::Refused { .. } | WalkStop::TooManyLinks) => Place::Unchecked,
+            Err(WalkStop::Io { error, .. }) => Place::Unchecked(why(&error)),
+            Err(WalkStop::Refused { .. } | WalkStop::TooManyLinks) => Place::Unchecked(Grounds::REFUSED),
         },
-        Err(_) => Place::Unchecked,
+        Err(error) => Place::Unchecked(why(&error)),
+    }
+}
+
+/// Whether asking `error`'s place again may get an answer.
+fn why(error: &std::io::Error) -> Grounds {
+    match error.kind() {
+        std::io::ErrorKind::PermissionDenied => Grounds::REFUSED,
+        _ => Grounds::NO_ANSWER,
     }
 }
 
@@ -142,12 +165,12 @@ pub(super) fn of_entry_in(cache: &Arc<Cache>, path: &str, budget: Duration) -> S
         None => within(cache, folder, budget),
     };
     match place {
-        Place::Unchecked => Spelling::Unchecked,
+        Place::Unchecked(why) => Spelling::Unchecked(why),
         Place::Real(real_folder) => {
             let real = real_folder.join(name);
             match real == native {
                 true => Spelling::Same,
-                false => cmdr_fs::app_path::app_text::of_native(&real).map_or(Spelling::Unchecked, Spelling::Real),
+                false => cmdr_fs::app_path::app_text::of_native(&real).map_or(Spelling::NoAppText, Spelling::Real),
             }
         }
     }
@@ -162,13 +185,12 @@ fn within(cache: &Arc<Cache>, folder: &Path, budget: Duration) -> Place {
         .spawn(move || {
             let _ = send.send(worker_cache.place_of(&worker_folder));
         });
-    let place = match (spawned, answer.recv_timeout(budget)) {
+    match (spawned, answer.recv_timeout(budget)) {
         (Ok(_), Ok(place)) => place,
-        (Err(_), _) | (_, Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected)) => Place::Unchecked,
-    };
-    // A hung folder costs one wait, not one per entry.
-    cache.remember(folder, &place);
-    place
+        (Err(_), _) | (_, Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected)) => {
+            Place::Unchecked(Grounds::NO_ANSWER)
+        }
+    }
 }
 
 #[cfg(all(test, unix))] // the cells place real temp folders and links
@@ -278,28 +300,40 @@ mod tests {
     }
 
     #[test]
-    fn a_folder_that_never_answers_reads_as_unchecked_and_is_remembered() {
+    fn a_folder_that_does_not_answer_in_time_is_asked_again() {
         let (_dir, root) = setup();
+        std::fs::create_dir_all(root.join("slow")).expect("folder");
         let cache = fresh();
-        let folder = root.join("hung");
-        // A resolve that doesn't finish in time: the thread is abandoned, the folder fails closed.
-        let (hold, wait) = channel::<()>();
-        let slow = Arc::clone(&cache);
-        let (send, answer) = channel();
-        std::thread::spawn(move || {
-            let _ = wait.recv();
-            let _ = send.send(slow.place_of(Path::new("/")));
-        });
-        assert!(matches!(
-            answer.recv_timeout(Duration::from_millis(50)),
-            Err(RecvTimeoutError::Timeout)
-        ));
-        cache.remember(&folder, &Place::Unchecked);
-        let entry = text(&folder.join("x"));
+        let entry = text(&root.join("slow/x"));
+        // The resolve can't get past the table while this holds it, as it couldn't past a hung mount.
+        let hung = cache.folders.lock_ignore_poison();
+        let asker = Arc::clone(&cache);
+        let folder = root.join("slow");
+        let answer = std::thread::spawn(move || within(&asker, &folder, Duration::from_millis(20)))
+            .join()
+            .expect("an answer");
+        assert_eq!(answer, Place::Unchecked(Grounds::NO_ANSWER));
+        drop(hung);
         assert_eq!(
-            of_entry_in(&cache, &entry, Duration::from_millis(50)),
-            Spelling::Unchecked
+            of_entry_in(&cache, &entry, BUDGET),
+            Spelling::Same,
+            "it answers now, and nothing remembered that it didn't"
         );
-        drop(hold);
+    }
+
+    #[test]
+    fn a_folder_nobody_may_read_is_refused_and_stays_refused() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let (_dir, root) = setup();
+        let shut = root.join("shut");
+        std::fs::create_dir_all(shut.join("inner")).expect("folders");
+        std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o000)).expect("shut it");
+        let still_readable = std::fs::symlink_metadata(shut.join("inner")).is_ok(); // a test run as root
+        let spelling = of_entry_in(&fresh(), &text(&shut.join("inner/x")), BUDGET);
+        std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o700)).expect("open it again");
+        if !still_readable {
+            assert_eq!(spelling, Spelling::Unchecked(Grounds::REFUSED));
+        }
     }
 }

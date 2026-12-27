@@ -18,7 +18,9 @@ use super::cancellable::run_cancellable_scoped;
 use super::endings::NotLanded;
 use super::event_sinks::OperationEventSink;
 use super::mount_boundary::refused_at;
+use super::protected_check::{self, Verdict};
 use super::scan_walker::{WalkContext, walk_dir_recursive};
+use super::transfer::volume::{PathRole, failed_path_text, map_volume_error};
 use cmdr_operation_log::types::SkipReason;
 
 use super::state::{ScanResult, WriteOperationState};
@@ -120,10 +122,16 @@ fn scan_sources_internal(
     // (`WriteOperationState::protected`). The source being walked sets where its
     // entries land: `landing` joined with the path under the source's parent.
     let walking_from: std::cell::Cell<Option<&Path>> = std::cell::Cell::new(None);
+    // ❗ One nobody can look at ends the scan, before anything moved: ❌ never let through, and
+    // ❌ never called protected (`crate::protected_check`).
+    let not_checked: std::cell::RefCell<Option<WriteOperationError>> = std::cell::RefCell::new(None);
     let leave_out_protected = |path: &Path, is_directory: bool| {
         let Some(protected) = state.protected.as_deref() else {
             return false;
         };
+        if not_checked.borrow().is_some() {
+            return true;
+        }
         // A path with no app spelling can't be judged, so it stays out: fail closed.
         let landed_at = |path: &Path| crate::wire_paths::engine_app(path).ok();
         let lands = landing.zip(walking_from.get()).and_then(|(landing, from)| {
@@ -132,25 +140,49 @@ fn scan_sources_internal(
         });
         // Judged against what the person agreed to, and only where it merges into a folder that
         // was there before (the scan runs before anything is created, so a folder there now was).
-        let lands_out = |lands: PathBuf| match landed_at(&lands) {
-            None => true,
-            Some(landing) => {
-                let grounds = protected.lands_in(&landing, is_directory);
-                state.landing_stays_out(&landing, grounds, || {
-                    lands
-                        .parent()
-                        .is_some_and(|folder| cmdr_fs::disk::symlink_metadata(folder).is_ok())
-                })
+        let folder_existed = || {
+            lands
+                .as_deref()
+                .and_then(Path::parent)
+                .is_some_and(|folder| cmdr_fs::disk::symlink_metadata(folder).is_ok())
+        };
+        let ask = || {
+            let app = crate::wire_paths::engine_app(path).ok()?;
+            let landing = match &lands {
+                Some(lands) => Some(landed_at(lands)?),
+                None => None,
+            };
+            Some(match &landing {
+                Some(landing) => protected_check::judge(protected, &app, is_directory, Some(landing), |at, grounds| {
+                    state.landing_stays_out(at, grounds, folder_existed)
+                }),
+                None => protected_check::judge_where_it_sits(protected, &app, is_directory),
+            })
+        };
+        // Asked twice: a disk that was asleep answers the second time.
+        let verdict = match ask() {
+            Some(Verdict::CantTell { .. }) if !state.intent().is_cancelled() => ask(),
+            verdict => verdict,
+        };
+        let left_out = match verdict {
+            Some(Verdict::Goes) => false,
+            Some(Verdict::StaysOut) | None => true,
+            Some(Verdict::CantTell { end, at, why }) => {
+                let role = match end {
+                    protected_check::End::Source => PathRole::Source,
+                    protected_check::End::Destination => PathRole::Destination,
+                };
+                let error = protected_check::no_answer(&at, why);
+                *not_checked.borrow_mut() = Some(map_volume_error(&failed_path_text(&at), role, error));
+                return true;
             }
         };
-        let left_out = match crate::wire_paths::engine_app(path) {
-            Ok(app) => protected.sits_in(&app, is_directory).any() || lands.is_some_and(lands_out),
-            Err(_) => true,
-        };
         if left_out {
-            state
-                .skips
-                .record(crate::wire_paths::engine_text(path), SkipCause::Protected);
+            let shown = crate::wire_paths::engine_text(path);
+            match is_directory {
+                true => state.skips.record_folder(shown, SkipCause::Protected, None),
+                false => state.skips.record(shown, SkipCause::Protected),
+            }
             // Never in the scan's list, so the engine that copies it can't say it.
             state.settle(NotLanded::because(SkipReason::Protected).ending(0), 1);
         }
@@ -243,6 +275,9 @@ fn scan_sources_internal(
             volume_id,
             &ctx,
         )?;
+        if let Some(error) = not_checked.take() {
+            return Err(error);
+        }
     }
 
     // Emit final scanning progress. The scan-phase bar reports the dedup'd

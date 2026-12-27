@@ -24,6 +24,7 @@ use super::left_out::{LeftOut, Unpackable};
 use super::outage_wait::read_through_outages;
 use super::routing::app_entry_name_text;
 use crate::packed_originals::{Look, PackedOriginal, look_at_planned_file};
+use crate::protected_check;
 use crate::transfer::volume::{failed_path_text, take_out_unreached};
 use crate::wire_paths::os_key_under;
 use cmdr_fs::entry::{FileEntry, ListedNode};
@@ -367,13 +368,13 @@ async fn plan_sources_with_context(
                     // A protected entry (an agent's compress only) never enters the
                     // plan, a folder with its subtree, so the archive can't carry what
                     // the gate never saw inside (`host::ProtectedEntries`). A link is
-                    // judged as the link.
-                    if let Some(protected) = state.protected.as_deref()
-                        && protected
-                            .sits_in(&child_path, child.is_directory && !child.is_symlink)
-                            .any()
+                    // judged as the link. One nobody can look at waits for its share.
+                    let is_folder = child.is_directory && !child.is_symlink;
+                    let asked = || async { protected_check::sits_out(state, &child_path, is_folder) };
+                    if read_through_outages(state, source, &child_path, announce.as_ref(), volume_read_error, asked)
+                        .await?
                     {
-                        state.skips.record(failed_path_text(&child_path), SkipCause::Protected);
+                        protected_check::note_left_out(state, &child_path, is_folder);
                         left_out.note(&child_path, Unpackable::Other);
                         continue;
                     }

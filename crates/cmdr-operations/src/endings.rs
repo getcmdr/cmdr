@@ -210,6 +210,9 @@ pub(crate) struct HeaderCounts {
 struct Totals {
     /// Items and bytes, once the operation knows them.
     planned: Option<(usize, u64)>,
+    /// What was left out before the plan was made, so the plan doesn't count it: a source gone by
+    /// then, a protected entry a scan met.
+    left_before_plan: usize,
     landed: usize,
     in_place: usize,
     removed: usize,
@@ -283,7 +286,9 @@ impl Endings {
     /// The operation knows what it's asked to carry: `items` in the unit its endings count, and
     /// their `bytes`.
     pub(crate) fn plan(&self, items: usize, bytes: u64) {
-        self.0.lock_ignore_poison().planned = Some((items, bytes));
+        let mut totals = self.0.lock_ignore_poison();
+        totals.left_before_plan = totals.skipped();
+        totals.planned = Some((items, bytes));
     }
 
     /// [`Self::plan`] for an operation that takes items away: the bytes a finished one's history names
@@ -297,6 +302,9 @@ impl Endings {
     /// [`Self::plan`] for an engine that adds to what is planned already.
     pub(crate) fn plan_more(&self, items: usize, bytes: u64) {
         let mut totals = self.0.lock_ignore_poison();
+        if totals.planned.is_none() {
+            totals.left_before_plan = totals.skipped();
+        }
         let (known_items, known_bytes) = totals.planned.unwrap_or((0, 0));
         totals.planned = Some((known_items + items, known_bytes + bytes));
     }
@@ -389,6 +397,21 @@ impl Endings {
         let totals = self.0.lock_ignore_poison();
         let (planned, _) = totals.planned?;
         Some(planned.max(totals.settled()).saturating_sub(totals.moved()))
+    }
+
+    /// How many items a copy or move didn't do, whyever: left out, or never reached before it
+    /// stopped. For a move, an original that stayed counts. `None` before it knew what it had to
+    /// do, and for the other kinds, whose plan isn't in the unit of what they left out.
+    pub(crate) fn not_done(&self, operation_type: WriteOperationType) -> Option<u64> {
+        let totals = self.0.lock_ignore_poison();
+        let done = match operation_type {
+            WriteOperationType::Copy => totals.landed,
+            WriteOperationType::Move => totals.moved(),
+            _ => return None,
+        };
+        let (planned, _) = totals.planned?;
+        let asked = (planned + totals.left_before_plan).max(totals.settled());
+        Some(asked.saturating_sub(done + totals.in_place) as u64)
     }
 
     /// How many items landed so far.

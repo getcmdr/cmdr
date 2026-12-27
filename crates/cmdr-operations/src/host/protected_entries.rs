@@ -19,6 +19,10 @@ use cmdr_fs::app_path::AppPath;
 /// A symlink is judged as the link, by name: the engine never follows one
 /// inside an agent's tree (a link it can't land as a link stays at the source,
 /// counted `link`), so ❌ don't follow it to decide.
+///
+/// ❗ A place the host can't look at (its share is gone) answers [`Grounds::no_answer`], ❌ never
+/// a kind it might be: the engine waits for the share and asks again
+/// (`crate::protected_check`), and lets nothing through without an answer.
 pub trait ProtectedEntries: Send + Sync {
     /// What protected ground the entry at `path` (on the operation's SOURCE
     /// volume, as that volume spells it) is where it sits: private data, Cmdr's
@@ -49,6 +53,13 @@ pub struct Grounds {
     pub repo_hooks: bool,
     /// Cmdr's own data: no agent reaches it, whoever agrees.
     pub cmdr_data: bool,
+    /// The host got no answer about the place (a mount that hangs or is gone, and may come back), so
+    /// the kinds above are only what its name says. Counts as protected ground everywhere, and no yes
+    /// covers it.
+    pub no_answer: bool,
+    /// Like `no_answer`, for a place that can't be read (access taken away, a link loop): asking again
+    /// gets the same.
+    pub refused: bool,
 }
 
 impl Grounds {
@@ -58,12 +69,42 @@ impl Grounds {
         autostart: false,
         repo_hooks: false,
         cmdr_data: false,
+        no_answer: false,
+        refused: false,
     };
 
-    /// Whether any kind is set.
+    /// A place that gave no answer.
+    pub const NO_ANSWER: Self = Self {
+        no_answer: true,
+        ..Self::NONE
+    };
+
+    /// A place that can't be read.
+    pub const REFUSED: Self = Self {
+        refused: true,
+        ..Self::NONE
+    };
+
+    /// Whether nobody could look at the place.
+    #[must_use]
+    pub const fn is_unchecked(self) -> bool {
+        self.no_answer || self.refused
+    }
+
+    /// Only what is known of the place, whether or not it could be looked at.
+    #[must_use]
+    pub const fn known(self) -> Self {
+        Self {
+            no_answer: false,
+            refused: false,
+            ..self
+        }
+    }
+
+    /// Whether any kind is set, or none could be ruled out.
     #[must_use]
     pub const fn any(self) -> bool {
-        self.private || self.autostart || self.cmdr_data
+        self.private || self.autostart || self.cmdr_data || self.is_unchecked()
     }
 
     /// Both sets of kinds.
@@ -76,6 +117,8 @@ impl Grounds {
                 && (other.repo_hooks || !other.autostart)
                 && (self.autostart || other.autostart),
             cmdr_data: self.cmdr_data || other.cmdr_data,
+            no_answer: self.no_answer || other.no_answer,
+            refused: self.refused || other.refused,
         }
     }
 
@@ -83,12 +126,16 @@ impl Grounds {
     /// there: a repository's hooks and nothing else (no private data, no OS autostart place).
     #[must_use]
     pub const fn merges_only_into_what_was_there(self) -> bool {
-        self.repo_hooks && !self.private && !self.cmdr_data
+        self.repo_hooks && !self.private && !self.cmdr_data && !self.is_unchecked()
     }
 
-    /// Whether every kind set here is set in `agreed`. Cmdr's data never is.
+    /// Whether every kind set here is set in `agreed`. Cmdr's data never is, nor a place nobody
+    /// could look at.
     #[must_use]
     pub const fn within(self, agreed: Self) -> bool {
-        !self.cmdr_data && (!self.private || agreed.private) && (!self.autostart || agreed.autostart)
+        !self.cmdr_data
+            && !self.is_unchecked()
+            && (!self.private || agreed.private)
+            && (!self.autostart || agreed.autostart)
     }
 }

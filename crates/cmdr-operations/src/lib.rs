@@ -173,6 +173,7 @@ mod packed_originals;
 mod picked_items;
 mod placed_entries;
 mod preflight;
+mod protected_check;
 #[cfg(test)]
 mod rename_listing_patch_tests;
 mod source_entry;

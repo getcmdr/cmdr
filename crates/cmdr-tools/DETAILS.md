@@ -1630,15 +1630,15 @@ swapped link reads as a different place), `sits_in` (what ground an entry is whe
 really is, once per folder and file; a folder protected only when what's UNDER it is: a `.env` FOLDER is walked), and
 `lands_in` (what ground an entry would LAND in, by `write_target_gate`'s rules, likewise on both spellings, autostart
 included: `app` merging into a repo lands `app/.git/hooks`, which is autostart ground while `.git` itself is walked).
-Both answer every kind (`Grounds`: private, autostart, Cmdr's data) and are the engine's protected-entries hook
-(`protected_entries()`, installed by `lib.rs` through `host_wiring::operations::install`, so this module never imports
-the host back), for every agent copy, compress, and move; the engine lets through only what the person's yes covered,
-place by place and kind by kind (`crates/cmdr-operations/DETAILS.md` § "An agent's write: answers at start"). The
-engine, never these rules, keeps links: it never dereferences one inside an agent's tree. `holds_within` answers EVERY
-kind of protected ground UNDER a path (`rules::*_under`): the rules are anchored, so a source above an anchor loses the
-name that protected its children when it moves, and a folder landing above one merges into it. `CmdrData` only where the
-REAL data dir sits under the path, so a Unity project's `Library` isn't refused with a false sentence. The fold sees
-through case (the long s included) and the code points HFS+ ignores in a name.
+Both answer every kind (`Grounds`: private, autostart, Cmdr's data; or that nobody could look) and are the engine's
+protected-entries hook (`protected_entries()`, installed by `lib.rs` through `host_wiring::operations::install`, so this
+module never imports the host back), for every agent copy, compress, and move; the engine lets through only what the
+person's yes covered, place by place and kind by kind (`crates/cmdr-operations/DETAILS.md` § "An agent's write: answers
+at start"). The engine, never these rules, keeps links: it never dereferences one inside an agent's tree. `holds_within`
+answers EVERY kind of protected ground UNDER a path (`rules::*_under`): the rules are anchored, so a source above an
+anchor loses the name that protected its children when it moves, and a folder landing above one merges into it.
+`CmdrData` only where the REAL data dir sits under the path, so a Unity project's `Library` isn't refused with a false
+sentence. The fold sees through case (the long s included) and the code points HFS+ ignores in a name.
 
 **Where each tool checks:**
 
@@ -1647,8 +1647,10 @@ through case (the long s included) and the code points HFS+ ignores in a name.
   destination `~/cfg` to `~/.config`) hides a profile or an autostart place from the lexical spelling. A folder not
   created yet resolves by its longest existing ancestor plus the missing tail (a landing's deeper folders are made
   later, as real folders). One `lstat` per new folder (its parent's cached place plus a step; the full walk only for a
-  link), the miss on a thread with a 2 s deadline, and a folder that doesn't answer fails CLOSED (counted protected, and
-  remembered, so one hung folder costs one wait). An entry that is itself a link is judged as the link.
+  link), the miss on a thread with a 2 s deadline. A folder that doesn't answer fails CLOSED as `Grounds::no_answer`, ❌
+  never as private: the engine waits for the share and asks again, so "no answer" isn't remembered (#2594). A place
+  nobody may read is `Grounds::refused`. A missing folder right in `/Volumes` is a mount that's gone, so it's
+  `no_answer` too, ❌ never a folder yet to be made. An entry that is itself a link is judged as the link.
 - `inspect_file`: `inspect_path_with` runs `path_gate` first, on the runner's blocking thread, before anything opens the
   file or materializes an archive entry. `foo.zip/.ssh/id_rsa` is caught on the virtual path. A hung mount makes the row
   `unreachable`, which reads nothing either.

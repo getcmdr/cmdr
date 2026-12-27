@@ -395,7 +395,7 @@ pub(super) async fn list(
         };
         let landing = format!("{}/{}", destination.path.trim_end_matches('/'), entry.name.wire());
         if is_folder(engine, &destination.volume_id, &landing).await {
-            landings.extend(protected_landings(&**gate, &index, &top, &landing));
+            landings.extend(protected_landings(&**gate, &index, &top, &landing)?);
         }
     }
     // The cap on what the streams may deliver: the limit, or what the destination has room for less
@@ -433,13 +433,14 @@ pub(super) async fn list(
 }
 
 /// Every entry under the archive's folder `top` that would land in protected or autostart ground
-/// under `landing` (the host's rules by name, as the engine judges each entry where it lands).
+/// under `landing` (the host's rules by name, as the engine judges each entry where it lands). A
+/// place nobody can look at refuses the call: no question could say what it is.
 fn protected_landings(
     gate: &dyn crate::host::ContentGate,
     index: &ArchiveIndex,
     top: &str,
     landing: &str,
-) -> Vec<CarriedProtected> {
+) -> Result<Vec<CarriedProtected>, Failure<ExtractRefusal>> {
     let mut found = Vec::new();
     let mut folders = vec![top.to_string()];
     while let Some(folder) = folders.pop() {
@@ -452,6 +453,13 @@ fn protected_landings(
             let text = format!("{landing}/{rel}");
             if let Ok(at) = app_path::<ExtractRefusal>(&text, "path") {
                 let grounds = gate.lands_in(&at, node.is_dir);
+                if grounds.is_unchecked() {
+                    return Err(Failure::Tool(ExtractRefusal::Transfer(
+                        TransferRefusal::WriteTargetUnchecked {
+                            path: landing.to_string(),
+                        },
+                    )));
+                }
                 if grounds != Grounds::NONE {
                     found.push(CarriedProtected::LandsIn { path: text, grounds });
                 }
@@ -461,7 +469,7 @@ fn protected_landings(
             }
         }
     }
-    found
+    Ok(found)
 }
 
 /// Walk what an extract would take: refuse an encrypted entry, a bomb's shape (unless `forced`), and

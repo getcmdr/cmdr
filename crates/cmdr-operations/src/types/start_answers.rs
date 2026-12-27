@@ -237,6 +237,12 @@ pub struct SkippedItems {
     /// Every item skipped, named above or not: `total - items.len()` were
     /// skipped past the cap.
     pub total: u64,
+    /// How many of the operation's items it didn't do, whyever: left out, or never reached before
+    /// it stopped (`Endings::not_done`). `None` where it doesn't know. For the host's record of how
+    /// it ended: it doesn't cross the wire.
+    #[serde(skip)]
+    #[specta(skip)]
+    pub not_done: Option<u64>,
 }
 
 /// One item an operation left out, and why.
@@ -249,6 +255,15 @@ pub struct SkippedItem {
     pub path: String,
     /// Why it stayed.
     pub reason: SkipCause,
+    /// Whether it's a folder that stayed with everything in it. For the host's record, like
+    /// `SkippedItems::not_done`.
+    #[serde(skip)]
+    #[specta(skip)]
+    pub whole_folder: bool,
+    /// How many files such a folder holds, where somebody counted. For the host's record too.
+    #[serde(skip)]
+    #[specta(skip)]
+    pub files_inside: Option<u64>,
 }
 
 /// Why an operation left an item out. Typed, ❌ never a sentence: whoever reads

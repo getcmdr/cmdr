@@ -513,13 +513,17 @@ pub(crate) fn sits_in(path: &str, is_directory: bool) -> Grounds {
     match physical::of_entry(path) {
         physical::Spelling::Same => by_name,
         physical::Spelling::Real(real) => by_name.with(sits_in_on(&real, is_directory, data_dir.as_deref(), &MOVED)),
-        // Nothing proved where its folder goes in time: it fails closed, as an entry the rules protect.
-        physical::Spelling::Unchecked => by_name.with(Grounds {
-            private: true,
-            ..Grounds::NONE
-        }),
+        // No rule can read it there: it fails closed, as an entry the rules protect.
+        physical::Spelling::NoAppText => by_name.with(PRIVATE),
+        // Nobody could look, which the engine waits out or stops at (`Grounds::no_answer`).
+        physical::Spelling::Unchecked(why) => by_name.with(why),
     }
 }
+
+const PRIVATE: Grounds = Grounds {
+    private: true,
+    ..Grounds::NONE
+};
 
 /// The path a folder is judged by: what sits under it.
 fn judged_as(path: &str, is_directory: bool) -> std::borrow::Cow<'_, str> {
@@ -536,10 +540,7 @@ fn read_grounds(judged: &str, data_dir: Option<&Path>, moved: &[Moved]) -> Groun
             cmdr_data: true,
             ..Grounds::NONE
         },
-        Err(_) => Grounds {
-            private: true,
-            ..Grounds::NONE
-        },
+        Err(_) => PRIVATE,
     }
 }
 
@@ -561,10 +562,8 @@ pub(crate) fn lands_in(path: &str, is_directory: bool) -> Grounds {
     match physical::of_entry(path) {
         physical::Spelling::Same => by_name,
         physical::Spelling::Real(real) => by_name.with(lands_in_on(&real, is_directory, data_dir.as_deref(), &MOVED)),
-        physical::Spelling::Unchecked => by_name.with(Grounds {
-            private: true,
-            ..Grounds::NONE
-        }),
+        physical::Spelling::NoAppText => by_name.with(PRIVATE),
+        physical::Spelling::Unchecked(why) => by_name.with(why),
     }
 }
 

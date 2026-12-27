@@ -349,7 +349,7 @@ impl crate::Operations {
                     WriteOperationType::Copy,
                     Some(settled_volume_id),
                 )
-                .reporting_skips(&state.skips);
+                .reporting_skips(&state);
                 // What the source keeps warm for this copy (a restic repo's index),
                 // held through every pause and dropped with this body when the copy
                 // settles, however it settles (`Volume::hold_for_transfer`).
