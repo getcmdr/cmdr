@@ -212,6 +212,13 @@ pub fn names_gate(path: &str) -> Result<(), Protected> {
     check_rules(path, (from_app().data_dir_place)().as_deref(), &MOVED)
 }
 
+/// The same rules for a home that isn't this machine's: no data folder of Cmdr's, and none of this machine's moved
+/// per-user dirs.
+#[cfg(any(test, feature = "testing"))]
+pub(crate) fn rules_gate(path: &str) -> Result<(), Protected> {
+    check_rules(path, None, &[])
+}
+
 fn gate_against(path: &str, data_dir: Option<&Path>) -> Result<(), GateStop> {
     gate_on(path, data_dir, &MOVED_DIRS)
 }

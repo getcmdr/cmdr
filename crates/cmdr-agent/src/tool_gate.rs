@@ -23,7 +23,7 @@ use cmdr_tools::error_codes::INVALID_PARAMS;
 use cmdr_tools::policy::{CallFacts, Refusal, Verdict, admit};
 use cmdr_tools::propose::evidence::EvidenceScope;
 use cmdr_tools::propose::rename::{Proposer, RenameDispatchOutcome, RenameProposalSnapshot};
-use cmdr_tools::{Access, Caller, ToolCtx, ToolError, execute_tool, meta, tool_access, validate_params};
+use cmdr_tools::{Access, Caller, ToolCtx, ToolError, ToolResult, execute_tool, meta, tool_access, validate_params};
 use cmdr_tools::{AgentToolResult, ToolId};
 
 /// What a tool call knows about the turn it runs in: who started it, for the gate, and the
@@ -162,7 +162,7 @@ fn error_content(error: &ToolError) -> Value {
 /// It fails closed but never overwrites: a result that already answered keeps its own verdict,
 /// so a plan that DID stage can't be reported as staging nothing. That would be the same
 /// dishonesty pointed the other way, and the user's panel would contradict it.
-fn ensure_review_verdict(tool: &ToolId, result: &mut AgentToolResult) {
+pub(crate) fn ensure_review_verdict(tool: &ToolId, result: &mut AgentToolResult) {
     if tool_access(tool.as_wire_name()) != Some(Access::Propose) || !result.reports_a_problem() {
         return;
     }
@@ -245,42 +245,58 @@ fn ended_early(call: &AgentToolCall, ended: &JoinError) -> DispatchOutcome {
     }
 }
 
+/// The answer for a call the gate or the schema turns away, before anything runs it. `None` lets it run.
+pub(crate) fn refused_before_running(call: &AgentToolCall, origin: TurnOrigin) -> Option<AgentToolResult> {
+    if let Some(refusal) = refuse_unavailable(&call.call_id, &call.tool, origin) {
+        return Some(refusal);
+    }
+    // The schema gate, ahead of the branch so it covers every agent call. `execute_tool`
+    // runs it too, for its own callers; `propose_rename_plan` never reaches `execute_tool`,
+    // and a model guesses an argument at it as readily as at a read tool. Checking one small object
+    // twice costs nothing next to a provider round trip, and neither dispatch path has to know what
+    // the other does.
+    let problem = validate_params(call.tool.as_wire_name(), &call.arguments).err()?;
+    // The one trace a refused call leaves. Without it, a plan that never reached the
+    // proposal store is invisible: the log showed the provider round trips and the repeat
+    // breaker firing, and nothing at all about WHY the first call died, which is what made
+    // one real report a transcript dive. The typed `data` rides along, since that — never
+    // the sentence — is what says which properties were wrong.
+    log::warn!(
+        target: "agent::tools",
+        "{} was refused before dispatch by the schema gate: {} ({})",
+        call.tool.as_wire_name(), // allowed-log-private: an agent tool's wire name of our own
+        problem.message,
+        problem.data.as_ref().unwrap_or(&Value::Null)
+    );
+    Some(AgentToolResult {
+        call_id: call.call_id.clone(),
+        content: wrong_params_content(call, &problem),
+        elided: false,
+    })
+}
+
+/// What a tool answered, as the result the model reads.
+pub(crate) fn shaped(call: &AgentToolCall, answer: ToolResult) -> AgentToolResult {
+    AgentToolResult {
+        call_id: call.call_id.clone(),
+        content: match answer {
+            Ok(content) => content,
+            Err(err) if is_about_the_params(&err) => wrong_params_content(call, &err),
+            Err(err) => error_content(&err),
+        },
+        elided: false,
+    }
+}
+
 async fn route_call<R: Runtime>(
     app: &AppHandle<R>,
     scope: EvidenceScope,
     call: &AgentToolCall,
     turn: CallContext<'_>,
 ) -> DispatchOutcome {
-    if let Some(refusal) = refuse_unavailable(&call.call_id, &call.tool, turn.origin) {
+    if let Some(refused) = refused_before_running(call, turn.origin) {
         return DispatchOutcome {
-            result: refusal,
-            proposal: None,
-        };
-    }
-    // The schema gate, ahead of the branch so it covers every agent call. `execute_tool`
-    // runs it too, for its own callers; `propose_rename_plan` below never reaches `execute_tool`,
-    // and a model guesses an argument at it as readily as at a read tool. Checking one small object
-    // twice costs nothing next to a provider round trip, and neither dispatch path has to know what
-    // the other does.
-    if let Err(problem) = validate_params(call.tool.as_wire_name(), &call.arguments) {
-        // The one trace a refused call leaves. Without it, a plan that never reached the
-        // proposal store is invisible: the log showed the provider round trips and the repeat
-        // breaker firing, and nothing at all about WHY the first call died, which is what made
-        // one real report a transcript dive. The typed `data` rides along, since that — never
-        // the sentence — is what says which properties were wrong.
-        log::warn!(
-            target: "agent::tools",
-            "{} was refused before dispatch by the schema gate: {} ({})",
-            call.tool.as_wire_name(), // allowed-log-private: an agent tool's wire name of our own
-            problem.message,
-            problem.data.as_ref().unwrap_or(&Value::Null)
-        );
-        return DispatchOutcome {
-            result: AgentToolResult {
-                call_id: call.call_id.clone(),
-                content: wrong_params_content(call, &problem),
-                elided: false,
-            },
+            result: refused,
             proposal: None,
         };
     }
@@ -319,22 +335,7 @@ async fn route_call<R: Runtime>(
     // vocabulary.
     let ctx = ToolCtx::for_agent(turn.origin, turn.cancel.clone(), scope.conversation_id());
     let outcome = execute_tool(app, &ctx, call.tool.as_wire_name(), &call.arguments).await;
-    let result = match outcome {
-        Ok(content) => AgentToolResult {
-            call_id: call.call_id.clone(),
-            content,
-            elided: false,
-        },
-        Err(err) => AgentToolResult {
-            call_id: call.call_id.clone(),
-            content: if is_about_the_params(&err) {
-                wrong_params_content(call, &err)
-            } else {
-                error_content(&err)
-            },
-            elided: false,
-        },
-    };
+    let result = shaped(call, outcome);
     // Image facts are the only tool result a later rename plan may cite as evidence, so
     // the ledger records what this call actually handed the model. See
     // `propose/evidence.rs` for the guardrail and its revocation seam.

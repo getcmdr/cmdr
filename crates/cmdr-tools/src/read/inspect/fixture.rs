@@ -1,8 +1,16 @@
 //! What the inspect cells share, here and in the app: the rule every row keeps, and authored PDFs.
 
+use std::sync::atomic::AtomicBool;
+
+use cmdr_fs::volume::VolumeId;
 use pdf_extract::content::{Content as PdfOps, Operation};
 use pdf_extract::{Document, Object, Stream, dictionary};
 use serde_json::Value;
+
+use super::place::{InspectRow, PlacedRows};
+use super::{Ask, FileRow, ReadFailure, ok_row, parse_params, read_content, shape_ok, status_for};
+use crate::standalone::Contents;
+use crate::{ToolError, ToolResult, sensitive};
 
 /// Every leaf of `value` is a string, a number, or a flag: nowhere for bytes to hide.
 pub fn assert_text_only(value: &Value, at: &str) {
@@ -123,4 +131,55 @@ pub fn two_page_pdf() -> Vec<u8> {
         ],
         Some(("Quarterly report", "Acme Finance")),
     ))
+}
+
+/// `inspect_file` over files that stand in for the ones the call names: `contents` answers what's at a path. The
+/// params, the protected names, the readers, and the answer's shape are the tool's own; an archive reads as a binary,
+/// since only a volume route opens one.
+///
+/// # Errors
+///
+/// What the params refused.
+pub(crate) fn inspect_over(
+    params: &Value,
+    volume_id: &VolumeId,
+    contents: &(dyn Fn(&str) -> Contents + Sync),
+) -> ToolResult {
+    let params = parse_params(params)?;
+    let paths = params.paths.clone();
+    let ask = params.into_ask();
+    let rows = paths
+        .iter()
+        .map(|path| {
+            Some(InspectRow {
+                volume_id: Some(volume_id.clone()),
+                row: row_over(path, &ask, contents(path)),
+            })
+        })
+        .collect();
+    let answer = shape_ok(&paths, PlacedRows { rows, nearby: None });
+    serde_json::to_value(answer).map_err(|e| ToolError::internal(e.to_string()))
+}
+
+fn row_over(path: &str, ask: &Ask, contents: Contents) -> FileRow {
+    let owned = path.to_string();
+    if let Err(reason) = sensitive::rules_gate(path) {
+        return FileRow::protected(owned, reason);
+    }
+    let Ok(at) = cmdr_fs::app_path::app_text::parse_on_volume(path) else {
+        return FileRow::Missing { path: owned };
+    };
+    let (copy, modified) = match contents {
+        Contents::Nothing => return FileRow::Missing { path: owned },
+        Contents::Folder => return FileRow::Folder { path: owned },
+        Contents::File { copy, modified } => (copy, modified),
+    };
+    let size = match std::fs::metadata(&copy) {
+        Ok(metadata) => metadata.len(),
+        Err(error) => return status_for(owned, ReadFailure::Io(error)),
+    };
+    match read_content(&copy, size, ask, &AtomicBool::new(false)) {
+        Ok(content) => ok_row(owned, &at, Some(size), modified, content),
+        Err(failure) => status_for(owned, failure),
+    }
 }

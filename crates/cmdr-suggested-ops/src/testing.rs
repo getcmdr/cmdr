@@ -56,6 +56,43 @@ impl SelectorIndex for FakeIndex {
     }
 }
 
+/// A live index over files of a caller's own, answering a selector as the drive index does: the files under its root
+/// that satisfy every predicate, sorted by path.
+pub struct FilesIndex {
+    /// Every file of the volume.
+    pub files: Vec<IndexedFile>,
+    /// Every folder of the volume: a root that's none of them refuses.
+    pub folders: Vec<String>,
+}
+
+impl SelectorIndex for FilesIndex {
+    fn resolve(&self, selector: &OpSelector) -> Result<Vec<IndexedFile>, SelectorRefusal> {
+        let compiled = selector.compile()?;
+        let root = &selector.root.path;
+        if !self.folders.iter().any(|folder| folder == root.trim_end_matches('/')) {
+            return Err(SelectorRefusal::RootNotFound { path: root.clone() });
+        }
+        let mut found: Vec<IndexedFile> = self
+            .files
+            .iter()
+            .filter(|file| cmdr_fs::volume::app_paths::path_is_under(&file.path, root))
+            .filter(|file| {
+                let name = file.path.rsplit('/').next().unwrap_or_default();
+                selector.matches(&compiled, name, file.size, file.modified_at.map(i64::unsigned_abs))
+            })
+            .cloned()
+            .collect();
+        found.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok(found)
+    }
+
+    fn resolve_stored(&self, selector: &OpSelector) -> Result<Vec<IndexedFile>, SelectorRefusal> {
+        Err(SelectorRefusal::NotIndexed {
+            volume_id: selector.root.volume_id.clone(),
+        })
+    }
+}
+
 /// A file the index knows everything about.
 pub fn file(path: &str) -> IndexedFile {
     IndexedFile {

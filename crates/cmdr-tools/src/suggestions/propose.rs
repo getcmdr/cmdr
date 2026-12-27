@@ -30,8 +30,9 @@ use tauri::{AppHandle, Manager, Runtime};
 use super::audience::Audience;
 use super::input::{
     ExplicitNaming, GroupProblem, GroupRefusal, MAX_GROUPS, MAX_PATHS, PlanRefusal, PlannedGroup, PlannedOps,
-    PlannedSources, PlannedSweep, check_own_names, plan_sweep,
+    PlannedSources, PlannedSweep,
 };
+use super::over::plan_over;
 use super::problem::PlaceField;
 use crate::policy::ToolCtx;
 use crate::{ToolError, ToolResult};
@@ -156,16 +157,10 @@ pub async fn propose_in_thread<R: Runtime>(
     // One snapshot per call, in memory only: every place in every group resolves against it,
     // before the snapshot below stats a single source.
     let facts = (from_app().volumes.facts)().await;
-    let mut planned = match plan_sweep(params, now, &facts) {
+    let planned = match plan_over(params, now, &facts, |volume_id| (from_app().volumes.get)(volume_id)).await {
         Ok(planned) => planned,
         Err(refusal) => return Ok(plan_refusal_content(&refusal)),
     };
-    let registered = |volume_id: &VolumeId| (from_app().volumes.get)(volume_id);
-    if let Err(refusal) = check_own_names(&planned, registered) {
-        return Ok(plan_refusal_content(&refusal));
-    }
-    // Off the database thread: it's volume I/O, bounded by its own deadline.
-    super::snapshot::freeze_named_sources(&mut planned, registered).await;
     let db_path = app
         .try_state::<AgentDb>()
         .ok_or_else(|| ToolError::internal("Cmdr's suggestion store isn't open yet."))?
@@ -185,7 +180,11 @@ pub async fn propose_in_thread<R: Runtime>(
     })
     .await
     .map_err(|e| ToolError::internal(e.to_string()))?;
+    answer_of(outcome)
+}
 
+/// What the model reads back: the staged sweep, a refusal it can fix, or a tool error.
+pub(super) fn answer_of(outcome: Result<ProposeReport, ApplyRefusal>) -> ToolResult {
     match outcome {
         Ok(report) => serde_json::to_value(&report).map_err(|e| ToolError::internal(e.to_string())),
         Err(ApplyRefusal::Store(e)) => Err(ToolError::internal(e.to_string())),

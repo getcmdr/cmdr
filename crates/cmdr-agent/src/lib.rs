@@ -42,6 +42,9 @@ pub(crate) mod tool_gate;
 pub(crate) mod types;
 pub mod wake;
 
+#[cfg(any(test, feature = "testing"))]
+#[doc(hidden)]
+pub mod home_eval;
 #[cfg(test)]
 mod test_support;
 #[cfg(all(feature = "testing", not(test)))]

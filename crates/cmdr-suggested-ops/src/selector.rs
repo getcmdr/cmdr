@@ -66,7 +66,7 @@ impl OpSelector {
     /// The predicates as a compiled query, so a selector and a search agree about what
     /// `*.dmg` means. ❌ Never re-derive glob translation or case folding here: that fork is
     /// how a selector and the search box would disagree about the same pattern.
-    fn compile(&self) -> Result<CompiledQuery, SelectorRefusal> {
+    pub(crate) fn compile(&self) -> Result<CompiledQuery, SelectorRefusal> {
         let query = SearchQuery {
             name_pattern: self.name_glob.clone(),
             pattern_type: PatternType::Glob,
@@ -92,7 +92,13 @@ impl OpSelector {
     }
 
     /// Whether one indexed entry satisfies the selector.
-    fn matches(&self, compiled: &CompiledQuery, name: &str, size: Option<u64>, modified_at: Option<u64>) -> bool {
+    pub(crate) fn matches(
+        &self,
+        compiled: &CompiledQuery,
+        name: &str,
+        size: Option<u64>,
+        modified_at: Option<u64>,
+    ) -> bool {
         compiled.matches(&Candidate {
             name,
             is_directory: false,

@@ -914,6 +914,18 @@ cell that runs one step of the dispatch by hand goes through `testing::DispatchS
   module path and reach this crate through `cmdr_tools::testing`, behind the `testing` feature. The app's test binary
   hands its own answers over before any test runs (`host_wiring/tools/mod.rs`).
 
+## The tools without an app (`standalone.rs`)
+
+`standalone::execute` runs a tool over a `World` the caller fills in: volume facts, an in-memory volume, a selector
+index, a `cmdr-agent-tools` host, a `main.db`, a notes folder. Test builds only; the cleanup eval's synthetic home
+(`crates/cmdr-agent/DETAILS.md` § The cleanup eval) answers through it.
+
+- **It runs the handlers' own halves**, ❌ never a second reading of a tool: a handler that fetches from `from_app()`
+  splits into the fetch and a function over what was fetched, and both callers use the second.
+- **`None` is a tool only the app can answer** (a pane, a dialog, the photo index), ❌ never an invented result.
+- Three differences from the app: `inspect_file` reads an archive as a binary (its route is a volume's), `list_volumes`
+  knows no space, filesystem, or favorite, and the path door doesn't run, so the caller resolves `~` first.
+
 ## Tests (`tests/`)
 
 Directory module split by test category:

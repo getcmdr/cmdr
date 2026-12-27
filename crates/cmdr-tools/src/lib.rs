@@ -53,6 +53,9 @@ pub mod window_events;
 mod registry;
 mod table;
 
+#[cfg(any(test, feature = "testing"))]
+#[doc(hidden)]
+pub mod standalone;
 #[cfg(test)]
 mod test_support;
 #[cfg(all(feature = "testing", not(test)))]

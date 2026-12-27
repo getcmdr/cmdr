@@ -8,14 +8,14 @@ Every AI-callable tool, for both callers: outside clients (the app's `mcp/`) and
 - `registry.rs` + `table.rs`: the `mcp_tools!` mechanism and the one table behind `tools/list`, `ToolId`, and the
   dispatch. `params.rs`: the schema gate. `schemas/`: per-tool `json!` blocks. `budget.rs`: a result's ceiling.
 - `actions/CLAUDE.md`: the handlers shared with outside clients. `resources/CLAUDE.md`: the `cmdr://` views.
-- `read/`: the agent's reads (`state`, `importance`, `volumes`, `inspect/`, `about`, …).
+- `read/`: the agent's reads (`state`, `importance`, `inspect/`, …).
 - `propose/CLAUDE.md`, `suggestions/CLAUDE.md`: staged plans.
-- `hosted/`: hosts `cmdr-agent-tools` (path-addressed handlers; `host_params`). `from_app/`: all a tool needs of the
-  running app, connected once at launch.
-- `memory.rs`: the agent's notes. `quiet.rs`: `nothing_to_suggest`, a pure signal. `connect.rs`: `connect_volume`.
-  `ssh_hosts.rs`: `list_ssh_hosts`. `meta.rs`: tool search. `sensitive.rs`: the content gate. `policy.rs`: `admit`,
-  `Caller`, `ToolCtx`, direct mode. `ask.rs` + `ask_plans.rs`: the one way a tool waits for a person. `lib.rs`:
-  `agent_tool_declarations()`.
+- `hosted/`: hosts `cmdr-agent-tools` (`host_params`). `from_app/`: all a tool needs of the running app, connected once
+  at launch.
+- `standalone.rs`: tools without an app, for tests.
+- `memory.rs`: notes. `quiet.rs`: `nothing_to_suggest`. `connect.rs`: `connect_volume`. `ssh_hosts.rs`:
+  `list_ssh_hosts`. `meta.rs`: tool search. `sensitive.rs`: the content gate. `policy.rs`: `admit`, `Caller`, `ToolCtx`,
+  direct mode. `ask.rs` + `ask_plans.rs`: the one way a tool waits for a person. `lib.rs`: `agent_tool_declarations()`.
 
 ## Must-knows
 
@@ -26,7 +26,7 @@ Every AI-callable tool, for both callers: outside clients (the app's `mcp/`) and
 - **Every entry declares `reach`** (hand-listed in the app's `reach.rs`).
 - **`dialog_confirm` is the only way past a person** (`DevOnly`), and `dialog` has no `confirm`.
 - **A handler needing the caller takes `ctx_params`** (a sealed `ToolCtx`). A dialog opener's payload goes through
-  `ctx.stamp`: it records who started it, and a guarded caller's dialog must arm..
+  `ctx.stamp`: it records who started it, and a guarded caller's dialog must arm.
 - **Under a grant, nothing outside it is looked at, and a refusal reads the same either way** (`granted.rs`,
   `agent_path/scoped.rs`). ❌ No second walk or never-grantable list. `DETAILS.md` § Scopes.
 - **A `Sensitive` tool names an `ask:` plan**, which reads and runs twice, ❌ never a question in a handler.

@@ -19,7 +19,7 @@ use crate::from_app::from_app;
 use serde_json::{Value, json};
 
 use crate::{ToolError, ToolResult};
-use cmdr_agent_memory::{MemoryRefusal, MemoryRefusalKind, MemoryWritten};
+use cmdr_agent_memory::{MemoryRefusal, MemoryRefusalKind, MemoryStore, MemoryWritten};
 
 /// `memory_write`'s arguments. Terse on purpose: every schema rides in the cached prefix of
 /// every turn, the rail's included.
@@ -54,9 +54,18 @@ pub fn memory_edit_schema() -> Value {
 
 /// Create or fully replace one memory file.
 pub async fn execute_memory_write(params: &Value) -> ToolResult {
+    write_to((from_app().memory)().as_ref(), params)
+}
+
+/// [`execute_memory_write`] into the notes given, `None` while there's nowhere to keep them.
+///
+/// # Errors
+///
+/// A missing or mistyped argument.
+pub(crate) fn write_to(store: Option<&MemoryStore>, params: &Value) -> ToolResult {
     let path = string_arg(params, "path")?;
     let content = string_arg(params, "content")?;
-    let Some(store) = (from_app().memory)() else {
+    let Some(store) = store else {
         return Ok(unavailable());
     };
     Ok(answer(store.write(&path, &content)))
@@ -64,10 +73,19 @@ pub async fn execute_memory_write(params: &Value) -> ToolResult {
 
 /// Replace one exact, unique occurrence inside one memory file.
 pub async fn execute_memory_edit(params: &Value) -> ToolResult {
+    edit_in((from_app().memory)().as_ref(), params)
+}
+
+/// [`execute_memory_edit`] in the notes given, `None` while there's nowhere to keep them.
+///
+/// # Errors
+///
+/// A missing or mistyped argument.
+pub(crate) fn edit_in(store: Option<&MemoryStore>, params: &Value) -> ToolResult {
     let path = string_arg(params, "path")?;
     let old = string_arg(params, "oldString")?;
     let new = string_arg(params, "newString")?;
-    let Some(store) = (from_app().memory)() else {
+    let Some(store) = store else {
         return Ok(unavailable());
     };
     Ok(answer(store.edit(&path, &old, &new)))

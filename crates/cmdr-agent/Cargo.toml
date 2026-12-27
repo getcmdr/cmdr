@@ -18,7 +18,7 @@ playwright-e2e = []
 # "This is a test build." The app turns it on through a dev-dependency, which keeps it off in
 # every shipped build. It publishes `testing`: what the cells that need the running app
 # (`apps/desktop/src-tauri/src/agent_cells/`) call.
-testing = ["cmdr-fs/testing", "cmdr-main-db/testing"]
+testing = ["cmdr-fs/testing", "cmdr-main-db/testing", "cmdr-suggested-ops/testing", "cmdr-tools/testing"]
 
 [dependencies]
 # The card a chat is handed.

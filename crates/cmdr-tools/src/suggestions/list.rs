@@ -178,12 +178,7 @@ pub(crate) async fn execute_list_suggestions<R: Runtime>(
     ctx: &ToolCtx,
     params: &Value,
 ) -> ToolResult {
-    let filter: StatusFilter = match params.get("status") {
-        Some(value) => serde_json::from_value(value.clone()).map_err(|_| {
-            ToolError::invalid_params("status must be pending, approved, interrupted, completed, rejected, or all.")
-        })?,
-        None => StatusFilter::default(),
-    };
+    let filter = filter_of(params)?;
     let audience = Audience::of(ctx.caller().initiator());
     let db_path = app
         .try_state::<AgentDb>()
@@ -191,28 +186,57 @@ pub(crate) async fn execute_list_suggestions<R: Runtime>(
         .db_path()
         .to_path_buf();
 
-    let (fitted, sweeps) = tokio::task::spawn_blocking(move || {
+    let result = tokio::task::spawn_blocking(move || {
         let conn = cmdr_main_db::open_read_connection(&db_path)?;
-        let groups: Vec<GroupSummaryOut> = groups_for(&conn, filter.status(), audience)?
-            .into_iter()
-            .map(to_group_summary)
-            .collect();
-        // Cut to what one tool result may carry BEFORE reading sweeps, so a long backlog
-        // costs a handful of header reads rather than one per group.
-        let fitted = crate::fit_to_result_budget(groups);
-        let mut sweeps = Vec::new();
-        for set_id in distinct_set_ids(&fitted.items) {
-            if let Some(sweep) = get_sweep(&conn, set_id)? {
-                sweeps.push(sweep);
-            }
-        }
-        Ok::<_, AgentStoreError>((fitted, sweeps))
+        list_from(&conn, filter, audience)
     })
     .await
     .map_err(|e| ToolError::internal(e.to_string()))?
     .map_err(|e| ToolError::internal(e.to_string()))?;
+    serde_json::to_value(&result).map_err(|e| ToolError::internal(e.to_string()))
+}
 
-    let result = shape_list(filter.token(), fitted.items, fitted.total, fitted.truncated, &sweeps);
+fn filter_of(params: &Value) -> Result<StatusFilter, ToolError> {
+    match params.get("status") {
+        Some(value) => serde_json::from_value(value.clone()).map_err(|_| {
+            ToolError::invalid_params("status must be pending, approved, interrupted, completed, rejected, or all.")
+        }),
+        None => Ok(StatusFilter::default()),
+    }
+}
+
+fn list_from(
+    conn: &Connection,
+    filter: StatusFilter,
+    audience: Audience,
+) -> Result<ListSuggestionsResult, AgentStoreError> {
+    let groups: Vec<GroupSummaryOut> = groups_for(conn, filter.status(), audience)?
+        .into_iter()
+        .map(to_group_summary)
+        .collect();
+    // Cut to what one tool result may carry BEFORE reading sweeps, so a long backlog
+    // costs a handful of header reads rather than one per group.
+    let fitted = crate::fit_to_result_budget(groups);
+    let mut sweeps = Vec::new();
+    for set_id in distinct_set_ids(&fitted.items) {
+        if let Some(sweep) = get_sweep(conn, set_id)? {
+            sweeps.push(sweep);
+        }
+    }
+    Ok(shape_list(
+        filter.token(),
+        fitted.items,
+        fitted.total,
+        fitted.truncated,
+        &sweeps,
+    ))
+}
+
+/// `list_suggestions` for the agent, over a store of the caller's own.
+#[cfg(any(test, feature = "testing"))]
+pub(crate) fn list_over(conn: &Connection, params: &Value) -> ToolResult {
+    let audience = Audience::of(cmdr_operation_log::types::Initiator::Agent);
+    let result = list_from(conn, filter_of(params)?, audience).map_err(|e| ToolError::internal(e.to_string()))?;
     serde_json::to_value(&result).map_err(|e| ToolError::internal(e.to_string()))
 }
 

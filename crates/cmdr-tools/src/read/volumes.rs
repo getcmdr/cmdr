@@ -291,6 +291,35 @@ pub(crate) async fn snapshot_volume_map_inside(views: &GrantedViews<'_>) -> Volu
     to_volume_map(&summaries, &inside, &facts, &share_recency())
 }
 
+/// `list_volumes` over facts alone: every volume a local disk whose index is up to date, no favorite and no saved
+/// server.
+///
+/// # Errors
+///
+/// A map that won't serialize.
+#[cfg(any(test, feature = "testing"))]
+pub(crate) fn volumes_over(facts: &VolumeFacts) -> ToolResult {
+    let summaries: Vec<VolumeSummary> = facts
+        .volumes
+        .iter()
+        .map(|volume| VolumeSummary {
+            name: volume.name.clone(),
+            id: volume.id.clone(),
+            kind: volume.kind,
+            filesystem: None,
+            read_only: Some(false),
+            ejectable: Some(false),
+            index_status: Some("fresh"),
+            connection_state: None,
+            device_readiness: None,
+            mount_path: Some(volume.root.clone()),
+            space: None,
+        })
+        .collect();
+    let map = to_volume_map(&summaries, &[], facts, &[]);
+    serde_json::to_value(map).map_err(|e| ToolError::internal(e.to_string()))
+}
+
 /// `list_volumes` takes no parameters.
 pub fn list_volumes_schema() -> Value {
     serde_json::json!({ "type": "object", "properties": {}, "additionalProperties": false })

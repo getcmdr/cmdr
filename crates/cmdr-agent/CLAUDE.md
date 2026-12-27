@@ -1,6 +1,6 @@
 # `cmdr-agent`
 
-The in-app AI agent: **Ask Cmdr** (chat rail) plus the proactive wake loop. Named after the entity, not the surface.
+The in-app AI agent: **Ask Cmdr** (chat rail) plus the proactive wake loop.
 
 ## Module map
 
@@ -19,6 +19,7 @@ The in-app AI agent: **Ask Cmdr** (chat rail) plus the proactive wake loop. Name
 - `src/activity/`: the activity view's merged history and its own table's write sites. `src/activity/CLAUDE.md`.
 - `src/chat/`: `run_turn` + `ChatRuntime` plus pure context assembly. `src/chat/CLAUDE.md`.
 - `src/prompts/`: the authored prompts as Markdown, read from disk in dev builds. `src/prompts/CLAUDE.md`.
+- `src/home_eval/`: the cleanup eval (test builds). `DETAILS.md`.
 - `src/types.rs`, `src/outcomes.rs`, `src/private_text.rs`, `src/fence.rs` (untrusted text), `src/pricing.rs` (exact
   ids: a new model is `priced = false` until it gets a row, never a silent $0 or an older price; prices drift, re-verify
   at release). ❌ `pricing::assumed_cost` is for the spend pause only, never stored or shown.

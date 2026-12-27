@@ -58,7 +58,12 @@ pub fn reason_of(arguments: &Value) -> Option<String> {
 /// Handler: acknowledge, and change nothing. The whole effect of this tool is that the call
 /// happened, which the wake path observes typed.
 pub(crate) async fn execute_nothing_to_suggest<R: Runtime>(_app: &AppHandle<R>, _params: &Value) -> ToolResult {
-    Ok(serde_json::json!({ "acknowledged": true }))
+    Ok(acknowledged())
+}
+
+/// All the tool ever answers.
+pub(crate) fn acknowledged() -> Value {
+    serde_json::json!({ "acknowledged": true })
 }
 
 #[cfg(test)]

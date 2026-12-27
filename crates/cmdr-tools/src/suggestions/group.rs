@@ -84,12 +84,7 @@ pub(crate) async fn execute_get_suggestion_group<R: Runtime>(
     ctx: &ToolCtx,
     params: &Value,
 ) -> ToolResult {
-    let group_id = params
-        .get("groupId")
-        .and_then(Value::as_i64)
-        .ok_or_else(|| ToolError::invalid_params("Give the groupId to look at."))?;
-    let limit = bounded(params, "limit", DEFAULT_LIMIT)?.min(MAX_LIMIT);
-    let offset = bounded(params, "offset", 0)?;
+    let page = GroupPage::of(params)?;
     let audience = Audience::of(ctx.caller().initiator());
     let db_path = app
         .try_state::<AgentDb>()
@@ -99,20 +94,56 @@ pub(crate) async fn execute_get_suggestion_group<R: Runtime>(
 
     let read = tokio::task::spawn_blocking(move || {
         let conn = cmdr_main_db::open_read_connection(&db_path)?;
-        read_group(&conn, group_id, audience, limit, offset)
+        read_group(&conn, page.group_id, audience, page.limit, page.offset)
     })
     .await
     .map_err(|e| ToolError::internal(e.to_string()))?
     .map_err(|e| ToolError::internal(e.to_string()))?;
+    page.answer(read)
+}
 
-    match read {
-        Some((summary, ops)) => {
-            let detail = shape_group(summary, ops, offset);
-            serde_json::to_value(&detail).map_err(|e| ToolError::internal(e.to_string()))
+/// `get_suggestion_group` for the agent, over a store of the caller's own.
+#[cfg(any(test, feature = "testing"))]
+pub(crate) fn group_over(conn: &Connection, params: &Value) -> ToolResult {
+    let page = GroupPage::of(params)?;
+    let audience = Audience::of(cmdr_operation_log::types::Initiator::Agent);
+    let read = read_group(conn, page.group_id, audience, page.limit, page.offset)
+        .map_err(|e| ToolError::internal(e.to_string()))?;
+    page.answer(read)
+}
+
+/// The page a call asks for.
+#[derive(Clone, Copy)]
+struct GroupPage {
+    group_id: i64,
+    limit: u32,
+    offset: u32,
+}
+
+impl GroupPage {
+    fn of(params: &Value) -> Result<Self, ToolError> {
+        let group_id = params
+            .get("groupId")
+            .and_then(Value::as_i64)
+            .ok_or_else(|| ToolError::invalid_params("Give the groupId to look at."))?;
+        Ok(Self {
+            group_id,
+            limit: bounded(params, "limit", DEFAULT_LIMIT)?.min(MAX_LIMIT),
+            offset: bounded(params, "offset", 0)?,
+        })
+    }
+
+    fn answer(self, read: Option<(GroupSummary, Vec<ProposalOp>)>) -> ToolResult {
+        let Self { group_id, offset, .. } = self;
+        match read {
+            Some((summary, ops)) => {
+                let detail = shape_group(summary, ops, offset);
+                serde_json::to_value(&detail).map_err(|e| ToolError::internal(e.to_string()))
+            }
+            // A typed "no such group" rather than an error: the id may simply be one the user
+            // already dealt with, and that's an answer, not a fault.
+            None => Ok(serde_json::json!({ "found": false, "groupId": group_id })),
         }
-        // A typed "no such group" rather than an error: the id may simply be one the user
-        // already dealt with, and that's an answer, not a fault.
-        None => Ok(serde_json::json!({ "found": false, "groupId": group_id })),
     }
 }
 

@@ -560,20 +560,11 @@ impl Run<'_> {
             self.stop,
         )
         .await;
-        let copy_count = tally.copies.len();
-        FileAnswer {
-            location: Some(original.place.location.clone()),
-            size: Some(original.size),
-            size_human: Some(format_size(original.size)),
-            copies: Some(tally.copies.into_iter().take(COPIES_SHOWN).collect()),
-            copy_count: Some(copy_count),
-            same_file: tally.same_file,
-            maybe_same_file: tally.maybe_same_file,
-            same_size_different: Some(tally.same_size_different),
-            unreadable: Some(tally.unreadable + unplaced),
-            not_checked: Some(tally.not_checked + past_limit),
-            ..FileAnswer::with_status(input, "checked")
-        }
+        let tally = Tally {
+            unreadable: tally.unreadable + unplaced,
+            ..tally
+        };
+        FileAnswer::proven(input, original, tally, past_limit)
     }
 
     /// An index row as a candidate: the volume that holds it now, and the reader for it.
@@ -588,6 +579,26 @@ impl Run<'_> {
         match reader_of(&resolved.location.volume_id, &app_path).await {
             Some(volume) => Placed::Candidate(Place::new(resolved.location, volume, app_path)),
             None => Placed::Unreadable,
+        }
+    }
+}
+
+impl FileAnswer {
+    /// The row for a file whose candidates were compared. `past_limit` counts the ones the search didn't hand back.
+    fn proven(file: &LocationInput, original: &Original, tally: Tally, past_limit: u64) -> Self {
+        let copy_count = tally.copies.len();
+        Self {
+            location: Some(original.place.location.clone()),
+            size: Some(original.size),
+            size_human: Some(format_size(original.size)),
+            copies: Some(tally.copies.into_iter().take(COPIES_SHOWN).collect()),
+            copy_count: Some(copy_count),
+            same_file: tally.same_file,
+            maybe_same_file: tally.maybe_same_file,
+            same_size_different: Some(tally.same_size_different),
+            unreadable: Some(tally.unreadable),
+            not_checked: Some(tally.not_checked + past_limit),
+            ..Self::with_status(file, "checked")
         }
     }
 }
@@ -613,8 +624,7 @@ fn parse_places(params: &Value, key: &str) -> Result<Option<Vec<LocationInput>>,
         .map(Some)
 }
 
-/// `find_copies`: prove which files elsewhere hold the same bytes.
-pub async fn execute_find_copies<R: Runtime>(_app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
+fn parse_files(params: &Value) -> Result<Vec<LocationInput>, ToolError> {
     let files = parse_places(params, "files")?.unwrap_or_default();
     if files.is_empty() {
         return Err(ToolError::invalid_params("Name at least one file in 'files'."));
@@ -625,6 +635,12 @@ pub async fn execute_find_copies<R: Runtime>(_app: &AppHandle<R>, ctx: &ToolCtx,
             "One call proves up to {MAX_FILES} files. Split the rest into another call."
         )));
     }
+    Ok(files)
+}
+
+/// `find_copies`: prove which files elsewhere hold the same bytes.
+pub async fn execute_find_copies<R: Runtime>(_app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
+    let files = parse_files(params)?;
     let facts = (from_app().volumes.facts)().await;
     let (areas, not_searched) = match parse_places(params, "scope")?.filter(|scope| !scope.is_empty()) {
         None => areas_everywhere(&facts),
@@ -673,4 +689,95 @@ pub async fn execute_find_copies<R: Runtime>(_app: &AppHandle<R>, ctx: &ToolCtx,
     };
     let Run { skipped, standings, .. } = run;
     shape(results, &areas, &standings, &skipped, not_searched, stopped)
+}
+
+/// `find_copies` over one volume of the caller's own, whose same-size files `same_size` answers in place of the index's
+/// search. The params, the comparison, and the answer's shape are the tool's own.
+///
+/// # Errors
+///
+/// What the params refused.
+#[cfg(any(test, feature = "testing"))]
+pub(crate) async fn find_copies_over(
+    params: &Value,
+    facts: &VolumeFacts,
+    volume: &Arc<dyn Volume>,
+    index: cmdr_agent_tools::IndexVolumeFact,
+    same_size: &(dyn Fn(u64) -> Vec<String> + Sync),
+) -> ToolResult {
+    let files = parse_files(params)?;
+    let (areas, not_searched) = match parse_places(params, "scope")?.filter(|scope| !scope.is_empty()) {
+        None => areas_everywhere(facts),
+        Some(scope) => match areas_in_scope(facts, &scope) {
+            Ok(areas) => (areas, Vec::new()),
+            Err(miss) => return serde_json::to_value(&*miss).map_err(|e| ToolError::internal(e.to_string())),
+        },
+    };
+    let included = |path: &str| {
+        areas.iter().any(|area| {
+            area.include_paths.as_ref().is_none_or(|roots| {
+                roots
+                    .iter()
+                    .any(|root| cmdr_fs::volume::app_paths::path_is_under(path, root))
+            })
+        })
+    };
+    let runtime = tokio::runtime::Handle::current();
+    let stop = CancellationToken::new();
+    let mut allowance = Allowance::new(BYTE_ALLOWANCE);
+    let place_of = |path: String| {
+        let at = cmdr_fs::app_path::app_text::read_on_volume(&path).ok()?;
+        let location = resolve(facts, &LocationInput { volume_id: None, path }).ok()?.location;
+        Some(Place::new(location, Arc::clone(volume), at))
+    };
+    let mut results = Vec::with_capacity(files.len());
+    for file in &files {
+        let missed = |miss| FileAnswer {
+            miss: Some(miss),
+            ..FileAnswer::with_status(file, "miss")
+        };
+        let location = match resolve(facts, file) {
+            Ok(resolved) => resolved.location,
+            Err(miss) => {
+                results.push(missed(miss.into()));
+                continue;
+            }
+        };
+        let gone = LocationMissResult::on(
+            &location,
+            MissToken::NotFound,
+            "Nothing is at that path on the volume.".to_string(),
+        );
+        let Some(place) = place_of(location.path) else {
+            results.push(missed(gone));
+            continue;
+        };
+        let Ok(entry) = volume.get_metadata(&place.path).await else {
+            results.push(missed(gone));
+            continue;
+        };
+        let size = match entry.size {
+            Some(size) if !entry.is_directory && size > 0 => size,
+            _ => {
+                let status = if entry.is_directory { "notAFile" } else { "empty" };
+                results.push(FileAnswer::with_status(file, status));
+                continue;
+            }
+        };
+        let original = Original { place, size };
+        let candidates = same_size(size)
+            .into_iter()
+            .filter(|path| included(path))
+            .filter_map(place_of);
+        let tally = confirm(facts, &original, candidates.collect(), &mut allowance, &runtime, &stop).await;
+        results.push(FileAnswer::proven(file, &original, tally, 0));
+    }
+    let standings: Vec<Standing> = areas
+        .iter()
+        .map(|_| Standing {
+            index: index.clone(),
+            unresolved: Vec::new(),
+        })
+        .collect();
+    shape(results, &areas, &standings, &[], not_searched, None)
 }

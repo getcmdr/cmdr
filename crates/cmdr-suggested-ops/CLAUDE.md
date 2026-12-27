@@ -15,7 +15,7 @@ claim transaction are `crates/cmdr-main-db/src/proposals/CLAUDE.md`'s; what the 
   the shape both name, apart so they don't form a module cycle.
 - `server/`: where a server card lands among what's saved (`placement.rs`), and the card's fields (`card.rs`), over
   `SavedServers`, the facts the app reads from its stores.
-- `testing.rs` (behind `testing`): the counting fake index.
+- `testing.rs` (behind `testing`): the fake indexes.
 
 ## Must-knows
 

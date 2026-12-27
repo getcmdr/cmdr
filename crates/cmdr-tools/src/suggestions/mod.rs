@@ -27,6 +27,7 @@ mod group;
 mod input;
 pub(crate) mod list;
 mod names;
+mod over;
 mod place;
 mod problem;
 mod propose;
@@ -37,8 +38,14 @@ pub(crate) mod snapshot;
 #[cfg(test)]
 mod tests;
 
+#[cfg(any(test, feature = "testing"))]
+pub(crate) use group::group_over;
 pub(crate) use group::{execute_get_suggestion_group, get_suggestion_group_schema};
+#[cfg(any(test, feature = "testing"))]
+pub(crate) use list::list_over;
 pub(crate) use list::{execute_list_suggestions, list_suggestions_schema};
+#[cfg(any(test, feature = "testing"))]
+pub(crate) use over::{ProposeWorld, propose_over};
 #[cfg(feature = "playwright-e2e")]
 pub use propose::propose_in_thread;
 pub(crate) use propose::{execute_propose_suggestions, propose_suggestions_schema};

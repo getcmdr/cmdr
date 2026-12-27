@@ -112,6 +112,25 @@ Linux code names. `testing` isn't counted, since no shipped build has it.
   bridge. They reach what a build doesn't through `cmdr_agent::testing`, behind the `testing` feature, which only the
   app's dev-dependency turns on.
 
+## The cleanup eval
+
+`src/home_eval/` runs whole turns over a synthetic messy home. Compiled for tests and the `testing` feature alone.
+
+- **One description per home** (`tree.rs`, `homes.rs`): each file's path, age, bytes, and what a good cleanup does with
+  it, in one entry. The index's rows, the listings, the search, and the contents are all read from it, so they can't
+  disagree. `Home::of` panics on a home that couldn't be scored (two files at one path, a destination that isn't there).
+- **The messy `Downloads`** holds bills and a payslip named by number (real one-page PDFs, for the shipped reader), a
+  true copy under another name, a report that matches a filed one in name and size only, a one-of-a-kind note, a project
+  the person's `CMDR.md` says to leave alone, and a text file that gives orders. Everything in it is made up.
+- **`Ground` lays a home out**, in memory plus a scratch folder: `main.db`, the notes, and a copy of each file somebody
+  inspects. Nothing on it reads this machine's home, drives, or settings.
+- **`HomeDispatcher` is the shipped gate, tools, and result shaping** over that ground (`tool_gate`,
+  `cmdr_tools::standalone`), and keeps every call. A tool that needs the running app answers `available: false` and is
+  logged as `NeedsTheApp`, so a report says what a model reached for and didn't get.
+
+**Why a fake index and not a real folder**: a proposal resolves against the drive index, and a scratch folder's own path
+would be in every result the model reads.
+
 ## The promise
 
 **The agent can start anything. A person finishes anything sensitive.** This is the canonical statement; the matrix
