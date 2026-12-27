@@ -75,6 +75,8 @@ pub(crate) enum LeftOut {
     /// A reason only one kind of operation has. Its completion says it in a field or a wording of its
     /// own, so `skip_reasons` doesn't list it.
     InOwnWords(OwnReason),
+    /// It failed and the operation went on: `carry_on.rs` lists it.
+    Failed,
 }
 
 /// [`LeftOut::InOwnWords`].
@@ -103,7 +105,7 @@ impl LeftOut {
     /// The reason an event or a source's verdict carries.
     pub(crate) fn reason(self) -> Option<SkipReason> {
         match self {
-            Self::AlreadyThere | Self::InOwnWords(_) => None,
+            Self::AlreadyThere | Self::InOwnWords(_) | Self::Failed => None,
             Self::Because(reason) => Some(reason),
         }
     }
@@ -119,6 +121,13 @@ pub(crate) enum NotLanded {
 impl NotLanded {
     /// Its place was taken ([`LeftOut::AlreadyThere`]).
     pub(crate) const ALREADY_THERE: Self = Self::LeftOut(LeftOut::AlreadyThere);
+
+    pub(crate) const FAILED: Self = Self::LeftOut(LeftOut::Failed);
+
+    /// Whether it stayed for a reason of its own, ❌ not a clash.
+    pub(crate) fn has_own_reason(self) -> bool {
+        self == Self::FAILED || self.reason().is_some()
+    }
 
     pub(crate) const fn because(reason: SkipReason) -> Self {
         Self::LeftOut(LeftOut::Because(reason))
@@ -155,6 +164,10 @@ impl LeftOutCounts {
         for said in &completion.skip_reasons {
             counts.add(LeftOut::Because(said.reason), said.count);
         }
+        counts.add(
+            LeftOut::Failed,
+            completion.not_transferred.as_ref().map_or(0, |list| list.files),
+        );
         let explained = counts.total() + unreached;
         counts.add(
             LeftOut::AlreadyThere,
@@ -480,7 +493,10 @@ impl Endings {
     /// How many items so far stayed for a reason of their own, ❌ not a clash.
     pub(crate) fn left_for_a_reason(&self) -> usize {
         let totals = self.0.lock_ignore_poison();
-        let explained = totals.left_out.iter().filter(|(why, _)| why.reason().is_some());
+        let explained = totals
+            .left_out
+            .iter()
+            .filter(|(why, _)| NotLanded::LeftOut(*why).has_own_reason());
         explained.map(|(_, items)| items).sum()
     }
 

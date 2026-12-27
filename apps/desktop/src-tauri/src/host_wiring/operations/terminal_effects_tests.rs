@@ -118,6 +118,7 @@ fn complete_event(operation_id: &str, operation_type: WriteOperationType) -> Wri
         source_unchecked: false,
         folders_removed: 0,
         nothing_left: false,
+        not_transferred: None,
     }
 }
 

@@ -13,7 +13,7 @@ use super::super::super::super::journal;
 use super::super::super::super::state::WriteOperationState;
 use super::super::super::super::types::RecoveredOriginal;
 use super::super::super::recovered_name::take_kept_originals;
-use super::DisplacedDestination;
+use super::{DisplacedDestination, failed_path_text};
 
 /// The cross-type asides one cross-volume copy or move is holding, settled when
 /// the operation ends.
@@ -43,6 +43,8 @@ struct Held {
 impl DisplacedLedger {
     /// Takes custody of an aside the resolver made.
     pub(in super::super) fn hold(&self, displaced: DisplacedDestination) {
+        let place = failed_path_text(&displaced.original_app);
+        displaced.state.carry_on.note_replaced(place);
         self.held.lock_ignore_poison().push(Held {
             displaced,
             landed: false,

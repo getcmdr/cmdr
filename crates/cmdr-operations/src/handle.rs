@@ -40,6 +40,7 @@ pub struct OperationsBuilder {
     kept_originals: Option<Arc<dyn KeptOriginals>>,
     home_folder: Option<PathBuf>,
     home_on_volume: Option<cmdr_fs::app_path::AppPathBuf>,
+    carries_on_past_failures: bool,
     #[cfg(any(test, feature = "testing"))]
     barrier_interval: Option<Duration>,
     #[cfg(test)]
@@ -125,6 +126,16 @@ impl OperationsBuilder {
         self
     }
 
+    /// Lets a copy or a move go on past an item that fails for good, and list it in its result
+    /// (`WriteCompleteEvent::not_transferred`). Without this, each stops at its first failure.
+    ///
+    /// ❗ Only for a host whose surfaces show that list: to one that doesn't, such an operation reads
+    /// as finished with files quietly missing.
+    pub fn carrying_on_past_failures(mut self) -> Self {
+        self.carries_on_past_failures = true;
+        self
+    }
+
     /// Test seam: every operation's device barriers run on `interval` instead
     /// of `cmdr_fs::durable::BARRIER_INTERVAL`, a real-clock cadence that also
     /// decides when a cross-volume move sweeps its held sources
@@ -174,6 +185,9 @@ impl OperationsBuilder {
         if let Some(home) = self.home_on_volume {
             host = host.with_home_on_volume(home);
         }
+        if self.carries_on_past_failures {
+            host = host.carrying_on_past_failures();
+        }
         #[cfg(any(test, feature = "testing"))]
         if let Some(interval) = self.barrier_interval {
             host = host.with_barrier_interval(interval);
@@ -203,6 +217,7 @@ impl Operations {
             kept_originals: None,
             home_folder: None,
             home_on_volume: None,
+            carries_on_past_failures: false,
             #[cfg(any(test, feature = "testing"))]
             barrier_interval: None,
             #[cfg(test)]

@@ -34,11 +34,12 @@ use std::sync::Arc;
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::{NodeId, TreeLevel, TreeOrder};
 use super::super::super::twin_names::lands_beside_unreached;
-use super::super::dest_name_index::DestNameIndex;
+use super::super::dest_name_index::{DestLookup, DestNameIndex};
 use super::super::transfer_driver::SourceProgress;
 use super::super::transfer_probe::{TaskPhase, set_task_phase};
 use super::super::volume_outage::through_outages;
 use super::conflict::{ClashOutcome, ResolvedConflict, resolve_volume_conflict};
+use super::failed_item::Ends;
 use super::folder_metadata::SourceFolderDates;
 use super::landing::{DestFolder, NewName, destination_refuses_name, where_it_lands};
 use super::link_carry::ListedLink;
@@ -46,8 +47,8 @@ use super::link_cycle::{Descending, RootLinks, WalkPath, descend_into, skip_link
 use super::listed_name::{ListedName, listed_path, shown_under};
 use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx, WaitingLink};
 use super::merge_leaves::{
-    LeafPool, LeafRow, RefusedChild, RefusedFolder, copy_leaf, copy_link_leaf, leave_out_link, refuse_child,
-    skip_if_folder_refused,
+    FailedChild, LeafPool, LeafRow, RefusedChild, RefusedFolder, copy_leaf, copy_link_leaf, leave_failed_child,
+    leave_out_link, refuse_child, skip_if_folder_refused,
 };
 use super::merge_left_by_agent::{AgentsChild, LeftByAgent, leave_out};
 use super::preflight::SourceFileFacts;
@@ -316,7 +317,15 @@ impl<'a> Walk<'a, '_> {
                         frame.open = Some(level);
                         continue;
                     }
-                    Err(e) => Err(e),
+                    // Nothing of this folder has landed, so it can stay whole. ❗ Asked HERE, about
+                    // the folder that failed, ❌ never of what a deeper level passes up.
+                    Err(e) => {
+                        if frame.then.is_some() && self.leaves_out_folder(pool, &frame.at, &e).await {
+                            inside.pop();
+                            continue;
+                        }
+                        Err(e)
+                    }
                 },
                 Some(level) => match self.advance(pool, &frame.at, level, &mut root_links).await {
                     Ok(Advance::Descend(at, then)) => {
@@ -328,7 +337,12 @@ impl<'a> Walk<'a, '_> {
                         continue;
                     }
                     Ok(Advance::Finished) => Ok(level.finish(&frame.at, self.progress)),
-                    Err(e) => Err(e),
+                    Err(e) => {
+                        if self.leaves_out_entry(pool, level, &e).await {
+                            continue;
+                        }
+                        Err(e)
+                    }
                 },
             };
             // The top level ended. Its parent takes the outcome, and a failure
@@ -346,6 +360,58 @@ impl<'a> Walk<'a, '_> {
                 }
             }
         }
+    }
+
+    fn ends(&self) -> Ends<'_> {
+        Ends {
+            state: self.state,
+            source: self.source_volume,
+            destination: self.dest_volume,
+        }
+    }
+
+    /// Whether the walk goes on without the folder at `at`, which it couldn't open.
+    async fn leaves_out_folder(&self, pool: &mut LeafPool<'a>, at: &LevelAt, error: &PathedVolumeError) -> bool {
+        let failed = FailedChild {
+            source: &at.source,
+            dest: &at.dest,
+            is_folder: true,
+            size: None,
+            node: at.folder,
+            replaces: false,
+        };
+        leave_failed_child(pool, self.ends(), self.created, self.progress, failed, error).await
+    }
+
+    /// Whether the walk goes on without the entry of `level` that `advance` just failed on: the one
+    /// before `next`. Its leaves answered for their own failures, so this one is about that entry, or
+    /// it's one that ends the operation. Nothing of it was handed on.
+    async fn leaves_out_entry(&self, pool: &mut LeafPool<'a>, level: &mut Level, error: &PathedVolumeError) -> bool {
+        // ❗ An entry whose own path is refused can't be told to the sweep, so it stops the walk.
+        let Some((entry, source)) = (level.next.checked_sub(1))
+            .and_then(|at| level.entries.get(at))
+            .and_then(|entry| Some((entry, listed_path(entry).ok()?)))
+        else {
+            return false;
+        };
+        let name = entry.name.wire();
+        let Some(dest) = ListedName::new(&name)
+            .ok()
+            .and_then(|name| name.under(&level.join_dir).ok())
+        else {
+            return false;
+        };
+        let is_folder = merges_as_a_directory(entry);
+        let met = level.dest_index.as_ref().map(|index| index.lookup(Some(&*name)));
+        let failed = FailedChild {
+            source: &source,
+            dest: &dest,
+            is_folder,
+            size: entry.size,
+            node: level.tree.child(&name, is_folder, entry.size.unwrap_or(0)),
+            replaces: matches!(met, Some(DestLookup::Present(_))),
+        };
+        leave_failed_child(pool, self.ends(), self.created, self.progress, failed, error).await
     }
 
     /// Prepares the level at `at`: makes or finds its destination folder,
@@ -682,7 +748,7 @@ impl<'a> Walk<'a, '_> {
                     dest: shown_under(join_dir, &name_text),
                     node: child_row,
                 };
-                refuse_child(pool, merge, created, progress, source_volume, refused).await?;
+                refuse_child(pool, merge, created, progress, (source_volume, dest_volume), refused).await?;
                 continue;
             }
             // What an agent's transfer must leave out is judged before anything is asked of the
@@ -788,7 +854,7 @@ impl<'a> Walk<'a, '_> {
                     dest: name.under(join_dir).unwrap_or_else(|_| dest_path_app.to_owned()),
                     node: child_row,
                 };
-                refuse_child(pool, merge, created, progress, source_volume, refused).await?;
+                refuse_child(pool, merge, created, progress, (source_volume, dest_volume), refused).await?;
                 continue;
             }
 

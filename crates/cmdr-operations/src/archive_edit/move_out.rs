@@ -165,7 +165,8 @@ impl crate::Operations {
                 // No journal target: the op's one row is the zip's (`open_archive_op_between`).
                 .landing_on(dest_volume_id.clone())
                 .answering(config.answers.clone())
-                .leaving_out_protected(),
+                .leaving_out_protected()
+                .carrying_on_like_its_engine(),
         );
         state.note_hidden_links_accepted(config.accept_hidden_links);
 
@@ -307,7 +308,13 @@ impl crate::Operations {
                         durability_unconfirmed,
                         out_of_reach: state.out_of_reach(inner_by_source.iter().map(|(src, _)| failed_path_text(src))),
                         unlisted_in_archive,
+                        not_transferred: state.carry_on.not_transferred(),
                         ..moved.completion(&op_id, WriteOperationType::Move)
+                    };
+
+                    let failed_with = |error| {
+                        WriteErrorEvent::new(&op_id, WriteOperationType::Move, error)
+                            .listing(state.carry_on.not_transferred())
                     };
 
                     // Cancel / rollback: leave the archive byte-for-byte intact. This
@@ -395,7 +402,7 @@ impl crate::Operations {
                             Some(err) => {
                                 // What had landed of a broken-off source is in the zip too.
                                 moved.only_went(0);
-                                events.emit_error(WriteErrorEvent::new(&op_id, WriteOperationType::Move, err));
+                                events.emit_error(failed_with(err));
                                 ExecutionStatus::Failed
                             }
                         };
@@ -467,11 +474,7 @@ impl crate::Operations {
                             Some(err) => {
                                 // What the later source had landed is in the zip too.
                                 moved.only_went(hooks.latest_progress().entries_changed);
-                                events.emit_error(WriteErrorEvent::new(
-                                    &op_id,
-                                    WriteOperationType::Move,
-                                    left.beside(err),
-                                ));
+                                events.emit_error(failed_with(left.beside(err)));
                                 ExecutionStatus::Failed
                             }
                         },
@@ -505,7 +508,7 @@ impl crate::Operations {
                                 },
                                 (None, None) => left.beside(err),
                             };
-                            events.emit_error(WriteErrorEvent::new(&op_id, WriteOperationType::Move, err));
+                            events.emit_error(failed_with(err));
                             ExecutionStatus::Failed
                         }
                     }

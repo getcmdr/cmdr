@@ -26,9 +26,10 @@ use super::super::super::journal_landed;
 use super::super::super::ledger::WrittenFile;
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::VolumeCopyConfig;
-use super::super::transfer_driver::LeafProgressLedger;
+use super::super::transfer_driver::{LeafProgressLedger, SourceLeaves};
 use super::super::transfer_probe::{CURRENT_TASK_PROBE, TaskProbeHandle};
 use super::displaced_destination::DisplacedLedger;
+use super::failed_item::{Ends, Failed};
 use super::link_carry::LinkCarry;
 use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx, MergeProbe};
 use super::preflight::{SourceFileFacts, SourceHint};
@@ -70,6 +71,8 @@ pub(super) struct CopyTaskSuccess {
     /// `CreatedPaths::left_anything_out`: `false` means the whole subtree landed
     /// durably (the move op may drop it from the archive).
     pub(super) left_anything_out: bool,
+    /// Something inside it failed, and the copy carried on past it.
+    pub(super) any_failed: bool,
     /// Why a folder that landed nothing was left out, where one typed reason
     /// covers every skip in it (`CreatedPaths::skip_reason`).
     pub(super) skip_reason: Option<SkipReason>,
@@ -151,6 +154,8 @@ pub(super) struct CopyTask {
     /// dispatch carries no mode here (the scan counts bytes), so a file landing
     /// on a local destination resolves one after its bytes cross.
     pub(super) source_facts: SourceFileFacts,
+    /// What the scan counted for it.
+    pub(super) leaves: SourceLeaves,
     /// Where this task's file lands: the original's own name under
     /// [`Replaces::Swap`].
     pub(super) dest_path: AppPathBuf,
@@ -208,6 +213,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
         source_path,
         source_is_dir,
         source_facts,
+        leaves,
         dest_path,
         replaces,
         dest_name_claimed,
@@ -313,6 +319,26 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
                     why: NotLanded::because(reason),
                 });
             }
+            // Listed, and the rest goes on (`failed_item.rs`).
+            let ends = Ends {
+                state: &state,
+                source: &source_volume,
+                destination: &dest_volume,
+            };
+            let failed = Failed {
+                source: &source_path,
+                dest: &dest_path,
+                is_folder: source_is_dir,
+                files: 1,
+                replaces: replaces.overwrites(),
+            };
+            if ends.leaves_out_source(failed, leaves, false, &e).await {
+                return Ok(CopyTaskEnd::Skipped {
+                    source_path,
+                    created_dirs,
+                    why: NotLanded::FAILED,
+                });
+            }
             let subject = RefusalSubject {
                 source: &source_path,
                 dest: &dest_path,
@@ -362,6 +388,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
             landed_from: created.take_landed_from(),
             source_path,
             left_anything_out: created.left_anything_out(),
+            any_failed: created.any_failed(),
             skip_reason: created.skip_reason(),
         }))),
         // A failure (incl. a mid-stream cancel, and a landing that couldn't

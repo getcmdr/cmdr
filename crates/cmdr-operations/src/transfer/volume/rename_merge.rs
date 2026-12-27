@@ -62,6 +62,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::Mutex;
 
+#[path = "rename_merge_outcomes.rs"]
+mod outcomes;
+
 use super::super::super::conflict::ApplyToAll;
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::share_links::WayIn;
@@ -114,14 +117,8 @@ pub(super) struct RenameMergeCtx<'a> {
     /// Set `true` once any child stayed for its clash, so a merge that moved nothing knows it
     /// left something. Shared across levels, as `overwrote` is.
     pub left_any: &'a std::sync::atomic::AtomicBool,
-}
-
-impl RenameMergeCtx<'_> {
-    /// One child is at the destination.
-    fn child_renamed(&self) {
-        self.moved_any.store(true, std::sync::atomic::Ordering::Relaxed);
-        self.renamed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    }
+    /// Set `true` once a child failed and the move carried on past it (`failed_item.rs`).
+    pub failed_any: &'a std::sync::atomic::AtomicBool,
 }
 
 /// May this entry be MERGED into, rather than renamed as one opaque thing?
@@ -188,14 +185,26 @@ pub(super) async fn rename_merge_directory(
     });
     loop {
         if let Some(next) = opening.take() {
-            inside.push(MergeLevel::open(ctx, next).await?);
+            match MergeLevel::open(ctx, next).await {
+                Ok(level) => inside.push(level),
+                // Nothing in it was moved yet, so it stays whole: its parent answers for it.
+                Err(e) => match inside.last() {
+                    Some(parent) if parent.leaves_out_child(ctx, &e).await => {}
+                    _ => return Err(e),
+                },
+            }
         }
         let level = inside
             .last_mut()
             .expect("the merge returns once its root level ends, so it is always inside one");
-        if let Some(child) = level.advance(ctx, note_both_halves).await? {
-            opening = Some(child);
-            continue;
+        match level.advance(ctx, note_both_halves).await {
+            Ok(None) => {}
+            Ok(Some(child)) => {
+                opening = Some(child);
+                continue;
+            }
+            Err(e) if level.leaves_out_child(ctx, &e).await => continue,
+            Err(e) => return Err(e),
         }
         let level = inside.pop().expect("the level that ended is on top");
         level.finish(ctx).await;

@@ -28,6 +28,7 @@ mod copy_start;
 mod cut_off_rename;
 mod displaced_destination;
 pub(crate) mod extract_quarantine;
+mod failed_item;
 // It carries its own `//!` header. ❌ No outer `///` here: rustdoc
 // concatenates it with the child's header and resolves the merged doc in THIS
 // scope, so the child's links to its own items break.

@@ -25,8 +25,10 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{LandedMetadata, apply_landed};
 
 use super::super::copy::{
-    JournalDestUnder, apply_created_dirs_metadata, copy_single_item, create_scanned_dirs_at_destination,
+    JournalDestUnder, LoopTotals, apply_created_dirs_metadata, apply_dir_remap, copy_single_item,
+    create_scanned_dirs_at_destination, leave_out_failed,
 };
+use super::super::failed_local::{FailedLocal, Place};
 use super::super::links_left_out::LinksLeftOut;
 use super::super::named_destination::Landings;
 use super::MoveTransaction;
@@ -39,6 +41,7 @@ use super::source_sweep::{LandedOriginal, SourceSweep, delete_sources_after_move
 use crate::conflict::{ApplyToAll, ClashOutcome, IncomingItem, note_clash_skip, resolve_conflict};
 use crate::durability::flush_created_destinations;
 use crate::endings::NotLanded;
+use crate::error_classification::classify_io_error;
 use crate::event_sinks::OperationEventSink;
 use crate::in_flight_temps::{self, ItemKind};
 use crate::journal;
@@ -67,8 +70,8 @@ use endings::{LINK_LOOP, LOCKED, plan_endings, settle_landed};
 #[path = "cross_fs_stop.rs"]
 mod stop;
 use stop::{
-    Reached, StagedMove, StagingFolder, StoppedLanding, discard_staging_tree, leave_staged_source,
-    retire_staging_folder,
+    Reached, StagedMove, StagingFolder, StoppedLanding, discard_staging_tree, leave_failed_source, leave_staged_source,
+    retire_staging_folder, take_back_rows_of_failed,
 };
 
 /// Performs cross-filesystem move using atomic staging pattern.
@@ -299,6 +302,9 @@ pub(in crate::transfer) fn move_with_staging(
             // phase of the header, and the rows stay as the copy left them.
             let row = tree.leaf(file_info.tree_node);
             let write_root = staged_at.folder_of(&file_info.path).unwrap_or(&staging_dir);
+            let place = Place::before(state, || {
+                apply_dir_remap(&staged_at.file(file_info, &staging_dir), &dir_remap)
+            });
             let verdict = copy_single_item(
                 &file_info.path,
                 staged_at.file(file_info, &staging_dir),
@@ -332,7 +338,22 @@ pub(in crate::transfer) fn move_with_staging(
                 Some(&mut deferred_landed),
                 &mut links,
                 &row,
-            )?;
+            )
+            // ❗ Only with nothing of it in the ledger, which is what Phase 4 deletes by.
+            .or_else(|error| match transaction.created_files().len() == staged_before {
+                true => {
+                    let totals = LoopTotals {
+                        events,
+                        state,
+                        operation_id,
+                        operation_type: WriteOperationType::Move,
+                        files_total: scan_result.file_count,
+                        bytes_total: scan_result.total_bytes,
+                    };
+                    leave_out_failed(totals, file_info, &place, &row, &mut files_done, &mut bytes_done, error)
+                }
+                false => Err(error),
+            })?;
 
             // ❗ The LEDGER is the witness here, ❌ never `verdict`. Deleting an
             // original is destructive, so what authorizes it is what actually
@@ -448,160 +469,203 @@ pub(in crate::transfer) fn move_with_staging(
     let rename_result: Result<(), WriteOperationError> = (|| {
         for source in sources {
             taken_up += 1;
-            // Pause gate at the item boundary, so every loop in the engine parks
-            // on the same promise. The recursive merge below carries its own.
-            state.pause_gate.wait_while_paused_sync(state.intent());
+            let staged_root = staged_at.root_of(source).map(Path::to_path_buf);
+            let place = Place::before(state, || {
+                let leaf = config.leaves.leaf_of(source).unwrap_or_default();
+                destination.join(leaf) // allowed-std-join: the local move's native paths
+            });
+            let mut land = || -> Result<(), WriteOperationError> {
+                // Pause gate at the item boundary, so every loop in the engine parks
+                // on the same promise. The recursive merge below carries its own.
+                state.pause_gate.wait_while_paused_sync(state.intent());
 
-            let leaf = config
-                .leaves
-                .leaf_of(source)
-                .ok_or_else(|| WriteOperationError::IoError {
-                    path: crate::wire_paths::engine_text(source),
-                    message: "Invalid source path".into(),
-                })?;
-            // Where the copy staged it (`Landings::apart`).
-            let staged_path = staged_at
-                .root_of(source)
-                .map_or_else(|| staging_dir.join(leaf), Path::to_path_buf); // allowed-std-join: the local move's native paths
-            let final_path = destination.join(leaf); // allowed-std-join: the local move's native paths
+                let leaf = config
+                    .leaves
+                    .leaf_of(source)
+                    .ok_or_else(|| WriteOperationError::IoError {
+                        path: crate::wire_paths::engine_text(source),
+                        message: "Invalid source path".into(),
+                    })?;
+                // Where the copy staged it (`Landings::apart`).
+                let staged_path = staged_at
+                    .root_of(source)
+                    .map_or_else(|| staging_dir.join(leaf), Path::to_path_buf); // allowed-std-join: the local move's native paths
+                let final_path = destination.join(leaf); // allowed-std-join: the local move's native paths
 
-            // Kept out of the copy, on a Locked skip or as a link back up its own path that a
-            // mounted share calls a folder: nothing was staged to land.
-            if locked.skips(source) {
-                skipped_source_paths.insert(source.clone(), LOCKED);
-                continue;
-            }
-            if loops.contains(source) {
-                skipped_source_paths.insert(source.clone(), LINK_LOOP);
-                continue;
-            }
-            // Or left out of it on its own: a link this drive can't hold, a name it refused.
-            // Nothing of it is staged, so there's nothing to rename, and its original stays.
-            if skipped_source_paths.contains_key(source) {
-                continue;
-            }
-
-            // When both staged and final are real directories, merge
-            // recursively. No MoveTransaction needed here: staging cleanup
-            // handles rollback. A staged symlink is still a symlink, so it stays
-            // a leaf and takes the conflict branch as a type mismatch.
-            let mut staging_move_tx = MoveTransaction::new();
-            // An agent's move skips a folder that meets a folder instead of merging it (a merge
-            // ends the undo, `DirectoryMerge`), and one that must stay rollbackable skips ANY
-            // clash it meets here instead of resolving it: a rename-aside or an overwrite lands
-            // the staged copy somewhere phase 2's rows don't name.
-            let skips_clash = if is_real_directory(&staged_path) && is_real_directory(&final_path) {
-                state.skips_folder_merges()
-            } else {
-                state.requires_rollbackable() && path_exists_or_is_symlink(&final_path)
-            };
-            if skips_clash {
-                note_clash_skip(state, source, &final_path);
-                leave_staged_source(state, source, &staged_path, &final_path);
-                skipped_source_paths.insert(source.clone(), NotLanded::ALREADY_THERE);
-                discarded_staged.insert(staged_path.clone());
-                continue;
-            }
-            if is_real_directory(&staged_path) && is_real_directory(&final_path) {
-                // Collect skipped children as STAGED paths, then remap each from
-                // the staging prefix back to its original source path so Phase 4
-                // preserves the originals that never landed.
-                let mut staged_skips: HashMap<PathBuf, NotLanded> = HashMap::new();
-                merged_staged.insert(staged_path.clone());
-                let merged = merge_move_directory(
-                    &staged_path,
-                    &final_path,
-                    config,
-                    events,
-                    operation_id,
-                    state,
-                    &mut apply_to_all_resolution,
-                    &mut staging_move_tx,
-                    // `staged_skips` names them, which `count_left_behind` counts.
-                    &mut 0,
-                    &mut Some(&mut staged_skips),
-                    Some(source),
-                    // The staged tree is this move's own: nothing in it is Locked.
-                    &LockedPlan::none(),
-                );
-                // What it got to, however it ended: a stop reads which children landed from these.
-                landings.extend(
-                    staging_move_tx
-                        .renamed_items()
-                        .map(|item| (item.original_source.clone(), item.landed.path.clone())),
-                );
-                merged?;
-                for (staged_skip, &why) in &staged_skips {
-                    if let Ok(rel) = staged_skip.strip_prefix(&staged_path) {
-                        skipped_source_paths.insert(source.join(rel), why); // allowed-std-join: the local move's native paths
-                    }
+                // Kept out of the copy, on a Locked skip or as a link back up its own path that a
+                // mounted share calls a folder: nothing was staged to land.
+                if locked.skips(source) {
+                    skipped_source_paths.insert(source.clone(), LOCKED);
+                    return Ok(());
                 }
-                discarded_staged.extend(staged_skips.into_keys());
-                // Same rule as the same-FS merge: the destination folder also
-                // holds files this operation never touched.
-                journal::note_not_rollbackable(
-                    state.scope(),
-                    cmdr_operation_log::types::NotRollbackableReason::DirectoryMerge,
-                );
-            } else if path_exists_or_is_symlink(&final_path) {
-                // File conflict (or type mismatch). The symlink-aware gate, like
-                // the other two engine branches: `exists()` alone reads a
-                // dangling link at the destination as free.
-                match resolve_conflict(
-                    source,
-                    &final_path,
-                    IncomingItem::of_local_source(source),
-                    config,
-                    events,
-                    operation_id,
-                    state,
-                    &mut apply_to_all_resolution,
-                )? {
-                    ClashOutcome::Land(resolved) => {
-                        // Phase 4 deletes the source, so an Overwrite onto what might BE it refuses.
-                        if resolved.path == final_path {
-                            refuse_if_cant_tell(source, &final_path)?;
+                if loops.contains(source) {
+                    skipped_source_paths.insert(source.clone(), LINK_LOOP);
+                    return Ok(());
+                }
+                // Or left out of it on its own: a link this drive can't hold, a name it refused.
+                // Nothing of it is staged, so there's nothing to rename, and its original stays.
+                if skipped_source_paths.contains_key(source) {
+                    return Ok(());
+                }
+
+                // When both staged and final are real directories, merge
+                // recursively. No MoveTransaction needed here: staging cleanup
+                // handles rollback. A staged symlink is still a symlink, so it stays
+                // a leaf and takes the conflict branch as a type mismatch.
+                let mut staging_move_tx = MoveTransaction::new();
+                // An agent's move skips a folder that meets a folder instead of merging it (a merge
+                // ends the undo, `DirectoryMerge`), and one that must stay rollbackable skips ANY
+                // clash it meets here instead of resolving it: a rename-aside or an overwrite lands
+                // the staged copy somewhere phase 2's rows don't name.
+                let skips_clash = if is_real_directory(&staged_path) && is_real_directory(&final_path) {
+                    state.skips_folder_merges()
+                } else {
+                    state.requires_rollbackable() && path_exists_or_is_symlink(&final_path)
+                };
+                if skips_clash {
+                    note_clash_skip(state, source, &final_path);
+                    leave_staged_source(state, source, &staged_path, &final_path);
+                    skipped_source_paths.insert(source.clone(), NotLanded::ALREADY_THERE);
+                    discarded_staged.insert(staged_path.clone());
+                    return Ok(());
+                }
+                if is_real_directory(&staged_path) && is_real_directory(&final_path) {
+                    // Collect skipped children as STAGED paths, then remap each from
+                    // the staging prefix back to its original source path so Phase 4
+                    // preserves the originals that never landed.
+                    let mut staged_skips: HashMap<PathBuf, NotLanded> = HashMap::new();
+                    merged_staged.insert(staged_path.clone());
+                    let merged = merge_move_directory(
+                        &staged_path,
+                        &final_path,
+                        config,
+                        events,
+                        operation_id,
+                        state,
+                        &mut apply_to_all_resolution,
+                        &mut staging_move_tx,
+                        // `staged_skips` names them, which `count_left_behind` counts.
+                        &mut 0,
+                        &mut Some(&mut staged_skips),
+                        Some(source),
+                        // The staged tree is this move's own: nothing in it is Locked.
+                        &LockedPlan::none(),
+                    );
+                    // What it got to, however it ended: a stop reads which children landed from these.
+                    landings.extend(
+                        staging_move_tx
+                            .renamed_items()
+                            .map(|item| (item.original_source.clone(), item.landed.path.clone())),
+                    );
+                    merged?;
+                    for (staged_skip, &why) in &staged_skips {
+                        if let Ok(rel) = staged_skip.strip_prefix(&staged_path) {
+                            let original = source.join(rel); // allowed-std-join: the local move's native paths
+                            if why == NotLanded::FAILED {
+                                take_back_rows_of_failed(state, &original, &final_path);
+                            }
+                            skipped_source_paths.insert(original, why);
                         }
-                        // Lands at the final name; registered so the Downloads watcher suppresses it.
-                        let landing = state.scope().host().announce(&resolved.path);
-                        // The same-FS Rename / Overwrite / type-mismatch logic, on the staged
-                        // copy (which mirrors the source's type). Its tx is throwaway: staging
-                        // cleanup handles rollback.
-                        let (onto, mut unused) = (resolved.onto, MoveTransaction::new());
-                        // Phase 2 already journaled this item against the staging
-                        // area, rebased onto the CONFLICT-FREE final path. This
-                        // resolution moves it somewhere else (a fresh `name (N)`)
-                        // or over a file whose bytes are now gone, and rows can't
-                        // be amended after the fact — so the operation says
-                        // honestly that it can't be reversed.
-                        journal::note_not_rollbackable(
-                            state.scope(),
+                    }
+                    discarded_staged.extend(staged_skips.into_keys());
+                    // Same rule as the same-FS merge: the destination folder also
+                    // holds files this operation never touched.
+                    journal::note_not_rollbackable(
+                        state.scope(),
+                        cmdr_operation_log::types::NotRollbackableReason::DirectoryMerge,
+                    );
+                } else if path_exists_or_is_symlink(&final_path) {
+                    // File conflict (or type mismatch). The symlink-aware gate, like
+                    // the other two engine branches: `exists()` alone reads a
+                    // dangling link at the destination as free.
+                    match resolve_conflict(
+                        source,
+                        &final_path,
+                        IncomingItem::of_local_source(source),
+                        config,
+                        events,
+                        operation_id,
+                        state,
+                        &mut apply_to_all_resolution,
+                    )? {
+                        ClashOutcome::Land(resolved) => {
+                            // Phase 4 deletes the source, so an Overwrite onto what might BE it refuses.
                             if resolved.path == final_path {
-                                cmdr_operation_log::types::NotRollbackableReason::Overwrote
-                            } else {
-                                cmdr_operation_log::types::NotRollbackableReason::StagedConflictResolved
-                            },
-                        );
-                        move_resolved_into_place(state, &staged_path, landing, onto, None, &mut unused)?;
-                        landings.insert(staged_path.clone(), resolved.path);
+                                refuse_if_cant_tell(source, &final_path)?;
+                            }
+                            // Lands at the final name; registered so the Downloads watcher suppresses it.
+                            let landing = state.scope().host().announce(&resolved.path);
+                            // The same-FS Rename / Overwrite / type-mismatch logic, on the staged
+                            // copy (which mirrors the source's type). Its tx is throwaway: staging
+                            // cleanup handles rollback.
+                            let (onto, mut unused) = (resolved.onto, MoveTransaction::new());
+                            // Phase 2 already journaled this item against the staging
+                            // area, rebased onto the CONFLICT-FREE final path. This
+                            // resolution moves it somewhere else (a fresh `name (N)`)
+                            // or over a file whose bytes are now gone, and rows can't
+                            // be amended after the fact — so the operation says
+                            // honestly that it can't be reversed.
+                            let void_the_undo = || {
+                                journal::note_not_rollbackable(
+                                    state.scope(),
+                                    if resolved.path == final_path {
+                                        cmdr_operation_log::types::NotRollbackableReason::Overwrote
+                                    } else {
+                                        cmdr_operation_log::types::NotRollbackableReason::StagedConflictResolved
+                                    },
+                                );
+                            };
+                            // One that fails here and stays behind replaced nothing, so it voids nothing.
+                            if !state.carry_on.is_on() {
+                                void_the_undo();
+                            }
+                            move_resolved_into_place(state, &staged_path, landing, onto, None, &mut unused)?;
+                            void_the_undo();
+                            landings.insert(staged_path.clone(), resolved.path);
+                        }
+                        ClashOutcome::Leave(why) => {
+                            // Skip: discard the staged copy and remember the original
+                            // so Phase 4 doesn't delete it (it never landed).
+                            leave_staged_source(state, source, &staged_path, &final_path);
+                            skipped_source_paths.insert(source.clone(), NotLanded::LeftOut(why));
+                            discarded_staged.insert(staged_path.clone());
+                            return Ok(());
+                        }
                     }
-                    ClashOutcome::Leave(why) => {
-                        // Skip: discard the staged copy and remember the original
-                        // so Phase 4 doesn't delete it (it never landed).
-                        leave_staged_source(state, source, &staged_path, &final_path);
-                        skipped_source_paths.insert(source.clone(), NotLanded::LeftOut(why));
-                        discarded_staged.insert(staged_path.clone());
-                        continue;
-                    }
+                } else {
+                    // No conflict, just rename from staging to final
+                    let landing = state.scope().host().announce(&final_path);
+                    rename_onto_free_name(state, &staged_path, landing).map_err(|e| match state.carry_on.is_on() {
+                        true => classify_io_error(&e, crate::wire_paths::engine_text(&final_path)),
+                        false => WriteOperationError::IoError {
+                            path: crate::wire_paths::engine_text(&staged_path),
+                            message: format!("Failed to move from staging: {}", e).into(),
+                        },
+                    })?;
+                    state.placed.note(&final_path);
                 }
-            } else {
-                // No conflict, just rename from staging to final
-                let landing = state.scope().host().announce(&final_path);
-                rename_onto_free_name(state, &staged_path, landing).map_err(|e| WriteOperationError::IoError {
-                    path: crate::wire_paths::engine_text(&staged_path),
-                    message: format!("Failed to move from staging: {}", e).into(),
-                })?;
-                state.placed.note(&final_path);
+                Ok(())
+            };
+            if let Err(error) = land() {
+                // ❗ A merge that stopped partway isn't a source that failed: some of it landed.
+                let staged_root = staged_root.filter(|root| !merged_staged.contains(root));
+                let Some(staged_root) = staged_root else {
+                    return Err(error);
+                };
+                let staged = landed_files.iter().filter(|original| original.path.starts_with(source));
+                let failed = FailedLocal {
+                    original: source,
+                    is_folder: is_real_directory(source),
+                    files: staged.count(),
+                    place: &place,
+                };
+                if !failed.is_left_out(state, &error) {
+                    return Err(error);
+                }
+                // Phase 4 keeps what's in here, and everything under it.
+                leave_failed_source(state, source, &staged_root, destination);
+                skipped_source_paths.insert(source.clone(), NotLanded::FAILED);
+                discarded_staged.insert(staged_root);
             }
         }
         Ok(())
@@ -858,6 +922,7 @@ pub(in crate::transfer) fn move_with_staging(
         metadata_left_behind: state.metadata_losses.left_behind(operation_id),
         locked_kept: locked.kept(),
         out_of_reach: state.out_of_reach(sources.iter().map(|source| crate::wire_paths::engine_text(source))),
+        not_transferred: state.carry_on.not_transferred(),
         ..state.endings.completion(operation_id, WriteOperationType::Move)
     });
 

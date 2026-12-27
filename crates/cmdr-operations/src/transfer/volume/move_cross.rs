@@ -36,13 +36,15 @@ use super::super::super::types::{
 };
 use super::super::left_in_source::LeftInSource;
 use super::super::transfer_driver::{
-    DriverConfig, FetchFut, LeafProgressLedger, PostLoopIntent, PreSkips, SourceVerdict, TransferContext, TransferFut,
-    TransferOutcome, build_pre_skip_set, drive_transfer_serial_async, emit_source_outcome,
+    DriverConfig, FetchFut, LeafProgressLedger, PostLoopIntent, PreSkips, SourceLeaves, SourceVerdict, TransferContext,
+    TransferFut, TransferOutcome, build_pre_skip_set, drive_transfer_serial_async, emit_source_outcome,
 };
 use super::super::volume_outage::{OutageFailure, through_outages};
 use super::displaced_destination::DisplacedLedger;
+use super::failed_item::{Ends, Failed};
 use super::held_sweeps::HeldSweeps;
 use super::link_carry::LinkCarry;
+use super::merge_ctx::CreatedPaths;
 use super::move_hints::move_sources_in_order;
 use super::preflight::SourceFileFacts;
 use super::preflight::{SourceHint, entry_kind_through_outages, refuse_moving_a_link_around, scan_volume_sources};
@@ -534,7 +536,7 @@ pub async fn move_volumes_with_progress(
                     // the operation-log capture harvests it below for the per-leaf
                     // journal rows. It also keeps the SOURCE ledger the sweep
                     // below removes from.
-                    let created = super::merge_ctx::CreatedPaths::recording_sources(state.os_junk);
+                    let created = CreatedPaths::recording_sources(state.os_junk);
                     // This source's row in the in-flight table, and the number
                     // every leaf row below it hangs off. Sources run one at a
                     // time here, so the counter labels the source rows in order.
@@ -634,6 +636,19 @@ pub async fn move_volumes_with_progress(
                             .scope(Arc::clone(&probe), copy_fut)
                             .await
                     };
+                    let ends = Ends {
+                        state: &state,
+                        source: &source_volume,
+                        destination: &dest_volume,
+                    };
+                    let failed = Failed {
+                        source: &source_path,
+                        dest: &dest_item_path,
+                        is_folder: source_is_dir,
+                        files: 1,
+                        replaces: replaces.overwrites(),
+                    };
+                    let leaves = SourceHint::leaves_of(hint);
                     let bytes = match copied {
                         Ok(b) => b,
                         // A file with no bytes and no way to land as itself: one
@@ -642,6 +657,14 @@ pub async fn move_volumes_with_progress(
                             return Ok(TransferOutcome::Skipped {
                                 leaves: SourceHint::leaves_of(hint),
                                 why: NotLanded::because(reason),
+                            });
+                        }
+                        // Listed, and the rest goes on (`failed_item.rs`). Returns BEFORE the
+                        // sweep, like a Skip, so the source stays whole.
+                        Err(e) if leaves_out_failed_source(&ends, failed, leaves, &created, &e).await => {
+                            return Ok(TransferOutcome::Skipped {
+                                leaves,
+                                why: NotLanded::FAILED,
                             });
                         }
                         // The destination refused this source's OWN name (a
@@ -689,16 +712,20 @@ pub async fn move_volumes_with_progress(
                     // sweep speaks again, and its word is the last
                     // (`../../DETAILS.md` § "Per-source outcomes"). A folder
                     // whose every file was declined landed nothing: a skip.
-                    let verdict =
-                        if source_is_dir && !skipped.is_empty() && created.files.lock_ignore_poison().is_empty() {
-                            state.endings.source_left_out(true);
-                            SourceVerdict::Skipped(created.skip_reason())
-                        } else {
-                            if source_is_dir && created.left_for_a_reason() {
-                                state.endings.folder_kept();
-                            }
-                            SourceVerdict::Done
-                        };
+                    let landed_nothing =
+                        source_is_dir && !skipped.is_empty() && created.files.lock_ignore_poison().is_empty();
+                    if landed_nothing {
+                        state.endings.source_left_out(true);
+                    } else if source_is_dir && created.left_for_a_reason() {
+                        state.endings.folder_kept();
+                    }
+                    let verdict = if created.any_failed() {
+                        SourceVerdict::Failed
+                    } else if landed_nothing {
+                        SourceVerdict::Skipped(created.skip_reason())
+                    } else {
+                        SourceVerdict::Done
+                    };
                     emit_source_outcome(&*events, &operation_id, &source_path, verdict, false);
                     // Held until the destination's barrier confirms its copy:
                     // until then the original is the only copy proven on a disk
@@ -838,6 +865,7 @@ pub async fn move_volumes_with_progress(
                 locked_kept: locked.kept(),
                 out_of_reach: state.out_of_reach(source_paths.iter().map(|source| failed_path_text(source))),
                 unlisted_in_archive: source_volume.unlisted_files(),
+                not_transferred: state.carry_on.not_transferred(),
                 ..state.endings.completion(operation_id, WriteOperationType::Move)
             });
             Ok(())
@@ -887,6 +915,26 @@ pub async fn move_volumes_with_progress(
             Err(WriteFailure::synthetic(err.with_new_files_kept(&staged_leftovers)))
         }
     }
+}
+
+/// Whether the move goes on without a source whose copy failed as a whole, so it stays where it is.
+/// The folders its walk made first get their rows here: only a held source's do on its sweep.
+async fn leaves_out_failed_source(
+    ends: &Ends<'_>,
+    failed: Failed<'_>,
+    leaves: SourceLeaves,
+    created: &CreatedPaths,
+    error: &PathedVolumeError,
+) -> bool {
+    let landed_any = !created.files.lock_ignore_poison().is_empty();
+    if !ends.leaves_out_source(failed, leaves, landed_any, error).await {
+        return false;
+    }
+    let made = std::mem::take(&mut *created.dirs.lock_ignore_poison());
+    if let Some((_, dest_id)) = ends.state.journal_volumes.as_ref() {
+        crate::journal::record_created_dirs_on(ends.state.scope(), dest_id, &made);
+    }
+    true
 }
 
 /// A move's copy phase that failed, logged and reported at the path the walker

@@ -168,6 +168,7 @@ fn clause_1_a_byte_only_under_a_scratch_name_counts_as_lost_unless_reported() {
         },
         progress_at_stop: None,
         may_be_deleted: None,
+        not_transferred: None,
     };
     judge(&before, &after, &act, Outcome::Failed(&kept));
 }
@@ -809,6 +810,7 @@ fn clause_8_a_name_out_of_reach_keeps_its_own_aside_only() {
         error: WriteOperationError::Cancelled { message: "test".into() },
         progress_at_stop: None,
         may_be_deleted: None,
+        not_transferred: None,
     };
     let out_of_reach = |name: &str| Leniency {
         asides_out_of_reach: vec![(B.to_owned(), name.to_owned())],
@@ -840,6 +842,7 @@ fn clause_8_a_session_that_stayed_away_or_a_refused_delete_keeps_its_temps() {
         error: WriteOperationError::Cancelled { message: "test".into() },
         progress_at_stop: None,
         may_be_deleted: None,
+        not_transferred: None,
     };
     trips(TEMP_UNREPORTED, || {
         judge(&before, &after, &act, Outcome::Failed(&failed));
@@ -910,6 +913,7 @@ fn clauses_1_and_8_count_the_files_inside_a_folder_the_outcome_kept_aside() {
         error: WriteOperationError::Cancelled { message: "test".into() },
         progress_at_stop: None,
         may_be_deleted: None,
+        not_transferred: None,
     };
     trips(USER_BYTES_LOST, || {
         judge(&before, &after, &act, Outcome::Failed(&unnamed));

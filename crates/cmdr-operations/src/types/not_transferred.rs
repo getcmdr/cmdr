@@ -1,0 +1,39 @@
+//! What a copy or move couldn't transfer and carried on past: the list its result has
+//! (`carry_on.rs` fills it). Only an engine told to carry on ever makes one.
+
+use serde::{Deserialize, Serialize};
+
+use super::WriteOperationError;
+
+/// The items a copy or move left out because each failed for good, while the rest went on.
+///
+/// ❗ An operation that has one didn't do all it was asked, whatever event it ended with.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NotTransferred {
+    /// How many files these are, the ones `items` has no room for included: a folder that failed
+    /// whole counts every file in it. Never 0.
+    pub files: usize,
+    /// The first ones, in the order they failed. Capped, so `files` can be far more.
+    pub items: Vec<NotTransferredItem>,
+}
+
+/// One item a copy or move couldn't transfer.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NotTransferredItem {
+    /// Where it is, on the source: a move left it there, and every folder above it.
+    pub path: String,
+    /// Whether it's a folder, none of which was transferred.
+    pub is_folder: bool,
+    /// How many files it is: 1, or what a folder holds.
+    pub files: usize,
+    /// Why. Its own `path` may name the destination, where that is what refused.
+    pub reason: WriteOperationError,
+    /// Something that was at the destination before still has the name this was to take: after a
+    /// failed Overwrite, the original.
+    pub original_stands: bool,
+}
+
+/// How many items one operation lists. Past it they are only counted.
+pub(crate) const NOT_TRANSFERRED_CAP: usize = 500;

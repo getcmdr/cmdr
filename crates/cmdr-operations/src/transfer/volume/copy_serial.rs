@@ -35,6 +35,7 @@ use super::super::transfer_driver::{
 };
 use super::super::transfer_probe::{DriverPhase, OperationProbe, TaskRole, TaskRow};
 use super::copy::CopyCells;
+use super::failed_item::{Ends, Failed};
 use super::free_folder_name::next_free_folder_name;
 use super::links_last::{HeldSource, LinkPass, set_selected_links_aside};
 use super::preflight::SourceFileFacts;
@@ -453,13 +454,17 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                             // A folder that landed no file and left something
                             // out is a skip, the way the local engine reports
                             // one (`DETAILS.md` § "Per-source outcomes").
+                            let landed_nothing = source_is_dir
+                                && created.left_anything_out()
+                                && created.files.lock_ignore_poison().is_empty();
+                            if landed_nothing && !waits_for_links {
+                                state.endings.source_left_out(true);
+                            }
                             let verdict = if waits_for_links {
                                 SourceVerdict::Done
-                            } else if source_is_dir
-                                && created.left_anything_out()
-                                && created.files.lock_ignore_poison().is_empty()
-                            {
-                                state.endings.source_left_out(true);
+                            } else if created.any_failed() {
+                                SourceVerdict::Failed
+                            } else if landed_nothing {
                                 SourceVerdict::Skipped(created.skip_reason())
                             } else {
                                 SourceVerdict::Done
@@ -572,6 +577,30 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                 return Ok(TransferOutcome::Skipped {
                                     leaves: SourceHint::leaves_of(hint),
                                     why: NotLanded::because(reason),
+                                });
+                            }
+                            // Listed, and the rest goes on (`failed_item.rs`): the driver's to
+                            // count as well.
+                            let ends = Ends {
+                                state: &state,
+                                source: &source_volume,
+                                destination: &dest_volume,
+                            };
+                            let failed = Failed {
+                                source: &source_path,
+                                dest: &dest_item_path,
+                                is_folder: source_is_dir,
+                                files: 1,
+                                replaces: replaces.overwrites(),
+                            };
+                            let leaves = SourceHint::leaves_of(hint);
+                            let landed_any = !created.files.lock_ignore_poison().is_empty();
+                            if ends.leaves_out_source(failed, leaves, landed_any, &e).await {
+                                let dirs = std::mem::take(&mut *created.dirs.lock_ignore_poison());
+                                created_dirs.lock_ignore_poison().extend(dirs);
+                                return Ok(TransferOutcome::Skipped {
+                                    leaves,
+                                    why: NotLanded::FAILED,
                                 });
                             }
                             let e = if created.files.lock_ignore_poison().is_empty() {

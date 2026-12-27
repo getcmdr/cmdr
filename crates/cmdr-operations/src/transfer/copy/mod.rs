@@ -35,12 +35,14 @@ use super::super::types::{
 };
 use super::super::unique_name::{create_unique_dir, next_available_name};
 use super::super::validation::{is_real_directory, lands_on_itself, validate_file_sizes_for_filesystem};
+use super::failed_local::Place;
 use super::links_left_out::LinksLeftOut;
 use super::named_destination::Landings;
 use super::transfer_driver::{DriverConfig, PostLoopIntent, SourceLeaves, TransferOutcome, drive_transfer_serial_sync};
 
 mod before_first_file;
 mod dest_chain;
+mod dir_remap;
 mod folder_metadata;
 mod rollback;
 mod scanned_dirs;
@@ -50,46 +52,15 @@ mod unreached_landing;
 
 use before_first_file::BeforeFirstFile;
 use cmdr_fs::log_private::LogPrivate;
+pub(super) use dir_remap::apply_dir_remap;
 pub(super) use folder_metadata::apply_created_dirs_metadata;
 use rollback::roll_back_and_report;
 pub(super) use scanned_dirs::create_scanned_dirs_at_destination;
-pub(super) use settle::JournalDestUnder;
+pub(super) use settle::{JournalDestUnder, LoopTotals, leave_out_failed};
 use settle::{
     commit_journaling_created_dirs, fail_keeping_displaced_aside, leave_loops_out, stop_keeping_displaced_aside,
 };
 pub(super) use single_item::copy_single_item;
-
-/// Rewrites `dest` by replacing the longest ancestor that appears as a key in
-/// `dir_remap` with its mapped value. Used to follow a folder→file Rename
-/// redirect: once the subtree root `<dest>/name` is redirected to
-/// `<dest>/name (1)`, every child path `<dest>/name/child` becomes
-/// `<dest>/name (1)/child`. Returns `dest` unchanged when no ancestor is
-/// remapped (the common case, so the map is almost always empty).
-///
-/// A path that IS a key maps to the mapped value itself, which is how a
-/// self-collision on a plain FILE redirects. `to.join("")` would append a
-/// trailing separator and the copy would then fail to finalize against
-/// `photo (1).jpg/`, so the empty suffix is its own arm.
-pub(super) fn apply_dir_remap(dest: &Path, dir_remap: &HashMap<PathBuf, PathBuf>) -> PathBuf {
-    if dir_remap.is_empty() {
-        return dest.to_path_buf();
-    }
-    // The deepest mapped ancestor, so nested redirects compose correctly. Looked up, ❌ never
-    // searched: duplicating a big selection in place maps every item of it (#2462).
-    match dest.ancestors().find_map(|above| Some((above, dir_remap.get(above)?))) {
-        Some((from, to)) => {
-            // `strip_prefix` can't fail here: `from` is one of its ancestors.
-            let suffix = dest.strip_prefix(from).unwrap_or(Path::new(""));
-            if suffix.as_os_str().is_empty() {
-                to.clone()
-            } else {
-                // allowed-std-join: the local copy engine's native paths
-                to.join(suffix)
-            }
-        }
-        None => dest.to_path_buf(),
-    }
-}
 
 // ============================================================================
 // Copy implementation
@@ -472,6 +443,9 @@ pub(crate) fn copy_files_with_progress_inner(
                 LogPrivate::file_path(&file_info.path),
                 file_info.size
             );
+            let place = Place::before(state, || {
+                apply_dir_remap(&landings.file(file_info, destination), &dir_remap)
+            });
             // `copy_single_item` bumps `files_done` / `bytes_done` by reference
             // and uses them to emit cumulative progress; seed with the
             // driver-supplied cumulative snapshot so emitted events stay
@@ -509,7 +483,26 @@ pub(crate) fn copy_files_with_progress_inner(
                 None,
                 &mut links,
                 &row,
-            )?;
+            )
+            .or_else(|error| {
+                let totals = LoopTotals {
+                    events: ctx.events,
+                    state,
+                    operation_id,
+                    operation_type: WriteOperationType::Copy,
+                    files_total: file_count,
+                    bytes_total: total_bytes,
+                };
+                leave_out_failed(
+                    totals,
+                    file_info,
+                    &place,
+                    &row,
+                    &mut local_files,
+                    &mut local_bytes,
+                    error,
+                )
+            })?;
             let bytes_delta = local_bytes.saturating_sub(ctx.bytes_done_so_far);
             let ending = match landed {
                 FileVerdict::CarriedOut => ItemEnding::Landed {
@@ -666,6 +659,7 @@ pub(crate) fn copy_files_with_progress_inner(
                 metadata_left_behind: state.metadata_losses.left_behind(operation_id),
                 durability_unconfirmed,
                 out_of_reach: state.out_of_reach([]),
+                not_transferred: state.carry_on.not_transferred(),
                 ..state.endings.completion(operation_id, WriteOperationType::Copy)
             });
             Ok(())

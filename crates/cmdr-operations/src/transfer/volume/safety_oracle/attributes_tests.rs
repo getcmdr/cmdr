@@ -88,6 +88,7 @@ fn disconnected() -> WriteErrorEvent {
         },
         progress_at_stop: None,
         may_be_deleted: None,
+        not_transferred: None,
     }
 }
 

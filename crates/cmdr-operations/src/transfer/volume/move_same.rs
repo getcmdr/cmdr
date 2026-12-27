@@ -32,8 +32,8 @@ use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_sides::rename_stop_event;
 use super::super::super::transfer_tree::{TreeLanding, TreeOrder, from_sources};
 use super::super::super::types::{
-    CancelRollback, SourceItemOutcome, VolumeCopyConfig, WriteCancelledEvent, WriteOperationError, WriteOperationPhase,
-    WriteOperationStartResult, WriteOperationType, WriteSourceItemDoneEvent,
+    CancelRollback, SourceItemOutcome, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent, WriteOperationError,
+    WriteOperationPhase, WriteOperationStartResult, WriteOperationType, WriteSourceItemDoneEvent,
 };
 use super::super::recovered_name::take_kept_originals;
 use super::super::transfer_driver::{
@@ -105,14 +105,20 @@ impl crate::Operations {
 
         // A same-volume move journals under the one volume id as both source and dest;
         // the per-item record point in `_with_progress` reads it off the state.
-        let state = Arc::new(
-            self.new_operation_state(Duration::from_millis(progress_interval_ms))
-                .with_journal_volumes(volume_id.clone(), volume_id.clone())
-                .with_target_names(target_names)
-                .with_conflict_policy(config.conflict_resolution)
-                .answering(config.answers.clone())
-                .leaving_out_protected(),
-        );
+        // ❗ A batch of renames that runs as a move stops at the first one that fails: a later one can
+        // be waiting for the name an earlier one was to leave.
+        let renames = !target_names.is_empty();
+        let mut state = self
+            .new_operation_state(Duration::from_millis(progress_interval_ms))
+            .with_journal_volumes(volume_id.clone(), volume_id.clone())
+            .with_target_names(target_names)
+            .with_conflict_policy(config.conflict_resolution)
+            .answering(config.answers.clone())
+            .leaving_out_protected();
+        if !renames {
+            state = state.carrying_on_like_its_engine();
+        }
+        let state = Arc::new(state);
         state.note_hidden_links_accepted(config.accept_hidden_links);
         let journal_volume_id = volume_id.clone();
 
@@ -720,7 +726,10 @@ pub async fn move_within_same_volume_with_progress(
 
     match outcome.intent {
         PostLoopIntent::Completed => {
-            events.emit_complete(state.endings.completion(operation_id, WriteOperationType::Move));
+            events.emit_complete(WriteCompleteEvent {
+                not_transferred: state.carry_on.not_transferred(),
+                ..state.endings.completion(operation_id, WriteOperationType::Move)
+            });
             Ok(())
         }
         PostLoopIntent::Cancelled => {

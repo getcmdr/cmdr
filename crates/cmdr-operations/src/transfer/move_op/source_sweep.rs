@@ -203,6 +203,15 @@ struct KeptOriginals {
 }
 
 impl SourceSweep {
+    /// How a `source` that still stands ended: failed, when anything of it did.
+    fn kept_outcome(&self, source: &Path) -> SourceItemOutcome {
+        let mut failed = self.skipped.iter().filter(|(_, why)| **why == NotLanded::FAILED);
+        match failed.any(|(kept, _)| kept.starts_with(source)) {
+            true => SourceItemOutcome::Failed,
+            false => SourceItemOutcome::Skipped,
+        }
+    }
+
     /// Why `source` stayed, when everything the move left out of it has one reason.
     fn kept_reason(&self, source: &Path) -> Option<SkipReason> {
         // Left out itself, so its own reason holds for all of it. ❌ Never the walk below for each of
@@ -381,7 +390,10 @@ pub(super) fn delete_sources_after_move(
                 operation_id: operation_id.to_string(),
                 source_path: crate::wire_paths::engine_text(source),
                 source_removed: false,
-                outcome: SourceItemOutcome::Skipped,
+                outcome: match sweep.skipped.get(source) {
+                    Some(&NotLanded::FAILED) => SourceItemOutcome::Failed,
+                    _ => SourceItemOutcome::Skipped,
+                },
                 skip_reason: sweep.kept_reason(source),
             });
             // Counted anyway: the bar measures how far through the sources the
@@ -460,7 +472,7 @@ pub(super) fn delete_sources_after_move(
                 outcome: if source_removed {
                     SourceItemOutcome::Done
                 } else {
-                    SourceItemOutcome::Skipped
+                    sweep.kept_outcome(source)
                 },
                 skip_reason,
             });

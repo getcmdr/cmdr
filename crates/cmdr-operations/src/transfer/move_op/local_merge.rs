@@ -22,6 +22,7 @@ use crate::locked_sources::{LockedPlan, Unlocked};
 use crate::out_of_reach::note_unreached_paths;
 use crate::share_links::FolderRemoval;
 use crate::state::WriteOperationState;
+use crate::transfer::failed_local::{FailedLocal, Place};
 use crate::types::{WriteOperationConfig, WriteOperationError};
 use crate::validation::{is_real_directory, path_exists_or_is_symlink};
 use cmdr_fs::listed_once::{ListedOnce, is_out_of_reach, still_repeated};
@@ -102,13 +103,27 @@ pub(super) fn merge_move_directory(
         match merge.advance(dir) {
             Ok(Some((source_child, dest_child))) => match merge.open(&source_child, &dest_child) {
                 Ok(child) => inside.push(child),
-                Err(e) => break Err(e),
+                // Nothing in it was moved yet, so it stays whole, and the folders above it.
+                Err(e) => {
+                    let place = Place::At {
+                        path: dest_child,
+                        was_taken: true,
+                    };
+                    if !merge.leaves_out(source_child, place, &e) {
+                        break Err(e);
+                    }
+                }
             },
             Ok(None) => {
                 let dir = inside.pop().expect("the level that ended is on top");
                 merge.finish(dir);
             }
-            Err(e) => break Err(e),
+            Err(e) => {
+                let at_hand = dir.at_hand.take();
+                if !at_hand.is_some_and(|(child, place)| merge.leaves_out(child, place, &e)) {
+                    break Err(e);
+                }
+            }
         }
     };
     // A failure leaves its levels to `Drop`, which locks again what each one
@@ -147,6 +162,8 @@ struct MergingDir {
     /// which holds one) per level, one file descriptor per level against a soft
     /// limit often 256. It also lists the folder once before renaming out of it.
     entries: std::vec::IntoIter<std::io::Result<PathBuf>>,
+    /// The child being moved and its place, for a merge that carries on past one that fails.
+    at_hand: Option<(PathBuf, Place)>,
 }
 
 impl LocalMerge<'_, '_> {
@@ -180,6 +197,27 @@ impl LocalMerge<'_, '_> {
         *self.files_skipped += 1;
     }
 
+    /// Whether the merge goes on without a child that failed, nothing of which moved: it stays, like a
+    /// Skip, and its folders with it (`crate::carry_on`).
+    fn leaves_out(&mut self, child: PathBuf, place: Place, error: &WriteOperationError) -> bool {
+        let is_folder = is_real_directory(&child);
+        let failed = FailedLocal {
+            original: &self.original(&child),
+            is_folder,
+            // The files of a staged tree, since that move counts files. A rename counts items.
+            files: match self.staged {
+                Some(_) if is_folder => files_under(&child),
+                _ => 1,
+            },
+            place: &place,
+        };
+        if !failed.is_left_out(self.state, error) {
+            return false;
+        }
+        self.leave(child, NotLanded::FAILED);
+        true
+    }
+
     fn open(&self, source_dir: &Path, dest_dir: &Path) -> Result<MergingDir, WriteOperationError> {
         let unlocked_dir = self.locked.unlock(source_dir);
         // A row whose path is an earlier row's is an item no path reaches: it stays, and its
@@ -206,6 +244,7 @@ impl LocalMerge<'_, '_> {
             dest_dir: dest_dir.to_path_buf(),
             unlocked_dir,
             entries: entries.into_iter(),
+            at_hand: None,
         })
     }
 
@@ -216,6 +255,8 @@ impl LocalMerge<'_, '_> {
         let state = self.state;
         let locked = self.locked;
         for entry in dir.entries.by_ref() {
+            // ❗ None from here to where the child is known: a failure in between is the folder's.
+            dir.at_hand = None;
             let source_child = entry.with_path(&dir.source_dir)?;
             let file_name = match source_child.file_name() {
                 Some(n) => n.to_owned(),
@@ -231,6 +272,10 @@ impl LocalMerge<'_, '_> {
                 return Err(WriteOperationError::Cancelled {
                     message: "Operation cancelled by user".into(),
                 });
+            }
+            if state.carry_on.is_on() {
+                let place = Place::before(state, || dest_child.clone());
+                dir.at_hand = Some((source_child.clone(), place));
             }
 
             // Locked and staying: like a conflict Skip, it keeps its folder too.
@@ -339,4 +384,20 @@ impl LocalMerge<'_, '_> {
             unlocked_dir.gone();
         }
     }
+}
+
+/// How many files and links `folder`, one this move staged, holds. What can't be listed counts none.
+fn files_under(folder: &Path) -> usize {
+    let mut files = 0;
+    let mut inside = vec![folder.to_path_buf()];
+    while let Some(folder) = inside.pop() {
+        for entry in cmdr_fs::dir_read::read_dir(&folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            match is_real_directory(&path) {
+                true => inside.push(path),
+                false => files += 1,
+            }
+        }
+    }
+    files
 }

@@ -805,6 +805,11 @@ pub async fn copy_volumes_with_progress(
     {
         copy_error = None;
     }
+    // A copy that got through everything but met an archive whose one stream is broken isn't finished:
+    // what lies after the break is on its list (`sequential_extract.rs`).
+    if copy_error.is_none() && !state.intent().is_cancelled() {
+        copy_error = state.carry_on.broken_archive().map(WriteFailure::synthetic);
+    }
 
     // Whatever the ending, remove the staged partials nothing else will: those of
     // tasks the driver abandoned mid-write (their futures were dropped), and an
@@ -853,6 +858,7 @@ pub async fn copy_volumes_with_progress(
             out_of_reach: state.out_of_reach([]),
             unlisted_in_archive: source_volume.unlisted_files(),
             source_unchecked: source_volume.copies_go_unchecked(),
+            not_transferred: state.carry_on.not_transferred(),
             ..state.endings.completion(operation_id, WriteOperationType::Copy)
         });
 

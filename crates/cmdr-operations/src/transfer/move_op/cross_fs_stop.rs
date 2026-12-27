@@ -64,6 +64,27 @@ pub(super) fn leave_staged_source(state: &WriteOperationState, source: &Path, st
     journal::note_not_rollbackable(state.scope(), NotRollbackableReason::StagedConflictResolved);
 }
 
+/// [`leave_staged_source`] for a source that failed to land, in a move that goes on: nothing at its
+/// place changed, so with its rows gone the rest can still be undone.
+pub(super) fn leave_failed_source(state: &WriteOperationState, source: &Path, staged_path: &Path, destination: &Path) {
+    let staged_rows = holds_a_staged_file(staged_path);
+    remove_staged_copy(staged_path);
+    if !journal::retract_sources(state.scope(), &[journal::Unlanded { source, staged_rows }], destination) {
+        journal::note_not_rollbackable(state.scope(), NotRollbackableReason::StagedConflictResolved);
+    }
+}
+
+/// Takes back the rows of an item that failed to land in a folder that merged. Best effort: no undo is
+/// left for a merge either way.
+pub(super) fn take_back_rows_of_failed(state: &WriteOperationState, original: &Path, destination: &Path) {
+    let unlanded = [journal::Unlanded {
+        source: original,
+        staged_rows: false,
+    }];
+    // allowed-discarded-outcome: the merge voided the undo already.
+    let _ = journal::retract_sources(state.scope(), &unlanded, destination);
+}
+
 /// The staging folder of a move, as its end finds it.
 pub(super) struct StagingFolder<'a> {
     pub(super) dir: &'a Path,

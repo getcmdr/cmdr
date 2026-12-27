@@ -98,6 +98,8 @@ pub struct EngineHost {
     /// What an agent's copy or compress leaves out. `None` protects nothing.
     protected_entries: Option<Arc<dyn ProtectedEntries>>,
     kept_originals: Arc<dyn KeptOriginals>,
+    /// Whether a copy or a move lists an item that fails for good and goes on (`carry_on.rs`).
+    carries_on_past_failures: bool,
     /// The person's own home folder on the default volume, which no delete or
     /// trash may remove (`home_folder.rs`). `None` guards nothing.
     home_folder: Option<PathBuf>,
@@ -135,6 +137,7 @@ impl EngineHost {
             kept_originals: Arc::new(NoKeptOriginals),
             home_folder: None,
             home_on_volume: None,
+            carries_on_past_failures: false,
             #[cfg(any(test, feature = "testing"))]
             barrier_interval: None,
             #[cfg(test)]
@@ -183,6 +186,16 @@ impl EngineHost {
     pub(crate) fn with_kept_originals(mut self, originals: Arc<dyn KeptOriginals>) -> Self {
         self.kept_originals = originals;
         self
+    }
+
+    /// Lets copies and moves go on past an item that fails for good.
+    pub(crate) fn carrying_on_past_failures(mut self) -> Self {
+        self.carries_on_past_failures = true;
+        self
+    }
+
+    pub(crate) fn carries_on_past_failures(&self) -> bool {
+        self.carries_on_past_failures
     }
 
     /// Where originals of edited files are kept.

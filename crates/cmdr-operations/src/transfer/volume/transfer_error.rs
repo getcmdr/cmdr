@@ -377,7 +377,7 @@ pub(super) fn write_error_event_from(
     failure: WriteFailure,
 ) -> WriteErrorEvent {
     state.transfer_tree.note_failure(&failure.error);
-    WriteErrorEvent::new(operation_id, operation_type, failure.error)
+    WriteErrorEvent::new(operation_id, operation_type, failure.error).listing(state.carry_on.not_transferred())
 }
 
 /// The refusal for an operation whose volume isn't registered, asked before
