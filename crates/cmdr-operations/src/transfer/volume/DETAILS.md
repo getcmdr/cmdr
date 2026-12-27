@@ -1415,8 +1415,18 @@ the temp; on a failure INSIDE it the original goes back to its name, and only wh
   still merges (no delete). Pinned by `cross_type_aside_tests.rs`,
   `move_failure_tests.rs::a_cross_type_move_that_fails_halfway_keeps_the_file_it_was_replacing`, and
   `move_same_overwrite_tests.rs::a_refused_rename_puts_back_the_folder_a_file_was_replacing`.
-- **Same-volume Overwrite renames the destination ASIDE, it does not delete it.** A same-volume move replaces by
-  renaming the SOURCE onto the name, so the name has to be free first (`rename(force=false)` can't replace, and MTP's
+- **A same-volume Overwrite of a file is ONE forced rename where the server replaces in one step**
+  (`one_step_replace.rs::replace_file`, SMB and NFS), so the name never holds nothing. It takes proof: two plain files
+  by `entry_kind`, whose nodes (`Volume::reached_node`) differ, and a destination that isn't Read-only. ❗ A forced
+  rename between two names of one file (a hard link) does nothing on a POSIX server and answers success, so without the
+  proof the move would count with its source still there. A lost reply is settled by the node at the destination, which
+  a rename keeps: the source's means it landed, the old file's means run it again, another one means somebody's new
+  file, which stays. ❌ Never by "the source is gone and something is at the name" (`cut_off_rename.rs`'s rule for a
+  FREE name): something was there all along. A refusal that may be about the replacing takes the two steps of the next
+  bullet; the source gone, a full disk, or a wait that gave up doesn't, with nothing set aside. Pinned by
+  `one_step_replace_tests.rs` and, on real servers, `a_same_server_move_replaces_the_clashing_files`.
+- **Any other same-volume Overwrite renames the destination ASIDE, it does not delete it.** A same-volume move replaces
+  by renaming the SOURCE onto the name, so the name has to be free first (`rename(force=false)` can't replace, and MTP's
   `force = true` doesn't delete an existing dest either). There is no stream here, so no temp dance is needed for the
   new bytes — but the replacing rename is still a SEPARATE call, and an SMB `STATUS_SHARING_VIOLATION` (the source is
   open elsewhere), an MTP `MoveObject` refusal, or a session blip fails it. Freeing the name with a delete makes that
@@ -1424,16 +1434,16 @@ the temp; on a failure INSIDE it the original goes back to its name, and only wh
   `displaced_destination.rs::displace_destination` renames it to a `.cmdr-temp-<uuid>` sibling (minted by the app path's
   own split and join, `staged_paths.rs::aside_sibling`, so a POSIX server's `a\b.txt` sets aside beside itself on
   Windows too, claimed by a `StagingClaim`), the source rename runs, and the aside is dropped on success or renamed back
-  on failure. One extra call on every backend. Both sites: `move_same.rs`'s resolver (top level, the entry crossing to
-  the transfer closure through `displaced_dests` the way the overwrite verdict crosses through `overwritten_sources`,
-  with a post-loop sweep for anything whose rename never ran) and `rename_merge.rs::rename_replacing` (deep children,
-  both the file→file Overwrite and the dir-subtree-over-a-dest-file case). A cross-type clash arrives already set aside
-  by the resolver (`ResolvedConflict::displaced`), and both sites answer for that aside the same way. ❗ The
-  `.cmdr-temp-` marker is deliberately the one `cleanup.rs::reap_stale_transfer_temps` does NOT match (it reaps
-  `.cmdr-tmp-` only), so an aside nothing could put back survives for the user. When the put-back refuses too — the same
-  dead link — `../recovered_name.rs::rescue_out_of_temp_space` gives it a ` (recovered)` name and the failure carries
-  that path as a typed `WriteOperationError::OriginalsKeptAside`. The one delete that stays a delete is the
-  `Rename`-policy branch clearing its own `O_EXCL` placeholder: that zero-byte file is ours, not the user's. Pinned by
+  on failure. Both sites: `move_same_item.rs` (top level; a cross-type entry the resolver set aside crosses to it
+  through `displaced_dests` the way the overwrite verdict crosses through `overwritten_sources`, with a post-loop sweep
+  for anything whose rename never ran) and `rename_merge.rs::rename_replacing` (deep children, both the file→file
+  Overwrite and the dir-subtree-over-a-dest-file case). A cross-type clash arrives already set aside by the resolver
+  (`ResolvedConflict::displaced`), and both sites answer for that aside the same way. ❗ The `.cmdr-temp-` marker is
+  deliberately the one `cleanup.rs::reap_stale_transfer_temps` does NOT match (it reaps `.cmdr-tmp-` only), so an aside
+  nothing could put back survives for the user. When the put-back refuses too — the same dead link —
+  `../recovered_name.rs::rescue_out_of_temp_space` gives it a ` (recovered)` name and the failure carries that path as a
+  typed `WriteOperationError::OriginalsKeptAside`. The one delete that stays a delete is the `Rename`-policy branch
+  clearing its own `O_EXCL` placeholder: that zero-byte file is ours, not the user's. Pinned by
   `move_same_overwrite_tests.rs`.
 - **An aside's rename waits out a dropped share, and its record outlives the error** (`displace_destination`, shared by
   every site above and by a fresh compress's displaced publish). The `VolumeAside` record is on disk before the rename
@@ -1955,7 +1965,7 @@ write. A failed landing would also have left committed data under a `.cmdr-tmp-*
   `CreateOrReplace` with nothing to finalize. ❗ It must never fall back to a staged landing, and ❗ a failed write's
   cleanup must never touch the name: what's there is the user's original (nothing cleans a final name). Every write site
   still records the overwrite (`Replaces::overwrites`), so the op stays not-rollbackable. A same-volume move treats
-  `InPlace` like a safe-replace: the original goes aside and the source is renamed onto its name.
+  `InPlace` like a safe-replace (`one_step_replace.rs`).
 - **Only staging reads it.** The destination-side yield floor reads `write_is_single_shot`: an upload holds a request
   open while the source drains, so that exemption doesn't apply.
 

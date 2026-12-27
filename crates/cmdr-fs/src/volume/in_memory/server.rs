@@ -21,6 +21,8 @@ pub(super) struct ServerAnswers {
     /// What `Volume::supports_atomic_replace_rename` reports. The store's forced
     /// rename already replaces a file in one map update, so `true` is honest.
     pub(super) replaces_atomically: bool,
+    /// Whether `Volume::reached_node` names each entry's node.
+    pub(super) names_nodes: bool,
     /// What `Volume::supports_copy_within` reports, and whether `copy_within`
     /// copies (else `NotSupported`).
     pub(super) copies_within: bool,
@@ -55,6 +57,26 @@ impl InMemoryVolume {
     pub fn with_atomic_replace_rename(mut self) -> Self {
         self.server.replaces_atomically = true;
         self
+    }
+
+    /// Makes [`Volume::reached_node`](crate::volume::Volume::reached_node) name each
+    /// entry's node, as SMB's index numbers and NFS's `fileid` do. A rename keeps it.
+    pub fn with_named_nodes(mut self) -> Self {
+        self.server.names_nodes = true;
+        self
+    }
+
+    /// Puts the file at `path` at `also` too, as one node: a hard link.
+    pub fn hard_link(&self, path: &AppPath, also: &AppPath) {
+        let (from, to) = (self.normalize(path).into_owned(), self.normalize(also).into_owned());
+        let mut entries = self.entries.write_ignore_poison();
+        let first = entries.get(&from).expect("a file to link");
+        let row = super::listed_row(&to, false, false).expect("a name a listing holds");
+        let mut metadata = first.metadata.clone();
+        (metadata.name, metadata.path) = (row.name, row.path);
+        let mut second = super::InMemoryEntry::new(metadata, first.content.clone());
+        second.node = first.node;
+        entries.insert(to, second);
     }
 
     /// Makes this volume copy a file inside itself on the server

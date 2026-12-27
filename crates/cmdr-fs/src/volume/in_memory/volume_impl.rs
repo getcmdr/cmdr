@@ -270,9 +270,16 @@ impl Volume for InMemoryVolume {
         Box::pin(async { RealPath::CantSay })
     }
 
-    /// Its links are leaves, which nothing here follows.
-    fn reached_node<'a>(&'a self, _path: &'a AppPath) -> Answering<'a, Option<crate::file_identity::FileId>> {
-        Box::pin(async { None })
+    /// Its links are leaves, which nothing here follows, so a link is named as itself, and only
+    /// where nodes are named at all (`with_named_nodes`).
+    fn reached_node<'a>(&'a self, path: &'a AppPath) -> Answering<'a, Option<crate::file_identity::FileId>> {
+        Box::pin(async move {
+            let named = self
+                .server
+                .names_nodes
+                .then(|| self.stat_entry_with(path, |entry| entry.node));
+            Some(crate::file_identity::FileId::from_stored(1, u128::from(named?.ok()?)))
+        })
     }
 
     fn can_hold_links(&self) -> bool {

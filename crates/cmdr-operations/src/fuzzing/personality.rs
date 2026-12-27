@@ -374,7 +374,11 @@ impl Personality {
             store = store.with_remote_window(window);
         }
         let knobs: [(bool, Knob); 10] = [
-            (row.atomic_replace_rename, InMemoryVolume::with_atomic_replace_rename),
+            // The servers that replace in one step (SMB, NFS) name their nodes too, which is what
+            // a same-share Overwrite needs to use it (`one_step_replace.rs`).
+            (row.atomic_replace_rename, |store| {
+                store.with_atomic_replace_rename().with_named_nodes()
+            }),
             (row.copy_within, InMemoryVolume::with_copy_within),
             (row.publishes_whole, InMemoryVolume::with_whole_publish),
             (row.object_store_renames, InMemoryVolume::with_object_store_renames),

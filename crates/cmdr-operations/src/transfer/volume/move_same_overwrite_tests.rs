@@ -9,7 +9,9 @@
 //! can fail after the delete succeeded, and then the destination is gone and the
 //! source hasn't moved. So it is renamed ASIDE and put back.
 //!
-//! Both sites: the top-level file→file Overwrite (`move_same.rs`'s resolver) and
+//! Where one rename replaces a file, nothing goes aside: `one_step_replace_tests.rs`.
+//!
+//! Both sites: the top-level file→file Overwrite (`move_same_item.rs`) and
 //! the deep rename-merge child (`rename_merge.rs::apply_child_decision`).
 
 use super::super::faulty_volume::{FaultyOp, FaultyVolume};

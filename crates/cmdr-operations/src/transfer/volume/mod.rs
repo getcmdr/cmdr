@@ -62,6 +62,7 @@ mod move_hints;
 mod move_same;
 mod move_same_item;
 mod naming;
+mod one_step_replace;
 mod piped_file;
 mod preflight;
 mod refused_item;

@@ -463,7 +463,8 @@ seeds to all of them. What picks each:
   its cap), else the serial one. A folder onto a folder merges.
 - **Per file**: a server copy when `may_copy_on_server_from` says yes (the same instance and `supports_copy_within`),
   else a stream, staged to a scratch name unless the destination publishes whole (in place).
-- **Landing an Overwrite**: one forced rename when `supports_atomic_replace_rename`, else a swap through an aside.
+- **Landing an Overwrite**: one forced rename when `supports_atomic_replace_rename`, else a swap through an aside. A
+  same-volume move of a file onto a file asks the same, plus proof of two nodes (`with_named_nodes`).
 - **Moves**: one `Arc` on both sides renames within the volume, or copies then deletes when a source's `rename_work`
   says `CopyThenDelete`; across volumes, a copy whose ledger the source sweep deletes, a folder's files side by side on
   a server that takes several requests (`Route::SideBySideSweep`: two looks in a row before the first one's delete).

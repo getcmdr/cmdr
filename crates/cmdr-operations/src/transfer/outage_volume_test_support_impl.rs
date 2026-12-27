@@ -176,7 +176,7 @@ impl ScanSource for OutageVolume {
 
 impl Volume for OutageVolume {
     cmdr_fs::plain_volume_answers!(plain =>
-        delete_directory, resolved_path, links_land_last, listings_end_early, node_identity, reached_node,
+        delete_directory, resolved_path, links_land_last, listings_end_early, node_identity,
         supports_local_fs_access, tells_links_apart, undecided_folder, unlisted_files, flush_writes,
         unknown_length_files,
     );
@@ -479,6 +479,13 @@ impl Volume for OutageVolume {
                 self.inner.rename(from_app, to_app, force)
             })
             .await
+        })
+    }
+    /// `None` while the session is down, as `cmdr-smb` answers it.
+    fn reached_node<'a>(&'a self, path: &'a AppPath) -> Fut<'a, Option<cmdr_fs::file_identity::FileId>> {
+        Box::pin(async move {
+            self.gate().ok()?;
+            self.inner.reached_node(path).await
         })
     }
     fn supports_atomic_replace_rename(&self) -> bool {
