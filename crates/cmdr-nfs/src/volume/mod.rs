@@ -17,6 +17,7 @@ use std::sync::Arc;
 
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::volume::host::VolumeHost;
+use cmdr_fs::volume::host::runtime::run_on;
 use cmdr_fs::volume::host::settings::BackendName;
 use cmdr_fs::volume::http_session::{HttpBackend, HttpSession};
 use cmdr_fs::volume::remote_paths::RemoteRoot;
@@ -219,7 +220,7 @@ async fn connect_with(
     dialer: Dialer,
     cancel: CancellationToken,
 ) -> Result<NfsVolume, NfsConnectError> {
-    let (client, resolved) = dialer.first(&params, &cancel).await?;
+    let (client, resolved) = run_on(host.runtime(), dialer.first(&params, &cancel)).await?;
     if cancel.is_cancelled() {
         client.close();
         return Err(NfsConnectError::Cancelled);

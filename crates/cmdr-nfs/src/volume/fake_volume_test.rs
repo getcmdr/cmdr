@@ -423,6 +423,32 @@ async fn space_comes_from_fsstat_and_write_access_from_access() {
     );
 }
 
+/// An Ask Cmdr turn dials on a runtime of its own, which ends with the turn. The
+/// volume it leaves behind has to keep answering.
+#[test]
+fn a_volume_opened_on_a_runtime_that_ended_still_answers() {
+    let build = || tokio::runtime::Runtime::new().expect("a runtime builds");
+    let app = build();
+    let fake = app.block_on(FakeNfs::start_with(seeded()));
+    let host = VolumeHost::builder().runtime(app.handle().clone()).build();
+    let dialer = Dialer::over_tcp(DialOptions::PRODUCTION);
+
+    let turn = build();
+    let volume = turn
+        .block_on(connect_with(
+            "fake",
+            fake.params(),
+            host,
+            dialer,
+            CancellationToken::new(),
+        ))
+        .expect("the fake mounts");
+    drop(turn);
+
+    let listed = build().block_on(volume.list_directory(volume.root(), None));
+    assert!(!listed.expect("the connection outlived the turn").is_empty());
+}
+
 #[tokio::test]
 async fn a_typed_path_under_the_export_resolves_to_the_export_and_a_start_folder() {
     let fake = FakeNfs::start_with(seeded()).await;

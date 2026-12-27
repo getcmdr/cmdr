@@ -30,6 +30,8 @@ struct NoSecretBackend {
     host: VolumeHost,
     /// Every secret a dial was handed.
     dialed_with: Mutex<Vec<String>>,
+    /// The runtime the last dial ran on.
+    dialed_on: Mutex<Option<tokio::runtime::Id>>,
 }
 
 impl Retires for NoSecretBackend {
@@ -57,6 +59,7 @@ impl HttpBackend for NoSecretBackend {
 
     async fn dial(&self, secret: &str) -> Result<NoSecretClient, DialRefusal> {
         self.dialed_with.lock().unwrap().push(secret.to_string());
+        *self.dialed_on.lock().unwrap() = Some(tokio::runtime::Handle::current().id());
         Ok(NoSecretClient {
             liveness: Arc::new(Liveness::new()),
         })
@@ -99,6 +102,7 @@ fn backend(store: Arc<CountingStore>) -> Arc<NoSecretBackend> {
         session: HttpSession::new(me, &test_volume_id("test-volume"), &host, None, true),
         host,
         dialed_with: Mutex::new(Vec::new()),
+        dialed_on: Mutex::new(None),
     })
 }
 
@@ -162,6 +166,31 @@ fn a_session_takes_the_backends_own_silence_ladder() {
         session: HttpSession::new(me, &test_volume_id("test-volume"), &host, None, true).with_silence_timings(quick),
         host: host.clone(),
         dialed_with: Mutex::new(Vec::new()),
+        dialed_on: Mutex::new(None),
     });
     assert_eq!(backend.session().silence_timings(), quick);
+}
+
+/// A request that opens a pooled connection leaves the HTTP client's own task
+/// behind, and so does a redial. Both have to survive a caller whose runtime ends
+/// (an Ask Cmdr turn's).
+#[test]
+fn what_a_call_leaves_behind_lives_on_the_hosts_runtime() {
+    let build = || tokio::runtime::Runtime::new().expect("a runtime builds");
+    let (app, turn) = (build(), build());
+    let host = VolumeHost::builder().runtime(app.handle().clone()).build();
+    let backend = Arc::new_cyclic(|me| NoSecretBackend {
+        session: HttpSession::new(me, &test_volume_id("test-volume"), &host, None, true),
+        host,
+        dialed_with: Mutex::new(Vec::new()),
+        dialed_on: Mutex::new(None),
+    });
+
+    turn.block_on(backend.attempt_reconnect()).expect("redials");
+    let worked_on = turn
+        .block_on(backend.noting(async { Ok(tokio::runtime::Handle::current().id()) }))
+        .expect("runs");
+
+    assert_eq!(*backend.dialed_on.lock().unwrap(), Some(app.handle().id()));
+    assert_eq!(worked_on, app.handle().id());
 }

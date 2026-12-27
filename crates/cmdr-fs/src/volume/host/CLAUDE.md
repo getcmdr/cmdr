@@ -9,8 +9,9 @@ where credentials live, which runtime to spawn on, who to tell when a watch brea
 - **❌ A seam may be called per mutation, never per directory entry.** Every seam is a `dyn` trait object: free at human
   cadence, not in a loop over 250 000 entries. Hoist the call, take one answer, carry it.
   `RecordingListings::change_count` catches a regression; `DETAILS.md` § "The dispatch rule".
-- **❌ Never `tokio::spawn` in a backend.** It INHERITS an ambient runtime; `host.runtime()` RESOLVES one. Watcher OS
-  threads and synchronous startup have no reactor, so `tokio::spawn` panics there.
+- **❌ What outlives a call never runs on the caller's runtime**, which may be missing or end first (an Ask Cmdr turn):
+  loops spawn on `host.runtime()`, a KEPT connection is dialed in `runtime::run_on`. Awaited `spawn_blocking` is fine.
+  `DETAILS.md` § "The runtime handle".
 - **Every seam degrades, none panics.** `VolumeHost::detached()` is a complete host that answers nothing, so no backend
   needs an `Option<VolumeHost>` or a "there was no host" error path.
 - **The host is a VALUE, not a static.** The app builds one and hands clones to backends; a test builds one with fakes.

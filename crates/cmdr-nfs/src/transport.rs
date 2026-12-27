@@ -44,6 +44,7 @@ use cmdr_fs::volume::liveness::{self, Liveness, Timings};
 use log::debug;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpSocket, TcpStream};
+use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
 use tokio_util::sync::{CancellationToken, DropGuard};
@@ -312,6 +313,8 @@ struct Shared {
     /// The highest `sent_as` any reply has answered.
     answered_up_to: AtomicU64,
     reserved_port: ReservedPort,
+    /// The runtime the connection was dialed on.
+    runtime: Handle,
 }
 
 impl Shared {
@@ -399,8 +402,11 @@ impl RpcConnection {
 
     /// A connection over any byte stream: what [`connect`](Self::connect)
     /// builds on, and what an in-process fake server hands in. `probe` is the
-    /// silence ladder's fresh-connection question. Spawns the reader and the
-    /// writer onto the current runtime.
+    /// silence ladder's fresh-connection question.
+    ///
+    /// ❗ The connection lives on the runtime this runs on: its loops, and every
+    /// watch a later call starts. A dial whose connection is kept goes through
+    /// `cmdr_fs::volume::host::runtime::run_on`.
     pub(crate) fn over_stream<S>(
         stream: S,
         credential: Credential,
@@ -411,6 +417,7 @@ impl RpcConnection {
     where
         S: AsyncRead + AsyncWrite + Send + 'static,
     {
+        let runtime = Handle::current();
         let (reader, writer) = tokio::io::split(stream);
         let (outgoing, records) = mpsc::unbounded_channel();
         let closed = CancellationToken::new();
@@ -427,10 +434,11 @@ impl RpcConnection {
             sent: AtomicU64::new(0),
             answered_up_to: AtomicU64::new(0),
             reserved_port,
+            runtime: runtime.clone(),
         });
-        tokio::spawn(read_loop(reader, Arc::clone(&shared), options.record_cap));
-        tokio::spawn(write_loop(writer, records, Arc::clone(&shared)));
-        tokio::spawn(poison_when_lost(Arc::clone(&shared)));
+        runtime.spawn(read_loop(reader, Arc::clone(&shared), options.record_cap));
+        runtime.spawn(write_loop(writer, records, Arc::clone(&shared)));
+        runtime.spawn(poison_when_lost(Arc::clone(&shared)));
         Self {
             shared,
             _close_on_last_drop: Arc::new(closed.drop_guard()),
@@ -474,7 +482,9 @@ impl RpcConnection {
         let waiting = shared.liveness.begin();
         if waiting.needs_a_watch() {
             let probe = Arc::clone(&shared.probe);
-            tokio::spawn(liveness::watch(
+            // ❗ The connection's runtime, ❌ never the caller's: the watch looks
+            // after every call behind this one too.
+            shared.runtime.spawn(liveness::watch(
                 Arc::clone(&shared.liveness),
                 shared.timings.liveness,
                 "nfs",

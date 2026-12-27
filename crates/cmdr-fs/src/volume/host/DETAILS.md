@@ -135,6 +135,21 @@ release.
 watcher's own thread, and the app's synchronous `setup()` hook all panic under `tokio::spawn`. That constraint is real
 and documented in `apps/desktop/src-tauri/src/file_system/CLAUDE.md`; the seam preserves it rather than fixing it.
 
+The caller's runtime can also END first. An Ask Cmdr turn runs on a current-thread runtime of its own
+(`apps/desktop/src-tauri/src/commands/agent/chat.rs`), and dropping that runtime takes its tasks AND its sockets. So the
+question for every spawn is whether anything outlives the call:
+
+- **It does**: loops, watchdogs, cleanups nobody awaits, and a connection that is KEPT. A socket belongs to the runtime
+  that dialed it, and `russh`, `smb2`, and `hyper` start a connection's loop with a bare `tokio::spawn` inside the dial.
+  No crate of ours can hand them a runtime, so the dial runs inside `runtime::run_on`, which makes the host's runtime
+  the ambient one for that future. Where each backend does it: `HttpBackend::noting` and its redial (WebDAV, S3, NFS),
+  each `connect_*_volume`, `cmdr-sftp`'s `transport::dial`, and `cmdr-smb`'s `unless_switched_off` plus its pool and
+  transfer dials. NFS's `RpcConnection` keeps the runtime it was dialed on for the watches later calls start.
+- **It doesn't**: a `spawn_blocking` the caller awaits (a Keychain read), a timer, a probe or share listing that closes
+  its connection before it answers. ❌ Don't route those; they gain nothing.
+
+`run_on` polls in place, ❌ not on a spawned task: dropping it cancels at once, and it can borrow.
+
 A `Handle` rather than a trait, because a backend needs the `JoinHandle` back: SMB's `stop_watcher` aborts the task it
 spawned. Wrapping that in a trait would be rebuilding tokio's API, worse.
 
@@ -430,7 +445,8 @@ surfaces at the end of a move: check every `[\`Type::method\`]` link for an app-
    failures rather than deaths. A never-connected watcher leaves the index just as blind as a dead one.
 5. If you have no watcher (S3 has none), leave `Volume::listing_watch_coverage` at its `None` default and never call
    `authoritative_listing`. Claiming freshness you can't keep is how a pre-flight scan reuses a stale cache.
-6. Spawn through `host.runtime()`, never `tokio::spawn`.
+6. Spawn what outlives the call through `host.runtime()`, and dial a connection you keep inside `runtime::run_on` (§
+   "The runtime handle").
 7. Read `settings().max_concurrent_operations(BACKEND)` per batch dispatch, not once at construction. Until your
    namespace has a row in `cmdr_drives::backend_settings`, you get a conservative built-in rather than someone else's
    number, so a forgotten row costs speed and nothing else.

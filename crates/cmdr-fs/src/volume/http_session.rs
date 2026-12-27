@@ -37,6 +37,7 @@ use std::sync::{Arc, Weak};
 
 use super::host::VolumeHost;
 use super::host::events::VolumeConnection;
+use super::host::runtime::run_on;
 use super::liveness::{Liveness, Timings};
 use super::secret_store::{SignIn, SignedIn};
 use super::{
@@ -201,6 +202,9 @@ pub trait HttpBackend: Retires + Send + Sync + Sized + 'static {
     {
         async move {
             let session = self.session();
+            // ❗ On the host's runtime: a request may open the connection the pool
+            // keeps, and over HTTP/2 others ride it after this one's caller is gone.
+            let work = run_on(self.host().runtime(), work);
             // ❗ The generation is read with the client, BEFORE `work` runs, so a
             // failure is pinned to the client the call started on: one a
             // reconnect replaced meanwhile is old news and moves nothing. `work`

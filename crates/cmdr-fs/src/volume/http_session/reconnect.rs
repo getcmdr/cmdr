@@ -10,6 +10,7 @@ use log::{debug, info, warn};
 use super::{DialRefusal, HttpBackend, HttpConnectionState, SessionClient};
 use crate::ignore_poison::RwLockIgnorePoison;
 use crate::volume::host::credentials::StoredCredentials;
+use crate::volume::host::runtime::run_on;
 use crate::volume::secret_store::SignIn;
 use crate::volume::{SelfHandle, VolumeError, liveness, secret_store};
 
@@ -80,7 +81,7 @@ pub(super) async fn rebuild<B: HttpBackend>(owner: &B, offered: Option<String>) 
             None => return Err(Stalled::NeedsUser),
         },
     };
-    match owner.dial(&secret).await {
+    match run_on(owner.host().runtime(), owner.dial(&secret)).await {
         Ok(client) => {
             if session.unmounted.load(Ordering::Relaxed) {
                 return Err(gone());

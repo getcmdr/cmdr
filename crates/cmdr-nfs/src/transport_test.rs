@@ -453,3 +453,40 @@ async fn a_stuck_metadata_call_is_resent_at_20_s_and_answered_inside_its_60_s_bu
     server.reply(resent.xid, |enc| enc.u32(10)).await;
     assert_eq!(getattr.await.unwrap(), Ok(10));
 }
+
+/// ❗ The first call to wait starts the silence watch for everyone after it. One
+/// made on an Ask Cmdr turn's runtime, which ends with the turn, must leave a
+/// watch that still notices the server going silent.
+#[test]
+fn a_watch_started_on_a_runtime_that_ended_still_notices_a_silent_server() {
+    let build = || tokio::runtime::Runtime::new().expect("a runtime builds");
+    let app = build();
+    let options = TransportOptions {
+        timings: TransportTimings {
+            liveness: Timings {
+                quiet: Duration::from_millis(50),
+                probe_budget: Duration::from_millis(50),
+                unanswered_limit: 2,
+            },
+            ..TransportTimings::PRODUCTION
+        },
+        ..TransportOptions::PRODUCTION
+    };
+    let (conn, mut server) = app.block_on(async { pair_with(answering_probe(false).0, options) });
+
+    let turn = build();
+    let ended_early = {
+        let conn = conn.clone();
+        turn.spawn(async move { ask(&conn, 1, Repeat::Safe).await })
+    };
+    app.block_on(server.next_call()).expect("the call goes out");
+    drop(turn);
+    drop(ended_early);
+
+    let answer =
+        build().block_on(async { tokio::time::timeout(Duration::from_secs(20), ask(&conn, 2, Repeat::Safe)).await });
+    assert!(
+        matches!(answer, Ok(Err(CallError::Disconnected(_)))),
+        "nobody watched the silent server: {answer:?}"
+    );
+}
