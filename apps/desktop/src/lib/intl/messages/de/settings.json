@@ -2356,9 +2356,9 @@
   "@settings.sync.maxRemovalPercent.label": {
     "sourceHash": "e4af404"
   },
-  "settings.sync.maxRemovalPercent.description": "„Ordner synchronisieren“ läuft nicht, wenn dabei mehr als dieser Anteil der Objekte auf einer Seite gelöscht würde. Das fängt ein Spiegeln aus einem leeren oder falschen Ordner ab, bevor der andere Ordner geleert wird. Bei 100 ist die Prüfung ausgeschaltet.",
+  "settings.sync.maxRemovalPercent.description": "„Ordner synchronisieren“ fragt vorher nach, wenn dabei mehr als dieser Anteil der Objekte auf einer Seite gelöscht würde. Das fängt ein Spiegeln aus einem leeren oder falschen Ordner ab, bevor der andere Ordner geleert wird. Ordner mit höchstens zehn Objekten kommen meist durch. Bei 100 ist die Prüfung ausgeschaltet.",
   "@settings.sync.maxRemovalPercent.description": {
-    "sourceHash": "602e864"
+    "sourceHash": "772fbf9"
   },
   "settings.sync.maxRemovalPercent.keywords": "Synchronisierung, abgleichen, spiegeln, löschen, entfernen, Limit, Höchstwert, Sicherheit, Schutz, Prozent, Anteil, Schwelle",
   "@settings.sync.maxRemovalPercent.keywords": {

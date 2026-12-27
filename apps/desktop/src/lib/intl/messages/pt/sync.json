@@ -533,9 +533,13 @@
   "@sync.review.nothing": {
     "sourceHash": "3a8485e"
   },
-  "sync.guard.tooManyRemovals": "Isto apagaria {removingText} dos {totalText} itens comparados à {side, select, left {esquerda} other {direita}}, mais que o limite de {limitText}%. Mude o plano ou aumente o limite nos Ajustes.",
+  "sync.guard.tooManyRemovals": "Isto apagaria {removingText} dos {totalText} itens comparados à {side, select, left {esquerda} other {direita}}, mais que o limite de {limitText}%. Confira o que seria apagado antes de iniciar.",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "72b3210"
+    "sourceHash": "eca2e9c"
+  },
+  "sync.guard.deleteAnyway": "{count, plural, one {Apagar {countText} item mesmo assim} many {Apagar {countText} itens mesmo assim} other {Apagar {countText} itens mesmo assim}}",
+  "@sync.guard.deleteAnyway": {
+    "sourceHash": "09f7376"
   },
   "sync.guard.emptySideWouldMirror": "A pasta da {side, select, left {esquerda} other {direita}} está vazia, então espelhá-la apagaria tudo do outro lado. Confira se o disco certo está conectado.",
   "@sync.guard.emptySideWouldMirror": {

@@ -666,7 +666,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
   },
   {
     // Synchronize folders' removal guard: a plan deleting more than this share of one side's
-    // items is refused. Read fresh by the backend, like `sync.noTrashTarget`.
+    // items waits for the person's yes on the review. Read fresh by the backend, like `sync.noTrashTarget`.
     id: 'sync.maxRemovalPercent',
     section: ['Advanced'],
     cardKey: 'settings.advanced.card.fileOperations',

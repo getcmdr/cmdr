@@ -7199,6 +7199,7 @@ export type MessageKey =
   | 'sync.filter.label'
   | 'sync.filter.tooltip'
   | 'sync.guard.actionOutsideMode'
+  | 'sync.guard.deleteAnyway'
   | 'sync.guard.emptySideWouldMirror'
   | 'sync.guard.readOnlyTarget'
   | 'sync.guard.rootInsideRoute'

@@ -55,7 +55,6 @@ import {
   type SyncPreset,
   type SyncReady,
   type SyncResult,
-  type SyncReview,
   type SyncRow,
   type SyncShowFilters,
   type SyncSide,
@@ -70,7 +69,9 @@ import { getAppLogger } from '#lib/logging/logger.js'
 import { createSyncGrid, type SyncGrid } from './sync-grid.svelte'
 import { formatNameFilter, parseNameFilter } from './name-filter'
 import { presetMatches } from './preset-match'
+import { actionFor, leadPlanOf, type LeadPlan, type RowActionKind } from './row-actions'
 import { isFilePair } from './row-menu'
+import { createShownReview } from './shown-review.svelte'
 import {
   ALL_FILTERS,
   DEFAULT_OPTIONS,
@@ -89,12 +90,6 @@ export const FILTER_DEBOUNCE_MS = 300
 
 export type SyncPhase = 'opening' | 'walking' | 'comparing' | 'ready' | 'failed'
 export type SyncStep = 'grid' | 'review'
-
-/**
- * What a row key asks for; the state turns it into each row's `PlanAction`. `cycle` is a click on
- * a row's arrow (or C): the lead row's next choice (`SyncRow.choices`), which the selection takes too.
- */
-export type RowActionKind = 'copyToRight' | 'copyToLeft' | 'delete' | 'skip' | 'reset' | 'reverse' | 'cycle'
 
 /** What an action did, for the dialog's announcement. */
 export interface RowActionOutcome {
@@ -121,37 +116,6 @@ function sameLocation(a: SyncLocation | null | undefined, b: SyncLocation): bool
   return a !== null && a !== undefined && a.volumeId === b.volumeId && a.path === b.path
 }
 
-/** A copy the other way; a delete becomes a copy of what it would have deleted. */
-const REVERSED: Partial<Record<PlanAction, PlanAction>> = {
-  copyToRight: 'copyToLeft',
-  copyToLeft: 'copyToRight',
-  deleteLeft: 'copyToRight',
-  deleteRight: 'copyToLeft',
-}
-
-/** What a row key means for one row, or `null` where it means nothing there. */
-export function actionFor(kind: Exclude<RowActionKind, 'reset' | 'skip' | 'cycle'>, row: SyncRow): PlanAction | null {
-  switch (kind) {
-    case 'copyToRight':
-    case 'copyToLeft':
-      return kind
-    case 'delete':
-      // The side that has it; on both sides, the right (the side a sync writes by default).
-      return row.left !== null && row.right === null ? 'deleteLeft' : 'deleteRight'
-    case 'reverse':
-      return REVERSED[row.action] ?? null
-  }
-}
-
-/** How one row key goes out: its kind for every target row, and what the lead row settled. */
-interface LeadPlan {
-  kind: RowActionKind
-  /** Space on a skipped row (or a cycle back to the plan) puts the targets back to the plan. */
-  skipToReset: boolean
-  /** A cycle's action: the lead row's next choice. */
-  cycleTo: PlanAction | null
-}
-
 /** A row's refusal as the line above the list says it. */
 function wordedRefusal(error: SyncError): string {
   return error.type === 'actionRefused' ? refusalText(error.refusal) : problemText(error)
@@ -161,21 +125,6 @@ function wordedRefusal(error: SyncError): string {
 interface Sent {
   outcome: RowActionOutcome
   stale: boolean
-}
-
-/**
- * What a row key means given its lead row (the clicked or cursor row), or `null` when it means
- * nothing there. Space on a skipped row resets; a cycle takes the lead's next choice, and its
- * plan's own action is a reset.
- */
-function leadPlanOf(kind: RowActionKind, lead: SyncRow | undefined): LeadPlan | null {
-  if (kind !== 'cycle') {
-    return { kind, skipToReset: kind === 'skip' && lead?.action === 'skip' && lead.userChanged, cycleTo: null }
-  }
-  const next = lead?.choices[1]
-  if (lead === undefined || next === undefined) return null
-  if (next === lead.defaultAction) return { kind: 'reset', skipToReset: true, cycleTo: null }
-  return { kind, skipToReset: false, cycleTo: next }
 }
 
 export function createSyncState({ request, includeHiddenDefault, progressIntervalMs }: SyncStateInit) {
@@ -194,7 +143,7 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
   let walk = $state.raw<WalkTotals>({ left: null, right: null })
   let content = $state.raw<SyncContentProgress | null>(null)
   let counts = $state.raw<SyncCounts | null>(null)
-  let review = $state.raw<SyncReview | null>(null)
+  const shown = createShownReview()
   let step = $state<SyncStep>('grid')
   let starting = $state(false)
   let presets = $state.raw<SyncPreset[]>([])
@@ -243,7 +192,7 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
 
   function adopt(ready: SyncReady): void {
     counts = ready.counts
-    review = ready.review
+    shown.show(ready.review)
     grid.reset(ready.totalRows)
     phase = 'ready'
     failure = null
@@ -290,6 +239,7 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
   async function compareContents(): Promise<void> {
     const id = sessionId
     if (id === null || working) return
+    shown.takeBack()
     phase = 'comparing'
     try {
       const answer = await syncCompareContents(id)
@@ -344,6 +294,7 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
 
   async function goToReview(): Promise<void> {
     if (phase !== 'ready' || mode === 'compareOnly') return
+    shown.takeBack()
     await refreshReview()
     if (!disposed) step = 'review'
   }
@@ -355,6 +306,7 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
 
   /** Opens a session on the current folders and options, closing any before it. */
   async function open(): Promise<void> {
+    shown.takeBack()
     if (!rememberedRead) await adoptRemembered()
     if (disposed) return
     endSession()
@@ -364,7 +316,7 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
     hiddenLinks = null
     walk = { left: null, right: null }
     counts = null
-    review = null
+    shown.show(null)
     step = 'grid'
     grid.reset(0)
     const generation = ++optionsGeneration
@@ -408,6 +360,7 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
 
   /** Sends the mode and options; newest wins, and a running job is cancelled first. */
   async function applyOptions(): Promise<void> {
+    shown.takeBack()
     const id = sessionId
     const generation = ++optionsGeneration
     if (id === null) {
@@ -453,6 +406,8 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
     }
     counts = view.value.counts
     grid.reset(view.value.totalRows)
+    // The show filters move the plan's revision, and the review on screen has to name the current one.
+    if (step === 'review') await refreshReview()
   }
 
   async function refreshReview(): Promise<void> {
@@ -460,7 +415,7 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
     if (id === null) return
     const answer = await syncSummary(id)
     if (disposed || id !== sessionId) return
-    if (answer.ok) review = answer.value
+    if (answer.ok) shown.show(answer.value)
   }
 
   /** One row's change, through the backend's rules, named by the comparison its id came from. */
@@ -509,6 +464,7 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
   async function act(kind: RowActionKind, lead?: number): Promise<RowActionOutcome> {
     const id = sessionId
     if (id === null || phase !== 'ready') return { applied: 0, action: null, refusal: null }
+    shown.takeBack()
     const indexes = grid.targetIndexes()
     const plan = leadPlanOf(kind, await grid.ensureRow(lead ?? grid.cursorIndex))
     if (plan === null) return { applied: 0, action: null, refusal: null }
@@ -587,15 +543,15 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
     try {
       // Who the run credits is the backend session's call: it holds the proposal and diffs the plan
       // against it, so nothing here says whether a person changed anything.
-      const answer = await syncStart(id, progressIntervalMs(), acceptHiddenLinks)
+      const answer = await syncStart(id, progressIntervalMs(), acceptHiddenLinks, shown.acceptedPlan)
       if (answer.ok) return answer.value
       if (answer.error.type === 'reviewChanged') {
         // Something the run depends on changed since this review: show the new one, not a run.
-        review = answer.error.review
+        shown.show(answer.error.review)
         step = 'review'
       }
-      if (answer.error.type === 'guardRefused' && review !== null) {
-        review = { ...review, guards: { ...review.guards, refusals: answer.error.refusals } }
+      if (answer.error.type === 'guardRefused' && shown.review !== null) {
+        shown.show({ ...shown.review, guards: { ...shown.review.guards, refusals: answer.error.refusals } })
       }
       if (answer.error.type === 'couldntStart' && answer.error.error.type === 'folders_may_be_links') {
         hiddenLinks = answer.error.error
@@ -667,7 +623,7 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
     },
     /** How the person's changes break the mode's promise (the review's `modeDeviation`), or `null`. */
     get modeDeviation() {
-      return modeDeviationOf(review)
+      return modeDeviationOf(shown.review)
     },
     get walk() {
       return walk
@@ -679,8 +635,10 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
       return counts
     },
     get review() {
-      return review
+      return shown.review
     },
+    /** The review's switch for deletes past the limit, and whether the guards still stop Start. */
+    acceptance: shown,
     get step() {
       return step
     },
@@ -711,6 +669,8 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
     },
     setOptions,
     setFilterText(text: string) {
+      // At the keystroke, ❌ not once the field rests: the person has moved on from the plan they accepted.
+      shown.takeBack()
       filterText = text
       settingsChanged = true
       clearTimeout(filterTimer)
@@ -719,6 +679,7 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
       }, FILTER_DEBOUNCE_MS)
     },
     async toggleFilter(key: keyof SyncShowFilters) {
+      shown.takeBack()
       filters = { ...filters, [key]: !filters[key] }
       settingsChanged = true
       await applyFilters()
@@ -743,11 +704,16 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
     compareInputsOf,
     goToReview,
     backToGrid() {
+      shown.takeBack()
       step = 'grid'
       notice = null
       hiddenLinks = null
     },
     connectAndReviewAgain,
+    /** The review's switch, pressed: only a review that's on screen and settled takes the person's word. */
+    acceptRemovals(on: boolean) {
+      shown.accept(on && step === 'review' && phase === 'ready' && !starting)
+    },
     start,
     loadPresets,
     presetNamed(name: string): SyncPreset | undefined {
@@ -776,6 +742,7 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
     async loadPreset(id: string) {
       const preset = presets.find((candidate) => candidate.id === id)
       if (preset === undefined) return
+      shown.takeBack()
       loadedPresetId = id
       mode = preset.mode
       options = {

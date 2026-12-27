@@ -533,9 +533,13 @@
   "@sync.review.nothing": {
     "sourceHash": "3a8485e"
   },
-  "sync.guard.tooManyRemovals": "Esto eliminaría {removingText} de los {totalText} elementos comparados del lado {side, select, left {izquierdo} other {derecho}}, por encima del límite del {limitText}%. Cambia el plan o sube el límite en Ajustes.",
+  "sync.guard.tooManyRemovals": "Esto eliminaría {removingText} de los {totalText} elementos comparados del lado {side, select, left {izquierdo} other {derecho}}, por encima del límite del {limitText}%. Comprueba qué se eliminaría antes de empezar.",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "72b3210"
+    "sourceHash": "eca2e9c"
+  },
+  "sync.guard.deleteAnyway": "{count, plural, one {Eliminar {countText} elemento de todos modos} many {Eliminar {countText} elementos de todos modos} other {Eliminar {countText} elementos de todos modos}}",
+  "@sync.guard.deleteAnyway": {
+    "sourceHash": "09f7376"
   },
   "sync.guard.emptySideWouldMirror": "La carpeta {side, select, left {izquierda} other {derecha}} está vacía, así que el modo Espejo eliminaría todo lo del otro lado. Comprueba que esté conectada la unidad correcta.",
   "@sync.guard.emptySideWouldMirror": {

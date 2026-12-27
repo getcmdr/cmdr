@@ -2354,9 +2354,9 @@
   "@settings.sync.maxRemovalPercent.label": {
     "sourceHash": "e4af404"
   },
-  "settings.sync.maxRemovalPercent.description": "A ferramenta Sincronizar pastas não roda se for apagar mais do que essa parcela dos itens de um lado. Isso pega um espelhamento feito a partir de uma pasta vazia ou errada antes que ele esvazie a outra. 100 desativa a verificação.",
+  "settings.sync.maxRemovalPercent.description": "A ferramenta Sincronizar pastas pergunta antes se for apagar mais do que essa parcela dos itens de um lado. Isso pega um espelhamento feito a partir de uma pasta vazia ou errada antes que ele esvazie a outra. Pastas com dez itens ou menos costumam passar. 100 desativa a verificação.",
   "@settings.sync.maxRemovalPercent.description": {
-    "sourceHash": "602e864"
+    "sourceHash": "772fbf9"
   },
   "settings.sync.maxRemovalPercent.keywords": "sincronização, sincronizar, espelhar, apagar, remover, limite, máximo, segurança, proteção, proteger, porcentagem, percentual",
   "@settings.sync.maxRemovalPercent.keywords": {

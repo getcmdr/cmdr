@@ -532,9 +532,13 @@
   "@sync.review.nothing": {
     "sourceHash": "3a8485e"
   },
-  "sync.guard.tooManyRemovals": "Це видалило б {side, select, left {ліворуч} other {праворуч}} {removingText} з {totalText} порівняних елементів, тобто більше за ліміт {limitText} %. Змініть план або збільште ліміт у Параметрах.",
+  "sync.guard.tooManyRemovals": "Це видалило б {side, select, left {ліворуч} other {праворуч}} {removingText} з {totalText} порівняних елементів, тобто більше за ліміт {limitText} %. Перш ніж почати, перевірте, що буде видалено.",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "72b3210"
+    "sourceHash": "eca2e9c"
+  },
+  "sync.guard.deleteAnyway": "{count, plural, one {Усе одно видалити {countText} елемент} few {Усе одно видалити {countText} елементи} many {Усе одно видалити {countText} елементів} other {Усе одно видалити {countText} елемента}}",
+  "@sync.guard.deleteAnyway": {
+    "sourceHash": "09f7376"
   },
   "sync.guard.emptySideWouldMirror": "{side, select, left {Ліва} other {Права}} папка порожня, тож віддзеркалення видалило б усе з іншого боку. Перевірте, чи підʼєднано потрібний диск.",
   "@sync.guard.emptySideWouldMirror": {

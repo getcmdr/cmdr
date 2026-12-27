@@ -2912,7 +2912,7 @@
     "description": "Label for a number field in Settings > Advanced > File operations: the largest share of a folder's items, in percent, that one run of Synchronize folders (the ⌥⇧F5 tool) may delete. “(%)” is the percent sign; keep it.",
     "screenshot": "settings-advanced-page-7.png"
   },
-  "settings.sync.maxRemovalPercent.description": "Synchronize folders won’t run when it would delete more than this share of the items on one side. It catches a mirror from an empty or wrong folder before it empties the other one. 100 turns the check off.",
+  "settings.sync.maxRemovalPercent.description": "Synchronize folders asks first when it would delete more than this share of the items on one side. It catches a mirror from an empty or wrong folder before it empties the other one. Folders with ten or fewer items usually pass. 100 turns the check off.",
   "@settings.sync.maxRemovalPercent.description": {
     "description": "Help text for the removal limit in Settings > Advanced > File operations. “Synchronize folders” is the feature's name (the menu item “Synchronize folders…”). A “mirror” makes one folder an exact copy of the other, deleting what the source lacks; “an empty or wrong folder” is the classic accident of picking an unplugged drive or the wrong folder as the source.",
     "screenshot": "settings-advanced.png",

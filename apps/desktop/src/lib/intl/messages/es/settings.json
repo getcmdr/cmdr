@@ -2354,9 +2354,9 @@
   "@settings.sync.maxRemovalPercent.label": {
     "sourceHash": "e4af404"
   },
-  "settings.sync.maxRemovalPercent.description": "“Sincronizar carpetas” no se pone en marcha si va a eliminar más de esta proporción de los elementos de un lado. Así se evita que un espejo desde una carpeta vacía o equivocada vacíe la otra. Con 100, la comprobación se desactiva.",
+  "settings.sync.maxRemovalPercent.description": "“Sincronizar carpetas” pregunta antes si va a eliminar más de esta proporción de los elementos de un lado. Así se evita que un espejo desde una carpeta vacía o equivocada vacíe la otra. Las carpetas con diez elementos o menos suelen pasar. Con 100, la comprobación se desactiva.",
   "@settings.sync.maxRemovalPercent.description": {
-    "sourceHash": "602e864"
+    "sourceHash": "772fbf9"
   },
   "settings.sync.maxRemovalPercent.keywords": "sincronizar, sincronización, espejo, borrar, quitar, límite, seguridad, protección, proteger, porcentaje, máximo, tope",
   "@settings.sync.maxRemovalPercent.keywords": {

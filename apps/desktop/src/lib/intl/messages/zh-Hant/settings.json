@@ -2352,9 +2352,9 @@
   "@settings.sync.maxRemovalPercent.label": {
     "sourceHash": "e4af404"
   },
-  "settings.sync.maxRemovalPercent.description": "如果「同步資料夾」要刪除的項目超過一側項目的這個比例，就不會執行。這樣一來，從空的或選錯的資料夾做鏡像時，能在清空另一個資料夾之前先擋下來。設為 100 就會關閉這項檢查。",
+  "settings.sync.maxRemovalPercent.description": "如果「同步資料夾」要刪除的項目超過一側項目的這個比例，就會先詢問。這樣一來，從空的或選錯的資料夾做鏡像時，能在清空另一個資料夾之前先擋下來。不超過十個項目的資料夾通常可以通過。設為 100 就會關閉這項檢查。",
   "@settings.sync.maxRemovalPercent.description": {
-    "sourceHash": "602e864"
+    "sourceHash": "772fbf9"
   },
   "settings.sync.maxRemovalPercent.keywords": "同步, 鏡像, 刪除, 刪掉, 移除, 上限, 限制, 安全, 保護, 百分比, 防呆",
   "@settings.sync.maxRemovalPercent.keywords": {

@@ -36,7 +36,8 @@ vi.mock('#lib/tauri-commands/sync.js', () => ipc)
 const { connectDirectly } = vi.hoisted(() => ({ connectDirectly: vi.fn() }))
 vi.mock('#lib/file-explorer/network/direct-connect.js', () => ({ connectDirectly }))
 
-import { FILTER_DEBOUNCE_MS, actionFor, createSyncState } from './sync-state.svelte'
+import { FILTER_DEBOUNCE_MS, createSyncState } from './sync-state.svelte'
+import { actionFor } from './row-actions'
 import { ALL_FILTERS, nextCompareBy } from './sync-options'
 import type { SyncDialogRequest } from './sync-trigger.svelte'
 
@@ -55,6 +56,7 @@ const review: SyncReview = {
   },
   guards: { refusals: [], warnings: [] },
   deletes: { left: 'trash', right: 'permanent' },
+  planRevision: 1,
 }
 const counts = { leftToRight: 2, equal: 1, differs: 0, rightToLeft: 0, duplicates: 1, singles: 2, contentPending: 0 }
 const ready = (totalRows = 3): { ok: true; value: SyncReady } => ({
@@ -441,7 +443,7 @@ describe('createSyncState', () => {
     await tool.goToReview()
 
     expect(await tool.start()).toBeNull()
-    expect(ipc.syncStart).toHaveBeenLastCalledWith('s1', 200, false)
+    expect(ipc.syncStart).toHaveBeenLastCalledWith('s1', 200, false, null)
     expect(tool.hiddenLinks).toEqual(doubt)
     expect(tool.notice).toContain('shows links to other folders as ordinary folders')
 
@@ -459,7 +461,7 @@ describe('createSyncState', () => {
     expect(tool.hiddenLinks).toBeNull()
 
     await tool.start(true)
-    expect(ipc.syncStart).toHaveBeenLastCalledWith('s1', 200, true)
+    expect(ipc.syncStart).toHaveBeenLastCalledWith('s1', 200, true, null)
   })
 
   it('starts without naming who started it: the backend session decides', async () => {
@@ -470,10 +472,10 @@ describe('createSyncState', () => {
     await agent.open()
     expect(ipc.syncOpen).toHaveBeenLastCalledWith(request.left, request.right, 'mirrorRight', expect.anything(), null)
     await agent.start()
-    expect(ipc.syncStart).toHaveBeenLastCalledWith('s1', 200, false)
+    expect(ipc.syncStart).toHaveBeenLastCalledWith('s1', 200, false, null)
     await agent.act('skip')
     await agent.start()
-    expect(ipc.syncStart).toHaveBeenLastCalledWith('s1', 200, false)
+    expect(ipc.syncStart).toHaveBeenLastCalledWith('s1', 200, false, null)
   })
 
   it('ends the session on close, cancelling first', async () => {

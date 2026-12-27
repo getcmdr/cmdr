@@ -533,9 +533,13 @@
   "@sync.review.nothing": {
     "sourceHash": "3a8485e"
   },
-  "sync.guard.tooManyRemovals": "Das würde {side, select, left {links} other {rechts}} {removingText} von {totalText} verglichenen Objekten löschen, mehr als das Limit von {limitText} %. Ändere den Plan oder erhöhe das Limit in den Einstellungen.",
+  "sync.guard.tooManyRemovals": "Das würde {side, select, left {links} other {rechts}} {removingText} von {totalText} verglichenen Objekten löschen, mehr als das Limit von {limitText} %. Prüfe vor dem Start, was gelöscht würde.",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "72b3210"
+    "sourceHash": "eca2e9c"
+  },
+  "sync.guard.deleteAnyway": "{count, plural, one {Trotzdem {countText} Objekt löschen} other {Trotzdem {countText} Objekte löschen}}",
+  "@sync.guard.deleteAnyway": {
+    "sourceHash": "09f7376"
   },
   "sync.guard.emptySideWouldMirror": "Der {side, select, left {linke} other {rechte}} Ordner ist leer, deshalb würde Spiegeln alles auf der anderen Seite löschen. Prüfe, ob das richtige Laufwerk verbunden ist.",
   "@sync.guard.emptySideWouldMirror": {

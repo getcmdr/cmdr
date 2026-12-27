@@ -2354,9 +2354,9 @@
   "@settings.sync.maxRemovalPercent.label": {
     "sourceHash": "e4af404"
   },
-  "settings.sync.maxRemovalPercent.description": "A Mappák szinkronizálása nem fut le, ha az egyik oldal elemeinek ennél nagyobb hányadát törölné. Így még azelőtt kiszűri az üres vagy rossz mappából indított tükrözést, hogy az kiürítené a másikat. A 100 kikapcsolja az ellenőrzést.",
+  "settings.sync.maxRemovalPercent.description": "A Mappák szinkronizálása előbb rákérdez, ha az egyik oldal elemeinek ennél nagyobb hányadát törölné. Így még azelőtt kiszűri az üres vagy rossz mappából indított tükrözést, hogy az kiürítené a másikat. A legfeljebb tíz elemes mappák általában átmennek. A 100 kikapcsolja az ellenőrzést.",
   "@settings.sync.maxRemovalPercent.description": {
-    "sourceHash": "602e864"
+    "sourceHash": "772fbf9"
   },
   "settings.sync.maxRemovalPercent.keywords": "szinkron, tükrözés, törlés, eltávolítás, korlát, határ, biztonság, védelem, százalék, arány, véletlen",
   "@settings.sync.maxRemovalPercent.keywords": {

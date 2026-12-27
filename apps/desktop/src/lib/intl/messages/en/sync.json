@@ -600,14 +600,21 @@
   "@sync.review.nothing": {
     "description": "Shown on the review step of the Synchronize folders dialog (Option+Shift+F5), which compares a left and a right folder row by row and copies or deletes files so they match when the run would change nothing."
   },
-  "sync.guard.tooManyRemovals": "This would delete {removingText} of the {totalText} compared items on the {side, select, left {left} other {right}}, more than the {limitText}% limit. Change the plan, or raise the limit in Settings.",
+  "sync.guard.tooManyRemovals": "This would delete {removingText} of the {totalText} compared items on the {side, select, left {left} other {right}}, more than the {limitText}% limit. Check what would be deleted before you start.",
   "@sync.guard.tooManyRemovals": {
-    "description": "Shown on the review step of the Synchronize folders dialog (Option+Shift+F5), which compares a left and a right folder row by row and copies or deletes files so they match, in place of starting: something stops the run. Start stays disabled until the plan or the options change.",
+    "description": "Shown on the review step of the Synchronize folders dialog (Option+Shift+F5), which compares a left and a right folder row by row and copies or deletes files so they match, in place of starting: something stops the run. Usually a switch stands under it (sync.guard.deleteAnyway), and Start works once that’s on; beside another reason there’s no switch, so the text doesn’t mention one.",
     "placeholders": {
       "removingText": "items deleted, formatted",
       "totalText": "the items on that side the comparison covered (after the Files filter and hidden files), formatted",
       "limitText": "the limit, a whole number",
       "side": "which folder: left or right (selects the word)"
+    }
+  },
+  "sync.guard.deleteAnyway": "{count, plural, one {Delete {countText} item anyway} other {Delete {countText} items anyway}}",
+  "@sync.guard.deleteAnyway": {
+    "description": "Label of a switch in the red box on the review step of the Synchronize folders dialog (Option+Shift+F5), which compares a left and a right folder row by row and copies or deletes files so they match. It stands under sync.guard.tooManyRemovals. Off at first, and Start stays disabled until it’s on: the person confirms that this one run may delete that many files and folders. “Delete” covers moving to the Trash too.",
+    "placeholders": {
+      "countText": "the same count, formatted (e.g. 1,204)"
     }
   },
   "sync.guard.emptySideWouldMirror": "The {side, select, left {left} other {right}} folder is empty, so mirroring it would delete everything on the other side. Check that the right drive is connected.",

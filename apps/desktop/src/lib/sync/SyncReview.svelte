@@ -3,11 +3,14 @@
      * The review step of Synchronize folders: what Start will do, grouped by kind, before
      * anything runs. "Older files replace newer ones" leads; deletes say where they go (the
      * Trash, a dated set-aside folder, or for good on a side with no Trash). What the guards
-     * refuse stands on top and keeps Start disabled; their cautions follow the groups.
+     * refuse stands on top and keeps Start disabled; their cautions follow the groups. Where the
+     * removal limit is all they refuse, its box carries the switch that takes the person's word for
+     * this one plan (`shown-review.svelte.ts`).
      * Renders only: the groups, the routes, and the guards are the backend's `sync_summary`.
      */
     import Icon from '#lib/ui/Icon.svelte'
     import Size from '#lib/ui/Size.svelte'
+    import Switch from '#lib/ui/Switch.svelte'
     import type { IconName } from '#lib/ui/icons/icon-map.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { formatInteger } from '#lib/intl/number-format.js'
@@ -16,9 +19,14 @@
 
     interface Props {
         review: SyncReview
+        /** The deletes past the limit to ask about (`null`: no switch), and whether the person said yes. */
+        acceptance: { removals: number | null; accepted: boolean }
+        /** A start or a re-compare is on its way: the switch waits. */
+        busy: boolean
+        onAccept: (on: boolean) => void
     }
 
-    const { review }: Props = $props()
+    const { review, acceptance, busy, onAccept }: Props = $props()
 
     interface GroupRow {
         id: string
@@ -76,14 +84,24 @@
     <p class="intro type-description">{tString('sync.review.intro')}</p>
 
     {#if refusals.length > 0}
-        <div role="alert"><ul class="refusals">
-            {#each refusals as text (text)}
-                <li class="refusal">
-                    <span class="glyph" aria-hidden="true"><Icon name="circle-x" size={16} /></span>
-                    <span>{text}</span>
-                </li>
-            {/each}
-        </ul></div>
+        <div class="refused">
+            <div role="alert"><ul class="refusals">
+                {#each refusals as text (text)}
+                    <li class="refusal">
+                        <span class="glyph" aria-hidden="true"><Icon name="circle-x" size={16} /></span>
+                        <span>{text}</span>
+                    </li>
+                {/each}
+            </ul></div>
+            {#if acceptance.removals !== null}
+                <div class="accept">
+                    <!-- A function binding, so the switch shows the word that was taken, ❌ never its own memory of a press. -->
+                    <Switch bind:checked={() => acceptance.accepted, (on: boolean) => { onAccept(on) }} disabled={busy}>
+                        {tString('sync.guard.deleteAnyway', { count: acceptance.removals, countText: formatInteger(acceptance.removals) })}
+                    </Switch>
+                </div>
+            {/if}
+        </div>
     {/if}
 
     {#if groups.length === 0}
@@ -208,19 +226,32 @@
         white-space: nowrap;
     }
 
-    .refusals {
-        gap: var(--spacing-xs);
-    }
-
-    .refusal {
+    /* One box for everything that stops the run, with the switch that answers it inside. */
+    .refused {
         display: flex;
-        align-items: flex-start;
+        flex-direction: column;
         gap: var(--spacing-sm);
         padding: var(--spacing-sm) var(--spacing-md);
         border: 1px solid var(--color-error-border);
         border-radius: var(--radius-md);
         background: var(--color-error-bg);
         color: var(--color-text-primary);
+    }
+
+    .refusals {
+        gap: var(--spacing-sm);
+    }
+
+    .refusal {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--spacing-sm);
+    }
+
+    /* Under the text, past the glyph. */
+    .accept {
+        display: flex;
+        padding-left: calc(16px + var(--spacing-sm));
     }
 
     .refusal .glyph {

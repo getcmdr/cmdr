@@ -2356,9 +2356,9 @@
   "@settings.sync.maxRemovalPercent.label": {
     "sourceHash": "e4af404"
   },
-  "settings.sync.maxRemovalPercent.description": "Synkronisera mappar körs inte om den skulle radera en större andel än så av objekten på ena sidan. Det stoppar en spegling från en tom eller fel mapp innan den tömmer den andra. 100 stänger av kontrollen.",
+  "settings.sync.maxRemovalPercent.description": "Synkronisera mappar ber dig bekräfta om den skulle radera en större andel än så av objekten på ena sidan. Det stoppar en spegling från en tom eller fel mapp innan den tömmer den andra. Mappar med högst tio objekt släpps oftast igenom. 100 stänger av kontrollen.",
   "@settings.sync.maxRemovalPercent.description": {
-    "sourceHash": "602e864"
+    "sourceHash": "772fbf9"
   },
   "settings.sync.maxRemovalPercent.keywords": "synka, synkronisering, spegla, radera, ta bort, gräns, säkerhet, skydd, spärr, procent, andel",
   "@settings.sync.maxRemovalPercent.keywords": {

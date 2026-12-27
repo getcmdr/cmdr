@@ -17,7 +17,9 @@ import { waitBudget } from './wait-budget.js'
 import { test, expect } from './fixtures.js'
 import { ensureAppReady } from './helpers.js'
 import {
+  backToSyncList,
   cleanUpSyncSpec,
+  deleteAnywaySwitch,
   goToSyncReview,
   journaledIds,
   makeSyncFixture,
@@ -28,13 +30,16 @@ import {
   PAIR_ROWS as ROWS,
   partsByKind,
   pickSyncMode,
+  pressDeleteAnyway,
   readFlatTree,
   resetSyncMemory,
   rollBackInHistory,
   runParts,
+  removeSyncFixture,
   startSyncRun,
   syncReviewGroups,
   syncRowActions,
+  syncStartEnabled,
   type SyncFixture,
 } from './sync-helpers.js'
 
@@ -107,6 +112,44 @@ test.describe('Synchronize folders: Mirror →', () => {
     expect(readFlatTree(sides.left)).toEqual(LEFT)
     // The two extras went to the Trash as one undoable part, not deleted for good.
     expect(partsByKind(parts)).toEqual(['copy:2', 'trash:2'])
+  })
+
+  test('A run past the deletion limit starts only once its switch is on, and a trip to the list turns it off', async ({
+    tauriPage,
+  }) => {
+    // Two shared files and 12 extras: past a small folder's ten items, and most of them would go.
+    const shared = { 'alpha.txt': 'test content alpha\n', 'kilo.txt': 'test content kilo\n' }
+    const extras = Object.fromEntries(
+      Array.from({ length: 12 }, (_, n) => [`extra_${String(n).padStart(2, '0')}.txt`, 'test content extra\n']),
+    )
+    removeSyncFixture(fixture)
+    const sides = makeSyncFixture('mirror', shared, { ...shared, ...extras })
+    fixture = sides
+    const before = await journaledIds(tauriPage)
+    // The first rows are enough: a short window draws only so many.
+    await openSyncDialog(tauriPage, sides, ['alpha.txt', 'extra_00.txt'])
+    await pickSyncMode(tauriPage, 'Mirror →')
+    await goToSyncReview(tauriPage)
+
+    const off = { label: 'Delete 12 items anyway', on: false }
+    await expect.poll(() => deleteAnywaySwitch(tauriPage), { timeout: waitBudget(5000) }).toEqual(off)
+    expect(await syncStartEnabled(tauriPage)).toBe(false)
+    await pressDeleteAnyway(tauriPage)
+    await expect.poll(() => syncStartEnabled(tauriPage), { timeout: waitBudget(5000) }).toBe(true)
+
+    // Back to the list and to the review again: a new review, a new question.
+    await backToSyncList(tauriPage)
+    await goToSyncReview(tauriPage)
+    await expect.poll(() => deleteAnywaySwitch(tauriPage), { timeout: waitBudget(5000) }).toEqual(off)
+    expect(readFlatTree(sides.right)).toEqual({ ...shared, ...extras })
+
+    await pressDeleteAnyway(tauriPage)
+    await expect.poll(() => syncStartEnabled(tauriPage), { timeout: waitBudget(5000) }).toBe(true)
+    await startSyncRun(tauriPage)
+    const parts = await runParts(tauriPage, before, 1)
+    trashParts = parts.map((p) => p.opId)
+    expect(partsByKind(parts)).toEqual(['trash:12'])
+    expect(readFlatTree(sides.right)).toEqual(shared)
   })
 
   test('History undoes the run: the copies go and the trashed files come back', async ({ tauriPage }) => {
