@@ -3571,10 +3571,6 @@
   "@settings.control.linkCopyRefused": {
     "sourceHash": "a6dc26e"
   },
-  "settings.control.restartRequired": "Vyžaduje restart",
-  "@settings.control.restartRequired": {
-    "sourceHash": "b468711"
-  },
   "settings.control.customValuePlaceholder": "Zadejte vlastní hodnotu",
   "@settings.control.customValuePlaceholder": {
     "sourceHash": "999a63f"

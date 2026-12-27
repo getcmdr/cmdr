@@ -3584,10 +3584,6 @@
   "@settings.control.linkCopyRefused": {
     "sourceHash": "a6dc26e"
   },
-  "settings.control.restartRequired": "Redémarrage requis",
-  "@settings.control.restartRequired": {
-    "sourceHash": "b468711"
-  },
   "settings.control.customValuePlaceholder": "Saisir une valeur personnalisée",
   "@settings.control.customValuePlaceholder": {
     "sourceHash": "999a63f"

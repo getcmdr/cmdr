@@ -4470,10 +4470,6 @@
   "@settings.control.linkCopyRefused": {
     "description": "Brief message shown when settings.control.copyLink couldn’t put the link on the clipboard, for example because another app was holding it. Nothing was copied. Calm and friendly; avoid the words “error” and “failed”."
   },
-  "settings.control.restartRequired": "Restart required",
-  "@settings.control.restartRequired": {
-    "description": "A small badge next to a setting that only takes effect after restarting the app. Tight space; keep it short."
-  },
   "settings.control.customValuePlaceholder": "Enter custom value",
   "@settings.control.customValuePlaceholder": {
     "description": "Placeholder text in the input field where the user types a custom value (after choosing the Custom option in a picker)."

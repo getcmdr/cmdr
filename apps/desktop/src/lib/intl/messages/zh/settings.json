@@ -3569,10 +3569,6 @@
   "@settings.control.linkCopyRefused": {
     "sourceHash": "a6dc26e"
   },
-  "settings.control.restartRequired": "需要重启",
-  "@settings.control.restartRequired": {
-    "sourceHash": "b468711"
-  },
   "settings.control.customValuePlaceholder": "输入自定义值",
   "@settings.control.customValuePlaceholder": {
     "sourceHash": "999a63f"

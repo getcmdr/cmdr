@@ -37,7 +37,6 @@
          * `aria-describedby` at `disabledNoteId(id)`.
          */
         disabledNote?: string
-        requiresRestart?: boolean
         searchQuery?: string
         children: Snippet
         /**
@@ -66,7 +65,6 @@
         disabled: sectionDisabled = false,
         disabledReason: sectionDisabledReason,
         disabledNote: sectionDisabledNote,
-        requiresRestart = false,
         searchQuery = '',
         children,
         descriptionContent,
@@ -167,9 +165,6 @@
                 {/if}
                 {#if disabled && disabledReason}
                     <span class="disabled-badge" id={reasonId}>{disabledReason}</span>
-                {/if}
-                {#if requiresRestart}
-                    <span class="restart-badge">{tString('settings.control.restartRequired')}</span>
                 {/if}
             </div>
             {#each placed.underLabel as line, i (i)}
@@ -283,23 +278,13 @@
     }
 
 
-    .disabled-badge,
-    .restart-badge {
+    .disabled-badge {
         font-size: var(--font-size-xs); /* allowed-typography: 10px medium badge text; no named style pairs them */
         padding: var(--spacing-xxs) var(--spacing-xs);
         border-radius: var(--radius-sm);
         font-weight: var(--font-weight-medium); /* allowed-typography: 10px medium badge text; no named style pairs them */
-    }
-
-    .disabled-badge {
         background: var(--color-bg-tertiary);
-        color: var(--color-text-tertiary);
-    }
-
-    .restart-badge {
-        background: var(--color-accent);
-        color: var(--color-accent-fg);
-        margin-left: var(--spacing-xs);
+        color: var(--color-text-tertiary); /* allowed-typography: 10px medium badge text; no named style pairs them */
     }
 
     .setting-control {

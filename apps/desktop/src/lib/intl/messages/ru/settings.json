@@ -3568,10 +3568,6 @@
   "@settings.control.linkCopyRefused": {
     "sourceHash": "a6dc26e"
   },
-  "settings.control.restartRequired": "Требуется перезапуск",
-  "@settings.control.restartRequired": {
-    "sourceHash": "b468711"
-  },
   "settings.control.customValuePlaceholder": "Введите пользовательское значение",
   "@settings.control.customValuePlaceholder": {
     "sourceHash": "999a63f"

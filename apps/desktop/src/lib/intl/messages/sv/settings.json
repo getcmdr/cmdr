@@ -3580,10 +3580,6 @@
   "@settings.control.linkCopyRefused": {
     "sourceHash": "a6dc26e"
   },
-  "settings.control.restartRequired": "Omstart krävs",
-  "@settings.control.restartRequired": {
-    "sourceHash": "b468711"
-  },
   "settings.control.customValuePlaceholder": "Ange anpassat värde",
   "@settings.control.customValuePlaceholder": {
     "sourceHash": "999a63f"

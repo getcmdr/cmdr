@@ -3573,10 +3573,6 @@
   "@settings.control.linkCopyRefused": {
     "sourceHash": "a6dc26e"
   },
-  "settings.control.restartRequired": "Újraindítás szükséges",
-  "@settings.control.restartRequired": {
-    "sourceHash": "b468711"
-  },
   "settings.control.customValuePlaceholder": "Adj meg egyéni értéket",
   "@settings.control.customValuePlaceholder": {
     "sourceHash": "999a63f"

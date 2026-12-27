@@ -408,7 +408,7 @@ describe('SettingRow a11y', () => {
     await expectNoA11yViolations(target)
   })
 
-  it('disabled + requires-restart has no a11y violations', async () => {
+  it('disabled with a reason and a note has no a11y violations', async () => {
     const target = container()
     mount(SettingRow, {
       target,
@@ -419,7 +419,6 @@ describe('SettingRow a11y', () => {
         disabled: true,
         disabledReason: 'Preview only',
         disabledNote: 'Currently disabled because the preview is on.',
-        requiresRestart: true,
         children: controlSnippet,
       },
     })

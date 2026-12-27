@@ -232,7 +232,6 @@ export interface SettingDefinition {
   constraints?: SettingConstraints
 
   // Behavior
-  requiresRestart?: boolean
   disabled?: boolean
   disabledReason?: string
   /** Internal state that should not appear in any section (main tree or Advanced). Persisted via the same store. */
