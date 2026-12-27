@@ -101,8 +101,9 @@ var cssUnusedAllowedVariables = map[string]bool{
 	"color-apple-purple":   true,
 	"color-apple-red":      true,
 	"color-apple-yellow":   true,
-	// Volume-tint palette: 12 swatches selected at runtime by `appearance.tint{Local,Smb,Mtp}`.
-	// Read via `var(--color-tint-${color})` from SettingColorSwatchPicker.svelte and
+	// Volume-tint palette: 12 swatches selected at runtime by `appearance.tint{Local,Smb,Mtp}`
+	// and `appearance.volumeColors`.
+	// Read via `var(--color-tint-${color})` from SettingColorSwatchPicker.svelte and row-menu.ts, and
 	// composed into a color-mix() expression by volume-tint.svelte.ts applied to FilePane.
 	"color-tint-amber":  true,
 	"color-tint-blue":   true,

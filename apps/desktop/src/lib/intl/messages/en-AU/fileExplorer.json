@@ -75,6 +75,14 @@
   "@fileExplorer.navigation.favoriteStatus.connects": {
     "sourceHash": "0ed263f"
   },
+  "fileExplorer.navigation.volumeColor": "Pane colour",
+  "@fileExplorer.navigation.volumeColor": {
+    "sourceHash": "e7c6eec"
+  },
+  "fileExplorer.navigation.noVolumeColor": "No colour",
+  "@fileExplorer.navigation.noVolumeColor": {
+    "sourceHash": "e3a821f"
+  },
   "fileExplorer.tagEditor.newTagColor": "Colour for the new tag",
   "@fileExplorer.tagEditor.newTagColor": {
     "sourceHash": "6c567a3"

@@ -2207,6 +2207,14 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
+  "fileExplorer.navigation.volumeColor": "Cor do painel",
+  "@fileExplorer.navigation.volumeColor": {
+    "sourceHash": "e7c6eec"
+  },
+  "fileExplorer.navigation.noVolumeColor": "Nenhuma cor",
+  "@fileExplorer.navigation.noVolumeColor": {
+    "sourceHash": "e3a821f"
+  },
   "fileExplorer.shareParentRow.hint": "O “..” levou você aos compartilhamentos de {server}. Não quer o “..” aqui? Desative abaixo ou, quando quiser, no menu do compartilhamento, no seletor de volumes.",
   "@fileExplorer.shareParentRow.hint": {
     "sourceHash": "9a36c30"

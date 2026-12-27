@@ -2208,6 +2208,14 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
+  "fileExplorer.navigation.volumeColor": "Bereichsfarbe",
+  "@fileExplorer.navigation.volumeColor": {
+    "sourceHash": "e7c6eec"
+  },
+  "fileExplorer.navigation.noVolumeColor": "Keine Farbe",
+  "@fileExplorer.navigation.noVolumeColor": {
+    "sourceHash": "e3a821f"
+  },
   "fileExplorer.shareParentRow.hint": "„..“ hat dich zu den Freigaben von {server} gebracht. Du willst „..“ hier nicht? Schalte es unten aus oder jederzeit im Menü der Freigabe in der Volume-Auswahl.",
   "@fileExplorer.shareParentRow.hint": {
     "sourceHash": "9a36c30"

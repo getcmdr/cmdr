@@ -2195,6 +2195,14 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
+  "fileExplorer.navigation.volumeColor": "窗格颜色",
+  "@fileExplorer.navigation.volumeColor": {
+    "sourceHash": "e7c6eec"
+  },
+  "fileExplorer.navigation.noVolumeColor": "无颜色",
+  "@fileExplorer.navigation.noVolumeColor": {
+    "sourceHash": "e3a821f"
+  },
   "fileExplorer.shareParentRow.hint": "“..”把你带到了 {server} 的共享。不想在这里看到它？在下面关闭它，或者随时在宗卷选择器里这个共享的菜单中关闭。",
   "@fileExplorer.shareParentRow.hint": {
     "sourceHash": "9a36c30"

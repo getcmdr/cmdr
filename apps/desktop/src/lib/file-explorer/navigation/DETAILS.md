@@ -507,17 +507,22 @@ A row's actions live in its → submenu, in the switcher, the favorites menu, an
 the Servers list. **`row-menu.ts` is the ONE list** every door shows, so no two surfaces drift on which items a row has,
 their order, or which a transfer greys.
 
-**Three named groups** (`RowMenu`'s `actions` / `fixes` / `settings`), always in this order, each with its own builder
-so a new item slots into a group, ❌ never by position:
+**Four named groups** (`RowMenu`'s `actions` / `fixes` / `settings` / `colors`), always in this order, each with its own
+builder so a new item slots into a group, ❌ never by position:
 
 1. **Actions** on the volume itself (Open, Eject, Disconnect, the pin, the forgets).
 2. **Fixes**: one-shot repairs for the row's current state, each shown only while that state needs it ("Connect directly
    now"; a future "Reconnect now" goes here too). They run straight on from the actions, no rule between, since both are
    things to do now. `runRowFix` runs every fix, whichever surface picked it.
 3. **Settings**: per-row checkboxes, below a rule. A setting is a standing choice, so the rule sets it apart.
+4. **Colors**: the volume's own pane color, below another rule: the "Pane color" grid of the 12 tints Settings has, then
+   "No color" as text. One is always checked. Offered on every switcher volume (a cloud drive, a server, a phone, an
+   offline place), ❌ not on a favorite or the Servers row, which aren't one volume, nor in the Servers list
+   (`VolumeRowFacts.color` stays `undefined` there). A pick writes through `setVolumeColor` and closes the menu, so the
+   tinted pane shows (`../pane/DETAILS.md`, "Volume colors are keyed by volume id").
 
-`ruledBlocks` turns the groups into what's drawn (actions + fixes, then settings), so a submenu and a top-level section
-list can't disagree on where the rule goes.
+`ruledBlocks` turns the groups into what's drawn (actions + fixes, then settings, then colors), so a submenu and a
+top-level section list can't disagree on where the rule goes.
 
 - **A drive or phone**: its detach item, worded and greyed from the same `detachControlFor` answer the inline button
   renders (`Eject ({name})`, or `Disconnect` with the unplug glyph on a phone). An SMB share adds its direct-connection

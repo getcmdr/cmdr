@@ -434,6 +434,14 @@
   "@settings.appearance.tintMtp.keywords": {
     "description": "Search keywords for the “Tint device panes (MTP, ADB)” setting (settings.appearance.tintMtp.label) in Settings > Appearance > Colors and formats. What it does: gives panes showing a phone, e-reader, or camera a faint background color. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
+  "settings.appearance.volumeColors.label": "Volume colors",
+  "@settings.appearance.volumeColors.label": {
+    "description": "Name of the stored list of colors picked for single volumes (a drive, a cloud folder, a server, a phone). Has no control of its own in Settings; the name shows in settings search and in the list of changed settings."
+  },
+  "settings.appearance.volumeColors.description": "To color a single volume, pick a color in its menu in the volume switcher.",
+  "@settings.appearance.volumeColors.description": {
+    "description": "Second short help line in the \"Pane tints\" card in Settings > Appearance > Colors and formats, under the line about tinting panes by volume type. Points to the other place where a color can be picked: the submenu of a volume's row in the volume switcher (the list of drives and servers that opens from the path bar). Use the same words for \"menu\" and \"volume switcher\" as the other settings that point there."
+  },
   "settings.appearance.textSize.label": "Text size",
   "@settings.appearance.textSize.label": {
     "description": "Label for the text-size slider in Settings > Appearance > Zoom and density.",

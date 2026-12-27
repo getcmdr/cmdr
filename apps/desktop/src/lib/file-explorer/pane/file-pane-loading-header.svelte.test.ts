@@ -6,7 +6,7 @@
  * a slow volume (a GCS bucket, a busy share) made Name / Ext / Size / Modified
  * blink out for a split second in both view modes.
  *
- * Plus what a pane lets go of when search results replace the folder it showed or was loading.
+ * Plus whose tint the pane wears, and what a pane lets go of when search results replace the folder it showed or was loading.
  */
 import { describe, it, expect, vi } from 'vitest'
 import { flushSync, mount, unmount } from 'svelte'
@@ -36,6 +36,13 @@ const events = vi.hoisted(() => ({ recorder: null as ListenRecorder | null }))
 /** Each load's start; a test decides per load whether it ever answers. */
 const listDirectoryStartMock = vi.hoisted(() => vi.fn())
 const listDirectoryEndMock = vi.hoisted(() => vi.fn(() => Promise.resolve()))
+/** The volume the backend says holds the pane's path, and each volume's own color. */
+const place = vi.hoisted(() => ({
+  root: { id: 'root', name: 'Macintosh HD', path: '/', category: 'main_volume', isEjectable: false },
+  cloud: { id: 'cloud-test', name: 'Test cloud', path: '/cloud', category: 'cloud_drive', isEjectable: false },
+  containing: 'root' as 'root' | 'cloud',
+  colors: new Map<string, string>(),
+}))
 /** What the pane heard of folder changes with: a test sends a diff through it. */
 const diffs = vi.hoisted(() => ({ send: null as ((diff: unknown) => void) | null }))
 
@@ -72,10 +79,7 @@ vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => {
       timedOut: false,
       shortcuts: {},
     }),
-    resolvePathVolume: vi.fn().mockResolvedValue({
-      volume: { id: 'root', name: 'Macintosh HD', path: '/', category: 'main_volume', isEjectable: false },
-      timedOut: false,
-    }),
+    resolvePathVolume: vi.fn(() => Promise.resolve({ volume: place[place.containing], timedOut: false })),
     getDefaultVolumeId: vi.fn().mockResolvedValue('root'),
     getVolumeSpace: vi.fn().mockResolvedValue({ data: null, timedOut: false }),
     refreshListing: vi.fn().mockResolvedValue({ data: null, timedOut: false }),
@@ -130,12 +134,16 @@ vi.mock('#lib/settings/reactive-settings.svelte.js', async (importOriginal) => (
   getShowVirtualGitPortal: vi.fn().mockReturnValue(true),
 }))
 
+vi.mock('./volume/volume-tint.svelte', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./volume/volume-tint.svelte')>()),
+  getPaneTintBg: (volumeId: string) => place.colors.get(volumeId) ?? null,
+  getPaneTintName: (volumeId: string) => place.colors.get(volumeId) ?? null,
+}))
+
 vi.mock('#lib/drag-drop', () => ({ startDragTracking: vi.fn() }))
 
 vi.mock('#lib/stores/volume-store.svelte.js', () => ({
-  getVolumes: vi
-    .fn()
-    .mockReturnValue([{ id: 'root', name: 'Macintosh HD', path: '/', category: 'main_volume', isEjectable: false }]),
+  getVolumes: vi.fn(() => [place.root, place.cloud]),
   getRowShortcuts: () => ({}),
   getVolumesTimedOut: vi.fn().mockReturnValue(false),
   isVolumesRefreshing: vi.fn().mockReturnValue(false),
@@ -424,5 +432,45 @@ describe('FilePane when search results replace the folder', () => {
     await expect(loadSettled).resolves.toBeUndefined()
     expect(pane.isLoading()).toBe(false)
     await unmount(component)
+  })
+})
+
+/**
+ * The tint is the one of the volume the path bar names (#1616). A cloud folder is on the boot
+ * disk, so the pane's own `volumeId` can say `root` while the path bar says the cloud.
+ */
+describe('FilePane tint', () => {
+  const { getTarget } = useMountTarget()
+
+  async function tintAt(path: string, containing: 'root' | 'cloud'): Promise<string | null | undefined> {
+    hangEveryLoad()
+    place.containing = containing
+    place.colors = new Map([
+      ['root', 'green'],
+      ['cloud-test', 'purple'],
+    ])
+    const component = mount(FilePane, {
+      target: getTarget(),
+      props: {
+        initialPath: path,
+        volumeId: 'root',
+        volumePath: '/',
+        isFocused: true,
+        showHiddenFiles: true,
+        viewMode: 'full',
+      },
+    })
+    await waitForUpdates()
+    const tint = getTarget().querySelector('.file-pane')?.getAttribute('data-pane-tint')
+    await unmount(component)
+    return tint
+  }
+
+  it('is the pane’s own volume’s in a folder of that volume', async () => {
+    expect(await tintAt('/projects', 'root')).toBe('green')
+  })
+
+  it('is the cloud drive’s in a cloud folder reached through the local disk', async () => {
+    expect(await tintAt('/cloud/projects', 'cloud')).toBe('purple')
   })
 })

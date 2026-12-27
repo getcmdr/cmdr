@@ -381,6 +381,14 @@
   "@settings.appearance.tintMtp.keywords": {
     "sourceHash": "332d7b6"
   },
+  "settings.appearance.volumeColors.label": "卷宗顏色",
+  "@settings.appearance.volumeColors.label": {
+    "sourceHash": "bb2d8e6"
+  },
+  "settings.appearance.volumeColors.description": "若要為單一卷宗設定顏色，請在卷宗切換器裡這個卷宗的選單中挑選一種顏色。",
+  "@settings.appearance.volumeColors.description": {
+    "sourceHash": "ef70f9b"
+  },
   "settings.appearance.textSize.label": "文字大小",
   "@settings.appearance.textSize.label": {
     "sourceHash": "d68761c"

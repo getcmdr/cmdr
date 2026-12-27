@@ -13,12 +13,13 @@
  * `VolumeContextActionKind` stays the action vocabulary, so a pick lands in the handlers the
  * palette and the breadcrumb's native Eject already use.
  *
- * **Three named groups**, in this order (`RowMenu`): the row's ACTIONS on the volume (Open,
+ * **Four named groups**, in this order (`RowMenu`): the row's ACTIONS on the volume (Open,
  * Eject, Disconnect, the pin, the forgets), then one-shot FIXES for the row's current state
- * ("Connect directly now"), then, below a rule, per-row SETTINGS (checkboxes). A fix shows
+ * ("Connect directly now"), then, below a rule, per-row SETTINGS (checkboxes), then, below
+ * another, the volume's COLORS (a grid, plus "No color"). A fix shows
  * only while its state needs it, and reads as something to do now, so it runs straight on
  * from the actions; a setting is a standing choice, so it gets the rule. A new item goes
- * into its group's builder (`serverActions` / `detachAction`, `rowFixes`, `rowToggles`), ❌
+ * into its group's builder (`serverActions` / `detachAction`, `rowFixes`, `rowToggles`, `rowColors`), ❌
  * never spliced in by position.
  *
  * Adding a row's checkbox (a per-row setting): give `RowToggleKind` a member, give
@@ -43,6 +44,8 @@ import { detachControlFor, detachSubjectOf, type DetachSubject } from './detach-
 import { detachAllOnDisk, runDetach } from './detach-volume'
 import { isServerPlaceRow, runServerRowAction } from './server-row-actions'
 import { volumeScheme } from '#lib/volume-scheme.js'
+import { VOLUME_TINT_COLORS } from '#lib/settings/setting-value-types.js'
+import type { VolumeColor } from '../pane/volume/volume-colors'
 import type { VolumeInfo } from '../types'
 import type { SignedInAs } from '../network/signed-in-as'
 
@@ -85,6 +88,14 @@ export interface RowToggleEntry {
   tooltip?: string
 }
 
+/** One color the volume can take, or `null` for "No color", back to the tint in Settings. */
+export interface RowColorEntry {
+  type: 'color'
+  color: VolumeColor | null
+  label: string
+  checked: boolean
+}
+
 /**
  * An SMB server's account action: what its Servers row, the path bar's account menu, the
  * share-row menu, and the palette all offer, run by ONE function
@@ -113,8 +124,8 @@ export interface RowShareEntry {
   icon: IconName
 }
 
-/** One row of a volume row's menu: an action to run, a fix to apply, or a switch to flip. */
-export type RowMenuEntry = RowActionEntry | RowFixEntry | RowToggleEntry
+/** One row of a volume row's menu: an action to run, a fix to apply, a switch to flip, or a color to take. */
+export type RowMenuEntry = RowActionEntry | RowFixEntry | RowToggleEntry | RowColorEntry
 
 /**
  * One row of a menu on an SMB server's rows (its Servers row, a share-list row, the
@@ -123,28 +134,29 @@ export type RowMenuEntry = RowActionEntry | RowFixEntry | RowToggleEntry
 export type ServerRowMenuEntry = RowMenuEntry | RowAccountEntry | RowShareEntry
 
 /**
- * A row's menu in its three named groups (the header says why this order). `A` is what the
+ * A row's menu in its four named groups (the header says why this order). `A` is what the
  * actions group holds: a volume row's actions, or (`ServerRowMenu`) an SMB server row's.
  */
 export interface RowMenu<A extends ActionsGroupEntry = RowActionEntry> {
   actions: A[]
   fixes: RowFixEntry[]
   settings: RowToggleEntry[]
+  colors: RowColorEntry[]
 }
 
 /** An SMB server row's menu, whose actions group also holds account actions and a share's verbs. */
 export type ServerRowMenu = RowMenu<ActionsGroupEntry>
 
 /** A row that offers nothing. Spread it and replace a group, ❌ never push into one: the arrays are shared. */
-export const EMPTY_ROW_MENU: RowMenu = { actions: [], fixes: [], settings: [] }
+export const EMPTY_ROW_MENU: RowMenu = { actions: [], fixes: [], settings: [], colors: [] }
 
 /**
  * The groups as the menu draws them, a rule between each two: the actions and the fixes
- * share a block (both are things to do), and the settings sit below a rule. Empty blocks
- * drop out, so a lone block draws no rule.
+ * share a block (both are things to do), and the settings and the colors each sit below a rule.
+ * Empty blocks drop out, so a lone block draws no rule.
  */
 function ruledBlocks<A extends ActionsGroupEntry>(menu: RowMenu<A>): EntryOf<A>[][] {
-  const blocks: EntryOf<A>[][] = [[...menu.actions, ...menu.fixes], menu.settings]
+  const blocks: EntryOf<A>[][] = [[...menu.actions, ...menu.fixes], menu.settings, menu.colors]
   return blocks.filter((block) => block.length > 0)
 }
 
@@ -152,7 +164,7 @@ function ruledBlocks<A extends ActionsGroupEntry>(menu: RowMenu<A>): EntryOf<A>[
 type ActionsGroupEntry = RowActionEntry | RowAccountEntry | RowShareEntry
 
 /** Any entry of a menu whose actions group holds `A`. */
-type EntryOf<A extends ActionsGroupEntry> = A | RowFixEntry | RowToggleEntry
+type EntryOf<A extends ActionsGroupEntry> = A | RowFixEntry | RowToggleEntry | RowColorEntry
 
 /** What the row's own fields can't say, read by the surface from its stores. */
 export interface VolumeRowFacts {
@@ -180,6 +192,8 @@ export interface VolumeRowFacts {
    * row offers "Set shortcut key…". `false` where no letter shows (the Servers list).
    */
   canSetShortcut: boolean
+  /** The volume's own color, `null` for none, or `undefined` where the surface offers no colors. */
+  color: VolumeColor | null | undefined
 }
 
 /** A pick a surface hands back: the entry, and the volume it acts on. */
@@ -351,6 +365,21 @@ function rowToggles(facts: VolumeRowFacts): RowToggleEntry[] {
   return toggles
 }
 
+/** The colors group: the 12 tints Settings has, then "No color", exactly one of them checked. */
+function rowColors({ color: current }: VolumeRowFacts): RowColorEntry[] {
+  if (current === undefined) return []
+  const entry = (color: VolumeColor | null, label: string): RowColorEntry => ({
+    type: 'color',
+    color,
+    label,
+    checked: color === current,
+  })
+  return [
+    ...VOLUME_TINT_COLORS.map((color) => entry(color, tString(`settings.tint.${color}`))),
+    entry(null, tString('fileExplorer.navigation.noVolumeColor')),
+  ]
+}
+
 /** A volume-switcher (or one-place Servers) row's menu. Empty when the row offers nothing. */
 export function volumeRowMenu(volume: VolumeInfo, facts: VolumeRowFacts): RowMenu {
   const actions: RowActionEntry[] = []
@@ -373,7 +402,7 @@ export function volumeRowMenu(volume: VolumeInfo, facts: VolumeRowFacts): RowMen
     )
     actions.splice(firstForget === -1 ? actions.length : firstForget, 0, shortcutAction())
   }
-  return { actions, fixes: rowFixes(volume, facts), settings: rowToggles(facts) }
+  return { actions, fixes: rowFixes(volume, facts), settings: rowToggles(facts), colors: rowColors(facts) }
 }
 
 /**
@@ -487,12 +516,13 @@ export function accountMenu(facts: ServerAccountFacts): ServerRowMenu {
   return { ...EMPTY_ROW_MENU, actions: serverAccountEntries(facts) }
 }
 
-/** The entry's name within its row: the action, or the fix, toggle, account, or share verb behind its prefix. */
+/** The entry's name within its row: the action, or the fix, toggle, color, account, or share verb behind its prefix. */
 function entryKey(entry: ServerRowMenuEntry): string {
   if (entry.type === 'action') return entry.action
   if (entry.type === 'fix') return `fix:${entry.fix}`
   if (entry.type === 'account') return `account:${entry.account}`
   if (entry.type === 'share') return `share:${entry.share}`
+  if (entry.type === 'color') return `color:${entry.color ?? 'none'}`
   return `toggle:${entry.toggle}`
 }
 
@@ -515,6 +545,12 @@ function entryItem<E extends ServerRowMenuEntry, T>(rowKey: string, entry: E, wr
   }
   if (entry.type === 'toggle')
     return { ...common, check: { kind: 'toggle', checked: entry.checked }, tooltip: entry.tooltip }
+  if (entry.type === 'color')
+    return {
+      ...common,
+      check: { kind: 'choice', checked: entry.checked },
+      swatch: entry.color === null ? undefined : `var(--color-tint-${entry.color})`,
+    }
   if (entry.type === 'fix') return { ...common, icon: { lucide: entry.icon }, tooltip: entry.tooltip }
   return { ...common, icon: { lucide: entry.icon } }
 }
@@ -533,6 +569,7 @@ export function rowMenuItems<A extends ActionsGroupEntry, T>(
     group.map((entry, index) => ({
       ...entryItem(rowKey, entry, wrap),
       separatorBefore: groupIndex > 0 && index === 0,
+      groupHeading: entry.type === 'color' && index === 0 ? tString('fileExplorer.navigation.volumeColor') : undefined,
     })),
   )
   return items.length > 0 ? items : undefined

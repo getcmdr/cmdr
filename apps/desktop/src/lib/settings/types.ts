@@ -311,6 +311,8 @@ export interface SettingsValues {
   'appearance.tintLocal': VolumeTintColor
   'appearance.tintSmb': VolumeTintColor
   'appearance.tintMtp': VolumeTintColor
+  /** JSON map, volume id → tint color. Read and written only through `volume-colors.ts`. */
+  'appearance.volumeColors': string
 
   // Listing
   'listing.showHiddenFiles': boolean
