@@ -392,17 +392,16 @@ What `crates/cmdr-drives/src/platform/lifecycle.rs::handle_volume_renamed` does 
 Pinned by `root_move_tests.rs` and, on real APFS and HFS+ images,
 `crates/cmdr-drives/src/platform/macos/rename_real_image.rs`.
 
-**Decision**: `register` answers a `RegisterOutcome`, handing back the instance it displaced **Why**: whoever registers
-over a live session owes the displaced volume its `on_superseded`, and only the registry, under its lock, knows whom it
-displaced. A caller that looked the incumbent up beforehand could race another install: both would retire the first
-volume, and the one swapped in between would never be retired, leaving its watcher and reconnect loop on an id it lost.
-So each displaced instance is handed out once (`racing_registrations_hand_each_displaced_instance_back_once`). The
-registry ❌ never runs the hook itself: a backend's may block, and this one is sync. `KeptIncumbent` and
-`AlreadyServing` (the same instance again) hand back nobody, since retiring a volume that goes on serving leaves a share
-listed that silently stopped seeing its own changes. The retirement follows the swap, so for a moment two watchers feed
-one id, as they already did from the newcomer's dial. Who retires: `connect_wiring::register_retiring_displaced`, behind
-both network installs. Callers registering plain mounts, phones, and views drop the answer: nothing there runs between
-calls.
+**Decision**: `register` hands back the instance it displaced **Why**: whoever registers over a live session owes the
+displaced volume its `on_superseded`, and only the registry, under its lock, knows whom it displaced. A caller that
+looked the incumbent up beforehand could race another install: both would retire the first volume, and the one swapped
+in between would never be retired, leaving its watcher and reconnect loop on an id it lost. So each displaced instance
+is handed out once (`racing_registrations_hand_each_displaced_instance_back_once`). The registry ❌ never runs the hook
+itself: a backend's may block, and this one is sync. A kept incumbent and the same instance again hand back nobody,
+since retiring a volume that goes on serving leaves a share listed that silently stopped seeing its own changes. The
+retirement follows the swap, so for a moment two watchers feed one id, as they already did from the newcomer's dial. Who
+retires: `connect_wiring::register_retiring_displaced`, behind both network installs. Callers registering plain mounts,
+phones, and views drop the answer: nothing there runs between calls.
 
 **Decision**: `report_identity_conflict` logs at WARN, not error **Why**: error level is the auto-report threshold
 (`error_reporter/CLAUDE.md`: a recoverable, expected, non-user-impacting failure belongs at warn). The common case here

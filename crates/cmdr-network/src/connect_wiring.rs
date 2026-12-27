@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{Volume, VolumeId};
-use cmdr_volumes::{RegisterOutcome, VolumeManager};
+use cmdr_volumes::VolumeManager;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
@@ -369,13 +369,11 @@ pub(crate) async fn register_retiring_displaced(
     registry: &VolumeManager,
     volume_id: &VolumeId,
     volume: Arc<dyn Volume>,
-) -> RegisterOutcome {
-    let outcome = registry.register(volume_id, volume);
-    if let RegisterOutcome::Replaced { displaced } = &outcome {
-        let displaced = Arc::clone(displaced);
+) {
+    if let Some(displaced) = registry.register(volume_id, volume) {
+        log::debug!(target: "cmdr_lib::network", "Replaced the volume at id={volume_id}; retiring the one it displaced (its session stays up)");
         let _ = tokio::task::spawn_blocking(move || displaced.on_superseded()).await;
     }
-    outcome
 }
 
 #[cfg(test)]

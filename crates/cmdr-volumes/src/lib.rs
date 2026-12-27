@@ -21,7 +21,7 @@ mod registry;
 #[cfg(any(test, feature = "testing"))]
 pub use registry::testing;
 pub use registry::{
-    ArchiveWritability, ArrivalOnReconnect, RegisterOutcome, RootMove, RootRemoval, RootReplacement, RouteSources,
-    SfxProbeVerdict, StaleRootOutcome, VolumeManager, app_path_routes_in_folder, app_path_routes_over_its_parent,
-    connection_news, is_stale_mount, volume_holds_real_repos,
+    ArchiveWritability, ArrivalOnReconnect, RootMove, RootRemoval, RootReplacement, RouteSources, SfxProbeVerdict,
+    StaleRootOutcome, VolumeManager, app_path_routes_in_folder, app_path_routes_over_its_parent, connection_news,
+    is_stale_mount, volume_holds_real_repos,
 };

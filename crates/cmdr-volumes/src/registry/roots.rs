@@ -8,7 +8,7 @@
 //! survivor when the active one dies. Rationale and the flows that drive it:
 //! `DETAILS.md` § "A volume ID owns a set of mount roots".
 
-use super::{RegisterOutcome, Volume, VolumeManager};
+use super::{Volume, VolumeManager};
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::os_error::OsErrorClass;
@@ -132,17 +132,16 @@ impl Registration {
     }
 
     /// Swap the volume in place (a same-root replacement, like the SMB upgrade),
-    /// keeping the fallback roots the entry has collected, and say whom it displaced.
-    pub(super) fn replace_volume(&mut self, volume: Arc<dyn Volume>) -> RegisterOutcome {
+    /// keeping the fallback roots the entry has collected, and hand back whom it
+    /// displaced: `None` when `volume` already served the id.
+    pub(super) fn replace_volume(&mut self, volume: Arc<dyn Volume>) -> Option<Arc<dyn Volume>> {
         // `Arc::ptr_eq` compares the data pointers only, so two `dyn` handles to one
         // instance match whichever vtable each carries.
         if Arc::ptr_eq(&self.volume, &volume) {
-            return RegisterOutcome::AlreadyServing;
+            return None;
         }
         self.record_root(volume.root());
-        RegisterOutcome::Replaced {
-            displaced: std::mem::replace(&mut self.volume, volume),
-        }
+        Some(std::mem::replace(&mut self.volume, volume))
     }
 
     /// Swap the volume for one that may sit at a DIFFERENT root, handing back

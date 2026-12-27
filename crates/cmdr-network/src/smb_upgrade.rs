@@ -33,8 +33,8 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::VolumeId;
 use cmdr_fs::volume::host::VolumeHost;
+use cmdr_volumes::VolumeManager;
 use cmdr_volumes::discovery::SmbMountInfo;
-use cmdr_volumes::{RegisterOutcome, VolumeManager};
 
 #[cfg(test)]
 use crate::smb_mount_identity::MountIdentity;
@@ -201,14 +201,16 @@ pub async fn register_replacing_predecessor(
     // holding it has to know where each of them sits inside the share, or a later
     // promotion has to refuse a root that is perfectly good.
     carry_mount_roots(manager.get(volume_id).as_deref(), new_volume.as_ref());
-    let outcome = register_retiring_displaced(manager, volume_id, new_volume).await;
-    if matches!(outcome, RegisterOutcome::Replaced { .. }) {
-        log::debug!(target: "cmdr_lib::network::smb_upgrade", "Replaced the volume at id={volume_id} and retired it (its session stays up)");
-    }
+    register_retiring_displaced(manager, volume_id, std::sync::Arc::clone(&new_volume)).await;
     // The panes open on this share were read by the backend just replaced, the
     // kernel mount's paths decompose every name, and the direct connection matches
     // names byte-for-byte: re-read them through the new one, in its spelling.
-    if !matches!(outcome, RegisterOutcome::KeptIncumbent) {
+    // Not when the registry kept the incumbent, or another install took over since: that
+    // one says so itself.
+    let serves = manager
+        .get(volume_id)
+        .is_some_and(|serving| std::sync::Arc::ptr_eq(&serving, &new_volume));
+    if serves {
         live.news.backend_replaced(volume_id);
     }
 

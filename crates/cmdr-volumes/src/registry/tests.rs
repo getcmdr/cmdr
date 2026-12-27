@@ -441,22 +441,19 @@ fn register_hands_back_only_whoever_it_displaced() {
     let at = |root: &str| RetiringVolume::at(root).0 as Arc<dyn Volume>;
     let (first, second) = (at("/Volumes/testshare"), at("/Volumes/testshare"));
 
-    assert!(matches!(
-        manager.register(&id, Arc::clone(&first)),
-        RegisterOutcome::Added
-    ));
-    assert!(matches!(
-        manager.register(&id, Arc::clone(&first)),
-        RegisterOutcome::AlreadyServing
-    ));
-    let RegisterOutcome::Replaced { displaced } = manager.register(&id, Arc::clone(&second)) else {
-        panic!("the second instance takes the id over");
-    };
+    assert!(manager.register(&id, Arc::clone(&first)).is_none(), "the id was free");
+    assert!(
+        manager.register(&id, Arc::clone(&first)).is_none(),
+        "this instance already serves it"
+    );
+    let displaced = manager
+        .register(&id, Arc::clone(&second))
+        .expect("the second takes over");
     assert!(Arc::ptr_eq(&displaced, &first));
-    assert!(matches!(
-        manager.register(&id, at("/Volumes/testshare-1")),
-        RegisterOutcome::KeptIncumbent
-    ));
+    assert!(
+        manager.register(&id, at("/Volumes/testshare-1")).is_none(),
+        "the incumbent stays"
+    );
     assert!(Arc::ptr_eq(&manager.get(&id).expect("registered"), &second));
 }
 
@@ -478,10 +475,7 @@ fn racing_registrations_hand_each_displaced_instance_back_once() {
                 (Arc::clone(&manager), Arc::clone(&start), id.clone(), Arc::clone(volume));
             std::thread::spawn(move || {
                 start.wait();
-                match manager.register(&id, volume) {
-                    RegisterOutcome::Replaced { displaced } => Some(displaced),
-                    _ => None,
-                }
+                manager.register(&id, volume)
             })
         })
         .collect();
