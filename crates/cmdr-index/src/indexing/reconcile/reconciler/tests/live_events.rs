@@ -886,6 +886,41 @@ async fn a_file_indexed_while_a_walk_holds_its_listing_stays_indexed() {
     writer.shutdown();
 }
 
+/// A folder deleted and made again under its old name (`rm -rf dist`, then a build) is walked like
+/// any new one (#2037). Its row outlives the swap when both land in one batch, still marked listed,
+/// and inotify never reports a file written before the new folder's watch is up: without a walk,
+/// that file stays out of an index that calls the folder complete.
+#[test]
+#[cfg(target_os = "linux")] // Only inotify watches each folder on its own
+fn a_folder_made_again_under_its_old_name_asks_for_a_walk() {
+    let (writer, dir, conn) = setup_test_writer();
+    let folder = non_excluded_tempdir();
+    let text = native_text(folder.path()).into_owned();
+    ensure_path_in_db(&dir.path().join("test-reconciler.db"), &text, &writer);
+    let anchor_after = |flags: FsEventFlags| {
+        let mut anchor = None;
+        let space = IndexPathSpace::root();
+        process_fs_event(&make_event(&text, 1, flags), &space, &conn, &writer, None, &mut anchor);
+        anchor
+    };
+
+    // Deleted and created in one batch merge into a removal (`merge_fs_events`).
+    for flags in [created_dir_flags(), removed_dir_flags()] {
+        assert_eq!(anchor_after(flags.clone()).as_deref(), Some(folder.path()), "{flags:?}");
+    }
+    let touched = FsEventFlags {
+        item_modified: true,
+        item_is_dir: true,
+        ..Default::default()
+    };
+    assert_eq!(
+        anchor_after(touched),
+        None,
+        "a change to a folder it knows costs no walk"
+    );
+    writer.shutdown();
+}
+
 // ── Finder tags ──────────────────────────────────────────────────
 
 /// A tag set or cleared in Finder moves neither the size nor the mtime, on a file or a folder; the

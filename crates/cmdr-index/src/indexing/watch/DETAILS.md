@@ -301,6 +301,14 @@ A folder inotify can't read costs only itself: `notify` 9 reports it as an error
 watches the rest, where 8 refused the whole root over one (most Linux system drives hold one). Running out of
 `max_user_watches` still refuses the root; what to do past the limit is #151.
 
+**A file written into a new folder before the folder's watch is up has no event at all.** `notify` reports the folders
+it finds while arming a new one, ❌ not the files (read in the source of 9.0.1, `inotify.rs:add_watches_for_paths`,
+2026-12-27). So `mkdir -p a/b && cp x a/b` can give rows for `a` and `b` and none for `x`. What fills it in is the walk
+each new folder's row asks for, after the settle delay (30 s, or the rest of the throttle window for a path walked
+recently: `../reconcile/reconciler/rescan/DETAILS.md`). Until then `b` reads as not listed, so a search reads it off the
+disk, and an agent's answer says `rescanDue`. A folder deleted and made again within one batch keeps its row, so there
+the index answers without the file until that walk (`reconciler/events.rs:is_another_folder`).
+
 **The boot disk's watch leaves out what its scan does** (`notify_backend/ground.rs`): `EXCLUDED_PREFIXES` (`/proc`,
 `/sys`, `/dev`, `/run`, `/mnt`, …) and the shares and FUSE mounts inside its tree (`boot_tree_mounts`). **Why**:
 `notify` 9 walks past an unreadable folder, so `/` means all of `/`. `/proc` alone took 35,700 watches, 1.1 s, and 20 MB

@@ -106,7 +106,8 @@ escalation only covered the case where a child's event arrives in the same batch
 arriving in LATER batches resolve their parent fine, escalate nothing, and nothing ever listed the folder (#705, a demo
 tree deleted and recreated under a running app). Queueing every new directory sounds expensive and isn't: the settle
 delay holds each one back, a build tree that's gone by then walks to the clean no-op above, and a surviving tree's
-anchors collapse into its shallowest one at pick time. An upsert onto an existing directory row queues nothing.
+anchors collapse into its shallowest one at pick time. An upsert onto an existing directory row queues nothing, except
+on Linux for a folder that was deleted and made again in one batch (`is_another_folder`, #2037).
 
 ## The rescan hourglass hold (`hold.rs`)
 
