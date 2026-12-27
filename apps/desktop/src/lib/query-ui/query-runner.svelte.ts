@@ -97,6 +97,12 @@ export interface QueryRunner {
   loadMoreResults: () => void
   /** Debounced auto-apply, behind the AI / setting / IME gates. */
   scheduleSearch: () => void
+  /**
+   * An auto-apply still waiting on its debounce (started right here) or still out, as the
+   * promise of its answer; `null` when neither. An action on the whole result set waits for
+   * it, so what's acted on is what the bar asks for. Never rejects.
+   */
+  settleAutoApply: () => Promise<void> | null
   executeQuery: (options?: RunOptions) => Promise<void>
   runAiSearch: (prompt: string) => Promise<void>
   /** Runs the active mode's query. The `⏎` path, which has no disabled-inputs guard. */
@@ -161,6 +167,8 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
    */
   const highlightedFields = new SvelteSet<string>()
   let debounceTimer: ReturnType<typeof setTimeout> | undefined
+  /** The auto-applied run that's out, until its answer lands. */
+  let autoApplyOut: Promise<void> | null = null
   /**
    * Bumped by every run the user starts (AI or not), so an AI translation that answers
    * after a newer run began knows it's stale. Plain, not `$state`: nothing renders it.
@@ -478,7 +486,7 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
   async function executeQuery(options: RunOptions = {}): Promise<void> {
     const { fromAiTranslation = false, fromAutoApply = false } = options
     const config = deps.getConfig()
-    if (debounceTimer) clearTimeout(debounceTimer)
+    clearDebounce()
     if (!fromAiTranslation) aiRunSeq += 1
     beginRun()
     const generation = runGeneration
@@ -698,7 +706,7 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
    *   3. IME composition is in progress.
    */
   function scheduleSearch(): void {
-    if (debounceTimer) clearTimeout(debounceTimer)
+    clearDebounce()
     if (!hasRunnableQuery(deps.getConfig().state)) {
       resetToEmptyState()
       return
@@ -707,8 +715,22 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
     if (!deps.isAutoApplyEnabled()) return
     if (imeComposing) return
     debounceTimer = setTimeout(() => {
-      void executeQuery({ fromAutoApply: true })
+      void autoApply()
     }, SEARCH_AUTO_APPLY_DEBOUNCE_MS)
+  }
+
+  function autoApply(): Promise<void> {
+    clearDebounce()
+    const run = executeQuery({ fromAutoApply: true }).finally(() => {
+      if (autoApplyOut === run) autoApplyOut = null
+    })
+    autoApplyOut = run
+    return run
+  }
+
+  function clearDebounce(): void {
+    clearTimeout(debounceTimer)
+    debounceTimer = undefined
   }
 
   return {
@@ -746,6 +768,7 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
       void loadMoreResults()
     },
     scheduleSearch,
+    settleAutoApply: () => (debounceTimer === undefined ? autoApplyOut : autoApply()),
     executeQuery,
     runAiSearch,
     run,
@@ -756,14 +779,14 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
     runAiFromQuery,
     handleCompositionStart: () => {
       imeComposing = true
-      if (debounceTimer) clearTimeout(debounceTimer)
+      clearDebounce()
     },
     handleCompositionEnd: () => {
       imeComposing = false
       scheduleSearch()
     },
     dispose: () => {
-      if (debounceTimer) clearTimeout(debounceTimer)
+      clearDebounce()
       // Stop LISTENING, don't cancel: the consumer's own teardown decides whether the
       // work outlives the dialog (Search's `releaseSearchIndex` stops every live run).
       dropLiveSubscription()

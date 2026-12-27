@@ -9,13 +9,7 @@
 
 import { describe, it, expect } from 'vitest'
 import type { SearchResultEntry } from '#lib/tauri-commands/index.js'
-import {
-  activatePrimary,
-  activatePrimaryOnResults,
-  activateResultAt,
-  activateSecondaryAtCursor,
-  dispatchEnterAction,
-} from './result-actions'
+import { activatePrimary, activateResultAt, activateSecondaryAtCursor, dispatchEnterAction } from './result-actions'
 import { makeQueryDialogConfig, sampleEntries } from './test-helpers'
 
 function makeConfig(opts: { results?: SearchResultEntry[]; withSecondary?: boolean; withPrimary?: boolean } = {}) {
@@ -46,7 +40,7 @@ function makeConfig(opts: { results?: SearchResultEntry[]; withSecondary?: boole
   return { config, primary, secondary }
 }
 
-describe('activatePrimary (footer primary button)', () => {
+describe('activatePrimary (⌥⏎ and the footer primary button)', () => {
   it('hands the current result set to the primary action', () => {
     const { config, primary } = makeConfig({ results: sampleEntries(2) })
     activatePrimary(config)
@@ -54,29 +48,15 @@ describe('activatePrimary (footer primary button)', () => {
     expect(primary[0]).toHaveLength(2)
   })
 
-  it('fires even with an empty set (the button owns its own disabled state)', () => {
+  it('stays quiet on an empty result set', () => {
     const { config, primary } = makeConfig({ results: [] })
     activatePrimary(config)
-    expect(primary).toEqual([[]])
+    expect(primary).toEqual([])
   })
 
   it('does nothing when the consumer wired no primary action', () => {
     const { config, primary } = makeConfig({ results: sampleEntries(2), withPrimary: false })
     activatePrimary(config)
-    expect(primary).toEqual([])
-  })
-})
-
-describe('activatePrimaryOnResults (⌥⏎)', () => {
-  it('fires the primary action when there are results', () => {
-    const { config, primary } = makeConfig({ results: sampleEntries(3) })
-    activatePrimaryOnResults(config)
-    expect(primary).toHaveLength(1)
-  })
-
-  it('stays quiet on an empty result set', () => {
-    const { config, primary } = makeConfig({ results: [] })
-    activatePrimaryOnResults(config)
     expect(primary).toEqual([])
   })
 })

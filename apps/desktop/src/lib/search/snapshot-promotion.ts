@@ -9,27 +9,11 @@
  * routes the pane; everything above the wire stops here.
  */
 
-import {
-  addRecentSearch,
-  type HistoryEntry,
-  type SearchQuery,
-  type SearchResultEntry,
-} from '#lib/tauri-commands/index.js'
+import { addRecentSearch, type HistoryEntry, type SearchResultEntry } from '#lib/tauri-commands/index.js'
 import type { LiveRunView } from '#lib/query-ui/query-stream.js'
-import { fetchAllRows } from './snapshot-fill'
-import {
-  buildHistoryFilters,
-  getCaseSensitive,
-  getExcludeSystemDirs,
-  getLastAiLabel,
-  getLastAiPrompt,
-  getMode,
-  getQuery,
-  getResults,
-  getResultsVolumeId,
-  getScope,
-  getTotalCount,
-} from './search-state.svelte'
+import { fetchAllRows, fullRowQuery } from './snapshot-fill'
+import type { RunInputs } from './search-extras-state.svelte'
+import { getLastRun, getResults, getResultsVolumeId, getTotalCount, readRunInputs } from './search-state.svelte'
 import {
   getOrCreate as createSnapshot,
   nextSnapshotId,
@@ -74,7 +58,8 @@ export interface PanePromotion {
 }
 
 /**
- * Persists the current search to recent searches. Called whenever the user acts on a
+ * Persists the search behind the results (`getLastRun`, ❌ never the bar, which may have
+ * been edited since without a run) to recent searches. Called whenever the user acts on a
  * result, treating it as a signal-rich event worth remembering: "Show all in main
  * window" AND opening a single result ("Go to file"). Plain Enter / auto-apply runs
  * don't persist (they'd be keystroke noise). For AI mode the entry carries the
@@ -87,16 +72,16 @@ export interface PanePromotion {
  * standing in then, which is what "search here" meant in the first place. It also keeps
  * the history dedupe key meaningful (one "report" entry, not one per folder visited).
  */
-export function persistRecentSearch(): void {
+export function persistRecentSearch(run: RunInputs = getLastRun() ?? readRunInputs()): void {
   const historyEntry: HistoryEntry = {
     id: crypto.randomUUID(),
     timestamp: Date.now(),
-    mode: getMode(),
-    query: getMode() === 'ai' ? (getLastAiPrompt() ?? getQuery()) : getQuery(),
-    filters: buildHistoryFilters(),
-    scope: getScope(),
-    caseSensitive: getCaseSensitive(),
-    excludeSystemDirs: getExcludeSystemDirs(),
+    mode: run.mode,
+    query: run.aiPrompt ?? run.query,
+    filters: run.filters,
+    scope: run.scope,
+    caseSensitive: run.caseSensitive,
+    excludeSystemDirs: run.excludeSystemDirs,
     resultCount: getTotalCount(),
   }
   void addRecentSearch(historyEntry).catch(() => {
@@ -105,11 +90,12 @@ export function persistRecentSearch(): void {
 }
 
 /**
- * Builds the stored record from live dialog state, over the volume its rows live on.
+ * Builds the stored record from the run behind the rows, over the volume they live on.
  * `entries` / `totalCount` are passed in rather than read here: they may be the fuller
  * set the index just answered with, not what the dialog is showing.
  */
 function buildSnapshot(
+  run: RunInputs,
   id: string,
   label: string,
   volumeId: string,
@@ -119,7 +105,7 @@ function buildSnapshot(
   // `HistoryFilters` (IPC type) uses `number | null` for absent fields; the
   // snapshot store uses `number | undefined`. Coerce so `null` doesn't sneak
   // into the snapshot's runtime shape.
-  const hf = buildHistoryFilters()
+  const hf = run.filters
   const snapshotFilters = {
     ...(hf.sizeMin != null ? { sizeMin: hf.sizeMin } : {}),
     ...(hf.sizeMax != null ? { sizeMax: hf.sizeMax } : {}),
@@ -129,13 +115,13 @@ function buildSnapshot(
   }
   return {
     id,
-    query: getQuery(),
-    mode: getMode(),
+    query: run.query,
+    mode: run.mode,
     filters: snapshotFilters,
-    scope: getScope(),
+    scope: run.scope,
     volumeId,
-    caseSensitive: getCaseSensitive(),
-    excludeSystemDirs: getExcludeSystemDirs(),
+    caseSensitive: run.caseSensitive,
+    excludeSystemDirs: run.excludeSystemDirs,
     entries,
     totalCount,
     createdAt: Date.now(),
@@ -165,43 +151,41 @@ function buildSnapshot(
  * top-up when the walk ends, handing the run back if the dialog reopens — belongs to
  * `walk-handoff.svelte.ts`.
  *
- * `buildFullRowQuery` comes from `search-runners.ts`, which owns the query builder.
+ * Everything here goes by the run the rows came from (`getLastRun`): the full-row ask, the
+ * walk's top-up, the label, the stored record, and the recent search. The bar may have been
+ * edited since without a run, and "all of these" is about these.
  */
 export async function promoteResultsToPane(
   getLiveRun: () => { runId: string; view: LiveRunView } | null,
-  buildFullRowQuery: () => Promise<SearchQuery>,
 ): Promise<PanePromotion | null> {
   const volumeId = getResultsVolumeId()
   // Rows and the volume they live on arrive in the same answer (the one-shot result, or
   // a live batch), so rows with no volume shouldn't exist. If they ever do, refusing
   // beats guessing `root` and pointing every action on them at the wrong drive.
   if (getResults().length === 0 || volumeId === null) return null
-  const label = buildSnapshotLabel({
-    mode: getMode(),
-    query: getQuery(),
-    aiPrompt: getLastAiPrompt(),
-    aiLabel: getLastAiLabel(),
-  })
 
-  // Read BEFORE the awaits below: the dialog stays open across them, and an auto-apply
+  // Read BEFORE the await below: the dialog stays open across it, and an auto-apply
   // landing meanwhile would otherwise promote rows the user never saw.
+  const lastRun = getLastRun()
+  const run: RunInputs = lastRun ?? readRunInputs()
+  const label = buildSnapshotLabel(run)
   const shownRows = getResults()
   const shownTotal = getTotalCount()
-  const fullQuery = await buildFullRowQuery().catch(() => null)
+  const fullQuery = lastRun && fullRowQuery(lastRun.payload)
   const full = fullQuery && shownRows.length < shownTotal ? await fetchAllRows(fullQuery) : null
   // Never take rows away from what the user is looking at.
   const rows = full && full.entries.length > shownRows.length ? full : { entries: shownRows, totalCount: shownTotal }
   const liveRun = getLiveRun()
 
   const id = nextSnapshotId()
-  createSnapshot(id, buildSnapshot(id, label, volumeId, rows.entries, rows.totalCount))
+  createSnapshot(id, buildSnapshot(run, id, label, volumeId, rows.entries, rows.totalCount))
   setLastAttemptId(id)
 
   const handedOffRunId = liveRun
     ? handOffWalk({ runId: liveRun.runId, snapshotId: id, label, view: liveRun.view, refillQuery: fullQuery })
     : null
 
-  persistRecentSearch()
+  persistRecentSearch(run)
 
   return { snapshotId: id, handedOffRunId }
 }

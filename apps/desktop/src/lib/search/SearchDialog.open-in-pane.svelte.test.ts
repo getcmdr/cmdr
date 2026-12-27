@@ -15,18 +15,22 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { tick } from 'svelte'
 import SearchDialog from './SearchDialog.svelte'
-import { setQuery, setMode } from './search-state.svelte'
+import { setCaseSensitive, setQuery, setMode } from './search-state.svelte'
 import {
   addRecentSearchMock,
+  dispatchKey,
+  flushAi,
   mountDialog,
   resetSearchDialogTest,
   searchFilesMock,
   seedResults,
+  setAutoApplyForTest,
   testSettings,
   unmountAllDialogs,
   useSearchDialog,
   footerButton,
 } from './test-search-dialog-harness'
+import { SAMPLE_ENTRY } from '#lib/query-ui/test-helpers.js'
 import { SNAPSHOT_ENTRIES_CAP } from './snapshot-store.svelte'
 
 vi.mock('#lib/tauri-commands/index.js', async () => (await import('./test-search-dialog-harness')).tauriCommandsMock())
@@ -134,6 +138,80 @@ describe('SearchDialog "Open in pane"', () => {
     expect(snap?.entries.length).toBe(112)
     expect(snap?.totalCount).toBe(112)
 
+    cleanup()
+  })
+
+  /** Edits the bar the way typing does, so the auto-apply debounce is armed. */
+  function typeQuery(overlay: Element, value: string): void {
+    const input = overlay.querySelector<HTMLInputElement>('.query-bar input.text-field-control')
+    if (!input) throw new Error('query input not found')
+    input.value = value
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+
+  const pdfRows = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      ...SAMPLE_ENTRY,
+      name: `${String(i)}.pdf`,
+      path: `/a/${String(i)}.pdf`,
+    }))
+
+  it('shows everything the last run found, under its own name, after an edit nobody ran (#2050)', async () => {
+    setAutoApplyForTest(false)
+    const opened: string[] = []
+    const { overlay, cleanup } = await mountDialog({ onShowAllInMainWindow: (id) => opened.push(id) })
+    setQuery('*.pdf')
+    searchFilesMock.mockResolvedValueOnce({ entries: pdfRows(30), totalCount: 112 })
+    dispatchKey(overlay, 'Enter')
+    await flushAi()
+    searchFilesMock.mockClear()
+    typeQuery(overlay, '*.jpg')
+    setCaseSensitive(true)
+    searchFilesMock.mockResolvedValueOnce({ entries: pdfRows(112), totalCount: 112 })
+
+    footerButton('Show all in main window')?.click()
+    await flushAi()
+
+    expect(searchFilesMock.mock.calls).toHaveLength(1)
+    expect(searchFilesMock.mock.calls[0][0]).toMatchObject({ namePattern: '*.pdf', limit: SNAPSHOT_ENTRIES_CAP })
+    const { getSnapshot } = await import('./snapshot-store.svelte')
+    expect(getSnapshot(opened[0])).toMatchObject({ label: '*.pdf', query: '*.pdf', caseSensitive: false })
+    expect(addRecentSearchMock).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ query: '*.pdf', caseSensitive: false, resultCount: 112 }),
+    )
+    cleanup()
+  })
+
+  it('remembers the search that found the file, not an edit nobody ran ("Go to file")', async () => {
+    const { cleanup } = await mountDialog()
+    setQuery('*.pdf')
+    await seedResults()
+    setQuery('*.jpg')
+    await tick()
+    footerButton('Go to file')?.click()
+    expect(addRecentSearchMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ query: '*.pdf' }))
+    cleanup()
+  })
+
+  it.each(['the button', '⌥⏎'])('runs a search still waiting on its debounce first, from %s', async (how) => {
+    const opened: string[] = []
+    const { overlay, cleanup } = await mountDialog({ onShowAllInMainWindow: (id) => opened.push(id) })
+    setQuery('*.pdf')
+    await seedResults()
+    await tick()
+    typeQuery(overlay, '*.jpg')
+    searchFilesMock.mockResolvedValueOnce({ entries: pdfRows(1), totalCount: 1, targetVolumeId: 'root' })
+
+    if (how === '⌥⏎') {
+      overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', altKey: true, bubbles: true }))
+    } else {
+      footerButton('Show all in main window')?.click()
+    }
+    await flushAi()
+
+    const { getSnapshot } = await import('./snapshot-store.svelte')
+    expect(getSnapshot(opened[0])).toMatchObject({ label: '*.jpg', entries: [{ path: '/a/0.pdf' }] })
+    expect(opened).toHaveLength(1)
     cleanup()
   })
 
