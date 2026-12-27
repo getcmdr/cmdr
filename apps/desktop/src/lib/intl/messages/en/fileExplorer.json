@@ -2106,6 +2106,24 @@
     "visibility": "screenReader",
     "screenshot": "main-window.png"
   },
+  "fileExplorer.columns.resizeKeysHint": "With this header focused, {narrower} and {wider} resize the column",
+  "@fileExplorer.columns.resizeKeysHint": {
+    "description": "A line in the tooltip of a Full view column header (Name, Size, Modified, and so on), above the line that says what a click sorts by. It tells keyboard users which two keys make this column narrower and wider while the header has the keyboard focus. “Focused” means the header is the thing the keyboard acts on. No period at the end, like the line below it.",
+    "placeholders": {
+      "narrower": "the key that makes the column narrower, for example ⌃⌥← on a Mac or Alt+Shift+← elsewhere",
+      "wider": "the key that makes the column wider, for example ⌃⌥→ on a Mac or Alt+Shift+→ elsewhere"
+    }
+  },
+  "fileExplorer.columns.resizedAnnouncement": "{width, plural, one {The {column} column is {widthText} pixel wide} other {The {column} column is {widthText} pixels wide}}",
+  "@fileExplorer.columns.resizedAnnouncement": {
+    "description": "What a screen reader says once the user stops pressing the keys that resize a Full view column (narrower or wider) while its header has the keyboard focus. Never shown on screen.",
+    "placeholders": {
+      "column": "the column's header text as shown, for example “Name”, “Size”, or “Modified”",
+      "width": "the column's new width in pixels as a number, only for choosing the plural form",
+      "widthText": "the same width, formatted for display, for example “120” or “1,200”"
+    },
+    "visibility": "screenReader"
+  },
   "fileExplorer.columns.movedAnnouncement": "Moved the {column} column to position {position} of {count}",
   "@fileExplorer.columns.movedAnnouncement": {
     "description": "What a screen reader says right after the user moves a Full view column (by dragging its header, or with the move-column keys while the header has focus). Never shown on screen.",

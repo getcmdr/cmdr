@@ -1354,6 +1354,14 @@
   "@fileExplorer.columns.resizeHandleLabel": {
     "sourceHash": "96b2140"
   },
+  "fileExplorer.columns.resizeKeysHint": "Hat diese Spaltenüberschrift den Fokus, ändern {narrower} und {wider} die Spaltenbreite",
+  "@fileExplorer.columns.resizeKeysHint": {
+    "sourceHash": "2be3051"
+  },
+  "fileExplorer.columns.resizedAnnouncement": "{width, plural, one {Spalte {column} ist jetzt {widthText} Pixel breit} other {Spalte {column} ist jetzt {widthText} Pixel breit}}",
+  "@fileExplorer.columns.resizedAnnouncement": {
+    "sourceHash": "66b8dab"
+  },
   "fileExplorer.columns.movedAnnouncement": "Spalte {column} jetzt an Position {position} von {count}",
   "@fileExplorer.columns.movedAnnouncement": {
     "sourceHash": "a9d7d9f"

@@ -768,12 +768,20 @@ differ.
 - **Handles**: `div.column-resize-handle`, a 6 px strip straddling the border, `role="separator"`,
   `aria-orientation="vertical"`, `aria-valuenow/min/max`, labelled "Resize the {column} column". Siblings of the sort
   buttons, never inside one, and the pointerdown stops propagation, so no drag or double-click can sort. Not focusable:
-  the "Automatic column widths" command (`view.toggleAutoColumnWidths`, the View menu, the header's right-click popup)
-  is the keyboard route.
+  the keyboard resizes from the header.
+- **From the keyboard**: on a focused header, the pane divider's keys (`pane.moveDividerLeft` / `pane.moveDividerRight`,
+  matched by command, so a rebound key works) resize that column 10 px a press, and a held key repeats
+  (`handleResizeKey` in `FullListHeader`, `nudge` on `createColumnResize`). A nudge starts from `currentWidths()` and
+  goes through `commit`, so it leaves auto and saves as a drag does. At a limit nothing commits, and "narrower" never
+  widens a column auto drew under its floor. The key is claimed at the limits too, so the divider never moves from such
+  a header; where the widths aren't the user's, the divider keeps its keys. "Name" and "Ext" sharing one track both
+  resize Name. A screen reader hears the width once, 700 ms after the last press. **Decision/Why**: the hint lives in
+  the header's tooltip, which also shows on keyboard focus and is the button's `aria-describedby`; a command's
+  `description` renders nowhere, so it can't carry one.
 - **The toggle**: ticking returns the tab to auto; unticking seeds manual from the widths on screen
   (`FullList.setAutoColumnWidths`). The menu check and availability: `../pane/DETAILS.md` § "Full-view columns:
   visibility and automatic widths".
-- Pinned by `full-list-column-widths.test.ts`, `full-list-column-resize.svelte.test.ts`,
+- Pinned by `full-list-column-widths.test.ts`, `full-list-column-resize.svelte.test.ts`, `FullListHeader.test.ts`,
   `FullList.column-widths.svelte.test.ts`, `measure-column-widths.resize.test.ts`, and the E2E spec
   `test/e2e-playwright/column-widths.spec.ts`.
 

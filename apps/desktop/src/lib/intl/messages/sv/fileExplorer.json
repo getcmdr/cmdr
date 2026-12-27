@@ -1350,6 +1350,14 @@
   "@fileExplorer.columns.resizeHandleLabel": {
     "sourceHash": "96b2140"
   },
+  "fileExplorer.columns.resizeKeysHint": "När den här kolumnrubriken har fokus ändrar {narrower} och {wider} kolumnens bredd",
+  "@fileExplorer.columns.resizeKeysHint": {
+    "sourceHash": "2be3051"
+  },
+  "fileExplorer.columns.resizedAnnouncement": "{width, plural, one {Kolumnen {column} är {widthText} pixel bred} other {Kolumnen {column} är {widthText} pixlar bred}}",
+  "@fileExplorer.columns.resizedAnnouncement": {
+    "sourceHash": "66b8dab"
+  },
   "fileExplorer.columns.movedAnnouncement": "Flyttade kolumnen {column} till plats {position} av {count}",
   "@fileExplorer.columns.movedAnnouncement": {
     "sourceHash": "a9d7d9f"

@@ -8,16 +8,17 @@
  * scrollbar-width compensation that keeps the header aligned from outside the scroller.
  */
 
-import { beforeEach, describe, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { mount, tick } from 'svelte'
 import FullListHeader from './FullListHeader.svelte'
 import type { SortColumn } from '../types'
 import type { DateColumn } from '../displayed-date'
-import type { OptionalColumn } from './full-list-column-model'
+import type { ColumnId, OptionalColumn } from './full-list-column-model'
 import type { ColumnLayout } from './full-list-column-widths'
 import type { MenuAnchor } from '#lib/tauri-commands/index.js'
 import { movePaneChromeFocus } from '../pane/chrome/pane-chrome'
 import { withPlatform } from '#lib/platform/test-platform.js'
+import { resetShortcut, setShortcut } from '#lib/shortcuts/index.js'
 
 function mountHeader(props: Partial<Parameters<typeof mountHeaderRaw>[0]> = {}) {
   return mountHeaderRaw({
@@ -49,6 +50,7 @@ function mountHeaderRaw(props: {
   layout: ColumnLayout
   iconWidth: number
   onColumnMove?: (column: OptionalColumn, toIndex: number) => boolean
+  onResizeNudge?: (column: ColumnId, delta: number) => number | null
   skipTransition: boolean
   scrollbarWidth: number
   clearsSortLabel?: string
@@ -265,6 +267,118 @@ describe('column order', () => {
   it('leaves the keys alone where the columns aren’t the user’s to move', () => {
     const target = mountHeader()
     const event = pressMoveKey(target.querySelector('button[data-column="size"]') as Element, 'ArrowLeft')
+    expect(event.defaultPrevented).toBe(false)
+  })
+})
+
+/** A pane-divider keypress (⌃⌥← / ⌃⌥→ by default), which resizes a focused column header. */
+function pressResizeKey(el: Element | null, key: string, init: KeyboardEventInit = {}): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', {
+    key,
+    ctrlKey: true,
+    altKey: true,
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  })
+  el?.dispatchEvent(event)
+  return event
+}
+
+describe('resizing a column from the keyboard', () => {
+  beforeEach(() => withPlatform('macos'))
+  afterEach(() => {
+    vi.useRealTimers()
+    resetShortcut('pane.moveDividerRight')
+  })
+
+  it('resizes the focused header’s column 10 px a press, and claims the key from the divider', async () => {
+    const onResizeNudge = vi.fn(() => 100)
+    const target = mountHeader({ onResizeNudge })
+    await tick()
+    const reachedPane = vi.fn()
+    document.addEventListener('keydown', reachedPane)
+
+    const events = [
+      pressResizeKey(target.querySelector('button[data-column="size"]'), 'ArrowLeft'),
+      pressResizeKey(target.querySelector('button[data-column="name"]'), 'ArrowRight'),
+      pressResizeKey(target.querySelector('.header-date button'), 'ArrowRight', { repeat: true }),
+    ]
+
+    expect(onResizeNudge.mock.calls).toEqual([
+      ['size', -10],
+      ['name', 10],
+      ['date', 10],
+    ])
+    expect(events.every((e) => e.defaultPrevented)).toBe(true)
+    document.removeEventListener('keydown', reachedPane)
+    expect(reachedPane).not.toHaveBeenCalled()
+  })
+
+  it('claims the key at the column’s limit too, and says nothing', async () => {
+    vi.useFakeTimers()
+    const target = mountHeader({ onResizeNudge: () => null })
+    await tick()
+    const event = pressResizeKey(target.querySelector('button[data-column="size"]'), 'ArrowLeft')
+    expect(event.defaultPrevented).toBe(true)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(target.querySelector('[data-live-announcer]')?.textContent).toBe('')
+  })
+
+  it('follows a rebound key', async () => {
+    setShortcut('pane.moveDividerRight', 0, '⌃⌥L')
+    const onResizeNudge = vi.fn(() => 100)
+    const target = mountHeader({ onResizeNudge })
+    await tick()
+    const size = target.querySelector('button[data-column="size"]')
+    expect(pressResizeKey(size, 'ArrowRight').defaultPrevented).toBe(false)
+    expect(pressResizeKey(size, 'l', { code: 'KeyL' }).defaultPrevented).toBe(true)
+    expect(onResizeNudge.mock.calls).toEqual([['size', 10]])
+  })
+
+  it('says the width once, when the presses stop', async () => {
+    vi.useFakeTimers()
+    let width = 100
+    const target = mountHeader({ onResizeNudge: (_column, delta) => (width += delta) })
+    await tick()
+    const said: string[] = []
+    const region = target.querySelector('[data-live-announcer]') as Element
+    const observer = new MutationObserver(() => {
+      if (region.textContent !== '') said.push(region.textContent)
+    })
+    observer.observe(region, { childList: true, characterData: true, subtree: true })
+    const size = target.querySelector('button[data-column="size"]')
+    for (let i = 0; i < 5; i++) {
+      pressResizeKey(size, 'ArrowRight', { repeat: i > 0 })
+      await vi.advanceTimersByTimeAsync(100)
+    }
+    expect(said).toEqual([])
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(said).toEqual(['The Size column is 150 pixels wide'])
+    observer.disconnect()
+  })
+
+  it('names the keys in the header’s tooltip, but only where they resize', async () => {
+    vi.useFakeTimers()
+    const tooltipOf = async (props: Parameters<typeof mountHeader>[0]) => {
+      const button = mountHeader(props).querySelector('button[data-column="size"]')
+      await tick()
+      button?.dispatchEvent(new FocusEvent('focus'))
+      await vi.advanceTimersByTimeAsync(1000)
+      const text = document.querySelector('.cmdr-tooltip .cmdr-tooltip-text')?.textContent
+      button?.dispatchEvent(new FocusEvent('blur'))
+      await vi.advanceTimersByTimeAsync(1000)
+      return text
+    }
+    expect(await tooltipOf({ onResizeNudge: () => null })).toBe(
+      'With this header focused, ⌃⌥← and ⌃⌥→ resize the column\n\nSort by size',
+    )
+    expect(await tooltipOf({})).toBe('Sort by size')
+  })
+
+  it('leaves the keys to the divider where the widths aren’t the user’s to set', () => {
+    const target = mountHeader()
+    const event = pressResizeKey(target.querySelector('button[data-column="size"]'), 'ArrowLeft')
     expect(event.defaultPrevented).toBe(false)
   })
 })

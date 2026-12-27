@@ -1346,6 +1346,14 @@
   "@fileExplorer.columns.resizeHandleLabel": {
     "sourceHash": "96b2140"
   },
+  "fileExplorer.columns.resizeKeysHint": "焦點在這個直欄標題上時，按 {narrower} 和 {wider} 可調整欄寬",
+  "@fileExplorer.columns.resizeKeysHint": {
+    "sourceHash": "2be3051"
+  },
+  "fileExplorer.columns.resizedAnnouncement": "{width, plural, other {「{column}」直欄的寬度為 {widthText} 像素}}",
+  "@fileExplorer.columns.resizedAnnouncement": {
+    "sourceHash": "66b8dab"
+  },
   "fileExplorer.columns.movedAnnouncement": "已把「{column}」直欄移到第 {position} 欄，共 {count} 欄",
   "@fileExplorer.columns.movedAnnouncement": {
     "sourceHash": "a9d7d9f"

@@ -1052,6 +1052,7 @@
         resizingColumn={columns.resize.dragging}
         onResizeStart={columns.resize.start}
         onResizeFit={columns.resize.fit}
+        onResizeNudge={columns.resizable ? columns.resize.nudge : undefined}
         contentWidth={columns.layout.contentWidth}
         scrollLeft={columns.isManual ? scrollLeft : 0}
         extHeader={listWords?.extHeader}

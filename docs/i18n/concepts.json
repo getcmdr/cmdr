@@ -4960,7 +4960,13 @@
   "http-header": {
     "en": "header",
     "match": ["header", "headers"],
-    "sense": "An HTTP header: a name and a value Cmdr sends with each request to an AI endpoint (the custom-headers editor, the Authorization header)."
+    "sense": "An HTTP header: a name and a value Cmdr sends with each request to an AI endpoint (the custom-headers editor, the Authorization header).",
+    "notMatch": [
+      {
+        "key": "fileExplorer.columns.resizeKeysHint",
+        "why": "the header of a file-list column, not an HTTP header"
+      }
+    ]
   },
   "compare-by-content": {
     "en": "Compare by content",

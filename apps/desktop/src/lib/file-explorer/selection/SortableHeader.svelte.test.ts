@@ -38,6 +38,7 @@ interface HeaderProps {
   onClick: (column: SortColumn) => void
   isFocused: boolean
   fallbackNote?: string
+  resizeHint?: string
 }
 
 function setup(overrides: Partial<HeaderProps> = {}) {
@@ -177,6 +178,19 @@ describe('SortableHeader fallback note', () => {
     hover(header.button)
 
     expect(tooltipEl()?.querySelector('.cmdr-tooltip-text')?.textContent).toBe(`${NOTE}\n\nSort by date added`)
+
+    header.button.dispatchEvent(new MouseEvent('mouseleave'))
+    void unmount(header.component)
+    header.target.remove()
+  })
+
+  it('puts the resize hint between the note and the command name, which its key follows', () => {
+    const header = setup({ column: 'added', label: 'Modified', fallbackNote: NOTE, resizeHint: 'Resize hint' })
+    hover(header.button)
+
+    expect(tooltipEl()?.querySelector('.cmdr-tooltip-text')?.textContent).toBe(
+      `${NOTE}\n\nResize hint\n\nSort by date added`,
+    )
 
     header.button.dispatchEvent(new MouseEvent('mouseleave'))
     void unmount(header.component)

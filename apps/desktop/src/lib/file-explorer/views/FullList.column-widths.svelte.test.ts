@@ -13,6 +13,7 @@ import { flushSync, tick } from 'svelte'
 import { fileEntry, mountFullList } from './test-full-list'
 import { _setMeasureForTests } from './measure-column-widths'
 import type { ColumnWidthsState } from './full-list-column-widths'
+import { withPlatform } from '#lib/platform/test-platform.js'
 import { DEFAULT_VISIBLE, type ToggleableColumn, type VisibleColumns } from './full-list-column-model'
 
 vi.mock('#lib/tauri-commands/index.js', async () => (await import('./test-file-list-mocks')).tauriCommandsMock())
@@ -102,6 +103,34 @@ describe('FullList column widths', () => {
     // Name was seeded from what rendered, so nothing jumped.
     expect(live.columnWidthsState.widths.name).toBeGreaterThan(400)
     expect(rowTemplate(list.target)).toMatch(/^16px \d+px \d+px 100px \d+px$/)
+  })
+
+  it('the divider keys on a header turn the tab manual, one step per press, and stop at the floor', async () => {
+    withPlatform('macos')
+    const { list, live, onChange } = await mountWith(800)
+    const header = list.target.querySelector('button[data-column="size"]')
+    const press = (key: string) => {
+      header?.dispatchEvent(
+        new KeyboardEvent('keydown', { key, ctrlKey: true, altKey: true, bubbles: true, cancelable: true }),
+      )
+      flushSync()
+    }
+    const size = () => (live.columnWidthsState.mode === 'manual' ? live.columnWidthsState.widths.size : undefined)
+    press('ArrowRight')
+    expect(size()).toBe(50)
+    press('ArrowRight')
+    expect(size()).toBe(60)
+    expect(rowTemplate(list.target)).toMatch(/^16px \d+px \d+px 60px \d+px$/)
+    for (let i = 0; i < 10; i++) press('ArrowLeft')
+    const min = Number(
+      handles(list.target)
+        .find((h) => h.dataset.column === 'size')
+        ?.getAttribute('aria-valuemin'),
+    )
+    expect(size()).toBe(min)
+    const saves = onChange.mock.calls.length
+    press('ArrowLeft')
+    expect(onChange).toHaveBeenCalledTimes(saves)
   })
 
   it('manual never drops a column in a narrow pane; the rows get a min width to scroll by', async () => {

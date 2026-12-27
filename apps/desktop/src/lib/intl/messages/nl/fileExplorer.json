@@ -1359,6 +1359,14 @@
   "@fileExplorer.columns.resizeHandleLabel": {
     "sourceHash": "96b2140"
   },
+  "fileExplorer.columns.resizeKeysHint": "Als deze kolomkop de focus heeft, wijzigen {narrower} en {wider} de kolombreedte",
+  "@fileExplorer.columns.resizeKeysHint": {
+    "sourceHash": "2be3051"
+  },
+  "fileExplorer.columns.resizedAnnouncement": "{width, plural, one {De kolom {column} is {widthText} pixel breed} other {De kolom {column} is {widthText} pixels breed}}",
+  "@fileExplorer.columns.resizedAnnouncement": {
+    "sourceHash": "66b8dab"
+  },
   "fileExplorer.columns.movedAnnouncement": "Kolom {column} verplaatst naar plek {position} van {count}",
   "@fileExplorer.columns.movedAnnouncement": {
     "sourceHash": "a9d7d9f"

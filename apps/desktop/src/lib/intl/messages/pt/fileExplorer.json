@@ -1352,6 +1352,14 @@
   "@fileExplorer.columns.resizeHandleLabel": {
     "sourceHash": "96b2140"
   },
+  "fileExplorer.columns.resizeKeysHint": "Com o foco neste cabeçalho, {narrower} e {wider} redimensionam a coluna",
+  "@fileExplorer.columns.resizeKeysHint": {
+    "sourceHash": "2be3051"
+  },
+  "fileExplorer.columns.resizedAnnouncement": "{width, plural, one {A coluna {column} tem {widthText} pixel de largura} many {A coluna {column} tem {widthText} pixels de largura} other {A coluna {column} tem {widthText} pixels de largura}}",
+  "@fileExplorer.columns.resizedAnnouncement": {
+    "sourceHash": "66b8dab"
+  },
   "fileExplorer.columns.movedAnnouncement": "Coluna {column} movida para a posição {position} de {count}",
   "@fileExplorer.columns.movedAnnouncement": {
     "sourceHash": "a9d7d9f"

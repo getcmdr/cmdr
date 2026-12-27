@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createColumnResize, type ColumnResizeDeps } from './full-list-column-resize.svelte'
-import { layoutColumns, type ManualColumnWidths } from './full-list-column-widths'
+import { layoutColumns, MAX_COLUMN_WIDTH, type ManualColumnWidths } from './full-list-column-widths'
 
 const auto = { ext: 40, size: 70, date: 95, git: 28, tags: 60, attributes: 80 }
 const present = new Set(['ext', 'size', 'date'] as const)
@@ -55,6 +55,53 @@ const release = () => window.dispatchEvent(new PointerEvent('pointerup', { point
 
 beforeEach(() => {
   frames = []
+})
+
+describe('nudge, the keyboard’s way', () => {
+  it('from auto: seeds from what’s rendered and commits the new width, as a drag does', () => {
+    const { resize, commit } = setup()
+    expect(resize.nudge('size', 10)).toBe(80)
+    expect(commit).toHaveBeenCalledExactlyOnceWith({ name: 223, ext: 40, size: 80, date: 95 })
+  })
+
+  it('from manual: moves that column alone', () => {
+    const manual = { name: 100, ext: 40, size: 70, date: 95 }
+    const { resize, commit } = setup(manual)
+    expect(resize.nudge('name', -10)).toBe(90)
+    expect(commit).toHaveBeenCalledExactlyOnceWith({ ...manual, name: 90 })
+  })
+
+  it('starts a column with no stored width from the width it renders at', () => {
+    const { resize, commit } = setup({ name: 100, ext: 40, date: 95 })
+    expect(resize.nudge('size', 10)).toBe(80)
+    expect(commit).toHaveBeenCalledExactlyOnceWith({ name: 100, ext: 40, size: 80, date: 95 })
+  })
+
+  it('stops at the floor and at the ceiling, and commits nothing once there', () => {
+    const nearFloor = setup({ name: 200, ext: 40, size: minWidths.size + 4, date: 95 })
+    expect(nearFloor.resize.nudge('size', -10)).toBe(minWidths.size)
+    const atFloor = setup({ name: 200, ext: 40, size: minWidths.size, date: 95 })
+    expect(atFloor.resize.nudge('size', -10)).toBeNull()
+    expect(atFloor.commit).not.toHaveBeenCalled()
+    const atCeiling = setup({ name: MAX_COLUMN_WIDTH, ext: 40, size: 70, date: 95 })
+    expect(atCeiling.resize.nudge('name', 10)).toBeNull()
+    expect(atCeiling.commit).not.toHaveBeenCalled()
+  })
+
+  it('never widens a column it was asked to narrow, though auto draws it under its floor', () => {
+    // Auto fits a track to its rows, which can be narrower than its header's floor.
+    const { resize, commit } = setup(undefined, { minWidths: () => ({ ...minWidths, size: 75 }) })
+    expect(resize.nudge('size', -10)).toBeNull()
+    expect(commit).not.toHaveBeenCalled()
+  })
+
+  it('leaves a column alone while the mouse drags one', () => {
+    const { resize, commit, handle } = setup()
+    press(resize, handle, 'size', 100)
+    expect(resize.nudge('size', 10)).toBeNull()
+    expect(commit).not.toHaveBeenCalled()
+    release()
+  })
 })
 
 describe('createColumnResize', () => {

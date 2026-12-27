@@ -1353,6 +1353,14 @@
   "@fileExplorer.columns.resizeHandleLabel": {
     "sourceHash": "96b2140"
   },
+  "fileExplorer.columns.resizeKeysHint": "Quand cet en-tête est la cible du clavier, {narrower} et {wider} redimensionnent la colonne",
+  "@fileExplorer.columns.resizeKeysHint": {
+    "sourceHash": "2be3051"
+  },
+  "fileExplorer.columns.resizedAnnouncement": "{width, plural, one {La colonne {column} fait {widthText} pixel de large} many {La colonne {column} fait {widthText} pixels de large} other {La colonne {column} fait {widthText} pixels de large}}",
+  "@fileExplorer.columns.resizedAnnouncement": {
+    "sourceHash": "66b8dab"
+  },
   "fileExplorer.columns.movedAnnouncement": "Colonne {column} déplacée en position {position} sur {count}",
   "@fileExplorer.columns.movedAnnouncement": {
     "sourceHash": "a9d7d9f"

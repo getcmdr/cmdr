@@ -41,6 +41,8 @@
          * stack. The measurer mirrors its width (`HEADER_FALLBACK_GLYPH`).
          */
         fallbackNote?: string
+        /** The tooltip's line about the keys that resize this header's column, above the command name. */
+        resizeHint?: string
         /**
          * The Full-view track this header heads (`views/full-list-column-model.ts`'s `ColumnId`), as
          * `data-column`: how the header row tells which column a focused button moves. Absent in Brief.
@@ -60,6 +62,7 @@
         isFocused = true,
         clearsSortLabel,
         fallbackNote,
+        resizeHint,
         trackColumn,
         isDragging = false,
     }: Props = $props()
@@ -92,7 +95,8 @@
      * runs the same cycle the click does.
      */
     const nextClickText = $derived(isActive && clearsSortLabel !== undefined ? clearsSortLabel : commandName)
-    const tooltipText = $derived(fallbackNote === undefined ? nextClickText : `${fallbackNote}\n\n${nextClickText}`)
+    /** The command name comes last: the tooltip draws the sort key right after the text. */
+    const tooltipText = $derived([fallbackNote, resizeHint, nextClickText].filter((t) => t !== undefined).join('\n\n'))
 
     function handleClick() {
         onClick(column)

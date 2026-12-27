@@ -2819,6 +2819,8 @@ export type MessageKey =
   | 'fileExplorer.columns.name'
   | 'fileExplorer.columns.nameStaysFirst'
   | 'fileExplorer.columns.resizeHandleLabel'
+  | 'fileExplorer.columns.resizeKeysHint'
+  | 'fileExplorer.columns.resizedAnnouncement'
   | 'fileExplorer.columns.size'
   | 'fileExplorer.columns.sortByRelevance'
   | 'fileExplorer.columns.sortState'

@@ -1349,6 +1349,14 @@
   "@fileExplorer.columns.resizeHandleLabel": {
     "sourceHash": "96b2140"
   },
+  "fileExplorer.columns.resizeKeysHint": "Když má toto záhlaví fokus, šířku sloupce mění {narrower} a {wider}",
+  "@fileExplorer.columns.resizeKeysHint": {
+    "sourceHash": "2be3051"
+  },
+  "fileExplorer.columns.resizedAnnouncement": "{width, plural, one {Šířka sloupce {column}: {widthText} pixel} few {Šířka sloupce {column}: {widthText} pixely} many {Šířka sloupce {column}: {widthText} pixelu} other {Šířka sloupce {column}: {widthText} pixelů}}",
+  "@fileExplorer.columns.resizedAnnouncement": {
+    "sourceHash": "66b8dab"
+  },
   "fileExplorer.columns.movedAnnouncement": "Sloupec {column} přesunut na pozici {position} z {count}",
   "@fileExplorer.columns.movedAnnouncement": {
     "sourceHash": "a9d7d9f"

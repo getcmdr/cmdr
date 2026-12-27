@@ -1349,6 +1349,14 @@
   "@fileExplorer.columns.resizeHandleLabel": {
     "sourceHash": "96b2140"
   },
+  "fileExplorer.columns.resizeKeysHint": "Когда фокус на этом заголовке, {narrower} и {wider} меняют ширину колонки",
+  "@fileExplorer.columns.resizeKeysHint": {
+    "sourceHash": "2be3051"
+  },
+  "fileExplorer.columns.resizedAnnouncement": "{width, plural, one {Ширина колонки {column}: {widthText} пиксель} few {Ширина колонки {column}: {widthText} пикселя} many {Ширина колонки {column}: {widthText} пикселей} other {Ширина колонки {column}: {widthText} пикселя}}",
+  "@fileExplorer.columns.resizedAnnouncement": {
+    "sourceHash": "66b8dab"
+  },
   "fileExplorer.columns.movedAnnouncement": "Колонка {column} перемещена на место {position} из {count}",
   "@fileExplorer.columns.movedAnnouncement": {
     "sourceHash": "a9d7d9f"

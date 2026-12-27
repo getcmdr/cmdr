@@ -1349,6 +1349,14 @@
   "@fileExplorer.columns.resizeHandleLabel": {
     "sourceHash": "96b2140"
   },
+  "fileExplorer.columns.resizeKeysHint": "Ha ezen a fejlécen van a fókusz, az oszlop átméretezhető: {narrower} és {wider}",
+  "@fileExplorer.columns.resizeKeysHint": {
+    "sourceHash": "2be3051"
+  },
+  "fileExplorer.columns.resizedAnnouncement": "{width, plural, one {{column} oszlop szélessége: {widthText} képpont} other {{column} oszlop szélessége: {widthText} képpont}}",
+  "@fileExplorer.columns.resizedAnnouncement": {
+    "sourceHash": "66b8dab"
+  },
   "fileExplorer.columns.movedAnnouncement": "{column} oszlop áthelyezve, új helye: {position} (összesen {count})",
   "@fileExplorer.columns.movedAnnouncement": {
     "sourceHash": "a9d7d9f"

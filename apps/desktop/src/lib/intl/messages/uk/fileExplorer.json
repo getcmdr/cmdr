@@ -1349,6 +1349,14 @@
   "@fileExplorer.columns.resizeHandleLabel": {
     "sourceHash": "96b2140"
   },
+  "fileExplorer.columns.resizeKeysHint": "Коли цей заголовок у фокусі, {narrower} і {wider} змінюють ширину стовпця",
+  "@fileExplorer.columns.resizeKeysHint": {
+    "sourceHash": "2be3051"
+  },
+  "fileExplorer.columns.resizedAnnouncement": "{width, plural, one {Ширина стовпця {column}: {widthText} піксель} few {Ширина стовпця {column}: {widthText} пікселі} many {Ширина стовпця {column}: {widthText} пікселів} other {Ширина стовпця {column}: {widthText} пікселя}}",
+  "@fileExplorer.columns.resizedAnnouncement": {
+    "sourceHash": "66b8dab"
+  },
   "fileExplorer.columns.movedAnnouncement": "Стовпець {column} переміщено на позицію {position} з {count}",
   "@fileExplorer.columns.movedAnnouncement": {
     "sourceHash": "a9d7d9f"

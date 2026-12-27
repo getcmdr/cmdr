@@ -13,6 +13,7 @@
 
 import {
   dragColumnWidth,
+  clampColumnWidth,
   seedManualWidths,
   withColumnWidth,
   type AutoColumnWidths,
@@ -47,6 +48,11 @@ export interface ColumnResize {
   start: (column: ColumnId, event: PointerEvent) => void
   /** The handle's `dblclick`: fit `column` to its content, staying manual. */
   fit: (column: ColumnId) => void
+  /**
+   * The keyboard's way: `column` moved by `delta` px and committed, as a drag that far would.
+   * Returns the new width, or `null` when nothing moved (the column's limit, or a drag in progress).
+   */
+  nudge: (column: ColumnId, delta: number) => number | null
   /** The manual layout the screen shows now (auto seeds one), for the toggle to leave auto with. */
   currentWidths: () => ManualColumnWidths
 }
@@ -136,6 +142,18 @@ export function createColumnResize(deps: ColumnResizeDeps): ColumnResize {
     deps.commit(withColumnWidth(currentWidths(), column, target, deps.minWidths()[column]))
   }
 
+  function nudge(column: ColumnId, delta: number): number | null {
+    if (dragging !== null) return null
+    const widths = currentWidths()
+    const from = widths[column] ?? renderedWidth(column)
+    const min = deps.minWidths()[column]
+    const width = clampColumnWidth(from + delta, min)
+    // Auto can draw a column under its floor, so clamping alone would answer "narrower" by widening it.
+    if (delta < 0 ? width >= from : width <= from) return null
+    deps.commit(withColumnWidth(widths, column, width, min))
+    return width
+  }
+
   return {
     get override() {
       return override
@@ -145,6 +163,7 @@ export function createColumnResize(deps: ColumnResizeDeps): ColumnResize {
     },
     start,
     fit,
+    nudge,
     currentWidths,
   }
 }

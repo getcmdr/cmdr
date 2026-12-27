@@ -10,6 +10,10 @@
     import LiveAnnouncer from '#lib/ui/LiveAnnouncer.svelte'
     import ReorderDragOverlay from '../reorder-drag/ReorderDragOverlay.svelte'
     import { eventMatchesCommand } from '#lib/shortcuts/shortcut-dispatch.js'
+    import { claimKey } from '#lib/shortcuts/claim-key.js'
+    import { shortcutAsText } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
+    import { formatInteger } from '#lib/intl/number-format.js'
+    import { createDebounce } from '#lib/utils/timing.js'
     import { MAX_COLUMN_WIDTH, type ColumnLayout } from './full-list-column-widths'
     import type { ColumnId, OptionalColumn } from './full-list-column-model'
     import { createColumnReorder } from './full-list-column-reorder.svelte'
@@ -86,6 +90,11 @@
         /** A border double-click: fit the column to its left to the visible rows. */
         onResizeFit?: (column: ColumnId) => void
         /**
+         * The divider keys on a focused header: resize its column by `delta` px. Returns the new
+         * width, or `null` when nothing moved. Absent where `resizeHandles` is.
+         */
+        onResizeNudge?: (column: ColumnId, delta: number) => number | null
+        /**
          * Manual widths only: the rows' minimum width (`ColumnLayout.contentWidth`). When it's
          * wider than the pane the rows scroll sideways and the header follows by `scrollLeft`.
          */
@@ -117,6 +126,7 @@
         resizingColumn = null,
         onResizeStart,
         onResizeFit,
+        onResizeNudge,
         contentWidth,
         scrollLeft = 0,
     }: Props = $props()
@@ -182,17 +192,22 @@
         reorder.destroy()
     })
 
+    /** The column whose header the event came from. */
+    function columnOfEvent(e: KeyboardEvent): string | undefined {
+        const cell = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-column]') : null
+        return cell?.dataset.column
+    }
+
     /**
      * The keys that move a tab along its bar (`tab.moveLeft` / `tab.moveRight`, ⌘⌃⇧← / → by
      * default) move the FOCUSED column header instead: the keyboard's way to do what a header
      * drag does. Claimed on any header, so the tab never moves from here; past either end it's
      * a quiet no-op, as for tabs. Focus stays on the moved header.
      */
-    function handleKeyDown(e: KeyboardEvent): void {
+    function handleMoveKey(e: KeyboardEvent): void {
         const step = eventMatchesCommand(e, 'tab.moveLeft') ? -1 : eventMatchesCommand(e, 'tab.moveRight') ? 1 : 0
         if (step === 0 || onColumnMove === undefined) return
-        const cell = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-column]') : null
-        const column = cell?.dataset.column
+        const column = columnOfEvent(e)
         if (column === undefined) return
         e.preventDefault()
         e.stopPropagation()
@@ -209,6 +224,66 @@
                 if (focused?.isConnected === true && document.activeElement !== focused) focused.focus()
             })
         }
+    }
+
+    // ==== Resizing a column with the pane divider's keys ====
+
+    /** How far one press moves the column's border, in px. A held key repeats it. */
+    const RESIZE_KEY_STEP_PX = 10
+    /** How long the presses must pause before the width is spoken: longer than a held key's first repeat. */
+    const RESIZE_ANNOUNCE_DELAY_MS = 700
+
+    /** The last resize the keys made, waiting to be spoken. */
+    let resized: { column: ColumnId; width: number } | null = null
+    const announceResized = createDebounce(() => {
+        if (resized === null) return
+        announcer?.announce(
+            tString('fileExplorer.columns.resizedAnnouncement', {
+                column: columnLabel(resized.column),
+                width: resized.width,
+                widthText: formatInteger(resized.width),
+            }),
+        )
+        resized = null
+    }, RESIZE_ANNOUNCE_DELAY_MS)
+    $effect(() => () => {
+        announceResized.cancel()
+    })
+
+    /** The header tooltip's line about the resize keys; none where they do nothing or aren't both bound. */
+    const resizeHint = $derived.by(() => {
+        if (onResizeNudge === undefined) return undefined
+        const narrower = shortcutAsText('pane.moveDividerLeft', 'tooltip')
+        const wider = shortcutAsText('pane.moveDividerRight', 'tooltip')
+        if (narrower === undefined || wider === undefined) return undefined
+        return tString('fileExplorer.columns.resizeKeysHint', { narrower, wider })
+    })
+
+    /**
+     * The keys that move the pane divider (`pane.moveDividerLeft` / `pane.moveDividerRight`) resize
+     * the FOCUSED header's column instead, the keyboard's way to do what a border drag does. Claimed
+     * at the column's limits too, so the divider never moves from a header whose column can resize.
+     */
+    function handleResizeKey(e: KeyboardEvent): void {
+        const direction = eventMatchesCommand(e, 'pane.moveDividerLeft')
+            ? -1
+            : eventMatchesCommand(e, 'pane.moveDividerRight')
+              ? 1
+              : 0
+        if (direction === 0 || onResizeNudge === undefined) return
+        const name = columnOfEvent(e)
+        const column = name === 'name' ? name : cellColumns.find((c) => c === name)
+        if (column === undefined) return
+        claimKey(e)
+        const width = onResizeNudge(column, direction * RESIZE_KEY_STEP_PX)
+        if (width !== null) resized = { column, width }
+        // A press at the limit still counts as pressing, so the width isn't spoken over a held key.
+        if (resized !== null) announceResized.call()
+    }
+
+    function handleKeyDown(e: KeyboardEvent): void {
+        handleMoveKey(e)
+        handleResizeKey(e)
     }
 </script>
 
@@ -248,6 +323,7 @@
                 column="name"
                 {isFocused}
                 {clearsSortLabel}
+                {resizeHint}
                 label={tString('fileExplorer.columns.name')}
                 currentSortColumn={sortBy}
                 currentSortOrder={sortOrder}
@@ -257,6 +333,7 @@
                 column="extension"
                 {isFocused}
                 {clearsSortLabel}
+                {resizeHint}
                 label={extHeader ?? tString('fileExplorer.columns.ext')}
                 align="right"
                 currentSortColumn={sortBy}
@@ -270,6 +347,7 @@
             trackColumn="name"
             {isFocused}
             {clearsSortLabel}
+            {resizeHint}
             label={tString('fileExplorer.columns.name')}
             currentSortColumn={sortBy}
             currentSortOrder={sortOrder}
@@ -291,6 +369,7 @@
                 isDragging={reorder.dragging === 'ext'}
                 {isFocused}
                 {clearsSortLabel}
+                {resizeHint}
                 label={extHeader ?? tString('fileExplorer.columns.ext')}
                 currentSortColumn={sortBy}
                 currentSortOrder={sortOrder}
@@ -303,6 +382,7 @@
                 isDragging={reorder.dragging === 'tags'}
                 {isFocused}
                 {clearsSortLabel}
+                {resizeHint}
                 label={tString('fileExplorer.columns.tags')}
                 currentSortColumn={sortBy}
                 currentSortOrder={sortOrder}
@@ -315,6 +395,7 @@
                 isDragging={reorder.dragging === 'size'}
                 {isFocused}
                 {clearsSortLabel}
+                {resizeHint}
                 label={tString('fileExplorer.columns.size')}
                 align="right"
                 currentSortColumn={sortBy}
@@ -333,6 +414,7 @@
                     column={dateHeaderSortColumn(sortBy)}
                     {isFocused}
                     {clearsSortLabel}
+                    {resizeHint}
                     label={dateHeader ?? tString(headerLabelKey(dateColumn))}
                     fallbackNote={dateFallbackNote}
                     align="right"
@@ -348,6 +430,7 @@
                 isDragging={reorder.dragging === 'attributes'}
                 {isFocused}
                 {clearsSortLabel}
+                {resizeHint}
                 label={tString('fileExplorer.columns.attributes')}
                 currentSortColumn={sortBy}
                 currentSortOrder={sortOrder}
@@ -357,9 +440,9 @@
     {/each}
     <!-- The column borders: drag one to resize the column on its LEFT, double-click it to fit
          that column to the rows on screen. Siblings of the sort buttons, never inside one, so
-         neither a drag nor a double-click on a border can sort. Not focusable: the
-         "Automatic column widths" command and its menu items are the keyboard route, so the
-         grip takes pointer events only and carries no key handler. -->
+         neither a drag nor a double-click on a border can sort. Not focusable: the keyboard
+         resizes from the column's header (`handleResizeKey`), so the grip takes pointer events
+         only and carries no key handler. -->
     {#each resizeHandles ?? [] as handle (handle.column)}
         <div
             class="column-resize-handle"
