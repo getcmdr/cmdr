@@ -184,29 +184,14 @@ impl IndexStore {
         rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
     }
 
-    /// Read every entry in the index in one query.
+    /// Read every DIRECTORY entry in the index in one query (files excluded). Only tests do:
+    /// they compare the compact tree against it.
     ///
-    /// Lets a full-index consumer (the importance recompute) pull the whole tree
-    /// once and reconstruct paths / bucket children in memory, instead of issuing
-    /// per-directory point queries. Ordered by id only for determinism; callers
-    /// index it into their own maps.
-    pub fn all_entries(conn: &Connection) -> Result<Vec<EntryRow>, IndexStoreError> {
-        let mut stmt = conn.prepare_cached(
-            "SELECT id, parent_id, name, is_directory, is_symlink, logical_size, physical_size, modified_at, inode, tags
-             FROM entries ORDER BY id",
-        )?;
-        let rows = stmt.query_map([], entry_row_from)?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
-    }
-
-    /// Read every DIRECTORY entry in the index in one query (files excluded).
-    ///
-    /// Cheaper than [`all_entries`](IndexStore::all_entries) — on a multi-million-entry
-    /// NAS the directories are a small fraction of the rows — but still ~112 bytes plus
-    /// a heap `String` per row. ❌ Not for a whole-index walk: those want
+    /// ~112 bytes plus a heap `String` per row. ❌ Not for a whole-index walk: those want
     /// [`for_each_directory`](IndexStore::for_each_directory) and a compact structure
     /// (`DirTree`), which holds the same folders at a third of the cost. Ordered by id
     /// for determinism.
+    #[cfg(test)]
     pub fn all_directories(conn: &Connection) -> Result<Vec<EntryRow>, IndexStoreError> {
         let mut stmt = conn.prepare_cached(
             "SELECT id, parent_id, name, is_directory, is_symlink, logical_size, physical_size, modified_at, inode, tags
@@ -227,8 +212,8 @@ impl IndexStore {
     /// exactly that, holding a 391,563-directory NAS index in 24.6 MB against 76.0 MB for the
     /// full-row shape (measured 2026-07-25; see `media_index/DETAILS.md`).
     ///
-    /// Prefer this over [`all_directories`](IndexStore::all_directories) whenever the consumer
-    /// wants paths rather than metadata. The `ORDER BY id` is what makes the result binary-
+    /// Prefer this over reading full rows whenever the consumer wants paths rather than
+    /// metadata. The `ORDER BY id` is what makes the result binary-
     /// searchable, so don't drop it.
     ///
     /// `f` breaks to stop the read early (a full name arena, a cancelled pass); no row after
@@ -458,6 +443,8 @@ impl IndexStore {
     // ── Static write helpers (for the writer thread) ─────────────────
 
     /// Insert a single entry by integer keys, with no Finder tags. Returns the new entry's ID.
+    /// How a test fills an index; the writer thread picks its own IDs (`insert_entry_v2_with_id`).
+    #[cfg(any(test, feature = "testing"))]
     #[allow(
         clippy::too_many_arguments,
         reason = "refactoring to take &EntryRow would cascade into many callers"

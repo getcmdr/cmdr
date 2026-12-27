@@ -216,6 +216,7 @@ impl IndexStore {
 
     /// Why nothing is coming for this entry's contents, or `None` when something
     /// still might. The outer `None` means the entry doesn't exist.
+    #[cfg(test)]
     pub fn get_unreadable_cause_by_id(
         conn: &Connection,
         id: i64,
