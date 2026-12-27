@@ -212,7 +212,8 @@ async fn a_broken_hard_link_in_a_tar_gz_is_listed_and_the_pass_goes_on() {
 async fn a_tar_gz_broken_halfway_lists_everything_left_and_isnt_finished() {
     // Garbage in the middle of the fifth file, and zeros from its header on, which read as the end of
     // the archive.
-    for (past_the_header, garbage) in [(100_000, 0xff), (0, 0)] {
+    // Picked as folders, and as the files themselves.
+    for (past_the_header, garbage, folders) in [(100_000, 0xff, true), (0, 0, true), (100_000, 0xff, false)] {
         let dir = TestDir::new("carry-on-broken");
         // Noise, so nothing decodes by luck.
         let noise = |seed: u64| -> Vec<u8> {
@@ -253,12 +254,16 @@ async fn a_tar_gz_broken_halfway_lists_everything_left_and_isnt_finished() {
         let state = Arc::new(engine.new_operation_state(Duration::ZERO).carrying_on());
         let events = Arc::new(CollectorEventSink::new());
         let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("dest").with_space_info(10_000_000, 10_000_000));
+        let picked: Vec<PathBuf> = match folders {
+            true => ["d", "e"].map(|name| path.join(name)).to_vec(),
+            false => members.iter().map(|name| path.join(name)).collect(),
+        };
         let ended = crate::copy_volumes_with_progress(
             events.clone(),
             &cmdr_operation_log::types::OperationId::from_wire("broken"),
             &state,
             index,
-            &app_paths_of(["d", "e"].map(|name| path.join(name))),
+            &app_paths_of(&picked),
             Arc::clone(&dest),
             &app_path_buf("/"),
             &VolumeCopyConfig::default(),
@@ -274,7 +279,8 @@ async fn a_tar_gz_broken_halfway_lists_everything_left_and_isnt_finished() {
         let list = state.carry_on.not_transferred().expect("a list");
         assert_eq!((list.files, names(&list)), (4, members[4..].to_vec()));
         for (n, (name, data)) in files.iter().enumerate() {
-            let there = read(&*dest, &format!("/{name}")).await;
+            let lands_at = if folders { name } else { &name[2..] };
+            let there = read(&*dest, &format!("/{lands_at}")).await;
             assert_eq!(there.is_some(), n < 4, "{name}");
             assert!(there.is_none_or(|bytes| bytes == *data), "❗ {name} is whole");
         }

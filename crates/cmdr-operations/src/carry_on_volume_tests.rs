@@ -14,9 +14,10 @@ use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
 use cmdr_operation_log::types::{ItemOutcome, OperationId};
 
-use crate::testing::{app_path_buf, app_path_bufs};
+use crate::event_sinks::CollectorEventSink;
+use crate::testing::{TestOperations, app_path_buf, app_path_bufs};
 use crate::transfer::volume::{FaultyOp, FaultyVolume};
-use crate::types::{ConflictResolution, NotTransferred, SourceItemOutcome, WriteOperationError};
+use crate::types::{ConflictResolution, NotTransferred, SourceItemOutcome, VolumeCopyConfig, WriteOperationError};
 use crate::undo_test_support::{Clicks, Journaled, Route, landed};
 
 type Faulty = FaultyVolume<InMemoryVolume>;
@@ -574,6 +575,49 @@ async fn a_failure_that_dooms_the_rest_stops_the_operation() {
                     .is_none()
             );
         }
+    }
+}
+
+/// ❗ A server that stays away past the budget is lost for good: the operation stops on the file it was
+/// on, ❌ not one wait after another for the rest.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_server_lost_for_good_stops_the_operation() {
+    use crate::outage_slot::OutagePolicy;
+    use crate::transfer::outage_volume_test_support::OutageVolume;
+
+    const CADENCE: &[Duration] = &[Duration::from_millis(10)];
+    for is_move in [false, true] {
+        let engine = TestOperations::new();
+        let source = Arc::new(InMemoryVolume::new("From").with_space_info(10_000_000, 10_000_000));
+        let files: Vec<String> = (0..6).map(|at| format!("/{at}.txt")).collect();
+        for path in &files {
+            put(&source, path, path).await;
+        }
+        let inner = Arc::new(InMemoryVolume::new("Testnas").with_space_info(10_000_000, 10_000_000));
+        let nas = OutageVolume::wrap(Arc::clone(&inner), &format!("carry-on-lost-{is_move}"));
+        nas.drop_at_write(1);
+        let policy = OutagePolicy {
+            budget: Duration::from_millis(200),
+            cadence: CADENCE,
+            poll_every: Duration::from_millis(5),
+            attempt_timeout: Duration::from_secs(1),
+        };
+        let state = engine.new_operation_state(Duration::ZERO).with_outage_policy(policy);
+        let state = Arc::new(state.carrying_on());
+        let (id, events) = (OperationId::from_wire("lost"), Arc::new(CollectorEventSink::new()));
+        let (from, to) = (source.clone() as Arc<dyn Volume>, nas.clone() as Arc<dyn Volume>);
+        let (picked, into, config) = (app_path_bufs(&files), app_path_buf("/"), VolumeCopyConfig::default());
+        let ended = match is_move {
+            true => crate::move_volumes_with_progress(events, &id, &state, from, &picked, to, &into, &config).await,
+            false => crate::copy_volumes_with_progress(events, &id, &state, from, &picked, to, &into, &config).await,
+        };
+        let error = ended.expect_err("it stops").error;
+        assert!(
+            matches!(error, WriteOperationError::ServerConnectionLost { .. }),
+            "{error:?}"
+        );
+        assert!(state.carry_on.not_transferred().is_none(), "it's no file's own failure");
+        assert!(holds(&*source, "/5.txt", "/5.txt").await);
     }
 }
 
