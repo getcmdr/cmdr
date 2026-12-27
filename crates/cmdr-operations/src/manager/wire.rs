@@ -136,6 +136,9 @@ pub enum StartNowOutcome {
     /// unfinished operation ahead of it (one of the two is an undo). Ask, like
     /// [`Self::SharesFiles`].
     MayShareFiles,
+    /// Nothing changed, confirmed or not: it rewrites the same archive as an operation
+    /// that already runs or is paused. It starts once that one ends.
+    SameArchive,
     /// Nothing changed: one of its drives is being ejected.
     DriveEjecting,
     /// Nothing changed: it isn't waiting (running, paused, settled, or never

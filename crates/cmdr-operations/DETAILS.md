@@ -2456,6 +2456,19 @@ confirms.
 - **An undo can't tell** (`Footprint::unknown`: its places are in its journal rows), so it answers `MayShareFiles`, and
   so does anything that would start beside one. Same question, other words. A drive whose root changed between the two
   (a share opened directly, then mounted) can't tell either: one place has two spellings.
+- ❗ **Two that rewrite one archive never run side by side**, ❌ not even `confirmed`: both landing at the same instant
+  could lose one's change, and the second gains nothing. `SameArchive`, before any question, while the other runs or is
+  paused. It counts whatever puts a new version of the archive in place (`Footprint::rewriting`): an edit in it (delete,
+  rename, new folder or file), a copy or move into it, a move out of it, and a compress over it. A copy out only reads,
+  so it asks like anything else. One that still waits ahead rewrites nothing yet, so that's the question about order. No
+  undo counts: none of these can be undone (`ZipEditUnsupported`, `ArchiveOverwrite`), and undoing a compress deletes
+  the archive it made. It's asked under the lock that admits, since it's two short texts per op. A share spelled by its
+  mount in one and by its address in the other is one archive here; one reached through a link, or by two servers'
+  names, isn't seen.
+- **In line, only the lanes keep two such ops apart**: every road into an archive reserves its drive's `lane_key()`, and
+  a lane holds one op. An archive two registered volumes reach (a cloud drive's folder, also reached through the boot
+  disk; a share mounted and opened directly; one server over two protocols) has two lanes, so there both can start by
+  themselves. The landing's look at the archive (`ArchiveChangedMeanwhile`) is what guards that case.
 - ❗ **Every op ahead is compared before the lock that admits**: the comparison runs outside it, and meanwhile one can
   move ahead, start from behind, or settle for another file (`now_goes_to`). What wasn't compared goes round again, or
   an agent would start what a person has to decide.

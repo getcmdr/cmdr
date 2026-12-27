@@ -175,6 +175,10 @@
   "@queue.startNow.driveEjecting": {
     "sourceHash": "60fa3b8"
   },
+  "queue.startNow.sameArchive": "Операция все еще ожидает: она изменяет тот же архив, что и операция перед ней.",
+  "@queue.startNow.sameArchive": {
+    "sourceHash": "9686b30"
+  },
   "queue.toolbar.pauseAll": "Приостановить все",
   "@queue.toolbar.pauseAll": {
     "sourceHash": "0b6258b"

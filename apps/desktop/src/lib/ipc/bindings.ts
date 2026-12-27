@@ -29482,6 +29482,11 @@ export type StartNowOutcome =
    *  [`Self::SharesFiles`].
    */
   | 'may_share_files'
+  /**
+   *  Nothing changed, confirmed or not: it rewrites the same archive as an operation
+   *  that already runs or is paused. It starts once that one ends.
+   */
+  | 'same_archive'
   // Nothing changed: one of its drives is being ejected.
   | 'drive_ejecting'
   /**

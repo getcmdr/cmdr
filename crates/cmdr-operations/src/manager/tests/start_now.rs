@@ -316,6 +316,98 @@ async fn one_that_settles_for_another_file_during_the_comparison_is_compared_aga
     finish(&engine, running, queued);
 }
 
+fn edit_of(archive: &str) -> Footprint {
+    Footprint::editing(archive.to_string())
+}
+
+/// ❗ Two edits of one archive landing at the same instant could lose one, so even a person's
+/// yes doesn't start the second while the first runs, or is paused.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_that_rewrite_one_archive_never_run_side_by_side() {
+    let engine = TestOperations::new();
+    let mgr = engine.manager();
+    let mut running = hold_touching(&engine, "running", edit_of("/z/a.zip"));
+    runs(&mut running).await;
+    let mut second = hold_touching(&engine, "second", edit_of("/z/a.zip"));
+    let mut other = hold_touching(&engine, "other", edit_of("/z/b.zip"));
+
+    for confirmed in [false, true] {
+        assert_eq!(
+            mgr.start_queued_now(&second.id, confirmed),
+            StartNowOutcome::SameArchive
+        );
+    }
+    mgr.set_paused(&running.id, true);
+    assert_eq!(mgr.start_queued_now(&second.id, true), StartNowOutcome::SameArchive);
+    assert_eq!(status(&engine, &second), Some(LifecycleStatus::Queued));
+    assert_eq!(start(&engine, &other), StartNowOutcome::Started, "another archive");
+    runs(&mut other).await;
+
+    settle(&engine, running).await;
+    assert_eq!(mgr.start_queued_now(&second.id, true), StartNowOutcome::Started);
+    runs(&mut second).await;
+    finish(&engine, second, vec![other]);
+}
+
+/// While the one ahead only waits, nothing rewrites the archive yet: that's a question about
+/// their order, and the one ahead then keeps waiting.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn one_archive_with_an_op_that_still_waits_is_a_question_of_order() {
+    let engine = TestOperations::new();
+    let mgr = engine.manager();
+    let (running, mut queued) = line(&engine, 0).await;
+    queued.push(hold_touching(&engine, "first", edit_of("/z/a.zip")));
+    queued.push(hold_touching(&engine, "second", edit_of("/z/a.zip")));
+
+    assert_eq!(start(&engine, &queued[1]), StartNowOutcome::SharesFiles);
+    assert_eq!(mgr.start_queued_now(&queued[1].id, true), StartNowOutcome::Started);
+    runs(&mut queued[1]).await;
+    assert_eq!(mgr.start_queued_now(&queued[0].id, true), StartNowOutcome::SameArchive);
+    finish(&engine, running, queued);
+}
+
+/// ❗ Asked under the lock that starts it: the other one starts during the comparison.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn one_that_starts_on_the_archive_during_the_comparison_keeps_it_waiting() {
+    let engine = TestOperations::new();
+    let mgr = engine.manager();
+    let mut running = hold_touching(&engine, "running", copy_of("/s/big", "/dst"));
+    runs(&mut running).await;
+    let mut queued = vec![
+        hold_touching(&engine, "asked", edit_of("/z/a.zip")),
+        hold_touching(&engine, "behind", edit_of("/z/a.zip")),
+    ];
+
+    let outcome = mgr.start_queued_now_between(&queued[0].id, false, || {
+        mgr.start_queued_now(&queued[1].id, true);
+    });
+
+    assert_eq!(outcome, StartNowOutcome::SameArchive);
+    runs(&mut queued[1]).await;
+    finish(&engine, running, queued);
+}
+
+/// ❗ Two confirmed at the same moment: one starts, the other hears why it doesn't.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn two_edits_of_one_archive_confirmed_at_once_start_one() {
+    for _ in 0..50 {
+        let engine = TestOperations::new();
+        let (running, mut queued) = line(&engine, 0).await;
+        queued.push(hold_touching(&engine, "one", edit_of("/z/a.zip")));
+        queued.push(hold_touching(&engine, "two", edit_of("/z/a.zip")));
+        let outcomes = std::thread::scope(|scope| {
+            let both =
+                [&queued[0].id, &queued[1].id].map(|id| scope.spawn(|| engine.manager().start_queued_now(id, true)));
+            both.map(|press| press.join().expect("no panic"))
+        });
+        assert!(
+            outcomes.contains(&StartNowOutcome::Started) && outcomes.contains(&StartNowOutcome::SameArchive),
+            "{outcomes:?}"
+        );
+        finish(&engine, running, queued);
+    }
+}
+
 /// Only an undo's journal rows know what it touches, so it asks, and so does what starts beside it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_undo_asks_first_and_so_does_what_would_start_beside_one() {

@@ -175,6 +175,10 @@
   "@queue.startNow.driveEjecting": {
     "sourceHash": "60fa3b8"
   },
+  "queue.startNow.sameArchive": "Ainda aguardando: ela altera o mesmo arquivo compactado que a operação à frente dela.",
+  "@queue.startNow.sameArchive": {
+    "sourceHash": "9686b30"
+  },
   "queue.toolbar.pauseAll": "Pausar tudo",
   "@queue.toolbar.pauseAll": {
     "sourceHash": "0b6258b"

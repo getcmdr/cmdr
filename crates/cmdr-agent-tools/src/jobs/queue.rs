@@ -101,6 +101,9 @@ pub(crate) enum QueueRefusal {
     /// `start_now`, and an unfinished operation ahead works (or may work) with the same files,
     /// so only a person may start it early.
     OrderMatters { operation_id: String },
+    /// `start_now`, and an operation that already runs or is paused rewrites the same archive.
+    /// Nobody can start it early, a person neither.
+    SameArchive { operation_id: String },
     /// `start_now`, and one of its drives is being ejected.
     DriveEjecting { operation_id: String },
     /// An answer to a question the operation isn't asking.
@@ -129,6 +132,9 @@ impl WireRefusal for QueueRefusal {
             Self::OrderMatters { operation_id } => format!(
                 // allowed-pluralize-noun: an operation id, no count
                 "Operation {operation_id} works, or may work, with the same files or folder as an operation ahead of it, so it keeps waiting for its turn. A person can start it anyway in Cmdr's operation queue."
+            ),
+            Self::SameArchive { operation_id } => format!(
+                "Operation {operation_id} is still waiting: it changes the same archive as an operation that's already running or paused. It starts by itself once that one ends."
             ),
             Self::DriveEjecting { operation_id } => {
                 format!("Operation {operation_id} is still waiting: one of its drives is being ejected.")
@@ -167,6 +173,9 @@ impl WireRefusal for QueueRefusal {
                 operation_id: operation_id(),
             },
             Self::OrderMatters {
+                operation_id: operation_id(),
+            },
+            Self::SameArchive {
                 operation_id: operation_id(),
             },
             Self::DriveEjecting {
@@ -400,6 +409,7 @@ fn start_now_answer(id: OperationId, outcome: StartNowOutcome) -> Result<QueueOu
         StartNowOutcome::Started => return Ok(QueueOutcome::StartedNow(id)),
         StartNowOutcome::NotQueued => QueueRefusal::NotWaiting { operation_id },
         StartNowOutcome::SharesFiles | StartNowOutcome::MayShareFiles => QueueRefusal::OrderMatters { operation_id },
+        StartNowOutcome::SameArchive => QueueRefusal::SameArchive { operation_id },
         StartNowOutcome::DriveEjecting => QueueRefusal::DriveEjecting { operation_id },
     }))
 }

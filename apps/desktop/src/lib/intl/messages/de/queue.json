@@ -176,6 +176,10 @@
   "@queue.startNow.driveEjecting": {
     "sourceHash": "60fa3b8"
   },
+  "queue.startNow.sameArchive": "Wartet weiter: Der Vorgang ändert dasselbe Archiv wie der Vorgang vor ihm.",
+  "@queue.startNow.sameArchive": {
+    "sourceHash": "9686b30"
+  },
   "queue.toolbar.pauseAll": "Alle anhalten",
   "@queue.toolbar.pauseAll": {
     "sourceHash": "0b6258b"
