@@ -22,6 +22,7 @@ use super::super::super::transfer_tree::NodeId;
 use super::super::super::types::SkipCause;
 use super::super::transfer_driver::{FileProgress, SourceProgress};
 use super::super::transfer_probe::{CURRENT_TASK_PROBE, TaskProbeHandle, TaskRole};
+use super::failed_item::{Ends, Failed};
 use super::folder_metadata::FolderMetadata;
 use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx, MergeProbe};
 use super::naming::take_back_reservation;
@@ -376,7 +377,19 @@ pub(super) async fn copy_leaf<'a>(
     let piped = match streamed {
         Ok(piped) => piped,
         Err(error) => {
-            return leaf_stopped_short(error, child_source, write_dest, source_size, created, progress, node);
+            let ends = Ends {
+                state,
+                source: source_volume,
+                destination: dest_volume,
+            };
+            let stopped = StoppedLeaf {
+                source: child_source,
+                dest: write_dest,
+                size: source_size,
+                node,
+                replaces: replaces.overwrites(),
+            };
+            return leaf_stopped_short(ends, error, stopped, created, progress).await;
         }
     };
     let bytes = piped.bytes;
@@ -400,21 +413,39 @@ pub(super) async fn copy_leaf<'a>(
 /// recreate, a fifo) is one skipped item, ❌ never the end of its folder; a move's
 /// sweep spares it. A NAME the destination refused is one item the person decides
 /// about, handed back for the walker to ask, since a leaf must never wait on a
-/// person (`LeafPool`). Anything else is the walk's failure.
-fn leaf_stopped_short(
+/// person (`LeafPool`). An operation that carries on past a failure lists the
+/// leaf and leaves it out, its name's refusal included. Anything else is the
+/// walk's failure.
+async fn leaf_stopped_short(
+    ends: Ends<'_>,
     error: PathedVolumeError,
-    source: AppPathBuf,
-    dest: AppPathBuf,
-    size: Option<u64>,
+    leaf: StoppedLeaf,
     created: &CreatedPaths,
     progress: &Arc<SourceProgress>,
-    node: Option<NodeId>,
 ) -> LeafResult {
+    let StoppedLeaf {
+        source,
+        dest,
+        size,
+        node,
+        replaces,
+    } = leaf;
     if let Some(reason) = no_content_reason(&error) {
         let bytes = size.unwrap_or(0);
         let why = NotLanded::because(reason);
         created.record_skip(source, why);
         progress.skip_leaf(bytes, node, why);
+        return Ok(LeafEnd::Landed(0));
+    }
+    let failed = Failed {
+        source: &source,
+        dest: &dest,
+        is_folder: false,
+        files: 1,
+        replaces,
+    };
+    if ends.leaves_out(failed, &error).await {
+        leave_failed_leaf(created, progress, source, size.unwrap_or(0), node);
         return Ok(LeafEnd::Landed(0));
     }
     let subject = RefusalSubject {
@@ -433,6 +464,29 @@ fn leaf_stopped_short(
         })));
     }
     Err(error)
+}
+
+/// Keeps a leaf the operation carries on without out of its source's ledgers: it's no carried file,
+/// and a sweep spares it.
+pub(super) fn leave_failed_leaf(
+    created: &CreatedPaths,
+    progress: &Arc<SourceProgress>,
+    source: AppPathBuf,
+    bytes: u64,
+    node: Option<NodeId>,
+) {
+    created.forget_carried_source(&source);
+    created.record_skip(source, NotLanded::FAILED);
+    progress.skip_leaf(bytes, node, NotLanded::FAILED);
+}
+
+/// A leaf whose write stopped short of a landing.
+struct StoppedLeaf {
+    source: AppPathBuf,
+    dest: AppPathBuf,
+    size: Option<u64>,
+    node: Option<NodeId>,
+    replaces: bool,
 }
 
 /// Leaves out one LISTED link the destination's file system can't hold: one counted skip that
@@ -489,7 +543,19 @@ pub(super) async fn copy_link_leaf<'a>(
         take_back_reservation(dest_volume, &write_dest, &state.claimed_names).await;
     }
     if let Err(error) = landed {
-        return leaf_stopped_short(error, child_source, write_dest, listed_size, created, progress, node);
+        let ends = Ends {
+            state,
+            source: source_volume,
+            destination: dest_volume,
+        };
+        let stopped = StoppedLeaf {
+            source: child_source,
+            dest: write_dest,
+            size: listed_size,
+            node,
+            replaces: replaces.overwrites(),
+        };
+        return leaf_stopped_short(ends, error, stopped, created, progress).await;
     }
     if replaces.overwrites() {
         created.record_overwrite();
@@ -516,7 +582,7 @@ pub(super) async fn refuse_child(
     merge: Option<&MergeCtx<'_>>,
     created: &CreatedPaths,
     progress: &Arc<SourceProgress>,
-    source_volume: &Arc<dyn Volume>,
+    (source_volume, dest_volume): (&Arc<dyn Volume>, &Arc<dyn Volume>),
     child: RefusedChild<'_>,
 ) -> Result<(), PathedVolumeError> {
     let error = PathedVolumeError::new(
@@ -524,6 +590,25 @@ pub(super) async fn refuse_child(
         &child.dest,
         VolumeError::InvalidName("The destination's filesystem doesn't take this name".into()),
     );
+    // An operation that carries on past a failure asks nobody: the refusal goes on its list.
+    if let Some(ctx) = merge {
+        let ends = Ends {
+            state: ctx.state,
+            source: source_volume,
+            destination: dest_volume,
+        };
+        let failed = FailedChild {
+            source: &child.source,
+            dest: &child.dest,
+            is_folder: merges_as_a_directory(child.entry),
+            size: child.entry.size,
+            node: child.node,
+            replaces: false,
+        };
+        if leave_failed_child(pool, ends, created, progress, failed, &error).await {
+            return Ok(());
+        }
+    }
     if merges_as_a_directory(child.entry) {
         let folder = RefusedFolder {
             source: &child.source,
@@ -541,6 +626,58 @@ pub(super) async fn refuse_child(
         });
         Ok(())
     }
+}
+
+/// A listed child the walk failed on before it handed its bytes to a leaf.
+pub(super) struct FailedChild<'e> {
+    pub(super) source: &'e AppPath,
+    pub(super) dest: &'e AppPath,
+    pub(super) is_folder: bool,
+    pub(super) size: Option<u64>,
+    pub(super) node: Option<NodeId>,
+    pub(super) replaces: bool,
+}
+
+/// Leaves out a child the walk failed on, when the operation carries on past it
+/// (`failed_item.rs`): a folder whole, counted by one scan of it. `false`: the failure stands.
+///
+/// ❗ Only for a child nothing of which landed: a folder counts as staying whole from here.
+pub(super) async fn leave_failed_child(
+    pool: &mut LeafPool<'_>,
+    ends: Ends<'_>,
+    created: &CreatedPaths,
+    progress: &Arc<SourceProgress>,
+    child: FailedChild<'_>,
+    error: &PathedVolumeError,
+) -> bool {
+    if !ends.state.carry_on.is_on() {
+        return false;
+    }
+    let is_folder = child.is_folder;
+    let (files, bytes) = if is_folder {
+        // One that can't be counted (it may be the folder itself that can't be read) is one item.
+        let counted = pool.drive(ends.source.scan_for_copy(child.source)).await;
+        counted.map_or((0, 0), |scan| (scan.file_count, scan.total_bytes))
+    } else {
+        (1, child.size.unwrap_or(0))
+    };
+    let failed = Failed {
+        source: child.source,
+        dest: child.dest,
+        is_folder,
+        files,
+        replaces: child.replaces,
+    };
+    if !pool.drive(ends.leaves_out(failed, error)).await {
+        return false;
+    }
+    if is_folder {
+        created.record_skipped_subtree(child.source.to_owned(), files, NotLanded::FAILED);
+        progress.skip_leaves(files, bytes, child.node, NotLanded::FAILED);
+    } else {
+        leave_failed_leaf(created, progress, child.source.to_owned(), bytes, child.node);
+    }
+    true
 }
 
 /// A child folder of the walk, as its refused-name question names it.

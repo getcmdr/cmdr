@@ -32,6 +32,7 @@ fn failed() -> WriteErrorEvent {
         error: WriteOperationError::Cancelled { message: "test".into() },
         progress_at_stop: None,
         may_be_deleted: None,
+        not_transferred: None,
     }
 }
 

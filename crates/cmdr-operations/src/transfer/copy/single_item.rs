@@ -347,6 +347,7 @@ pub(in crate::transfer) fn copy_single_item(
                     // needs falls to the ordinary create-and-record walk below, so
                     // every directory this copy makes reaches the ledger.
                     let displaced = displace_with_directory(state, &blocking)?;
+                    state.carry_on.note_replaced(crate::wire_paths::engine_text(&blocking));
                     narrow_like_its_source(&blocking, &incoming_folder_for(source, &dest_path, &blocking));
                     transaction.record_dir(blocking.clone());
                     state.placed.note(&blocking);

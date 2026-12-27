@@ -539,8 +539,18 @@ pub(super) enum SourceVerdict {
     Done,
     /// Left out whole, with the typed reason where the engine knows one.
     Skipped(Option<SkipReason>),
-    /// It didn't make it.
+    /// It didn't make it, or not all of it did.
     Failed,
+}
+
+impl SourceVerdict {
+    /// A source left out whole.
+    pub(super) fn left_out(why: NotLanded) -> Self {
+        match why {
+            NotLanded::FAILED => Self::Failed,
+            why => Self::Skipped(why.reason()),
+        }
+    }
 }
 
 /// One `source_item_done`: how a top-level source ended. The LAST one a

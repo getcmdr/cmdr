@@ -70,6 +70,13 @@ impl Journaled {
         Self::over(engine, log)
     }
 
+    /// One whose engine `customize` changes any other seam of.
+    pub(crate) fn with(customize: impl FnOnce(crate::OperationsBuilder) -> crate::OperationsBuilder) -> Self {
+        let log = TestOperationLog::opened("undo");
+        let engine = TestOperations::with(|b| customize(b.operation_log(log.log().clone())));
+        Self::over(engine, log)
+    }
+
     fn over(engine: TestOperations, log: TestOperationLog) -> Self {
         engine.register_local_root();
         Self {

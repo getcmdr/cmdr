@@ -128,7 +128,14 @@ impl WriteErrorEvent {
             error,
             progress_at_stop: None,
             may_be_deleted: None,
+            not_transferred: None,
         }
+    }
+
+    /// Lists what the operation had carried on past before it stopped.
+    pub(super) fn listing(mut self, left_out: Option<super::types::NotTransferred>) -> Self {
+        self.not_transferred = left_out;
+        self
     }
 
     /// Names what the operation had trashed that may be deleted for good.

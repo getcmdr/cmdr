@@ -144,12 +144,18 @@ impl Settlements {
             landed,
             source_path: done_source,
             left_anything_out,
+            any_failed,
             skip_reason,
         } = success;
         // A folder that landed no file and left something out is a skip, the
         // way the local engine reports one. A copy leaves its source in place.
-        let verdict = if source_is_dir && left_anything_out && created_files.is_empty() {
+        let landed_nothing = source_is_dir && left_anything_out && created_files.is_empty();
+        if landed_nothing {
             ctx.state.endings.source_left_out(true);
+        }
+        let verdict = if any_failed {
+            SourceVerdict::Failed
+        } else if landed_nothing {
             SourceVerdict::Skipped(skip_reason)
         } else {
             SourceVerdict::Done

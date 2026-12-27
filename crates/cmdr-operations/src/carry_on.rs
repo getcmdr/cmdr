@@ -1,0 +1,333 @@
+//! What a copy or a move does when one item fails for good: stop, as it always did, or list the
+//! item and go on with the rest.
+//!
+//! **Off unless the engine was built with it** ([`OperationsBuilder::carrying_on_past_failures`],
+//! which nothing in the app calls), and then only for the starts that ask for it
+//! ([`WriteOperationState::carrying_on_like_its_engine`]): copy and move. Compress, delete, a
+//! synchronize run, and a rename that runs as a move stop at the first failure.
+//!
+//! Every route asks one question, [`WriteOperationState::leaves_out`], and every answer comes from one
+//! `match` on the typed error ([`after`]). A "yes" has listed the item. The route then treats it like
+//! any item left out ([`NotLanded::FAILED`](crate::endings::NotLanded::FAILED)): nothing of it is in a ledger
+//! of what was carried, so a move keeps it and every folder above it.
+//!
+//! `DETAILS.md` § "Carrying on past a file that fails" has the rules and why.
+//!
+//! [`OperationsBuilder::carrying_on_past_failures`]: crate::OperationsBuilder::carrying_on_past_failures
+
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::log_private::LogPrivate;
+
+use super::state::WriteOperationState;
+use super::types::{NOT_TRANSFERRED_CAP, NotTransferred, NotTransferredItem, WriteOperationError};
+
+/// What one operation failed on and carried on past. Lives on the op state
+/// (`WriteOperationState::carry_on`).
+// DEFAULT-OK: stops at the first failure, and has met none.
+#[derive(Debug, Default)]
+pub(crate) struct CarryOn {
+    on: bool,
+    /// It answered "stop" once. ❗ A failure that ends the operation climbs through several folders
+    /// and drivers on its way out, and none of them may take it for one of its own.
+    stopping: AtomicBool,
+    left_out: Mutex<LeftOutItems>,
+    /// The places where a folder took a file's name, or a file a folder's.
+    replaced: Mutex<Vec<String>>,
+    broken_archive: Mutex<Option<WriteOperationError>>,
+}
+
+// DEFAULT-OK: nothing left out yet.
+#[derive(Debug, Default)]
+struct LeftOutItems {
+    files: usize,
+    items: Vec<NotTransferredItem>,
+}
+
+impl CarryOn {
+    pub(crate) fn is_on(&self) -> bool {
+        self.on
+    }
+
+    /// An entry of another type at `place` (its wire text) went aside for what lands there. What
+    /// lands is a whole folder, over the rest of the operation, and the aside goes once it's done: so
+    /// a failure in there stops the operation, which gives the person their entry back.
+    pub(crate) fn note_replaced(&self, place: String) {
+        if self.on {
+            self.replaced.lock_ignore_poison().push(place);
+        }
+    }
+
+    fn is_in_a_replaced(&self, place: &str) -> bool {
+        let replaced = self.replaced.lock_ignore_poison();
+        replaced.iter().any(|root| {
+            place
+                .strip_prefix(root.as_str())
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/') || root.ends_with('/'))
+        })
+    }
+
+    /// The one stream an archive is read through broke with `error`, so nothing after that point can be
+    /// read. The rest of the operation goes on, and it ends as this failure.
+    pub(crate) fn note_broken_archive(&self, error: WriteOperationError) {
+        self.broken_archive.lock_ignore_poison().get_or_insert(error);
+    }
+
+    /// The failure an operation that got through all its items still ends with
+    /// ([`Self::note_broken_archive`]).
+    pub(crate) fn broken_archive(&self) -> Option<WriteOperationError> {
+        self.broken_archive.lock_ignore_poison().clone()
+    }
+
+    /// How many files it left out so far.
+    pub(crate) fn files_left_out(&self) -> usize {
+        self.left_out.lock_ignore_poison().files
+    }
+
+    /// The list for the operation's result; `None` while it has left nothing out.
+    pub(crate) fn not_transferred(&self) -> Option<NotTransferred> {
+        let left_out = self.left_out.lock_ignore_poison();
+        (left_out.files > 0).then(|| NotTransferred {
+            files: left_out.files,
+            items: left_out.items.clone(),
+        })
+    }
+}
+
+/// What a look at the source said about an item that wasn't found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SourceLook {
+    /// Nobody looked.
+    NotAsked,
+    /// The item is gone and the folder it was in is there: one file that left.
+    OnlyTheItemLeft,
+    /// Anything else: the folder is gone too, the item is there after all, or no answer.
+    CantTell,
+}
+
+/// What a look at the destination said about the place a failed item was to take.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AtItsPlace {
+    /// Nothing, as before.
+    Nothing,
+    /// What was there before.
+    TheOriginal,
+    /// It was to replace something, and that isn't there now, or nobody can tell.
+    OriginalMissing,
+}
+
+impl AtItsPlace {
+    /// `stands`: whether something has the name now. `replaces`: whether something had it before.
+    pub(crate) fn of(replaces: bool, stands: bool) -> Self {
+        match (replaces, stands) {
+            (_, true) => Self::TheOriginal,
+            (true, false) => Self::OriginalMissing,
+            (false, false) => Self::Nothing,
+        }
+    }
+}
+
+/// One item that failed, for [`WriteOperationState::leaves_out`].
+pub(crate) struct FailedItem<'a> {
+    /// Its wire path on the source, as the person has it.
+    pub(crate) path: String,
+    pub(crate) is_folder: bool,
+    /// What a scan counted in a folder; 0 where nobody could count.
+    pub(crate) files: usize,
+    /// The wire path of the place it was to take.
+    pub(crate) place: String,
+    pub(crate) error: &'a WriteOperationError,
+    pub(crate) source: SourceLook,
+    pub(crate) at_its_place: AtItsPlace,
+}
+
+impl WriteOperationState {
+    /// Carries on past a failed item if the engine was built to.
+    pub(crate) fn carrying_on_like_its_engine(mut self) -> Self {
+        self.carry_on.on = self.scope().host().carries_on_past_failures();
+        self
+    }
+
+    /// [`Self::carrying_on_like_its_engine`], whatever the engine.
+    #[cfg(test)]
+    pub(crate) fn carrying_on(mut self) -> Self {
+        self.carry_on.on = true;
+        self
+    }
+
+    /// Whether the operation goes on without `failed`, which is then on its list. `false`: the failure
+    /// is the operation's, as it always was.
+    ///
+    /// ❗ A "yes" obliges the caller to keep the item out of every ledger of what was carried. When in
+    /// doubt this says no: stopping never lost anybody a file.
+    pub(crate) fn leaves_out(&self, failed: FailedItem<'_>) -> bool {
+        if !self.carry_on.on {
+            return false;
+        }
+        let goes_on = !self.carry_on.stopping.load(Ordering::Relaxed)
+            && !self.work_stopped()
+            && match after(failed.error) {
+                After::GoOn => true,
+                After::GoOnIfOnlyTheItemLeft => failed.source == SourceLook::OnlyTheItemLeft,
+                After::Stop => false,
+            }
+            && failed.at_its_place != AtItsPlace::OriginalMissing
+            && !self.carry_on.is_in_a_replaced(&failed.place)
+            && !self.has_something_to_tell_about_the_destination()
+            // A drive that left answers like a missing file, and only the mount table knows.
+            && self.sides.as_ref().is_none_or(|sides| sides.vanished_side(None).is_none());
+        if !goes_on {
+            self.carry_on.stopping.store(true, Ordering::Relaxed);
+            return false;
+        }
+        let mut left_out = self.carry_on.left_out.lock_ignore_poison();
+        let files = failed.files.max(1);
+        left_out.files += files;
+        if left_out.items.len() < NOT_TRANSFERRED_CAP {
+            log::warn!(
+                target: "copy",
+                "carrying on without {}: detail={:?}",
+                LogPrivate::path(&failed.path),
+                failed.error.log_detail(),
+            );
+            left_out.items.push(NotTransferredItem {
+                path: failed.path,
+                is_folder: failed.is_folder,
+                files,
+                reason: failed.error.clone(),
+                original_stands: failed.at_its_place == AtItsPlace::TheOriginal,
+            });
+        }
+        true
+    }
+
+    /// Whether a landing left something at the destination that only a stopped operation's message
+    /// names: complete files waiting for their name, or an original beside its own.
+    fn has_something_to_tell_about_the_destination(&self) -> bool {
+        self.landing_in_doubt.load(Ordering::Relaxed)
+            || !self.kept_landings.lock_ignore_poison().is_empty()
+            || !self.rescued_landings.lock_ignore_poison().is_empty()
+            || !self.kept_originals.lock_ignore_poison().is_empty()
+    }
+}
+
+/// What a failure means for the items after it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum After {
+    /// It's about this item alone.
+    GoOn,
+    /// It's about this item alone if the item left by itself. A source that went as a whole gives the
+    /// same answer.
+    GoOnIfOnlyTheItemLeft,
+    /// It's about every item, or something the person has to hear about now, or nobody can tell.
+    Stop,
+}
+
+/// THE decision. ❌ No wildcard: a new variant doesn't compile until someone picks its side, and the
+/// side for one you aren't sure about is `Stop`.
+fn after(error: &WriteOperationError) -> After {
+    use WriteOperationError as E;
+    match error {
+        E::SourceNotFound { .. } => After::GoOnIfOnlyTheItemLeft,
+
+        // One item's own: its rights, its name, its bytes, or what stands in its place.
+        E::PermissionDenied { .. }
+        | E::FileLocked { .. }
+        | E::FileInUse { .. }
+        | E::DeletePending { .. }
+        | E::NameTooLong { .. }
+        | E::InvalidName { .. }
+        | E::DestinationExists { .. }
+        | E::CantTellIfSameFile { .. }
+        | E::SourceChanged { .. }
+        | E::SourceInColdStorage { .. }
+        | E::LinkNeedsConsent { .. }
+        | E::LinksNeedDeveloperMode { .. }
+        | E::SymlinkLoop { .. }
+        | E::ArchiveEntryDamaged { .. } => After::GoOn,
+
+        // The destination is full, read-only, or gone, or treats every item the same.
+        E::DestinationFull { .. }
+        | E::InsufficientSpace { .. }
+        | E::ReadOnlyDevice { .. }
+        | E::DestinationNotWritable { .. }
+        | E::DestinationNotFound { .. }
+        | E::DestinationNotAFolder { .. }
+        | E::DestinationNotConnected { .. }
+        | E::NoOverwriteGuard { .. }
+        | E::LinksNotSupported { .. }
+        | E::FilesTooLargeForFilesystem { .. }
+        // The source is gone.
+        | E::SourceNotConnected { .. }
+        | E::SourceNoLongerConnected { .. }
+        | E::DeviceDisconnected { .. }
+        // The server is lost for good, or refuses the connection itself.
+        | E::ServerConnectionLost { .. }
+        | E::DirectConnectionOff { .. }
+        | E::ConnectionInterrupted { .. }
+        | E::ReplySignatureRefused { .. }
+        | E::SmbEncryptionRequired { .. }
+        | E::SmbNegotiationInvalid { .. }
+        | E::SmbEncryptionUnavailable { .. }
+        // A save nobody can confirm, or an original that wouldn't go.
+        | E::WriteNotConfirmed { .. }
+        | E::MoveNotConfirmed { .. }
+        | E::LandingNotRecorded { .. }
+        | E::SourceNotRemoved { .. }
+        | E::FolderStayed { .. }
+        | E::ChangedWhileDisconnected { .. }
+        // Something of the person's has another name now, which they have to hear about.
+        | E::NewDataKeptAt { .. }
+        | E::OriginalsKeptAside { .. }
+        | E::NewFilesKept { .. }
+        // The person stopped it.
+        | E::Cancelled { .. }
+        // The whole archive's, or one that asks the person for something first.
+        | E::ArchiveNeedsPassword { .. }
+        | E::ArchiveMissingPart { .. }
+        | E::ArchiveTooLarge { .. }
+        | E::NestedArchiveTooLarge { .. }
+        | E::ArchiveChangedMeanwhile { .. }
+        // Refusals of a whole start, or another operation's: none is one item's here.
+        | E::SourceAlreadyAtDestination { .. }
+        | E::DestinationInsideSource { .. }
+        | E::LandsOnItsOwnArchive { .. }
+        | E::DuplicateSourceNames { .. }
+        | E::SharesItsName { .. }
+        | E::ItemOutOfReach { .. }
+        | E::NameOutOfReach { .. }
+        | E::NamedLeavesRefused { .. }
+        | E::SourcesSpanVolumes { .. }
+        | E::MountedVolumeInside { .. }
+        | E::HomeFolder { .. }
+        | E::FoldersNotWritable { .. }
+        | E::FoldersMayBeLinks { .. }
+        | E::LinkLeadsBack { .. }
+        | E::LinkOnMount { .. }
+        | E::LinkActsOnTarget { .. }
+        | E::HoldsProtected { .. }
+        | E::LandsProtected { .. }
+        | E::AttributesUnavailable { .. }
+        | E::TrashNotSupported { .. }
+        | E::TrashRefused { .. }
+        | E::FolderHoldsUnlistedItems { .. }
+        | E::ArchiveEntryNameRefused { .. }
+        | E::ArchiveEntryNamesCollide { .. }
+        | E::ArchiveTooBigToOpen { .. }
+        | E::ArchiveDuplicateEntryName { .. }
+        | E::ArchiveAccessWouldChange { .. }
+        | E::ArchiveEncryptedEntry { .. }
+        | E::ArchiveEntryUnderFile { .. }
+        | E::ArchiveEntryNotFound { .. }
+        // Nobody can tell whose these are: a bad sector and a dying drive answer the same.
+        | E::ReadError { .. }
+        | E::WriteError { .. }
+        | E::IoError { .. } => After::Stop,
+    }
+}
+
+#[cfg(test)]
+#[path = "carry_on_tests.rs"]
+mod tests;
