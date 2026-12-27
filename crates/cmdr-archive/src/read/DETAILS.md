@@ -576,14 +576,15 @@ target's `FORMATS` (append only, `fuzz/DETAILS.md`), `every_label_round_trips_th
 suffix arrays in `archive-paths.ts` (a parity test catches those).
 
 **Layering: nothing points back at `index`.** `raw.rs` is the parser contract (`RawEntry`, the tree's caps) that the
-parsers and the index share; it builds only on `name.rs` and `error.rs`. `EntryStore` (in `index.rs`) is the ONLY
-per-format dispatcher: it opens an entry reader and, in `spawn_subtree_extract`, picks the one-pass producer, so
+parsers and the index share; it builds only on `name.rs` and `error.rs`. `EntryStore` (`index/entry_store.rs`) is the
+ONLY per-format dispatcher: it opens an entry reader and, in `spawn_subtree_extract`, picks the one-pass producer, so
 `extract.rs` stays a format-free channel plus consumer. `sidecars.rs` never sees the store: `ArchiveIndex::read_sidecar`
 checks the claimed size (`LazySidecar::claimed_size_fits`), opens the entry, and hands the reader to
 `LazySidecar::read_capped`, which bounds the decoder's actual output. So
 `index → {raw, sidecars, extract, zip, tar, sevenz, compressed, lha, cab, rar}`, each parser → `{raw, extract}`, and
-`sidecars → raw`. Why: `index.rs` used to be the vocabulary floor AND the dispatcher, so these five modules sat in one
-`module-cycles` tangle (#421). A parser or `sidecars` importing from `index` re-welds it.
+`sidecars → raw`. Inside `index/`, `tree.rs` and `entry_store.rs` don't know `ArchiveIndex` either: it builds on both.
+Why: `index.rs` used to be the vocabulary floor AND the dispatcher, so these five modules sat in one `module-cycles`
+tangle (#421). A parser or `sidecars` importing from `index` re-welds it.
 
 **Format detection (`format.rs`).** `format_for_name` is the single source of truth (both
 `has_supported_archive_extension` and the FE mirror defer to it), except for a suffix the person ADDED in Settings,
@@ -1035,8 +1036,8 @@ an xz dictionary past the cap, data after the xz stream), plus a PPMd model that
 refills and a bounded-chunk zero run for each. `zip_large_deflate_test.rs` round-trips a generated 512 MiB Deflate entry
 (word runs and noise, `zip`'s encoder against rc-zip's decoder), checked by CRC-32 and length without holding it whole;
 it ruled out a decoder bug for ERR-C48MB, and it's `#[ignore]`d (~75 s in a debug build), so run it by hand after
-touching rc-zip's Deflate path. `name.rs` and `index.rs` carry pure unit tests for the sanitizer (incl. the depth cap)
-and the tree builder (incl. the node-count cap and the collision orders).
+touching rc-zip's Deflate path. `name.rs` and `index/tree.rs` carry pure unit tests for the sanitizer (incl. the depth
+cap) and the tree builder (incl. the node-count cap and the collision orders).
 
 `multiformat_test.rs` builds tar and 7z fixtures in memory (dev-only encoders: `tar`/`flate2`/`bzip2` writers,
 `lzma-rust2`'s `XzWriter`, `zstd`, `lz4rip`'s frame encoder, `compcol`'s brotli and LZW encoders, and `sevenz-rust2`'s
