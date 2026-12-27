@@ -71,6 +71,7 @@
     let rows = $state<TagRow[]>([])
     let itemCount = $state(0)
     let unreadable = $state(0)
+    let gone = $state(0)
     let loaded = $state(false)
     /** The selection's read gave up or threw: no rows, nothing to apply, until a retry reads it all. */
     let incomplete = $state(false)
@@ -80,7 +81,7 @@
     let applying = $state(false)
     let inputElement: HTMLInputElement | undefined = $state()
 
-    const readable = $derived(Math.max(itemCount - unreadable, 0))
+    const readable = $derived(Math.max(itemCount - unreadable - gone, 0))
     const visible = $derived(filterRows(rows, query))
     const offersCreate = $derived(canCreate(rows, query))
     const pending = $derived(pendingCounts(rows))
@@ -101,6 +102,7 @@
             incomplete = summary.timedOut
             itemCount = summary.data.itemCount
             unreadable = summary.data.unreadable
+            gone = summary.data.gone
             rows = incomplete ? [] : buildRows(summary.data, suggestions)
         } catch (error) {
             log.warn('Tag editor: reading the selection threw: {error}', { error })
@@ -374,6 +376,11 @@
                             count: unreadable,
                             countText: formatInteger(unreadable),
                         })}</span
+                    >
+                {/if}
+                {#if gone > 0}
+                    <span class="warn"
+                        >{tString('fileExplorer.tags.gone', { count: gone, countText: formatInteger(gone) })}</span
                     >
                 {/if}
             </div>

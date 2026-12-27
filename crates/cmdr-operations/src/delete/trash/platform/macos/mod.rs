@@ -296,7 +296,8 @@ fn refine_permission_refusal(path: &Path, reason: TrashRefusalKind, in_cloud_dri
     match crate::delete::unwritable_folders::write_block_at(path) {
         Some(FolderWriteBlock::OwnedByAnotherUser) => return TrashRefusalKind::FolderOwnedByAnotherUser,
         Some(FolderWriteBlock::ReadOnly) => return TrashRefusalKind::FolderReadOnly,
-        None => {}
+        // A lock is asked about above, by the item's own flag.
+        Some(FolderWriteBlock::Locked) | None => {}
     }
     if in_cloud_drive {
         return TrashRefusalKind::CloudDriveRefused;

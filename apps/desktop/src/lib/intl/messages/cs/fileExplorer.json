@@ -2703,6 +2703,10 @@
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
   },
+  "fileExplorer.tags.gone": "{count, plural, one {Jedna položka už tam není, takže její značky nejde změnit.} few {{countText} položky už tam nejsou, takže jejich značky nejde změnit.} many {{countText} položky už tam není, takže jejich značky nejde změnit.} other {{countText} položek už tam není, takže jejich značky nejde změnit.}}",
+  "@fileExplorer.tags.gone": {
+    "sourceHash": "4edf354"
+  },
   "fileExplorer.tagFilter.title": "Filtrovat podle značek",
   "@fileExplorer.tagFilter.title": {
     "sourceHash": "b927447"

@@ -34,6 +34,7 @@ function adoptedTrash(askFinder: (paths: string[]) => void) {
     sourcePath: null,
     destinationPath: null,
     reverses: null,
+    zipEdit: null,
   })
   return adopted
 }

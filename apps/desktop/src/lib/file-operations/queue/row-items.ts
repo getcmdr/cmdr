@@ -1,18 +1,31 @@
 /**
- * What a queue row says it acts on: "2 folders and 1 file", the names behind
- * that on hover, and the short name of the folder they come from. The backend
+ * What a queue row says it does and acts on: "Copying", "2 folders and 1 file" or
+ * a lone item's name, the names behind that on hover, and the short name of the folder they come from. The backend
  * spells out `OperationItems` once, at registration; this only words it.
  * DETAILS § "Row layout".
  */
 
-import type { OperationItems } from '#lib/ipc/bindings.js'
+import type { OperationItems, OperationSnapshot } from '#lib/ipc/bindings.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { formatInteger } from '#lib/intl/number-format.js'
 import { withoutEscapes } from '#lib/path/escape.js'
 import { shownPath } from '#lib/path/grammar.js'
+import { shortName } from '../transfer/short-item-name'
 
-/** "2 folders and 1 file" where the starter said which is which, else "3 items". */
+/**
+ * The action word ("Copying"). An edit of a zip says what it does to its entries: its operation
+ * type knows only that a zip changes. ❗ Not for a reversal, which `reversal-wording.ts` names.
+ */
+export function operationVerb(operation: Pick<OperationSnapshot, 'operationType' | 'items'>): string {
+  return tString('queue.row.label', { type: operation.items?.zipEdit ?? operation.operationType })
+}
+
+/**
+ * A lone item by its name, else "2 folders and 1 file" where the starter said which is which, else
+ * "3 items". ❗ Holds a person's file name: for the screen, ❌ never a log line or a report.
+ */
 export function itemsPhrase(items: OperationItems): string {
+  if (items.count === 1 && items.names.length === 1) return shortName(items.names[0])
   const { kinds } = items
   if (kinds === null) {
     return tString('queue.row.itemCount', { countText: formatInteger(items.count), count: items.count })

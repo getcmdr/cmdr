@@ -436,6 +436,7 @@ pub(super) fn blank_op_row() -> OperationRow {
         inverse_op_id: None,
         nothing_rolled_back: false,
         edited_file: None,
+        edited_in: None,
         source_volume_id: Some(test_volume_id("v")),
         dest_volume_id: Some(test_volume_id("v")),
         started_at: 0,

@@ -36,6 +36,7 @@ const items: OperationItems = {
   names: ['Photos'],
   from: '~/Dropbox',
   to: 'cmdr-s3-test/target/folder',
+  zipEdit: null,
 }
 
 beforeEach(() => {
@@ -65,7 +66,7 @@ describe('QueueRowSummary stays inside its cell', () => {
   it('words the action and its items as one truncatable lead', async () => {
     const target = await mountSummary(snapshot({ items }))
     const lead = target.querySelector('.lead')
-    expect(lead?.textContent.replace(/\s+/g, ' ').trim()).toBe('Copying 1 folder')
+    expect(lead?.textContent.replace(/\s+/g, ' ').trim()).toBe('Copying Photos')
   })
 
   it('gives a row without items the same lead', async () => {

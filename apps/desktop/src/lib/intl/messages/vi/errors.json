@@ -2505,6 +2505,10 @@
   "@errors.write.foldersNotWritable.message.readOnlySome": {
     "sourceHash": "e183f8d"
   },
+  "errors.write.foldersNotWritable.message.lockedSome": "{count, plural, other {# mục đang bị khóa hoặc chứa thứ đang bị khóa: {names}.}}",
+  "@errors.write.foldersNotWritable.message.lockedSome": {
+    "sourceHash": "e2c0b67"
+  },
   "errors.write.foldersNotWritable.message.nothingDeleted": "Chưa có gì bị xóa.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {
     "sourceHash": "eda0cd6"
@@ -2512,6 +2516,10 @@
   "errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": "{platform, select, macos {Finder có thể xóa tất cả sau khi hỏi mật khẩu quản trị viên.} windows {Quản trị viên có thể xóa tất cả. Hãy hỏi người quản lý PC này.} other {Quản trị viên có thể xóa tất cả, ví dụ bằng sudo trong terminal.}}",
   "@errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": {
     "sourceHash": "029e080"
+  },
+  "errors.write.foldersNotWritable.suggestion.locked": "{platform, select, macos {Hãy bỏ chọn “Đã khóa” trong cửa sổ Lấy thông tin của Finder rồi thử lại.} windows {Hãy bỏ chọn “Chỉ đọc” trong cửa sổ Thuộc tính rồi thử lại.} other {Hãy mở khóa rồi thử lại.}}",
+  "@errors.write.foldersNotWritable.suggestion.locked": {
+    "sourceHash": "87d67df"
   },
   "errors.write.foldersNotWritable.suggestion.readOnly": "{platform, select, macos {Hãy bật quyền ghi trong cửa sổ Lấy thông tin của Finder rồi thử lại.} windows {Hãy bật quyền ghi trong cửa sổ Thuộc tính của thư mục rồi thử lại.} other {Hãy bật quyền ghi rồi thử lại.}}",
   "@errors.write.foldersNotWritable.suggestion.readOnly": {

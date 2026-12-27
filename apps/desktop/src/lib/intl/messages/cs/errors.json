@@ -2505,6 +2505,10 @@
   "@errors.write.foldersNotWritable.message.readOnlySome": {
     "sourceHash": "e183f8d"
   },
+  "errors.write.foldersNotWritable.message.lockedSome": "{count, plural, one {# položka je zamčená nebo obsahuje něco zamčeného: {names}.} few {# položky jsou zamčené nebo obsahují něco zamčeného: {names}.} many {# položky je zamčené nebo obsahuje něco zamčeného: {names}.} other {# položek je zamčených nebo obsahuje něco zamčeného: {names}.}}",
+  "@errors.write.foldersNotWritable.message.lockedSome": {
+    "sourceHash": "e2c0b67"
+  },
   "errors.write.foldersNotWritable.message.nothingDeleted": "Nic nebylo smazáno.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {
     "sourceHash": "eda0cd6"
@@ -2512,6 +2516,10 @@
   "errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": "{platform, select, macos {Finder dokáže smazat všechno, když si nejdřív vyžádá heslo správce.} windows {Správce dokáže smazat všechno. Obraťte se na toho, kdo tento počítač spravuje.} other {Správce dokáže smazat všechno, třeba příkazem sudo v terminálu.}}",
   "@errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": {
     "sourceHash": "029e080"
+  },
+  "errors.write.foldersNotWritable.suggestion.locked": "{platform, select, macos {Ve Finderu v Informacích zrušte zaškrtnutí políčka Zamčeno a zkuste to znovu.} windows {Ve Vlastnostech zrušte zaškrtnutí políčka „Jen pro čtení“ a zkuste to znovu.} other {Odemkněte je a zkuste to znovu.}}",
+  "@errors.write.foldersNotWritable.suggestion.locked": {
+    "sourceHash": "87d67df"
   },
   "errors.write.foldersNotWritable.suggestion.readOnly": "{platform, select, macos {Ve Finderu v Informacích zapněte přístup pro zápis a zkuste to znovu.} windows {Ve Vlastnostech složky zapněte přístup pro zápis a zkuste to znovu.} other {Zapněte přístup pro zápis a zkuste to znovu.}}",
   "@errors.write.foldersNotWritable.suggestion.readOnly": {

@@ -1688,10 +1688,11 @@ export const commands = {
       | { type: 'home_folder'; path: string; relation: HomeFolderRelation; action: HomeFolderAction }
       /**
        *  A permanent delete would have stopped partway: a non-empty folder in the selection takes no
-       *  changes from us, so nothing can be removed from it. Refused whole, before anything is removed
-       *  (`delete/unwritable_folders.rs`). `path` is a selected item it's true of, one with another
-       *  user's folder if there is one; the counts are of selected items, and `named` holds the first three
-       *  of each kind, in the order picked, so the message can say which they are.
+       *  changes from us, so nothing can be removed from it, or something in it is locked. Refused whole,
+       *  before anything is removed (`delete/unwritable_folders.rs`). `path` is a selected item it's true
+       *  of, one with another user's folder if there is one, else a read-only one; the counts are of
+       *  selected items, and `named` holds the first three of each kind, in the order picked, so the
+       *  message can say which they are. One selected item that's only locked is a `FileLocked`.
        */
       | {
           type: 'folders_not_writable'
@@ -1699,6 +1700,7 @@ export const commands = {
           itemCount: number
           ownedByAnotherUser: number
           readOnly: number
+          locked: number
           named: BlockedDeleteSource[]
         }
       /**
@@ -2482,10 +2484,11 @@ export const commands = {
       | { type: 'home_folder'; path: string; relation: HomeFolderRelation; action: HomeFolderAction }
       /**
        *  A permanent delete would have stopped partway: a non-empty folder in the selection takes no
-       *  changes from us, so nothing can be removed from it. Refused whole, before anything is removed
-       *  (`delete/unwritable_folders.rs`). `path` is a selected item it's true of, one with another
-       *  user's folder if there is one; the counts are of selected items, and `named` holds the first three
-       *  of each kind, in the order picked, so the message can say which they are.
+       *  changes from us, so nothing can be removed from it, or something in it is locked. Refused whole,
+       *  before anything is removed (`delete/unwritable_folders.rs`). `path` is a selected item it's true
+       *  of, one with another user's folder if there is one, else a read-only one; the counts are of
+       *  selected items, and `named` holds the first three of each kind, in the order picked, so the
+       *  message can say which they are. One selected item that's only locked is a `FileLocked`.
        */
       | {
           type: 'folders_not_writable'
@@ -2493,6 +2496,7 @@ export const commands = {
           itemCount: number
           ownedByAnotherUser: number
           readOnly: number
+          locked: number
           named: BlockedDeleteSource[]
         }
       /**
@@ -11603,10 +11607,12 @@ export type BlockedDeleteSource = {
   // The selected item, as the engine spells it.
   path: string
   /**
-   *  Why: the item itself, or a non-empty folder inside it. Another owner's folder wins over a
-   *  read-only one.
+   *  Why: the item itself, or something inside it. Another owner's folder wins over a read-only
+   *  one, and either over a lock.
    */
   block: FolderWriteBlock
+  // The first thing that wears the lock, for a `locked` one: the item itself, or something deep inside it.
+  lock: string | null
 }
 
 /**
@@ -15821,14 +15827,16 @@ export type FolderSizes = {
 }
 
 /**
- *  Why nothing can be taken out of a folder: what stops a delete below it, and a move of the folder
- *  itself to the Trash (`delete/unwritable_folders.rs`).
+ *  Why a selected item can't be deleted whole. The first two are a folder nothing can be taken out of, which
+ *  also keeps the folder itself from the Trash (`delete/unwritable_folders.rs`).
  */
 export type FolderWriteBlock =
   // Another account owns it. Only that account or an administrator can change it.
   | 'ownedByAnotherUser'
   // It's ours, with write access turned off, so we can turn it on.
   | 'readOnly'
+  // An item wears a lock its owner can take off: Finder's Locked.
+  | 'locked'
 
 /**
  *  Why a metrics write (`store_font_metrics`, `extend_font_metrics`, the app's
@@ -22426,6 +22434,12 @@ export type OperationItems = {
   from: string | null
   // The folder they go to, in the same form. `None` for a delete or trash.
   to: string | null
+  /**
+   *  What an edit of a zip does to them (`delete`, `copy`, `move`, `rename`,
+   *  `create_folder`, or `create_file`), since its operation type says only
+   *  that a zip changes. `None` on every other operation.
+   */
+  zipEdit: WriteOperationType | null
 }
 
 /**
@@ -22492,11 +22506,10 @@ export type OperationRow = {
    */
   agent: OperationAgent | null
   devSummary: string | null
-  /**
-   *  The file an [`OpKind::Edit`] is about, as a pane draws its name, so its summary can say it. `None` for
-   *  every other kind. Resolved like [`Self::inverse_op_id`], not a column.
-   */
+  // The file an [`OpKind::Edit`] is about, as a pane draws its name. Resolved like [`Self::inverse_op_id`].
   editedFile: string | null
+  // The folder [`Self::edited_file`] is in, which tells two files with one name apart.
+  editedIn: string | null
 }
 
 /**
@@ -26840,7 +26853,7 @@ export type ScanPreviewCompleteEvent = {
   onlineOnlyFound?: boolean
   /**
    *  A delete's selected items that can't be removed whole, since a folder in
-   *  them takes no changes from us. The confirmation offers no permanent delete
+   *  them takes no changes from us or something in them is locked. The confirmation offers no permanent delete
    *  of these, so none ever stops halfway. Empty for every other walk.
    *  See `delete/unwritable_folders.rs`.
    */
@@ -31405,6 +31418,8 @@ export type TagsOnSelection = {
   itemCount: number
   // How many of them had tags Cmdr couldn't read or decode: an apply leaves those alone.
   unreadable: number
+  // How many of them aren't there any more. None of these is in `unreadable`.
+  gone: number
   // Each tag once (case and Unicode form folded), in the order the selection first shows it.
   tags: TagOnSelection[]
 }
@@ -31412,11 +31427,13 @@ export type TagsOnSelection = {
 /**
  *  `tags-skipped`: a color-tag toggle (keyboard command or context-menu circle) left
  *  `count` files alone because their existing tags couldn't be read or fully decoded
- *  (`file_system::tags_io::toggle_colors`). Emitted to the main window, which raises a
- *  warning toast, so the person learns why those files didn't change color.
+ *  (`file_system::tags_io::toggle_colors`), and `gone` more because they aren't there any
+ *  more. Emitted to the main window, which raises a warning toast, so the person learns why
+ *  those files didn't change color.
  */
 export type TagsSkipped = {
   count: number
+  gone: number
 }
 
 // The first and last character a range takes, from 0, both included.
@@ -35955,10 +35972,11 @@ export type WriteOperationError =
   | { type: 'home_folder'; path: string; relation: HomeFolderRelation; action: HomeFolderAction }
   /**
    *  A permanent delete would have stopped partway: a non-empty folder in the selection takes no
-   *  changes from us, so nothing can be removed from it. Refused whole, before anything is removed
-   *  (`delete/unwritable_folders.rs`). `path` is a selected item it's true of, one with another
-   *  user's folder if there is one; the counts are of selected items, and `named` holds the first three
-   *  of each kind, in the order picked, so the message can say which they are.
+   *  changes from us, so nothing can be removed from it, or something in it is locked. Refused whole,
+   *  before anything is removed (`delete/unwritable_folders.rs`). `path` is a selected item it's true
+   *  of, one with another user's folder if there is one, else a read-only one; the counts are of
+   *  selected items, and `named` holds the first three of each kind, in the order picked, so the
+   *  message can say which they are. One selected item that's only locked is a `FileLocked`.
    */
   | {
       type: 'folders_not_writable'
@@ -35966,6 +35984,7 @@ export type WriteOperationError =
       itemCount: number
       ownedByAnotherUser: number
       readOnly: number
+      locked: number
       named: BlockedDeleteSource[]
     }
   /**

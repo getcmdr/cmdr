@@ -2704,6 +2704,10 @@
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
   },
+  "fileExplorer.tags.gone": "{count, plural, one {Un elemento ya no está ahí, así que no se pueden cambiar sus etiquetas.} many {{countText} elementos ya no están ahí, así que no se pueden cambiar sus etiquetas.} other {{countText} elementos ya no están ahí, así que no se pueden cambiar sus etiquetas.}}",
+  "@fileExplorer.tags.gone": {
+    "sourceHash": "4edf354"
+  },
   "fileExplorer.tagFilter.title": "Filtrar por etiqueta",
   "@fileExplorer.tagFilter.title": {
     "sourceHash": "b927447"

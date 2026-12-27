@@ -246,8 +246,8 @@ pub enum HomeFolderAction {
     Rename,
 }
 
-/// Why nothing can be taken out of a folder: what stops a delete below it, and a move of the folder
-/// itself to the Trash (`delete/unwritable_folders.rs`).
+/// Why a selected item can't be deleted whole. The first two are a folder nothing can be taken out of, which
+/// also keeps the folder itself from the Trash (`delete/unwritable_folders.rs`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum FolderWriteBlock {
@@ -255,6 +255,8 @@ pub enum FolderWriteBlock {
     OwnedByAnotherUser,
     /// It's ours, with write access turned off, so we can turn it on.
     ReadOnly,
+    /// An item wears a lock its owner can take off: Finder's Locked.
+    Locked,
 }
 
 /// A selected item a permanent delete couldn't remove whole, from the delete preview.
@@ -263,9 +265,11 @@ pub enum FolderWriteBlock {
 pub struct BlockedDeleteSource {
     /// The selected item, as the engine spells it.
     pub path: String,
-    /// Why: the item itself, or a non-empty folder inside it. Another owner's folder wins over a
-    /// read-only one.
+    /// Why: the item itself, or something inside it. Another owner's folder wins over a read-only
+    /// one, and either over a lock.
     pub block: FolderWriteBlock,
+    /// The first thing that wears the lock, for a `locked` one: the item itself, or something deep inside it.
+    pub lock: Option<String>,
 }
 
 /// Why the OS wouldn't take something to the Trash.

@@ -404,7 +404,7 @@ pub async fn read_for_merge(volume_id: Option<&VolumeId>, paths: Vec<String>) ->
             let (tags, raw) = match answer {
                 Ok(Some(bytes)) => (parse_tags_plist_strict(&bytes), Some(bytes)),
                 Ok(None) => (Ok(Vec::new()), None),
-                Err(e) => (Err(TagReadError::Unreadable(e)), None),
+                Err(e) => (Err(TagReadError::from(e)), None),
             };
             match tags {
                 Ok(tags) => current.push(CurrentTags {
@@ -570,7 +570,7 @@ pub async fn clear_tags(
                 Err(e) => {
                     skipped.push(TagSkip {
                         path: path.clone(),
-                        reason: TagReadError::Unreadable(e),
+                        reason: TagReadError::from(e),
                     });
                     continue;
                 }

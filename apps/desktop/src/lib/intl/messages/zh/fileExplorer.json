@@ -2695,6 +2695,10 @@
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
   },
+  "fileExplorer.tags.gone": "{count, plural, other {{countText} 个项目已经不在那里了，所以无法更改它们的标签。}}",
+  "@fileExplorer.tags.gone": {
+    "sourceHash": "4edf354"
+  },
   "fileExplorer.tagFilter.title": "按标签筛选",
   "@fileExplorer.tagFilter.title": {
     "sourceHash": "b927447"

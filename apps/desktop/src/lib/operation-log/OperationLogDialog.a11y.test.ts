@@ -51,6 +51,7 @@ function op(opId: string, kind: OperationRow['kind']): OperationRow {
     kind,
     archiveSubkind: null,
     editedFile: null,
+    editedIn: null,
     initiator: 'user',
     executionStatus: 'done',
     rollbackState: 'rollbackable',

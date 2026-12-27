@@ -2,7 +2,7 @@
 //! manager, and the items that summary spells out. Both ride the thin
 //! `operations-changed` snapshot, so they're vocabulary, not manager state.
 
-use super::ItemKinds;
+use super::{ItemKinds, WriteOperationType};
 
 /// Best-effort human-readable source/destination summary for the queue window.
 // DEFAULT-OK: both sides `None` means "couldn't summarize", and the queue window renders
@@ -17,8 +17,8 @@ pub struct OperationSummaryText {
     pub source: Option<String>,
     pub destination: Option<String>,
     /// What the operation acts on, spelled out for the queue row. `None` where
-    /// the starter has no top-level items to name (a rename, a new folder, an
-    /// edit inside an archive): the row falls back to the two names above.
+    /// the starter has no top-level items to name (a rename, a new folder on a
+    /// disk): the row falls back to the two names above.
     pub items: Option<OperationItems>,
 }
 
@@ -44,4 +44,8 @@ pub struct OperationItems {
     pub from: Option<String>,
     /// The folder they go to, in the same form. `None` for a delete or trash.
     pub to: Option<String>,
+    /// What an edit of a zip does to them (`delete`, `copy`, `move`, `rename`,
+    /// `create_folder`, or `create_file`), since its operation type says only
+    /// that a zip changes. `None` on every other operation.
+    pub zip_edit: Option<WriteOperationType>,
 }

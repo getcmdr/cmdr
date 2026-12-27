@@ -8,6 +8,7 @@
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import { isInstantOperation, type OperationRow } from './operations-store.svelte'
     import { operationTypeIcon } from './operation-icon'
+    import { operationVerb } from './row-items'
     import { failureIncidentFor, failureReasonFor } from './failure-reason'
     import ReportOffer from '#lib/error-reporter/ReportOffer.svelte'
     import TransferProgressReadout from '../TransferProgressReadout.svelte'
@@ -238,7 +239,7 @@
     const label = $derived(
         reversalVariant === null
             ? archivePhase === null
-                ? tString('queue.row.label', { type: snapshot.operationType })
+                ? operationVerb(snapshot)
                 : tString(archivePhase.key, archivePhase.params)
             : tString(reversalLabelKey(reversalVariant, progress?.phase ?? null)),
     )

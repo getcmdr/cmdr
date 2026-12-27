@@ -57,5 +57,6 @@ export function adoptedOperationFor(rows: OperationRow[], operationId: string): 
     sourcePath: snapshot.source,
     destinationPath: snapshot.destination,
     reverses: snapshot.reverses,
+    zipEdit: snapshot.items?.zipEdit ?? null,
   }
 }

@@ -28,6 +28,7 @@ import type {
   MayBeDeletedItems,
   TrashRefusedItems,
   OpKind,
+  WriteOperationType,
   SpaceShortfall,
   LockedContainer,
 } from '#lib/ipc/bindings.js'
@@ -342,6 +343,8 @@ export interface AdoptedOperationData {
    *  for a reversal names the syscall (undoing a copy runs as a delete).
    *  `#lib/file-operations/reversal-wording.ts`. */
   reverses: OpKind | null
+  /** What an edit of a zip does (`OperationItems.zipEdit`), for its title: its type says only that a zip changes. */
+  zipEdit: WriteOperationType | null
 }
 
 /** What came of a request to show a running operation in the progress dialog.

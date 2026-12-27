@@ -250,6 +250,13 @@ impl crate::Operations {
             );
         }
 
+        let parent = self.host().volumes().get(parent_volume_id);
+        let items = crate::summary::zip_entry_items(
+            parent.as_deref(),
+            &archive_path,
+            deletes.iter().map(String::as_str),
+            WriteOperationType::Delete,
+        );
         let summary_source = deletes.first().map(|d| d.rsplit('/').next().unwrap_or(d).to_string());
         let request = ArchiveEditRequest {
             archive_path,
@@ -261,7 +268,7 @@ impl crate::Operations {
             summary: OperationSummaryText {
                 source: summary_source,
                 destination: None,
-                items: None,
+                items: Some(items),
             },
             preview_id,
             packed_by,

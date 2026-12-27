@@ -356,8 +356,10 @@ The summary (`QueueRowSummary.svelte`, wording in `row-items.ts`) says what the 
 "Copying 2 folders and 1 file Dropbox → cmdr-s3-test/target/folder", from the snapshot's `items` (backend
 `crates/cmdr-operations/DETAILS.md` § "What a row says it acts on").
 
-- **What it acts on is always on display**, because it's what tells two copies to different places apart. "2 folders and
-  1 file" when the starter said which is which, "3 items" when it didn't (MCP, compress). Its tooltip lists the first 20
+- **What it acts on is always on display**, because it's what tells two copies to different places apart. A lone item
+  goes by its name, whatever its kind ("Copying a.jpg"), shortened in the middle past 40 characters (`shortName`): two
+  waiting copies both reading "1 file" left nobody able to tell which one "Start now" starts. More read "2 folders and 1
+  file" when the starter said which is which, "3 items" when it didn't (MCP, compress). Its tooltip lists the first 20
   names, then "… and 1,980 more": the names are known at registration, so it costs nothing.
 - **The action and its items are one `.lead` box**: `flex-shrink: 0`, so the paths give way first, but
   `max-width: 100%`, so once they're gone it ends in "…" inside the cell. The cell itself clips (`overflow: hidden`).
@@ -367,16 +369,20 @@ The summary (`QueueRowSummary.svelte`, wording in `row-items.ts`) says what the 
 - **The destination is elided in the MIDDLE** (`useShortenMiddle`, breaking at `/`), so both the drive and the last
   folder stay readable; the full path is on hover and in an `sr-only` twin, since the elided span is `aria-hidden`.
 - **A delete or trash has no arrow**, so its folder takes `queue.row.itemsInFolder` ("Deleting 3 items in Downloads").
+- **An edit of a zip says what it does and in which zip** ("Deleting r2.bin in big.zip"): the action word comes from
+  `items.zipEdit` (`operationVerb`), since the `archive_edit` type says only that a zip changes. The status corner, the
+  quit dialog, and the title of a progress dialog opened by Show say the same word.
+- **The names are for the screen.** ❌ No log line or error report takes the summary; a report names an operation by its
+  type (`report-incident.ts`).
 
-A row without `items` (a rename, a create, a reversal, an edit inside a zip) keeps the older shape: `basename(source)`,
-then an arrow and `basename(destination)` when there is one, with the full paths in tooltips. A REMOVAL reversal
-(undoing a copy, a new file or folder, or a compress) has no destination, so no arrow renders and its single folder name
-lands right against "Deleting what it created", reading as though that folder is the thing about to go. So that one
-shape wraps the name in `queue.row.reversalInFolder` ("in {folder}"), which puts it back where it belongs: the reversal
-is clearing files INSIDE it. Only that shape needs it; every other row already has the arrow to say which way things
-move, and "Putting files back in report.pdf" would be a fresh nonsense. The Rust side of the summary is `InverseSummary`
-/ `summarize_inverse` (`crates/cmdr-operation-log/src/rollback.rs`), which fills `from` for a removal and both `from`
-and `to` for a restore.
+A row without `items` (a rename, a create, a reversal) keeps the older shape: `basename(source)`, then an arrow and
+`basename(destination)` when there is one, with the full paths in tooltips. A REMOVAL reversal (undoing a copy, a new
+file or folder, or a compress) has no destination, so no arrow renders and its single folder name lands right against
+"Deleting what it created", reading as though that folder is the thing about to go. So that one shape wraps the name in
+`queue.row.reversalInFolder` ("in {folder}"), which puts it back where it belongs: the reversal is clearing files INSIDE
+it. Only that shape needs it; every other row already has the arrow to say which way things move, and "Putting files
+back in report.pdf" would be a fresh nonsense. The Rust side of the summary is `InverseSummary` / `summarize_inverse`
+(`crates/cmdr-operation-log/src/rollback.rs`), which fills `from` for a removal and both `from` and `to` for a restore.
 
 A row is a five-column grid whose chrome (select, type icon, source→dest summary, status, actions) sits on line 1, with
 the shared `../TransferProgressReadout.svelte` spanning line 2 from the summary column to the end. The readout gets the

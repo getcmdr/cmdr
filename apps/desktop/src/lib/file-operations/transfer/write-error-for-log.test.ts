@@ -53,9 +53,10 @@ describe('writeErrorForLog', () => {
       itemCount: 9,
       ownedByAnotherUser: 0,
       readOnly: 2,
+      locked: 0,
       named: [
-        { path: '/work/app', block: 'readOnly' },
-        { path: '/work/private', block: 'readOnly' },
+        { path: '/work/app', block: 'readOnly', lock: null },
+        { path: '/work/private', block: 'readOnly', lock: null },
       ],
     }
 
@@ -65,6 +66,7 @@ describe('writeErrorForLog', () => {
       itemCount: 9,
       ownedByAnotherUser: 0,
       readOnly: 2,
+      locked: 0,
     })
   })
 })

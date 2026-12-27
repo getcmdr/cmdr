@@ -2505,6 +2505,10 @@
   "@errors.write.foldersNotWritable.message.readOnlySome": {
     "sourceHash": "e183f8d"
   },
+  "errors.write.foldersNotWritable.message.lockedSome": "{count, plural, one {# Objekt ist geschützt oder enthält etwas Geschütztes: {names}.} other {# Objekte sind geschützt oder enthalten etwas Geschütztes: {names}.}}",
+  "@errors.write.foldersNotWritable.message.lockedSome": {
+    "sourceHash": "e2c0b67"
+  },
   "errors.write.foldersNotWritable.message.nothingDeleted": "Es wurde nichts gelöscht.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {
     "sourceHash": "eda0cd6"
@@ -2512,6 +2516,10 @@
   "errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": "{platform, select, macos {Der Finder kann alles löschen, nachdem er nach einem Administratorpasswort gefragt hat.} windows {Ein Administratorkonto kann alles löschen. Frag die Person, die diesen PC verwaltet.} other {Ein Administratorkonto kann alles löschen, zum Beispiel mit sudo in einem Terminal.}}",
   "@errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": {
     "sourceHash": "029e080"
+  },
+  "errors.write.foldersNotWritable.suggestion.locked": "{platform, select, macos {Entferne im Finder unter „Informationen“ das Häkchen bei „Geschützt“ und versuche es noch einmal.} windows {Entferne in den „Eigenschaften“ das Häkchen bei „Schreibgeschützt“ und versuche es noch einmal.} other {Hebe den Schutz auf und versuche es noch einmal.}}",
+  "@errors.write.foldersNotWritable.suggestion.locked": {
+    "sourceHash": "87d67df"
   },
   "errors.write.foldersNotWritable.suggestion.readOnly": "{platform, select, macos {Schalte im Finder unter „Informationen“ den Schreibzugriff ein und versuche es noch einmal.} windows {Schalte in den „Eigenschaften“ des Ordners den Schreibzugriff ein und versuche es noch einmal.} other {Schalte den Schreibzugriff ein und versuche es noch einmal.}}",
   "@errors.write.foldersNotWritable.suggestion.readOnly": {

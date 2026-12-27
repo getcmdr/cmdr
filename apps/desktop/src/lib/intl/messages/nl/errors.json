@@ -2505,6 +2505,10 @@
   "@errors.write.foldersNotWritable.message.readOnlySome": {
     "sourceHash": "e183f8d"
   },
+  "errors.write.foldersNotWritable.message.lockedSome": "{count, plural, one {# onderdeel is beveiligd of bevat iets wat dat is: {names}.} other {# onderdelen zijn beveiligd of bevatten iets wat dat is: {names}.}}",
+  "@errors.write.foldersNotWritable.message.lockedSome": {
+    "sourceHash": "e2c0b67"
+  },
   "errors.write.foldersNotWritable.message.nothingDeleted": "Er is niets verwijderd.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {
     "sourceHash": "eda0cd6"
@@ -2512,6 +2516,10 @@
   "errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": "{platform, select, macos {Finder kan alles verwijderen door eerst om een beheerderswachtwoord te vragen.} windows {Een beheerder kan alles verwijderen. Vraag het aan wie deze pc beheert.} other {Een beheerder kan alles verwijderen, bijvoorbeeld met sudo in een terminal.}}",
   "@errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": {
     "sourceHash": "029e080"
+  },
+  "errors.write.foldersNotWritable.suggestion.locked": "{platform, select, macos {Deselecteer ‘Beveiligd’ in ‘Toon info’ in Finder en probeer het opnieuw.} windows {Vink ‘Alleen-lezen’ uit in ‘Eigenschappen’ en probeer het opnieuw.} other {Hef de beveiliging op en probeer het opnieuw.}}",
+  "@errors.write.foldersNotWritable.suggestion.locked": {
+    "sourceHash": "87d67df"
   },
   "errors.write.foldersNotWritable.suggestion.readOnly": "{platform, select, macos {Zet schrijftoegang aan in ‘Toon info’ in Finder en probeer het opnieuw.} windows {Zet schrijftoegang aan in ‘Eigenschappen’ van de map en probeer het opnieuw.} other {Zet schrijftoegang aan en probeer het opnieuw.}}",
   "@errors.write.foldersNotWritable.suggestion.readOnly": {

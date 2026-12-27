@@ -635,10 +635,16 @@ async fn route_archive_rename(
         .host()
         .operation_sink()
         .ok_or(MutationError::ArchiveEditNotReady)?;
+    let parent = engine.host().volumes().get(volume_id);
     let summary = OperationSummaryText {
         source: Some(leaf(&from_inner)),
         destination: Some(leaf(&to_inner)),
-        items: None,
+        items: Some(crate::summary::zip_entry_items(
+            parent.as_deref(),
+            &from_archive,
+            [from_inner.as_str()].into_iter(),
+            WriteOperationType::Rename,
+        )),
     };
     let request = ArchiveEditRequest {
         archive_path: from_archive,

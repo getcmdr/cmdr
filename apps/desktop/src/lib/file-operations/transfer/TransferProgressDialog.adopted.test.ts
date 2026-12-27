@@ -11,7 +11,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, tick, unmount } from 'svelte'
 import type { OperationSnapshot } from '#lib/tauri-commands/index.js'
-import type { OpKind } from '#lib/ipc/bindings.js'
+import type { OpKind, WriteOperationType } from '#lib/ipc/bindings.js'
 import {
   destroyOperationSessions,
   initOperationSessions,
@@ -107,7 +107,11 @@ afterEach(() => {
 /** Mounts the dialog exactly as `DialogManager` does on the Show path: the id
  *  and the snapshot's two paths, with no `direction`. */
 async function mountAdopted(
-  over: { operationType?: 'copy' | 'move' | 'delete' | 'archive_edit'; reverses?: OpKind | null } = {},
+  over: {
+    operationType?: 'copy' | 'move' | 'delete' | 'archive_edit'
+    reverses?: OpKind | null
+    zipEdit?: WriteOperationType | null
+  } = {},
 ): Promise<{ component: ReturnType<typeof mount>; target: HTMLDivElement }> {
   const target = document.createElement('div')
   document.body.appendChild(target)
@@ -117,6 +121,7 @@ async function mountAdopted(
       adoptOperationId: ADOPTED,
       operationType: over.operationType ?? ('copy' as const),
       reverses: over.reverses ?? null,
+      zipEdit: over.zipEdit ?? null,
       sourceFolderPath: '/Users/test/big',
       destinationPath: '/Volumes/backup/dest',
       onComplete: vi.fn(),
@@ -286,6 +291,28 @@ describe('An adopted archive edit', () => {
     await flushPromises()
 
     expect(target.querySelector('h2')?.textContent.trim()).toBe('Editing archive')
+
+    void unmount(component)
+    target.remove()
+  })
+
+  it('says what the edit does, in the queue row’s words', async () => {
+    const { component, target } = await mountAdopted({ operationType: 'archive_edit', zipEdit: 'delete' })
+    for (const cb of [...progressCbs]) {
+      cb({
+        operationId: ADOPTED,
+        operationType: 'archive_edit',
+        phase: 'copying',
+        currentFile: null,
+        filesDone: 3,
+        filesTotal: 10,
+        bytesDone: 30,
+        bytesTotal: 100,
+      })
+    }
+    await flushPromises()
+
+    expect(target.querySelector('h2')?.textContent.trim()).toBe('Deleting')
 
     void unmount(component)
     target.remove()

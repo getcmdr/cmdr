@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use super::{Ask, FolderFacts, what_cannot_go, write_block};
 use crate::local_disk::RemovalProbe;
-use crate::types::FolderWriteBlock::{self, OwnedByAnotherUser, ReadOnly};
+use crate::types::FolderWriteBlock::{self, Locked, OwnedByAnotherUser, ReadOnly};
 use crate::types::{BlockedDeleteSource, WriteOperationError};
 
 const EPERM: i32 = 1;
@@ -112,6 +112,7 @@ fn the_refusal_names_the_first_three_of_each_kind() {
     let one = |path: &str, block| BlockedDeleteSource {
         path: path.to_string(),
         block,
+        lock: None,
     };
     let blocked = [
         one("/w/a", ReadOnly),
@@ -134,10 +135,12 @@ fn a_log_line_leaves_out_the_items_the_refusal_names() {
         path: "/w/app".to_string(),
         item_count: 9,
         owned_by_another_user: 0,
-        read_only: 2,
+        read_only: 1,
+        locked: 1,
         named: vec![BlockedDeleteSource {
             path: "/w/private".to_string(),
-            block: ReadOnly,
+            block: Locked,
+            lock: Some("/w/private/deep".to_string()),
         }],
     };
 
@@ -199,25 +202,69 @@ fn a_locked_item_is_named_and_so_is_a_locked_folder_in_the_selection() {
             on_own_disk: &|_| true,
             locked: &|path| lock.is_some_and(|lock| path == Path::new(lock)),
         };
-        let found = what_cannot_go(&sources, [item.as_path()].into_iter(), &ask, &|| false);
-        found.other.expect("the item is refused").into_error()
+        what_cannot_go(&sources, [item.as_path()].into_iter(), &ask, &|| false)
     };
 
     for lock in [item.as_path(), item.parent().expect("it's in a folder")] {
         let lock = lock.to_string_lossy();
-        let error = refused_over(Some(&lock));
-        assert!(
-            matches!(&error, WriteOperationError::FileLocked { path } if *path == lock),
-            "{lock}: {error:?}"
-        );
+        let found = refused_over(Some(&lock));
+        let expected = BlockedDeleteSource {
+            path: "/disk/picked".to_string(),
+            block: Locked,
+            lock: Some(lock.to_string()),
+        };
+        assert_eq!((found.blocked, found.other), (vec![expected], None), "{lock}");
     }
     for lock in [None, Some("/disk")] {
-        let error = refused_over(lock);
+        let found = refused_over(lock);
+        assert!(found.blocked.is_empty(), "{lock:?}");
+        let error = found.other.expect("the item is refused").into_error();
         assert!(
             matches!(&error, WriteOperationError::PermissionDenied { errno: Some(EPERM), .. }),
             "{lock:?}: {error:?}"
         );
     }
+}
+
+/// Every locked item of a selection is found, not only the first, and "the others" are what's left. A folder we
+/// can't change outweighs a lock in the same item: unlocking alone wouldn't help there.
+#[cfg(unix)]
+#[test]
+fn every_picked_item_with_a_lock_is_found_and_a_closed_folder_outweighs_it() {
+    let sources = ["a.txt", "b.txt", "free.txt", "deep", "both"].map(|name| Path::new("/disk").join(name));
+    let locked = ["a.txt", "b.txt", "deep/in/x.txt", "both/x.txt"].map(|name| Path::new("/disk").join(name));
+    let closed = Path::new("/disk/both/closed");
+    let mut items = locked.to_vec();
+    items.extend([sources[2].clone(), closed.join("1.txt")]);
+    let ask = Ask {
+        item: &|item| match locked.iter().any(|one| one == item) {
+            true => RemovalProbe::Refused(EPERM),
+            false if item.starts_with(closed) => RemovalProbe::Refused(EACCES),
+            false => RemovalProbe::Allowed,
+        },
+        folder: &|_| None,
+        block: &|folder| (folder == closed).then_some(ReadOnly),
+        on_own_disk: &|_| true,
+        locked: &|path| locked.iter().any(|one| one == path),
+    };
+
+    let found = what_cannot_go(&sources, items.iter().map(PathBuf::as_path), &ask, &|| false);
+
+    let of = |path: &str, block, lock: Option<&str>| BlockedDeleteSource {
+        path: path.to_string(),
+        block,
+        lock: lock.map(str::to_string),
+    };
+    assert_eq!(
+        found.blocked,
+        [
+            of("/disk/a.txt", Locked, Some("/disk/a.txt")),
+            of("/disk/b.txt", Locked, Some("/disk/b.txt")),
+            of("/disk/deep", Locked, Some("/disk/deep/in/x.txt")),
+            of("/disk/both", ReadOnly, None),
+        ]
+    );
+    assert_eq!(found.other, None);
 }
 
 /// Cancel ends the questions at the next item.
@@ -312,18 +359,20 @@ mod on_disk {
             item_count,
             owned_by_another_user,
             read_only,
+            locked,
             named,
         } = &event.error
         else {
             panic!("the typed refusal, got {:?}", event.error);
         };
         assert_eq!(*path, crate::wire_paths::engine_text(&holds_closed));
-        assert_eq!((*item_count, *owned_by_another_user, *read_only), (2, 0, 1));
+        assert_eq!((*item_count, *owned_by_another_user, *read_only, *locked), (2, 0, 1, 0));
         assert_eq!(
             *named,
             [BlockedDeleteSource {
                 path: path.clone(),
-                block: ReadOnly
+                block: ReadOnly,
+                lock: None,
             }]
         );
     }
@@ -371,6 +420,7 @@ mod on_disk {
         let blocked = BlockedDeleteSource {
             path: crate::wire_paths::engine_text(&holds_closed),
             block: ReadOnly,
+            lock: None,
         };
         assert_eq!(answers, [vec![blocked], vec![]]);
     }
@@ -506,6 +556,66 @@ mod on_disk {
             run("chmod", &["-RN"], &tree.picked);
             run("chmod", &["-R", "u+rwX"], &tree.picked);
         }
+    }
+
+    /// What "Delete the others" rests on: the preview names every locked item, a delete of the whole selection
+    /// takes nothing, and a delete of the others takes those alone. One of them locked since the preview stops that
+    /// one too, with nothing gone.
+    #[cfg(target_os = "macos")]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_others_go_without_the_locked_ones_and_a_new_lock_keeps_them_all() {
+        let dir = TestDir::new("unwritable_locked_selection");
+        let all = ["1.txt", "2.txt", "3.txt", "4.txt"].map(|name| file(&dir.join(name)));
+        let [locked_a, free_a, locked_b, free_b] = &all;
+        [locked_a, locked_b]
+            .iter()
+            .for_each(|path| run("chflags", &["uchg"], path));
+
+        let sink = Arc::new(CollectorScanPreviewSink::new());
+        TestOperations::new()
+            .start_scan_preview(
+                Arc::clone(&sink) as Arc<_>,
+                "preview-locked".to_string(),
+                all.iter().map(|path| crate::testing::app_path_of(path)).collect(),
+                cmdr_fs::volume::root_volume_id(),
+                50,
+                ScanPreviewPurpose::Delete,
+                cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            )
+            .await
+            .expect("the preview starts");
+        wait_until_async(Duration::from_secs(5), "the preview", || {
+            !sink.complete.lock_ignore_poison().is_empty()
+        })
+        .await;
+        let blocked = sink.complete.lock_ignore_poison()[0].blocked_sources.clone();
+        let whole = delete(&all.each_ref().map(PathBuf::as_path)).await;
+        let stayed_whole = all.iter().all(|path| path.exists());
+
+        run("chflags", &["uchg"], free_b);
+        delete(&[free_a, free_b]).await;
+        let stayed_with_a_new_lock = all.iter().all(|path| path.exists());
+        run("chflags", &["nouchg"], free_b);
+        delete(&[free_a, free_b]).await;
+        let left = all.each_ref().map(|path| path.exists());
+        [locked_a, locked_b]
+            .iter()
+            .for_each(|path| run("chflags", &["nouchg"], path));
+
+        let expected = [locked_a, locked_b].map(|path| BlockedDeleteSource {
+            path: crate::wire_paths::engine_text(path),
+            block: Locked,
+            lock: Some(crate::wire_paths::engine_text(path)),
+        });
+        assert_eq!(blocked, expected);
+        assert!(stayed_whole);
+        let errors = whole.errors.lock_ignore_poison();
+        let WriteOperationError::FoldersNotWritable { locked, named, .. } = &errors[0].error else {
+            panic!("the typed refusal, got {:?}", errors[0].error);
+        };
+        assert_eq!((*locked, named.as_slice()), (2, expected.as_slice()));
+        assert!(stayed_with_a_new_lock, "asked again right before");
+        assert_eq!(left, [true, false, true, false]);
     }
 
     /// An external drive and a cloud drive delete through their `Volume`, not the startup disk's walker.

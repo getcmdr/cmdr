@@ -73,6 +73,7 @@ function opRow(opId: string): OperationRow {
     kind: 'copy',
     archiveSubkind: null,
     editedFile: null,
+    editedIn: null,
     initiator: 'user',
     executionStatus: 'done',
     rollbackState: 'rollbackable',

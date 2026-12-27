@@ -2676,8 +2676,11 @@ at registration by `summary.rs` (`path_summary` for local ops, `volume_items_at`
   round trip each on a share. A caller that doesn't say (MCP, compress) gets `None`, and the row says "3 items". A split
   that doesn't add up to `count` is dropped rather than shown.
 - **Why it's allowed on the thin snapshot**: it's static for the operation's life and bounded (20 names), so it changes
-  only when membership does, like `reverses`. `None` on a rename, a create, a reversal, and an edit inside a zip, where
-  the row keeps the two short names.
+  only when membership does, like `reverses`. `None` on a rename, a create, and a reversal, where the row keeps the two
+  short names.
+- **An edit of a zip says what it does** (`zip_edit`: delete, copy, move, rename, create), because its type,
+  `ArchiveEdit`, says only that a zip changes. Its `from` is the zip itself, whichever folder of it holds the entries
+  (`zip_entry_items`); what goes in names the folder inside it as `to` (`into_zip_items`).
 
 ### Retained failures
 

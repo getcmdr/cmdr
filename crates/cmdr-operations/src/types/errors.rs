@@ -232,15 +232,17 @@ pub enum WriteOperationError {
         action: HomeFolderAction,
     },
     /// A permanent delete would have stopped partway: a non-empty folder in the selection takes no
-    /// changes from us, so nothing can be removed from it. Refused whole, before anything is removed
-    /// (`delete/unwritable_folders.rs`). `path` is a selected item it's true of, one with another
-    /// user's folder if there is one; the counts are of selected items, and `named` holds the first three
-    /// of each kind, in the order picked, so the message can say which they are.
+    /// changes from us, so nothing can be removed from it, or something in it is locked. Refused whole,
+    /// before anything is removed (`delete/unwritable_folders.rs`). `path` is a selected item it's true
+    /// of, one with another user's folder if there is one, else a read-only one; the counts are of
+    /// selected items, and `named` holds the first three of each kind, in the order picked, so the
+    /// message can say which they are. One selected item that's only locked is a `FileLocked`.
     FoldersNotWritable {
         path: String,
         item_count: usize,
         owned_by_another_user: usize,
         read_only: usize,
+        locked: usize,
         named: Vec<BlockedDeleteSource>,
     },
     /// A new or edited ZIP would hold an entry the archive reader quarantines: a name

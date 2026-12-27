@@ -2698,6 +2698,10 @@
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
   },
+  "fileExplorer.tags.gone": "{count, plural, =1 {Одного объекта там больше нет, поэтому изменить его теги нельзя.} one {{countText} объекта там больше нет, поэтому изменить их теги нельзя.} few {{countText} объектов там больше нет, поэтому изменить их теги нельзя.} many {{countText} объектов там больше нет, поэтому изменить их теги нельзя.} other {{countText} объекта там больше нет, поэтому изменить их теги нельзя.}}",
+  "@fileExplorer.tags.gone": {
+    "sourceHash": "4edf354"
+  },
   "fileExplorer.tagFilter.title": "Фильтровать по тегам",
   "@fileExplorer.tagFilter.title": {
     "sourceHash": "b927447"

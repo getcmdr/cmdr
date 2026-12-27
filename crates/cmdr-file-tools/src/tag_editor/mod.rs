@@ -39,6 +39,8 @@ pub struct TagsOnSelection {
     pub item_count: u32,
     /// How many of them had tags Cmdr couldn't read or decode: an apply leaves those alone.
     pub unreadable: u32,
+    /// How many of them aren't there any more. None of these is in `unreadable`.
+    pub gone: u32,
     /// Each tag once (case and Unicode form folded), in the order the selection first shows it.
     pub tags: Vec<TagOnSelection>,
 }

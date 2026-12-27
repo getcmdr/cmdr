@@ -470,6 +470,16 @@ async fn route_archive_create(
         .host()
         .operation_sink()
         .ok_or(MutationError::ArchiveEditNotReady)?;
+    let parent = engine.host().volumes().get(parent_volume_id);
+    let items = super::summary::zip_entry_items(
+        parent.as_deref(),
+        &archive_path,
+        [name].into_iter(),
+        match kind {
+            ArchiveEntryKind::Dir => WriteOperationType::CreateFolder,
+            ArchiveEntryKind::File => WriteOperationType::CreateFile,
+        },
+    );
     let request = ArchiveEditRequest {
         archive_path,
         parent_volume_id: volume_id.unwrap_or_else(root_volume_id),
@@ -477,7 +487,7 @@ async fn route_archive_create(
         summary: OperationSummaryText {
             source: Some(name.to_string()),
             destination: None,
-            items: None,
+            items: Some(items),
         },
         // No scan preview: nothing walked a tree to plan this edit.
         preview_id: None,

@@ -94,6 +94,7 @@ fn the_first_save_makes_an_ended_undoable_entry() {
     assert_eq!((entry.started_at, entry.ended_at), (100, Some(100)));
     assert_eq!((entry.item_count, entry.items_done), (1, 1));
     assert_eq!(entry.edited_file.as_deref(), Some("site.conf"), "so a list can name it");
+    assert_eq!(entry.edited_in.as_deref(), Some("/etc"), "and say which one it is");
     let rows = rig.rows();
     assert_eq!((rows[0].size, rows[0].mtime), (Some(10), Some(100)));
     rig.assert_the_summary_is_exact();

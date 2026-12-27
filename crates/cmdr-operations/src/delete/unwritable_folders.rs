@@ -2,7 +2,7 @@
 //!
 //! Taking an item out of a folder needs write access to that folder, so a permanent delete stops at the
 //! first non-empty folder without it, with every file it met before already gone. The delete preview
-//! names the picked items holding such a folder, and both walkers ask again right before they remove
+//! names the picked items holding such a folder or a locked item, and both walkers ask again right before they remove
 //! anything ([`refuse_what_cannot_go`]), so the delete refuses whole.
 //!
 //! The trash asks the same question about the item itself: moving a folder to another parent rewrites
@@ -90,9 +90,9 @@ impl Ask<'static> {
 /// What a delete would stop at.
 #[derive(Debug)]
 pub(crate) struct CannotGo {
-    /// The picked items holding a folder we can't change, in the order picked.
+    /// The picked items holding a folder we can't change or something locked, in the order picked.
     pub blocked: Vec<BlockedDeleteSource>,
-    /// The first item refused for any other reason: a lock, an entry denying its delete, a folder
+    /// The first item refused for any other reason: a system lock, an entry denying its delete, a folder
     /// holding the selection that takes no changes, a read-only disk.
     pub other: Option<OtherRefusal>,
 }
@@ -103,20 +103,30 @@ pub(crate) struct OtherRefusal {
     pub item: PathBuf,
     /// What the OS refuses it with.
     pub errno: i32,
-    /// Which lock the person can take off is why: the item's own, or its folder's inside the selection.
-    pub locked: Option<PathBuf>,
 }
 
 impl OtherRefusal {
-    /// What the person is told: which item to unlock, else what the delete would have met there.
+    /// What the delete would have met there.
     fn into_error(self) -> WriteOperationError {
-        if let Some(locked) = self.locked {
-            return WriteOperationError::FileLocked {
-                path: crate::wire_paths::engine_text(&locked),
-            };
-        }
         let refused = std::io::Error::from_raw_os_error(self.errno);
         crate::error_classification::classify_io_error(&refused, crate::wire_paths::engine_text(&self.item))
+    }
+}
+
+/// Why a picked item can't go whole, as the walk's items tell it.
+struct Block {
+    why: FolderWriteBlock,
+    /// The first thing in it that's locked.
+    lock: Option<PathBuf>,
+}
+
+/// How much a block outweighs another on one item: what helps with the heavier one comes first. Turning on
+/// write access gets nobody into another user's folder, and unlocking an item doesn't open a read-only one.
+fn weight(block: FolderWriteBlock) -> u8 {
+    match block {
+        FolderWriteBlock::OwnedByAnotherUser => 2,
+        FolderWriteBlock::ReadOnly => 1,
+        FolderWriteBlock::Locked => 0,
     }
 }
 
@@ -164,7 +174,16 @@ fn what_cannot_go<'a>(
     let mut folders: HashMap<&Path, Folder<'a>> = HashMap::new();
     // By the folder holding the selection: a delete never crosses a mount below it (`mount_boundary.rs`).
     let mut own_disks: HashMap<&Path, bool> = HashMap::new();
-    let mut blocked: HashMap<&Path, FolderWriteBlock> = HashMap::new();
+    let mut blocked: HashMap<&Path, Block> = HashMap::new();
+    let mut block_of = |source: &'a Path, why: FolderWriteBlock, lock: Option<&Path>| {
+        let known = blocked.entry(source).or_insert(Block { why, lock: None });
+        if weight(why) > weight(known.why) {
+            known.why = why;
+        }
+        if known.lock.is_none() {
+            known.lock = lock.map(Path::to_path_buf);
+        }
+    };
     let mut other = None;
     for item in items {
         let Some(parent) = item.parent() else { continue };
@@ -205,29 +224,32 @@ fn what_cannot_go<'a>(
             true => None,
         };
         let Some(block) = block else {
-            other.get_or_insert_with(|| {
-                // A locked folder keeps what's in it. ❌ Not the one holding the selection: nobody
-                // deletes that one, so its refusal stays the OS's.
-                let inside = (!folder.picked.is_empty()).then_some(parent);
-                let locked = [Some(item), inside]
-                    .into_iter()
-                    .flatten()
-                    .find(|path| (ask.locked)(path));
-                OtherRefusal {
-                    item: item.to_path_buf(),
-                    errno,
-                    locked: locked.map(Path::to_path_buf),
+            // A locked folder keeps what's in it. ❌ Not the one holding the selection: nobody
+            // deletes that one, so its refusal stays the OS's.
+            let inside = (!folder.picked.is_empty()).then_some(parent);
+            let lock = [Some(item), inside]
+                .into_iter()
+                .flatten()
+                .find(|path| (ask.locked)(path));
+            match lock {
+                Some(lock) => {
+                    // The item itself can be a picked one: its folder's list doesn't have it.
+                    for source in folder.picked.iter().chain(picked.get(item)) {
+                        block_of(source, FolderWriteBlock::Locked, Some(lock));
+                    }
                 }
-            });
+                None => {
+                    other.get_or_insert_with(|| OtherRefusal {
+                        item: item.to_path_buf(),
+                        errno,
+                    });
+                }
+            }
             continue;
         };
         folder.settled = true;
         for source in &folder.picked {
-            // Another owner's folder outweighs a read-only one: turning on write access alone wouldn't help.
-            let known = blocked.entry(source).or_insert(block);
-            if block == FolderWriteBlock::OwnedByAnotherUser {
-                *known = block;
-            }
+            block_of(source, block, None);
         }
     }
     let blocked = sources
@@ -235,7 +257,11 @@ fn what_cannot_go<'a>(
         .filter_map(|source| {
             blocked.get(source.as_path()).map(|block| BlockedDeleteSource {
                 path: crate::wire_paths::engine_text(source),
-                block: *block,
+                block: block.why,
+                lock: match block.why {
+                    FolderWriteBlock::Locked => block.lock.as_deref().map(crate::wire_paths::engine_text),
+                    FolderWriteBlock::OwnedByAnotherUser | FolderWriteBlock::ReadOnly => None,
+                },
             })
         })
         .collect();
@@ -243,8 +269,8 @@ fn what_cannot_go<'a>(
 }
 
 /// Refuses a delete that would stop partway, while everything is still there: with the folders we can't
-/// change if there are any, else with what the OS would have said at the item. Asked right before the
-/// first removal: a preview's answer can be minutes old. Blocking.
+/// change and the locked items if there are any, else with what the OS would have said at the item. Asked right before the
+/// first removal: a preview's answer can be minutes old, and "Delete the others" has none. Blocking.
 pub(super) fn refuse_what_cannot_go<'a>(
     sources: &'a [PathBuf],
     items: impl Iterator<Item = &'a Path>,
@@ -255,20 +281,25 @@ pub(super) fn refuse_what_cannot_go<'a>(
     if should_stop() {
         return Ok(());
     }
-    let owned_elsewhere = |one: &&BlockedDeleteSource| one.block == FolderWriteBlock::OwnedByAnotherUser;
-    // The item the message can name: one of the kind it leads with.
-    let Some(first) = blocked.iter().find(owned_elsewhere).or_else(|| blocked.first()) else {
+    let count = |kind: FolderWriteBlock| blocked.iter().filter(|one| one.block == kind).count();
+    // The item the message can name: the first one of the kind it leads with.
+    let heaviest = blocked.iter().map(|one| weight(one.block)).max();
+    let Some(first) = blocked.iter().find(|one| Some(weight(one.block)) == heaviest) else {
         return match other {
             Some(refusal) => Err(refusal.into_error()),
             None => Ok(()),
         };
     };
-    let owned_by_another_user = blocked.iter().filter(owned_elsewhere).count();
+    // One item alone: which one to unlock says it all.
+    if let ([_], Some(lock)) = (sources, &first.lock) {
+        return Err(WriteOperationError::FileLocked { path: lock.clone() });
+    }
     Err(WriteOperationError::FoldersNotWritable {
         path: first.path.clone(),
         item_count: sources.len(),
-        owned_by_another_user,
-        read_only: blocked.len() - owned_by_another_user,
+        owned_by_another_user: count(FolderWriteBlock::OwnedByAnotherUser),
+        read_only: count(FolderWriteBlock::ReadOnly),
+        locked: count(FolderWriteBlock::Locked),
         named: named_items(&blocked),
     })
 }

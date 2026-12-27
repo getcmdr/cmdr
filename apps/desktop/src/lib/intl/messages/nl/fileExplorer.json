@@ -2720,6 +2720,10 @@
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
   },
+  "fileExplorer.tags.gone": "{count, plural, one {Eén onderdeel staat er niet meer, dus de tags ervan kunnen niet worden gewijzigd.} other {{countText} onderdelen staan er niet meer, dus de tags ervan kunnen niet worden gewijzigd.}}",
+  "@fileExplorer.tags.gone": {
+    "sourceHash": "4edf354"
+  },
   "fileExplorer.tagFilter.title": "Filter op tag",
   "@fileExplorer.tagFilter.title": {
     "sourceHash": "b927447"

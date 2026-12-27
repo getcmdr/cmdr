@@ -4,7 +4,7 @@
  */
 import type { TransferOperationType, WriteOperationPhase } from '#lib/file-explorer/types.js'
 import type { WriteCompleteEvent } from '#lib/tauri-commands/index.js'
-import type { OpKind } from '#lib/ipc/bindings.js'
+import type { OpKind, WriteOperationType } from '#lib/ipc/bindings.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { formatInteger } from '#lib/intl/number-format.js'
@@ -15,6 +15,8 @@ import { doneTitle } from './transfer-done-summary'
 
 export interface ProgressTitleState {
   operationType: TransferOperationType
+  /** What an edit of a zip does to its entries, where the dialog knows. */
+  zipEdit: WriteOperationType | null
   opKind: OpKind
   phase: WriteOperationPhase | null
   filesTotal: number
@@ -97,7 +99,7 @@ function movingTitle({ operationType, opKind, phase, extracts, ...state }: Progr
   if (isRemovingOriginals(opKind, phase)) return tString('fileOperations.transferProgress.titleRemovingOriginals')
   if (operationType === 'tag') return tString('fileOperations.transferProgress.titleActiveTagRename')
   // The queue row's own words: `titleActive` knows no archive edit, and its fallback says "Moving to trash".
-  if (operationType === 'archive_edit') return tString('queue.row.label', { type: 'archive_edit' })
+  if (operationType === 'archive_edit') return tString('queue.row.label', { type: state.zipEdit ?? operationType })
   if (extracts) return tString('fileOperations.extract.titleActive')
   return tString('fileOperations.transferProgress.titleActive', { gerund: operationType })
 }

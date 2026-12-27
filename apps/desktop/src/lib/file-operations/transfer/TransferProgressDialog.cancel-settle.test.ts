@@ -143,6 +143,7 @@ function journalDetail(executionStatus: ExecutionStatus): Awaited<ReturnType<typ
       kind: 'delete',
       archiveSubkind: null,
       editedFile: null,
+      editedIn: null,
       initiator: 'user',
       executionStatus,
       rollbackState: 'notRollbackable',

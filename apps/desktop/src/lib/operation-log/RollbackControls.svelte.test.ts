@@ -85,6 +85,7 @@ function journalRow(over: Partial<JournalRow> = {}): JournalRow {
     kind: 'copy',
     archiveSubkind: null,
     editedFile: null,
+    editedIn: null,
     initiator: 'user',
     executionStatus: 'done',
     rollbackState: 'rollingBack',

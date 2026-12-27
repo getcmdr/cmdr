@@ -30,6 +30,13 @@ function row(operationId: string, operationType: OperationSnapshot['operationTyp
 }
 
 describe('adoptedOperationFor', () => {
+  it('takes along what an edit of a zip does, for the title', () => {
+    const edit = row('op-1', 'archive_edit')
+    edit.snapshot.items = { count: 1, kinds: null, names: ['a'], from: '~/big.zip', to: null, zipEdit: 'delete' }
+
+    expect(adoptedOperationFor([edit], 'op-1')?.zipEdit).toBe('delete')
+  })
+
   it('describes the operation the id names, and nothing more', () => {
     const rows = [row('op-1'), row('op-2', 'move')]
 
@@ -39,6 +46,7 @@ describe('adoptedOperationFor', () => {
       sourcePath: '/Volumes/Card/DCIM',
       destinationPath: '/Users/me/import',
       reverses: null,
+      zipEdit: null,
     })
   })
 

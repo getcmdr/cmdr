@@ -34,6 +34,7 @@ pub async fn summarize_for_command(_listing_id: ListingId, paths: Vec<String>) -
         data: TagsOnSelection {
             item_count: u32::try_from(paths.len()).unwrap_or(u32::MAX),
             unreadable: 0,
+            gone: 0,
             tags: Vec::new(),
         },
         timed_out: false,

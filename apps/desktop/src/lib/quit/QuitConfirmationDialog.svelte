@@ -17,6 +17,7 @@
     import Icon from '#lib/ui/Icon.svelte'
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import { operationTypeIcon } from '#lib/file-operations/queue/operation-icon.js'
+    import { operationVerb } from '#lib/file-operations/queue/row-items.js'
     import { formatInteger } from '#lib/intl/number-format.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import type { OperationSnapshot, UnsentEdit } from '#lib/tauri-commands/index.js'
@@ -119,7 +120,7 @@
                 <span class="type" aria-hidden="true">
                     <Icon name={operationTypeIcon(operation.operationType)} size={14} />
                 </span>
-                <span class="op-label">{tString('queue.row.label', { type: operation.operationType })}</span>
+                <span class="op-label">{operationVerb(operation)}</span>
                 {#if operation.source}
                     <span class="path" use:tooltip={{ text: operation.source, overflowOnly: true }}
                         >{basename(operation.source)}</span

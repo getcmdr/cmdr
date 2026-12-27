@@ -180,6 +180,7 @@ describe('DialogManager progress dialog', () => {
     sourcePath: '/src',
     destinationPath: '/dst',
     reverses: null,
+    zipEdit: null,
   }
 
   const dispatching: TransferProgressPropsData = {

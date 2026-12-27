@@ -2505,6 +2505,10 @@
   "@errors.write.foldersNotWritable.message.readOnlySome": {
     "sourceHash": "e183f8d"
   },
+  "errors.write.foldersNotWritable.message.lockedSome": "{count, plural, one {# elem zárolva van, vagy van benne valami, ami zárolva van: {names}.} other {# elem zárolva van, vagy van bennük valami, ami zárolva van: {names}.}}",
+  "@errors.write.foldersNotWritable.message.lockedSome": {
+    "sourceHash": "e2c0b67"
+  },
   "errors.write.foldersNotWritable.message.nothingDeleted": "Semmi sem törlődött.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {
     "sourceHash": "eda0cd6"
@@ -2512,6 +2516,10 @@
   "errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": "{platform, select, macos {A Finder mindent tud törölni, miután elkérte a rendszergazdai jelszót.} windows {Egy rendszergazda mindent tud törölni. Kérdezd meg azt, aki ezt a gépet kezeli.} other {Egy rendszergazda mindent tud törölni, például a sudo paranccsal egy terminálban.}}",
   "@errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": {
     "sourceHash": "029e080"
+  },
+  "errors.write.foldersNotWritable.suggestion.locked": "{platform, select, macos {Vedd ki a „Zárolt” pipát a Finderben, az Infó megjelenítése ablakban, majd próbáld újra.} windows {Vedd ki az „Írásvédett” pipát a Tulajdonságok ablakában, majd próbáld újra.} other {Oldd fel a zárolást, majd próbáld újra.}}",
+  "@errors.write.foldersNotWritable.suggestion.locked": {
+    "sourceHash": "87d67df"
   },
   "errors.write.foldersNotWritable.suggestion.readOnly": "{platform, select, macos {Engedélyezd az írási hozzáférést a Finderben, az Infó megjelenítése ablakban, majd próbáld újra.} windows {Engedélyezd az írási hozzáférést a mappa Tulajdonságok ablakában, majd próbáld újra.} other {Engedélyezd az írási hozzáférést, majd próbáld újra.}}",
   "@errors.write.foldersNotWritable.suggestion.readOnly": {

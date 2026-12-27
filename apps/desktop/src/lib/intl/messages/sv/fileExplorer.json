@@ -2702,6 +2702,10 @@
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
   },
+  "fileExplorer.tags.gone": "{count, plural, one {Ett objekt finns inte där längre, så dess taggar går inte att ändra.} other {{countText} objekt finns inte där längre, så deras taggar går inte att ändra.}}",
+  "@fileExplorer.tags.gone": {
+    "sourceHash": "4edf354"
+  },
   "fileExplorer.tagFilter.title": "Filtrera efter tagg",
   "@fileExplorer.tagFilter.title": {
     "sourceHash": "b927447"

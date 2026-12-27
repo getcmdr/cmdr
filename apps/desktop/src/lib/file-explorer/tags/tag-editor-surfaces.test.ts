@@ -18,7 +18,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   rollbackOperation: (...args: unknown[]) => rollbackOperation(...args),
   getTagsOnSelection: vi.fn(() =>
     Promise.resolve({
-      data: { itemCount: 1, unreadable: 0, tags: [{ name: 'Red', color: 6, count: 1 }] },
+      data: { itemCount: 1, unreadable: 0, gone: 0, tags: [{ name: 'Red', color: 6, count: 1 }] },
       timedOut: false,
     }),
   ),

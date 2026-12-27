@@ -14,6 +14,7 @@
     import { formatDuration } from '#lib/units/index.js'
     import { getMainWindowOperationRows } from '#lib/file-operations/queue/main-window-operations.svelte.js'
     import { getForegroundFailureId, getForegroundOperationId } from '#lib/file-operations/foreground-operation.svelte.js'
+    import { operationVerb } from '#lib/file-operations/queue/row-items.js'
     import { openQueueWindow } from '#lib/file-operations/queue/queue-window.js'
     import { bindOperationSession } from '#lib/file-operations/operation-session/bind-operation-session.svelte.js'
     import { rollbackConfirmVariant, reversalLabelKey } from '#lib/file-operations/reversal-wording.js'
@@ -112,7 +113,7 @@
               ? tString(reversalLabelKey(reversalVariant, candidate.row.progress?.phase ?? null))
               : archivePhase !== null
                 ? tString(archivePhase.key, archivePhase.params)
-                : tString('queue.row.label', { type: candidate.row.snapshot.operationType }),
+                : operationVerb(candidate.row.snapshot),
     )
     const pausedWord = $derived(tString('queue.row.status', { status: 'paused' }))
     /** The same "Couldn't finish" the failed queue row shows, so the two

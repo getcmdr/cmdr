@@ -164,12 +164,14 @@ Both walkers now ask about the finished list first, and refuse whole.
   account's, or ours with write access off: `write_block`), counted per picked item. It counts for EVERY picked item
   above it, since search results can pick a folder and something in it. The refusal carries the paths of the first three
   of each kind (`named`), for the message. An item wearing a lock the person can take off (`has_owner_lock`: Finder's
-  Locked, by its flag), or in a folder of the selection that does, is `FileLocked` with the path of what's locked. Any
-  other refusal (a system lock, a protected item, the folder HOLDING the selection, a read-only disk) is the error the
-  delete would have met there, with nothing gone.
+  Locked, by its flag), or in a folder of the selection that does, blocks its picked items the same way (`Locked`, the
+  lightest kind: unlocking alone doesn't open a read-only folder), each with the first thing locked in it (`lock`). One
+  picked item that's only locked is `FileLocked` with that path. Any other refusal (a system lock, a protected item, the
+  folder HOLDING the selection, a read-only disk) is the error the delete would have met there, with nothing gone.
 - **When**: the delete preview, once its walk is done (`ScanPreviewCompleteEvent::blocked_sources`, so the dialog can
   offer the others), and each walker right before its first removal, since a preview can be minutes old. ❌ No second
-  walk. The preview names only the first kind, and only on the startup disk; the rest is refused at the start.
+  walk. The preview names only what blocks picked items, and only on the startup disk; any other refusal comes at the
+  start.
 - **Every drive with a place on this disk**: an external drive, a cloud drive, and a mounted share go through the volume
   walker (`refuse_what_cannot_go_on`). A server or a phone Cmdr talks to itself answers at the delete.
 - **Not covered**: a permission that changes during the delete, and a macOS rule `access` doesn't know.

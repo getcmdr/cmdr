@@ -518,6 +518,7 @@ function operation(row: Partial<OperationRow> & Pick<OperationRow, 'opId' | 'kin
   return {
     archiveSubkind: null,
     editedFile: null,
+    editedIn: null,
     initiator: 'user',
     executionStatus: 'done',
     rollbackState: 'rollbackable',

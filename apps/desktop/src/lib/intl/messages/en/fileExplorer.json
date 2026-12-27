@@ -4300,6 +4300,14 @@
       "count": "the same number (drives the singular/plural form)"
     }
   },
+  "fileExplorer.tags.gone": "{count, plural, one {One item isn’t there anymore, so its tags can’t change.} other {{countText} items aren’t there anymore, so their tags can’t change.}}",
+  "@fileExplorer.tags.gone": {
+    "description": "Says that some of the selected files were deleted or moved away meanwhile, so there’s nothing to put a tag on. Shown in two places: the warning toast after the person changed tags (alone, or after fileExplorer.tags.skipped as a sentence of its own, about other files), and the footer of the tag editor, before anything changes. Tags are Finder’s colored tags. The apostrophes are U+2019.",
+    "placeholders": {
+      "countText": "how many files are gone, already formatted for display (e.g. 1,204)",
+      "count": "the same number (drives the singular/plural form)"
+    }
+  },
   "fileExplorer.tagFilter.title": "Filter by tag",
   "@fileExplorer.tagFilter.title": {
     "description": "Heading of a small popover in a file pane's bottom right corner, opened from the View menu, the command palette, or a click on the pane's Filter badge (macOS only). It lists the Finder tags on the files in the folder; checking some shows only the files that have one of them. Also the popover's name for screen readers. Same words as menu.view.filterByTag, without the ellipsis."
@@ -4494,7 +4502,7 @@
   },
   "fileExplorer.tagEditor.unreadable": "{count, plural, one {Cmdr can’t read one item’s tags, so it stays as it is.} other {Cmdr can’t read the tags on {countText} items, so they stay as they are.}}",
   "@fileExplorer.tagEditor.unreadable": {
-    "description": "Footer note in the tag editor when some selected items’ existing tags couldn’t be read (no permission, or another app saved them oddly). Writing them would replace tags nobody saw, so Cmdr leaves them alone. The apostrophes are U+2019.",
+    "description": "Footer note in the tag editor when some selected items’ existing tags couldn’t be read (no permission, or another app saved them oddly). Items that are gone have a note of their own, fileExplorer.tags.gone. Writing them would replace tags nobody saw, so Cmdr leaves them alone. The apostrophes are U+2019.",
     "placeholders": {
       "countText": "how many items, formatted for display",
       "count": "the same number (drives the plural form)"

@@ -2695,6 +2695,10 @@
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
   },
+  "fileExplorer.tags.gone": "{count, plural, other {{countText} 個項目已經不在那裡了，所以無法更改它們的標籤。}}",
+  "@fileExplorer.tags.gone": {
+    "sourceHash": "4edf354"
+  },
   "fileExplorer.tagFilter.title": "依標籤篩選",
   "@fileExplorer.tagFilter.title": {
     "sourceHash": "b927447"

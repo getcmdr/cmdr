@@ -8,5 +8,10 @@ const MAX_LENGTH = 40
 
 /** ❗ Plain text: a caller building HTML escapes it. */
 export function shortItemName(path: string): string {
-  return shortenMiddle(shownName(lastName(path)), MAX_LENGTH, (text) => text.length)
+  return shortName(lastName(path))
+}
+
+/** {@link shortItemName} for a name that comes alone: whatever it holds, no part of it is a path. */
+export function shortName(name: string): string {
+  return shortenMiddle(shownName(name), MAX_LENGTH, (text) => text.length)
 }

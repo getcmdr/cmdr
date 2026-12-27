@@ -229,7 +229,7 @@ async fn a_clear_skips_a_file_it_cannot_read_and_journals_nothing_for_it() {
     assert_eq!(outcome.skipped[0].path, gone);
     assert!(matches!(
         outcome.skipped[0].reason,
-        TagReadError::Unreadable(VolumeError::NotFound(_))
+        TagReadError::Gone(VolumeError::NotFound(_))
     ));
     assert_eq!(writes.changed_count(), 0, "nothing to journal");
 }

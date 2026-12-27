@@ -19,13 +19,13 @@ pub(crate) use spotlight::spotlight_items;
 
 use super::super::{TagEditRefusal, TagEditReply, TagEditRequest, TagOnSelection, TagsOnSelection, writer_edits};
 use crate::from_app::from_app;
-use crate::tags::TagSkip;
+use crate::tags::{TagReadError, TagSkip};
 use crate::tags_io::{READ_TIMEOUT, TagWrites, WRITE_TIMEOUT, read_for_merge, volume_of_listing, wait_on};
 
 /// What `paths` carry, for the popover's tri-state rows: each tag once ([`tag_key`]), in the
 /// order the selection first shows it, with how many files carry it. Read the way a write
 /// reads (strict), so the rows describe exactly what an apply merges into; a file it can't
-/// read or decode counts as `unreadable` and the apply will skip it too.
+/// read or decode counts as `unreadable`, one that's gone as `gone`, and the apply will skip both too.
 pub(crate) async fn summarize(volume_id: Option<&VolumeId>, paths: Vec<String>) -> TagsOnSelection {
     let item_count = count_u32(paths.len());
     let (current, skipped) = read_for_merge(volume_id, paths).await;
@@ -48,9 +48,14 @@ pub(crate) async fn summarize(volume_id: Option<&VolumeId>, paths: Vec<String>) 
             seen_here.push(key);
         }
     }
+    let gone = skipped
+        .iter()
+        .filter(|skip| matches!(skip.reason, TagReadError::Gone(_)))
+        .count();
     TagsOnSelection {
         item_count,
-        unreadable: count_u32(skipped.len()),
+        unreadable: count_u32(skipped.len() - gone),
+        gone: count_u32(gone),
         tags,
     }
 }
@@ -69,6 +74,7 @@ pub async fn summarize_for_command(listing_id: ListingId, paths: Vec<String>) ->
             data: TagsOnSelection {
                 item_count,
                 unreadable: 0,
+                gone: 0,
                 tags: Vec::new(),
             },
             timed_out: true,

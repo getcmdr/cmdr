@@ -2709,6 +2709,10 @@
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
   },
+  "fileExplorer.tags.gone": "{count, plural, one {Um item não está mais lá, então as etiquetas dele não podem mudar.} many {{countText} itens não estão mais lá, então as etiquetas deles não podem mudar.} other {{countText} itens não estão mais lá, então as etiquetas deles não podem mudar.}}",
+  "@fileExplorer.tags.gone": {
+    "sourceHash": "4edf354"
+  },
   "fileExplorer.tagFilter.title": "Filtrar por etiqueta",
   "@fileExplorer.tagFilter.title": {
     "sourceHash": "b927447"

@@ -75,6 +75,10 @@
   "@fileExplorer.navigation.favoriteStatus.connects": {
     "sourceHash": "0ed263f"
   },
+  "fileExplorer.tags.gone": "{count, plural, one {One item isn’t there any more, so its tags can’t change.} other {{countText} items aren’t there any more, so their tags can’t change.}}",
+  "@fileExplorer.tags.gone": {
+    "sourceHash": "4edf354"
+  },
   "fileExplorer.tagEditor.newTagColor": "Colour for the new tag",
   "@fileExplorer.tagEditor.newTagColor": {
     "sourceHash": "6c567a3"

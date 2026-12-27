@@ -120,7 +120,7 @@ describe('DeleteDialog over items it can’t delete whole', () => {
   it('says why for one item, shows it in the file manager, and offers no Delete', async () => {
     const { target, onConfirm, onCancel } = await open(
       ['/work/app'],
-      [{ path: '/work/app', block: 'ownedByAnotherUser' }],
+      [{ path: '/work/app', block: 'ownedByAnotherUser', lock: null }],
     )
 
     expect(target.textContent).toContain('Can’t delete “app”')
@@ -140,8 +140,8 @@ describe('DeleteDialog over items it can’t delete whole', () => {
     const { target, onConfirm, onDeleteOthers } = await open(
       ['/work/a', '/work/app/', '/work/b', '/work/closed', '/work/c'],
       [
-        { path: '/work/app', block: 'ownedByAnotherUser' },
-        { path: '/work/closed', block: 'readOnly' },
+        { path: '/work/app', block: 'ownedByAnotherUser', lock: null },
+        { path: '/work/closed', block: 'readOnly', lock: null },
       ],
     )
 
@@ -153,7 +153,7 @@ describe('DeleteDialog over items it can’t delete whole', () => {
 
   // "Can’t delete 1 of 2 items" alone left the person to find out which one.
   it('names the items it can’t delete, the first three of many', async () => {
-    const one = await open(['/work/a', '/work/app'], [{ path: '/work/app', block: 'readOnly' }])
+    const one = await open(['/work/a', '/work/app'], [{ path: '/work/app', block: 'readOnly', lock: null }])
     expect(one.target.querySelector('[data-test="delete-blocked"]')?.textContent).toContain(
       '1 item is read-only, or holds a folder that is: app.',
     )
@@ -162,21 +162,64 @@ describe('DeleteDialog over items it can’t delete whole', () => {
     const paths = ['a', 'b', 'c', 'd', 'e'].map((name) => `/work/${name}`)
     const many = await open(
       ['/work/free', ...paths],
-      paths.map((path) => ({ path, block: 'readOnly' as const })),
+      paths.map((path) => ({ path, block: 'readOnly' as const, lock: null })),
     )
     expect(many.target.querySelector('[data-test="delete-blocked"]')?.textContent).toContain('a, b, c, and 2 more')
   })
 
+  // It named the first locked file of eight, once the delete had started, and offered no way on.
+  it('names the locked items, and deletes exactly the others', async () => {
+    const locked = ['1', '2', '3', '4'].map((n) => `/work/locked ${n}.txt`)
+    const { target, onConfirm, onDeleteOthers } = await open(
+      ['/work/a', locked[0], '/work/folder', locked[1], locked[2], '/work/b', locked[3]],
+      [
+        { path: locked[0], block: 'locked', lock: locked[0] },
+        { path: '/work/folder', block: 'locked', lock: '/work/folder/in/deep.txt' },
+        ...locked.slice(1).map((path) => ({ path, block: 'locked' as const, lock: path })),
+      ],
+    )
+
+    expect(target.textContent).toContain('Can’t delete 5 of 7 items')
+    const text = target.querySelector('[data-test="delete-blocked"]')?.textContent
+    expect(text).toContain(
+      '5 items are locked, or hold something that is: locked 1.txt, folder, locked 2.txt, and 2 more.',
+    )
+    expect(text).toContain('then try again.')
+    press(target, tString('commands.fileShowInFileManager.label'))
+    expect(h.showInFinder).toHaveBeenCalledExactlyOnceWith(locked[0])
+    press(target, 'Delete the other 2')
+    expect(onDeleteOthers).toHaveBeenCalledExactlyOnceWith(['/work/a', '/work/b'])
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
+
+  it('says where the lock is for one item, which can hold it deep inside', async () => {
+    const lock = '/work/app/in/<deep>.txt'
+    const { target, onCancel, onConfirm, onDeleteOthers } = await open(
+      ['/work/app'],
+      [{ path: '/work/app', block: 'locked', lock }],
+    )
+
+    expect(target.textContent).toContain('Can’t delete “<deep>.txt”')
+    expect(target.querySelector('[data-test="delete-blocked"]')?.textContent).toContain(`${lock} is locked.`)
+    press(target, tString('commands.fileShowInFileManager.label'))
+    expect(h.showInFinder).toHaveBeenCalledExactlyOnceWith(lock)
+    pressEnter(target)
+    await settle()
+    expect(onCancel).toHaveBeenCalledOnce()
+    expect(onConfirm).not.toHaveBeenCalled()
+    expect(onDeleteOthers).not.toHaveBeenCalled()
+  })
+
   // Deleting "the others" of a selection that doesn't name the blocked item would delete that one too.
   it('offers no others when a blocked item isn’t among the selected paths', async () => {
-    const { target } = await open(['/work/a', '/work/b'], [{ path: '/private/work/b', block: 'readOnly' }])
+    const { target } = await open(['/work/a', '/work/b'], [{ path: '/private/work/b', block: 'readOnly', lock: null }])
 
     expect(target.querySelector('[data-test="delete-blocked"]')).not.toBeNull()
     expect(footerButtons(target).some((label) => label.startsWith('Delete'))).toBe(false)
   })
 
   it('leaves the trash alone, which takes such a folder along', async () => {
-    const { target, onConfirm } = await open(['/work/app'], [{ path: '/work/app', block: 'readOnly' }], {
+    const { target, onConfirm } = await open(['/work/app'], [{ path: '/work/app', block: 'readOnly', lock: null }], {
       isPermanent: false,
     })
 

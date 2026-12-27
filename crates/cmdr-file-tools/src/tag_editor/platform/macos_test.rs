@@ -58,8 +58,12 @@ async fn the_summary_counts_each_tag_once_per_file_across_spellings() {
     let bad = file_with(&dir, "bad.txt", None);
     xattr::set(native(&bad), TAGS_XATTR, b"garbage").unwrap();
 
-    let summary = summarize(disk(), vec![a, b, c, bad]).await;
-    assert_eq!(summary.item_count, 4);
+    let gone = file_with(&dir, "gone.txt", None);
+    std::fs::remove_file(native(&gone)).unwrap();
+
+    let summary = summarize(disk(), vec![a, b, c, bad, gone]).await;
+    assert_eq!(summary.item_count, 5);
+    assert_eq!(summary.gone, 1, "a file deleted meanwhile isn't one Cmdr can't read");
     assert_eq!(
         summary.unreadable, 1,
         "the undecodable file is counted, not read as untagged"

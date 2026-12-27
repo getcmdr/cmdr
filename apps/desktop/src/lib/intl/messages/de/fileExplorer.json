@@ -2710,6 +2710,10 @@
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
   },
+  "fileExplorer.tags.gone": "{count, plural, one {Ein Objekt ist nicht mehr da, deshalb lassen sich seine Tags nicht ändern.} other {{countText} Objekte sind nicht mehr da, deshalb lassen sich ihre Tags nicht ändern.}}",
+  "@fileExplorer.tags.gone": {
+    "sourceHash": "4edf354"
+  },
   "fileExplorer.tagFilter.title": "Nach Tags filtern",
   "@fileExplorer.tagFilter.title": {
     "sourceHash": "b927447"

@@ -95,6 +95,7 @@ const variantDetailFormatters: VariantDetailFormatters = {
     `Selected items: ${String(error.itemCount)}`,
     `Owned by another user: ${String(error.ownedByAnotherUser)}`,
     `Read-only: ${String(error.readOnly)}`,
+    `Locked: ${String(error.locked)}`,
     `First of them: ${error.named.map((item) => item.path).join(', ')}`,
   ],
   mounted_volume_inside: (error) => [`Mount point: ${error.mountPoint}`],

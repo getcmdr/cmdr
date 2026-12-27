@@ -826,13 +826,14 @@ trying can tell.
 
 **Two readers.** `parse_tags_plist` is lenient, for display: a bad plist or a non-array root reads as no tags, and
 non-string elements are dropped. `tags_io::read_for_merge` is the write path's: `XattrReadMode::Verified`, so a missing
-file is an error, then `parse_tags_plist_strict`, and a typed `TagReadError` (`Unreadable(VolumeError)` / `Undecodable`)
-otherwise. Decision/Why: a read-modify-write that took "couldn't read" for "untagged" replaced every tag on the file
-with the one being toggled (#541; reachable through write-without-read permission, an ACL, or a value another tool wrote
-oddly). Every merging write (`tags_io::toggle_colors`, the MCP `set` and `toggle`) goes through it and SKIPS a file it
-refuses, listing it in `TagToggleOutcome.skipped`; a skipped file also stays out of the all-have decision.
-`report_skips` logs each one and emits `tags-skipped { count }` to the main window, which raises the
-`fileExplorer.tags.skipped` warning toast
+file is an error, then `parse_tags_plist_strict`, and a typed `TagReadError` (`Unreadable(VolumeError)` /
+`Gone(VolumeError)` / `Undecodable`) otherwise. Decision/Why: a read-modify-write that took "couldn't read" for
+"untagged" replaced every tag on the file with the one being toggled (#541; reachable through write-without-read
+permission, an ACL, or a value another tool wrote oddly). Every merging write (`tags_io::toggle_colors`, the MCP `set`
+and `toggle`) goes through it and SKIPS a file it refuses, listing it in `TagToggleOutcome.skipped`; a skipped file also
+stays out of the all-have decision. `report_skips` logs each one and emits `tags-skipped { count, gone }` to the main
+window, which raises the `fileExplorer.tags.skipped` warning toast, or `fileExplorer.tags.gone` for files that aren't
+there anymore (`TagReadError::Gone`; "check that you can open it" would send someone after a deleted file)
 (`apps/desktop/src/lib/file-explorer/pane/file-operations/tags-skipped-toast.ts`). Pinned in `tags_write_test.rs`
 (malformed, non-string element, mode `0200`, mixed selection).
 
@@ -882,9 +883,10 @@ The ⌃T popover (`apps/desktop/src/lib/file-explorer/tags/CLAUDE.md`) reads and
 same way in the summary, the apply, the suggestions, and the rename.
 
 - **`get_tags_on_selection`** reads like a write reads (`read_for_merge`, strict), so the tri-state rows describe
-  exactly what an apply merges into; an unreadable or undecodable file counts as `unreadable` and the apply skips it.
-  Past the read tier it answers `timed_out` with an empty summary, and the popover shows no rows (a "still reading" note
-  and Try again): listing suggestions over an unread selection would offer its own tags as absent.
+  exactly what an apply merges into; an unreadable or undecodable file counts as `unreadable`, a deleted one as `gone`,
+  and the apply skips both. Past the read tier it answers `timed_out` with an empty summary, and the popover shows no
+  rows (a "still reading" note and Try again): listing suggestions over an unread selection would offer its own tags as
+  absent.
 - **`edit_tags`** (`tags_io::edit_tags`): the staged adds and removes, applied to each file's tags AS READ, then one
   write per file, ONE journaled `tag` operation credited to the person. Its id comes back for the toast's Undo.
 - **Suggestions** (`tags_io::known_tags`): every tag a pane showed (`read_on_group` notes them) or a write left, kept in

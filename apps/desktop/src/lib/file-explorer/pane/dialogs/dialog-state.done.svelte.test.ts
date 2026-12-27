@@ -114,6 +114,7 @@ const ADOPTED: AdoptedOperationData = {
   sourcePath: '/Volumes/Card/DCIM',
   destinationPath: '/Users/me/import',
   reverses: null,
+  zipEdit: null,
 }
 
 beforeEach(() => {

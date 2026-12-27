@@ -2698,6 +2698,10 @@
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
   },
+  "fileExplorer.tags.gone": "{count, plural, =1 {Одного елемента там більше немає, тож змінити його теги не можна.} one {{countText} елемента там більше немає, тож змінити їхні теги не можна.} few {{countText} елементів там більше немає, тож змінити їхні теги не можна.} many {{countText} елементів там більше немає, тож змінити їхні теги не можна.} other {{countText} елемента там більше немає, тож змінити їхні теги не можна.}}",
+  "@fileExplorer.tags.gone": {
+    "sourceHash": "4edf354"
+  },
   "fileExplorer.tagFilter.title": "Фільтрувати за тегами",
   "@fileExplorer.tagFilter.title": {
     "sourceHash": "b927447"

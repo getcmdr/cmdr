@@ -2702,6 +2702,10 @@
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
   },
+  "fileExplorer.tags.gone": "{count, plural, other {{countText} mục không còn ở đó nữa, nên không thể thay đổi thẻ của các mục đó.}}",
+  "@fileExplorer.tags.gone": {
+    "sourceHash": "4edf354"
+  },
   "fileExplorer.tagFilter.title": "Lọc theo thẻ",
   "@fileExplorer.tagFilter.title": {
     "sourceHash": "b927447"

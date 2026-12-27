@@ -288,6 +288,7 @@ describe('steering the operation that IS running', () => {
       sourcePath: '/Volumes/Card/DCIM',
       destinationPath: '/Users/me/import',
       reverses: null,
+      zipEdit: null,
     })
 
     expect(dialogs.startTransferProgress(copyProps())).toBe('started')

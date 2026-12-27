@@ -311,6 +311,7 @@ export type WriteOperationError =
       itemCount: number
       ownedByAnotherUser: number
       readOnly: number
+      locked: number
       named: BlockedDeleteSource[]
     }
   // A delete, trash, move, or rename of the person's own home folder, or a folder

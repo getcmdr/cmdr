@@ -5,13 +5,14 @@
 import type { TransferOperationType } from '#lib/file-explorer/types.js'
 import type { WriteOperationError } from '../write-operation-types'
 import { formatInteger } from '#lib/intl/number-format.js'
+import { blockedCount } from './folders-not-writable-message'
 import { w } from './transfer-error-catalog'
 import { getUserFriendlyMessage } from './transfer-error-messages'
 
 export function titleForReport(error: WriteOperationError, operationType: TransferOperationType): string {
   if (error.type === 'folders_not_writable') {
     return w('foldersNotWritable.title.some', {
-      blockedText: formatInteger(error.ownedByAnotherUser + error.readOnly),
+      blockedText: formatInteger(blockedCount(error)),
       totalText: formatInteger(error.itemCount),
     })
   }

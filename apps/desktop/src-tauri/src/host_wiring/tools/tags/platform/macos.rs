@@ -80,7 +80,7 @@ async fn write_colors(change: TagChange) -> TagsWritten {
                     .map(|skip| TagSkip {
                         path: skip.path.clone(),
                         reason: match skip.reason {
-                            TagReadError::Unreadable(_) => TagSkipReason::Unreadable,
+                            TagReadError::Unreadable(_) | TagReadError::Gone(_) => TagSkipReason::Unreadable,
                             TagReadError::Undecodable => TagSkipReason::Undecodable,
                         },
                     })

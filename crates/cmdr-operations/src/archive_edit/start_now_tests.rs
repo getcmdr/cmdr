@@ -255,3 +255,30 @@ async fn edits_of_two_archives_in_one_folder_run_side_by_side_unasked() {
         StartNowOutcome::Started
     );
 }
+
+/// The queue row says what an edit of a zip does, to which entry, and in which zip: "Deleting x.txt in
+/// a.zip". An archive edit's own type says only that a zip changes. Its rename and creates: `driver_tests.rs`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_waiting_edit_says_what_it_does_to_what_in_which_zip() {
+    let scene = Scene::new().await;
+    let (zip, out) = (Some("Remote/z/a.zip"), Some("RemoteSource"));
+    let deleting = scene.delete_in("/z/a.zip").await;
+    let copying = scene.put_into("/z/a.zip", false).await;
+    let moving = scene.put_into("/z/a.zip", true).await;
+
+    let rows = scene.engine.list_operations();
+    for (id, edit, name, from, to) in [
+        (deleting, WriteOperationType::Delete, "x.txt", zip, None),
+        (copying, WriteOperationType::Copy, "new.txt", out, zip),
+        (moving, WriteOperationType::Move, "new.txt", out, zip),
+    ] {
+        let row = rows.iter().find(|row| row.operation_id == id.as_str());
+        let items = row.and_then(|row| row.items.clone()).expect("a row with items");
+        assert_eq!(items.zip_edit, Some(edit));
+        assert_eq!(
+            (items.count, items.names.as_slice()),
+            (1, [name.to_string()].as_slice())
+        );
+        assert_eq!((items.from.as_deref(), items.to.as_deref()), (from, to), "{edit:?}");
+    }
+}

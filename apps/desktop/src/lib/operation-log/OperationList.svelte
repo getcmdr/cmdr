@@ -14,6 +14,8 @@
     import StatusGlyph from '#lib/ui/StatusGlyph.svelte'
     import type { IconName } from '#lib/ui/icons/icon-map.js'
     import { tString } from '#lib/intl/messages.svelte.js'
+    import { displayPath } from '#lib/utils/display-path.js'
+    import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
     import { claimKey } from '#lib/shortcuts/claim-key.js'
     import { eventMatchesCommand } from '#lib/shortcuts/index.js'
     import { formatDateTime } from '#lib/settings/reactive-settings.svelte.js'
@@ -78,7 +80,20 @@
 {#snippet operationCell({ row }: { row: OperationRow })}
     {@const glyph = statusGlyph(row.executionStatus)}
     <span class="op-item" data-op-id={row.opId}>
-        <span class="op-summary type-small-heading">{operationSummary(row)}</span>
+        <span class="op-head">
+            <span class="op-summary type-small-heading">{operationSummary(row)}</span>
+            {#if row.editedIn !== null}
+                {@const place = displayPath(row.editedIn)}
+                <!-- Where the edited file is, so three "Edited note.txt" tell themselves apart. Elided in the
+                     MIDDLE, so the server and the last folder both stay. -->
+                <span
+                    class="op-place type-small-note"
+                    aria-hidden="true"
+                    use:useShortenMiddle={{ text: place, preferBreakAt: place.includes('\\') ? '\\' : '/', tooltip: place }}
+                ></span>
+                <span class="sr-only">{place}</span>
+            {/if}
+        </span>
         <span class="op-line type-small-note">
             <span class="op-meta">
                 <span class="op-initiator">{initiatorLabel(row.initiator)}</span>
@@ -133,7 +148,25 @@
         width: 100%;
     }
 
+    .op-head {
+        display: flex;
+        align-items: baseline;
+        gap: var(--spacing-sm);
+        min-width: 0;
+    }
+
+    /* ❌ Never a content basis: `useShortenMiddle` rewrites the text from its ResizeObserver, and the
+       span would resize again in the same round (`QueueRowSummary`'s `.path.dest`). */
+    .op-place {
+        flex: 1 1 30%;
+        min-width: 30%;
+        overflow: hidden;
+        white-space: nowrap;
+        color: var(--color-text-tertiary);
+    }
+
     .op-summary {
+        min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;

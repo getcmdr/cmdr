@@ -423,7 +423,17 @@ impl crate::Operations {
             summary: OperationSummaryText {
                 source: summary_source,
                 destination: None,
-                items: None,
+                items: Some(crate::summary::into_zip_items(
+                    &*source_volume,
+                    &source_paths,
+                    parent.as_deref(),
+                    &archive_path,
+                    &dest_inner,
+                    (operation_type == WriteOperationType::ArchiveEdit).then_some(match is_move {
+                        true => WriteOperationType::Move,
+                        false => WriteOperationType::Copy,
+                    }),
+                )),
             },
             footprint,
             // A zip edit is a whole-archive temp+rename rewrite: it either lands or

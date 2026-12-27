@@ -2505,6 +2505,10 @@
   "@errors.write.foldersNotWritable.message.readOnlySome": {
     "sourceHash": "e183f8d"
   },
+  "errors.write.foldersNotWritable.message.lockedSome": "{count, plural, one {# объект защищен или содержит что-то защищенное: {names}.} few {# объекта защищены или содержат что-то защищенное: {names}.} many {# объектов защищены или содержат что-то защищенное: {names}.} other {# объекта защищены или содержат что-то защищенное: {names}.}}",
+  "@errors.write.foldersNotWritable.message.lockedSome": {
+    "sourceHash": "e2c0b67"
+  },
   "errors.write.foldersNotWritable.message.nothingDeleted": "Ничего не удалено.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {
     "sourceHash": "eda0cd6"
@@ -2512,6 +2516,10 @@
   "errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": "{platform, select, macos {Finder может удалить все, запросив пароль администратора.} windows {Администратор может удалить все. Обратитесь к тому, кто управляет этим компьютером.} other {Администратор может удалить все, например с помощью sudo в терминале.}}",
   "@errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": {
     "sourceHash": "029e080"
+  },
+  "errors.write.foldersNotWritable.suggestion.locked": "{platform, select, macos {Снимите флажок «Защита» в окне «Свойства» в Finder и попробуйте еще раз.} windows {Снимите флажок «Только чтение» в окне «Свойства» и попробуйте еще раз.} other {Снимите защиту и попробуйте еще раз.}}",
+  "@errors.write.foldersNotWritable.suggestion.locked": {
+    "sourceHash": "87d67df"
   },
   "errors.write.foldersNotWritable.suggestion.readOnly": "{platform, select, macos {Включите доступ на запись в окне «Свойства» в Finder и попробуйте еще раз.} windows {Включите доступ на запись в окне «Свойства» папки и попробуйте еще раз.} other {Включите доступ на запись и попробуйте еще раз.}}",
   "@errors.write.foldersNotWritable.suggestion.readOnly": {

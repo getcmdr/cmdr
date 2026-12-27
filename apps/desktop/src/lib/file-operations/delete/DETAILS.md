@@ -136,7 +136,7 @@ Deleting, trashing, moving, or renaming the person's own home folder, or a folde
 
 ## What a permanent delete can't take whole
 
-The walk's completion names the selected items holding a folder Cmdr can't change
+The walk's completion names the selected items holding a folder Cmdr can't change, or something locked
 (`crates/cmdr-operations/src/delete/DETAILS.md` § "A folder we can't change refuses the whole delete"). In permanent
 mode the dialog then shows why in place of the confirm UI (`foldersNotWritableMessage`, the words the error dialog has
 too).
@@ -144,10 +144,16 @@ too).
 - **It names the items**: the first three of each kind and "and N more", since "Can’t delete 1 of 2 items" alone leaves
   the person to find out which one. Names over 40 characters lose their middle (`../transfer/short-item-name.ts`).
 - **Cancel is the default button**, so a Return meant for the Delete that was there a moment ago deletes nothing.
+- **One locked item alone** is named with its path instead, the error dialog's words (`lockedItemMessage`): the lock can
+  sit deep inside the picked folder (`BlockedDeleteSource.lock`), which is also what "Show in Finder" shows.
 - **"Delete the other 2"** starts a delete of exactly the paths left (`onDeleteOthers`), with no preview: that one
-  walked them all. ❗ It's offered only when every blocked path is found among `sourcePaths` (`blockedDelete`): one that
-  isn't would be deleted as one of "the others".
-- **The trash switch stays**, since a trash takes such a folder along. Flipping it brings the confirm UI back.
+  walked them all. The backend asks about each item again right before it removes the first, so one locked since then
+  stops the delete whole. ❗ It's offered only when every blocked path is found among `sourcePaths` (`blockedDelete`):
+  one that isn't would be deleted as one of "the others".
+- **The selection stays** after Cancel: nothing started. A Delete pressed before the walk's answer does start, and its
+  refusal opens the error dialog, which offers no others.
+- **The trash switch stays**, since a trash takes such a folder along (a Locked item it refuses, by name). Flipping it
+  brings the confirm UI back.
 - An agent's press goes through to the start, whose refusal tells it why.
 
 ## In the trash already
@@ -229,10 +235,10 @@ counting bar and a time left (`../scan-progress.ts`), never a write-phase-sized 
   (#1432). The link notice says "link" on Windows, where the listing can't tell a junction from a symlink, and "symlink"
   elsewhere.
 - **Locked files**: `trashItemAtURL` refuses a Locked item, and so does a permanent delete. Both say so and suggest
-  unlocking via Finder. A delete's title names the locked item and its message has the path, since it can sit deep
-  inside the picked folder (`fileLockedMessage` in `../transfer/transfer-error-messages.ts`); any other refused
-  permission names its item in the title too. The trash reads it as `TrashRefusalKind::Locked` (backend
-  `delete/DETAILS.md` § "What a batch trash reports").
+  unlocking via Finder. A delete says it up front (§ "What a permanent delete can't take whole"). For one item its title
+  names what's locked and its message has the path, since it can sit deep inside the picked folder (`fileLockedMessage`
+  in `../transfer/transfer-error-messages.ts`); any other refused permission names its item in the title too. The trash
+  reads it as `TrashRefusalKind::Locked` (backend `delete/DETAILS.md` § "What a batch trash reports").
 - **No-trash volumes**: detected proactively via `supportsTrash`. The dialog forces permanent mode and shows a warning.
   If `trashItemAtURL` unexpectedly fails on a "supports trash" volume, the per-item error suggests Shift+F8.
 - **Partial failures**: the operation continues; successful items stay deleted/trashed, and a batch trash whose items

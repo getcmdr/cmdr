@@ -28,6 +28,7 @@ const SELECTION = {
   data: {
     itemCount: 3,
     unreadable: 0,
+    gone: 0,
     tags: [
       { name: 'Red', color: 6, count: 3 },
       { name: 'Project Alpha', color: 0, count: 2 },
@@ -171,7 +172,7 @@ describe('tag editor popover', () => {
 
   it('says it’s still reading when the read timed out, offers no row as absent, and retries', async () => {
     getTagsOnSelection.mockImplementationOnce(() =>
-      Promise.resolve({ data: { itemCount: 3, unreadable: 0, tags: [] }, timedOut: true }),
+      Promise.resolve({ data: { itemCount: 3, unreadable: 0, gone: 0, tags: [] }, timedOut: true }),
     )
     const { component, anchor } = mountPopover()
     await settle()

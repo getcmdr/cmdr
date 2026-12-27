@@ -38,14 +38,25 @@ pub enum TagReadError {
     /// The store refused the read: no read permission, an ACL, a dead mount, or nothing
     /// here stores tags (`VolumeError::NotSupported`).
     Unreadable(cmdr_fs::volume::VolumeError),
+    /// The file isn't there anymore (`VolumeError::NotFound`), so there's nothing to tag.
+    Gone(cmdr_fs::volume::VolumeError),
     /// The value isn't a plist array of strings, so Cmdr can't write it back whole.
     Undecodable,
+}
+
+impl From<cmdr_fs::volume::VolumeError> for TagReadError {
+    fn from(error: cmdr_fs::volume::VolumeError) -> Self {
+        match error {
+            cmdr_fs::volume::VolumeError::NotFound(_) => Self::Gone(error),
+            _ => Self::Unreadable(error),
+        }
+    }
 }
 
 impl std::fmt::Display for TagReadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Unreadable(e) => write!(
+            Self::Unreadable(e) | Self::Gone(e) => write!(
                 f,
                 "couldn't read the existing tags ({:?})",
                 cmdr_fs::log_error::LogError(e)

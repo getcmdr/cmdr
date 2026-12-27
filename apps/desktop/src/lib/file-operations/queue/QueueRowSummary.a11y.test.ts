@@ -31,6 +31,7 @@ const items: OperationItems = {
   names: ['a', 'b', 'c'],
   from: '~/Dropbox',
   to: 'cmdr-s3-test/target/folder',
+  zipEdit: null,
 }
 
 beforeEach(() => {

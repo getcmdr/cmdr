@@ -2505,6 +2505,10 @@
   "@errors.write.foldersNotWritable.message.readOnlySome": {
     "sourceHash": "e183f8d"
   },
+  "errors.write.foldersNotWritable.message.lockedSome": "{count, plural, one {# objekt är låst eller innehåller något som är det: {names}.} other {# objekt är låsta eller innehåller något som är det: {names}.}}",
+  "@errors.write.foldersNotWritable.message.lockedSome": {
+    "sourceHash": "e2c0b67"
+  },
   "errors.write.foldersNotWritable.message.nothingDeleted": "Ingenting har raderats.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {
     "sourceHash": "eda0cd6"
@@ -2512,6 +2516,10 @@
   "errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": "{platform, select, macos {Finder kan radera allt efter att ha bett om ett administratörslösenord.} windows {En administratör kan radera allt. Fråga den som hanterar den här datorn.} other {En administratör kan radera allt, till exempel med sudo i en terminal.}}",
   "@errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": {
     "sourceHash": "029e080"
+  },
+  "errors.write.foldersNotWritable.suggestion.locked": "{platform, select, macos {Avmarkera Låst i Visa info i Finder och försök igen.} windows {Avmarkera ”Skrivskyddad” i Egenskaper och försök igen.} other {Lås upp och försök igen.}}",
+  "@errors.write.foldersNotWritable.suggestion.locked": {
+    "sourceHash": "87d67df"
   },
   "errors.write.foldersNotWritable.suggestion.readOnly": "{platform, select, macos {Slå på skrivåtkomst i Visa info i Finder och försök igen.} windows {Slå på skrivåtkomst i mappens Egenskaper och försök igen.} other {Slå på skrivåtkomst och försök igen.}}",
   "@errors.write.foldersNotWritable.suggestion.readOnly": {

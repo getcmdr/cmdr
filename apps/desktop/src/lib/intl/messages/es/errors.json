@@ -2505,6 +2505,10 @@
   "@errors.write.foldersNotWritable.message.readOnlySome": {
     "sourceHash": "e183f8d"
   },
+  "errors.write.foldersNotWritable.message.lockedSome": "{count, plural, one {# elemento está bloqueado o contiene algo que lo está: {names}.} many {# elementos están bloqueados o contienen algo que lo está: {names}.} other {# elementos están bloqueados o contienen algo que lo está: {names}.}}",
+  "@errors.write.foldersNotWritable.message.lockedSome": {
+    "sourceHash": "e2c0b67"
+  },
   "errors.write.foldersNotWritable.message.nothingDeleted": "No se ha eliminado nada.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {
     "sourceHash": "eda0cd6"
@@ -2512,6 +2516,10 @@
   "errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": "{platform, select, macos {El Finder puede eliminarlo todo después de pedir una contraseña de administrador.} windows {Con permisos de administrador se puede eliminar todo. Pregunta a quien administre este PC.} other {Con permisos de administrador se puede eliminar todo, por ejemplo con sudo en un terminal.}}",
   "@errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": {
     "sourceHash": "029e080"
+  },
+  "errors.write.foldersNotWritable.suggestion.locked": "{platform, select, macos {Desmarca Bloqueado en Obtener información, en el Finder, e inténtalo de nuevo.} windows {Desmarca “Solo lectura” en Propiedades e inténtalo de nuevo.} other {Quita el bloqueo e inténtalo de nuevo.}}",
+  "@errors.write.foldersNotWritable.suggestion.locked": {
+    "sourceHash": "87d67df"
   },
   "errors.write.foldersNotWritable.suggestion.readOnly": "{platform, select, macos {Activa el acceso de escritura en Obtener información, en el Finder, e inténtalo de nuevo.} windows {Activa el acceso de escritura en las Propiedades de la carpeta e inténtalo de nuevo.} other {Activa el acceso de escritura e inténtalo de nuevo.}}",
   "@errors.write.foldersNotWritable.suggestion.readOnly": {

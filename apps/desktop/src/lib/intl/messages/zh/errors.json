@@ -2504,6 +2504,10 @@
   "@errors.write.foldersNotWritable.message.readOnlySome": {
     "sourceHash": "e183f8d"
   },
+  "errors.write.foldersNotWritable.message.lockedSome": "{count, plural, other {# 个项目已锁定，或者包含已锁定的内容：{names}。}}",
+  "@errors.write.foldersNotWritable.message.lockedSome": {
+    "sourceHash": "e2c0b67"
+  },
   "errors.write.foldersNotWritable.message.nothingDeleted": "什么都没有删除。",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {
     "sourceHash": "eda0cd6"
@@ -2511,6 +2515,10 @@
   "errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": "{platform, select, macos {Finder 问你要管理员密码之后，可以全部删除。} windows {管理员可以全部删除。问问管理这台电脑的人。} other {管理员可以全部删除，比如在终端里用 sudo。}}",
   "@errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": {
     "sourceHash": "029e080"
+  },
+  "errors.write.foldersNotWritable.suggestion.locked": "{platform, select, macos {在 Finder 的“显示简介”里取消勾选“已锁定”，然后再试一次。} windows {在“属性”里取消勾选“只读”，然后再试一次。} other {解锁后再试一次。}}",
+  "@errors.write.foldersNotWritable.suggestion.locked": {
+    "sourceHash": "87d67df"
   },
   "errors.write.foldersNotWritable.suggestion.readOnly": "{platform, select, macos {在 Finder 的“显示简介”里打开写入权限，然后再试一次。} windows {在文件夹的“属性”里打开写入权限，然后再试一次。} other {打开写入权限，然后再试一次。}}",
   "@errors.write.foldersNotWritable.suggestion.readOnly": {

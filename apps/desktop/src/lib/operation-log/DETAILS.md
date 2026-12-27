@@ -23,10 +23,11 @@ Depth behind `CLAUDE.md`. The durable journal, its schema, and the rollback engi
   the pending rollback question, and per-operation refusals.
 - `OperationList.svelte`: the left pane, a one-column `ColumnList` `grid` whose cursor is the selection. Each row
   carries `data-op-id` (the E2E hook), the summary, who and when, a `StatusGlyph` when the operation didn't run to its
-  end, and the rollback state in its color. "Load more" sits under it. Decision/Why a `grid` and not a `listbox`: a
-  `listbox` puts its role on the viewport and gives options `tabindex=-1`, so a click focuses an option, and a second
-  focus model for one list isn't worth it; the grid already owns focus and its active descendant, with the same keys and
-  announcements.
+  end, the edited file's folder beside an edit's name (`editedIn`, elided in the middle, whole on hover: two files
+  called `note.txt` read apart), and the rollback state in its color. "Load more" sits under it. Decision/Why a `grid`
+  and not a `listbox`: a `listbox` puts its role on the viewport and gives options `tabindex=-1`, so a click focuses an
+  option, and a second focus model for one list isn't worth it; the grid already owns focus and its active descendant,
+  with the same keys and announcements.
 - `OperationDetail.svelte`: the right pane's header (`#op-head-<id>`, badges, the route line, the standing notice or
   refusal as `#op-reason-<id>` / `.op-refusal`) over `OperationTree.svelte`.
 - `OperationTree.svelte`: a `ColumnList` `treegrid` (name with indent, disclosure, checkbox; size; status), the header's

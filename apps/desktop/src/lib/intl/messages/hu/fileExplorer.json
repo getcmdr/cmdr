@@ -2699,6 +2699,10 @@
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
   },
+  "fileExplorer.tags.gone": "{count, plural, one {Egy elem már nincs ott, ezért a címkéi nem módosíthatók.} other {{countText} elem már nincs ott, ezért a címkéik nem módosíthatók.}}",
+  "@fileExplorer.tags.gone": {
+    "sourceHash": "4edf354"
+  },
   "fileExplorer.tagFilter.title": "Szűrés címke szerint",
   "@fileExplorer.tagFilter.title": {
     "sourceHash": "b927447"

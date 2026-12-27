@@ -51,7 +51,7 @@ function stateOf(count: number, readable: number): TagState {
  * other known tag (Cmdr's, Finder's, the seven colors), each name once.
  */
 export function buildRows(selection: TagsOnSelection, suggestions: TagRef[]): TagRow[] {
-  const readable = Math.max(selection.itemCount - selection.unreadable, 0)
+  const readable = Math.max(selection.itemCount - selection.unreadable - selection.gone, 0)
   const rows: TagRow[] = []
   const seen = new Set<string>()
   for (const tag of selection.tags) {

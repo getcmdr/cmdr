@@ -163,12 +163,14 @@ pub struct FunctionKeyBarHideRequested;
 
 /// `tags-skipped`: a color-tag toggle (keyboard command or context-menu circle) left
 /// `count` files alone because their existing tags couldn't be read or fully decoded
-/// (`file_system::tags_io::toggle_colors`). Emitted to the main window, which raises a
-/// warning toast, so the person learns why those files didn't change color.
+/// (`file_system::tags_io::toggle_colors`), and `gone` more because they aren't there any
+/// more. Emitted to the main window, which raises a warning toast, so the person learns why
+/// those files didn't change color.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
 #[serde(rename_all = "camelCase")]
 pub struct TagsSkipped {
     pub count: u32,
+    pub gone: u32,
 }
 
 /// `tags-may-have-changed`: the Finder tags of these rows may read differently on disk now: a

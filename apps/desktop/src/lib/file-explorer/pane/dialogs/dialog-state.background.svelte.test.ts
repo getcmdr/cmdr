@@ -541,6 +541,7 @@ describe('an archive password, for a job with no dialog', () => {
         sourcePath: SOURCE_FOLDER,
         destinationPath: '/Users/me/backup',
         reverses: null,
+        zipEdit: null,
       })
       expect(dialogs.showTransferProgressDialog).toBe(true)
       // What the adopted view does as it mounts.

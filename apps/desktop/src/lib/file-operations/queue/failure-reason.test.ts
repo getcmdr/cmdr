@@ -96,7 +96,8 @@ describe('failureIncidentFor', () => {
         itemCount: 1,
         ownedByAnotherUser: 0,
         readOnly: 1,
-        named: [{ path, block: 'readOnly' }],
+        locked: 0,
+        named: [{ path, block: 'readOnly', lock: null }],
       },
     ]
     for (const error of errors) {

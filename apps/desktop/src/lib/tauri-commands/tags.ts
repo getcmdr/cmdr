@@ -4,17 +4,17 @@
 
 import { type UnlistenFn } from '@tauri-apps/api/event'
 import { commands, events } from '#lib/ipc/bindings.js'
-import type { Initiator, TagRenameRequest, WriteOperationStartResult } from '#lib/ipc/bindings.js'
+import type { Initiator, TagRenameRequest, TagsSkipped, WriteOperationStartResult } from '#lib/ipc/bindings.js'
 import { forwardIpc, throwIpcError } from './ipc-types'
 
 /**
- * Listens for `tags-skipped`: a toggle left `count` files alone because their
- * existing tags couldn't be read or decoded. Emitted by both the keyboard command
+ * Listens for `tags-skipped`: a tag change left `count` files alone because their
+ * existing tags couldn't be read or decoded, and `gone` more because they aren't there anymore. Emitted by both the keyboard command
  * and the context-menu circles.
  */
-export function onTagsSkipped(handler: (count: number) => void): Promise<UnlistenFn> {
+export function onTagsSkipped(handler: (skipped: TagsSkipped) => void): Promise<UnlistenFn> {
   return events.tagsSkipped.listen((event) => {
-    handler(event.payload.count)
+    handler(event.payload)
   })
 }
 

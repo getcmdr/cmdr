@@ -423,6 +423,7 @@ describe('QueueRow', () => {
             names: ['a', 'b', 'c'],
             from: '~/Dropbox',
             to: 'cmdr-s3-test/target/folder',
+            zipEdit: null,
           },
         },
       },
@@ -441,7 +442,7 @@ describe('QueueRow', () => {
         snapshot: {
           ...base.snapshot,
           destination: null,
-          items: { count: 3, kinds: null, names: ['a', 'b', 'c'], from: '~/Downloads', to: null },
+          items: { count: 3, kinds: null, names: ['a', 'b', 'c'], from: '~/Downloads', to: null, zipEdit: null },
         },
       },
     })
@@ -449,6 +450,24 @@ describe('QueueRow', () => {
       'Deleting 3 items in Downloads',
     )
     expect(target.querySelector('.arrow')).toBeNull()
+  })
+
+  it('names the entry and the zip a delete inside one is about', () => {
+    const base = buildRow('queued', 'archive_edit')
+    render({
+      row: {
+        ...base,
+        snapshot: {
+          ...base.snapshot,
+          source: 'r2.bin',
+          destination: null,
+          items: { count: 1, kinds: null, names: ['r2.bin'], from: '~/work/big.zip', to: null, zipEdit: 'delete' },
+        },
+      },
+    })
+    expect(target.querySelector('.summary-row')?.textContent.replace(/\s+/g, ' ').trim()).toBe(
+      'Deleting r2.bin in big.zip',
+    )
   })
 
   it('leaves a restoring reversal its arrow, which already says which way the files go', () => {

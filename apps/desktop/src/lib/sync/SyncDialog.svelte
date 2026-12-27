@@ -355,7 +355,7 @@
                 operationType: 'sync',
                 sourcePath: left.path,
                 destinationPath: right.path,
-                reverses: null,
+                reverses: null, zipEdit: null,
             })
         })
     }

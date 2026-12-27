@@ -3961,6 +3961,16 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.foldersNotWritable.message.lockedSome": "{count, plural, one {# item is locked, or holds something that is: {names}.} other {# items are locked, or hold something that is: {names}.}}",
+  "@errors.write.foldersNotWritable.message.lockedSome": {
+    "description": "Why some of several selected items can't be deleted: each is a locked file or folder, or a folder with something locked inside. Locked is what macOS calls it (the checkbox in Finder's Get Info), so use its word in your language. Can follow errors.write.foldersNotWritable.message.readOnlySome as a sentence of its own, about other items.",
+    "placeholders": {
+      "count": "how many of the selected items this is about",
+      "names": "their names, the first three and how many more, as a list in your language, e.g. \"app, lib, photos, and 2 more\" (the last part is transfer.compress.leftOutMore)"
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.foldersNotWritable.message.nothingDeleted": "Nothing was deleted.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {
     "description": "Last sentence of the explanation in the error dialog, after the reason: a permanent delete was refused before it removed anything. A whole sentence of its own.",
@@ -3970,6 +3980,12 @@
   "errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": "{platform, select, macos {Finder can delete everything after asking for an administrator’s password.} windows {An administrator can delete everything. Ask whoever manages this PC.} other {An administrator can delete everything, for example with sudo in a terminal.}}",
   "@errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": {
     "description": "The way out under errors.write.foldersNotWritable.message.ownedByAnotherUserOne or …Some. Plain text. “Everything” is the selected items with all they hold. On macOS a “Show in Finder” button sits below. sudo is a command and stays as it is. Word it like errors.write.trashRefused.suggestion.ownedByAnotherUser.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.foldersNotWritable.suggestion.locked": "{platform, select, macos {Uncheck Locked in Finder’s Get Info, then try again.} windows {Uncheck Read-only in Properties, then try again.} other {Take off the lock, then try again.}}",
+  "@errors.write.foldersNotWritable.suggestion.locked": {
+    "description": "The way out under errors.write.foldersNotWritable.message.lockedSome. Plain text. It can be about one item or many. macOS: “Get Info” is Finder's window and “Locked” its checkbox, so use macOS's own names for both, as in errors.write.fileLocked.suggestion. Windows: “Properties” is File Explorer's window and “Read-only” its checkbox.",
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },

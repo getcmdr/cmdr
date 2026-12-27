@@ -30,7 +30,7 @@ import { tString } from '#lib/intl/messages.svelte.js'
 import { volumeGoneMessage } from './transfer-error-volume-gone'
 import { keptAsideSentences, offTheirNames, replacementSentences } from './kept-aside-sentences'
 import { joinSentences } from '#lib/intl/sentence-join.js'
-import { cantDeleteTitle } from './folders-not-writable-message'
+import { cantDeleteTitle, lockedItemMessage } from './folders-not-writable-message'
 import { deletedSoFar, movedSoFar } from './transfer-error-so-far'
 import { colorizeSize } from '#lib/file-explorer/selection/selection-info-utils.js'
 import { escapeHtml } from '#lib/tooltip/tooltip.js'
@@ -182,13 +182,15 @@ function fileLockedMessage(
   op: TransferOperationType,
   progress: ProgressAtStop | null,
 ): FriendlyErrorMessage {
-  const suggestion = w('fileLocked.suggestion')
-  if (op !== 'delete') return { title: w('fileLocked.title'), message: w('fileLocked.message'), suggestion }
-  return {
-    title: cantDeleteTitle(path),
-    message: joinSentences([w('fileLocked.itemLocked', { path: pathHtml(path) }), ...deletedSoFar(op, progress)]),
-    suggestion,
+  if (op !== 'delete') {
+    return {
+      title: w('fileLocked.title'),
+      message: w('fileLocked.message'),
+      suggestion: w('fileLocked.suggestion'),
+    }
   }
+  const { title, message, suggestion } = lockedItemMessage(path)
+  return { title, message: joinSentences([message, ...deletedSoFar(op, progress)]), suggestion }
 }
 
 /**

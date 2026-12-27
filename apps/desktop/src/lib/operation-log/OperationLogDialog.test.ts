@@ -71,6 +71,7 @@ function opRow(overrides: Partial<OperationRow>): OperationRow {
     kind: 'copy',
     archiveSubkind: null,
     editedFile: null,
+    editedIn: null,
     initiator: 'user',
     executionStatus: 'done',
     rollbackState: 'rollbackable',
@@ -581,10 +582,28 @@ describe('rolling back', () => {
   })
 })
 
+describe('the edits of files with one name', () => {
+  it('says where each file is, beside its name', async () => {
+    const edit = { kind: 'edit', itemCount: 1, editedFile: 'note.txt' } as const
+    setEntries([
+      opRow({ ...edit, opId: 'op-server', editedIn: 'sftp://test_user_1@testnas.local/srv/edit' }),
+      opRow({ ...edit, opId: 'op-zip', editedIn: '/Users/test_user_1/pack.zip' }),
+      opRow({ opId: 'op-copy' }),
+    ])
+    const target = await mountDialog()
+
+    const placeIn = (opId: string) => target.querySelector(`[data-op-id="${opId}"] .op-head .sr-only`)?.textContent
+    expect(placeIn('op-server')).toBe('sftp://test_user_1@testnas.local/srv/edit')
+    expect(placeIn('op-zip')).toBe('/Users/test_user_1/pack.zip')
+    expect(placeIn('op-copy')).toBeUndefined()
+    target.remove()
+  })
+})
+
 describe('undoing an edit of a server’s file', () => {
   it('asks the put-back question, which looks at the server, never the plain rollback', async () => {
     ipc.getOperationLogTree.mockResolvedValue(treeView([fileRow(1, { label: 'site.conf' })]))
-    setEntries([opRow({ opId: 'op-edit', kind: 'edit', itemCount: 1, editedFile: 'site.conf' })])
+    setEntries([opRow({ opId: 'op-edit', kind: 'edit', itemCount: 1, editedFile: 'site.conf', editedIn: '/etc' })])
     const target = await mountDialog()
     // The list's row and the details' title.
     expect(target.textContent.split('Edited site.conf')).toHaveLength(3)

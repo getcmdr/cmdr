@@ -2505,6 +2505,10 @@
   "@errors.write.foldersNotWritable.message.readOnlySome": {
     "sourceHash": "e183f8d"
   },
+  "errors.write.foldersNotWritable.message.lockedSome": "{count, plural, one {# élément est verrouillé ou contient quelque chose qui l’est : {names}.} many {# éléments sont verrouillés ou contiennent quelque chose qui l’est : {names}.} other {# éléments sont verrouillés ou contiennent quelque chose qui l’est : {names}.}}",
+  "@errors.write.foldersNotWritable.message.lockedSome": {
+    "sourceHash": "e2c0b67"
+  },
   "errors.write.foldersNotWritable.message.nothingDeleted": "Rien n’a été supprimé.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {
     "sourceHash": "eda0cd6"
@@ -2512,6 +2516,10 @@
   "errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": "{platform, select, macos {Le Finder peut tout supprimer après avoir demandé un mot de passe d’administrateur.} windows {Un administrateur peut tout supprimer. Demandez à la personne qui gère ce PC.} other {Un administrateur peut tout supprimer, par exemple avec sudo dans un terminal.}}",
   "@errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": {
     "sourceHash": "029e080"
+  },
+  "errors.write.foldersNotWritable.suggestion.locked": "{platform, select, macos {Décochez Verrouillé dans la fenêtre Lire les informations du Finder, puis réessayez.} windows {Décochez « Lecture seule » dans les Propriétés, puis réessayez.} other {Retirez le verrouillage, puis réessayez.}}",
+  "@errors.write.foldersNotWritable.suggestion.locked": {
+    "sourceHash": "87d67df"
   },
   "errors.write.foldersNotWritable.suggestion.readOnly": "{platform, select, macos {Activez l’accès en écriture dans la fenêtre Lire les informations du Finder, puis réessayez.} windows {Activez l’accès en écriture dans les Propriétés du dossier, puis réessayez.} other {Activez l’accès en écriture, puis réessayez.}}",
   "@errors.write.foldersNotWritable.suggestion.readOnly": {

@@ -2505,6 +2505,10 @@
   "@errors.write.foldersNotWritable.message.readOnlySome": {
     "sourceHash": "e183f8d"
   },
+  "errors.write.foldersNotWritable.message.lockedSome": "{count, plural, other {# 個項目已鎖定，或包含已鎖定的內容：{names}。}}",
+  "@errors.write.foldersNotWritable.message.lockedSome": {
+    "sourceHash": "e2c0b67"
+  },
   "errors.write.foldersNotWritable.message.nothingDeleted": "沒有刪除任何項目。",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {
     "sourceHash": "eda0cd6"
@@ -2512,6 +2516,10 @@
   "errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": "{platform, select, macos {Finder 要求輸入管理者密碼之後，可以全部刪除。} windows {管理者可以全部刪除。請問問管理這台電腦的人。} other {管理者可以全部刪除，例如在終端機裡用 sudo。}}",
   "@errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": {
     "sourceHash": "029e080"
+  },
+  "errors.write.foldersNotWritable.suggestion.locked": "{platform, select, macos {在 Finder 的「取得資訊」裡取消勾選「已鎖定」，然後再試一次。} windows {在「內容」裡取消勾選「唯讀」，然後再試一次。} other {解鎖後再試一次。}}",
+  "@errors.write.foldersNotWritable.suggestion.locked": {
+    "sourceHash": "87d67df"
   },
   "errors.write.foldersNotWritable.suggestion.readOnly": "{platform, select, macos {在 Finder 的「取得資訊」裡開啟寫入權限，然後再試一次。} windows {在資料夾的「內容」裡開啟寫入權限，然後再試一次。} other {開啟寫入權限，然後再試一次。}}",
   "@errors.write.foldersNotWritable.suggestion.readOnly": {

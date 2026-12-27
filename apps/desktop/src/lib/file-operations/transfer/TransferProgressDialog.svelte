@@ -14,6 +14,7 @@
         RollbackSupport,
         SpaceShortfall,
         TagRenameRequest,
+        WriteOperationType,
     } from '#lib/ipc/bindings.js'
     import type { CompletionView, TransferCompletePayload } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
     import { getSetting } from '#lib/settings/index.js'
@@ -70,6 +71,8 @@
          *  runs as a delete). ❌ Never inferred from the `rolling_back` phase:
          *  a CANCELLED copy wears that phase too, and it really is deleting. */
         reverses?: OpKind | null
+        /** What an adopted edit of a zip does to its entries, for the title. */
+        zipEdit?: WriteOperationType | null
         operationType: TransferOperationType
         /** Started only. */
         sourcePaths?: string[]
@@ -155,6 +158,7 @@
     const {
         adoptOperationId,
         reverses = null,
+        zipEdit = null,
         operationType,
         sourcePaths = [],
         sourceFolderPath,
@@ -390,6 +394,7 @@
     const dialogTitle = $derived(
         progressTitle({
             operationType,
+            zipEdit,
             opKind,
             phase,
             filesTotal,

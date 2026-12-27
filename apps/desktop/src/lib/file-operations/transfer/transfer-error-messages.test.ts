@@ -870,7 +870,8 @@ describe('getUserFriendlyMessage: a delete that can’t start', () => {
         itemCount: 2000,
         ownedByAnotherUser: 0,
         readOnly,
-        named: names.map((name) => ({ path: `/work/${name}`, block: 'readOnly' as const })),
+        locked: 0,
+        named: names.map((name) => ({ path: `/work/${name}`, block: 'readOnly' as const, lock: null })),
       },
       'delete',
     )

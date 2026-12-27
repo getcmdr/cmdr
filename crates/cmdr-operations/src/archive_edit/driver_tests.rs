@@ -436,6 +436,59 @@ async fn a_rename_in_a_zip_is_journaled_as_an_edit() {
     assert_eq!(read_entry(&edit.path, "new.txt").as_deref(), Some(b"old".as_slice()));
 }
 
+/// "Renaming old.txt in a.zip", "Creating folder docs in a.zip": the queue row's words. On this
+/// single-thread runtime the edit only starts once the test waits, so its row is still there.
+#[tokio::test]
+async fn a_rename_and_a_create_in_a_zip_name_the_entry_and_the_zip() {
+    for expected in [
+        WriteOperationType::Rename,
+        WriteOperationType::CreateFolder,
+        WriteOperationType::CreateFile,
+    ] {
+        let edit = EditHistory::new();
+        let zip = crate::testing::app_path_of(&edit.path);
+        let at = |name: &str| crate::testing::app_path_of(&edit.path.join(name));
+        let (engine, user) = (&edit.engine, Initiator::User);
+        match expected {
+            WriteOperationType::Rename => engine
+                .rename_managed(
+                    at("old.txt"),
+                    crate::testing::rename_target(&at("new.txt")),
+                    false,
+                    root_volume_id(),
+                    user,
+                )
+                .await
+                .expect("start rename"),
+            WriteOperationType::CreateFolder => drop(
+                engine
+                    .create_directory_managed(None, zip.clone(), "made".into(), user)
+                    .await
+                    .expect("start mkdir"),
+            ),
+            _ => drop(
+                engine
+                    .create_file_managed(None, zip.clone(), "made".into(), user)
+                    .await
+                    .expect("start mkfile"),
+            ),
+        }
+
+        let rows = engine.list_operations();
+        let items = rows[0].items.clone().expect("a row with items");
+        let name = if expected == WriteOperationType::Rename {
+            "old.txt"
+        } else {
+            "made"
+        };
+        assert_eq!(items.zip_edit, Some(expected));
+        assert_eq!(items.names, [name]);
+        let zip = crate::summary::local_location(&edit.path);
+        assert_eq!((items.from, items.to), (Some(zip), None));
+        edit.settled(1).await;
+    }
+}
+
 #[tokio::test]
 async fn a_same_name_rename_in_a_zip_leaves_no_journal_row() {
     let edit = EditHistory::new();

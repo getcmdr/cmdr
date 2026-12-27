@@ -2505,6 +2505,10 @@
   "@errors.write.foldersNotWritable.message.readOnlySome": {
     "sourceHash": "e183f8d"
   },
+  "errors.write.foldersNotWritable.message.lockedSome": "{count, plural, one {# елемент замкнено або він містить щось замкнене: {names}.} few {# елементи замкнено або вони містять щось замкнене: {names}.} many {# елементів замкнено або вони містять щось замкнене: {names}.} other {# елемента замкнено або вони містять щось замкнене: {names}.}}",
+  "@errors.write.foldersNotWritable.message.lockedSome": {
+    "sourceHash": "e2c0b67"
+  },
   "errors.write.foldersNotWritable.message.nothingDeleted": "Нічого не видалено.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {
     "sourceHash": "eda0cd6"
@@ -2512,6 +2516,10 @@
   "errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": "{platform, select, macos {Finder може видалити все, запитавши пароль адміністратора.} windows {Адміністратор може видалити все. Зверніться до того, хто керує цим ПК.} other {Адміністратор може видалити все, наприклад командою sudo в терміналі.}}",
   "@errors.write.foldersNotWritable.suggestion.ownedByAnotherUser": {
     "sourceHash": "029e080"
+  },
+  "errors.write.foldersNotWritable.suggestion.locked": "{platform, select, macos {Зніміть позначку «Замкнено» у «Досьє» у Finder і спробуйте ще раз.} windows {Зніміть позначку «Тільки читання» у «Властивостях» і спробуйте ще раз.} other {Зніміть блокування і спробуйте ще раз.}}",
+  "@errors.write.foldersNotWritable.suggestion.locked": {
+    "sourceHash": "87d67df"
   },
   "errors.write.foldersNotWritable.suggestion.readOnly": "{platform, select, macos {Увімкніть доступ на запис у «Досьє» у Finder і спробуйте ще раз.} windows {Увімкніть доступ на запис у «Властивостях» папки і спробуйте ще раз.} other {Увімкніть доступ на запис і спробуйте ще раз.}}",
   "@errors.write.foldersNotWritable.suggestion.readOnly": {

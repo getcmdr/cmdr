@@ -134,7 +134,7 @@
   },
   "queue.row.itemsInFolder": "in {folder}",
   "@queue.row.itemsInFolder": {
-    "description": "Names the folder a delete or trash row is clearing items from, right after what it acts on, e.g. \"Deleting 3 items in Downloads\". A copy or move names its source folder bare, with an arrow to the destination after it, so only a row without a destination needs the preposition. Keep it short: the full path is in the tooltip.",
+    "description": "Names the folder a delete or trash row is clearing items from, right after what it acts on, e.g. \"Deleting 3 items in Downloads\". The folder can also be the zip file an edit happens in: \"Deleting r2.bin in big.zip\". A copy or move names its source folder bare, with an arrow to the destination after it, so only a row without a destination needs the preposition. Keep it short: the full path is in the tooltip.",
     "placeholders": {
       "folder": {
         "type": "String",

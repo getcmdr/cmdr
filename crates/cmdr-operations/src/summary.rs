@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 
 use super::manager::{OperationItems, OperationSummaryText};
-use super::types::ItemKinds;
+use super::types::{ItemKinds, WriteOperationType};
 
 /// How many top-level names the row's tooltip lists; past that it says how
 /// many more there are.
@@ -106,6 +106,56 @@ fn items_named(
         names: names.collect(),
         from,
         to,
+        zip_edit: None,
+    }
+}
+
+/// The entries an edit of the zip at `archive` acts on, by name: they're `from` the zip
+/// itself, whichever folder of it holds them, so the row reads "Deleting r2.bin in big.zip".
+/// `parent` is the drive the zip is on.
+pub(crate) fn zip_entry_items<'a>(
+    parent: Option<&dyn cmdr_fs::volume::Volume>,
+    archive: &AppPath,
+    entries: impl ExactSizeIterator<Item = &'a str>,
+    edit: WriteOperationType,
+) -> OperationItems {
+    let names = entries.len();
+    let shown = entries
+        .take(ITEM_NAMES_SHOWN)
+        .map(|inner| inner.rsplit('/').next().unwrap_or(inner).to_string());
+    OperationItems {
+        zip_edit: Some(edit),
+        ..items_named(names, shown, None, Some(zip_location(parent, archive)), None)
+    }
+}
+
+/// `sources` going into folder `inner` (`""` for its top) of the zip at `archive`. `edit` is
+/// `None` for a compress, whose operation type says it already.
+pub(crate) fn into_zip_items(
+    source_volume: &dyn cmdr_fs::volume::Volume,
+    sources: &[AppPathBuf],
+    parent: Option<&dyn cmdr_fs::volume::Volume>,
+    archive: &AppPath,
+    inner: &str,
+    edit: Option<WriteOperationType>,
+) -> OperationItems {
+    let zip = zip_location(parent, archive);
+    let to = match inner.trim_matches('/') {
+        "" => zip,
+        inner => format!("{zip}/{inner}"),
+    };
+    OperationItems {
+        to: Some(to),
+        zip_edit: edit,
+        ..volume_items_at(source_volume, sources, None, None)
+    }
+}
+
+/// Where a zip is, as a person reads it. A drive that's gone can't be named, so its zip is by path.
+fn zip_location(parent: Option<&dyn cmdr_fs::volume::Volume>, archive: &AppPath) -> String {
+    match parent {
+        Some(parent) => volume_location(parent, archive),
+        None => local_location_at(archive),
     }
 }
 

@@ -1078,7 +1078,7 @@ pub struct ScanPreviewCompleteEvent {
     #[serde(default)]
     pub online_only_found: bool,
     /// A delete's selected items that can't be removed whole, since a folder in
-    /// them takes no changes from us. The confirmation offers no permanent delete
+    /// them takes no changes from us or something in them is locked. The confirmation offers no permanent delete
     /// of these, so none ever stops halfway. Empty for every other walk.
     /// See `delete/unwritable_folders.rs`.
     #[serde(default)]

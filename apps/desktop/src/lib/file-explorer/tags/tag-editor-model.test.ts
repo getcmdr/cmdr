@@ -18,6 +18,7 @@ import {
 const selection: TagsOnSelection = {
   itemCount: 3,
   unreadable: 0,
+  gone: 0,
   tags: [
     { name: 'Red', color: 6, count: 3 },
     { name: 'Project Alpha', color: 0, count: 2 },
@@ -58,7 +59,7 @@ describe('buildRows', () => {
 
   it('lists a system color once, under the name the selection already carries', () => {
     setSystemTagColorNamesForTest([[], [], [], [], [], ['Red', 'Piros'], []])
-    const rows = buildRows({ itemCount: 1, unreadable: 0, tags: [{ name: 'Piros', color: 6, count: 1 }] }, [
+    const rows = buildRows({ itemCount: 1, unreadable: 0, gone: 0, tags: [{ name: 'Piros', color: 6, count: 1 }] }, [
       { name: 'Red', color: 6 },
       { name: 'Orange', color: 7 },
     ])
@@ -66,8 +67,13 @@ describe('buildRows', () => {
     expect(rows.map((r) => r.name)).toEqual(['Piros', 'Orange'])
   })
 
+  it('leaves items that are gone out of the all-have rule, as the write does', () => {
+    const rows = buildRows({ itemCount: 3, unreadable: 0, gone: 1, tags: [{ name: 'Work', color: 0, count: 2 }] }, [])
+    expect(rows[0].initial).toBe('all')
+  })
+
   it('leaves unreadable items out of the all-have rule, as the write does', () => {
-    const rows = buildRows({ itemCount: 3, unreadable: 1, tags: [{ name: 'Work', color: 0, count: 2 }] }, [])
+    const rows = buildRows({ itemCount: 3, unreadable: 1, gone: 0, tags: [{ name: 'Work', color: 0, count: 2 }] }, [])
     expect(rows[0].initial).toBe('all')
   })
 })
