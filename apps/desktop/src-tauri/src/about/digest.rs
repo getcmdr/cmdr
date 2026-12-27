@@ -48,7 +48,8 @@ fn child_path(parent: &str, name: &str) -> String {
 pub(crate) fn folder_digest_fact(place: &IndexPlace, now_secs: u64, sub_jobs: &SubJobs) -> Fact<FolderDigest> {
     let name = crate::app_text::last_name(&place.path).unwrap_or_default();
     let class = FolderClass::of(&name, &beside(&place.index_id, &place.path));
-    let rows = match index().list_children(&place.index_id, &place.path) {
+    let index = index();
+    let rows = match index.list_children(&place.index_id, &place.path) {
         Ok(Some(rows)) => Ok(rows),
         Ok(None) => Err(UnknownWhy::NotIndexed),
         Err(error) => {
@@ -83,7 +84,7 @@ pub(crate) fn folder_digest_fact(place: &IndexPlace, now_secs: u64, sub_jobs: &S
                 let place = place.clone();
                 let stop = sub_jobs.clone();
                 on_its_own_job(ends, "read the index's files", "mainKinds", sub_jobs, move || {
-                    main_kinds(&place, MOST_FILES, ends, &stop)
+                    main_kinds(index, &place, MOST_FILES, ends, &stop)
                 })
             });
             let children = sized_children(&place.index_id, &place.path, &rows, &walked_roots(&place.index_id));
@@ -124,7 +125,13 @@ const MOST_FILES: u64 = 20_000;
 /// `sub_jobs` stopped (the card settled or closed), asked before every row, folders
 /// included: ❗ it holds this thread's index connection, which a drive being ejected
 /// waits for.
-fn main_kinds(place: &IndexPlace, most_files: u64, ends: Instant, sub_jobs: &SubJobs) -> Fact<Option<MainKinds>> {
+fn main_kinds(
+    index: &cmdr_index::Index,
+    place: &IndexPlace,
+    most_files: u64,
+    ends: Instant,
+    sub_jobs: &SubJobs,
+) -> Fact<Option<MainKinds>> {
     let folder = recursive_size_fact(place);
     if folder.known().is_some_and(|folder| folder.files > most_files) {
         return Fact::unknown(UnknownWhy::TooManyFiles);
@@ -139,7 +146,7 @@ fn main_kinds(place: &IndexPlace, most_files: u64, ends: Instant, sub_jobs: &Sub
                 ControlFlow::Continue(())
             }
         };
-        match index().read_files_below(&place.index_id, &place.path, go_on, add) {
+        match index.read_files_below(&place.index_id, &place.path, go_on, add) {
             Ok(Some(ControlFlow::Continue(()))) => Ok(()),
             Ok(Some(ControlFlow::Break(why))) => Err(why),
             Ok(None) => Err(UnknownWhy::NotIndexed),

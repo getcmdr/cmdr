@@ -223,7 +223,15 @@ fn over_the_cap_the_main_kinds_cant_be_told() {
     fx.listed(&[ROOT_ID, counted, stale]);
     fx.size_of_files(counted, 1_000, 4, true);
     fx.size_of_files(stale, 4_000, 1, true);
-    let kinds = |name: &str, most| main_kinds(&place(&format!("{ROOT}/{name}")), most, far_off(), &SubJobs::default());
+    let kinds = |name: &str, most| {
+        main_kinds(
+            index(),
+            &place(&format!("{ROOT}/{name}")),
+            most,
+            far_off(),
+            &SubJobs::default(),
+        )
+    };
     assert_eq!(kinds("counted", 3), Fact::unknown(UnknownWhy::TooManyFiles));
     assert_eq!(kinds("stale", 3), Fact::unknown(UnknownWhy::TooManyFiles));
     // Exactly as many as the cap is still read.
@@ -247,17 +255,17 @@ fn the_read_stops_at_the_budgets_end_and_once_the_card_is_gone() {
 
     let open = SubJobs::default();
     assert!(matches!(
-        main_kinds(&photos, 10, far_off(), &open),
+        main_kinds(index(), &photos, 10, far_off(), &open),
         Fact::Known(Some(_))
     ));
     assert_eq!(
-        main_kinds(&photos, 10, Instant::now(), &open),
+        main_kinds(index(), &photos, 10, Instant::now(), &open),
         Fact::unknown(UnknownWhy::TimedOut)
     );
     let closed = SubJobs::default();
     closed.stop();
     assert_eq!(
-        main_kinds(&photos, 10, far_off(), &closed),
+        main_kinds(index(), &photos, 10, far_off(), &closed),
         Fact::unknown(UnknownWhy::TimedOut)
     );
 }
@@ -277,7 +285,15 @@ fn a_partly_walked_folders_main_kinds_are_a_lower_bound() {
     fx.listed(&[ROOT_ID, partial, bare]);
     fx.size(partial, 1_000, false);
     fx.size_of_files(bare, 0, 0, false);
-    let kinds = |name: &str| main_kinds(&place(&format!("{ROOT}/{name}")), 10, far_off(), &SubJobs::default());
+    let kinds = |name: &str| {
+        main_kinds(
+            index(),
+            &place(&format!("{ROOT}/{name}")),
+            10,
+            far_off(),
+            &SubJobs::default(),
+        )
+    };
     assert_eq!(
         kinds("partial"),
         Fact::Known(Some(MainKinds {
