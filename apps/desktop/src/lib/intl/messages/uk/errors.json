@@ -2481,13 +2481,13 @@
   "@errors.write.foldersNotWritable.message.readOnlyOne": {
     "sourceHash": "4a7bdc7"
   },
-  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# елемент належить іншому користувачу або містить його папку.} few {# елементи належать іншому користувачу або містять його папку.} many {# елементів належать іншому користувачу або містять його папку.} other {# елемента належать іншому користувачу або містять його папку.}}",
+  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# елемент належить іншому користувачу або містить його папку: {names}.} few {# елементи належать іншому користувачу або містять його папку: {names}.} many {# елементів належать іншому користувачу або містять його папку: {names}.} other {# елемента належать іншому користувачу або містять його папку: {names}.}}",
   "@errors.write.foldersNotWritable.message.ownedByAnotherUserSome": {
-    "sourceHash": "244fca8"
+    "sourceHash": "2e04b38"
   },
-  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# елемент доступний лише для читання або містить таку папку.} few {# елементи доступні лише для читання або містять таку папку.} many {# елементів доступні лише для читання або містять таку папку.} other {# елемента доступні лише для читання або містять таку папку.}}",
+  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# елемент доступний лише для читання або містить таку папку: {names}.} few {# елементи доступні лише для читання або містять таку папку: {names}.} many {# елементів доступні лише для читання або містять таку папку: {names}.} other {# елемента доступні лише для читання або містять таку папку: {names}.}}",
   "@errors.write.foldersNotWritable.message.readOnlySome": {
-    "sourceHash": "4b8c859"
+    "sourceHash": "e183f8d"
   },
   "errors.write.foldersNotWritable.message.nothingDeleted": "Нічого не видалено.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {

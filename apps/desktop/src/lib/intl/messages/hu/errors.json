@@ -2481,13 +2481,13 @@
   "@errors.write.foldersNotWritable.message.readOnlyOne": {
     "sourceHash": "4a7bdc7"
   },
-  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# elem másik felhasználóé, vagy van benne olyan mappa, ami az övé.} other {# elem másik felhasználóé, vagy van bennük olyan mappa, ami az övé.}}",
+  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# elem másik felhasználóé, vagy van benne olyan mappa, ami az övé: {names}.} other {# elem másik felhasználóé, vagy van bennük olyan mappa, ami az övé: {names}.}}",
   "@errors.write.foldersNotWritable.message.ownedByAnotherUserSome": {
-    "sourceHash": "244fca8"
+    "sourceHash": "2e04b38"
   },
-  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# elem csak olvasható, vagy van benne olyan mappa, ami csak olvasható.} other {# elem csak olvasható, vagy van bennük olyan mappa, ami csak olvasható.}}",
+  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# elem csak olvasható, vagy van benne olyan mappa, ami csak olvasható: {names}.} other {# elem csak olvasható, vagy van bennük olyan mappa, ami csak olvasható: {names}.}}",
   "@errors.write.foldersNotWritable.message.readOnlySome": {
-    "sourceHash": "4b8c859"
+    "sourceHash": "e183f8d"
   },
   "errors.write.foldersNotWritable.message.nothingDeleted": "Semmi sem törlődött.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {

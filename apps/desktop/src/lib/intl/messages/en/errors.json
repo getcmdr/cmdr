@@ -3909,20 +3909,22 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
-  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# item belongs to another user, or holds a folder that does.} other {# items belong to another user, or hold a folder that does.}}",
+  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# item belongs to another user, or holds a folder that does: {names}.} other {# items belong to another user, or hold a folder that does: {names}.}}",
   "@errors.write.foldersNotWritable.message.ownedByAnotherUserSome": {
     "description": "Why some of several selected items can't be deleted: each belongs to another user account of the computer, or has a folder inside that does. errors.write.foldersNotWritable.message.readOnlySome can follow it as a sentence of its own, about other items.",
     "placeholders": {
-      "count": "how many of the selected items this is about"
+      "count": "how many of the selected items this is about",
+      "names": "their names, the first three and how many more, as a list in your language, e.g. \"app, lib, photos, and 2 more\" (the last part is transfer.compress.leftOutMore)"
     },
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
-  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# item is read-only, or holds a folder that is.} other {# items are read-only, or hold a folder that is.}}",
+  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# item is read-only, or holds a folder that is: {names}.} other {# items are read-only, or hold a folder that is: {names}.}}",
   "@errors.write.foldersNotWritable.message.readOnlySome": {
     "description": "Why some of several selected items can't be deleted: each is a folder with write access turned off, or has such a folder inside. Can follow errors.write.foldersNotWritable.message.ownedByAnotherUserSome, about other items.",
     "placeholders": {
-      "count": "how many of the selected items this is about"
+      "count": "how many of the selected items this is about",
+      "names": "their names, the first three and how many more, as a list in your language, e.g. \"app, lib, photos, and 2 more\" (the last part is transfer.compress.leftOutMore)"
     },
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."

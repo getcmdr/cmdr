@@ -2481,13 +2481,13 @@
   "@errors.write.foldersNotWritable.message.readOnlyOne": {
     "sourceHash": "4a7bdc7"
   },
-  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# objekt tillhör en annan användare eller innehåller en mapp som gör det.} other {# objekt tillhör en annan användare eller innehåller en mapp som gör det.}}",
+  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# objekt tillhör en annan användare eller innehåller en mapp som gör det: {names}.} other {# objekt tillhör en annan användare eller innehåller en mapp som gör det: {names}.}}",
   "@errors.write.foldersNotWritable.message.ownedByAnotherUserSome": {
-    "sourceHash": "244fca8"
+    "sourceHash": "2e04b38"
   },
-  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# objekt är skrivskyddat eller innehåller en mapp som är det.} other {# objekt är skrivskyddade eller innehåller en mapp som är det.}}",
+  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# objekt är skrivskyddat eller innehåller en mapp som är det: {names}.} other {# objekt är skrivskyddade eller innehåller en mapp som är det: {names}.}}",
   "@errors.write.foldersNotWritable.message.readOnlySome": {
-    "sourceHash": "4b8c859"
+    "sourceHash": "e183f8d"
   },
   "errors.write.foldersNotWritable.message.nothingDeleted": "Ingenting har raderats.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {

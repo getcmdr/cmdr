@@ -248,7 +248,7 @@ pub enum HomeFolderAction {
 
 /// Why nothing can be taken out of a folder: what stops a delete below it, and a move of the folder
 /// itself to the Trash (`delete/unwritable_folders.rs`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum FolderWriteBlock {
     /// Another account owns it. Only that account or an administrator can change it.

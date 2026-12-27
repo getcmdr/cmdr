@@ -2481,13 +2481,13 @@
   "@errors.write.foldersNotWritable.message.readOnlyOne": {
     "sourceHash": "4a7bdc7"
   },
-  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# élément appartient à un autre utilisateur ou contient un dossier qui lui appartient.} many {# éléments appartiennent à un autre utilisateur ou contiennent un dossier qui lui appartient.} other {# éléments appartiennent à un autre utilisateur ou contiennent un dossier qui lui appartient.}}",
+  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# élément appartient à un autre utilisateur ou contient un dossier qui lui appartient : {names}.} many {# éléments appartiennent à un autre utilisateur ou contiennent un dossier qui lui appartient : {names}.} other {# éléments appartiennent à un autre utilisateur ou contiennent un dossier qui lui appartient : {names}.}}",
   "@errors.write.foldersNotWritable.message.ownedByAnotherUserSome": {
-    "sourceHash": "244fca8"
+    "sourceHash": "2e04b38"
   },
-  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# élément est en lecture seule ou contient un dossier qui l’est.} many {# éléments sont en lecture seule ou contiennent un dossier qui l’est.} other {# éléments sont en lecture seule ou contiennent un dossier qui l’est.}}",
+  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# élément est en lecture seule ou contient un dossier qui l’est : {names}.} many {# éléments sont en lecture seule ou contiennent un dossier qui l’est : {names}.} other {# éléments sont en lecture seule ou contiennent un dossier qui l’est : {names}.}}",
   "@errors.write.foldersNotWritable.message.readOnlySome": {
-    "sourceHash": "4b8c859"
+    "sourceHash": "e183f8d"
   },
   "errors.write.foldersNotWritable.message.nothingDeleted": "Rien n’a été supprimé.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {

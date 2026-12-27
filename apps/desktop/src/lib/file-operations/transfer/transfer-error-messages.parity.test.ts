@@ -1366,6 +1366,7 @@ const cases: Case[] = [
       itemCount: 1,
       ownedByAnotherUser: 1,
       readOnly: 0,
+      named: [{ path: '/Applications/Test <App>.app', block: 'ownedByAnotherUser' }],
     },
     op: 'delete',
     expected: {
@@ -1378,7 +1379,14 @@ const cases: Case[] = [
 
   {
     name: 'folders_not_writable (one item, read-only)',
-    error: { type: 'folders_not_writable', path: '/work/photos', itemCount: 1, ownedByAnotherUser: 0, readOnly: 1 },
+    error: {
+      type: 'folders_not_writable',
+      path: '/work/photos',
+      itemCount: 1,
+      ownedByAnotherUser: 0,
+      readOnly: 1,
+      named: [{ path: '/work/photos', block: 'readOnly' }],
+    },
     op: 'delete',
     expected: {
       title: 'Can’t delete photos',
@@ -1390,12 +1398,24 @@ const cases: Case[] = [
   {
     // Both reasons in one selection: write access alone wouldn't do, so the other user's leads.
     name: 'folders_not_writable (some of several)',
-    error: { type: 'folders_not_writable', path: '/work/app', itemCount: 5, ownedByAnotherUser: 2, readOnly: 1 },
+    error: {
+      type: 'folders_not_writable',
+      path: '/work/<app>',
+      itemCount: 9,
+      ownedByAnotherUser: 5,
+      readOnly: 1,
+      named: [
+        { path: '/work/photos', block: 'readOnly' },
+        { path: '/work/<app>', block: 'ownedByAnotherUser' },
+        { path: '/work/Quarterly report for the whole company, final version 2.key', block: 'ownedByAnotherUser' },
+        { path: '/work/lib', block: 'ownedByAnotherUser' },
+      ],
+    },
     op: 'delete',
     expected: {
-      title: 'Can’t delete 3 of 5 items',
+      title: 'Can’t delete 6 of 9 items',
       message:
-        '2 items belong to another user, or hold a folder that does. 1 item is read-only, or holds a folder that is. Nothing was deleted.',
+        '5 items belong to another user, or hold a folder that does: &lt;app&gt;, Quarterly report fo…final version 2.key, lib, and 2 more. 1 item is read-only, or holds a folder that is: photos. Nothing was deleted.',
       suggestion: 'Finder can delete everything after asking for an administrator’s password.',
     },
   },

@@ -2481,13 +2481,13 @@
   "@errors.write.foldersNotWritable.message.readOnlyOne": {
     "sourceHash": "4a7bdc7"
   },
-  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# Objekt gehört einem anderen Benutzer oder enthält einen Ordner, der ihm gehört.} other {# Objekte gehören einem anderen Benutzer oder enthalten einen Ordner, der ihm gehört.}}",
+  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# Objekt gehört einem anderen Benutzer oder enthält einen Ordner, der ihm gehört: {names}.} other {# Objekte gehören einem anderen Benutzer oder enthalten einen Ordner, der ihm gehört: {names}.}}",
   "@errors.write.foldersNotWritable.message.ownedByAnotherUserSome": {
-    "sourceHash": "244fca8"
+    "sourceHash": "2e04b38"
   },
-  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# Objekt ist schreibgeschützt oder enthält einen schreibgeschützten Ordner.} other {# Objekte sind schreibgeschützt oder enthalten einen schreibgeschützten Ordner.}}",
+  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# Objekt ist schreibgeschützt oder enthält einen schreibgeschützten Ordner: {names}.} other {# Objekte sind schreibgeschützt oder enthalten einen schreibgeschützten Ordner: {names}.}}",
   "@errors.write.foldersNotWritable.message.readOnlySome": {
-    "sourceHash": "4b8c859"
+    "sourceHash": "e183f8d"
   },
   "errors.write.foldersNotWritable.message.nothingDeleted": "Es wurde nichts gelöscht.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {

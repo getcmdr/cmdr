@@ -2481,13 +2481,13 @@
   "@errors.write.foldersNotWritable.message.readOnlyOne": {
     "sourceHash": "4a7bdc7"
   },
-  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, other {# 個項目屬於另一位使用者，或包含屬於那位使用者的資料夾。}}",
+  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, other {# 個項目屬於另一位使用者，或包含屬於那位使用者的資料夾：{names}。}}",
   "@errors.write.foldersNotWritable.message.ownedByAnotherUserSome": {
-    "sourceHash": "244fca8"
+    "sourceHash": "2e04b38"
   },
-  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, other {# 個項目是唯讀的，或包含唯讀的資料夾。}}",
+  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, other {# 個項目是唯讀的，或包含唯讀的資料夾：{names}。}}",
   "@errors.write.foldersNotWritable.message.readOnlySome": {
-    "sourceHash": "4b8c859"
+    "sourceHash": "e183f8d"
   },
   "errors.write.foldersNotWritable.message.nothingDeleted": "沒有刪除任何項目。",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {

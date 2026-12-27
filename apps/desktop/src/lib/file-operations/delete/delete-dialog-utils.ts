@@ -154,6 +154,7 @@ export function blockedDelete(blocked: readonly BlockedDeleteSource[], sourcePat
       itemCount: sourcePaths.length,
       ownedByAnotherUser: foreign.length,
       readOnly: blocked.length - foreign.length,
+      named: blocked,
     },
     showPath: path,
     // ❗ Every blocked item has to be found among the paths: one that isn't would be deleted as "the others".

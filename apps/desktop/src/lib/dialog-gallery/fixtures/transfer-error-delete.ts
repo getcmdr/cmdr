@@ -11,6 +11,11 @@ export const deleteRefusals = {
       itemCount: 5,
       ownedByAnotherUser: 2,
       readOnly: 1,
+      named: [
+        { path: '/Users/test_user_11/projects/node_modules', block: 'ownedByAnotherUser' },
+        { path: '/Users/test_user_11/projects/build', block: 'ownedByAnotherUser' },
+        { path: '/Users/test_user_11/projects/archive', block: 'readOnly' },
+      ],
     },
   },
   // A permanent delete of a project folder holding a mounted NAS share.

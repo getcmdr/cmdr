@@ -231,7 +231,21 @@ pub(super) fn refuse_what_cannot_go<'a>(
         item_count: sources.len(),
         owned_by_another_user,
         read_only: blocked.len() - owned_by_another_user,
+        named: named_items(&blocked),
     })
+}
+
+/// The first few of each kind, in the order picked: what the message names. A selection can hold
+/// thousands, and the error crosses to every window and into the log.
+fn named_items(blocked: &[BlockedDeleteSource]) -> Vec<BlockedDeleteSource> {
+    const NAMED_PER_KIND: usize = 3;
+    let mut seen: HashMap<FolderWriteBlock, usize> = HashMap::new();
+    let mut is_named = |one: &&BlockedDeleteSource| {
+        let of_its_kind = seen.entry(one.block).or_default();
+        *of_its_kind += 1;
+        *of_its_kind <= NAMED_PER_KIND
+    };
+    blocked.iter().filter(|one| is_named(one)).cloned().collect()
 }
 
 /// [`refuse_what_cannot_go`] for a delete on a volume, over the walk's `items` on disk: an external

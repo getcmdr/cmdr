@@ -12,6 +12,7 @@ import type {
   ArchiveNameRefusal,
   ArchiveReadLimit,
   AttributesUnavailable,
+  BlockedDeleteSource,
   FilesystemKind,
   HomeFolderAction,
   HomeFolderRelation,
@@ -302,7 +303,14 @@ export type WriteOperationError =
   | { type: 'mounted_volume_inside'; mountPoint: string; action: MountedVolumeAction }
   // A permanent delete that would have stopped partway at a folder we can't change.
   // Refused whole, before anything is removed. The counts are of selected items.
-  | { type: 'folders_not_writable'; path: string; itemCount: number; ownedByAnotherUser: number; readOnly: number }
+  | {
+      type: 'folders_not_writable'
+      path: string
+      itemCount: number
+      ownedByAnotherUser: number
+      readOnly: number
+      named: BlockedDeleteSource[]
+    }
   // A delete, trash, move, or rename of the person's own home folder, or a folder
   // holding it. Refused before anything happens, whoever asked.
   | { type: 'home_folder'; path: string; relation: HomeFolderRelation; action: HomeFolderAction }

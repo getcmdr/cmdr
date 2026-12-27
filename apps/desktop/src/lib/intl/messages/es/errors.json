@@ -2481,13 +2481,13 @@
   "@errors.write.foldersNotWritable.message.readOnlyOne": {
     "sourceHash": "4a7bdc7"
   },
-  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# elemento pertenece a otro usuario o contiene una carpeta que le pertenece.} many {# elementos pertenecen a otro usuario o contienen una carpeta que le pertenece.} other {# elementos pertenecen a otro usuario o contienen una carpeta que le pertenece.}}",
+  "errors.write.foldersNotWritable.message.ownedByAnotherUserSome": "{count, plural, one {# elemento pertenece a otro usuario o contiene una carpeta que le pertenece: {names}.} many {# elementos pertenecen a otro usuario o contienen una carpeta que le pertenece: {names}.} other {# elementos pertenecen a otro usuario o contienen una carpeta que le pertenece: {names}.}}",
   "@errors.write.foldersNotWritable.message.ownedByAnotherUserSome": {
-    "sourceHash": "244fca8"
+    "sourceHash": "2e04b38"
   },
-  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# elemento es de solo lectura o contiene una carpeta que lo es.} many {# elementos son de solo lectura o contienen una carpeta que lo es.} other {# elementos son de solo lectura o contienen una carpeta que lo es.}}",
+  "errors.write.foldersNotWritable.message.readOnlySome": "{count, plural, one {# elemento es de solo lectura o contiene una carpeta que lo es: {names}.} many {# elementos son de solo lectura o contienen una carpeta que lo es: {names}.} other {# elementos son de solo lectura o contienen una carpeta que lo es: {names}.}}",
   "@errors.write.foldersNotWritable.message.readOnlySome": {
-    "sourceHash": "4b8c859"
+    "sourceHash": "e183f8d"
   },
   "errors.write.foldersNotWritable.message.nothingDeleted": "No se ha eliminado nada.",
   "@errors.write.foldersNotWritable.message.nothingDeleted": {
