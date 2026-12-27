@@ -54,10 +54,11 @@ pub(in crate::indexing) const SHALLOW_RESCAN_MAX_DEPTH: usize = 2;
 /// deliberately stays green, because once-a-day sweeping is the designed operating
 /// state, not a fault.
 ///
-/// **Boot disk only** — see [`EXTERNAL_SHALLOW_RESCAN_MIN_INTERVAL`].
+/// **Boot disk only**, which on Windows is the system drive (`C:/`): see
+/// [`EXTERNAL_SHALLOW_RESCAN_MIN_INTERVAL`].
 pub(in crate::indexing) const SHALLOW_RESCAN_MIN_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 
-/// The window for a MOUNT-ROOTED volume (an external drive). Deliberately left at
+/// The window for an EXTERNAL drive: any mount-rooted volume but Windows' system drive. Deliberately left at
 /// the short original cooldown, NOT unified with the boot disk's 24 hours.
 ///
 /// Don't "simplify" this into one constant. Two independent reasons:
@@ -70,7 +71,8 @@ pub(in crate::indexing) const SHALLOW_RESCAN_MIN_INTERVAL: Duration = Duration::
 ///    correctness regression on the one volume kind with zero verifier cover.
 pub(in crate::indexing) const EXTERNAL_SHALLOW_RESCAN_MIN_INTERVAL: Duration = Duration::from_secs(45);
 
-/// The sweep window for a volume, by whether it's the `/`-rooted boot disk.
+/// The sweep window for a volume, by whether it's the disk the machine runs from
+/// (`EventReconciler::is_main_disk`: `/`, or the system drive on Windows).
 /// A named function, not an inline ternary, so the boot-disk-only scope of the
 /// once-a-day policy is greppable and testable.
 pub(in crate::indexing) fn min_interval_for(is_boot_disk: bool) -> Duration {

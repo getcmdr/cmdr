@@ -38,8 +38,8 @@ exclusion gate can't disagree about where the volume begins. Operations:
 - **`exclusion_scope()`** — the scope the scan/live gate uses; a mount-rooted scan skips only the per-volume tier (under
   `BootDisk` its own `/Volumes/X` subtree would be excluded and the scan would falsely complete empty). Either way the
   scope carries the volume ROOT, so the root-position pseudo-filesystem skip works on every volume.
-- **`is_boot_disk()`** — read back from the scope's mount root. The shallow-`MustScanSubDirs` sweep window branches on
-  this (the once-a-day window is boot-disk-only; policy owned by `../reconcile/DETAILS.md`).
+- **`is_boot_disk()`** — read back from the scope's mount root. False for Windows' mount-rooted system drive, so the
+  once-a-day sweep window asks `EventReconciler::is_main_disk` (`../reconcile/reconciler/rescan/DETAILS.md`).
 - **`volume_root_string()`** — `/Volumes/X` for a mount-rooted drive, `/` for the boot disk; stored as the `volume_path`
   meta.
 

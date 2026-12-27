@@ -489,13 +489,15 @@ async fn a_walks_own_escalation_never_puts_a_drives_root_on_the_drain() {
 #[tokio::test]
 async fn a_windows_system_drive_covered_branch_by_branch_is_a_whole_volume() {
     use crate::indexing::watch::branches::{AfterWalk, WatchScope, live_for};
-    for (volume_id, sweeps) in [(root_volume_id(), 1), (test_volume_id("reconciler-test-external-d"), 0)] {
+    for (name, boot_root, sweeps) in [("system", "C:/", 1), ("external", "D:/", 0)] {
+        let volume_id = test_volume_id(&format!("reconciler-test-covered-{name}"));
         let (writer, _dir, conn) = setup_test_writer();
         let mut reconciler = EventReconciler::new_for(
             volume_id.clone(),
             IndexPathSpace::mount_rooted("C:/"),
             VolumeWork::for_test(&volume_id),
         );
+        reconciler.set_boot_root(boot_root);
         reconciler.switch_to_live();
         reconciler.rescan_active.store(true, Ordering::Relaxed);
         let sink = Arc::new(Mutex::new(Vec::<String>::new()));
@@ -510,6 +512,47 @@ async fn a_windows_system_drive_covered_branch_by_branch_is_a_whole_volume() {
         reconciler.process_live_event(&event, &conn, &writer, &mut HashSet::new());
         assert_eq!(sink.lock().unwrap().len(), sweeps, "{volume_id}");
         assert_eq!(reconciler.rescan_scopes().len(), 1 - sweeps, "{volume_id}");
+        writer.shutdown();
+    }
+}
+
+/// Windows' system drive is mount-rooted (`C:/`) and gets the boot disk's day between
+/// scans all the same (#2500). Any other drive is scanned as soon as it loses events.
+#[tokio::test]
+async fn lost_events_scan_a_windows_system_drive_once_a_day_and_an_external_drive_at_once() {
+    const HOUR: u64 = 60 * 60;
+    for (name, root, hours_since_scan, scans, counted) in [
+        ("system-unscanned", "C:/", None, 1, 2),
+        ("system-hour", "C:/", Some(1), 0, 3),
+        ("system-day", "C:/", Some(25), 1, 2),
+        ("external-hour", "D:/", Some(1), 1, 2),
+    ] {
+        let volume_id = test_volume_id(&format!("smb://reconciler-test-lost-events-{name}"));
+        let (writer, _dir, conn, _instance) = setup_private_writer(&volume_id);
+        let mut reconciler = EventReconciler::new_for(
+            volume_id.clone(),
+            IndexPathSpace::mount_rooted(root),
+            VolumeWork::for_test(&volume_id),
+        );
+        reconciler.set_boot_root("C:/");
+        reconciler.switch_to_live();
+        let sink = Arc::new(Mutex::new(Vec::<String>::new()));
+        reconciler.set_recording_scan_trigger(Arc::clone(&sink));
+        if let Some(hours) = hours_since_scan {
+            record_sweep_completed(&volume_id, now_unix() - hours * HOUR);
+        }
+
+        for id in 1..=3 {
+            let event = make_event(root, id, must_scan_dir_flags());
+            reconciler.process_live_event(&event, &conn, &writer, &mut HashSet::new());
+        }
+
+        assert_eq!(sink.lock().unwrap().len(), scans, "{name}: scans started");
+        assert_eq!(
+            sweep_record(&volume_id).coalesced_since_sweep,
+            counted,
+            "{name}: signals counted for the badge"
+        );
         writer.shutdown();
     }
 }

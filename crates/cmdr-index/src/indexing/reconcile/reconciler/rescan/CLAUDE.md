@@ -21,8 +21,9 @@ when a walk's folder turns out to be gone.
   hold at enqueue: a resting anchor puts "size updating" on `~` and `/`. ❌ Don't drop the pick-time hold either; it
   leaves no unheld-write window.
 - **Depth-split `MustScanSubDirs`** (`route.rs`): SHALLOW (`depth ≤ 2`) → visible scanner, NO hourglass hold, never
-  `pending_rescans`; DEEP (`≥ 3`) → throttled drain. A shallow anchor sweeps at most ONCE A DAY, boot disk only;
-  coalesced anchors are counted, the badge stays GREEN, and the window is wall-clock and persisted.
+  `pending_rescans`; DEEP (`≥ 3`) → throttled drain. A shallow anchor sweeps at most ONCE A DAY, boot disk only
+  (`is_main_disk`: Windows' `C:/` too); coalesced anchors are counted, the badge stays GREEN, and the window is
+  wall-clock and persisted.
 - ❌ **A volume's root never goes on the drain** (`queue_must_scan_sub_dirs` sends it to the sweep): under it the live
   loop drops every removal, and each one re-queues it, so deleted folders stay listed for half an hour (#2020).
 - **Cardinality routing reads ARRIVALS, never completions** (`cardinality.rs`): past `HIGH_CARDINALITY_ANCHORS` distinct

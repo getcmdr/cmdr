@@ -412,10 +412,11 @@ low for the minutes it takes to re-cross, and every boundary would hand the drai
 `crossed this window || crossed the last one`, which makes the bound continuous while anchors keep arriving. More than
 one window of silence carries nothing, because the windows in between saw no arrivals at all.
 
-**Boot disk only**, like the sweep window itself, for the two reasons under `EXTERNAL_SHALLOW_RESCAN_MIN_INTERVAL` plus
-a third that is decisive alone: an external volume's window is 45 s, so routing there would turn high cardinality into a
-whole-volume walk every 45 seconds, strictly worse than the drain it replaced. An anchor `may_walk` refuses isn't
-counted either — it costs nothing today, so it must not arm the router.
+**`/`-rooted boot disk only** (Windows' system drive has the day-long window and still walks its deep anchors), for the
+two reasons under `EXTERNAL_SHALLOW_RESCAN_MIN_INTERVAL` plus a third that is decisive alone: an external volume's
+window is 45 s, so routing there would turn high cardinality into a whole-volume walk every 45 seconds, strictly worse
+than the drain it replaced. An anchor `may_walk` refuses isn't counted either — it costs nothing today, so it must not
+arm the router.
 
 **Bounded memory, explicitly.** The set stops inserting at the threshold: it exists to answer "have we seen this many
 DISTINCT anchors yet", and once it has, another path can't change the answer. So one volume holds at most
@@ -444,12 +445,15 @@ it (`SweepReason`): a shallow anchor, and a deep anchor arriving into a high-car
 resource — whole-volume sweeps per day — and mean the same thing to a reader, so the tooltip line covers both without a
 word changing.
 
-- **Boot disk ONLY.** A mount-rooted volume keeps `EXTERNAL_SHALLOW_RESCAN_MIN_INTERVAL` (45 s), selected by
-  `min_interval_for(space.is_boot_disk())`. The reason to keep them apart: we measured the storm on `/` and have no
-  evidence of one on external volumes, so a longer window there buys nothing while a 24-hour blind window could cost.
-  (The per-navigation verifier now covers external volumes too, so an external drive is no longer the one kind with zero
-  cover between sweeps — but its cover reaches only directories the user actually opens, which is not an argument for
-  stretching the window to a day.) Pinned by `an_external_volume_keeps_the_short_cooldown`.
+- **Boot disk ONLY, Windows' system drive included.** Every other drive keeps `EXTERNAL_SHALLOW_RESCAN_MIN_INTERVAL` (45
+  s), selected by `min_interval_for(self.is_main_disk())`. The system drive is mount-rooted (`C:/`), so
+  `IndexPathSpace::is_boot_disk` alone misses it and gave it a full scan every 45 s of lost events (#2500);
+  `is_main_disk` also compares the volume's root with `cmdr_fs::mount_layout::boot_volume_root()`. The reason to keep
+  them apart: we measured the storm on `/` and have no evidence of one on external volumes, so a longer window there
+  buys nothing while a 24-hour blind window could cost. (The per-navigation verifier now covers external volumes too, so
+  an external drive is no longer the one kind with zero cover between sweeps — but its cover reaches only directories
+  the user actually opens, which is not an argument for stretching the window to a day.) Pinned by
+  `an_external_volume_keeps_the_short_cooldown`.
 - **Coalesced anchors are COUNTED, not silently dropped** (`SweepRecord.coalesced_since_sweep`). The count is **since
   the last COMPLETED sweep**, never a lifetime total (a lifetime counter would only measure how long the app has been
   installed). It rides `VolumeIndexStatus.coalesced_signals_since_sweep` alongside `next_sweep_due_at` (computed in

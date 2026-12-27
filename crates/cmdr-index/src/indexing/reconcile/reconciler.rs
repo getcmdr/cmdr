@@ -45,7 +45,6 @@ use rusqlite::Connection;
 use crate::indexing::IndexPathSpace;
 use crate::indexing::deletes;
 use crate::indexing::hold::VolumeWork;
-use crate::indexing::volume::ROOT_VOLUME_ID;
 use crate::indexing::watch::watcher::FsChangeEvent;
 use crate::indexing::writer::{IndexWriter, WriteMessage};
 use cmdr_fs::firmlinks;
@@ -184,6 +183,8 @@ pub struct EventReconciler {
     /// `get_pending_sizes_for` — defaulting to the root-only handle would recreate
     /// the cross-volume bug the held tier fixes for clears.
     volume_id: VolumeId,
+    /// Where this machine's boot volume starts, for [`is_main_disk`](Self::is_main_disk).
+    boot_root: String,
     /// How a shallow/root-scale `MustScanSubDirs` anchor requests the visible
     /// scanner path. `Registry` in production (spawns `perform_registry_rescan`);
     /// tests inject `Disabled`/`Recording`. See [`ScanTrigger`] and [`rescan::route`].
@@ -302,6 +303,7 @@ impl EventReconciler {
             throttle,
             space,
             volume_id,
+            boot_root: cmdr_fs::mount_layout::boot_volume_root(),
             scan_trigger: ScanTrigger::Registry,
             work,
             scope: None,
@@ -338,6 +340,18 @@ impl EventReconciler {
         self
     }
 
+    /// Whether this is the disk the machine runs from. On Windows that's mount-rooted
+    /// (`C:/`), so `IndexPathSpace::is_boot_disk` alone doesn't name it.
+    fn is_main_disk(&self) -> bool {
+        self.space.is_boot_disk() || self.space.volume_root_string() == self.boot_root
+    }
+
+    /// Test-only: name the boot volume, so a Windows system drive can be posed on any OS.
+    #[cfg(test)]
+    pub(in crate::indexing) fn set_boot_root(&mut self, root: &str) {
+        self.boot_root = root.to_string();
+    }
+
     /// Whether this reconciler answers for only part of its volume, so a whole-volume
     /// scan is work nobody asked for.
     ///
@@ -345,16 +359,14 @@ impl EventReconciler {
     /// folder-by-folder first index leaves for the rest of the session
     /// (`lifecycle/phases/completion.rs`, step 9), and a branch watch only runs while
     /// indexing is on (`master::branch_watch_allowed`). Reading it as confined put `/`
-    /// on the throttled drain (#2020). The main disk is known by its volume id: on
-    /// Windows it's mount-rooted (`C:/`), so `is_boot_disk` doesn't name it. An
-    /// external drive stays confined: it's opt-in, and its sweep window is 45 seconds.
+    /// on the throttled drain (#2020). An external drive stays confined: it's opt-in, and
+    /// its sweep window is 45 seconds.
     fn is_branch_confined(&self) -> bool {
         use crate::indexing::watch::branches::WatchScope;
         match &self.scope {
             Some(WatchScope::Branches(watch)) => {
-                let is_main_disk = self.space.is_boot_disk() || self.volume_id.as_str() == ROOT_VOLUME_ID;
                 let root = self.space.volume_root_string();
-                !(is_main_disk && local_path(&root).is_some_and(|root| watch.covers(&root)))
+                !(self.is_main_disk() && local_path(&root).is_some_and(|root| watch.covers(&root)))
             }
             Some(WatchScope::WholeVolume(_)) | None => false,
         }

@@ -97,8 +97,9 @@ impl IndexPathSpace {
     /// Whether this is the `/`-rooted boot disk (as opposed to a mount-rooted
     /// external drive). Read back from the scope, which owns the mount root.
     ///
-    /// The shallow-`MustScanSubDirs` sweep window branches on this: the once-a-day
-    /// window is boot-disk-only (see `reconcile/reconciler/rescan/route.rs`).
+    /// ❗ False for Windows' system drive, which is mount-rooted (`C:/`). To ask "is this
+    /// the disk the machine runs from", as the once-a-day sweep window does, take
+    /// `EventReconciler::is_main_disk`.
     pub(crate) fn is_boot_disk(&self) -> bool {
         self.mount_root().is_none()
     }

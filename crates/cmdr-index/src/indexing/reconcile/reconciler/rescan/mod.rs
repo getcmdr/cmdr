@@ -160,15 +160,15 @@ impl EventReconciler {
     /// stays green — once-a-day sweeping is the DESIGNED operating state, not a
     /// fault, and a fault colour shown all day trains people to ignore it.
     ///
-    /// The window is boot-disk-only ([`route::min_interval_for`]); a
-    /// mount-rooted external drive keeps the short cooldown. See
+    /// The day is the boot disk's alone ([`route::min_interval_for`]), Windows'
+    /// system drive included; an external drive keeps the short cooldown. See
     /// `route::SHALLOW_RESCAN_MIN_INTERVAL` for the measurements.
     fn route_to_visible_sweep(&mut self, anchor: PathBuf, writer: &IndexWriter, reason: SweepReason) {
         DEBUG_STATS.record_must_scan(&native_text(&anchor));
         let (action, record) = route::decide_shallow_anchor(
             &self.volume_id,
             now_unix(),
-            route::min_interval_for(self.space.is_boot_disk()),
+            route::min_interval_for(self.is_main_disk()),
         );
         if action == route::ShallowAnchorAction::Coalesce {
             log::info!(

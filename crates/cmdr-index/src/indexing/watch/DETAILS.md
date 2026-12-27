@@ -346,14 +346,15 @@ storm bounds and its own status, and the first one already has both.
   throttled single-flight drain. A burst of overflows merges to one anchor per root per flush, since the loop dedups by
   path. This backend used to skip the event as a non-mutation, so the index drifted with no log line (#1105).
 - **`ReadDirectoryChangesW`**: a read that overflowed its buffer completes with zero bytes or `ERROR_NOTIFY_ENUM_DIR`,
-  which `notify` turns into `Flag::Rescan` (#1128). Its one watch is the volume root, so the anchor is the root,
-  re-anchored onto every branch on a branch-watched volume: one overflow re-walks all walked ground, each branch at most
-  once per its throttle window. The 64 KiB buffer is what keeps that rarer: a burst of about 3,800 files copied and
-  deleted on `C:` overflowed 16 KiB and not 64 KiB, and an idle `C:` carried 0.2 events/s (Windows 10 22H2, the builder,
-  two `FileSystemWatcher`s side by side, 2026-11-22). In the app with an index walk holding both cores, the same burst
-  overflowed 64 KiB three times in 2 s, merged into one round: 25 branch reconciles, 172 ms (19 walked branches; it
-  scales with walked ground; same machine and day, debug build of `b5eb63c64f`). The USN journal is the fix that removes
-  it (#1364). (FSEvents and inotify verified against the source of `notify` 9.0.1, 2026-12-23.)
+  which `notify` turns into `Flag::Rescan` (#1128). Its one watch is the volume root, so the anchor is the root (the
+  visible sweep and its window: once a day on the system drive, 45 s on any other), re-anchored onto every branch on a
+  branch-watched volume: one overflow re-walks all walked ground, each branch at most once per its throttle window. The
+  64 KiB buffer is what keeps that rarer: a burst of about 3,800 files copied and deleted on `C:` overflowed 16 KiB and
+  not 64 KiB, and an idle `C:` carried 0.2 events/s (Windows 10 22H2, the builder, two `FileSystemWatcher`s side by
+  side, 2026-11-22). In the app with an index walk holding both cores, the same burst overflowed 64 KiB three times in 2
+  s, merged into one round: 25 branch reconciles, 172 ms (19 walked branches; it scales with walked ground; same machine
+  and day, debug build of `b5eb63c64f`). The USN journal is the fix that removes it (#1364). (FSEvents and inotify
+  verified against the source of `notify` 9.0.1, 2026-12-23.)
 
 The loss itself is pinned against the real OS, on Linux and Windows: `watch_answers_test`'s
 `events_the_os_dropped_ask_for_a_rescan_of_the_root` blocks the watch's reader until more happened than the OS holds.

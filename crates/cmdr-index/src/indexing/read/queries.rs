@@ -73,9 +73,9 @@ pub fn get_volume_index_status(volume_id: &VolumeId) -> VolumeIndexStatus {
     // Computing `next_sweep_due_at` here rather than in the frontend keeps the
     // window length in one place: the policy module.
     //
-    // ONLY the boot disk has a scheduled daily sweep. A mount-rooted volume runs
-    // the short cooldown (`EXTERNAL_SHALLOW_RESCAN_MIN_INTERVAL`), which is a
-    // debounce, not a schedule: there is no meaningful "next full check" to
+    // ONLY the boot disk (Windows' system drive included) has a scheduled daily sweep.
+    // An external drive runs the short cooldown (`EXTERNAL_SHALLOW_RESCAN_MIN_INTERVAL`),
+    // which is a debounce, not a schedule: there is no meaningful "next full check" to
     // promise, so we send `None` rather than a number that would read as the same
     // kind of statement. Without this the tooltip would tell a USB drive's owner
     // their next full check is a day away while its real window is 45 seconds.
