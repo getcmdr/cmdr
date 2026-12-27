@@ -44,8 +44,8 @@ Cmdr's SFTP backend: one SSH connection and one SFTP channel per volume. No `tau
 - **❗ Operations ARE how a dead session is found** (no watcher here), so every wire-touching delegator in
   `volume_impl.rs` wraps itself in `noting`. ❌ Keep `build_config`'s keepalive: nothing else ends a wait on a silent
   server.
-- **❗ Report through `ConnectionReporter`** (transitions only), ❌ never `host.events()`.
-- **⚠️ A non-UTF-8 filename kills the SESSION**, not just the listing.
+- **❗ Report through `ConnectionReporter`**, ❌ never `host.events()`.
+- **❗ Names are BYTES**: hand the client the `ServerPath`, ❌ never its `spelled()` text (another file).
 - **❗ Every `#[ignore]`d test here is a Docker cell** (the lane runs `--run-ignored only`). ❌ Never gate on
   `cfg(test)`; use `any(test, feature = "testing")`.
 

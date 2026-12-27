@@ -4,7 +4,7 @@ use super::OsErrorClass;
 
 /// POSIX names, one class each. `EWOULDBLOCK` is `EAGAIN` and Linux's `EOPNOTSUPP`
 /// is its `ENOTSUP`, so neither is listed twice.
-pub(crate) const POSIX: [(i32, OsErrorClass); 43] = [
+pub(crate) const POSIX: [(i32, OsErrorClass); 44] = [
     (libc::EPERM, OsErrorClass::NotPermitted),
     (libc::ENOENT, OsErrorClass::NotFound),
     (libc::EINTR, OsErrorClass::Interrupted),
@@ -37,6 +37,7 @@ pub(crate) const POSIX: [(i32, OsErrorClass); 43] = [
     (libc::ECONNREFUSED, OsErrorClass::ConnectionRefused),
     (libc::ELOOP, OsErrorClass::LinkLoop),
     (libc::ENAMETOOLONG, OsErrorClass::NameTooLong),
+    (libc::EILSEQ, OsErrorClass::NameNotStorable),
     (libc::EHOSTDOWN, OsErrorClass::HostDown),
     (libc::EHOSTUNREACH, OsErrorClass::HostUnreachable),
     (libc::ENOTEMPTY, OsErrorClass::NotEmpty),

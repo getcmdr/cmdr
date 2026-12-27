@@ -26,12 +26,10 @@ pub(super) fn root_remote_path(remote_root: &Path) -> String {
 }
 
 impl WebdavVolume {
-    /// The remote path for `path`, or `NotFound` when `path` isn't on this
-    /// volume.
+    /// The remote path for `path`: `NotFound` when `path` isn't on this volume, and
+    /// `InvalidName` for a name no URL here spells (one that isn't UTF-8).
     pub(super) fn to_remote_path(&self, path: &AppPath) -> Result<String, VolumeError> {
-        self.root
-            .to_remote(path)
-            .ok_or_else(|| VolumeError::NotFound(path.wire().into_owned()))
+        self.root.to_remote_text(path)
     }
 
     /// The server path this volume is rooted at (`/`, or `/Photos`), as text.

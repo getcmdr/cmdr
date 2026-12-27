@@ -34,6 +34,7 @@ use openssh_sftp_client::file::File;
 use tokio::io::AsyncSeek;
 
 use super::SftpVolume;
+use super::paths::ServerPath;
 use crate::errors::map_sftp_error;
 use crate::transport::SshConnection;
 
@@ -339,10 +340,10 @@ impl SftpVolume {
             .sftp()
             .open(&remote)
             .await
-            .map_err(|e| map_sftp_error(&e, &remote))?;
+            .map_err(|e| map_sftp_error(&e, remote.spelled()))?;
 
         let end = offset.saturating_add(len as u64);
-        let handle = RemoteFile::new(file, Arc::from(remote.as_str()));
+        let handle = RemoteFile::new(file, Arc::from(remote.spelled()));
         let mut window = chunk_window(handle, offset, end, READ_WINDOW_DEPTH, CHUNK_BYTES);
         let mut out = Vec::with_capacity(len);
         while let Some(chunk) = window.next_chunk().await {
@@ -363,7 +364,7 @@ impl SftpVolume {
 /// chunk it was reading rather than tearing the engine out from under it.
 async fn produce_stream(
     session: Arc<SshConnection>,
-    remote: String,
+    remote: ServerPath,
     depth: usize,
     from: Option<ReadFrom>,
     size_tx: tokio::sync::oneshot::Sender<Result<OpenedFile, VolumeError>>,
@@ -373,7 +374,7 @@ async fn produce_stream(
     let file = match session.sftp().open(&remote).await {
         Ok(file) => file,
         Err(e) => {
-            let _ = size_tx.send(Err(map_sftp_error(&e, &remote)));
+            let _ = size_tx.send(Err(map_sftp_error(&e, remote.spelled())));
             return;
         }
     };
@@ -386,7 +387,7 @@ async fn produce_stream(
     // it's still the file the first read saw: the head chunk read beside it
     // is dropped otherwise, never handed out.
     let start = from.map_or(0, |from| from.offset);
-    let mut sizing = RemoteFile::new(file, Arc::from(remote.as_str()));
+    let mut sizing = RemoteFile::new(file, Arc::from(remote.spelled()));
     let mut head = sizing.clone();
     let (opened, first) = tokio::join!(sizing.stat(), head.read_at(start, CHUNK_BYTES));
 
@@ -400,7 +401,7 @@ async fn produce_stream(
     if let Some(from) = from
         && SftpVersion::of(&opened) != Some(from.version)
     {
-        let _ = size_tx.send(Err(VolumeError::SourceChanged(remote.clone())));
+        let _ = size_tx.send(Err(VolumeError::SourceChanged(remote.spelled().to_string())));
         return;
     }
     let first = match first {
@@ -434,7 +435,7 @@ async fn produce_stream(
         let next = tokio::select! {
             biased;
             _ = &mut cancel_rx => {
-                debug!("SftpVolume::open_read_stream({remote}): cancelled, bytes delivered: {delivered}", remote = LogPrivate::file_path(&remote));
+                debug!("SftpVolume::open_read_stream({remote}): cancelled, bytes delivered: {delivered}", remote = LogPrivate::file_path(remote.spelled()));
                 return;
             }
             next = window.next_chunk() => next,

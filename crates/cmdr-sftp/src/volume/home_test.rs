@@ -59,6 +59,7 @@ async fn a_home_that_is_a_file_is_no_home() {
         realpath: Realpath::Is(b"/home/a-file"),
         folders: &["/"],
         files: &["/home/a-file"],
+        ..FakeSftp::default()
     })
     .await;
     assert_eq!(home, None);

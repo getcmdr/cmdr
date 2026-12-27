@@ -40,7 +40,7 @@ use std::path::{Path, PathBuf};
 
 use crate::app_path::{AppPath, AppPathBuf, Namer, NotAnAppPath, PathFlavor};
 
-use super::{canonical_nfs_export, nfs_volume_id, sftp_volume_id, webdav_volume_id};
+use super::{VolumeError, canonical_nfs_export, nfs_volume_id, sftp_volume_id, webdav_volume_id};
 
 /// A remote volume's root, in both the spellings it has.
 ///
@@ -150,6 +150,21 @@ impl RemoteRoot {
     /// look-alike) or holds a unit escape (no POSIX server holds one).
     pub fn to_remote(&self, path: &AppPath) -> Option<String> {
         self.remote_of(path.native_text_in(Namer::Bytes)?.as_bytes())
+    }
+
+    /// [`Self::to_remote`] for a backend whose protocol names in text (WebDAV, S3, ADB), with
+    /// its refusal typed.
+    ///
+    /// # Errors
+    ///
+    /// `InvalidName` for a path holding a name that isn't text, `NotFound` for one that isn't on
+    /// this volume.
+    pub fn to_remote_text(&self, path: &AppPath) -> Result<String, VolumeError> {
+        if path.native_text_in(Namer::Bytes).is_none() {
+            return Err(VolumeError::name_it_cant_spell());
+        }
+        self.to_remote(path)
+            .ok_or_else(|| VolumeError::NotFound(path.wire().into_owned()))
     }
 
     /// [`Self::to_remote`] for a backend that keeps its server paths in their APP spelling and

@@ -79,6 +79,9 @@ pub enum OsErrorClass {
     TooManyLinks,
     /// The name is longer than the filesystem holds (`ENAMETOOLONG`).
     NameTooLong,
+    /// The name holds bytes the filesystem can't store (`EILSEQ`): a Mac's disk takes only
+    /// UTF-8, where a Linux one takes any bytes.
+    NameNotStorable,
     /// The links lead round in a loop (`ELOOP`).
     LinkLoop,
     /// Out of memory (`ENOMEM`).

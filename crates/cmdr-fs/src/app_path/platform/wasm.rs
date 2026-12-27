@@ -44,3 +44,8 @@ impl super::super::AppName {
 pub fn openable(path: &std::path::Path) -> std::io::Result<Cow<'_, std::path::Path>> {
     Ok(Cow::Borrowed(path))
 }
+
+/// See the re-export in `mod.rs`: an `OsStr` here holds text, so bytes that aren't UTF-8 have none.
+pub fn path_of_server_bytes(bytes: Vec<u8>) -> Option<std::path::PathBuf> {
+    String::from_utf8(bytes).ok().map(std::path::PathBuf::from)
+}

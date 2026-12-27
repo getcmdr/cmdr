@@ -126,9 +126,11 @@ impl S3Volume {
         Ok(self.resolve(path)?.remote)
     }
 
-    /// The server-side path for `path` and which holder of its name it means.
+    /// The server-side path for `path` and which holder of its name it means. `InvalidName`
+    /// for a name no key spells: S3's are UTF-8.
     pub(super) fn resolve(&self, path: &AppPath) -> Result<Resolved, VolumeError> {
-        self.resolve_shown(self.root.to_remote(path), || path.wire().into_owned())
+        let shown = self.root.to_remote_text(path)?;
+        self.resolve_shown(Some(shown), || path.wire().into_owned())
     }
 
     /// [`Self::resolve`] from the server-side path a row shows (`None` off

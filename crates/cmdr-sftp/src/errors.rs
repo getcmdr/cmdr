@@ -75,8 +75,8 @@ pub fn map_sftp_error(err: &SftpError, path: &str) -> VolumeError {
         // ⚠️ The engine's read or flush task exited, which it does on a
         // deserialization failure as well as on a dead channel. Either way every
         // later request on this session answers the same thing, so the honest
-        // report is a lost connection. `volume/query.rs` § the non-UTF-8 note has
-        // the filename case that reaches here.
+        // report is a lost connection. On Windows a filename that isn't UTF-8
+        // reaches here (`DETAILS.md` § "4. A filename that isn't UTF-8").
         SftpError::BackgroundTaskFailure(what) => VolumeError::DeviceDisconnected((*what).to_string().into()),
         other => VolumeError::IoError {
             message: other.to_string().into(),

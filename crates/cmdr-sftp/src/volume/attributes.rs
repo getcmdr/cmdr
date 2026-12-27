@@ -27,7 +27,7 @@ impl SftpVolume {
             .fs()
             .symlink_metadata(&remote)
             .await
-            .map_err(|e| map_sftp_error(&e, &remote))?;
+            .map_err(|e| map_sftp_error(&e, remote.spelled()))?;
         Ok(state_of(&meta))
     }
 
@@ -53,7 +53,7 @@ impl SftpVolume {
             .fs()
             .set_metadata(&remote, attrs)
             .await
-            .map_err(|e| refused(map_sftp_error(&e, &remote)))?;
+            .map_err(|e| refused(map_sftp_error(&e, remote.spelled())))?;
         // The write landed; a re-read that fails leaves what was sent standing in.
         Ok(self.read_attributes_impl(path).await.unwrap_or(AttributeState {
             mode: Some(mode),

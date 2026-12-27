@@ -16,6 +16,7 @@ const _: PathFlavor = HOST_FLAVOR;
 const _: Namer = HOST_NAMER;
 const _: fn(&OsStr) -> Cow<'_, str> = os_name_to_app;
 const _: fn(&str) -> Cow<'_, OsStr> = app_to_os;
+const _: fn(Vec<u8>) -> Option<std::path::PathBuf> = path_of_server_bytes;
 const _: fn(&std::path::Path) -> std::io::Result<Cow<'_, std::path::Path>> = openable;
 const _: fn(&super::AppPath) -> Option<std::path::PathBuf> = super::AppPath::native_if_any;
 #[cfg(cmdr_host)]
@@ -71,3 +72,8 @@ pub(crate) use imp::os_name_to_app;
 /// The `OsStr` an app spelling stands for, every escape of this host's alphabet decoded back
 /// to its byte or unit; borrowed when there's none.
 pub(crate) use imp::app_to_os;
+
+/// A server path's raw `bytes` as the `std` path a protocol crate takes one as, or `None` where
+/// this host's `OsStr` can't hold them: bytes that aren't UTF-8, on Windows and in the browser.
+/// ❌ Never a path for this host's own disk.
+pub use imp::path_of_server_bytes;

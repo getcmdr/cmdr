@@ -53,6 +53,7 @@ mod in_memory_dates_test;
 // SFTP.
 mod sftp_archive_integration_test;
 mod sftp_look_alike_test;
+mod sftp_raw_names_test;
 mod sftp_test_support;
 mod sftp_transfer_integration_test;
 mod sftp_transfer_safety_test;

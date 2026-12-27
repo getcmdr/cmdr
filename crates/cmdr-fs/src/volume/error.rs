@@ -574,6 +574,14 @@ impl VolumeError {
         )
     }
 
+    /// [`InvalidName`](Self::InvalidName) for a path holding a name this volume can't spell at
+    /// all: a raw byte or an unpaired surrogate, where its protocol only names in text. Answered
+    /// before the server is asked, ❌ never as `NotFound`, which a copy reads as its SOURCE
+    /// having gone.
+    pub fn name_it_cant_spell() -> Self {
+        Self::InvalidName("the name isn't text this volume can store".into())
+    }
+
     /// Classifies a [`std::io::Error`] that happened at a KNOWN path.
     ///
     /// ❗ **The path is the payload, not context.** [`NotFound`](Self::NotFound),
@@ -619,6 +627,10 @@ impl VolumeError {
                 message: err.to_string().into(),
             },
             ErrorKind::InvalidFilename => Self::InvalidName(err.to_string().into()),
+            // A server's name that isn't UTF-8, on a Mac's disk; `std` has no kind for it.
+            _ if OsErrorClass::of_io(err) == Some(OsErrorClass::NameNotStorable) => {
+                Self::InvalidName(err.to_string().into())
+            }
             // Windows' sharing and lock violations: another app holds the file open, the
             // fact an SMB share's sharing violation states. ❌ Never `EBUSY` (`Busy`): that's
             // a busy mount or device, which no app closing fixes.

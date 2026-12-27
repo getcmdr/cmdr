@@ -6,7 +6,7 @@
 use super::*;
 use crate::volume::test_support::*;
 use crate::volume::testing::app_at;
-use cmdr_fs::app_path::{Namer, PathFlavor};
+use cmdr_fs::app_path::{PathFlavor, escape_bytes};
 use cmdr_fs::volume::Volume;
 use std::path::Path;
 
@@ -18,10 +18,11 @@ fn posix(text: &str) -> AppPathBuf {
 /// What this volume's `RemoteRoot` makes of TEXT a `std::path` caller can still hand the
 /// volume through the row door (a relative path): the same rules the typed
 /// [`SftpVolume::to_remote_path`] runs, which no typed app path can spell.
-fn remote_of_text(vol: &SftpVolume, text: &str) -> Result<String, VolumeError> {
+fn remote_of_text(vol: &SftpVolume, text: &str) -> Result<ServerPath, VolumeError> {
     vol.root
         .to_remote_path(Path::new(text))
         .ok_or_else(|| VolumeError::NotFound(text.to_owned()))
+        .and_then(ServerPath::of)
 }
 
 /// The prefix this crate's test volume mints, spelled out so a cell reads as the
@@ -188,9 +189,27 @@ fn a_path_to_an_existing_entry_keeps_its_exact_bytes() {
 fn a_listed_escape_range_name_reaches_the_server_as_listed() {
     let vol = make_test_volume();
     let listed = "/srv/data/x\u{10FEFF}/caf\u{10FEC3}\u{10FEA9}";
-    let row = vol.app_text_of(listed).expect("a row");
-    let own = AppPathBuf::from_native_text(&row, Namer::Bytes, PathFlavor::Posix).expect("the row's path");
+    let row = vol.app_text_of(&escape_bytes(listed.as_bytes())).expect("a row");
+    let own = AppPathBuf::from_text(&row).expect("the row's path");
     let sent = AppPathBuf::from_text(&own.wire()).expect("an app path");
-    assert_eq!(vol.to_remote_path(&sent).unwrap(), listed);
+    assert_eq!(vol.to_remote_path(&sent).unwrap().as_ref(), Path::new(listed));
     assert_eq!(vol.display_path_for(&sent), Some(sent.clone()));
+}
+
+/// #193: a name that isn't UTF-8 goes out as its own bytes, while everything that reads the
+/// path as text sees the app's spelling. ❗ The escape's own UTF-8 would name another file.
+#[cfg(unix)]
+#[test]
+fn a_name_that_isnt_utf8_goes_out_as_its_own_bytes() {
+    use cmdr_fs::app_path::{AppNameBuf, PathArithmetic};
+    use std::os::unix::ffi::OsStrExt;
+    let vol = make_test_volume();
+    let name = AppNameBuf::from_native_bytes(b"caf\xE9.txt").expect("a name");
+    let path = app_at(&vol, "photos").join(&name).expect("joins");
+
+    let remote = vol.to_remote_path(&path).expect("on this volume");
+
+    assert_eq!(remote.as_ref().as_os_str().as_bytes(), b"/srv/data/photos/caf\xE9.txt");
+    assert_eq!(remote.spelled(), "/srv/data/photos/caf\u{10FEE9}.txt");
+    assert_eq!(vol.display_path_for(&path), Some(path));
 }

@@ -112,6 +112,11 @@ impl AppPathBuf {
     }
 }
 
+/// See the re-export in `mod.rs`: any bytes are an `OsStr` here.
+pub fn path_of_server_bytes(bytes: Vec<u8>) -> Option<PathBuf> {
+    Some(PathBuf::from(OsString::from_vec(bytes)))
+}
+
 /// No short names on a POSIX filesystem: `path` as is.
 pub fn expand_short_names(path: &Path) -> std::io::Result<PathBuf> {
     Ok(path.to_path_buf())

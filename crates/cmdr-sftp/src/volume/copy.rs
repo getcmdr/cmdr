@@ -34,6 +34,7 @@ use openssh_sftp_client::file::File;
 use tokio::io::AsyncSeek;
 
 use super::SftpVolume;
+use super::paths::ServerPath;
 use super::writes::keep_source_attrs;
 use crate::errors::map_sftp_error;
 
@@ -70,11 +71,14 @@ impl SftpVolume {
             .sftp()
             .open(&remote_from)
             .await
-            .map_err(|e| map_sftp_error(&e, &remote_from))?;
+            .map_err(|e| map_sftp_error(&e, remote_from.spelled()))?;
         // The length is what the source says NOW, and it is not chased. A file
         // that grew under the copy is the same call as one that grew under a
         // streamed read, and both report the tree they started from.
-        let source_meta = source.metadata().await.map_err(|e| map_sftp_error(&e, &remote_from))?;
+        let source_meta = source
+            .metadata()
+            .await
+            .map_err(|e| map_sftp_error(&e, remote_from.spelled()))?;
         let total = source_meta.len().unwrap_or(0);
 
         let mut dest = session
@@ -85,7 +89,7 @@ impl SftpVolume {
             .truncate(true)
             .open(&remote_to)
             .await
-            .map_err(|e| map_sftp_error(&e, &remote_to))?;
+            .map_err(|e| map_sftp_error(&e, remote_to.spelled()))?;
 
         match self
             .copy_chunks(&mut source, &mut dest, total, &remote_to, on_progress)
@@ -106,7 +110,9 @@ impl SftpVolume {
         // ❗ Awaited, ❌ never dropped. A dropped `File` sends the same
         // `SSH_FXP_CLOSE` on a detached task and throws away the one report a
         // server gives of bytes it accepted but could not commit.
-        dest.close().await.map_err(|e| map_sftp_error(&e, &remote_to))?;
+        dest.close()
+            .await
+            .map_err(|e| map_sftp_error(&e, remote_to.spelled()))?;
         // `copy-data` moves bytes only; the date and mode are ours to carry, as
         // on a copy through the stream.
         keep_source_attrs(
@@ -128,7 +134,7 @@ impl SftpVolume {
         source: &mut File,
         dest: &mut File,
         total: u64,
-        remote_to: &str,
+        remote_to: &ServerPath,
         on_progress: &(dyn Fn(u64, u64) -> ControlFlow<()> + Sync),
     ) -> Result<(), VolumeError> {
         // An empty source still reports once, so a caller's bar reaches 100%
@@ -152,7 +158,7 @@ impl SftpVolume {
             source
                 .copy_to(dest, take)
                 .await
-                .map_err(|e| map_sftp_error(&e, remote_to))?;
+                .map_err(|e| map_sftp_error(&e, remote_to.spelled()))?;
             copied += take.get();
             // ❗ The only cancellation this path has. There is no token here, so a
             // caller that never looked at the callback would be uncancelable.

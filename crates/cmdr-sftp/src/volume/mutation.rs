@@ -39,6 +39,7 @@ use openssh_sftp_client::UnixTimeStamp;
 use openssh_sftp_client::metadata::MetaDataBuilder;
 
 use super::SftpVolume;
+use super::paths::ServerPath;
 use super::writes::{RemoteWrite, write_all_at};
 use crate::errors::{Attempted, WhatIsThere, map_sftp_error, resolve_ambiguity};
 use crate::transport::SshConnection;
@@ -55,7 +56,7 @@ impl SftpVolume {
         debug!(
             "SftpVolume::create_file: {remote}, size={}",
             content.len(),
-            remote = LogPrivate::file_path(&remote)
+            remote = LogPrivate::file_path(remote.spelled())
         );
 
         let opened = session
@@ -72,7 +73,7 @@ impl SftpVolume {
 
         // Past this point the file is OURS: `SSH_FXF_EXCL` proved nothing was
         // there, so cleaning up after a failure can't take away anybody's data.
-        let mut writer = RemoteWrite::new(file, Arc::from(remote.as_str()));
+        let mut writer = RemoteWrite::new(file, Arc::from(remote.spelled()));
         let wrote = write_all_at(&mut writer, 0, content).await;
         // ❗ `File::close()` rather than a drop, and its answer is part of the
         // write: a drop sends the same `SSH_FXP_CLOSE` on a detached task and
@@ -99,7 +100,7 @@ impl SftpVolume {
         let session = self.clone_session().await?;
         debug!(
             "SftpVolume::create_directory: {remote}",
-            remote = LogPrivate::dir_path(&remote)
+            remote = LogPrivate::dir_path(remote.spelled())
         );
 
         self.create_one_directory(&session, &remote).await?;
@@ -136,7 +137,10 @@ impl SftpVolume {
             raw_os_error: None,
         })?;
         let session = self.clone_session().await?;
-        debug!("SftpVolume::set_modified: {remote}", remote = LogPrivate::path(&remote));
+        debug!(
+            "SftpVolume::set_modified: {remote}",
+            remote = LogPrivate::path(remote.spelled())
+        );
 
         let attrs = MetaDataBuilder::new().time(stamp, stamp).create();
         session
@@ -144,7 +148,7 @@ impl SftpVolume {
             .fs()
             .set_metadata(&remote, attrs)
             .await
-            .map_err(|e| map_sftp_error(&e, &remote))?;
+            .map_err(|e| map_sftp_error(&e, remote.spelled()))?;
         patch_modified(self, path).await;
         Ok(())
     }
@@ -157,18 +161,21 @@ impl SftpVolume {
         let session = self.clone_session().await?;
         debug!(
             "SftpVolume::delete_directory: {remote}",
-            remote = LogPrivate::path(&remote)
+            remote = LogPrivate::path(remote.spelled())
         );
         let Err(refused) = session.sftp().fs().remove_dir(&remote).await else {
             patch_deleted(self, path).await;
             return Ok(());
         };
         Err(match self.probe(&session, &remote).await {
-            WhatIsThere::Directory => {
-                resolve_ambiguity(&refused, &remote, Attempted::RemovingANode, WhatIsThere::Directory)
-            }
-            WhatIsThere::NotADirectory => VolumeError::NotFound(remote),
-            WhatIsThere::Nothing => map_sftp_error(&refused, &remote),
+            WhatIsThere::Directory => resolve_ambiguity(
+                &refused,
+                remote.spelled(),
+                Attempted::RemovingANode,
+                WhatIsThere::Directory,
+            ),
+            WhatIsThere::NotADirectory => VolumeError::NotFound(remote.spelled().to_string()),
+            WhatIsThere::Nothing => map_sftp_error(&refused, remote.spelled()),
         })
     }
 
@@ -180,7 +187,10 @@ impl SftpVolume {
     pub(super) async fn delete_impl(&self, path: &AppPath) -> Result<(), VolumeError> {
         let remote = self.to_remote_path(path)?;
         let session = self.clone_session().await?;
-        debug!("SftpVolume::delete: {remote}", remote = LogPrivate::path(&remote));
+        debug!(
+            "SftpVolume::delete: {remote}",
+            remote = LogPrivate::path(remote.spelled())
+        );
 
         // `SSH_FXP_REMOVE` first, so a bulk delete of files spends one round trip
         // each rather than a stat plus a remove. A directory refuses it, and the
@@ -208,11 +218,11 @@ impl SftpVolume {
         match self.probe(&session, &remote).await {
             WhatIsThere::Directory => Err(resolve_ambiguity(
                 &second,
-                &remote,
+                remote.spelled(),
                 Attempted::RemovingANode,
                 WhatIsThere::Directory,
             )),
-            _ => Err(map_sftp_error(&first, &remote)),
+            _ => Err(map_sftp_error(&first, remote.spelled())),
         }
     }
 
@@ -227,8 +237,8 @@ impl SftpVolume {
         let session = self.clone_session().await?;
         debug!(
             "SftpVolume::rename: {remote_from} → {remote_to}, force={force}",
-            remote_from = LogPrivate::path(&remote_from),
-            remote_to = LogPrivate::path(&remote_to)
+            remote_from = LogPrivate::path(remote_from.spelled()),
+            remote_to = LogPrivate::path(remote_to.spelled())
         );
 
         if force {
@@ -257,8 +267,8 @@ impl SftpVolume {
     async fn rename_over(
         &self,
         session: &SshConnection,
-        remote_from: &str,
-        remote_to: &str,
+        remote_from: &ServerPath,
+        remote_to: &ServerPath,
     ) -> Result<(), VolumeError> {
         let first = match session.sftp().fs().rename(remote_from, remote_to).await {
             Ok(()) => return Ok(()),
@@ -266,7 +276,7 @@ impl SftpVolume {
         };
         let found = self.probe(session, remote_to).await;
         if found == WhatIsThere::Nothing {
-            return Err(map_sftp_error(&first, remote_from));
+            return Err(map_sftp_error(&first, remote_from.spelled()));
         }
         self.remove_whatever_is_at(session, remote_to, found).await?;
         session
@@ -274,7 +284,7 @@ impl SftpVolume {
             .fs()
             .rename(remote_from, remote_to)
             .await
-            .map_err(|e| map_sftp_error(&e, remote_to))
+            .map_err(|e| map_sftp_error(&e, remote_to.spelled()))
     }
 
     /// `force = false`: the destination must be free, and stay whatever it is if
@@ -290,8 +300,8 @@ impl SftpVolume {
     async fn rename_into_a_free_name(
         &self,
         session: &SshConnection,
-        remote_from: &str,
-        remote_to: &str,
+        remote_from: &ServerPath,
+        remote_to: &ServerPath,
     ) -> Result<(), VolumeError> {
         if !session.extensions().posix_rename {
             // Plain `SSH_FXP_RENAME`, which is what `Fs::rename` sends on a
@@ -335,7 +345,7 @@ impl SftpVolume {
         let _ = session.sftp().fs().remove_file(remote_to).await;
 
         if self.probe(session, remote_from).await != WhatIsThere::Directory {
-            return Err(map_sftp_error(&first, remote_from));
+            return Err(map_sftp_error(&first, remote_from.spelled()));
         }
         // A directory can't be renamed onto a file (`ENOTDIR`), so the claim has
         // to be directory-shaped. `SSH_FXP_MKDIR` refuses an occupied name just
@@ -345,7 +355,7 @@ impl SftpVolume {
             Ok(()) => Ok(()),
             Err(e) => {
                 let _ = session.sftp().fs().remove_dir(remote_to).await;
-                Err(map_sftp_error(&e, remote_to))
+                Err(map_sftp_error(&e, remote_to.spelled()))
             }
         }
     }
@@ -353,7 +363,7 @@ impl SftpVolume {
     // ── The shared pieces ────────────────────────────────────────────
 
     /// One `SSH_FXP_MKDIR`, with its catch-all failure resolved.
-    async fn create_one_directory(&self, session: &SshConnection, remote: &str) -> Result<(), VolumeError> {
+    async fn create_one_directory(&self, session: &SshConnection, remote: &ServerPath) -> Result<(), VolumeError> {
         match session.sftp().fs().create_dir(remote).await {
             Ok(()) => Ok(()),
             Err(e) => Err(self.name_taken(session, remote, &e).await),
@@ -365,7 +375,7 @@ impl SftpVolume {
     async fn remove_whatever_is_at(
         &self,
         session: &SshConnection,
-        remote: &str,
+        remote: &ServerPath,
         found: WhatIsThere,
     ) -> Result<(), VolumeError> {
         let removed = match found {
@@ -373,16 +383,21 @@ impl SftpVolume {
             WhatIsThere::NotADirectory => session.sftp().fs().remove_file(remote).await,
             WhatIsThere::Nothing => return Ok(()),
         };
-        removed.map_err(|e| map_sftp_error(&e, remote))
+        removed.map_err(|e| map_sftp_error(&e, remote.spelled()))
     }
 
     /// The failure of an operation that was trying to take a name, read through
     /// what the server says is at that name now.
     ///
     /// ❗ One round trip, and only on a path that has already failed.
-    pub(super) async fn name_taken(&self, session: &SshConnection, remote: &str, err: &SftpError) -> VolumeError {
+    pub(super) async fn name_taken(
+        &self,
+        session: &SshConnection,
+        remote: &ServerPath,
+        err: &SftpError,
+    ) -> VolumeError {
         let found = self.probe(session, remote).await;
-        resolve_ambiguity(err, remote, Attempted::TakingAName, found)
+        resolve_ambiguity(err, remote.spelled(), Attempted::TakingAName, found)
     }
 
     /// What the server says is at `remote`.
@@ -390,7 +405,7 @@ impl SftpVolume {
     /// ❗ Only ever called after something already failed. As a pre-flight guard
     /// this same question is a TOCTOU window; afterwards it decides nothing that
     /// hasn't already happened.
-    async fn probe(&self, session: &SshConnection, remote: &str) -> WhatIsThere {
+    async fn probe(&self, session: &SshConnection, remote: &ServerPath) -> WhatIsThere {
         match session.sftp().fs().symlink_metadata(remote).await {
             Ok(meta) => match meta.file_type() {
                 Some(kind) if kind.is_dir() => WhatIsThere::Directory,
@@ -411,11 +426,12 @@ impl SftpVolume {
 /// `cmdr_fs::volume::mkdir_all`.
 impl MakesDirectories for SftpVolume {
     fn remote_path_of(&self, path: &AppPath) -> Result<String, VolumeError> {
-        self.to_remote_path(path)
+        self.spelled_remote_path(path)
     }
 
     fn make_one_directory<'a>(&'a self, remote: &'a str) -> Walking<'a, ()> {
         Box::pin(async move {
+            let remote = &ServerPath::of(remote.to_string())?;
             let session = self.clone_session().await?;
             self.create_one_directory(&session, remote).await
         })
@@ -426,6 +442,7 @@ impl MakesDirectories for SftpVolume {
     /// folder is a folder.
     fn leads_to<'a>(&'a self, remote: &'a str) -> Walking<'a, LeadsTo> {
         Box::pin(async move {
+            let remote = &ServerPath::of(remote.to_string())?;
             let session = self.clone_session().await?;
             match session.sftp().fs().metadata(remote).await {
                 Ok(meta) => Ok(match meta.file_type() {
@@ -436,7 +453,7 @@ impl MakesDirectories for SftpVolume {
                     // vaguer refusal of whatever is written next.
                     _ => LeadsTo::Directory,
                 }),
-                Err(e) => match map_sftp_error(&e, remote) {
+                Err(e) => match map_sftp_error(&e, remote.spelled()) {
                     // No such name, or a link to nothing.
                     VolumeError::NotFound(_) => Ok(LeadsTo::Nothing),
                     other => Err(other),

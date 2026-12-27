@@ -88,7 +88,7 @@ fn a_path_no_device_lists_addresses_nothing() {
     ] {
         let path = AppPathBuf::parse(&text, PathFlavor::Posix).expect("an app path");
         assert!(
-            matches!(vol.to_mtp_path(&path), Err(VolumeError::NotFound(_))),
+            matches!(vol.to_mtp_path(&path), Err(VolumeError::InvalidName(_))),
             "{text:?}"
         );
         assert_eq!(vol.storage_path_of(&path), None, "{text:?}");

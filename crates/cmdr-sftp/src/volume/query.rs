@@ -1,5 +1,5 @@
 //! Reading what's on the server without changing it.
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, escape_bytes};
 use cmdr_fs::volume::Presence;
 use cmdr_fs::volume::RealPath;
 use cmdr_fs::volume::dot_dot::{LinkFuture, LinkReader, parent_across_links};
@@ -11,7 +11,7 @@ use openssh_sftp_client::fs::DirEntry;
 use tokio_util::sync::CancellationToken;
 
 use super::SftpVolume;
-use super::paths::{join_remote, remote_file_name};
+use super::paths::{ServerPath, join_remote, remote_file_name};
 use cmdr_fs::volume::remote_paths::RemoteRoot;
 
 use super::mapping::{metadata_to_file_entry, statvfs_to_space_info};
@@ -29,19 +29,6 @@ impl LinkReader for SftpVolume {
         self.root.to_app_bytes(target).ok()
     }
 }
-
-// ⚠️ **A filename that isn't UTF-8 costs the SESSION, not just the listing.**
-// SFTP v3 filenames are BYTES with no declared encoding, and a Linux server may
-// hand back any sequence. `openssh-sftp-client` deserializes names through a
-// strict `ssh_format`, and it does so INSIDE its own read task, which then
-// exits — so every later request on that session answers
-// `BackgroundTaskFailure`, which `map_sftp_error` reports as a lost connection.
-//
-// Still the right failure to have: the alternative crate substitutes U+FFFD, and
-// a name that addresses nothing gets written at a copy's destination. The fix,
-// when it's worth it, is the byte-backed `NameEntry::filename` the vendoring
-// escape hatch buys (`openssh-sftp-client` 0.15.7, measured against
-// `sftp-fixture-oddnames`, 2026-08-22).
 
 impl SftpVolume {
     /// One `readdir` walk, in the batches the server sends them.
@@ -64,7 +51,7 @@ impl SftpVolume {
             .fs()
             .open_dir(&remote)
             .await
-            .map_err(|e| map_sftp_error(&e, &remote))?;
+            .map_err(|e| map_sftp_error(&e, remote.spelled()))?;
 
         let mut entries = Vec::new();
         let mut tally = ListingProgress::default();
@@ -72,13 +59,11 @@ impl SftpVolume {
         let mut stream = std::pin::pin!(dir.read_dir());
         while let Some(next) = stream.next().await {
             if cancel.is_some_and(CancellationToken::is_cancelled) {
-                return Err(VolumeError::Cancelled(remote.into()));
+                return Err(VolumeError::Cancelled(remote.spelled().to_string().into()));
             }
-            // ⚠️ A non-UTF-8 filename fails the WHOLE readdir here, by design in
-            // `openssh-sftp-client`: it deserializes names through `ssh_format`,
-            // which is strict. Loud and lossless beats the alternative, where a
-            // folder copy writes files under names that address nothing.
-            let entry = next.map_err(|e| map_sftp_error(&e, &remote))?;
+            // On Windows a name that isn't UTF-8 still ends the session here
+            // (`DETAILS.md` § "4. A filename that isn't UTF-8").
+            let entry = next.map_err(|e| map_sftp_error(&e, remote.spelled()))?;
             let Some(built) = file_entry(&self.root, &entry, &remote) else {
                 continue;
             };
@@ -109,7 +94,7 @@ impl SftpVolume {
             .fs()
             .metadata(&remote)
             .await
-            .map_err(|e| map_sftp_error(&e, &remote))?;
+            .map_err(|e| map_sftp_error(&e, remote.spelled()))?;
         self.entry_at(path, &remote, &meta)
     }
 
@@ -126,7 +111,7 @@ impl SftpVolume {
         let session = self.clone_session().await?;
         match session.sftp().fs().symlink_metadata(&remote).await {
             Ok(meta) if meta.file_type().is_some_and(|t| t.is_symlink()) => self.entry_at(path, &remote, &meta),
-            Err(e) => match map_sftp_error(&e, &remote) {
+            Err(e) => match map_sftp_error(&e, remote.spelled()) {
                 VolumeError::NotFound(_) => followed,
                 other => Err(other),
             },
@@ -138,12 +123,14 @@ impl SftpVolume {
     fn entry_at(
         &self,
         path: &AppPath,
-        remote: &str,
+        remote: &ServerPath,
         meta: &openssh_sftp_client::metadata::MetaData,
     ) -> Result<FileEntry, VolumeError> {
-        let name = remote_file_name(remote).map_or_else(|| self.name.clone(), str::to_owned);
+        // The root's name is the volume's, plain text, so it's spelled here.
+        let name = remote_file_name(remote.spelled())
+            .map_or_else(|| escape_bytes(self.name.as_bytes()), std::borrow::Cow::Borrowed);
         let app_path = self
-            .app_text_of(remote)
+            .app_text_of(remote.spelled())
             .ok_or_else(|| VolumeError::NotFound(path.wire().into_owned()))?;
         metadata_to_file_entry(&name, &app_path, meta).map_err(cmdr_fs::entry::NotARow::into_volume_error)
     }
@@ -160,7 +147,7 @@ impl SftpVolume {
             .fs()
             .symlink_metadata(&remote)
             .await
-            .map_err(|e| map_sftp_error(&e, &remote))?;
+            .map_err(|e| map_sftp_error(&e, remote.spelled()))?;
         Ok(match meta.file_type() {
             Some(t) if t.is_symlink() => EntryKind::Symlink,
             Some(t) if t.is_dir() => EntryKind::Directory,
@@ -182,7 +169,7 @@ impl SftpVolume {
             .fs()
             .read_link(&remote)
             .await
-            .map_err(|e| map_sftp_error(&e, &remote))?;
+            .map_err(|e| map_sftp_error(&e, remote.spelled()))?;
         Ok(Some(target))
     }
 
@@ -197,13 +184,15 @@ impl SftpVolume {
         };
         let real = match session.sftp().fs().canonicalize(&remote).await {
             Ok(real) => real,
-            Err(e) if matches!(map_sftp_error(&e, &remote), VolumeError::NotFound(_)) => return RealPath::NotThere,
+            Err(e) if matches!(map_sftp_error(&e, remote.spelled()), VolumeError::NotFound(_)) => {
+                return RealPath::NotThere;
+            }
             Err(_) => return RealPath::CantSay,
         };
         let app = if self.root.remote_root().starts_with(&real) {
             self.root.app().ok().map(AppPath::to_owned)
         } else {
-            real.to_str().and_then(|real| self.root.to_app(real).ok())
+            self.root.to_app_bytes(real.as_os_str().as_encoded_bytes()).ok()
         };
         app.map_or(RealPath::CantSay, RealPath::At)
     }
@@ -234,7 +223,7 @@ impl SftpVolume {
             .fs()
             .statvfs(&remote)
             .await
-            .map_err(|e| map_sftp_error(&e, &remote))?;
+            .map_err(|e| map_sftp_error(&e, remote.spelled()))?;
         Ok(statvfs_to_space_info(&stat))
     }
 
@@ -248,21 +237,21 @@ impl SftpVolume {
 /// One directory entry as a `FileEntry`, or `None` for the two the protocol
 /// includes and a pane never shows, and for a name that would land off the root.
 ///
-/// The name is the server's raw bytes, spelled through the bytes door (`Namer::Bytes`, inside
-/// `metadata_to_file_entry`), so a literal escape-range code point is literal and the row's
-/// path reaches the server as listed. ❗ Those bytes are always UTF-8 here:
-/// `openssh-sftp-client` deserializes a name strictly as UTF-8, and a server's non-UTF-8 name
-/// takes the whole session down before it reaches us (the header above). So a name that isn't
-/// UTF-8 is skipped, ❌ never spelled lossily, should a later client hand one up.
-fn file_entry(root: &RemoteRoot, entry: &DirEntry, parent: &str) -> Option<FileEntry> {
-    let name = entry.filename().to_str()?;
+/// The name is the server's raw bytes, spelled through the bytes door: a byte that isn't UTF-8
+/// as its escape, a literal escape-range code point as its four. So two names one byte apart
+/// are two rows, and each row's path reaches the server as listed ([`ServerPath`]).
+fn file_entry(root: &RemoteRoot, entry: &DirEntry, parent: &ServerPath) -> Option<FileEntry> {
+    let name = escape_bytes(entry.filename().as_os_str().as_encoded_bytes());
     if name == "." || name == ".." {
         return None;
     }
-    let remote_path = join_remote(parent, name);
-    let app_path = root.to_app_path(&remote_path)?;
+    let app_path = root.to_app_path(&join_remote(parent.spelled(), &name))?;
     let app_path = app_path.to_str()?;
-    metadata_to_file_entry(name, app_path, &entry.metadata())
-        .inspect_err(|why| why.skip_listed(name, app_path))
+    metadata_to_file_entry(&name, app_path, &entry.metadata())
+        .inspect_err(|why| why.skip_listed(&name, app_path))
         .ok()
 }
+
+#[cfg(test)]
+#[path = "raw_names_test.rs"]
+mod raw_names_test;

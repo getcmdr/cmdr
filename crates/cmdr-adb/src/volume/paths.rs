@@ -26,8 +26,8 @@ use cmdr_fs::volume::VolumeError;
 use super::AdbVolume;
 
 impl AdbVolume {
-    /// The absolute device-side path for `path`, or `NotFound` when `path` isn't
-    /// on this volume.
+    /// The absolute device-side path for `path`: `NotFound` when `path` isn't on
+    /// this volume, `InvalidName` for a name that isn't UTF-8.
     ///
     /// Accepts the root (canonical `adb://<serial>/` or the bare `adb://<serial>`
     /// `root()` answers) and this device's own `adb://<serial>/…` paths; a bridge
@@ -39,7 +39,7 @@ impl AdbVolume {
         if self.climbs_above_the_root(&path.wire()) {
             return Err(refused());
         }
-        self.paths.to_remote(path).ok_or_else(refused)
+        self.paths.to_remote_text(path)
     }
 
     /// Whether `text`'s `..` names climb above this volume's root.

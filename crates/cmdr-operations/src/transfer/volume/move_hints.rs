@@ -120,9 +120,10 @@ pub(super) async fn top_level_move_hints(
     // took the hint of `/share/a/b.txt`, another entry.
     let mut by_parent: HashMap<AppPathBuf, Vec<(&AppPathBuf, String)>> = HashMap::new();
     for path in from_listing {
-        // A source with no listed name of its own (a root, a trailing `..`, a name
-        // that isn't UTF-8) gets no hint: the move asks `entry_kind` of it.
-        let (Some(parent), Some(name)) = (path.parent(), path.file_name().and_then(AppName::native_text)) else {
+        // A source with no listed name of its own (a root, a trailing `..`) gets no hint: the
+        // move asks `entry_kind` of it. ❗ Matched by the listing's own spelling, so a name that
+        // isn't UTF-8 finds its row too: without a size, an undo couldn't prove the file.
+        let (Some(parent), Some(name)) = (path.parent(), path.file_name().map(AppName::wire)) else {
             continue;
         };
         by_parent

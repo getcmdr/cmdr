@@ -50,8 +50,9 @@ Never `/home/<account>`, which is wrong on macOS, a NAS, and a chroot.
 
 - **It may never cost the connect.** A refusal, a missing folder, a file, or anything but an absolute POSIX path is
   `None`, and so is a server slower than `HOME_BUDGET` (1 s, against two round trips).
-- ❗ **Asking can end the session**: a home whose name isn't UTF-8 (§ "Crate hazards", 4). The connect then dials once
-  more and doesn't ask. The sign-in was accepted a moment ago, so a second one can't lock the account.
+- ❗ **Asking can end the session**: a server that hangs up, or on Windows a home whose name isn't UTF-8 (§ "Crate
+  hazards", 4). The connect then dials once more and doesn't ask. The sign-in was accepted a moment ago, so a second one
+  can't lock the account.
 - **Kept for the volume's life**, across reconnects and edits. A reconnect doesn't ask again: panes are already standing
   somewhere.
 - Servers that refuse or never answer run inside the test (`transport/test_peers.rs`'s `FakeSftp`), since no fixture
@@ -756,31 +757,35 @@ through an `Arc`, so N clones each seeked to their own offset give depth N with 
 range read and fails with `UnexpectedEof`; on a file big enough to absorb the runaway it returns bytes from the wrong
 places instead.
 
-### 4. A filename that isn't UTF-8 costs the SESSION
+### 4. A filename that isn't UTF-8
 
 SFTP v3 filenames are bytes with no declared encoding. This is new for Cmdr: SMB is UTF-16 on the wire, so `smb2` could
 hand out `String` and never face it.
 
-`openssh-sftp-client` deserializes names through a strict `ssh_format`, and it does so **inside its own read task**,
-which then exits. So the damage isn't the one unlistable directory the plan expected: every later request on that
-session answers `BackgroundTaskFailure`, and the connection is gone. `map_sftp_error` therefore reports it as
-`DeviceDisconnected`, which is the honest answer — the session really is dead.
+**On macOS and Linux every name goes through as its own bytes**, from `openssh-sftp-protocol` 0.26.1 on
+([openssh-sftp-protocol#31](https://github.com/openssh-rust/openssh-sftp-protocol/pull/31)). ❗ 0.26.1 is a floor in
+`Cargo.lock`, since `openssh-sftp-client` asks for less: below it, one such name ended the client's own read task, and
+with it the session.
 
-**It's still the failure worth having.** The alternative crate substitutes U+FFFD, so a name shows in the pane that
-addresses nothing, and a folder copy writes it at the destination. Loud and lossless beats quiet and wrong.
+- A listed name enters through the bytes door (`query.rs::file_entry`, `escape_bytes`): each byte that isn't UTF-8 is
+  its escape (`crates/cmdr-fs/DETAILS.md` § "App paths"), so two names one byte apart are two rows. The pane shows both
+  as `caf\u{FFFD}.txt`.
+- ❗ **A server path in this crate is a `ServerPath`** (`paths.rs`): the app's spelling, which logs, errors, and the
+  shared walks read, beside the raw path the client sends. The client takes the value itself through `AsRef<Path>`.
+  Decision/Why: every client call takes `impl AsRef<Path>`, so a `&str` of the spelling compiles too and names a file
+  literally called by the escape. NFS keeps one `String` and decodes at the wire (`crates/cmdr-nfs/DETAILS.md` § "App
+  paths"), which works there because its wire is ours.
+- The same bytes reach every operation: `raw_names_test.rs` reads them off the wire, `integration_test.rs`'s
+  `every_operation_on_a_name_that_is_not_utf8_reaches_that_file_alone` runs them on OpenSSH, and `cmdr-operations`'
+  `sftp_raw_names_test.rs` copies, moves, deletes, and undoes.
+- **Where a name can't land, the copy says it's the name**: a Mac's disk answers `EILSEQ`, and SMB, WebDAV, S3, MTP, and
+  ADB answer `VolumeError::name_it_cant_spell` before they ask the server. Both are `InvalidName`, so the engine asks
+  per file (`crates/cmdr-operations/src/refused_name.rs`).
+- **A home folder with such a name is no home** (§ "The home folder"): the start folder is stored as text.
 
-The escape hatch, if it bites: vendor `openssh-sftp-protocol` plus `ssh_format` under `crates/` as a **path** dependency
-and make `NameEntry::filename` byte-backed (1 594 and 1 162 lines of `src/` at the pinned 0.24.2 and 0.14.1, `wc -l`,
-2026-08-23). ❌ Not `git =`: `deny.toml`'s `unknown-git = "deny"` forbids it. Tracked in GitHub
-[#193](https://github.com/getcmdr/cmdr/issues/193). `a_name_that_is_not_utf8_takes_the_whole_session_down` pins the
-current behaviour so the day it changes is a visible day.
-
-So the listing reads a name's bytes through the bytes door (`query.rs::file_entry`), and they're always UTF-8 there; a
-non-UTF-8 name a later client hands up is skipped, ❌ never spelled lossily. The way back stays text:
-`RemoteRoot::to_remote` refuses an app path holding a byte escape (a copy of a Linux `caf\xE9.txt` onto this server
-answers `NotFound` for its destination). Decision/Why: writing such a name would leave a folder whose every listing
-takes the session down, so the refusal protects the server's folder until the client reads bytes. A link target is read
-as bytes (`dot_dot`), so following one costs nothing extra once that day comes.
+**On Windows upstream still reads names as text**, so one still ends the session there: every later request answers
+`BackgroundTaskFailure`, which `map_sftp_error` reports as `DeviceDisconnected`, and `ServerPath::of` refuses such a
+name as `InvalidName`. Loud beats the other crate's U+FFFD, a name that addresses nothing.
 
 ## Host-key trust
 

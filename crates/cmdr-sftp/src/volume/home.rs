@@ -24,8 +24,8 @@ pub(super) enum HomeAnswer {
     At(String),
     /// Refused, missing, not a folder, not a path Cmdr can spell, or too slow.
     Unsaid,
-    /// Asking cost the session: a home whose name isn't UTF-8 ends the client's read
-    /// task (`DETAILS.md` § "Crate hazards", 4), and so does a server that hangs up.
+    /// Asking cost the session: the server hung up, or (on Windows) the home's name isn't
+    /// UTF-8, which ends the client's read task (`DETAILS.md` § "Crate hazards", 4).
     SessionLost,
 }
 

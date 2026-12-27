@@ -314,14 +314,15 @@ impl SftpVolume {
         let not_here = |path: &Path| VolumeError::NotFound(path.to_string_lossy().into_owned());
         let remote_target = self.root.to_remote_path(target).ok_or_else(|| not_here(target))?;
         let remote_link = self.root.to_remote_path(link).ok_or_else(|| not_here(link))?;
-        self.symlink_at(&remote_link, Path::new(&remote_target)).await
+        self.symlink_at(&paths::ServerPath::of(remote_link)?, Path::new(&remote_target))
+            .await
     }
 
     /// [`Self::create_symlink_to_app_path`] for app paths.
     #[cfg(any(test, feature = "testing"))]
     pub async fn create_symlink_to_app_path_at(&self, link: &AppPath, target: &AppPath) -> Result<(), VolumeError> {
         let remote_target = self.to_remote_path(target)?;
-        self.create_symlink_impl(link, Path::new(&remote_target)).await
+        self.create_symlink_impl(link, remote_target.as_ref()).await
     }
 
     /// Makes `link` (an app path) a symlink holding `target` verbatim: a link's
@@ -332,14 +333,14 @@ impl SftpVolume {
     }
 
     /// One `SSH_FXP_SYMLINK` at the server path `remote_link`.
-    async fn symlink_at(&self, remote_link: &str, target: &Path) -> Result<(), VolumeError> {
+    async fn symlink_at(&self, remote_link: &paths::ServerPath, target: &Path) -> Result<(), VolumeError> {
         let session = self.clone_session().await?;
         session
             .sftp()
             .fs()
             .symlink(target, remote_link)
             .await
-            .map_err(|e| crate::errors::map_sftp_error(&e, remote_link))
+            .map_err(|e| crate::errors::map_sftp_error(&e, remote_link.spelled()))
     }
 }
 

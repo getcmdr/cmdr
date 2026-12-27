@@ -63,9 +63,8 @@ case "$profile" in
         ;;
     oddnames)
         # SFTP v3 filenames are BYTES with no declared encoding, which is new for
-        # Cmdr: SMB is UTF-16 on the wire. `openssh-sftp-client` fails the whole
-        # readdir on a name that isn't UTF-8, which is the loud failure this
-        # directory exists to pin.
+        # Cmdr: SMB is UTF-16 on the wire. A name that isn't UTF-8 has to list
+        # beside the others and open by its own bytes.
         mkdir -p "$root/utf8" "$root/latin1"
         printf 'ok\n' > "$root/utf8/naïve — résumé.txt"
         printf 'ok\n' > "$root/utf8/🦀.txt"

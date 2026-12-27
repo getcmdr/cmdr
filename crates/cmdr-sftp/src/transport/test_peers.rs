@@ -60,15 +60,35 @@ pub(crate) struct FakeSftp {
     pub realpath: Realpath,
     pub folders: &'static [&'static str],
     pub files: &'static [&'static str],
+    /// What every folder lists, in the server's own bytes, each a plain file. A name in here
+    /// can be removed, renamed, and stat'ed in any folder. ❗ Nothing changes for it.
+    pub names: &'static [&'static [u8]],
 }
 
 impl FakeSftp {
+    /// Whether the path a request's `body` starts with ends in one of [`Self::names`].
+    fn lists(&self, body: &[u8]) -> bool {
+        let Some((len, rest)) = body.split_first_chunk::<4>() else {
+            return false;
+        };
+        let path = rest.get(..u32::from_be_bytes(*len) as usize).unwrap_or_default();
+        path.rsplit(|byte| *byte == b'/')
+            .next()
+            .is_some_and(|name| self.names.contains(&name))
+    }
+
     /// The reply to one packet (its length prefix taken off), or `None` for silence.
-    fn answer(&self, packet: &[u8]) -> Option<Vec<u8>> {
+    fn answer(&self, packet: &[u8], listed: &std::cell::Cell<bool>) -> Option<Vec<u8>> {
         const INIT: u8 = 1;
         const REALPATH: u8 = 16;
         const STAT: u8 = 17;
         const LSTAT: u8 = 7;
+        const CLOSE: u8 = 4;
+        const OPENDIR: u8 = 11;
+        const READDIR: u8 = 12;
+        const REMOVE: u8 = 13;
+        const MKDIR: u8 = 14;
+        const RENAME: u8 = 18;
         let (&kind, rest) = packet.split_first()?;
         if kind == INIT {
             return Some(framed(&[&[2], &3u32.to_be_bytes()]));
@@ -76,7 +96,8 @@ impl FakeSftp {
         let (id, body) = rest.split_at(4);
         // Status code, then an empty message and language.
         let status = |code: u32| framed(&[&[101], id, &code.to_be_bytes(), &[0; 8]]);
-        let (no_such_file, unsupported) = (2, 8);
+        let (ok, end, no_such_file, unsupported) = (0, 1, 2, 8);
+        // Each handle names one READDIR's worth: "0" has the names, "1" is spent.
         Some(match kind {
             REALPATH => match self.realpath {
                 Realpath::Silent => return None,
@@ -87,11 +108,39 @@ impl FakeSftp {
                     framed(&[&[104], id, &1u32.to_be_bytes(), &len, path, &len, path, &[0; 4]])
                 }
             },
+            OPENDIR => framed(&[&[102], id, &1u32.to_be_bytes(), b"0"]),
+            READDIR if !listed.replace(true) => {
+                let count = u32::try_from(self.names.len()).expect("a few names");
+                let mut entries = Vec::new();
+                for name in self.names {
+                    let len = u32::try_from(name.len()).expect("a short name").to_be_bytes();
+                    // The name, its long form the same, and the permissions alone.
+                    entries.extend(
+                        [
+                            &len[..],
+                            name,
+                            &len,
+                            name,
+                            &4u32.to_be_bytes(),
+                            &0o100_644u32.to_be_bytes(),
+                        ]
+                        .concat(),
+                    );
+                }
+                framed(&[&[104], id, &count.to_be_bytes(), &entries])
+            }
+            READDIR => status(end),
+            CLOSE => {
+                listed.set(false);
+                status(ok)
+            }
+            REMOVE | RENAME if self.lists(body) => status(ok),
+            MKDIR => status(ok),
             STAT | LSTAT => {
                 let path = std::str::from_utf8(body.get(4..).unwrap_or_default()).unwrap_or_default();
                 let mode: u32 = if self.folders.contains(&path) {
                     0o040_755
-                } else if self.files.contains(&path) {
+                } else if self.files.contains(&path) || self.lists(body) {
                     0o100_644
                 } else {
                     return Some(status(no_such_file));
@@ -120,9 +169,17 @@ pub(crate) struct RecordingServer {
     pub port: u16,
     pub host_key: PrivateKey,
     seen: Arc<Mutex<Vec<Seen>>>,
+    packets: Arc<Mutex<Vec<Vec<u8>>>>,
 }
 
 impl RecordingServer {
+    /// Every SFTP request of `kind` so far, from its request id's end: the path or paths as sent.
+    pub(crate) fn requests(&self, kind: u8) -> Vec<Vec<u8>> {
+        let packets = self.packets.lock_ignore_poison();
+        let of_kind = packets.iter().filter(|packet| packet.first() == Some(&kind));
+        of_kind.map(|packet| packet[5..].to_vec()).collect()
+    }
+
     /// Everything offered so far, in order.
     pub(crate) fn seen(&self) -> Vec<Seen> {
         self.seen.lock_ignore_poison().clone()
@@ -163,11 +220,15 @@ impl RecordingServer {
         let port = listener.local_addr().expect("a bound port").port();
         let seen = Arc::new(Mutex::new(Vec::new()));
         let recorded = Arc::clone(&seen);
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let packets = Arc::clone(&sent);
         tokio::spawn(async move {
             while let Ok((stream, _)) = listener.accept().await {
                 let handler = Recorder {
                     door: door.clone(),
                     unread: Vec::new(),
+                    listed: std::cell::Cell::new(false),
+                    packets: Arc::clone(&packets),
                     seen: Arc::clone(&recorded),
                 };
                 let config = Arc::clone(&config);
@@ -178,7 +239,12 @@ impl RecordingServer {
                 });
             }
         });
-        Self { port, host_key, seen }
+        Self {
+            port,
+            host_key,
+            seen,
+            packets: sent,
+        }
     }
 }
 
@@ -186,7 +252,10 @@ struct Recorder {
     door: Door,
     /// SFTP bytes that don't make a whole packet yet.
     unread: Vec<u8>,
+    /// Whether the open folder handed its names out already.
+    listed: std::cell::Cell<bool>,
     seen: Arc<Mutex<Vec<Seen>>>,
+    packets: Arc<Mutex<Vec<Vec<u8>>>>,
 }
 
 impl Recorder {
@@ -246,7 +315,8 @@ impl server::Handler for Recorder {
                 break;
             }
             let packet: Vec<u8> = self.unread.drain(..4 + len).skip(4).collect();
-            if let Some(reply) = sftp.answer(&packet) {
+            self.packets.lock_ignore_poison().push(packet.clone());
+            if let Some(reply) = sftp.answer(&packet, &self.listed) {
                 session.data(channel, reply)?;
             }
         }

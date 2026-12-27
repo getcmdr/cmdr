@@ -332,7 +332,8 @@ fn a_listed_escape_range_name_reaches_the_server_as_listed_through_every_door() 
         );
     }
     let live = app_path!("/Volumes/TestShare/x\u{10FEFF}");
-    assert!(matches!(vol.to_smb_path(live), Err(VolumeError::NotFound(_))));
+    // The NAME is the problem, ❌ never "not found": a copy would call its source missing.
+    assert!(matches!(vol.to_smb_path(live), Err(VolumeError::InvalidName(_))));
 }
 
 /// smb2#47: a Windows share can hold a name with an unpaired UTF-16 surrogate, which smb2

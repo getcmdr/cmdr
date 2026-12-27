@@ -307,6 +307,14 @@ fn every_macos_errno_keeps_its_listing_outcome() {
             ListingErrorReason::CancelledErrno,
         ),
         (
+            92,
+            "EILSEQ",
+            ErrorCategory::NeedsAction,
+            false,
+            false,
+            ListingErrorReason::InvalidName { path: P.to_string() },
+        ),
+        (
             93,
             "ENOATTR",
             ErrorCategory::NeedsAction,

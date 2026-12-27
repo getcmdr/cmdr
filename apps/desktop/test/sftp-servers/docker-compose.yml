@@ -142,8 +142,7 @@ services:
     ports: ['${SFTP_BIND_ADDR:-127.0.0.1}:${SFTP_FIXTURE_BIGDIR_PORT:-12489}:22']
 
   # Names that aren't valid UTF-8, which SFTP v3 permits and SMB never could.
-  # `openssh-sftp-client` fails the WHOLE readdir on one, loudly, which is the
-  # failure this fixture pins.
+  # Each has to list as a row of its own and reach the server by its own bytes.
   sftp-fixture-oddnames:
     <<: *fixture
     environment:

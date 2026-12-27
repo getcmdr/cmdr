@@ -45,9 +45,9 @@ impl SmbVolume {
     /// server names ([`smb_spelling_of`], the exact inverse of the row door), so a name listed
     /// as `x\u{10FEFF}` comes back as listed on every host, and an unpaired surrogate reaches
     /// smb2 in its own NUL-led spelling. A path holding a byte escape (no SMB server holds a
-    /// raw byte) is `NotFound`.
+    /// raw byte) is `InvalidName`, so a copy says the destination can't store it.
     pub(super) fn to_smb_path(&self, path: &AppPath) -> Result<String, VolumeError> {
-        let listed = smb_spelling_of(path).ok_or_else(|| VolumeError::NotFound(path.wire().into_owned()))?;
+        let listed = smb_spelling_of(path).ok_or_else(VolumeError::name_it_cant_spell)?;
         self.smb_path_of(&listed)
     }
 

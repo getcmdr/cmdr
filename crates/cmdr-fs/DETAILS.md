@@ -296,9 +296,10 @@ the decisions it rests on, and how it's kept that way (§ "Keeping it that way")
   names a row by its `wire()` text. So a name listed as `x\u{10FEFF}` reaches its server as listed, on every host. Why
   the backend's alphabet and not the host's: an SFTP name holding a literal U+10FEE9 would spell as unit escapes on
   Windows and byte escapes on Linux, two spellings of one server name. A backend answering in text refuses, ❌ never a
-  lossy look-alike, a name with no text in its alphabet (`RemoteRoot::to_remote` is `None` for a raw byte). A remote
-  root holding an escape-range code point (a configured bucket, key id, or server folder) is refused at connect. Pinned
-  by `src/app_path/backend_alphabet_test.rs`, `remote_paths_test`'s
+  lossy look-alike, a name with no text in its alphabet (`RemoteRoot::to_remote` is `None` for a raw byte), and says so
+  as `InvalidName` (`to_remote_text`, `VolumeError::name_it_cant_spell`), ❌ never `NotFound`: a copy onto it would call
+  its SOURCE missing. A remote root holding an escape-range code point (a configured bucket, key id, or server folder)
+  is refused at connect. Pinned by `src/app_path/backend_alphabet_test.rs`, `remote_paths_test`'s
   `a_listed_escape_range_name_reaches_the_server_as_listed_through_every_door`, and a cell per backend.
 - **A name crosses to another kind of volume through `respelled_for(namer)`** (#1244, Decision/Why): a name holding an
   escape-range code point as TEXT is one both alphabets can hold, but each escapes it its own way, so under its source's

@@ -168,3 +168,8 @@ fn os_units(text: &str) -> Vec<u16> {
     }
     out
 }
+
+/// See the re-export in `mod.rs`: an `OsStr` here holds text, so bytes that aren't UTF-8 have none.
+pub fn path_of_server_bytes(bytes: Vec<u8>) -> Option<std::path::PathBuf> {
+    String::from_utf8(bytes).ok().map(std::path::PathBuf::from)
+}

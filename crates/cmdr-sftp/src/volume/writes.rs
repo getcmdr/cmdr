@@ -49,6 +49,7 @@ use openssh_sftp_client::metadata::{MetaDataBuilder, Permissions};
 use tokio::io::AsyncSeek;
 
 use super::SftpVolume;
+use super::paths::ServerPath;
 use crate::errors::map_sftp_error;
 
 /// How many bytes one write request carries.
@@ -225,7 +226,7 @@ impl SftpVolume {
         let session = self.clone_session().await?;
         debug!(
             "SftpVolume::write_from_stream: {remote}, length={length:?}",
-            remote = LogPrivate::file_path(&remote)
+            remote = LogPrivate::file_path(remote.spelled())
         );
 
         // `CreateOrReplace` truncates: the transfer layer's staging name, which a
@@ -242,7 +243,7 @@ impl SftpVolume {
         let file = match opened {
             Ok(file) => file,
             Err(e) if mode.refuses_occupied() => return Err(self.name_taken(&session, &remote, &e).await),
-            Err(e) => return Err(map_sftp_error(&e, &remote)),
+            Err(e) => return Err(map_sftp_error(&e, remote.spelled())),
         };
         // The source's mode, folded under the user's umask the way a local
         // destination folds it, asked before the first chunk while the stream
@@ -255,7 +256,7 @@ impl SftpVolume {
         if let Some(narrowed) = landed_mode.and_then(narrower_while_streaming) {
             narrow_while_streaming(&mut file, &remote, narrowed).await;
         }
-        let writer = RemoteWrite::new(file, Arc::from(remote.as_str()));
+        let writer = RemoteWrite::new(file, Arc::from(remote.spelled()));
 
         match self
             .pump(&mut stream, writer.clone(), &remote, length, depth, on_progress)
@@ -300,7 +301,7 @@ impl SftpVolume {
         &self,
         stream: &mut Box<dyn VolumeReadStream>,
         writer: RemoteWrite,
-        remote: &str,
+        remote: &ServerPath,
         length: StreamLength,
         depth: usize,
         on_progress: &(dyn Fn(StreamWriteProgress) -> ControlFlow<()> + Sync),
@@ -345,7 +346,7 @@ impl SftpVolume {
             // the transfer engine says stop by answering `Break`, and a backend
             // that never called back would be uncancelable.
             if on_progress(StreamWriteProgress::new(written, length)).is_break() {
-                return Err(VolumeError::Cancelled(remote.to_string().into()));
+                return Err(VolumeError::Cancelled(remote.spelled().to_string().into()));
             }
         }
     }
@@ -355,7 +356,7 @@ impl SftpVolume {
     /// The staging layer removes the temp too, so this is the backend being tidy
     /// rather than the safety net — and a failure here must never replace the
     /// error that caused it.
-    async fn remove_partial(&self, session: &crate::transport::SshConnection, remote: &str) {
+    async fn remove_partial(&self, session: &crate::transport::SshConnection, remote: &ServerPath) {
         if let Err(e) = session.sftp().fs().remove_file(remote).await {
             let status = match &e {
                 openssh_sftp_client::Error::SftpError(kind, _) => crate::errors::sftp_status_code(*kind),
@@ -364,7 +365,7 @@ impl SftpVolume {
             debug!(
                 "SftpVolume::write_from_stream: couldn't remove path={remote:?}: source=backend, backend=sftp, operation=remove_partial, sftp_status={status}, detail={:?}",
                 cmdr_fs::log_detail::LogDetail(&e.to_string()),
-                remote = LogPrivate::file_path(&remote)
+                remote = LogPrivate::file_path(remote.spelled())
             );
         }
     }
@@ -385,12 +386,12 @@ pub(super) fn narrower_while_streaming(landed_mode: u32) -> Option<u32> {
 
 /// Puts `mode` on the open upload handle before the first byte (`SSH_FXP_FSETSTAT`).
 /// Best effort: a refusal leaves the server's default, which is today's answer.
-async fn narrow_while_streaming(file: &mut File, remote: &str, mode: u32) {
+async fn narrow_while_streaming(file: &mut File, remote: &ServerPath, mode: u32) {
     if let Err(e) = file.set_permissions(Permissions::from(mode as u16)).await {
         warn!(
             "SftpVolume::write_from_stream: path={remote:?} streams under the server's default mode, not {mode:o}: source=backend, backend=sftp, operation=fsetstat, detail={:?}",
             cmdr_fs::log_detail::LogDetail(&e.to_string()),
-            remote = LogPrivate::file_path(&remote)
+            remote = LogPrivate::file_path(remote.spelled())
         );
     }
 }
@@ -414,7 +415,7 @@ async fn narrow_while_streaming(file: &mut File, remote: &str, mode: u32) {
 /// § "Copies keep the source's metadata".
 pub(super) async fn keep_source_attrs(
     session: &crate::transport::SshConnection,
-    remote: &str,
+    remote: &ServerPath,
     modified_at: Option<SystemTime>,
     mode: Option<u32>,
 ) -> MetadataReport {
@@ -430,7 +431,7 @@ pub(super) async fn keep_source_attrs(
             Err(e) => {
                 warn!(
                     "SftpVolume::keep_source_attrs: can't express the source date of {remote:?} in SFTP v3: {e}",
-                    remote = LogPrivate::file_path(&remote)
+                    remote = LogPrivate::file_path(remote.spelled())
                 );
             }
         }
@@ -455,7 +456,7 @@ pub(super) async fn keep_source_attrs(
         warn!(
             "SftpVolume::keep_source_attrs: couldn't keep the source date and mode on path={remote:?}: source=backend, backend=sftp, operation=setstat, sftp_status={status}, detail={:?}",
             cmdr_fs::log_detail::LogDetail(&e.to_string()),
-            remote = LogPrivate::file_path(&remote)
+            remote = LogPrivate::file_path(remote.spelled())
         );
         return MetadataReport::uniform(&carried, modified_at, ClassOutcome::Refused);
     }
@@ -463,10 +464,10 @@ pub(super) async fn keep_source_attrs(
 }
 
 /// The source yielded a different byte count than its declared length.
-fn size_mismatch(remote: &str, got: u64, declared: u64) -> VolumeError {
+fn size_mismatch(remote: &ServerPath, got: u64, declared: u64) -> VolumeError {
     VolumeError::IoError {
         message: ErrorDetail::path_then(
-            remote,
+            remote.spelled(),
             format!(
                 ": the source declared {} and yielded {}",
                 pluralize_grouped(declared, "byte"),

@@ -87,6 +87,14 @@ fn a_name_the_filesystem_cant_hold_is_an_invalid_name() {
     ));
 }
 
+/// `EILSEQ`: what a Mac's disk says to a name that isn't UTF-8 (#193). `std` has no kind for it.
+#[cfg(unix)]
+#[test]
+fn a_name_that_isnt_utf8_on_a_mac_disk_is_an_invalid_name() {
+    let err = VolumeError::from_io_at(&io::Error::from_raw_os_error(libc::EILSEQ), AT);
+    assert!(matches!(err, VolumeError::InvalidName(_)), "{err:?}");
+}
+
 /// ❗ `note_root_failure` promotes a mount on these errnos and transfer retry
 /// treats them as a blip, and both read them off `IoError::raw_os_error`. A
 /// typed variant here would silently switch both off.

@@ -179,3 +179,16 @@ fn a_listed_escape_range_name_reaches_the_device_as_listed() {
     assert_eq!(volume.to_device_path(&sent).unwrap(), listed);
     assert_eq!(volume.display_path_for(&sent), Some(sent.clone()));
 }
+
+/// A name that isn't UTF-8 (off an SFTP server or a Linux disk) has no spelling here. The
+/// answer is that the NAME can't be stored, ❌ never "not found", which a copy reads as its
+/// source having gone, and ❌ never a look-alike.
+#[test]
+fn a_name_that_isnt_utf8_is_refused_as_a_name() {
+    use cmdr_fs::app_path::{AppNameBuf, PathArithmetic};
+    let volume = detached_volume();
+    let name = AppNameBuf::from_native_bytes(b"caf\xE9.txt").expect("a name");
+    let path = fixture_app_path("/sdcard").join(&name).expect("joins");
+    let refused = volume.to_device_path(&path);
+    assert!(matches!(refused, Err(VolumeError::InvalidName(_))), "{refused:?}");
+}

@@ -349,25 +349,30 @@ async fn a_listing_progress_report_lands_once_with_the_whole_tally() {
     assert_eq!(reports[0].files, entries.len());
 }
 
+/// SFTP names are bytes, and a server may hold any (#193). Each lists as a row of its own, the
+/// row's path reads that very file, and the session goes on.
+#[cfg(unix)]
 #[tokio::test]
 #[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
-async fn a_name_that_is_not_utf8_takes_the_whole_session_down() {
-    // ⚠️ SFTP v3 filenames are BYTES, which is new for Cmdr, and the damage is
-    // WORSE than "one unlistable directory": `openssh-sftp-client` deserializes
-    // names through a strict `ssh_format`, and the failure happens in its own
-    // read task, which then exits. Every later request on that session answers
-    // `BackgroundTaskFailure`, so the connection is gone, not just the listing.
-    //
-    // Measured against `sftp-fixture-oddnames` on `openssh-sftp-client` 0.15.7,
-    // 2026-08-22. Still the right failure to have over a lossy one — a U+FFFD
-    // name shows in the pane, addresses nothing, and a folder copy writes it at
-    // the destination — but it is why the byte-backed vendoring escape hatch is
-    // a real plan rather than a footnote.
+async fn a_folder_with_a_name_that_is_not_utf8_lists_and_the_session_stays_up() {
+    use cmdr_fs::app_path::{AppNameBuf, AppPathBuf};
     let params = fixture_params("ODDNAMES", 12490);
     let host = fixture_host(&params, Some(FIXTURE_PASSWORD));
     let volume = connect_fixture(&host, params).await;
 
-    // Names that ARE valid UTF-8, however awkward, come back intact.
+    let rows = volume
+        .list_directory(&app_at(&volume, "latin1"), None)
+        .await
+        .expect(FIXTURE);
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_eq!(
+        *rows[0].name,
+        *AppNameBuf::from_native_bytes(b"caf\xE9.txt").expect("a name")
+    );
+    let sent = AppPathBuf::from_text(&rows[0].path.wire()).expect("a row's path");
+    assert_eq!(volume.read_range(&sent, 0, 16).await.expect(FIXTURE), b"ok");
+
+    // Names that ARE valid UTF-8, however awkward, still come back intact, on the same session.
     let fine = volume
         .list_directory(&app_at(&volume, "utf8"), None)
         .await
@@ -375,20 +380,6 @@ async fn a_name_that_is_not_utf8_takes_the_whole_session_down() {
     assert!(fine.iter().any(|e| e.name == "🦀.txt"));
     assert!(fine.iter().any(|e| e.name.wire().starts_with("naïve")));
     assert!(fine.iter().any(|e| e.name == "a b  c.txt"));
-
-    let refused = volume.list_directory(&app_at(&volume, "latin1"), None).await;
-    assert!(
-        matches!(refused, Err(VolumeError::DeviceDisconnected(_))),
-        "a byte name kills the engine's read task, so the honest answer is a lost session, got {refused:?}"
-    );
-
-    // ❗ And it stays lost: nothing on this session works again, which is what
-    // makes this a reconnect rather than a per-directory error.
-    let after = volume.list_directory(&app_at(&volume, "utf8"), None).await;
-    assert!(
-        matches!(after, Err(VolumeError::DeviceDisconnected(_))),
-        "the session must read as gone rather than half-alive, got {after:?}"
-    );
 }
 
 /// #1310 against a real server: a name holding a plane-16 escape-range code point, made
@@ -436,31 +427,95 @@ async fn a_name_holding_an_escape_range_code_point_round_trips_through_the_app()
     clean_scratch(&volume, &dir).await;
 }
 
-/// A name that isn't UTF-8 (a Linux `caf\xE9.txt` copied here) is refused before it reaches
-/// the server, ❌ never written: the client can't list such a name (the session-down pin above),
-/// so writing one would leave a folder that takes every later session down. The folder stays
-/// listable, and the session stays up.
+/// Every operation on a name that isn't UTF-8 reaches exactly that file (#193): beside it sit
+/// one that differs in a single invalid byte, and one named the way a lossy spelling of either
+/// would be. In a folder whose own name isn't UTF-8.
+#[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
-async fn a_name_that_is_not_utf8_is_refused_before_the_server_and_the_folder_stays_listable() {
-    use cmdr_fs::app_path::{AppNameBuf, PathArithmetic};
+async fn every_operation_on_a_name_that_is_not_utf8_reaches_that_file_alone() {
+    use cmdr_fs::app_path::{AppNameBuf, AppPath, PathArithmetic};
+    use std::ops::ControlFlow;
+    use std::time::{Duration, UNIX_EPOCH};
     let params = fixture_params("OPENSSH", 12480);
     let host = fixture_host(&params, Some(FIXTURE_PASSWORD));
     let volume = connect_fixture(&host, params).await;
     let dir = scratch_dir("non-utf8-name");
     clean_scratch(&volume, &dir).await;
-    let folder = app_at(&volume, &dir);
-    volume.create_directory(&folder).await.expect(FIXTURE);
+    volume.create_directory(&app_at(&volume, &dir)).await.expect(FIXTURE);
 
-    let name = AppNameBuf::from_native_bytes(b"caf\xE9.txt").expect("a name");
-    let target = folder.join(&name).expect("an app path");
-    let refused = volume.create_file(&target, b"bytes").await;
-    assert!(
-        matches!(refused, Err(VolumeError::NotFound(_))),
-        "refused before the server, got {refused:?}"
+    let under = |parent: &AppPath, name: &[u8]| {
+        parent
+            .join(&AppNameBuf::from_native_bytes(name).expect("a name"))
+            .expect("an app path")
+    };
+    let folder = under(&app_at(&volume, &dir), b"d\xEDa");
+    let made = volume.create_directory_all(&under(&folder, b"m\xE1s")).await;
+    assert_eq!(made.expect(FIXTURE), cmdr_fs::volume::DirectoryCreation::Created);
+    let (acute, grave) = (under(&folder, b"caf\xE9.txt"), under(&folder, b"caf\xE8.txt"));
+    let lossy = under(&folder, "caf\u{FFFD}.txt".as_bytes());
+    for (path, bytes) in [(&acute, &b"acute"[..]), (&grave, b"grave!"), (&lossy, b"literal")] {
+        volume.create_file(path, bytes).await.expect(FIXTURE);
+    }
+    let sizes = async || {
+        let mut found = Vec::new();
+        for row in volume.list_directory(&folder, None).await.expect(FIXTURE) {
+            found.push((row.name.to_native_bytes().expect("bytes").into_owned(), row.size));
+        }
+        found.sort();
+        found
+    };
+    let rows = |mut rows: Vec<(&[u8], Option<u64>)>| {
+        rows.push((b"m\xE1s", None));
+        rows.sort();
+        rows.into_iter()
+            .map(|(name, size)| (name.to_vec(), size))
+            .collect::<Vec<_>>()
+    };
+    let literal: (&[u8], _) = ("caf\u{FFFD}.txt".as_bytes(), Some(7));
+    assert_eq!(
+        sizes().await,
+        rows(vec![(b"caf\xE9.txt", Some(5)), (b"caf\xE8.txt", Some(6)), literal])
     );
-    let rows = volume.list_directory(&folder, None).await.expect(FIXTURE);
-    assert!(rows.is_empty(), "nothing was written: {rows:?}");
+
+    // Its date and its mode.
+    let dated = UNIX_EPOCH + Duration::from_secs(1_000_000);
+    volume.apply_metadata(&acute, &Default::default(), Some(dated)).await;
+    assert_eq!(
+        volume.get_metadata(&acute).await.expect(FIXTURE).modified_at,
+        Some(1_000_000)
+    );
+    assert_ne!(
+        volume.get_metadata(&grave).await.expect(FIXTURE).modified_at,
+        Some(1_000_000)
+    );
+    assert!(volume.read_attributes(&acute).await.expect(FIXTURE).mode.is_some());
+
+    // A name taken by the look-alike is free; its own is taken.
+    let taken = volume.create_file(&grave, b"x").await;
+    assert!(matches!(taken, Err(VolumeError::AlreadyExists(_))), "{taken:?}");
+
+    // A copy on the server, a rename over the look-alike when asked, and a delete.
+    let copy = under(&folder, b"copi\xE9.txt");
+    volume
+        .copy_within(&acute, &copy, &|_, _| ControlFlow::Continue(()))
+        .await
+        .expect(FIXTURE);
+    volume.rename(&copy, &grave, true).await.expect(FIXTURE);
+    assert_eq!(
+        sizes().await,
+        rows(vec![(b"caf\xE9.txt", Some(5)), (b"caf\xE8.txt", Some(5)), literal])
+    );
+    volume.delete(&acute).await.expect(FIXTURE);
+    assert_eq!(sizes().await, rows(vec![(b"caf\xE8.txt", Some(5)), literal]));
+
+    volume.delete(&grave).await.expect(FIXTURE);
+    volume.delete(&lossy).await.expect(FIXTURE);
+    volume
+        .delete_directory(&under(&folder, b"m\xE1s"), None)
+        .await
+        .expect(FIXTURE);
+    volume.delete_directory(&folder, None).await.expect(FIXTURE);
     clean_scratch(&volume, &dir).await;
 }
 
