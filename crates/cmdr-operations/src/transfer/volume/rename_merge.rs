@@ -391,7 +391,9 @@ impl MergeLevel {
                 note_both_halves(&child_source, &child_dest);
                 // A dropped session's lost reply settles from both ends
                 // (`cut_off_rename.rs`).
-                match rename_riding_out_drops(ctx.state, ctx.volume, &child_source, &child_dest).await {
+                match rename_riding_out_drops(ctx.state, ctx.volume, &child_source, &child_dest, entry.is_directory)
+                    .await
+                {
                     Ok(()) => {
                         ctx.child_renamed();
                         None
@@ -657,7 +659,7 @@ async fn apply_child_decision(
             ctx.overwrote.store(true, std::sync::atomic::Ordering::Relaxed);
         }
         note_both_halves(child_source, &write_path);
-        return rename_replacing(ctx, child_source, &write_path, displaced)
+        return rename_replacing(ctx, child_source, &write_path, true, displaced)
             .await
             .map(|()| None);
     }
@@ -721,7 +723,7 @@ async fn apply_child_decision(
         }
     };
     note_both_halves(child_source, &target);
-    rename_replacing(ctx, child_source, &target, displaced)
+    rename_replacing(ctx, child_source, &target, false, displaced)
         .await
         .map(|()| None)
 }
@@ -736,9 +738,10 @@ async fn rename_replacing(
     ctx: &RenameMergeCtx<'_>,
     child_source: &AppPath,
     target: &AppPath,
+    is_folder: bool,
     displaced: Option<DisplacedDestination>,
 ) -> Result<(), WriteOperationError> {
-    match rename_riding_out_drops(ctx.state, ctx.volume, child_source, target).await {
+    match rename_riding_out_drops(ctx.state, ctx.volume, child_source, target, is_folder).await {
         Ok(()) => {
             ctx.child_renamed();
             if let Some(displaced) = displaced {

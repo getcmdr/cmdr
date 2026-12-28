@@ -53,6 +53,8 @@ pub(crate) enum Settled {
 pub(crate) struct CutOff {
     pub(crate) error: VolumeError,
     pub(crate) ended: OutageEnd,
+    /// Nobody knows whether the call happened: the transport cut it off, and nothing settled it.
+    pub(crate) in_doubt: bool,
 }
 
 /// Runs `call` on `volume`, riding out a dropped session: a call the transport
@@ -80,6 +82,7 @@ where
         CutOff {
             error: cancelled(),
             ended: OutageEnd::Cancelled,
+            in_doubt: true,
         }
     };
     loop {
@@ -94,6 +97,7 @@ where
                 return Err(CutOff {
                     error: refused,
                     ended: OutageEnd::NotWaitable,
+                    in_doubt: false,
                 });
             }
             Err(cut_off) => cut_off,
@@ -131,7 +135,11 @@ where
         };
         if ended != OutageEnd::Back {
             state.endings.something_unaccounted();
-            return Err(CutOff { error, ended });
+            return Err(CutOff {
+                error,
+                ended,
+                in_doubt: true,
+            });
         }
     }
 }

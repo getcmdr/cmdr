@@ -47,6 +47,7 @@ use crate::in_flight_temps::{self, ItemKind};
 use crate::journal;
 use crate::ledger::CopyTransaction;
 use crate::locked_sources::{LockedPlan, LockedScan, plan_locked_local};
+use crate::not_sure::list_local;
 use crate::scan::scan_sources;
 use crate::scan_source_tracker::{FileVerdict, SourceItemTracker};
 use crate::state::WriteOperationState;
@@ -649,7 +650,7 @@ pub(in crate::transfer) fn move_with_staging(
                 } else {
                     // No conflict, just rename from staging to final
                     let landing = state.scope().host().announce(&final_path);
-                    rename_onto_free_name(&staged_path, landing).map_err(|e| match state.carry_on.is_on() {
+                    rename_onto_free_name(state, &staged_path, landing).map_err(|e| match state.carry_on.is_on() {
                         true => classify_io_error(&e, crate::wire_paths::engine_text(&final_path)),
                         false => WriteOperationError::IoError {
                             path: crate::wire_paths::engine_text(&staged_path),
@@ -661,6 +662,7 @@ pub(in crate::transfer) fn move_with_staging(
                 Ok(())
             };
             if let Err(error) = land() {
+                list_local(&state.carry_on.not_sure, source, is_real_directory(source));
                 // ❗ A merge that stopped partway isn't a source that failed: some of it landed.
                 let staged_root = staged_root.filter(|root| !merged_staged.contains(root));
                 let Some(staged_root) = staged_root else {

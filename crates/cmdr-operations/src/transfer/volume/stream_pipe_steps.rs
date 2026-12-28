@@ -618,6 +618,7 @@ impl FileRun<'_> {
         let staged = StagedWrite::begin(state, &**dest_volume, self.announced_dest, staging);
         let started_on = StartedOn::now(&[self.source_volume, dest_volume]);
         let target_app = staged.target_app();
+        let in_the_air = staged.in_the_air(false);
         let made = tokio::select! {
             biased;
             () = state.backend_abort.cancelled() => {
@@ -625,6 +626,11 @@ impl FileRun<'_> {
             }
             made = dest_volume.create_symlink(target_app, target) => made,
         };
+        if made.as_ref().err().is_none_or(|e| e.transport_fault().is_none()) {
+            in_the_air.answered();
+        } else {
+            drop(in_the_air);
+        }
         match made {
             Ok(()) => Ok(Written {
                 staged,

@@ -22,6 +22,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 
 use super::endings::{LeftOut, NotLanded};
+use super::not_sure::NotSure;
 use super::state::WriteOperationState;
 use super::types::{NOT_TRANSFERRED_CAP, NotTransferred, NotTransferredItem, WriteOperationError};
 
@@ -41,6 +42,7 @@ pub(crate) struct CarryOn {
     bad_spots: Mutex<BadSpots>,
     /// The folders a scan couldn't open, by their wire paths on the source.
     uncounted: Mutex<Vec<String>>,
+    pub(crate) not_sure: NotSure,
 }
 
 /// The files the source's drive couldn't read ([`WriteOperationError::SourceDamaged`]).
@@ -166,12 +168,14 @@ impl CarryOn {
         self.left_out.lock_ignore_poison().files
     }
 
-    /// The list for the operation's result; `None` while it has left nothing out.
+    /// The list for the operation's result; `None` while it has left nothing out and is sure of the rest.
     pub(crate) fn not_transferred(&self) -> Option<NotTransferred> {
+        let not_sure = self.not_sure.items();
         let left_out = self.left_out.lock_ignore_poison();
-        (left_out.files > 0).then(|| NotTransferred {
+        (left_out.files > 0 || !not_sure.is_empty()).then(|| NotTransferred {
             files: left_out.files,
             items: left_out.items.clone(),
+            not_sure,
         })
     }
 }
@@ -241,15 +245,17 @@ pub(crate) struct FailedItem<'a> {
 
 impl WriteOperationState {
     /// Carries on past a failed item if the engine was built to.
-    pub(crate) fn carrying_on_like_its_engine(mut self) -> Self {
-        self.carry_on.on = self.scope().host().carries_on_past_failures();
-        self
+    pub(crate) fn carrying_on_like_its_engine(self) -> Self {
+        match self.scope().host().carries_on_past_failures() {
+            true => self.carrying_on(),
+            false => self,
+        }
     }
 
     /// [`Self::carrying_on_like_its_engine`], whatever the engine.
-    #[cfg(test)]
     pub(crate) fn carrying_on(mut self) -> Self {
         self.carry_on.on = true;
+        self.carry_on.not_sure.keep();
         self
     }
 
@@ -275,6 +281,7 @@ impl WriteOperationState {
             }
             && failed.at_its_place != AtItsPlace::OriginalMissing
             && !self.carry_on.is_in_a_replaced(&failed.place)
+            && !self.carry_on.not_sure.is_unsure_of(&failed.place)
             && !self.has_something_to_tell_about_the_destination()
             // A drive that left answers like a missing file, and only the mount table knows.
             && self.sides.as_ref().is_none_or(|sides| sides.vanished_side(None).is_none());

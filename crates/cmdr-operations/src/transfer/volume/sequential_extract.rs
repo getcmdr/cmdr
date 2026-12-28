@@ -20,6 +20,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use super::super::super::not_sure::UntilSure;
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::NodeId;
 use super::super::retry::WaitBudget;
@@ -28,7 +29,7 @@ use super::super::transfer_driver::SourceProgress;
 use super::super::volume_outage::{
     self, OutageEnd, OutageFailure, StartedOn, last_look, lost_connection, run_again, wait_to_run_again,
 };
-use super::failed_item::{Ends, Failed};
+use super::failed_item::{Ends, Failed, until_sure};
 use super::folder_metadata::{FolderMetadata, SourceFolderDates};
 use super::merge::copy_directory_streaming;
 use super::merge_ctx::{CreatedPaths, MergeCtx};
@@ -330,6 +331,7 @@ pub(super) async fn land_members(
         // does (covers a Downloads-landing local dest; a no-op for MTP/SMB).
         let announced_dest = announce_app_on(state.scope().host(), &**dest_volume, &planned.dest_path);
         let dest_path = &planned.dest_path;
+        let until_sure = until_sure(state, member_path, dest_path);
         let staged = StagedWrite::begin(state, &**dest_volume, announced_dest, staging);
         // The member reports its own mode off the archive's index; an extract
         // adds the archive's quarantine to its xattrs (`extract_quarantine.rs`).
@@ -388,6 +390,7 @@ pub(super) async fn land_members(
             None => lost,
         };
         state.placed.note_app(&planned.dest_path);
+        until_sure.map(UntilSure::landed);
         // Landed, so the ` (N)` placeholder the plan pass reserved here is filled.
         // Every one this pass never reaches (a failure, a cancel between members)
         // stays on the op's ledger for the post-loop to take back

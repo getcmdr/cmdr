@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::super::super::ledger::WrittenFile;
+use super::super::super::not_sure::list_local;
 use super::{MoveSource, MoveTransaction, merge_move_directory, move_resolved_into_place, rename_onto_free_name};
 
 use crate::conflict::{ApplyToAll, ClashOutcome, IncomingItem, note_clash_skip, resolve_conflict};
@@ -243,7 +244,7 @@ pub(super) fn move_with_rename(
                 state.scope().host().announce(source);
                 let free_landing = state.scope().host().announce(&dest_path);
                 let unlocked = locked.unlock(source);
-                let clashed = match rename_onto_free_name(source, free_landing) {
+                let clashed = match rename_onto_free_name(state, source, free_landing) {
                     Ok(()) => {
                         state.placed.note(&dest_path);
                         unlocked.landed_at(&dest_path);
@@ -252,6 +253,15 @@ pub(super) fn move_with_rename(
                             WrittenFile::local_stat(dest_path.clone(), source_meta.as_ref()),
                         );
                         false
+                    }
+                    // ❗ What's there now may be the item itself, ❌ so no clash to settle.
+                    Err(e)
+                        if state
+                            .carry_on
+                            .not_sure
+                            .is_unsure_of(&crate::wire_paths::engine_text(&dest_path)) =>
+                    {
+                        return Err(e).with_path(source);
                     }
                     // Back on where it was: the clash branch unlocks it again for its own act.
                     Err(_) if path_exists_or_is_symlink(&dest_path) => {
@@ -479,6 +489,7 @@ pub(super) fn move_with_rename(
                 Ok(())
             };
             if let Err(error) = move_it() {
+                list_local(&state.carry_on.not_sure, source, folders.contains(source.as_path()));
                 let failed = FailedLocal {
                     original: source,
                     is_folder: folders.contains(source.as_path()),

@@ -24,7 +24,7 @@ pub(crate) const LANDED_UNASKED: &str = "something landed that nobody asked for"
 /// Clause 13: an item the operation says it couldn't transfer isn't at its source as it was, or its place at the
 /// destination changed.
 pub(crate) const LISTED_NOT_KEPT: &str = "a listed failure wasn't kept as it was";
-/// Clause 14: what an operation says about its failures isn't so.
+/// Clause 14: what an operation says about its failures, or about what it isn't sure of, isn't so.
 pub(crate) const LIST_UNTRUE: &str = "the list of failures isn't true";
 /// Clause 8.
 pub(crate) const TEMP_UNREPORTED: &str = "a temp was left unreported";

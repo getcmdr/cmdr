@@ -96,6 +96,7 @@ pub(super) async fn try_server_side_copy(
         on_file_progress,
     };
     let target_app = staged.target_app();
+    let in_the_air = staged.in_the_air(false);
 
     // The quit deadline rides the same `select!` it rides for a streamed write.
     // Nothing is cleaned up on that arm: the delete would go back through a
@@ -112,6 +113,11 @@ pub(super) async fn try_server_side_copy(
             &progress,
         ) => result,
     };
+    if outcome.as_ref().err().is_none_or(|e| e.transport_fault().is_none()) {
+        in_the_air.answered();
+    } else {
+        drop(in_the_air);
+    }
     match &outcome {
         Ok(written) => log::debug!(
             target: "copy",

@@ -6,6 +6,7 @@
 use std::ops::ControlFlow;
 use std::sync::Arc;
 
+use super::super::super::not_sure::InTheAir;
 use super::super::interrupted_landing::{WriteStamp, create_went_unanswered};
 use super::super::transfer_probe::{TaskPhase, set_task_phase};
 use super::landing::{LandingError, after_the_first_rename, cut_off_at_the_first_rename};
@@ -90,8 +91,57 @@ impl StagedWrite {
         stream: Box<dyn VolumeReadStream>,
         on_progress: &(dyn Fn(StreamWriteProgress) -> ControlFlow<()> + Sync),
     ) -> Result<Arrived, WriteFailure> {
+        let lands_by_itself = in_one_request && self.lands_in_one_request(length);
+        let in_the_air = self.in_the_air(lands_by_itself);
+        let answer = self
+            .write_as_asked(dest_volume, lands_by_itself, length, stream, on_progress)
+            .await;
+        let is_known = match &answer {
+            Ok(_) => true,
+            Err(failure) => {
+                self.note_unconfirmed(&failure.error);
+                !failure.create_unanswered && (self.temp.is_some() || failure.error.transport_fault().is_none())
+            }
+        };
+        if is_known {
+            in_the_air.answered();
+        }
+        answer
+    }
+
+    /// Whether a write of `length` that fits in one request goes out as [`Volume::write_and_land`].
+    fn lands_in_one_request(&self, length: StreamLength) -> bool {
         let to_a_free_name = matches!(self.landing, LandingName::ExpectedFree | LandingName::FreeInFreshFolder);
-        let (Some(temp), Some(size), true) = (&self.temp, length.known(), in_one_request && to_a_free_name) else {
+        to_a_free_name && self.temp.is_some() && length.known().is_some()
+    }
+
+    /// A request to this write's target that is about to go out, which marks the final name unless it's
+    /// answered: `lands_by_itself`, or the target is the final name.
+    pub(crate) fn in_the_air(&self, lands_by_itself: bool) -> InTheAir<'_> {
+        let is_there = lands_by_itself || self.temp.is_none();
+        InTheAir::to(&self.state.carry_on.not_sure, is_there.then_some(&*self.final_path))
+    }
+
+    /// A destination that took every byte and never said it has them: the person is told to look, so
+    /// nobody is sure here either, temp or not.
+    pub(crate) fn note_unconfirmed(&self, failed_with: &VolumeError) {
+        if matches!(failed_with, VolumeError::WriteNotConfirmed(_)) {
+            self.state
+                .carry_on
+                .not_sure
+                .may_have_landed(|| self.final_path.wire().into_owned());
+        }
+    }
+
+    async fn write_as_asked(
+        &self,
+        dest_volume: &dyn Volume,
+        lands_by_itself: bool,
+        length: StreamLength,
+        stream: Box<dyn VolumeReadStream>,
+        on_progress: &(dyn Fn(StreamWriteProgress) -> ControlFlow<()> + Sync),
+    ) -> Result<Arrived, WriteFailure> {
+        let (Some(temp), Some(size), true) = (&self.temp, length.known(), lands_by_itself) else {
             return dest_volume
                 .write_from_stream(self.target_app(), self.write_mode, length, stream, on_progress)
                 .await

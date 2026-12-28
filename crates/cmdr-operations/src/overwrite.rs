@@ -36,6 +36,7 @@ use super::error_classification::classify_io_error;
 use super::host::{Announced, AsideAttempt, OperationErrorReport};
 use super::in_flight_temps::{self, ItemKind, TrackedRecord};
 use super::mount_boundary::refuse_a_mount_inside;
+use super::not_sure::note_unanswered_rename;
 use super::put_back::{is_in_use, put_back_local};
 use super::removal::placeholder::{Cleared, clear_locally};
 use super::share_links::FolderRemoval;
@@ -176,6 +177,8 @@ where
         crate::error_classification::IoResultExt::with_path(dest.refusal(), target)?;
         write_bytes(target)
     };
+    #[cfg(test)]
+    let announced = dest;
     let dest = dest.path();
     let onto = onto.into();
     let replacing = onto == Onto::Replaced;
@@ -257,6 +260,7 @@ where
             }
             // The old file is at its name, whole.
             OneStep::Failed(e) => {
+                note_unanswered_rename(&state.carry_on.not_sure, &e, temp_path, dest);
                 discard_temp(state, &temp_record);
                 return Err(landing_failure(&e, dest));
             }
@@ -318,7 +322,12 @@ where
 
     // Step 3: give the bytes their real name.
     onto.make_way(dest);
-    if let Err(e) = land_clearing_blockers(temp_path, &mut landed, || land_temp(temp_path, dest, replacing)) {
+    if let Err(e) = land_clearing_blockers(temp_path, &mut landed, || {
+        #[cfg(test)]
+        announced.renamed_unanswered(temp_path)?;
+        land_temp(temp_path, dest, replacing)
+    }) {
+        note_unanswered_rename(&state.carry_on.not_sure, &e, temp_path, dest);
         // Restore the aside if we set one. If the restore ALSO fails, the user's
         // original survives orphaned under the recognizable `.cmdr-temp-<uuid>`
         // name, and its RECORD survives with it, so the next launch (or the
@@ -462,6 +471,7 @@ where
     }
     onto.make_way(dest);
     if let Err(e) = land_temp(temp_path, dest, onto == Onto::Replaced) {
+        note_unanswered_rename(&state.carry_on.not_sure, &e, temp_path, dest);
         discard_temp(state, &temp_record);
         let path = crate::wire_paths::engine_text(dest);
         return Err(match e.kind() {

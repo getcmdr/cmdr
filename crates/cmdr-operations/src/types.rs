@@ -62,7 +62,7 @@ pub use known_size::KnownSize;
 pub(crate) use left_out::{LeftOutOfArchive, LeftOutReason, Unpackable};
 pub(crate) use leftovers::*;
 pub use link_doubt::LinkDoubt;
-pub(crate) use not_transferred::{NOT_TRANSFERRED_CAP, NotTransferred, NotTransferredItem};
+pub(crate) use not_transferred::{NOT_TRANSFERRED_CAP, NotSureItem, NotTransferred, NotTransferredItem};
 pub(crate) use out_of_reach::*;
 pub use questions::*;
 pub use queue_row::*;

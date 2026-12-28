@@ -16,6 +16,7 @@ use std::sync::Arc;
 use super::super::error_classification::IoResultExt;
 use super::super::host::Announced;
 use super::super::ledger::{WrittenFile, WrittenIdentity};
+use super::super::not_sure::note_unanswered_rename;
 use super::super::overwrite::{rename_no_replace, safe_overwrite_dir};
 use super::super::reversal::{LocalRetries, Recheck, ReversalTally, recheck_local, refusal_reason};
 use super::super::state::{WindDown, WriteOperationState};
@@ -368,10 +369,15 @@ fn occupant_is_the_item_itself(item: &MovedItem, at: &Path, occupant: &fs::Metad
 ///
 /// The three no-conflict landings (`same_fs`'s top level, `merge_move_directory`
 /// per child, `cross_fs`'s staging-to-final) all come through here.
-fn rename_onto_free_name(source: &Path, dest: Announced<'_>) -> std::io::Result<()> {
+fn rename_onto_free_name(state: &WriteOperationState, source: &Path, dest: Announced<'_>) -> std::io::Result<()> {
     #[cfg(test)]
     dest.refusal()?;
-    rename_no_replace(source, dest.path())
+    let rename = || {
+        #[cfg(test)]
+        dest.renamed_unanswered(source)?;
+        rename_no_replace(source, dest.path())
+    };
+    rename().inspect_err(|e| note_unanswered_rename(&state.carry_on.not_sure, e, source, dest.path()))
 }
 
 /// Lands a move source at the path a `resolve_conflict` result chose, honoring
@@ -411,15 +417,18 @@ fn move_resolved_into_place(
     if let Onto::HeldName { .. } = onto {
         // Rename: keep the existing dest, land the source at the reserved name.
         onto.make_way(landing);
-        rename_onto_free_name(source, announced).with_path(source)?;
+        rename_onto_free_name(state, source, announced).with_path(source)?;
     } else if source_is_dir != is_real_directory(landing) {
         // Type-mismatch overwrite: set the dest aside,
         // move the source in.
         let source_path = source.to_path_buf();
         safe_overwrite_dir(state, landing, |target| {
-            fs::rename(&source_path, target).map_err(|e| WriteOperationError::IoError {
-                path: crate::wire_paths::engine_text(&source_path),
-                message: format!("Failed to rename across types: {}", e).into(),
+            fs::rename(&source_path, target).map_err(|e| {
+                note_unanswered_rename(&state.carry_on.not_sure, &e, &source_path, target);
+                WriteOperationError::IoError {
+                    path: crate::wire_paths::engine_text(&source_path),
+                    message: format!("Failed to rename across types: {}", e).into(),
+                }
             })
         })?;
     } else {
@@ -429,7 +438,10 @@ fn move_resolved_into_place(
         refuse_if_cant_tell(source, landing)?;
         #[cfg(test)]
         announced.refusal().with_path(source)?;
-        fs::rename(source, landing).with_path(source)?;
+        let replaced = fs::rename(source, landing);
+        replaced
+            .inspect_err(|e| note_unanswered_rename(&state.carry_on.not_sure, e, source, landing))
+            .with_path(source)?;
     }
     move_tx.record(
         source.to_path_buf(),

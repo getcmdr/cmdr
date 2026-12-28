@@ -9,8 +9,8 @@ use super::super::super::snapshot::{Node, Snapshot};
 use super::super::messages::{DELIVERY_MISSING, LIST_UNTRUE, LISTED_NOT_KEPT, MOVE_REMOVED_UNLANDED};
 use super::super::{Leniency, Outcome, StepAct, Transfer, assert_step_was_safe};
 use crate::types::{
-    ConflictResolution, NotTransferred, NotTransferredItem, WriteCompleteEvent, WriteErrorEvent, WriteOperationError,
-    WriteOperationType,
+    ConflictResolution, NotSureItem, NotTransferred, NotTransferredItem, WriteCompleteEvent, WriteErrorEvent,
+    WriteOperationError, WriteOperationType,
 };
 
 const FROM: &str = "from";
@@ -90,7 +90,11 @@ fn item(path: &str, is_folder: bool, original_stands: bool) -> NotTransferredIte
 fn completed(files_skipped: usize, files: usize, items: Vec<NotTransferredItem>) -> WriteCompleteEvent {
     let id = OperationId::from_wire("op");
     WriteCompleteEvent {
-        not_transferred: Some(NotTransferred { files, items }),
+        not_transferred: Some(NotTransferred {
+            files,
+            items,
+            not_sure: Vec::new(),
+        }),
         ..WriteCompleteEvent::counted(&id, WriteOperationType::Move, 2, files_skipped, 0)
     }
 }
@@ -239,6 +243,7 @@ fn the_list_of_an_operation_that_stopped_is_judged_too() {
         WriteErrorEvent::new(&id, WriteOperationType::Move, error).listing(Some(NotTransferred {
             files: 1,
             items: vec![item(BAD, false, stands)],
+            not_sure: Vec::new(),
         }))
     };
     let judge = |event: &WriteErrorEvent| {
@@ -248,4 +253,70 @@ fn the_list_of_an_operation_that_stopped_is_judged_too() {
     };
     judge(&stopped(false));
     catch_unwind(AssertUnwindSafe(|| judge(&stopped(true)))).expect_err("nothing was there");
+}
+
+/// Judges a stop that isn't sure of [`BAD`], at `place`, after `act`.
+fn judge_doubt(act: &StepAct, after: &Entries, failed: Vec<NotTransferredItem>, place: &str) -> Result<(), String> {
+    let error = WriteOperationError::ConnectionInterrupted { path: PLACE.to_owned() };
+    let stopped = WriteErrorEvent::new(&OperationId::from_wire("op"), WriteOperationType::Move, error);
+    let stopped = stopped.listing(Some(NotTransferred {
+        files: failed.len(),
+        items: failed,
+        not_sure: vec![NotSureItem {
+            path: BAD.to_owned(),
+            is_folder: false,
+            place: place.to_owned(),
+        }],
+    }));
+    let (before, after) = (snapshot(&start()), snapshot(after));
+    let judged = catch_unwind(AssertUnwindSafe(|| {
+        assert_step_was_safe(&before, &after, act, Outcome::Failed(&stopped), &Leniency::default())
+    }));
+    let message = |panic: Box<dyn std::any::Any + Send>| panic.downcast_ref::<String>().cloned().unwrap_or_default();
+    judged.map(drop).map_err(message)
+}
+
+/// ❗ What nobody can tell about is still at its source, landed or not.
+#[test]
+fn an_item_in_doubt_is_held_to_its_original() {
+    let landed = with(start(), vec![(TO, "/dest/album", None), (TO, PLACE, Some("1|bad"))]);
+    for after in [start(), landed.clone()] {
+        assert_eq!(judge_doubt(&act(true), &after, Vec::new(), PLACE), Ok(()));
+    }
+    trips(
+        LISTED_NOT_KEPT,
+        judge_doubt(&act(true), &without(landed, BAD), Vec::new(), PLACE),
+    );
+    trips(LIST_UNTRUE, judge_doubt(&act(false), &start(), Vec::new(), PLACE));
+    let failed_too = vec![item(BAD, false, false)];
+    trips(LIST_UNTRUE, judge_doubt(&act(true), &start(), failed_too, PLACE));
+}
+
+/// A rename inside one volume takes the original itself, so there it may be at its place instead.
+#[test]
+fn a_renamed_item_in_doubt_is_at_one_end_or_the_other() {
+    let mut within = act(true);
+    if let StepAct::Transfer(transfer) = &mut within {
+        transfer.dest_volume = FROM.to_owned();
+        transfer.dest_folder = "/src".to_owned();
+        transfer.sources = vec![BAD.to_owned()];
+    }
+    let place = "/src/bad.txt";
+    let renamed = with(without(start(), BAD), vec![(FROM, place, Some("1|bad"))]);
+    assert_eq!(judge_doubt(&within, &renamed, Vec::new(), place), Ok(()));
+    let lost = without(start(), BAD);
+    trips(LISTED_NOT_KEPT, judge_doubt(&within, &lost, Vec::new(), place));
+}
+
+#[test]
+fn an_operation_that_finished_is_sure_of_everything() {
+    let mut event = completed(0, 0, Vec::new());
+    if let Some(list) = &mut event.not_transferred {
+        list.not_sure.push(NotSureItem {
+            path: BAD.to_owned(),
+            is_folder: false,
+            place: PLACE.to_owned(),
+        });
+    }
+    trips(LIST_UNTRUE, judge(&start(), &moved(), &act(true), &event));
 }
