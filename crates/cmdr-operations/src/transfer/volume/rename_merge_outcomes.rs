@@ -43,7 +43,15 @@ impl MergeLevel {
         };
         let name = entry.name.wire();
         let source = listed_path(entry);
-        let dest = (ListedName::new(&name).ok()).and_then(|name| name.under(&self.dest_dir_app).ok());
+        let met = self.dest_index.lookup(Some(&*name));
+        // A look-alike has the place under a spelling of its own, as the merge addresses it.
+        let (look_alike, replaces) = match &met {
+            DestLookup::Present(_) => (None, true),
+            DestLookup::LookAlike(hit) => (Some(hit.name.wire()), true),
+            _ => (None, false),
+        };
+        let dest = (ListedName::new(look_alike.as_deref().unwrap_or(&name)).ok())
+            .and_then(|name| name.under(&self.dest_dir_app).ok());
         let (Ok(source), Some(dest)) = (source, dest) else {
             return false;
         };
@@ -53,7 +61,7 @@ impl MergeLevel {
             is_folder: merges_as_a_directory(entry),
             // The unit of a rename is the item, whatever it holds.
             files: 1,
-            replaces: matches!(self.dest_index.lookup(Some(&*name)), DestLookup::Present(_)),
+            replaces,
         };
         ctx.leaves_out(failed, error).await
     }
