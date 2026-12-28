@@ -45,17 +45,22 @@ pub(crate) struct CarryOn {
 struct LeftOutItems {
     files: usize,
     items: Vec<NotTransferredItem>,
+    /// Those `items` has no room for: the path and the files of each, so that a folder can still take
+    /// back what failed in it.
+    unlisted: Vec<(Box<str>, usize)>,
 }
 
 impl LeftOutItems {
-    /// Takes every item under `folder` off the list again, and answers how many files they are.
+    /// Takes every item under `folder` back, listed or only counted, and answers how many files they are.
     fn take_what_is_in(&mut self, folder: &str) -> usize {
-        let is_in_it = |item: &mut NotTransferredItem| {
-            item.path
-                .strip_prefix(folder)
+        let is_in_it = |path: &str| {
+            path.strip_prefix(folder)
                 .is_some_and(|rest| rest.starts_with('/') || folder.ends_with('/'))
         };
-        let files = self.items.extract_if(.., is_in_it).map(|item| item.files).sum();
+        let listed = self.items.extract_if(.., |item| is_in_it(&item.path));
+        let listed: usize = listed.map(|item| item.files).sum();
+        let unlisted = self.unlisted.extract_if(.., |(path, _)| is_in_it(path));
+        let files = listed + unlisted.map(|(_, files)| files).sum::<usize>();
         self.files -= files;
         files
     }
@@ -116,6 +121,8 @@ impl CarryOn {
                 reason: failed.error.clone(),
                 original_stands: failed.at_its_place == AtItsPlace::TheOriginal,
             });
+        } else {
+            left_out.unlisted.push((failed.path.into(), files));
         }
     }
 
