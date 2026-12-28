@@ -1440,6 +1440,22 @@
   "@commands.serversEdit.label": {
     "sourceHash": "a3282a7"
   },
+  "commands.driveShowStatus.label": "Mostrar status do disco",
+  "@commands.driveShowStatus.label": {
+    "sourceHash": "3c1a27d"
+  },
+  "commands.driveRescan.label": "Refazer a varredura deste disco",
+  "@commands.driveRescan.label": {
+    "sourceHash": "f1cabb0"
+  },
+  "commands.driveToggleIndexing.label": "Ativar ou desativar indexação para este disco",
+  "@commands.driveToggleIndexing.label": {
+    "sourceHash": "55edf6a"
+  },
+  "commands.driveConnectDirectly.label": "Conectar diretamente a este compartilhamento",
+  "@commands.driveConnectDirectly.label": {
+    "sourceHash": "0b6f9c1"
+  },
   "commands.serversConnect.label": "Conectar ao servidor…",
   "@commands.serversConnect.label": {
     "sourceHash": "6188f47"

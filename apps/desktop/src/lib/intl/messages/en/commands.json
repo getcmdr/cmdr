@@ -1766,6 +1766,22 @@
     "screenshot": "settings-keyboard-shortcuts.png",
     "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
+  "commands.driveShowStatus.label": "Show drive status",
+  "@commands.driveShowStatus.label": {
+    "description": "Command name that opens the drive status menu of the focused pane's drive: how it's connected, how its index is doing, and what to do about it. VERB phrase, imperative. Same “drive status” as fileExplorer.driveStatus.menuName. Appears in the command palette."
+  },
+  "commands.driveRescan.label": "Rescan this drive",
+  "@commands.driveRescan.label": {
+    "description": "Command name that scans the focused pane's whole drive again so its index (folder sizes, search) is current. VERB phrase, imperative. The same action as fileExplorer.navigation.driveIndex.menuRescan (“Rescan now”). Appears in the command palette, only while that menu offers it."
+  },
+  "commands.driveToggleIndexing.label": "Turn indexing on or off for this drive",
+  "@commands.driveToggleIndexing.label": {
+    "description": "Command name that switches indexing of the focused pane's drive. One command for both directions; the palette shows the direction instead (fileExplorer.navigation.driveIndex.menuEnable / menuDisable), so match their words. VERB phrase, imperative. Appears in Settings > Keyboard shortcuts."
+  },
+  "commands.driveConnectDirectly.label": "Connect directly to this share",
+  "@commands.driveConnectDirectly.label": {
+    "description": "Command name that connects the focused pane's network share through Cmdr's own fast connection instead of the operating system's slower one. VERB phrase, imperative. The same action as fileExplorer.driveStatus.action.connectDirectly. Appears in the command palette, only on a share that isn't connected directly."
+  },
   "commands.serversConnect.label": "Connect to server…",
   "@commands.serversConnect.label": {
     "description": "Command-palette entry and shortcut label for opening the form that adds a server. VERB phrase, imperative. The trailing ellipsis means “this opens something”: keep one, in your locale’s ellipsis glyph.",

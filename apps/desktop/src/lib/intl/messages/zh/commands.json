@@ -1440,6 +1440,22 @@
   "@commands.serversEdit.label": {
     "sourceHash": "a3282a7"
   },
+  "commands.driveShowStatus.label": "显示驱动器状态",
+  "@commands.driveShowStatus.label": {
+    "sourceHash": "3c1a27d"
+  },
+  "commands.driveRescan.label": "重新扫描此驱动器",
+  "@commands.driveRescan.label": {
+    "sourceHash": "f1cabb0"
+  },
+  "commands.driveToggleIndexing.label": "为此驱动器打开或关闭索引",
+  "@commands.driveToggleIndexing.label": {
+    "sourceHash": "55edf6a"
+  },
+  "commands.driveConnectDirectly.label": "直接连接到这个共享",
+  "@commands.driveConnectDirectly.label": {
+    "sourceHash": "0b6f9c1"
+  },
   "commands.serversConnect.label": "连接服务器…",
   "@commands.serversConnect.label": {
     "sourceHash": "6188f47"

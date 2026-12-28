@@ -1440,6 +1440,22 @@
   "@commands.serversEdit.label": {
     "sourceHash": "a3282a7"
   },
+  "commands.driveShowStatus.label": "Показать состояние диска",
+  "@commands.driveShowStatus.label": {
+    "sourceHash": "3c1a27d"
+  },
+  "commands.driveRescan.label": "Просканировать этот диск заново",
+  "@commands.driveRescan.label": {
+    "sourceHash": "f1cabb0"
+  },
+  "commands.driveToggleIndexing.label": "Включить или отключить индексацию этого диска",
+  "@commands.driveToggleIndexing.label": {
+    "sourceHash": "55edf6a"
+  },
+  "commands.driveConnectDirectly.label": "Подключиться к этой общей папке напрямую",
+  "@commands.driveConnectDirectly.label": {
+    "sourceHash": "0b6f9c1"
+  },
   "commands.serversConnect.label": "Подключение к серверу…",
   "@commands.serversConnect.label": {
     "sourceHash": "6188f47"

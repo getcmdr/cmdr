@@ -1440,6 +1440,22 @@
   "@commands.serversEdit.label": {
     "sourceHash": "a3282a7"
   },
+  "commands.driveShowStatus.label": "Visa enhetsstatus",
+  "@commands.driveShowStatus.label": {
+    "sourceHash": "3c1a27d"
+  },
+  "commands.driveRescan.label": "Sök igenom den här enheten på nytt",
+  "@commands.driveRescan.label": {
+    "sourceHash": "f1cabb0"
+  },
+  "commands.driveToggleIndexing.label": "Slå på eller stäng av indexering för den här enheten",
+  "@commands.driveToggleIndexing.label": {
+    "sourceHash": "55edf6a"
+  },
+  "commands.driveConnectDirectly.label": "Anslut direkt till den här delade mappen",
+  "@commands.driveConnectDirectly.label": {
+    "sourceHash": "0b6f9c1"
+  },
   "commands.serversConnect.label": "Anslut till server…",
   "@commands.serversConnect.label": {
     "sourceHash": "6188f47"

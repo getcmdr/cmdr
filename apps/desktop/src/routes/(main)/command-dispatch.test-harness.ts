@@ -192,6 +192,7 @@ export function makeExplorerSpy(): Record<string, ReturnType<typeof vi.fn>> {
     'toggleAutoColumnWidths',
     'toggleColumn',
     'toggleVolumeChooser',
+    'closeHeaderMenus',
     'toggleFavoritesMenu',
     'cycleQuickFilter',
     'copyPathBetweenPanes',
@@ -444,6 +445,12 @@ export const DELEGATE_ROWS: DelegateRow[] = [
     id: 'pane.rightVolumeChooser',
     expect: (e) => {
       expect(e.toggleVolumeChooser).toHaveBeenCalledExactlyOnceWith('right')
+    },
+  },
+  {
+    id: 'drive.showStatus',
+    expect: (e) => {
+      expect(e.closeHeaderMenus).toHaveBeenCalledOnce()
     },
   },
   {

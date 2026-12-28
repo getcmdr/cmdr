@@ -30,6 +30,7 @@
     import RepoChip from '../../git/RepoChip.svelte'
     import ShareListAccountChip from '../../network/ShareListAccountChip.svelte'
     import ServersListRowMenu from '../../network/ServersListRowMenu.svelte'
+    import { explorerState } from '../explorer-state.svelte'
     import { breadcrumbDisplayPath } from './breadcrumb-bar'
     import { focusPaneChrome } from './pane-chrome'
 
@@ -225,7 +226,14 @@
         <ServersListRowMenu bind:this={rowMenuHostRef} onOpenChange={noteAccountMenu} {onOpenRow} />
     {/if}
     {#if volume}
-        <DriveStatusButton {volume} {statuses} compact={narrow} {pane} onOpenChange={noteStatusMenu} />
+        <DriveStatusButton
+            {volume}
+            {statuses}
+            compact={narrow}
+            {pane}
+            isFocused={() => explorerState.getFocusedPane() === paneId}
+            onOpenChange={noteStatusMenu}
+        />
     {/if}
     {#if repoChipInfo}
         <RepoChip info={repoChipInfo} />

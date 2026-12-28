@@ -19,6 +19,7 @@ import { clipboardHandlers } from './clipboard-handlers'
 import { selectionHandlers } from './selection-handlers'
 import { tagHandlers } from './tag-handlers'
 import { serversHandlers } from './servers-handlers'
+import { driveHandlers } from './drive-handlers'
 import { miscHandlers } from './misc-handlers'
 import type { CommandHandlerRecord } from './types'
 
@@ -35,6 +36,7 @@ export const commandHandlers: CommandHandlerRecord = {
   ...selectionHandlers,
   ...tagHandlers,
   ...serversHandlers,
+  ...driveHandlers,
   ...miscHandlers,
 }
 

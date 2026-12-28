@@ -22,8 +22,9 @@
     import { tString } from '#lib/intl/messages.svelte.js'
     import DriveStatusGlyph from './DriveStatusGlyph.svelte'
     import DriveStatusFactLine from './DriveStatusFactLine.svelte'
-    import { driveStatusOpensOn, driveStatusSections, volumeRowMenu, type DriveStatusRow, type RowMenu } from './row-menu'
-    import type { DriveStatus } from './drive-status'
+    import { driveStatusEntry, driveStatusOpensOn, driveStatusSections, volumeRowMenu, type DriveStatusRow, type RowMenu } from './row-menu'
+    import type { DriveStatus, DriveStatusAction } from './drive-status'
+    import { registerDriveStatus, type DriveStatusOffer } from './focused-drive-status.svelte'
     import type { PaneOnVolume } from './connection-fixes'
     import { createStatusDwell } from './status-dwell.svelte'
     import type { DriveStatuses } from './drive-statuses.svelte'
@@ -37,6 +38,8 @@
         compact: boolean
         /** The pane the bar belongs to, for a fix that has to put it somewhere. */
         pane: PaneOnVolume
+        /** Whether that pane has the keyboard, so the palette's drive commands mean this one. */
+        isFocused: () => boolean
         /** So the header keeps one menu open at a time. */
         onOpenChange: (change: { open: boolean; close: () => void }) => void
     }
@@ -44,7 +47,7 @@
     /** Wide enough for a note to wrap into readable lines, and fixed, so a ticking count never moves it. */
     const MENU_WIDTH_PX = 324
 
-    const { volume, statuses, compact, pane, onOpenChange }: Props = $props()
+    const { volume, statuses, compact, pane, isFocused, onOpenChange }: Props = $props()
 
     const dwell = createStatusDwell(() => {
         const status = statuses.statusOf(volume)
@@ -114,7 +117,23 @@
         else open()
     }
 
+    /** The palette's way to one of the menu's actions: the same row, found and run the same way. */
+    function offerOf(action: DriveStatusAction): DriveStatusOffer | null {
+        const status = statuses.statusOf(volume)
+        const entry = status && driveStatusEntry(rowMenuFor(status), action)
+        if (!entry || !('label' in entry) || ('disabled' in entry && entry.disabled)) return null
+        return { label: entry.label, run: () => void statuses.runEntry({ kind: 'row-entry', volume, entry }, pane) }
+    }
+
+    const unregister = registerDriveStatus({
+        isFocused: () => isFocused(),
+        hasStatus: () => statuses.statusOf(volume) !== null,
+        openMenu: open,
+        offerOf,
+    })
+
     onDestroy(() => {
+        unregister()
         menu.destroy()
     })
 </script>

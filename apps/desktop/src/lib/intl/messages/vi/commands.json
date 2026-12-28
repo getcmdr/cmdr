@@ -1440,6 +1440,22 @@
   "@commands.serversEdit.label": {
     "sourceHash": "a3282a7"
   },
+  "commands.driveShowStatus.label": "Hiển thị trạng thái ổ đĩa",
+  "@commands.driveShowStatus.label": {
+    "sourceHash": "3c1a27d"
+  },
+  "commands.driveRescan.label": "Quét lại ổ đĩa này",
+  "@commands.driveRescan.label": {
+    "sourceHash": "f1cabb0"
+  },
+  "commands.driveToggleIndexing.label": "Bật hoặc tắt lập chỉ mục cho ổ đĩa này",
+  "@commands.driveToggleIndexing.label": {
+    "sourceHash": "55edf6a"
+  },
+  "commands.driveConnectDirectly.label": "Kết nối trực tiếp đến mục chia sẻ này",
+  "@commands.driveConnectDirectly.label": {
+    "sourceHash": "0b6f9c1"
+  },
   "commands.serversConnect.label": "Kết nối với máy chủ…",
   "@commands.serversConnect.label": {
     "sourceHash": "6188f47"

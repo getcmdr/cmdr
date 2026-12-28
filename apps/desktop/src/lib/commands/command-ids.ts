@@ -402,6 +402,12 @@ export const COMMAND_IDS = [
   'servers.edit',
   'servers.connect',
 
+  // The focused pane's drive: its status menu, and what that menu offers.
+  'drive.showStatus',
+  'drive.rescan',
+  'drive.toggleIndexing',
+  'drive.connectDirectly',
+
   // Volume chooser
   'volume.select',
   'volume.close',

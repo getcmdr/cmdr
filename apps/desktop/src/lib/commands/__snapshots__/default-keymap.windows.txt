@@ -211,6 +211,10 @@ servers.browseAsGuest
 servers.toggleShareParentRow	
 servers.connect	Ctrl+K
 servers.edit	Ctrl+E
+drive.showStatus	
+drive.rescan	
+drive.toggleIndexing	
+drive.connectDirectly	
 volume.select	Enter
 volume.close	Escape
 favorites.openByNumber	1, 2, 3, 4, 5, 6, 7, 8, 9

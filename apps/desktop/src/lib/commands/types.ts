@@ -310,7 +310,8 @@ export interface Command {
    * is on a volume that can mint share links; `'focusedPaneChangesAttributes'`: the
    * focused pane is somewhere attributes can change; `'focusedPaneHoldsTags'`: its
    * volume can store Finder tags; `'trashUndoAvailable'`: a trash this
-   * session waits to be undone). The palette asks the condition when it opens
+   * session waits to be undone; `'focusedDrive…'`: the focused pane's drive status menu
+   * offers it right now). The palette asks the condition when it opens
    * (`getPaletteCommands(holds)`); every other surface lists the command
    * regardless. Omitted: always shown.
    */
@@ -333,6 +334,10 @@ export type PaletteCondition =
   | 'focusedPaneHoldsTags'
   | 'focusedPaneHasGetInfo'
   | 'trashUndoAvailable'
+  | 'focusedDriveHasStatus'
+  | 'focusedDriveOffersRescan'
+  | 'focusedDriveOffersIndexing'
+  | 'focusedDriveOffersDirect'
 
 /**
  * Authored form of a command, as written in `command-registry.ts`. Holds i18n

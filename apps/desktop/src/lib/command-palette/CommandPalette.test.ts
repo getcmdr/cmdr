@@ -3,6 +3,9 @@ import { mount, unmount } from 'svelte'
 import { tick, flushSync } from 'svelte'
 import CommandPalette from './CommandPalette.svelte'
 import { pruneRecentCommands, pushRecentCommand } from '#lib/app-status-store.js'
+import { searchCommands } from '#lib/commands/index.js'
+import type { DriveStatusAction } from '#lib/file-explorer/navigation/drive-status.js'
+import { registerDriveStatus } from '#lib/file-explorer/navigation/focused-drive-status.svelte.js'
 import { setShortcut, resetShortcut } from '#lib/shortcuts/shortcuts-store.js'
 
 // These ids are real command-registry entries, so the palette's effective-shortcut
@@ -372,6 +375,33 @@ describe('CommandPalette', () => {
 
     const row = target.querySelector('[id="palette-option-view.showHidden"]')
     expect(row?.querySelector('.command-name')?.textContent.trim()).toBe('Show hidden files')
+  })
+
+  // Each row stands for one row of the drive status menu, so it's there exactly while that row is.
+  it('offers the drive commands the focused pane’s drive has right now', async () => {
+    const offered: DriveStatusAction[] = ['rescan', 'disable']
+    const unregister = registerDriveStatus({
+      isFocused: () => true,
+      hasStatus: () => true,
+      openMenu: () => {},
+      offerOf: (action) => (offered.includes(action) ? { label: action, run: () => {} } : null),
+    })
+    mount(CommandPalette, {
+      target: document.createElement('div'),
+      props: { onExecute: mockOnExecute, onClose: mockOnClose },
+    })
+    await tick()
+
+    const holds = vi.mocked(searchCommands).mock.lastCall?.[2]
+    const conditions = [
+      'focusedDriveHasStatus',
+      'focusedDriveOffersRescan',
+      'focusedDriveOffersIndexing',
+      'focusedDriveOffersDirect',
+    ] as const
+    expect(conditions.map((condition) => holds?.(condition))).toEqual([true, true, true, false])
+    unregister()
+    expect(conditions.map((condition) => holds?.(condition))).toEqual([false, false, false, false])
   })
 
   it('renders a status badge on rows whose command carries one, and only on those', async () => {

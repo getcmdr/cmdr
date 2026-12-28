@@ -30,6 +30,11 @@
     import { isSmbShareVolume } from '#lib/file-explorer/network/share-parent-row.svelte.js'
     import { getVolumes } from '#lib/stores/volume-store.svelte.js'
     import { commandAvailableHere } from '#lib/file-explorer/pane/volume/focused-pane-availability.svelte.js'
+    import {
+        focusedDriveHasStatus,
+        focusedDriveIndexingOffer,
+        focusedDriveOffer,
+    } from '#lib/file-explorer/navigation/focused-drive-status.svelte.js'
 
     /**
      * Whether each conditional row belongs in the palette right now. A record, so a
@@ -50,6 +55,11 @@
         focusedPaneHoldsTags: () => commandAvailableHere('pane.filterByTag'),
         // Like the greyed-out Edit menu item: a row that could only do nothing isn't offered.
         trashUndoAvailable: isTrashUndoAvailable,
+        // The drive status menu's own rows, offered here exactly while it has them.
+        focusedDriveHasStatus,
+        focusedDriveOffersRescan: () => focusedDriveOffer('rescan') !== null,
+        focusedDriveOffersIndexing: () => focusedDriveIndexingOffer() !== null,
+        focusedDriveOffersDirect: () => focusedDriveOffer('connect-directly') !== null,
     }
     const paletteConditionHolds = (condition: PaletteCondition): boolean => PALETTE_CONDITIONS[condition]()
 

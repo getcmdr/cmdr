@@ -4,6 +4,8 @@
  * registry and resolved into `Command`s.
  */
 import type { CommandSource } from '../types'
+import { focusedDriveIndexingOffer } from '#lib/file-explorer/navigation/focused-drive-status.svelte.js'
+import { tString } from '#lib/intl/messages.svelte.js'
 import { cmdOrCtrl, sameOnAll } from '../platform-shortcuts'
 import { BLOCKED_BY_DIALOGS } from '../while-dialog-open'
 
@@ -115,6 +117,50 @@ export const browsersCommands: CommandSource[] = [
     showInPalette: true,
     shortcuts: cmdOrCtrl('⌘E'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
+  },
+
+  // ============================================================================
+  // The focused pane's drive
+  // ============================================================================
+  // Each is a row of the drive status menu, offered exactly while that menu has it
+  // (`focused-drive-status.svelte.ts`).
+  {
+    id: 'drive.showStatus',
+    nameKey: 'commands.driveShowStatus.label',
+    scope: 'Main window',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+    paletteCondition: 'focusedDriveHasStatus',
+  },
+  {
+    id: 'drive.rescan',
+    nameKey: 'commands.driveRescan.label',
+    scope: 'Main window',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+    paletteCondition: 'focusedDriveOffersRescan',
+  },
+  {
+    // One command for both ways, so one key does both; the palette's row says which way it goes.
+    id: 'drive.toggleIndexing',
+    nameKey: 'commands.driveToggleIndexing.label',
+    displayName: () => focusedDriveIndexingOffer()?.label ?? tString('commands.driveToggleIndexing.label'),
+    scope: 'Main window',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+    paletteCondition: 'focusedDriveOffersIndexing',
+  },
+  {
+    id: 'drive.connectDirectly',
+    nameKey: 'commands.driveConnectDirectly.label',
+    scope: 'Main window',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+    paletteCondition: 'focusedDriveOffersDirect',
   },
 
   // ============================================================================

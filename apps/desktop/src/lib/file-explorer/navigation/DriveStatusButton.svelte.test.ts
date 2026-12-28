@@ -16,6 +16,12 @@ vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => ({
 import DriveStatusButton from './DriveStatusButton.svelte'
 import type { DriveStatusFacts } from './drive-status'
 import { outdatedIndex, stubStatuses, testDriveStatus, testIndexFacts } from './test-drive-statuses.svelte'
+import {
+  focusedDriveHasStatus,
+  focusedDriveIndexingOffer,
+  focusedDriveOffer,
+  openFocusedDriveStatus,
+} from './focused-drive-status.svelte'
 import { WORDS_AFTER_MS } from './status-dwell.svelte'
 
 const drive: VolumeInfo = {
@@ -35,6 +41,11 @@ let mounted: (() => void)[] = []
 const runEntry = vi.fn(() => Promise.resolve())
 const onOpenChange = vi.fn<(change: { open: boolean }) => void>()
 
+function unmountAll(): void {
+  for (const dispose of mounted) dispose()
+  mounted = []
+}
+
 async function settle(): Promise<void> {
   flushSync()
   await tick()
@@ -42,7 +53,10 @@ async function settle(): Promise<void> {
 }
 
 /** Mounts the button on a drive with these facts, and waits out the second its words need. */
-async function show(facts: Partial<DriveStatusFacts>, props: { compact?: boolean; volume?: VolumeInfo } = {}) {
+async function show(
+  facts: Partial<DriveStatusFacts>,
+  props: { compact?: boolean; volume?: VolumeInfo; focused?: boolean } = {},
+) {
   const volume = props.volume ?? drive
   const status = testDriveStatus(volume.name, facts)
   const target = document.createElement('div')
@@ -59,6 +73,7 @@ async function show(facts: Partial<DriveStatusFacts>, props: { compact?: boolean
         getCurrentPath: () => volume.path,
         enter: vi.fn(),
       },
+      isFocused: () => props.focused ?? true,
       onOpenChange,
     },
   }) as unknown as { open: () => void }
@@ -104,8 +119,7 @@ beforeEach(() => {
   withPlatform('macos')
 })
 afterEach(() => {
-  for (const dispose of mounted) dispose()
-  mounted = []
+  unmountAll()
   document.body.innerHTML = ''
   vi.useRealTimers()
 })
@@ -202,5 +216,58 @@ describe('its menu', () => {
     await openMenu()
     expect(document.querySelector('[data-menu]')).toBeNull()
     expect(onOpenChange.mock.calls.map(([change]) => change.open)).toEqual([true, false])
+  })
+})
+
+// The palette's rows are this menu's rows: same words, same runner, on offer at the same moments.
+describe('what the palette is offered', () => {
+  const direct: Partial<DriveStatusFacts> = {
+    connection: { state: 'os_mount', hasOsMountFallback: true, cycle: null, wantsDirect: true, canSignIn: true },
+  }
+
+  it('has nothing where no pane shows a drive', () => {
+    expect(focusedDriveHasStatus()).toBe(false)
+    expect(focusedDriveOffer('rescan')).toBeNull()
+  })
+
+  it('offers what the focused pane’s drive offers, ❌ never the other pane’s', async () => {
+    await show(outdated(12), { focused: false })
+    expect(focusedDriveOffer('rescan')).toBeNull()
+
+    await show(direct)
+    expect(focusedDriveHasStatus()).toBe(true)
+    expect(focusedDriveOffer('rescan')).toBeNull()
+    focusedDriveOffer('connect-directly')?.run()
+    expect(runEntry).toHaveBeenCalledWith(
+      expect.objectContaining({ entry: expect.objectContaining({ type: 'fix', fix: 'connect-directly' }) }),
+      expect.anything(),
+    )
+  })
+
+  it('words indexing’s switch for the way it can go', async () => {
+    await show({ index: testIndexFacts({}) })
+    expect(focusedDriveIndexingOffer()?.label).toBe('Turn off indexing for this drive')
+    unmountAll()
+
+    await show({ index: testIndexFacts({ enabled: false, freshness: null }) })
+    expect(focusedDriveIndexingOffer()?.label).toBe('Turn on indexing for this drive')
+    unmountAll()
+
+    await show({ index: testIndexFacts({ freshness: 'scanning' }, { run: 'firstScan' }) })
+    expect(focusedDriveIndexingOffer()?.label).toBe('Stop indexing')
+    unmountAll()
+
+    // Off in Settings: the drive's own switch would do nothing.
+    await show({ index: testIndexFacts({}, { masterEnabled: false }) })
+    expect(focusedDriveIndexingOffer()).toBeNull()
+  })
+
+  it('opens the menu on the fix, and leaves with its button', async () => {
+    await show(outdated(12))
+    openFocusedDriveStatus()
+    await settle()
+    expect(document.querySelector('[data-menu] [data-highlighted]')?.textContent).toContain('Rescan now')
+    unmountAll()
+    expect(focusedDriveHasStatus()).toBe(false)
   })
 })
