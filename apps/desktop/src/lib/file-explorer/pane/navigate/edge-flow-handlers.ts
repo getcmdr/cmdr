@@ -20,6 +20,7 @@
  */
 
 import { getActiveTab, type TabManager } from '../../tabs/tab-state-manager.svelte'
+import type { TabState } from '../../tabs/tab-types'
 import { resolvePathVolume, pathExists, type Location, type PathVolumeResolution } from '#lib/tauri-commands/index.js'
 import { requestVolumeRefresh } from '#lib/stores/volume-store.svelte.js'
 import { homeVolumeId } from '../../navigation/home-volume'
@@ -74,6 +75,11 @@ function selectionOnReturn(shown: Location, cancelled: ListingLoad): string | un
   if (shown.volumeId !== cancelled.volumeId) return undefined
   if (shown.path === cancelled.path) return cancelled.selectName
   return parentOrRoot(cancelled.path) === shown.path ? lastName(cancelled.path) : undefined
+}
+
+/** Read anew: the person can press "Open home folder" while a Retry is out. */
+function isUnreachable(tab: TabState): boolean {
+  return tab.unreachable !== null
 }
 
 export function createEdgeFlowHandlers(deps: EdgeFlowHandlersDeps): EdgeFlowHandlers {
@@ -159,9 +165,10 @@ export function createEdgeFlowHandlers(deps: EdgeFlowHandlersDeps): EdgeFlowHand
     try {
       result = await resolvePathVolume(originalPath)
     } catch (error) {
-      // The banner stays, with its Retry: opening the path on a guessed volume could show another drive.
       log.warn('Retrying an unreachable tab broke down: {error}', { error })
-      tab.unreachable = { originalPath, retrying: false }
+      // The banner stays, with its Retry: opening the path on a guessed volume could show another drive.
+      // ❗ Unless "Open home folder" took the tab away meanwhile: that folder is fine.
+      if (isUnreachable(tab)) tab.unreachable = { originalPath, retrying: false }
       return
     }
 

@@ -223,6 +223,26 @@ describe('createEdgeFlowHandlers', () => {
     expect(navigate).not.toHaveBeenCalled()
   })
 
+  it('a Retry that breaks down after "Open home folder" leaves the home folder on screen', async () => {
+    let breakDown: (e: Error) => void = () => {}
+    resolvePathVolumeSpy.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        breakDown = reject
+      }),
+    )
+    getDefaultVolumeIdSpy.mockResolvedValue('root')
+    const tabMgr = makeTabMgr({ originalPath: '/Volumes/USB/x' })
+    const { handlers } = setup({ tabMgr })
+
+    const retry = handlers.handleRetryUnreachable('left')
+    await handlers.handleOpenHome('left')
+    breakDown(new Error('the bridge is gone'))
+    await retry
+
+    const tab = tabMgr.tabs[0] as unknown as { unreachable: unknown }
+    expect(tab.unreachable).toBeNull()
+  })
+
   it('still takes a pane off a drive that left when asking for the default volume breaks down', async () => {
     getDefaultVolumeIdSpy.mockRejectedValue(new Error('the bridge is gone'))
     const { handlers, navigate } = setup({ volumeIdByPane: { left: 'usb', right: 'root' } })
