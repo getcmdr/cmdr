@@ -647,9 +647,9 @@ the app, and neither do `cmdr-demo` and the two dev CLIs; `index-crate-isolation
 - `crates/cmdr-agent-memory/`: the agent's own notes: a jailed, capped Markdown folder under the app data dir, which
   every Ask Cmdr turn carries. Below `cmdr-tools`, whose memory tools write it, and `cmdr-agent`. See
   `crates/cmdr-agent-memory/CLAUDE.md`
-- `crates/cmdr-agent-connect/`: adds, replaces, and removes Cmdr's one entry in the MCP config of Claude, ChatGPT and
-  Codex, GitHub Copilot, and Cursor, every other byte kept, and builds the `claude mcp` command for Claude Code. Nothing
-  calls it yet (#1996). See `crates/cmdr-agent-connect/CLAUDE.md`
+- `crates/cmdr-agent-connect/`: adds, replaces, and removes Cmdr's one entry in the MCP config of Claude, Codex, and
+  GitHub Copilot (Cursor once its docs are read), every other byte kept, and builds the `claude mcp` command for Claude
+  Code. Nothing calls it yet (#1996). See `crates/cmdr-agent-connect/CLAUDE.md`
 - `crates/cmdr-visits/`: which folders the person opened, one `visits-{id}.db` per drive in the data dir: their data, so
   no index owns or deletes it. Reaches the folder scorer as counts. See `crates/cmdr-visits/CLAUDE.md`
 - `crates/cmdr-volumes/`: `src/discovery/`, the drives, mounts, cloud folders, and favorites the switcher lists, per OS

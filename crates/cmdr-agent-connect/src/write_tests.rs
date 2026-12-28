@@ -120,7 +120,7 @@ fn every_app_connects_a_missing_file_with_the_fields_it_wants() {
             ),
         ),
         (
-            App::ChatGptAndCodex,
+            App::Codex,
             format!("[mcp_servers.cmdr]\ncommand = {path}\nargs = [\"mcp\"]\n"),
         ),
     ] {

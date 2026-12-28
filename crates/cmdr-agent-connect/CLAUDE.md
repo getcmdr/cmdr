@@ -1,8 +1,8 @@
 # cmdr-agent-connect
 
-Adds, replaces, and removes ONE entry, `cmdr`, in an agent app's own MCP config (#1996): Claude (desktop), ChatGPT and
-Codex, GitHub Copilot, Cursor. For Claude Code it only builds the command that does it. No `tauri`, no user-facing text,
-and nothing calls it yet.
+Adds, replaces, and removes ONE entry, `cmdr`, in an agent app's own MCP config (#1996): Claude (desktop), Codex, and
+GitHub Copilot; Cursor isn't offered yet. For Claude Code it only builds the command that does it. No `tauri`, no
+user-facing text, and nothing calls it yet.
 
 ❗ These files belong to other apps, and people wrote in them, tokens included. Review a change here as data-safety
 code.
@@ -21,8 +21,8 @@ code.
   loses comments, a BOM, or line endings. `edit::finish` rereads the result and refuses unless only our entry differs.
 - **A `cmdr` entry that isn't exactly ours is never touched without a yes**, and the yes is the `SeenEntry` the person
   was shown: a yes to that text. ❌ Never turn it into a `bool`, or an entry that changed since is lost unseen.
-- **An app's facts come from its own docs, dated in `DETAILS.md`.** Unclear means `None` (Claude on Windows), ❌ never a
-  guess.
+- **An app's facts come from its own docs, dated in `DETAILS.md`.** Unclear, or read as a search excerpt only, means
+  `None` (Claude on Windows, Cursor), ❌ never a guess.
 - **The order of a write is the safety**: a private temp, the old file's owner and permissions, the backup, the last
   look, the replace, the read back. The backup gets its name only when it's whole. `DETAILS.md` § "A write, step by
   step".
@@ -30,7 +30,7 @@ code.
 - **`SeenEntry::text` can hold a token**: show it, ❌ never log it. No `Problem` carries a path or content.
 - **No code or test looks at a real home folder or the environment**: folders come in as arguments, and tests use
   `TestDir`. They step in at a `Step`, ❌ never with a sleep.
-- **One write of a file at a time**: a second one clears the first one's temp as a crash leftover.
+- **One call at a time** (`ONE_AT_A_TIME`): a second one would clear the first one's temp as a crash leftover.
 - The public surface is capped (`index-crate-isolation`): argue a new item in `DETAILS.md` first.
 
 Sources, formats, and decisions: `DETAILS.md`. Read it before any non-trivial work here.

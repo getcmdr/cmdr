@@ -12,11 +12,11 @@ use crate::CmdrCommand;
 pub enum App {
     /// The Claude desktop app.
     ClaudeDesktop,
-    /// The ChatGPT desktop app, Codex CLI, and the Codex IDE extension, which share one file.
-    ChatGptAndCodex,
+    /// Codex. ❗ That the ChatGPT desktop app reads the same file is unproven, so ❌ don't promise it.
+    Codex,
     /// GitHub Copilot in VS Code and Copilot CLI, which share one file.
     GitHubCopilot,
-    /// Cursor.
+    /// Cursor. Not offered yet: [`config_file`](Self::config_file) has no place for it.
     Cursor,
 }
 
@@ -57,8 +57,8 @@ pub(crate) enum Format {
 
 impl App {
     /// Where `app` keeps its user-wide MCP config on `os`, or `None` where its docs don't settle
-    /// it: Claude on Windows (`DETAILS.md`), and an override that isn't an absolute path, which
-    /// the app would read against a folder only it knows.
+    /// it: Claude on Windows and Cursor (`DETAILS.md`), and an override that isn't an absolute
+    /// path, which the app would read against a folder only it knows. No place, no button.
     pub fn config_file(self, os: Os, folders: &Folders<'_>) -> Option<PathBuf> {
         let dir_or = |set: Option<&Path>, default: &str| match set.filter(|dir| !dir.as_os_str().is_empty()) {
             Some(dir) => dir.is_absolute().then(|| dir.to_path_buf()),
@@ -73,9 +73,10 @@ impl App {
                 };
                 Some(config.join("Claude").join("claude_desktop_config.json"))
             }
-            Self::ChatGptAndCodex => Some(dir_or(folders.codex_home, ".codex")?.join("config.toml")),
+            Self::Codex => Some(dir_or(folders.codex_home, ".codex")?.join("config.toml")),
             Self::GitHubCopilot => Some(dir_or(folders.copilot_home, ".copilot")?.join("mcp-config.json")),
-            Self::Cursor => Some(folders.home.join(".cursor").join("mcp.json")),
+            // `~/.cursor/mcp.json`, once somebody has read Cursor's own page.
+            Self::Cursor => None,
         }
     }
 
@@ -83,7 +84,7 @@ impl App {
         match self {
             Self::ClaudeDesktop | Self::Cursor => Format::PlainJson,
             Self::GitHubCopilot => Format::JsonWithComments,
-            Self::ChatGptAndCodex => Format::Toml,
+            Self::Codex => Format::Toml,
         }
     }
 
@@ -92,7 +93,7 @@ impl App {
         let command = ("command", json!(command.as_str()));
         let args = ("args", json!(CmdrCommand::ARGS));
         match self {
-            Self::ClaudeDesktop | Self::ChatGptAndCodex => vec![command, args],
+            Self::ClaudeDesktop | Self::Codex => vec![command, args],
             Self::Cursor => vec![("type", json!("stdio")), command, args],
             Self::GitHubCopilot => vec![("type", json!("stdio")), command, args, ("tools", json!(["*"]))],
         }
@@ -121,9 +122,9 @@ mod tests {
         };
         for os in [Os::MacOs, Os::Windows, Os::Linux] {
             let at = |app: App| app.config_file(os, &folders);
-            assert_eq!(at(App::ChatGptAndCodex), Some(home.join(".codex/config.toml")));
+            assert_eq!(at(App::Codex), Some(home.join(".codex/config.toml")));
             assert_eq!(at(App::GitHubCopilot), Some(home.join(".copilot/mcp-config.json")));
-            assert_eq!(at(App::Cursor), Some(home.join(".cursor/mcp.json")));
+            assert_eq!(at(App::Cursor), None, "its own docs are unread");
         }
         let claude = |os| App::ClaudeDesktop.config_file(os, &folders);
         assert_eq!(
@@ -151,9 +152,8 @@ mod tests {
             copilot_home: Some(&other),
         };
         let at = |app: App, os| app.config_file(os, &folders);
-        assert_eq!(at(App::ChatGptAndCodex, Os::MacOs), Some(other.join("config.toml")));
+        assert_eq!(at(App::Codex, Os::MacOs), Some(other.join("config.toml")));
         assert_eq!(at(App::GitHubCopilot, Os::Windows), Some(other.join("mcp-config.json")));
-        assert_eq!(at(App::Cursor, Os::Linux), Some(home.join(".cursor/mcp.json")));
         assert_eq!(
             at(App::ClaudeDesktop, Os::Linux),
             Some(other.join("Claude/claude_desktop_config.json"))
@@ -170,7 +170,7 @@ mod tests {
             codex_home: Some(codex_home),
             copilot_home: None,
         };
-        let at = |folders| App::ChatGptAndCodex.config_file(Os::MacOs, &folders);
+        let at = |folders| App::Codex.config_file(Os::MacOs, &folders);
         assert_eq!(at(with(Path::new(""))), Some(home.join(".codex/config.toml")));
         assert_eq!(at(with(Path::new("somewhere"))), None);
     }

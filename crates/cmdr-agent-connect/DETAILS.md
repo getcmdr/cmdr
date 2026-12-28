@@ -12,12 +12,12 @@ read instead ([5] and [6] too), or only a search engine's excerpt of the page, a
 - **Claude (desktop)**: `claude_desktop_config.json` in `~/Library/Application Support/Claude/` on macOS, and in
   `Claude/` under `$XDG_CONFIG_HOME` or `~/.config` on Linux. `mcpServers`, with `command` and `args` ([guide][1], [VS
   Code's reference][2]).
-- **ChatGPT and Codex**: `config.toml` in `$CODEX_HOME` or `~/.codex`, on every OS. `[mcp_servers.cmdr]`, with `command`
-  and `args` ([docs][3] by excerpt, [source][4]).
+- **Codex**: `config.toml` in `$CODEX_HOME` or `~/.codex`, on every OS. `[mcp_servers.cmdr]`, with `command` and `args`
+  (source: [the folder][4], [the fields][8]).
 - **GitHub Copilot**: `mcp-config.json` in `$COPILOT_HOME` or `~/.copilot`, on every OS. `mcpServers`, with `type`,
   `command`, `args`, and `tools` ([VS Code's reference][2], [CLI reference][5], [its folder][6]).
-- **Cursor**: `~/.cursor/mcp.json`, on every OS. `mcpServers`, with `type`, `command`, and `args` ([docs][7] by excerpt,
-  [VS Code's reference][2] for the path).
+- **Cursor, unproven and not offered** (`config_file` answers `None`): `~/.cursor/mcp.json`, on every OS. `mcpServers`,
+  with `type`, `command`, and `args` ([docs][7] by excerpt, [VS Code's reference][2] for the path).
 
 [1]:
   https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/docs/2026-07-28/develop/connect-local-servers.mdx
@@ -27,6 +27,7 @@ read instead ([5] and [6] too), or only a search engine's excerpt of the page, a
 [5]: https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference
 [6]: https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference
 [7]: https://cursor.com/docs/mcp
+[8]: https://github.com/openai/codex/blob/main/codex-rs/config/src/mcp_types.rs
 
 What's behind them:
 
@@ -39,13 +40,15 @@ What's behind them:
   ([anthropics/claude-code#26073](https://github.com/anthropics/claude-code/issues/26073),
   [hi-godot/godot-ai#1379](https://github.com/hi-godot/godot-ai/issues/1379), both secondary). A test on a real install
   settles it.
-- **Codex's sharing and fields**: that the ChatGPT desktop app, Codex CLI, and the IDE extension share the file, and
-  that `command` is required and `args` optional, was read as search excerpts of [3]. `CODEX_HOME` and its default come
-  from Codex's source, which also ignores an empty value.
+- **Codex's file and fields** come from its source, which also ignores an empty `CODEX_HOME` and takes `args` as
+  optional. ❗ **Unproven**: that the ChatGPT desktop app and the IDE extension read the same file. [Its docs][3] say so
+  by search excerpt only, so the app here is `Codex`, and a button ❌ mustn't name ChatGPT before somebody has read that
+  page or seen it work.
 - **Copilot's fields**: VS Code calls the file "Copilot Global". `command`, `args`, and `tools` are required; `type` is
   optional, and `stdio` is the spelling both docs take. A server without `tools` isn't documented to offer any.
-- **Cursor's fields**: the table was read as an excerpt, which has `type` as required with the value `stdio`; Cursor's
-  own examples leave it out, so with it an entry fits both. VS Code's reference confirms the path.
+- **Cursor's fields, unproven**: the table was read as an excerpt, which has `type` as required with the value `stdio`;
+  Cursor's own examples leave it out, so with it an entry fits both. VS Code's reference confirms the path. Once
+  somebody has read the page itself, `config_file` gets its one line.
 - **Variables**: Copilot expands `$NAME` and `${NAME}` in a value, Cursor `${env:NAME}`, Claude Code `${NAME}`, and none
   documents an escape. So `CmdrCommand` refuses a path with a `$` in it.
 - **Overrides**: a desktop app doesn't see variables set in a shell's profile, and neither does Cmdr. The caller hands
@@ -107,6 +110,9 @@ beside it stays.
 
 ## A write, step by step
 
+One call at a time in this process (`ONE_AT_A_TIME`), since a second would take the first one's temp for a crash's
+leftover. Another program can still write at any moment, which steps 7 to 9 are for.
+
 1. **Find the file.** A link is followed to its end and stays a link. A dangling one is refused: making its target would
    write where nobody showed us a config. A missing app folder is refused too (`FolderMissing`): Cmdr doesn't make
    another app's folder, and without one the app isn't there or never ran.
@@ -118,7 +124,8 @@ beside it stays.
    list, extended attributes, and mode, in that order, and sync it. **An owner or group that can't be kept is a
    refusal** (`OwnerNotKept`), ❌ never a silent change: an app running as the old owner could lose its config. Extended
    attributes are best effort. On Linux the access list goes on before the mode, whose group bits would otherwise let
-   the group in for a moment.
+   the group in for a moment. Nothing of the folder's own default access list stays on the temp (`private_file`): such a
+   mode would wake its entries, and let in somebody the old file kept out.
 6. **Make the backup**, `<name>.cmdr-backup` beside the real file, with the same owner and permissions (on Windows the
    current user's alone). It's written like the temp and then published without replacing anything, so a crash leaves a
    temp, never half a backup. One that's there stays, whatever wrote it.
