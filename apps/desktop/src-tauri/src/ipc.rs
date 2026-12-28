@@ -67,6 +67,7 @@ use crate::host_wiring::listing::events::{
     DirectoryDiff, ListingCancelledEvent, ListingCompleteEvent, ListingErrorEvent, ListingOpeningEvent,
     ListingProgressEvent, ListingReadCompleteEvent, ListingRespelledEvent, ListingStalledEvent,
 };
+use crate::licensing::ManagedLicenseChanged;
 use crate::listing_index_sizes::ListingIndexSizesChanged;
 use crate::managed_policy::ManagedPolicyChanged;
 use crate::mtp::{
@@ -428,6 +429,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::licensing::verify_license,
                     crate::commands::licensing::commit_license,
                     crate::commands::licensing::get_license_info,
+                    crate::commands::licensing::get_managed_license_state,
                     crate::commands::licensing::mark_expiration_modal_shown,
                     crate::commands::licensing::mark_commercial_reminder_dismissed,
                     crate::commands::licensing::reset_license,
@@ -1590,6 +1592,9 @@ pub fn builder() -> Builder<tauri::Wry> {
             OpenFavorite,
             // The organization's managed policy changed while Cmdr runs (managed_policy/effects.rs).
             ManagedPolicyChanged,
+            // The license the organization manages came, went, or changed what it's worth
+            // (licensing/managed_activation.rs).
+            ManagedLicenseChanged,
             // The active theme changed: a new selection, a save, a policy change (themes/).
             crate::themes::CmdrThemeChanged,
             // A Multi-Rename session's EXIF and tag read moved on (multi_rename/app_host.rs).

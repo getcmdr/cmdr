@@ -28,6 +28,8 @@ The canonical key catalog for Cmdr's MDM support. `/trust` and the sample profil
 - **Drift guard** (`public_docs_test.rs`): the two files' key sets and `/trust`'s effect copy equal `ALL_KEYS`, every
   example value parses without a warning, and the two files carry the same values. A new key fails it until the files and `/trust` list it. The Rust
   lanes and CI's `rust` filter list the three files as inputs, so editing only them isn't a cached pass.
+- **`LicenseKey` is only shown, in a comment**: an admin may upload either file unchanged, and an example key would take
+  the place of a person's real license. The guard holds both halves (named in each file, set in neither).
 - Example values: the telemetry keys and background checks on, the rest at their permissive value (`false`,
   `MaxUpdateVersion` `"1"`, a short host list), so an admin who uploads the file unchanged gets "telemetry off" and
   nothing surprising.
@@ -84,7 +86,8 @@ The canonical key catalog for Cmdr's MDM support. `/trust` and the sample profil
 
 ## Key catalog
 
-Every key only turns something off or narrows it. Absent or forced to its permissive value means "no restriction".
+Every key here only turns something off or narrows it (`LicenseKey`, the one that gives something: § The license key).
+Absent or forced to its permissive value means "no restriction".
 
 - **`DisableUsageStats`** (bool): no heartbeat, no events; spool and unreported uptime deleted. Locks
   `analytics.enabled` to off.
@@ -164,6 +167,28 @@ keys such as a pre-configured corporate AI gateway.
 
 Egress no key turns off: license validation, the S3 price list (`Egress::S3PriceList`, always allowed), the CLIP model
 download, and the user-initiated feedback and beta signup.
+
+## The license key
+
+- **`LicenseKey`** (string): the organization's Cmdr license, the full key or a short code. ❗ The one key that PROVIDES
+  instead of restricting (decided in #377, 7a: a read beside `ManagedPolicy`, so "policy only restricts" stays true). It
+  comes from the same source in the same read pass (`Parsed::license`), and `managed_license()` answers it as a
+  `ProvisionedLicense`. It isn't in `ALL_KEYS`; `published_keys()` adds it for the public mirrors.
+- **Only a forced value counts**, by construction: `provisioning.rs` reads through `ManagedPrefsSource`, so a person's
+  or a program's `defaults write` never supplies one, and on Windows only the `Policies` keys do.
+- Whitespace anywhere in it goes (a key pasted from an email wraps). A blank or non-string value is
+  `ProvisionedLicense::Unreadable`: still managed, and a license that doesn't work.
+- **It never leaves**: `ManagedLicenseKey` prints as "redacted" and has no `Display`, `Serialize`, or `specta::Type`; the
+  warning for an unreadable value names the key only, ❌ never the value (the other keys' warnings quote theirs); a
+  change logs that it changed. It's in no view, event, lock, summary, or security log entry. The AI tools refuse
+  Cmdr's managed preference files as its own data (`crates/cmdr-tools/src/sensitive/locations_tests.rs` pins it).
+- **Accepted**: any program on the computer can read the value where the OS keeps it. MDM has no private channel for one,
+  and `/trust` and the template tell admins.
+- **A change** is its own (`Reread::license_changed`), since a new key moves no restriction. `PolicyApplied::LicenseKeyChanged`
+  goes through `policy_effects.rs` after a policy change's own effects from the same read, so no stop waits for it.
+  One noticed before `init` is dropped: licensing starts later in `setup()` and reads the key in force then.
+- What a license does with it (whose wins, the exchange, retries, what a person sees): `../licensing/DETAILS.md` § The
+  organization's license.
 
 ## Value parsing
 

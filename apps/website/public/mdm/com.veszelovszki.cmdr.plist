@@ -7,7 +7,7 @@
   Kandji "Custom Profile", or Intune "Preference file". Use com.veszelovszki.cmdr as the
   preference domain or bundle id.
 
-  Every key only turns something off or narrows it. A key that's missing, or set to false,
+  Every key set here only turns something off or narrows it. A key that's missing, or set to false,
   leaves that part up to each user. Delete any key you don't want to manage.
   All keys, with what each one does: https://getcmdr.com/trust#mdm
 -->
@@ -61,6 +61,11 @@
     <!-- true: no agent can reach Cmdr: the agent socket never starts, and users can't turn "Let agents use Cmdr" on. -->
     <key>DisableAgentAccess</key>
     <false/>
+
+    <!-- Your organization's Cmdr license: it activates by itself, users can't remove it, and one a user activated comes back when you take this away. Uncomment these two lines and paste your full license key, or the short code from the license email. This is the one key here that gives Cmdr something instead of turning something off.
+    <key>LicenseKey</key>
+    <string>YOUR-LICENSE-KEY</string>
+    -->
 
 </dict>
 </plist>

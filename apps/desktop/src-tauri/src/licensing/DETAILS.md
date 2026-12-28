@@ -8,7 +8,8 @@ Depth and rationale. `CLAUDE.md` holds the must-knows; the flows, decisions, and
    call.
 2. `license.json` via `tauri-plugin-store`: persists the last verified server answer across sessions. Keys:
    `license_key_in_secret_store`, `cached_license_status`, `last_validation_timestamp`, `expiration_modal_shown`,
-   `commercial_reminder_last_dismissed`, `license_clock_high_water`. No secrets: the key itself is in the secret store
+   `commercial_reminder_last_dismissed`, `license_clock_high_water`, and `managed_license` (§ The organization's
+   license). No secrets: the key itself is in the secret store
    (§ Key storage).
    Every change saves at once through `key_storage::save_license_file`, which logs a write that didn't land: the
    plugin's debounced auto-save would drop that failure silently. Activation goes further and fails with
@@ -65,6 +66,43 @@ the Keychain on macOS (service `Cmdr`), Secret Service or the encrypted file on 
   migration's own Keychain calls, so that dialog would hold startup until answered.
 - **Leftovers**: migrating doesn't reach copies outside the live file, like a Time Machine snapshot of an older
   `license.json` or freed APFS blocks. Accepted: same exposure as before, shrinking as backups age out.
+
+## The organization's license
+
+IT sets `LicenseKey` through MDM or Group Policy (`../managed_policy/DETAILS.md` § The license key), and Cmdr activates it
+without a word. `managed_activation.rs` runs one loop from `setup()`, off the main thread, and it's the only writer of the
+managed state; `managed_key::current()` answers everyone else with no network and no secret store.
+
+- **A full key** verifies offline, so it licenses the very first status check. **A short code** is exchanged through
+  `/activate`, and its full key kept in the secret store as `license.managed`, so later launches need no server.
+- **Whose license counts**: the organization's while its key is there, even one that doesn't work, since a profile
+  IT got wrong should look the same on every computer. The person's own stays where it was: `license.key`, their cached
+  verdict, last check, clock guard, and reminder timer are neither read nor written, so theirs is back the moment the key
+  goes. The managed state is one `managed_license` record in `license.json` (`managed_slot.rs`).
+- **Bound to the value**: the record and the secret entry carry a hash of the managed value (`KeyBinding`). A changed key
+  inherits no verdict, and an answer that arrives for a key that's gone is dropped (checked after every wait).
+- **A removed key** drops the record and the exchanged key, so the organization's license leaves with its profile.
+- **Invalid, unknown, revoked, or expired**: Cmdr works as without a license, minus the reminder and the expiration
+  popup, which the person could do nothing about. Only the license's own surfaces say so: Settings > License, and the
+  license details someone opens themselves.
+- **"Out of activations" doesn't exist**: `/activate` knows a code or doesn't, and seats are never enforced
+  (`apps/api-server/src/licensing/DETAILS.md` § Device tracking). Should the server start refusing with another status, it
+  reads as "couldn't answer", so the loop keeps trying; add it to `is_refusal` then.
+- **When the server can't be reached**: retries after a minute, doubling to half an hour, spread by up to a quarter so a
+  fleet doesn't ask in step. A changed key starts over at once. The verdict stays what it was (§ Offline policy). After an
+  answer, the next question is seven days later, a refusal included: `/trust` promises that rhythm. Pushing a changed key
+  asks at once.
+- **The person can't change it**: `reset_license` does nothing, and `commit_license` and a pre-commit
+  `validate_license_async` refuse, in the backend, whatever a window offers. **Why refuse their own key** rather than
+  store it for later: it would be accepted and then not used, which reads as a broken activation.
+- **What must not leave**: `LicenseInfo` for a managed license has no email, transaction id, or short code, so no window
+  gets them. A failed exchange logs that it failed, ❌ never the error's detail: `serde_json` quotes what it couldn't
+  parse, which can be the key. `managed_activation_test.rs` reads every log line, answer, and `license.json` for them.
+- **Live**: `on_managed_key_changed` (`../policy_effects.rs`) and each finished round refresh the title and the menu bar item,
+  and emit `managed-license-changed`, on which windows ask again. The native menu's "Enter license key" follows at the
+  next launch, as for the person's own.
+- **Try it**: `CMDR_MANAGED_PREFS_FILE=/path/p.plist pnpm dev` with a `LicenseKey` from the local API server; editing the
+  file applies it live.
 
 ## Offline policy
 
@@ -347,9 +385,11 @@ tangle.
 2. `validation_client.rs` (HTTP, verifies answers through 1), `key_storage.rs` (secret store), `offline_policy.rs` (pure
    decision; owns `CachedLicenseStatus`, its input).
 3. `license_key.rs`: the user's key. Verify what they enter (exchanging a short code via 2), store it, read the
-   installed one back verified, with the in-memory cache.
-4. `app_status.rs`: the top. Status, re-validation, the cached verdict, and `commit_license` (store via 3, then seed the
+   installed one back verified, with the in-memory cache. Beside it, `managed_key.rs` (the organization's, read from
+   `managed_policy`) and `managed_slot.rs` (its record).
+4. `app_status.rs`: picks between the two. Status, re-validation, the cached verdict, and `commit_license` (store via 3, then seed the
    cached status).
+5. `managed_activation.rs`: the loop behind the organization's license. Nothing here imports it.
 
 `LicenseType` and `string_to_license_type` sit in `mod.rs` beside `LicenseData`, the vocabulary every layer shares.
 

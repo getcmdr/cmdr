@@ -5297,11 +5297,24 @@ export const commands = {
       // The end date signed into the key (RFC 3339), only on a dated license.
       expiresAt: string | null
     } | null>('get_license_info'),
+  // How the license the organization manages is doing, or `null` when it manages none.
+  getManagedLicenseState: () =>
+    __TAURI_INVOKE<
+      // It licenses this install.
+      | 'active'
+      // It ran out.
+      | 'expired'
+      // A short code that no server answered for yet. Cmdr keeps trying.
+      | 'waitingForServer'
+      // Unreadable, invalid, unknown to the server, or revoked. Cmdr works as without a license.
+      | 'notWorking'
+      | null
+    >('get_managed_license_state'),
   // Mark the expiration modal as shown (so it won't show again).
   markExpirationModalShown: () => __TAURI_INVOKE<void>('mark_expiration_modal_shown'),
   // Mark the commercial reminder as dismissed (resets the 30-day timer).
   markCommercialReminderDismissed: () => __TAURI_INVOKE<void>('mark_commercial_reminder_dismissed'),
-  // Reset license data (debug builds only). On a blocking task, since it deletes the Keychain entry.
+  // Reset the person's own license data. Does nothing while the organization manages the license. On a blocking task, since it deletes the Keychain entry.
   resetLicense: () => __TAURI_INVOKE<void>('reset_license'),
   // Check if license needs re-validation with the server.
   needsLicenseValidation: () => __TAURI_INVOKE<boolean>('needs_license_validation'),
@@ -9152,6 +9165,7 @@ export const events = {
   listingRespelled: makeEvent<ListingRespelledEvent>('listing-respelled'),
   listingStalled: makeEvent<ListingStalledEvent>('listing-stalled'),
   lowDiskSpace: makeEvent<LowDiskSpacePayload>('low-disk-space'),
+  managedLicenseChanged: makeEvent<ManagedLicenseChanged>('managed-license-changed'),
   managedPolicyChanged: makeEvent<ManagedPolicyChanged>('managed-policy-changed'),
   mcpSettingsClose: makeEvent<McpSettingsClose>('mcp-settings-close'),
   mediaEnrichProgress: makeEvent<MediaEnrichProgressEvent>('media-enrich-progress'),
@@ -18233,7 +18247,10 @@ export type LicenseActivationError =
    */
   | { code: 'storageError'; detail: string }
 
-// Information about the current license.
+/**
+ *  Information about the current license. One the organization manages leaves `email`,
+ *  `transaction_id`, and `short_code` empty (`managed_key.rs`).
+ */
 export type LicenseInfo = {
   email: string
   transactionId: string
@@ -19609,6 +19626,23 @@ export type ManagedAiRefusal =
   | 'cloudAiOff'
   // The request's host isn't in `AllowedCloudAIHosts`.
   | 'hostNotAllowed'
+
+/**
+ *  The managed license came, went, or changed what it's worth. Carries nothing: a window asks for
+ *  the status again.
+ */
+export type ManagedLicenseChanged = Record<string, never>
+
+// How the license the organization manages is doing, for Settings > License.
+export type ManagedLicenseState =
+  // It licenses this install.
+  | 'active'
+  // It ran out.
+  | 'expired'
+  // A short code that no server answered for yet. Cmdr keeps trying.
+  | 'waitingForServer'
+  // Unreadable, invalid, unknown to the server, or revoked. Cmdr works as without a license.
+  | 'notWorking'
 
 // The policy changed while Cmdr runs. Same payload as `get_managed_policy`.
 export type ManagedPolicyChanged = {

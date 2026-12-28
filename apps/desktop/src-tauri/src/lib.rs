@@ -852,6 +852,10 @@ pub fn run() {
             // from the Dock's window list without a relaunch.
             licensing::refresh_window_title(app.handle());
 
+            // The organization's own license key, if it manages one, in the background: after the
+            // policy above, and never holding up the start.
+            licensing::start_managed_activation(app.handle());
+
             // Is this the first launch after an update? Answered before any share is dialed (the
             // launch sweep waits on mDNS), since the share notices read it. On macOS that launch
             // also re-announces the bundle, so Local Network keeps up with the new binary (#1019).

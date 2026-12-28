@@ -90,7 +90,8 @@ fn roots<R: Runtime>(app: &AppHandle<R>) -> Option<WipeRoots> {
 /// Sizes and the license flag for the confirmation. Walks the folders, so run it off the IPC
 /// thread.
 pub fn summary(app: &AppHandle) -> DataWipeSummary {
-    let has_license = crate::licensing::get_license_info(app).is_some();
+    // The person's own: one the organization manages isn't lost, it activates again by itself.
+    let has_license = crate::licensing::own_license_info(app).is_some();
     let Some(roots) = roots(app) else {
         return DataWipeSummary {
             total_bytes: 0,

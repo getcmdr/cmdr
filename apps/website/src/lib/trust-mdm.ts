@@ -75,6 +75,8 @@ const policyEffects: Record<string, string> = {
     "Every connection Cmdr makes to an SMB share is encrypted, even when the server doesn't ask for it, and Cmdr doesn't connect to a server that can't encrypt. Guest connections can't be encrypted, so users sign in. \"Always require SMB encryption\" stays on, and users can't turn it off. It covers Cmdr's own connections: the macOS connection a mounted share keeps for Finder follows macOS's settings. A connection that's already open when the policy arrives keeps going until it reconnects.",
   DisableAgentAccess:
     'No agent can reach Cmdr: the agent socket never starts, so no program can drive Cmdr through its MCP tools, and "Let agents use Cmdr" stays off. An agent already connected is disconnected when the policy arrives.',
+  LicenseKey:
+    "Your organization's Cmdr license, so nobody has to type it. It takes the full license key, which works without a connection, or the short code (<code>CMDR-XXXX-XXXX-XXXX</code>), which needs one connection to <code>api.getcmdr.com</code>. Cmdr activates it silently and tries again later when it's offline. Settings > License says that your organization manages it, and users can't remove it. A license a user activated themselves is kept, and comes back when you take the key away. If the key isn't valid, Cmdr works as it does without a license, and only Settings > License says so. Any program on the Mac can read managed preferences, the key included.",
 }
 
 const policies = policyDefinition.policies as { name: string; kind: PolicyKind }[]

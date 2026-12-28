@@ -25,6 +25,7 @@ mod override_watch;
 mod platform;
 #[cfg(test)]
 mod pppc_profile_test;
+mod provisioning;
 #[cfg(test)]
 mod public_docs_test;
 mod refusal;
@@ -32,12 +33,13 @@ mod source;
 pub(crate) mod view;
 
 pub use agent::{AgentGrantPlace, AgentPolicy};
-pub use cache::{current, for_egress, init, refresh};
+pub use cache::{current, for_egress, init, managed_license, refresh};
 pub use ceiling::UpdateCeiling;
 pub use effects::{PolicyApplied, PolicyChange, tell_windows};
 pub use egress::Egress;
 pub use hosts::HostPattern;
 pub use locked::{LockedSetting, locked_settings, overlay, refuses_write};
+pub use provisioning::{ManagedLicenseKey, ProvisionedLicense};
 pub use refusal::{AiDestination, ManagedAiRefusal};
 pub use view::{ManagedPolicyChanged, ManagedPolicyView};
 

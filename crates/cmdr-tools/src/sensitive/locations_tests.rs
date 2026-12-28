@@ -19,6 +19,19 @@ const MAC_HOME: &str = "/Users/someone";
 const LINUX_HOME: &str = "/home/someone";
 const WINDOWS_HOME: &str = "C:/Users/someone";
 
+/// The managed preferences an organization's profile writes for Cmdr on a Mac, for the machine and for
+/// one user. They can hold the organization's license key, so no agent reads them. They carry Cmdr's
+/// own identifier, so they count as its data.
+#[test]
+fn cmdrs_managed_preferences_are_its_own_data() {
+    for path in [
+        "/Library/Managed Preferences/com.veszelovszki.cmdr.plist",
+        "/Library/Managed Preferences/someone/com.veszelovszki.cmdr.plist",
+    ] {
+        assert_eq!(classify_plain(path), Some(Protected::CmdrData), "{path}");
+    }
+}
+
 /// Paths under a macOS home folder.
 const MAC: &[Cell] = &[
     ("Library/Keychains/login.keychain-db", Credentials),

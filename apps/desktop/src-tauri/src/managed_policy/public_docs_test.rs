@@ -6,7 +6,7 @@
 use std::collections::BTreeSet;
 
 use super::definition::{self, Kind};
-use super::keys::{self, ALL_KEYS, UNPUBLISHED_KEYS};
+use super::keys::{self, ALL_KEYS, LICENSE_KEY, UNPUBLISHED_KEYS};
 use super::source::FakeSource;
 
 const PREFERENCE_FILE: &str = include_str!("../../../../website/public/mdm/com.veszelovszki.cmdr.plist");
@@ -15,6 +15,30 @@ const TRUST_TS: &str = include_str!("../../../../website/src/lib/trust-mdm.ts");
 
 fn expected_keys() -> BTreeSet<String> {
     keys::published_keys().into_iter().map(ToString::to_string).collect()
+}
+
+/// What the two sample files set: every public key but the license. An admin may upload either file
+/// unchanged, and a made-up license key would take the place of a person's real one.
+fn sample_keys() -> BTreeSet<String> {
+    let mut keys = expected_keys();
+    assert!(keys.remove(LICENSE_KEY));
+    keys
+}
+
+/// The files show how to write the license key, in a comment, and set none.
+#[test]
+fn the_sample_files_show_the_license_key_and_set_none() {
+    for (what, text, set) in [
+        (
+            "the preference file",
+            PREFERENCE_FILE,
+            read_dictionary(PREFERENCE_FILE, "the preference file"),
+        ),
+        ("the sample profile", PROFILE, profile_payload()),
+    ] {
+        assert!(text.contains("<key>LicenseKey</key>"), "{what} doesn't show it");
+        assert!(!set.contains_key(LICENSE_KEY), "a license key is set in {what}");
+    }
 }
 
 /// Parsed but not public yet: the mirrors must not name them (`keys::UNPUBLISHED_KEYS`).
@@ -100,14 +124,14 @@ fn assert_parses_cleanly(dictionary: &plist::Dictionary, what: &str) {
 #[test]
 fn the_preference_file_carries_every_key_and_nothing_else() {
     let dictionary = read_dictionary(PREFERENCE_FILE, "the preference file");
-    assert_eq!(dictionary.keys().cloned().collect::<BTreeSet<_>>(), expected_keys());
+    assert_eq!(dictionary.keys().cloned().collect::<BTreeSet<_>>(), sample_keys());
     assert_parses_cleanly(&dictionary, "the preference file");
 }
 
 #[test]
 fn the_sample_profile_carries_every_key_and_nothing_else() {
     let payload = profile_payload();
-    assert_eq!(payload.keys().cloned().collect::<BTreeSet<_>>(), expected_keys());
+    assert_eq!(payload.keys().cloned().collect::<BTreeSet<_>>(), sample_keys());
     assert_parses_cleanly(&payload, "the sample profile");
 }
 
@@ -145,6 +169,10 @@ fn the_policy_definition_matches_what_the_app_reads() {
 fn the_sample_profile_writes_each_key_as_its_kind() {
     let payload = profile_payload();
     for policy in definition::load().policies {
+        if policy.name == LICENSE_KEY {
+            assert!(matches!(policy.kind, Kind::String));
+            continue;
+        }
         let value = payload.get(&policy.name).expect("the profile carries every key");
         let matches = match policy.kind {
             Kind::Bool => value.as_boolean().is_some(),

@@ -1,5 +1,6 @@
-//! The user's license key: verifying one they enter (short codes exchanged first), storing it,
-//! and reading the installed one back, verified and cached in memory.
+//! The person's own license key: verifying one they enter (short codes exchanged first), storing it,
+//! and reading the installed one back, verified and cached in memory. The one an organization manages is
+//! `managed_key.rs`, and `app_status::get_license_info` picks between the two.
 //!
 //! The signature check itself is `verification.rs`; this module only feeds it keys.
 
@@ -12,7 +13,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// In-memory cache for verified license info. Avoids re-parsing and re-verifying
-/// the Ed25519 signature on every call to `get_license_info`.
+/// the Ed25519 signature on every call to `own_license_info`.
 static LICENSE_CACHE: Mutex<Option<LicenseInfo>> = Mutex::new(None);
 
 /// Set when the secret store errored on reading the key (a denied Keychain prompt, a locked
@@ -20,7 +21,8 @@ static LICENSE_CACHE: Mutex<Option<LicenseInfo>> = Mutex::new(None);
 /// holds the license as unreadable until the next launch, a new activation, or a reset.
 static KEY_UNREADABLE: AtomicBool = AtomicBool::new(false);
 
-/// Information about the current license.
+/// Information about the current license. One the organization manages leaves `email`,
+/// `transaction_id`, and `short_code` empty (`managed_key.rs`).
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct LicenseInfo {
@@ -127,9 +129,9 @@ pub(super) fn store_license<R: tauri::Runtime>(
     Ok(info)
 }
 
-/// Get stored license info, if any. Returns a cached result after the first successful
+/// The person's own stored license, if any, whoever's is in force. Returns a cached result after the first successful
 /// verification.
-pub fn get_license_info<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<LicenseInfo> {
+pub fn own_license_info<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<LicenseInfo> {
     // Fast path: return cached info if available
     if let Some(info) = LICENSE_CACHE.lock_ignore_poison().clone() {
         return Some(info);
