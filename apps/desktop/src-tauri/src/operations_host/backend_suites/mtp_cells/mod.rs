@@ -2,6 +2,8 @@
 
 /// "A copy keeps the source's date" onto and off a virtual MTP device.
 mod mtp_dates_test;
+/// Originals with dates that change on the phone while a move or a compress takes them off it.
+mod mtp_last_look_test;
 /// Each item under its own name, onto and within a virtual MTP device, then undone.
 mod mtp_named_leaves_test;
 /// A phone's file edited in the person's own app, saved back over MTP, cable pulled at every step.

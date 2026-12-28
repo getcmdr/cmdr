@@ -22,6 +22,8 @@ enum Kind {
     SideBySide,
     /// One request at a time, as a share with its setting at 1.
     OneByOne,
+    /// One request at a time, and a stat lists the whole folder, as on a phone.
+    Phone,
     /// Many files in one delete, and a date in its listings that its stats don't give, as an
     /// object store: the upload, half an hour after the file's own.
     ObjectStore,
@@ -64,7 +66,7 @@ impl SharedServer {
         let inner = InMemoryVolume::new("Testnas").with_lane_key("test-server-lane");
         let inner = Arc::new(match kind {
             Kind::SideBySide => inner.with_remote_window(4),
-            Kind::OneByOne => inner.with_remote_window(1),
+            Kind::OneByOne | Kind::Phone => inner.with_remote_window(1),
             Kind::ObjectStore => inner.with_object_store_renames(),
         });
         inner.create_directory(app_path!("/docs")).await.expect("mkdir");
@@ -120,6 +122,9 @@ impl SharedServer {
 crate::forward_volume_methods!(impl Volume for SharedServer, inner => every_other_method {
     fn as_any(&self) -> &dyn std::any::Any {
         self
+    }
+    fn stat_lists_the_parent(&self) -> bool {
+        self.kind == Kind::Phone
     }
     fn list_directory<'a>(
         &'a self,
@@ -203,6 +208,7 @@ async fn a_file_saved_after_its_folder_was_listed_stays() {
         (Kind::SideBySide, Numbers::Everywhere, 0),
         (Kind::OneByOne, Numbers::Nowhere, 1),
         (Kind::OneByOne, Numbers::Everywhere, 0),
+        (Kind::Phone, Numbers::Nowhere, 1),
         (Kind::ObjectStore, Numbers::Nowhere, 1),
     ] {
         for moment in [Moment::Listed, Moment::AskedWhatTheyWear] {
@@ -232,7 +238,7 @@ async fn a_file_saved_after_its_folder_was_listed_stays() {
 /// Files picked by themselves have no folder that's listed, and are asked again all the same.
 #[tokio::test]
 async fn a_picked_file_saved_after_its_first_look_stays() {
-    for kind in [Kind::SideBySide, Kind::OneByOne, Kind::ObjectStore] {
+    for kind in [Kind::SideBySide, Kind::OneByOne, Kind::Phone, Kind::ObjectStore] {
         let cell = Cell::new();
         let server = SharedServer::on(&cell, kind, Numbers::Nowhere).await;
         let sources = [in_docs("saved.txt"), in_docs("a.txt")];
@@ -312,7 +318,7 @@ async fn a_file_its_server_wont_answer_for_stays() {
 /// stats don't.
 #[tokio::test]
 async fn an_untouched_folder_goes_whole_on_every_kind_of_server() {
-    for kind in [Kind::SideBySide, Kind::OneByOne, Kind::ObjectStore] {
+    for kind in [Kind::SideBySide, Kind::OneByOne, Kind::Phone, Kind::ObjectStore] {
         for numbers in [Numbers::Nowhere, Numbers::InListings, Numbers::Everywhere] {
             let cell = Cell::new();
             let server = SharedServer::on(&cell, kind, numbers).await;

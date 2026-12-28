@@ -182,9 +182,8 @@ that changes AFTER the edit landed, while the originals go, is #2427.
 **What a server's answers can miss.** The look compares every field the stat gives: size, date (whole seconds), and node
 number. Two saves of the same size within one second look alike where there's no number. A server that gives no date
 leaves it to size and number, so there a save that keeps the size is missed. One that gives no size leaves it to the
-date, and one that gives neither can't tell, which counts as a change. A phone (MTP) has no stat of one file, so a look
-lists the folder, and a listing up to five seconds old may answer; the upload into that folder drops it, so the look
-before the swap is fresh.
+date, and one that gives neither can't tell, which counts as a change. A phone (MTP) is asked about the zip by its
+number (`Volume::fresh_metadata`), so no older listing answers.
 
 **A save between the last look and the rename behind it**, one round trip, is kept beside the edited zip where the
 server replaces through an aside, and the person hears (`../transfer/DETAILS.md` § "File writes are staged"). **What's

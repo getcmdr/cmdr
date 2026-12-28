@@ -1514,9 +1514,9 @@ stays, and so does a file its volume won't answer for. The same three ways as th
   for each file on a server. SMB's stat has no node number, so there it counts only where both looks have one.
 - **An object store**: one listing of the stretch of names a batch covers (`Volume::list_files_again`), ❌ never a stat,
   whose date is another one.
-- **A phone over MTP**: a stat would list the folder, so its files go by a listing at most five seconds old, or ten
-  times as long as it took (`removal/listing_age.rs`). An original without a date is asked about by its number instead
-  (§ "Originals without a date"), and so is a file picked by itself (`Volume::fresh_metadata`).
+- **A phone over MTP**: each file by its number (`Volume::fresh_metadata`, one `GetObjectInfo`), ❌ never `get_metadata`
+  or the folder's listing, which the phone's backend may answer from up to five seconds ago. A move of 1,000 files in
+  one folder makes 1,000 requests for it, 5,016 in all (counted on the virtual device, 2026-12-28).
 
 **A link in a folder is held to its stamp too** (`Sweep::link_as_carried`), as a picked one is: once someone points it
 elsewhere, it stays, as changed. ❗ Its folder's listing answers, taken again once it's old, ❌ never a stat: SFTP's and
@@ -1541,9 +1541,9 @@ the compress's originals (rules and why: `../../delete/DETAILS.md` § "Originals
 - **All of a folder's files are through before the folder's own turn**, and its subfolders are done before its files.
 - **A refused file gets one more turn by itself**, asked about again. Refused again, it stays, and the sweep goes on.
 - **A dropped connection or a stop ends the group once every answer is in**: what went is noted first.
-- **One at a time** on a local disk, on a mounted share, over MTP (its listing has to be young at each file's turn), and
-  on a server that takes one request at a time. The picked items themselves, and the folders of a tree, are always taken
-  one after another, so files picked one by one, or a tree of tiny folders, gain little.
+- **One at a time** on a local disk, on a mounted share, over MTP (it takes one request at a time), and on a server that
+  takes one request at a time. The picked items themselves, and the folders of a tree, are always taken one after
+  another, so files picked one by one, or a tree of tiny folders, gain little.
 - What it saves: 2,000 files in one folder, 10 ms per request, clear in 59 s one at a time, 14.9 s at 4, 6.1 s at 10,
   and 4.0 s at 16 (2026-12-26, debug build, M1, `RoundTrips` with a sleep added, from the first look to the folder's
   turn).

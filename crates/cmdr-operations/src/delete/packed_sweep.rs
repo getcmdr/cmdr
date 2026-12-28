@@ -6,9 +6,8 @@
 //! (`../transfer/volume/source_sweep.rs`), with three differences a permanent
 //! delete that may run hours later needs: a file nothing can vouch for stays, a
 //! file is judged right before its own delete (a local one by its own `lstat`, one on
-//! a server by asking the server again, `packed_sweep/last_look.rs`, one on a phone by a
-//! listing at most [`crate::removal::LISTING_STAYS_FRESH`] old), and it reports progress, pauses, and
-//! cancels between files as any delete does.
+//! a server or a phone by asking it again, `packed_sweep/last_look.rs`), and it reports progress,
+//! pauses, and cancels between files as any delete does.
 //!
 //! ❗ Nothing goes unless the archive is still where that compress put it, asked once
 //! this delete has its lanes: undoing the compress from the history removes the
@@ -301,8 +300,8 @@ struct Level {
     /// The packed `._name` files beside an item it also named. They hold that item's
     /// tags, so each waits until the item has gone, and stays with one that stays.
     sidecars: Vec<AppPathBuf>,
-    /// The rows the files are judged by, re-read when they get old: on a phone the delete goes by
-    /// their word, and a server is asked about each file once more.
+    /// The rows the files are judged by, re-read when they get old. A server or a phone is asked
+    /// about each file once more.
     rows: Rows,
     age: ListingAge,
     stays: bool,

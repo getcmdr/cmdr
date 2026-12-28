@@ -29,7 +29,7 @@ enum Kind {
     Plain,
     /// Many files in one delete, and another date in its listings than in its stats.
     ObjectStore,
-    /// A stat costs a listing of the whole folder.
+    /// A stat costs a listing of the whole folder, but one file can be asked about by its number.
     Phone,
 }
 
@@ -186,11 +186,6 @@ crate::forward_volume_methods!(impl Volume for SharedSource, inner => every_othe
     fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             let gone = self.inner.delete(path).await;
-            if self.kind == Kind::Phone {
-                // A slow phone: the listing is too old for the next file.
-                // allowed-test-sleep: these tests run on tokio's paused clock, so it takes no time
-                tokio::time::sleep(Duration::from_secs(6)).await;
-            }
             self.reached(Moment::FirstDelete).await;
             gone
         })
@@ -249,6 +244,7 @@ async fn a_file_saved_while_the_others_go_stays() {
         (Kind::Plain, Moment::SweepListed, 1),
         (Kind::ObjectStore, Moment::SweepListed, 1),
         (Kind::Phone, Moment::FirstDelete, 1),
+        (Kind::Phone, Moment::SweepListed, 1),
     ] {
         let what = format!("{kind:?}, {moment:?}, {later} s later");
         let source = SharedSource::new(kind).await;
@@ -281,23 +277,24 @@ async fn an_untouched_folder_goes_whole_from_every_kind_of_source() {
 
         assert!(!source.inner.exists(&app_path_buf("/docs")).await, "{kind:?}");
         assert!(stayed.is_none(), "{kind:?}: {stayed:?}");
-        // One listing answers for a whole batch, and a stat of a phone's file would list its folder.
-        if matches!(kind, Kind::ObjectStore | Kind::Phone) {
-            assert_eq!(*source.stats.lock_ignore_poison(), 0, "{kind:?} is asked by listings");
-        }
+        // One listing answers for a whole batch. Everything else is asked about each file once.
+        let looks = if kind == Kind::ObjectStore { 0 } else { FILES.len() };
+        assert_eq!(*source.stats.lock_ignore_poison(), looks, "{kind:?}");
     }
 }
 
 /// A server that won't answer for one file leaves that file, and the sweep goes on.
 #[tokio::test(start_paused = true)]
 async fn a_file_its_server_wont_answer_for_stays() {
-    let source = SharedSource::new(Kind::Plain).await;
-    source.inner.set_stat_failing(&app_path_buf("/docs/b.txt"));
+    for kind in [Kind::Plain, Kind::Phone] {
+        let source = SharedSource::new(kind).await;
+        source.inner.set_stat_failing(&app_path_buf("/docs/b.txt"));
 
-    let stayed = move_away(&source, &["/docs"]).await.expect("the kept one is news");
+        let stayed = move_away(&source, &["/docs"]).await.expect("the kept one is news");
 
-    assert_eq!(source.left().await, ["/docs/b.txt"]);
-    assert_eq!((stayed.changed_count, stayed.unproven_count), (0, 1));
+        assert_eq!(source.left().await, ["/docs/b.txt"], "{kind:?}");
+        assert_eq!((stayed.changed_count, stayed.unproven_count), (0, 1), "{kind:?}");
+    }
 }
 
 /// ❗ Without a date nothing shows a save of the same length, so nothing says that the file is still

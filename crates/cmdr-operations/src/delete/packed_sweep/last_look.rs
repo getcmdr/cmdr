@@ -1,4 +1,4 @@
-//! The last look at the originals on a server, right before their delete: a listing is seconds old
+//! The last look at the originals on a server or a phone, right before their delete: a listing is seconds old
 //! by a file's turn, and someone may have saved it since. `../DETAILS.md` § "Originals a compress
 //! packed".
 
@@ -18,7 +18,7 @@ use crate::removal::{GroupEnd, StillThe, Stop, Turn, earns_a_turn_alone, ends_th
 use crate::sidecar_pairs::Rows;
 use crate::transfer::volume::listed_path;
 
-/// What a server says of a file when asked again.
+/// What a server or a phone says of a file when asked again.
 enum Now {
     Row(Box<FileEntry>),
     Gone,
@@ -99,9 +99,8 @@ impl Sweep<'_> {
 
     /// [`Self::take_together`] for one file.
     async fn take(&self, file: &AppPath, rows: &Rows) -> Turn<Verdict> {
-        // A local file was looked at a moment ago, by itself. A phone has no stat of one file, so
-        // asking costs a whole listing, and `rows` is one: it stays as fresh as `ListingAge::is_stale` says.
-        if !self.volume.supports_local_fs_access() && !self.volume.stat_lists_the_parent() {
+        // A local file was looked at a moment ago, by itself.
+        if !self.volume.supports_local_fs_access() {
             match self.ask_again(&with_sidecars(file, rows), None).await {
                 Ok(now) => match self.judge_by(&now, file, rows) {
                     Verdict::Unchanged => {}
@@ -203,7 +202,8 @@ impl Sweep<'_> {
             let now = |path: &AppPath| listed.remove(path).map_or(Now::Gone, |row| Now::Row(Box::new(row)));
             return Ok(paths.iter().copied().zip(paths.iter().copied().map(now)).collect());
         }
-        let answers = join_all(paths.iter().map(|path| self.volume.get_metadata(path))).await;
+        // ❗ ❌ Never `get_metadata`, which a phone answers from a listing up to five seconds old.
+        let answers = join_all(paths.iter().map(|path| self.volume.fresh_metadata(path))).await;
         let mut now = HashMap::with_capacity(paths.len());
         for (path, answer) in paths.iter().copied().zip(answers) {
             let answer = match answer {

@@ -1,5 +1,6 @@
-//! How long a listing may speak for the files it named, where a delete goes by its word: a phone has
-//! no stat of one file, so asking about each would list its folder each time.
+//! How long a listing may speak for what it named: the links of a folder a move sweeps, which no stat may
+//! answer for, and the first look at a compress's originals. ❗ Each file is asked about by itself after that,
+//! right before it goes.
 
 use std::time::Duration;
 

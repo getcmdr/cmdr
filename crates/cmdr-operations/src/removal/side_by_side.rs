@@ -17,8 +17,7 @@ use futures_util::future::join_all;
 const GOING_TOGETHER: usize = 16;
 
 /// How many files of a folder go together: what the volume takes in one request, or at a time, and
-/// one on a local disk. One on a phone over MTP too, where a listing speaks for each file and has to be
-/// young enough at each one's turn ([`super::ListingAge`]).
+/// one on a local disk. One on a phone over MTP too, which takes one request at a time.
 pub(crate) fn going_together(volume: &dyn Volume) -> usize {
     if volume.supports_local_fs_access() || volume.stat_lists_the_parent() {
         return 1;

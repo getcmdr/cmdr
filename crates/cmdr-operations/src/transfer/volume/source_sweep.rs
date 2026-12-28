@@ -313,7 +313,7 @@ impl Sweep<'_> {
             dir_app,
             opened,
             entries,
-            rows: FolderRows::cleared_by(age),
+            rows: FolderRows::listed_at(age),
             next: 0,
             remains: !unreached.is_empty(),
             first_failure: None,
@@ -475,7 +475,6 @@ impl Sweep<'_> {
         let SweepLevel {
             dir_app,
             opened,
-            mut rows,
             mut remains,
             mut first_failure,
             doomed_app,
@@ -496,7 +495,7 @@ impl Sweep<'_> {
                 remains: &mut remains,
                 first_failure: &mut first_failure,
             };
-            self.take_group(ledger, &dir_app, &held, &mut rows, &mut notes).await?;
+            self.take_group(ledger, &dir_app, &held, &mut notes).await?;
         }
 
         if remains {

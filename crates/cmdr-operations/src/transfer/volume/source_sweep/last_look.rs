@@ -34,16 +34,16 @@ pub(super) enum LinkNow {
     Gone,
 }
 
-/// How a folder's files are asked about, and what a phone last said of them.
+/// What a folder's listing last said of its links, which no stat may answer for.
 pub(super) struct FolderRows {
     age: ListingAge,
-    /// The rows of a listing since the one that cleared the files, by path.
+    /// The rows of a listing since the first one, by path.
     since: Option<HashMap<AppPathBuf, FileEntry>>,
 }
 
 impl FolderRows {
-    /// For a listing that cleared the files and is as old as `age`.
-    pub(super) fn cleared_by(age: ListingAge) -> Self {
+    /// For a first listing that's as old as `age`.
+    pub(super) fn listed_at(age: ListingAge) -> Self {
         Self { age, since: None }
     }
 }
@@ -76,17 +76,12 @@ impl Sweep<'_> {
         ledger: &SourceLedger,
         dir: &AppPath,
         files: &[AppPathBuf],
-        rows: &mut FolderRows,
         notes: &mut Notes<'_>,
     ) -> Result<(), Cut> {
         let turns = if self.volume.delete_batch_size().is_some() {
             self.take_batch(ledger, dir, files).await?
         } else {
-            if !self.asks_by_itself() {
-                self.refresh_listing(dir, rows).await?;
-            }
-            let rows = &*rows;
-            side_by_side(files, |file| self.take(ledger, file, rows)).await
+            side_by_side(files, |file| self.take(ledger, file)).await
         };
         let alone = earns_a_turn_alone(&**self.volume, files.len());
         for (file, mut error) in settle(files, turns, notes)? {
@@ -100,10 +95,7 @@ impl Sweep<'_> {
                     *notes.remains = true;
                     continue;
                 }
-                if !self.asks_by_itself() {
-                    self.refresh_listing(dir, rows).await?;
-                }
-                let turn = self.take(ledger, &file[0], rows).await;
+                let turn = self.take(ledger, &file[0]).await;
                 match settle(file, vec![turn], notes)?.pop() {
                     Some((_, again)) => error = again,
                     None => continue,
@@ -118,24 +110,16 @@ impl Sweep<'_> {
     /// Asks about `file` once more, and deletes it if it's still what the move carried.
     ///
     /// ❗ Nothing slow between the two.
-    async fn take(&self, ledger: &SourceLedger, file: &AppPath, rows: &FolderRows) -> Turn<Kept> {
+    async fn take(&self, ledger: &SourceLedger, file: &AppPath) -> Turn<Kept> {
         // First, so nothing slow comes between the file's own look and its delete.
         match self.copy_stands(file).await {
             Ok(true) => {}
             Ok(false) => return Turn::Stays(Kept::Unproven),
             Err(error) => return Turn::not_sent(error),
         }
-        let kept = if self.asks_by_itself() {
-            match self.ask_again(file).await {
-                Ok(now) => self.judge_now(ledger, file, now, true).await,
-                Err(error) => return Turn::not_sent(error),
-            }
-        } else {
-            match &rows.since {
-                Some(listed) => self.judge_now(ledger, file, in_listing(listed, file), false).await,
-                // The listing that cleared it is the last look.
-                None => None,
-            }
+        let kept = match self.ask_again(file).await {
+            Ok(now) => self.judge_now(ledger, file, now, true).await,
+            Err(error) => return Turn::not_sent(error),
         };
         // Asking takes a request of its own, so a Cancel can have come meanwhile. A stop cuts a look
         // short, so its answer says nothing then.
@@ -197,23 +181,6 @@ impl Sweep<'_> {
             Some(check) => check.copy_stands(file).await,
             None => Ok(true),
         }
-    }
-
-    /// Whether each file is asked about by itself. On a phone a listing speaks for a dated one, since it
-    /// has no stat of one file that a listing doesn't answer. ❗ An undated one is asked by its number
-    /// there too: another file of its size shows by nothing else, and the delete is for good.
-    fn asks_by_itself(&self) -> bool {
-        !self.volume.stat_lists_the_parent() || self.undated.is_some()
-    }
-
-    /// Lists `dir` again once `rows` are old, on a phone.
-    async fn refresh_listing(&self, dir: &AppPath, rows: &mut FolderRows) -> Result<(), PathedVolumeError> {
-        if self.volume.stat_lists_the_parent() && rows.age.is_stale() {
-            let age = ListingAge::asking_now();
-            rows.since = Some(by_path(dir, self.volume.list_directory_as_source(dir).await)?);
-            rows.age = age.answered();
-        }
-        Ok(())
     }
 
     /// What `now` leaves of `file`'s turn; `None` for one that may go. `by_a_stat`: as in
@@ -302,6 +269,7 @@ impl Sweep<'_> {
         if self.state.settle_date(&**self.volume, file).await == Settled::Refused {
             return Ok(Now::Unanswered);
         }
+        // ❗ ❌ Never `get_metadata`, which a phone answers from a listing up to five seconds old.
         match self.volume.fresh_metadata(file).await {
             Ok(row) => Ok(Now::Row(Box::new(row))),
             Err(VolumeError::NotFound(_)) => Ok(Now::Gone),
