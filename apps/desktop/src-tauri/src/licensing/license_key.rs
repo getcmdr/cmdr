@@ -129,8 +129,8 @@ pub(super) fn store_license<R: tauri::Runtime>(
     Ok(info)
 }
 
-/// The person's own stored license, if any, whoever's is in force. Returns a cached result after the first successful
-/// verification.
+/// The person's own stored license, if any, whoever's is in force. Returns a cached result after the
+/// first successful verification.
 pub fn own_license_info<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<LicenseInfo> {
     // Fast path: return cached info if available
     if let Some(info) = LICENSE_CACHE.lock_ignore_poison().clone() {

@@ -5,7 +5,8 @@ Must-knows are in `CLAUDE.md`. This file holds the flow, the decisions, and what
 ## Flow
 
 1. The dialog opens and calls `data_wipe_summary`: total bytes of every target, the downloaded models' bytes (`*.gguf`
-   in `<data>/ai/` plus `<data>/clip-model/`), and whether a license key is activated (`licensing::get_license_info`).
+   in `<data>/ai/` plus `<data>/clip-model/`), and whether the person's own license key is activated (`licensing::own_license_info`; one the
+   organization manages activates again by itself).
    30 s deadline (the recursive-scan tier); on `TimedOut` the dialog shows no sizes and the license line in its
    "if you activated one" form.
 2. Confirm calls `delete_all_app_data`:

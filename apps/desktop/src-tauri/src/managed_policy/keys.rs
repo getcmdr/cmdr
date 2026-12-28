@@ -70,8 +70,8 @@ pub fn published_keys() -> Vec<&'static str> {
         .collect()
 }
 
-/// A parse result: the policy, the license beside it, plus one line per value we couldn't read as written. The cache logs
-/// the warnings when they change, so a bad profile warns once, not on every read.
+/// A parse result: the policy, the license beside it, plus one line per value we couldn't read as
+/// written. The cache logs the warnings when they change, so a bad profile warns once, not on every read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Parsed {
     pub policy: ManagedPolicy,
