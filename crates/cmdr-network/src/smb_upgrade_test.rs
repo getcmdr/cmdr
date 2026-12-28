@@ -296,59 +296,6 @@ async fn predecessor_is_superseded_not_unmounted() {
     manager.unregister(volume_id);
 }
 
-/// Installing the instance that already serves the id displaces nobody: retiring it
-/// would leave the id on a volume whose watcher and reconnect loop just stopped.
-#[tokio::test]
-async fn installing_the_serving_instance_again_retires_nobody() {
-    use std::sync::atomic::Ordering;
-    let own = OwnNetwork::new();
-    let volume_id = test_volume_id("test-reinstalled-instance");
-    let (volume, hooks) = tracking::TrackingVolume::create_at("/Volumes/testshare", None);
-
-    own.live.registry.register(&volume_id, std::sync::Arc::clone(&volume));
-    register_replacing_predecessor(&own.live, &volume_id, std::sync::Arc::clone(&volume)).await;
-    crate::connect_wiring::install_retiring_incumbent(&own.live, &volume_id, std::sync::Arc::clone(&volume)).await;
-
-    assert_eq!(hooks.times_superseded.load(Ordering::Relaxed), 0);
-    let serving = own.live.registry.get(&volume_id).expect("still registered");
-    assert!(std::sync::Arc::ptr_eq(&serving, &volume));
-}
-
-/// Two panes can install one saved place at once. Whatever the interleaving, every
-/// instance but the one left serving is retired, and retired once.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn installs_racing_for_one_id_retire_every_displaced_instance_once() {
-    use std::sync::Arc;
-    use std::sync::atomic::Ordering;
-    let own = Arc::new(OwnNetwork::new());
-    let volume_id = test_volume_id("test-racing-installs");
-    let start = Arc::new(tokio::sync::Barrier::new(16));
-
-    let installs: Vec<_> = (0..16)
-        .map(|_| {
-            let (volume, hooks) = tracking::TrackingVolume::create_at("/srv/data", None);
-            let (own, start, id) = (Arc::clone(&own), Arc::clone(&start), volume_id.clone());
-            let installed = Arc::clone(&volume);
-            let task = tokio::spawn(async move {
-                start.wait().await;
-                crate::connect_wiring::install_retiring_incumbent(&own.live, &id, installed).await;
-            });
-            (volume, hooks, task)
-        })
-        .collect();
-
-    let mut installed = Vec::new();
-    for (volume, hooks, task) in installs {
-        task.await.expect("an install finishes");
-        installed.push((volume, hooks));
-    }
-    let serving = own.live.registry.get(&volume_id).expect("one of them serves");
-    for (volume, hooks) in installed {
-        let expected = usize::from(!Arc::ptr_eq(&serving, &volume));
-        assert_eq!(hooks.times_superseded.load(Ordering::Relaxed), expected);
-    }
-}
-
 /// The registry KEEPS the incumbent when a second mount root claims one ID, so
 /// retiring the incumbent first leaves that ID pointing at a volume whose watcher
 /// has been stopped: the share stays registered but stops seeing its own changes.
@@ -1186,3 +1133,6 @@ async fn smb_integration_an_in_app_only_guest_refusal_asks_for_sign_in() {
         "a refused in-app dial registers nothing"
     );
 }
+
+#[path = "smb_upgrade_takeover_test.rs"]
+mod takeover;

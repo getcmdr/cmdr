@@ -109,3 +109,7 @@ pub(crate) fn is_switched_off(volume: &dyn Volume) -> bool {
 #[cfg(test)]
 #[path = "held_volumes_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "takeover_tests.rs"]
+mod takeover_tests;

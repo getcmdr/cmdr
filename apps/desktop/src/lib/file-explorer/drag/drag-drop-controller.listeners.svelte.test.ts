@@ -468,6 +468,27 @@ describe('drag-drop-controller — native listeners', () => {
       expect(releasePromiseDropSpy).toHaveBeenCalledWith('drop-2-0')
     })
 
+    it('a drop whose drive can’t be looked up opens nothing, says so, and lets its drop folder go', async () => {
+      resolveDropTargetSpy.mockReturnValue(paneTarget('right'))
+      const { controller, showTransfer } = create({ volumes: [] }, undefined, () =>
+        Promise.reject(new Error('the bridge is gone')),
+      )
+      await controller.init()
+      const fire = dragDropHandler()
+
+      listenHandler('drag-payload-kind')({ payload: { kind: 'promises' } })
+      listenHandler('promise-drop-started')({
+        payload: { dropId: 'drop-3-0', itemCount: 1, source: { appName: null, pageUrl: null } },
+      })
+      fire({ payload: { type: 'drop', paths: [], position: { x: 1, y: 1 } } })
+      listenHandler('promise-drop-ready')({ payload: { dropId: 'drop-3-0', paths: ['/d/cat.jpg'], failedCount: 0 } })
+      await flushDrop()
+
+      expect(showTransfer).not.toHaveBeenCalled()
+      expect(addToastSpy).toHaveBeenCalledWith(expect.any(String), { level: 'warn', id: 'source-drive-unknown' })
+      expect(releasePromiseDropSpy).toHaveBeenCalledWith('drop-3-0')
+    })
+
     it('cleanup unsubscribes the listeners and stops modifier tracking', async () => {
       const { controller } = create()
       await controller.init()
