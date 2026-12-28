@@ -48,3 +48,26 @@ fn provenance_is_never_carried() {
     assert!(carries_stream("AFP_AfpInfo"));
     assert!(carries_stream("com.apple.metadata:_kMDItemUserTags"));
 }
+
+/// ❗ A Windows disk names its streams by a table of its own (`cmdr-fs` can't reach smb2's), and a
+/// Mac or a NAS has to find them under the names it uses over a share.
+#[test]
+fn a_windows_disk_and_a_share_name_an_xattrs_stream_alike() {
+    use cmdr_fs::metadata::stream_names::{stream_of_xattr, xattr_of_stream};
+    let every_character: String = ('\u{1}'..='\u{7F}').filter(|c| *c != '/').collect();
+    for name in [
+        "com.apple.metadata:_kMDItemUserTags",
+        "com.apple.metadata:kMDItemFinderComment",
+        "com.apple.FinderInfo",
+        "com.apple.ResourceFork",
+        "com.apple.lastuseddate#PS",
+        "user.ends in a space ",
+        "user.ends in a period.",
+        &format!("user.{every_character}"),
+    ] {
+        let over_smb = smb2::name::encode_name(smb2::xattr_stream_name(name));
+        assert_eq!(stream_of_xattr(name).as_deref(), Some(&*over_smb), "{name:?}");
+        assert_eq!(xattr_of_stream(&over_smb).as_deref(), Some(name));
+        assert_eq!(smb2::stream_xattr_name(&smb2::name::decode_name(&over_smb)), name);
+    }
+}

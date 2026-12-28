@@ -100,6 +100,8 @@ fn a_copy_carries_alternate_data_streams_and_the_mark_of_the_web() {
     let zone = b"[ZoneTransfer]\r\nZoneId=3\r\n";
     std::fs::write(stream(&src, "Zone.Identifier"), zone).unwrap();
     std::fs::write(stream(&src, "cmdr.test"), b"a second stream").unwrap();
+    let tags = "com.apple.metadata:_kMDItemUserTags".as_ref();
+    cmdr_fs::metadata::set_xattr_at(&src, tags, b"red").unwrap();
 
     let outcome = copy(&running_state(&engine), &src, &dst, false, None).expect("the copy lands");
 
@@ -108,6 +110,10 @@ fn a_copy_carries_alternate_data_streams_and_the_mark_of_the_web() {
     assert_eq!(std::fs::read(&dst).unwrap(), b"main stream");
     assert_eq!(std::fs::read(stream(&dst, "Zone.Identifier")).unwrap(), zone);
     assert_eq!(std::fs::read(stream(&dst, "cmdr.test")).unwrap(), b"a second stream");
+    assert_eq!(
+        cmdr_fs::metadata::xattr_at(&dst, tags).unwrap().as_deref(),
+        Some(&b"red"[..])
+    );
 }
 
 /// Every attribute rides along. Read-only (Windows' Locked) goes on AFTER the landing,

@@ -199,41 +199,28 @@ fn the_mark_of_the_web_goes_on_a_staged_file_as_its_zone_identifier_stream() {
     );
 }
 
-/// Any other xattr still has nowhere to go, and a folder gets no mark (Explorer marks none).
+/// A folder gets no mark (Explorer marks none), and the mark is no attribute anyone could set.
 #[test]
-fn other_xattrs_and_folders_stay_unmarked() {
-    use crate::metadata::{CarriedMetadata, MARK_OF_THE_WEB_XATTR, StagedItem, StagedTimes, Xattr, apply_staged};
+fn the_mark_goes_on_no_folder_and_is_no_attribute() {
+    use crate::metadata::{
+        CarriedMetadata, MARK_OF_THE_WEB_XATTR, StagedItem, StagedTimes, Xattr, apply_staged, set_xattr_at,
+    };
 
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("plain.txt");
-    let file = std::fs::File::create(&path).unwrap();
-    let other = CarriedMetadata {
-        xattrs: vec![Xattr {
-            name: "user.app".into(),
-            value: b"x".to_vec(),
-        }],
-        ..CarriedMetadata::default()
-    };
-    let none = StagedTimes {
-        modified: None,
-        accessed: None,
-    };
-    assert_eq!(
-        apply_staged(StagedItem::File(&file), &other, none).xattrs,
-        ClassOutcome::NotApplicable
-    );
-
+    let mark = b"[ZoneTransfer]\r\nZoneId=3\r\n";
     let marked = CarriedMetadata {
         xattrs: vec![Xattr {
             name: MARK_OF_THE_WEB_XATTR.into(),
-            value: b"[ZoneTransfer]\r\nZoneId=3\r\n".to_vec(),
+            value: mark.to_vec(),
         }],
         ..CarriedMetadata::default()
     };
     assert_eq!(
-        apply_staged(StagedItem::Path(dir.path()), &marked, none).xattrs,
+        apply_staged(StagedItem::Path(dir.path()), &marked, StagedTimes::default()).xattrs,
         ClassOutcome::NotApplicable
     );
+    let refused = set_xattr_at(dir.path(), MARK_OF_THE_WEB_XATTR.as_ref(), mark);
+    assert_eq!(refused.unwrap_err().kind(), std::io::ErrorKind::Unsupported);
     let mut stream = dir.path().as_os_str().to_owned();
     stream.push(":Zone.Identifier");
     assert!(std::fs::metadata(&stream).is_err(), "the folder carries no mark");

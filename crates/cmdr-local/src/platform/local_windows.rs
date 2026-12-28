@@ -5,9 +5,9 @@
 //! stream, ranged reads, the durable streamed write) is `crate::streams`, shared with it.
 //! What's real and what's waiting is listed by name in the windows-port plan, § "Windows build
 //! state", and each capability this volume doesn't answer yet keeps the trait's conservative
-//! default: a symlink, xattrs, metadata, and a write-access probe are "not supported" rather
-//! than a guess.
+//! default, "not supported", rather than a guess.
 
+mod drive_streams;
 pub(crate) mod links;
 mod mutations;
 pub(crate) mod paths;
@@ -39,7 +39,7 @@ use cmdr_fs::volume::{
     BatchScanResult, CopyScanResult, EntryKind, ListingProgress, MountClass, MutationEvent, NodeIdentity, Presence,
     ScanBoundary, ScanConflict, SourceItemInfo, SourceVersion, SpaceInfo, StreamLength, StreamWriteProgress,
     StreamWritten, SupportedDates, UnicodeForms, Volume, VolumeError, VolumeId, VolumeReadStream, WatchCoverage,
-    WriteAccess, WriteMode,
+    WriteAccess, WriteMode, XattrAnswer, XattrNames, XattrReadMode,
 };
 use tokio::task::spawn_blocking;
 
@@ -51,6 +51,7 @@ use crate::reading::{
     unicode_forms_of,
 };
 use crate::space::{get_space_info_for_path, live_space_info_for_path, space_info_at_nearest_folder};
+use drive_streams::DriveStreams;
 pub use links::{LocalLink, remove_leaf};
 use paths::{app_of, native_of, not_an_app_path};
 pub use rename::{rename_local_exclusive, rename_local_exclusive_at};
@@ -72,6 +73,8 @@ pub struct LocalWindowsVolume {
     /// write syncs on. `FlushFileBuffers` empties the drive's cache itself, so no device
     /// barrier follows it here.
     barriers: Arc<DeviceBarriers>,
+    /// Whether the drive keeps streams, which is where xattrs live here.
+    drive_streams: DriveStreams,
     /// Handed to every `list_directory` tally: see [`Self::with_listing_hook`].
     #[cfg(any(test, feature = "testing"))]
     listing_hook: Option<crate::reading::ListingHook>,
@@ -141,6 +144,7 @@ impl LocalWindowsVolume {
             mount,
             host,
             barriers: Arc::new(DeviceBarriers::new()),
+            drive_streams: DriveStreams::default(),
             #[cfg(any(test, feature = "testing"))]
             listing_hook: None,
         }
@@ -172,6 +176,11 @@ impl LocalWindowsVolume {
     fn located(&self, path: &AppPath) -> Result<Located, VolumeError> {
         self.locate(path)
             .map_err(|e| Named::new(path.wire().into_owned()).error(&e))
+    }
+
+    /// Each of `paths` as the OS's path, or its refusal.
+    fn natives(&self, paths: &[AppPathBuf]) -> Vec<Result<PathBuf, VolumeError>> {
+        paths.iter().map(|path| self.located(path).map(|at| at.os)).collect()
     }
 
     /// One source's walk for the shared copy scan (`crate::copy_scan`): its `\\?\` path, the
@@ -242,15 +251,13 @@ impl LocalWindowsVolume {
             Some(Cow::Owned(at.app)),
             LinkFollow::of(self.host.listings()),
         );
-        Box::pin(list_reporting_progress(
-            dir,
-            named,
-            is_volume_root,
-            self.host.clone(),
-            tally,
-            on_progress,
-            pick,
-        ))
+        let listing = list_reporting_progress(dir, named, is_volume_root, self.host.clone(), tally, on_progress, pick);
+        Box::pin(async move {
+            let listed = listing.await?;
+            // The drive just answered, so it's there to ask. Nothing waits for this.
+            self.drive_streams.learn_in_background(|| native_of(&self.root).ok());
+            Ok(listed)
+        })
     }
 }
 
@@ -530,6 +537,46 @@ impl Volume for LocalWindowsVolume {
         }))
     }
 
+    /// In the drive's streams (`cmdr_fs::metadata`), so not on FAT, exFAT, or a share without them.
+    /// ❗ Never asks the drive, which may be a dead share: `true` until a listing has found out
+    /// (`drive_streams.rs`), and until then a write says what's true.
+    fn supports_xattrs(&self) -> bool {
+        self.drive_streams.may_be_kept()
+    }
+
+    fn read_xattr_many<'a>(
+        &'a self,
+        paths: &'a [AppPathBuf],
+        name: &'a str,
+        mode: XattrReadMode,
+    ) -> Pin<Box<dyn Future<Output = Vec<XattrAnswer>> + Send + 'a>> {
+        Box::pin(crate::xattrs::read_many(self.natives(paths), name.to_string(), mode))
+    }
+
+    fn list_xattrs_many<'a>(
+        &'a self,
+        paths: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = Vec<XattrNames>> + Send + 'a>> {
+        Box::pin(crate::xattrs::list_many(self.natives(paths)))
+    }
+
+    fn write_xattr<'a>(
+        &'a self,
+        path: &'a AppPath,
+        name: &'a str,
+        value: &'a [u8],
+    ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        Box::pin(async move { crate::xattrs::write(self.located(path)?.os, name.to_string(), value.to_vec()).await })
+    }
+
+    fn remove_xattr<'a>(
+        &'a self,
+        path: &'a AppPath,
+        name: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        Box::pin(async move { crate::xattrs::remove(self.located(path)?.os, name.to_string()).await })
+    }
+
     /// The four DOS attributes, on NTFS, ReFS, FAT, and exFAT (`crate::attributes`).
     fn supports_attribute_changes(&self) -> bool {
         true
@@ -563,8 +610,8 @@ impl Volume for LocalWindowsVolume {
         ))
     }
 
-    /// A folder's Hidden attribute (its read-only bit is Explorer's customization marker, so
-    /// never Locked), the one class a folder reports beyond its listing entry here
+    /// A folder's xattrs, and its Hidden attribute (its read-only bit is Explorer's customization
+    /// marker, so never Locked): what it reports beyond its listing entry
     /// (`crate::item_metadata`, shared with the POSIX sibling).
     fn folder_metadata<'a>(
         &'a self,
@@ -589,8 +636,8 @@ impl Volume for LocalWindowsVolume {
         })
     }
 
-    /// The dates in one `SetFileInformationByHandle`, then Hidden and a file's Locked (its
-    /// read-only attribute) in one `SetFileAttributesW`, last. A mode or an xattr answers
+    /// The xattrs, then the dates in one `SetFileInformationByHandle`, then Hidden and a file's
+    /// Locked (its read-only attribute) in one `SetFileAttributesW`, last. A mode answers
     /// `NotApplicable` (`cmdr_fs::metadata`'s Windows arm).
     fn apply_metadata<'a>(
         &'a self,
@@ -601,10 +648,21 @@ impl Volume for LocalWindowsVolume {
         self.apply_metadata_impl(path, carried, modified)
     }
 
-    /// [`cmdr_fs::metadata::LOCAL_DISK_CAPS`]: birth dates and the two attributes a copy
-    /// carries as flags, on files and folders.
+    /// [`cmdr_fs::metadata::LOCAL_DISK_CAPS`]: birth dates, the two attributes a copy carries as
+    /// flags, and the xattrs, on files and folders. ❗ No xattrs once the drive is known to keep no
+    /// streams; until then each write that couldn't put one on reports it refused, so a copy counts
+    /// the loss either way.
     fn metadata_caps(&self) -> MetadataCaps {
-        cmdr_fs::metadata::LOCAL_DISK_CAPS
+        let caps = cmdr_fs::metadata::LOCAL_DISK_CAPS;
+        if self.drive_streams.may_be_kept() {
+            return caps;
+        }
+        MetadataCaps {
+            stores: caps.stores.without(MetadataClasses::XATTRS),
+            reports: caps.reports.without(MetadataClasses::XATTRS),
+            folder_stores: caps.folder_stores.without(MetadataClasses::XATTRS),
+            ..caps
+        }
     }
 
     /// ❗ A read-only FILE refuses as `PermissionDenied` (`ERROR_ACCESS_DENIED`), the way

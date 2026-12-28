@@ -33,7 +33,7 @@ const _: fn(&Path) -> String = shown;
 
 /// `err` as a `VolumeError` naming [`shown`]`(os)`. An unreachable server keeps its code, so
 /// the engine waits for it or stops, ❌ never `NotFound` ([`server_is_out`]).
-pub(super) fn error_at(err: &io::Error, os: &Path) -> VolumeError {
+pub(crate) fn error_at(err: &io::Error, os: &Path) -> VolumeError {
     if server_is_out(err) {
         return VolumeError::from_io_without_path(err);
     }

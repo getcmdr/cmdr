@@ -315,9 +315,6 @@ pub(super) fn copy_file_using(
                             why.refusal.raw_os_error(),
                             LocalCopyStrategy::Chunked
                         );
-                        // The loop copies the file's own bytes alone, whatever the drive holds.
-                        dropped_streams = cmdr_fs::extra_streams::holds_extra_stream_at(source);
-                        state.destination_streams.note_copied_without(source);
                         // The loop counts from zero; the bar never goes back.
                         let reported = why.reported;
                         let forward = |done: u64, total: u64| {
@@ -325,7 +322,13 @@ pub(super) fn copy_file_using(
                                 progress(done.max(reported), total);
                             }
                         };
-                        chunked_copy_with_metadata(source, target, state, Some(&forward))
+                        let staged = chunked_copy_with_metadata(source, target, state, Some(&forward))?;
+                        // The loop carries the streams itself, as far as the drive takes them.
+                        dropped_streams = !cmdr_fs::extra_streams::wears_every_stream_of(target, source);
+                        if dropped_streams {
+                            state.destination_streams.note_copied_without(source);
+                        }
+                        Ok(staged)
                     }
                 }
             })?;

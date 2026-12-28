@@ -464,9 +464,8 @@ mod on_disk {
     }
 
     /// `false` where the scratch disk keeps no attributes, so there's nothing to test.
-    #[cfg(unix)]
     fn wear(path: &Path, name: &str, value: &[u8]) -> bool {
-        xattr::set(path, name, value).is_ok()
+        crate::metadata::set_xattr_at(path, name.as_ref(), value).is_ok()
     }
 
     #[test]
@@ -502,13 +501,23 @@ mod on_disk {
         assert_eq!(compare(&left, &right), MetadataComparison::Same);
     }
 
-    /// Alternate data streams are #1375's: until then Windows reports none of them.
+    /// A Mac's attributes in NTFS streams. Another program's stream is none, so it doesn't count.
     #[cfg(windows)]
     #[test]
-    fn windows_cant_report_yet() {
+    fn windows_reads_them_off_the_streams() {
         let dir = TestDir::new("metadata_compared_windows");
         let (left, right) = pair(&dir);
-        assert_eq!(compare(&left, &right), MetadataComparison::Unknown);
+        std::fs::write(format!("{}:theirs", left.display()), "x").expect("a stream");
+        assert_eq!(compare(&left, &right), MetadataComparison::Same);
+        assert!(wear(&left, FINDER_TAGS_XATTR, &tags(&[("Red", 6)])));
+        assert_eq!(compare(&left, &right), MetadataComparison::TagsDiffer);
+        for path in [&left, &right] {
+            assert!(wear(path, FINDER_TAGS_XATTR, &tags(&[("Red", 6)])));
+            assert!(wear(path, RESOURCE_FORK_XATTR, b"a fork"));
+        }
+        assert_eq!(compare(&left, &right), MetadataComparison::Same);
+        assert!(wear(&right, RESOURCE_FORK_XATTR, b"b fork"));
+        assert_eq!(compare(&left, &right), MetadataComparison::OthersDiffer);
     }
 
     #[cfg(target_os = "macos")]

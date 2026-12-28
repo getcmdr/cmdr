@@ -4,16 +4,13 @@
 //! attribute as Locked, and the hidden attribute as Hidden. A copy reads them off its source
 //! (`flags_of`) and puts them back where the item lands (`add_flags`, after the landing rename,
 //! like every flag); Locked is also the removal lock a move asks about (`removal_lock`) and what
-//! `clear_blockers` clears. The mode, xattrs (alternate data streams: `cmdr-local`'s
-//! `DETAILS.md` § "The Windows sibling"), and the DACL answer "this destination can't hold it",
-//! with one exception: the Mark of the Web, which an extract puts on each file it writes as its
-//! `Zone.Identifier` stream (`write_xattrs`).
+//! `clear_blockers` clears. The xattrs are NTFS streams (`windows_xattrs.rs`). The mode and the
+//! DACL answer "this destination can't hold it".
 //! ❗ `std::fs::remove_file` deletes a read-only file on Windows (it clears the attribute on the
 //! way), so the user's own delete and Overwrite refuse it up front as Locked (`cmdr-operations`'
 //! `local_disk::locked_against_removal`).
 
-use std::ffi::OsString;
-use std::fs::{File, Metadata, OpenOptions};
+use std::fs::{Metadata, OpenOptions};
 use std::os::windows::fs::{FileTimesExt as _, MetadataExt as _, OpenOptionsExt as _};
 use std::path::Path;
 use std::time::SystemTime;
@@ -25,9 +22,8 @@ use windows_sys::Win32::Storage::FileSystem::{
 use super::super::attribute_steps::AttributeSyscalls;
 use super::super::local_attributes::{kind_of, refused_read, unsupported, write_through};
 use super::super::{
-    AttributeModel, AttributeState, AttributeWriteError, ClassOutcome, DosAttributes, LandedMetadata,
-    MARK_OF_THE_WEB_XATTR, MetadataCaps, MetadataClasses, ParentOpening, RemovalLock, StagedItem, StagedTimes, Unblock,
-    UserFlags, Xattr,
+    AttributeModel, AttributeState, AttributeWriteError, ClassOutcome, DosAttributes, LandedMetadata, MetadataCaps,
+    MetadataClasses, ParentOpening, RemovalLock, StagedItem, StagedTimes, Unblock, UserFlags,
 };
 use super::windows_attributes::{attributes_adding, attributes_with_dos, flags_of_attributes, settable_flags};
 use crate::file_identity::FileId;
@@ -55,87 +51,11 @@ pub(crate) fn probe_umask() -> u32 {
     super::super::mode::FALLBACK_UMASK
 }
 
-/// No xattr is carried until alternate data streams back them (#1375).
-pub(crate) fn carries_xattr(_name: &OsString) -> bool {
-    false
-}
-
-pub(crate) use super::no_forks::{local_xattrs_leaving_large_fork, measure_fork, read_fork_at, stream_fork};
-pub(crate) use super::no_xattr_reads::{
-    list_xattrs, list_xattrs_at, local_xattr_names, local_xattrs, read_xattr, read_xattr_at, xattrs_at,
+pub(crate) use super::windows_xattrs::{
+    carries_xattr, list_xattrs, list_xattrs_at, local_xattr_names, local_xattrs, local_xattrs_leaving_large_fork,
+    measure_fork, open_for_fork, read_fork_at, read_xattr, read_xattr_at, remove_xattr_at, set_xattr_at, stream_fork,
+    write_xattrs, xattrs_at,
 };
-
-/// The Mark of the Web ([`MARK_OF_THE_WEB_XATTR`]) goes on a staged FILE as its
-/// `Zone.Identifier` stream, as Explorer's "Extract all" marks what it pulls out of a
-/// downloaded zip; Explorer marks no folder, so neither does this. Every other xattr has
-/// nowhere to go yet (#1375). Before the dates (`apply_staged`'s order), since writing a
-/// stream bumps the file's modified time.
-pub(crate) fn write_xattrs(item: StagedItem<'_>, xattrs: &[Xattr]) -> ClassOutcome {
-    if xattrs.is_empty() {
-        return ClassOutcome::Absent;
-    }
-    let mark = xattrs.iter().find(|xattr| xattr.name == MARK_OF_THE_WEB_XATTR);
-    let marked = match (mark, item) {
-        (Some(mark), StagedItem::File(file)) => write_mark_of_the_web(file, &mark.value),
-        (Some(_), StagedItem::Path(_) | StagedItem::Link(_)) => ClassOutcome::NotApplicable,
-        (None, _) => ClassOutcome::Absent,
-    };
-    let others = xattrs.iter().any(|xattr| xattr.name != MARK_OF_THE_WEB_XATTR);
-    match (marked, others) {
-        (ClassOutcome::Refused, _) => ClassOutcome::Refused,
-        (_, true) => ClassOutcome::NotApplicable,
-        (marked, false) => marked,
-    }
-}
-
-/// Writes `value` as the `Zone.Identifier` stream of the open `file`, through the file's
-/// own final path. `NotApplicable` on a volume without streams.
-fn write_mark_of_the_web(file: &File, value: &[u8]) -> ClassOutcome {
-    use std::os::windows::io::AsRawHandle as _;
-    if crate::extra_streams::volume_of_open_keeps_extra_streams(file) != Some(true) {
-        return ClassOutcome::NotApplicable;
-    }
-    let Some(path) = final_path_of(file.as_raw_handle()) else {
-        return ClassOutcome::Refused;
-    };
-    let mut stream = path.into_os_string();
-    stream.push(":");
-    stream.push(MARK_OF_THE_WEB_XATTR);
-    match std::fs::write(&stream, value) {
-        Ok(()) => ClassOutcome::Kept,
-        Err(e) => {
-            log::debug!(
-                target: "metadata",
-                "couldn't write the Mark of the Web on {}: {e}",
-                LogPrivate::path(Path::new(&stream))
-            );
-            ClassOutcome::Refused
-        }
-    }
-}
-
-/// The open file's path, verbatim (`\\?\C:\…`), so past `MAX_PATH` too.
-fn final_path_of(handle: std::os::windows::io::RawHandle) -> Option<std::path::PathBuf> {
-    use std::os::windows::ffi::OsStringExt as _;
-    use windows_sys::Win32::Storage::FileSystem::{FILE_NAME_NORMALIZED, GetFinalPathNameByHandleW};
-    let mut buffer = vec![0u16; 512];
-    loop {
-        let capacity = u32::try_from(buffer.len()).ok()?;
-        // SAFETY: `handle` is the live handle of the open `File` the caller borrows, and
-        // `buffer` is a live, writable array of `capacity` UTF-16 units.
-        let len = unsafe { GetFinalPathNameByHandleW(handle, buffer.as_mut_ptr(), capacity, FILE_NAME_NORMALIZED) };
-        let len = usize::try_from(len).ok()?;
-        if len == 0 {
-            return None;
-        }
-        if len < buffer.len() {
-            buffer.truncate(len);
-            return Some(OsString::from_wide(&buffer).into());
-        }
-        // Too small: `len` is the size needed, the terminating NUL included.
-        buffer.resize(len, 0);
-    }
-}
 
 pub(crate) fn read_acl(_path: &Path) -> Option<Acl> {
     None
@@ -254,7 +174,7 @@ fn is_locked_file(meta: &Metadata) -> bool {
 
 /// `path` in its verbatim spelling, so a path past `MAX_PATH` or in the app spelling (`D:/x`,
 /// what a volume walk carries) reaches the item itself. `None`: `path` as given.
-fn native_spelling(path: &Path) -> Option<std::path::PathBuf> {
+pub(super) fn native_spelling(path: &Path) -> Option<std::path::PathBuf> {
     crate::app_path::AppPathBuf::from_native(path)
         .ok()
         .and_then(|app| app.to_native().ok())
@@ -273,16 +193,20 @@ pub(crate) fn open_parent_folder(_child: &Path) -> ParentOpening {
     ParentOpening::NothingToOpen
 }
 
-/// The dates and the flags (Locked as a file's read-only attribute, and Hidden), each reported
-/// off the open's metadata. The flags go on after the landing (`staged_flags` empty), as on
+/// The dates, the flags (Locked as a file's read-only attribute, and Hidden), and the xattrs. ❗ What
+/// NTFS keeps: a volume on a drive without streams takes the xattrs out of its own answer. The flags go on after the landing (`staged_flags` empty), as on
 /// macOS: a read-only temp would refuse the replacing rename an Overwrite lands it with.
 pub const LOCAL_DISK_CAPS: MetadataCaps = MetadataCaps {
-    stores: MetadataClasses::CREATED.union(MetadataClasses::FLAGS),
-    reports: MetadataClasses::CREATED.union(MetadataClasses::FLAGS),
-    folder_stores: MetadataClasses::CREATED.union(MetadataClasses::FLAGS),
+    stores: KEPT,
+    reports: KEPT,
+    folder_stores: KEPT,
     folder_dates: true,
     staged_flags: UserFlags::NONE,
 };
+
+const KEPT: MetadataClasses = MetadataClasses::CREATED
+    .union(MetadataClasses::FLAGS)
+    .union(MetadataClasses::XATTRS);
 
 /// NTFS, ReFS, and exFAT keep a settable birth date.
 pub(crate) const CREATED_SETTABLE: bool = true;
@@ -313,6 +237,14 @@ pub(crate) fn is_unsupported(e: &std::io::Error) -> bool {
 #[cfg(test)]
 #[path = "windows_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "windows_placeholder_tests.rs"]
+mod placeholder_tests;
+
+#[cfg(test)]
+#[path = "windows_xattrs_tests.rs"]
+mod xattrs_tests;
 
 /// What `path` itself wears for "Change attributes": the four DOS attributes and the node. No
 /// mode and no user flag here. A link is any name-surrogate reparse point (a symlink or a

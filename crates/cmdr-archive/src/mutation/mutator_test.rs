@@ -372,8 +372,43 @@ fn raw_entry_bytes(path: &Path, name: &str) -> Vec<u8> {
 
 // ---- Data-safety: metadata preservation --------------------------------------
 
-// Unix: a mode and xattrs to keep. Windows' read-only attribute and alternate data streams
-// are the windows-port plan's task 36.
+/// Editing a zip makes a new file, which keeps the tags, the download mark, and what another program
+/// put beside the old one.
+#[cfg(windows)] // NTFS streams
+#[test]
+fn an_edit_keeps_every_stream_of_the_archive() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let path = write_zip(tmp.path(), "a", &build_zip(&[stored("keep.txt", b"keep".to_vec())]));
+    let tags = std::ffi::OsStr::new("com.apple.metadata:_kMDItemUserTags");
+    metadata::set_xattr_at(&path, tags, b"red").expect("a tag");
+    let stream = |name: &str| format!("{}:{name}", path.display());
+    for name in ["Zone.Identifier", "theirs"] {
+        std::fs::write(stream(name), name).expect("a stream");
+    }
+    let before_edit = unix_secs(std::time::SystemTime::now());
+    apply(
+        &path,
+        &Changeset {
+            adds: vec![add_bytes("added.txt", b"x")],
+            ..Default::default()
+        },
+        &NoHooks,
+    )
+    .expect("apply edit");
+    assert_eq!(
+        metadata::xattr_at(&path, tags).expect("a read").as_deref(),
+        Some(&b"red"[..])
+    );
+    for name in ["Zone.Identifier", "theirs"] {
+        assert_eq!(std::fs::read(stream(name)).expect("kept"), name.as_bytes());
+    }
+    let modified = std::fs::metadata(&path)
+        .and_then(|meta| meta.modified())
+        .expect("a date");
+    assert!(unix_secs(modified) >= before_edit, "dated by the edit");
+}
+
+// Unix: a mode and xattrs to keep.
 #[cfg(unix)]
 #[test]
 fn an_edit_keeps_the_archive_mode_and_xattrs_and_dates_it_now() {
@@ -791,7 +826,6 @@ fn a_local_path_add_carries_the_source_files_mtime() {
 }
 
 /// `t` in whole Unix seconds. Only the Unix metadata tests read it.
-#[cfg(unix)]
 fn unix_secs(t: std::time::SystemTime) -> i64 {
     t.duration_since(std::time::UNIX_EPOCH).expect("after 1970").as_secs() as i64
 }

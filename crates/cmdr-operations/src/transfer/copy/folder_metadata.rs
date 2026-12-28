@@ -138,10 +138,11 @@ pub(in crate::transfer) fn apply_created_dirs_metadata(
                 continue;
             }
         };
-        // The local engines carry no folder's streams, so only a drive that can't hold any is told
-        // apart here: a loss on one that could is a gap of ours, not the destination's.
-        if state.destination_streams.drops_at(&dest) && cmdr_fs::extra_streams::holds_extra_stream_at(dir) {
-            state.metadata_losses.note_streams();
+        // Windows: another program's data on the folder, before the dates. Its attributes go on with
+        // the rest below.
+        let drops_streams = state.destination_streams.drops_at(&dest);
+        if !drops_streams {
+            cmdr_fs::extra_streams::carry_other_streams_at(dir, &dest);
         }
         let (carried, landed) = folder_sets(dir, &meta);
         let times = StagedTimes {
@@ -149,6 +150,15 @@ pub(in crate::transfer) fn apply_created_dirs_metadata(
             accessed: meta.accessed().ok(),
         };
         let staged = apply_staged(StagedItem::Path(&dest), &carried, times);
+        let lost_a_stream = if drops_streams {
+            cmdr_fs::extra_streams::holds_extra_stream_at(dir)
+        } else {
+            !cmdr_fs::extra_streams::wears_every_stream_of(&dest, dir)
+        };
+        if lost_a_stream {
+            state.metadata_losses.note_streams();
+            state.destination_streams.note_copied_without(dir);
+        }
         let landed_report = match deferred.as_deref_mut() {
             _ if landed.is_empty() => None,
             Some(map) => {

@@ -7,9 +7,7 @@ use std::io;
 use std::path::Path;
 
 use super::platform;
-
-/// A resource fork, the one xattr macOS can't hand out through the generic read.
-const RESOURCE_FORK: &str = "com.apple.ResourceFork";
+use super::stream_names::RESOURCE_FORK_XATTR as RESOURCE_FORK;
 
 /// One xattr's value, read whole or not at all.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,8 +21,7 @@ pub enum XattrValue {
 }
 
 /// The names of the xattrs a copy would carry off the item at `path`, the item itself for a
-/// link. One `listxattr`. A disk that has no xattrs answers none, and so does an OS whose
-/// files report none yet (Windows, #1375).
+/// link. One `listxattr`. A disk that has no xattrs answers none.
 ///
 /// # Errors
 ///
@@ -49,7 +46,7 @@ pub fn xattr_names_of(file: &File) -> io::Result<Vec<OsString>> {
 /// When it couldn't be read, or not all of it.
 pub fn read_xattr_at(path: &Path, name: &OsStr, at_most: u64) -> io::Result<XattrValue> {
     if name == RESOURCE_FORK {
-        return read_fork(&File::open(path)?, at_most);
+        return read_fork(&platform::open_for_fork(path)?, at_most);
     }
     platform::read_xattr_at(path, name).map(|value| bounded(value, at_most))
 }
@@ -64,6 +61,36 @@ pub fn read_xattr_of(file: &File, name: &OsStr, at_most: u64) -> io::Result<Xatt
         return read_fork(file, at_most);
     }
     platform::read_xattr(file, name).map(|value| bounded(value, at_most))
+}
+
+/// The whole xattr `name` of the item at `path` itself, a link too; `None` when it has none.
+///
+/// # Errors
+///
+/// When it couldn't be read. `Unsupported` on a disk that has no xattrs.
+pub fn xattr_at(path: &Path, name: &OsStr) -> io::Result<Option<Vec<u8>>> {
+    platform::read_xattr_at(path, name)
+}
+
+/// Makes `value` the xattr `name` of the item at `path` itself, a link too. Its Modified date stays,
+/// and nothing is made where nothing is.
+///
+/// # Errors
+///
+/// When it isn't on the item: what was there is there still. `Unsupported` on a disk that has no
+/// xattrs, and for a name this OS has no place for.
+pub fn set_xattr_at(path: &Path, name: &OsStr, value: &[u8]) -> io::Result<()> {
+    platform::set_xattr_at(path, name, value)
+}
+
+/// Takes the xattr `name` off the item at `path` itself, a link too. Its Modified date stays, and one
+/// that isn't there is done already.
+///
+/// # Errors
+///
+/// As [`set_xattr_at`].
+pub fn remove_xattr_at(path: &Path, name: &OsStr) -> io::Result<()> {
+    platform::remove_xattr_at(path, name)
 }
 
 fn none_where_unsupported(names: io::Result<Vec<OsString>>) -> io::Result<Vec<OsString>> {

@@ -138,6 +138,9 @@ pub(crate) fn chunked_copy_with_metadata(
         modified: src_meta.modified().ok(),
         accessed: src_meta.accessed().ok(),
     };
+    // Windows: what isn't an attribute, before the dates. Who counts what stayed behind:
+    // `copy_strategy.rs`.
+    cmdr_fs::extra_streams::carry_other_streams(&src_file, &dst_file);
     let report = apply_staged_local(StagedItem::File(&dst_file), &carried, times);
     if report.any_refused() {
         log::warn!(

@@ -719,8 +719,10 @@ fn carry_archive_metadata(original: &HeldZip, temp: &File) -> LandedMetadata {
         modified: Some(cmdr_fs::rt::wall_now()),
         accessed: meta.accessed().ok(),
     };
+    // Windows: the zip's download mark, and whatever another program keeps with it. Before the dates.
+    let kept_streams = cmdr_fs::extra_streams::carry_other_streams(original.file(), temp);
     let report = apply_staged_local(StagedItem::File(temp), &carried, times);
-    if report.any_refused() {
+    if report.any_refused() || !kept_streams {
         log::warn!(target: "archive_mutator", "the rebuilt {} took only some of its metadata: {report:?}", LogPrivate::file_path(path));
     }
     LandedMetadata::of_source_acl(path).with_flags(carried.carried().flags)

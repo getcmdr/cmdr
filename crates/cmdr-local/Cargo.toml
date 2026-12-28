@@ -37,12 +37,9 @@ log = "0.4"
 # disk never stalls the async executor. `rt` only: the backend builds no runtime.
 tokio = { version = "1", features = ["rt"] }
 
-# The POSIX half: this backend is a Unix one (`LocalPosixVolume`), and neither
-# builds for Windows the way it's used here (`xattr` imports `std::os::unix`
-# unconditionally; every `libc` call is a POSIX one).
+# The POSIX half: this backend is a Unix one (`LocalPosixVolume`), and every `libc`
+# call is a POSIX one.
 [target.'cfg(unix)'.dependencies]
-# Reading and writing extended attributes for `Volume`'s xattr methods (Finder tags).
-xattr = "1"
 # The no-replace rename (`renamex_np` / `renameat2`), `statvfs`, `statfs`,
 # `getfsstat`, and the `st_flags` bits a listing reads.
 libc = "0.2"

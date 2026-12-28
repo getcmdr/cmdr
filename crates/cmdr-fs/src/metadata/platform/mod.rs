@@ -24,11 +24,14 @@ mod std_dates;
 #[cfg(any(target_os = "linux", target_os = "windows", target_family = "wasm"))]
 mod no_bulk_acls;
 
-#[cfg(any(target_os = "linux", target_os = "windows", target_family = "wasm"))]
+#[cfg(any(target_os = "linux", target_family = "wasm"))]
 mod no_forks;
 
-#[cfg(any(target_os = "windows", target_family = "wasm"))]
+#[cfg(target_family = "wasm")]
 mod no_xattr_reads;
+
+#[cfg(target_os = "windows")]
+mod windows_xattrs;
 
 // Compiled into every OS's test run, so the attribute arithmetic is pinned everywhere.
 #[cfg(any(target_os = "windows", test))]
@@ -51,6 +54,9 @@ const _: fn(&File) -> std::io::Result<Vec<OsString>> = list_xattrs;
 const _: fn(&Path) -> std::io::Result<Vec<OsString>> = list_xattrs_at;
 const _: fn(&Path, &OsStr) -> std::io::Result<Option<Vec<u8>>> = read_xattr_at;
 const _: fn(&File, &OsStr) -> std::io::Result<Option<Vec<u8>>> = read_xattr;
+const _: fn(&Path, &OsStr, &[u8]) -> std::io::Result<()> = set_xattr_at;
+const _: fn(&Path, &OsStr) -> std::io::Result<()> = remove_xattr_at;
+const _: fn(&Path) -> std::io::Result<File> = open_for_fork;
 const _: fn(&File) -> std::io::Result<u64> = measure_fork;
 const _: fn(&File, &mut [u8], usize) -> std::io::Result<usize> = read_fork_at;
 const _: fn(&File) -> (Vec<Xattr>, Option<u64>) = local_xattrs_leaving_large_fork;
@@ -93,7 +99,7 @@ pub use imp::LOCAL_DISK_CAPS;
 /// Adds `flags` to what `path` already wears.
 pub(super) use imp::add_flags;
 /// Whether a copy carries the xattr `name` (macOS: everything but provenance; Linux: only
-/// `user.*`).
+/// `user.*`; Windows: what a stream holds, `../stream_names.rs`).
 pub(super) use imp::carries_xattr;
 /// Clears `path`'s own rename and unlink blockers (`blockers.rs`).
 pub(super) use imp::clear_blockers;
@@ -112,12 +118,14 @@ pub(super) use imp::local_xattr_names;
 pub(super) use imp::local_xattrs;
 /// [`local_xattrs`], except a resource fork past
 /// [`FORK_STREAM_THRESHOLD`](super::FORK_STREAM_THRESHOLD), whose length answers in its place
-/// (macOS; never one elsewhere). Only a file with a fork pays the call measuring it.
+/// (macOS and Windows; never one elsewhere). Only a file with a fork pays the call measuring it.
 pub(super) use imp::local_xattrs_leaving_large_fork;
 /// The length of a resource fork [`list_xattrs`] named.
 pub(super) use imp::measure_fork;
 /// A local item's permission bits (`0o7777`), off the stat the caller holds.
 pub(super) use imp::mode_of;
+/// The item at `path`, for its resource fork's length and slices.
+pub(super) use imp::open_for_fork;
 /// Opens the folder holding `child` for one removal (`blockers.rs`).
 pub(super) use imp::open_parent_folder;
 /// The process umask, probed once (a throwaway `0777` folder).
@@ -136,10 +144,15 @@ pub(super) use imp::removal_lock;
 /// [`removal_lock_of`] for an item a [`folder_acls`] read covered.
 pub(super) use imp::removal_lock_given_acl;
 pub(super) use imp::removal_lock_of;
+/// Takes one xattr off the item at `path` itself, never following a link. One that isn't there is
+/// done already.
+pub(super) use imp::remove_xattr_at;
 /// Birth, mtime, and atime in one call.
 pub(super) use imp::set_dates;
+/// Puts one xattr on the item at `path` itself, never following a link, and never making an item.
+pub(super) use imp::set_xattr_at;
 /// A resource fork of `len` bytes from the open source onto the staged item, chunk by chunk:
-/// one xattr, `Refused` if any chunk was (macOS; `NotApplicable` elsewhere, where no fork is
+/// one xattr, `Refused` if any chunk was (macOS and Windows; `NotApplicable` elsewhere, where no fork is
 /// ever left at a source).
 pub(super) use imp::stream_fork;
 /// The ACL onto the landed item.

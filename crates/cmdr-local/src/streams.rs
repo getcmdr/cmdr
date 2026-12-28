@@ -25,8 +25,9 @@ use tokio::task::spawn_blocking;
 
 mod platform;
 
+pub(crate) use platform::error_at;
 pub(crate) use platform::server_is_out;
-use platform::{LocalVersion, error_at, read_at, shown};
+use platform::{LocalVersion, read_at, shown};
 
 /// A boxed future a stream body hands back, as the `Volume` trait's methods return it.
 type Boxed<'a, T> = Pin<Box<dyn Future<Output = Result<T, VolumeError>> + Send + 'a>>;

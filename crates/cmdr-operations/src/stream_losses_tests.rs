@@ -400,6 +400,16 @@ mod on_ntfs {
         holds_extra_stream_at(item)
     }
 
+    const TAGS: &str = "com.apple.metadata:_kMDItemUserTags";
+
+    fn tag(item: &Path) {
+        cmdr_fs::metadata::set_xattr_at(item, TAGS.as_ref(), b"red").expect("a tag");
+    }
+
+    fn has_all_of(copy: &Path, original: &Path) -> bool {
+        cmdr_fs::extra_streams::wears_every_stream_of(copy, original)
+    }
+
     /// `src/work/` with a stream of its own, holding `tagged.txt` (a named stream), `web.txt`
     /// (the download mark alone), and `plain.txt`; and an empty `dst`.
     fn fixture() -> (TestDir, PathBuf, PathBuf) {
@@ -463,10 +473,62 @@ mod on_ntfs {
     }
 
     #[test]
-    fn a_copy_onto_ntfs_keeps_a_files_streams_and_says_nothing() {
+    fn a_copy_onto_ntfs_keeps_every_stream_and_says_nothing() {
         let (_dir, work, dst) = fixture();
+        tag(&work);
         assert_eq!(copied(&work, &dst, false), None);
         assert!(holds(&dst.join("work").join("tagged.txt")));
+        assert!(has_all_of(&dst.join("work"), &work));
+    }
+
+    /// `CopyFileExW` stands down for some places, and the plain loop carries the streams then.
+    #[test]
+    fn the_plain_loop_carries_a_files_streams_too() {
+        let (_dir, work, dst) = fixture();
+        let engine = TestOperations::new();
+        let (from, to) = (work.join("tagged.txt"), dst.join("copied.txt"));
+        tag(&from);
+        write_stream(&from, "Zone.Identifier");
+        crate::transfer::chunked_copy::chunked_copy_with_metadata(&from, &to, &state(&engine, false), None)
+            .expect("the copy");
+        assert!(has_all_of(&to, &from));
+        assert!(fs::read(format!("{}:Zone.Identifier", to.display())).is_ok());
+        let modified = |path: &Path| fs::metadata(path).and_then(|meta| meta.modified()).expect("a date");
+        assert_eq!(modified(&to), modified(&from));
+    }
+
+    /// A link (a junction, which needs no privilege) keeps what's on itself, ❌ not its target's.
+    #[test]
+    fn a_copied_link_keeps_its_own_streams() {
+        let (_dir, work, dst) = fixture();
+        let (link, copy) = (dst.join("link"), dst.join("copy"));
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .args([&link, &work])
+            .output()
+            .is_ok_and(|output| output.status.success());
+        assert!(made, "mklink /J");
+        tag(&link);
+        assert!(crate::local_disk::platform::copy_link(&link, &copy).is_ok());
+        assert_eq!(cmdr_fs::metadata::xattr_names_at(&copy).expect("a list"), [TAGS]);
+        assert!(
+            !cmdr_fs::metadata::xattr_names_at(&work)
+                .expect("a list")
+                .contains(&TAGS.into())
+        );
+    }
+
+    /// Between two NTFS drives the original folder goes, and nothing of it may go with it.
+    #[test]
+    fn a_move_between_ntfs_drives_takes_a_folders_streams_along() {
+        let (_dir, work, dst) = fixture();
+        tag(&work);
+        let engine = TestOperations::new();
+        let done = move_to(&state(&engine, false), std::slice::from_ref(&work), &dst, false);
+        assert!(!work.exists() && done.metadata_left_behind.is_none());
+        let landed = dst.join("work");
+        assert_eq!(cmdr_fs::metadata::xattr_names_at(&landed).expect("a list"), [TAGS]);
+        assert!(fs::read(format!("{}:folder-tags", landed.display())).is_ok());
     }
 
     /// A move deletes the originals, so the count is taken before it does.

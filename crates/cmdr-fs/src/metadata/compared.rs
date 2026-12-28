@@ -23,6 +23,7 @@ use std::fs::File;
 use std::io;
 use std::path::Path;
 
+use super::stream_names::{FINDER_INFO_XATTR, RESOURCE_FORK_XATTR};
 use super::{MetadataComparison, is_download_mark, is_download_record, platform};
 use crate::finder_tags::{FINDER_TAGS_XATTR, decode_strict, tag_key};
 use crate::log_private::LogPrivate;
@@ -46,11 +47,7 @@ pub fn compare_local_metadata(left: &Path, right: &Path, stopped: &dyn Fn() -> b
 
 /// Finder's comment, a plist string.
 const FINDER_COMMENT_XATTR: &str = "com.apple.metadata:kMDItemFinderComment";
-/// Finder's flags, and a classic file's type and creator.
-const FINDER_INFO_XATTR: &str = "com.apple.FinderInfo";
-/// The resource fork, where a custom icon lives: read in slices, since it can be hundreds of MB.
-const RESOURCE_FORK_XATTR: &str = "com.apple.ResourceFork";
-/// How much of each fork is in memory at once.
+/// How much of each fork is in memory at once: a custom icon lives in one, and it can be hundreds of MB.
 const FORK_SLICE: usize = 1 << 20;
 
 /// One file's attributes, as the comparison asks for them: the OS's for a file on disk, a
