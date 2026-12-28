@@ -2169,8 +2169,9 @@ The mechanics:
 - **The native engine counts one class**: local to local keeps everything local disk can hold, but a FAT or exFAT drive
   can't hold Windows' extra data streams (§ "Extra data streams" in `../DETAILS.md`). A server-side copy counts nothing
   (the store keeps its own metadata).
-- **Not counted yet**: the streams of a file this engine copies from NTFS to a server, a phone, or a bucket. Its local
-  source reads the file's own bytes alone (the windows-port plan, § "Windows build state").
+- **Not counted yet**: another program's data streams on a file this engine copies from NTFS to a server, a phone, or a
+  bucket. Its local source reads the file's bytes and its xattrs, ❌ not the other streams (the windows-port plan, §
+  "Windows build state").
 
 **Folders keep their source's dates too, set AFTER their contents land.** Writing a child bumps its folder's date on
 every real store, so a folder dated when it's created lists "now" by the end of the copy.
