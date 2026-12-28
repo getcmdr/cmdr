@@ -118,7 +118,7 @@ impl TopLevelConflicts {
                 let failed = Failed {
                     source: &source_path,
                     dest: &initial_dest,
-                    is_folder: source_is_directory_hint.unwrap_or(false),
+                    is_folder: ends.is_a_folder(&source_path, source_is_directory_hint).await,
                     files: 1,
                     replaces: true,
                 };

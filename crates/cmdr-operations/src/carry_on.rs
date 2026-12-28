@@ -47,9 +47,30 @@ struct LeftOutItems {
     items: Vec<NotTransferredItem>,
 }
 
+impl LeftOutItems {
+    /// Takes every item under `folder` off the list again, and answers how many files they are.
+    fn take_what_is_in(&mut self, folder: &str) -> usize {
+        let is_in_it = |item: &mut NotTransferredItem| {
+            item.path
+                .strip_prefix(folder)
+                .is_some_and(|rest| rest.starts_with('/') || folder.ends_with('/'))
+        };
+        let files = self.items.extract_if(.., is_in_it).map(|item| item.files).sum();
+        self.files -= files;
+        files
+    }
+}
+
 impl CarryOn {
     pub(crate) fn is_on(&self) -> bool {
         self.on
+    }
+
+    /// "Stop", from a route that can't even name the item the failure is about. Latched like any other
+    /// (`stopping`), so no frame above lists the folder it's in instead.
+    pub(crate) fn stop(&self) -> bool {
+        self.stopping.store(true, Ordering::Relaxed);
+        false
     }
 
     /// An entry of another type at `place` (its wire text) went aside for what lands there. What
@@ -130,9 +151,11 @@ pub(crate) enum AtItsPlace {
 }
 
 impl AtItsPlace {
-    /// `stands`: whether something has the name now. `replaces`: whether something had it before.
-    pub(crate) fn of(replaces: bool, stands: bool) -> Self {
-        match (replaces, stands) {
+    /// `replaces`: whether something had the name before. `stands`: whether something has it now.
+    /// `ours`: whether this operation put that there itself, a folder made before its own listing failed
+    /// for one, which is ❌ nothing of the person's.
+    pub(crate) fn of(replaces: bool, stands: bool, ours: bool) -> Self {
+        match (replaces, stands && !ours) {
             (_, true) => Self::TheOriginal,
             (true, false) => Self::OriginalMissing,
             (false, false) => Self::Nothing,
@@ -190,11 +213,15 @@ impl WriteOperationState {
             // A drive that left answers like a missing file, and only the mount table knows.
             && self.sides.as_ref().is_none_or(|sides| sides.vanished_side(None).is_none());
         if !goes_on {
-            self.carry_on.stopping.store(true, Ordering::Relaxed);
-            return false;
+            return self.carry_on.stop();
         }
         let mut left_out = self.carry_on.left_out.lock_ignore_poison();
-        let files = failed.files.max(1);
+        // A folder that stays whole takes along what failed in it before: a staged move can meet both.
+        let inside = match failed.is_folder {
+            true => left_out.take_what_is_in(&failed.path),
+            false => 0,
+        };
+        let files = (failed.files + inside).max(1);
         left_out.files += files;
         if left_out.items.len() < NOT_TRANSFERRED_CAP {
             log::warn!(

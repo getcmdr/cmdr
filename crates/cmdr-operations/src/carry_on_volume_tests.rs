@@ -269,6 +269,61 @@ async fn a_folder_that_cant_be_made_is_listed_whole_with_its_files_counted() {
     }
 }
 
+/// ❗ A folder with no file in it is still something that never came: the event and the history count it,
+/// or a job that left it out reads as one that did everything.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_empty_folder_that_failed_counts_as_one_left_out() {
+    for route in [COPY, MOVE] {
+        let place = "/to/photos/empty";
+        let refuse = |dest: Faulty| dest.failing_call_at(FaultyOp::CreateDirectory, place, 1, denied(place));
+        let rig = Rig::new(1, unarmed, refuse).await;
+        rig.source
+            .inner()
+            .create_directory(&app_path_buf("/photos/empty"))
+            .await
+            .expect("an empty folder");
+        let id = rig.run(route, &PICKED, ConflictResolution::Skip).await;
+        let list = rig.finished();
+        assert_eq!((list.files, &*list.items[0].path), (1, "/photos/empty"), "{list:?}");
+        let complete = rig.journaled.events.complete.lock_ignore_poison()[0].clone();
+        assert_eq!(complete.files_skipped, 1, "{complete:?}");
+        let row = rig.journaled.row(&id);
+        assert_eq!((row.items_done, row.items_skipped), (7, Some(1)), "{row:?}");
+        assert!(rig.is_a_folder_at_source("/photos/empty").await);
+    }
+}
+
+/// ❗ A folder that can't be listed was made at the destination by then, and that's no original of the
+/// person's. One that was there before is.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_folder_the_operation_made_itself_is_no_original() {
+    let folder = "/photos/deep";
+    for was_there in [false, true] {
+        for (route, picked) in [(COPY, "/photos"), (MOVE, "/photos"), (COPY, folder), (MOVE, folder)] {
+            let refuse = |source: Faulty| {
+                source
+                    .failing_call_at(FaultyOp::ListDirectory, folder, 1, denied(folder))
+                    .for_good()
+            };
+            // The scan reads around the fault: it's the walk that can't list the folder.
+            let rig = Rig::new(1, refuse, unarmed).await;
+            let place = if picked == folder {
+                "/to/deep"
+            } else {
+                "/to/photos/deep"
+            };
+            if was_there {
+                put(rig.dest.inner(), &format!("{place}/theirs.txt"), "theirs").await;
+            }
+            rig.run(route, &[picked, "/later"], ConflictResolution::Skip).await;
+            let list = rig.finished();
+            assert_eq!((list.items.len(), &*list.items[0].path), (1, folder), "{list:?}");
+            assert_eq!(list.items[0].original_stands, was_there, "{picked}: {list:?}");
+            assert!(rig.at_source(BAD).await);
+        }
+    }
+}
+
 /// A name the destination refuses joins the list, and nobody is asked about it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_refused_name_joins_the_list_without_a_question() {
