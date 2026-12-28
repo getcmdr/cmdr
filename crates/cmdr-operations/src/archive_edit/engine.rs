@@ -199,8 +199,7 @@ impl EditLeftovers {
         self
     }
 
-    /// What a `write-cancelled` names: the temps it couldn't delete and the
-    /// new archives it kept.
+    /// What a `write-cancelled` names: the temps it couldn't delete, the new archives it kept.
     pub(super) fn on_cancel(self) -> CancelRollback {
         let mut rollback = CancelRollback::none();
         if let Some(originals) = self.still_in_place {
@@ -454,8 +453,7 @@ const TOTAL_SHOWS_AFTER: Duration = if cfg!(test) {
 
 /// Bridges the mutator's control seam to the operation's live state: cancel from
 /// `OperationIntent`, pause from the `PauseGate`, throttled progress events, the
-/// downloads-watcher ignore registration for the temp + final paths, and the E2E
-/// per-entry pacing.
+/// downloads-watcher ignore registration for both paths, and the E2E per-entry pacing.
 pub(super) struct MutatorHooks {
     state: Arc<WriteOperationState>,
     events: Arc<dyn OperationEventSink>,

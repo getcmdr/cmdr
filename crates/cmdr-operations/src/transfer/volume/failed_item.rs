@@ -169,7 +169,7 @@ impl Ends<'_> {
     /// The look at a file of this computer's disk, off the runtime's workers.
     async fn look_at_a_file(&self, file: &AppPath) -> SourceLook {
         #[cfg(not(target_family = "wasm"))]
-        if let Ok(file) = file.to_native_row() {
+        if let Some(file) = crate::wire_paths::os_key(file) {
             let look = move || match crate::local_disk::is_on_network_mount(&file) {
                 true => SourceLook::CantTell,
                 false => crate::transfer::failed_local::look_at_its_drive(&file),

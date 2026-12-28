@@ -7,13 +7,11 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::ignore_poison::IgnorePoison;
+use crate::os_error::OsErrorClass;
 
 static FOLDERS: Mutex<Vec<(PathBuf, i32)>> = Mutex::new(Vec::new());
 /// How many there are, so the check costs one relaxed load while there is none.
 static COUNT: AtomicUsize = AtomicUsize::new(0);
-
-/// `EACCES`, or Windows' `ERROR_ACCESS_DENIED`.
-const NO_RIGHTS: i32 = if cfg!(windows) { 5 } else { 13 };
 
 /// While held, every listing of the folder over an OS path ([`crate::dir_read`]) is refused as one that
 /// the account has no rights to. The folder itself still stats, as such a one does.
@@ -23,7 +21,8 @@ pub struct UnreadableFolder(PathBuf);
 impl UnreadableFolder {
     /// Refuses listing `dir`, a folder this test alone uses.
     pub fn at(dir: &Path) -> Self {
-        Self::answering(dir, NO_RIGHTS)
+        let no_rights = OsErrorClass::AccessDenied.host_code();
+        Self::answering(dir, no_rights.expect("every OS has a code for it"))
     }
 
     /// The same with an OS code of the test's own, for a failure that isn't about rights.

@@ -268,6 +268,11 @@ impl InterruptKind {
     /// The last kind's.
     const LAST: u8 = 14;
 
+    /// Whether the side it fires on stays away until the step has settled.
+    pub(crate) fn ends_the_session(self) -> bool {
+        matches!(self, Self::SessionGone | Self::LostLanding { .. })
+    }
+
     fn decode(byte: u8) -> Self {
         let low = byte & 0x0f;
         match if low > Self::LAST { low % Self::FOLDED } else { low } {

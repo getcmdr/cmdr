@@ -18,6 +18,7 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 
@@ -316,6 +317,12 @@ impl WriteOperationState {
             left_out.unlisted.push((failed.path.into(), files));
         }
         true
+    }
+
+    /// Nobody can tell whether what was to land at `place` did.
+    pub(crate) fn note_landing_in_doubt(&self, place: &AppPath) {
+        self.landing_in_doubt.store(true, Ordering::Relaxed);
+        self.carry_on.not_sure.may_have_landed(|| place.wire().into_owned());
     }
 
     /// Whether a landing left something at the destination that only a stopped operation's message
