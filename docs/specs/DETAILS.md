@@ -59,6 +59,10 @@ Read this before adding, wiping, or reorganizing a spec.
   in `cmdr-operations`, for SMB, SFTP, and WebDAV: a live-resizable file window plus SMB's byte cap, an adaptive
   checkpoint rule, a pure core tested against simulated servers, and a shadow mode first. Issue:
   [#2118](https://github.com/getcmdr/cmdr/issues/2118), part of [#2122](https://github.com/getcmdr/cmdr/issues/2122).
+- `disk-image-plan.md`: **To see what's in a `.dmg`, a person has to mount it in Finder.** Reading `.dmg`, `.iso`, and
+  `.pkg` files like folders: what real downloads contain, which pure-Rust crates cover which layer, and the pieces we'd
+  write, with sizes and risks. A recommendation waiting for David's decision; nothing is built. Issue:
+  [#1563](https://github.com/getcmdr/cmdr/issues/1563).
 - `dropbox-sync-status-linux.md`: **Cloud badges on Linux, which today are simply absent.** Holds the Dropbox socket
   protocol research and what a Linux arm needs. Issue: [#288](https://github.com/getcmdr/cmdr/issues/288).
 
