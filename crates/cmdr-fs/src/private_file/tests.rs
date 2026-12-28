@@ -262,13 +262,14 @@ mod macos {
     }
 }
 
-/// A POSIX default ACL on the folder does land on the new file, but the `0600` create mode zeroes
-/// its mask, so every named entry is inert, and the mode bits (which show the mask as the group
-/// class) still say owner-only.
+/// A POSIX default ACL on the folder puts its named entries on every new file, inert behind the
+/// `0600` mask. None may stay: the mode a caller gives the file later would wake them.
 #[cfg(target_os = "linux")]
 #[test]
-fn on_linux_a_default_acl_on_the_folder_grants_nothing() {
-    use exacl::{AclEntry, AclEntryKind, AclOption, Perm};
+fn on_linux_a_default_acl_on_the_folder_grants_nothing_even_once_the_mode_opens() {
+    use std::os::unix::fs::PermissionsExt;
+
+    use exacl::{AclEntry, AclOption, Perm};
     let dir = tempfile::tempdir().expect("temp dir");
     let all = Perm::READ | Perm::WRITE | Perm::EXECUTE;
     let default_acl = [
@@ -290,13 +291,10 @@ fn on_linux_a_default_acl_on_the_folder_grants_nothing() {
     write_atomically(&path, b"x").expect("write");
 
     assert!(is_private_to_current_user(&path).expect("read access"));
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o640)).expect("open it to its group");
     let entries = exacl::getfacl(&path, None).expect("read the ACL");
-    let mask = entries
-        .iter()
-        .find(|entry| entry.kind == AclEntryKind::Mask)
-        .expect("the inherited named entries come with a mask");
     assert!(
-        mask.perms.is_empty(),
-        "the mask lets no named entry through: {entries:?}"
+        entries.iter().all(|entry| entry.name.is_empty()),
+        "nobody by name: {entries:?}"
     );
 }

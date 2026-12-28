@@ -1550,10 +1550,11 @@ nothing that minted a name still running: the in-flight registry trusts a name t
   leave a window in which another account opens the file and keeps the descriptor (verified on macOS 27.0, a folder with
   `chmod +a "group:everyone allow read,file_inherit"`, `ls -le`, 2026-12-01; the macOS tests reproduce it). A POSIX
   default ACL on Linux does land on the file, but `0600` makes its mask `---`, so every named entry is inert
-  (`platform/linux.rs` has the evidence; a Linux test asserts the mask). `is_private_to_current_user` also demands an
-  empty ACL on macOS; on Linux the mode's group bits ARE the mask, so the mode check covers it. Windows calls
-  `CreateFileW` with `CREATE_NEW` and a `SECURITY_ATTRIBUTES` built from the SDDL `O:<me>D:P(A;;FA;;;<me>)`, where
-  `<me>` is the process token's user SID (`TokenUser`). `std`'s `OpenOptions` can't carry a descriptor, so a
+  (`platform/linux.rs` has the evidence), and the create takes the entries off right after: a caller that later gives
+  the file a group-readable mode would raise the mask and wake them. `is_private_to_current_user` also demands an empty
+  ACL on macOS; on Linux the mode's group bits ARE the mask, so the mode check covers it. Windows calls `CreateFileW`
+  with `CREATE_NEW` and a `SECURITY_ATTRIBUTES` built from the SDDL `O:<me>D:P(A;;FA;;;<me>)`, where `<me>` is the
+  process token's user SID (`TokenUser`). `std`'s `OpenOptions` can't carry a descriptor, so a
   create-then-`SetSecurityInfo` would leave a window with the folder's inherited ACL; this has none.
 - **Only a NEW file.** On both OSes a create that opens an existing file keeps that file's access and ignores the one
   asked for (`CREATE_ALWAYS` / `O_TRUNC` on a leftover with a loose ACL or mode would reuse it), so `create_new` refuses
