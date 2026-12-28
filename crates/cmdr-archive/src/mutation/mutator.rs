@@ -699,8 +699,7 @@ fn fsync_parent_dir(archive_path: &Path) {
 /// Puts the original archive's metadata that may sit on a staged temp onto the
 /// rebuilt `temp` (through its fd), and answers what goes on only after the
 /// swap: its ACL and user flags. The shared helper (`cmdr_fs::metadata`) owns
-/// the order. `com.apple.FinderInfo` is copied VERBATIM, a faithful copy that
-/// keeps the custom-icon flag, so the `tags.rs` FinderInfo gotcha doesn't apply.
+/// the order. `com.apple.FinderInfo` goes VERBATIM, custom-icon flag and all.
 fn carry_archive_metadata(original: &HeldZip, temp: &File) -> LandedMetadata {
     let path = original.path();
     let meta = match original.metadata() {
@@ -719,7 +718,6 @@ fn carry_archive_metadata(original: &HeldZip, temp: &File) -> LandedMetadata {
         modified: Some(cmdr_fs::rt::wall_now()),
         accessed: meta.accessed().ok(),
     };
-    // Windows: the zip's download mark, and whatever another program keeps with it. Before the dates.
     let kept_streams = cmdr_fs::extra_streams::carry_other_streams(original.file(), temp);
     let report = apply_staged_local(StagedItem::File(temp), &carried, times);
     if report.any_refused() || !kept_streams {

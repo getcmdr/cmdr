@@ -107,6 +107,10 @@ fn an_attribute_lands_in_its_stream_and_no_date_moves() {
         remove_xattr_at(item, TAGS.as_ref()).expect("one that's gone is done");
         unmoved("a removal of nothing");
         assert_eq!(names(item), [COMMENT]);
+
+        // What all this holds back: a plain write to a stream dates its item now.
+        std::fs::write(stream(item, "plain"), "x").unwrap();
+        assert_ne!(modified(item), long_ago(), "NTFS dates {item:?} for a stream");
     }
     assert_eq!(std::fs::read(&file).unwrap(), b"its own bytes");
 }
@@ -222,36 +226,33 @@ fn a_links_attributes_are_its_own() {
     }
 }
 
-/// As on a Mac: a file nobody may write takes no attribute, and keeps the ones it has. A folder's
-/// read-only bit is Explorer's marker and stops nothing.
+/// As on a Mac: a file nobody may write takes no attribute, and keeps the ones it has. NTFS holds a
+/// read-only folder to the same, though the bit is only Explorer's marker there.
 #[test]
-fn a_read_only_file_keeps_its_attributes_and_takes_none() {
+fn a_read_only_item_keeps_its_attributes_and_takes_none() {
     let dir = TestDir::new("windows_xattrs_read_only");
     let file = dir.join("a.txt");
     std::fs::write(&file, b"x").unwrap();
     let folder = dir.join("customized");
     std::fs::create_dir(&folder).unwrap();
-    set(&file, TAGS, b"red").unwrap();
     for item in [&file, &folder] {
+        set(item, TAGS, b"red").unwrap();
         super::set_attributes(item, 0x1).unwrap();
-    }
-    assert_eq!(
-        set(&file, TAGS, b"blue").unwrap_err().kind(),
-        ErrorKind::PermissionDenied
-    );
-    assert_eq!(
-        set(&file, COMMENT, b"new").unwrap_err().kind(),
-        ErrorKind::PermissionDenied
-    );
-    assert_eq!(
-        remove_xattr_at(&file, TAGS.as_ref()).unwrap_err().kind(),
-        ErrorKind::PermissionDenied
-    );
-    assert_eq!(get(&file, TAGS).as_deref(), Some(&b"red"[..]));
-    set(&folder, TAGS, b"blue").expect("a customized folder takes a tag");
-    for item in [&file, &folder] {
+        for (name, value) in [(TAGS, b"blue"), (COMMENT, b"note")] {
+            assert_eq!(
+                set(item, name, value).unwrap_err().kind(),
+                ErrorKind::PermissionDenied,
+                "{item:?}"
+            );
+        }
+        assert_eq!(names(item), [TAGS]);
+        assert_eq!(get(item, TAGS).as_deref(), Some(&b"red"[..]));
         super::set_attributes(item, 0x80).unwrap();
     }
+    super::set_attributes(&file, 0x1).unwrap();
+    let removed = remove_xattr_at(&file, TAGS.as_ref());
+    assert_eq!(removed.unwrap_err().kind(), ErrorKind::PermissionDenied);
+    super::set_attributes(&file, 0x80).unwrap();
 }
 
 #[test]

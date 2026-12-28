@@ -2046,10 +2046,10 @@ quirks"). It's a Gatekeeper fix: without it an app extracted from a downloaded z
 
 **Windows' twin is the Mark of the Web**, the archive's `Zone.Identifier` stream, which Explorer's "Extract all" copies
 onto every extracted FILE and no folder. The per-OS name, read, and folder rule are `extract_quarantine/platform/`; the
-rest below holds for both. The Windows local disk keeps no xattrs (#1375) except this one, which `cmdr_fs::metadata`'s
-Windows `write_xattrs` writes as the staged file's own `Zone.Identifier` stream, before the dates (a stream write bumps
-the modified time). An oversized mark (past 64 KiB) travels as the plain Internet-zone mark.
-`cmdr_fs::metadata::is_download_mark` keeps either mark out of the metadata-loss count. Pinned by
+rest below holds for both. The mark is no xattr on a Windows disk (`crates/cmdr-fs/DETAILS.md` § "Extended attributes on
+Windows"); an extract alone hands it over as one, and `cmdr_fs::metadata`'s Windows `write_xattrs` writes it as the
+staged file's own `Zone.Identifier` stream, before the dates. An oversized mark (past 64 KiB) travels as the plain
+Internet-zone mark. `cmdr_fs::metadata::is_download_mark` keeps either mark out of the metadata-loss count. Pinned by
 `extract_mark_of_the_web_tests.rs` and `cmdr-fs`' `metadata/platform/windows_tests.rs` (Windows lane).
 
 - **Read once per operation**, cached on `WriteOperationState::extract_quarantine` and keyed by the archive's path (an
@@ -2365,6 +2365,9 @@ it yet.
 - **Local, a Finder-mounted SMB share (chunked through `smbfs`)**: birth, mtime, Hidden, Locked, tags, comments,
   quarantine, and `user.*` xattrs (as `._` sidecars on a share without `vfs_fruit`); a resource fork is lost; mode not
   applicable (`noowners`).
+- **Local, on Windows**: `CopyFileExW` carries a file's every stream, its attributes, and its dates; a folder and a link
+  get their streams, and a folder its dates and Hidden. Onto FAT, exFAT, and a share without streams, the xattrs and
+  every other stream are lost, and noted.
 - **Same-filesystem move**: one `rename`, which keeps everything; a Locked item moves on the person's Move anyway,
   unlocked for the rename and locked again where it lands. **Cross-filesystem local move**: the chunked row, made
   permanent; a Locked or `deny delete` original is unlocked right before Phase 4 deletes it, on the same consent

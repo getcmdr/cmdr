@@ -7,9 +7,9 @@ alias `LocalVolume`; only OS-dependent code names a sibling (`platform/mod.rs`).
 ## Module map
 
 - **platform/** picks the volume per OS family: **local_posix.rs** with **local_posix/** (`scan`, `links`, `mutations`,
-  `xattrs`, one-line delegations), **local_windows.rs** with **local_windows/** (`paths`, `rename`, `links`,
-  `mutations`, `scan`), the pure Windows rules (**anchor.rs**, **reparse.rs**, **short_names.rs**), and both siblings'
-  **streams.rs**, **copy_scan.rs**, **item_metadata.rs**, **attributes.rs**.
+  one-line delegations), **local_windows.rs** with **local_windows/** (`paths`, `rename`, `links`, `mutations`, `scan`),
+  the pure Windows rules (**anchor.rs**, **reparse.rs**, **short_names.rs**), and both siblings' **streams.rs**,
+  **copy_scan.rs**, **item_metadata.rs**, **attributes.rs**, **xattrs.rs**.
 - **reading.rs** (the local reader; the watcher and `tags.rs` read through it) with **reading/row.rs** (row paths) and
   **reading/bulk.rs** (macOS `getattrlistbulk`), **reading/follow.rs** (links), **mutation.rs** (a mutation's listing
   patch), **taken_names.rs** (conflict scan), **space.rs** + **live_space.rs**, the OS probes (**filesystem_kind.rs**,

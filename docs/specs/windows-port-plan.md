@@ -96,10 +96,10 @@ keys, and look (tasks 34, 60, 62, 63, 67), with its open problems:
 Honest stubs: Windows arms that compile and answer "unsupported", "unknown", or nothing, each waiting for the task that
 owns its real body. Remove a line when its body lands.
 
-- `cmdr_fs::metadata` (`metadata/platform/windows.rs`), tasks 35 and 36: the mode, xattrs as alternate data streams
-  (#1375), and the DACL answer `NotApplicable`. Real: dates, and the read-only (a FILE's, as Locked) and hidden
-  attributes as user flags a copy reads and puts back (`flags_of`, `add_flags`; #1352), the Locked a move asks about
-  included (`removal_lock`, `clear_blockers`, #1331).
+- `cmdr_fs::metadata` (`metadata/platform/windows.rs`), tasks 35 and 36: the mode and the DACL answer `NotApplicable`.
+  Real: xattrs as alternate data streams (`crates/cmdr-fs/DETAILS.md` § "Extended attributes on Windows"), dates, and
+  the read-only (a FILE's, as Locked) and hidden attributes as user flags a copy reads and puts back (`flags_of`,
+  `add_flags`; #1352), the Locked a move asks about included (`removal_lock`, `clear_blockers`, #1331).
 - `cmdr_fs::durable` directory syncs, task 36: `File::open` on a folder fails on Windows (it needs backup semantics), so
   `DeviceBarriers`' pass logs and skips each noted folder, and `cmdr-operations`' `fsync_dir` returns the error, which
   fails a copy's flush. Files sync through `open_to_sync`, which opens for write on Windows.
@@ -113,9 +113,8 @@ owns its real body. Remove a line when its body lands.
   (Toolhelp) are real, so the watchdog, the RAM gauge, and `cpu_diagnostics` run on Windows.
 - `cmdr-sftp` agent (`transport/platform/windows.rs`), task 46: asks the OpenSSH agent's pipe (or `SSH_AUTH_SOCK`),
   never Pageant.
-- `cmdr_local::LocalWindowsVolume` (`platform/local_windows.rs`), task 35: no ADS-backed xattrs (the contract doesn't
-  map onto streams cleanly: #1375). It keeps the trait's conservative default, and each conformance cell it can't pass
-  yet is `#[ignore]`d with its piece (`local_conformance_test.rs`). Real since 2026-11-22: streams, the copy scan,
+- `cmdr_local::LocalWindowsVolume` (`platform/local_windows.rs`), task 35: each conformance cell it can't pass yet is
+  `#[ignore]`d with its piece (`local_conformance_test.rs`). Real: xattrs as NTFS streams, streams, the copy scan,
   `node_identity`, metadata (dates, read-only and hidden as flags, the caps), and links (symlink and junction targets,
   reparse tags told apart, file vs folder symlinks made without elevating), and `write_access_at` (the volume's
   read-only flag and the DACL), and a lister off `read_dir`'s find data (`crates/cmdr-local/DETAILS.md` § "The Windows
@@ -131,10 +130,10 @@ owns its real body. Remove a line when its body lands.
   `locked_against_removal`).
 - `cmdr_operations` local copy strategy on Windows (`transfer/copy_strategy.rs`), task 36: a file takes `CopyFileExW`
   (`transfer/windows_copy.rs`: streams, attributes, block clone, SMB offload; staged, cancellable, live progress), and
-  the chunked loop only where the call answers "unsupported". Still stubbed: a FOLDER the copy creates gets no alternate
-  data streams (it says so only onto a drive that can't hold any, #1841) or attributes beyond Hidden
-  (`copy/folder_metadata.rs`), and a write through the volume engine (`LocalWindowsVolume::write_from_stream`, the
-  cross-volume routes) streams the main stream only.
+  the chunked loop only where the call answers "unsupported". Still stubbed: a FOLDER the copy creates gets no
+  attributes beyond Hidden (`copy/folder_metadata.rs`), and a copy through the volume engine (`LocalWindowsVolume`'s
+  read and write streams, the cross-volume routes) carries a file's bytes and xattrs, ❌ not another program's data
+  streams, and doesn't say they stayed behind.
 - `cmdr_fs::file_identity` on Windows (`file_identity/platform/windows.rs`), tasks 35 and 36: the path readers are real
   (`FileId::at`, `same_node_at`, `device_at`, through a handle), but every `Metadata` reader (`FileId::of`, `device_of`,
   `link_count`) answers `None`, since stable std's `Metadata` carries no id, serial, or link count there. So a walk's
@@ -232,11 +231,11 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
     (shape: `crates/cmdr-local/DETAILS.md` § "The Windows sibling"; the lister's numbers:
     `docs/notes/windows-port/windows-lister-2026-11.md`): app paths through `\\?\`, the find-data lister, the no-replace
     and atomic-replace renames, create, delete (a junction or directory symlink as the link), the conflict scan, space,
-    streams, the copy scan, node identity, metadata (read-only and hidden as flags), links (symlink and junction
-    targets, reparse tags, file vs folder symlinks without elevating), `write_access_at`, file identity by path
-    (`FileId::at`, #1291), the mount table (`cmdr_local::mounts`), and the listing watch (#1330,
+    streams, the copy scan, node identity, metadata (read-only and hidden as flags), xattrs as NTFS streams, links
+    (symlink and junction targets, reparse tags, file vs folder symlinks without elevating), `write_access_at`, file
+    identity by path (`FileId::at`, #1291), the mount table (`cmdr_local::mounts`), and the listing watch (#1330,
     `crates/cmdr-drives/src/watcher/DETAILS.md` § "Windows listing watches"). Decided against: owner names (no consumer,
-    a SID per entry) and, for now, ADS-backed xattrs (#1375). Left:
+    a SID per entry). Left:
     - The `Metadata` identity readers (`device_of`, `link_count`, walk dedup; the ledger records `Unverifiable`), and
       the app's `live_volume_space`, `mount_identity_at`, and `network_mount_under` arms.
     - An open watch blocks renaming an ANCESTOR of the watched folder and likely vetoes a removable drive's eject, so

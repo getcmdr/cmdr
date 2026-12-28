@@ -83,9 +83,10 @@ the next section.
   (`src/disk/platform/windows.rs`). ❌ Never `std`'s for something that may be a link: a rolled-back copy left its
   folder links behind, and an Overwrite left a broken one under its scratch name. Pinned by `disk_windows_test.rs`,
   `cmdr-operations`' `overwrite_folder_link_tests.rs`, and `rollback_tests.rs`.
-- `extra_streams/`: whether an item holds Windows' alternate data streams, and whether a volume can. ❗ Before a delete
-  only `try_holds_extra_stream_at`, which reports what it couldn't read; the others answer "none" then. What a transfer
-  does with the answer: `crates/cmdr-operations/src/transfer/DETAILS.md` § "Extra data streams".
+- `extra_streams/`: whether an item holds Windows' alternate data streams, whether a volume can, and carrying the ones
+  that hold no attribute. ❗ Before a delete only `try_holds_extra_stream_at`, which reports what it couldn't read; the
+  others answer "none" then. What a transfer does with the answer: `crates/cmdr-operations/src/transfer/DETAILS.md` §
+  "Extra data streams".
 - `entry.rs` + `icons/`: `FileEntry` and the classifiers behind `get_icon_id`. `src/entry/shown_size.rs`:
   `ShownSizes::of`, the ONE copy of the "Size display" rule (logical / physical with a content fallback / smart, where a
   dataless file shows its content size), and `ShownSums`, whose subset-never-passes-the-whole property test pins #1357.
@@ -2310,15 +2311,57 @@ tags, so FinderInfo and copy-preserving can use them later. The default is unsup
 - **`XattrReadMode` is the caller's statement about the paths.** `Verified`: a missing file is `NotFound`, for a read
   that decides a write. `AssumePathsExist`: a missing file is `Ok(None)`, for paths a listing just named, and a server
   spends less to say it.
-- **Who answers**: `LocalPosixVolume` (`xattr`, so a kernel mount of a share goes through `smbfs`), `SmbVolume` (named
-  streams, `crates/cmdr-smb/DETAILS.md` § "Extended attributes"), `InMemoryVolume` (the reference). Every other backend
-  keeps the default, and an archive, the `.git` portal, and a restic view can't hold one by design.
+- **Who answers**: `LocalPosixVolume` (`xattr`, so a kernel mount of a share goes through `smbfs`), `LocalWindowsVolume`
+  (NTFS streams, § "Extended attributes on Windows"), `SmbVolume` (named streams, `crates/cmdr-smb/DETAILS.md` §
+  "Extended attributes"), `InMemoryVolume` (the reference). Every other backend keeps the default, and an archive, the
+  `.git` portal, and a restic view can't hold one by design.
 - **`list_xattrs_many` answers a delete, so a path that can't say is an `Err`**, ❌ never an empty list. A volume that
   stores none answers "none" with no I/O; an archive, which can't store one, lists what its entries carry (its default
   would claim none). Its caller: `crates/cmdr-operations/src/packed_attributes.rs`. For a local path the same rule is
   `metadata::xattr_names_at` / `read_xattr_at` (`strict_xattrs.rs`), beside the lenient readers a copy uses.
 - `conformance::assert_xattrs_keep_their_promises` holds the contract, under a plain name a server deletes as told; a
   Finder tag on a QNAP isn't one (`Volume::remove_xattr`).
+
+## Extended attributes on Windows
+
+NTFS has no xattrs a Mac would find, but a file and a folder can hold named streams beside their bytes, which is where a
+Mac's SMB client and a NAS put them. So a tag Cmdr writes on a Windows drive is the same tag to a Mac over SMB.
+`metadata/stream_names.rs` holds the names, `metadata/platform/windows_xattrs.rs` the reads and writes, and
+`extra_streams/platform/stream_io.rs` one stream at a time.
+
+- **The rule: a stream is an attribute when it's `AFP_AfpInfo` or `AFP_Resource`, or its name says `com.apple.…` or
+  `user.…` and is spelled as a Mac spells that attribute.** Everything else is somebody else's: `Zone.Identifier`,
+  SmartScreen's, `com.dropbox.…`, an app's own. Listing, reading, writing, and removing all go through
+  `xattr_of_stream`, which takes a stream only if `stream_of_xattr` gives the same name back, so none can reach a stream
+  another wouldn't show. The other streams ride with what carries them: `CopyFileExW`, or
+  `extra_streams::carry_other_streams` where that call isn't used, and an extract writes the Mark of the Web.
+  - **Decision/Why no other namespace**: a Mac app's `org.example.app` could be a Windows program's stream just as well,
+    and nothing in it says which. A copy that brings one counts it as lost. `user.` is in because every attribute a
+    Linux user sets starts so. ❗ A Windows program whose stream starts with `user.` or `com.apple.` would be taken for
+    an attribute; none is known.
+  - macOS's `com.apple.provenance` is none: no copy carries it.
+- **Names**: the characters NTFS refuses move to U+F001–U+F029, `:` to U+F022, a space or a period only at the end.
+  Samba (`source3/lib/string_replace.c`, `macos-builtin-mappings`, which `vfs_fruit` turns on) and macOS (xnu's
+  `bsd/vfs/vfs_utfconv.c`, `ucs_to_sfm`, asked for by `smbfs`) hold the same table (read at samba `6c92551e` and xnu
+  `f6217f89`, 2026-12-28), and `cmdr-smb`'s `copy_xattrs_test.rs` holds it to smb2's.
+  - **Refused, so counted as lost**: a name with a `/` (macOS sends it as U+F022, so it comes back as a `:`), one that
+    holds U+F001–U+F029 itself, and one past 255 UTF-16 units.
+  - NTFS ignores case in a stream's name. An attribute whose name differs from a stream there in case alone is refused.
+- **Finder Info is 32 of `AFP_AfpInfo`'s 60 bytes**, from byte 16; a write keeps the rest, and bytes that aren't one are
+  neither handed out nor written over (Samba `source3/lib/afpinfo.c`). The resource fork is `AFP_Resource` as is. An
+  empty one of either is how a cleared one looks, and reads as none, as in `smbfs`' `smbfs_smb.c`.
+- **No write moves the Modified date.** NTFS dates the file for any stream written. Each writing handle is told to leave
+  the dates alone (`SetFileTime`, all bits set) before its first byte. **Why not put the date back after**: a crash in
+  between would leave the wrong one, and so would another program's save.
+- **A write that fails puts the old value back**, or removes a stream it made. **Why in place**: NTFS renames a stream
+  only onto a name that's free or empty (Microsoft's `FILE_RENAME_INFORMATION`), so a value can't be swapped in one
+  step. ❗ A power cut in the middle of a write can still cost the one attribute being written.
+- **The item itself, ❌ never a link's target** (`FILE_FLAG_OPEN_REPARSE_POINT`), and an online-only file stays in the
+  cloud. A read-only file refuses a write and a removal, as a Mac's locked file does. ❗ A read-only folder refuses a
+  write too, NTFS's own rule, though the bit there is only Explorer's mark on a customized one.
+- **A drive without streams** (FAT, exFAT, some shares) answers `Unsupported` for each call, and a copy's write answers
+  `Refused`, ❌ not `NotApplicable`: `LOCAL_DISK_CAPS` says this OS's disks keep xattrs, so only a refusal makes the
+  copy count the loss.
 
 ## Finder tag names
 
@@ -3179,9 +3222,9 @@ lists names, reads values, and reads the resource fork in slices.
   "Hide extension", and custom icon bits are where Apple's `Finder.h` says (macOS 27.0.1, set through `NSURL` and
   `NSWorkspace`, 2026-12-23).
 - **`TagsDiffer` is only said when it's the whole difference**; tags plus anything else is `OthersDiffer`.
-- **`Unknown` for a refused read, a filesystem without xattrs, and all of Windows** (alternate data streams are #1375).
-  ❌ Never through the readers a copy uses (`local_xattrs`): they answer an empty list for "none" and "refused" alike,
-  which would read as "the same" or, against a tagged twin, as "different".
+- **`Unknown` for a refused read and a filesystem without xattrs.** ❌ Never through the readers a copy uses
+  (`local_xattrs`): they answer an empty list for "none" and "refused" alike, which would read as "the same" or, against
+  a tagged twin, as "different".
 - **The fork is compared 1 MiB at a time, and only when both lengths match**, asking `stopped` before each slice, so a
   huge one never sits in memory and never outlives its clash.
 
