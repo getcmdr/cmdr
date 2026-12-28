@@ -704,7 +704,7 @@ pub async fn move_volumes_with_progress(
                     // until then the original is the only copy proven on a disk
                     // (`held_sweeps.rs`). The sweep removes the LEDGER the copy
                     // kept, ❌ never what's on disk now (`source_sweep.rs`).
-                    held_sweeps.hold(super::held_sweeps::HeldSource {
+                    held_sweeps.hold(super::held_source::HeldSource {
                         carried: if source_is_dir {
                             super::source_ledger::CarriedSource::Folder(created.take_source_ledger())
                         } else {

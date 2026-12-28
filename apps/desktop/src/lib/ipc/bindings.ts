@@ -22509,10 +22509,9 @@ export type OperationRow = {
   inverseOpId: string | null
   /**
    *  The row reads `partially_rolled_back`, yet no rollback of it took anything back,
-   *  not even an empty folder it had made: every item was skipped or left out. The
-   *  state stays, since it admits another try, but calling it "partly rolled back"
-   *  would be untrue. `false` in every other state. Resolved like
-   *  [`Self::inverse_op_id`], not a column.
+   *  not even an empty folder it had made: every item was skipped or left out. The state stays,
+   *  since it admits another try, but calling it "partly rolled back" would be untrue. `false` in
+   *  every other state. Resolved like [`Self::inverse_op_id`], not a column.
    */
   nothingRolledBack: boolean
   sourceVolumeId: string | null
@@ -22522,9 +22521,8 @@ export type OperationRow = {
   itemCount: number
   itemsDone: number
   /**
-   *  How many items it left out. `None` where that isn't known: one still running, one a
-   *  crash cut off, and one from before the log kept it, whose `items_done` may have
-   *  counted them.
+   *  How many items it left out. `None` where that isn't known: one still running, one a crash cut
+   *  off, and one from before the log kept it, whose `items_done` may have counted them.
    */
   itemsSkipped: number | null
   /**
@@ -22536,9 +22534,8 @@ export type OperationRow = {
   searchCoverage: SearchCoverage
   searchCoverageReason: SearchCoverageReason | null
   /**
-   *  Which outside agent started this, when one was credited. `None` for a person's
-   *  operation, Ask Cmdr's, and any from before the journal recorded agents. Resolved
-   *  like [`Self::inverse_op_id`], from a table of its own.
+   *  Which outside agent started this, when one was credited. `None` for a person's operation, Ask
+   *  Cmdr's, and any from before the journal kept agents. From a table of its own, like `inverse_op_id`.
    */
   agent: OperationAgent | null
   devSummary: string | null

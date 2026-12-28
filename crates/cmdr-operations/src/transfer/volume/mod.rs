@@ -37,6 +37,7 @@ mod folders_that_stay;
 mod folding_disk_test_support;
 mod free_folder_name;
 mod held_file;
+mod held_source;
 mod held_sweeps;
 mod item_identity;
 mod landed_flags;

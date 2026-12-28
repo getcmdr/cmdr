@@ -37,6 +37,9 @@ type Meanwhile = Box<dyn Fn(&InMemoryVolume) + Send + Sync>;
 /// A case of doubt: what it is, and somebody bringing it about.
 type Doubt = (&'static str, fn(&Rig));
 
+/// What became of a copy, and somebody bringing it about on its volume.
+type CopysFate = (&'static str, fn(&InMemoryVolume));
+
 /// A camera: it numbers its files, and dates none but the ones in `dated`.
 struct Camera {
     inner: Arc<InMemoryVolume>,
@@ -569,7 +572,7 @@ async fn a_phones_old_listing_never_brings_a_file_back() {
 /// The copy may be on a phone as well, whose listing is as old.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_copy_on_a_phone_is_asked_about_by_itself() {
-    let gone: [(&str, fn(&InMemoryVolume)); 2] = [
+    let gone: [CopysFate; 2] = [
         ("the copy is gone", |phone| {
             futures_util::future::FutureExt::now_or_never(phone.delete(at("/c.jpg")))
                 .expect("at once")

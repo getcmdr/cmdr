@@ -24,7 +24,7 @@ use super::super::super::mounted_dates::Settled;
 use super::super::super::removal::{Stamp, StillThe};
 use super::super::super::state::WriteOperationState;
 use super::super::super::wire_paths::local_file;
-use super::held_sweeps::HeldSource;
+use super::held_source::HeldSource;
 use super::source_ledger::{CarriedSource, SourceLedger};
 
 /// How many copies are looked at together.

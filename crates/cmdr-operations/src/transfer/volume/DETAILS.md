@@ -66,12 +66,13 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   restating privately. Shared vocabulary between the dispatcher and its engines belongs in `transfer_driver` or in
   `preflight.rs`, ❌ never in the dispatcher. One engine may hand off to the other: `move_same` calls
   `move_cross::move_volumes_with_progress` when a rename copies (§ "A same-volume move whose renames copy"), and
-  `move_cross` names nothing back, so the edge stays one-way. `move_cross` holds each landed source in `held_sweeps.rs`
-  (one destination barrier per batch, the mount-table question about each local side, `local_mounts.rs`, then the sweeps
-  it proves, `source_sweep.rs`, off what the copy carried, `source_ledger.rs`; what went, `removals.rs`; what stayed for
-  want of a date, `undated_originals.rs`, § "Originals without a date"), whose rule lives in `../DETAILS.md` §
-  Durability, "Cross-volume move". Inside one volume it first sets aside `folders_that_stay.rs`, unlisted, and refuses
-  an agent's rename that would split a folder (`rename_carries.rs`, which a one-call move asks for what it would carry).
+  `move_cross` names nothing back, so the edge stays one-way. `move_cross` holds each landed source (`held_source.rs`)
+  in `held_sweeps.rs` (one destination barrier per batch, the mount-table question about each local side,
+  `local_mounts.rs`, then the sweeps it proves, `source_sweep.rs`, off what the copy carried, `source_ledger.rs`; what
+  went, `removals.rs`; what stayed for want of a date, `undated_originals.rs`, § "Originals without a date"), whose rule
+  lives in `../DETAILS.md` § Durability, "Cross-volume move". Inside one volume it first sets aside
+  `folders_that_stay.rs`, unlisted, and refuses an agent's rename that would split a folder (`rename_carries.rs`, which
+  a one-call move asks for what it would carry).
 - **`link_carry.rs` decides which symlinks a copy lands as symlinks** (§ "A copy carries a link as the link"), read by
   `preflight.rs`, `strategy.rs`, and `merge.rs`; `stream_pipe.rs::land_link` lands one.
 - **`links_last.rs` makes the links of an archive once the copy's last file and folder are in** (§ "An archive's links

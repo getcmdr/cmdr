@@ -1980,10 +1980,9 @@ Root promises (152), by who needs them:
   `ClashAnswer`, whose two answers make `Stop` and the Overwrite family unrepresentable, and `AgreedGround`, exactly
   what a person's yes covered), the skip list `write-settled` carries (`SkippedItems`, `SkippedItem`, `SkipCause`,
   `DestinationEntry`), which the path-addressed tools read typed, and `protected_a_move_carries`' answer
-  (`CarriedProtected`): the engine owns which moves rename and the walk it repeats after admission, so
-  the tools' question names what the engine would refuse (#1993, § "An agent's write: answers at start"), and
-  `LeftBehind`, `a_move_leaves_behind`' answer: what a move that copies won't take, and whether the look covered
-  everything (#2276).
+  (`CarriedProtected`): the engine owns which moves rename and the walk it repeats after admission, so the tools'
+  question names what the engine would refuse (#1993, § "An agent's write: answers at start"), and `LeftBehind`,
+  `a_move_leaves_behind`' answer: what a move that copies won't take, and whether the look covered everything (#2276).
 - **Extracting a whole archive** (2): `ExtractLanding`, where `start_extract` puts it, and `ArchiveExamination`,
   `examine_archive`'s answer (§ "Extracting a whole archive").
 - **Saving an edited file back** (10): what a save takes (`SaveBack`, with `EditEntry` for its journal entry), reports
