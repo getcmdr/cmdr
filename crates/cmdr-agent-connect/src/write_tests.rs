@@ -253,6 +253,24 @@ fn a_change_before_the_last_look_is_never_overwritten() {
 }
 
 #[test]
+fn two_calls_at_once_take_turns() {
+    let fixture = Fixture::new(Some(ORIGINAL));
+    std::thread::scope(|scope| {
+        for _ in 0..4 {
+            scope.spawn(|| {
+                for _ in 0..10 {
+                    fixture.connect().expect("nobody else writes here");
+                    fixture.disconnect().expect("nobody else writes here");
+                }
+            });
+        }
+    });
+    assert_eq!(fixture.content(), ORIGINAL);
+    assert_eq!(fs::read_to_string(fixture.backup()).unwrap(), ORIGINAL);
+    assert_eq!(fixture.names(), ["config.json", "config.json.cmdr-backup"]);
+}
+
+#[test]
 fn a_config_that_appears_meanwhile_is_never_overwritten() {
     let fixture = Fixture::new(None);
     let done = fixture.connect_with(|step| {

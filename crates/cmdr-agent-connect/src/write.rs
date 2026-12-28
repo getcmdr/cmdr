@@ -5,8 +5,10 @@ use std::fmt;
 use std::fs::{File, Metadata, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use cmdr_fs::file_identity::{FileId, NodeStat};
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{self, ClassOutcome, LandedMetadata, LocalCarried, StagedItem, StagedTimes};
 use cmdr_fs::os_error::OsErrorClass;
@@ -108,6 +110,10 @@ pub(crate) enum Step {
 
 type Hook<'a> = &'a mut dyn FnMut(Step);
 
+/// Held for a whole call. Two at once (a double click) would clear each other's temps as a crash's
+/// leftovers, and one's refusal could take back the backup the other counts on.
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
 fn connect_with(
     app: App,
     file: &Path,
@@ -115,6 +121,7 @@ fn connect_with(
     replace: Option<&SeenEntry>,
     hook: Hook<'_>,
 ) -> Result<Connected, Problem> {
+    let _turn = ONE_AT_A_TIME.lock_ignore_poison();
     let (format, entry) = (app.format(), app.entry(command));
     let target = Target::find(file)?;
     let Some((snapshot, open)) = target.read()? else {
@@ -135,6 +142,7 @@ fn disconnect_with(
     remove: Option<&SeenEntry>,
     hook: Hook<'_>,
 ) -> Result<Disconnected, Problem> {
+    let _turn = ONE_AT_A_TIME.lock_ignore_poison();
     let target = match Target::find(file) {
         Err(Problem::FolderMissing) => return Ok(Disconnected::Already),
         found => found?,
