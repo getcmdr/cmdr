@@ -16,6 +16,13 @@ pub trait OwnWrites: Send + Sync {
     /// Cmdr is about to create, replace, rename, or remove `path`. Returns at
     /// once: it sits beside a syscall on every file landing.
     fn announce(&self, path: &Path);
+
+    /// Test seam: whether the disk refuses the write to `path` that was announced, asked once as the
+    /// write is about to happen ([`Announced::refusal`]).
+    #[cfg(test)]
+    fn refuses(&self, _path: &Path) -> bool {
+        false
+    }
 }
 
 /// The answer for a host with nobody listening: a bench, a tool, an engine
@@ -37,18 +44,47 @@ impl OwnWrites for NoOwnWrites {
 /// `begin_generated`). Calling one without announcing
 /// first doesn't compile.
 #[derive(Debug, Clone, Copy)]
-pub struct Announced<'a>(&'a Path);
+pub struct Announced<'a>(&'a Path, #[cfg(test)] Refuser<'a>);
+
+/// Who answers [`Announced::refusal`].
+#[cfg(test)]
+#[derive(Clone, Copy)]
+struct Refuser<'a>(Option<&'a dyn OwnWrites>);
+
+#[cfg(test)]
+impl std::fmt::Debug for Refuser<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Refuser")
+    }
+}
 
 impl<'a> Announced<'a> {
+    #[cfg(not(test))]
     pub(super) fn new(path: &'a Path) -> Self {
         Self(path)
+    }
+
+    #[cfg(test)]
+    pub(super) fn heard_by(path: &'a Path, host: &'a dyn OwnWrites) -> Self {
+        Self(path, Refuser(Some(host)))
+    }
+
+    /// Test seam: `Err` when the test has the disk refuse this write, as a folder without the rights does.
+    /// Each writer asks right where its own syscall would answer.
+    #[cfg(test)]
+    pub(crate) fn refusal(self) -> std::io::Result<()> {
+        const NO_RIGHTS: i32 = if cfg!(windows) { 5 } else { 13 }; // ERROR_ACCESS_DENIED, EACCES
+        match self.1.0.is_some_and(|host| host.refuses(self.0)) {
+            true => Err(std::io::Error::from_raw_os_error(NO_RIGHTS)),
+            false => Ok(()),
+        }
     }
 
     /// `path`, for a test that drives a writer directly and so stands in for
     /// the caller that would have announced it.
     #[cfg(test)]
     pub(crate) fn assumed(path: &'a Path) -> Self {
-        Self(path)
+        Self(path, Refuser(None))
     }
 
     /// The announced path.

@@ -30,6 +30,8 @@ pub(super) struct World {
     pub(super) files: u8,
     /// Whether each side also holds links (off where a link doesn't keep its text, `world.rs::links_keep_their_text`).
     pub(super) links: bool,
+    /// The engine is built to carry on past an item that fails (`crate::carry_on`).
+    pub(super) carries_on: bool,
     /// Seeds the picks, the sizes, and the dates.
     pub(super) seed: u16,
 }
@@ -67,6 +69,16 @@ pub(super) enum Cancel {
     RollBack(u8),
 }
 
+/// What goes wrong for one of the transfer's items, or for several, from its `k`th moment on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Fault {
+    Never,
+    /// Another program puts a file at the next name the transfer is about to take and finds free.
+    NameTaken(u8),
+    /// The disk refuses the next write or rename, and every third one after it.
+    Refused(u8),
+}
+
 /// One step. Its operands are selectors, resolved against the tree as the
 /// previous step left it, so dropping a step doesn't strand the rest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,6 +101,8 @@ pub(super) struct Step {
     pub(super) answer: ConflictResolution,
     pub(super) apply_to_all: bool,
     pub(super) cancel: Cancel,
+    /// Never one in a step that's canceled.
+    pub(super) fault: Fault,
 }
 
 impl Step {
@@ -109,23 +123,30 @@ impl Step {
                 0b11 => Cancel::RollBack(decode_k(b4)),
                 _ => Cancel::Never,
             },
+            fault: match (b0 >> 6, b2 >> 7) {
+                (0b01, 0) => Fault::NameTaken(decode_k(b4)),
+                (0b01, _) => Fault::Refused(decode_k(b4)),
+                _ => Fault::Never,
+            },
         }
     }
 
     fn encode(self) -> [u8; STEP_LEN] {
         let kind = KINDS.iter().position(|kind| *kind == self.kind).expect("a listed kind");
         let small = |value: usize| u8::try_from(value).expect("a small index");
-        let (cancel, k) = match self.cancel {
-            Cancel::Never => (0, 0),
-            Cancel::Keep(k) => (0b10, encode_k(k)),
-            Cancel::RollBack(k) => (0b11, encode_k(k)),
+        let (stop, refused, k) = match (self.cancel, self.fault) {
+            (Cancel::Keep(k), _) => (0b10, 0, encode_k(k)),
+            (Cancel::RollBack(k), _) => (0b11, 0, encode_k(k)),
+            (Cancel::Never, Fault::Never) => (0, 0, 0),
+            (Cancel::Never, Fault::NameTaken(k)) => (0b01, 0, encode_k(k)),
+            (Cancel::Never, Fault::Refused(k)) => (0b01, 1, encode_k(k)),
         };
         let b0 = small(kind)
             | u8::from(self.from == Side::B) << 3
             | u8::from(self.into == Side::B) << 4
             | u8::from(self.apply_to_all) << 5
-            | cancel << 6;
-        let b2 = self.to & 0x0f | small(policy_index(self.policy)) << 4;
+            | stop << 6;
+        let b2 = self.to & 0x0f | small(policy_index(self.policy)) << 4 | refused << 7;
         let b3 = small(answer_index(self.answer)) | self.first << 3;
         [b0, self.sources, b2, b3, k]
     }
@@ -152,6 +173,7 @@ impl Program {
                 layout: LAYOUTS[usize::from(flags & 0b11)],
                 files: (flags >> 2 & 0b111) + 1,
                 links: flags & 0b10_0000 != 0,
+                carries_on: flags & 0b100_0000 != 0,
                 seed: u16::from_le_bytes([s0, s1]),
             },
             steps: data
@@ -171,7 +193,8 @@ impl Program {
         let layout = LAYOUTS.iter().position(|layout| *layout == world.layout);
         let flags = u8::try_from(layout.expect("a listed layout")).expect("a small index")
             | (world.files - 1) << 2
-            | u8::from(world.links) << 5;
+            | u8::from(world.links) << 5
+            | u8::from(world.carries_on) << 6;
         let [s0, s1] = world.seed.to_le_bytes();
         let mut bytes = vec![flags, s0, s1];
         for step in self.steps.iter().take(MAX_STEPS) {
@@ -221,6 +244,17 @@ pub(super) fn candidates(program: &Program) -> Vec<Program> {
                 });
             }
         }
+        cuts.cut(|p| p.steps[at].fault = Fault::Never);
+        if let Fault::NameTaken(now) | Fault::Refused(now) = step.fault {
+            for k in every_k().into_iter().filter(|&k| k < now) {
+                cuts.cut(|p| {
+                    p.steps[at].fault = match step.fault {
+                        Fault::Refused(_) => Fault::Refused(k),
+                        _ => Fault::NameTaken(k),
+                    }
+                });
+            }
+        }
         cuts.cut(|p| p.steps[at].first = 0);
         for bit in 0..8 {
             cuts.cut(|p| p.steps[at].sources &= !(1 << bit));
@@ -230,6 +264,7 @@ pub(super) fn candidates(program: &Program) -> Vec<Program> {
         cuts.cut(|p| p.steps[at].policy = ConflictResolution::Skip);
     }
     cuts.cut(|p| p.world.links = false);
+    cuts.cut(|p| p.world.carries_on = false);
     cuts.cut(|p| p.world.layout = Layout::Flat);
     if program.world.files > 1 {
         cuts.cut(|p| p.world.files -= 1);
@@ -244,11 +279,12 @@ impl fmt::Debug for Program {
         let w = &self.world;
         writeln!(
             f,
-            "program {}: {:?} layout, {} files a side, links {}, seed {}",
+            "program {}: {:?} layout, {} files a side, links {}, carries on {}, seed {}",
             self.hex(),
             w.layout,
             w.files,
             w.links,
+            w.carries_on,
             w.seed
         )?;
         for (at, step) in self.steps.iter().enumerate() {
@@ -264,7 +300,7 @@ impl fmt::Debug for Program {
                     if step.policy == ConflictResolution::Stop {
                         write!(f, " answered {:?} (all: {})", step.answer, step.apply_to_all)?;
                     }
-                    writeln!(f, ", cancel {:?}", step.cancel)?;
+                    writeln!(f, ", cancel {:?}, fault {:?}", step.cancel, step.fault)?;
                 }
             }
         }

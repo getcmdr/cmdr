@@ -7,7 +7,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 
 use super::{SEED_DIR, SEEDS, Seed, file_name};
-use crate::fuzzing::program::{MAX_INPUT_LEN, Program};
+use crate::fuzzing::judge::Terminal;
+use crate::fuzzing::personality::{Pair, Personality};
+use crate::fuzzing::program::{Interrupt, InterruptKind, MAX_INPUT_LEN, Program, ZipOn};
 use crate::fuzzing::routes::{self, Route};
 use crate::fuzzing::run::{InterruptFate, Ran, StepOutcome, run_program};
 
@@ -79,6 +81,52 @@ fn every_seed_file_is_its_listed_program() {
     }
 }
 
+/// Whether every step of `program` runs undisturbed on volumes that refuse nothing.
+fn goes_undisturbed(program: &Program) -> bool {
+    let refuses = |personality: Personality| personality.deletes_fail() || personality.renames_fail();
+    let steady = match program.world.pair {
+        Pair::Two(a, b) => !refuses(a) && !refuses(b),
+        Pair::Same(a) => !refuses(a),
+    };
+    steady && (program.steps.iter()).all(|step| step.interrupt.kind == InterruptKind::None)
+}
+
+/// The seed on an engine that carries on past a failure: as clean, and the very same run where nothing fails.
+fn replay_carrying_on(seed: &Seed) {
+    let mut program = (seed.program)();
+    let off = run_program(&program);
+    program.world.carries_on = true;
+    let on = run_program(&program);
+    assert_ran_clean(seed.name, &on);
+    // Side by side, and on the blocking pool that reads an archive, two runs can take turns another way.
+    let in_one_order =
+        program.world.zip == ZipOn::Neither && off.steps.iter().all(|step| step.concurrency.is_none_or(|n| n == 1));
+    if goes_undisturbed(&program) && in_one_order {
+        assert_eq!(off.transcript, on.transcript, "{}", seed.name);
+    }
+}
+
+/// The seed with every undisturbed step losing one in three of the calls that carry an item over, from its
+/// call `k` on. Answers how many files its operations list as failed: every step is judged, and the list
+/// with it.
+fn replay_refusing_some(seed: &Seed, k: u8) -> usize {
+    let mut program = (seed.program)();
+    program.world.carries_on = true;
+    for step in &mut program.steps {
+        if step.interrupt.kind == InterruptKind::None {
+            step.interrupt = Interrupt {
+                kind: InterruptKind::RefuseSome,
+                k,
+            };
+        }
+    }
+    let ran = run_program(&program);
+    assert_ran_clean(seed.name, &ran);
+    (ran.steps.iter().filter_map(|step| step.terminal.as_ref()))
+        .map(Terminal::files_listed)
+        .sum()
+}
+
 /// Runs one seed from its committed bytes and holds it to everything a
 /// seed promises: clean, every step acted (but the one it names as refused,
 /// which refuses), every drawn interrupt fired, and
@@ -113,7 +161,7 @@ fn replay(seed: &Seed) {
     );
 }
 
-/// The shard's seeds twice each, then all of them again in reverse, as the
+/// The shard's seeds twice each, on an engine that carries on past a failure too, then all of them again in reverse, as the
 /// fuzz lane runs inputs one after another in one process: state a seed
 /// leaves can't change the next one's verdict.
 fn replay_shard(shard: usize) {
@@ -125,20 +173,36 @@ fn replay_shard(shard: usize) {
     for seed in seeds.iter().rev() {
         replay(seed);
     }
+    for seed in &seeds {
+        replay_carrying_on(seed);
+    }
+}
+
+/// The shard's seeds with refusals of its own from a few calls on, on an engine that carries on past them.
+fn refuse_shard(shard: usize) {
+    let seeds = SEEDS.iter().skip(shard).step_by(SHARDS);
+    let listed: usize = seeds
+        .flat_map(|seed| [4, 11, 18, 25].map(|k| replay_refusing_some(seed, k)))
+        .sum();
+    assert!(
+        listed > 0,
+        "nothing failed in shard {shard}, so its lists were never judged"
+    );
 }
 
 macro_rules! shards {
-    ($($name:ident = $shard:expr),* $(,)?) => {
+    ($run:ident: $($name:ident = $shard:expr),* $(,)?) => {
         $(
             #[test]
             fn $name() {
-                replay_shard($shard);
+                $run($shard);
             }
         )*
     };
 }
 
 shards!(
+    replay_shard:
     replay_shard_0 = 0,
     replay_shard_1 = 1,
     replay_shard_2 = 2,
@@ -147,6 +211,18 @@ shards!(
     replay_shard_5 = 5,
     replay_shard_6 = 6,
     replay_shard_7 = 7,
+);
+
+shards!(
+    refuse_shard:
+    refuse_shard_0 = 0,
+    refuse_shard_1 = 1,
+    refuse_shard_2 = 2,
+    refuse_shard_3 = 3,
+    refuse_shard_4 = 4,
+    refuse_shard_5 = 5,
+    refuse_shard_6 = 6,
+    refuse_shard_7 = 7,
 );
 
 /// The call each interrupted seed stops at, by its method and its first path (a scratch name without its

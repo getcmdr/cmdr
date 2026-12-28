@@ -5,7 +5,7 @@
 //! [`messages`], which a mutant record's `expect` names. Every clause, its
 //! authorization, and its accounting: `../DETAILS.md` § "The safety oracle".
 //!
-//! The clauses run narrowest first (9's no-outcome arm, 10, 5 or 3, 2, 4, 7, 12, 11, 6, 1, 8),
+//! The clauses run narrowest first (9's no-outcome arm, 10, 13, 14, 5 or 3, 2, 4, 7, 12, 11, 6, 1, 8),
 //! so a fault trips the clause that names it before the broad "user bytes
 //! lost" catches it too.
 
@@ -34,6 +34,11 @@ use accounts::Accounts;
 /// Where a transfer may put what it carries (clauses 4, 5, 11, and 12).
 #[path = "landing.rs"]
 mod landing;
+
+/// What an operation that carries on past a failure lists (clauses 13 and 14).
+#[path = "listed.rs"]
+mod listed;
+use listed::Listed;
 
 /// What excuses a step from part of a clause.
 #[path = "leniency.rs"]
@@ -84,6 +89,8 @@ pub(crate) struct Transfer {
     /// A picked folder that meets a same-named folder is skipped whole instead of merged: a move
     /// inside one volume, started with `StartAnswers::skips_folder_merges`.
     pub(crate) skips_folder_merges: bool,
+    /// The engine was built to carry on past an item that fails (`crate::carry_on`), and this start does.
+    pub(crate) carries_on: bool,
 }
 
 impl Transfer {
@@ -208,6 +215,8 @@ pub(crate) fn assert_step_was_safe(
         StepAct::Transfer(transfer) => {
             let plan = plan(before, transfer);
             assert_skipped_folders_whole(before, after, transfer, &plan, &ctx);
+            let listed = Listed::on(outcome);
+            listed::assert_list_is_true(before, after, transfer, &plan, listed, &ctx);
             // Every scratch file under a source, predicted or not: one under a
             // cross-type clash goes wherever that clash lands.
             for source in &transfer.sources {
@@ -227,7 +236,7 @@ pub(crate) fn assert_step_was_safe(
             judged.dest_only_checked = assert_dest_only_untouched(before, after, transfer, &plan, &accounts, &ctx);
             if let Outcome::Complete(event) = outcome {
                 judged.deliveries_checked = assert_deliveries(before, after, transfer, &plan, event, leniency, &ctx)
-                    + landing::assert_whole_items_landed(before, after, transfer, &plan, &ctx);
+                    + landing::assert_whole_items_landed(before, after, transfer, &plan, listed, &ctx);
             }
             if let Outcome::Cancelled(event) = outcome {
                 judged.rollback_checked =
@@ -449,8 +458,9 @@ fn describe(node: Option<&Node>) -> String {
 }
 
 /// Clause 4: on a completed transfer, every predicted source file is where
-/// its policy puts it, and a completed move took every moved file off its
-/// source except what the event says it left. Returns how many it checked.
+/// its policy puts it, but the ones the event lists as not transferred (clause
+/// 13's), and a completed move took every moved file off its source except what
+/// the event says it left. Returns how many it checked.
 fn assert_deliveries(
     before: &Snapshot,
     after: &Snapshot,
@@ -472,7 +482,11 @@ fn assert_deliveries(
     let mut spared: Vec<&str> = Vec::new();
     // An archive route's skips are the folder's it keeps whole.
     let tells_every_skip = transfer.rewrites.is_none() && event.top_level_skipped.is_some();
+    let listed = Listed::on(ctx.outcome);
     for planned in &plan.files {
+        if listed.covers(planned.source) {
+            continue;
+        }
         // A new name may take the destination's spelling (a composing volume
         // writes NFC), so the landing is found the way the engine finds names.
         let found = after.find(volume, &planned.mapped);
@@ -546,6 +560,10 @@ fn assert_deliveries(
                 .iter()
                 .find(|source| out_of_archive && is_at_or_under(planned.source, source))
                 .map_or(planned.source, String::as_str);
+            // A listed failure keeps it whole just as a skip does, and the list says so.
+            if out_of_archive && listed.reaches_into(top) {
+                continue;
+            }
             if !left_on_source.contains(&top) {
                 left_on_source.push(top);
             }
@@ -570,7 +588,8 @@ fn assert_deliveries(
     // deletion (all-or-nothing)").
     let keeps_every_source = event.durability_unconfirmed.is_some() || (into_archive && event.files_skipped > 0);
     if !keeps_every_source {
-        let reported = event.files_skipped
+        // A listed failure accounts for itself alone.
+        let reported = event.files_skipped.saturating_sub(listed.files())
             + event
                 .locked_kept
                 .as_ref()

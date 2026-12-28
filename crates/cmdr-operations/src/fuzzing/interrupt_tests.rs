@@ -219,9 +219,10 @@ fn an_aside_whose_delete_the_volume_refuses_stays_on_record() {
     // Byte 8 was `0xf9` as found: a kind nibble past the list, which read as its index
     // modulo the list. Re-spelled at its index (`0xf0`, Copy) once the list grew. The flags byte
     // was `0xf6`: its free top bit became the agent flag, so it's cleared (a person's program).
+    // The first byte was `0xa4`: bit 2 became the switch that carries on, so it's cleared too.
     // The last byte is the call it breaks, the aside's delete.
     let program = Program::decode(&[
-        0xa4, 0x43, 0x00, 0x9b, 0x6c, 0x76, 0xa4, 0x6a, 0xf0, 0xec, 0x26, 0x9b, 0x01, 25,
+        0xa0, 0x43, 0x00, 0x9b, 0x6c, 0x76, 0xa4, 0x6a, 0xf0, 0xec, 0x26, 0x9b, 0x01, 25,
     ]);
     let ran = run_program(&program);
     let fired = fired(&ran, 0);

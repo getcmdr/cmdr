@@ -69,6 +69,7 @@ pub(crate) fn world(layout: Layout, pair: Pair, files: u8, seed: u16) -> World {
         files,
         barriers: Barriers::EveryNote,
         agent: false,
+        carries_on: false,
         seed,
     }
 }

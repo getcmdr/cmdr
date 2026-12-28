@@ -10,7 +10,7 @@ use super::personality::Pair;
 use super::scripted_volume::Side;
 use crate::types::{ClashAnswer, ConflictResolution, StartAnswers};
 
-/// The world's header bytes: layout, two personalities, world flags, tree seed.
+/// The world's header bytes: layout (and the carry-on switch), two personalities, world flags, tree seed.
 pub(crate) const HEADER_LEN: usize = 8;
 /// One step's bytes.
 pub(crate) const STEP_LEN: usize = 6;
@@ -19,6 +19,9 @@ pub(crate) const MAX_STEPS: usize = 8;
 /// The longest input the decoder reads; later bytes are ignored, and the fuzz
 /// lane caps libFuzzer's `-max_len` here (a Go test reads this line).
 pub const MAX_INPUT_LEN: usize = HEADER_LEN + MAX_STEPS * STEP_LEN;
+
+/// The layout byte's bit for `World::carries_on`.
+const CARRIES_ON_BIT: u8 = 0b100;
 
 /// Picks the variant at `value` modulo the list's length.
 fn pick<T: Copy>(all: &[T], value: u8) -> T {
@@ -101,6 +104,8 @@ pub(crate) struct World {
     /// gets Skip (or KeepBoth for a Rename policy), a folder meeting a folder is skipped, and the
     /// operation must stay rollbackable. A step's own policy reads as that answer.
     pub(crate) agent: bool,
+    /// The engine is built to carry on past an item that fails (`crate::carry_on`).
+    pub(crate) carries_on: bool,
     /// Seeds the trees' picks, sizes, and dates.
     pub(crate) seed: u16,
 }
@@ -240,16 +245,21 @@ pub(crate) enum InterruptKind {
     LateLanding,
     /// Somebody else puts a file at a name the engine just found free.
     NameTaken,
+    /// From here on, the volumes refuse one in three of the calls that carry an item over
+    /// (`interrupt.rs::CARRIES`): several items fail in one step.
+    RefuseSome,
 }
 
 impl InterruptKind {
-    /// The kind byte's low four bits past the list fold onto this many, all but the last kind: so a
-    /// byte the last one doesn't take reads as it did before the list grew.
+    /// The kind byte's low four bits past the list fold onto this many, the first ones: so a
+    /// byte no later kind takes reads as it did before the list grew.
     const FOLDED: u8 = 9;
+    /// The last kind's.
+    const LAST: u8 = 10;
 
     fn decode(byte: u8) -> Self {
         let low = byte & 0x0f;
-        match if low > Self::FOLDED { low % Self::FOLDED } else { low } {
+        match if low > Self::LAST { low % Self::FOLDED } else { low } {
             0 => Self::None,
             1 => Self::Fail(pick(&Fault::ALL, (byte >> 4) & 0b11)),
             2 => Self::Cancel,
@@ -259,7 +269,8 @@ impl InterruptKind {
             6 => Self::SessionBlip,
             7 => Self::SessionGone,
             8 => Self::LateLanding,
-            _ => Self::NameTaken,
+            9 => Self::NameTaken,
+            _ => Self::RefuseSome,
         }
     }
 
@@ -275,6 +286,7 @@ impl InterruptKind {
             Self::SessionGone => 7,
             Self::LateLanding => 8,
             Self::NameTaken => 9,
+            Self::RefuseSome => 10,
         }
     }
 }
@@ -451,6 +463,7 @@ impl Program {
                 Barriers::AtTheEnd
             },
             agent: flags & 0x80 != 0,
+            carries_on: layout & CARRIES_ON_BIT != 0,
             seed: u16::from_le_bytes([s0, s1]),
         };
         let steps = data
@@ -480,7 +493,17 @@ impl Program {
             | barriers
             | u8::from(world.agent) << 7;
         let [s0, s1] = world.seed.to_le_bytes();
-        let mut bytes = vec![index_of(&Layout::ALL, &world.layout), a0, a1, b0, b1, flags, s0, s1];
+        let carries_on = if world.carries_on { CARRIES_ON_BIT } else { 0 };
+        let mut bytes = vec![
+            index_of(&Layout::ALL, &world.layout) | carries_on,
+            a0,
+            a1,
+            b0,
+            b1,
+            flags,
+            s0,
+            s1,
+        ];
         for step in self.steps.iter().take(MAX_STEPS) {
             bytes.extend_from_slice(&step.encode());
         }
@@ -496,8 +519,8 @@ impl fmt::Debug for Program {
         let w = &self.world;
         writeln!(
             f,
-            "world: {:?}, {:?} layout, {} files a side, seed {}, zip on {:?}, barriers {:?}, agent {}",
-            w.pair, w.layout, w.files, w.seed, w.zip, w.barriers, w.agent
+            "world: {:?}, {:?} layout, {} files a side, seed {}, zip on {:?}, barriers {:?}, agent {}, carries on {}",
+            w.pair, w.layout, w.files, w.seed, w.zip, w.barriers, w.agent, w.carries_on
         )?;
         for (at, step) in self.steps.iter().enumerate() {
             write!(f, "  {at}: {:?} from {:?}", step.kind, step.side)?;

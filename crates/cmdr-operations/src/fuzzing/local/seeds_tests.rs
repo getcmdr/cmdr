@@ -7,8 +7,8 @@ use super::super::program::Layout;
 use super::super::scripted_volume::Side::{self, A, B};
 use super::hunt_tests::kind_of;
 use super::program::StepKind::{Copy, Move, Touch, Undo};
-use super::program::{Cancel, Program, Step, StepKind, World};
-use super::run::run_program;
+use super::program::{Cancel, Fault, Program, Step, StepKind, World};
+use super::run::{StepRecord, run_program};
 use super::world::links_keep_their_text;
 use crate::types::ConflictResolution::{
     self as Policy, Overwrite, OverwriteOlder, OverwriteSmaller, Rename, Skip, Stop,
@@ -21,6 +21,7 @@ fn on(layout: Layout, seed: u16, links: bool, steps: Vec<Step>) -> Program {
             layout,
             files: 8,
             links,
+            carries_on: false,
             seed,
         },
         steps,
@@ -72,6 +73,7 @@ fn transfer(kind: StepKind, (from, first, more): (Side, u8, u8), (into, to): (Si
         answer: Overwrite,
         apply_to_all: true,
         cancel: Cancel::Never,
+        fault: Fault::Never,
     }
 }
 
@@ -89,13 +91,33 @@ fn cancelled(step: Step, cancel: Cancel) -> Step {
     Step { cancel, ..step }
 }
 
+/// A step in which something goes wrong for some of its items.
+fn with_fault(step: Step, fault: Fault) -> Step {
+    Step { fault, ..step }
+}
+
+/// `program` with an engine that carries on past an item that fails.
+fn carrying_on(mut program: Program) -> Program {
+    program.world.carries_on = true;
+    program
+}
+
+/// How a step ended, and how many files it listed as failed, when it did any.
+fn end_of(record: &StepRecord) -> String {
+    let end = kind_of(&record.outcome);
+    match record.listed {
+        0 => end.to_owned(),
+        files => format!("{end} but for {files}"),
+    }
+}
+
 /// Runs `program` and holds each step to its listed end; a cancel it draws must fire.
 fn replay(program: &Program, ends: &[&str]) {
     if program.world.links && !links_keep_their_text() {
         return; // Its picks count on links the tree doesn't hold there.
     }
     let ran = run_program(program);
-    let came: Vec<&str> = ran.steps.iter().map(|step| kind_of(&step.outcome)).collect();
+    let came: Vec<String> = ran.steps.iter().map(end_of).collect();
     let resolved: Vec<&str> = ran.steps.iter().map(|step| step.resolved.as_str()).collect();
     assert_eq!(came, ends, "{program:?}{resolved:#?}");
     for (at, (step, record)) in program.steps.iter().zip(&ran.steps).enumerate() {
@@ -103,6 +125,11 @@ fn replay(program: &Program, ends: &[&str]) {
         assert_eq!(
             record.cancelled, draws,
             "step {at}'s cancel went dead: {program:?}{resolved:#?}"
+        );
+        let faulted = step.fault != Fault::Never;
+        assert_eq!(
+            record.faulted, faulted,
+            "step {at}'s fault went dead: {program:?}{resolved:#?}"
         );
     }
 }
@@ -263,8 +290,95 @@ seeds! {
     // As the hunt shrunk it: "Overwrite all smaller", answered at a question nobody gets asked.
     a_copy_asks_nothing_where_another_picked_file_waits:
         Program::from_hex("032dbe10601f020019021532001818000b00") => ["completed", "completed", "completed"];
+    a_copy_stops_at_a_name_somebody_took:
+        twins(vec![with_fault(transfer(Copy, (A, NOTES, 0b11), (B, INBOX), Skip), Fault::NameTaken(0))]) => ["failed"];
+    a_copy_goes_on_past_a_name_somebody_took_and_undoes:
+        carrying_on(twins(vec![
+            with_fault(transfer(Copy, (A, NOTES, 0b11), (B, INBOX), Skip), Fault::NameTaken(0)),
+            undo(0),
+        ])) => ["completed but for 1", "undone"];
+    a_copy_goes_on_past_what_the_disk_refuses_and_undoes:
+        carrying_on(twins(vec![
+            with_fault(transfer(Copy, (A, ALBUM, 0b1000), (B, INBOX), Skip), Fault::Refused(0)),
+            undo(0),
+        ])) => ["completed but for 2", "undone"];
+    a_move_goes_on_past_what_the_disk_refuses_and_undoes:
+        carrying_on(twins(vec![
+            with_fault(transfer(Move, (A, NOTES, 0b11), (B, INBOX), Skip), Fault::Refused(0)),
+            undo(0),
+        ])) => ["completed but for 1", "undone"];
+    a_merging_move_goes_on_past_what_the_disk_refuses:
+        carrying_on(twins(vec![
+            with_fault(transfer(Move, (A, ALBUM, 0b1000), (B, ROOT), Overwrite), Fault::Refused(0)),
+        ])) => ["completed but for 1"];
+    a_staged_move_goes_on_past_what_it_cannot_copy_and_undoes:
+        carrying_on(led_nowhere(vec![
+            with_fault(transfer(Move, (B, 11, 0b11), (A, 1), Skip), Fault::Refused(0)),
+            undo(0),
+        ])) => ["completed but for 2", "undone"];
+    a_staged_move_goes_on_past_what_it_cannot_land_and_undoes:
+        carrying_on(led_nowhere(vec![
+            with_fault(transfer(Move, (B, 11, 0b11), (A, 1), Skip), Fault::Refused(24)),
+            undo(0),
+        ])) => ["completed but for 1", "undone"];
+    // As the hunt found it: the one file in a folder wasn't copied, and then the folder didn't land.
+    a_folder_that_fails_after_a_file_in_it_is_listed_once:
+        Program::from_hex("62803e5170b07200") => ["completed but for 1"];
     an_overwrite_cannot_be_undone:
         twins(vec![transfer(Copy, (A, NOTES, 0), (B, ROOT), Overwrite), undo(0)]) => ["completed", "undo refused"];
+}
+
+/// ❗ Every seed with a working disk ends the same whether its engine would carry on past a failure or not:
+/// the same moments, events, and files.
+#[test]
+fn the_switch_changes_nothing_where_nothing_fails() {
+    for program in [rolled_back(), undone(), staged()] {
+        let (off, on) = (run_program(&program), run_program(&carrying_on(program.clone())));
+        assert!(!off.transcript.is_empty());
+        assert_eq!(off.transcript, on.transcript, "{program:?}");
+    }
+}
+
+/// A staged move that lands whole.
+fn staged() -> Program {
+    led_nowhere(vec![transfer(Move, (B, 11, 0b1), (A, INBOX), Skip)])
+}
+
+/// `step`'s program with a fault at every third moment of its first ones, each kind: every step is judged, and
+/// some of them list a failure.
+fn sweep(program: fn(Vec<Step>) -> Program, step: Step, moments: std::ops::Range<u8>) {
+    let mut listed = 0;
+    for k in moments.step_by(3) {
+        for fault in [Fault::NameTaken(k), Fault::Refused(k)] {
+            let program = carrying_on(program(vec![with_fault(step, fault), undo(0)]));
+            listed += run_program(&program).steps[0].listed;
+        }
+    }
+    assert!(listed > 2, "too little failed, the listed files: {listed}");
+}
+
+#[test]
+fn a_copy_carries_on_past_a_failure_at_any_moment() {
+    sweep(twins, transfer(Copy, (A, ALBUM, 0b1000), (B, INBOX), Skip), 0..30);
+}
+
+#[test]
+fn a_copy_that_overwrites_carries_on_past_a_failure_at_any_moment() {
+    sweep(twins, transfer(Copy, (A, ALBUM, 0b1000), (B, ROOT), Overwrite), 0..30);
+}
+
+#[test]
+fn a_merging_move_carries_on_past_a_failure_at_any_moment() {
+    sweep(twins, transfer(Move, (A, ALBUM, 0b1000), (B, ROOT), Overwrite), 0..18);
+}
+
+/// ❗ In its copy phase, in its landing, and at a name somebody took.
+#[test]
+fn a_staged_move_carries_on_past_a_failure_at_any_moment() {
+    let step = transfer(Move, (B, 11, 0b11), (A, 1), Skip);
+    if links_keep_their_text() {
+        sweep(led_nowhere, step, 0..27);
+    }
 }
 
 /// Six steps, a move rolled back last: what `judge_tests.rs` shrinks.

@@ -30,7 +30,7 @@ use crate::host::OwnWrites;
 /// What a breach's message starts with.
 pub(super) const OUT_OF_BOUNDS: &str = "a program reached outside its scratch folder";
 
-/// The scratch folder's edge, as the engine's `OwnWrites`.
+/// The scratch folder's edge, as the engine's `OwnWrites`, which is also where a step's fault comes in.
 pub(super) struct Fence {
     root: PathBuf,
     /// `root` through every link on the way to it, what a resolved path is held to.
@@ -116,6 +116,11 @@ impl OwnWrites for Fence {
         }
         let shown = path.strip_prefix(&self.root).unwrap_or(path);
         self.moments.pass(&format!("write {}", shown.display()));
+        self.moments.take_the_name(path, shown);
+    }
+
+    fn refuses(&self, _path: &Path) -> bool {
+        self.moments.refuse()
     }
 }
 

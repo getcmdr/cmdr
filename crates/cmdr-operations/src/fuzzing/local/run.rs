@@ -3,6 +3,7 @@
 //! reaches, waited on until it settles, and judged by the step oracle against
 //! what the disk held before and after it. Why each choice: `DETAILS.md`.
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
@@ -19,7 +20,7 @@ use super::super::run::{alone_with_ordered_names, canonical};
 use super::super::sink::{EventLog, StepSink};
 use super::fence::{Fence, assert_links_stay_inside};
 use super::fenced_volume::FencedVolume;
-use super::program::{Cancel, Program, Step, StepKind};
+use super::program::{Cancel, Fault, Program, Step, StepKind};
 use super::world::{CLEANED_BY, DISK, Disk};
 use crate::Operations;
 use crate::conflict_slot::ArmedConflict;
@@ -28,7 +29,7 @@ use crate::host::{OperationEventSink, SinkDecorator};
 use crate::testing::TestOperationLog;
 use crate::transfer::volume::messages::NEVER_SETTLED;
 use crate::transfer::volume::{
-    Leniency, ProgramWatch, Snapshot, StepAct, Transfer, UndoTransferAct, assert_step_was_safe,
+    Leniency, Node, ProgramWatch, Snapshot, StepAct, Transfer, UndoTransferAct, assert_step_was_safe,
 };
 use crate::types::{
     VolumeCopyConfig, WriteOperationError, WriteOperationStartResult, WriteProgressEvent, WriteSourceItemDoneEvent,
@@ -58,6 +59,10 @@ pub(super) struct StepRecord {
     pub(super) outcome: StepOutcome,
     /// Whether its cancel fired (`false` when it drew none, or `k` was past its last moment).
     pub(super) cancelled: bool,
+    /// Whether something went wrong as its fault says.
+    pub(super) faulted: bool,
+    /// How many files it listed as not transferred.
+    pub(super) listed: usize,
 }
 
 /// How a step ended.
@@ -99,9 +104,78 @@ struct Count {
     /// The engine, the cancel, and how many moments are left before it.
     armed: Option<(Weak<crate::Inner>, bool, usize)>,
     fired: bool,
+    fault: Trouble,
+    /// What was there before the step, from the scratch folder, each with whether it's a folder.
+    there: HashMap<String, bool>,
+}
+
+/// Where a step's fault is.
+// DEFAULT-OK: a step without one.
+#[derive(Default)]
+enum Trouble {
+    #[default]
+    None,
+    /// Not before so many more moments.
+    Waiting(Fault, usize),
+    /// Another program took the name at this path (from the scratch folder), with these bytes.
+    Took(String, Vec<u8>),
+    /// The disk refused one, and has been asked so many times since.
+    Refusing(usize),
 }
 
 impl Moments {
+    /// Arms a step's fault, or none, on the disk as it is `before` the step.
+    fn arm_fault(&self, fault: Fault, before: &Snapshot) {
+        let mut count = self.state.lock_ignore_poison();
+        let there = before.entries(DISK);
+        count.there = there
+            .map(|(path, node)| (path.to_owned(), matches!(node, Node::Dir)))
+            .collect();
+        count.fault = match fault {
+            Fault::Never => Trouble::None,
+            Fault::NameTaken(k) | Fault::Refused(k) => Trouble::Waiting(fault, usize::from(k)),
+        };
+    }
+
+    /// Ends the step's fault, and answers what it did.
+    fn disarm_fault(&self) -> Trouble {
+        std::mem::take(&mut self.state.lock_ignore_poison().fault)
+    }
+
+    /// Puts another program's file at `path`, the next name the transfer is about to take, when that's
+    /// what the step has go wrong and nothing is there. `shown` is the path from the scratch folder.
+    /// ❗ Only at a free name in a folder that was there before: the judge takes the file for one the
+    /// transfer found.
+    pub(super) fn take_the_name(&self, path: &Path, shown: &Path) {
+        let mut count = self.state.lock_ignore_poison();
+        let shown = format!("/{}", crate::wire_paths::engine_text(shown).replace('\\', "/"));
+        let folder = shown.rsplit_once('/').map_or("", |(folder, _)| folder);
+        let is_scratch = shown.split('/').any(cmdr_fs::staging::is_cmdr_scratch_name);
+        let is_theirs = count.there.get(folder) == Some(&true) && !count.there.contains_key(&shown) && !is_scratch;
+        if !matches!(count.fault, Trouble::Waiting(Fault::NameTaken(_), 0)) || !is_theirs || taken(path) {
+            return;
+        }
+        let bytes = format!("taken at {shown}|somebody else's file").into_bytes();
+        if cmdr_fs::disk::create_new(path)
+            .and_then(|mut file| std::io::Write::write_all(&mut file, &bytes))
+            .is_ok()
+        {
+            count.fault = Trouble::Took(shown, bytes);
+        }
+    }
+
+    /// Whether the disk refuses the write that is about to happen.
+    pub(super) fn refuse(&self) -> bool {
+        let mut count = self.state.lock_ignore_poison();
+        let asked = match count.fault {
+            Trouble::Waiting(Fault::Refused(_), 0) => 0,
+            Trouble::Refusing(asked) => asked + 1,
+            _ => return false,
+        };
+        count.fault = Trouble::Refusing(asked);
+        asked.is_multiple_of(3)
+    }
+
     /// Arms the step's cancel, or none.
     fn arm(&self, engine: &Operations, cancel: Cancel) {
         let mut count = self.state.lock_ignore_poison();
@@ -126,6 +200,9 @@ impl Moments {
         let due = {
             let mut count = self.state.lock_ignore_poison();
             count.seen.push(what.to_owned());
+            if let Trouble::Waiting(_, left) = &mut count.fault {
+                *left = left.saturating_sub(1);
+            }
             match &mut count.armed {
                 Some((_, _, left)) if *left > 0 => {
                     *left -= 1;
@@ -144,6 +221,11 @@ impl Moments {
         self.state.lock_ignore_poison().fired = true;
         true
     }
+}
+
+/// Whether something has the name at `path`, a link that leads nowhere too.
+fn taken(path: &Path) -> bool {
+    cmdr_fs::disk::symlink_metadata(path).is_ok()
 }
 
 /// The shared sink, with each event a moment first. A cancel at a prompt goes
@@ -213,6 +295,8 @@ struct Rig {
     disk: Disk,
     log: Arc<EventLog>,
     moments: Arc<Moments>,
+    /// Whether its engine goes on past an item that fails.
+    carries_on: bool,
 }
 
 /// Which picked items the harness puts on another disk: a link that leads nowhere.
@@ -240,8 +324,12 @@ async fn run(program: &Program, patience: Duration) -> Ran {
         .volume_host(host)
         // What sends a program's move through staging: a picked link that leads nowhere.
         .items_on_another_disk(is_on_another_disk)
-        .operation_log(journal.log().clone())
-        .build();
+        .operation_log(journal.log().clone());
+    let engine = match program.world.carries_on {
+        true => engine.carrying_on_past_failures(),
+        false => engine,
+    }
+    .build();
     let rig = Rig {
         engine,
         volume,
@@ -249,6 +337,7 @@ async fn run(program: &Program, patience: Duration) -> Ran {
         disk,
         log: Arc::new(EventLog::default()),
         moments,
+        carries_on: program.world.carries_on,
     };
     let mut transfers: Vec<Transferred> = Vec::new();
     let mut steps = Vec::new();
@@ -262,7 +351,7 @@ async fn run(program: &Program, patience: Duration) -> Ran {
         assert_links_stay_inside(rig.disk.root());
         let done = match step.kind {
             StepKind::Copy | StepKind::Move => {
-                let done = rig.transfer(step, &fence).await;
+                let done = rig.transfer(step, &fence, &before).await;
                 if done.record.outcome != StepOutcome::Completed {
                     rig.disk.wait_for_cleanups(&before, patience);
                 }
@@ -278,6 +367,11 @@ async fn run(program: &Program, patience: Duration) -> Ran {
         // Before the judge, whose own finding would end the program first.
         rig.disk.assert_neighbors_untouched();
         let after = rig.disk.snapshot();
+        if let Some((path, bytes)) = done.took {
+            // It was there before the transfer took anything to that name, and owes it what it owes
+            // every file it found.
+            before.insert(DISK, &path, Node::File { bytes, modified: None });
+        }
         if let Some(act) = &done.act {
             last = at;
             let outcome = Terminal::outcome(done.terminal.as_ref(), done.id.is_some());
@@ -314,6 +408,8 @@ struct Done {
     /// Whether it moved files and links between two disks, so an undo finds them there. Not with a
     /// folder picked: the engine asks the real disk whether one rename carries that, which says yes.
     between_disks: bool,
+    /// Another program's file at a name the transfer was about to take: its path, and its bytes.
+    took: Option<(String, Vec<u8>)>,
 }
 
 impl Done {
@@ -323,17 +419,20 @@ impl Done {
                 resolved,
                 outcome,
                 cancelled: false,
+                faulted: false,
+                listed: 0,
             },
             act,
             terminal: None,
             id: None,
             between_disks: false,
+            took: None,
         }
     }
 }
 
 impl Rig {
-    async fn transfer(&self, step: &Step, fence: &Fence) -> Done {
+    async fn transfer(&self, step: &Step, fence: &Fence, before: &Snapshot) -> Done {
         let mut entries = self.disk.entries(step.from);
         let first = usize::from(step.first) % entries.len().max(1);
         entries.rotate_left(first);
@@ -370,6 +469,7 @@ impl Rig {
             ..VolumeCopyConfig::default()
         };
         self.moments.arm(&self.engine, step.cancel);
+        self.moments.arm_fault(step.fault, before);
         let (from, into, dest_text) = (
             DEFAULT_VOLUME_ID.to_owned(),
             DEFAULT_VOLUME_ID.to_owned(),
@@ -404,6 +504,11 @@ impl Rig {
         };
         let id = self.settle(&sink, started).await;
         let cancelled = self.moments.disarm();
+        let (faulted, took) = match self.moments.disarm_fault() {
+            Trouble::None | Trouble::Waiting(..) => (false, None),
+            Trouble::Refusing(_) => (true, None),
+            Trouble::Took(path, bytes) => (true, Some((path, bytes))),
+        };
         let terminal = sink
             .terminal()
             .map(|terminal| terminal.spelled_from(&self.disk.root_text()));
@@ -417,6 +522,8 @@ impl Rig {
                 resolved,
                 outcome,
                 cancelled,
+                faulted,
+                listed: terminal.as_ref().map_or(0, Terminal::files_listed),
             },
             act: Some(StepAct::Transfer(Transfer {
                 is_move,
@@ -428,10 +535,12 @@ impl Rig {
                 answer: step.answer,
                 rewrites: None,
                 skips_folder_merges: false,
+                carries_on: self.carries_on,
             })),
             terminal,
             id,
             between_disks,
+            took,
         }
     }
 
