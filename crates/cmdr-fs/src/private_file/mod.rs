@@ -58,8 +58,10 @@ pub fn write_atomically(path: &Path, contents: &[u8]) -> io::Result<()> {
 
 /// Removes the regular files beside `path` named like its temps (`<name>.cmdr-tmp-<uuid>`,
 /// `staging::temp_sibling_prefix`). A link or a folder with that shape stays. Best effort: a temp
-/// that can't be listed or removed is left for the next write.
-fn sweep_crashed_temps(path: &Path) {
+/// that can't be listed or removed is left for the next write. For a writer that replaces a file
+/// its own way (`cmdr-agent-connect`), with the same one-writer-at-a-time rule as
+/// [`write_atomically`].
+pub fn sweep_crashed_temps(path: &Path) {
     let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
         return;
     };
