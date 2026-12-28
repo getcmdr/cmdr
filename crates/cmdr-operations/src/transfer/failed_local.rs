@@ -18,6 +18,8 @@ pub(super) enum Place {
     At {
         path: PathBuf,
         was_taken: bool,
+        /// Where a staged item goes from `path` at the end: what the person has there is the original.
+        ends_up: Option<PathBuf>,
     },
 }
 
@@ -31,7 +33,16 @@ impl Place {
         Self::At {
             was_taken: path_exists_or_is_symlink(&path),
             path,
+            ends_up: None,
         }
+    }
+
+    /// The place is in a staging folder, and what lands there goes on to the path `end` answers.
+    pub(super) fn ending_up_at(mut self, end: impl FnOnce() -> Option<PathBuf>) -> Self {
+        if let Self::At { ends_up, .. } = &mut self {
+            *ends_up = end();
+        }
+        self
     }
 }
 
@@ -49,8 +60,17 @@ impl FailedLocal<'_> {
     /// Whether the operation goes on without it. The caller keeps it out of every ledger of what was
     /// carried.
     pub(super) fn is_left_out(&self, state: &WriteOperationState, error: &WriteOperationError) -> bool {
-        let Place::At { path, was_taken } = self.place else {
+        let Place::At {
+            path,
+            was_taken,
+            ends_up,
+        } = self.place
+        else {
             return false;
+        };
+        let at_its_place = match AtItsPlace::of(*was_taken, path_exists_or_is_symlink(path)) {
+            AtItsPlace::Nothing if ends_up.as_deref().is_some_and(path_exists_or_is_symlink) => AtItsPlace::TheOriginal,
+            there => there,
         };
         let source = match error {
             WriteOperationError::SourceNotFound { .. } => look_at_source(self.original),
@@ -63,7 +83,7 @@ impl FailedLocal<'_> {
             place: engine_text(path),
             error,
             source,
-            at_its_place: AtItsPlace::of(*was_taken, path_exists_or_is_symlink(path)),
+            at_its_place,
         })
     }
 }

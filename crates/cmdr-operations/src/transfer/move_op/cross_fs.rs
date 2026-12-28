@@ -304,6 +304,14 @@ pub(in crate::transfer) fn move_with_staging(
             let write_root = staged_at.folder_of(&file_info.path).unwrap_or(&staging_dir);
             let place = Place::before(state, || {
                 apply_dir_remap(&staged_at.file(file_info, &staging_dir), &dir_remap)
+            })
+            .ending_up_at(|| {
+                let staged = staged_at.file(file_info, &staging_dir);
+                staged
+                    .strip_prefix(write_root)
+                    .ok()
+                    // allowed-std-join: the local move's native paths
+                    .map(|under| destination.join(under))
             });
             let verdict = copy_single_item(
                 &file_info.path,
@@ -474,6 +482,8 @@ pub(in crate::transfer) fn move_with_staging(
                 let leaf = config.leaves.leaf_of(source).unwrap_or_default();
                 destination.join(leaf) // allowed-std-join: the local move's native paths
             });
+            // Why a resolved clash that lands ends the undo.
+            let voids_the_undo = Cell::new(None);
             let mut land = || -> Result<(), WriteOperationError> {
                 // Pause gate at the item boundary, so every loop in the engine parks
                 // on the same promise. The recursive merge below carries its own.
@@ -605,22 +615,16 @@ pub(in crate::transfer) fn move_with_staging(
                             // or over a file whose bytes are now gone, and rows can't
                             // be amended after the fact — so the operation says
                             // honestly that it can't be reversed.
-                            let void_the_undo = || {
-                                journal::note_not_rollbackable(
-                                    state.scope(),
-                                    if resolved.path == final_path {
-                                        cmdr_operation_log::types::NotRollbackableReason::Overwrote
-                                    } else {
-                                        cmdr_operation_log::types::NotRollbackableReason::StagedConflictResolved
-                                    },
-                                );
+                            // ❗ One that fails says so too when it ends the move (below): nobody
+                            // can tell then how far it got. One the move goes on without replaced nothing.
+                            let why = if resolved.path == final_path {
+                                cmdr_operation_log::types::NotRollbackableReason::Overwrote
+                            } else {
+                                cmdr_operation_log::types::NotRollbackableReason::StagedConflictResolved
                             };
-                            // One that fails here and stays behind replaced nothing, so it voids nothing.
-                            if !state.carry_on.is_on() {
-                                void_the_undo();
-                            }
+                            voids_the_undo.set(Some(why));
                             move_resolved_into_place(state, &staged_path, landing, onto, None, &mut unused)?;
-                            void_the_undo();
+                            journal::note_not_rollbackable(state.scope(), why);
                             landings.insert(staged_path.clone(), resolved.path);
                         }
                         ClashOutcome::Leave(why) => {
@@ -660,6 +664,9 @@ pub(in crate::transfer) fn move_with_staging(
                     place: &place,
                 };
                 if !failed.is_left_out(state, &error) {
+                    if let Some(why) = voids_the_undo.get() {
+                        journal::note_not_rollbackable(state.scope(), why);
+                    }
                     return Err(error);
                 }
                 // Phase 4 keeps what's in here, and everything under it.
