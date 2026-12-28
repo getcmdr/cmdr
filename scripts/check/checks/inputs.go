@@ -120,6 +120,7 @@ var rustMemberTrees = []rustMemberTree{
 	{Pkg: "cmdr", Kind: KindApp, Glob: "apps/desktop/src-tauri/**"},
 	{Pkg: "cmdr-about", Kind: KindApp, Glob: "crates/cmdr-about/**"},
 	{Pkg: "cmdr-agent", Kind: KindApp, Glob: "crates/cmdr-agent/**"},
+	{Pkg: "cmdr-agent-connect", Kind: KindApp, Glob: "crates/cmdr-agent-connect/**"},
 	{Pkg: "cmdr-agent-memory", Kind: KindApp, Glob: "crates/cmdr-agent-memory/**"},
 	{Pkg: "cmdr-agent-tools", Kind: KindApp, Glob: "crates/cmdr-agent-tools/**"},
 	{Pkg: "cmdr-adb", Kind: KindApp, Glob: "crates/cmdr-adb/**"},

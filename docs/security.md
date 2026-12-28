@@ -376,6 +376,8 @@ backup privilege, unaudited by default. Mechanism and why the DACL holds nothing
   the person can read the key, so it's never called tamper-proof. A file that fails its MAC or doesn't parse is moved
   aside (`agent-grants.json.set-aside-<millis>`) and grants nothing. A macOS release build keeps grants in a data
   protection keychain item instead (below), never in this file.
+- **An agent app's MCP config that Cmdr makes new** (`crates/cmdr-agent-connect/`), where the person may later add
+  tokens. One that exists keeps its own permissions, and its `.cmdr-backup` gets the same.
 - **Linux's `smbclient -A` auth file**, an SMB password for one share listing.
 
 Not covered, on purpose: `tauri-mcp.port` (a port, written by the dev wrapper, not the app) and the instance lock's pid

@@ -1,0 +1,38 @@
+[package]
+name = "cmdr-agent-connect"
+version = "0.0.0"
+edition = "2024"
+license = "LicenseRef-BSL-1.1"
+publish = false
+
+# The house lint set lives in the workspace root's `[workspace.lints]`, so this
+# crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
+# one lint that stays at the crate root instead (it's judged per compilation unit).
+[lints]
+workspace = true
+
+[dependencies]
+# The private temp file, its name, the metadata a replacement keeps, file identity, OS error
+# classes, the folder sync, and `disk` for every other call on a path.
+cmdr-fs = { path = "../cmdr-fs" }
+# `rename_local_exclusive`: publishing a file without replacing one that appeared meanwhile.
+cmdr-local = { path = "../cmdr-local" }
+# Validates every JSON file before and after an edit, and compares what the two say. The edit
+# itself is a splice into the original bytes; nothing is ever printed from a parsed value.
+serde_json = "1"
+thiserror = { workspace = true }
+# The same for Codex's TOML. `cmdr-theme` has the floor's reason.
+toml = { version = "1.1.2", default-features = false, features = ["std", "parse"] }
+# The parser under `toml`, asked for its events: where each header, key, and value sits, for any
+# way TOML can spell one table. `toml`'s own values don't say where a table's scattered parts are.
+toml_parser = { version = "1.1.2", default-features = false, features = ["std"] }
+
+# `ReplaceFileW`, which keeps the replaced file's access list. The version `cmdr-fs` uses.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+
+[dev-dependencies]
+# `TestDir`, `symlink`, `skip_without_symlinks`, `is_root`, and `make_fifo`.
+cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
+# Adding then removing the entry gives the original bytes back, over generated files.
+proptest = "1.12.0"

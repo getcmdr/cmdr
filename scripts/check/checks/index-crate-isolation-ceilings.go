@@ -1375,6 +1375,21 @@ var surfaceGuardedCrates = []struct {
 		},
 	},
 	{
+		// Measured 2026-12-28, at creation (#1996), and set to exactly what the crate exposes,
+		// with no headroom.
+		//
+		// The two edits, their answers and the one refusal type, the entry that doubles as the
+		// person's yes, where an app's file is, the program the entry starts, and what Claude Code
+		// is run with. No public module. A new item is argued in
+		// `crates/cmdr-agent-connect/DETAILS.md` first.
+		Name: "cmdr-agent-connect",
+		Ceilings: surfaceCeilings{
+			RootPromises:   14,
+			PublicModules:  0,
+			SubsystemItems: 0,
+		},
+	},
+	{
 		// Measured 2026-12-26, at the extraction (#2051), and set to exactly what the crate
 		// exposes, with no headroom.
 		//

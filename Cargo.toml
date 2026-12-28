@@ -3,6 +3,7 @@ members = [
   "apps/desktop/src-tauri",
   "crates/cmdr-about",
   "crates/cmdr-agent",
+  "crates/cmdr-agent-connect",
   "crates/cmdr-agent-memory",
   "crates/cmdr-agent-tools",
   "crates/cmdr-adb",
