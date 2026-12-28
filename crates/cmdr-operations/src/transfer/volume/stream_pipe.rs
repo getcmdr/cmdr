@@ -15,7 +15,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::super::super::host::AnnouncedOnVolume;
-use super::super::super::not_sure::UntilSure;
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::SkipCause;
 use super::super::interrupted_landing::WriteStamp;
@@ -235,7 +234,7 @@ pub(super) async fn stream_pipe_source(
             // Landed, so a ` (N)` placeholder at the name is filled, not ours to take back.
             state.claimed_names.release_placeholder(dest_app);
             state.placed.note_app(dest_app);
-            until_sure.map(UntilSure::landed);
+            until_sure.landed();
             return Ok(piped.or_listed_at(listed_at));
         }
         ServerSideCopy::Streams => None,
@@ -276,7 +275,7 @@ pub(super) async fn stream_pipe_source(
         unsynced: false,
     };
     let piped = Box::pin(run.run_to_the_end(fault)).await?;
-    until_sure.map(UntilSure::landed);
+    until_sure.landed();
     Ok(piped.or_listed_at(listed_at))
 }
 
@@ -350,7 +349,7 @@ pub(super) async fn land_link(
         Err(error) => Err(error),
     };
     if landed.is_ok() {
-        until_sure.map(UntilSure::landed);
+        until_sure.landed();
     }
     landed
 }

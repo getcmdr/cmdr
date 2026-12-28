@@ -45,11 +45,7 @@ pub(super) struct Failed<'a> {
 }
 
 /// A leaf's, for the route that writes it [`UntilSure`].
-pub(super) fn until_sure<'a>(
-    state: &'a WriteOperationState,
-    source: &AppPath,
-    dest: &AppPath,
-) -> Option<UntilSure<'a>> {
+pub(super) fn until_sure<'a>(state: &'a WriteOperationState, source: &AppPath, dest: &AppPath) -> UntilSure<'a> {
     UntilSure::of(&state.carry_on.not_sure, || NotSureItem {
         path: failed_path_text(source),
         is_folder: false,

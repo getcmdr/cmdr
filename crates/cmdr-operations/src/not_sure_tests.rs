@@ -41,7 +41,7 @@ fn an_item_is_listed_only_when_its_own_step_went_unanswered() {
 #[test]
 fn an_item_that_landed_after_all_isnt_listed() {
     let not_sure = kept();
-    let mine = UntilSure::of(&not_sure, || item("/a")).expect("kept");
+    let mine = UntilSure::of(&not_sure, || item("/a"));
     not_sure.may_have_landed(|| "/a".to_owned());
     mine.landed();
     drop(UntilSure::of(&not_sure, || item("/a")));
@@ -63,7 +63,7 @@ fn a_request_marks_its_place_unless_its_answered() {
 #[test]
 fn without_the_switch_nothing_is_kept() {
     let not_sure = NotSure::default();
-    assert!(UntilSure::of(&not_sure, || unreachable!("nobody asks")).is_none());
+    drop(UntilSure::of(&not_sure, || unreachable!("nobody asks")));
     not_sure.may_have_landed(|| unreachable!("nobody asks"));
     not_sure.list(item("/a"));
     assert!(listed(&not_sure).is_empty() && !not_sure.is_unsure_of("/a"));

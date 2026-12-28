@@ -20,7 +20,6 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use super::super::super::not_sure::UntilSure;
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::NodeId;
 use super::super::retry::WaitBudget;
@@ -390,7 +389,7 @@ pub(super) async fn land_members(
             None => lost,
         };
         state.placed.note_app(&planned.dest_path);
-        until_sure.map(UntilSure::landed);
+        until_sure.landed();
         // Landed, so the ` (N)` placeholder the plan pass reserved here is filled.
         // Every one this pass never reaches (a failure, a cancel between members)
         // stays on the op's ledger for the post-loop to take back
