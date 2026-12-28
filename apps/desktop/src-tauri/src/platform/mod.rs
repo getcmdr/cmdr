@@ -93,10 +93,6 @@ pub(crate) use imp::stack_use;
 
 /// A thread's stack, in bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    any(target_os = "macos", target_os = "linux"),
-    allow(dead_code, reason = "only Windows' arm answers with one")
-)]
 pub(crate) struct StackUse {
     /// The most the thread has ever used.
     pub(crate) peak: usize,

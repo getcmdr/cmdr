@@ -24429,8 +24429,7 @@ export type QuickLookClosed = null
  *
  *  Only constructed on macOS (the delegate that builds it is macOS-only).
  *  On Linux the struct still exists for serde-shape symmetry across platforms
- *  but no code emits it; `#[cfg_attr(...)] allow(dead_code)` silences
- *  `#[deny(unused)]` on that platform.
+ *  but no code emits it.
  */
 export type QuickLookKeyEvent = {
   // `KeyboardEvent.key`. Matches DOM semantics (`'ArrowDown'`, `' '`, `'a'`).

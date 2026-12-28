@@ -54,10 +54,6 @@ pub(crate) struct LocaleStrings {
 /// `PartialEq` compares the WHOLE value on purpose: an overlay that forks only
 /// its Windows text still forks something.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[allow(
-    dead_code,
-    reason = "the generated table builds `PerOs` only once a native catalog value holds a platform block"
-)]
 pub(crate) enum NativeText {
     All(&'static str),
     PerOs {

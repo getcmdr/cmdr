@@ -10,10 +10,6 @@ use std::time::{Duration, Instant};
 /// A window frame in AppKit's coordinates (origin bottom-left, in points). Only macOS fills one
 /// in; elsewhere a close never slides, so its `rest` stays `None`.
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(
-    not(target_os = "macos"),
-    allow(dead_code, reason = "only the AppKit path builds one")
-)]
 pub(crate) struct Frame {
     pub x: f64,
     pub y: f64,

@@ -56,18 +56,10 @@ pub enum QuickLookOutcome {
 ///
 /// Only constructed on macOS (the delegate that builds it is macOS-only).
 /// On Linux the struct still exists for serde-shape symmetry across platforms
-/// but no code emits it; `#[cfg_attr(...)] allow(dead_code)` silences
-/// `#[deny(unused)]` on that platform.
+/// but no code emits it.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
 #[serde(rename_all = "camelCase")]
 #[tauri_specta(event_name = "quick-look-key")]
-#[cfg_attr(
-    not(target_os = "macos"),
-    allow(
-        dead_code,
-        reason = "constructed only on macOS; struct exists on Linux for serde-shape symmetry"
-    )
-)]
 pub struct QuickLookKeyEvent {
     /// `KeyboardEvent.key`. Matches DOM semantics (`'ArrowDown'`, `' '`, `'a'`).
     pub key: String,

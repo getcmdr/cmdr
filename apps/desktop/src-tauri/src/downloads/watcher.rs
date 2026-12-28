@@ -263,7 +263,6 @@ pub(crate) type BatchHandler = Arc<dyn Fn(DebounceEventResult) + Send + Sync>;
 pub struct DownloadsWatcher {
     // Held to keep the OS watch alive; never read directly. `None` only for a
     // scripted test watcher, which arms nothing with the OS.
-    #[allow(dead_code, reason = "Debouncer must outlive the watcher to keep notify alive")]
     debouncer: Option<Debouncer<RecommendedWatcher, DownloadsCache>>,
     ignore_set: Arc<IgnoreSet>,
     latest_ring: Arc<LatestRing>,

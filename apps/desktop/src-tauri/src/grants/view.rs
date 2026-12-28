@@ -5,10 +5,6 @@ use cmdr_grants::{AgentKey, AgentLabel, IdentityLevel, KeyBy, SignerFact};
 
 /// What a surface says about an agent, by what the OS proved.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[allow(
-    dead_code,
-    reason = "the fields are what the grant dialog (G6b) and Settings (G7) render; until then only the case's token is read"
-)]
 pub(crate) enum AgentView {
     /// A signed app started by the system's own launcher: the approved strong sentence.
     SignedApp { name: String, signer: Option<String> },
