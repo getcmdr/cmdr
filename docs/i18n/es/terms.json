@@ -1057,7 +1057,7 @@
     "accept": ["directamente", "conexiones directas"],
     "forms": "Try connecting directly → Intentar conectar directamente; macOS's connection → la conexión del sistema",
     "confidence": "high",
-    "sources": "catalog (fileExplorer.navigation.connectDirectly, fileExplorer.pane.connectedDirectlyToast)",
+    "sources": "catalog (fileExplorer.driveStatus.action.connectDirectly, fileExplorer.pane.connectedDirectlyToast)",
     "decision": "El aviso de la conexión que macOS presta"
   },
   "disable": {
@@ -3673,7 +3673,7 @@
     "accept": ["actualizad", "más reciente"],
     "forms": "Indexed and up to date → Indexada y al día; get the index up to date → poner el índice al día; the latest version → la versión más reciente",
     "confidence": "high",
-    "sources": "macOS Finder (Puede que los ítems no estén actualizados); catalog fileExplorer.navigation.driveIndex.tooltipFresh, updates.failure.install"
+    "sources": "macOS Finder (Puede que los ítems no estén actualizados); catalog fileExplorer.driveStatus.value.upToDate, updates.failure.install"
   },
   "update": {
     "chosen": "actualización",

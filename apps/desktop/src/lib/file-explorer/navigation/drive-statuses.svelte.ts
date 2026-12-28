@@ -18,7 +18,7 @@ import {
   rescanDriveIndex,
   type MediaIndexVolumeState,
 } from '#lib/tauri-commands/index.js'
-import type { DriveIndexRefusal, VolumeIndexStatus } from '#lib/ipc/bindings.js'
+import type { DriveIndexRefusal } from '#lib/ipc/bindings.js'
 import {
   getVolumeActivity,
   getVolumeAggregation,
@@ -66,8 +66,6 @@ export interface DriveStatuses {
    * scan's live steps in, which changes twice a second: only an open menu asks for it.
    */
   statusOf: (volume: VolumeInfo, options?: { withProgress?: boolean }) => DriveStatus | null
-  statusFor: (volumeId: string) => VolumeIndexStatus | undefined
-  imageStateFor: (volumeId: string) => MediaIndexVolumeState | undefined
   /** Each SMB share's "Use Cmdr's fast direct connection" switch. */
   directSwitches: DirectConnectionSwitches
   /** Fetch every fact for the rows a just-opened switcher shows. */
@@ -250,8 +248,6 @@ export function createDriveStatuses(deps: DriveStatusesDeps): DriveStatuses {
         usbSpeed: volume.usbSpeed ?? null,
         nowSecs,
       }),
-    statusFor: (volumeId) => driveIndex.statusMap.get(volumeId),
-    imageStateFor: (volumeId) => imageIndexStateMap.get(volumeId),
     directSwitches,
     fetchForRows(volumes) {
       nowSecs = Date.now() / 1000

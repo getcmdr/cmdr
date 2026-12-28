@@ -76,7 +76,7 @@ David's hands-on pass on a real Windows desktop, after the code side of task 64 
        is the bar still visible under the outline?
 3. [ ] The active tab: a top band in the selection color (focused pane) or the text color (other pane).
 4. [ ] The pane divider, the footer edge, and the disk usage bar on it (the used part in the selection color).
-5. [ ] The volume chip's ▾ chevron, and the connection dot beside a network volume.
+5. [ ] The volume chip's ▾ chevron, and the drive status button at the location bar's right end.
 6. [ ] Focus rings on buttons, fields, checkboxes, switches, and radios.
 7. [ ] F5: the chosen Copy / Move / Compress cell fills with the selection color, its text readable.
 8. [ ] Settings: the current section fills with the selection color; switches, radios, sliders, and selects show their

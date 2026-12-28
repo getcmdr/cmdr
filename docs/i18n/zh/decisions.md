@@ -284,7 +284,7 @@ Identical in menu, palette, and settings; `选取 App…` (a picker).
 `文稿` (Apple), never `文档`; packages `软件包`, wider than the card below's `应用程序包`, as the English contrasts
 them.
 
-## Server rows (`servers.*`, `fileExplorer.navigation.connectionTooltip*`/`disconnect*`/`forget*`)
+## Server rows (`servers.*`, `fileExplorer.driveStatus.*`/`disconnect*`/`forget*`)
 
 - Try again `重试`, never `再试一次` (`zh-Hant`'s call). Compromised `已泄露` over `已失陷` (tentative).
 - Forget saved password `清除保存的密码`, not Apple's Wi-Fi `忽略此网络`. Every Forget alert's button is `忘记`.
@@ -366,7 +366,7 @@ Quoted as the settings card names it; the notice explains what happened and wher
 - `获取` over `抓取` (crawling) and `下载` (a phone isn't a download); `{doneText} / {totalText}` spaced because the
   units are.
 
-## ADB stale index (`fileExplorer.navigation.driveIndex.tooltipStalePhone`, `indexing.staleDialog.titlePhone` / `.bodyPhone`)
+## ADB stale index (`fileExplorer.driveStatus.note.phoneUnwatched`, `indexing.staleDialog.titlePhone` / `.bodyPhone`)
 
 ❌ No disconnect (the phone stays plugged in). Never `让索引保持最新` (it may NOT be current). `才` = not before then.
 

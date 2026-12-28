@@ -242,7 +242,7 @@ Windows contrast themes (`forced-colors: active`, task 64) for everything that i
 - **Tokens first: `app-forced-colors.css`** turns the ink tokens surfaces draw lines and marks with (the border family,
   the text family, the status trio, the tab band and cursor hairline tokens, the disk-usage fills) into system colors,
   so each background drawn with one shows again with no per-component rule: the pane divider, the footer edge, tab
-  separators, status dots, handles. `:root:root` outranks `html.increase-contrast`, which contrast themes also switch on
+  separators, handles. `:root:root` outranks `html.increase-contrast`, which contrast themes also switch on
   (`prefers-contrast: more`).
 - **❗ Never map `--color-accent`**: `#lib/accent-color` writes it inline on `:root`, which no stylesheet outranks. Map
   the token derived from it instead.

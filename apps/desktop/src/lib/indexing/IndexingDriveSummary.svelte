@@ -2,7 +2,7 @@
     // The collapsed one-line summary for a SECONDARY drive in the corner indicator
     // when several drives index at once: the primary (first) drive expands to its
     // full `IndexingDriveRow` checklist, every other drive collapses to this line
-    // so four drives don't stack into a wall of checklists. The breadcrumb badge
+    // so four drives don't stack into a wall of checklists. The drive status menu
     // always shows its own volume's full checklist, never this.
     //
     // One line: drive name + the current step + a compact metric (a percent where

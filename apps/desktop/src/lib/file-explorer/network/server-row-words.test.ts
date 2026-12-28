@@ -1,10 +1,10 @@
 /**
- * The words and the dot a Servers row and a saved share's row carry, from Rust's facts.
+ * The words a Servers row and a saved share's row carry, from Rust's facts.
  */
 import { describe, it, expect } from 'vitest'
 import type { FileEntry } from '../types'
 import type { ServerMeta } from '#lib/ipc/bindings.js'
-import { rowStatusBadge, rowStatusWords, wordServerDetails } from './server-row-words'
+import { rowStatusWords, wordServerDetails } from './server-row-words'
 
 const meta = (patch: Partial<ServerMeta>): ServerMeta => ({
   rowId: 'r',
@@ -34,32 +34,23 @@ describe('wordServerDetails', () => {
   })
 })
 
-describe('rowStatusBadge', () => {
-  it('draws each status in the connection dot’s colors, with its words', () => {
-    expect(rowStatusBadge(row({ serverMeta: meta({ status: 'connected' }) }))).toEqual({
-      state: 'direct',
-      label: 'Connected',
-    })
-    expect(rowStatusBadge(row({ serverMeta: meta({ status: 'signed_out' }) }))?.state).toBe('needs_sign_in')
-    expect(rowStatusBadge(row({ serverMeta: meta({ status: 'waiting_for_key' }) }))?.state).toBe(
-      'needs_host_key_approval',
-    )
-    expect(rowStatusBadge(row({ serverMeta: meta({ status: 'not_connected_yet' }) }))?.state).toBe('saved')
+describe('rowStatusWords', () => {
+  it('says each status, a host Cmdr only found included', () => {
+    const words = (status: ServerMeta['status']) => rowStatusWords(row({ serverMeta: meta({ status }) }))
+    expect(words('connected')).toBe('Connected')
+    expect(words('saved')).toBe('Saved')
+    expect(words('not_connected_yet')).toBe('Not connected yet')
+    expect(words('signed_out')).toBe('Signed out')
+    expect(words('waiting_for_key')).toBe('Waiting for you to check the key')
+    expect(words('found_nearby')).toBe('Found nearby')
   })
 
-  it('draws no dot for a host Cmdr only found, yet says its status', () => {
-    const found = row({ serverMeta: meta({ status: 'found_nearby', saved: false }) })
-    expect(rowStatusBadge(found)).toBeNull()
-    expect(rowStatusWords(found)).toBe('Found nearby')
-  })
-
-  it('draws a saved share’s dot, and none on a share nobody saved or a plain folder', () => {
+  it('says a saved share’s status, and none on a share nobody saved or a plain folder', () => {
     const saved = row({
       shareMeta: { description: null, saved: { volumeId: 'v', status: 'connected', account: null, pinned: false } },
     })
-    expect(rowStatusBadge(saved)?.state).toBe('direct')
-    expect(rowStatusBadge(row({ shareMeta: { description: null, saved: null } }))).toBeNull()
-    expect(rowStatusBadge(row({}))).toBeNull()
+    expect(rowStatusWords(saved)).toBe('Connected')
+    expect(rowStatusWords(row({ shareMeta: { description: null, saved: null } }))).toBeNull()
     expect(rowStatusWords(row({}))).toBeNull()
   })
 })

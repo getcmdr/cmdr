@@ -291,7 +291,7 @@ The kind is `terminál`, Apple's app `Terminal` (`a Terminalban`, Finder `N67`).
 
 Bare `csomagok` stays wider than `Alkalmazáscsomagok`, as English splits them.
 
-## A szerverlista: kapcsolódás (`servers.*`, `fileExplorer.navigation.connectionTooltip*`/`.disconnect*`/`.forget*`)
+## A szerverlista: kapcsolódás (`servers.*`, `fileExplorer.driveStatus.*`/`.disconnect*`/`.forget*`)
 
 - `Kapcsolódás ide: {name}…` (Finder `MN1`); quote only where English does.
 - Pane buttons are dialog buttons: `Mégsem`, even `servers.paneState.cancel`.

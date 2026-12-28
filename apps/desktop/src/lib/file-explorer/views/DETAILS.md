@@ -692,9 +692,8 @@ about 18 characters) × the text scale. **Why**: with the splitter at its 25 % l
   and its words, and no measurer sees it.
 - A kind that names its date column itself (`ListWords.dateHeader`, the Servers list's "Last used") hands the words to
   the header, the measurer, and each row's accessible name ("(Last used) {date}"); the column still shows and sorts by
-  `displayedDateColumn`'s date. A row's status dot (`file-list-utils.ts::rowBadgeFor`, a Servers row's or a saved
-  share's) is chosen outside `FileIcon` like the sync badge, decorative, with its words in the row's name
-  (`file-row-a11y.ts`). Pinned in `FullList.servers-list.test.ts`.
+  `displayedDateColumn`'s date. A Servers row's or a saved share's status leads its description
+  (`full-list-utils.ts::rowDescription`), so the row's name says it too. Pinned in `FullList.servers-list.test.ts`.
 - A dropped Ext behaves exactly like `showExtensionInName`: `FullList`'s `extInName` (setting OR narrow) drives the
   cells, the grid template, the header's split Name/Ext triggers, the rename span, and the row name's restic host. A
   dropped date drops its cells and its header cell and menu button (the date sorts stay in the header's right-click

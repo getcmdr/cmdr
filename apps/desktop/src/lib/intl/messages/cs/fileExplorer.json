@@ -1811,22 +1811,6 @@
   "@fileExplorer.imageIndex.someIndexed": {
     "sourceHash": "54cb60d"
   },
-  "fileExplorer.imageIndex.drive.ariaLabel": "Stav hledání obrázků na tomto disku",
-  "@fileExplorer.imageIndex.drive.ariaLabel": {
-    "sourceHash": "bea5d87"
-  },
-  "fileExplorer.imageIndex.drive.off": "Hledání obrázků je pro tento disk vypnuté.",
-  "@fileExplorer.imageIndex.drive.off": {
-    "sourceHash": "a7f3c42"
-  },
-  "fileExplorer.imageIndex.drive.indexing": "Na tomto disku zaindexováno {doneText} z {totalText} {total, plural, one {obrázku} few {obrázků} many {obrázku} other {obrázků}}, indexování pokračuje.",
-  "@fileExplorer.imageIndex.drive.indexing": {
-    "sourceHash": "23d351d"
-  },
-  "fileExplorer.imageIndex.drive.done": "{total, plural, one {Na tomto disku je zaindexovaný {totalText} obrázek.} few {Na tomto disku jsou zaindexované všechny {totalText} obrázky.} many {Na tomto disku je zaindexováno všech {totalText} obrázku.} other {Na tomto disku je zaindexováno všech {totalText} obrázků.}}",
-  "@fileExplorer.imageIndex.drive.done": {
-    "sourceHash": "0f4f795"
-  },
   "fileExplorer.selectionInfo.dir": "DIR",
   "@fileExplorer.selectionInfo.dir": {
     "sourceHash": "d313ad9",
@@ -2185,22 +2169,6 @@
   "@fileExplorer.navigation.locationUnreachableToast": {
     "sourceHash": "61da177"
   },
-  "fileExplorer.navigation.connectionTooltipDirect": "Připojeno přímo pro rychlé operace se soubory",
-  "@fileExplorer.navigation.connectionTooltipDirect": {
-    "sourceHash": "a69a3ad"
-  },
-  "fileExplorer.navigation.connectionTooltipConnected": "Připojeno",
-  "@fileExplorer.navigation.connectionTooltipConnected": {
-    "sourceHash": "2296556"
-  },
-  "fileExplorer.navigation.connectionTooltipSystem": "Používá se systémové připojení. Pro rychlejší přístup použijte položku nabídky „Připojit se přímo pro rychlejší přístup“.",
-  "@fileExplorer.navigation.connectionTooltipSystem": {
-    "sourceHash": "e4ac697"
-  },
-  "fileExplorer.navigation.connectDirectly": "Připojit se přímo pro rychlejší přístup",
-  "@fileExplorer.navigation.connectDirectly": {
-    "sourceHash": "3fbb55a"
-  },
   "fileExplorer.navigation.useDirectConnection": "Používat rychlé přímé připojení Cmdru",
   "@fileExplorer.navigation.useDirectConnection": {
     "sourceHash": "68ff111"
@@ -2237,10 +2205,6 @@
   "@fileExplorer.shareParentRow.gotIt": {
     "sourceHash": "5ad3dbd"
   },
-  "fileExplorer.navigation.connectDirectlyNow": "Připojit se přímo hned teď",
-  "@fileExplorer.navigation.connectDirectlyNow": {
-    "sourceHash": "e81ea20"
-  },
   "fileExplorer.navigation.connectDirectlyNowTooltip": "Tato sdílená složka pořád používá pomalejší systémové připojení. Pro rychlejší přístup přepněte na přímé připojení.",
   "@fileExplorer.navigation.connectDirectlyNowTooltip": {
     "sourceHash": "42b6bcc"
@@ -2276,22 +2240,6 @@
   "fileExplorer.navigation.volumeChooserButtonLabel": "{name}, vybrat svazek",
   "@fileExplorer.navigation.volumeChooserButtonLabel": {
     "sourceHash": "fd14c96"
-  },
-  "fileExplorer.navigation.connectionTooltipDisconnected": "Připojení vypadlo. Cmdr se ho snaží obnovit.",
-  "@fileExplorer.navigation.connectionTooltipDisconnected": {
-    "sourceHash": "58af304"
-  },
-  "fileExplorer.navigation.connectionTooltipNeedsSignIn": "Odhlášeno. Otevřete tento server a přihlaste se znovu.",
-  "@fileExplorer.navigation.connectionTooltipNeedsSignIn": {
-    "sourceHash": "6105b01"
-  },
-  "fileExplorer.navigation.connectionTooltipNeedsHostKey": "Klíč tohoto serveru se změnil. Otevřete server a klíč si prohlédněte.",
-  "@fileExplorer.navigation.connectionTooltipNeedsHostKey": {
-    "sourceHash": "a657aa4"
-  },
-  "fileExplorer.navigation.connectionTooltipSaved": "Uloženo. Otevřete ho a připojíte se.",
-  "@fileExplorer.navigation.connectionTooltipSaved": {
-    "sourceHash": "4d94616"
   },
   "fileExplorer.navigation.connectionTooltipSwitchedOff": "Přímé připojení vypnuto",
   "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
@@ -2393,14 +2341,6 @@
   "@fileExplorer.navigation.detachShareBusyTooltip": {
     "sourceHash": "4614293"
   },
-  "fileExplorer.navigation.usbSpeed": "{label} (max. {mbps} MB/s)",
-  "@fileExplorer.navigation.usbSpeed": {
-    "sourceHash": "07cb80b"
-  },
-  "fileExplorer.navigation.usbSpeedNegotiated": "Vyjednáno pro tento kabel, port a zařízení",
-  "@fileExplorer.navigation.usbSpeedNegotiated": {
-    "sourceHash": "3731939"
-  },
   "fileExplorer.navigation.spaceRetryingAuto": "Automaticky se zkouší znovu…",
   "@fileExplorer.navigation.spaceRetryingAuto": {
     "sourceHash": "aa9f4b8"
@@ -2441,33 +2381,9 @@
   "@fileExplorer.navigation.refreshVolumeList": {
     "sourceHash": "f668a8c"
   },
-  "fileExplorer.navigation.driveIndex.ariaLabel": "Stav indexu disku",
-  "@fileExplorer.navigation.driveIndex.ariaLabel": {
-    "sourceHash": "ff831be"
-  },
   "fileExplorer.navigation.driveIndex.tooltipDisabled": "Indexování je pro tento disk vypnuté. Zapněte ho a uvidíte tady velikosti složek a budete tu moct hledat.",
   "@fileExplorer.navigation.driveIndex.tooltipDisabled": {
     "sourceHash": "61d11e9"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFresh": "Zaindexováno a aktuální. Naposledy indexováno {date}, trvalo to {duration}.",
-  "@fileExplorer.navigation.driveIndex.tooltipFresh": {
-    "sourceHash": "d036851"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFreshNoScan": "Zaindexováno a aktuální.",
-  "@fileExplorer.navigation.driveIndex.tooltipFreshNoScan": {
-    "sourceHash": "fedc5ae"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipStale": "Tento disk se mohl změnit, zatímco byl odpojený. Velikosti a hledání můžou být trochu nepřesné. Prohledejte ho znovu a údaje se obnoví.",
-  "@fileExplorer.navigation.driveIndex.tooltipStale": {
-    "sourceHash": "0d85b0b"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipStalePhone": "Cmdr udržuje tento index aktuální podle změn, které sám provede. Změny provedené přímo v telefonu se projeví po novém prohledání.",
-  "@fileExplorer.navigation.driveIndex.tooltipStalePhone": {
-    "sourceHash": "d5a58a7"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFailed": "Indexování se zastavilo kvůli problému s ukládáním indexu tohoto disku. Prohledejte disk znovu a index se sestaví znovu.",
-  "@fileExplorer.navigation.driveIndex.tooltipFailed": {
-    "sourceHash": "7c7e776"
   },
   "fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": "Indexování je pozastaveno, protože tento disk je téměř plný. Velikosti složek můžou být zastaralé, než bude indexování pokračovat. Pokračuje samo, jakmile bude víc volného místa.",
   "@fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": {
@@ -2516,10 +2432,6 @@
   "fileExplorer.navigation.driveIndex.menuForget": "Zapomenout index tohoto disku",
   "@fileExplorer.navigation.driveIndex.menuForget": {
     "sourceHash": "90c53ac"
-  },
-  "fileExplorer.navigation.driveIndex.footer": "Naposledy indexováno: {date} · trvalo {duration}",
-  "@fileExplorer.navigation.driveIndex.footer": {
-    "sourceHash": "9877397"
   },
   "fileExplorer.navigation.driveIndex.durationMinSec": "{minutes} min, {seconds} s",
   "@fileExplorer.navigation.driveIndex.durationMinSec": {

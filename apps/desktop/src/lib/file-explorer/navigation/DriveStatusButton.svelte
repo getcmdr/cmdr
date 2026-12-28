@@ -13,15 +13,14 @@
      * (`VolumeBreadcrumb.svelte::noteBarMenu`), reported through `onOpenChange`.
      */
     import { onDestroy } from 'svelte'
-    import Icon from '#lib/ui/Icon.svelte'
     import Menu from '#lib/ui/Menu.svelte'
-    import Spinner from '#lib/ui/Spinner.svelte'
     import { createMenu } from '#lib/ui/menu-controller.svelte.js'
     import { isVolumeBusy, isVolumeEjecting } from '#lib/stores/volume-busy-store.svelte.js'
     import { captureFocusOrigin, restoreFocus, type FocusOrigin } from '#lib/ui/focus-restore.js'
     import type { MenuRowContext } from '#lib/ui/menu-types.js'
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import { tString } from '#lib/intl/messages.svelte.js'
+    import DriveStatusGlyph from './DriveStatusGlyph.svelte'
     import DriveStatusFactLine from './DriveStatusFactLine.svelte'
     import { driveStatusOpensOn, driveStatusSections, volumeRowMenu, type DriveStatusRow, type RowMenu } from './row-menu'
     import type { DriveStatus } from './drive-status'
@@ -138,11 +137,7 @@
         onclick={toggle}
     >
         <span class="glyph">
-            {#if shown.status.glyph === 'spinner'}
-                <Spinner size="sm" />
-            {:else}
-                <Icon name={shown.status.glyph} size={14} />
-            {/if}
+            <DriveStatusGlyph glyph={shown.status.glyph} size={14} />
         </span>
         {#if words}<span class="words">{words}</span>{/if}
     </button>

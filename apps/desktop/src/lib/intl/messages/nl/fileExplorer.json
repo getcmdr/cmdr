@@ -1825,22 +1825,6 @@
   "@fileExplorer.imageIndex.someIndexed": {
     "sourceHash": "54cb60d"
   },
-  "fileExplorer.imageIndex.drive.ariaLabel": "Status van het doorzoeken van afbeeldingen voor deze schijf",
-  "@fileExplorer.imageIndex.drive.ariaLabel": {
-    "sourceHash": "bea5d87"
-  },
-  "fileExplorer.imageIndex.drive.off": "Het doorzoeken van afbeeldingen staat uit voor deze schijf.",
-  "@fileExplorer.imageIndex.drive.off": {
-    "sourceHash": "a7f3c42"
-  },
-  "fileExplorer.imageIndex.drive.indexing": "{doneText} van {totalText} {total, plural, one {afbeelding} other {afbeeldingen}} op deze schijf geïndexeerd; nog bezig.",
-  "@fileExplorer.imageIndex.drive.indexing": {
-    "sourceHash": "23d351d"
-  },
-  "fileExplorer.imageIndex.drive.done": "Alle {totalText} {total, plural, one {afbeelding} other {afbeeldingen}} op deze schijf zijn geïndexeerd.",
-  "@fileExplorer.imageIndex.drive.done": {
-    "sourceHash": "0f4f795"
-  },
   "fileExplorer.selectionInfo.dir": "MAP",
   "@fileExplorer.selectionInfo.dir": {
     "sourceHash": "d313ad9"
@@ -2201,22 +2185,6 @@
   "@fileExplorer.navigation.locationUnreachableToast": {
     "sourceHash": "61da177"
   },
-  "fileExplorer.navigation.connectionTooltipDirect": "Direct verbonden voor snelle bestandsbewerkingen",
-  "@fileExplorer.navigation.connectionTooltipDirect": {
-    "sourceHash": "a69a3ad"
-  },
-  "fileExplorer.navigation.connectionTooltipConnected": "Verbonden",
-  "@fileExplorer.navigation.connectionTooltipConnected": {
-    "sourceHash": "2296556"
-  },
-  "fileExplorer.navigation.connectionTooltipSystem": "Systeemverbinding in gebruik. Gebruik het menu-item ‘Verbind direct voor snellere toegang’ voor snellere toegang.",
-  "@fileExplorer.navigation.connectionTooltipSystem": {
-    "sourceHash": "e4ac697"
-  },
-  "fileExplorer.navigation.connectDirectly": "Verbind direct voor snellere toegang",
-  "@fileExplorer.navigation.connectDirectly": {
-    "sourceHash": "3fbb55a"
-  },
   "fileExplorer.navigation.useDirectConnection": "Snelle directe verbinding van Cmdr gebruiken",
   "@fileExplorer.navigation.useDirectConnection": {
     "sourceHash": "68ff111"
@@ -2253,10 +2221,6 @@
   "@fileExplorer.shareParentRow.gotIt": {
     "sourceHash": "5ad3dbd"
   },
-  "fileExplorer.navigation.connectDirectlyNow": "Nu direct verbinden",
-  "@fileExplorer.navigation.connectDirectlyNow": {
-    "sourceHash": "e81ea20"
-  },
   "fileExplorer.navigation.connectDirectlyNowTooltip": "Deze gedeelde map gebruikt nog de tragere systeemverbinding. Verbind direct voor snellere toegang.",
   "@fileExplorer.navigation.connectDirectlyNowTooltip": {
     "sourceHash": "42b6bcc"
@@ -2292,22 +2256,6 @@
   "fileExplorer.navigation.volumeChooserButtonLabel": "{name}, kies een volume",
   "@fileExplorer.navigation.volumeChooserButtonLabel": {
     "sourceHash": "fd14c96"
-  },
-  "fileExplorer.navigation.connectionTooltipDisconnected": "De verbinding is verbroken. Cmdr probeert opnieuw verbinding te maken.",
-  "@fileExplorer.navigation.connectionTooltipDisconnected": {
-    "sourceHash": "58af304"
-  },
-  "fileExplorer.navigation.connectionTooltipNeedsSignIn": "Uitgelogd. Open deze server om opnieuw in te loggen.",
-  "@fileExplorer.navigation.connectionTooltipNeedsSignIn": {
-    "sourceHash": "6105b01"
-  },
-  "fileExplorer.navigation.connectionTooltipNeedsHostKey": "De sleutel van deze server is gewijzigd. Open de server om de sleutel te bekijken.",
-  "@fileExplorer.navigation.connectionTooltipNeedsHostKey": {
-    "sourceHash": "a657aa4"
-  },
-  "fileExplorer.navigation.connectionTooltipSaved": "Opgeslagen. Open de server om te verbinden.",
-  "@fileExplorer.navigation.connectionTooltipSaved": {
-    "sourceHash": "4d94616"
   },
   "fileExplorer.navigation.connectionTooltipSwitchedOff": "Directe verbinding uitgezet",
   "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
@@ -2409,15 +2357,6 @@
   "@fileExplorer.navigation.detachShareBusyTooltip": {
     "sourceHash": "4614293"
   },
-  "fileExplorer.navigation.usbSpeed": "{label} (Max. {mbps} MB/s)",
-  "@fileExplorer.navigation.usbSpeed": {
-    "sourceHash": "07cb80b",
-    "sameAsSourceJustification": "'{label} (Max. {mbps} MB/s)': '{label}' and '{mbps}' are placeholders, 'Max.' is the Dutch abbreviation for maximum (TC NL: 'max. 999', 'max. 15 tekens'), and 'MB/s' is a unit symbol (TC msgid 'Speed (MB/s)'). No translatable text."
-  },
-  "fileExplorer.navigation.usbSpeedNegotiated": "Onderhandeld voor deze kabel, poort en dit apparaat",
-  "@fileExplorer.navigation.usbSpeedNegotiated": {
-    "sourceHash": "3731939"
-  },
   "fileExplorer.navigation.spaceRetryingAuto": "Automatisch opnieuw proberen…",
   "@fileExplorer.navigation.spaceRetryingAuto": {
     "sourceHash": "aa9f4b8"
@@ -2458,33 +2397,9 @@
   "@fileExplorer.navigation.refreshVolumeList": {
     "sourceHash": "f668a8c"
   },
-  "fileExplorer.navigation.driveIndex.ariaLabel": "Status van schijfindex",
-  "@fileExplorer.navigation.driveIndex.ariaLabel": {
-    "sourceHash": "ff831be"
-  },
   "fileExplorer.navigation.driveIndex.tooltipDisabled": "Het indexeren staat uit voor deze schijf. Zet het aan om hier mapgroottes te zien en te zoeken.",
   "@fileExplorer.navigation.driveIndex.tooltipDisabled": {
     "sourceHash": "61d11e9"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFresh": "Geïndexeerd en up-to-date. Laatst geïndexeerd op {date}, duurde {duration}.",
-  "@fileExplorer.navigation.driveIndex.tooltipFresh": {
-    "sourceHash": "d036851"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFreshNoScan": "Geïndexeerd en up-to-date.",
-  "@fileExplorer.navigation.driveIndex.tooltipFreshNoScan": {
-    "sourceHash": "fedc5ae"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipStale": "Deze schijf is misschien veranderd terwijl hij losgekoppeld was. Groottes en zoeken kunnen wat afwijken. Scan opnieuw om te verversen.",
-  "@fileExplorer.navigation.driveIndex.tooltipStale": {
-    "sourceHash": "0d85b0b"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipStalePhone": "Cmdr werkt deze index bij met zijn eigen wijzigingen. Wijzigingen op de telefoon zelf verschijnen nadat je opnieuw scant.",
-  "@fileExplorer.navigation.driveIndex.tooltipStalePhone": {
-    "sourceHash": "d5a58a7"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFailed": "Het indexeren is gestopt door een probleem bij het opslaan van de index van deze schijf. Scan opnieuw om de index opnieuw op te bouwen.",
-  "@fileExplorer.navigation.driveIndex.tooltipFailed": {
-    "sourceHash": "7c7e776"
   },
   "fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": "Het indexeren is gepauzeerd, omdat deze schijf bijna vol is. Mapgroottes zijn mogelijk verouderd tot het indexeren wordt hervat. Dat gebeurt vanzelf zodra er meer vrije ruimte is.",
   "@fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": {
@@ -2533,10 +2448,6 @@
   "fileExplorer.navigation.driveIndex.menuForget": "Vergeet de index van deze schijf",
   "@fileExplorer.navigation.driveIndex.menuForget": {
     "sourceHash": "90c53ac"
-  },
-  "fileExplorer.navigation.driveIndex.footer": "Laatst geïndexeerd: {date} · duurde {duration}",
-  "@fileExplorer.navigation.driveIndex.footer": {
-    "sourceHash": "9877397"
   },
   "fileExplorer.navigation.driveIndex.durationMinSec": "{minutes} min, {seconds} s",
   "@fileExplorer.navigation.driveIndex.durationMinSec": {

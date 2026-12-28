@@ -1817,22 +1817,6 @@
   "@fileExplorer.imageIndex.someIndexed": {
     "sourceHash": "54cb60d"
   },
-  "fileExplorer.imageIndex.drive.ariaLabel": "Status der Bildersuche für dieses Laufwerk",
-  "@fileExplorer.imageIndex.drive.ariaLabel": {
-    "sourceHash": "bea5d87"
-  },
-  "fileExplorer.imageIndex.drive.off": "Die Bildersuche ist für dieses Laufwerk ausgeschaltet.",
-  "@fileExplorer.imageIndex.drive.off": {
-    "sourceHash": "a7f3c42"
-  },
-  "fileExplorer.imageIndex.drive.indexing": "{doneText} von {totalText} {total, plural, one {Bild} other {Bildern}} auf diesem Laufwerk indiziert; läuft noch.",
-  "@fileExplorer.imageIndex.drive.indexing": {
-    "sourceHash": "23d351d"
-  },
-  "fileExplorer.imageIndex.drive.done": "Alle {totalText} {total, plural, one {Bild} other {Bilder}} auf diesem Laufwerk sind indiziert.",
-  "@fileExplorer.imageIndex.drive.done": {
-    "sourceHash": "0f4f795"
-  },
   "fileExplorer.selectionInfo.dir": "ORD",
   "@fileExplorer.selectionInfo.dir": {
     "sourceHash": "d313ad9"
@@ -2192,22 +2176,6 @@
   "@fileExplorer.navigation.locationUnreachableToast": {
     "sourceHash": "61da177"
   },
-  "fileExplorer.navigation.connectionTooltipDirect": "Direkt verbunden für schnelle Dateivorgänge",
-  "@fileExplorer.navigation.connectionTooltipDirect": {
-    "sourceHash": "a69a3ad"
-  },
-  "fileExplorer.navigation.connectionTooltipConnected": "Verbunden",
-  "@fileExplorer.navigation.connectionTooltipConnected": {
-    "sourceHash": "2296556"
-  },
-  "fileExplorer.navigation.connectionTooltipSystem": "Systemverbindung wird genutzt. Nutze den Menüpunkt „Direkt verbinden für schnelleren Zugriff“ für schnelleren Zugriff.",
-  "@fileExplorer.navigation.connectionTooltipSystem": {
-    "sourceHash": "e4ac697"
-  },
-  "fileExplorer.navigation.connectDirectly": "Direkt verbinden für schnelleren Zugriff",
-  "@fileExplorer.navigation.connectDirectly": {
-    "sourceHash": "3fbb55a"
-  },
   "fileExplorer.navigation.useDirectConnection": "Schnelle Direktverbindung von Cmdr verwenden",
   "@fileExplorer.navigation.useDirectConnection": {
     "sourceHash": "68ff111"
@@ -2244,10 +2212,6 @@
   "@fileExplorer.shareParentRow.gotIt": {
     "sourceHash": "5ad3dbd"
   },
-  "fileExplorer.navigation.connectDirectlyNow": "Jetzt direkt verbinden",
-  "@fileExplorer.navigation.connectDirectlyNow": {
-    "sourceHash": "e81ea20"
-  },
   "fileExplorer.navigation.connectDirectlyNowTooltip": "Diese Freigabe nutzt noch die langsamere Systemverbindung. Verbinde dich direkt für schnelleren Zugriff.",
   "@fileExplorer.navigation.connectDirectlyNowTooltip": {
     "sourceHash": "42b6bcc"
@@ -2283,22 +2247,6 @@
   "fileExplorer.navigation.volumeChooserButtonLabel": "{name}, Volume auswählen",
   "@fileExplorer.navigation.volumeChooserButtonLabel": {
     "sourceHash": "fd14c96"
-  },
-  "fileExplorer.navigation.connectionTooltipDisconnected": "Die Verbindung wurde unterbrochen. Cmdr stellt sie gerade wieder her.",
-  "@fileExplorer.navigation.connectionTooltipDisconnected": {
-    "sourceHash": "58af304"
-  },
-  "fileExplorer.navigation.connectionTooltipNeedsSignIn": "Abgemeldet. Öffne diesen Server, um dich erneut anzumelden.",
-  "@fileExplorer.navigation.connectionTooltipNeedsSignIn": {
-    "sourceHash": "6105b01"
-  },
-  "fileExplorer.navigation.connectionTooltipNeedsHostKey": "Der Schlüssel dieses Servers hat sich geändert. Öffne den Server, um dir den Schlüssel anzusehen.",
-  "@fileExplorer.navigation.connectionTooltipNeedsHostKey": {
-    "sourceHash": "a657aa4"
-  },
-  "fileExplorer.navigation.connectionTooltipSaved": "Gespeichert. Öffne den Server, um dich zu verbinden.",
-  "@fileExplorer.navigation.connectionTooltipSaved": {
-    "sourceHash": "4d94616"
   },
   "fileExplorer.navigation.connectionTooltipSwitchedOff": "Direkte Verbindung ausgeschaltet",
   "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
@@ -2400,15 +2348,6 @@
   "@fileExplorer.navigation.detachShareBusyTooltip": {
     "sourceHash": "4614293"
   },
-  "fileExplorer.navigation.usbSpeed": "{label} (Max. {mbps} MB/s)",
-  "@fileExplorer.navigation.usbSpeed": {
-    "sourceHash": "07cb80b",
-    "sameAsSourceJustification": "Template '{label} (Max. {mbps} MB/s)': 'Max.' is the standard DE abbreviation of Maximum (spelled identically), 'MB/s' is a kept unit symbol, {label} is an injected spec name. No translatable text."
-  },
-  "fileExplorer.navigation.usbSpeedNegotiated": "Ausgehandelt für dieses Kabel, diesen Port und dieses Gerät",
-  "@fileExplorer.navigation.usbSpeedNegotiated": {
-    "sourceHash": "3731939"
-  },
   "fileExplorer.navigation.spaceRetryingAuto": "Automatischer erneuter Versuch …",
   "@fileExplorer.navigation.spaceRetryingAuto": {
     "sourceHash": "aa9f4b8"
@@ -2449,33 +2388,9 @@
   "@fileExplorer.navigation.refreshVolumeList": {
     "sourceHash": "f668a8c"
   },
-  "fileExplorer.navigation.driveIndex.ariaLabel": "Laufwerk-Index-Status",
-  "@fileExplorer.navigation.driveIndex.ariaLabel": {
-    "sourceHash": "ff831be"
-  },
   "fileExplorer.navigation.driveIndex.tooltipDisabled": "Die Indizierung ist für dieses Laufwerk aus. Schalte sie ein, um hier Ordnergrößen und die Suche zu nutzen.",
   "@fileExplorer.navigation.driveIndex.tooltipDisabled": {
     "sourceHash": "61d11e9"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFresh": "Indiziert und aktuell. Zuletzt indiziert {date}, dauerte {duration}.",
-  "@fileExplorer.navigation.driveIndex.tooltipFresh": {
-    "sourceHash": "d036851"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFreshNoScan": "Indiziert und aktuell.",
-  "@fileExplorer.navigation.driveIndex.tooltipFreshNoScan": {
-    "sourceHash": "fedc5ae"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipStale": "Dieses Laufwerk hat sich vielleicht geändert, während es getrennt war. Größen und Suche sind möglicherweise etwas ungenau. Ein erneuter Durchlauf bringt alles auf den neuesten Stand.",
-  "@fileExplorer.navigation.driveIndex.tooltipStale": {
-    "sourceHash": "0d85b0b"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipStalePhone": "Cmdr hält diesen Index mit den eigenen Änderungen aktuell. Änderungen auf dem Telefon selbst sind nach einem erneuten Durchlauf sichtbar.",
-  "@fileExplorer.navigation.driveIndex.tooltipStalePhone": {
-    "sourceHash": "d5a58a7"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFailed": "Die Indizierung wurde gestoppt, weil der Index dieses Laufwerks nicht gespeichert werden konnte. Ein erneuter Durchlauf baut ihn neu auf.",
-  "@fileExplorer.navigation.driveIndex.tooltipFailed": {
-    "sourceHash": "7c7e776"
   },
   "fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": "Die Indizierung ist angehalten, weil dieses Laufwerk fast voll ist. Bis sie fortgesetzt wird, sind die Ordnergrößen womöglich nicht mehr aktuell. Das passiert von selbst, sobald wieder mehr Speicherplatz frei ist.",
   "@fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": {
@@ -2524,10 +2439,6 @@
   "fileExplorer.navigation.driveIndex.menuForget": "Index dieses Laufwerks vergessen",
   "@fileExplorer.navigation.driveIndex.menuForget": {
     "sourceHash": "90c53ac"
-  },
-  "fileExplorer.navigation.driveIndex.footer": "Zuletzt indiziert: {date} · dauerte {duration}",
-  "@fileExplorer.navigation.driveIndex.footer": {
-    "sourceHash": "9877397"
   },
   "fileExplorer.navigation.driveIndex.durationMinSec": "{minutes} Min., {seconds} s",
   "@fileExplorer.navigation.driveIndex.durationMinSec": {

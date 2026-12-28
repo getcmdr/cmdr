@@ -4026,7 +4026,7 @@
     "forms": "m.: gen. klíče hostitele; in the server panel where English says only key → klíč / klíč serveru {host}",
     "confidence": "tentative",
     "sources": "Midnight Commander (sftp: ... hash otisku klíče hostitele); host → hostitel ruling",
-    "note": "Cmdr's visible copy says only key (servers.hostKey.*, servers.paneState.hostKeyChangedHint, servers.paneState.checkHostKey); cs writes klíč / Klíč serveru {host}, matching fileExplorer.navigation.connectionTooltipNeedsHostKey (Klíč tohoto serveru se změnil)."
+    "note": "Cmdr's visible copy says only key (servers.hostKey.*, servers.paneState.hostKeyChangedHint, servers.paneState.checkHostKey); cs writes klíč / Klíč serveru {host}."
   },
   "compromised": {
     "chosen": "kompromitovaný",

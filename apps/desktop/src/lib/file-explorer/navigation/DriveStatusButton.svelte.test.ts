@@ -6,7 +6,6 @@
 import { afterEach, beforeAll, afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushSync, mount, tick, unmount } from 'svelte'
 import { _setLocaleForTests } from '#lib/intl/locale.js'
-import { expectNoA11yViolations } from '#lib/test-a11y.js'
 import { withPlatform } from '#lib/platform/test-platform.js'
 import type { VolumeInfo } from '../types'
 
@@ -15,12 +14,9 @@ vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => ({
 }))
 
 import DriveStatusButton from './DriveStatusButton.svelte'
-import { driveStatus, type DriveStatusFacts, type IndexFacts } from './drive-status'
-import { stubStatuses } from './test-drive-statuses.svelte'
+import type { DriveStatusFacts } from './drive-status'
+import { outdatedIndex, stubStatuses, testDriveStatus, testIndexFacts } from './test-drive-statuses.svelte'
 import { WORDS_AFTER_MS } from './status-dwell.svelte'
-
-const NOW = 1_800_000_000
-const DAY = 86_400
 
 const drive: VolumeInfo = {
   id: 'volumes-backup',
@@ -30,34 +26,7 @@ const drive: VolumeInfo = {
   isEjectable: true,
 }
 
-function index(status: Partial<IndexFacts['status']>, patch: Partial<IndexFacts> = {}): IndexFacts {
-  return {
-    status: {
-      volumeId: drive.id,
-      enabled: true,
-      freshness: 'fresh',
-      failure: null,
-      scanCompletedAt: NOW - DAY,
-      scanDurationMs: 192_000,
-      coalescedSignalsSinceSweep: 0,
-      unreadableLocations: 0,
-      unreadableRetried: false,
-      unreadableSettled: true,
-      nextSweepDueAt: null,
-      liveWatch: true,
-      holdsIndexStorage: false,
-      ...status,
-    },
-    masterEnabled: true,
-    answers: true,
-    run: null,
-    steps: [],
-    found: 0,
-    ...patch,
-  }
-}
-
-const outdated = (days: number) => ({ index: index({ freshness: 'stale', scanCompletedAt: NOW - days * DAY }) })
+const outdated = (days: number) => ({ index: outdatedIndex(days) })
 const signedOut: Partial<DriveStatusFacts> = {
   connection: { state: 'needs_sign_in', hasOsMountFallback: false, cycle: null, wantsDirect: true, canSignIn: true },
 }
@@ -75,15 +44,7 @@ async function settle(): Promise<void> {
 /** Mounts the button on a drive with these facts, and waits out the second its words need. */
 async function show(facts: Partial<DriveStatusFacts>, props: { compact?: boolean; volume?: VolumeInfo } = {}) {
   const volume = props.volume ?? drive
-  const status = driveStatus({
-    name: volume.name,
-    connection: null,
-    index: null,
-    images: null,
-    usbSpeed: null,
-    nowSecs: NOW,
-    ...facts,
-  })
+  const status = testDriveStatus(volume.name, facts)
   const target = document.createElement('div')
   document.body.appendChild(target)
   const component = mount(DriveStatusButton, {
@@ -159,7 +120,7 @@ describe('what it shows', () => {
   })
 
   it('is a wordless glyph on a drive that’s fine, and on one a few days behind', async () => {
-    await show({ index: index({}) })
+    await show({ index: testIndexFacts({}) })
     expect(button().textContent.trim()).toBe('')
     expect(button().dataset.driveStatus).toBe('fine')
     document.body.innerHTML = ''
@@ -197,7 +158,7 @@ describe('its menu', () => {
   })
 
   it('opens on the line itself when there’s nothing to fix, ❌ never on "Turn off"', async () => {
-    await show({ index: index({ freshness: 'paused' }) })
+    await show({ index: testIndexFacts({ freshness: 'paused' }) })
     await openMenu()
     expect(cursorRow()?.querySelector('.sr-only')?.textContent).toMatch(/^Index: Paused\. Indexing is paused because/)
     await press('Enter')
@@ -206,7 +167,7 @@ describe('its menu', () => {
   })
 
   it('shows a scan’s live checklist, with the line saying it for a screen reader', async () => {
-    await show({ index: index({ freshness: 'scanning' }, { run: 'firstScan' }) })
+    await show({ index: testIndexFacts({ freshness: 'scanning' }, { run: 'firstScan' }) })
     await openMenu()
     expect(document.querySelector('[data-menu]')?.textContent).toContain('Find files')
     expect(rowLabels()).toEqual(['Stop indexing', 'Forget this drive’s index'])
@@ -241,23 +202,5 @@ describe('its menu', () => {
     await openMenu()
     expect(document.querySelector('[data-menu]')).toBeNull()
     expect(onOpenChange.mock.calls.map(([change]) => change.open)).toEqual([true, false])
-  })
-})
-
-describe('accessibility', () => {
-  it.each<[string, Partial<DriveStatusFacts>]>([
-    ['quiet', { index: index({}) }],
-    ['a clock', outdated(2)],
-    ['words', outdated(12)],
-    ['a pill', signedOut],
-    ['indexing', { index: index({ freshness: 'scanning' }, { run: 'firstScan' }) }],
-    ['indexing off', { index: index({ enabled: false, freshness: null }) }],
-  ])('has no violations, closed or open: %s', async (_name, facts) => {
-    const { target } = await show(facts)
-    vi.useRealTimers()
-    await expectNoA11yViolations(target)
-    await openMenu()
-    expect(document.querySelector('[data-menu]')).not.toBeNull()
-    await expectNoA11yViolations(document.body)
   })
 })

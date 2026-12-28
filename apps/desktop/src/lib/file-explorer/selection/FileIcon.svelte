@@ -19,9 +19,7 @@
         getSyncIconPath,
         getSyncStatusLabelKey,
         type ImageIndexBadge,
-        type RowStatusBadge,
     } from '../views/file-list-utils'
-    import ConnectionDot from '../navigation/ConnectionDot.svelte'
     import { tooltip, escapeHtml } from '#lib/tooltip/tooltip.js'
     import type { OpenableBadge } from '../pane/opening/openable-badge'
     import { tString } from '#lib/intl/messages.svelte.js'
@@ -41,12 +39,6 @@
          */
         dimmed?: boolean
         /**
-         * The row's status dot (a Servers row's server, a saved share), chosen outside this
-         * component (`file-list-utils.ts::rowBadgeFor`). Decorative: the row's accessible name
-         * says its words; the tooltip shows them to a pointer.
-         */
-        statusBadge?: RowStatusBadge | null
-        /**
          * The "opens as a folder" badge of an archive or a document package, chosen outside this
          * component (`pane/opening/openable-badge.ts::openableBadgeFor`). Decorative for a screen
          * reader (the row's name says "archive"); its tooltip names the key that opens it.
@@ -59,7 +51,6 @@
         syncStatus,
         imageIndexBadge = null,
         dimmed = false,
-        statusBadge = null,
         openableBadge = null,
     }: Props = $props()
 
@@ -234,12 +225,6 @@
             <img class="sync-badge" src={syncIcon} alt={tString(syncLabelKey)} width="10" height="10" />
         </picture>
     {/if}
-    {#if statusBadge}
-        <!-- Decorative for a screen reader (the row's name says the words), a tooltip for a pointer. -->
-        <span class="status-badge" aria-hidden="true" use:tooltip={statusBadge.label}
-            ><ConnectionDot state={statusBadge.state} explain={false} /></span
-        >
-    {/if}
     {#if openableBadge}
         <!-- Decorative for a screen reader (the row's kind word says "archive"), a tooltip for a
              pointer, built only when it shows. Bottom-right, unless the symlink or sync badge holds it. -->
@@ -362,17 +347,6 @@
 
     .glyph-icon.is-machine {
         color: var(--color-server-icon);
-    }
-
-    /* The status dot, at the icon's bottom-right like the symlink badge, shrunk from the
-       switcher's 10 px dot so it doesn't cover the glyph. */
-    .status-badge {
-        position: absolute;
-        bottom: -1px;
-        right: -1px;
-        display: inline-flex;
-        transform: scale(0.7);
-        transform-origin: bottom right;
     }
 
     /* Inherits the row's text color, so it follows selection and dimming like the name. */

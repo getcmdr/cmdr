@@ -86,9 +86,8 @@ describe('directConnectionUnavailableMessage', () => {
   })
 
   it('says the share still works, because nothing actually broke', () => {
-    // "system connection" is the app's existing name for the OS-mount path
-    // (`fileExplorer.navigation.connectionTooltipSystem`); reusing it keeps the
-    // vocabulary consistent and tells the user nothing was lost.
+    // "system connection" is these messages' one name for the OS-mount path; it tells
+    // the user nothing was lost.
     for (const reason of ALL_REASONS.filter((r) => r !== 'encryptionRequired')) {
       expect(directConnectionUnavailableMessage(reason, 'Testnas')).toContain('system connection')
     }

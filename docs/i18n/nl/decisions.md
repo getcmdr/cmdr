@@ -232,7 +232,7 @@ Never `ster` (a rating) or `vind ik leuk` (Facebook); the Star and Like rows sha
 
 `{fileName} ophalen om te bekijken` (Finder `Ophalen…`); no `komt niet meer vooruit` (no transfer shown).
 
-## Servers (`servers.*`, `commands.servers*`, `fileExplorer.navigation.server*Toast`, `fileExplorer.navigation.connectionTooltip*`, `.disconnect*`, `.forget*`, `shortcuts.scope.servers`/`.places`, `goToPath.dialog.opensServer`/`.addsServer`, `menu.network.open`/`.edit`)
+## Servers (`servers.*`, `commands.servers*`, `fileExplorer.navigation.server*Toast`, `fileExplorer.driveStatus.*`, `.disconnect*`, `.forget*`, `shortcuts.scope.servers`/`.places`, `goToPath.dialog.opensServer`/`.addsServer`, `menu.network.open`/`.edit`)
 
 - macOS: `Verbinden met {name}…` (Finder `MN1`, unquoted), `Blader…` (not Safari's `Bladeren`), `Log in bij {name}`.
 - `Locaties` (Finder sidebar); `Type`, never `Soort`.

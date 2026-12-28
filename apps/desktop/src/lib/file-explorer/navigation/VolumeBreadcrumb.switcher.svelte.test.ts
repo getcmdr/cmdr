@@ -37,7 +37,7 @@ function submenuActionRows(): HTMLElement[] {
 }
 
 /**
- * The switcher's server rows: the dot that says how live the place is, and the
+ * The switcher's server rows: the words that say how live the place is, and the
  * Disconnect control that replaces Eject on one.
  *
  * ❗ The control's WORD is the point. "Eject" promises safe-to-unplug, which a
@@ -91,19 +91,30 @@ describe('VolumeBreadcrumb server rows', () => {
   it('gives a saved place NO control: nothing is open to close', async () => {
     await openWith([serverRow({ connectionState: 'saved' })])
     expect(document.querySelector('[data-menu-row] .eject-button')).toBeNull()
-    // ❗ And it reads as saved rather than as a failure: greyed, hollow dot.
+    // ❗ And it reads as saved rather than as a failure: greyed, and "Not connected" in quiet words.
     expect(document.querySelector('[data-menu-row] .is-saved-place')).toBeTruthy()
+    expect(volumeRows()[1].textContent).toContain('Not connected')
+    expect(document.querySelector('[data-drive-status]')).toBeNull()
   })
 
-  // The dot's WORDS are pinned in `connection-tooltips.test.ts` (a pure call, no
-  // hover timer); what the row owes is a class per state, since the stylesheet
-  // paints each one differently and a missing rule renders an unpainted circle.
-  it('paints one dot class per connection state', async () => {
-    for (const state of ['direct', 'disconnected', 'needs_sign_in', 'needs_host_key_approval', 'saved'] as const) {
+  // Every state's words are `drive-status.test.ts`'s; what the row owes is showing them, and saying them.
+  it('says how a place that needs something is doing, on its space line and in its name', async () => {
+    for (const [state, says] of [
+      ['disconnected', 'Reconnecting…'],
+      ['needs_sign_in', 'Signed out'],
+      ['needs_host_key_approval', 'Key changed'],
+    ] as const) {
       document.body.innerHTML = ''
       await openWith([serverRow({ connectionState: state })])
-      expect(document.querySelector(`[data-menu-row] .smb-indicator-${state}`), `no dot for ${state}`).toBeTruthy()
+      expect(document.querySelector('[data-drive-status]')?.textContent?.trim(), state).toBe(says)
+      expect(volumeRows()[1].querySelector('.sr-only')?.textContent, state).toBeTruthy()
     }
+  })
+
+  it('says nothing about a place that’s connected', async () => {
+    await openWith([serverRow({ connectionState: 'direct' })])
+    expect(document.querySelector('[data-drive-status]')).toBeNull()
+    expect(document.querySelector('[data-menu-row] .is-saved-place')).toBeNull()
   })
 
   it('shows the protocol in the filesystem slot, so a row says what it speaks', async () => {
@@ -867,11 +878,12 @@ describe('VolumeBreadcrumb row controls do not activate their row', () => {
     expect(menuSurface()).toBeTruthy()
   })
 
-  it('the drive-index badge opens its own menu, without navigating the pane', async () => {
+  // The status is words on the row's own line, and what to do about it is in the row's → submenu.
+  it('a drive’s index status is words on its row, with its actions in the submenu', async () => {
     stubs.indexStatus = {
       volumeId: drive.id,
       enabled: true,
-      freshness: 'fresh',
+      freshness: 'failed',
       failure: null,
       scanCompletedAt: 1_750_000_000,
       scanDurationMs: 134_000,
@@ -881,30 +893,25 @@ describe('VolumeBreadcrumb row controls do not activate their row', () => {
       unreadableSettled: true,
       nextSweepDueAt: null,
       liveWatch: true,
+      holdsIndexStorage: false,
     }
     const onVolumeChange = vi.fn()
     await openWithRows([drive], { onVolumeChange })
 
-    // The status fetch is async, so the badge arrives a beat after the row.
+    // The status fetch is async, so the words arrive a beat after the row.
     await vi.waitFor(() => {
-      expect(document.querySelector('[data-menu-row] .drive-index-badge')).not.toBeNull()
+      expect(document.querySelector('[data-drive-status="indexStopped"]')?.textContent?.trim()).toBe('Index stopped')
     })
-    document.querySelector<HTMLButtonElement>('[data-menu-row] .drive-index-badge')?.click()
-    await tick()
+    volumeRows()[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
     await tick()
     flushSync()
+    await tick()
+    await tick()
 
-    const badgeMenu = document.querySelector('[data-menu][aria-label="Drive index status"]')
-    expect(badgeMenu).toBeTruthy()
+    const labels = submenuActionRows().map((row) => row.textContent?.trim())
+    expect(labels).toContain('Rescan now')
+    expect(labels).toContain('Forget this drive’s index')
     expect(onVolumeChange).not.toHaveBeenCalled()
-    expect(switcherSurface()).toBeTruthy()
-
-    // ❗ And it STAYS up while the badge's menu is used. The badge's menu portals to the body,
-    // so without the house `Menu`'s nested-menu rule a pointer-down in it reads as "outside"
-    // and closes the list the badge was sitting in (#lib/ui/DETAILS.md § Menu).
-    badgeMenu?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
-    await tick()
-    flushSync()
     expect(switcherSurface()).toBeTruthy()
   })
 })

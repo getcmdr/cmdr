@@ -108,7 +108,7 @@ function newScanActivity(volumeId: string): VolumeIndexActivity {
  *  mid-pipeline (aggregating, or reconciling). The checklist derives its state
  *  from the volume's phase + aggregation, not from these fields, so they stay at
  *  zero and the active step (compute or catch-up) shows no scan detail. Shared by
- *  the corner indicator and the breadcrumb badge so both render those rows alike. */
+ *  the corner indicator and the drive status menu so both render those rows alike. */
 export function placeholderActivity(volumeId: string): VolumeIndexActivity {
   return {
     volumeId,
@@ -220,9 +220,9 @@ export function getActiveIndexVolumes(): VolumeIndexActivity[] {
 }
 
 /** One volume's live scan/replay activity, or `undefined` when it isn't
- *  scanning or replaying. Reactive. The breadcrumb badge reads its OWN volume's
+ *  scanning or replaying. Reactive. The drive status reads its OWN volume's
  *  activity through this to render the shared status body (the single live-activity
- *  source; the badge manager owns only freshness/menu facts, not live progress). */
+ *  source; the drive-index manager owns only freshness, not live progress). */
 export function getVolumeActivity(volumeId: string): VolumeIndexActivity | undefined {
   return activity.get(volumeId)
 }
@@ -419,8 +419,8 @@ export async function initIndexState(): Promise<void> {
     eventVersion++
     // A network scan ended without completing (disconnect, cancel, timeout). No
     // completion event fires for it, so clear this volume's live activity (and
-    // any partial aggregation) here, or the corner indicator and badge tooltip
-    // would keep a stuck "scanning" row. Freshness (the badge dot color) is
+    // any partial aggregation) here, or the corner indicator and the drive status
+    // would keep a stuck "scanning" row. Freshness is
     // handled separately by the manager's freshness subscription.
     activity.delete(payload.volumeId)
     aggregation.delete(payload.volumeId)

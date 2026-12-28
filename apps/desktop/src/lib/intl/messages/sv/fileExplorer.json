@@ -1811,22 +1811,6 @@
   "@fileExplorer.imageIndex.someIndexed": {
     "sourceHash": "54cb60d"
   },
-  "fileExplorer.imageIndex.drive.ariaLabel": "Bildsökningsstatus för den här enheten",
-  "@fileExplorer.imageIndex.drive.ariaLabel": {
-    "sourceHash": "bea5d87"
-  },
-  "fileExplorer.imageIndex.drive.off": "Bildsökningen är avstängd för den här enheten.",
-  "@fileExplorer.imageIndex.drive.off": {
-    "sourceHash": "a7f3c42"
-  },
-  "fileExplorer.imageIndex.drive.indexing": "{doneText} av {totalText} {total, plural, one {bild på den här enheten är indexerad} other {bilder på den här enheten är indexerade}}; arbetar fortfarande.",
-  "@fileExplorer.imageIndex.drive.indexing": {
-    "sourceHash": "23d351d"
-  },
-  "fileExplorer.imageIndex.drive.done": "Alla {totalText} {total, plural, one {bild på den här enheten är indexerad} other {bilder på den här enheten är indexerade}}.",
-  "@fileExplorer.imageIndex.drive.done": {
-    "sourceHash": "0f4f795"
-  },
   "fileExplorer.selectionInfo.dir": "MAPP",
   "@fileExplorer.selectionInfo.dir": {
     "sourceHash": "d313ad9"
@@ -2183,22 +2167,6 @@
   "@fileExplorer.navigation.locationUnreachableToast": {
     "sourceHash": "61da177"
   },
-  "fileExplorer.navigation.connectionTooltipDirect": "Ansluten direkt för snabba filåtgärder",
-  "@fileExplorer.navigation.connectionTooltipDirect": {
-    "sourceHash": "a69a3ad"
-  },
-  "fileExplorer.navigation.connectionTooltipConnected": "Ansluten",
-  "@fileExplorer.navigation.connectionTooltipConnected": {
-    "sourceHash": "2296556"
-  },
-  "fileExplorer.navigation.connectionTooltipSystem": "Använder systemanslutning. Använd menyalternativet ”Anslut direkt för snabbare åtkomst” för snabbare åtkomst.",
-  "@fileExplorer.navigation.connectionTooltipSystem": {
-    "sourceHash": "e4ac697"
-  },
-  "fileExplorer.navigation.connectDirectly": "Anslut direkt för snabbare åtkomst",
-  "@fileExplorer.navigation.connectDirectly": {
-    "sourceHash": "3fbb55a"
-  },
   "fileExplorer.navigation.useDirectConnection": "Använd Cmdrs snabba direktanslutning",
   "@fileExplorer.navigation.useDirectConnection": {
     "sourceHash": "68ff111"
@@ -2235,10 +2203,6 @@
   "@fileExplorer.shareParentRow.gotIt": {
     "sourceHash": "5ad3dbd"
   },
-  "fileExplorer.navigation.connectDirectlyNow": "Anslut direkt nu",
-  "@fileExplorer.navigation.connectDirectlyNow": {
-    "sourceHash": "e81ea20"
-  },
   "fileExplorer.navigation.connectDirectlyNowTooltip": "Den här delade mappen använder fortfarande den långsammare systemanslutningen. Anslut direkt för snabbare åtkomst.",
   "@fileExplorer.navigation.connectDirectlyNowTooltip": {
     "sourceHash": "42b6bcc"
@@ -2274,22 +2238,6 @@
   "fileExplorer.navigation.volumeChooserButtonLabel": "{name}, välj en volym",
   "@fileExplorer.navigation.volumeChooserButtonLabel": {
     "sourceHash": "fd14c96"
-  },
-  "fileExplorer.navigation.connectionTooltipDisconnected": "Anslutningen bröts. Cmdr arbetar på att få tillbaka den.",
-  "@fileExplorer.navigation.connectionTooltipDisconnected": {
-    "sourceHash": "58af304"
-  },
-  "fileExplorer.navigation.connectionTooltipNeedsSignIn": "Utloggad. Öppna den här servern för att logga in igen.",
-  "@fileExplorer.navigation.connectionTooltipNeedsSignIn": {
-    "sourceHash": "6105b01"
-  },
-  "fileExplorer.navigation.connectionTooltipNeedsHostKey": "Den här serverns nyckel har ändrats. Öppna servern för att titta på nyckeln.",
-  "@fileExplorer.navigation.connectionTooltipNeedsHostKey": {
-    "sourceHash": "a657aa4"
-  },
-  "fileExplorer.navigation.connectionTooltipSaved": "Sparad. Öppna den för att ansluta.",
-  "@fileExplorer.navigation.connectionTooltipSaved": {
-    "sourceHash": "4d94616"
   },
   "fileExplorer.navigation.connectionTooltipSwitchedOff": "Direktanslutning avstängd",
   "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
@@ -2391,15 +2339,6 @@
   "@fileExplorer.navigation.detachShareBusyTooltip": {
     "sourceHash": "4614293"
   },
-  "fileExplorer.navigation.usbSpeed": "{label} (Max. {mbps} MB/s)",
-  "@fileExplorer.navigation.usbSpeed": {
-    "sourceHash": "07cb80b",
-    "sameAsSourceJustification": "'{label}' is preformatted (USB-standard name), 'MB/s' is an identical unit symbol, and 'Max.' is the same abbreviation in Swedish. No translatable text remains."
-  },
-  "fileExplorer.navigation.usbSpeedNegotiated": "Förhandlad för den här kabeln, porten och enheten",
-  "@fileExplorer.navigation.usbSpeedNegotiated": {
-    "sourceHash": "3731939"
-  },
   "fileExplorer.navigation.spaceRetryingAuto": "Försöker igen automatiskt…",
   "@fileExplorer.navigation.spaceRetryingAuto": {
     "sourceHash": "aa9f4b8"
@@ -2440,33 +2379,9 @@
   "@fileExplorer.navigation.refreshVolumeList": {
     "sourceHash": "f668a8c"
   },
-  "fileExplorer.navigation.driveIndex.ariaLabel": "Status för enhetsindexet",
-  "@fileExplorer.navigation.driveIndex.ariaLabel": {
-    "sourceHash": "ff831be"
-  },
   "fileExplorer.navigation.driveIndex.tooltipDisabled": "Indexering är avstängd för den här enheten. Slå på den för att se mappstorlekar och söka här.",
   "@fileExplorer.navigation.driveIndex.tooltipDisabled": {
     "sourceHash": "61d11e9"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFresh": "Indexerad och uppdaterad. Senast indexerad {date}, tog {duration}.",
-  "@fileExplorer.navigation.driveIndex.tooltipFresh": {
-    "sourceHash": "d036851"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFreshNoScan": "Indexerad och uppdaterad.",
-  "@fileExplorer.navigation.driveIndex.tooltipFreshNoScan": {
-    "sourceHash": "fedc5ae"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipStale": "Den här enheten kan ha ändrats medan den var frånkopplad. Storlekar och sökning kan vara lite fel. Sök igenom på nytt för att uppdatera.",
-  "@fileExplorer.navigation.driveIndex.tooltipStale": {
-    "sourceHash": "0d85b0b"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipStalePhone": "Cmdr håller det här indexet uppdaterat med sina egna ändringar. Ändringar som görs på själva telefonen syns efter en ny genomsökning.",
-  "@fileExplorer.navigation.driveIndex.tooltipStalePhone": {
-    "sourceHash": "d5a58a7"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFailed": "Indexeringen stoppades på grund av ett problem med att spara den här enhetens index. Sök igenom på nytt för att bygga om det.",
-  "@fileExplorer.navigation.driveIndex.tooltipFailed": {
-    "sourceHash": "7c7e776"
   },
   "fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": "Indexeringen är pausad eftersom den här enheten är nästan full. Mappstorlekarna kan vara inaktuella tills indexeringen återupptas, vilket sker automatiskt när det finns mer ledigt utrymme.",
   "@fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": {
@@ -2515,10 +2430,6 @@
   "fileExplorer.navigation.driveIndex.menuForget": "Glöm den här enhetens index",
   "@fileExplorer.navigation.driveIndex.menuForget": {
     "sourceHash": "90c53ac"
-  },
-  "fileExplorer.navigation.driveIndex.footer": "Senast indexerad: {date} · tog {duration}",
-  "@fileExplorer.navigation.driveIndex.footer": {
-    "sourceHash": "9877397"
   },
   "fileExplorer.navigation.driveIndex.durationMinSec": "{minutes} min, {seconds} s",
   "@fileExplorer.navigation.driveIndex.durationMinSec": {

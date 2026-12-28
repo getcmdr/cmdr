@@ -1,9 +1,8 @@
 /**
- * Unit tests for the switcher's shared index-badge layer: one instance serves the breadcrumb
- * chip and every switcher row, so what a picked menu action DOES is pinned once here.
+ * Unit tests for a pane's drive statuses: one instance serves the location bar's button, every
+ * switcher row, and the palette, so what a picked action DOES is pinned once here.
  *
- * What a dot MEANS is pure and tested elsewhere (`drive-index-status.test.ts`,
- * `image-index-drive-state.test.ts`); what this owns is the routing: which IPC a pick calls,
+ * What a state MEANS is pure and tested elsewhere (`drive-status.test.ts`); what this owns is the routing: which IPC a pick calls,
  * which answers earn a toast, and that `credentials_needed` goes to the connect flow rather
  * than to a message the user can't act on.
  */
@@ -33,7 +32,11 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
 }))
 
 vi.mock('#lib/tauri-commands/indexing.js', () => ({
-  getVolumeIndexStatusById: () => Promise.resolve({ status: 'ok', data: { volumeId: 'volumes-backup' } }),
+  getVolumeIndexStatusById: (volumeId: string) =>
+    Promise.resolve({
+      status: 'ok',
+      data: { volumeId, enabled: false, freshness: null, scanCompletedAt: null, coalescedSignalsSinceSweep: 0 },
+    }),
   onIndexFreshnessChanged: () => Promise.resolve(() => {}),
   onIndexScanStarted: () => Promise.resolve(() => {}),
   onIndexScanComplete: () => Promise.resolve(() => {}),
@@ -83,7 +86,7 @@ describe('drive-statuses', () => {
     dispose = undefined
   })
 
-  it('a started rescan says nothing: the dot going blue is the feedback', async () => {
+  it('a started rescan says nothing: the button saying so is the feedback', async () => {
     rescanDriveIndex.mockReturnValueOnce(ok({ status: 'started' }))
     const statuses = create()
     statuses.runAction(drive.id, 'rescan')
@@ -158,10 +161,10 @@ describe('drive-statuses', () => {
     const statuses = create()
     statuses.fetchForRows([drive, favorite])
     await vi.waitFor(() => {
-      expect(statuses.imageStateFor(drive.id)).not.toBeUndefined()
+      expect(statuses.statusOf(drive)?.menu.map((fact) => fact.kind)).toEqual(['index', 'images'])
     })
-    // A favorite is a shortcut into a drive, not a drive: no badge, and no fetch for it.
-    expect(statuses.imageStateFor(favorite.id)).toBeUndefined()
+    // A favorite is a shortcut into a drive, not a drive: no status, and no fetch for it.
+    expect(statuses.statusOf(favorite)).toBeNull()
     expect(mediaIndexVolumeState).toHaveBeenCalledTimes(1)
   })
 })

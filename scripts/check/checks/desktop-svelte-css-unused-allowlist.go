@@ -52,33 +52,6 @@ var cssUnusedAllowedClasses = map[string]bool{
 	"cmdr-tooltip-rich":    true,
 	"cmdr-tooltip-warning": true,
 	"visible":              true,
-	// ConnectionDot.svelte: connection-indicator state classes applied dynamically via
-	// `smb-indicator-{state}` template string, where `state` is the ConnectionState enum value.
-	"smb-indicator-direct":                  true,
-	"smb-indicator-os_mount":                true,
-	"smb-indicator-disconnected":            true,
-	"smb-indicator-needs_sign_in":           true,
-	"smb-indicator-needs_host_key_approval": true,
-	"smb-indicator-saved":                   true,
-	// UsbSpeedDot.svelte: USB-speed indicator tier classes applied dynamically via
-	// `usb-speed-indicator-{tier}` template string, where `tier` is the UsbSpeed enum value.
-	"usb-speed-indicator-low":        true,
-	"usb-speed-indicator-full":       true,
-	"usb-speed-indicator-high":       true,
-	"usb-speed-indicator-super":      true,
-	"usb-speed-indicator-super_plus": true,
-	// DriveIndexBadge.svelte: freshness state color classes applied dynamically via
-	// `drive-index-badge-{state}` template string, where `state` is the DriveIndexState value.
-	"drive-index-badge-disabled": true,
-	"drive-index-badge-scanning": true,
-	"drive-index-badge-fresh":    true,
-	"drive-index-badge-stale":    true,
-	"drive-index-badge-failed":   true,
-	// ImageIndexDriveBadge.svelte: image-index state color classes applied dynamically via
-	// `image-index-drive-badge-{state}` template string, where `state` is the ImageIndexDriveState value.
-	"image-index-drive-badge-off":      true,
-	"image-index-drive-badge-indexing": true,
-	"image-index-drive-badge-done":     true,
 }
 
 // cssUnusedAllowedVariables lists CSS custom properties defined for runtime

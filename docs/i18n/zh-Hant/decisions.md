@@ -181,7 +181,7 @@ Quoted, as the card. "For a while now" `有一陣子了`, ❌ a day count. Relea
 - `<alpha>` badge `標記`, ❌ `徽章` (achievements) / `標籤` (tag). `{mandatory}+1` is literal.
 - Fetch (viewer pulls a temp copy) `取得`, ❌ `下載` (a phone or archive isn't a download).
 
-## The phone's stale-index hint (`fileExplorer.navigation.driveIndex.tooltipStalePhone`, `indexing.staleDialog.*Phone`)
+## The phone's stale-index hint (`fileExplorer.driveStatus.note.phoneUnwatched`, `indexing.staleDialog.*Phone`)
 
 Copies the drive family; only the cause changes: `不會…告訴 Cmdr` (❌ `通知`, the macOS notification), ❌ a disconnect;
 no unpromised `即時`.

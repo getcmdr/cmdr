@@ -83,7 +83,7 @@ Distilled rulings behind `terms.json`: per-key phrasing calls and the non-obviou
   reads as „please“.
 - `Wichtigkeit der Ordner`, never `Ordner-Wichtigkeit`.
 
-## Image-index status badges on files/folders/drives (`fileExplorer.imageIndex.file.*`, `fileExplorer.imageIndex.folder.*`, `fileExplorer.imageIndex.drive.*`, `settings.mediaIndex.showFileStatusIcons.*`)
+## Image-index status badges on files/folders/drives (`fileExplorer.imageIndex.file.*`, `fileExplorer.imageIndex.folder.*`, `settings.mediaIndex.showFileStatusIcons.*`)
 
 - `Statussymbol` over MS `Kennzeichen` (flag) and `Abzeichen` / `Badge` (achievement).
 - Dative `Bildern` after `von`; nominative `Alle … Bilder`.
@@ -341,7 +341,7 @@ Deliberate splits (don't unify):
 
 - Bare `Pakete` (Office documents and .jar/.apk), broader than the `App-Pakete` card.
 
-## Die Serverliste: Verbindungszustände, Trennen und Vergessen (`servers.*`, `fileExplorer.navigation.connectionTooltip*`, `.disconnect*`, `.forget*`, `fileExplorer.network.browser.*Host*`, `fileExplorer.network.share.useGuest`/`.signInAs`)
+## Die Serverliste: Verbindungszustände, Trennen und Vergessen (`servers.*`, `fileExplorer.driveStatus.*`, `.disconnect*`, `.forget*`, `fileExplorer.network.browser.*Host*`, `fileExplorer.network.share.useGuest`/`.signInAs`)
 
 - Disconnecting ends the connection: `Verbindung zu {name} trennen` (Apple's FileProvider), never `{name} trennen`.
 - The `*BusyTooltip` trio shares one frame; eject says `Wirf das Gerät aus` (`es` could be Cmdr).
@@ -349,7 +349,7 @@ Deliberate splits (don't unify):
 - A certificate or key takes the dative; `*.changedDisclosure` names its noun. In prose `der Schlüssel von {host}`,
   never `Hostschlüssel` nor `{host}s Schlüssel`.
 - `Anmeldemethode` over Apple's `Authentifizierungsmethode`; a wrong password `hat … nicht geklappt`, never `ungültig`.
-- Back-references say `den Server`: in `connectionTooltipNeedsHostKey` two masculine nouns precede it.
+- Back-references say `den Server`: where two masculine nouns come before it, `ihn` is unclear.
 - Dialog titles equal their menu items. Forget toasts take Cmdr as subject: bare `{hostName} vergessen` reads as an
   order, `ließ sich nicht vergessen` as „unforgettable“.
 - `als {username}`, `als Gast` lowercase after the name; buttons `Anmelden als …` (Finder `SN1`) and
@@ -412,7 +412,7 @@ Android's own German (AOSP `values-de`) outranks Apple for Android's words.
 - `Sieh auf dein Telefon …` (look); Apple's `Überprüfe` means check a setting. `adb.connect.cancelled` says `gestoppt`
   (`abgebrochen` points at the button).
 
-## Der veraltete Index eines Telefons (`driveIndex.tooltipStalePhone`, `indexing.staleDialog.titlePhone`/`.bodyPhone`)
+## Der veraltete Index eines Telefons (`fileExplorer.driveStatus.note.phoneUnwatched`, `indexing.staleDialog.titlePhone`/`.bodyPhone`)
 
 - Still connected, so never `getrennt`. `{name} teilt Cmdr nicht mit, …` (`meldet Cmdr nicht` reads as accusative).
 

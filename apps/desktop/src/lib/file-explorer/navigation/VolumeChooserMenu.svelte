@@ -47,15 +47,11 @@
     import { setSetting } from '#lib/settings/index.js'
     import type { VolumeInfo } from '../types'
     import type { VolumeChangePayload } from '../pane/types'
-    import ConnectionDot from './ConnectionDot.svelte'
     import DetachButton from './DetachButton.svelte'
-    import DriveIndexBadge from './DriveIndexBadge.svelte'
     import FavoriteRowLabel from './FavoriteRowLabel.svelte'
     import RowShortcutField from './RowShortcutField.svelte'
     import { createRowLetters, saveLocationLetter } from './row-letters.svelte'
     import { createFavoritesMenu, type FavoritesRow } from './favorites-menu.svelte'
-    import ImageIndexDriveBadge from './ImageIndexDriveBadge.svelte'
-    import UsbSpeedDot from './UsbSpeedDot.svelte'
     import VolumeSpaceLine from './VolumeSpaceLine.svelte'
     import {
         isSmbShareVolume,
@@ -70,7 +66,6 @@
     import { detachControlFor } from './detach-control'
     import { runDetach } from './detach-volume'
     import { isDriveRow } from './drive-index-manager.svelte'
-    import { answersNow } from './connection-state'
     import { filesystemLabel } from './filesystem-label'
     import { pathForPickedVolume } from './picked-volume-path'
     import {
@@ -83,6 +78,7 @@
     import { shouldShowCheckmark } from './volume-checkmark'
     import { groupByCategory } from './volume-grouping'
     import { createVolumeSpaceManager, spaceRefreshKey } from './volume-space-manager.svelte'
+    import type { DriveStatus } from './drive-status'
     import type { DriveStatuses } from './drive-statuses.svelte'
 
     interface Props {
@@ -257,6 +253,12 @@
             status: statuses.statusOf(volume),
         })
         return rowMenuItems(volume.id, menu, (entry) => ({ kind: 'row-entry', volume, entry }))
+    }
+
+    /** The drive's status when there's something to say, which its free-space line then does. */
+    function speakingStatusOf(volume: VolumeInfo): DriveStatus | null {
+        const status = statuses.statusOf(volume)
+        return status === null || status.state === 'fine' ? null : status
     }
 
     /** An SMB share's "Show “..”" switch as the row menu draws it, once Rust answered for the share. */
@@ -521,6 +523,7 @@
         <!-- The visible line is `below`, outside the row, so the row's name carries it for a
              screen reader. -->
         {@const deviceStatus = deviceRowState(volume?.deviceReadiness).status}
+        {@const driveStatus = volume ? speakingStatusOf(volume) : null}
         {#if favorite}
             <!-- The ⌃D menu's own label: dimmed when a pick can't open it right away, or the
                  inline rename field. -->
@@ -538,6 +541,7 @@
             <!-- A sibling, ❌ not inside `.volume-label`: that text is the row's name, and whatever
                  reads it (a test, a lookup) must not get the status glued on. -->
             {#if deviceStatus}<span class="sr-only">{deviceStatus}</span>{/if}
+            {#if driveStatus}<span class="sr-only">{driveStatus.spokenState}</span>{/if}
         {/if}
     {/snippet}
 
@@ -569,6 +573,10 @@
                      secondary text so it reads as metadata, not a second title. -->
                 <span class="volume-fs type-fine-print" class:is-saved-place={volume.connectionState === 'saved'}>{fsLabel}</span>
             {/if}
+            {#if volume.connectionState === 'saved'}
+                <!-- Words, since the quiet name alone doesn't say why. -->
+                <span class="volume-fs type-fine-print is-saved-place">{tString('servers.hub.status.notConnected')}</span>
+            {/if}
             {#if isRestricted(volume.path)}
                 <!-- No tooltip of its own: the whole row already carries this same string, and
                      the row is the honest target (the italic dimmed label needs the
@@ -580,31 +588,6 @@
                     <span class="read-only-indicator" use:tooltip={READ_ONLY_TOOLTIP}
                         ><Icon name="lock" size={14} aria-hidden="true" /></span
                     >
-                {/if}
-                {#if volume.connectionState}
-                    <ConnectionDot
-                        state={volume.connectionState}
-                        hasOsMountFallback={volume.capabilities?.hasOsMountFallback ?? false}
-                    />
-                {/if}
-                {#if volume.usbSpeed}
-                    <UsbSpeedDot speed={volume.usbSpeed} />
-                {/if}
-                {#if isDriveRow(volume)}
-                    {@const indexStatus = statuses.statusFor(volume.id)}
-                    {#if indexStatus}
-                        <DriveIndexBadge
-                            volumeId={volume.id}
-                            status={indexStatus}
-                            driveName={volume.name}
-                            answers={answersNow(volume)}
-                            onAction={statuses.runAction}
-                        />
-                    {/if}
-                    {@const imageState = statuses.imageStateFor(volume.id)}
-                    {#if imageState}
-                        <ImageIndexDriveBadge volumeId={volume.id} volumeState={imageState} />
-                    {/if}
                 {/if}
                 <!-- ❗ The words AND the action come from one answer: a server says
                      Disconnect and drops its session (the place stays saved), a phone says
@@ -624,7 +607,7 @@
                 <!-- Takes the space line's place: a phone in this state has no figure to show. -->
                 <div class="device-status type-small-note" data-device-status="" aria-hidden="true">{deviceStatus}</div>
             {:else}
-                <VolumeSpaceLine {volume} {spaceManager} />
+                <VolumeSpaceLine {volume} {spaceManager} status={speakingStatusOf(volume)} />
             {/if}
         {/if}
     {/snippet}
@@ -691,8 +674,7 @@
 
     /* The right end of a row. `display: contents` so each badge stays a direct flex child of
        the row (no box of its own, and an empty cluster costs the row nothing), while the rule
-       under it spaces the badges: the row's own `gap` plus this, so two dots sit 16px apart
-       the way they did before the `Menu` primitive. The children are other components, whose
+       under it spaces the badges: the row's own `gap` plus this, so two controls sit 16px apart. The children are other components, whose
        roots this component's scoped CSS can't reach without `:global`. */
     .row-trailing {
         display: contents;

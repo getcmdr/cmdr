@@ -1,5 +1,5 @@
 /**
- * Tier 3 a11y tests for the navigation strip: both drive badges, the volume breadcrumb, and
+ * Tier 3 a11y tests for the navigation strip: the volume breadcrumb, its row pieces, and
  * the two menus that hang off it.
  *
  * One file per component would cost about three times as much: `svelte-tests`
@@ -12,54 +12,17 @@
  * module first, so a block that never stubbed one still sees its un-stubbed exports.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mount, flushSync, tick } from 'svelte'
-import type { Freshness, VolumeIndexStatus } from '#lib/ipc/bindings.js'
-import type { MediaIndexVolumeState } from '#lib/tauri-commands/index.js'
-import type { VolumeIndexActivity } from '#lib/indexing/index.js'
-import type { VolumeEnrichActivity } from '#lib/indexing/media-enrich-state.svelte.js'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 import ServersPinHintToastContent from './ServersPinHintToastContent.svelte'
 
-// The drive badge reads its own volume's live activity + phase from `index-state`;
-// the image dot reads the master toggle and this volume's enrichment activity. Mock
-// all three so each visible state is deterministic.
-let badgeActivity: VolumeIndexActivity | undefined
-let masterEnabled = true
 /** Whether the switcher's favorites section opens unfolded, as the setting remembers it. */
 let switcherFavoritesExpanded = false
-let enrichActivity: VolumeEnrichActivity | undefined
-
-vi.mock('#lib/indexing/index.js', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  getVolumeActivity: () => badgeActivity,
-  getVolumeAggregation: () => undefined,
-  getVolumePhase: () => undefined,
-  placeholderActivity: (volumeId: string): VolumeIndexActivity => ({
-    volumeId,
-    phase: 'scanning',
-    entriesScanned: 0,
-    dirsFound: 0,
-    bytesScanned: 0,
-    scanStartedAt: 0,
-    priorTotalEntries: null,
-    priorScanDurationMs: null,
-    volumeUsedBytes: null,
-    replayEventsProcessed: 0,
-    replayEstimatedTotal: 0,
-    replayStartedAt: 0,
-  }),
-}))
-
-vi.mock('#lib/indexing/media-enrich-state.svelte.js', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  getVolumeEnrichActivity: () => enrichActivity,
-}))
 
 vi.mock('#lib/settings/reactive-settings.svelte.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getFileSizeFormat: () => 'binary',
-  getMediaIndexEnabled: () => masterEnabled,
   formatFileSize: (n: number) => `${String(n)} B`,
   getFileSizeUnit: () => 'bytes',
   getNetworkEnabled: () => true,
@@ -119,11 +82,9 @@ vi.mock('#lib/icon-cache.js', async (importOriginal) => {
   }
 })
 
-import ConnectionDot from './ConnectionDot.svelte'
+import DriveStatusButton from './DriveStatusButton.svelte'
+import DriveStatusFactLine from './DriveStatusFactLine.svelte'
 import DetachButton from './DetachButton.svelte'
-import DriveIndexBadge from './DriveIndexBadge.svelte'
-import ImageIndexDriveBadge from './ImageIndexDriveBadge.svelte'
-import UsbSpeedDot from './UsbSpeedDot.svelte'
 import FavoritesMenu from './FavoritesMenu.svelte'
 import VolumeBreadcrumb from './VolumeBreadcrumb.svelte'
 import VolumeChooserMenu from './VolumeChooserMenu.svelte'
@@ -137,197 +98,14 @@ import type { SpaceInfo } from '#lib/tauri-commands/index.js'
 import type { VolumeInfo } from '../types'
 import type { FavoritesMenuController } from './favorites-menu.svelte'
 import type { VolumeSpaceManager } from './volume-space-manager.svelte'
-import { stubStatuses } from './test-drive-statuses.svelte'
+import { outdatedIndex, stubStatuses, testDriveStatus, testIndexFacts } from './test-drive-statuses.svelte'
+import type { DriveStatus, DriveStatusFacts } from './drive-status'
 
-// These components share one jsdom document, the badge menu portals out of its
+// These components share one jsdom document, an open menu portals out of its
 // container, and axe resolves ARIA id references document-wide. Clearing between
 // tests keeps each audit looking at its own container only.
 afterEach(() => {
   document.body.innerHTML = ''
-})
-
-/**
- * Tier 3 a11y tests for `DriveIndexBadge.svelte`: the focusable, labeled status
- * dot and its open menu must have no axe violations, in each freshness state.
- * Mirrors the `IndexingStatusIndicator` block of `#lib/indexing/stateful.a11y.test.ts`.
- */
-describe('DriveIndexBadge a11y', () => {
-  function makeStatus(freshness: Freshness | null, enabled = freshness != null): VolumeIndexStatus {
-    return {
-      volumeId: 'smb-test',
-      enabled,
-      freshness,
-      failure: null,
-      scanCompletedAt: freshness === 'fresh' ? 1_750_000_000 : null,
-      scanDurationMs: freshness === 'fresh' ? 134_000 : null,
-      coalescedSignalsSinceSweep: 0,
-      unreadableLocations: 0,
-      unreadableRetried: false,
-      unreadableSettled: true,
-      nextSweepDueAt: null,
-      liveWatch: true,
-      holdsIndexStorage: false,
-    }
-  }
-
-  async function mountBadge(status: VolumeIndexStatus) {
-    const target = document.createElement('div')
-    document.body.appendChild(target)
-    mount(DriveIndexBadge, {
-      target,
-      props: { volumeId: status.volumeId, status, driveName: 'Backups', answers: true, onAction: () => {} },
-    })
-    await tick()
-    return target
-  }
-
-  beforeEach(() => {
-    badgeActivity = undefined
-  })
-
-  it('the gray (disabled) dot has no violations', async () => {
-    const target = await mountBadge(makeStatus(null, false))
-    expect(target.querySelector('.drive-index-badge')).not.toBeNull()
-    await expectNoA11yViolations(target)
-  })
-
-  it('the blue (scanning) dot has no violations', async () => {
-    const target = await mountBadge(makeStatus('scanning'))
-    await expectNoA11yViolations(target)
-  })
-
-  it('the scanning dot with the rich DOM status body has no violations', async () => {
-    badgeActivity = {
-      volumeId: 'smb-test',
-      phase: 'scanning',
-      entriesScanned: 42_000,
-      dirsFound: 1_200,
-      bytesScanned: 1_000_000,
-      scanStartedAt: Date.now() - 4000,
-      priorTotalEntries: 100_000, // calibrated → renders the progress bar too
-      priorScanDurationMs: 120_000,
-      volumeUsedBytes: null,
-      replayEventsProcessed: 0,
-      replayEstimatedTotal: 0,
-      replayStartedAt: 0,
-    }
-    const target = await mountBadge(makeStatus('scanning'))
-    // The body mounts only while the tooltip is open.
-    target.querySelector('.drive-index-badge')?.dispatchEvent(new MouseEvent('mouseenter'))
-    flushSync()
-    expect(target.querySelector('.scan-tooltip-body')).not.toBeNull()
-    await expectNoA11yViolations(target)
-  })
-
-  it('the green (fresh) dot has no violations', async () => {
-    const target = await mountBadge(makeStatus('fresh'))
-    await expectNoA11yViolations(target)
-  })
-
-  it('the yellow (stale) dot has no violations', async () => {
-    const target = await mountBadge(makeStatus('stale'))
-    await expectNoA11yViolations(target)
-  })
-
-  // The menu is the house `Menu`, which portals its surface to the body, so axe is pointed at
-  // the document rather than the mount target: scanning the target alone would find the dot
-  // and miss the whole menu.
-  it('the open menu has no violations', async () => {
-    const target = await mountBadge(makeStatus('stale'))
-    const badge = target.querySelector<HTMLButtonElement>('.drive-index-badge')
-    expect(badge).not.toBeNull()
-    badge?.click()
-    flushSync()
-    await tick()
-    await tick()
-    expect(document.querySelector('[data-menu]')).not.toBeNull()
-    await expectNoA11yViolations(document.body)
-  })
-})
-
-/**
- * Tier 3 a11y tests for `ImageIndexDriveBadge.svelte`: the labeled, non-focusable
- * image-index status dot must have no axe violations in each state (off / indexing /
- * done), and must render nothing when the drive has no qualifying images.
- * Mirrors the `DriveIndexBadge` block above.
- */
-describe('ImageIndexDriveBadge a11y', () => {
-  /** A complete `MediaIndexVolumeState` with `enabled` and count overrides. */
-  function makeState(overrides: Partial<MediaIndexVolumeState> = {}): MediaIndexVolumeState {
-    return {
-      enabled: true,
-      indexing: false,
-      enrichedCount: 0,
-      qualifyingCount: 50,
-      networkOptIn: false,
-      alwaysIndexed: false,
-      paused: false,
-      waitingForImportance: false,
-      coveredQualifyingCount: 50,
-      keptCount: null,
-      onlineOnlyCount: null,
-      ...overrides,
-    }
-  }
-
-  async function mountBadge(volumeState: MediaIndexVolumeState) {
-    const target = document.createElement('div')
-    document.body.appendChild(target)
-    mount(ImageIndexDriveBadge, {
-      target,
-      props: { volumeId: 'vol-test', volumeState },
-    })
-    await tick()
-    return target
-  }
-
-  beforeEach(() => {
-    masterEnabled = true
-    enrichActivity = undefined
-  })
-
-  it('the gray (off) dot has no violations', async () => {
-    masterEnabled = false
-    const target = await mountBadge(makeState())
-    expect(target.querySelector('.image-index-drive-badge-off')).not.toBeNull()
-    await expectNoA11yViolations(target)
-  })
-
-  it('the yellow (indexing) dot has no violations', async () => {
-    const target = await mountBadge(makeState({ enrichedCount: 12 }))
-    expect(target.querySelector('.image-index-drive-badge-indexing')).not.toBeNull()
-    await expectNoA11yViolations(target)
-  })
-
-  it('the green (done) dot has no violations', async () => {
-    const target = await mountBadge(makeState({ enrichedCount: 50 }))
-    expect(target.querySelector('.image-index-drive-badge-done')).not.toBeNull()
-    await expectNoA11yViolations(target)
-  })
-
-  /** The dot's whole name, which its tooltip repeats. */
-  const nameOf = (target: HTMLElement) =>
-    target.querySelector('.image-index-drive-badge')?.getAttribute('aria-label') ?? ''
-
-  it('says how many photos are only in the cloud rather than claim all of them', async () => {
-    const target = await mountBadge(makeState({ enrichedCount: 12, onlineOnlyCount: 38 }))
-    expect(target.querySelector('.image-index-drive-badge-done')).not.toBeNull()
-    expect(nameOf(target)).toBe(
-      'Image search status for this drive: 12 of 50 images indexed. 38 photos are only in the cloud, so they aren’t indexed.',
-    )
-    await expectNoA11yViolations(target)
-  })
-
-  it('says so beside the work that is left too', async () => {
-    const target = await mountBadge(makeState({ enrichedCount: 12, onlineOnlyCount: 1 }))
-    expect(target.querySelector('.image-index-drive-badge-indexing')).not.toBeNull()
-    expect(nameOf(target)).toContain('still working. 1 photo is only in the cloud, so it isn’t indexed.')
-  })
-
-  it('renders nothing when the drive has no qualifying images', async () => {
-    const target = await mountBadge(makeState({ qualifyingCount: 0, coveredQualifyingCount: 0 }))
-    expect(target.querySelector('.image-index-drive-badge')).toBeNull()
-  })
 })
 
 /**
@@ -374,6 +152,78 @@ describe('VolumeBreadcrumb a11y', () => {
   })
 })
 
+/**
+ * Tier 3 a11y for `DriveStatusButton.svelte` and its menu's `DriveStatusFactLine.svelte`. The menu
+ * portals to the body, so an open one is audited on the document.
+ */
+describe('DriveStatusButton a11y', () => {
+  const volume: VolumeInfo = {
+    id: 'volumes-backup',
+    name: 'Backup SSD',
+    path: '/Volumes/Backup SSD',
+    category: 'attached_volume',
+    isEjectable: true,
+  }
+
+  it.each<[string, Partial<DriveStatusFacts>]>([
+    ['fine', { index: testIndexFacts({}) }],
+    ['a clock', { index: outdatedIndex(2) }],
+    ['an outdated index past the week', { index: outdatedIndex(12) }],
+    [
+      'signed out',
+      {
+        connection: {
+          state: 'needs_sign_in',
+          hasOsMountFallback: false,
+          cycle: null,
+          wantsDirect: true,
+          canSignIn: true,
+        },
+      },
+    ],
+    ['indexing', { index: testIndexFacts({ freshness: 'scanning' }, { run: 'firstScan' }) }],
+    ['indexing off', { index: testIndexFacts({ enabled: false, freshness: null }) }],
+  ])('has no violations, closed or open: %s', async (_label, facts) => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    const status = testDriveStatus(volume.name, facts)
+    mount(DriveStatusButton, {
+      target,
+      props: {
+        volume,
+        statuses: stubStatuses({ statusOf: () => status }),
+        compact: false,
+        pane: {
+          getVolumeId: () => volume.id,
+          getVolumePath: () => volume.path,
+          getCurrentPath: () => volume.path,
+          enter: () => Promise.resolve(),
+        },
+        onOpenChange: () => {},
+      },
+    })
+    flushSync()
+    await expectNoA11yViolations(target)
+    target.querySelector('button')?.click()
+    flushSync()
+    await tick()
+    await tick()
+    expect(document.querySelector('[data-menu]')).not.toBeNull()
+    await expectNoA11yViolations(document.body)
+  })
+
+  it('a fact line alone has no violations', async () => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    const fact = testDriveStatus(volume.name, { index: outdatedIndex(12) })?.menu[0]
+    if (!fact) throw new Error('an indexed drive has a line')
+    mount(DriveStatusFactLine, { target, props: { fact, volumeId: volume.id, driveName: volume.name } })
+    await tick()
+    expect(target.textContent).toContain('Outdated')
+    await expectNoA11yViolations(target)
+  })
+})
+
 /** Tier 3 a11y for `ServersPinHintToastContent.svelte`. */
 describe('ServersPinHintToastContent a11y', () => {
   it('has no a11y violations', async () => {
@@ -397,32 +247,6 @@ describe('switcher row pieces a11y', () => {
     document.body.appendChild(target)
     return target
   }
-
-  it('the connection dot has no violations, in every state', async () => {
-    for (const state of [
-      'direct',
-      'os_mount',
-      'disconnected',
-      'needs_sign_in',
-      'needs_host_key_approval',
-      'saved',
-    ] as const) {
-      document.body.innerHTML = ''
-      const target = hostElement()
-      mount(ConnectionDot, { target, props: { state } })
-      await tick()
-      expect(target.querySelector(`.smb-indicator-${state}`)).not.toBeNull()
-      await expectNoA11yViolations(target)
-    }
-  })
-
-  it('the USB-speed dot has no violations', async () => {
-    const target = hostElement()
-    mount(UsbSpeedDot, { target, props: { speed: 'super' } })
-    await tick()
-    expect(target.querySelector('.usb-speed-indicator-super')).not.toBeNull()
-    await expectNoA11yViolations(target)
-  })
 
   it('the detach button has no violations, idle and while ejecting', async () => {
     const target = hostElement()
@@ -607,7 +431,19 @@ describe('favorite and volume row pieces a11y', () => {
     await expectNoA11yViolations(target)
   })
 
-  function stubSpaceManager(state: { space?: SpaceInfo; retrying?: boolean; timedOut?: boolean }): VolumeSpaceManager {
+  interface SpaceLineState {
+    space?: SpaceInfo
+    retrying?: boolean
+    timedOut?: boolean
+    status?: DriveStatus | null
+  }
+
+  /** The status of a drive whose index is past the week, off the real rules: a glyph and words. */
+  function outdatedStatus(): DriveStatus | null {
+    return testDriveStatus('Macintosh HD', { index: outdatedIndex(19) })
+  }
+
+  function stubSpaceManager(state: SpaceLineState): VolumeSpaceManager {
     const volumeSpaceMap = new SvelteMap<string, SpaceInfo>()
     if (state.space) volumeSpaceMap.set('root', state.space)
     return {
@@ -626,7 +462,9 @@ describe('favorite and volume row pieces a11y', () => {
     ['unbounded', { space: { kind: 'unbounded', usedBytes: 600 } as SpaceInfo }],
     ['retrying', { retrying: true }],
     ['timed out', { timedOut: true }],
-  ])('the disk-space line has no violations, %s', async (_label, state) => {
+    ['with what its drive is doing', { retrying: true, status: outdatedStatus() }],
+    ['with only what its drive is doing', { status: outdatedStatus() }],
+  ])('the disk-space line has no violations, %s', async (_label, state: SpaceLineState) => {
     const target = hostElement()
     const volume: VolumeInfo = {
       id: 'root',
@@ -635,7 +473,7 @@ describe('favorite and volume row pieces a11y', () => {
       category: 'main_volume',
       isEjectable: false,
     }
-    mount(VolumeSpaceLine, { target, props: { volume, spaceManager: stubSpaceManager(state) } })
+    mount(VolumeSpaceLine, { target, props: { volume, spaceManager: stubSpaceManager(state), status: state.status } })
     await tick()
     expect(target.querySelector('.volume-space-info')).not.toBeNull()
     await expectNoA11yViolations(target)

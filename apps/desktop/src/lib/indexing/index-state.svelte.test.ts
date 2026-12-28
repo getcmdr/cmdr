@@ -229,7 +229,7 @@ describe('index-state per-volume aggregation', () => {
     scanAbortedCb({ volumeId: 'smb-nas' })
 
     // The stuck-row bug fix: the activity (and any partial aggregation) is gone,
-    // so the corner indicator and badge tooltip don't keep a "scanning" row.
+    // so the corner indicator and the drive status don't keep a "scanning" row.
     expect(getVolumeActivity('smb-nas')).toBeUndefined()
     expect(getVolumeAggregation('smb-nas')).toBeUndefined()
     expect(isAnyVolumeIndexing()).toBe(false)

@@ -11,9 +11,9 @@ hosts.
 Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`. The area's shape: `CLAUDE.md` § Module
 map. What each piece DOES is in the sections below (a `##` per module for `navigation-history`, `path-navigation`,
 `path-resolution`, `keyboard-shortcuts`, `volume-grouping`, and `volume-space-manager`, plus a `###` per breadcrumb
-feature: the TCC indicator, SMB indicator, eject button, the favorites menu, the switcher's favorites section, USB link
-speed, and the two per-drive badges). `resolve-location.ts` and `breadcrumb-navigation.ts` are documented where they're
-used, in `../pane/DETAILS.md`. Only the layout facts that none of those carry live here:
+feature: the TCC indicator, the connection, the eject button, the favorites menu, the switcher's favorites section, and
+the drive status). `resolve-location.ts` and `breadcrumb-navigation.ts` are documented where they're used, in
+`../pane/DETAILS.md`. Only the layout facts that none of those carry live here:
 
 - **`navigate-and-select.ts` holds TWO families with deliberately different contracts.** `navigateToDirInPane` /
   `navigateToFileInPane` ALWAYS navigate the pane they're given (the Go-to-path contract); `revealFileInBestPane` /
@@ -338,9 +338,9 @@ landing item in the toggle-and-fill range — see `file-explorer/CLAUDE.md` § S
 ## The switcher: `VolumeBreadcrumb.svelte` + `VolumeChooserMenu.svelte`
 
 Two components, one feature. **`VolumeBreadcrumb.svelte` is the CHIP** at the head of the path bar (the icon, the name,
-the badges, the detach control, and the `os_mount` options popup), and it owns the four commands the pane calls:
-`toggle()`, `open()`, `close()`, `getIsOpen()` — each forwarded to the menu. **`VolumeChooserMenu.svelte` is the LIST**,
-built on the house `Menu` primitive (`#lib/ui/DETAILS.md` § Menu).
+the read-only lock, and the detach control), and it owns the four commands the pane calls: `toggle()`, `open()`,
+`close()`, `getIsOpen()` — each forwarded to the menu. **`VolumeChooserMenu.svelte` is the LIST**, built on the house
+`Menu` primitive (`#lib/ui/DETAILS.md` § Menu).
 
 ❗ **The primitive owns every interaction**: open and close, anchoring and viewport fitting, the cursor, the whole
 keyboard contract (arrows, Home/End, Enter, Escape, ⌥↑/⌥↓ reorder, the submenu), keyboard-vs-pointer mode, the drag,
@@ -351,12 +351,12 @@ own chooser key closes it. ❌ Don't reimplement row navigation, a highlight ind
 those belong to the primitive.
 
 - **`label`** is the row's text, swapped for the inline rename `<input>` on the favorite being renamed.
-- **`trailing`** is the filesystem tag, the restricted glyph, and the `.row-trailing` badge cluster (read-only, the
-  connection dot, the USB dot, both index badges, and the eject-or-disconnect button). `.row-trailing` is
-  `display: contents` so an empty cluster costs the row nothing and each badge stays a direct flex child; one rule
-  spaces them, replacing the pile of `margin-left: auto` + adjacent-sibling overrides the old markup carried.
-- **`below`** is the disk-space line (`VolumeSpaceLine.svelte` over `volume-space-manager.svelte.ts`), **`footer`** the
-  volume-list timeout warning.
+- **`trailing`** is the filesystem tag, the restricted glyph, and the `.row-trailing` cluster (read-only, "Not
+  connected" on a saved place, and the eject-or-disconnect button). `.row-trailing` is `display: contents` so an empty
+  cluster costs the row nothing and each badge stays a direct flex child; one rule spaces them, replacing the pile of
+  `margin-left: auto` + adjacent-sibling overrides the old markup carried.
+- **`below`** is the disk-space line (`VolumeSpaceLine.svelte` over `volume-space-manager.svelte.ts`), which also holds
+  the drive's status words (§ "Drive status"), **`footer`** the volume-list timeout warning.
 - **`disabled`** is how an unopenable device row is expressed (`deviceRowState`), so the primitive greys it, skips it
   with the arrows, and never opens it — ❌ no separate "is it openable" check at the click site.
 - **Focus** returns to whatever held it when the menu opened, ❌ not to this pane: ⌥F2 opens the OTHER pane's switcher,
@@ -368,15 +368,15 @@ those belong to the primitive.
   switcher or from favorites), so a Total Commander user changes their mind without Esc. This pane's own key closes the
   switcher (the key that opened it toggles) or, from favorites, swaps back to the switcher. Own vs other comes from
   `header-menu-keys.ts`.
-- **The two of them share one `createDriveBadges`** (`drive-badges.svelte.ts`): one index-status manager, one
-  image-index map, one action runner for both placements, so the event subscriptions and fetches happen once.
+- **The statuses come in as a prop** (`drive-statuses.svelte.ts`), shared with the bar's status button (§ "Drive
+  status").
 
-Props: `volumeId`, `currentPath`, `onVolumeChange?`, `onSwitchPane?`.
+Props: `volumeId`, `currentPath`, `statuses`, `onVolumeChange?`, `onSwitchPane?`.
 
 **The trigger is a `<button>`** (`aria-haspopup="menu"`, `aria-expanded` while either menu hangs off it, named
-"{volume}, choose a volume"), so VoiceOver finds it and says what it opens; so is the OS-mount options trigger beside it
-(a disclosure button, `aria-expanded`) and its popup's one item. Each resets the UA button styles to look as the
-`<span>` it replaced did. A click doesn't focus a button in WKWebView, so pointer use leaves focus where it was.
+"{volume}, choose a volume"), so VoiceOver finds it and says what it opens. It resets the UA button styles to look like
+plain text. A long name ellipsizes, so the status button and the repo chip always keep their room. A click doesn't focus
+a button in WKWebView, so pointer use leaves focus where it was.
 
 **The trigger's geometry is a copy of a file row's, and stays that way by hand.** The volume icon must sit on the same x
 as the file icons below it, and the volume label on the same x as the Name column. Left to right that's `.header`'s
@@ -384,8 +384,8 @@ as the file icons below it, and the volume label on the same x as the Name colum
 `--spacing-xs` gutter + `.file-entry`'s `--spacing-sm` padding. The icon box is `--spacing-icon-size` (the same token
 `FileIcon` uses, so it can't drift from the list), and the icon's `--spacing-xs` trailing margin tops the flex `gap` up
 to the `--spacing-sm` that `.file-entry` puts between icon and name. The margin carries that extra rather than the
-`gap`, so the chevron, read-only badge, and connection indicators after the label keep their tighter spacing. Nothing
-enforces this: if the pane gutter, the row padding, or the header inset changes, re-derive it here.
+`gap`, so the chevron and read-only lock after the label keep their tighter spacing. Nothing enforces this: if the pane
+gutter, the row padding, or the header inset changes, re-derive it here.
 
 `containingVolumeId` is resolved in the chip via `resolvePathVolume(currentPath)`, re-asked when the path OR the volume
 list changes. What the header, the checkmark (`volume-checkmark.ts`), and the first-connect index prompt use is
@@ -412,30 +412,22 @@ restricted by macOS" `ListingError` shown in `ErrorPane`, so the indicator and t
 user simply lacks rights to (a root-owned `lost+found` on a share) is deliberately NOT in the set: no System Settings
 grant would free it, so an indicator promising one would mislead.
 
-### Connection indicator
+### Connection
 
 Every volume a connecting backend serves carries a `connectionState`; `crates/cmdr-fs/src/volume/connection.rs` holds
-the six variants, `saved` (a saved place with nothing in flight) among them. `ConnectionDot.svelte` renders the small
-colored circle in both placements (a switcher row and the closed chip), its modifier class built from the state name —
-so ❗ a variant with no `.smb-indicator-<state>` rule in THAT file renders as an unpainted circle. Green = a live
-session, amber = the OS-mount fallback or a waiting sign-in, red = a changed host key, hollow = `saved`. Each state gets
-its OWN tooltip sentence (`getConnectionTooltip`, a `Record` over the union, so a new state is a compile error);
-`connection-tooltips.test.ts` also catches a BORROWED one, since five states once shared two sentences and a signed-out
-SFTP server hovered as "Using system connection". `direct` has two sentences: "Connected directly…" only when the
-volume's `capabilities.hasOsMountFallback` says the OS mount is the other way in (SMB), plain "Connected" everywhere
-else (SFTP, WebDAV, S3, ADB), where no other way exists. The CHIP renders a dot only for a live session (`direct`, or
-SMB's amber `os_mount` trigger; the pane's connect views own every other state), so it shows the green one only where
-`hasOsMountFallback` is set: on any other server it could only say "connected" about what the pane is browsing. The
-switcher rows keep every state's dot, since there grey, amber, red, and hollow are all reachable.
+the six variants, `saved` (a saved place with nothing in flight) among them. What each says is `drive-status.ts`'s (§
+"Drive status"); its reading of the state is exhaustive, so a new variant is a compile error there. A `saved` row says
+"Not connected" in quiet words instead: nobody is waiting for it. `direct` reads "Direct" only when the volume's
+`capabilities.hasOsMountFallback` says the OS mount is the other way in (SMB), and "Connected" everywhere else (SFTP,
+WebDAV, S3, ADB), where no other way exists.
 
 ❌ Never read `connectionState` with `!= null` — `connection-state.ts` holds the named predicates (`hasReconnectLoop`,
-`isLiveSession`, `showsDisconnect`), and `eject-predicate.ts` composes two of them. On the chip, yellow state is a
-clickable button (circle + down arrow) opening a "Connect directly for faster access" item. Clicking it runs
-`connectDirectlyToRow`, which hands off to `connectDirectly` in `../network/direct-connect.ts`, the one flow (stored
-credentials → saved-password probe → login form) and every toast along it; the OS-mount fallback notice presses the same
-function. The helper passes the volume id and the share's name, read while the row is still listed: the name is what
-words the answer if the share goes away before the backend gets there. A credential question opens the one sign-in
-sheet, which the flow raises itself. The flow itself: `../network/DETAILS.md` § "Connect directly".
+`isLiveSession`, `showsDisconnect`), and `eject-predicate.ts` composes two of them. "Connect directly" runs
+`connectDirectly` in `../network/direct-connect.ts`, the one flow (stored credentials → saved-password probe → login
+form) and every toast along it; the OS-mount fallback notice presses the same function. It takes the volume id and the
+share's name, read while the row is still listed: the name is what words the answer if the share goes away before the
+backend gets there. A credential question opens the one sign-in sheet, which the flow raises itself. The flow itself:
+`../network/DETAILS.md` § "Connect directly".
 
 In the switcher, every SMB share row (direct ones too, so a direct share can go back to the macOS mount) carries the
 per-share "Use Cmdr's fast direct connection" checkbox in its → submenu, under the row's actions and a rule (§ "Row
@@ -443,18 +435,14 @@ actions: the → submenu"). `direct-connection-switch.svelte.ts` owns the value:
 when the switcher opens (`null` means no switch, so no checkbox row), and a pick flips it. Rust does what OFF means (a
 direct connection closes at once, and the share goes back to the OS mount or, kept inside Cmdr only, is disconnected;
 `volumes-changed` repaints the row). A saved share kept inside Cmdr only keeps its checkbox while it's disconnected. ON
-only saves there, so a share still on the OS mount then runs `connectDirectlyToRow`. An OS-mounted share whose switch is
-already ON (the auto upgrade couldn't dial: no saved credentials, the server asleep, the pane-open cooldown) would show
-only a checked box, with no one-click way to connect, so exactly that state adds the one-shot fix "Connect directly now"
-(§ "Row actions: the → submenu"), which runs the same `connectDirectly` flow the yellow dot runs. Every other state
-shows the checkbox alone: with the switch OFF, checking it already connects, and a direct share has nothing to fix.
-There's deliberately no "Return to the macOS connection now": unchecking already does that at once. The fix only shows
-while the switch is on, so the backend's "a manual connect turns the switch back on" coupling never fires from it. Both
-inputs are current when the submenu opens: the switch values are re-fetched on every switcher open (the submenu
-re-derives when they land), and `connectionState` rides the live volume list. The fix's label stays its own key
-(`connectDirectlyNow`), apart from the chip popup's `connectDirectly`: a different surface, and "now" marks it as a
-one-time act beside a setting. What the switch is and where it's enforced: `crates/cmdr-network/DETAILS.md` § "The
-per-share direct-connection switch".
+only saves there, so a share still on the OS mount then runs `connectDirectlyToRow`. An OS-mounted share also gets the
+one-shot fix "Connect directly", the same row the drive status menu shows: with the switch ON (the auto upgrade couldn't
+dial: no saved credentials, the server asleep, the pane-open cooldown) it's the only one-click way to connect, and with
+it OFF a manual connect turns the switch back on, as the backend couples them. A direct share has nothing to fix, so it
+shows the checkbox alone. There's deliberately no "Return to the macOS connection now": unchecking already does that at
+once. Both inputs are current when the submenu opens: the switch values are re-fetched on every switcher open (the
+submenu re-derives when they land), and `connectionState` rides the live volume list. What the switch is and where it's
+enforced: `crates/cmdr-network/DETAILS.md` § "The per-share direct-connection switch".
 
 ### Eject button
 
@@ -507,30 +495,33 @@ A row's actions live in its → submenu, in the switcher, the favorites menu, an
 the Servers list. **`row-menu.ts` is the ONE list** every door shows, so no two surfaces drift on which items a row has,
 their order, or which a transfer greys.
 
-**Four named groups** (`RowMenu`'s `actions` / `fixes` / `settings` / `colors`), always in this order, each with its own
-builder so a new item slots into a group, ❌ never by position:
+**Five named groups** (`RowMenu`'s `actions` / `fixes` / `index` / `settings` / `colors`), always in this order, each
+with its own builder so a new item slots into a group, ❌ never by position:
 
 1. **Actions** on the volume itself (Open, Eject, Disconnect, the pin, the forgets).
-2. **Fixes**: one-shot repairs for the row's current state, each shown only while that state needs it ("Connect directly
-   now"; a future "Reconnect now" goes here too). They run straight on from the actions, no rule between, since both are
-   things to do now. `runRowFix` runs every fix, whichever surface picked it.
-3. **Settings**: per-row checkboxes, below a rule. A setting is a standing choice, so the rule sets it apart.
-4. **Colors**: the volume's own pane color, below another rule: the "Pane color" grid of the 12 tints Settings has, then
+2. **Fixes**: one-shot repairs for the row's current state, each shown only while that state needs it ("Connect
+   directly", "Sign in…", "Try again", "Check the key…"). Which ones a state offers comes from its `DriveStatus`. They
+   run straight on from the actions, no rule between, since both are things to do now. `runRowFix` runs every fix,
+   whichever surface picked it.
+3. **Index**: what the drive's index can do right now (`driveIndexMenuActions`), below a rule. A favorite, a server, and
+   anything else with no index has none.
+4. **Settings**: per-row checkboxes, below a rule. A setting is a standing choice, so the rule sets it apart.
+5. **Colors**: the volume's own pane color, below another rule: the "Pane color" grid of the 12 tints Settings has, then
    "No color" as text. One is always checked. Offered on every switcher volume (a cloud drive, a server, a phone, an
    offline place), ❌ not on a favorite or the Servers row, which aren't one volume, nor in the Servers list
    (`VolumeRowFacts.color` stays `undefined` there). A pick writes through `setVolumeColor` and closes the menu, so the
    tinted pane shows (`../pane/DETAILS.md`, "Volume colors are keyed by volume id").
 
-`ruledBlocks` turns the groups into what's drawn (actions + fixes, then settings, then colors), so a submenu and a
-top-level section list can't disagree on where the rule goes.
+`ruledBlocks` turns the groups into what's drawn (actions + fixes, then the index, then settings, then colors), so a
+submenu and a top-level section list can't disagree on where the rule goes.
 
 - **A drive or phone**: its detach item, worded and greyed from the same `detachControlFor` answer the inline button
   renders (`Eject ({name})`, or `Disconnect` with the unplug glyph on a phone). An SMB share adds its direct-connection
-  checkbox under the rule, and "Connect directly now" as a fix while that switch is ON but the share is still `os_mount`
-  (§ "Connection state indicator" above has why only then). Under it, "Show “..” in the top folder" (the share's
-  effective value, its tooltip naming the server), re-read when the switcher opens like the direct-connection switch; a
-  flip goes through `../network/share-parent-row.svelte.ts` (`../network/DETAILS.md` § "`..` out of a share's top
-  folder"). A share-list row keeps its own menu, so it isn't there.
+  checkbox under the rule, and "Connect directly" as a fix while it's still `os_mount` (§ "Connection" above). Under the
+  checkbox, "Show “..” in the top folder" (the share's effective value, its tooltip naming the server), re-read when the
+  switcher opens like the direct-connection switch; a flip goes through `../network/share-parent-row.svelte.ts`
+  (`../network/DETAILS.md` § "`..` out of a share's top folder"). A share-list row keeps its own menu, so it isn't
+  there.
 - **A server place**: `Open`, `Edit server…` (saved only), `Disconnect` (when `showsDisconnect`), `Pin to switcher` or
   `Unpin`, `Forget saved password`, `Forget server` (saved only). ❌ Never `Eject`: it promises safe-to-unplug, and a
   server has nothing to unplug. `Open` and `Edit server…` lead, the way the row's two purposes rank, and neither is
@@ -800,13 +791,16 @@ so a renamed favorite still reveals where it points).
   make the reorder await the IPC before updating the UI.
 - The FULL order is persisted, as bare ids (`reorderFavorites(bareIds)`).
 
-### The chip hosts two menus, and only ever one at a time
+### The header has three menus, and only ever one open
 
 `VolumeBreadcrumb.svelte` holds ONE `openMenu: 'volumes' | 'favorites' | null`. Each menu reports through
 `onOpenChange`, and the chip's handler claims the slot first and then closes the other, so its close notification sees a
 slot that isn't its own and leaves it alone. That's why the invariant holds however a menu came up — a command, a click
 on the chip, or a swap from inside the other — and why there's no `$effect` syncing a controlled `open` prop, which the
 primitive deliberately doesn't support.
+
+The bar's other menu, the drive status button's, joins the same rule through `noteBarMenu`: opening it closes the chip's
+two, opening one of those closes it, and `isHeaderMenuOpen()` counts it, so the panes stay inert behind it too.
 
 The pane-level API is `toggleVolumeChooser()` / `openVolumeChooser()` / `toggleFavoritesMenu()` / `closeHeaderMenu()` /
 `isHeaderMenuOpen()`. `pane-commands.ts` closes the OTHER pane's header menu before opening either one, so the
@@ -903,127 +897,110 @@ every pair.
   mentioned beside a state that speaks, yet it never looks like "all fine".
 - **`opensOn`** is where the menu's cursor opens: the speaking line's first action when that's a fix, else the line
   itself. ❗ `FIXES` never holds "Turn off", "Stop", or "Forget", so Enter, Enter can't throw an index away.
+- **"Slow connection" waits behind an outdated index**, as `RANKED_STATES` says: a share comes back stale on every
+  start, so there the clock shows, and the menu and the spoken name carry the slower connection.
 
-### USB link-speed indicator (MTP)
+**The facts** come from `createDriveStatuses` (`drive-statuses.svelte.ts`), one per pane, made by
+`../pane/chrome/LocationBar.svelte` and handed to everything that shows a status: one set of subscriptions and fetches,
+and one runner (`runEntry`) for whatever a menu picked.
+
+**Three surfaces, one list of actions.** A `DriveStatusAction` names a row of `volumeRowMenu`, and `driveStatusEntry`
+finds it there, so the status menu, the row's → submenu, and the palette (`focused-drive-status.svelte.ts`) can't offer
+different things, word them differently, or grey them apart.
+
+- **The button** (`DriveStatusButton.svelte`), at the right end of the location bar, before the repo chip. Below 360 px
+  the bar passes `compact`: the words go and the glyph keeps its color. Its menu's fact lines are `informs` rows
+  (`#lib/ui/DETAILS.md` § Menu), so the cursor stops on them and a screen reader reads them; a running scan's line holds
+  the corner indicator's own `IndexingDriveRow` checklist. Esc gives focus to the button; every other way out gives it
+  back to whatever had it.
+- **The switcher** puts the glyph and words on the row's space line, so a row with a figure keeps its height. A drive
+  that's fine says nothing there. The drawn words are `aria-hidden` and the row's name carries `spokenState`.
+- **When words come and go** is `status-dwell.svelte.ts`: a state lasts a second before it gets words, words stay at
+  least three seconds, a new drive's glyph shows at once, and nothing carries over from one drive to the next. ❌ No
+  percentage in the bar: a number that ticks at the edge of the eye is exactly what the words replace.
+
+### USB link speed (MTP)
 
 MTP volumes carry `usbSpeed: UsbSpeed` (`'low' | 'full' | 'high' | 'super' | 'super_plus'`) sourced from `mtp-rs` via
-the shared `crate::usb_speed::UsbSpeed`. `describeUsbSpeed(speed)` in `#lib/file-explorer/types` maps each tier to
-`{ tier, label, maxMBps }`; the breadcrumb renders a 5-tier rainbow dot (red → orange → yellow → light green → dark
-green; dark green is `--color-allow`, same shade as SMB direct) on the right of both the closed chip and each dropdown
-row. Tooltip shows `<label> (Max. <N> MB/s)\nNegotiated for this cable, port, and device` (the global tooltip CSS uses
-`white-space: pre-line`, so `\n` becomes a real line break). The dot is the only visual — no inline text in the chip and
-no extra line under the disk-space bar, by design.
+the shared `crate::usb_speed::UsbSpeed`. `describeUsbSpeed(speed)` in `#lib/file-explorer/types` gives each its label
+and top speed, which the drive status menu says with "Negotiated for this cable, port, and device". Only `low` and
+`full` speak in the bar ("Slow USB").
 
-### Drive index freshness badge
+### Drive index status
 
-Each real drive carries a small index-freshness dot (`DriveIndexBadge.svelte`) in TWO placements: always-visible next to
-the dropdown trigger (reflecting the ACTIVE drive), and per-row inside the dropdown. Both reuse the same colored-dot +
-`use:tooltip` shape as the SMB light and USB-speed ring. The four states map from the backend `VolumeIndexStatus`
-(`commands.getVolumeIndexStatusById`): gray = `disabled` (no live index, `enabled: false` or `freshness: null`), blue =
-`scanning`, green = `fresh`, yellow = `stale`. The mapping, the menu items per state, and the "N min, S s" duration
-formatter are the pure `drive-index-status.ts` (unit-tested). Blue pulses (gated behind `prefers-reduced-motion`). The
-yellow tooltip branches on `liveWatch`: a phone over ADB, which nothing watches, is stale while plugged in, so it gets
-`tooltipStalePhone` instead of the disconnect sentence (`#lib/indexing` DETAILS § "The one-time stale dialog").
+`drive-index-status.ts` (pure, unit-tested) maps the backend's `VolumeIndexStatus` (`commands.getVolumeIndexStatusById`)
+to one of six states, and holds the actions each offers, its footnotes, and the "N min, S s" duration.
 
 - **Eligibility is `isDriveRow(volume)`** (in `drive-index-manager.svelte.ts`): every entry except favorites, mounted
   disk images (`isDiskImage`), and any volume whose `canBeIndexed` capability says no
   (`pane/volume/volume-capabilities.ts`): the synthetic `network` / `search-results` rows, and SFTP and WebDAV servers.
-  SMB shares, phones over MTP or ADB, and the local disk DO get a badge. Disk images are a product choice (transient
-  install-style mounts we deliberately never index); the rest is the backend's answer (`BackendKind::can_be_indexed`,
-  plus the mount class for a volume on a mount, so an NFS or FUSE mount says no), with the per-kind default standing in
-  until a volume registers, which is exactly when an undialed phone's row gets clicked. Since this predicate also gates
-  the first-connect prompt and the status fetch, one exclusion covers all three. The badge is gray for any drive without
-  a registered index, so it's safe to query for every eligible row.
+  SMB shares, phones over MTP or ADB, and the local disk DO have an index status. Disk images are a product choice
+  (transient install-style mounts we deliberately never index); the rest is the backend's answer
+  (`BackendKind::can_be_indexed`, plus the mount class for a volume on a mount, so an NFS or FUSE mount says no), with
+  the per-kind default standing in until a volume registers, which is exactly when an undialed phone's row gets clicked.
+  Since this predicate also gates the first-connect prompt and the status fetch, one exclusion covers all three. A drive
+  without a registered index reads as off, so it's safe to query for every eligible row.
 - **Eligible isn't startable: `answersNow(volume)` (`connection-state.ts`) gates what can START a walk.** A phone's row
   is listed before anything dials it, with no session state, so only its registration (`capabilities`) says it's
-  connected. While it isn't, the badge menu drops "Turn on indexing" and "Rescan now" (`driveIndexMenuActions`'s
-  `answers`) and shows the reconnect note in their place, keeps turn-off and forget (they work offline), and the
-  first-connect prompt waits (`isReadyForFirstConnectPrompt`). ❗ Offering the enable for an ADB phone still waiting for
-  its USB debugging tap is what produced `ERR-JUCNB`.
+  connected. While it isn't, the menu drops "Turn on indexing" and "Rescan now" (`driveIndexMenuActions`'s `answers`)
+  and says to connect it in their place, keeps turn-off and forget (they work offline), and the first-connect prompt
+  waits (`isReadyForFirstConnectPrompt`). ❗ Offering the enable for an ADB phone still waiting for its USB debugging
+  tap is what produced `ERR-JUCNB`.
 - **Status stays live by SUBSCRIPTION, not polling** (`drive-index-manager.svelte.ts`): it listens to
   `index-freshness-changed`, `index-scan-started`, `index-scan-complete`, and `index-scan-aborted`, refetching the named
   volume's status on each (the events alone don't carry the last-scan facts). The abort is what turns a start that
-  announced Scanning and then failed back to gray. The active-drive badge also refetches when the active drive changes;
-  dropdown rows refetch on open.
-- **A scanning badge shows the SHARED live status body**, not a bespoke string — the same `IndexingDriveRow` body the
-  corner indicator renders (heading off), so the two surfaces match exactly (count + elapsed for a first scan, or
-  bar+percent+ETA for a calibrated rescan; see `#lib/indexing` DETAILS § Status indicator tooltip content). The badge
-  reads ONLY its own volume's live activity from `index-state` via `getVolumeActivity(volumeId)` (+
-  `getVolumeAggregation`) — `index-state` is the single live-activity source; the manager carries no progress map. For
-  the `scanning` state the tooltip switches from the text variant to the `contentEl` DOM tooltip: the body lives in a
-  `<div hidden>` host and the INNER element is handed to the tooltip as `contentEl` (an adopted element keeps its own
-  `hidden`, so the host can't be passed — mirrors `IndexingStatusIndicator`). The host mounts only while the tooltip is
-  open (`onOpenChange`), which keeps the body's progress re-renders and 1 Hz clock off an idle pane. Fallback: for a
-  non-root (SMB/MTP) volume, `index-state` only hydrates on the next ~500 ms progress tick, so in the window between the
-  freshness flip to `scanning` and that tick there's no activity — the badge then shows a static "Scanning your drive…"
-  text tooltip (`indexing.scan.label`), never an empty one. Non-scanning states (disabled/fresh/stale) keep their text
-  tooltips.
-- **The badge is a focusable `<button>`** with an `aria-label` (state ariaLabel + the tooltip text) and
-  `aria-haspopup="menu"`; clicking opens the house `Menu` anchored to the badge. Menu actions
-  (`enable`/`rescan`/`disable`/`stop`/`forget`) call back to `VolumeBreadcrumb`'s `handleDriveIndexAction`, which runs
-  the per-drive IPC. ❌ Don't put `role="img"` on the button (axe rejects it; the button role + label already convey
-  it).
-- **The menu is the house `Menu`, ❌ not the OS's**, although every action row is plain text: what decides it is the two
-  things that AREN'T rows. The master-switch note wraps to several lines and the last-indexed line is a quiet caption,
-  neither of which muda can render (`docs/guides/building-ui.md` § Building a menu). Both ride the `footer` snippet, in
-  that order, so the note sits above the separator exactly where it used to. The actions are one section, or NO section
-  at all when the master switch is off — the note is then the menu's whole content.
-- **In a switcher row it's a menu opened from INSIDE a menu**, which the primitive handles end to end: the switcher
-  stays open while the badge menu is up and after a pick (`#lib/ui/DETAILS.md` § Menu, "A menu inside a menu"), and only
-  the badge's menu takes keys while it's open. ❗ The `restoreFocus` goes back to whatever held focus, ❌ not to the
-  badge: in a row that's the switcher's surface, which needs it back to keep owning the keyboard.
-- **The keyboard works the menu**: arrows walk the actions, Enter picks, Escape closes, and every other key is swallowed
-  while it's open, so the pane behind stays inert without anything here saying so.
+  announced Scanning and then failed back to off. The active drive also refetches when it changes; the switcher's rows
+  refetch on open.
+- **A stale index that nothing watches blames no disconnect**: a phone over ADB is stale while plugged in, so
+  `liveWatch` picks `note.phoneUnwatched` (`#lib/indexing` DETAILS § "The one-time stale dialog").
 - **A finished index says when it couldn't read everything** (`driveIndexUnreadableNote`, pure + unit-tested). A
   completed walk can hold no rows for folders it was refused, ones Cmdr declines to read at all, and ones that stopped
-  answering, so "Indexed 2026-08-15" alone can be quietly untrue. A third tooltip paragraph names the count. Without it
-  the ONLY place that gap is stated is search's coverage note, which someone who never searches never sees — which is
+  answering, so "Indexed 2026-08-15" alone can be quietly untrue. A note in the menu names the count. Without it the
+  ONLY place that gap is stated is search's coverage note, which someone who never searches never sees — which is
   exactly the person least likely to find out another way.
   - **Places, ❌ never folders.** `VolumeIndexStatus.unreadableLocations` counts the directories grouped by parent
     (`cmdr_fs::path_locations::location_count`, the same rule search's note uses so the two surfaces agree about a
     drive). One sleeping mount marked 1,497 directories on a real machine, which the coverage descent cuts to 76 and the
     grouping to about one; "1,497 folders" is true and unusable.
-  - **A footnote, ❌ not a warning.** The dot stays green, nothing is styled as a problem, and nothing is asked of the
-    reader. `unreadableRetried` picks the wording: ground that stopped answering is Cmdr's to retry and the copy says
-    so, which is what keeps the line from reading as a fault. ❌ Don't promise a retry otherwise — a refused or
-    deliberately-skipped folder never gets one. WHICH cause it was, and what (if anything) to do, is search's note: a
-    badge tooltip is not where somebody grants Full Disk Access.
+  - **A footnote, ❌ not a warning.** The drive still reads as fine, nothing is styled as a problem, and nothing is
+    asked of the reader. `unreadableRetried` picks the wording: ground that stopped answering is Cmdr's to retry and the
+    copy says so, which is what keeps the line from reading as a fault. ❌ Don't promise a retry otherwise — a refused
+    or deliberately-skipped folder never gets one. WHICH cause it was, and what (if anything) to do, is search's note: a
+    drive's status is not where somebody grants Full Disk Access.
   - **Only for a settled drive** (`fresh` / `stale`). Ground a walker hasn't REACHED yet isn't ground it couldn't read,
     and the checklist is already saying what's happening. The crate enforces the same gate on the way in, where it also
     keeps the query cheap (`read/queries.rs`).
   - **Mid-walk, the last settled count.** While a walk fills holes in, `VolumeIndexStatus.unreadableSettled` is `false`
-    and the count is the one taken before the walk started. The badge keeps showing it: a search walks often, and a note
+    and the count is the one taken before the walk started. The note keeps showing it: a search walks often, and a note
     that blinked out for each walk would read as the problem coming and going. Why the crate skips the count then:
     `crates/cmdr-index/src/indexing/read/DETAILS.md`.
-- **Coalesced "macOS lost track of changes" signals ride in the TOOLTIP, never in the dot's color**
-  (`driveIndexCoalescedNote`, pure + unit-tested). When `VolumeIndexStatus.coalescedSignalsSinceSweep > 0`, a second
-  paragraph joins the state line (the tooltip is `white-space: pre-line`, so a `\n` renders) saying how many times macOS
-  lost track, over how many hours, and when the next full check lands. The badge deliberately stays GREEN: once-a-day
-  sweeping is the designed operating state, and a badge that's yellow all day trains people to ignore it. While a check
-  is actually RUNNING (blue) the `…CheckRunning` variant takes over: the promise of a later check would be stale when
-  the repair is happening right now, and the running scan already cleared `scanCompletedAt`, so that variant names no
-  hour window at all (`hours: null`) and the badge builds its params conditionally. Any full walk repairs the drift and
-  resets the count, so the running variant doesn't branch on the run kind. Three remaining silences: count 0;
-  `disabled`/`failed` (no live index to describe); and, on a settled drive, no `scanCompletedAt` (nothing anchors the
-  time window). No `nextSweepDueAt` or a sweep already due swaps in the `…NoNextCheck` variant that drops the "next full
-  check in N hours" clause. `nextSweepDueAt` is null for every volume WITHOUT a daily sweep (an external drive runs a
-  45-second debounce, which promises nothing), so never render a zero there — it would be a lie about a USB drive. Both
-  hour spans round UP with a floor of one, so the tooltip never reads "in the last 0 hours" and the window it names
-  always covers what happened. Hours come from `scanCompletedAt` (the FE's only honest last-full-check anchor); don't
-  reconstruct them from `nextSweepDueAt` minus the window, that would duplicate the backend's policy constant.
-- **The MASTER drive-indexing switch overrides the whole menu.** While `indexing.enabled` is off (read reactively via
-  `getDriveIndexingEnabled()`), `driveIndexMenuActions(state, false)` returns `[]` and the menu renders one note saying
-  indexing is off in Settings and that this drive picks up where it left off. The tooltip swaps to the same headline, so
-  a gray dot doesn't read as "off for THIS drive". The backend refuses every start while the master is off (the model is
-  `crates/cmdr-index/src/indexing/lifecycle/DETAILS.md` § The two indexing switches), so an actionable menu would be a
-  lie; the drive's own choice is untouched and returns with the switch.
+- **Coalesced "macOS lost track of changes" signals are a NOTE, never a state** (`driveIndexCoalescedNote`, pure +
+  unit-tested). When `VolumeIndexStatus.coalescedSignalsSinceSweep > 0`, a note joins the index line saying how many
+  times macOS lost track, over how many hours, and when the next full check lands. The drive deliberately still reads as
+  fine: once-a-day sweeping is the designed operating state, and a warning that's up all day trains people to ignore it.
+  While a check is actually RUNNING the `…CheckRunning` variant takes over: the promise of a later check would be stale
+  when the repair is happening right now, and the running scan already cleared `scanCompletedAt`, so that variant names
+  no hour window at all (`hours: null`). Any full walk repairs the drift and resets the count, so the running variant
+  doesn't branch on the run kind. Three remaining silences: count 0; `disabled`/`failed` (no live index to describe);
+  and, on a settled drive, no `scanCompletedAt` (nothing anchors the time window). No `nextSweepDueAt` or a sweep
+  already due swaps in the `…NoNextCheck` variant that drops the "next full check in N hours" clause. `nextSweepDueAt`
+  is null for every volume WITHOUT a daily sweep (an external drive runs a 45-second debounce, which promises nothing),
+  so never render a zero there — it would be a lie about a USB drive. Both hour spans round UP with a floor of one, so
+  the note never reads "in the last 0 hours" and the window it names always covers what happened. Hours come from
+  `scanCompletedAt` (the FE's only honest last-full-check anchor); don't reconstruct them from `nextSweepDueAt` minus
+  the window, that would duplicate the backend's policy constant.
+- **The MASTER drive-indexing switch overrides every action.** While `indexing.enabled` is off (read reactively via
+  `getDriveIndexingEnabled()`), `driveIndexMenuActions(state, false)` returns `[]` and the index line says indexing is
+  off in Settings and that this drive picks up where it left off, so it doesn't read as "off for THIS drive". The
+  backend refuses every start while the master is off (the model is
+  `crates/cmdr-index/src/indexing/lifecycle/DETAILS.md` § The two indexing switches), so an action would be a lie; the
+  drive's own choice is untouched and returns with the switch.
 - **What an enable/rescan owes the user is the pure `driveIndexActionFeedback`**, off the TYPED outcome, never message
-  text. `VolumeBreadcrumb` runs the answer (toast it, or route a `refusal`), so the whole contract is unit-testable
-  without mounting anything. Its seven arms:
-  - `started` → **silent** for a rescan (the badge going blue is the feedback); for an enable, a five-second `info`
-    toast (`enabled`) on top, because turning a drive on is a lasting choice made from a 10px dot. The dot itself turns
-    blue the moment the backend reserves the volume, before its launch work:
-    `crates/cmdr-index/src/indexing/lifecycle/DETAILS.md` § Freshness.
+  text. `drive-statuses.svelte.ts` runs the answer (toast it, or route a `refusal`), so the whole contract is
+  unit-testable without mounting anything. Its seven arms:
+  - `started` → **silent** for a rescan (the bar saying so is the feedback); for an enable, a five-second `info` toast
+    (`enabled`) on top, because turning a drive on is a lasting choice. The status changes the moment the backend
+    reserves the volume, before its launch work: `crates/cmdr-index/src/indexing/lifecycle/DETAILS.md` § Freshness.
   - `deferred_until_search_ends` → the promise toast (`info`), worded per action (`deferredEnable` /`deferredRescan`). A
     search walking the same drive blocks a truncating scan, so the backend REMEMBERS the request and runs it when the
     walk ends (model: `crates/cmdr-index/src/indexing/lifecycle/DETAILS.md` § The two single-flight questions a scan has
@@ -1033,43 +1010,33 @@ yellow tooltip branches on `liveWatch`: a phone over ADB, which nothing watches,
     next. ❗ Without this arm, "Rescan now" during a scan reports `started` and does nothing at all.
   - `indexing_disabled` → the settings-oriented toast at `info`, not `error`: transport-neutral, and reachable because
     the master switch can flip between the menu opening and the click, or MCP can call in.
-  - `refused` → the typed `DriveIndexRefusal`, which `credentials_needed` routes into the direct-connect/login flow
-    (`handleSubmenuAction`) and the rest turn into a friendly toast via `driveIndexRefusalMessageKey`.
+  - `refused` → the typed `DriveIndexRefusal`, which `credentials_needed` routes into the direct-connect/login flow and
+    the rest turn into a friendly toast via `driveIndexRefusalMessageKey`.
   - `drive_leaving` → the `driveLeaving` toast at `info`: an unmount of the drive was under way, so the backend's
     drive-release gate ran no start (it waited out the request, then the drive left or the wait ran out). Not a refusal
     to route: the drive is going away.
   - **`status: 'error'` → the generic toast.** ⚠️ It arrives as a VALUE, not a throw: `typedError` rethrows only real
     `Error` instances, and a Rust `Err(String)` isn't one, so a `catch` never sees it. An unhandled arm here is a click
     that does nothing and says nothing.
-- **Neither placement's menu clips.** The primitive portals its surface to the body and positions it fixed, off the
-  badge's rect, so the switcher's `overflow-y: auto` has nothing to cut off; a menu near the bottom of the window gets
-  its own scroll rather than running past the edge.
 
-### Image-index drive dot
+### Image search per drive
 
-A SECOND small dot (`ImageIndexDriveBadge.svelte`) sits immediately after the filesystem `DriveIndexBadge` at both
-placements (active-drive breadcrumb + each dropdown drive row), reporting IMAGE-search indexing per drive. Three states,
-mapped by the pure `image-index-drive-state.ts::imageIndexDriveState` (unit-tested): gray `off` (image search disabled,
-or the volume isn't image-indexed), pulsing yellow `indexing` (a pass is actively enriching OR the covered set isn't
-fully enriched), green `done` (idle with nothing left to index). The dot reuses the freshness dot's 10px shape + pulse.
+The status menu's "Image search" line, mapped by the pure `image-index-drive-state.ts::imageIndexDriveState`
+(unit-tested): `off` (image search disabled, or the volume isn't image-indexed), `indexing` (a pass is actively
+enriching OR the covered set isn't fully enriched), `done` (idle with nothing left to index). No actions: the on/off and
+scope controls live in Settings.
 
 - **State inputs**: `getMediaIndexEnabled()` (master toggle, reactive), the per-volume `mediaIndexVolumeState`
   (`enabled` + the covered/enriched counts), and `getVolumeEnrichActivity(volumeId)` (live, reactive; a PAUSED pass
-  reads `indexing`, not `done`). The tooltip's `done / total` comes from `imageIndexDriveCoverage`: total is
+  reads `indexing`, not `done`). The `done / total` comes from `imageIndexDriveCoverage`: total is
   `coveredQualifyingCount ?? qualifyingCount` (the in-scope denominator, so a narrow scope can still reach `done`), done
   is `enrichedCount` without `keptCount` (rows a broader setting left), clamped to it. Photos only in the cloud
-  (`onlineOnlyCount`) are neither done nor work that's left: they don't hold the dot at yellow, and the tooltip then
+  (`onlineOnlyCount`) are neither done nor work that's left: they don't hold the drive at `indexing`, and the line then
   counts them instead of saying "All N images" (`#lib/media-index/online-only.ts`, the one wording every surface
-  shares). It hides itself entirely when `qualifyingCount` is `0` or `null`, so drives with no images (or not scored
-  yet) stay clean.
-- **Data + refresh**: `VolumeBreadcrumb` owns a `SvelteMap<volumeId, MediaIndexVolumeState>` filled by
-  `mediaIndexVolumeState` — the active drive on change, dropdown rows once on open — and refetched on that volume's
-  `media-enrich-progress` / `media-enrich-terminal` (only for volumes already in the map, so off-screen drives aren't
-  tracked). Bounded to the shown drives, so no poll. Enrich listeners are registered in `onMount`, cleaned in
-  `onDestroy`.
-- **Non-interactive**: unlike the freshness badge (a `<button>` with a menu), this is a focusable `role="img"` span with
-  an `aria-label` + `use:tooltip` (the sanctioned status-glyph pattern, mirroring the corner indicator). There's no
-  menu: the image-search on/off + scope controls live in Settings.
+  shares). There's no line when `qualifyingCount` is `0` or `null`, so drives with no images (or not scored yet) stay
+  clean.
+- **Data + refresh**: the active drive on change, the switcher's rows once on open, refetched whenever any volume's
+  enrichment activity changes (only for volumes already in the map). Bounded to the shown drives, so no poll.
 
 ## `volume-grouping.ts`
 

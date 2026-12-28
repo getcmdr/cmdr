@@ -266,9 +266,8 @@ test.describe('A saved server in the switcher and the pane', () => {
     // The protocol fills the slot a local disk uses for its filesystem: for a
     // place with no local mount, "what am I talking to" is the honest answer.
     expect(html).toContain('SFTP')
-    // The `saved` dot is the hollow one. Its class is built from the state name,
-    // so a renamed state shows up here rather than as a missing style.
-    expect(html).toContain('smb-indicator-saved')
+    // Nobody is dialing it, so it reads as quiet rather than as a failure.
+    expect(html).toContain('is-saved-place')
   })
 
   test('offers no Disconnect on a place with no session to drop', async ({ tauriPage }) => {

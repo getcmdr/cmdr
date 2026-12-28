@@ -4,14 +4,14 @@
     // hollow marker), in progress (a spinner), or done (a check) — and the active
     // step carries the live detail beneath it (counters + elapsed, a progress
     // bar + percent + ETA, or an aggregation sub-phase line). Rendered by BOTH
-    // surfaces (the corner indicator's drive rows and the breadcrumb badge's
-    // scanning tooltip) so they show the identical representation.
+    // surfaces (the corner indicator's drive rows and the drive status menu)
+    // so they show the identical representation.
     //
     // The steps are COMPOSED from the events that fire for this volume (the pure,
     // unit-tested `deriveSteps`), never a fixed list: a network drive omits the
     // Save and Catch-up steps, a roll-on collapses to one Update step. ALL steps
-    // render up-front so the tooltip's height stays stable as steps tick (the
-    // tooltip measures once on show; see `IndexingStatusIndicator`'s comment) —
+    // render up-front so a tooltip's height stays stable as steps tick (it
+    // measures once on show; see `IndexingStatusIndicator`'s comment) —
     // only the per-step marker and the single active detail line change.
     //
     // Deliberately presentational: it owns NO stateful `$effect` glue. The ETA

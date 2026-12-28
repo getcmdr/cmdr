@@ -284,7 +284,7 @@ drift:
 
 - packages → a bare `gói`, wider than the `Gói ứng dụng` row below, as English splits them.
 
-## Trung tâm máy chủ (`servers.*`, `fileExplorer.navigation.connectionTooltip*`, `fileExplorer.navigation.disconnect*`, `fileExplorer.navigation.forget*`, `fileExplorer.navigation.server*Toast`, `commands.servers*`, `shortcuts.scope.servers`, `shortcuts.scope.places`, `menu.network.pinToSwitcher`, `.unpin`, `settings.servers.*`, `settings.adb.*`, `goToPath.dialog.opensServer`, `goToPath.dialog.addsServer`)
+## Trung tâm máy chủ (`servers.*`, `fileExplorer.driveStatus.*`, `fileExplorer.navigation.disconnect*`, `fileExplorer.navigation.forget*`, `fileExplorer.navigation.server*Toast`, `commands.servers*`, `shortcuts.scope.servers`, `shortcuts.scope.places`, `menu.network.pinToSwitcher`, `.unpin`, `settings.servers.*`, `settings.adb.*`, `goToPath.dialog.opensServer`, `goToPath.dialog.addsServer`)
 
 Evidence: macOS 26.6.2 live bundles, 2026-09-06/07; richest is `NetAuthAgent.app`.
 
@@ -352,7 +352,7 @@ Evidence: macOS 26.6.2 live bundles, 2026-09-06/07; richest is `NetAuthAgent.app
 - Fetching → `Đang tải` over Finder's `Đang tìm nạp…` (metadata) and `Đang tải về` (an archive member isn't downloaded).
 - `{doneText} trên {totalText}` (Foundation `Progress`); `/` is for dense counters.
 
-## Chỉ mục lỗi thời của điện thoại (`fileExplorer.navigation.driveIndex.tooltipStalePhone`, `indexing.staleDialog.titlePhone`, `.bodyPhone`)
+## Chỉ mục lỗi thời của điện thoại (`fileExplorer.driveStatus.note.phoneUnwatched`, `indexing.staleDialog.titlePhone`, `.bodyPhone`)
 
 - The phone is still plugged in, so ❌ `ngắt kết nối`; each value swaps one noun of its drive sibling.
 

@@ -258,9 +258,6 @@ Props: `file: FileEntry`, `syncStatus?: SyncStatus` (picks the sync badge's imag
   (`network:server-smb`) the filled monitor in `--color-server-icon`, any other (`network:server`) the server glyph; an
   S3 bucket's row in its account's bucket list (`network:bucket`, `cmdr-s3`'s `BUCKET_ICON_ID`) the bucket glyph.
   `prefetchIcons` never asks the OS for one. Its own module for the stacked ids' reason.
-- **Status dot** (`statusBadge`, from `../views/file-list-utils.ts::rowBadgeFor`): a Servers row's or a saved share's
-  `ConnectionDot`, shrunk at the icon's bottom-right, `aria-hidden` with its words as a tooltip; the row's accessible
-  name says them.
 - **Openable badge** (`openableBadge`, from `../pane/opening/openable-badge.ts::openableBadgeFor`, passed by both list
   views): the full-color `zip-badge` on an archive, `package-badge` on a document or app package, 11 px at the icon's
   bottom-right, top-left when the symlink or sync badge holds that corner. `aria-hidden`: the row's kind word

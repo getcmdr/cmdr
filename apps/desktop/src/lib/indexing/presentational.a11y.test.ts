@@ -323,8 +323,7 @@ describe('IndexingEnrichRow a11y', () => {
  * Tier 3 a11y tests for `IndexingStatusBody.svelte`.
  *
  * The shared, presentational per-volume step checklist rendered by BOTH surfaces
- * (the corner indicator's drive rows and the breadcrumb badge's scanning
- * tooltip). It's pure props-driven (no store / Tauri deps), so each scenario is a
+ * (the corner indicator's drive rows and the drive status menu). It's pure props-driven (no store / Tauri deps), so each scenario is a
  * `mount` with the right props. The checklist is a `<ul>`/`<li>` list: each step
  * carries its label plus a visually-hidden status word ("Done" / "In progress" /
  * "Not started"), the marker icons/spinner are decorative (`aria-hidden`), and

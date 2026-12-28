@@ -2863,40 +2863,6 @@
     },
     "visibility": "tooltip"
   },
-  "fileExplorer.imageIndex.drive.ariaLabel": "Image search status for this drive",
-  "@fileExplorer.imageIndex.drive.ariaLabel": {
-    "description": "Accessible label for the small colored dot next to a drive in the volume breadcrumb that shows the drive’s image-search indexing status.",
-    "visibility": "screenReader",
-    "screenshot": "pane-image-index-badges.png"
-  },
-  "fileExplorer.imageIndex.drive.off": "Image search is off for this drive.",
-  "@fileExplorer.imageIndex.drive.off": {
-    "description": "Tooltip on the drive’s image-search dot when image search is turned off, so none of this drive’s images are indexed.",
-    "visibility": "tooltip",
-    "screenshot": "pane-image-index-drive-off.png"
-  },
-  "fileExplorer.imageIndex.drive.indexing": "{doneText} of {totalText} {total, plural, one {image} other {images}} on this drive indexed; still working.",
-  "@fileExplorer.imageIndex.drive.indexing": {
-    "description": "Tooltip on the drive’s image-search dot while a pass is running or images are still pending. Shows drive-wide progress, e.g. \"1,200 of 3,800 images on this drive indexed; still working.\" {doneText}/{totalText} are preformatted counts; {done}/{total} are raw numbers for singular/plural selection.",
-    "placeholders": {
-      "doneText": "preformatted count of images already indexed on the drive",
-      "totalText": "preformatted count of images to be indexed on the drive",
-      "done": "the indexed count as a raw number, for selection only",
-      "total": "the to-be-indexed count as a raw number, for singular/plural selection"
-    },
-    "visibility": "tooltip",
-    "screenshot": "pane-image-index-badges.png"
-  },
-  "fileExplorer.imageIndex.drive.done": "All {totalText} {total, plural, one {image} other {images}} on this drive are indexed.",
-  "@fileExplorer.imageIndex.drive.done": {
-    "description": "Tooltip on the drive’s image-search dot when every in-scope image on the drive is indexed, e.g. \"All 3,800 images on this drive are indexed.\" {totalText} is the preformatted count; {total} is the raw number for singular/plural selection.",
-    "placeholders": {
-      "totalText": "preformatted count of images indexed on the drive",
-      "total": "the same count as a raw number, for singular/plural selection"
-    },
-    "visibility": "tooltip",
-    "screenshot": "pane-image-index-drive-done.png"
-  },
   "fileExplorer.selectionInfo.dir": "DIR",
   "@fileExplorer.selectionInfo.dir": {
     "description": "Status-bar marker shown in place of a size for a folder whose recursive size is not computed. Short for \"directory\"; rendered in capitals. \"DIR\" is a deliberate short form because the status bar has little room, so keep it short and don’t expand it to \"folder\"."
@@ -3482,26 +3448,6 @@
   "@fileExplorer.navigation.locationUnreachableToast": {
     "description": "Toast shown when the app can't figure out which drive (volume) a place lives on, so it can't navigate there. Happens when going to a search result, a typed path, or a downloaded file whose drive is unplugged or no longer present. \"Drive\" means a storage volume like a hard disk or USB stick."
   },
-  "fileExplorer.navigation.connectionTooltipDirect": "Connected directly for fast file operations",
-  "@fileExplorer.navigation.connectionTooltipDirect": {
-    "description": "Hover tooltip on the connection indicator of a network volume that is connected directly (the fast path).",
-    "visibility": "tooltip"
-  },
-  "fileExplorer.navigation.connectionTooltipConnected": "Connected",
-  "@fileExplorer.navigation.connectionTooltipConnected": {
-    "description": "Hover tooltip on the green connection indicator of a server or device that has only one way to connect (SFTP, WebDAV, S3 storage, an Android phone), saying its connection is live and working.",
-    "visibility": "tooltip"
-  },
-  "fileExplorer.navigation.connectionTooltipSystem": "Using system connection. Use the “Connect directly for faster access” menu item for faster access.",
-  "@fileExplorer.navigation.connectionTooltipSystem": {
-    "description": "Hover tooltip on the connection indicator of a network volume mounted via the OS (slower path), pointing the user at the menu item that upgrades to a direct connection. The quoted menu item label must match the menu item exactly.",
-    "screenshot": "pane-volume-chooser.png",
-    "visibility": "tooltip"
-  },
-  "fileExplorer.navigation.connectDirectly": "Connect directly for faster access",
-  "@fileExplorer.navigation.connectDirectly": {
-    "description": "Menu item (in the popup under the network share's amber connection dot, next to the pane's volume name) that upgrades an OS-mounted network share to a faster direct connection."
-  },
   "fileExplorer.navigation.useDirectConnection": "Use Cmdr’s fast direct connection",
   "@fileExplorer.navigation.useDirectConnection": {
     "description": "Checkbox menu item in the submenu of a network share's row in the volume switcher. Checked (the default), Cmdr opens its own faster connection to this one share. Unchecked, the share stays on the slower connection the system made. Applies to this share only, not the whole server.",
@@ -3554,12 +3500,6 @@
   "@fileExplorer.shareParentRow.gotIt": {
     "description": "VERB phrase (imperative), the main button that dismisses the “..” notification (fileExplorer.shareParentRow.hint) and keeps “..” on. Casual acknowledgement, the way a person says “understood” and moves on. Two or three words at most."
   },
-  "fileExplorer.navigation.connectDirectlyNow": "Connect directly now",
-  "@fileExplorer.navigation.connectDirectlyNow": {
-    "description": "Menu item in the submenu of a network share's row in the volume switcher, sitting just above the \"Use Cmdr's fast direct connection\" checkbox. It's a ONE-TIME ACTION, not a setting: clicking it makes Cmdr open its own faster connection to this share right now. It only appears when that checkbox is already on but the share is still on the slower connection the system made (for example, the server was asleep or no password was saved). Use an imperative VERB phrase and keep the \"now\" meaning (this moment, once), so it can't be read as a mode or a preference.",
-    "screenshot": "pane-volume-chooser.png",
-    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
-  },
   "fileExplorer.navigation.connectDirectlyNowTooltip": "This share still uses the slower system connection. Connect directly for faster access.",
   "@fileExplorer.navigation.connectDirectlyNowTooltip": {
     "description": "Hover tooltip on the \"Connect directly now\" menu item in a network share's submenu in the volume switcher. Explains why the item is there: the share is still on the slower connection the system made, and clicking it switches this share to Cmdr's faster direct connection once. \"System connection\" means the connection the system made; keep it consistent with the connection indicator's tooltip.",
@@ -3608,30 +3548,9 @@
     "screenshot": "main-window.png",
     "visibility": "screenReader"
   },
-  "fileExplorer.navigation.connectionTooltipDisconnected": "The connection dropped. Cmdr is working on getting it back.",
-  "@fileExplorer.navigation.connectionTooltipDisconnected": {
-    "description": "Hover tooltip on the connection dot of a server row whose session dropped. Cmdr's reconnect loop is running, so this is a statement of what is happening, not something the user has to act on.",
-    "visibility": "tooltip"
-  },
-  "fileExplorer.navigation.connectionTooltipNeedsSignIn": "Signed out. Open this server to sign in again.",
-  "@fileExplorer.navigation.connectionTooltipNeedsSignIn": {
-    "description": "Hover tooltip on the connection dot of a server row where Cmdr stopped reconnecting because a password or passphrase is what's missing. Opening the row is how the user gets back in.",
-    "visibility": "tooltip"
-  },
-  "fileExplorer.navigation.connectionTooltipNeedsHostKey": "This server’s key changed. Open it to look at the key.",
-  "@fileExplorer.navigation.connectionTooltipNeedsHostKey": {
-    "description": "Hover tooltip on the connection dot of an SFTP server row whose host key no longer matches the trusted one. \"Key\" is the server's SSH host key, the fingerprint a person checks before trusting the server again.",
-    "visibility": "tooltip"
-  },
-  "fileExplorer.navigation.connectionTooltipSaved": "Saved. Open it to connect.",
-  "@fileExplorer.navigation.connectionTooltipSaved": {
-    "description": "Hover tooltip on the connection dot of a saved server row that isn't connected and has nothing in flight. It's in the switcher because the user pinned it; opening the row dials it.",
-    "visibility": "tooltip"
-  },
   "fileExplorer.navigation.connectionTooltipSwitchedOff": "Direct connection switched off",
   "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
-    "description": "Tooltip on the small status dot of a network share’s row, for the moment after the person switched its direct connection off and before the share carries on over the system’s own connection. Also a brief toast when the person clicked “Connect directly” and switched direct connections off before that connection was up. Short.",
-    "visibility": "tooltip"
+    "description": "A brief toast when the person clicked “Connect directly” and switched direct connections off before that connection was up. Short."
   },
   "fileExplorer.navigation.disconnectPlaceAriaLabel": "Disconnect {name}",
   "@fileExplorer.navigation.disconnectPlaceAriaLabel": {
@@ -3781,20 +3700,6 @@
     "description": "Accessibility label and tooltip on a disabled eject button of a mounted network share, explaining it can't be ended yet because a file operation is running on it. The share's sibling of fileExplorer.navigation.ejectBusyTooltip: keep each branch worded like that key, with the verb matching the same branch of fileExplorer.navigation.detachShareAriaLabel. Says when the button comes back, as a statement (“You can … it”), never an order.",
     "visibility": "tooltip"
   },
-  "fileExplorer.navigation.usbSpeed": "{label} (Max. {mbps} MB/s)",
-  "@fileExplorer.navigation.usbSpeed": {
-    "description": "First line of the USB-speed tooltip on a volume, naming the negotiated USB standard and its peak throughput, e.g. \"USB 3.2 Gen 2 (Max. 1000 MB/s)\". \"Max.\" is short for maximum and \"MB/s\" is megabytes per second; keep the unit.",
-    "placeholders": {
-      "label": "the negotiated USB standard name, e.g. USB 3.2 Gen 2 (do not translate; it is a spec name)",
-      "mbps": "the peak throughput in megabytes per second, already formatted"
-    },
-    "visibility": "tooltip"
-  },
-  "fileExplorer.navigation.usbSpeedNegotiated": "Negotiated for this cable, port, and device",
-  "@fileExplorer.navigation.usbSpeedNegotiated": {
-    "description": "Second line of the USB-speed tooltip on a volume, clarifying that the shown speed reflects the specific cable, port, and device combination. Shown below the speed line on its own row.",
-    "visibility": "tooltip"
-  },
   "fileExplorer.navigation.spaceRetryingAuto": "Retrying automatically…",
   "@fileExplorer.navigation.spaceRetryingAuto": {
     "description": "Hover tooltip on a volume’s disk-space bar while the app automatically retries fetching its free space. Ends with an ellipsis character (…).",
@@ -3842,46 +3747,10 @@
     "description": "Hover tooltip on the retry button in the volume switcher’s missing-volumes warning row, which reloads the volume list.",
     "visibility": "tooltip"
   },
-  "fileExplorer.navigation.driveIndex.ariaLabel": "Drive index status",
-  "@fileExplorer.navigation.driveIndex.ariaLabel": {
-    "description": "Accessibility label, read aloud by screen readers, for the small colored dot next to a drive in the volume switcher that shows whether the drive is indexed and up to date. The color and the live detail are in its tooltip.",
-    "screenshot": "main-window.png",
-    "visibility": "screenReader"
-  },
   "fileExplorer.navigation.driveIndex.tooltipDisabled": "Indexing is off for this drive. Turn it on to see folder sizes and search here.",
   "@fileExplorer.navigation.driveIndex.tooltipDisabled": {
     "description": "Hover tooltip on the gray drive-index dot, shown when a drive isn’t indexed. Invites the user to turn indexing on for folder sizes and search.",
     "screenshot": "pane-volume-chooser.png",
-    "visibility": "tooltip"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFresh": "Indexed and up to date. Last indexed {date}, took {duration}.",
-  "@fileExplorer.navigation.driveIndex.tooltipFresh": {
-    "description": "Hover tooltip on the green drive-index dot when the drive’s index is current. Names when it was last indexed and how long that scan took.",
-    "placeholders": {
-      "date": "ISO date of the last completed scan, already formatted (e.g. 2026-06-19)",
-      "duration": "how long the last scan took, already formatted (e.g. 2 min, 14 s)"
-    },
-    "screenshot": "main-window.png",
-    "visibility": "tooltip"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFreshNoScan": "Indexed and up to date.",
-  "@fileExplorer.navigation.driveIndex.tooltipFreshNoScan": {
-    "description": "Hover tooltip on the green drive-index dot when the index is current but the last scan’s date and duration aren’t known (no completed scan recorded). Shorter variant of the fresh tooltip.",
-    "visibility": "tooltip"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipStale": "This drive may have changed while it was disconnected. Sizes and search might be a bit off. Rescan to refresh.",
-  "@fileExplorer.navigation.driveIndex.tooltipStale": {
-    "description": "Hover tooltip on the yellow drive-index dot, shown when the drive’s index may be out of date because the drive was disconnected. Active voice; never use the words “error” or “failed”.",
-    "visibility": "tooltip"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipStalePhone": "Cmdr keeps this index current with the changes it makes. Changes made on the phone itself show up after a rescan.",
-  "@fileExplorer.navigation.driveIndex.tooltipStalePhone": {
-    "description": "Hover tooltip on the yellow drive-index dot for an Android phone connected over USB debugging (ADB). The phone never reports its own file changes, so its index reads as possibly out of date even while it's plugged in: Cmdr updates the index for copies, moves, and deletes it does itself, and anything changed on the phone (new photos, another app) appears after the user rescans. The phone version of tooltipStale; it must not mention disconnecting. Never use the words 'error' or 'failed'.",
-    "visibility": "tooltip"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFailed": "Indexing stopped because of a problem saving this drive’s index. Rescan to rebuild it.",
-  "@fileExplorer.navigation.driveIndex.tooltipFailed": {
-    "description": "Hover tooltip on the RED drive-index dot, shown when the drive’s index database hit a fatal storage problem (a disk I/O failure, a read-only disk, corruption) and indexing stopped for this drive. The index is a rebuildable cache, so the fix is to rescan. Keep it calm and actionable; active voice; never use the words “error” or “failed”.",
     "visibility": "tooltip"
   },
   "fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": "Indexing is paused because this drive is almost full. Folder sizes may be out of date until it resumes, which it does by itself once there’s more free space.",
@@ -3972,14 +3841,6 @@
     "description": "Menu item that deletes the drive’s index entirely (removes its database from disk), so a fresh full scan starts next time the user turns indexing on. The recovery action when an index is stuck. More destructive than “Turn off indexing”, which keeps the index to resume. Sentence case.",
     "screenshot": "main-window.png",
     "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
-  },
-  "fileExplorer.navigation.driveIndex.footer": "Last indexed: {date} · took {duration}",
-  "@fileExplorer.navigation.driveIndex.footer": {
-    "description": "Non-interactive footer at the bottom of the drive-index menu, naming when the drive was last indexed and how long that scan took. The middle dot (·) is a separator; keep it.",
-    "placeholders": {
-      "date": "ISO date of the last completed scan, already formatted (e.g. 2026-06-19)",
-      "duration": "how long the last scan took, already formatted (e.g. 2 min, 14 s)"
-    }
   },
   "fileExplorer.navigation.driveIndex.durationMinSec": "{minutes} min, {seconds} s",
   "@fileExplorer.navigation.driveIndex.durationMinSec": {

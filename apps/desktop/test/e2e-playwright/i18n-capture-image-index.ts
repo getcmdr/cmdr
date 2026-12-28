@@ -394,11 +394,16 @@ const FILE_STATES: [string, string][] = [
   ['medium-03.dat', 'excluded'],
 ]
 
+/** The left pane's drive status button, and its open menu's image search line. */
+const STATUS_BUTTON = '.file-pane button[data-drive-status]'
+const IMAGES_LINE = '[data-menu-row="fact:images"]'
+
 /**
- * The pane caches each drive's image-index state and re-reads it on any enrichment change, so an
- * enrichment that starts and ends on a synthetic volume makes it pick up the stubbed one.
+ * Opens the left pane's drive status menu on the stubbed image-index state. The pane caches each
+ * drive's state and re-reads it on any enrichment change, so an enrichment that starts and ends on a
+ * synthetic volume makes it pick up the stubbed one.
  */
-async function rereadDriveState(main: TauriPage, dotState: 'indexing' | 'done' | 'off'): Promise<void> {
+async function openDriveStatus(main: TauriPage, before: string): Promise<string> {
   await emitBackendEvent(main, 'media-enrich-progress', {
     volumeId: SYNTHETIC_VOLUME,
     done: 1,
@@ -410,12 +415,16 @@ async function rereadDriveState(main: TauriPage, dotState: 'indexing' | 'done' |
     volumeId: SYNTHETIC_VOLUME,
     reason: { kind: 'cancelled' },
   })
-  await main.waitForSelector(`.image-index-drive-badge-${dotState}`, waitBudget(5000))
+  const line = () => main.evaluate<string>(`document.querySelector('${IMAGES_LINE}')?.textContent ?? ''`)
+  if ((await line()) === '') await main.evaluate(`document.querySelector('${STATUS_BUTTON}')?.click()`)
+  // Whatever the language, the line reads differently for each answer.
+  await expect.poll(async () => ['', before].includes(await line()), { timeout: waitBudget(5000) }).toBe(false)
+  return line()
 }
 
 /**
- * The pane with image indexing on: one file per badge state, and the drive's image-search dot in
- * each of its three states. The badge words are tooltips and screen-reader names, so the pictures
+ * The pane with image indexing on: one file per badge state, and the drive status menu with its
+ * image search line in each of its three states. The badge words are tooltips and screen-reader names, so the pictures
  * show where they appear.
  */
 export async function captureImageIndexPane(main: TauriPage, report: Report, failed: string[]): Promise<void> {
@@ -447,30 +456,28 @@ export async function captureImageIndexPane(main: TauriPage, report: Report, fai
       )
       .toBeGreaterThanOrEqual(FILE_STATES.length)
 
-    const dots: { label: string; state: 'indexing' | 'done' | 'off'; answer: StubbedAnswer }[] = [
+    const drives: { label: string; answer: StubbedAnswer }[] = [
       {
         label: 'pane-image-index-badges',
-        state: 'indexing',
         answer: volumeState({ indexing: true, enrichedCount: 1_830, qualifyingCount: 5_200 }),
       },
       {
         label: 'pane-image-index-drive-done',
-        state: 'done',
         answer: volumeState({ enrichedCount: 5_200, qualifyingCount: 5_200 }),
       },
       {
         label: 'pane-image-index-drive-off',
-        state: 'off',
         answer: volumeState({ enabled: false, qualifyingCount: 5_200 }),
       },
     ]
-    for (const dot of dots) {
-      await captureSurface(dot.label, report, failed, async () => {
-        await restubDrive(dot.answer)
-        await rereadDriveState(main, dot.state)
+    let line = ''
+    for (const drive of drives) {
+      await captureSurface(drive.label, report, failed, async () => {
+        await restubDrive(drive.answer)
+        line = await openDriveStatus(main, line)
         await captureCall(main, 'reset')
         await captureCall<boolean>(main, 'enable')
-        return { page: main, readySelector: `.image-index-drive-badge-${dot.state}` }
+        return { page: main, readySelector: IMAGES_LINE }
       })
       await captureCall(main, 'disable').catch(() => {})
     }

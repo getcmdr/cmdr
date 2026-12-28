@@ -1807,22 +1807,6 @@
   "@fileExplorer.imageIndex.someIndexed": {
     "sourceHash": "54cb60d"
   },
-  "fileExplorer.imageIndex.drive.ariaLabel": "這個磁碟機的影像搜尋狀態",
-  "@fileExplorer.imageIndex.drive.ariaLabel": {
-    "sourceHash": "bea5d87"
-  },
-  "fileExplorer.imageIndex.drive.off": "這個磁碟機的影像搜尋已關閉。",
-  "@fileExplorer.imageIndex.drive.off": {
-    "sourceHash": "a7f3c42"
-  },
-  "fileExplorer.imageIndex.drive.indexing": "這個磁碟機上 {totalText} {total, plural, other {張影像}}中已建立索引 {doneText} 張，還在繼續。",
-  "@fileExplorer.imageIndex.drive.indexing": {
-    "sourceHash": "23d351d"
-  },
-  "fileExplorer.imageIndex.drive.done": "這個磁碟機上全部 {totalText} {total, plural, other {張影像}}都已建立索引。",
-  "@fileExplorer.imageIndex.drive.done": {
-    "sourceHash": "0f4f795"
-  },
   "fileExplorer.selectionInfo.dir": "目錄",
   "@fileExplorer.selectionInfo.dir": {
     "sourceHash": "d313ad9"
@@ -2179,22 +2163,6 @@
   "@fileExplorer.navigation.locationUnreachableToast": {
     "sourceHash": "61da177"
   },
-  "fileExplorer.navigation.connectionTooltipDirect": "已直接連線，檔案操作更快",
-  "@fileExplorer.navigation.connectionTooltipDirect": {
-    "sourceHash": "a69a3ad"
-  },
-  "fileExplorer.navigation.connectionTooltipConnected": "已連線",
-  "@fileExplorer.navigation.connectionTooltipConnected": {
-    "sourceHash": "2296556"
-  },
-  "fileExplorer.navigation.connectionTooltipSystem": "正在使用系統連線。使用「直接連線，存取更快」選單項目可以更快存取。",
-  "@fileExplorer.navigation.connectionTooltipSystem": {
-    "sourceHash": "e4ac697"
-  },
-  "fileExplorer.navigation.connectDirectly": "直接連線，存取更快",
-  "@fileExplorer.navigation.connectDirectly": {
-    "sourceHash": "3fbb55a"
-  },
   "fileExplorer.navigation.useDirectConnection": "使用 Cmdr 的快速直接連線",
   "@fileExplorer.navigation.useDirectConnection": {
     "sourceHash": "68ff111"
@@ -2231,10 +2199,6 @@
   "@fileExplorer.shareParentRow.gotIt": {
     "sourceHash": "5ad3dbd"
   },
-  "fileExplorer.navigation.connectDirectlyNow": "立即直接連線",
-  "@fileExplorer.navigation.connectDirectlyNow": {
-    "sourceHash": "e81ea20"
-  },
   "fileExplorer.navigation.connectDirectlyNowTooltip": "這個共享資料夾仍在使用較慢的系統連線。直接連線可以更快存取。",
   "@fileExplorer.navigation.connectDirectlyNowTooltip": {
     "sourceHash": "42b6bcc"
@@ -2270,22 +2234,6 @@
   "fileExplorer.navigation.volumeChooserButtonLabel": "{name}，選擇卷宗",
   "@fileExplorer.navigation.volumeChooserButtonLabel": {
     "sourceHash": "fd14c96"
-  },
-  "fileExplorer.navigation.connectionTooltipDisconnected": "連線中斷了。Cmdr 正在想辦法重新接上。",
-  "@fileExplorer.navigation.connectionTooltipDisconnected": {
-    "sourceHash": "58af304"
-  },
-  "fileExplorer.navigation.connectionTooltipNeedsSignIn": "已登出。開啟這個伺服器就可以重新登入。",
-  "@fileExplorer.navigation.connectionTooltipNeedsSignIn": {
-    "sourceHash": "6105b01"
-  },
-  "fileExplorer.navigation.connectionTooltipNeedsHostKey": "這個伺服器的主機金鑰變了。開啟它就可以查看金鑰。",
-  "@fileExplorer.navigation.connectionTooltipNeedsHostKey": {
-    "sourceHash": "a657aa4"
-  },
-  "fileExplorer.navigation.connectionTooltipSaved": "已儲存。開啟它就可以連線。",
-  "@fileExplorer.navigation.connectionTooltipSaved": {
-    "sourceHash": "4d94616"
   },
   "fileExplorer.navigation.connectionTooltipSwitchedOff": "直接連線已關閉",
   "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
@@ -2387,14 +2335,6 @@
   "@fileExplorer.navigation.detachShareBusyTooltip": {
     "sourceHash": "4614293"
   },
-  "fileExplorer.navigation.usbSpeed": "{label}（最高 {mbps} MB/s）",
-  "@fileExplorer.navigation.usbSpeed": {
-    "sourceHash": "07cb80b"
-  },
-  "fileExplorer.navigation.usbSpeedNegotiated": "依這條線材、連接埠和裝置協商得出",
-  "@fileExplorer.navigation.usbSpeedNegotiated": {
-    "sourceHash": "3731939"
-  },
   "fileExplorer.navigation.spaceRetryingAuto": "正在自動重試⋯",
   "@fileExplorer.navigation.spaceRetryingAuto": {
     "sourceHash": "aa9f4b8"
@@ -2435,33 +2375,9 @@
   "@fileExplorer.navigation.refreshVolumeList": {
     "sourceHash": "f668a8c"
   },
-  "fileExplorer.navigation.driveIndex.ariaLabel": "磁碟機索引狀態",
-  "@fileExplorer.navigation.driveIndex.ariaLabel": {
-    "sourceHash": "ff831be"
-  },
   "fileExplorer.navigation.driveIndex.tooltipDisabled": "這個磁碟機的索引已關閉。開啟後就能在這裡查看資料夾大小並搜尋。",
   "@fileExplorer.navigation.driveIndex.tooltipDisabled": {
     "sourceHash": "61d11e9"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFresh": "索引已建立，而且是最新的。上次在 {date} 建立索引，花了 {duration}。",
-  "@fileExplorer.navigation.driveIndex.tooltipFresh": {
-    "sourceHash": "d036851"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFreshNoScan": "索引已建立，而且是最新的。",
-  "@fileExplorer.navigation.driveIndex.tooltipFreshNoScan": {
-    "sourceHash": "fedc5ae"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipStale": "這個磁碟機在中斷連線期間可能有變動。大小和搜尋結果也許會有點出入。重新掃描就能更新。",
-  "@fileExplorer.navigation.driveIndex.tooltipStale": {
-    "sourceHash": "0d85b0b"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipStalePhone": "Cmdr 會讓這個索引跟上自己做的變動。直接在手機上做的變動，重新掃描後就會出現。",
-  "@fileExplorer.navigation.driveIndex.tooltipStalePhone": {
-    "sourceHash": "d5a58a7"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFailed": "儲存這個磁碟機的索引時出了狀況，所以索引已經停下來。請重新掃描以重建索引。",
-  "@fileExplorer.navigation.driveIndex.tooltipFailed": {
-    "sourceHash": "7c7e776"
   },
   "fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": "這個磁碟機快滿了，所以索引已暫停。在索引繼續之前，資料夾大小可能過時。可用空間變多後，索引會自動繼續。",
   "@fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": {
@@ -2510,10 +2426,6 @@
   "fileExplorer.navigation.driveIndex.menuForget": "忘記這個磁碟機的索引",
   "@fileExplorer.navigation.driveIndex.menuForget": {
     "sourceHash": "90c53ac"
-  },
-  "fileExplorer.navigation.driveIndex.footer": "上次建立索引：{date} · 花了 {duration}",
-  "@fileExplorer.navigation.driveIndex.footer": {
-    "sourceHash": "9877397"
   },
   "fileExplorer.navigation.driveIndex.durationMinSec": "{minutes} 分 {seconds} 秒",
   "@fileExplorer.navigation.driveIndex.durationMinSec": {

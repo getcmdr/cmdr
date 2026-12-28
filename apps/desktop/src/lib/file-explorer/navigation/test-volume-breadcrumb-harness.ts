@@ -26,8 +26,8 @@ const hoistedStubs = vi.hoisted(() => ({
   volumes: null as unknown[] | null,
   ejecting: new Set<string>(),
   /**
-   * The per-drive index status the freshness badge renders from. `null` means the
-   * fetch answers "nothing to show", so no row grows a badge — which is what every
+   * The per-drive index status a row's words come from. `null` means the
+   * fetch answers "nothing to show", so no row says anything — which is what every
    * block here except the drive-index one wants.
    */
   indexStatus: null as Record<string, unknown> | null,
@@ -50,7 +50,7 @@ vi.mock('../network/direct-connect', () => ({
   connectDirectly: (...args: unknown[]) => connectDirectly(...(args as [])),
 }))
 
-// The drive-index badge's own IPC module. `drive-index-manager.svelte.ts` imports this
+// The drive status's own IPC module. `drive-index-manager.svelte.ts` imports this
 // SUB-PATH, not the `#lib/tauri-commands` barrel mocked below, so it needs its own mock.
 vi.mock('#lib/tauri-commands/indexing.js', () => ({
   getVolumeIndexStatusById: () =>
@@ -118,8 +118,8 @@ vi.mock('#lib/settings/reactive-settings.svelte.js', () => ({
   // `volume-capabilities` reads it to classify a `.git`-portal path, which the favorites
   // menu's add row asks about.
   getShowVirtualGitPortal: () => false,
-  // The drive-index badge's master switch. On, so a row carrying a status renders
-  // the badge with its actions rather than the "indexing is off" note.
+  // Drive indexing's master switch. On, so a row carrying a status offers its actions
+  // rather than the "indexing is off" note.
   getDriveIndexingEnabled: () => true,
   getMediaIndexEnabled: () => true,
   getDirectSmbConnection: () => true,
@@ -157,9 +157,8 @@ export function menuSurface(): HTMLElement | null {
 }
 
 /**
- * The switcher's own surface, by name. A drive-index badge in a row opens a menu of its own,
- * which is a `[data-menu]` too, so ❌ `menuSurface()` can't answer "is the switcher still up"
- * once one is open: it would happily return the badge's menu instead.
+ * The switcher's own surface, by name. A row's submenu is a surface of its own,
+ * so ❌ `menuSurface()` can't answer "is the switcher still up" once one is open.
  */
 export function switcherSurface(): HTMLElement | null {
   return document.querySelector('[data-menu][aria-label="Volume switcher"]')

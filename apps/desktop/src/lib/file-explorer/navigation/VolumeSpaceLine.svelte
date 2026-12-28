@@ -3,11 +3,16 @@
      * A switcher row's disk-space sub-line: the usage bar and the short figure, or, while
      * the space query is slow, a retrying spinner or a click-to-retry placeholder. The
      * fetching and retry state are `volume-space-manager.svelte.ts`'s; this only shows them.
+     *
+     * The drive's status sits on this line too, in the drive status button's own words and glyph
+     * (`drive-status.ts`), so a row with a figure keeps its height whatever its drive is doing.
      */
     import { tString } from '#lib/intl/messages.svelte.js'
     import { getFileSizeFormat } from '#lib/settings/reactive-settings.svelte.js'
     import { tooltip } from '#lib/tooltip/tooltip.js'
+    import DriveStatusGlyph from './DriveStatusGlyph.svelte'
     import Spinner from '#lib/ui/Spinner.svelte'
+    import type { DriveStatus } from './drive-status'
     import { getUsageBar, formatDiskSpaceShort } from '../disk-space-utils'
     import type { VolumeInfo } from '../types'
     import type { VolumeSpaceManager } from './volume-space-manager.svelte'
@@ -15,15 +20,43 @@
     interface Props {
         volume: VolumeInfo
         spaceManager: VolumeSpaceManager
+        /** What the drive has to say, or `null` when it's fine. */
+        status?: DriveStatus | null
     }
 
-    const { volume, spaceManager }: Props = $props()
+    const { volume, spaceManager, status = null }: Props = $props()
 
     const space = $derived(spaceManager.volumeSpaceMap.get(volume.id))
     // A phone with no figure says nothing: it may be waiting on its Allow tap, where a dashed
     // bar and "Unavailable" read as broken, and there's nothing a click could fix.
     const isDeviceRow = $derived(volume.category === 'mobile_device')
 </script>
+
+{#snippet driveStatus()}
+    {#if status}
+        <!-- Hidden from assistive tech: the row above says it in its name. -->
+        <span
+            class="drive-status type-fine-print"
+            class:is-outdated={status.tone === 'outdated'}
+            class:is-waits={status.tone === 'waits'}
+            class:is-stopped={status.tone === 'stopped'}
+            aria-hidden="true"
+            data-drive-status={status.state}
+            use:tooltip={status.tooltip}
+        >
+            <span class="glyph"><DriveStatusGlyph glyph={status.glyph} size={12} /></span>
+            {#if status.words}{status.words}{/if}
+        </span>
+    {/if}
+{/snippet}
+
+{#snippet statusLine()}
+    {#if status}
+        <div class="volume-space-info">
+            {@render driveStatus()}
+        </div>
+    {/if}
+{/snippet}
 
 {#if space}
     {@const bar = getUsageBar(space)}
@@ -39,10 +72,12 @@
                 ></div>
             </div>
         {/if}
+        {@render driveStatus()}
         <span class="volume-space-text type-fine-print">{formatDiskSpaceShort(space, getFileSizeFormat())}</span>
     </div>
 {:else if isDeviceRow}
-    <!-- Nothing to show. -->
+    <!-- No figure to show. -->
+    {@render statusLine()}
 {:else if spaceManager.spaceRetryingSet.has(volume.id)}
     <div
         class="volume-space-info volume-space-timeout"
@@ -76,6 +111,10 @@
             >{tString('fileExplorer.navigation.spaceUnavailableText')}</span
         >
     </div>
+    {@render statusLine()}
+{:else}
+    <!-- No figure, or none yet: a server that can't be reached says why here. -->
+    {@render statusLine()}
 {/if}
 
 <style>
@@ -102,6 +141,35 @@
     .volume-space-text {
         white-space: nowrap;
         flex-shrink: 0;
+    }
+
+    .drive-status {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--spacing-xs);
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
+
+    .glyph {
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .is-outdated .glyph {
+        color: var(--color-warning);
+    }
+
+    :global(html.increase-contrast) .is-outdated .glyph {
+        color: var(--color-warning-text);
+    }
+
+    .drive-status.is-waits {
+        color: var(--color-warning-text);
+    }
+
+    .drive-status.is-stopped {
+        color: var(--color-error-text);
     }
 
     /* Volume space timeout placeholder */

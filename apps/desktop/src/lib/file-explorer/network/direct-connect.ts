@@ -2,9 +2,8 @@
  * The "Connect directly" flow: turn an OS-mounted SMB share into a direct smb2
  * session, with all the feedback that goes with it.
  *
- * ONE implementation, three entry points: the yellow-dot popup in
- * `VolumeBreadcrumb`, the same item in the breadcrumb dropdown's submenu, and the
- * retry button on the OS-mount fallback notice
+ * ONE implementation, every entry point: "Connect directly" in the drive
+ * status menu, in the switcher's submenu, and in the palette, plus the retry button on the OS-mount fallback notice
  * (`SmbOsMountFallbackToastContent`). A second copy would be a second place for
  * the saved-password probe, the toast lifecycle, and the credential fallback to
  * drift.

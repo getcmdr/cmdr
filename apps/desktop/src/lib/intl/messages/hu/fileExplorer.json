@@ -1811,22 +1811,6 @@
   "@fileExplorer.imageIndex.someIndexed": {
     "sourceHash": "54cb60d"
   },
-  "fileExplorer.imageIndex.drive.ariaLabel": "Meghajtó képkeresési állapota",
-  "@fileExplorer.imageIndex.drive.ariaLabel": {
-    "sourceHash": "bea5d87"
-  },
-  "fileExplorer.imageIndex.drive.off": "A képkeresés ki van kapcsolva ehhez a meghajtóhoz.",
-  "@fileExplorer.imageIndex.drive.off": {
-    "sourceHash": "a7f3c42"
-  },
-  "fileExplorer.imageIndex.drive.indexing": "{doneText} / {totalText} {total, plural, one {kép} other {kép}} indexelve ezen a meghajtón; még folyamatban van.",
-  "@fileExplorer.imageIndex.drive.indexing": {
-    "sourceHash": "23d351d"
-  },
-  "fileExplorer.imageIndex.drive.done": "Ezen a meghajtón az összes {total, plural, one {kép} other {kép}} ({totalText}) indexelve van.",
-  "@fileExplorer.imageIndex.drive.done": {
-    "sourceHash": "0f4f795"
-  },
   "fileExplorer.selectionInfo.dir": "MAPPA",
   "@fileExplorer.selectionInfo.dir": {
     "sourceHash": "d313ad9"
@@ -2183,22 +2167,6 @@
   "@fileExplorer.navigation.locationUnreachableToast": {
     "sourceHash": "61da177"
   },
-  "fileExplorer.navigation.connectionTooltipDirect": "Közvetlen kapcsolat a gyors fájlműveletekért",
-  "@fileExplorer.navigation.connectionTooltipDirect": {
-    "sourceHash": "a69a3ad"
-  },
-  "fileExplorer.navigation.connectionTooltipConnected": "Kapcsolódva",
-  "@fileExplorer.navigation.connectionTooltipConnected": {
-    "sourceHash": "2296556"
-  },
-  "fileExplorer.navigation.connectionTooltipSystem": "Rendszerkapcsolat használatban. A gyorsabb hozzáférésért használd a „Közvetlen kapcsolat a gyorsabb hozzáférésért” menüpontot.",
-  "@fileExplorer.navigation.connectionTooltipSystem": {
-    "sourceHash": "e4ac697"
-  },
-  "fileExplorer.navigation.connectDirectly": "Közvetlen kapcsolat a gyorsabb hozzáférésért",
-  "@fileExplorer.navigation.connectDirectly": {
-    "sourceHash": "3fbb55a"
-  },
   "fileExplorer.navigation.useDirectConnection": "A Cmdr gyors, közvetlen kapcsolatának használata",
   "@fileExplorer.navigation.useDirectConnection": {
     "sourceHash": "68ff111"
@@ -2235,10 +2203,6 @@
   "@fileExplorer.shareParentRow.gotIt": {
     "sourceHash": "5ad3dbd"
   },
-  "fileExplorer.navigation.connectDirectlyNow": "Közvetlen csatlakozás most",
-  "@fileExplorer.navigation.connectDirectlyNow": {
-    "sourceHash": "e81ea20"
-  },
   "fileExplorer.navigation.connectDirectlyNowTooltip": "Ez a megosztás még a lassabb rendszerkapcsolatot használja. Csatlakozz közvetlenül a gyorsabb hozzáférésért.",
   "@fileExplorer.navigation.connectDirectlyNowTooltip": {
     "sourceHash": "42b6bcc"
@@ -2274,22 +2238,6 @@
   "fileExplorer.navigation.volumeChooserButtonLabel": "{name}, kötet kiválasztása",
   "@fileExplorer.navigation.volumeChooserButtonLabel": {
     "sourceHash": "fd14c96"
-  },
-  "fileExplorer.navigation.connectionTooltipDisconnected": "Megszakadt a kapcsolat. A Cmdr dolgozik a helyreállításán.",
-  "@fileExplorer.navigation.connectionTooltipDisconnected": {
-    "sourceHash": "58af304"
-  },
-  "fileExplorer.navigation.connectionTooltipNeedsSignIn": "Kijelentkezve. Nyisd meg ezt a szervert az újbóli bejelentkezéshez.",
-  "@fileExplorer.navigation.connectionTooltipNeedsSignIn": {
-    "sourceHash": "6105b01"
-  },
-  "fileExplorer.navigation.connectionTooltipNeedsHostKey": "Megváltozott a szerver kulcsa. Nyisd meg a kulcs megtekintéséhez.",
-  "@fileExplorer.navigation.connectionTooltipNeedsHostKey": {
-    "sourceHash": "a657aa4"
-  },
-  "fileExplorer.navigation.connectionTooltipSaved": "Mentve. Nyisd meg a kapcsolódáshoz.",
-  "@fileExplorer.navigation.connectionTooltipSaved": {
-    "sourceHash": "4d94616"
   },
   "fileExplorer.navigation.connectionTooltipSwitchedOff": "Közvetlen kapcsolat kikapcsolva",
   "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
@@ -2391,14 +2339,6 @@
   "@fileExplorer.navigation.detachShareBusyTooltip": {
     "sourceHash": "4614293"
   },
-  "fileExplorer.navigation.usbSpeed": "{label} (max. {mbps} MB/s)",
-  "@fileExplorer.navigation.usbSpeed": {
-    "sourceHash": "07cb80b"
-  },
-  "fileExplorer.navigation.usbSpeedNegotiated": "Ehhez a kábelhez, porthoz és eszközhöz egyeztetve",
-  "@fileExplorer.navigation.usbSpeedNegotiated": {
-    "sourceHash": "3731939"
-  },
   "fileExplorer.navigation.spaceRetryingAuto": "Automatikus újrapróbálás…",
   "@fileExplorer.navigation.spaceRetryingAuto": {
     "sourceHash": "aa9f4b8"
@@ -2439,33 +2379,9 @@
   "@fileExplorer.navigation.refreshVolumeList": {
     "sourceHash": "f668a8c"
   },
-  "fileExplorer.navigation.driveIndex.ariaLabel": "Meghajtó indexállapota",
-  "@fileExplorer.navigation.driveIndex.ariaLabel": {
-    "sourceHash": "ff831be"
-  },
   "fileExplorer.navigation.driveIndex.tooltipDisabled": "Az indexelés ki van kapcsolva ehhez a meghajtóhoz. Kapcsold be a mappaméretek és a keresés használatához.",
   "@fileExplorer.navigation.driveIndex.tooltipDisabled": {
     "sourceHash": "61d11e9"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFresh": "Indexelve és naprakész. Utolsó indexelés: {date}, időtartam: {duration}.",
-  "@fileExplorer.navigation.driveIndex.tooltipFresh": {
-    "sourceHash": "d036851"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFreshNoScan": "Indexelve és naprakész.",
-  "@fileExplorer.navigation.driveIndex.tooltipFreshNoScan": {
-    "sourceHash": "fedc5ae"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipStale": "Ez a meghajtó megváltozhatott, amíg le volt választva. A méretek és a keresés kissé pontatlan lehet. Vizsgáld át újra a frissítéshez.",
-  "@fileExplorer.navigation.driveIndex.tooltipStale": {
-    "sourceHash": "0d85b0b"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipStalePhone": "A Cmdr a saját változtatásaival tartja naprakészen ezt az indexet. A közvetlenül a telefonon végzett változtatások egy újbóli átvizsgálás után jelennek meg.",
-  "@fileExplorer.navigation.driveIndex.tooltipStalePhone": {
-    "sourceHash": "d5a58a7"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFailed": "Az indexelés leállt, mert nem sikerült elmenteni a meghajtó indexét. Indíts újbóli átvizsgálást az újraépítéshez.",
-  "@fileExplorer.navigation.driveIndex.tooltipFailed": {
-    "sourceHash": "7c7e776"
   },
   "fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": "Az indexelés szünetel, mert ez a meghajtó majdnem megtelt. A mappaméretek az indexelés folytatásáig elavultak lehetnek. Ez magától megtörténik, amint több lesz a szabad hely.",
   "@fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": {
@@ -2514,10 +2430,6 @@
   "fileExplorer.navigation.driveIndex.menuForget": "A meghajtó indexének elfelejtése",
   "@fileExplorer.navigation.driveIndex.menuForget": {
     "sourceHash": "90c53ac"
-  },
-  "fileExplorer.navigation.driveIndex.footer": "Utolsó indexelés: {date} · időtartam: {duration}",
-  "@fileExplorer.navigation.driveIndex.footer": {
-    "sourceHash": "9877397"
   },
   "fileExplorer.navigation.driveIndex.durationMinSec": "{minutes} perc, {seconds} mp",
   "@fileExplorer.navigation.driveIndex.durationMinSec": {

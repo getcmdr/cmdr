@@ -1,32 +1,27 @@
-// Pure mapping helpers for the per-drive index freshness badge + its menu.
-//
-// The badge surfaces six visible states (gray/blue/green/yellow/red, and red again for a
-// drive paused for disk space); the backend
-// `VolumeIndexStatus` carries `enabled` + a nullable `freshness`. This module is
-// the single source of truth for that mapping and for the badge's tooltip, menu
-// items, and footer copy — kept pure (no Svelte, no DOM) so the state→color and
-// state→copy contracts are unit-testable without mounting a component.
+// Pure mapping helpers for one drive's index: which of six states it's in, the actions
+// that state offers, and the notes it owes. The backend `VolumeIndexStatus` carries
+// `enabled` + a nullable `freshness`; this module is the single source of truth for the
+// mapping, kept pure (no Svelte, no DOM). `drive-status.ts` turns the answers into what
+// the bar, the switcher, and the menus say.
 
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type { EnableIndexingOutcome, Freshness, DriveIndexRefusal, VolumeIndexStatus } from '#lib/ipc/bindings.js'
 
 /**
- * The six visible badge states. `disabled` is gray (no live index); `failed` is
- * red (the index DB died with a storage error and indexing stopped); `paused` is
- * red too (the disk the index lives on is nearly full, so indexing waits for room
- * while the last-known sizes keep showing).
+ * The six index states. `disabled` has no live index; `failed` means the index DB died
+ * with a storage error and indexing stopped; `paused` means the disk the index lives on
+ * is nearly full, so indexing waits for room while the last-known sizes keep showing.
  */
 export type DriveIndexState = 'disabled' | 'scanning' | 'fresh' | 'stale' | 'failed' | 'paused'
 
 /**
- * Map a backend status to its visible badge state.
+ * Map a backend status to its state.
  *
- * `failed` (red) comes FIRST: a failed index is registered but reports
+ * `failed` comes FIRST: a failed index is registered but reports
  * `enabled: false` (its writer is torn down), so it must render its own distinct
- * state, not fall through to gray. Gray (`disabled`) is the ABSENCE of a live
+ * state, not fall through to `disabled`, which is the ABSENCE of a live
  * index: either `enabled: false` or a registered index with no `freshness` yet.
- * Otherwise the `freshness` value maps 1:1 (`scanning`→blue, `fresh`→green,
- * `stale`→yellow).
+ * Otherwise the `freshness` value maps 1:1.
  */
 export function driveIndexState(status: VolumeIndexStatus): DriveIndexState {
   if (status.freshness === 'failed') return 'failed'
@@ -48,14 +43,6 @@ function freshnessToState(freshness: Freshness): DriveIndexState {
     case 'paused':
       return 'paused'
   }
-}
-
-/**
- * The CSS modifier suffix for a state (`drive-index-badge-{suffix}`). `paused` wears
- * the `failed` red: both mean indexing stopped, and the tooltip says which and why.
- */
-export function driveIndexColorClass(state: DriveIndexState): string {
-  return state === 'paused' ? 'failed' : state
 }
 
 /**
@@ -123,9 +110,9 @@ export function driveIndexMenuLabelKey(action: DriveIndexMenuAction): MessageKey
 }
 
 /**
- * The badge tooltip for a drive whose index is paused for disk space. Two copies:
+ * The note for a drive whose index is paused for disk space. Two copies:
  * the drive that's full is either this one (it holds the index) or the startup
- * disk, which a reader of another drive's badge wouldn't otherwise connect to it.
+ * disk, which a reader of another drive's status wouldn't otherwise connect to it.
  */
 export function driveIndexPausedTooltipKey(status: Pick<VolumeIndexStatus, 'holdsIndexStorage'>): MessageKey {
   return status.holdsIndexStorage
@@ -158,8 +145,7 @@ export function driveIndexDuration(
 }
 
 /**
- * Whether a state should render the "last indexed … took …" footer/date. Only a
- * fresh index with a recorded completed scan has meaningful last-scan facts.
+ * Whether there's a "last indexed … took …" note to write. Only an index with a recorded completed scan has meaningful last-scan facts.
  */
 export function hasLastScanFacts(status: VolumeIndexStatus): boolean {
   return status.scanCompletedAt != null && status.scanDurationMs != null
@@ -186,25 +172,25 @@ function hoursAtLeastOne(seconds: number): number {
 }
 
 /**
- * The extra tooltip paragraph for a drive where the OS reported it had lost track
+ * The extra note for a drive where the OS reported it had lost track
  * of file system changes and we deliberately waited instead of rescanning, or
  * `null` when there's nothing to say. Resolving the key is the caller's job (it
  * owns `t()`), keeping this pure.
  *
- * The badge stays GREEN through all of this: once-a-day sweeping is the designed
+ * The drive still reads as fine through all of this: once-a-day sweeping is the designed
  * operating state, not a fault, so the transparency lives here rather than in the
- * dot's color.
+ * button's glyph.
  *
- * While a check is actually RUNNING (blue), the note says so and stops there: the
+ * While a check is actually RUNNING, the note says so and stops there: the
  * repair the other variants promise for later is happening right now, and the
  * scan cleared `scanCompletedAt` at its start, so there's no honest "in the last
  * N hours" window left to name. Any full walk repairs this drift and resets the
  * count, so the running variant doesn't care which kind of run it is.
  *
  * Four deliberate silences:
- * - `count === 0`: nothing was skipped, so the normal tooltip stands alone.
+ * - `count === 0`: nothing was skipped, so there's nothing to add.
  * - `disabled` / `failed`: no live index the note could describe.
- * - No `scanCompletedAt` on a settled (green/yellow) drive: the count is "since
+ * - No `scanCompletedAt` on a settled (fresh or stale) drive: the count is "since
  *   the last completed sweep", so there's no honest window to name.
  * - No `nextSweepDueAt` (a volume with no daily sweep: an external drive runs a
  *   45-second debounce, which promises nothing), or a sweep already due: the
@@ -261,11 +247,11 @@ export interface DriveIndexUnreadableNote {
  * find out another way — someone who never searches never sees search's coverage
  * note, which is the only other place that says it.
  *
- * ❌ A footnote, never a warning: no error styling, no badge colour change,
+ * ❌ A footnote, never a warning: no error styling, no change of glyph or color,
  * nothing asked of the reader. Whether Cmdr comes back to that ground on its own
  * is the one distinction worth making here, and it picks the wording; WHICH of
- * the three causes it was, and what to do about it, is search's note. A badge
- * tooltip is not where somebody grants Full Disk Access.
+ * the three causes it was, and what to do about it, is search's note. A drive's
+ * status is not where somebody grants Full Disk Access.
  *
  * Only for a finished index: a drive still being covered hasn't reached that
  * ground YET, which is a different sentence and the checklist is already saying
@@ -288,9 +274,9 @@ export function driveIndexUnreadableNote(status: VolumeIndexStatus): DriveIndexU
   }
 }
 
-/** What the badge menu owes the user after an enable or a rescan. */
+/** What the drive's menu owes the user after an enable or a rescan. */
 export type DriveIndexActionFeedback =
-  /** The badge itself shows what happened, so a toast would be noise. */
+  /** The status itself shows what happened, so a toast would be noise. */
   | { kind: 'silent' }
   /** Say this, at this level, for `timeoutMs` when it isn't the toast default. */
   | { kind: 'toast'; key: MessageKey; level: 'info' | 'error'; timeoutMs?: number }
@@ -321,8 +307,8 @@ export function driveIndexActionFeedback(
     return { kind: 'toast', key: 'fileExplorer.navigation.driveIndex.refusedGeneric', level: 'error' }
   }
   switch (result.data.status) {
-    // A rescan shows itself in the dot. Turning a drive ON is a lasting choice
-    // made from a 10px dot, so it also gets a word that it took.
+    // A rescan shows itself in the bar. Turning a drive ON is a lasting choice,
+    // so it also gets a word that it took.
     case 'started':
       return action === 'enable'
         ? { kind: 'toast', key: 'fileExplorer.navigation.driveIndex.enabled', level: 'info', timeoutMs: 5000 }

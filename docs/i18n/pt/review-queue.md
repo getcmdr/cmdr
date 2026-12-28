@@ -48,11 +48,10 @@ settled wording into `terms.json` (and `decisions.md` when the reason is worth k
 - **`deixou tudo onde está`** (`fileOperations.leftovers.stagingFolderKept`): reads a little colder than the English
   "left them in place"; no pt-BR phrasing found that sounds as deliberate without adding words.
 - **Unsourced but natural phrasings**: `Precisa de resposta` (`queue.row.statusAwaitingAnswer`), `fica como lembrete`
-  (`fileExplorer.navigation.driveIndex.tooltipStalePhone`), `então nada se perdeu`
-  (`errors.write.deviceDisconnected.sided.*`), `Seus originais não saíram do lugar`
-  (`errors.write.moveNotConfirmed.suggestion`), `Editar arquivos com` (`settings.behavior.textEditorApp.label`),
-  `configurações do servidor` for a NAS's own settings (`errors.mount.*`), `distribuição` for a Linux distribution
-  (`errors.mount.gvfsMissing`).
+  (`fileExplorer.driveStatus.note.phoneUnwatched`), `então nada se perdeu` (`errors.write.deviceDisconnected.sided.*`),
+  `Seus originais não saíram do lugar` (`errors.write.moveNotConfirmed.suggestion`), `Editar arquivos com`
+  (`settings.behavior.textEditorApp.label`), `configurações do servidor` for a NAS's own settings (`errors.mount.*`),
+  `distribuição` for a Linux distribution (`errors.mount.gvfsMissing`).
 - **`Não conectado a {name}`** (`servers.paneState.notConnected`): a pane heading after the person cancelled a sign-in.
   `{name} não está conectado` would agree with the name, and `Sem conexão com` reads as a network fault; confirm this
   status-style heading doesn't sound like a failure either.

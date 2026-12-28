@@ -394,8 +394,8 @@ classic anti-pattern, and with it VoiceOver said "File explorer web application�
 at launch (0.52.0); neither 2026-10-15 listening run heard it after the change.
 
 **Pane chrome.** Each pane's tab bar (`TabBar`), location bar (`FilePane`'s `.header`, a `role="toolbar"`: volume
-button, drive badges, path segments, repo chip, eject), sort header (both views' `.header-row`, a toolbar too), and the
-error screen's action row (`ErrorPane`'s `.cta`, in place of a list) carry `data-pane-chrome`, inside the pane's
+button, eject, path segments, drive status button, repo chip), sort header (both views' `.header-row`, a toolbar too),
+and the error screen's action row (`ErrorPane`'s `.cta`, in place of a list) carry `data-pane-chrome`, inside the pane's
 `data-pane-chrome-scope` wrapper. `pane-chrome.ts` owns it. The guard leaves focus there, so VoiceOver's "keyboard focus
 follows the VoiceOver cursor" can rest on a control. While focus is in chrome, `key-dispatch` forwards nothing to the
 pane and runs no type-to-jump: ←/→ walk the group's controls, Home/End jump to its ends, ↑/↓ hop to the same pane's next

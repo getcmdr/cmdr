@@ -1,5 +1,5 @@
-// Pure mapping helper for the per-drive IMAGE-index dot (the sibling of the filesystem
-// `DriveIndexBadge`). Kept free of Svelte/DOM so the state derivation is unit-testable.
+// Pure mapping helper for one drive's IMAGE index, a note in its status menu
+// (`drive-status.ts`). Kept free of Svelte/DOM so the state derivation is unit-testable.
 //
 // Derived from the honest per-volume `MediaIndexVolumeState` (covered/enriched counts) plus
 // the live `getVolumeEnrichActivity(volumeId)` activity. No new backend command; this reuses
@@ -8,7 +8,7 @@
 import type { MediaIndexVolumeState } from '#lib/tauri-commands/index.js'
 import type { VolumeEnrichActivity } from '#lib/indexing/media-enrich-state.svelte.js'
 
-/** The three visible dot states: gray `off`, pulsing-yellow `indexing`, green `done`. */
+/** The three states: `off`, `indexing`, and `done`. */
 export type ImageIndexDriveState = 'off' | 'indexing' | 'done'
 
 export interface ImageIndexDriveStateInputs {
@@ -21,7 +21,7 @@ export interface ImageIndexDriveStateInputs {
 }
 
 /**
- * The drive dot's `done / total` coverage for the tooltip, or `null` when importance hasn't
+ * The drive's `done / total` coverage, or `null` when importance hasn't
  * scored the volume yet (no honest total — the index is offline / still scanning). `total` is
  * the qualifying images in the COVERED folders (`coveredQualifyingCount`), falling back to the
  * whole-volume `qualifyingCount` before importance narrows it; `done` is the enriched count
@@ -43,16 +43,16 @@ export function imageIndexDriveCoverage(
 }
 
 /**
- * Map the per-volume state + live activity to the dot's state.
+ * Map the per-volume state + live activity to the image index's state.
  *
  * - `off`: image search is disabled, or the volume isn't image-indexed yet (no honest total).
  * - `indexing`: a pass is actively enriching this volume, OR the covered set isn't fully
  *   enriched (`done + onlineOnly < total`) — there's still work to do.
- * - `done`: idle with nothing left to do. The tooltip says so when that isn't every image, because
+ * - `done`: idle with nothing left to do. The note says so when that isn't every image, because
  *   some are only in the cloud.
  *
  * A PAUSED pass reads as `indexing`, not `done`: `enrichActivity.paused` is non-null so the
- * "actively enriching" branch is false, but the work that remains keeps it yellow.
+ * "actively enriching" branch is false, but the work that remains keeps it `indexing`.
  */
 export function imageIndexDriveState({
   enabled,

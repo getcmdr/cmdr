@@ -15,7 +15,7 @@ import { tString } from '#lib/intl/messages.svelte.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type { GitCountKind, GitEntryMeta, ResticSnapshotMeta, ShownSizes } from '#lib/ipc/bindings.js'
 import { formatUnitList } from '#lib/intl/list-format.js'
-import { wordServerDetails } from '../network/server-row-words'
+import { rowStatusWords, wordServerDetails } from '../network/server-row-words'
 import { fileExtension, nameKindOf, nameWithoutExtension, type NameKind } from '#lib/utils/file-extension.js'
 import { isArchiveContinuationName } from '../pane/volume/archive-paths'
 import { shownName } from '#lib/path/escape.js'
@@ -82,13 +82,14 @@ export function extCellText(entry: FileEntry): string {
 
 /**
  * A row's prose in the Ext cell's place, or `undefined` for a row with none: a share row's
- * description as its server set it, a Servers row's Details ("SMB · 192.168.1.111 · as
- * testuser", `wordServerDetails`). The Ext cell, Full's accessible name, and Brief's tooltip
- * all read it.
+ * description as its server set it, a Servers row's Details ("Connected · SMB · 192.168.1.111 · as
+ * testuser", `wordServerDetails`). A server's or a saved share's status leads it, so a narrow
+ * column cuts anything but that. The Ext cell, Full's accessible name, and Brief's tooltip all read it.
  */
 export function rowDescription(entry: FileEntry): string | undefined {
-  if (entry.serverMeta != null) return wordServerDetails(entry.serverMeta)
-  return entry.shareMeta?.description ?? undefined
+  const details = entry.serverMeta != null ? wordServerDetails(entry.serverMeta) : entry.shareMeta?.description
+  const said = [rowStatusWords(entry), details].filter((part) => part != null && part !== '')
+  return said.length > 0 ? said.join(' · ') : undefined
 }
 
 /**

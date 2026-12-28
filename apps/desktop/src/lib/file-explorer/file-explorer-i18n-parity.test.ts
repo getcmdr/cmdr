@@ -99,12 +99,6 @@ describe('en-US parity: interpolating / plural / select fileExplorer keys (golde
     expect(tString('fileExplorer.navigation.ejectVolumeAriaLabel', { name: 'Macintosh HD' })).toBe('Eject Macintosh HD')
   })
 
-  it('navigation USB speed line', () => {
-    expect(tString('fileExplorer.navigation.usbSpeed', { label: 'USB 3.2 Gen 2', mbps: '1000' })).toBe(
-      'USB 3.2 Gen 2 (Max. 1000 MB/s)',
-    )
-  })
-
   it('navigation saved-password dialog body keeps its apostrophes', () => {
     expect(tString('fileExplorer.navigation.useSavedPasswordMessage', { displayName: 'mynas' })).toBe(
       'Cmdr can reuse the password macOS already saved for “mynas”. You’ll see a system prompt asking to allow Keychain access. That’s expected, so click Allow.',

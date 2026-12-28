@@ -254,7 +254,7 @@ Distilled rulings too long for a `terms.json` line. Voice: `style.md`; open ques
 
 - `Sortera efter relevans`, indefinite like its siblings.
 
-## Servers: connection state, refusals, forget dialogs (`servers.paneState.*`, `servers.refusal.*`, `fileExplorer.navigation.connectionTooltip*`, `fileExplorer.navigation.disconnect*`, `fileExplorer.navigation.forget*`, `fileExplorer.network.browser.*Host*`, `servers.hub.forgetShare*`)
+## Servers: connection state, refusals, forget dialogs (`servers.paneState.*`, `servers.refusal.*`, `fileExplorer.driveStatus.*`, `fileExplorer.navigation.disconnect*`, `fileExplorer.navigation.forget*`, `fileExplorer.network.browser.*Host*`, `servers.hub.forgetShare*`)
 
 - trust → `lita på`, `betrodd` (SecurityInterface). Host key: bare `nyckel`, `nyckeln från {host}`.
 - forget → `glöm`, ❌ `Ta bort`; dialogs copy the menu labels. A browser host is `servern` in prose (`värden` also means
@@ -280,7 +280,7 @@ Distilled rulings too long for a `terms.json` line. Voice: `style.md`; open ques
   (`OK` is a default button). `värdnyckel` only for "host key".
 - `Hittades: {path}` (the path is the binary). `Sökväg till adb`, ❌ `Plats`. `platform tools` stays (tentative).
 
-## Android over ADB (`adb.*`, `settings.behavior.adbHintDismissed.*`, `fileExplorer.navigation.driveIndex.tooltipStalePhone`, `indexing.staleDialog.titlePhone`/`.bodyPhone`)
+## Android over ADB (`adb.*`, `settings.behavior.adbHintDismissed.*`, `fileExplorer.driveStatus.note.phoneUnwatched`, `indexing.staleDialog.titlePhone`/`.bodyPhone`)
 
 - Phone `tryck på`, Mac `klicka`. `Du stoppade öppnandet` (❌ `avbröt`, the Cancel button). How → `Hur?` (tentative).
 - The stale index uses passive `görs` (no subject fits).

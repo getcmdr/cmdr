@@ -1098,7 +1098,7 @@
     "chosen": "directe verbinding",
     "confidence": "high",
     "forms": "Connect directly → Verbind direct; asking for one → Vraagt om een directe verbinding",
-    "sources": "catalog (fileExplorer.navigation.connectDirectly, fileExplorer.pane.connectedDirectlyToast)"
+    "sources": "catalog (fileExplorer.driveStatus.action.connectDirectly, fileExplorer.pane.connectedDirectlyToast)"
   },
   "disconnect": {
     "accept": ["verbreken", "verbroken", "Verbreek verbinding", "losgekoppeld", "koppel"],
@@ -1846,7 +1846,7 @@
     "chosen": "het doorzoeken van afbeeldingen",
     "confidence": "high",
     "forms": "the feature named in prose → het doorzoeken van afbeeldingen; semantic search → Semantisch zoeken; search photos by description → Foto's op beschrijving zoeken; keyword / tag search → zoeken op trefwoord / zoeken op tag; photo search (consent screen) → de fotozoekfunctie (tentative)",
-    "sources": "catalog (fileExplorer.imageIndex.drive.off, settings.mediaIndex.clip.ready)"
+    "sources": "catalog (fileExplorer.driveStatus.fact.images, settings.mediaIndex.clip.ready)"
   },
   "in-use": {
     "accept": ["bezet", "gebruikt", "gebruiken"],
@@ -4546,7 +4546,7 @@
     "accept": ["up-to-date", "bijgewerkt", "bij te werken", "actueel"],
     "confidence": "high",
     "forms": "indexed and up to date → Geïndexeerd en up-to-date; X keeps Y up to date → houdt Y up-to-date",
-    "sources": "catalog (fileExplorer.navigation.driveIndex.tooltipFresh, tooltipFreshNoScan: Geïndexeerd en up-to-date); gnome-control-center.po actueel bijgewerkt"
+    "sources": "catalog (fileExplorer.driveStatus.value.upToDate: Geïndexeerd en up-to-date); gnome-control-center.po actueel bijgewerkt"
   },
   "last-used": {
     "chosen": "Laatst gebruikt",

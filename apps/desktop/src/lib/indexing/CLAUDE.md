@@ -16,7 +16,7 @@ disk space (the folder-size warning; `DETAILS.md` § Honest size rendering). The
 - **`initIndexState` listens FIRST, then queries.** The Rust indexer starts before the frontend mounts, so calling
   `get_index_status` ahead of the listeners races `index-scan-started` and the UI sticks on "not scanning". ❌ Don't
   reorder.
-- **`index-state` is the SINGLE source of live activity**, keyed by `volumeId` (`getVolumeActivity`); the badge's
+- **`index-state` is the SINGLE source of live activity**, keyed by `volumeId` (`getVolumeActivity`); the drive status's
   `drive-index-manager` owns ONLY freshness and menu facts. ❌ Don't add a second live-count path or reintroduce a
   global `isScanning()`: only the corner hourglass is global (`isAnyVolumeIndexing()`), and `getEntriesScanned` stays
   `root`-only for the search dialog.

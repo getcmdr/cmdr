@@ -1810,22 +1810,6 @@
   "@fileExplorer.imageIndex.someIndexed": {
     "sourceHash": "54cb60d"
   },
-  "fileExplorer.imageIndex.drive.ariaLabel": "Стан пошуку зображень для цього диска",
-  "@fileExplorer.imageIndex.drive.ariaLabel": {
-    "sourceHash": "bea5d87"
-  },
-  "fileExplorer.imageIndex.drive.off": "Пошук зображень для цього диска вимкнено.",
-  "@fileExplorer.imageIndex.drive.off": {
-    "sourceHash": "a7f3c42"
-  },
-  "fileExplorer.imageIndex.drive.indexing": "{total, plural, one {Проіндексовано {doneText} з {totalText} зображення на цьому диску; робота триває.} few {Проіндексовано {doneText} з {totalText} зображень на цьому диску; робота триває.} many {Проіндексовано {doneText} з {totalText} зображень на цьому диску; робота триває.} other {Проіндексовано {doneText} з {totalText} зображення на цьому диску; робота триває.}}",
-  "@fileExplorer.imageIndex.drive.indexing": {
-    "sourceHash": "23d351d"
-  },
-  "fileExplorer.imageIndex.drive.done": "{total, plural, one {Усі {totalText} зображення на цьому диску проіндексовано.} few {Усі {totalText} зображення на цьому диску проіндексовано.} many {Усі {totalText} зображень на цьому диску проіндексовано.} other {Усі {totalText} зображення на цьому диску проіндексовано.}}",
-  "@fileExplorer.imageIndex.drive.done": {
-    "sourceHash": "0f4f795"
-  },
   "fileExplorer.selectionInfo.dir": "ПАПКА",
   "@fileExplorer.selectionInfo.dir": {
     "sourceHash": "d313ad9"
@@ -2182,22 +2166,6 @@
   "@fileExplorer.navigation.locationUnreachableToast": {
     "sourceHash": "61da177"
   },
-  "fileExplorer.navigation.connectionTooltipDirect": "Пряме підʼєднання для швидких операцій з файлами",
-  "@fileExplorer.navigation.connectionTooltipDirect": {
-    "sourceHash": "a69a3ad"
-  },
-  "fileExplorer.navigation.connectionTooltipConnected": "Підʼєднано",
-  "@fileExplorer.navigation.connectionTooltipConnected": {
-    "sourceHash": "2296556"
-  },
-  "fileExplorer.navigation.connectionTooltipSystem": "Використовується системне підʼєднання. Виберіть у меню «Підʼєднатися напряму для швидкого доступу», щоб пришвидшити доступ.",
-  "@fileExplorer.navigation.connectionTooltipSystem": {
-    "sourceHash": "e4ac697"
-  },
-  "fileExplorer.navigation.connectDirectly": "Підʼєднатися напряму для швидкого доступу",
-  "@fileExplorer.navigation.connectDirectly": {
-    "sourceHash": "3fbb55a"
-  },
   "fileExplorer.navigation.useDirectConnection": "Використовувати швидке пряме підʼєднання Cmdr",
   "@fileExplorer.navigation.useDirectConnection": {
     "sourceHash": "68ff111"
@@ -2234,10 +2202,6 @@
   "@fileExplorer.shareParentRow.gotIt": {
     "sourceHash": "5ad3dbd"
   },
-  "fileExplorer.navigation.connectDirectlyNow": "Підʼєднатися напряму зараз",
-  "@fileExplorer.navigation.connectDirectlyNow": {
-    "sourceHash": "e81ea20"
-  },
   "fileExplorer.navigation.connectDirectlyNowTooltip": "Ця спільна папка досі використовує повільніше системне підʼєднання. Підʼєднайтеся напряму для швидкого доступу.",
   "@fileExplorer.navigation.connectDirectlyNowTooltip": {
     "sourceHash": "42b6bcc"
@@ -2273,22 +2237,6 @@
   "fileExplorer.navigation.volumeChooserButtonLabel": "{name}, вибрати том",
   "@fileExplorer.navigation.volumeChooserButtonLabel": {
     "sourceHash": "fd14c96"
-  },
-  "fileExplorer.navigation.connectionTooltipDisconnected": "Зʼєднання розірвано. Cmdr намагається його відновити.",
-  "@fileExplorer.navigation.connectionTooltipDisconnected": {
-    "sourceHash": "58af304"
-  },
-  "fileExplorer.navigation.connectionTooltipNeedsSignIn": "Ви вийшли із сервера. Відкрийте його, щоб увійти знову.",
-  "@fileExplorer.navigation.connectionTooltipNeedsSignIn": {
-    "sourceHash": "6105b01"
-  },
-  "fileExplorer.navigation.connectionTooltipNeedsHostKey": "Ключ цього сервера змінився. Відкрийте сервер, щоб переглянути ключ.",
-  "@fileExplorer.navigation.connectionTooltipNeedsHostKey": {
-    "sourceHash": "a657aa4"
-  },
-  "fileExplorer.navigation.connectionTooltipSaved": "Збережено. Відкрийте, щоб підʼєднатися.",
-  "@fileExplorer.navigation.connectionTooltipSaved": {
-    "sourceHash": "4d94616"
   },
   "fileExplorer.navigation.connectionTooltipSwitchedOff": "Пряме підʼєднання вимкнено",
   "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
@@ -2390,14 +2338,6 @@
   "@fileExplorer.navigation.detachShareBusyTooltip": {
     "sourceHash": "4614293"
   },
-  "fileExplorer.navigation.usbSpeed": "{label} (макс. {mbps} МБ/с)",
-  "@fileExplorer.navigation.usbSpeed": {
-    "sourceHash": "07cb80b"
-  },
-  "fileExplorer.navigation.usbSpeedNegotiated": "Узгоджено для цього кабелю, порту й пристрою",
-  "@fileExplorer.navigation.usbSpeedNegotiated": {
-    "sourceHash": "3731939"
-  },
   "fileExplorer.navigation.spaceRetryingAuto": "Автоматична повторна спроба…",
   "@fileExplorer.navigation.spaceRetryingAuto": {
     "sourceHash": "aa9f4b8"
@@ -2438,33 +2378,9 @@
   "@fileExplorer.navigation.refreshVolumeList": {
     "sourceHash": "f668a8c"
   },
-  "fileExplorer.navigation.driveIndex.ariaLabel": "Стан індексу диска",
-  "@fileExplorer.navigation.driveIndex.ariaLabel": {
-    "sourceHash": "ff831be"
-  },
   "fileExplorer.navigation.driveIndex.tooltipDisabled": "Індексування цього диска вимкнено. Увімкніть його, щоб бачити розміри папок і шукати тут.",
   "@fileExplorer.navigation.driveIndex.tooltipDisabled": {
     "sourceHash": "61d11e9"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFresh": "Проіндексовано, дані актуальні. Останнє індексування: {date}, тривало {duration}.",
-  "@fileExplorer.navigation.driveIndex.tooltipFresh": {
-    "sourceHash": "d036851"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFreshNoScan": "Проіндексовано, дані актуальні.",
-  "@fileExplorer.navigation.driveIndex.tooltipFreshNoScan": {
-    "sourceHash": "fedc5ae"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipStale": "Цей диск міг змінитися, поки був відʼєднаний. Розміри й пошук можуть бути трохи неточними. Запустіть повторне сканування, щоб оновити дані.",
-  "@fileExplorer.navigation.driveIndex.tooltipStale": {
-    "sourceHash": "0d85b0b"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipStalePhone": "Cmdr оновлює цей індекс, враховуючи зміни, які вносить сам. Зміни, зроблені на самому телефоні, зʼявляться після повторного сканування.",
-  "@fileExplorer.navigation.driveIndex.tooltipStalePhone": {
-    "sourceHash": "d5a58a7"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFailed": "Індексування зупинено через проблему зі збереженням індексу цього диска. Запустіть повторне сканування, щоб перебудувати індекс.",
-  "@fileExplorer.navigation.driveIndex.tooltipFailed": {
-    "sourceHash": "7c7e776"
   },
   "fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": "Індексування призупинено, бо цей диск майже заповнений. Розміри папок можуть бути застарілими, доки індексування не поновиться. Воно поновиться само, щойно звільниться більше місця.",
   "@fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": {
@@ -2513,10 +2429,6 @@
   "fileExplorer.navigation.driveIndex.menuForget": "Забути індекс цього диска",
   "@fileExplorer.navigation.driveIndex.menuForget": {
     "sourceHash": "90c53ac"
-  },
-  "fileExplorer.navigation.driveIndex.footer": "Останнє індексування: {date} · тривало {duration}",
-  "@fileExplorer.navigation.driveIndex.footer": {
-    "sourceHash": "9877397"
   },
   "fileExplorer.navigation.driveIndex.durationMinSec": "{minutes} хв, {seconds} с",
   "@fileExplorer.navigation.driveIndex.durationMinSec": {

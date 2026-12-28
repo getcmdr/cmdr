@@ -1,7 +1,7 @@
 /**
  * Mount tests for `IndexingStatusBody.svelte`, the shared presentational step
  * checklist rendered by both surfaces (the corner indicator's drive rows and the
- * breadcrumb badge's scanning tooltip). It's pure props-driven (activity +
+ * drive status menu). It's pure props-driven (activity +
  * aggregation + an injected `now` tick + the wrapper's `windowedEta` + `phase` +
  * `isNetwork`), so each scenario is a `mount` with the right fixture. `tString`
  * resolves the real `en` catalog. The contract under test: steps are composed

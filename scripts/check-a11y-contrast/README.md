@@ -153,11 +153,10 @@ exit to 1, so the exit code alone can't tell "clean" apart from "clean of hard f
 **A stale exemption entry IS a hard failure.** The two per-element lists (`opacityDecorativeAllowlist` and
 `opacityModeledElsewhere`) match on `(file-suffix, selector)`, so extracting a component, renaming a class, or dropping
 the `opacity` unhooks an entry, and nothing about that is visible: the element comes back as a plain finding with
-nothing pointing at the hand-verified reason that used to cover it. That happened to four entries at once when
-`ConnectionDot.svelte`, `UsbSpeedDot.svelte`, and `VolumeChooserMenu.svelte` were extracted out of
-`VolumeBreadcrumb.svelte`, and it read as four new a11y regressions. So the run tracks which entries actually excused a
-dimmed rule and fails on any that excused nothing, printing each one's `why` text (`StaleOpacityExemptions` +
-`ReportStaleOpacityExemptions`). Unlike the findings, this needs no browser to be sure of.
+nothing pointing at the hand-verified reason that used to cover it. That happened to four entries at once when three
+components were extracted out of `VolumeBreadcrumb.svelte`, and it read as four new a11y regressions. So the run tracks
+which entries actually excused a dimmed rule and fails on any that excused nothing, printing each one's `why` text
+(`StaleOpacityExemptions` + `ReportStaleOpacityExemptions`). Unlike the findings, this needs no browser to be sure of.
 
 Two details that keep the failure trustworthy:
 

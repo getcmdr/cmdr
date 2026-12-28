@@ -1,13 +1,12 @@
-// Reactive per-drive index FRESHNESS for the badges in the volume switcher.
-// Holds a `volumeId → VolumeIndexStatus` map (the dot color + last-scan facts
-// for the menu and footer), fetches it on demand (active drive + dropdown rows),
+// Reactive per-drive index FRESHNESS for the drive status (`drive-statuses.svelte.ts`).
+// Holds a `volumeId → VolumeIndexStatus` map (the freshness + last-scan facts), fetches it on demand (active drive + dropdown rows),
 // and keeps it fresh by SUBSCRIBING to the indexing events rather than polling
-// (the badge re-renders the moment a scan starts/completes or freshness flips).
+// (the status changes the moment a scan starts/completes or freshness flips).
 // Mirrors `volume-space-manager.svelte.ts`.
 //
 // Responsibility split: this manager owns FRESHNESS/menu facts only. LIVE scan
-// progress (the scanning tooltip's count/elapsed/bar) comes from `index-state`
-// (the single live-activity source), which the badge reads per-volume via
+// progress (the count, clock, and bar) comes from `index-state`
+// (the single live-activity source), which the status reads per-volume via
 // `getVolumeActivity`. So there's no live-progress map here.
 
 import { SvelteMap } from 'svelte/reactivity'
@@ -26,10 +25,10 @@ import type { VolumeInfo } from '../types'
 import { capabilitiesForInfo } from '../pane/volume/volume-capabilities'
 
 /**
- * Whether a switcher entry is a real DRIVE row that can carry an index badge.
+ * Whether a switcher entry is a real DRIVE row that can say anything about an index.
  *
  * This predicate is the single chokepoint for index affordances: a row it drops
- * gets no index badge (neither the active-volume spot nor its dropdown row), no
+ * gets no index status (neither in the bar nor on its dropdown row), no
  * first-connect "index this drive?" prompt, and no per-volume index-status fetch.
  *
  * Six reasons to drop a row, each a different kind of answer:
@@ -37,10 +36,10 @@ import { capabilitiesForInfo } from '../pane/volume/volume-capabilities'
  * - **A favorite** is a shortcut into a drive, not a drive.
  * - **A cloud drive** (a `cloud-` id: iCloud Drive, a `~/Library/CloudStorage`
  *   provider) is a folder on the startup disk, so `root`'s index already holds
- *   it and a badge here would claim "not indexed" for indexed files. The backend
+ *   it and a status here would claim "not indexed" for indexed files. The backend
  *   refuses its enable as `cloud_drive` (`Index::start_volume`, `ERR-T52CG`).
  * - **An MTP phone still connecting** has no storage to walk yet; its storages
- *   get rows of their own, which do carry a badge.
+ *   get rows of their own, which do have a status.
  * - **A mounted disk image** could be indexed, and we deliberately don't: a
  *   `.dmg` mount is transient.
  * - **A cloud provider's own mount** (`isCloudMount`: pCloud's `pcloudfs`,
@@ -83,16 +82,16 @@ export function createDriveIndexManager(): DriveIndexManager {
   const unlistens: UnlistenFn[] = []
 
   async function fetchStatus(volumeId: string): Promise<void> {
-    // Swallow failures: a badge-status fetch can fail (IPC down, command not
+    // Swallow failures: a status fetch can fail (IPC down, command not
     // available in a test harness, volume vanished mid-call). A failed fetch
-    // degrades to "no badge for this drive", never an unhandled rejection.
+    // degrades to "nothing to say about this drive", never an unhandled rejection.
     try {
       const res = await getVolumeIndexStatusById(volumeId)
       if (res.status === 'ok') {
         statusMap.set(volumeId, res.data)
       }
     } catch {
-      // Intentionally ignored; the badge simply doesn't render for this drive.
+      // Intentionally ignored; this drive's index simply goes unmentioned.
     }
   }
 
@@ -100,7 +99,7 @@ export function createDriveIndexManager(): DriveIndexManager {
     await Promise.all(volumes.filter(isDriveRow).map((v) => fetchStatus(v.id)))
   }
 
-  // Subscribe so a badge stays live without polling. Each event names its
+  // Subscribe so a status stays live without polling. Each event names its
   // volume; refetch that one drive's status (cheap, and keeps the
   // last-scan facts in sync, which the event payload alone doesn't carry).
   // Subscription failures (no Tauri runtime in a test harness) are swallowed.
@@ -109,7 +108,7 @@ export function createDriveIndexManager(): DriveIndexManager {
   }
   // Each event names its volume; refetch that one drive's status (cheap, and
   // keeps the last-scan facts in sync, which the event payload alone doesn't
-  // carry). Scan start/complete flip the dot color and refresh the footer facts;
+  // carry). Scan start/complete flip the freshness and refresh the last-scan facts;
   // a freshness change is the general signal (incl. stop/cancel/disconnect). An
   // abort is how a start that announced Scanning and then failed says so, with no
   // freshness left to change to.

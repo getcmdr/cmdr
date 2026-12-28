@@ -83,7 +83,7 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
 - **`Les autres fichiers sont toujours sur ce disque`** (`errors.write.deviceDisconnected.sided.source.*`),
   **`issus d’un`** (`fileOperations.leftovers.stagingFolderKept`), **`sont pris en compte`** and
   **`reste affiché pour vous le rappeler`** (`indexing.staleDialog.bodyPhone`,
-  `fileExplorer.navigation.driveIndex.tooltipStalePhone`), **`Modifier les fichiers avec`**
+  `fileExplorer.driveStatus.note.phoneUnwatched`), **`Modifier les fichiers avec`**
   (`settings.behavior.textEditorApp.label`), **`Vous ne verrez ce message qu’une seule fois.`**
   (`main.escapeFullScreenHint.*`), **`Le transfert n’avance plus.`** (the sentence shape).
 - **The online-only delete warnings** (`fileOperations.delete.cloudOnline*`): shipped as a draft, never read by a human.

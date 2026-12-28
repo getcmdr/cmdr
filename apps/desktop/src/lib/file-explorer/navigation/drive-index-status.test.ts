@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { VolumeIndexStatus } from '#lib/ipc/bindings.js'
 import {
   driveIndexState,
-  driveIndexColorClass,
   driveIndexMenuActions,
   driveIndexMenuLabelKey,
   driveIndexDuration,
@@ -83,20 +82,6 @@ describe('a drive paused for disk space', () => {
     const paused = makeStatus({ freshness: 'paused', coalescedSignalsSinceSweep: 3, unreadableLocations: 2 })
     expect(driveIndexCoalescedNote(paused, 1_750_003_600)).toBeNull()
     expect(driveIndexUnreadableNote(paused)).toBeNull()
-  })
-})
-
-describe('driveIndexColorClass', () => {
-  it('returns the four color suffixes', () => {
-    expect(driveIndexColorClass('disabled')).toBe('disabled')
-    expect(driveIndexColorClass('scanning')).toBe('scanning')
-    expect(driveIndexColorClass('fresh')).toBe('fresh')
-    expect(driveIndexColorClass('stale')).toBe('stale')
-    expect(driveIndexColorClass('failed')).toBe('failed')
-  })
-
-  it('paints a drive paused for disk space the same red as a stopped one', () => {
-    expect(driveIndexColorClass('paused')).toBe('failed')
   })
 })
 

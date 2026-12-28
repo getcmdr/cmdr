@@ -122,11 +122,6 @@ var opacityDecorativeAllowlist = []opacityDecorativeEntry{
 	{"StatusGlyph.svelte", ".status-glyph", "wraps an <Icon>, renders no text glyph"},
 	{"VolumeBreadcrumb.svelte", ".read-only-indicator", `wraps <Icon name="lock">`},
 	{"VolumeChooserMenu.svelte", ".read-only-indicator", `wraps <Icon name="lock">`},
-	{"ConnectionDot.svelte", ".smb-indicator", "empty span, pure CSS-colored status dot"},
-	{"ConnectionDot.svelte", ".smb-indicator-saved", "empty span, pure CSS-colored dot outline"},
-	{"UsbSpeedDot.svelte", ".usb-speed-indicator", "empty span, pure CSS-colored status dot"},
-	{"DriveIndexBadge.svelte", ".drive-index-badge", "empty <button>, pure CSS-colored status dot"},
-	{"ImageIndexDriveBadge.svelte", ".image-index-drive-badge", `empty <span role="img">, pure CSS-colored status dot`},
 	{"TabBar.svelte", ".warning-icon", "wraps an <Icon>"},
 	{"TabBar.svelte", ".pin-icon", "wraps an <Icon>"},
 	{"AiLocalSection.svelte", ".ram-projected", "empty bar-chart segment / legend swatch"},
@@ -198,9 +193,9 @@ func (l opacityExemptionList) String() string {
 // (the `why` text describes an element the run never saw), and it fails SILENTLY
 // otherwise: the entry just stops matching, and the element it covered comes
 // back as a plain finding with nothing pointing at the hand-verified reason it
-// used to carry. That happened to four entries at once when `ConnectionDot`,
-// `UsbSpeedDot`, and `VolumeChooserMenu` were extracted out of
-// `VolumeBreadcrumb.svelte`, and it read as four new a11y regressions.
+// used to carry. That happened to four entries at once when three
+// components were extracted out of `VolumeBreadcrumb.svelte`, and it read as
+// four new a11y regressions.
 type StaleOpacityExemption struct {
 	List  opacityExemptionList
 	Entry opacityDecorativeEntry

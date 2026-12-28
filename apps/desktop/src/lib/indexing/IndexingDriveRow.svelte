@@ -5,10 +5,10 @@
     // stateful glue the body deliberately doesn't — this volume's ETA sliding
     // windows (scan + replay) and a 1 Hz tick. Each wrapper instance keeps its
     // own window, so two surfaces rendering the same volume (corner + that
-    // volume's open badge tooltip) never collide on window state.
+    // volume's open status menu) never collide on window state.
     //
     // Reused by both surfaces: the top-right indicator renders one per active
-    // drive (with the heading), and the breadcrumb badge renders one for its
+    // drive (with the heading), and the drive status menu renders one for its
     // single volume (heading off).
     import {
         formatEta,
@@ -39,7 +39,7 @@
         activity: VolumeIndexActivity
         driveName: string
         /** Show the drive-name heading. On for the corner indicator (names which
-         *  drive is indexing); off for the breadcrumb badge (the drive is already
+         *  drive is indexing); off for the drive status menu (the drive is already
          *  named in the breadcrumb). */
         showHeading: boolean
         /** This volume's aggregation progress, folded into the body when present.

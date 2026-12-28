@@ -50,15 +50,14 @@ data in `crates/cmdr-menu/src/context/` (the desktop builds them, the browser de
 there. Apply in order:
 
 1. **Is any of the CONTENT more than `[icon] label [✓]` rows?** Look in two places, and either one settles it. Inside a
-   row: a disk-space bar, a connection dot, a live badge, an inline rename field, a drag handle, a sub-line (the
+   row: a disk-space bar, a live status, a line of facts, an inline rename field, a drag handle, a sub-line (the
    primitive's `below` snippet). Around the rows: a heading note, a wrapping explanation, a footer, a quiet caption (its
    `footer` snippet). If yes → house `Menu`, stop, because muda renders none of it.
 
-   ❗ Ask it about the content, never about the rows alone: that's the way to get this one wrong. The drive index
-   badge's rows are all plain labels and it's still ours, because a master-switch note wrapping over several lines and a
-   "last indexed" caption ride the `footer` snippet
-   (`apps/desktop/src/lib/file-explorer/navigation/DriveIndexBadge.svelte`). The volume switcher and the favorites menu
-   are ours on the in-row half of the test.
+   ❗ Ask it about the content, never about the rows alone: that's the way to get this one wrong. The drive status
+   menu's actions are all plain labels and it's still ours, because the lines between them hold notes that wrap and a
+   running scan's live checklist (`apps/desktop/src/lib/file-explorer/navigation/DriveStatusButton.svelte`). The volume
+   switcher and the favorites menu are ours on the in-row half of the test.
 
 2. **If every row is a plain action, what does it act on?** Backend state (a path, a volume, a server, a file) → native:
    the pick becomes an IPC command anyway, so the round-trip is free and the OS behavior comes with it. Frontend state →

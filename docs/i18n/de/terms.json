@@ -1719,7 +1719,7 @@
     "chosen": "Geschwindigkeit",
     "confidence": "high",
     "forms": "faster X → schnellere X (für schnelleren Zugriff, schnellere Übertragungen)",
-    "sources": "catalog (fileExplorer.navigation.connectDirectly, settings.network.smbConcurrency.keywords); MS terminology"
+    "sources": "catalog (fileExplorer.driveStatus.action.connectDirectly, settings.network.smbConcurrency.keywords); MS terminology"
   },
   "step": {
     "chosen": "Schritt",
@@ -2996,9 +2996,6 @@
     "accept": ["aktualisiert", "Aktualisierung"],
     "chosen": "aktualisieren",
     "confidence": "high",
-    "exceptions": {
-      "fileExplorer.navigation.driveIndex.tooltipStale": "Rescan to refresh → Ein erneuter Durchlauf bringt alles auf den neuesten Stand"
-    },
     "sources": "macOS Finder (Aktualisieren)"
   },
   "regex": {
@@ -4423,10 +4420,7 @@
         "why": "the style guide bans Fehler as a bare label; Problem is the calm noun"
       }
     ],
-    "sources": "catalog (errors.listing.diskReadProblem.title); style.md voice rule",
-    "exceptions": {
-      "fileExplorer.navigation.driveIndex.tooltipFailed": "pre-existing: „because of a problem saving“ is rendered as the plain cause (… nicht gespeichert werden konnte), which drops the noun without losing meaning"
-    }
+    "sources": "catalog (errors.listing.diskReadProblem.title); style.md voice rule"
   },
   "valid": {
     "accept": ["ungültig", "Gültigkeit"],

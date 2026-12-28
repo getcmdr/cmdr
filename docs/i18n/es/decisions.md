@@ -280,7 +280,7 @@ Moved files go back to their place: undoing a move deletes nothing.
 - The OOXML row covers Office documents AND app packages: bare `paquetes`, broader than the `Paquetes de apps` card.
 - `Adelantar` / `Retrasar en la cola` (❌ `Subir` / `Bajar`): it's about starting sooner.
 
-## Servidores (`servers.*`, `fileExplorer.navigation.connectionTooltip*`/`disconnect*`/`forget*`/`server*Toast`/`pinRefusedToast`/`networkVolume`, `commands.servers*`, `shortcuts.scope.servers`/`places`, `goToPath.dialog.opensServer`/`addsServer`, `menu.network.pinToSwitcher`/`unpin`, `settings.section.servers`/`adb`, `settings.summary.servers`/`adb`, `settings.servers.*`, `settings.adb.*`, `settings.appearance.tintSmb.*`)
+## Servidores (`servers.*`, `fileExplorer.driveStatus.*`/`disconnect*`/`forget*`/`server*Toast`/`pinRefusedToast`/`networkVolume`, `commands.servers*`, `shortcuts.scope.servers`/`places`, `goToPath.dialog.opensServer`/`addsServer`, `menu.network.pinToSwitcher`/`unpin`, `settings.section.servers`/`adb`, `settings.summary.servers`/`adb`, `settings.servers.*`, `settings.adb.*`, `settings.appearance.tintSmb.*`)
 
 - **Servers**: `Servidores` names the row, `Red` only the group. Places → `Ubicaciones` (Finder; it covers buckets).
   `Último uso` (❌ `Última conexión`). discovery → `detección` (❌ `descubrimiento`, a finding).
@@ -335,7 +335,7 @@ Quoted, the card's exact name. "for a while now" → `un tiempo`. The first-time
 Fetching → `Obteniendo` (❌ `Descargando`: a local archive isn't downloaded);
 `…el archivo {fileName} para previsualizarlo`, so `lo` agrees.
 
-## El índice desactualizado de un teléfono (`fileExplorer.navigation.driveIndex.tooltipStalePhone`, `indexing.staleDialog.titlePhone`/`bodyPhone`)
+## El índice desactualizado de un teléfono (`fileExplorer.driveStatus.note.phoneUnwatched`, `indexing.staleDialog.titlePhone`/`bodyPhone`)
 
 The phone is still plugged in: no disconnect. `{name} no avisa a Cmdr`.
 

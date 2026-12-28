@@ -7,8 +7,8 @@
  * user switched its direct connection off.
  *
  * **Why the dismissal watches `volumes-changed` rather than the retry button.**
- * A share can go direct through four routes: this notice's button, the yellow dot
- * in the breadcrumb, the same item in the breadcrumb dropdown, and the pane's
+ * A share can go direct through four routes: this notice's button, "Connect directly"
+ * in the drive status menu, the same item in the breadcrumb dropdown, and the pane's
  * credential form after the user types a working password. All four end in
  * `register_replacing_predecessor`, which broadcasts the volume list, so one rule
  * here covers every route and can't be forgotten by a fifth. A share that goes

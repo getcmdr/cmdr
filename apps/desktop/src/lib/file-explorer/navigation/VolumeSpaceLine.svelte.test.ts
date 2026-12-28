@@ -7,6 +7,8 @@ import { mount, unmount, flushSync } from 'svelte'
 import { _setLocaleForTests } from '#lib/intl/locale.js'
 import VolumeSpaceLine from './VolumeSpaceLine.svelte'
 import { createVolumeSpaceManager, type VolumeSpaceManager } from './volume-space-manager.svelte'
+import type { DriveStatus } from './drive-status'
+import { outdatedIndex, testDriveStatus } from './test-drive-statuses.svelte'
 import type { VolumeInfo } from '../types'
 
 const SPACE = { kind: 'bounded', totalBytes: 1_000_000, availableBytes: 500_000, usedBytes: 500_000 } as const
@@ -27,8 +29,11 @@ const DISK: VolumeInfo = {
   isEjectable: true,
 }
 
+let outdated: DriveStatus | null
+
 beforeAll(() => {
   _setLocaleForTests('en-US')
+  outdated = testDriveStatus('Disk', { index: outdatedIndex(19) })
 })
 afterAll(() => {
   _setLocaleForTests(null)
@@ -36,9 +41,9 @@ afterAll(() => {
 
 let mounted: ReturnType<typeof mount> | undefined
 
-function render(volume: VolumeInfo, spaceManager: VolumeSpaceManager): HTMLElement {
+function render(volume: VolumeInfo, spaceManager: VolumeSpaceManager, status: DriveStatus | null = null): HTMLElement {
   const target = document.createElement('div')
-  mounted = mount(VolumeSpaceLine, { target, props: { volume, spaceManager } })
+  mounted = mount(VolumeSpaceLine, { target, props: { volume, spaceManager, status } })
   flushSync()
   return target
 }
@@ -79,5 +84,26 @@ describe('VolumeSpaceLine', () => {
     const manager = createVolumeSpaceManager()
     manager.spaceRetryingSet.add(DISK.id)
     expect(render(DISK, manager).querySelector('.volume-space-info')).not.toBeNull()
+  })
+
+  it('says what its drive is doing beside the figure, on the same line', () => {
+    const manager = createVolumeSpaceManager()
+    manager.volumeSpaceMap.set(DISK.id, SPACE)
+    const line = render(DISK, manager, outdated)
+    expect(line.querySelectorAll('.volume-space-info')).toHaveLength(1)
+    const said = line.querySelector('[data-drive-status="indexOutdated"]')
+    expect(said?.textContent?.trim()).toBe('Index outdated')
+    // The row's own name carries it for a screen reader.
+    expect(said?.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('says it with no figure to sit beside, on a phone or a drive that didn’t answer', () => {
+    const manager = createVolumeSpaceManager()
+    expect(render(PHONE, manager, outdated).textContent).toContain('Index outdated')
+    if (mounted) void unmount(mounted)
+    manager.spaceTimedOutSet.add(DISK.id)
+    const line = render(DISK, manager, outdated)
+    expect(line.textContent).toContain('Unavailable')
+    expect(line.textContent).toContain('Index outdated')
   })
 })

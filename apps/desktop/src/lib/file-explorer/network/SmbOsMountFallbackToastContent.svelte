@@ -3,8 +3,8 @@
      * Persistent INFO notice: a share Cmdr tried to take over is staying on the
      * macOS kernel mount, so it works but at a fraction of the speed.
      *
-     * The button runs the SAME flow the yellow dot and the breadcrumb's "Connect
-     * directly" item run (`connectDirectly`), which owns its own progress and
+     * The button runs the SAME flow the drive status menu's and the breadcrumb's
+     * "Connect directly" items run (`connectDirectly`), which owns its own progress and
      * failure toasts. So the outcomes here are only about this notice: connected,
      * handed to the sign-in sheet, or gone (the share unmounted before the press)
      * means it has had its say and goes; still on the OS mount means the button is

@@ -2044,7 +2044,7 @@
     "chosen": "影像搜尋",
     "confidence": "high",
     "forms": "the feature in general → 影像搜尋; its stored data → 影像搜尋資料 (settings.dataWipe.goes.indexes); the sub-features keep their own names: photo search → 照片搜尋, semantic search → 語意搜尋, search by description → 「透過描述搜尋」, keyword / tag search → 關鍵字搜尋 / 標籤搜尋",
-    "sources": "MS TBX (Image Search → 影像搜尋); catalog fileExplorer.imageIndex.drive.* (4 values); follows the image ruling 影像"
+    "sources": "MS TBX (Image Search → 影像搜尋); catalog fileExplorer.driveStatus.fact.images; follows the image ruling 影像"
   },
   "in-use": {
     "accept": ["在用", "佔著", "開著", "使用", "佔用"],

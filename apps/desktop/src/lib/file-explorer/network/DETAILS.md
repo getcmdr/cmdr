@@ -183,12 +183,12 @@ English, often a fallback tool's own stderr. `listSharesWithCredentials` throws 
 
 **A saved share on its share list** (§ "The Servers list's decisions", its first bullet): its row carries
 `ShareMeta.saved` (its place's volume id, status, account, and pin; Rust reads them, `crates/cmdr-network/DETAILS.md` §
-"A server's share list is a listing", and re-lists an open share list from the cache when they change). The row wears
-the status dot (`server-row-words.ts::rowStatusBadge`, drawn by `FileIcon`), Enter on it lands on its PLACE when the
-volume list holds one (`../pane/opening/network-row-open.ts`), so it opens as its saved account; a saved share with no
-place in the volume list (unpinned, unmounted) mounts from the share list like any share. Its menu
-(`shareRowMenu(facts, saved)`, hosted by `ShareListAccountChip`) adds Pin to switcher / Unpin and Forget share, run on
-the place (`runServerRowAction`, `servers-list-actions.ts::forgetSavedShare`). ❌ No Keychain read for any of it.
+"A server's share list is a listing", and re-lists an open share list from the cache when they change). The row's status
+leads its description in words (`server-row-words.ts::rowStatusWords`), Enter on it lands on its PLACE when the volume
+list holds one (`../pane/opening/network-row-open.ts`), so it opens as its saved account; a saved share with no place in
+the volume list (unpinned, unmounted) mounts from the share list like any share. Its menu (`shareRowMenu(facts, saved)`,
+hosted by `ShareListAccountChip`) adds Pin to switcher / Unpin and Forget share, run on the place (`runServerRowAction`,
+`servers-list-actions.ts::forgetSavedShare`). ❌ No Keychain read for any of it.
 
 ❗ **A queued share is a one-shot for the visit it was queued with.** The pane's arrival
 (`../pane/servers/share-list-arrival.svelte.ts`) holds it per pane, spends it once the list lands (and toasts "not
@@ -236,9 +236,9 @@ mirrors to MCP). ❌ No view holds an `if server`; every Servers fact reaches th
   date), no Size, "5 servers" plus the nearby search's state (where the old "searching" and "discovery is off" lines
   went), and an empty list naming F7. The F-key bar's F7 "Add server" and F8 "Forget" come from the same file's
   `functionKeyWordsFor`.
-- **Icons and the dot**: the reserved ids `network:server-smb` / `network:server` are the app's own glyphs
-  (`#lib/glyph-icons.ts`, never asked of the OS); the status dot is `views/file-list-utils.ts::rowBadgeFor`, decorative,
-  its words in the row's accessible name (`file-row-a11y.ts`, said even with no dot: "Found nearby").
+- **Icons and the status**: the reserved ids `network:server-smb` / `network:server` are the app's own glyphs
+  (`#lib/glyph-icons.ts`, never asked of the OS); the status leads the Details words ("Connected · SMB · …",
+  `views/full-list-utils.ts::rowDescription`), so the cell, the accessible name, and Brief's tooltip all say it.
 - **Sort**: the pane's own sort, Name by default. The date is a LAST USE (`SupportedDates::modified_is_last_use`, which
   the volume answers for `smb://`), so a Last used sort ranks the never-used last in both orders and isn't held in name
   order by "Folders always by name" (every row is a folder). The rule is the engine's, `EffectiveSort::resolve`.
@@ -485,10 +485,10 @@ instead, and failing that the account macOS mounted the share with (`usernameHin
 
 **The gap it fills.** A direct connect that fails on an AUTO path someone is watching (the FSEvents mount watcher,
 Cmdr's own mount) leaves the share working on the macOS kernel mount, at a fraction of the speed and outside Cmdr's
-control, announced by nothing louder than a yellow dot. That silence once cost an evening of debugging a "slow"
-transfer. The manual "Connect directly" path is deliberately NOT a source here: it already reports its own failure to
-the person who clicked it. Nor is the startup pass over mounts macOS already made: nobody asked, and a notice at launch
-reads as something breaking.
+control, announced by nothing louder than "Slow connection" in the bar. That silence once cost an evening of debugging a
+"slow" transfer. The manual "Connect directly" path is deliberately NOT a source here: it already reports its own
+failure to the person who clicked it. Nor is the startup pass over mounts macOS already made: nobody asked, and a notice
+at launch reads as something breaking.
 
 **The flow.** The backend emits
 `smb-fell-back-to-os-mount { volumeId, share, reason, displayName, afterUpdate, signIn }` at most once per SERVER per
@@ -541,13 +541,13 @@ directly" toast carries only the report offer. `afterUpdate` never arrives there
 permission exists), so `directConnectionBlockedAfterUpdateToast` and `openLocalNetworkSettings` stay macOS text.
 
 **Dismissal watches the volume list, not the button.** A share can reach a direct session five ways: this notice's
-button, the chip's yellow dot, the switcher's direct-connection switch or its "Connect directly now" fix, and the pane's
-credential form after a working password. All of them end in `register_replacing_predecessor`, which broadcasts the
-volume list, so the bridge dismisses on any `volumes-changed` carrying that volume as `direct`. One rule covers every
-route, and a new route can't forget it. A share that goes AWAY broadcasts the list too, so a notice whose volume is no
-longer listed retires the same way: its button could only say the share is gone. The bridge asks the toast store which
-notices are up (`getToasts`, matched by content component and `props.volumeId`) rather than keeping a list, so there's
-no frontend ledger to fall out of step with the backend's or with the user closing one.
+button, "Connect directly" in the drive status menu or the switcher, the switcher's direct-connection switch, and the
+pane's credential form after a working password. All of them end in `register_replacing_predecessor`, which broadcasts
+the volume list, so the bridge dismisses on any `volumes-changed` carrying that volume as `direct`. One rule covers
+every route, and a new route can't forget it. A share that goes AWAY broadcasts the list too, so a notice whose volume
+is no longer listed retires the same way: its button could only say the share is gone. The bridge asks the toast store
+which notices are up (`getToasts`, matched by content component and `props.volumeId`) rather than keeping a list, so
+there's no frontend ledger to fall out of step with the backend's or with the user closing one.
 
 **Switching the share's direct connection off withdraws it too.** The notice's button would then do exactly what the
 user just opted out of. The volume list doesn't carry the per-share switch, so the backend owns this one: it emits
@@ -561,7 +561,7 @@ standing in for a fresh one, and a `discoveryPending` one carries the cached loc
 discovery is still out (`crates/cmdr-volumes/src/discovery/DETAILS.md`, "Server rows never wait on local discovery"), so
 a share missing from either proves nothing. The rule's one gap: a discovery that started before a brand-new mount and
 finished slowly (inside its timeout) after that mount's fallback could retire the fresh notice. The share keeps its
-yellow dot either way.
+"Slow connection" either way.
 
 **What the button does on a second failure.** It runs `connectDirectly`, which raises its own error toast naming the
 typed reason, and the notice STAYS UP with the button live again: the situation it describes hasn't changed, and the
@@ -746,7 +746,7 @@ Disconnect button: `disconnectSmbVolume(volumeId)` shells out to `diskutil unmou
    servers at once, without re-prompts).
 
 Call sites: a pane showing the Servers list (`../pane/servers/servers-list-pane.svelte.ts`) and
-`VolumeBreadcrumb.handleSubmenuAction` (the OS-mount → direct-smb2 upgrade also opens a private-IP socket).
+`navigation/connect-directly-row.ts` (the OS-mount → direct-smb2 upgrade also opens a private-IP socket).
 
 The browse itself runs while a pane shows the Servers list: `../pane/servers/servers-list-pane.svelte.ts` holds it
 through `holdDiscoveryForServersView()` (an `$effect` on the pane's location, whose cleanup releases it), and the store

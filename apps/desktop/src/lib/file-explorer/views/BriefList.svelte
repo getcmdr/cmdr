@@ -26,7 +26,7 @@
     import InlineRenameEditor from '../rename/InlineRenameEditor.svelte'
     import RenameOverlay from '../rename/RenameOverlay.svelte'
     import { renameEditorRow } from '../rename/rename-mount'
-    import { getImageIndexBadge, getFolderCoverageBadge, rowBadgeFor } from './file-list-utils'
+    import { getImageIndexBadge, getFolderCoverageBadge } from './file-list-utils'
     import { createBriefListCache } from './brief-list-cache.svelte'
     import { buildDirTooltip, buildNameTooltip } from './brief-list-tooltips'
     import { fileRowAttributes, fileRowName, renderedCursorRow } from './file-row-a11y'
@@ -970,7 +970,6 @@
                             >
                                 <FileIcon
                                     {file}
-                                    statusBadge={rowBadgeFor(file)}
                                     openableBadge={openableBadgeFor(file, currentPath)}
                                     syncStatus={syncStatusMap[file.path]}
                                     {imageIndexBadge}

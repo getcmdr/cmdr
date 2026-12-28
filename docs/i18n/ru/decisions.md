@@ -161,7 +161,7 @@ Not `просмотр` (viewer) or `проверена` (check).
 
 A server `работает`, an operation `выполняется`.
 
-## Status: состояние (`fileExplorer.navigation.driveIndex.ariaLabel`, `indexing.status.ariaLabel`)
+## Status: состояние (`fileExplorer.driveStatus.menuName`, `indexing.status.ariaLabel`)
 
 macOS labels; `статус` reads as social standing.
 

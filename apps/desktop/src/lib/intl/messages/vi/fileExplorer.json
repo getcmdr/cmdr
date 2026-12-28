@@ -1814,22 +1814,6 @@
   "@fileExplorer.imageIndex.someIndexed": {
     "sourceHash": "54cb60d"
   },
-  "fileExplorer.imageIndex.drive.ariaLabel": "Trạng thái tìm kiếm hình ảnh của ổ đĩa này",
-  "@fileExplorer.imageIndex.drive.ariaLabel": {
-    "sourceHash": "bea5d87"
-  },
-  "fileExplorer.imageIndex.drive.off": "Tìm kiếm hình ảnh đang tắt cho ổ đĩa này.",
-  "@fileExplorer.imageIndex.drive.off": {
-    "sourceHash": "a7f3c42"
-  },
-  "fileExplorer.imageIndex.drive.indexing": "Trên ổ đĩa này, đã lập chỉ mục {doneText} trên {totalText} {total, plural, other {hình ảnh}}; vẫn đang xử lý.",
-  "@fileExplorer.imageIndex.drive.indexing": {
-    "sourceHash": "23d351d"
-  },
-  "fileExplorer.imageIndex.drive.done": "Đã lập chỉ mục tất cả {totalText} {total, plural, other {hình ảnh}} trên ổ đĩa này.",
-  "@fileExplorer.imageIndex.drive.done": {
-    "sourceHash": "0f4f795"
-  },
   "fileExplorer.selectionInfo.dir": "THƯ MỤC",
   "@fileExplorer.selectionInfo.dir": {
     "sourceHash": "d313ad9"
@@ -2186,22 +2170,6 @@
   "@fileExplorer.navigation.locationUnreachableToast": {
     "sourceHash": "61da177"
   },
-  "fileExplorer.navigation.connectionTooltipDirect": "Đã kết nối trực tiếp để thao tác tệp nhanh",
-  "@fileExplorer.navigation.connectionTooltipDirect": {
-    "sourceHash": "a69a3ad"
-  },
-  "fileExplorer.navigation.connectionTooltipConnected": "Đã kết nối",
-  "@fileExplorer.navigation.connectionTooltipConnected": {
-    "sourceHash": "2296556"
-  },
-  "fileExplorer.navigation.connectionTooltipSystem": "Đang dùng kết nối hệ thống. Hãy dùng mục menu “Kết nối trực tiếp để truy cập nhanh hơn” để truy cập nhanh hơn.",
-  "@fileExplorer.navigation.connectionTooltipSystem": {
-    "sourceHash": "e4ac697"
-  },
-  "fileExplorer.navigation.connectDirectly": "Kết nối trực tiếp để truy cập nhanh hơn",
-  "@fileExplorer.navigation.connectDirectly": {
-    "sourceHash": "3fbb55a"
-  },
   "fileExplorer.navigation.useDirectConnection": "Dùng kết nối trực tiếp nhanh của Cmdr",
   "@fileExplorer.navigation.useDirectConnection": {
     "sourceHash": "68ff111"
@@ -2238,10 +2206,6 @@
   "@fileExplorer.shareParentRow.gotIt": {
     "sourceHash": "5ad3dbd"
   },
-  "fileExplorer.navigation.connectDirectlyNow": "Kết nối trực tiếp ngay",
-  "@fileExplorer.navigation.connectDirectlyNow": {
-    "sourceHash": "e81ea20"
-  },
   "fileExplorer.navigation.connectDirectlyNowTooltip": "Mục chia sẻ này vẫn đang dùng kết nối hệ thống chậm hơn. Hãy kết nối trực tiếp để truy cập nhanh hơn.",
   "@fileExplorer.navigation.connectDirectlyNowTooltip": {
     "sourceHash": "42b6bcc"
@@ -2277,22 +2241,6 @@
   "fileExplorer.navigation.volumeChooserButtonLabel": "{name}, chọn ổ đĩa",
   "@fileExplorer.navigation.volumeChooserButtonLabel": {
     "sourceHash": "fd14c96"
-  },
-  "fileExplorer.navigation.connectionTooltipDisconnected": "Đã mất kết nối. Cmdr đang thử kết nối lại.",
-  "@fileExplorer.navigation.connectionTooltipDisconnected": {
-    "sourceHash": "58af304"
-  },
-  "fileExplorer.navigation.connectionTooltipNeedsSignIn": "Đã đăng xuất. Hãy mở máy chủ này để đăng nhập lại.",
-  "@fileExplorer.navigation.connectionTooltipNeedsSignIn": {
-    "sourceHash": "6105b01"
-  },
-  "fileExplorer.navigation.connectionTooltipNeedsHostKey": "Khóa của máy chủ này đã thay đổi. Hãy mở máy chủ để xem khóa.",
-  "@fileExplorer.navigation.connectionTooltipNeedsHostKey": {
-    "sourceHash": "a657aa4"
-  },
-  "fileExplorer.navigation.connectionTooltipSaved": "Đã lưu. Hãy mở để kết nối.",
-  "@fileExplorer.navigation.connectionTooltipSaved": {
-    "sourceHash": "4d94616"
   },
   "fileExplorer.navigation.connectionTooltipSwitchedOff": "Đã tắt kết nối trực tiếp",
   "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
@@ -2394,14 +2342,6 @@
   "@fileExplorer.navigation.detachShareBusyTooltip": {
     "sourceHash": "4614293"
   },
-  "fileExplorer.navigation.usbSpeed": "{label} (Tối đa {mbps} MB/s)",
-  "@fileExplorer.navigation.usbSpeed": {
-    "sourceHash": "07cb80b"
-  },
-  "fileExplorer.navigation.usbSpeedNegotiated": "Được thương lượng cho cáp, cổng, và thiết bị này",
-  "@fileExplorer.navigation.usbSpeedNegotiated": {
-    "sourceHash": "3731939"
-  },
   "fileExplorer.navigation.spaceRetryingAuto": "Đang tự động thử lại…",
   "@fileExplorer.navigation.spaceRetryingAuto": {
     "sourceHash": "aa9f4b8"
@@ -2442,33 +2382,9 @@
   "@fileExplorer.navigation.refreshVolumeList": {
     "sourceHash": "f668a8c"
   },
-  "fileExplorer.navigation.driveIndex.ariaLabel": "Trạng thái chỉ mục ổ đĩa",
-  "@fileExplorer.navigation.driveIndex.ariaLabel": {
-    "sourceHash": "ff831be"
-  },
   "fileExplorer.navigation.driveIndex.tooltipDisabled": "Lập chỉ mục đang tắt cho ổ đĩa này. Hãy bật để xem kích cỡ thư mục và tìm kiếm tại đây.",
   "@fileExplorer.navigation.driveIndex.tooltipDisabled": {
     "sourceHash": "61d11e9"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFresh": "Đã lập chỉ mục và cập nhật. Lần lập chỉ mục gần nhất {date}, mất {duration}.",
-  "@fileExplorer.navigation.driveIndex.tooltipFresh": {
-    "sourceHash": "d036851"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFreshNoScan": "Đã lập chỉ mục và cập nhật.",
-  "@fileExplorer.navigation.driveIndex.tooltipFreshNoScan": {
-    "sourceHash": "fedc5ae"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipStale": "Ổ đĩa này có thể đã thay đổi khi nó bị ngắt kết nối. Kích cỡ và tìm kiếm có thể hơi lệch. Hãy quét lại để làm mới.",
-  "@fileExplorer.navigation.driveIndex.tooltipStale": {
-    "sourceHash": "0d85b0b"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipStalePhone": "Cmdr luôn cập nhật chỉ mục này theo những thay đổi do Cmdr thực hiện. Những thay đổi thực hiện ngay trên điện thoại sẽ xuất hiện sau một lần quét lại.",
-  "@fileExplorer.navigation.driveIndex.tooltipStalePhone": {
-    "sourceHash": "d5a58a7"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFailed": "Đã dừng lập chỉ mục do gặp sự cố khi lưu chỉ mục của ổ đĩa này. Quét lại để tạo lại chỉ mục.",
-  "@fileExplorer.navigation.driveIndex.tooltipFailed": {
-    "sourceHash": "7c7e776"
   },
   "fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": "Việc lập chỉ mục đang tạm dừng vì ổ đĩa này sắp đầy. Kích cỡ thư mục có thể đã lỗi thời cho đến khi việc lập chỉ mục tiếp tục. Việc này sẽ tự diễn ra khi có thêm dung lượng trống.",
   "@fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": {
@@ -2517,10 +2433,6 @@
   "fileExplorer.navigation.driveIndex.menuForget": "Quên chỉ mục của ổ đĩa này",
   "@fileExplorer.navigation.driveIndex.menuForget": {
     "sourceHash": "90c53ac"
-  },
-  "fileExplorer.navigation.driveIndex.footer": "Lần lập chỉ mục gần nhất: {date} · mất {duration}",
-  "@fileExplorer.navigation.driveIndex.footer": {
-    "sourceHash": "9877397"
   },
   "fileExplorer.navigation.driveIndex.durationMinSec": "{minutes} phút, {seconds} giây",
   "@fileExplorer.navigation.driveIndex.durationMinSec": {

@@ -39,14 +39,14 @@ value directly).
 ### Public API (`index.ts`)
 
 The barrel exports the lifecycle + the cross-module reads: `isVolumeScanning` / `getEntriesScanned` / `ROOT_VOLUME_ID`
-(SearchDialog), `getVolumeActivity` / `getVolumeAggregation` (the breadcrumb badge's scanning tooltip, in
-`navigation/`), `getVolumePhase` (the per-volume step checklist), plus `initIndexState` / `destroyIndexState`. The
-indicator (same dir) imports the rest directly from `./index-state.svelte.ts`:
+(SearchDialog), `getVolumeActivity` / `getVolumeAggregation` (the drive status menu's live line, in `navigation/`),
+`getVolumePhase` (the per-volume step checklist), plus `initIndexState` / `destroyIndexState`. The indicator (same dir)
+imports the rest directly from `./index-state.svelte.ts`:
 
 ```ts
 // Multi-drive API (the indicator):
 getActiveIndexVolumes(): VolumeIndexActivity[]   // every scanning/replaying volume
-getVolumeActivity(volumeId): VolumeIndexActivity | undefined  // ONE volume's scan/replay activity (the breadcrumb badge)
+getVolumeActivity(volumeId): VolumeIndexActivity | undefined  // ONE volume's scan/replay activity (the drive status menu)
 isAnyVolumeIndexing(): boolean                    // scan/replay map non-empty OR any volume aggregating (visibility gate)
 getVolumeAggregation(volumeId): AggregationActivity | undefined  // that volume's live aggregation, or undefined
 getVolumePhase(volumeId): ActivityPhase | undefined  // that volume's current mid-pipeline phase, or undefined (step checklist)
@@ -94,8 +94,8 @@ live-`activity` map, aggregation keys its own `aggregation` map, and the phase e
 - **`index-scan-aborted`** (`{ volumeId }`): a scan ended WITHOUT completing — a network (SMB/MTP) disconnect/cancel/
   timeout, or a local external drive whose root became unlistable because the volume was yanked mid-scan — so no
   `index-scan-complete` fires. Remove the volume's `activity` AND `aggregation` entries — otherwise the partial scan
-  leaves a stuck "scanning" row in the corner and the badge tooltip. Carries no completion facts (it isn't a finished
-  index). The badge dot color is handled separately by the manager's freshness subscription. Emitted by
+  leaves a stuck "scanning" row in the corner and the drive status. Carries no completion facts (it isn't a finished
+  index). The drive's freshness is handled separately by the manager's freshness subscription. Emitted by
   `network_scan.rs`'s disconnect (→ Stale) and cancel/fail (→ not-indexed) arms.
 - **`index-coverage-branch-started`** (`{ volumeId, roots }`): a branch of this drive went under the walker, so the
   folder sizes inside it (and above it) can move. Replaces the volume's walked-ground roots. Already debounced by one
@@ -161,7 +161,7 @@ content inside a `<div hidden>` host and passes the inner content div (not the h
 `contentEl`, so the adopted element doesn't carry `hidden` into the tooltip. The host mounts only while the tooltip is
 open (the action's `onOpenChange`): kept mounted, every row re-rendered on each progress event and ran its 1 Hz clock
 for a tooltip nobody was reading. So each open starts the rows' ETA windows empty, and the elapsed-time half of
-`blendEtas` carries the ETA until the window fills (about five seconds). The breadcrumb badge does the same.
+`blendEtas` carries the ETA until the window fills (about five seconds). The drive status menu does the same.
 
 **Body / wrapper split.** `IndexingDriveRow` is a thin WRAPPER: it owns the stateful glue — this volume's two ETA
 sliding windows (scan + replay) and a 1 Hz `now` tick (gated on scanning/aggregating) — plus the reactive reads
@@ -171,8 +171,8 @@ a USB stick gets the Save + Catch-up steps, NOT the network shape a `volumeId !=
 renders the heading + a `IndexingStatusBody`. The body is PRESENTATIONAL: it takes the `activity`, `aggregation`, `now`,
 `windowedEta`, `phase`, and `isNetwork`, and renders the step checklist. No `$effect`, no window state in the body, so
 two surfaces rendering the same volume can't collide on window state — each WRAPPER instance keeps its own window. Both
-surfaces (the corner indicator and the breadcrumb badge's scanning tooltip) render `IndexingDriveRow` (the badge with
-the heading off), so the representation is identical.
+surfaces (the corner indicator and the drive status menu) render `IndexingDriveRow` (the menu with the heading off), so
+the representation is identical.
 
 ## Step checklist
 
@@ -195,8 +195,8 @@ State comes from a "furthest reached" index across the signals (the typed `Activ
 live aggregation sub-phase), so steps stay monotonic (everything before the active one done, everything after pending)
 and survive a mid-scan reload: when the transition-only phase event is gone, the aggregation sub-phase still proves how
 far we are. The accepted gap: after a reload landing mid-RECONCILE (no scan, no aggregation, no phase), the catch-up
-step shows not-yet-active — but in that window the surface isn't rendered at all (no live entry), so it falls back to
-the badge's static "Scanning your drive…" text.
+step shows not-yet-active — but in that window the surface isn't rendered at all (no live entry), so the corner shows
+nothing, and the drive status menu reads the steps from the phase alone.
 
 **Run-kind header.** Above the step list the body renders what KIND of run this checklist is — "First index" / "First
 full scan" / "Full rescan" / "Checking for changes" / "Quick update" (`indexing.run.*`) — via the pure
@@ -223,11 +223,11 @@ the run-kind fallback below is for.
 answer, so without its own arm the header reads "First full scan" over the one run that never makes a full pass — and it
 is the arm that still answers after a mid-scan reload, which every other run kind spends headerless. Same shape one
 level down: `activeStepHintKey` checks `coveredInPhases` BEFORE the rough-first-scan tier, since a phased run matches
-both and the plain hint would promise a wait with nothing arriving during it. The generic badge fallback
-(`indexing.scan.label`) needs no branch at all: it says "Indexing your drive..." rather than "Scanning", which is true
-of a walk in pieces and of one pass alike. The wrapper reads `getVolumeScanRunKind` and passes it down (the body stays
-presentational). On the badge surface (drive heading off) this line doubles as the block's header, answering "is this a
-full reindex, a change check, or a roll-on?" right in the tooltip.
+both and the plain hint would promise a wait with nothing arriving during it. The generic label (`indexing.scan.label`)
+needs no branch at all: it says "Indexing your drive..." rather than "Scanning", which is true of a walk in pieces and
+of one pass alike. The wrapper reads `getVolumeScanRunKind` and passes it down (the body stays presentational). In the
+drive status menu (drive heading off) this line doubles as the block's header, answering "is this a full reindex, a
+change check, or a roll-on?" right there.
 
 **The change check's own copy.** A `change_check` run swaps one step label and adds one hint, because it behaves
 differently in the way the user actually feels:
@@ -282,13 +282,13 @@ same kind:
   first scan. Secondary drives' one-line `IndexingDriveSummary` stays without it.
 
 **Reconcile visibility.** The catch-up step has no scan/aggregation entry — only the `phase` event marks it — so
-`isAnyVolumeIndexing` and the indicator/badge include `phase`-only volumes (`getActivePhaseVolumeIds`, a
+`isAnyVolumeIndexing` and the indicator and the drive status include `phase`-only volumes (`getActivePhaseVolumeIds`, a
 `placeholderActivity` for the row). Without that the surface would vanish the instant aggregation completes.
 
 **Multi-volume collapse.** The corner expands the PRIMARY (first) drive's full `IndexingDriveRow` checklist and
 collapses each secondary drive to a one-line `IndexingDriveSummary` (heading + active step label + a compact metric: a
-percent where the denominator is trustworthy, else the running count via `indexing.summary.found`). The badge always
-shows its own volume's full checklist.
+percent where the denominator is trustworthy, else the running count via `indexing.summary.found`). The drive status
+menu always shows its own volume's full checklist.
 
 **Height stability.** ALL steps render up-front so the tooltip's height stays stable as steps tick (the tooltip action
 measures once on show and doesn't re-measure as the adopted body's content grows; see `IndexingStatusIndicator`'s
@@ -414,8 +414,8 @@ it twice): a volume with `liveWatch: false` (a phone over ADB, the only kind not
 body, which say Cmdr keeps the index current with its own changes and that changes made on the phone show up after a
 rescan. Everything else keeps the disconnect copy, and so does a failed status read. **Decision/Why a status read rather
 than a field on the event:** the freshness event is emitted by `apply_freshness_event_on`, which must never lock the
-registry the volume kind lives in, and whose callers can hold it. The badge's stale tooltip branches on the same
-`liveWatch` (`fileExplorer.navigation.driveIndex.tooltipStalePhone`).
+registry the volume kind lives in, and whose callers can hold it. The drive status branches on the same `liveWatch`
+(`fileExplorer.driveStatus.note.phoneUnwatched`).
 
 The app never clears the one-shot. `resetFirstStaleDialogShown` exists for the dev-only dialog gallery, whose
 `drive-index-stale` row arranges all three gates and emits the real event so the row repeats (see the gallery's
@@ -502,11 +502,11 @@ pure function and the single source of truth:
   while nothing is in flight: `updating` collapses it to `'size'`, because the hourglass supersedes the floor. Why, and
   the incident behind it: `views/DETAILS.md` § the size column's content state.
 - `complete === true && stale === true` → `'size-stale'` → the formatted size, rendered exactly like `'size'`. Staleness
-  is voiced by the per-drive freshness badge and by `buildDirSizeTooltip`'s stale line (which reads the raw `stale`
-  flag, not the display state), never by the size text itself. **Don't reintroduce a muted/dimmed size for this state**:
-  reconnecting a volume bumps its epoch, so every already-indexed folder flips stale at once and the whole Size column
-  dims; stacked on the size-tier colors (already a `color-mix` against the tier hue) that lands below AA contrast. The
-  state stays a distinct variant because it's a real content truth.
+  is voiced by the drive status and by `buildDirSizeTooltip`'s stale line (which reads the raw `stale` flag, not the
+  display state), never by the size text itself. **Don't reintroduce a muted/dimmed size for this state**: reconnecting
+  a volume bumps its epoch, so every already-indexed folder flips stale at once and the whole Size column dims; stacked
+  on the size-tier colors (already a `color-mix` against the tier hue) that lands below AA contrast. The state stays a
+  distinct variant because it's a real content truth.
 - otherwise → `'size'` → the plain formatted size (incl. a genuinely-empty `0 bytes`).
 - Absent `complete`/`stale` (a dir enriched before the flags, or a fixture) ⇒ treated as exact + fresh.
 
@@ -533,11 +533,11 @@ with its own tooltip. Unlike the epoch-stale case above, this is a glyph, not mu
 The same three consumers draw and reserve it. Which volumes are paused is `space-pause.svelte.ts` (fed by
 `index-freshness-changed`, backfilled once per volume for a window that opened mid-pause). The copy has two variants,
 picked by the status's `holdsIndexStorage`: the full disk is this drive, or it's the startup disk where every drive's
-index lives, which a reader of another drive's sizes wouldn't otherwise connect to them. The badge's red `paused` state
+index lives, which a reader of another drive's sizes wouldn't otherwise connect to them. The drive status's `paused`
 uses the same split (`driveIndexPausedTooltipKey`) and offers only turn off and forget: a rescan would only pause again,
 and forgetting frees the space the index takes.
 
-A fresh index has no sizes, so none of that shows, and the badge dot is easy to miss: Settings > Indexing > Drive
+A fresh index has no sizes, so none of that shows, and the drive status is easy to miss: Settings > Indexing > Drive
 indexing also reads `space-pause` for `root` (the disk every index lives on) and puts a note under the master switch,
 linking to the Advanced pause threshold (cmdr-reports#118). The Settings window runs no main-window services, so that
 section starts and stops the map itself.

@@ -419,14 +419,6 @@
   "@fileExplorer.navigation.useSavedPasswordCancel": {
     "sourceHash": "a0ed8c4"
   },
-  "fileExplorer.navigation.connectionTooltipDisconnected": "Se cortó la conexión. Cmdr está intentando recuperarla.",
-  "@fileExplorer.navigation.connectionTooltipDisconnected": {
-    "sourceHash": "1be1aeb"
-  },
-  "fileExplorer.navigation.connectionTooltipNeedsHostKey": "La clave de este servidor cambió. Ábrelo para ver la clave.",
-  "@fileExplorer.navigation.connectionTooltipNeedsHostKey": {
-    "sourceHash": "db1fb2a"
-  },
   "fileExplorer.navigation.pinRefusedToast": "Cmdr no pudo cambiar dónde aparece {name}.",
   "@fileExplorer.navigation.pinRefusedToast": {
     "sourceHash": "5b21979"
@@ -446,10 +438,6 @@
   "fileExplorer.navigation.spaceFetchFailed": "No se pudo obtener el espacio en disco. Haz clic para reintentar",
   "@fileExplorer.navigation.spaceFetchFailed": {
     "sourceHash": "390152f"
-  },
-  "fileExplorer.navigation.driveIndex.tooltipFailed": "Se detuvo la indexación por un problema al guardar el índice de esta unidad. Vuelve a analizar para reconstruirlo.",
-  "@fileExplorer.navigation.driveIndex.tooltipFailed": {
-    "sourceHash": "46c75e5"
   },
   "fileExplorer.navigation.driveIndex.tooltipCoalesced": "{platform, select, macos {macOS perdió la pista de los cambios en el sistema de archivos {count, plural, one {una vez} many {{countText} veces} other {{countText} veces}} en {hours, plural, one {la última hora} many {las últimas {hoursText} horas} other {las últimas {hoursText} horas}}, así que algunos tamaños de carpetas podrían no ser del todo exactos. Suelen ser cachés llenas de archivos pequeños, y el próximo análisis completo de Cmdr, {remaining, plural, one {dentro de una hora} many {dentro de {remainingText} horas} other {dentro de {remainingText} horas}}, lo dejará al día.} windows {Windows perdió la pista de los cambios en el sistema de archivos {count, plural, one {una vez} many {{countText} veces} other {{countText} veces}} en {hours, plural, one {la última hora} many {las últimas {hoursText} horas} other {las últimas {hoursText} horas}}, así que algunos tamaños de carpetas podrían no ser del todo exactos. Suele pasar cuando cambian muchos archivos a la vez, y el próximo análisis completo de Cmdr, {remaining, plural, one {dentro de una hora} many {dentro de {remainingText} horas} other {dentro de {remainingText} horas}}, lo dejará al día.} other {Tu sistema perdió la pista de los cambios en el sistema de archivos {count, plural, one {una vez} many {{countText} veces} other {{countText} veces}} en {hours, plural, one {la última hora} many {las últimas {hoursText} horas} other {las últimas {hoursText} horas}}, así que algunos tamaños de carpetas podrían no ser del todo exactos. Suele pasar cuando cambian muchos archivos a la vez, y el próximo análisis completo de Cmdr, {remaining, plural, one {dentro de una hora} many {dentro de {remainingText} horas} other {dentro de {remainingText} horas}}, lo dejará al día.}}",
   "@fileExplorer.navigation.driveIndex.tooltipCoalesced": {

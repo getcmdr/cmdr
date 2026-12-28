@@ -31,7 +31,7 @@
     import RenameOverlay from '../rename/RenameOverlay.svelte'
     import { renameEditorRow } from '../rename/rename-mount'
     import { glyphFor, labelFor } from '../git/status-column'
-    import { getImageIndexBadge, getFolderCoverageBadge, rowBadgeFor } from './file-list-utils'
+    import { getImageIndexBadge, getFolderCoverageBadge } from './file-list-utils'
     import { fileRowAttributes, fileRowName, renderedCursorRow, rowSizeText } from './file-row-a11y'
     import { createFullListCache } from './full-list-cache.svelte'
     import { createListFocus } from './list-focus.svelte'
@@ -1228,7 +1228,6 @@
                     >
                         <FileIcon
                             {file}
-                            statusBadge={rowBadgeFor(file)}
                             openableBadge={openableBadgeFor(file, currentPath)}
                             syncStatus={syncStatusMap[file.path]}
                             {imageIndexBadge}

@@ -34,7 +34,7 @@
       --color-border-glass: CanvasText;
       --color-tab-separator: CanvasText;
 
-      /* Ink drawn as a background (handles, the volume chevron's triangle, status dots): the
+      /* Ink drawn as a background (handles, the volume chevron's triangle): the
          text tokens, so a mark that follows the text follows the theme's text color */
       --color-text-primary: CanvasText;
       --color-text-secondary: CanvasText;

@@ -2143,7 +2143,7 @@
       }
     ],
     "confidence": "high",
-    "sources": "catalog (settings.mediaIndex.clip.ready, fileExplorer.imageIndex.drive.off)"
+    "sources": "catalog (settings.mediaIndex.clip.ready, fileExplorer.driveStatus.fact.images)"
   },
   "importance": {
     "chosen": "fontosság",
@@ -2804,7 +2804,7 @@
     "accept": ["elavul"],
     "forms": "may be out of date → elavulhatott; current (the opposite) → naprakész",
     "confidence": "high",
-    "sources": "catalog (indexing.staleDialog.title, driveIndex.tooltipFresh)"
+    "sources": "catalog (indexing.staleDialog.title, fileExplorer.driveStatus.value.upToDate)"
   },
   "overwrite": {
     "chosen": "felülírás",
@@ -3018,8 +3018,7 @@
     "confidence": "high",
     "sources": "macOS 26.5.2 CrashReporterSupport (A számítógépe újraindult egy probléma miatt.); ms (problem → probléma)",
     "exceptions": {
-      "errors.listing.symlinkLoopErrno.suggestion": "which link is the problem → melyik link okozza a hurkot: names what the link does wrong.",
-      "fileExplorer.navigation.driveIndex.tooltipFailed": "a problem saving the index → nem sikerült elmenteni: the house couldn't form."
+      "errors.listing.symlinkLoopErrno.suggestion": "which link is the problem → melyik link okozza a hurkot: names what the link does wrong."
     },
     "decision": "Ha a Cmdr nem állt le"
   },

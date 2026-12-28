@@ -1353,9 +1353,8 @@ index, and writes no key handler. Four consumers: the volume switcher
 (`file-explorer/navigation/VolumeChooserMenu.svelte`, the rich one — grouped sections, a submenu, a disclosure section,
 and all five snippets), the favorites menu (`file-explorer/navigation/FavoritesMenu.svelte` — a reorderable section, the
 digit accelerators, assigned letter shortcuts at the right, and inline editors), the archive Enter popup
-(`file-explorer/pane/opening/enter-menu.svelte.ts`, three flat rows), and the drive-index badge
-(`file-explorer/navigation/DriveIndexBadge.svelte` — plain rows plus a `footer`, and the one that opens from INSIDE
-another menu).
+(`file-explorer/pane/opening/enter-menu.svelte.ts`, three flat rows), and the drive status menu
+(`file-explorer/navigation/DriveStatusButton.svelte` — plain actions under rows that only inform).
 
 Whether a NEW menu belongs to muda or to this one is decided in `docs/guides/building-ui.md` § Building a menu.
 
@@ -1405,6 +1404,12 @@ position the reader can't see. Opening or folding re-fits the surface, since rev
 rotates on `--transition-base`, and not at all under reduced motion; the rows appear without animation, the way a native
 menu's do. First consumer: the volume switcher's favorites (`file-explorer/navigation/DETAILS.md` § The switcher's
 favorites section).
+
+**A row can only inform** (`MenuItem.informs`): a line of facts between the actions, for a menu that explains before it
+offers. The cursor stops on it, so a screen reader reads it, but a pick does nothing, the pointer never lights it, and
+it isn't greyed the way a `disabled` row is. It draws no leading columns, and `label` draws whatever it needs, several
+lines included. A menu holding one drops the checkmark column from every row, so its text lines up at one edge.
+Top-level rows only. First consumer: the drive status menu.
 
 **A submenu row is a full row, minus the snippets.** Its leading columns come from the SAME `rowLead` snippet the
 top-level row uses (checkmark, glyph), so the two can't drift, and it honors `disabled` (greyed, `aria-disabled`,
@@ -1526,8 +1531,8 @@ surface (the menu, or the open submenu) has an `icon`, the rows without one get 
   tooltip. **`refitKey`**: a menu whose rows arrive after it opened passes something that changes with them, and the
   surface is measured and placed again.
 
-**A menu inside a menu** (the drive-index badge sits in a volume-switcher row and opens its own; it's not a submenu — a
-separate consumer owns it). The primitive handles the pair, so neither consumer wires anything:
+**A menu inside a menu** (a control sitting in a row opens its own; it's not a submenu — a separate consumer owns it).
+The primitive handles the pair, so neither consumer wires anything:
 
 - **The one that opened last owns the keyboard**, through a module-level stack of open menus in
   `menu-controller.svelte.ts`. Both hold a document-level capture listener, and `stopPropagation` never stops a listener
@@ -1536,8 +1541,8 @@ separate consumer owns it). The primitive handles the pair, so neither consumer 
   inner one closes or is destroyed.
 - **The inner menu's surface is not "outside" the outer one.** It portals to the body, so containment can't see it, and
   it never left the outer menu: it names its host in `data-menu-nested-in` and the outer's pointer-down handler reads
-  that back. The switcher stays up while a row's badge menu is used and after a pick, which is the same rule its eject
-  button follows (`keepOpenWithin`) — several drives can be acted on in a row.
+  that back. The outer menu stays up while the inner one is used and after a pick, the rule the switcher's eject button
+  follows (`keepOpenWithin`).
 - Everything else already worked: the inner menu's anchor is a `<button>` in a row, so `isOwnControl` keeps the click
   off the row, and a pointer-down anywhere else in the outer list closes the inner one the ordinary way.
 

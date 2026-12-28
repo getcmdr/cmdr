@@ -57,7 +57,7 @@ function headerSortLabels(target: HTMLElement): string[] {
 }
 
 describe('FullList on the Servers list', () => {
-  it('shows Name, Details, and Last used, with no Size, each server as its glyph and status dot', async () => {
+  it('shows Name, Details, and Last used, with no Size, each server as its glyph, with its status in words', async () => {
     const list = await mountFullList({
       entries: [
         server(
@@ -82,26 +82,26 @@ describe('FullList on the Servers list', () => {
     expect(headerSortLabels(list.target)).toEqual(['Name', 'Details', 'Last used'])
     expect(list.target.querySelectorAll('.col-size').length).toBe(0)
     const details = [...list.target.querySelectorAll('.col-ext')].map((cell) => cell.textContent.trim())
-    expect(details).toEqual(['SMB · 192.168.1.111 · as test_user_1', 'SFTP · testhost:22', 'SMB · 192.168.1.111'])
+    expect(details).toEqual([
+      'Connected · SMB · 192.168.1.111 · as test_user_1',
+      'Saved · SFTP · testhost:22',
+      'Found nearby · SMB · 192.168.1.111',
+    ])
 
     const rows = list.rows()
     // The SMB machine wears the server-icon accent; any other server is the plain glyph.
     expect(rows[0].querySelector('.glyph-icon.is-machine')).toBeTruthy()
     expect(rows[1].querySelector('.glyph-icon:not(.is-machine)')).toBeTruthy()
-    expect(rows[0].querySelector('.status-badge .smb-indicator-direct')).toBeTruthy()
-    expect(rows[1].querySelector('.status-badge .smb-indicator-saved')).toBeTruthy()
-    // A host Cmdr only found nearby has nothing to be live or idle about: no dot.
-    expect(rows[2].querySelector('.status-badge')).toBeNull()
 
-    // The dot is decorative; its words are in the row's name, and the date phrase is the column's own.
+    // The row's name says what the cells do, the status once, and the date phrase is the column's own.
     const name = rows[0].getAttribute('aria-label') ?? ''
-    expect(name).toContain('Connected')
-    expect(name).toContain('SMB · 192.168.1.111 · as test_user_1')
+    expect(name).toContain('Connected · SMB · 192.168.1.111 · as test_user_1')
+    expect(name.split('Connected')).toHaveLength(2)
     expect(name).toContain('(Last used)')
     expect(rows[2].getAttribute('aria-label')).toContain('Found nearby')
   })
 
-  it('has no a11y violations, the status dots and the trailing "Add server…" row included', async () => {
+  it('has no a11y violations, the trailing "Add server…" row included', async () => {
     const list = await mountFullList({
       entries: [
         server('Naspolya', 'smb://naspolya', 'network:server-smb', { status: 'connected' }, 1_790_000_000),

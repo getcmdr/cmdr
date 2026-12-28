@@ -5,7 +5,7 @@
  * While the disk the index lives on is nearly full, the backend pauses indexing and
  * keeps serving the last-known sizes (`lifecycle/DETAILS.md` § "Pausing for disk
  * space"). Those sizes stop following the disk, so the size column says so. The
- * badge reads the same fact off its own status fetch (`drive-index-status.ts`); this
+ * drive status reads the same fact off its own status fetch (`drive-index-status.ts`); this
  * map is for the per-row readers (the lists, the status bar), which have a volume id
  * and no status.
  *
