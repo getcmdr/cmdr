@@ -238,7 +238,7 @@ impl crate::Operations {
                     Ok(()) => {}
                     Err(ref e) if matches!(e, WriteOperationError::Cancelled { .. }) => {
                         log::info!("move_within_same_volume: operation {} cancelled", op_id);
-                        ending.say_cancelled(&op_id, WriteOperationType::Move);
+                        ending.say_cancelled(&op_id, WriteOperationType::Move, state.carry_on.not_transferred());
                     }
                     Err(e) => {
                         log::warn!(target: "move", "move operation {} failed: detail={:?}", op_id, e.log_detail());
@@ -739,6 +739,7 @@ pub async fn move_within_same_volume_with_progress(
             events.emit_cancelled(WriteCancelledEvent {
                 operation_id: operation_id.to_string(),
                 operation_type: WriteOperationType::Move,
+                not_transferred: state.carry_on.not_transferred(),
                 files_processed: state.endings.landed(),
                 rollback: CancelRollback::none().with_recovered(take_kept_originals(state)),
             });

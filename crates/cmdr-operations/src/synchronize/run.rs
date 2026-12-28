@@ -166,6 +166,7 @@ pub(super) async fn drive(op: Admitted) {
         Ending::Cancelled => events.emit_cancelled(WriteCancelledEvent {
             operation_id: operation_id.to_string(),
             operation_type: WriteOperationType::Sync,
+            not_transferred: None,
             files_processed: tally.done(),
             // What a run did stays: its parts are undone from History.
             rollback: CancelRollback::none()

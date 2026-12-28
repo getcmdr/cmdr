@@ -792,6 +792,10 @@ pub struct WriteCancelledEvent {
     pub files_processed: usize,
     /// What the reversal undid, if one ran at all.
     pub rollback: CancelRollback,
+    /// What a copy or move had failed on and carried on past before it was stopped, as
+    /// `WriteCompleteEvent::not_transferred` says for one that ran through.
+    #[serde(default)]
+    pub not_transferred: Option<NotTransferred>,
 }
 
 /// Settled event payload. Emitted exactly once per write operation, after the

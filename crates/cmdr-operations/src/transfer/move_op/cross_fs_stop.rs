@@ -268,6 +268,7 @@ impl StagedMove<'_> {
             self.events.emit_cancelled(WriteCancelledEvent {
                 operation_id: self.operation_id.to_string(),
                 operation_type: WriteOperationType::Move,
+                not_transferred: self.state.carry_on.not_transferred(),
                 files_processed: self.state.endings.moved(),
                 rollback: account.with_recovered(kept),
             });

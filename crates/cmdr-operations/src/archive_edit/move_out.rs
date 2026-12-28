@@ -342,6 +342,7 @@ impl crate::Operations {
                         events.emit_cancelled(WriteCancelledEvent {
                             operation_id: op_id.to_string(),
                             operation_type: WriteOperationType::Move,
+                            not_transferred: state.carry_on.not_transferred(),
                             files_processed: moved.moved(),
                             rollback: match still_in_archive {
                                 Some(originals) => rollback.with_originals_still_in_place(originals),
@@ -486,6 +487,7 @@ impl crate::Operations {
                             events.emit_cancelled(WriteCancelledEvent {
                                 operation_id: op_id.to_string(),
                                 operation_type: WriteOperationType::Move,
+                                not_transferred: state.carry_on.not_transferred(),
                                 files_processed: moved.moved(),
                                 rollback: left.with_originals(still_in_archive).on_cancel(),
                             });

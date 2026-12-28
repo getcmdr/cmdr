@@ -13,7 +13,7 @@ use super::{Ctx, Outcome, Transfer, describe, scene};
 use crate::types::{ConflictResolution, NotTransferred, NotTransferredItem};
 use cmdr_fs::name_fold::{composed, differ_only_in_form};
 
-/// The list on a terminal event. `write-cancelled` has none.
+/// The list on a terminal event.
 #[derive(Clone, Copy)]
 pub(super) struct Listed<'a>(Option<&'a NotTransferred>);
 
@@ -22,7 +22,8 @@ impl<'a> Listed<'a> {
         Self(match outcome {
             Outcome::Complete(event) => event.not_transferred.as_ref(),
             Outcome::Failed(event) => event.not_transferred.as_ref(),
-            Outcome::Cancelled(_) | Outcome::NoOperation | Outcome::Silent => None,
+            Outcome::Cancelled(event) => event.not_transferred.as_ref(),
+            Outcome::NoOperation | Outcome::Silent => None,
         })
     }
 

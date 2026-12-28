@@ -82,6 +82,7 @@ fn a_cancelled_delete_reports_no_reversal() {
     let event = WriteCancelledEvent {
         operation_id: "delete-test".to_string(),
         operation_type: WriteOperationType::Delete,
+        not_transferred: None,
         files_processed: 3,
         rollback: CancelRollback::none(),
     };
@@ -104,6 +105,7 @@ fn a_cancelled_event_carries_what_the_reversal_managed() {
     let fully_reversed = WriteCancelledEvent {
         operation_id: "test-123".to_string(),
         operation_type: WriteOperationType::Copy,
+        not_transferred: None,
         files_processed: 5,
         rollback: CancelRollback {
             outcome: CancelRollbackOutcome::RolledBack,
@@ -124,6 +126,7 @@ fn a_cancelled_event_carries_what_the_reversal_managed() {
     let nothing_reversed = WriteCancelledEvent {
         operation_id: "test-456".to_string(),
         operation_type: WriteOperationType::Copy,
+        not_transferred: None,
         files_processed: 3,
         rollback: CancelRollback::none(),
     };

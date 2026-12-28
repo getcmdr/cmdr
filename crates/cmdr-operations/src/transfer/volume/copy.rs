@@ -903,6 +903,7 @@ pub async fn copy_volumes_with_progress(
         events.emit_cancelled(WriteCancelledEvent {
             operation_id: operation_id.to_string(),
             operation_type: WriteOperationType::Copy,
+            not_transferred: state.carry_on.not_transferred(),
             files_processed: landed,
             rollback: reversal
                 .into_cancel_rollback()
@@ -947,6 +948,7 @@ pub async fn copy_volumes_with_progress(
             events.emit_cancelled(WriteCancelledEvent {
                 operation_id: operation_id.to_string(),
                 operation_type: WriteOperationType::Copy,
+                not_transferred: state.carry_on.not_transferred(),
                 files_processed: landed,
                 // A plain Stop keeps what it wrote, so there is no reversal to
                 // report — but leftovers are still news, and this is the only

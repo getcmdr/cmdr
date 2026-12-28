@@ -82,6 +82,7 @@ pub(crate) fn settle_walk(
             events.emit_cancelled(WriteCancelledEvent {
                 operation_id: operation_id.to_string(),
                 operation_type: op_type,
+                not_transferred: None,
                 files_processed,
                 // What changed stays changed; History undoes it (`RollbackSupport::AttributeChange`).
                 rollback: CancelRollback::none(),

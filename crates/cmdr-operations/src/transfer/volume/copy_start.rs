@@ -328,7 +328,7 @@ impl crate::Operations {
                     Err(WriteFailure { ref error, .. }) if matches!(error, WriteOperationError::Cancelled { .. }) => {
                         // Only a write-cancelled: the FE would log a write-error as an error.
                         log::info!(target: "cmdr_operations::transfer::volume::copy", "copy_between_volumes: operation {} cancelled", op_id);
-                        ending.say_cancelled(&op_id, WriteOperationType::Copy);
+                        ending.say_cancelled(&op_id, WriteOperationType::Copy, state.carry_on.not_transferred());
                     }
                     Err(failure) if failure.error.is_expected_recoverable() => {
                         // Expected, recoverable control flow (an encrypted-archive

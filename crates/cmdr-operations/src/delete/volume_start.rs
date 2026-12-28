@@ -249,7 +249,7 @@ async fn drive_volume_delete(op: DeferredDelete) {
     .await;
     journal::finalize_op_recorded(state.scope(), OpKind::Delete, execution_status, &state.endings);
     if matches!(execution_status, ExecutionStatus::Canceled) {
-        ending.say_cancelled(&operation_id, WriteOperationType::Delete);
+        ending.say_cancelled(&operation_id, WriteOperationType::Delete, None);
     }
 
     task_guard.disarm();

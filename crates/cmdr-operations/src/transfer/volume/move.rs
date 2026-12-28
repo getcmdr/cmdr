@@ -402,7 +402,7 @@ impl crate::Operations {
                     Ok(()) => {}
                     Err(WriteFailure { ref error, .. }) if matches!(error, WriteOperationError::Cancelled { .. }) => {
                         log::info!("move_between_volumes: operation {} cancelled", op_id);
-                        ending.say_cancelled(&op_id, WriteOperationType::Move);
+                        ending.say_cancelled(&op_id, WriteOperationType::Move, state.carry_on.not_transferred());
                     }
                     Err(failure) => {
                         log::warn!(target: "move", "move operation {} failed: detail={:?}", op_id, failure.error.log_detail());

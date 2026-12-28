@@ -212,6 +212,7 @@ pub(super) fn emit_archive_terminal(
         Err(EditError::Cancelled) => events.emit_cancelled(WriteCancelledEvent {
             operation_id: op_id.to_string(),
             operation_type,
+            not_transferred: None,
             files_processed: match left.still_in_place {
                 Some(_) => state.endings.moved(),
                 None => final_progress.entries_done,

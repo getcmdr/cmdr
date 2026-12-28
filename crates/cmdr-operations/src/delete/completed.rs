@@ -39,6 +39,7 @@ pub(super) fn emit_stopped(
     events.emit_cancelled(WriteCancelledEvent {
         operation_id: operation_id.to_string(),
         operation_type,
+        not_transferred: None,
         files_processed: state.endings.removed(),
         rollback: CancelRollback::none()
             .with_may_be_deleted(may_be_deleted)

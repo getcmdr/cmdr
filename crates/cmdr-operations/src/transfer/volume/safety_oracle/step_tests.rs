@@ -148,6 +148,7 @@ fn clause_1_a_byte_only_under_a_scratch_name_counts_as_lost_unless_reported() {
     let reported = WriteCancelledEvent {
         operation_id: "op".to_owned(),
         operation_type: WriteOperationType::Delete,
+        not_transferred: None,
         files_processed: 0,
         rollback: crate::types::CancelRollback::none().with_staged_leftovers(vec![StagedLeftovers {
             fate: crate::types::StagedLeftoverFate::LandsWhenBack,
@@ -187,6 +188,7 @@ fn clause_1_a_rescue_name_counts_only_when_the_outcome_names_it() {
     let named = WriteCancelledEvent {
         operation_id: "op".to_owned(),
         operation_type: WriteOperationType::Copy,
+        not_transferred: None,
         files_processed: 0,
         rollback: crate::types::CancelRollback::none().with_recovered(vec![RecoveredOriginal {
             path: "/dest/one.txt".to_owned(),
@@ -719,6 +721,7 @@ fn cancelled(outcome: CancelRollbackOutcome, skipped: u64) -> WriteCancelledEven
     WriteCancelledEvent {
         operation_id: "op".to_owned(),
         operation_type: WriteOperationType::Copy,
+        not_transferred: None,
         files_processed: 1,
         rollback,
     }
@@ -844,10 +847,10 @@ fn clause_8_a_session_that_stayed_away_or_a_refused_delete_keeps_its_temps() {
     let failed = WriteErrorEvent {
         operation_id: "op".to_owned(),
         operation_type: WriteOperationType::Copy,
+        not_transferred: None,
         error: WriteOperationError::Cancelled { message: "test".into() },
         progress_at_stop: None,
         may_be_deleted: None,
-        not_transferred: None,
     };
     trips(TEMP_UNREPORTED, || {
         judge(&before, &after, &act, Outcome::Failed(&failed));

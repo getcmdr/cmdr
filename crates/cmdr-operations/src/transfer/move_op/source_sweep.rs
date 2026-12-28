@@ -343,6 +343,7 @@ pub(super) fn delete_sources_after_move(
         events.emit_cancelled(WriteCancelledEvent {
             operation_id: operation_id.to_string(),
             operation_type: WriteOperationType::Move,
+            not_transferred: state.carry_on.not_transferred(),
             files_processed: state.endings.moved(),
             // No reversal, and none is possible: the copy is already across
             // a filesystem boundary. What the report CAN say is where the

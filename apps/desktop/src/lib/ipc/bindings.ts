@@ -36067,6 +36067,11 @@ export type WriteCancelledEvent = {
   filesProcessed: number
   // What the reversal undid, if one ran at all.
   rollback: CancelRollback
+  /**
+   *  What a copy or move had failed on and carried on past before it was stopped, as
+   *  `WriteCompleteEvent::not_transferred` says for one that ran through.
+   */
+  notTransferred?: NotTransferred | null
 }
 
 /**

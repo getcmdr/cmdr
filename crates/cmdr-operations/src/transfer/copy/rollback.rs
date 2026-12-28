@@ -103,6 +103,7 @@ pub(super) fn roll_back_and_report(
     events.emit_cancelled(WriteCancelledEvent {
         operation_id: operation_id.to_string(),
         operation_type: WriteOperationType::Copy,
+        not_transferred: state.carry_on.not_transferred(),
         files_processed: landed,
         rollback: reversal.into_cancel_rollback().with_recovered(recovered),
     });

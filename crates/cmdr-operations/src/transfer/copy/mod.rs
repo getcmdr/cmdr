@@ -603,6 +603,7 @@ pub(crate) fn copy_files_with_progress_inner(
                     events.emit_cancelled(WriteCancelledEvent {
                         operation_id: operation_id.to_string(),
                         operation_type: WriteOperationType::Copy,
+                        not_transferred: state.carry_on.not_transferred(),
                         files_processed: state.endings.landed(),
                         rollback: CancelRollback::none().with_recovered(recovered),
                     });
@@ -702,6 +703,7 @@ pub(crate) fn copy_files_with_progress_inner(
                     events.emit_cancelled(WriteCancelledEvent {
                         operation_id: operation_id.to_string(),
                         operation_type: WriteOperationType::Copy,
+                        not_transferred: state.carry_on.not_transferred(),
                         files_processed: state.endings.landed(),
                         rollback: CancelRollback::none().with_recovered(recovered),
                     });

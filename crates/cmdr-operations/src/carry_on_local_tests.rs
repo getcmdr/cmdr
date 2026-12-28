@@ -13,12 +13,12 @@ use cmdr_fs::testing::TestDir;
 use cmdr_operation_log::types::OperationId;
 
 use crate::event_sinks::CollectorEventSink;
-use crate::host::OwnWrites;
+use crate::host::{OperationEventSink, OwnWrites};
 use crate::state::WriteOperationState;
 use crate::testing::{TestOperations, app_path_of};
 use crate::transfer::move_op::test_support::run_local_move_engine;
 use crate::types::{ConflictResolution, NotTransferred, SourceItemOutcome, WriteOperationConfig, WriteOperationError};
-use crate::undo_test_support::{Journaled, Route};
+use crate::undo_test_support::{Clicks, Journaled, Route, landed};
 
 const FILES: [&str; 6] = [
     "photos/a.txt",
@@ -80,16 +80,19 @@ impl Rig {
     }
 
     async fn run(&self, is_move: bool, policy: ConflictResolution) -> OperationId {
+        self.run_into(is_move, policy, self.journaled.events.clone()).await
+    }
+
+    async fn run_into(
+        &self,
+        is_move: bool,
+        policy: ConflictResolution,
+        events: Arc<dyn OperationEventSink>,
+    ) -> OperationId {
         let sources = PICKED.map(|name| app_path_of(&self.dir.join("from").join(name)));
         let into = app_path_of(&self.dir.join("to"));
         self.journaled
-            .transfer(
-                Route::on_the_disk(is_move),
-                sources.to_vec(),
-                &into,
-                policy,
-                self.journaled.events.clone(),
-            )
+            .transfer(Route::on_the_disk(is_move), sources.to_vec(), &into, policy, events)
             .await
     }
 
@@ -406,6 +409,26 @@ async fn a_merge_on_one_disk_goes_on_past_a_child_that_left() {
     let moved = ["one.txt", "two.txt"].map(|name| holds(&dir.join("to/photos").join(name), name));
     assert_eq!(moved.iter().filter(|moved| **moved).count(), 1);
     assert!(holds(&dir.join("to/zeta/last.txt"), "last"));
+}
+
+// ---- A cancel ----
+
+/// A copy that keeps what landed or takes it back, and a move between disks: each stops, and still says
+/// what had failed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cancelled_local_transfer_lists_what_had_failed() {
+    for (is_move, staged, rolls_back) in [(false, false, false), (false, false, true), (true, true, false)] {
+        let rig = Rig::new(staged, "side.txt", "photos/z.txt");
+        let cancels = Clicks::on(&rig.journaled).then_cancel(landed(5), rolls_back);
+        rig.run_into(is_move, ConflictResolution::Skip, Arc::new(cancels)).await;
+        let events = &rig.journaled.events;
+        let cancelled = events.cancelled.lock_ignore_poison();
+        assert_eq!(cancelled.len(), 1, "{:?}", events.errors.lock_ignore_poison());
+        let list = cancelled[0].not_transferred.clone().expect("❗ what had failed");
+        assert_eq!(list.files, 1, "{list:?}");
+        assert!(list.items[0].path.ends_with("from/photos/z.txt"), "{list:?}");
+        assert!(rig.at_source("photos/a.txt") && rig.at_source("zeta/last.txt"));
+    }
 }
 
 // ---- What stops everything ----
