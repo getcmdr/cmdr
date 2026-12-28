@@ -105,9 +105,11 @@ fn carrying_on(mut program: Program) -> Program {
 /// How a step ended, and how many files it listed as failed, when it did any.
 fn end_of(record: &StepRecord) -> String {
     let end = kind_of(&record.outcome);
-    match record.listed {
-        0 => end.to_owned(),
-        files => format!("{end} but for {files}"),
+    match (record.listed, record.not_sure) {
+        (0, 0) => end.to_owned(),
+        (files, 0) => format!("{end} but for {files}"),
+        (0, items) => format!("{end}, not sure of {items}"),
+        (files, items) => format!("{end} but for {files}, not sure of {items}"),
     }
 }
 
@@ -324,6 +326,37 @@ seeds! {
     // As the hunt found it: the one file in a folder wasn't copied, and then the folder didn't land.
     a_folder_that_fails_after_a_file_in_it_is_listed_once:
         Program::from_hex("62803e5170b07200") => ["completed but for 1"];
+    a_copy_goes_on_past_a_bad_spot:
+        carrying_on(twins(vec![
+            with_fault(transfer(Copy, (A, ALBUM, 0b1000), (B, INBOX), Skip), Fault::BadSpot(0)),
+            undo(0),
+        ])) => ["completed but for 1", "undone"];
+    a_copy_stops_at_a_bad_spot:
+        twins(vec![with_fault(transfer(Copy, (A, ALBUM, 0b1000), (B, INBOX), Skip), Fault::BadSpot(0))]) => ["failed"];
+    a_copy_off_a_dying_drive_stops:
+        carrying_on(twins(vec![
+            with_fault(transfer(Copy, (A, ALBUM, 0b1000), (B, INBOX), Skip), Fault::DyingDrive(0)),
+        ])) => ["failed but for 2"];
+    a_copy_goes_on_past_a_folder_that_wont_open:
+        carrying_on(twins(vec![
+            with_fault(transfer(Copy, (A, ALBUM, 0b1000), (B, INBOX), Skip), Fault::ClosedFolder(2)),
+            undo(0),
+        ])) => ["completed but for 1", "undone"];
+    a_copy_stops_at_a_folder_that_wont_open:
+        twins(vec![with_fault(transfer(Copy, (A, ALBUM, 0b1000), (B, INBOX), Skip), Fault::ClosedFolder(2))])
+            => ["failed"];
+    a_move_whose_rename_went_unanswered_names_the_file:
+        carrying_on(twins(vec![
+            with_fault(transfer(Move, (A, NOTES, 0b11), (B, INBOX), Skip), Fault::LostDone(0)),
+        ])) => ["failed, not sure of 1"];
+    a_staged_move_whose_landing_went_unanswered_keeps_every_original:
+        carrying_on(led_nowhere(vec![
+            with_fault(transfer(Move, (B, 11, 0b11), (A, 1), Skip), Fault::LostDone(24)),
+        ])) => ["failed, not sure of 1"];
+    a_copy_whose_landing_went_unanswered_names_the_file:
+        carrying_on(twins(vec![
+            with_fault(transfer(Copy, (A, NOTES, 0b11), (B, INBOX), Skip), Fault::LostUndone(0)),
+        ])) => ["failed, not sure of 1"];
     an_overwrite_cannot_be_undone:
         twins(vec![transfer(Copy, (A, NOTES, 0), (B, ROOT), Overwrite), undo(0)]) => ["completed", "undo refused"];
 }
@@ -378,6 +411,50 @@ fn a_staged_move_carries_on_past_a_failure_at_any_moment() {
     let step = transfer(Move, (B, 11, 0b11), (A, 1), Skip);
     if links_keep_their_text() {
         sweep(led_nowhere, step, 0..27);
+    }
+}
+
+/// `step`'s program with a bad spot, a dying drive, a folder that won't open, and a rename that went
+/// unanswered at some of its first moments, on an engine that carries on, and at one of them on an engine
+/// that stops at its first failure. Every step is judged, and only the first engine lists anything.
+fn trouble(program: fn(Vec<Step>) -> Program, step: Step) {
+    let mut listed = [0, 0];
+    for k in [0, 5, 10, 15] {
+        for fault in [
+            Fault::BadSpot(k),
+            Fault::DyingDrive(k),
+            Fault::ClosedFolder(k / 5),
+            Fault::LostUndone(k),
+            Fault::LostDone(k),
+        ] {
+            let stops = program(vec![with_fault(step, fault)]);
+            let mut run = |at: usize, program: &Program| {
+                let step = &run_program(program).steps[0];
+                listed[at] += step.listed + step.not_sure;
+            };
+            if k == 5 {
+                run(0, &stops);
+            }
+            run(1, &carrying_on(stops));
+        }
+    }
+    assert!(listed[0] == 0 && listed[1] > 4, "listed: {listed:?}");
+}
+
+#[test]
+fn a_copy_meets_a_drives_and_a_servers_trouble_at_any_moment() {
+    trouble(twins, transfer(Copy, (A, ALBUM, 0b1000), (B, INBOX), Skip));
+}
+
+#[test]
+fn a_merging_move_meets_a_drives_and_a_servers_trouble_at_any_moment() {
+    trouble(twins, transfer(Move, (A, ALBUM, 0b1000), (B, ROOT), Overwrite));
+}
+
+#[test]
+fn a_staged_move_meets_a_drives_and_a_servers_trouble_at_any_moment() {
+    if links_keep_their_text() {
+        trouble(led_nowhere, transfer(Move, (B, 11, 0b11), (A, 1), Skip));
     }
 }
 

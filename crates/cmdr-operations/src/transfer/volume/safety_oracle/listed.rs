@@ -92,6 +92,14 @@ pub(super) fn assert_list_is_true(
             scene(after, ctx)
         );
     }
+    for item in list.items.iter().filter(|item| item.is_folder && !item.holds_uncounted) {
+        let held = held_in(before, transfer, &item.path);
+        assert!(
+            item.files == held,
+            "{LIST_UNTRUE}: it says it counted {item:?}, which holds {held} files\n  after:{}",
+            scene(after, ctx)
+        );
+    }
     for item in &list.items {
         assert_original_as_said(before, after, transfer, plan, item, ctx);
     }
@@ -133,13 +141,14 @@ fn files_in(before: &Snapshot, transfer: &Transfer, list: &NotTransferred) -> us
         !list.items.iter().any(holds_it)
     };
     let wholes: BTreeSet<&str> = list.items.iter().filter(whole).map(|item| &*item.path).collect();
-    let files = |item: &str| {
-        // What's in an archive rides the archive's file.
-        let under = before.under(&transfer.source_volume, item);
-        let files = under.filter(|(path, node)| node.bytes().is_some() && archive_of(path) == archive_of(item));
-        files.count().max(1)
-    };
-    wholes.into_iter().map(files).sum()
+    wholes.into_iter().map(|item| held_in(before, transfer, item)).sum()
+}
+
+/// How many files the source at `item` holds, 1 where none. What's in an archive rides the archive's file.
+fn held_in(before: &Snapshot, transfer: &Transfer, item: &str) -> usize {
+    let under = before.under(&transfer.source_volume, item);
+    let files = under.filter(|(path, node)| node.bytes().is_some() && archive_of(path) == archive_of(item));
+    files.count().max(1)
 }
 
 /// Where the source at `path` was headed: its place under its picked item's name.

@@ -65,7 +65,9 @@ A program with the carry-on bit runs on an engine built with `carrying_on_past_f
 item that fails for good and goes on. The oracle holds the list to its word (clauses 13 and 14). The interrupt that
 feeds it is `RefuseSome` (§ "Interrupts"): one `Fail` alone fails one item. Every seed replays on such an engine as
 well, once as it is (where nothing fails and one order is possible, the transcript is the very same) and four times
-losing one in three of its calls. Zip edits and moves into a zip stop at their first failure, whatever the bit says.
+losing one in three of its calls. Every seed also meets a bad sector, a dying drive, a folder that won't open, and a
+server lost at a rename, some of it on an engine that stops at its first failure, which then lists nothing. Zip edits
+and moves into a zip stop at their first failure, whatever the bit says.
 
 ## Personalities
 
@@ -176,8 +178,9 @@ Each step is six bytes:
   OverwriteOlder).
 - **b3**: bits 0–2 the Stop answer (the five non-Stop policies), bits 3–4 the zip edit (delete, rename, mkdir).
 - **b4**: bits 0–3 the interrupt kind (none, fail, cancel, cancel with rollback, pause then resume, pause then cancel,
-  session blip, session gone, late landing, name taken, refuse some; a value past the list folds onto the first nine),
-  bits 4–5 the fault for a fail (I/O, permission, full, disconnected).
+  session blip, session gone, late landing, name taken, refuse some, bad sector, dying drive, closed folder, lost
+  landing; a value past the list folds onto the first nine), bits 4–5 the fault for a fail (I/O, permission, full,
+  disconnected), bit 4 whether the server did a lost landing.
 - **b5**: the interrupt's call index `k` (zero when the kind is none), leaning toward a step's first calls
   (`program.rs::decode_k`): bytes 0–191 fold onto `k` 0–47 (a byte below 48 reads as itself, so every listed seed kept
   its bytes), and 192–255 reach 48–237 in steps of three. Why: a step makes 20–60 calls, and with `k` uniform over a
@@ -265,6 +268,13 @@ edit, and b2's folder index picks among the archive's folders (root first) for a
   - **refuse some**: the first call at or past `k` that carries an item over (`interrupt.rs::CARRIES`: an open, a write,
     a rename, a folder, a listing), and every third such call after it, answers `PermissionDenied`. ❌ No delete,
     barrier, or look: those failing is another story, which `Fail` tells.
+  - **bad sector, dying drive**: the first call at or past `k` that opens a file to read it (`interrupt.rs::READS`)
+    answers a drive's own I/O failure. After it, a bad sector is that file's in every later try, and a dying drive every
+    file's on that side. Only a local disk's are a file's own (`carry_on.rs`); on any other side the engine stops.
+  - **closed folder**: at a scan of the step's side, or a listing there, a folder in it answers every listing with a
+    missing right until the step is over. `Fired::planted` names it.
+  - **lost landing**: at a rename on a side under the outage double, the session goes for good, before the server did
+    the rename or after. The rename may be a landing's, an aside's, or a move's own.
   - **name taken**: at an `exists` that finds nothing at a name no scratch file wears, somebody else's file
     (`taken<step>|…`, unique bytes) appears there once the call returned. The judge's before snapshot gets it too, so
     the step owes it what it owes every file it found. Only in a move within one volume, which renames onto the name,

@@ -317,7 +317,7 @@ async fn run(
                     store: Arc::clone(&stack.store),
                 })
                 .collect();
-            script.arm(Armed::new(step.interrupt, at, trace.len(), &engine, hooks));
+            script.arm(Armed::new(step.interrupt, step.side, at, trace.len(), &engine, hooks));
         }
         let mut record = match step.kind {
             StepKind::Copy | StepKind::Move => ctx.transfer(step, at).await,
@@ -356,7 +356,10 @@ async fn run(
                             .asides_out_of_reach
                             .push((volume, name.wire().into_owned()));
                     }
-                    if step.interrupt.kind == InterruptKind::SessionGone {
+                    if matches!(
+                        step.interrupt.kind,
+                        InterruptKind::SessionGone | InterruptKind::LostLanding { .. }
+                    ) {
                         // The session stayed away until the step settled; the
                         // server comes back, so the next step's wait reconnects.
                         if let Some(outage) = &sides.get(fired.side).outage {

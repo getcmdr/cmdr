@@ -190,6 +190,44 @@ fn refuse_shard(shard: usize) {
     );
 }
 
+/// What a drive, a folder's rights, and a lost server do, each from two calls on.
+const TROUBLES: [InterruptKind; 5] = [
+    InterruptKind::BadSector,
+    InterruptKind::DyingDrive,
+    InterruptKind::ClosedFolder,
+    InterruptKind::LostLanding { performed: false },
+    InterruptKind::LostLanding { performed: true },
+];
+
+/// The shard's seeds with each of [`TROUBLES`] in every undisturbed step, on an engine that carries on past
+/// a failure, and with one of them on an engine that stops there: every step is judged. Which one, and from
+/// which call on, goes round with the seeds. The engine that stops lists nothing.
+fn trouble_shard(shard: usize) {
+    let mut fired = 0;
+    for (at, seed) in SEEDS.iter().enumerate().skip(shard).step_by(SHARDS) {
+        let round = at / SHARDS + shard;
+        let carried = (TROUBLES.into_iter().enumerate()).map(|(n, kind)| (kind, [3, 12][(round + n) % 2], true));
+        let stopped = (TROUBLES[round % TROUBLES.len()], 3, false);
+        for (kind, k, carries_on) in carried.chain([stopped]) {
+            let mut program = (seed.program)();
+            program.world.carries_on = carries_on;
+            for step in &mut program.steps {
+                if step.interrupt.kind == InterruptKind::None {
+                    step.interrupt = Interrupt { kind, k };
+                }
+            }
+            let ran = run_program(&program);
+            assert_ran_clean(seed.name, &ran);
+            for step in &ran.steps {
+                fired += usize::from(matches!(step.interrupt, InterruptFate::Fired(_)));
+                let listed = step.terminal.as_ref().map_or(0, |it| it.files_listed() + it.not_sure());
+                assert!(carries_on || listed == 0, "{}: {step:?}", seed.name);
+            }
+        }
+    }
+    assert!(fired > 0, "no trouble met anything in shard {shard}");
+}
+
 macro_rules! shards {
     ($run:ident: $($name:ident = $shard:expr),* $(,)?) => {
         $(
@@ -223,6 +261,18 @@ shards!(
     refuse_shard_5 = 5,
     refuse_shard_6 = 6,
     refuse_shard_7 = 7,
+);
+
+shards!(
+    trouble_shard:
+    trouble_shard_0 = 0,
+    trouble_shard_1 = 1,
+    trouble_shard_2 = 2,
+    trouble_shard_3 = 3,
+    trouble_shard_4 = 4,
+    trouble_shard_5 = 5,
+    trouble_shard_6 = 6,
+    trouble_shard_7 = 7,
 );
 
 /// The call each interrupted seed stops at, by its method and its first path (a scratch name without its

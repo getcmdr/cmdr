@@ -6,7 +6,7 @@
 //! `Result`, a cancel or pause once the step's operation is registered, a
 //! session drop on a side under the outage double, a late landing on a write to
 //! a volume whose cut-off uploads land late, a name taken at an `exists` that
-//! finds nothing). One kind goes on after it fired: it refuses some of the calls that come after. What each kind does:
+//! finds nothing). Three kinds go on after they fired, and answer some of the calls that come after. What each kind does:
 //! `DETAILS.md` § "Interrupts".
 
 use std::sync::{Arc, Mutex, Weak};
@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use cmdr_fs::app_path::{AppPathBuf, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
+use cmdr_fs::volume::{EntryKind, InMemoryVolume, Volume, VolumeError};
 use cmdr_operation_log::types::OperationId;
 use futures_util::FutureExt;
 use tokio::runtime::Handle;
@@ -48,13 +48,16 @@ pub(crate) struct Fired {
     pub(crate) method: &'static str,
     /// The call's path arguments.
     pub(crate) paths: Vec<AppPathBuf>,
-    /// For a late landing, where the partial was planted, once it was. For a name taken, the name.
+    /// For a late landing, where the partial was planted, once it was. For a name taken, the name. For a closed
+    /// folder, that one.
     pub(crate) planted: Option<AppPathBuf>,
 }
 
 /// One step's interrupt, armed.
 pub(crate) struct Armed {
     interrupt: Interrupt,
+    /// The side the step names ([`Step::side`](super::program::Step::side)).
+    from: Side,
     /// The step's index, which makes a late partial's bytes unique.
     step: usize,
     /// The trace's length when the step was armed: call `k` is `start + k`.
@@ -73,6 +76,7 @@ impl Armed {
     /// Arms `interrupt` for step `step`, whose calls count from `start`.
     pub(crate) fn new(
         interrupt: Interrupt,
+        from: Side,
         step: usize,
         start: usize,
         engine: &Operations,
@@ -80,6 +84,7 @@ impl Armed {
     ) -> Self {
         Self {
             interrupt,
+            from,
             step,
             start,
             engine: Arc::downgrade(&engine.inner),
@@ -157,6 +162,55 @@ impl Armed {
                     raw_os_error: None,
                 }));
             }
+            InterruptKind::BadSector if fallible && reads(call) => {
+                self.phase = Phase::BadSpot {
+                    path: call.paths.first()?.clone(),
+                    fired,
+                };
+                return Some(Action::Fail(unreadable()));
+            }
+            InterruptKind::DyingDrive if fallible && reads(call) => {
+                self.phase = Phase::Dying(fired);
+                return Some(Action::Fail(unreadable()));
+            }
+            InterruptKind::BadSector | InterruptKind::DyingDrive => return None,
+            InterruptKind::ClosedFolder => {
+                if call.side != self.from {
+                    return None;
+                }
+                let store = Arc::clone(&self.hooks(call.side)?.store);
+                let folder = match call.method {
+                    "list_directory" | "list_directory_as_source" => call.paths.first()?.clone(),
+                    method if method.starts_with("scan_for_copy") => {
+                        let mut below = folders_in(&store, &call.paths);
+                        let at = usize::from(self.interrupt.k) % below.len().max(1);
+                        (at < below.len()).then(|| below.swap_remove(at))?
+                    }
+                    _ => return None,
+                };
+                if folder.wire().split('/').any(cmdr_fs::staging::is_cmdr_scratch_name) {
+                    return None;
+                }
+                // The call itself meets it, as every later one does.
+                store.set_unreadable_folder(&folder);
+                fired.planted = Some(folder);
+                self.phase = Phase::Fired(fired);
+                return None;
+            }
+            InterruptKind::LostLanding { performed } => {
+                let hooks = self.hooks(call.side)?;
+                let outage = Arc::clone(hooks.outage.as_ref()?);
+                let [from, to] = &call.paths[..] else { return None };
+                if call.method != "rename" {
+                    return None;
+                }
+                if performed {
+                    // ❗ Never onto a name that's taken, which the engine may not have asked for.
+                    let done = hooks.store.rename(from, to, false).now_or_never();
+                    done.expect("the store answers at once").ok()?;
+                }
+                Action::Session { outage, blip: false }
+            }
             InterruptKind::NameTaken => {
                 let target = call.paths.first().filter(|_| call.method == "exists")?.clone();
                 let store = Arc::clone(&self.hooks(call.side)?.store);
@@ -182,6 +236,16 @@ impl Armed {
         }
         self.since += 1;
         (self.since.is_multiple_of(3)).then(|| Action::Fail(fault_error(Fault::PermissionDenied, call)))
+    }
+
+    /// For a bad spot, or a dying drive: every later read it's about.
+    fn stays_unreadable(&self, call: &Call, fallible: bool) -> Option<Action> {
+        let is_about_it = match &self.phase {
+            Phase::BadSpot { path, fired } => call.side == fired.side && call.paths.first() == Some(path),
+            Phase::Dying(fired) => call.side == fired.side,
+            _ => false,
+        };
+        (fallible && reads(call) && is_about_it).then(|| Action::Fail(unreadable()))
     }
 
     /// For a late landing: at the engine's next call on the cut-off write's
@@ -221,6 +285,48 @@ const CARRIES: [&str; 11] = [
     "list_directory_as_source",
 ];
 
+/// The calls that open a file to read it.
+const READS: [&str; 5] = [
+    "open_read_stream",
+    "open_read_stream_with_hint",
+    "open_read_stream_for_copy",
+    "open_random_reader",
+    "copy_on_server",
+];
+
+fn reads(call: &Call) -> bool {
+    READS.contains(&call.method)
+}
+
+/// What a drive answers a read of a spot it can't make out.
+fn unreadable() -> VolumeError {
+    VolumeError::io_of_class("the drive can't read it", cmdr_fs::os_error::OsErrorClass::Io)
+}
+
+/// Every folder at or under `roots`, in the order of its path.
+fn folders_in(store: &InMemoryVolume, roots: &[AppPathBuf]) -> Vec<AppPathBuf> {
+    let mut found = Vec::new();
+    let mut to_look_at = roots.to_vec();
+    while let Some(path) = to_look_at.pop() {
+        // One poll has the store's answer, and a file or a link lists nothing.
+        let is_folder = matches!(store.entry_kind(&path).now_or_never(), Some(Ok(EntryKind::Directory)));
+        if !is_folder {
+            continue;
+        }
+        if let Some(Ok(entries)) = store.list_directory(&path, None).now_or_never() {
+            to_look_at.extend(
+                entries
+                    .iter()
+                    .filter(|entry| entry.is_directory)
+                    .map(|entry| entry.path.clone()),
+            );
+        }
+        found.push(path);
+    }
+    found.sort_by_key(|path| path.wire().into_owned());
+    found
+}
+
 fn carries(call: &Call) -> bool {
     let is_aside = |path: &AppPathBuf| path.wire().contains(cmdr_fs::staging::STAGING_ASIDE_MARKER);
     CARRIES.contains(&call.method) && !(call.method == "list_directory" && call.paths.iter().any(is_aside))
@@ -239,6 +345,10 @@ enum Phase {
     Planting { fired: Fired, target: AppPathBuf },
     /// Fired, and refusing some of what comes after.
     Refusing(Fired),
+    /// Fired, and the file at `path` can't be read any more.
+    BadSpot { fired: Fired, path: AppPathBuf },
+    /// Fired, and nothing on that side can be read any more.
+    Dying(Fired),
     /// Done.
     Fired(Fired),
 }
@@ -388,9 +498,16 @@ impl Script {
         for task in &armed.tasks {
             task.abort();
         }
+        for hooks in &armed.sides {
+            hooks.store.clear_unreadable_folders();
+        }
         match armed.phase {
             Phase::Waiting => None,
-            Phase::Planting { fired, .. } | Phase::Refusing(fired) | Phase::Fired(fired) => Some(fired),
+            Phase::Planting { fired, .. }
+            | Phase::BadSpot { fired, .. }
+            | Phase::Refusing(fired)
+            | Phase::Dying(fired)
+            | Phase::Fired(fired) => Some(fired),
         }
     }
 
@@ -443,6 +560,7 @@ impl CallHook for Script {
                 Phase::Waiting if at >= usize::from(armed.interrupt.k) => armed.fire(at, call, fallible),
                 Phase::Planting { .. } => armed.plant(call),
                 Phase::Refusing(_) => armed.refuse_another(call, fallible),
+                Phase::BadSpot { .. } | Phase::Dying(_) => armed.stays_unreadable(call, fallible),
                 Phase::Waiting | Phase::Fired(_) => None,
             }
         };

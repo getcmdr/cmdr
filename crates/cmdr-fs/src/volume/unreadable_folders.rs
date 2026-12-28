@@ -31,3 +31,31 @@ impl UnreadableFolders {
         self.0.lock_ignore_poison().clone()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// ❗ A volume that fails to list one folder may be failing altogether.
+    #[test]
+    fn only_a_missing_right_is_the_folders_own() {
+        let unreadable = UnreadableFolders::default();
+        let folder = crate::app_path!("/top/closed");
+        let others = [
+            VolumeError::NotFound("/top/closed".into()),
+            VolumeError::DeviceDisconnected("gone".into()),
+            VolumeError::ConnectionTimeout("no answer".into()),
+            VolumeError::io_of_class("odd", crate::os_error::OsErrorClass::Io),
+        ];
+        for error in others {
+            assert!(!unreadable.goes_on_without(folder, &error), "{error:?}");
+        }
+        assert!(unreadable.met().is_empty());
+        let no_rights = VolumeError::PermissionDenied {
+            path: "/top/closed".into(),
+            raw_os_error: None,
+        };
+        assert!(unreadable.goes_on_without(folder, &no_rights));
+        assert_eq!(unreadable.met(), [folder.to_owned()]);
+    }
+}

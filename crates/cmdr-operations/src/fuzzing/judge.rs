@@ -80,6 +80,12 @@ impl Terminal {
         }
     }
 
+    /// How many items it isn't sure of.
+    #[cfg(test)]
+    pub(crate) fn not_sure(&self) -> usize {
+        self.list().map_or(0, |list| list.not_sure.len())
+    }
+
     /// With each item it lists as not transferred spelled as `spelled` answers.
     pub(crate) fn listing_as(mut self, spelled: &dyn Fn(&str) -> String) -> Self {
         let list = match &mut self {

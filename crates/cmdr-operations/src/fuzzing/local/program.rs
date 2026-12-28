@@ -77,6 +77,69 @@ pub(super) enum Fault {
     NameTaken(u8),
     /// The disk refuses the next write or rename, and every third one after it.
     Refused(u8),
+    /// The next file the disk is asked to read has a spot it can't, for the rest of the step.
+    BadSpot(u8),
+    /// The disk can read no file from here on.
+    DyingDrive(u8),
+    /// The account may not list a folder of the side it reads from, the `k`th one, for the whole step.
+    ClosedFolder(u8),
+    /// The next rename onto a name that isn't scratch gets no answer, as on a share whose server is
+    /// lost: it wasn't done.
+    LostUndone(u8),
+    /// The same, and it was.
+    LostDone(u8),
+}
+
+/// The kinds [`Fault::pick`] tells apart, in the order their byte encodes.
+const TROUBLES: [fn(u8) -> Fault; 5] = [
+    Fault::BadSpot,
+    Fault::DyingDrive,
+    Fault::ClosedFolder,
+    Fault::LostUndone,
+    Fault::LostDone,
+];
+const TROUBLE_KINDS: u8 = 5;
+
+impl Fault {
+    /// Its moment (a folder's number, for [`Fault::ClosedFolder`]).
+    fn k(self) -> Option<u8> {
+        match self {
+            Self::Never => None,
+            Self::NameTaken(k)
+            | Self::Refused(k)
+            | Self::BadSpot(k)
+            | Self::DyingDrive(k)
+            | Self::ClosedFolder(k)
+            | Self::LostUndone(k)
+            | Self::LostDone(k) => Some(k),
+        }
+    }
+
+    /// The same kind at another moment.
+    fn at(self, k: u8) -> Self {
+        match self {
+            Self::Never => Self::Never,
+            Self::NameTaken(_) => Self::NameTaken(k),
+            Self::Refused(_) => Self::Refused(k),
+            Self::BadSpot(_) => Self::BadSpot(k),
+            Self::DyingDrive(_) => Self::DyingDrive(k),
+            Self::ClosedFolder(_) => Self::ClosedFolder(k),
+            Self::LostUndone(_) => Self::LostUndone(k),
+            Self::LostDone(_) => Self::LostDone(k),
+        }
+    }
+
+    /// One of [`TROUBLES`], by a byte that holds both its kind and its moment.
+    fn pick(byte: u8) -> Self {
+        TROUBLES[usize::from(byte % TROUBLE_KINDS)](byte / TROUBLE_KINDS)
+    }
+
+    /// The byte [`Self::pick`] reads it back from, for one of those.
+    fn picked_by(self) -> Option<u8> {
+        let k = self.k()?;
+        let kind = TROUBLES.iter().position(|kind| kind(k) == self)?;
+        Some(k * TROUBLE_KINDS + u8::try_from(kind).expect("a small index"))
+    }
 }
 
 /// One step. Its operands are selectors, resolved against the tree as the
@@ -126,6 +189,7 @@ impl Step {
             fault: match (b0 >> 6, b2 >> 7) {
                 (0b01, 0) => Fault::NameTaken(decode_k(b4)),
                 (0b01, _) => Fault::Refused(decode_k(b4)),
+                (0b00, 1) => Fault::pick(b4),
                 _ => Fault::Never,
             },
         }
@@ -140,6 +204,7 @@ impl Step {
             (Cancel::Never, Fault::Never) => (0, 0, 0),
             (Cancel::Never, Fault::NameTaken(k)) => (0b01, 0, encode_k(k)),
             (Cancel::Never, Fault::Refused(k)) => (0b01, 1, encode_k(k)),
+            (Cancel::Never, trouble) => (0b00, 1, trouble.picked_by().expect("a listed kind")),
         };
         let b0 = small(kind)
             | u8::from(self.from == Side::B) << 3
@@ -245,14 +310,9 @@ pub(super) fn candidates(program: &Program) -> Vec<Program> {
             }
         }
         cuts.cut(|p| p.steps[at].fault = Fault::Never);
-        if let Fault::NameTaken(now) | Fault::Refused(now) = step.fault {
+        if let Some(now) = step.fault.k() {
             for k in every_k().into_iter().filter(|&k| k < now) {
-                cuts.cut(|p| {
-                    p.steps[at].fault = match step.fault {
-                        Fault::Refused(_) => Fault::Refused(k),
-                        _ => Fault::NameTaken(k),
-                    }
-                });
+                cuts.cut(|p| p.steps[at].fault = step.fault.at(k));
             }
         }
         cuts.cut(|p| p.steps[at].first = 0);

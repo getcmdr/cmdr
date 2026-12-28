@@ -8,8 +8,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use super::Fired;
 use crate::fuzzing::judge::{Change, Tamper, Terminal};
-use crate::fuzzing::personality::{Backend, Personality};
-use crate::fuzzing::program::{Fault, InterruptKind, Program};
+use crate::fuzzing::personality::{Backend, Pair, Personality};
+use crate::fuzzing::program::{Fault, InterruptKind, Layout, Program, StepKind};
 use crate::fuzzing::run::{InterruptFate, Ran, run_program, run_program_tampered};
 use crate::fuzzing::scripted_volume::Side;
 use crate::fuzzing::seeds::{a_merge_whose_new_name_is_taken, interrupted_copy, smb_with_outage};
@@ -273,5 +273,55 @@ fn every_interrupt_kind_fires_at_the_same_call_on_every_run() {
                 .collect::<Vec<_>>()
         };
         assert_eq!(methods(&first), methods(&again), "{kind:?}");
+    }
+}
+
+/// What a drive, a folder's rights, and a lost server do to a move of a local disk's three folders and its
+/// files onto a share, stopping at the first failure or carrying on past it.
+fn troubled_move(kind: InterruptKind, k: u8, carries_on: bool) -> Ran {
+    let mut program = interrupted_copy(smb_with_outage(), kind, k);
+    let local = Personality::normalize(Backend::Local as u16).encode();
+    program.world.pair = Pair::normalize(local, smb_with_outage(), false);
+    program.world.layout = Layout::Deep;
+    program.world.files = 8;
+    program.world.carries_on = carries_on;
+    program.steps[0].kind = StepKind::Move;
+    program.steps[0].sources = u8::MAX;
+    run_program(&program)
+}
+
+/// How a troubled move ended: whether it finished, how many files it lists, and how many it isn't sure of.
+fn trouble(kind: InterruptKind, k: u8, carries_on: bool) -> (bool, usize, usize) {
+    let ran = troubled_move(kind, k, carries_on);
+    let _ = fired(&ran, 0);
+    let end = terminal(&ran, 0);
+    (matches!(end, Terminal::Complete(_)), end.files_listed(), end.not_sure())
+}
+
+#[test]
+fn a_bad_sector_is_one_item_of_the_list() {
+    assert_eq!(trouble(InterruptKind::BadSector, 0, true), (true, 1, 0));
+    assert_eq!(trouble(InterruptKind::BadSector, 0, false), (false, 0, 0));
+}
+
+/// The third file it can't read ends it. The first two are on the list.
+#[test]
+fn a_dying_drive_ends_the_move() {
+    assert_eq!(trouble(InterruptKind::DyingDrive, 0, true), (false, 2, 0));
+    assert_eq!(trouble(InterruptKind::DyingDrive, 0, false), (false, 0, 0));
+}
+
+#[test]
+fn a_folder_that_wont_open_is_one_item_of_the_list() {
+    assert_eq!(trouble(InterruptKind::ClosedFolder, 0, true), (true, 1, 0));
+    assert_eq!(trouble(InterruptKind::ClosedFolder, 0, false), (false, 0, 0));
+}
+
+#[test]
+fn a_server_lost_at_a_rename_leaves_one_file_in_doubt() {
+    for performed in [false, true] {
+        let kind = InterruptKind::LostLanding { performed };
+        assert_eq!(trouble(kind, 0, true), (false, 0, 1), "performed: {performed}");
+        assert_eq!(trouble(kind, 0, false), (false, 0, 0), "performed: {performed}");
     }
 }

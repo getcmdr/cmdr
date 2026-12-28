@@ -21,7 +21,10 @@ this shares: `../DETAILS.md`.
 - **An item that fails** (`program.rs::Fault`), on an engine that stops at it or one that carries on past it
   (`crate::carry_on`): another program takes a name the transfer is about to take, or the disk refuses a write or a
   rename, and every third one after it. The refusal is a seam where the engine's own call would answer
-  (`OwnWrites::refuses`, `Announced::refusal`), so root and Windows see it too.
+  (`OwnWrites::refuses`, `Announced::refusal`), so root and Windows see it too. Or the disk can't read a file, or any
+  file from there on (`OwnWrites::bad_spot`); a folder of the side it reads won't list for the whole step
+  (`cmdr_fs::testing::UnreadableFolder`); or a rename onto its final name gets no answer, done or not, as on a share
+  whose server is lost (`OwnWrites::loses_the_answer`).
 - **Not covered yet**: batch renames, trash, delete, compress, a crash, a fault at any other syscall, pause, a scan
   preview handed to the start, an agent's answers, an interrupted undo, and names that differ by case or Unicode form
   alone.
@@ -77,9 +80,10 @@ carry on past a failure; bytes 1–2 the tree's seed. Then up to six steps of fi
   side it writes, 5 answers for all, 6–7 what comes in between (nothing, a fault, a cancel that keeps, one that rolls
   back).
 - **b1**: the sources mask, from the entry `first` on; a touch's file, an undo's transfer.
-- **b2**: bits 0–3 the destination folder, 4–6 the policy, 7 which fault (a name taken, or a refusal). **b3**: bits 0–2
-  the Stop answer, 3–7 `first`.
-- **b4**: the cancel's or the fault's moment (`../program.rs::decode_k`).
+- **b2**: bits 0–3 the destination folder, 4–6 the policy, 7 which fault (a name taken, or a refusal), and with nothing
+  in b0's bits 6–7 that there is one of the other five. **b3**: bits 0–2 the Stop answer, 3–7 `first`.
+- **b4**: the cancel's or the fault's moment (`../program.rs::decode_k`); for one of the other five, its kind and its
+  moment in one (`Fault::pick`).
 
 ## The tree
 
@@ -108,8 +112,9 @@ holds besides with nothing authorized, so an undo that removes a copy whose orig
 ## Seeds
 
 `seeds_tests.rs` lists each as a program and how its steps end, with how many files a step listed as failed, so a seed
-that stops reaching its case fails too. Beside them, four transfers run with a fault at every third moment. They run in
-the normal suite, under a second in all but one process each (2026-12-24, dev profile, a 4-core cloud machine).
+that stops reaching its case fails too. Beside them, four transfers run with a fault at every third moment, and three
+with what a drive, a folder's rights, and a lost server do. They run in the normal suite, under a second in all but one
+process each (2026-12-24, dev profile, a 4-core cloud machine).
 
 **The judge's mutants** (`seeds.mutants.json`): at least one per message these programs can trip. The archive's, the
 attributes', and the skipped folder's messages (an agent's) are out of reach here; their records are `write_sequences`'.

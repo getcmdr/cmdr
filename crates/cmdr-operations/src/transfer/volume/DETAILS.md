@@ -362,11 +362,13 @@ The clauses, narrowest first so a fault trips the clause that names it before th
    `../../../DETAILS.md` § "Carrying on past a file that fails"): everything at and under a listed item is at the source
    byte for byte, and each file's place at the destination holds what it held. A place that another picked item left or
    landed at says nothing. A folder may have been made there before its own listing failed.
-8. **"the list of failures isn't true"** (14): only a transfer told to carry on has a list (`Transfer::carries_on`); its
-   items were picked, are of the kind it says (a picked folder may read as a file, where no scan told its kind and the
-   disk wouldn't), and add up to its count, which is no more than they hold; a completion counts at least as many as
-   left out; and an item says that an original stands only where something stood before, and always when it was to be
-   overwritten. Checked with 13, right after 10. Pins: `listed_tests.rs`.
+8. **"the list of failures isn't true"** (14), which holds the items it isn't sure of too (each at its source as it was,
+   or, after a rename inside one volume, whole at its place; none on a `write-complete`): only a transfer told to carry
+   on has a list (`Transfer::carries_on`); its items were picked, are of the kind it says (a picked folder may read as a
+   file, where no scan told its kind and the disk wouldn't), and add up to its count, which is no more than they hold; a
+   folder holds just the files it says, or says that nobody counted; a completion counts at least as many as left out;
+   and an item says that an original stands only where something stood before, and always when it was to be overwritten.
+   Checked with 13, right after 10. Pins: `listed_tests.rs`.
 9. **"a rollback left new files"** (7), on `write-cancelled` only: `RolledBack` leaves no destination entry the step
    created (by path, against the before snapshot) at a user's name, beyond the event's `recovered` paths, and a new
    folder stays only to hold something kept (a scratch leftover, a recovered original: the reversal prunes created

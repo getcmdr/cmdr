@@ -122,6 +122,14 @@ impl OwnWrites for Fence {
     fn refuses(&self, _path: &Path) -> bool {
         self.moments.refuse()
     }
+
+    fn bad_spot(&self, source: &Path) -> Option<(u64, i32)> {
+        self.moments.cant_read(source).then_some((0, crate::host::BAD_SPOT))
+    }
+
+    fn loses_the_answer(&self, _to: &Path) -> Option<bool> {
+        self.moments.lose_the_answer()
+    }
 }
 
 /// Whether a link holding `target` leads to something at or under its own
