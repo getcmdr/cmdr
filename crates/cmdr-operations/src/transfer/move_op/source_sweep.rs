@@ -92,7 +92,8 @@ pub(super) struct SourceSweep {
     /// only decides what the sweep SAYS about a source, not what it removes.
     skipped: HashMap<PathBuf, NotLanded>,
     /// Links back up their own path the scan left out
-    /// (`ScanResult::loops_left_out`): known, so no newcomer, and never looked into.
+    /// (`ScanResult::loops_left_out`), and the folders it couldn't open (`ScanResult::unreadable`):
+    /// known, so no newcomer, and never looked into.
     loops: HashSet<PathBuf>,
     /// Where the move landed, when nobody was warned about extra data streams its
     /// drive can't store: an original that would lose some stays.
@@ -160,7 +161,10 @@ impl SourceSweep {
             per_source,
             scanned_paths,
             skipped,
-            loops: scan_result.loops_left_out.iter().cloned().collect(),
+            loops: (scan_result.loops_left_out.iter())
+                .chain(scan_result.unreadable.iter().map(|folder| &folder.path))
+                .cloned()
+                .collect(),
             streams_unwarned_at: None,
         }
     }

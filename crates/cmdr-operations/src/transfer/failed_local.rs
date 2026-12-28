@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use cmdr_fs::disk as fs;
 
 use crate::carry_on::{AtItsPlace, FailedItem, SourceLook};
+use crate::scan_cache::UnreadableFolder;
 use crate::state::WriteOperationState;
 use crate::types::WriteOperationError;
 use crate::validation::{is_real_directory, path_exists_or_is_symlink};
@@ -53,6 +54,8 @@ pub(super) struct FailedLocal<'a> {
     pub(super) is_folder: bool,
     /// The files in a folder, where somebody counted them.
     pub(super) files: usize,
+    /// Nobody did.
+    pub(super) is_uncounted: bool,
     pub(super) place: &'a Place,
 }
 
@@ -82,12 +85,47 @@ impl FailedLocal<'_> {
             path: engine_text(self.original),
             is_folder: self.is_folder,
             files: self.files,
+            is_uncounted: self.is_uncounted,
             place: engine_text(path),
             error,
             source,
             at_its_place,
         })
     }
+}
+
+/// Asks about each folder the scan couldn't open, before anything is written: one the operation goes on
+/// without is on its list, stays where it is, and the scan's `files` have none of it. `landing` answers
+/// where it was to go.
+///
+/// # Errors
+///
+/// The failure of the first one the operation stops at, as the scan's own.
+pub(super) fn leave_out_unreadable(
+    state: &WriteOperationState,
+    unreadable: &[UnreadableFolder],
+    landing: impl Fn(&Path) -> Option<PathBuf>,
+) -> Result<(), WriteOperationError> {
+    for UnreadableFolder { path, .. } in unreadable {
+        state.carry_on.note_uncounted(engine_text(path));
+    }
+    for UnreadableFolder { path, error } in unreadable {
+        let place = landing(path).map(|at| Place::before(state, || at));
+        let is_left_out = place.is_some_and(|place| {
+            let failed = FailedLocal {
+                original: path,
+                is_folder: true,
+                files: 0,
+                is_uncounted: true,
+                place: &place,
+            };
+            failed.is_left_out(state, error)
+        });
+        if !is_left_out {
+            return Err(error.clone());
+        }
+    }
+    Ok(())
 }
 
 /// ❗ `SourceNotFound` is what every missing path reads as here, the destination's folder included, so
@@ -143,6 +181,7 @@ mod tests {
                 original: &original,
                 is_folder: false,
                 files: 1,
+                is_uncounted: false,
                 place: &Place::before(&state, || dir.join("to").join("gone.txt")),
             };
             assert_eq!(failed.is_left_out(&state, &error), gone.is_none(), "{gone:?} left");
@@ -177,6 +216,7 @@ mod tests {
                 original: &original,
                 is_folder: false,
                 files: 1,
+                is_uncounted: false,
                 place: &Place::before(&state, || dir.join("to").join("bad.txt")),
             };
             assert_eq!(failed.is_left_out(&state, &error), goes_on, "there: {is_there}");
@@ -194,6 +234,7 @@ mod tests {
             original: &original,
             is_folder: false,
             files: 1,
+            is_uncounted: false,
             place: &Place::before(&state, || dir.join("gone").join("here.txt")),
         };
         assert!(!failed.is_left_out(&state, &WriteOperationError::SourceNotFound { path: "x".into() }));

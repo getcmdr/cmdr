@@ -591,6 +591,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                 dest: &dest_item_path,
                                 is_folder: source_is_dir,
                                 files: 1,
+                                is_uncounted: false,
                                 replaces: replaces.overwrites(),
                             };
                             let leaves = SourceHint::leaves_of(hint);

@@ -156,6 +156,9 @@ impl Volume for InMemoryVolume {
             })?;
 
             let target_dir = self.normalize(path);
+            if self.unreadable_folders.read_ignore_poison().contains(&*target_dir) {
+                return Err(super::scan::no_rights(path));
+            }
             if self.held_folders_only && *target_dir != *self.root && *target_dir != *super::slash() {
                 match entries.get(&*target_dir) {
                     None => return Err(VolumeError::NotFound(shown(&target_dir))),
@@ -733,7 +736,7 @@ impl Volume for InMemoryVolume {
         Box::pin(async move {
             // A device breathes at every call (`with_yielding`; a no-op otherwise).
             self.breathe().await;
-            self.scan_subtree(path, crate::os_junk_files::OsJunkFiles::Include)
+            self.scan_subtree(path, crate::os_junk_files::OsJunkFiles::Include, None)
         })
     }
 
@@ -753,7 +756,7 @@ impl Volume for InMemoryVolume {
             let mut per_path = Vec::with_capacity(paths.len());
             for path in paths {
                 boundary.check().await?;
-                let scan = self.scan_subtree(path, boundary.os_junk())?;
+                let scan = self.scan_subtree(path, boundary.os_junk(), boundary.unreadable().as_deref())?;
                 if let Some(recorder) = boundary.recorder() {
                     self.record_subtree(path, recorder.as_ref(), boundary.os_junk());
                 }

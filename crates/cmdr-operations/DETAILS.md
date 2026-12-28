@@ -4110,8 +4110,20 @@ yet): without it the first failure ends the operation. `carry_on.rs` holds the s
 - **Who asks is whoever knows the ONE item it's about**: the merge walk for a leaf or a folder it couldn't open, a
   driver's closure for a picked source, the one-pass extract for a member. ❌ Never a frame further up. The looks each
   side needs are in `transfer/volume/failed_item.rs` and `transfer/failed_local.rs`.
-- **Never judged, so always a stop**: the scan, the destination folder and the first look at a picked source's name
-  there, a barrier, and the removal of an original.
+- **A folder the scan has no rights to open** is one item of the list, and nothing of it is copied, moved, or removed;
+  any other failure of the scan stops the job. ❗ Nobody saw what's in it, so the item says so (`holds_uncounted`), as
+  does a folder above it that is listed whole, and its `files` is ❌ never read as a count of what it holds.
+  - Locally the walk leaves it out (`ScanResult::unreadable`), and `leave_out_unreadable` puts it on the list before
+    anything is written. A staged move also hands it to its source sweep as a failed item, or an EMPTY one would go with
+    an `rmdir` that nothing refuses.
+  - Between volumes the backend's scan goes on past it (`ScanBoundary::going_on_past`), and the transfer's own walk
+    meets it again and lists it. So one that opens by then is transferred after all, and one that doesn't has an empty
+    folder at the destination, which the walk makes before it lists. A phone over MTP and an archive have a scan of
+    their own, which stops.
+  - A move that renames opens only the folders it merges, so any other goes over whole with what's in it.
+  - A preview that met one failed, so the operation walks for itself (`await_claimed_preview`).
+- **Never judged, so always a stop**: the rest of the scan, the destination folder and the first look at a picked
+  source's name there, a barrier, and the removal of an original.
 - **A refused name goes on the list without a question** (§ "A name the destination refuses" is for an engine that
   stops): asking about each would hold up the rest.
 - **The list is `NotTransferred`** on `write-complete`, `write-error`, and `write-cancelled`: the first 500 items, each
@@ -4128,7 +4140,7 @@ yet): without it the first failure ends the operation. `carry_on.rs` holds the s
 Held by the safety oracle too (clauses 13 and 14, `src/transfer/volume/DETAILS.md` § "The step oracle"), over generated
 programs with failures scripted into both engines (`src/fuzzing/DETAILS.md`). Pinned by `carry_on_tests.rs` (the
 decision), `carry_on_volume_tests.rs`, `carry_on_local_tests.rs`, `carry_on_drive_tests.rs` (what a drive can't read),
-and `carry_on_archive_tests.rs`.
+`carry_on_unreadable_tests.rs` (folders that won't open), and `carry_on_archive_tests.rs`.
 
 ## Archive edits
 

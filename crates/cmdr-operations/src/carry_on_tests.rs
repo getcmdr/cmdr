@@ -22,6 +22,7 @@ fn item<'a>(path: &str, error: &'a WriteOperationError) -> FailedItem<'a> {
         path: path.to_owned(),
         is_folder: false,
         files: 1,
+        is_uncounted: false,
         place: format!("/to{path}"),
         error,
         source: SourceLook::NotAsked,
@@ -122,6 +123,29 @@ fn a_folder_takes_along_what_failed_in_it_past_the_cap_too() {
         NOT_TRANSFERRED_CAP + 2 + 1,
         "the folder's two, and its neighbor's one"
     );
+}
+
+/// ❗ Nobody knows what's in a folder that wouldn't open, so neither that one nor a folder above it says
+/// that its count is what it holds.
+#[test]
+fn a_folder_above_one_that_wouldnt_open_claims_no_count_either() {
+    let state = carrying_on();
+    state.carry_on.note_uncounted("/photos/closed".into());
+    let failure = denied("/a");
+    let folder = |path: &str| FailedItem {
+        is_folder: true,
+        files: 40,
+        ..item(path, &failure)
+    };
+    for path in ["/photos", "/photos/closed", "/photos/closed two", "/other"] {
+        assert!(state.leaves_out(folder(path)));
+    }
+    let list = state.carry_on.not_transferred().expect("a list");
+    let uncounted: Vec<&str> = (list.items.iter())
+        .filter(|item| item.holds_uncounted)
+        .map(|item| &*item.path)
+        .collect();
+    assert_eq!(uncounted, ["/photos", "/photos/closed"]);
 }
 
 /// ❗ The failure that ends an operation climbs out through folders and drivers that would each take

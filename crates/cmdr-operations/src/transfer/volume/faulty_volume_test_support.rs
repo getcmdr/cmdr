@@ -300,6 +300,7 @@ impl<V: Volume + 'static> Volume for FaultyVolume<V> {
         create_directory_errors_on_existing_dir,
         scan_for_copy,
         scan_for_copy_batch,
+        scan_for_copy_batch_with_boundary,
         scan_for_conflicts,
         apply_metadata,
         metadata_caps,

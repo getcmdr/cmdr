@@ -442,6 +442,7 @@ async fn leaf_stopped_short(
         dest: &dest,
         is_folder: false,
         files: 1,
+        is_uncounted: false,
         replaces,
     };
     if ends.leaves_out(failed, &error).await {
@@ -654,18 +655,19 @@ pub(super) async fn leave_failed_child(
         return false;
     }
     let is_folder = child.is_folder;
-    let (files, bytes) = if is_folder {
+    let (files, bytes, is_uncounted) = if is_folder {
         // One that can't be counted (it may be the folder itself that can't be read) is one item.
         let counted = pool.drive(ends.source.scan_for_copy(child.source)).await;
-        counted.map_or((0, 0), |scan| (scan.file_count, scan.total_bytes))
+        counted.map_or((0, 0, true), |scan| (scan.file_count, scan.total_bytes, false))
     } else {
-        (1, child.size.unwrap_or(0))
+        (1, child.size.unwrap_or(0), false)
     };
     let failed = Failed {
         source: child.source,
         dest: child.dest,
         is_folder,
         files,
+        is_uncounted,
         replaces: child.replaces,
     };
     if !pool.drive(ends.leaves_out(failed, error)).await {

@@ -37,6 +37,8 @@ pub(super) struct Failed<'a> {
     pub(super) is_folder: bool,
     /// The files a scan counted in a folder. 0 where nobody could.
     pub(super) files: usize,
+    /// Nobody could: the folder itself, or one in it, wouldn't open.
+    pub(super) is_uncounted: bool,
     /// Whether it was to replace what has that place.
     pub(super) replaces: bool,
 }
@@ -91,6 +93,7 @@ impl Ends<'_> {
             path: failed_path_text(item.source),
             is_folder: item.is_folder,
             files: item.files,
+            is_uncounted: item.is_uncounted,
             place: failed_path_text(item.dest),
             error,
             source,
@@ -205,7 +208,14 @@ impl Ends<'_> {
         error: &WriteOperationError,
     ) -> bool {
         let files = if source.is_folder { leaves.files } else { 1 };
-        if !self.leaves_out_as(Failed { files, ..source }, error).await {
+        // Without a scan's word on it, a folder's one file stands for whatever it holds.
+        let is_uncounted = source.is_folder && !leaves.is_folder;
+        let source = Failed {
+            files,
+            is_uncounted,
+            ..source
+        };
+        if !self.leaves_out_as(source, error).await {
             return false;
         }
         // The caller counts a source left out whole as one item, and here its files are known.
@@ -246,6 +256,7 @@ mod tests {
                 dest: &dest,
                 is_folder: false,
                 files: 1,
+                is_uncounted: false,
                 replaces: false,
             };
             assert_eq!(ends.leaves_out_as(failed, &missing).await, listed);
@@ -285,6 +296,7 @@ mod tests {
                 dest: &dest,
                 is_folder: false,
                 files: 1,
+                is_uncounted: false,
                 replaces: false,
             };
             assert_eq!(
@@ -329,6 +341,7 @@ mod tests {
                 dest: &source,
                 is_folder: false,
                 files: 1,
+                is_uncounted: false,
                 replaces: false,
             };
             assert_eq!(

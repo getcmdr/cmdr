@@ -488,6 +488,7 @@ pub(super) fn move_with_rename(
                     is_folder: folders.contains(source.as_path()),
                     // The unit of a rename is the item, whatever it holds.
                     files: 1,
+                    is_uncounted: true,
                     place: &place,
                 };
                 // ❗ A merge that stopped partway isn't an item that failed: what it moved, moved.

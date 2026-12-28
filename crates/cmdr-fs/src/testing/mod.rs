@@ -61,6 +61,7 @@ mod pretend_listing;
 pub mod scan_recording;
 mod slow_volume;
 pub mod tcp_proxy;
+pub(crate) mod unreadable_folder;
 pub mod watch_answers;
 mod wedged_volume;
 
@@ -77,6 +78,7 @@ pub use platform::*;
 pub use played_twin::{PlayedTwin, plays_twins_in};
 pub use pretend_listing::{PretendListing, pretend_names_in};
 pub use slow_volume::SlowVolume;
+pub use unreadable_folder::UnreadableFolder;
 pub use wedged_volume::WedgedVolume;
 
 /// A volume id for a test's own volume, from any text. Its own door, so a search for

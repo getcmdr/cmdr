@@ -24,7 +24,8 @@ use crate::scan_cache::ScanResult;
 use crate::scan_source_tracker::FileVerdict;
 use crate::scope::OpScope;
 use crate::state::{FileInfo, WriteOperationState};
-use crate::transfer::failed_local::{FailedLocal, Place};
+use crate::transfer::failed_local::{FailedLocal, Place, leave_out_unreadable};
+use crate::transfer::named_destination::Landings;
 use crate::transfer::recovered_name::take_kept_originals;
 use crate::transfer_tree::TreeLeaf;
 use crate::types::{
@@ -176,6 +177,7 @@ pub(in crate::transfer) fn leave_out_failed(
         original: &file.path,
         is_folder: false,
         files: 1,
+        is_uncounted: false,
         place,
     };
     if !failed.is_left_out(totals.state, &error) {
@@ -381,6 +383,40 @@ pub(super) fn leave_loops_out(
             skip_reason: Some(SkipReason::LinkLoop),
         });
     }
+}
+
+/// Leaves out each folder the scan couldn't open ([`leave_out_unreadable`]): counted as one item, and with
+/// a verdict of its own for a picked one no file of which was scanned, since nothing walks it.
+pub(super) fn leave_unreadable_out(
+    events: &dyn OperationEventSink,
+    operation_id: &OperationId,
+    state: &WriteOperationState,
+    sources: &[PathBuf],
+    scan: &ScanResult,
+    landings: &Landings,
+) -> Result<(), WriteOperationError> {
+    if scan.unreadable.is_empty() {
+        return Ok(());
+    }
+    leave_out_unreadable(state, &scan.unreadable, |folder| landings.of(folder))?;
+    state.settle(NotLanded::FAILED.ending(0), scan.unreadable.len());
+    for source in sources {
+        let is_failed = scan.unreadable.iter().any(|folder| folder.path.starts_with(source));
+        if !is_failed || scan.files.iter().any(|file| file.path.starts_with(source)) {
+            continue;
+        }
+        if scan.unreadable.iter().any(|folder| folder.path == *source) {
+            state.endings.source_left_out(true);
+        }
+        events.emit_source_item_done(WriteSourceItemDoneEvent {
+            operation_id: operation_id.to_string(),
+            source_path: crate::wire_paths::engine_text(source),
+            source_removed: false,
+            outcome: SourceItemOutcome::Failed,
+            skip_reason: None,
+        });
+    }
+    Ok(())
 }
 
 /// Close out the copy's ledger: journal the destination directories it created,

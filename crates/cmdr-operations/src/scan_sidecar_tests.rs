@@ -34,6 +34,7 @@ struct Walked {
 
 fn walk(sources: &[PathBuf], sidecars: &SidecarRule) -> Walked {
     let ctx = WalkContext::<'_, String> {
+        on_unreadable_folder: &|_, _| false,
         on_out_of_reach: &|_| {},
         listings: &PANE_ORDER_LISTINGS,
         protected: None,

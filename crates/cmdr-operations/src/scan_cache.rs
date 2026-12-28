@@ -35,7 +35,7 @@ use std::path::{Path, PathBuf};
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 
 use super::transfer_tree::{NodeId, TreeModel, TreeOrder, built, from_local_scan};
-use super::types::ScanPreviewPurpose;
+use super::types::{ScanPreviewPurpose, WriteOperationError};
 use cmdr_fs::volume::{CopyScanResult, ScannedFile};
 
 #[path = "scan_cache_previews.rs"]
@@ -229,6 +229,7 @@ impl CachedScanResult {
             tree: self.tree,
             loops_left_out: self.loops_left_out,
             out_of_reach: self.out_of_reach,
+            unreadable: Vec::new(),
         }
     }
 }
@@ -359,6 +360,18 @@ pub(super) struct ScanResult<K = PathBuf> {
     /// (`WalkContext::on_out_of_reach`). Whoever acts on this result owes
     /// `out_of_reach::note_unreached_paths`, so the completion names it.
     pub out_of_reach: Vec<PathBuf>,
+    /// The folders the walk left out because they wouldn't open, for an operation that carries on past
+    /// a failure (`carry_on.rs`); in none of the lists and counts above. Whoever acts on this result
+    /// owes each of them the question whether the operation goes on without it. ❗ What's in one is
+    /// unknown. Empty from a preview, which fails on the first.
+    pub unreadable: Vec<UnreadableFolder>,
+}
+
+/// A folder a walk couldn't open, and why.
+#[derive(Debug, Clone)]
+pub(super) struct UnreadableFolder {
+    pub(super) path: PathBuf,
+    pub(super) error: WriteOperationError,
 }
 
 impl ScanResult<AppPathBuf> {
@@ -380,6 +393,7 @@ impl ScanResult<AppPathBuf> {
             tree: self.tree,
             loops_left_out: self.loops_left_out,
             out_of_reach: self.out_of_reach,
+            unreadable: self.unreadable,
         }
     }
 }

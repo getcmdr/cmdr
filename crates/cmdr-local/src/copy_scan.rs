@@ -11,8 +11,11 @@
 use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::apple_double::SidecarRule;
 use cmdr_fs::file_identity::{SeenNodes, device_of};
+use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::os_junk_files::OsJunkFiles;
-use cmdr_fs::volume::{BatchScanResult, CopyScanResult, ScanBoundary, ScanRecorder, ScanStop, VolumeError};
+use cmdr_fs::volume::{
+    BatchScanResult, CopyScanResult, ScanBoundary, ScanRecorder, ScanStop, UnreadableFolders, VolumeError,
+};
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
@@ -52,11 +55,15 @@ pub(crate) struct Subtree {
 ///
 /// `os_junk` leaves out the OS junk files a transfer won't write (#314, #1305),
 /// below the selection only, like the sidecars.
+///
+/// `unreadable` hears of each folder the account may not open, which the walk then goes on past. `None`:
+/// the first of them fails it.
 pub(crate) fn scan_subtree<'a>(
     subtree: Subtree,
     stop: ScanStop,
     recorder: Option<Arc<dyn ScanRecorder>>,
     os_junk: OsJunkFiles,
+    unreadable: Option<Arc<UnreadableFolders>>,
 ) -> Boxed<'a, CopyScanResult> {
     let Subtree {
         os: abs_path,
@@ -97,14 +104,30 @@ pub(crate) fn scan_subtree<'a>(
                     || !(is_walked_sidecar(&sidecars, entry)
                         || os_junk.leaves_out(entry.file_name(), entry.file_type().is_dir()))
             });
+            // The folder the walk goes into next, as the OS and as the caller spell it.
+            let mut entering: Option<(PathBuf, AppPathBuf)> = None;
             for entry in walk.by_ref() {
                 if stop.should_stop_blocking() {
                     return Err(cmdr_fs::volume::scan_stopped());
                 }
-                let entry = entry.map_err(|e| VolumeError::IoError {
-                    message: e.to_string().into(),
-                    raw_os_error: None,
-                })?;
+                let entered = entering.take();
+                let entry = match entry {
+                    Ok(entry) => entry,
+                    Err(e) => {
+                        let is_left_out = entered.is_some_and(|(os, at)| {
+                            unreadable.as_ref().is_some_and(|unreadable| {
+                                os == e.path() && unreadable.goes_on_without(&at, &wont_open(&at, e.io_error()))
+                            })
+                        });
+                        if is_left_out {
+                            continue;
+                        }
+                        return Err(VolumeError::IoError {
+                            message: e.to_string().into(),
+                            raw_os_error: None,
+                        });
+                    }
+                };
                 let ft = entry.file_type();
                 if ft.is_file() {
                     file_count += 1;
@@ -122,10 +145,13 @@ pub(crate) fn scan_subtree<'a>(
                         }
                     }
                 } else if ft.is_dir() {
-                    if let Some(recorder) = &recorder
+                    if (recorder.is_some() || unreadable.is_some())
                         && let Some(at) = names.of(&entry)
                     {
-                        recorder.dir(&at);
+                        if let Some(recorder) = &recorder {
+                            recorder.dir(&at);
+                        }
+                        entering = unreadable.is_some().then(|| (entry.path().to_path_buf(), at));
                     }
                     // The top-level stat below counts the scanned folder itself,
                     // a selected link to one included.
@@ -186,6 +212,17 @@ pub(crate) fn scan_subtree<'a>(
     })
 }
 
+/// What the folder at `at` that didn't open with `error` answers, typed by the OS's own code.
+fn wont_open(at: &AppPath, error: &std::io::Error) -> VolumeError {
+    match OsErrorClass::of_io(error) {
+        Some(OsErrorClass::AccessDenied | OsErrorClass::NotPermitted) => VolumeError::PermissionDenied {
+            path: at.wire().into_owned(),
+            raw_os_error: error.raw_os_error(),
+        },
+        _ => VolumeError::from_io_without_path(error),
+    }
+}
+
 /// Whether `stat_error`, a following `stat` of the selected `path`, is a link whose target is
 /// gone, rather than nothing at `path` at all, or a target on a server that's out.
 fn leads_nowhere(stat_error: &std::io::Error, path: &std::path::Path) -> bool {
@@ -227,6 +264,7 @@ pub(crate) fn scan_batch<'a>(
                 boundary.stop(),
                 boundary.recorder().cloned(),
                 boundary.os_junk(),
+                boundary.unreadable(),
             )
             .await?;
             boundary.counted(&scan).await?;

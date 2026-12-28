@@ -245,6 +245,7 @@ impl LinkPass<'_> {
             dest: &link.dest,
             is_folder: false,
             files: 1,
+            is_uncounted: false,
             replaces,
         };
         ends.leaves_out(failed, failure).await

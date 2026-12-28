@@ -39,6 +39,8 @@ pub(crate) struct CarryOn {
     replaced: Mutex<Vec<String>>,
     broken_archive: Mutex<Option<WriteOperationError>>,
     bad_spots: Mutex<BadSpots>,
+    /// The folders a scan couldn't open, by their wire paths on the source.
+    uncounted: Mutex<Vec<String>>,
 }
 
 /// The files the source's drive couldn't read ([`WriteOperationError::SourceDamaged`]).
@@ -68,13 +70,16 @@ struct LeftOutItems {
     unlisted: Vec<(Box<str>, usize)>,
 }
 
+/// Whether the wire path `path` is `folder` or something in it.
+fn is_at_or_in(path: &str, folder: &str) -> bool {
+    path.strip_prefix(folder)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/') || folder.ends_with('/'))
+}
+
 impl LeftOutItems {
     /// Takes every item under `folder` back, listed or only counted, and answers how many files they are.
     fn take_what_is_in(&mut self, folder: &str) -> usize {
-        let is_in_it = |path: &str| {
-            path.strip_prefix(folder)
-                .is_some_and(|rest| rest.starts_with('/') || folder.ends_with('/'))
-        };
+        let is_in_it = |path: &str| path != folder && is_at_or_in(path, folder);
         let listed = self.items.extract_if(.., |item| is_in_it(&item.path));
         let listed: usize = listed.map(|item| item.files).sum();
         let unlisted = self.unlisted.extract_if(.., |(path, _)| is_in_it(path));
@@ -119,6 +124,7 @@ impl CarryOn {
     }
 
     fn list(&self, failed: FailedItem<'_>) {
+        let holds_uncounted = failed.is_folder && (failed.is_uncounted || self.holds_uncounted(&failed.path));
         let mut left_out = self.left_out.lock_ignore_poison();
         // A folder that stays whole takes along what failed in it before: a staged move can meet both.
         let inside = match failed.is_folder {
@@ -138,6 +144,7 @@ impl CarryOn {
                 path: failed.path,
                 is_folder: failed.is_folder,
                 files,
+                holds_uncounted,
                 reason: failed.error.clone(),
                 original_stands: failed.at_its_place == AtItsPlace::TheOriginal,
             });
@@ -164,11 +171,7 @@ impl CarryOn {
 
     fn is_in_a_replaced(&self, place: &str) -> bool {
         let replaced = self.replaced.lock_ignore_poison();
-        replaced.iter().any(|root| {
-            place
-                .strip_prefix(root.as_str())
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/') || root.ends_with('/'))
-        })
+        replaced.iter().any(|root| is_at_or_in(place, root))
     }
 
     /// The one stream an archive is read through broke with `error`, so nothing after that point can be
@@ -181,6 +184,17 @@ impl CarryOn {
     /// ([`Self::note_broken_archive`]).
     pub(crate) fn broken_archive(&self) -> Option<WriteOperationError> {
         self.broken_archive.lock_ignore_poison().clone()
+    }
+
+    /// A scan couldn't open the folder at `path` (its wire text), so nobody knows what's in it.
+    pub(crate) fn note_uncounted(&self, path: String) {
+        self.uncounted.lock_ignore_poison().push(path);
+    }
+
+    /// Whether the folder at `path` is one nobody could open, or holds one.
+    fn holds_uncounted(&self, path: &str) -> bool {
+        let uncounted = self.uncounted.lock_ignore_poison();
+        uncounted.iter().any(|folder| is_at_or_in(folder, path))
     }
 
     /// Asked right before a file is read, for [`Self::read_whole`].
@@ -275,6 +289,8 @@ pub(crate) struct FailedItem<'a> {
     pub(crate) is_folder: bool,
     /// What a scan counted in a folder; 0 where nobody could count.
     pub(crate) files: usize,
+    /// Nobody could count what's in the folder now, whatever a scan could.
+    pub(crate) is_uncounted: bool,
     /// The wire path of the place it was to take.
     pub(crate) place: String,
     pub(crate) error: &'a WriteOperationError,

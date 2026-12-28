@@ -248,7 +248,10 @@ impl Walk {
     /// listing then reads it from scratch and words any refusal.
     fn level_with_sizes(&mut self, dir: &Path, depth: usize) -> Option<Entries> {
         #[cfg(any(test, feature = "testing"))]
-        if crate::dir_read::hidden_loops::played::plays(dir) || crate::testing::plays_twins_in(dir) {
+        if crate::dir_read::hidden_loops::played::plays(dir)
+            || crate::testing::plays_twins_in(dir)
+            || crate::testing::unreadable_folder::refuse_listing(dir).is_err()
+        {
             return None;
         }
         let entries = match (self.with_sizes?)(dir) {

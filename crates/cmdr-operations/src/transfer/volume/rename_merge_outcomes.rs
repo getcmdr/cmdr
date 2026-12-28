@@ -61,6 +61,7 @@ impl MergeLevel {
             is_folder: merges_as_a_directory(entry),
             // The unit of a rename is the item, whatever it holds.
             files: 1,
+            is_uncounted: true,
             replaces,
         };
         ctx.leaves_out(failed, error).await

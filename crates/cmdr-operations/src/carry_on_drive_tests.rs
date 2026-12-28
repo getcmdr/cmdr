@@ -20,7 +20,7 @@ use crate::transfer::volume::{FaultyOp, FaultyVolume};
 use crate::types::{ConflictResolution, NotTransferred, WriteOperationError};
 use crate::undo_test_support::{Journaled, Route};
 
-const FILES: [&str; 7] = [
+pub(crate) const FILES: [&str; 7] = [
     "photos/a.txt",
     "photos/deep/b.txt",
     "photos/deep/c.txt",
@@ -42,14 +42,14 @@ impl OwnWrites for Drive {
     }
 }
 
-struct OnDisk {
-    journaled: Journaled,
-    dir: TestDir,
+pub(crate) struct OnDisk {
+    pub(crate) journaled: Journaled,
+    pub(crate) dir: TestDir,
 }
 
 impl OnDisk {
     /// `staged`: every item counts as another disk's, so a move copies first.
-    fn new(carries_on: bool, staged: bool, unreadable: &[&str]) -> Self {
+    pub(crate) fn new(carries_on: bool, staged: bool, unreadable: &[&str]) -> Self {
         Self::answering(carries_on, staged, unreadable, (0, BAD_SPOT))
     }
 
@@ -77,7 +77,7 @@ impl OnDisk {
         Self { journaled, dir }
     }
 
-    async fn run(&self, is_move: bool) {
+    pub(crate) async fn run(&self, is_move: bool) {
         let sources = PICKED.map(|name| app_path_of(&self.dir.join("from").join(name)));
         let (into, events) = (app_path_of(&self.dir.join("to")), self.journaled.events.clone());
         let route = Route::on_the_disk(is_move);
@@ -87,11 +87,11 @@ impl OnDisk {
             .await;
     }
 
-    fn at_source(&self, path: &str) -> bool {
+    pub(crate) fn at_source(&self, path: &str) -> bool {
         holds(&self.dir.join("from").join(path), path.as_bytes())
     }
 
-    fn at_dest(&self, path: &str) -> bool {
+    pub(crate) fn at_dest(&self, path: &str) -> bool {
         holds(&self.dir.join("to").join(path), path.as_bytes())
     }
 }
@@ -105,7 +105,7 @@ fn holds(path: &Path, bytes: &[u8]) -> bool {
     std::fs::read(path).is_ok_and(|held| held == bytes)
 }
 
-fn finished(journaled: &Journaled) -> NotTransferred {
+pub(crate) fn finished(journaled: &Journaled) -> NotTransferred {
     let complete = journaled.events.complete.lock_ignore_poison();
     let failed = journaled.events.errors.lock_ignore_poison();
     let complete = complete
@@ -117,7 +117,7 @@ fn finished(journaled: &Journaled) -> NotTransferred {
         .expect("❗ and lists what it couldn't read")
 }
 
-fn stopped(journaled: &Journaled) -> (WriteOperationError, Option<NotTransferred>) {
+pub(crate) fn stopped(journaled: &Journaled) -> (WriteOperationError, Option<NotTransferred>) {
     let complete = journaled.events.complete.lock_ignore_poison();
     assert!(complete.is_empty(), "❗ it must not finish: {complete:?}");
     let failed = journaled.events.errors.lock_ignore_poison();
@@ -238,12 +238,12 @@ async fn without_the_switch_a_bad_spot_stops_the_job_as_it_always_did() {
 
 // ---- Between volumes ----
 
-type Faulty = FaultyVolume<InMemoryVolume>;
+pub(crate) type Faulty = FaultyVolume<InMemoryVolume>;
 
-struct Between {
-    journaled: Journaled,
-    source: Arc<Faulty>,
-    dest: Arc<InMemoryVolume>,
+pub(crate) struct Between {
+    pub(crate) journaled: Journaled,
+    pub(crate) source: Arc<Faulty>,
+    pub(crate) dest: Arc<InMemoryVolume>,
 }
 
 fn unread() -> VolumeError {
@@ -251,7 +251,12 @@ fn unread() -> VolumeError {
 }
 
 impl Between {
-    async fn new(carries_on: bool, kind: BackendKind, ops: usize, faults: impl FnOnce(Faulty) -> Faulty) -> Self {
+    pub(crate) async fn new(
+        carries_on: bool,
+        kind: BackendKind,
+        ops: usize,
+        faults: impl FnOnce(Faulty) -> Faulty,
+    ) -> Self {
         let journaled = Journaled::with(|engine| {
             let engine = engine.barrier_interval(Duration::ZERO);
             if carries_on {
@@ -280,7 +285,7 @@ impl Between {
         }
     }
 
-    async fn run(&self, is_move: bool) {
+    pub(crate) async fn run(&self, is_move: bool) {
         let route = Route {
             is_move,
             from: "src",
@@ -292,15 +297,15 @@ impl Between {
         self.journaled.transfer(route, picked, &into, skip, events).await;
     }
 
-    async fn at_source(&self, path: &str) -> bool {
+    pub(crate) async fn at_source(&self, path: &str) -> bool {
         has(&**self.source.inner(), path).await
     }
 
-    async fn at_dest(&self, path: &str) -> bool {
+    pub(crate) async fn at_dest(&self, path: &str) -> bool {
         has(&*self.dest, path).await
     }
 
-    async fn all_at_source(&self) -> bool {
+    pub(crate) async fn all_at_source(&self) -> bool {
         for path in FILES {
             if !self.at_source(path).await {
                 return false;

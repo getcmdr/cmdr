@@ -43,30 +43,31 @@ the next section.
   volume); `connection_cell.rs` (a backend's connection state packed with its session generation, § "Three questions a
   remote volume gets asked"); `channel_stream.rs` (a network backend's read path, consumer half); `scan_boundary.rs` +
   `scan_stop.rs` + `scan_recorder.rs` (the one seam a copy scan touches per entry: counts, Cancel, Pause, and the
-  transfer tree's recorder); `scan_listing_clock.rs` (an index walk's per-listing wedge timer, which a backend pauses
-  while it parks the listing by its own choice); `scan_walk.rs`, `mkdir_all.rs`, `patching.rs`, and `secret_store.rs`
-  (the bodies a stat-and-listing backend gets for free); `descent.rs` and `link_walk.rs` (whether a walk goes into a
-  folder it listed, § "A walk never loops through a link it can't see"); `listing_progress.rs` (`report_while`: a long
-  listing's running count sampled on a timer from the async side that owns `on_progress`, which can't ride into the
-  blocking reader); `http_session.rs` (the HTTP backends' shared connection lifecycle, § "The HTTP backends' connection
-  lifecycle"); `liveness.rs` (their silence watch, which tells a server gone silent from one that's only slow:
-  `crates/cmdr-webdav/DETAILS.md` § "Silent or slow") and `tls.rs` (their connect probes' TLS-refusal test, by the typed
-  `io::ErrorKind`); `app_paths.rs` (whether an app path sits under a volume root, segment-wise, and rebasing it onto a
-  moved root); `listed_once.rs` (which rows of a listing no path reaches, § "Two Unicode forms of one name");
-  `remote_paths.rs` (a server tree's `<scheme>://user@host:port` app spelling, and the ONE translation); `path_grammar/`
-  (the app-path grammar as TEXT, the frontend twin's: the `/`, `C:/`, and `//server/share/` roots and the string
-  helpers, `..` resolved lexically as they always were; its module doc is canonical; `host_app_path`, the Windows
-  walker's, index's, and trash's crossing, swaps separators over UTF-16 units, so an unpaired surrogate survives, ❌
-  never `to_string_lossy`); the path pins beside it (`path_arithmetic_pin_test.rs` over the case table's `arithmetic`
-  rows, `path_helper_pin_test.rs`, `path_order_pin_test.rs`, and `list_alloc_ceiling_test.rs`) hold the macOS and Linux
-  answers the typed app path must keep, ❌ never edited to green a change; `friendly_error/` (typed, word-free
-  classification); `usb_speed.rs` (❗ its doc comment reaches `bindings.ts`); `in_memory.rs` (the store;
-  `in_memory/knobs.rs` bends its answers, `in_memory/volume_impl.rs` is its `impl Volume`;
-  `src/volume/in_memory/keys.rs` the store's keys, § "App paths"; `src/volume/in_memory/imports.rs` its door for outside
-  bytes, the browser demo's dropped files, stored as real bytes beside the synthetic ones, no clobber, each door with an
-  app-path `_at` twin, plus the `testing`-only `replace_file_from_outside`, another client changing a file in place;
-  `src/volume/in_memory/held_image.rs`, `testing` only, everything the store holds at one moment, to build another
-  from); `conformance.rs` (+ `conformance/directory_creation.rs`, the three `create_directory_all` promises, and
+  transfer tree's recorder); `unreadable_folders.rs` (what a scan may go on without); `scan_listing_clock.rs` (an index
+  walk's per-listing wedge timer, which a backend pauses while it parks the listing by its own choice); `scan_walk.rs`,
+  `mkdir_all.rs`, `patching.rs`, and `secret_store.rs` (the bodies a stat-and-listing backend gets for free);
+  `descent.rs` and `link_walk.rs` (whether a walk goes into a folder it listed, § "A walk never loops through a link it
+  can't see"); `listing_progress.rs` (`report_while`: a long listing's running count sampled on a timer from the async
+  side that owns `on_progress`, which can't ride into the blocking reader); `http_session.rs` (the HTTP backends' shared
+  connection lifecycle, § "The HTTP backends' connection lifecycle"); `liveness.rs` (their silence watch, which tells a
+  server gone silent from one that's only slow: `crates/cmdr-webdav/DETAILS.md` § "Silent or slow") and `tls.rs` (their
+  connect probes' TLS-refusal test, by the typed `io::ErrorKind`); `app_paths.rs` (whether an app path sits under a
+  volume root, segment-wise, and rebasing it onto a moved root); `listed_once.rs` (which rows of a listing no path
+  reaches, § "Two Unicode forms of one name"); `remote_paths.rs` (a server tree's `<scheme>://user@host:port` app
+  spelling, and the ONE translation); `path_grammar/` (the app-path grammar as TEXT, the frontend twin's: the `/`,
+  `C:/`, and `//server/share/` roots and the string helpers, `..` resolved lexically as they always were; its module doc
+  is canonical; `host_app_path`, the Windows walker's, index's, and trash's crossing, swaps separators over UTF-16
+  units, so an unpaired surrogate survives, ❌ never `to_string_lossy`); the path pins beside it
+  (`path_arithmetic_pin_test.rs` over the case table's `arithmetic` rows, `path_helper_pin_test.rs`,
+  `path_order_pin_test.rs`, and `list_alloc_ceiling_test.rs`) hold the macOS and Linux answers the typed app path must
+  keep, ❌ never edited to green a change; `friendly_error/` (typed, word-free classification); `usb_speed.rs` (❗ its
+  doc comment reaches `bindings.ts`); `in_memory.rs` (the store; `in_memory/knobs.rs` bends its answers,
+  `in_memory/volume_impl.rs` is its `impl Volume`; `src/volume/in_memory/keys.rs` the store's keys, § "App paths";
+  `src/volume/in_memory/imports.rs` its door for outside bytes, the browser demo's dropped files, stored as real bytes
+  beside the synthetic ones, no clobber, each door with an app-path `_at` twin, plus the `testing`-only
+  `replace_file_from_outside`, another client changing a file in place; `src/volume/in_memory/held_image.rs`, `testing`
+  only, everything the store holds at one moment, to build another from); `conformance.rs` (+
+  `conformance/directory_creation.rs`, the three `create_directory_all` promises, and
   `conformance/modification_date.rs`, the two date ones, `src/volume/conformance/xattrs.rs`, the xattr one, and
   `src/volume/conformance/link_landing.rs`, what `can_hold_links` promises); and `host/` (what a backend needs from the
   app, as named traits; read `src/volume/host/CLAUDE.md` before writing a backend).
@@ -2183,6 +2184,13 @@ walk knows which round trip failed. ❗ Only a READ goes through it, and nothing
 directory it was listing, ❌ never from the top. `scan_walk.rs` (everything on `ScanSource`) and SMB's own walk route
 their reads through it; a backend with no session to lose (local, MTP, archive, in-memory) has nothing to wait for.
 Pinned by `scan_walk_test.rs::a_read_the_owner_rides_out_runs_again_and_counts_each_entry_once`.
+
+**A folder the account may not open fails the scan**, unless its owner built the boundary `going_on_past` an
+`UnreadableFolders` (`unreadable_folders.rs`), which then names each one: none of what's in it is in the totals, and
+only its owner knows what that means. A backend hands every listing that failed to
+`boundary.or_unreadable(folder, listed)`. ❗ Only `PermissionDenied` is the folder's own; any other failure ends the
+scan. In tests, `InMemoryVolume::set_unreadable_folder` and, over OS paths, `cmdr_fs::testing::UnreadableFolder` close a
+folder, since nothing is closed to the root account a container runs tests as.
 
 **Granularity is per backend, and uniformity would be a lie.** A backend that walks a real tree (local, SMB, MTP, and
 everything on `scan_walk`) asks per entry; one whose per-path scan is a bounded walk over an already-loaded index

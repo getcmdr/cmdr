@@ -146,6 +146,7 @@ fn a_destination_that_stayed_lets_the_move_finish() {
 fn sweep_of_one_missing_source(src: &Path) -> (Vec<PathBuf>, SourceSweep) {
     let sources = vec![src.join("a.txt")];
     let scan = ScanResult {
+        unreadable: Vec::new(),
         out_of_reach: Vec::new(),
         files: Vec::new(),
         dirs: Vec::new(),

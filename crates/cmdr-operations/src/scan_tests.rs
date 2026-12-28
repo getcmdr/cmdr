@@ -32,6 +32,7 @@ fn make_file_info(path: &str, source_root: &str) -> FileInfo {
 /// per-source accounting is what's under test, not the callbacks.
 fn plain_walk_context<'a>() -> WalkContext<'a, String> {
     WalkContext {
+        on_unreadable_folder: &|_, _| false,
         on_out_of_reach: &|_| {},
         listings: &PANE_ORDER_LISTINGS,
         // Nothing owns these walks, so there is nothing to park on.
@@ -230,6 +231,7 @@ fn run_walker_with_sources(sources: &[PathBuf]) -> WalkOutcome {
     let mut seen_inodes = HashSet::new();
     let captured = std::cell::RefCell::new(Vec::new());
     let ctx = WalkContext::<'_, String> {
+        on_unreadable_folder: &|_, _| false,
         on_out_of_reach: &|_| {},
         listings: &PANE_ORDER_LISTINGS,
         protected: None,
@@ -522,6 +524,7 @@ mod online_only_tally {
             seen: &seen,
         };
         let ctx = WalkContext {
+            on_unreadable_folder: &|_, _| false,
             on_out_of_reach: &|_| {},
             listings: &PANE_ORDER_LISTINGS,
             online_only: Some(&watch),

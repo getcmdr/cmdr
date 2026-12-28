@@ -25,6 +25,8 @@ struct FakeTree {
     /// Paths whose next read (a listing or a stat) fails as a dropped session
     /// would, once each.
     drops_at: Mutex<Vec<String>>,
+    /// Folders the account may not list.
+    closed: Vec<String>,
 }
 
 impl FakeTree {
@@ -35,6 +37,7 @@ impl FakeTree {
             asked: Mutex::new(Vec::new()),
             keeps_files: false,
             drops_at: Mutex::new(Vec::new()),
+            closed: Vec::new(),
         }
     }
 
@@ -120,6 +123,12 @@ impl ScanSource for FakeTree {
             let key = path.as_str().to_string();
             self.asked.lock_ignore_poison().push(key.clone());
             self.drop_if_armed(&key)?;
+            if self.closed.contains(&key) {
+                return Err(VolumeError::PermissionDenied {
+                    path: key,
+                    raw_os_error: None,
+                });
+            }
             self.dirs.get(&key).cloned().ok_or(VolumeError::NotFound(key))
         })
     }
@@ -1071,4 +1080,41 @@ async fn sizes_that_add_up_past_what_a_number_holds_never_wrap_round() {
         .await
         .expect("scans");
     assert_eq!((scan.total_bytes, scan.dedup_bytes), (u64::MAX, u64::MAX));
+}
+
+/// A folder the account may not open: the scan goes on without what's in it and names it, when its owner
+/// says so. ❗ A listing that fails in any other way still ends it, and so does the first closed folder of
+/// a scan nobody told.
+#[tokio::test]
+async fn a_scan_goes_on_past_a_closed_folder_only_when_told_to() {
+    let tree = || {
+        let mut tree = FakeTree::new()
+            .with_dir("/top", &[("a.txt", false, 5), ("closed", true, 0), ("open", true, 0)])
+            .with_dir("/top/closed", &[("b.txt", false, 7)])
+            .with_dir("/top/open", &[("c.txt", false, 11)]);
+        tree.closed.push("/top/closed".into());
+        tree
+    };
+    let paths = [crate::app_path!("/top").to_owned()];
+
+    let unreadable = Arc::new(crate::volume::UnreadableFolders::default());
+    let boundary = ScanBoundary::silent().going_on_past(Arc::clone(&unreadable));
+    let batch = scan_trees(&tree(), &paths, &boundary).await.expect("it goes on");
+    assert_eq!((batch.aggregate.file_count, batch.aggregate.total_bytes), (2, 16));
+    let met: Vec<String> = unreadable.met().iter().map(|path| path.wire().into_owned()).collect();
+    assert_eq!(met, ["/top/closed"]);
+
+    let untold = scan_trees(&tree(), &paths, &ScanBoundary::silent()).await;
+    assert!(
+        matches!(untold, Err(VolumeError::PermissionDenied { .. })),
+        "{untold:?}"
+    );
+
+    let unreadable = Arc::new(crate::volume::UnreadableFolders::default());
+    let boundary = ScanBoundary::silent().going_on_past(Arc::clone(&unreadable));
+    let dropped = scan_trees(&tree().dropping_at("/top/open"), &paths, &boundary).await;
+    assert!(
+        matches!(dropped, Err(VolumeError::DeviceDisconnected(_))),
+        "{dropped:?}"
+    );
 }

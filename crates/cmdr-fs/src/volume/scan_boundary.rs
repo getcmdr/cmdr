@@ -32,7 +32,9 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use crate::app_path::AppPath;
 use crate::os_junk_files::OsJunkFiles;
 
-use super::{CopyScanResult, ListingProgress, ScanOutages, ScanReadNext, ScanRecorder, ScanStop, VolumeError};
+use super::{
+    CopyScanResult, ListingProgress, ScanOutages, ScanReadNext, ScanRecorder, ScanStop, UnreadableFolders, VolumeError,
+};
 
 /// How often [`ScanBoundary::stopped`] asks the stop while a read is in
 /// flight: well under what a person notices after pressing Cancel.
@@ -54,6 +56,9 @@ pub struct ScanBoundary<'a> {
     /// Which listed files the walk leaves out entirely: not counted, not
     /// recorded, so the scan's totals are what the transfer will write.
     os_junk: OsJunkFiles,
+    /// What the scan goes on without. `None`: the first folder that won't open fails it. `Arc`-held as
+    /// the recorder is.
+    unreadable: Option<Arc<UnreadableFolders>>,
     files: AtomicUsize,
     dirs: AtomicUsize,
     bytes: AtomicU64,
@@ -69,6 +74,7 @@ impl<'a> ScanBoundary<'a> {
             recorder: None,
             outages: None,
             os_junk: OsJunkFiles::Include,
+            unreadable: None,
             files: AtomicUsize::new(0),
             dirs: AtomicUsize::new(0),
             bytes: AtomicU64::new(0),
@@ -98,6 +104,35 @@ impl<'a> ScanBoundary<'a> {
     pub fn leaving_out(mut self, os_junk: OsJunkFiles) -> Self {
         self.os_junk = os_junk;
         self
+    }
+
+    /// The scan goes on past a folder it has no permission to open, and notes it in `unreadable`.
+    pub fn going_on_past(mut self, unreadable: Arc<UnreadableFolders>) -> Self {
+        self.unreadable = Some(unreadable);
+        self
+    }
+
+    /// The entries of `folder` as `listed`, or none of them when it wouldn't open and the scan goes on
+    /// without ([`going_on_past`](Self::going_on_past)): ask it of every folder's listing that failed.
+    ///
+    /// # Errors
+    ///
+    /// `listed`'s own, for a scan that stops at it.
+    pub fn or_unreadable<T: Default>(
+        &self,
+        folder: &AppPath,
+        listed: Result<T, VolumeError>,
+    ) -> Result<T, VolumeError> {
+        listed.or_else(|error| match &self.unreadable {
+            Some(unreadable) if unreadable.goes_on_without(folder, &error) => Ok(T::default()),
+            _ => Err(error),
+        })
+    }
+
+    /// What [`going_on_past`](Self::going_on_past) set, for a walk inside `spawn_blocking` (see
+    /// [`stop`](Self::stop)).
+    pub fn unreadable(&self) -> Option<Arc<UnreadableFolders>> {
+        self.unreadable.clone()
     }
 
     /// Whether the walk leaves out the LISTED child `name` (`is_directory` per

@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use cmdr_operation_log::types::SkipReason;
 
 use super::endings::NotLanded;
+use super::scan_cache::UnreadableFolder;
 use super::state::FileInfo;
 use super::types::{SourceItemOutcome, TopLevelSkipped};
 /// Builds a map from top-level source path to the number of files it contains in the scan result.
@@ -213,6 +214,15 @@ impl SourceItemTracker {
             failed: HashSet::new(),
             reasons: HashMap::new(),
             skipped: TopLevelSkipped::default(),
+        }
+    }
+
+    /// A folder in each of `sources` wouldn't open: the source it's in ends as failed, whatever becomes
+    /// of its files.
+    pub(crate) fn note_unreadable(&mut self, sources: &[PathBuf], unreadable: &[UnreadableFolder]) {
+        for folder in unreadable {
+            let holding = sources.iter().filter(|source| folder.path.starts_with(source));
+            self.failed.extend(holding.cloned());
         }
     }
 

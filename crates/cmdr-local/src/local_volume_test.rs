@@ -408,6 +408,36 @@ async fn a_copy_scan_of_a_folder_counts_its_tree() {
     assert_eq!(result.dedup_bytes, 10);
 }
 
+/// A folder that won't open: a scan told to goes on without what's in it, named as the caller spells it,
+/// and any other fails there. Off the bulk listing on Windows too.
+#[tokio::test]
+async fn a_copy_scan_goes_on_past_a_closed_folder_only_when_told_to() {
+    use cmdr_fs::volume::{ScanBoundary, UnreadableFolders};
+    use std::fs;
+
+    let test_dir = AppTestDir::new("scan_copy_closed_test");
+    let closed = test_dir.native().join("mydir").join("closed");
+    fs::create_dir_all(closed.join("deeper")).unwrap();
+    fs::write(closed.join("unseen.txt"), "123").unwrap();
+    fs::create_dir(test_dir.native().join("mydir/open")).unwrap();
+    fs::write(test_dir.native().join("mydir/open/seen.txt"), "456789").unwrap();
+    let volume = volume_at(&test_dir);
+    let paths = [at(&volume, "mydir")];
+    let _guard = cmdr_fs::testing::UnreadableFolder::at(&closed);
+
+    let unreadable = std::sync::Arc::new(UnreadableFolders::default());
+    let boundary = ScanBoundary::silent().going_on_past(std::sync::Arc::clone(&unreadable));
+    let batch = volume
+        .scan_for_copy_batch_with_boundary(&paths, &boundary)
+        .await
+        .unwrap();
+    assert_eq!((batch.aggregate.file_count, batch.aggregate.total_bytes), (1, 6));
+    assert_eq!(unreadable.met(), [at(&volume, "mydir/closed")]);
+
+    let untold = volume.scan_for_copy_batch(&paths).await;
+    assert!(untold.is_err(), "{untold:?}");
+}
+
 /// A tree where one 1 KiB file has three names (hard links) beside a standalone 4 KiB
 /// file. `total_bytes` is the cross-volume write footprint (every link lands as its own
 /// file): 3 * 1024 + 4096 = 7168. `dedup_bytes` is the source's on-disk footprint

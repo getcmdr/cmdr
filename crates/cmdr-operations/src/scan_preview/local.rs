@@ -163,6 +163,8 @@ pub(crate) fn run_scan_preview(
         let sidecars = cmdr_fs::apple_double::SidecarRule::new();
         let refuse_mounted_volume = |path: &Path| refused_at(path, MountedVolumeAction::Delete);
         let ctx = WalkContext {
+            // Whether an operation goes on without it is the operation's, whose own walk then asks.
+            on_unreadable_folder: &|_, _| false,
             on_out_of_reach: &|path| out_of_reach.borrow_mut().push(path.to_path_buf()),
             sidecars: &sidecars,
             os_junk: state.os_junk,

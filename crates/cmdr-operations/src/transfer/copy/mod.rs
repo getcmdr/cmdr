@@ -58,7 +58,8 @@ use rollback::roll_back_and_report;
 pub(super) use scanned_dirs::create_scanned_dirs_at_destination;
 pub(super) use settle::{JournalDestUnder, LoopTotals, leave_out_failed};
 use settle::{
-    commit_journaling_created_dirs, fail_keeping_displaced_aside, leave_loops_out, stop_keeping_displaced_aside,
+    commit_journaling_created_dirs, fail_keeping_displaced_aside, leave_loops_out, leave_unreadable_out,
+    stop_keeping_displaced_aside,
 };
 pub(super) use single_item::copy_single_item;
 
@@ -161,6 +162,9 @@ pub(crate) fn copy_files_with_progress_inner(
     let tree = state.transfer_tree.reporter();
     state.endings.plan(scan_result.file_count, scan_result.total_bytes);
     leave_loops_out(events, operation_id, state, sources, &scan_result);
+
+    // Nor what wouldn't open, when the copy goes on without it.
+    leave_unreadable_out(events, operation_id, state, sources, &scan_result, &landings).map_err(|e| before.ended(e))?;
 
     // What no path reaches stays out of the copy, and the completion names it.
     crate::out_of_reach::note_unreached_paths(state, &scan_result.out_of_reach);
@@ -392,6 +396,7 @@ pub(crate) fn copy_files_with_progress_inner(
     );
 
     let mut tracker = SourceItemTracker::new(&scan_result.files);
+    tracker.note_unreadable(sources, &scan_result.unreadable);
 
     // The sync driver iterates a `&[PathBuf]`; the closure needs the matching
     // `FileInfo` per iteration (for `dest_path`, `is_symlink`, `size`, and the
