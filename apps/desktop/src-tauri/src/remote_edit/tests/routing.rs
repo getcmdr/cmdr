@@ -401,7 +401,7 @@ mod open_with {
         let door = Door::new().await;
         // allowed-fixed-temp-dir: only an absolute prefix for a pure path check; nothing is written.
         let row = std::env::temp_dir().join("test_user_1/bundle.zip/docs");
-        let row = row.to_string_lossy().into_owned();
+        let row = cmdr_fs::testing::app_path_of_native(&row).wire().into_owned();
         let split = |is_folder| {
             let listings = crate::listing_host::listings();
             let known = Some((row.as_str(), is_folder));

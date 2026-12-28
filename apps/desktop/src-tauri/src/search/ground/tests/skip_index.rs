@@ -56,7 +56,7 @@ fn every_search_reads_the_disk_anew() {
             bench
                 .drive
                 .inner
-                .create_file(&AppPathBuf::from_wire(&at(new)).expect("a path"), b"x"),
+                .create_file(&cmdr_fs::testing::app_path_of_wire(&at(new)), b"x"),
         )
         .expect("a new file");
         there.push(new.to_string());
