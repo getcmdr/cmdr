@@ -1324,6 +1324,11 @@
         return paneCommands.getFocusedPaneEntries()
     }
 
+    /** Moves the cursor of the pane showing `listingId` to the file a viewer window stepped to. */
+    export async function followViewerStep(step: { listingId: string; name: string }): Promise<void> {
+        await paneCommands.followViewerStep(step)
+    }
+
     /** Move cursor to a specific row or filename. Used by MCP move_cursor tool.
      *  Body in `move-cursor.ts`: throws when the target doesn't exist (filename
      *  not in the listing, index out of range, pane unavailable). The

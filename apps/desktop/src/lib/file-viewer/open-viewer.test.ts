@@ -3,7 +3,15 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { created } = vi.hoisted(() => ({ created: [] as { label: string; options: Record<string, unknown> }[] }))
+const { created, registerStepOrigin } = vi.hoisted(() => ({
+  created: [] as { label: string; options: Record<string, unknown> }[],
+  registerStepOrigin: vi.fn((_label: string, _listingId: string, _name: string) => Promise.resolve()),
+}))
+
+vi.mock('#lib/tauri-commands/index.js', () => ({
+  viewerRegisterStepOrigin: registerStepOrigin,
+  setWindowMaterial: () => Promise.resolve(),
+}))
 
 vi.mock('@tauri-apps/api/dpi', () => ({ LogicalPosition: vi.fn() }))
 vi.mock('@tauri-apps/api/webviewWindow', () => ({
@@ -32,6 +40,7 @@ import { openFileViewer } from './open-viewer'
 describe('openFileViewer', () => {
   beforeEach(() => {
     created.length = 0
+    registerStepOrigin.mockClear()
   })
 
   it("shows a name's bytes that aren't text the way the pane does, and opens the file by its own name", async () => {
@@ -43,5 +52,25 @@ describe('openFileViewer', () => {
     expect(created).toHaveLength(1)
     expect(created[0].options.title).toBe('caf\uFFFD.txt')
     expect(created[0].options.url).toContain(encodeURIComponent(path))
+  })
+
+  it('says which listing it opens from before the window exists, so the window can ask', async () => {
+    registerStepOrigin.mockImplementationOnce(() => {
+      expect(created).toHaveLength(0)
+      return Promise.resolve()
+    })
+
+    await openFileViewer('/photos/a.jpg', 'root', { stepOrigin: { listingId: 'lst-1', name: 'a.jpg' } })
+
+    expect(registerStepOrigin).toHaveBeenCalledExactlyOnceWith(created[0].label, 'lst-1', 'a.jpg')
+  })
+
+  it('opens the file even when it can’t say where from, and says nothing for one with no listing', async () => {
+    registerStepOrigin.mockRejectedValueOnce(new Error('gone'))
+    await openFileViewer('/photos/a.jpg', 'root', { stepOrigin: { listingId: 'lst-1', name: 'a.jpg' } })
+    await openFileViewer('/logs/app.log')
+
+    expect(created).toHaveLength(2)
+    expect(registerStepOrigin).toHaveBeenCalledOnce()
   })
 })

@@ -520,6 +520,24 @@
     "screenshot": "viewer-search.png",
     "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
   },
+  "viewer.step.lastFile": "That’s the last file in this folder.",
+  "@viewer.step.lastFile": {
+    "description": "Short notice that pops up briefly when the user presses the Next file key (N) in the file viewer while it shows the folder's last file. Nothing else happens. Subfolders don't count, so there may be folders listed after the file.",
+    "screenshot": "viewer-search.png",
+    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
+  },
+  "viewer.step.firstFile": "That’s the first file in this folder.",
+  "@viewer.step.firstFile": {
+    "description": "Short notice that pops up briefly when the user presses the Previous file key (P) in the file viewer while it shows the folder's first file. The counterpart of viewer.step.lastFile.",
+    "screenshot": "viewer-search.png",
+    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
+  },
+  "viewer.step.folderGone": "To go on to the next or previous file, open this file’s folder in a pane again.",
+  "@viewer.step.folderGone": {
+    "description": "Short notice that pops up briefly when the user presses the Next file or Previous file key (N or P) in the file viewer, but neither of the main window's two panes shows the file's folder anymore. The viewer goes through the files in the order a pane lists them, so it needs the folder open. The current file stays shown.",
+    "screenshot": "viewer-search.png",
+    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
+  },
   "viewer.toolbar.encoding.placeholder": "Encoding",
   "@viewer.toolbar.encoding.placeholder": {
     "description": "Placeholder and accessibility label for the toolbar dropdown that picks the file's text encoding (e.g. UTF-8). Shown when no encoding is selected yet. \"Encoding\" means character encoding.",

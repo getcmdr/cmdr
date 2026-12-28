@@ -987,6 +987,14 @@
     "description": "Row in the Keyboard shortcuts list: what the key does in the file viewer window. After going back from a document reached by a link (commands.viewerGoBack.label), this returns to it again, like a web browser's Forward button. The user can rebind or remove this key.",
     "screenshot": "settings-keyboard-shortcuts-page-28.png"
   },
+  "commands.viewerNextFile.label": "Go to the next file in the folder",
+  "@commands.viewerNextFile.label": {
+    "description": "Row in the Keyboard shortcuts list: what the key does in the file viewer window. The viewer shows one file of a folder; this key replaces it, in the same window, with the file listed after it in the folder. Not to be confused with commands.viewerGoForward.label, which is about links followed between documents. The user can rebind or remove this key."
+  },
+  "commands.viewerPreviousFile.label": "Go to the previous file in the folder",
+  "@commands.viewerPreviousFile.label": {
+    "description": "Row in the Keyboard shortcuts list: what the key does in the file viewer window. The opposite of commands.viewerNextFile.label: shows the file listed before this one in the folder, in the same window. The user can rebind or remove this key."
+  },
   "commands.viewerSearch.label": "Search in the file",
   "@commands.viewerSearch.label": {
     "description": "Row in the Keyboard shortcuts list: what the key does in the file viewer window. It opens the viewer's find bar, which searches the text of the open file. Read-only (the key can’t be rebound).",

@@ -242,6 +242,8 @@ export interface ExplorerAPI {
   /** `sort.toggleFolderPin`: the focused pane's folder keeps the sort it shows, or goes back to the tab's. */
   toggleFolderSortPin: () => Promise<void>
   getFocusedPane: () => 'left' | 'right'
+  /** Moves the cursor of the pane showing `listingId` to the file a viewer window stepped to. */
+  followViewerStep: (step: { listingId: string; name: string }) => Promise<void>
   /**
    * Flips "Automatic column widths" for a pane's active tab (the focused pane by default): the
    * command, View > Automatic column widths, and the header popup's check. Full view only.

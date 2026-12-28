@@ -88,6 +88,14 @@ export function createViewerMedia(deps: ViewerMediaDeps) {
   }
 
   /**
+   * The file on screen as text is a picture, PDF, or Markdown by nature: a step opened it as
+   * text, since that's the view the user reads this folder in.
+   */
+  function rememberKind(natural: ViewerContentKind): void {
+    lastMediaKind = natural
+  }
+
+  /**
    * "View as text" override for a media file. Resets the media state up front,
    * then asks the page to open a fresh full text session and swap to it. A no-op
    * for a text session (nothing to switch to).
@@ -131,6 +139,7 @@ export function createViewerMedia(deps: ViewerMediaDeps) {
     setFromOpenResult,
     reset,
     forgetFile,
+    rememberKind,
     viewAsText,
     viewAsMedia,
   }

@@ -285,6 +285,8 @@ viewer.zoomOut	-
 viewer.toggleImageZoom	Enter, Space
 viewer.goBack	⌘[, ⌥←
 viewer.goForward	⌘], ⌥→
+viewer.nextFile	N
+viewer.previousFile	P
 viewer.search	⌘F
 viewer.toggleSearchRegex	⌘⌥R
 viewer.toggleSearchCase	⌘⌥C

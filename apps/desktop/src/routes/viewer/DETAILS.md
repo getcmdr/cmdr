@@ -14,8 +14,9 @@ Per-file inventory for the route. Locate symbols via `codegraph_search`; this is
 - **`+page.svelte`**: top-level component (lifecycle, window management, UI).
 - **`ViewerMenuBar.svelte`**: the window's in-page menu bar off macOS (`pageDrawsMenuBar()`), asked of
   `get_viewer_menu_bar` again whenever word wrap, the history steps (`viewer-navigation.svelte.ts`'s `canGoBack` /
-  `canGoForward`), or the search box's focus move; a pick goes through `pick_menu_bar_item` to this viewer's lanes.
-  macOS's shared native bar follows the same state through the `viewer_set_*` pushes.
+  `canGoForward`), the file steps (`viewer-stepping.svelte.ts`'s `canStep`), or the search box's focus move; a pick goes
+  through `pick_menu_bar_item` to this viewer's lanes. macOS's shared native bar follows the same state through the
+  `viewer_set_*` pushes.
 - **`ViewerRow.svelte`**: one rendered ROW: the gutter number (only where a line starts), the text split into
   search-highlight and selection spans, and the continuation marker. See § "Rows, not lines".
 - **`viewer-byte-search.svelte.ts`**: the Hex and Binary views' byte search (start/poll/cancel/step over offsets), its
@@ -73,6 +74,8 @@ Per-file inventory for the route. Locate symbols via `codegraph_search`; this is
 - Links between documents: **`viewer-navigation.svelte.ts`** (`createViewerNavigation`: follow a link, Back / Forward,
   the Go menu's enabled push) over **`viewer-history.ts`** (pure history with scroll positions). See § "Links and
   history".
+- The folder's other files: **`viewer-stepping.svelte.ts`** (`createViewerStepping`: N / P, which steps win, the Go
+  menu's enabled push). See § "Next and previous file".
 - Presentational: **`ViewerToolbar`** (title-bar overlay, owns `data-tauri-drag-region`, disabled-not-hidden in media;
   its "Search" button toggles the current view's find bar, `aria-pressed` while open: it opens it as ⌘F does, for people
   who don't know the shortcut, and closes it as Escape does, focus back on the view (`toggleFindBar`)),
@@ -234,9 +237,9 @@ A click on a link hands its `href` to `createViewerNavigation.followLink`, which
 
 **The new file opens before the current one is torn down.** `navigation.show` runs only the open IPC (`requestOpen`); a
 typed failure (`notFound`, `isDirectory`, anything else) costs a toast and the document stays. Only then does the page's
-`swapToDocument` tear the old session down the way the window opened its first file: listeners, tail watcher, indexing
-poll, search, selection, tail mode, the encoding choices, the binary banner, the byte offset, and `media.forgetFile()`
-(which drops `lastMediaKind` too, so a linked text file offers no formatted view). It then applies the result through
+`swapToFile` tear the old session down the way the window opened its first file: listeners, tail watcher, indexing poll,
+search, selection, tail mode, the encoding choices, the binary banner, the byte offset, and `media.forgetFile()` (which
+drops `lastMediaKind` too, so a linked text file offers no formatted view). It then applies the result through
 `applyOpenResult`, the same path the mount takes, closes the old session, and rewrites the window URL's `path` so a
 reload reopens what's shown. The title and status bar follow `fileName`. A pull (a phone, a zip) shows the pull panel
 over the document while it runs; its Cancel closes the window, as on the first open.
@@ -248,6 +251,30 @@ was left at (taken from the formatted view; a document left in another view mode
 document reaches when it renders: pictures still loading can shift it a little. The Go menu greys with
 `viewerSetHistoryState`, pushed after a step or a visit only while this window has focus, and again on its focus-gain:
 the bar is shared by every viewer.
+
+### Next and previous file
+
+N / P (`viewer.nextFile` / `viewer.previousFile`, rebindable, matched in `handleWindowKeyDown` in every view mode, ❌
+never in an editable field or on a held key's repeat) and the viewer bar's Go > Next file / Previous file reach
+`createViewerStepping.step`. The backend knows the folder, its order, and where this window is (`viewer_step`;
+`src-tauri/src/file_viewer/DETAILS.md` § "Stepping through a folder"); it answers the path, and the page opens it with
+the ordinary `viewer_open`, reason `step`.
+
+- **The window has moved before the file opens**, unlike a followed link. So a file that won't open shows why in its
+  place (`showStepped`'s refused arm), and the next step goes on past it rather than trying it again forever. That arm
+  keeps the menu listeners up: `applyOpenResult`, which attaches them, never ran for this file.
+- **Quick steps overlap.** Moves run one at a time, and so do the page's swaps, but opens overlap: the backend abandons
+  the older one (`Cancelled`, which the page ignores), and one that got through anyway is closed (`discard`). Only the
+  newest is shown.
+- **Quiet while the page is on its way elsewhere** (`isBusy`): the first open, a link, a cloud download, an open dialog.
+  A view switch and a link wait for a step in turn (`stepping.openingPath`), since either would abandon its open.
+- **A picked view stays** (`pickedMode`): Hex or Binary over any file, Text over a picture, a PDF, or Markdown.
+  Following a link or picking the file's own view drops it. Raw views apply in `applyOpenResult`, so a file never
+  flashes its own view first. A picture picked as text opens its natural way and then as text: only the first says it is
+  a picture, which is what lets the toolbar offer it as one again.
+- The followed links belonged to the file before, so Back / Forward start over (`navigation.start`).
+- The Go menu greys with `viewerSetStepState`, pushed like the history: after a step while this window has focus, and on
+  its focus-gain, when the folder may have changed.
 
 ### Binary and hex views
 

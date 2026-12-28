@@ -523,13 +523,18 @@ describe('openViewerForCursor', () => {
     getFileAtSpy.mockResolvedValue(fileEntry({ path: '/Users/x/dir/neighbor.md' }))
     const access = buildAccess({
       paneRefs: {
-        left: buildPaneRef({ listingId: 'lst-1', cursorEntry: fileEntry({ path: '/Users/x/dir/note.md' }) }),
+        left: buildPaneRef({
+          listingId: 'lst-1',
+          cursorEntry: fileEntry({ name: 'note.md', path: '/Users/x/dir/note.md' }),
+        }),
       },
     })
 
     await create(access, buildDialogs()).openViewerForCursor()
 
-    expect(openFileViewerSpy).toHaveBeenCalledWith('/Users/x/dir/note.md', 'root')
+    expect(openFileViewerSpy).toHaveBeenCalledWith('/Users/x/dir/note.md', 'root', {
+      stepOrigin: { listingId: 'lst-1', name: 'note.md' },
+    })
   })
 
   it('threads a non-root pane volume id so a remote-hosted archive previews through it', async () => {
@@ -538,14 +543,16 @@ describe('openViewerForCursor', () => {
         left: buildPaneRef({
           listingId: 'lst-1',
           volumeId: 'smb-1',
-          cursorEntry: fileEntry({ path: '/share/bundle.zip/inner.txt' }),
+          cursorEntry: fileEntry({ name: 'inner.txt', path: '/share/bundle.zip/inner.txt' }),
         }),
       },
     })
 
     await create(access, buildDialogs()).openViewerForCursor()
 
-    expect(openFileViewerSpy).toHaveBeenCalledWith('/share/bundle.zip/inner.txt', 'smb-1')
+    expect(openFileViewerSpy).toHaveBeenCalledWith('/share/bundle.zip/inner.txt', 'smb-1', {
+      stepOrigin: { listingId: 'lst-1', name: 'inner.txt' },
+    })
   })
 })
 

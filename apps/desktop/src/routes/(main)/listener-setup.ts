@@ -24,6 +24,7 @@ import {
   onFolderSortMenuPick,
   onFullColumnsPick,
   onShowSearchResultInFolder,
+  onViewerStepped,
   onMediaIndexFolderExclusion,
   onMediaIndexFolderChoice,
   onFunctionKeyBarHideRequested,
@@ -556,6 +557,17 @@ export async function setupDialogListeners(ctx: ListenerSetupContext): Promise<v
         return
       }
       explorer.foregroundOperation(operation)
+    }),
+  )
+
+  // A viewer window stepped to another file: the pane it came from keeps its cursor on it.
+  await pushTauri(scope, () =>
+    onViewerStepped((step) => {
+      getExplorer()
+        ?.followViewerStep(step)
+        .catch((error: unknown) => {
+          log.warn('The pane didn’t follow the viewer to its next file: {error}', { error })
+        })
     }),
   )
 

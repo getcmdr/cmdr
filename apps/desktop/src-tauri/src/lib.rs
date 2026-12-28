@@ -901,6 +901,7 @@ pub fn run() {
             app.manage(cmdr_ui_state::SoftDialogTracker::new());
             app.manage(cmdr_tools::ask::ToolAskRegistry::default());
             app.manage(cmdr_ui_state::ArchivePasswordPromptStore::new());
+            app.manage(file_viewer::ViewerStepping::default());
 
             // Start MCP server for AI agent integration
             // Use settings from user preferences, with env vars as override for dev

@@ -30,6 +30,8 @@ export const VIEWER_KEY_COMMAND_IDS = [
   'viewer.toggleImageZoom',
   'viewer.goBack',
   'viewer.goForward',
+  'viewer.nextFile',
+  'viewer.previousFile',
 ] as const satisfies readonly CommandId[]
 
 /** Every entry shares these: the viewer answers them itself, never the dispatch spine. */
@@ -76,6 +78,9 @@ export const viewerWindowCommands: CommandSource[] = [
     shortcuts: { macos: ['⌘]', '⌥→'], windows: ['Alt+→'], linux: ['Alt+→'] },
     ...viewerKey,
   },
+  // The other files of the folder the viewer was opened from, in the pane's order.
+  { id: 'viewer.nextFile', nameKey: 'commands.viewerNextFile.label', shortcuts: sameOnAll('N'), ...viewerKey },
+  { id: 'viewer.previousFile', nameKey: 'commands.viewerPreviousFile.label', shortcuts: sameOnAll('P'), ...viewerKey },
   // The search bar's chords: fixed (`FIXED_KEY_COMMAND_IDS`), and answered while the search
   // input has focus. The toggles are VS Code's find-widget keys: ⌘⌥R / ⌘⌥C on macOS, Alt+R /
   // Alt+C elsewhere, since `Ctrl+Alt+<letter>` is AltGr typing there (`&` on Hungarian AltGr+C).

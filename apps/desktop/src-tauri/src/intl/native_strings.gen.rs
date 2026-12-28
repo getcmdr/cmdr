@@ -824,6 +824,8 @@ pub(crate) const NATIVE_STRINGS: &[LocaleStrings] = &[
             ("menu.view.switchPane", All("Switch pane")),
             ("menu.view.zoom", All("Zoom")),
             ("menu.viewer.close", All("Close")),
+            ("menu.viewer.nextFile", All("Next file")),
+            ("menu.viewer.previousFile", All("Previous file")),
             ("menu.viewer.wordWrap", All("Word wrap")),
             ("menu.volume.detachShare", PerOs { macos: "Eject ({name})", windows: "Disconnect ({name})", linux_gnome: "Unmount ({name})", linux_kde: "Unmount ({name})", other: "Unmount ({name})" }),
             ("menu.volume.detachShareBusy", PerOs { macos: "Eject ({name}) (busy)", windows: "Disconnect ({name}) (busy)", linux_gnome: "Unmount ({name}) (busy)", linux_kde: "Unmount ({name}) (busy)", other: "Unmount ({name}) (busy)" }),

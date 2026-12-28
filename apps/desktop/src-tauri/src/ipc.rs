@@ -62,7 +62,9 @@ use crate::events::network_mapping::{
     SmbOsMountNoticeWithdrawn, VolumeConnectionChanged, VolumeReconnectRequested,
 };
 use crate::file_viewer::open_with_extract::{OpenWithCopyLaunched, OpenWithCopyRefused};
-use crate::file_viewer::{CompareOpenProgress, ViewerCloudDownload, ViewerMediaLoad, ViewerPullProgress};
+use crate::file_viewer::{
+    CompareOpenProgress, ViewerCloudDownload, ViewerMediaLoad, ViewerPullProgress, ViewerStepped,
+};
 use crate::host_wiring::listing::events::{
     DirectoryDiff, ListingCancelledEvent, ListingCompleteEvent, ListingErrorEvent, ListingOpeningEvent,
     ListingProgressEvent, ListingReadCompleteEvent, ListingRespelledEvent, ListingStalledEvent,
@@ -92,7 +94,7 @@ use crate::window_events::{
     ExecuteCommand, ForegroundOperation, FunctionKeyBarHideRequested, MouseNav, OpenErrorReport, OpenFavorite,
     PersistRestrictedSetting, QueueRowContextAction, QueueSelectAll, RevealPath, ShowSearchResultInFolder,
     TabContextAction, TagsMayHaveChanged, TagsSkipped, ViewerContextMenuAction, ViewerEditAction, ViewerHistoryAction,
-    ViewerWordWrapToggled,
+    ViewerStepAction, ViewerWordWrapToggled,
 };
 use cmdr_tools::window_events::{
     CloseAbout, CloseAllFileViewers, CloseConfirmation, CloseFileViewer, FocusAbout, FocusConfirmation,
@@ -342,6 +344,10 @@ macro_rules! ipc_command_manifest {
                     crate::commands::menu::viewer_forward_edit_action_to_page,
                     crate::commands::file_viewer::viewer_set_search_input_focused,
                     crate::commands::file_viewer::viewer_set_history_state,
+                    crate::commands::viewer_stepping::viewer_register_step_origin,
+                    crate::commands::viewer_stepping::viewer_can_step,
+                    crate::commands::viewer_stepping::viewer_step,
+                    crate::commands::viewer_stepping::viewer_set_step_state,
                     crate::commands::file_viewer::viewer_get_encoding_options,
                     crate::commands::file_viewer::viewer_set_encoding,
                     crate::commands::file_viewer::viewer_set_tail_mode,
@@ -1570,6 +1576,10 @@ pub fn builder() -> Builder<tauri::Wry> {
             ViewerContextMenuAction,
             // emit_to(viewer label): the viewer bar's Go > Back / Forward.
             ViewerHistoryAction,
+            // emit_to(viewer label): the viewer bar's Go > Previous file / Next file.
+            ViewerStepAction,
+            // emit_to("main"): a viewer stepped to another file, so its pane's cursor goes along.
+            ViewerStepped,
             // emit_to("queue"): a pick from a queue row's right-click menu.
             QueueRowContextAction,
             // emit_to(viewer label): how far a viewer's pull into its preview temp got.

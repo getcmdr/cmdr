@@ -19,6 +19,7 @@
         onViewerEditAction,
         onViewerContextMenuAction,
         onViewerHistoryAction,
+        onViewerStepAction,
         showViewerContextMenu,
         activateWindowMenu,
         type RowText,
@@ -81,8 +82,9 @@
     import ViewerSearchBar from './ViewerSearchBar.svelte'
     import ViewerRow from './ViewerRow.svelte'
     import RawByteView from './RawByteView.svelte'
-    import type { ByteRange, RawByteViewAPI } from './raw-byte-view'
-    import { modeForKey, type ViewerDisplayMode } from './viewer-view-mode'
+    import type { ByteRange, RawByteViewAPI, RawViewMode } from './raw-byte-view'
+    import { modeForKey, pickOverNatural, type PickedMode, type ViewerDisplayMode } from './viewer-view-mode'
+    import { createViewerStepping, stepForKey, type StepOutcome } from './viewer-stepping.svelte'
     import { focusQuietly, focusWhenFree } from './quiet-focus'
     import { initializeShortcuts } from '#lib/shortcuts/index.js'
     import { availableMediaKind } from './media-view'
@@ -92,7 +94,7 @@
     import MediaStage from './MediaStage.svelte'
     import MediaMarkdownView from './MediaMarkdownView.svelte'
     import ViewerBinaryWarning from './ViewerBinaryWarning.svelte'
-    import type { EncodingChoice, FileEncoding } from '#lib/ipc/bindings.js'
+    import type { EncodingChoice, FileEncoding, OpenReason, ViewerContentKind } from '#lib/ipc/bindings.js'
     import { viewerSetEncoding, viewerGetBytes, viewerSetTailMode, viewerGetEncodingOptions } from '#lib/tauri-commands/index.js'
     import { categorizeForViewerWarning } from '#lib/file-viewer/binary-warning.js'
     import { isMediaKind } from './media-view'
@@ -279,14 +281,42 @@
      */
     const navigation = createViewerNavigation<OpenResult>({
         getSessionId: () => sessionId,
-        isBusy: () => loading,
+        isBusy: isOpeningFile,
         getMarkdownScrollTop: () =>
             viewMode === 'media' && media.kind === 'markdown' && markdownViewRef ? markdownViewRef.getScrollTop() : null,
         scrollToElement: (elementId) => markdownViewRef?.scrollToElement(elementId),
         open: (path) => requestOpen(path, false),
-        swapTo: swapToDocument,
+        swapTo: ({ path, result }) => {
+            pickedMode = null
+            return swapToFile({ path, result, view: null })
+        },
         log,
     })
+
+    /**
+     * The view the user picked over the file's own (Hex, or a picture as text), kept from file
+     * to file while stepping (`viewer-stepping.svelte.ts`). `null` shows each file its natural way.
+     */
+    let pickedMode: PickedMode | null = null
+
+    /** Next file and Previous file: N / P, and the bar's Go menu. */
+    const stepping = createViewerStepping<SteppedOpen>({
+        windowLabel: () => getCurrentWindow().label,
+        isBusy: (): boolean =>
+            loading ||
+            navigation.navigating ||
+            pull.cloud !== null ||
+            copyFlow.isConfirmOpen ||
+            copyFlow.isRefuseOpen ||
+            viewerUnlock.prompt !== null,
+        open: openStepped,
+        show: showStepped,
+        discard: ({ result }) => {
+            viewerClose(result.sessionId).catch(() => {})
+        },
+        log,
+    })
+    let unlistenStepAction: UnlistenFn | undefined
 
     // Window lifecycle state. `canClose` prevents closing before WebKit has settled the
     // mount; it flips right after mount, NOT when the open resolves, because a pull off
@@ -769,9 +799,15 @@
         }
     }
 
+    /** The page is opening a file: its own, or the one a step landed on. */
+    function isOpeningFile(): boolean {
+        return loading || stepping.openingPath !== null
+    }
+
     async function switchViewMode(next: ViewerDisplayMode): Promise<void> {
-        if (loading || !sessionId || next === viewMode) return
+        if (isOpeningFile() || !sessionId || next === viewMode) return
         if (next === 'media' && availableMediaKind(media.kind, media.lastMediaKind) === null) return
+        pickedMode = pickOverNatural(next, availableMediaKind(media.kind, media.lastMediaKind) !== null)
         if (next !== 'text') search.closeSearch()
         // Hex and Binary share one byte search: its matches are offsets, whatever the row width.
         if (next !== 'binary' && next !== 'hex') byteSearch.closeSearch()
@@ -788,6 +824,29 @@
         }
     }
 
+    /** ⌘[ / ⌘]: Back and Forward through followed links. `true` when the key was one of them. */
+    function handleHistoryKey(e: KeyboardEvent): boolean {
+        const direction = eventMatchesCommand(e, 'viewer.goBack')
+            ? 'back'
+            : eventMatchesCommand(e, 'viewer.goForward')
+              ? 'forward'
+              : null
+        if (!direction) return false
+        e.preventDefault()
+        void navigation.step(direction)
+        return true
+    }
+
+    /** N / P: the folder's next and previous file, in every view. `true` when the key was one of them. */
+    function handleStepKey(e: KeyboardEvent): boolean {
+        const direction = stepForKey(e)
+        if (!direction) return false
+        e.preventDefault()
+        // A held key repeats: one press is one file.
+        if (!e.repeat) void stepping.step(direction)
+        return true
+    }
+
     /**
      * Window-level keydown router. In text mode it delegates to the full viewer
      * keyboard (search, selection, copy, navigation). In media mode the text
@@ -797,19 +856,11 @@
      */
     function handleWindowKeyDown(e: KeyboardEvent) {
         if (!isTextView && media.kind === 'image' && imageViewRef?.handleKey(e)) return
-        const historyStep = eventMatchesCommand(e, 'viewer.goBack')
-            ? 'back'
-            : eventMatchesCommand(e, 'viewer.goForward')
-              ? 'forward'
-              : null
-        if (historyStep) {
-            e.preventDefault()
-            void navigation.step(historyStep)
-            return
-        }
-        const mode = modeForKey(e, availableMediaKind(media.kind, media.lastMediaKind) !== null)
+        if (handleHistoryKey(e)) return
         const target = e.target
         const editing = target instanceof HTMLElement && target.closest('input, textarea, [contenteditable="true"], [role="combobox"]')
+        if (!editing && handleStepKey(e)) return
+        const mode = modeForKey(e, availableMediaKind(media.kind, media.lastMediaKind) !== null)
         if (mode && !editing && !loading && sessionId) {
             e.preventDefault()
             void switchViewMode(mode)
@@ -860,24 +911,56 @@
 
     type OpenResult = Awaited<ReturnType<typeof viewerOpen>>
 
+    /** A file a step opened, with the view to show it in and the media kind a text view hides. */
+    interface SteppedOpen {
+        result: OpenResult
+        view: RawViewMode | null
+        naturalKind: ViewerContentKind | null
+    }
+
+    /** Counts the opens, so one a newer open overtook leaves the pull bar to it. */
+    let latestOpen = 0
+
     /** The open itself, with the pull bar around it. Touches no page state. */
-    async function requestOpen(path: string, asText: boolean): Promise<OpenResult> {
+    async function requestOpen(path: string, asText: boolean, reason: OpenReason = 'asked'): Promise<OpenResult> {
         const t0 = performance.now()
+        const turn = ++latestOpen
         // Pass the window label so the backend can free this session when the
         // window is closed via the titlebar X (which never fires `viewerClose`).
         pull.start()
         try {
             return asText
-                ? await viewerOpenAsText(path, volumeId, getCurrentWindow().label)
-                : await viewerOpen(path, volumeId, getCurrentWindow().label, rows)
+                ? await viewerOpenAsText(path, volumeId, getCurrentWindow().label, reason)
+                : await viewerOpen(path, volumeId, getCurrentWindow().label, rows, reason)
         } finally {
-            pull.finish()
+            if (turn === latestOpen) pull.finish()
             log.debug('viewer_open IPC took {ms}ms', { ms: Math.round(performance.now() - t0) })
         }
     }
 
-    /** Swaps the page to a fresh session and (re)attaches the per-session listeners. */
-    async function applyOpenResult(path: string, result: OpenResult) {
+    /**
+     * Opens the file a step landed on, in the view the user picked. ❗ A picture picked as text
+     * opens its natural way first: only that says it is a picture, which is what lets the
+     * toolbar offer it as one again, and a text file has nothing to reopen.
+     */
+    async function openStepped(path: string): Promise<SteppedOpen> {
+        const picked = pickedMode
+        const result = await requestOpen(path, false, 'step')
+        if (picked !== 'text' || !isMediaKind(result.kind)) {
+            return { result, view: picked === 'text' ? null : picked, naturalKind: null }
+        }
+        try {
+            return { result: await requestOpen(path, true, 'step'), view: null, naturalKind: result.kind }
+        } finally {
+            viewerClose(result.sessionId).catch(() => {})
+        }
+    }
+
+    /**
+     * Swaps the page to a fresh session and (re)attaches the per-session listeners. `view` shows
+     * the file raw from the start; left out, it shows its natural way.
+     */
+    async function applyOpenResult(path: string, result: OpenResult, view: RawViewMode | null = null) {
         sessionId = result.sessionId
         fileName = shownName(result.fileName)
         totalBytes = result.totalBytes
@@ -895,7 +978,7 @@
         else mediaLoad.finish()
 
         const openedAsMedia = isMediaKind(result.kind)
-        viewMode = openedAsMedia ? 'media' : 'text'
+        viewMode = view ?? (openedAsMedia ? 'media' : 'text')
 
         // Encoding options are text-only; a media session has no decoded bytes to pick
         // an encoding for. Fetch the dropdown options once for text; they don't change.
@@ -1016,6 +1099,7 @@
                 viewerSetWordWrap(windowLabel, scroll.wordWrap).catch(() => {})
                 pushSearchInputFocused(isSearchInputFocused(viewerEditActionDeps.search))
                 navigation.pushHistoryState({ force: true })
+                void stepping.refresh({ force: true })
             }
         })
 
@@ -1033,6 +1117,8 @@
         loading = true
         error = ''
         errorCanRetry = false
+        // A step that didn't open left the last file's listeners up, for the Go menu.
+        cleanupListeners()
         try {
             await openViewerSession(filePath)
         } catch (e) {
@@ -1105,15 +1191,12 @@
     }
 
     /**
-     * Shows another file in this window the way the window opened its first one, after
-     * `navigation` opened it: everything per-file goes with the old session (search,
-     * selection, tail mode, the encoding pick, the binary banner, the byte offset, the
-     * remembered media kind), and the window's URL names the new file so a reload reopens it.
-     * ❗ A new per-file field resets here too, or it leaks into the next linked document.
+     * Lets go of the file on screen, before the window shows another one: everything per-file
+     * goes with it (search, selection, tail mode, the encoding pick, the binary banner, the byte
+     * offset, the remembered media kind).
+     * ❗ A new per-file field resets here too, or it leaks into the next file.
      */
-    async function swapToDocument({ path, result }: { path: string; result: OpenResult }): Promise<void> {
-        const oldSessionId = sessionId
-        cleanupListeners()
+    function leaveFile(nextPath: string): void {
         viewerTail.destroy()
         indexingPoll.stop()
         search.closeSearch()
@@ -1124,21 +1207,84 @@
         rawByteOffset = 0
         encodingChoices = []
         media.forgetFile()
-        filePath = path
-        try {
-            await applyOpenResult(path, result)
-        } catch (e) {
-            const failure = handleOpenFailure(log, 'Follow link', e)
-            applyOpenFailure(failure)
-        }
-        if (oldSessionId && oldSessionId !== sessionId) viewerClose(oldSessionId).catch(() => {})
+        error = ''
+        errorCanRetry = false
+        filePath = nextPath
+    }
+
+    /** The window's URL names the file it shows, so a reload reopens that one. */
+    async function nameFileInUrl(path: string): Promise<void> {
         const url = new URL(window.location.href)
         url.searchParams.set('path', path)
         url.searchParams.delete('tail')
         // eslint-disable-next-line svelte/no-navigation-without-resolve -- same-route query update built from the current URL; resolve() takes a route id, not a URL object
         await goto(url, { state: {}, shallow: true, replace: true })
+    }
+
+    /**
+     * Shows another file in this window the way the window opened its first one, once
+     * `navigation` or `stepping` has it open.
+     */
+    async function swapToFile({
+        path,
+        result,
+        view,
+    }: {
+        path: string
+        result: OpenResult
+        view: RawViewMode | null
+    }): Promise<void> {
+        const oldSessionId = sessionId
+        cleanupListeners()
+        leaveFile(path)
+        try {
+            await applyOpenResult(path, result, view)
+        } catch (e) {
+            const failure = handleOpenFailure(log, 'Show another file', e)
+            applyOpenFailure(failure)
+        }
+        if (oldSessionId && oldSessionId !== sessionId) viewerClose(oldSessionId).catch(() => {})
+        await nameFileInUrl(path)
         await tick()
         if (viewMode === 'text') focusWhenFree(scroll.contentRef)
+    }
+
+    /**
+     * Shows the file a step landed on, or why it can't be shown: the window is on it either way,
+     * and the next step goes on from there. The followed links belonged to the file before, so
+     * Back and Forward start over.
+     */
+    async function showStepped({ path, outcome }: { path: string; outcome: StepOutcome<SteppedOpen> }): Promise<void> {
+        navigation.clearLanding()
+        navigation.start(path)
+        if (outcome.kind === 'opened') {
+            const { result, view, naturalKind } = outcome.opened
+            await swapToFile({ path, result, view })
+            if (naturalKind) media.rememberKind(naturalKind)
+            return
+        }
+        const oldSessionId = sessionId
+        leaveFile(path)
+        sessionId = ''
+        viewMode = 'text'
+        fileName = shownName(lastName(path))
+        totalBytes = 0
+        totalRows = null
+        estimatedRows = 1
+        totalLines = null
+        isIndexing = false
+        scroll.clearCache()
+        navigation.pushHistoryState()
+        // The other listeners stay: this window still steps, and its menus still answer.
+        unlistenMcpClose?.()
+        unlistenMcpFocus?.()
+        await setupMcpListeners(path)
+        const failure = handleOpenFailure(log, 'Step', outcome.error)
+        applyOpenFailure(failure)
+        if (oldSessionId) viewerClose(oldSessionId).catch(() => {})
+        await nameFileInUrl(path)
+        await tick()
+        focusWhenFree(scroll.containerRef)
     }
 
     onMount(async () => {
@@ -1219,6 +1365,13 @@
             }
         })
 
+        // Go > Previous file / Next file from the viewer's menu bar. The window's own, unlike the
+        // listeners each file brings: it outlives a file that won't open.
+        unlistenStepAction = await onViewerStepAction(({ direction }) => {
+            void stepping.step(direction)
+        })
+        void stepping.refresh()
+
         // `tail=1`: the opener wants a live view (Help > View debug log), so the
         // viewer starts tailed and parked at the end of the file.
         const openTailed = params.get('tail') === '1'
@@ -1261,6 +1414,7 @@
         scroll.destroy()
         indexingPoll.stop()
         viewerTail.destroy()
+        unlistenStepAction?.()
         unlistenPull?.()
         unlistenCloudDownload?.()
         pull.destroy()
@@ -1297,6 +1451,8 @@
                 wordWrap: scroll.wordWrap,
                 canGoBack: navigation.canGoBack,
                 canGoForward: navigation.canGoForward,
+                canGoToPreviousFile: stepping.canStep.previous,
+                canGoToNextFile: stepping.canStep.next,
                 searchFocused: searchInputFocused,
                 showMenuBar: getShowMenuBar(),
             }}
@@ -1357,9 +1513,9 @@
         <ViewerSearchBar search={byteSearch} onFocusChange={pushSearchInputFocused} />
     {/if}
 
-    {#if (loading || navigation.navigating) && pull.visible}
+    {#if (loading || navigation.navigating || stepping.openingPath !== null) && pull.visible}
         <PullProgressPanel
-            fileName={shownName(lastName(filePath))}
+            fileName={shownName(lastName(stepping.openingPath ?? filePath))}
             bytesDone={pull.bytesDone}
             bytesTotal={pull.bytesTotal}
             fraction={pull.fraction}
@@ -1382,7 +1538,7 @@
     {:else if error}
         <div class="status-message error type-caption">{error}</div>
     {:else if viewMode === 'binary' || viewMode === 'hex'}
-        {#key viewMode}
+        {#key `${viewMode} ${sessionId}`}
             <RawByteView
                 bind:this={rawViewRef}
                 readBytes={({ offset, count }: ByteRange) => viewerGetBytes(sessionId, offset, count)}
@@ -1395,21 +1551,26 @@
             />
         {/key}
     {:else if media.kind === 'image' || media.kind === 'pdf'}
-        <MediaStage
-            bind:this={imageViewRef}
-            kind={media.kind}
-            src={media.mediaSrc}
-            {fileName}
-            load={mediaLoad}
-            onCancel={closeWindow}
-        />
+        <!-- Its own view per file: the zoom and the load state belong to the one before. -->
+        {#key media.mediaSrc}
+            <MediaStage
+                bind:this={imageViewRef}
+                kind={media.kind}
+                src={media.mediaSrc}
+                {fileName}
+                load={mediaLoad}
+                onCancel={closeWindow}
+            />
+        {/key}
     {:else if media.kind === 'markdown' && sessionId}
         <MediaMarkdownView
             bind:this={markdownViewRef}
             {sessionId}
             {fileName}
             landing={navigation.landing}
-            onFollowLink={(href: string) => void navigation.followLink(href)}
+            onFollowLink={(href: string) => {
+                if (stepping.openingPath === null) void navigation.followLink(href)
+            }}
         />
     {:else}
         <div

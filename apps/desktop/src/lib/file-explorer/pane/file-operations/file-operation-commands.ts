@@ -372,14 +372,15 @@ export function createFileOperationCommands(
    */
   async function openViewerForCursor() {
     const paneRef = access.getPaneRef(access.getFocusedPane())
-    if (!paneRef?.getListingId()) return
+    const listingId = paneRef?.getListingId()
+    if (!paneRef || !listingId) return
 
     const file = await paneRef.refreshCursorEntry()
     if (!file || file.isDirectory || file.name === '..') return
 
     // Pass the pane's DRIVE volume id (an archive pane keeps its parent drive's
     // id) so a file inside a remote-hosted zip previews through that volume.
-    void openFileViewer(file.path, paneRef.getVolumeId())
+    void openFileViewer(file.path, paneRef.getVolumeId(), { stepOrigin: { listingId, name: file.name } })
   }
 
   /** Opens the transfer dialog with the current selection info. */

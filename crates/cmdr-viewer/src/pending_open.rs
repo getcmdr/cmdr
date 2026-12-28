@@ -68,6 +68,8 @@ pub struct PendingOpen {
     progress: Mutex<Option<PullProgress>>,
     /// The open's start, then the last time a pull recorded bytes.
     last_activity: Mutex<Instant>,
+    /// Whether the host hears of this open (`host::analytics`).
+    uncounted: AtomicBool,
 }
 
 impl Default for PendingOpen {
@@ -83,7 +85,19 @@ impl PendingOpen {
             abandoned: AtomicBool::new(false),
             progress: Mutex::new(None),
             last_activity: Mutex::new(rt::now()),
+            uncounted: AtomicBool::new(false),
         }
+    }
+
+    /// Keeps this open out of the host's count: a window going on to its folder's next file
+    /// opens it like any other, and one trip through a photo folder would drown the rest.
+    pub fn leave_uncounted(&self) {
+        self.uncounted.store(true, Ordering::Relaxed);
+    }
+
+    /// Whether [`leave_uncounted`](Self::leave_uncounted) was asked for.
+    pub(crate) fn is_uncounted(&self) -> bool {
+        self.uncounted.load(Ordering::Relaxed)
     }
 
     /// Records that the pull has `bytes_done` of the file, and that it's alive.

@@ -321,3 +321,40 @@ describe('move_cursor by name in a changing folder', () => {
     await expect(finishing(commands.moveCursorByName(ref, 'list.txt'))).resolves.toBe(false)
   })
 })
+
+describe('the cursor follows a viewer that steps through the folder', () => {
+  it.each(CASES)('lands on the viewer’s file when $what (pane hears $paneHears)', async ({ change, paneHears }) => {
+    const { folder, ref, commands } = setup({ paneHears, selected: ['zebra.txt'] })
+    folder.changeDuring([change])
+    await finishing(commands.followViewerStep({ listingId: ref.getListingId(), name: 'list.txt' }))
+    expect(folder.cursorName()).toBe('list.txt')
+    expect(folder.selectedNames()).toEqual(['zebra.txt'])
+  })
+
+  it('leaves a pane that shows another listing alone', async () => {
+    const { folder, commands } = setup()
+    const before = folder.cursorName()
+    await finishing(commands.followViewerStep({ listingId: 'some-other-listing', name: 'list.txt' }))
+    expect(folder.cursorName()).toBe(before)
+    expect(ipc.findFileIndex).not.toHaveBeenCalled()
+  })
+
+  it('ends on the last of two quick steps, whichever answer comes first', async () => {
+    const { folder, ref, commands } = setup()
+    const listingId = ref.getListingId()
+    let answerFirst: () => void = () => {}
+    ipc.findFileIndex.mockImplementationOnce((...args: Parameters<typeof folder.findFileIndex>) => {
+      const answer = folder.findFileIndex(...args)
+      return new Promise((resolve) => {
+        answerFirst = () => {
+          resolve(answer)
+        }
+      })
+    })
+    const first = commands.followViewerStep({ listingId, name: 'kept.txt' })
+    await finishing(commands.followViewerStep({ listingId, name: 'list.txt' }))
+    answerFirst()
+    await finishing(first)
+    expect(folder.cursorName()).toBe('list.txt')
+  })
+})

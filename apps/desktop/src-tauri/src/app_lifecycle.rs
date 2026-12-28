@@ -200,6 +200,9 @@ fn on_window_destroyed<R: tauri::Runtime>(app: &AppHandle<R>, label: &str) {
     // A compare window's compare goes the same way (`close_session` frees both sides' temps).
     if label.starts_with("viewer-") || label.starts_with("compare-") {
         file_viewer::app_viewer().close_session_for_window(label);
+        if let Some(stepping) = app.try_state::<file_viewer::ViewerStepping>() {
+            stepping.forget(label);
+        }
     }
 }
 

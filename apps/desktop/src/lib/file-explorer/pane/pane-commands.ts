@@ -10,6 +10,7 @@ import { NO_LISTING, resolveSnapshotPaths, snapshotIdFromPanePath } from '#lib/s
 import { tString } from '#lib/intl/messages.svelte.js'
 import type { McpSelectMode, McpSelectRows, ConfirmDialogType } from '#lib/commands/index.js'
 import type { CursorItemDescription, ToolOpenAnswer, ToolOpenGate } from './opening/entry-activation'
+import { createViewerStepFollower } from './opening/viewer-step-follower'
 import { routeTypingKey } from './type-to-jump/type-to-jump-keys'
 import { readPressedRows } from './listing/pressed-rows'
 import { applyOnceRowsHold, viewChangeLanded } from './listing/settled-rows'
@@ -537,6 +538,8 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
     return moveCursorByNameInFileListing(paneRef, name, { isWanted: () => paneRef.getCursorIndex() === from })
   }
 
+  const followViewerStep = createViewerStepFollower(access, moveCursorByNameInFileListing)
+
   /**
    * Refresh the focused pane: re-read whatever it is showing, then re-render.
    * Behind ⌘R (`pane.refresh`) and the MCP refresh tool (a round-trip — throws on
@@ -785,6 +788,7 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
     moveCursorByName,
     moveCursorByNameInFileListing,
     restoreCursorByName,
+    followViewerStep,
     refreshPane,
     injectError,
     resetError,

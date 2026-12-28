@@ -84,6 +84,8 @@ export const COMMAND_IDS = [
   'viewer.toggleImageZoom',
   'viewer.goBack',
   'viewer.goForward',
+  'viewer.nextFile',
+  'viewer.previousFile',
   // …and its search bar's fixed keys.
   'viewer.search',
   'viewer.toggleSearchRegex',

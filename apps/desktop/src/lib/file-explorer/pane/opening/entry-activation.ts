@@ -359,7 +359,12 @@ export function createEntryActivation(deps: EntryActivationDeps): EntryActivatio
       case 'viewer':
         // Pass the pane's DRIVE volume id (an archive pane keeps its parent
         // drive's id) so a remote-hosted zip previews through that volume.
-        void openFileViewer(entry.path, deps.getVolumeId())
+        // Search results come from many folders, so there's none to step through there.
+        void openFileViewer(
+          entry.path,
+          deps.getVolumeId(),
+          deps.getIsSearchResultsView() ? {} : { stepOrigin: { listingId: deps.getListingId(), name: entry.name } },
+        )
         return
       case 'browse':
         await browse(entry)

@@ -140,6 +140,8 @@ export const EXEMPT_IDS = [
   'viewer.toggleImageZoom',
   'viewer.goBack',
   'viewer.goForward',
+  'viewer.nextFile',
+  'viewer.previousFile',
   'compare.nextChange',
   'compare.prevChange',
   'compare.toggleIgnoreWhitespace',

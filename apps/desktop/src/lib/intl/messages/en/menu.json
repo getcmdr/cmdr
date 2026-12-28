@@ -1005,6 +1005,14 @@
   "@menu.viewer.wordWrap": {
     "description": "NOUN phrase on a checkable item in a viewer window's View menu: ticked, long lines fold onto the next line instead of running off to the right. Use the term text editors in this language use for line wrapping."
   },
+  "menu.viewer.previousFile": "Previous file",
+  "@menu.viewer.previousFile": {
+    "description": "NOUN phrase. Item in a viewer window's Go menu, below Back and Forward: shows the file listed before this one in the same folder, in the same window. Paired with menu.viewer.nextFile. Use the words your language's image or document viewers use for stepping between files. Short label."
+  },
+  "menu.viewer.nextFile": "Next file",
+  "@menu.viewer.nextFile": {
+    "description": "NOUN phrase. Item in a viewer window's Go menu, below Back and Forward: shows the file listed after this one in the same folder, in the same window. Paired with menu.viewer.previousFile. Short label."
+  },
   "menu.dock.openCmdr": "Open Cmdr",
   "@menu.dock.openCmdr": {
     "description": "VERB phrase (imperative). Top item of the menu that appears when someone right-clicks Cmdr's icon in the macOS Dock: brings Cmdr's main window to the front. \"Cmdr\" is the app's name and stays in English. This is a native menu, so no screenshot can show it."

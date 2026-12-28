@@ -100,7 +100,7 @@
     let lastPick = $state<string | null>(null)
     let liveMenus = $state<BarMenuView[]>([])
     let viewerMenus = $state<BarMenuView[]>([])
-    const viewerInputs = $state({ wordWrap: false, canGoBack: true, canGoForward: false, searchFocused: false, showMenuBar: true })
+    const viewerInputs = $state({ wordWrap: false, canGoBack: true, canGoForward: false, canGoToPreviousFile: false, canGoToNextFile: true, searchFocused: false, showMenuBar: true })
     const VIEWER_TOGGLES = [
         { key: 'wordWrap', label: 'Word wrap' },
         { key: 'canGoBack', label: 'Can go back' },

@@ -9,9 +9,13 @@ import {
   type Rect,
 } from '#lib/window-positioning.js'
 import { getMessage } from '#lib/intl/messages.svelte.js'
+import { getAppLogger } from '#lib/logging/logger.js'
+import { viewerRegisterStepOrigin } from '#lib/tauri-commands/index.js'
 import { shownName } from '#lib/path/escape.js'
 import { lastName } from '#lib/path/grammar.js'
 import { reportWindowMaterial, themeCreationFill } from '#lib/child-window-material.js'
+
+const log = getAppLogger('viewer')
 
 const VIEWER_WIDTH = 800
 const VIEWER_HEIGHT = 600
@@ -49,18 +53,46 @@ async function resolveViewerFrame(): Promise<Rect | null> {
   return rect
 }
 
+/** The pane row a viewer opens from. */
+export interface ViewerStepOrigin {
+  listingId: string
+  /** The file's name, as the listing spells it. */
+  name: string
+}
+
+interface OpenViewerOptions {
+  tail?: boolean
+  logView?: boolean
+  stepOrigin?: ViewerStepOrigin
+}
+
+/**
+ * Says which listing the window steps through. ❗ Before the window exists: it asks which ways it
+ * can step as soon as it's up. The file opens whatever comes of this.
+ */
+async function registerStepOrigin(label: string, origin: ViewerStepOrigin | undefined): Promise<void> {
+  if (!origin) return
+  try {
+    await viewerRegisterStepOrigin(label, origin.listingId, origin.name)
+  } catch (error) {
+    log.warn('The viewer won’t step through its folder: {error}', { error })
+  }
+}
+
 /**
  * Opens a file viewer window for the given file path. Multiple viewers can be open at
  * once. `volumeId` is the volume the file lives on (`'root'` for the local drive); it
  * rides the URL to the viewer so a file inside a `.zip` on a remote parent (direct
  * SMB / MTP) is previewed by pulling the entry through that volume. `tail` opens the
  * viewer in tail mode, parked at the end of the file, for a live view of a growing log. `logView` shows Cmdr's own log
- * the way a person reads it: log markers hidden, each marked value as itself.
+ * the way a person reads it: log markers hidden, each marked value as itself. `stepOrigin` is the
+ * pane listing the file was opened from, which N and P then step through; leave it out for a file
+ * that comes from anywhere else (a search result, a link).
  */
 export async function openFileViewer(
   filePath: string,
   volumeId = 'root',
-  { tail = false, logView = false }: { tail?: boolean; logView?: boolean } = {},
+  { tail = false, logView = false, stepOrigin }: OpenViewerOptions = {},
 ): Promise<void> {
   const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow')
   const { decorateChildWindowTitle, isE2eRun, orderChildWindowToBackInE2e } = await import('#lib/app-mode.js')
@@ -76,7 +108,7 @@ export async function openFileViewer(
   // webview over a Unix socket, so it doesn't need OS focus to drive the DOM.
   const isE2e = isE2eRun()
 
-  const rect = await resolveViewerFrame()
+  const [rect] = await Promise.all([resolveViewerFrame(), registerStepOrigin(label, stepOrigin)])
 
   const creationFill = themeCreationFill()
   const win = new WebviewWindow(label, {

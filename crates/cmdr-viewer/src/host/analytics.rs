@@ -3,7 +3,8 @@
 
 use super::super::{ViewerError, ViewerOpenResult};
 
-/// Hears every open, once, however it ended.
+/// Hears every open, once, however it ended, but one the host asked to leave out
+/// (`PendingOpen::leave_uncounted`).
 pub trait ViewerAnalytics: Send + Sync {
     /// An open ended with `result`. `from_archive` says the path sat inside an archive;
     /// `force_text` is the "View as text" override.

@@ -149,7 +149,7 @@
     },
     "apps/desktop/src-tauri/src/menu/mod.rs": {
       "negated": 1,
-      "outsideSeam": 44
+      "outsideSeam": 41
     },
     "apps/desktop/src-tauri/src/menu/rebuild.rs": {
       "negated": 1,

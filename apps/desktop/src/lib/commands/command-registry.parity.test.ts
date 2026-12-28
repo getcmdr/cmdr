@@ -71,6 +71,8 @@ const EXPECTED_NAMES: Record<string, string> = {
   'viewer.toggleImageZoom': 'Switch the image between fit and actual size',
   'viewer.goBack': 'Go back to the previous document',
   'viewer.goForward': 'Go forward to the next document',
+  'viewer.nextFile': 'Go to the next file in the folder',
+  'viewer.previousFile': 'Go to the previous file in the folder',
   'compare.nextChange': 'Go to the next change',
   'compare.prevChange': 'Go to the previous change',
   'compare.toggleIgnoreWhitespace': 'Turn ignoring whitespace on or off',

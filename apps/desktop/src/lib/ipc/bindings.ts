@@ -4400,9 +4400,14 @@ export const commands = {
    *
    *  `rows` is how the session shows its rows: `logDisplay` for Help > View debug log, which
    *  hides the log markers the file keeps for error reports (`file_viewer/log_view.rs`).
+   *
+   *  `reason` says whether somebody asked for the file or the window stepped to it
+   *  (`viewer_step`), which isn't counted as an open.
    */
-  viewerOpen: (path: string, volumeId: string, windowLabel: string, rows: RowText) =>
-    typedError<ViewerOpenResult, ViewerError>(__TAURI_INVOKE('viewer_open', { path, volumeId, windowLabel, rows })),
+  viewerOpen: (path: string, volumeId: string, windowLabel: string, rows: RowText, reason: OpenReason) =>
+    typedError<ViewerOpenResult, ViewerError>(
+      __TAURI_INVOKE('viewer_open', { path, volumeId, windowLabel, rows, reason }),
+    ),
   /**
    *  Opens a fresh, full **text** session for `path`, ignoring media classification.
    *
@@ -4411,8 +4416,10 @@ export const commands = {
    *  the old one. Re-registers the window -> session link so the window-destroyed handler
    *  frees the new session.
    */
-  viewerOpenAsText: (path: string, volumeId: string, windowLabel: string) =>
-    typedError<ViewerOpenResult, ViewerError>(__TAURI_INVOKE('viewer_open_as_text', { path, volumeId, windowLabel })),
+  viewerOpenAsText: (path: string, volumeId: string, windowLabel: string, reason: OpenReason) =>
+    typedError<ViewerOpenResult, ViewerError>(
+      __TAURI_INVOKE('viewer_open_as_text', { path, volumeId, windowLabel, reason }),
+    ),
   /**
    *  Fetches a range of lines from a viewer session.
    *
@@ -4623,13 +4630,33 @@ export const commands = {
    *  Tells the viewer menu bar whether the viewer in front can step back or forward through the
    *  documents its Markdown links led to, which is what greys Go > Back and Go > Forward. The
    *  viewer pushes it when its history changes while it has focus, and on its focus-gain, so the
-   *  shared bar follows whichever viewer is in front.
-   *
-   *  macOS only, where the viewer bar is app-level and its items are stored. Elsewhere each
-   *  window builds its own bar and the items stay as built, so this is a no-op.
+   *  shared bar follows whichever viewer is in front (`note_viewer_go`).
    */
   viewerSetHistoryState: (canGoBack: boolean, canGoForward: boolean) =>
     typedError<null, string>(__TAURI_INVOKE('viewer_set_history_state', { canGoBack, canGoForward })),
+  /**
+   *  The viewer window `window_label` is about to open the file `name` of the pane's listing
+   *  `listing_id`, so it can step through that folder. The pane calls this BEFORE it creates the
+   *  window: the window asks `viewer_can_step` as soon as it's up.
+   */
+  viewerRegisterStepOrigin: (windowLabel: string, listingId: string, name: string) =>
+    __TAURI_INVOKE<void>('viewer_register_step_origin', { windowLabel, listingId, name }),
+  /**
+   *  Which ways the window can step now, for its Go menu. Neither for a window that wasn't
+   *  opened from a folder's pane.
+   */
+  viewerCanStep: (windowLabel: string) => __TAURI_INVOKE<ViewerCanStep>('viewer_can_step', { windowLabel }),
+  /**
+   *  Moves the window to the next or previous file of its folder, and tells the main window so
+   *  the pane's cursor goes along. Answers the file; the window opens it with `viewer_open`.
+   */
+  viewerStep: (windowLabel: string, direction: ViewerStepDirection) =>
+    typedError<ViewerStep, ViewerStepError>(__TAURI_INVOKE('viewer_step', { windowLabel, direction })),
+  /**
+   *  Tells the viewer menu bar which ways the viewer in front can step, which is what greys Go >
+   *  Previous file and Next file. Pushed like `viewer_set_history_state`.
+   */
+  viewerSetStepState: (canStep: ViewerCanStep) => __TAURI_INVOKE<void>('viewer_set_step_state', { canStep }),
   /**
    *  Returns the encoding dropdown payload: current selection, detected encoding, and the
    *  full list of selectable encodings (with their labels and groups). The FE renders the
@@ -9420,6 +9447,8 @@ export const events = {
   viewerHistoryAction: makeEvent<ViewerHistoryAction>('viewer-history-action'),
   viewerMediaLoad: makeEvent<ViewerMediaLoad>('viewer-media-load'),
   viewerPullProgress: makeEvent<ViewerPullProgress>('viewer-pull-progress'),
+  viewerStepAction: makeEvent<ViewerStepAction>('viewer-step-action'),
+  viewerStepped: makeEvent<ViewerStepped>('viewer-stepped'),
   viewerWordWrapToggled: makeEvent<ViewerWordWrapToggled>('viewer-word-wrap-toggled'),
   volumeConnectionChanged: makeEvent<VolumeConnectionChanged>('volume-connection-changed'),
   volumeContextAction: makeEvent<VolumeContextAction>('volume-context-action'),
@@ -22390,6 +22419,16 @@ export type OpenPathOutcome =
    */
   | 'workingCopyOnItsWay'
 
+// Why a file opens in a viewer window, which decides whether it counts as an open.
+export type OpenReason =
+  // Somebody asked for this file: a new window, a followed link, or another view of it.
+  | 'asked'
+  /**
+   *  The window went on to its folder's next or previous file. Not counted as an open, or
+   *  one trip through a photo folder would drown the rest.
+   */
+  | 'step'
+
 /**
  *  One rule: the apps these extensions open, view, and edit in. At least one is set, and a role
  *  without one goes where it would with no rule ([`OpenRule::app`] is how Rust asks for one).
@@ -34360,6 +34399,10 @@ export type ViewerBarInputs = {
   canGoBack: boolean
   // Go > Forward is live.
   canGoForward: boolean
+  // Go > Previous file is live.
+  canGoToPreviousFile: boolean
+  // Go > Next file is live.
+  canGoToNextFile: boolean
   // The search box holds keyboard focus, which is what makes Cut and Paste live.
   searchFocused: boolean
   /**
@@ -34367,6 +34410,12 @@ export type ViewerBarInputs = {
    *  the `appearance.menuBar` setting. Its pick runs `view.toggleMenuBar`, as the main bar's does.
    */
   showMenuBar: boolean
+}
+
+// Which ways there's a file to step to: what Go > Previous file and Next file show.
+export type ViewerCanStep = {
+  previous: boolean
+  next: boolean
 }
 
 /**
@@ -34654,6 +34703,47 @@ export type ViewerSessionStatus = {
    *  status bar's count, ❌ never a row coordinate.
    */
   totalLines: number | null
+}
+
+// The file a window shows next.
+export type ViewerStep = {
+  // The file, as the pane that lists it hands it to `viewer_open`.
+  path: string
+  canStep: ViewerCanStep
+}
+
+/**
+ *  `viewer-step-action`: Go > Previous file or Go > Next file was picked while a viewer window
+ *  had focus. Emitted to that viewer's label, which runs the same step its keys do.
+ */
+export type ViewerStepAction = {
+  direction: ViewerStepDirection
+}
+
+// Which way a viewer window steps through its folder's files.
+export type ViewerStepDirection =
+  // The file before this one, in the pane's order.
+  | 'previous'
+  // The file after it.
+  | 'next'
+
+// Why a step went nowhere.
+export type ViewerStepError =
+  // The window wasn't opened from a folder's pane.
+  | { kind: 'notStepping' }
+  // No file that way.
+  | { kind: 'atEnd' }
+  // No pane shows the folder anymore, so there's no order to step in.
+  | { kind: 'folderGone' }
+
+/**
+ *  `viewer-stepped`: a viewer window went on to another file of a folder. Emitted to the main
+ *  window, so the pane showing that folder moves its cursor along.
+ */
+export type ViewerStepped = {
+  listingId: string
+  // The file's name, as the listing spells it.
+  name: string
 }
 
 /**

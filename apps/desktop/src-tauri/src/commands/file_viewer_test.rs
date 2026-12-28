@@ -53,6 +53,7 @@ fn pull_request(path: String, volume_id: &VolumeId) -> OpenRequest {
         window_label: String::new(),
         force_text: false,
         rows: RowText::Raw,
+        reason: OpenReason::Asked,
     }
 }
 
@@ -462,6 +463,7 @@ async fn the_cloud_wait_opens_a_local_file_through_the_ordinary_open() {
         window_label: String::new(),
         force_text: false,
         rows: RowText::Raw,
+        reason: OpenReason::Asked,
     };
 
     let opened = open_waiting_on_provider(&Arc::new(PendingOpen::new()), request)

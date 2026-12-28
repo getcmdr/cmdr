@@ -113,6 +113,15 @@ export const onViewerEditAction = listenEvent(() => events.viewerEditAction)
 export const onViewerHistoryAction = listenEvent(() => events.viewerHistoryAction)
 
 /**
+ * The viewer bar's Go > Previous file or Go > Next file was picked while a viewer window had
+ * focus. Emitted to that viewer's label, which steps as its keys do.
+ */
+export const onViewerStepAction = listenEvent(() => events.viewerStepAction)
+
+/** A viewer window stepped to another file of a pane's listing, so the pane's cursor goes along. */
+export const onViewerStepped = listenEvent(() => events.viewerStepped)
+
+/**
  * Copy or Select all was picked from the viewer's native right-click menu
  * (`showViewerContextMenu`). Emitted to that viewer's label; unlike the bar's pair, it
  * always acts on the file, never the search box.

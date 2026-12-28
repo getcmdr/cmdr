@@ -263,6 +263,8 @@ viewer.zoomOut	-
 viewer.toggleImageZoom	Enter, Space
 viewer.goBack	Alt+←
 viewer.goForward	Alt+→
+viewer.nextFile	N
+viewer.previousFile	P
 viewer.search	Ctrl+F
 viewer.toggleSearchRegex	Alt+R
 viewer.toggleSearchCase	Alt+C

@@ -94,8 +94,9 @@ one host: the desktop app (`apps/desktop/src-tauri/src/file_viewer/`) and the br
 - **`host/`, one trait per concern**, each with a `No*` default: `volumes` (the registered volume for an id, and whether
   a path routes over its parent), `pulls` (a bounded temp copy, as a `PreviewTemp` whose removal the host owns),
   `images` (a Markdown picture's `MediaSource`), `events` (a watched file changed, a media token dropped), `analytics`
-  (`viewer_opened`), `opener` (a web or mail link). The log view's row transform is a plain `fn` field. `ViewerHost`
-  bundles them. A path crosses `volumes` and `pulls` as an `AppPath` (§ "App paths in, native paths only at the OS").
+  (`viewer_opened`, but for an open the host left out with `PendingOpen::leave_uncounted`), `opener` (a web or mail
+  link). The log view's row transform is a plain `fn` field. `ViewerHost` bundles them. A path crosses `volumes` and
+  `pulls` as an `AppPath` (§ "App paths in, native paths only at the OS").
 - **The `Viewer` is a value** (`lib.rs`, § "Key decisions"): every session call is a method on it, and a background job
   holds a clone. The runtime it was handed is the only one the bridge uses.
 - **A host owns its event wire.** The core reports facts (`MediaLoad`, `PullProgress`, `FileChange`); the app turns them

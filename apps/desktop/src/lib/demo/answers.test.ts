@@ -15,7 +15,7 @@ function ask(name: string, payload: Record<string, unknown> = anyPayload): unkno
 
 describe('app answers', () => {
   it('answer every command they list without throwing, except the typed refusals', () => {
-    const refused = new Set(['openPath'])
+    const refused = new Set(['openPath', 'viewerStep'])
     for (const [name, answer] of Object.entries(appAnswers as Record<string, Handler>)) {
       if (refused.has(name)) expect(() => answer(anyPayload)).toThrow()
       else expect(() => answer(anyPayload)).not.toThrow()

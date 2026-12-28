@@ -60,11 +60,11 @@ const openResult: ViewerOpenResult = {
 }
 
 describe('commands.viewerOpen', () => {
-  it('invokes viewer_open with the path, volume-id, window-label, and row-view positional args', async () => {
+  it('invokes viewer_open with the path, volume-id, window-label, row-view, and reason positional args', async () => {
     const ipc = installIpcMock()
     ipc.mock('viewer_open', () => openResult)
 
-    const result = await commands.viewerOpen('/path/to/README.md', 'root', 'viewer-123', 'logDisplay')
+    const result = await commands.viewerOpen('/path/to/README.md', 'root', 'viewer-123', 'logDisplay', 'step')
 
     expect(result).toEqual({ status: 'ok', data: openResult })
     expect(ipc.lastCall('viewer_open')?.payload).toEqual({
@@ -72,6 +72,7 @@ describe('commands.viewerOpen', () => {
       volumeId: 'root',
       windowLabel: 'viewer-123',
       rows: 'logDisplay',
+      reason: 'step',
     })
   })
 
@@ -81,7 +82,7 @@ describe('commands.viewerOpen', () => {
       throw { kind: 'notFound', path: '/nope.txt' }
     })
 
-    const result = await commands.viewerOpen('/nope.txt', 'root', 'viewer-123', 'raw')
+    const result = await commands.viewerOpen('/nope.txt', 'root', 'viewer-123', 'raw', 'asked')
 
     expect(result.status).toBe('error')
     if (result.status === 'error') {

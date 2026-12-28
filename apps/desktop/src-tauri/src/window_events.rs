@@ -142,6 +142,14 @@ pub struct ViewerHistoryAction {
     pub direction: ViewerHistoryDirection,
 }
 
+/// `viewer-step-action`: Go > Previous file or Go > Next file was picked while a viewer window
+/// had focus. Emitted to that viewer's label, which runs the same step its keys do.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewerStepAction {
+    pub direction: crate::file_viewer::ViewerStepDirection,
+}
+
 // One thing a queue row's menu can do: `cmdr_menu::context::popups`, beside the menu it labels.
 pub use cmdr_menu::context::popups::QueueRowMenuAction;
 

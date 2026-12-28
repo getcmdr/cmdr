@@ -10,7 +10,7 @@ use tokio::time::Duration;
 use crate::file_viewer::pull_watch::{PULL_STALL_LIMIT, PullWatch};
 use crate::file_viewer::{
     self, AbandonReason, ByteQuery, ByteSearchPoll, ByteSearchStart, EncodingOptions, FileEncoding, LineChunk,
-    PendingOpen, RangeEnd, RowText, SearchMode, SearchPollResult, SeekTarget, SeekTargetKind, ViewerError,
+    OpenReason, PendingOpen, RangeEnd, RowText, SearchMode, SearchPollResult, SeekTarget, SeekTargetKind, ViewerError,
     ViewerOpenResult, ViewerPullProgress, ViewerSessionStatus,
 };
 use cmdr_fs::app_path::AppPathBuf;
@@ -69,6 +69,9 @@ const SAVE_STALL_LIMIT: Duration = Duration::from_secs(90);
 ///
 /// `rows` is how the session shows its rows: `logDisplay` for Help > View debug log, which
 /// hides the log markers the file keeps for error reports (`file_viewer/log_view.rs`).
+///
+/// `reason` says whether somebody asked for the file or the window stepped to it
+/// (`viewer_step`), which isn't counted as an open.
 #[tauri::command]
 #[specta::specta]
 pub async fn viewer_open(
@@ -77,6 +80,7 @@ pub async fn viewer_open(
     volume_id: String,
     window_label: String,
     rows: RowText,
+    reason: OpenReason,
 ) -> Result<ViewerOpenResult, ViewerError> {
     let volume_id = VolumeId::from_wire(volume_id);
     let request = OpenRequest {
@@ -89,6 +93,7 @@ pub async fn viewer_open(
         window_label,
         force_text: false,
         rows,
+        reason,
     };
     open_viewer(app_handle, request).await
 }
@@ -102,6 +107,7 @@ struct OpenRequest {
     /// The "View as text" override.
     force_text: bool,
     rows: RowText,
+    reason: OpenReason,
 }
 
 /// The shared body of `viewer_open` and `viewer_open_as_text`.
@@ -120,6 +126,9 @@ struct OpenRequest {
 async fn open_viewer(app_handle: tauri::AppHandle, request: OpenRequest) -> Result<ViewerOpenResult, ViewerError> {
     let window_label = request.window_label.clone();
     let open = file_viewer::app_viewer().begin_pending_open(&window_label);
+    if request.reason == OpenReason::Step {
+        open.leave_uncounted();
+    }
     let cloud = file_viewer::cloud_wait::cloud_download_of(&request.path).await;
     if let Some(news) = &cloud
         && !window_label.is_empty()
@@ -238,6 +247,7 @@ pub async fn viewer_open_as_text(
     path: String,
     volume_id: String,
     window_label: String,
+    reason: OpenReason,
 ) -> Result<ViewerOpenResult, ViewerError> {
     let volume_id = VolumeId::from_wire(volume_id);
     let request = OpenRequest {
@@ -250,6 +260,7 @@ pub async fn viewer_open_as_text(
         window_label,
         force_text: true,
         rows: RowText::Raw,
+        reason,
     };
     open_viewer(app_handle, request).await
 }
@@ -696,10 +707,7 @@ pub fn viewer_set_search_input_focused(
 /// Tells the viewer menu bar whether the viewer in front can step back or forward through the
 /// documents its Markdown links led to, which is what greys Go > Back and Go > Forward. The
 /// viewer pushes it when its history changes while it has focus, and on its focus-gain, so the
-/// shared bar follows whichever viewer is in front.
-///
-/// macOS only, where the viewer bar is app-level and its items are stored. Elsewhere each
-/// window builds its own bar and the items stay as built, so this is a no-op.
+/// shared bar follows whichever viewer is in front (`note_viewer_go`).
 #[tauri::command]
 #[specta::specta]
 pub fn viewer_set_history_state(
@@ -707,24 +715,31 @@ pub fn viewer_set_history_state(
     can_go_back: bool,
     can_go_forward: bool,
 ) -> Result<(), String> {
+    note_viewer_go(&app_handle, |go| {
+        go.back = can_go_back;
+        go.forward = can_go_forward;
+    });
+    Ok(())
+}
+
+/// Takes in what the viewer in front says about its Go menu, and greys the items to match.
+///
+/// macOS only, where the viewer bar is app-level and its items are stored. Elsewhere each
+/// window draws its own bar from its own state, so this is a no-op.
+pub(super) fn note_viewer_go(app_handle: &tauri::AppHandle, change: impl FnOnce(&mut crate::menu::ViewerGoEnabled)) {
     #[cfg(target_os = "macos")]
     {
         use crate::ignore_poison::IgnorePoison;
         use tauri::Manager as _;
         let menu_state = app_handle.state::<crate::menu::MenuState<tauri::Wry>>();
-        *menu_state.viewer_history.lock_ignore_poison() = crate::menu::ViewerHistoryAvailability {
-            can_go_back,
-            can_go_forward,
-        };
+        change(&mut menu_state.viewer_go_enabled.lock_ignore_poison());
         // Dropped the lock first: `apply_menu_item_states` takes it again.
         crate::menu::apply_menu_item_states(&menu_state);
-        Ok(())
     }
 
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (&app_handle, can_go_back, can_go_forward);
-        Ok(())
+        let _ = (app_handle, change);
     }
 }
 

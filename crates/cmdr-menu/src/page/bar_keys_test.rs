@@ -77,6 +77,8 @@ fn every_shown_page_bar_key_is_in_the_frontends_fixture() {
             word_wrap: false,
             can_go_back: true,
             can_go_forward: true,
+            can_go_to_previous_file: true,
+            can_go_to_next_file: true,
             search_focused: true,
             show_menu_bar: true,
         };

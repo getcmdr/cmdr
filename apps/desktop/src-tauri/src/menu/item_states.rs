@@ -196,15 +196,13 @@ pub(crate) fn apply_menu_item_states<R: Runtime>(menu_state: &MenuState<R>) {
             }
         }
 
-        // Go > Back / Forward follow the front viewer's document history.
-        let history = *menu_state.viewer_history.lock_ignore_poison();
-        for (item, enabled) in [
-            (&menu_state.viewer_go_back, history.can_go_back),
-            (&menu_state.viewer_go_forward, history.can_go_forward),
-        ] {
-            if let Some(item) = cloned_handle(item) {
-                let _ = item.set_enabled(enabled);
-            }
+        // The Go items follow where the front viewer can go: its document history and its folder.
+        let enabled = *menu_state.viewer_go_enabled.lock_ignore_poison();
+        if let Some(go) = cloned_handle(&menu_state.viewer_go) {
+            let _ = go.back.set_enabled(enabled.back);
+            let _ = go.forward.set_enabled(enabled.forward);
+            let _ = go.previous_file.set_enabled(enabled.previous_file);
+            let _ = go.next_file.set_enabled(enabled.next_file);
         }
     }
 }

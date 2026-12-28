@@ -239,6 +239,25 @@ fn every_open_is_counted_once_with_where_it_was() {
     viewer.close_session(&sid).unwrap();
 }
 
+/// Going on to a folder's next file opens it like any other, and isn't one somebody asked for.
+#[test]
+fn an_open_left_uncounted_is_not_counted() {
+    let counted = Arc::new(Counted::default());
+    let viewer = viewer_over(ViewerHost {
+        analytics: Arc::clone(&counted) as Arc<dyn ViewerAnalytics>,
+        ..ViewerHost::detached()
+    });
+    let dir = create_test_dir("step_not_counted");
+    let next = app_path_of_native(&write_test_file(&dir, "next.txt", "next"));
+    let open = viewer.begin_pending_open("viewer-step");
+    open.leave_uncounted();
+    viewer
+        .open_for_window(&next, &root_volume_id(), "viewer-step", false, RowText::Raw, &open)
+        .unwrap();
+    assert!(counted.0.lock_ignore_poison().is_empty());
+    viewer.close_session_for_window("viewer-step");
+}
+
 // ─── What the window hears ─────────────────
 
 #[derive(Default)]

@@ -18,7 +18,7 @@ use super::HELP_MENU_ID;
 use super::menu_items::APP_MENU_TITLE;
 use super::{
     EDIT_MENU_ID, VIEWER_EDIT_COPY_ID, VIEWER_EDIT_CUT_ID, VIEWER_EDIT_PASTE_ID, VIEWER_GO_BACK_ID,
-    VIEWER_GO_FORWARD_ID, VIEWER_SELECT_ALL_ID, VIEWER_WORD_WRAP_ID,
+    VIEWER_GO_FORWARD_ID, VIEWER_NEXT_FILE_ID, VIEWER_PREVIOUS_FILE_ID, VIEWER_SELECT_ALL_ID, VIEWER_WORD_WRAP_ID,
 };
 
 /// The viewer Edit menu's Cut and Paste accelerators (Custom items here), in Tauri's syntax. Copy
@@ -34,12 +34,32 @@ const VIEWER_PASTE_ACCELERATOR: &str = "Cmd+V";
 pub struct ViewerMenuItems<R: Runtime> {
     pub menu: Menu<R>,
     pub word_wrap: CheckMenuItem<R>,
-    /// Go > Back and Go > Forward, greyed with the front viewer's history.
-    pub go_back: MenuItem<R>,
-    pub go_forward: MenuItem<R>,
+    pub go: ViewerGoItems<R>,
     /// The Edit submenu's Cut and Paste: Custom items, forwarding the native selector themselves.
     pub edit_cut: MenuItem<R>,
     pub edit_paste: MenuItem<R>,
+}
+
+/// The Go submenu's items, greyed with where the front viewer can go (`ViewerGoEnabled`).
+pub struct ViewerGoItems<R: Runtime> {
+    /// Through the documents its Markdown links led to.
+    pub back: MenuItem<R>,
+    pub forward: MenuItem<R>,
+    /// Through the files of its folder.
+    pub previous_file: MenuItem<R>,
+    pub next_file: MenuItem<R>,
+}
+
+/// By hand: the derive would ask `R` to be `Clone`, which a runtime isn't.
+impl<R: Runtime> Clone for ViewerGoItems<R> {
+    fn clone(&self) -> Self {
+        Self {
+            back: self.back.clone(),
+            forward: self.forward.clone(),
+            previous_file: self.previous_file.clone(),
+            next_file: self.next_file.clone(),
+        }
+    }
 }
 
 /// Builds the viewer windows' menu from scratch, plus the item refs the caller stores in
@@ -170,7 +190,35 @@ pub fn build_viewer_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Viewer
         false,
         None::<&str>,
     )?;
-    let go_submenu = Submenu::with_items(app, menu_t("menu.bar.go"), true, &[&go_back, &go_forward])?;
+    // Previous file / Next file through the folder the viewer was opened from: disabled until the
+    // viewer in front says which ways it can step (`viewer_set_step_state`). No accelerators, for
+    // the same reason, and N and P are bare letters the search box has to be able to type.
+    let previous_file = MenuItem::with_id(
+        app,
+        VIEWER_PREVIOUS_FILE_ID,
+        menu_t("menu.viewer.previousFile"),
+        false,
+        None::<&str>,
+    )?;
+    let next_file = MenuItem::with_id(
+        app,
+        VIEWER_NEXT_FILE_ID,
+        menu_t("menu.viewer.nextFile"),
+        false,
+        None::<&str>,
+    )?;
+    let go_submenu = Submenu::with_items(
+        app,
+        menu_t("menu.bar.go"),
+        true,
+        &[
+            &go_back,
+            &go_forward,
+            &PredefinedMenuItem::separator(app)?,
+            &previous_file,
+            &next_file,
+        ],
+    )?;
     menu.append(&go_submenu)?;
 
     {
@@ -196,8 +244,12 @@ pub fn build_viewer_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Viewer
     Ok(ViewerMenuItems {
         menu,
         word_wrap,
-        go_back,
-        go_forward,
+        go: ViewerGoItems {
+            back: go_back,
+            forward: go_forward,
+            previous_file,
+            next_file,
+        },
         edit_cut,
         edit_paste,
     })

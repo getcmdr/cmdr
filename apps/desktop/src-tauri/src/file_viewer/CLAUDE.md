@@ -12,6 +12,7 @@ The app's host for the viewer, whose core is `crates/cmdr-viewer` (read its `CLA
   (`open_with_extract.rs`). `copy_cache.rs` + `source_stamp.rs`: the copies F3 and Quick Look share for two minutes,
   and `SharedCopies::copy_out`, the one pull both go through; `cmdr_local::space::budget_at` sizes their budget. `pull_watch.rs`: the stall rule both share. `cloud_wait.rs`: a cloud-only file's open waits for its provider.
   `markdown_image_fetch.rs`: a document's pictures. `analytics.rs`: `viewer_opened`; ❌ never a filename or extension.
+  `stepping.rs`: next / previous file; forget a window on `Destroyed`, ❌ never in `viewer_close`.
 
 ## Must-knows
 

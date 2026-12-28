@@ -30,6 +30,7 @@ Must-knows: `CLAUDE.md`.
 - `cloud_wait.rs`: a file that's only in the cloud, or an entry inside an archive whose file is, waits for its provider
   with no deadline. § "A cloud-only file".
 - `analytics.rs`: `viewer_opened`, ❌ never a filename or extension.
+- `stepping.rs`: which folder a viewer window goes through, and where in it the window is. § "Stepping through a folder".
 - Tests here need the app (its volume manager, routes, log markers, scheme): `snapshot_open_test.rs`,
   `smb_open_test.rs`, `log_view_test.rs`, `markdown_session_test.rs`, `media_volume_test.rs`, and the rest beside
   their files.
@@ -264,7 +265,7 @@ The viewer window exists before `viewer_open` runs (the FE opens the window, and
 pull can report progress to that window and stop when it closes. `pending_open.rs` holds one open's shared state;
 `commands/file_viewer.rs::open_viewer` wires it.
 
-- **Every open is a pending open.** `begin_pending_open(window_label)` registers it for the whole command, pulling or
+- **Every open is a pending open.** `begin_pending_open(window_label, reason)` registers it for the whole command, pulling or
   not, and `end_pending_open` removes it. `close_session_for_window` (the `WindowEvent::Destroyed` net) abandons the
   window's pending open BEFORE it reads the window → session link. A plain open that times out at 2 s is abandoned
   too, so the session it builds late is closed.
@@ -337,6 +338,30 @@ entry inside an archive, the archive's), metadata only so it downloads nothing, 
 - A provider whose first read FAILS rather than blocks answers that failure, typed and retryable (`cmdr-viewer`'s
   `map_volume_error`). On OneDrive the plain read blocks until the whole file is down (a tester's run, macOS +
   OneDrive, 2026-12-12).
+
+## Stepping through a folder
+
+N / P in the viewer (#1136). `stepping.rs` holds, per viewer window, the listing the pane opened it from and the file
+it's on; the rows and their order are the listing engine's (`Listings::files_around`,
+`crates/cmdr-listing/DETAILS.md` § "Stepping from file to file"), read afresh on every step.
+
+1. The pane calls `viewer_register_step_origin(label, listing, name)` BEFORE it creates the window, so the listing id
+   never travels in the window's URL. A window nobody registered (a search result, Ask Cmdr, the debug log) answers
+   `NotStepping`, and its keys do nothing.
+2. `viewer_step(label, direction)` moves the window and answers the file's path and which ways are left. It emits
+   `viewer-stepped` to the main window, whose pane showing that listing moves its cursor along (`followViewerStep`).
+3. The window opens the path with `viewer_open`, reason `step`.
+
+- **Decision: a step only moves, ❌ it doesn't open.** Why: the open keeps its one path (pull progress, stall rule,
+  retry, unlock, "View as text"), and a file that can't be opened doesn't trap the window, since the next step starts
+  from it. No per-window generation either: `begin_pending_open` already abandons the open a newer step overtook.
+- **The pane left the folder**: any other listing of the same folder on the same volume serves (the other pane, or the
+  same one back from a detour), found by the listing's own volume and path, which for an archive aren't the drive its
+  files open through. With none, `FolderGone`.
+- **A step isn't counted as `viewer_opened`** (`OpenReason::Step`), or one trip through a photo folder would drown the
+  opens people ask for.
+- **The window is forgotten on `Destroyed` alone**, ❌ never in `viewer_close`: a viewer closes a session on every step
+  and view switch, and lives on.
 
 ## Tauri commands
 

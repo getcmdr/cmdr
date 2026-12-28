@@ -146,7 +146,9 @@ impl Viewer {
         let from_archive =
             cmdr_fs::archive_format::archive_boundary_candidate_at(path).is_some_and(|(_, inner)| !inner.is_empty());
         let result = self.open_session_core(path, volume_id, force_text, rows, open, reuse);
-        self.host().analytics.viewer_opened(&result, from_archive, force_text);
+        if !open.is_uncounted() {
+            self.host().analytics.viewer_opened(&result, from_archive, force_text);
+        }
         result
     }
 

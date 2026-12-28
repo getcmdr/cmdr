@@ -18,7 +18,7 @@ use crate::enabled::viewer_text_edit_enabled;
 use crate::ids::{
     APP_MENU_ID, EDIT_MENU_ID, FILE_MENU_ID, GO_MENU_ID, HELP_MENU_ID, SHOW_MENU_BAR_ID, VIEW_MENU_ID, VIEWER_CLOSE_ID,
     VIEWER_EDIT_COPY_ID, VIEWER_EDIT_CUT_ID, VIEWER_EDIT_PASTE_ID, VIEWER_GO_BACK_ID, VIEWER_GO_FORWARD_ID,
-    VIEWER_SELECT_ALL_ID, VIEWER_WORD_WRAP_ID, WINDOW_MENU_ID,
+    VIEWER_NEXT_FILE_ID, VIEWER_PREVIOUS_FILE_ID, VIEWER_SELECT_ALL_ID, VIEWER_WORD_WRAP_ID, WINDOW_MENU_ID,
 };
 use crate::spec::Platform;
 
@@ -50,6 +50,10 @@ pub struct ViewerBarInputs {
     pub can_go_back: bool,
     /// Go > Forward is live.
     pub can_go_forward: bool,
+    /// Go > Previous file is live.
+    pub can_go_to_previous_file: bool,
+    /// Go > Next file is live.
+    pub can_go_to_next_file: bool,
     /// The search box holds keyboard focus, which is what makes Cut and Paste live.
     pub search_focused: bool,
     /// View > Show menu bar's check (Windows and Linux): whether the page draws the bar now, from
@@ -161,6 +165,21 @@ pub fn viewer_bar_view(inputs: ViewerBarInputs, platform: Platform) -> Vec<BarMe
                 "menu.go.forward",
                 None,
                 inputs.can_go_forward,
+                platform,
+            ),
+            Row::Separator,
+            item(
+                VIEWER_PREVIOUS_FILE_ID,
+                "menu.viewer.previousFile",
+                None,
+                inputs.can_go_to_previous_file,
+                platform,
+            ),
+            item(
+                VIEWER_NEXT_FILE_ID,
+                "menu.viewer.nextFile",
+                None,
+                inputs.can_go_to_next_file,
                 platform,
             ),
         ],

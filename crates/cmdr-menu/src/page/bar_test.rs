@@ -168,6 +168,9 @@ menu menu_view menu.bar.view
 menu menu_go menu.bar.go
   item viewer_go_back menu.go.back disabled
   item viewer_go_forward menu.go.forward disabled
+  separator
+  item viewer_previous_file menu.viewer.previousFile disabled
+  item viewer_next_file menu.viewer.nextFile disabled
 ";
 
 fn render(menus: &[BarMenuView]) -> String {
@@ -469,6 +472,8 @@ fn the_viewer_bar_follows_the_viewers_state() {
             word_wrap: true,
             can_go_back: true,
             can_go_forward: false,
+            can_go_to_previous_file: false,
+            can_go_to_next_file: true,
             search_focused: true,
             show_menu_bar: false,
         },
@@ -483,6 +488,7 @@ fn the_viewer_bar_follows_the_viewers_state() {
             "viewer_edit_cut",
             "viewer_edit_paste",
             "viewer_go_back",
+            "viewer_next_file",
             "viewer_word_wrap"
         ]
     );

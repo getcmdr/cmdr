@@ -14,6 +14,7 @@ import {
   type FileEncoding,
   type LineChunk,
   type MediaDimensions,
+  type OpenReason,
   type RangeEnd,
   type RowText,
   type ViewerMediaLoad,
@@ -23,11 +24,14 @@ import {
   type SearchPollResult,
   type SearchStatus as ViewerSearchStatus,
   type TotalRows,
+  type ViewerCanStep,
   type ViewerCloudDownload,
   type ViewerContentKind,
   type ViewerError,
   type ViewerPullProgress,
   type ViewerRow,
+  type ViewerStepDirection,
+  type ViewerStepError,
 } from '#lib/ipc/bindings.js'
 import { forwardIpc, throwIpcError, unwrapIpc, unwrapVoidIpc } from './ipc-types'
 import { popContextMenu } from './in-page-menus'
@@ -46,6 +50,7 @@ export type {
   SavedAs,
   SearchPollResult,
   TotalRows,
+  ViewerCanStep,
   ViewerCloudDownload,
   ViewerContentKind,
   ViewerError,
@@ -54,6 +59,8 @@ export type {
   ViewerSearchMatch,
   ViewerSearchMode,
   ViewerSearchStatus,
+  ViewerStepDirection,
+  ViewerStepError,
 }
 
 /**
@@ -165,15 +172,17 @@ export interface ViewerSessionStatus {
  * mapping) for callers without an owning window.
  *
  * `rows` is how the session shows its rows: `'logDisplay'` for Cmdr's own log (markers
- * hidden, each marked value as itself), `'raw'` for everything else.
+ * hidden, each marked value as itself), `'raw'` for everything else. `reason` is `'step'` for a
+ * file the window stepped to (`viewerStep`), which the backend doesn't count as an open.
  */
 export async function viewerOpen(
   path: string,
   volumeId = 'root',
   windowLabel = '',
   rows: RowText = 'raw',
+  reason: OpenReason = 'asked',
 ): Promise<ViewerOpenResult> {
-  const res = await commands.viewerOpen(path, volumeId, windowLabel, rows)
+  const res = await commands.viewerOpen(path, volumeId, windowLabel, rows, reason)
   if (res.status === 'error') throwViewerError(res.error)
   return res.data
 }
@@ -203,8 +212,13 @@ export function asViewerError(error: unknown): ViewerError | null {
  * session and closes the old media one. Returns a `kind: 'text'` result with the
  * line fields populated, exactly like a text-detected `viewerOpen`.
  */
-export async function viewerOpenAsText(path: string, volumeId = 'root', windowLabel = ''): Promise<ViewerOpenResult> {
-  const res = await commands.viewerOpenAsText(path, volumeId, windowLabel)
+export async function viewerOpenAsText(
+  path: string,
+  volumeId = 'root',
+  windowLabel = '',
+  reason: OpenReason = 'asked',
+): Promise<ViewerOpenResult> {
+  const res = await commands.viewerOpenAsText(path, volumeId, windowLabel, reason)
   if (res.status === 'error') throwViewerError(res.error)
   return res.data
 }
@@ -291,6 +305,24 @@ export const viewerSetSearchInputFocused = unwrapVoidIpc(() => commands.viewerSe
  * history changes while this window has focus, and on the window's focus-gain.
  */
 export const viewerSetHistoryState = unwrapVoidIpc(() => commands.viewerSetHistoryState)
+
+/**
+ * Says the viewer window `windowLabel` is about to open the file `name` of the pane listing
+ * `listingId`, so it can step through that folder. Call it before creating the window.
+ */
+export const viewerRegisterStepOrigin = forwardIpc(() => commands.viewerRegisterStepOrigin)
+
+/** Which ways this window has a file to step to. Neither when it wasn't opened from a pane's folder. */
+export const viewerCanStep = forwardIpc(() => commands.viewerCanStep)
+
+/**
+ * Moves this window to the next or previous file of its folder and answers the file to open
+ * (`viewerOpen` with the reason `'step'`). The pane's cursor follows by itself.
+ */
+export const viewerStep = forwardIpc(() => commands.viewerStep)
+
+/** Tells the native menu bar which ways this window can step: as `viewerSetHistoryState` does. */
+export const viewerSetStepState = forwardIpc(() => commands.viewerSetStepState)
 
 /**
  * Reads a logical `(line, offset)` range of the file as a single UTF-8 string.

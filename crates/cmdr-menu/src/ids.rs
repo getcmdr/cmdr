@@ -336,6 +336,12 @@ pub const VIEWER_EDIT_PASTE_ID: &str = "viewer_edit_paste";
 pub const VIEWER_GO_BACK_ID: &str = "viewer_go_back";
 pub const VIEWER_GO_FORWARD_ID: &str = "viewer_go_forward";
 
+/// Menu item IDs for the VIEWER menu bar's Go > Previous file and Go > Next file: a step through
+/// the files of the folder the viewer in front was opened from. They emit `ViewerStepAction` to
+/// that viewer, and are unmapped in `menu_id_to_command`.
+pub const VIEWER_PREVIOUS_FILE_ID: &str = "viewer_previous_file";
+pub const VIEWER_NEXT_FILE_ID: &str = "viewer_next_file";
+
 /// Menu item ID for the VIEWER bar's File > Close as a page draws it (`page::viewer`). The native
 /// bar's Close is the OS's own predefined item and carries no id of ours; a page bar has no OS
 /// item, so its pick closes the viewer window it came from. Unmapped in `menu_id_to_command`.

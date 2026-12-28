@@ -18,6 +18,7 @@ mod open_with_copies;
 pub(crate) mod open_with_extract;
 pub(crate) mod pull_watch;
 mod source_stamp;
+mod stepping;
 
 #[cfg(test)]
 mod analytics_test;
@@ -44,9 +45,14 @@ mod smb_open_test;
 #[cfg(test)]
 mod snapshot_open_test;
 #[cfg(test)]
+mod stepping_test;
+#[cfg(test)]
 mod wire_events_test;
 
 pub use app_host::{app_viewer, init_app_handle};
 pub use events::{CompareOpenProgress, ViewerCloudDownload, ViewerMediaLoad, ViewerPullProgress};
 pub use materialize::init_materialize_dir;
 pub use open_with_extract::init_open_with_extract_dir;
+pub use stepping::{
+    OpenReason, ViewerCanStep, ViewerStep, ViewerStepDirection, ViewerStepError, ViewerStepped, ViewerStepping,
+};

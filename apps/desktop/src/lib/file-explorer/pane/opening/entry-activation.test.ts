@@ -468,7 +468,9 @@ describe('createEntryActivation', () => {
       paneState.currentPath = '/dir/a.zip'
       await createEntryActivation(deps).handleNavigate(entryOf({ name: 'inner.txt', path: '/dir/a.zip/inner.txt' }))
       expect(policy.resolveEnterPolicy).not.toHaveBeenCalled()
-      expect(viewer.openFileViewer).toHaveBeenCalledWith('/dir/a.zip/inner.txt', 'root')
+      expect(viewer.openFileViewer).toHaveBeenCalledWith('/dir/a.zip/inner.txt', 'root', {
+        stepOrigin: { listingId: 'listing-1', name: 'inner.txt' },
+      })
     })
 
     it('goes to the real volume instead of showing the popup on a search-results pane', async () => {
@@ -512,7 +514,9 @@ describe('createEntryActivation', () => {
     it('routes a file inside an archive to the viewer with the pane drive volume', async () => {
       policy.pathInsideArchive.mockImplementation((p: string) => p.startsWith('/dir/a.zip/'))
       await createEntryActivation(deps).handleNavigate(entryOf({ name: 'inner.txt', path: '/dir/a.zip/inner.txt' }))
-      expect(viewer.openFileViewer).toHaveBeenCalledWith('/dir/a.zip/inner.txt', 'root')
+      expect(viewer.openFileViewer).toHaveBeenCalledWith('/dir/a.zip/inner.txt', 'root', {
+        stepOrigin: { listingId: 'listing-1', name: 'inner.txt' },
+      })
       expect(launcher.openOnVolume).not.toHaveBeenCalled()
     })
 

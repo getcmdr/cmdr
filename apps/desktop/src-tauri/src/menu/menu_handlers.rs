@@ -11,6 +11,7 @@ use tauri::{AppHandle, Manager};
 
 use std::sync::atomic::Ordering;
 
+use crate::file_viewer::ViewerStepDirection;
 use crate::ignore_poison::IgnorePoison;
 use crate::volume_broadcast::VolumeContextActionKind;
 use crate::window_events::{ViewerEditActionKind, ViewerHistoryDirection};
@@ -24,8 +25,8 @@ use super::native_edit::native_edit_selector_for;
 use super::{
     CLOSE_TAB_ID, CommandScope, MediaIndexFolderChoice, MediaIndexFolderExclusion, MenuSort, MenuState,
     SHOW_HIDDEN_FILES_ID, SettingsChanged, VIEW_SET_MODE_COMMAND_ID, VIEW_SHOW_HIDDEN_COMMAND_ID, VIEWER_CLOSE_ID,
-    VIEWER_EDIT_COPY_ID, VIEWER_GO_BACK_ID, VIEWER_GO_FORWARD_ID, VIEWER_SELECT_ALL_ID, VIEWER_WORD_WRAP_ID,
-    ViewModeChanged, menu_id_to_command,
+    VIEWER_EDIT_COPY_ID, VIEWER_GO_BACK_ID, VIEWER_GO_FORWARD_ID, VIEWER_NEXT_FILE_ID, VIEWER_PREVIOUS_FILE_ID,
+    VIEWER_SELECT_ALL_ID, VIEWER_WORD_WRAP_ID, ViewModeChanged, menu_id_to_command,
 };
 
 /// The label of the viewer window that currently has focus, if one does.
@@ -54,6 +55,15 @@ fn viewer_history_direction_for(menu_id: &str) -> Option<ViewerHistoryDirection>
     match menu_id {
         VIEWER_GO_BACK_ID => Some(ViewerHistoryDirection::Back),
         VIEWER_GO_FORWARD_ID => Some(ViewerHistoryDirection::Forward),
+        _ => None,
+    }
+}
+
+/// Which way a clicked viewer Go-menu item steps through the folder, or `None` for any other id.
+fn viewer_step_direction_for(menu_id: &str) -> Option<ViewerStepDirection> {
+    match menu_id {
+        VIEWER_PREVIOUS_FILE_ID => Some(ViewerStepDirection::Previous),
+        VIEWER_NEXT_FILE_ID => Some(ViewerStepDirection::Next),
         _ => None,
     }
 }
@@ -309,6 +319,17 @@ pub(crate) fn handle_menu_pick(app: &AppHandle<tauri::Wry>, id: &str, source: Pi
         };
         use tauri_specta::Event as _;
         let _ = crate::window_events::ViewerHistoryAction { direction }.emit_to(app, &label);
+        return;
+    }
+
+    // === Viewer Go > Previous file / Next file: emit to the focused viewer window, which steps ===
+    if let Some(direction) = viewer_step_direction_for(id) {
+        let Some(label) = source.viewer_label(app) else {
+            log::warn!(target: "menu", "Viewer Go item {id} clicked with no viewer focused, ignoring");
+            return;
+        };
+        use tauri_specta::Event as _;
+        let _ = crate::window_events::ViewerStepAction { direction }.emit_to(app, &label);
         return;
     }
 
@@ -654,6 +675,22 @@ mod viewer_history_direction_tests {
         assert_eq!(viewer_history_direction_for(GO_BACK_ID), None);
         assert_eq!(viewer_history_direction_for(GO_FORWARD_ID), None);
         assert_eq!(viewer_history_direction_for(VIEWER_WORD_WRAP_ID), None);
+    }
+
+    /// The two pairs sit in one menu and mean different things: Back is a followed link undone,
+    /// Previous file is the folder's.
+    #[test]
+    fn stepping_through_the_folder_is_not_the_document_history() {
+        assert_eq!(
+            viewer_step_direction_for(VIEWER_PREVIOUS_FILE_ID),
+            Some(ViewerStepDirection::Previous)
+        );
+        assert_eq!(
+            viewer_step_direction_for(VIEWER_NEXT_FILE_ID),
+            Some(ViewerStepDirection::Next)
+        );
+        assert_eq!(viewer_step_direction_for(VIEWER_GO_BACK_ID), None);
+        assert_eq!(viewer_history_direction_for(VIEWER_PREVIOUS_FILE_ID), None);
     }
 }
 

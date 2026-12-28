@@ -156,6 +156,11 @@ export const appAnswers = {
   viewerSetWordWrap: none,
   viewerSetSearchInputFocused: none,
   viewerSetHistoryState: none,
+  viewerSetStepState: nothing,
+  // Next file and Previous file: the demo's viewer panels don't step, so its Go menu greys them.
+  viewerRegisterStepOrigin: nothing,
+  viewerCanStep: () => ({ previous: false, next: false }),
+  viewerStep: () => refuse('viewerStep', { kind: 'notStepping' }),
   // The viewer's shortcut read: the same store the main window's shortcuts live in.
   getRestrictedWindowShortcuts: customShortcuts,
   // The viewer's and queue's settings read: the same store, so they start on the seeded zoom and color too.
