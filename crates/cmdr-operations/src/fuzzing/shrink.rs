@@ -131,6 +131,7 @@ fn candidates(program: &Program) -> Vec<Program> {
     if program.world.files > 1 {
         with(&|p| p.world.files -= 1);
     }
+    with(&|p| p.world.carries_on = false);
     with(&|p| p.world.seed = 0);
     cuts.out
 }

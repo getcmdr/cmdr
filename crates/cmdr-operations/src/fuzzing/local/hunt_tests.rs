@@ -98,6 +98,8 @@ fn hunt_as_long_as_cmdr_local_seq_hunt_says() {
         for step in ran.steps {
             *outcomes.entry(kind_of(&step.outcome)).or_default() += 1;
             *outcomes.entry("cancel fired").or_default() += usize::from(step.cancelled);
+            *outcomes.entry("fault fired").or_default() += usize::from(step.faulted);
+            *outcomes.entry("files listed as failed").or_default() += step.listed;
         }
     }
     println!("programs: {programs}, steps in a sample of 300: {outcomes:?}");

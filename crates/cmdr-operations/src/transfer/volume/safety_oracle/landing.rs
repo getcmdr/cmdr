@@ -10,7 +10,7 @@ use super::super::snapshot::{
 use super::messages::{DELIVERY_MISSING, LANDED_UNASKED, MOVE_REMOVED_UNLANDED, ROLLBACK_NOT_HOME};
 use super::plan::rename_pick::is_numbered_of;
 use super::plan::{Clash, Plan, effective_policy, join, leaf, parent};
-use super::{Accounts, Ctx, Outcome, Transfer, describe, scene};
+use super::{Accounts, Ctx, Listed, Outcome, Transfer, describe, scene};
 use crate::types::{CancelRollbackOutcome, ConflictResolution};
 use cmdr_fs::name_fold::differ_only_in_form;
 
@@ -255,16 +255,19 @@ pub(super) fn assert_rollback_brought_home(
 /// Clause 4 for what no file of the plan speaks for, on `write-complete`: every
 /// picked folder is there, an empty one too; an item duplicated beside itself is
 /// there whole under one new ` (N)` name; and a clash between a file and a folder
-/// ended the way the person chose, whole on both sides. Returns how many it checked.
+/// ended the way the person chose, whole on both sides. What `listed` names is clause
+/// 13's. Returns how many it checked.
 pub(super) fn assert_whole_items_landed(
     before: &Snapshot,
     after: &Snapshot,
     transfer: &Transfer,
     plan: &Plan<'_>,
+    listed: Listed<'_>,
     ctx: &Ctx<'_>,
 ) -> usize {
     let dest = &transfer.dest_volume;
-    for (source, mapped) in &plan.folders {
+    let folders = plan.folders.iter().filter(|(source, _)| !listed.covers(source));
+    for (source, mapped) in folders {
         let now = after.find(dest, mapped).map(|(_, node)| node);
         assert!(
             matches!(now, Some(Node::Dir)) || went_on(before, after, transfer, mapped, &Node::Dir),
@@ -299,7 +302,7 @@ pub(super) fn assert_whole_items_landed(
     for root in transfer
         .sources
         .iter()
-        .filter(|root| !transfer.is_move && transfer.lands_on_itself(root))
+        .filter(|root| !transfer.is_move && transfer.lands_on_itself(root) && !listed.reaches_into(root))
     {
         checked += 1;
         assert!(
@@ -308,7 +311,14 @@ pub(super) fn assert_whole_items_landed(
             scene(after, ctx)
         );
     }
-    for Clash { source, mapped } in &plan.clashes {
+    // ❗ One whose folder took a file's place may not go through without a file in it: the person gets
+    // their own back then, so only a clash that kept both is let off for what's in it.
+    let keeps_both = effective_policy(transfer) == ConflictResolution::Rename;
+    let clashes = plan
+        .clashes
+        .iter()
+        .filter(|clash| !(listed.covers(clash.source) || (keeps_both && listed.reaches_into(clash.source))));
+    for Clash { source, mapped } in clashes {
         checked += 1;
         let delivered = if super::plan::crosses_types_with_consent(transfer) {
             whole_at(source, mapped)

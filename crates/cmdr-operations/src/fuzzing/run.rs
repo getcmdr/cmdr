@@ -185,7 +185,16 @@ fn run_on_a_fresh_runtime(program: &Program, tamper: Option<&Tamper>) -> Ran {
     #[cfg(tokio_unstable)]
     builder.rng_seed(tokio::runtime::RngSeed::from_bytes(TOKIO_RNG_SEED));
     let runtime = builder.build().expect("a current-thread runtime");
+    // On the way out of a finding too, whose panic drops the runtime.
+    struct Over(Arc<Turnstile>);
+    impl Drop for Over {
+        fn drop(&mut self) {
+            self.0.over();
+        }
+    }
+    let over = Over(Arc::clone(&turnstile));
     let (calls, steps, transcript) = runtime.block_on(run(program, tamper, turnstile));
+    drop(over);
     drop(runtime);
     let runtime_thread = std::thread::current().id();
     let pool_threads = pool_threads.lock_ignore_poison();
@@ -215,6 +224,10 @@ async fn run(
         let builder = builder
             .volume_host(host.clone())
             .barrier_interval(program.world.barriers.interval());
+        let builder = match program.world.carries_on {
+            true => builder.carrying_on_past_failures(),
+            false => builder,
+        };
         match &journal {
             Some(log) => builder.operation_log(log.log().clone()),
             None => builder,
@@ -251,6 +264,7 @@ async fn run(
             sinks: &mut sinks,
             before: &before,
             agent: program.world.agent,
+            carries_on: program.world.carries_on,
         };
         let first_call = trace.len();
         let held_before = held_by_a_person(&sides);
@@ -369,6 +383,8 @@ struct StepContext<'a> {
     before: &'a Snapshot,
     /// Whether copies and moves run as an agent's (`World::agent`).
     agent: bool,
+    /// Whether they go on past an item that fails (`World::carries_on`).
+    carries_on: bool,
 }
 
 impl StepContext<'_> {
@@ -446,6 +462,7 @@ impl StepContext<'_> {
             answer: step.answer,
             rewrites: None,
             skips_folder_merges,
+            carries_on: self.carries_on,
         });
         let mut record = ran(record(resolved, outcome), act, &sink);
         record.concurrency = Some(crate::transfer::volume::transfer_concurrency(

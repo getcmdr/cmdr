@@ -40,6 +40,7 @@ fn a_synthetic_failure_shrinks_to_its_one_step_at_its_lowest_call() {
             files: 8,
             barriers: Barriers::AtTheEnd,
             agent: false,
+            carries_on: false,
             seed: 4242,
         },
         steps: vec![

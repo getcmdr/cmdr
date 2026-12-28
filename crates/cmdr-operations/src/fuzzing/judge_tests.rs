@@ -32,6 +32,7 @@ fn program(layout: Layout, pair: Pair, files: u8, seed: u16, steps: Vec<Step>) -
             files,
             barriers: Barriers::EveryNote,
             agent: false,
+            carries_on: false,
             seed,
         },
         steps,
@@ -308,8 +309,9 @@ fn a_leftover_temp_carried_under_a_cross_type_rename_is_a_delivery() {
 /// closed and the copy stops with the probe's own failure, before any write.
 #[test]
 fn a_copy_into_its_own_subfolder_stops_when_the_guards_probe_fails() {
+    // Byte 12 was `0x9a` as found, re-spelled as the kind it read as then.
     let program = Program::decode(&[
-        0x03, 0x01, 0x00, 0x00, 0x00, 0x21, 0xc5, 0xde, 0xe0, 0x62, 0x7e, 0x17, 0x9a, 0x00,
+        0x03, 0x01, 0x00, 0x00, 0x00, 0x21, 0xc5, 0xde, 0xe0, 0x62, 0x7e, 0x17, 0x91, 0x00,
     ]);
     let ran = run_program(&program);
     let transfer = transfer_of(&ran);
@@ -335,9 +337,10 @@ fn a_copy_into_its_own_subfolder_stops_when_the_guards_probe_fails() {
 #[test]
 fn a_conditional_overwrite_rides_out_a_blip_on_its_stat() {
     // Byte 8 was `0x1a` as found: a kind nibble past the list, which read as its index
-    // modulo the list. Re-spelled at its index (`0x11`, Move) once the list grew.
+    // modulo the list. Re-spelled at its index (`0x11`, Move) once the list grew. Byte 0 was `0x4c`,
+    // with a bit that meant nothing then.
     let program = Program::decode(&[
-        0x4c, 0x93, 0x12, 0xc3, 0x30, 0x72, 0xce, 0x98, 0x11, 0xaa, 0x58, 0x3d, 0xff, 0x11,
+        0x48, 0x93, 0x12, 0xc3, 0x30, 0x72, 0xce, 0x98, 0x11, 0xaa, 0x58, 0x3d, 0xff, 0x11,
     ]);
     let ran = run_program(&program);
     let transfer = transfer_of(&ran);
@@ -780,14 +783,15 @@ fn an_agents_move_of_a_folder_onto_its_copy_leaves_the_folder_whole_on_s3_too() 
     assert_eq!(event.files_skipped, 1, "the folder, whole: {event:?}");
 }
 
-/// The nightly lane's clause-4 finding (run 51928286918), its input as found but for the call it stops at: a move of `/album`
+/// The nightly lane's clause-4 finding (run 51928286918), its input as found but for the call it
+/// stops at (and byte 0, `0x07` before bit 2 became the switch that carries on): a move of `/album`
 /// and two more into `/box.zip` on one disk, whose stat of `/album/one.bin` fails right before the
 /// file would go. Nothing shows then whether someone saved it meanwhile, so it stays and the event
 /// counts it as unproven, which the judge didn't read.
 #[test]
 fn a_move_into_a_zip_keeps_the_original_its_disk_wont_answer_for_and_says_so() {
     let program = Program::decode(&[
-        0x07, 0x01, 0x00, 0x00, 0x2f, 0x62, 0x6f, 0x2e, 0x2e, 0x7a, 0x69, 0x70, 0x21, 0x52, 0x2f, 0x00, 0x06, 0x13,
+        0x03, 0x01, 0x00, 0x00, 0x2f, 0x62, 0x6f, 0x2e, 0x2e, 0x7a, 0x69, 0x70, 0x21, 0x52, 0x2f, 0x00, 0x06, 0x13,
         0x10, 0x00, 0xff, 0x00, 0x00, 0x2f, 0x62, 0x6f, 0x2e, 0x2e, 0x7a, 0x69, 0x70, 0x80, 0x00, 0x2b, 0x00, 0x21,
         0x2f, 0x4e, 0x00, 0x06, 0x13, 0x10, 0x00, 0xff,
     ]);

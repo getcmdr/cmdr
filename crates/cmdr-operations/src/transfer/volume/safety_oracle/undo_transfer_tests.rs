@@ -59,6 +59,7 @@ impl Undo<'_> {
                 answer: ConflictResolution::Skip,
                 rewrites: None,
                 skips_folder_merges: false,
+                carries_on: false,
             },
             before: disk(self.was),
             after: disk(self.then),

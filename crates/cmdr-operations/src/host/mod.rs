@@ -313,8 +313,11 @@ impl EngineHost {
     /// Tells the host the engine is about to create, replace, rename, or remove
     /// `path` (a local path), and returns the [`Announced`] the writers take.
     /// The one way engine code reaches [`OwnWrites`].
-    pub(crate) fn announce<'a>(&self, path: &'a Path) -> Announced<'a> {
+    pub(crate) fn announce<'a>(&'a self, path: &'a Path) -> Announced<'a> {
         self.own_writes.announce(path);
+        #[cfg(test)]
+        return Announced::heard_by(path, &*self.own_writes);
+        #[cfg(not(test))]
         Announced::new(path)
     }
 

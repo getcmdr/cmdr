@@ -21,6 +21,11 @@ pub(crate) const ROLLBACK_LEFT_NEW: &str = "a rollback left new files";
 pub(crate) const ROLLBACK_NOT_HOME: &str = "a rollback didn't put things back";
 /// Clause 11: something new that's no picked item, whole, at a place the person sent it.
 pub(crate) const LANDED_UNASKED: &str = "something landed that nobody asked for";
+/// Clause 13: an item the operation says it couldn't transfer isn't at its source as it was, or its place at the
+/// destination changed.
+pub(crate) const LISTED_NOT_KEPT: &str = "a listed failure wasn't kept as it was";
+/// Clause 14: what an operation says about its failures isn't so.
+pub(crate) const LIST_UNTRUE: &str = "the list of failures isn't true";
 /// Clause 8.
 pub(crate) const TEMP_UNREPORTED: &str = "a temp was left unreported";
 /// Clause 9: an operation that never settled.
@@ -49,7 +54,7 @@ pub(crate) const UNDO_NOT_WHOLE: &str = "an undo right after its operation didn'
 pub(crate) const UNDO_LEFT_UNSAID: &str = "an undo left something behind without saying so";
 /// Every message above, which the shrinker matches a failure by.
 #[cfg(feature = "fuzzing")]
-pub(crate) const ALL: [&str; 23] = [
+pub(crate) const ALL: [&str; 25] = [
     USER_BYTES_LOST,
     DEST_ONLY_CHANGED,
     COPY_CHANGED_SOURCE,
@@ -60,6 +65,8 @@ pub(crate) const ALL: [&str; 23] = [
     ROLLBACK_LEFT_NEW,
     ROLLBACK_NOT_HOME,
     LANDED_UNASKED,
+    LISTED_NOT_KEPT,
+    LIST_UNTRUE,
     TEMP_UNREPORTED,
     NEVER_SETTLED,
     SETTLED_TWICE,
