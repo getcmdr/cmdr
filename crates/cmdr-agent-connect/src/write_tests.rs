@@ -253,21 +253,20 @@ fn a_change_before_the_last_look_is_never_overwritten() {
 }
 
 #[test]
-fn two_calls_at_once_take_turns() {
+fn a_second_call_waits_until_the_first_is_through() {
     let fixture = Fixture::new(Some(ORIGINAL));
-    std::thread::scope(|scope| {
-        for _ in 0..4 {
-            scope.spawn(|| {
-                for _ in 0..10 {
-                    fixture.connect().expect("nobody else writes here");
-                    fixture.disconnect().expect("nobody else writes here");
-                }
-            });
-        }
-    });
-    assert_eq!(fixture.content(), ORIGINAL);
-    assert_eq!(fs::read_to_string(fixture.backup()).unwrap(), ORIGINAL);
-    assert_eq!(fixture.names(), ["config.json", "config.json.cmdr-backup"]);
+    let mut steps = 0;
+    let mut taken = |_| {
+        steps += 1;
+        assert!(matches!(
+            ONE_AT_A_TIME.try_lock(),
+            Err(std::sync::TryLockError::WouldBlock)
+        ));
+    };
+    fixture.assert_written(fixture.connect_with(&mut taken), Backup::Made);
+    let gone = disconnect_with(APP, &fixture.config, &command(), None, &mut taken);
+    assert!(matches!(gone, Ok(Disconnected::Written(_))));
+    assert_eq!(steps, 4 + 3, "every step of both, the backup's temp once");
 }
 
 #[test]
