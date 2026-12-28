@@ -1,0 +1,7 @@
+Build one part of issue #462, task 1: the `LicenseKey` managed preference (#377, phase 2), so IT can roll out a Cmdr license through MDM without anyone typing it. Decided on 2026-10-16. Not here: org licenses on the server, seat counts, prices, the website.
+- Use the managed preferences Cmdr already reads, and the activation it already has. A managed key activates silently at launch, tries again later when offline, and never blocks the start or shows a dialog.
+- Settle by reading the code, and write it down: a person's own license beside a managed one (the managed one wins, their own is kept and comes back when the managed one goes), a changed key, a removed key, a key that's invalid, revoked, or out of activations (Cmdr works on as without a license, and says so only in Settings > License).
+- Settings > License says "Managed by your organization" and offers no removal of it.
+- ❗ The key never reaches a log line, an error report, or an agent's answer. Only a truly managed value counts, never one that any program can write into the ordinary preferences. Say how you make sure, and what only a Mac can prove.
+- A fake server and made-up keys in tests, never the real one. The signing code and the server stay as they are: `holiday/2003-server-window-r1` changes those now.
+- Update the IT docs in the repo where the other managed preferences are listed. All languages. Report at most 30 lines.
