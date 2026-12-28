@@ -1,0 +1,8 @@
+Build one part of issue #1996: the config writer behind the later "Connect" buttons, as a standalone crate that nothing calls yet. The recommendation of 2026-12-19 (approved, section 2) with the corrections of 2026-12-21, which win.
+- Apps: Claude Code, Claude (desktop), ChatGPT and Codex (one shared config), GitHub Copilot (VS Code and Copilot CLI share one file), Cursor. Check each app's current file, place per OS, and format at its own docs today, and put the link and date in the crate's docs. If a source is unclear, leave that app out and say so.
+- ❗ These files belong to other apps and people wrote in them. Add, change, or remove only our own `cmdr` key; every other byte stays, comments, order, indentation, line endings, and BOM included (so a format-preserving edit, never parse and print). JSON with comments and TOML too. A file that doesn't parse is left untouched, with an answer that says so. A different `cmdr` entry is reported and never replaced without the caller's explicit yes.
+- Write a temp file beside it, then rename; keep permissions and owner; follow a symlinked config to its target; one `.cmdr-backup`, never overwritten; look again right before the rename whether somebody changed the file, and refuse if so; read back afterwards.
+- Claude Code goes through `claude mcp add-json --scope user`: build the exact command and its arguments as data, tested. Don't run it.
+- ❌ Tests use fixture files in a temp folder only. Never read or write a real config in a home folder, not even in a test that skips itself.
+- New dependencies: only if really needed, alive, and at least three days old; say why.
+- No UI, no texts, no settings. It gets a strict review. Report at most 35 lines.
