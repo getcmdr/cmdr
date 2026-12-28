@@ -96,6 +96,33 @@ fn a_folder_that_fails_takes_along_what_failed_in_it() {
     assert_eq!(list.files, 7);
 }
 
+/// Past the cap too, where a file is counted and not listed: a folder whose every file had failed was
+/// one more, on top of them.
+#[test]
+fn a_folder_takes_along_what_failed_in_it_past_the_cap_too() {
+    let state = carrying_on();
+    let failure = denied("/a");
+    for at in 0..NOT_TRANSFERRED_CAP {
+        assert!(state.leaves_out(item(&format!("/{at}"), &failure)));
+    }
+    for path in ["/folder/a", "/folder/b/c", "/folder two/a"] {
+        assert!(state.leaves_out(item(path, &failure)));
+    }
+    let folder = FailedItem {
+        is_folder: true,
+        files: 0,
+        ..item("/folder", &failure)
+    };
+    assert!(state.leaves_out(folder));
+    let list = state.carry_on.not_transferred().expect("a list");
+    assert_eq!(list.items.len(), NOT_TRANSFERRED_CAP);
+    assert_eq!(
+        list.files,
+        NOT_TRANSFERRED_CAP + 2 + 1,
+        "the folder's two, and its neighbor's one"
+    );
+}
+
 /// ❗ The failure that ends an operation climbs out through folders and drivers that would each take
 /// it, or a later one, for an item's own.
 #[test]
