@@ -490,11 +490,16 @@ var surfaceGuardedCrates = []struct {
 		// names each): `tags` (which tags the rows carry, once all are read: ❌ not a fold into
 		// `stats`, which answers at once) with its row `ListingTag`, and `PaneFilter`
 		// (`set_name_filter_guarded`'s argument, in the pattern's place).
+		//
+		// 55th method and 48th root promise, 2026-12-28: `files_around` and `FilesAround`, the
+		// files the viewer's N / P step to (#1136). ❌ Not a fold into `file_beside` (its neighbor
+		// may be a folder, and it has no answer for a file that's gone), nor into `with_rows` (its
+		// caller has to know the pane's hidden-files setting, which a viewer window doesn't).
 		Name:       "cmdr-listing",
 		HandleType: "Listings",
 		Ceilings: surfaceCeilings{
-			RootPromises:   47,
-			HandleMethods:  54,
+			RootPromises:   48,
+			HandleMethods:  55,
 			PublicModules:  1,
 			SubsystemItems: 22,
 		},

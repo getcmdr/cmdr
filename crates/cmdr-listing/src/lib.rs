@@ -46,6 +46,7 @@ mod diff;
 mod diff_emitter;
 mod engine;
 mod fact_sweep;
+mod file_steps;
 mod foreign_path;
 mod fuzzy_jump;
 pub mod host;
@@ -89,6 +90,7 @@ pub use compare::{CompareDirectoriesError, CompareDirectoriesMode, CompareDirect
 pub use diff::{DiffChange, DiffChangeType, DirectoryDiffBatch};
 pub use engine::{Listings, ListingsBuilder, RowFacts};
 pub use fact_sweep::ListingWants;
+pub use file_steps::FilesAround;
 pub use foreign_path::{entries_as_stored, stored_spellings};
 pub use fuzzy_jump::FuzzyJumpError;
 pub use index_sizes::IndexSizes;
@@ -318,6 +320,8 @@ mod effective_sort_test;
 mod engine_test;
 #[cfg(test)]
 mod fact_sweep_test;
+#[cfg(test)]
+mod file_steps_test;
 #[cfg(test)]
 mod find_file_index_test;
 #[cfg(test)]

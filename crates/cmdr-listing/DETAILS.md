@@ -182,7 +182,7 @@ viewer's window-`Destroyed` net.
 It keys on `last_accessed_ms`, NOT `created_at`. `created_at` is stamped once and never refreshed, so an age-based
 reaper keyed on it would evict a pane open all session. `last_accessed_ms` (an `AtomicU64` of ms since the engine's
 epoch) is bumped by every operation that proves the listing still backs a live pane: the read accessors
-(`get_file_range`, `get_file_at`, `get_file_beside`, `get_listing_stats`, the index/path/batch lookups),
+(`get_file_range`, `get_file_at`, `get_file_beside`, `files_around`, `get_listing_stats`, the index/path/batch lookups),
 `resort_listing`, and every watcher/notify cache patch (`insert_entry_sorted` / `remove_entries_by_paths` /
 `remove_entry_by_name` / `update_entry_sorted` / `update_listing_entries`). `AtomicU64` so read accessors stamp it
 lock-free under a shared cache read lock. The 6 h window is deliberately generous: we'd rather never evict a live
@@ -267,9 +267,16 @@ entry and now rebuilds the whole map. It doesn't matter in practice, because the
 shallow row per mutation and nothing else is the shape to watch.
 
 **What is still O(rows), and can still be re-multiplied by a caller that loops it**: `find_file_index`,
-`get_file_beside`, and `get_listing_stats`. They are a name search and a full sum, so linear is their floor, not an
-accident. `find_file_indices` is the batch form of the first, and `get_file_beside` exists so a caller wanting a
-neighbour doesn't compose two calls; reach for those instead of a loop.
+`get_file_beside`, `files_around`, and `get_listing_stats`. They are a name search and a full sum, so linear is their
+floor, not an accident. `find_file_indices` is the batch form of the first, and `get_file_beside` exists so a caller
+wanting a neighbour doesn't compose two calls; reach for those instead of a loop.
+
+## Stepping from file to file (file_steps.rs)
+
+`files_around` answers the nearest FILE before and after a named one: what the viewer's N / P walk (#1136;
+`apps/desktop/src-tauri/src/file_viewer/DETAILS.md` § "Stepping through a folder"). Rows are the pane's own
+(`pane_rows`: its sort, its hidden files), folders passed over. A file that was deleted or renamed since stands at the
+row it was last on, so the way on from it goes to what took its place.
 
 ## Compare directories (compare.rs)
 
@@ -676,7 +683,7 @@ at `i` GOES. Applying the un-inverted permutation scrambles the whole listing wi
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to 47 root promises, 54 `Listings` methods, one public module (`host`), and 22
+`index-crate-isolation` holds this crate to 48 root promises, 55 `Listings` methods, one public module (`host`), and 22
 public items inside it. The numbers are exactly what the crate exposes, with no headroom, so an addition has to be
 argued for. Everything counted exists for a named caller:
 
@@ -692,14 +699,17 @@ argued for. Everything counted exists for a named caller:
   pair; the IPC commands build them at the boundary from their wire params (a `selection: PaneSelection` for the re-sort
   and the hidden toggle).
 - **A pane opening, reading, and closing a listing** (the IPC pass-throughs in `commands/file_system/listing.rs`): the
-  `start` / `cancel` / `end` / `keep_alive` methods, the 14 row-space reads (`file_range` through `with_rows`, plus
+  `start` / `cancel` / `end` / `keep_alive` methods, the 15 row-space reads (`file_range` through `with_rows`, plus
   `compare_directories` and `fuzzy_find_first_match`), the five pane settings (`resort`, `set_include_hidden`,
   `set_name_filter_guarded`, `scratch_visibility`, `set_scratch_visibility`), and every type they answer in:
   `VisibleRows`, `ListingStats`, `ResortResult`, `RowBeside`, `SelectionSnapshot`, `NameFilterResult`,
   `ListingLookupError`, `FuzzyJumpError`, `CompareDirectoriesMode` / `Error` / `Result`, `StalledOn`. `delete_selection`
   with `DeleteSelection` (the 49th method, 42nd root promise) is F8's read (#1965); it doesn't fold into
   `selection_snapshot`, whose counts call a link to a folder a folder and whose transfers would pay for a preview and
-  sizes they never show.
+  sizes they never show. `files_around` with `FilesAround` (the 55th method, 48th root promise) is what the viewer steps
+  through (#1136); it doesn't fold into `file_beside`, whose neighbor may be a folder and which has no answer for a file
+  that's gone, nor into `with_rows`, whose caller has to know the pane's hidden-files setting, which a viewer window
+  doesn't.
 - **Change intake** (the app's composer, the watcher, git wiring, the index-size worker): `directory_changed`,
   `observe_children`, `refresh` / `begin_read` / `refresh_from_entries` with `RefreshOutcome` and `ReadTicket`,
   `refresh_archive_listings`, `respell_on_volume`, `apply_row_facts` with `RowFacts`, `update_index_sizes` /

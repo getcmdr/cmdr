@@ -1,0 +1,58 @@
+//! The files on either side of one somebody is looking at: the viewer's Next file and
+//! Previous file.
+//!
+//! Folders and `..` are no files, so they're passed over, and which rows there are is the
+//! pane's own answer (`CachedListing::pane_rows`: hidden files, scratch, quick filter). One
+//! snapshot answers the lot, as `get_file_beside` does, but this also answers when the file
+//! itself is gone: one that was deleted or renamed stands at the row it was last on.
+
+use cmdr_fs::entry::FileEntry;
+
+use crate::lookup_error::ListingLookupError;
+use crate::visible_rows::VisibleRows;
+use crate::{Inner, ListingId};
+
+/// The nearest files before and after one of a pane's files.
+#[derive(Debug, Clone)]
+pub struct FilesAround {
+    /// The file's own row; for one the listing no longer holds, the row it was last on.
+    pub row: usize,
+    /// The nearest file before it.
+    pub previous: Option<FileEntry>,
+    /// The nearest file after it.
+    pub next: Option<FileEntry>,
+}
+
+impl FilesAround {
+    fn read(rows: &VisibleRows<'_>, name: &str, last_row: usize) -> Self {
+        // The file's own row is on neither side. Without it, the row that moved up into its
+        // place counts as after it.
+        let (row, after) = match rows.row_of(name) {
+            Some(row) => (row, row + 1),
+            None => {
+                let row = last_row.min(rows.len());
+                (row, row)
+            }
+        };
+        let file = |row: usize| rows.get(row).filter(|entry| !entry.is_directory).cloned();
+        Self {
+            row,
+            previous: (0..row).rev().find_map(file),
+            next: (after..rows.len()).find_map(file),
+        }
+    }
+}
+
+impl Inner {
+    /// The files around the one named `name`, last seen on `last_row`.
+    pub(crate) fn files_around(
+        &self,
+        listing_id: &ListingId,
+        name: &str,
+        last_row: usize,
+    ) -> Result<FilesAround, ListingLookupError> {
+        self.with_listing(listing_id, |listing| {
+            FilesAround::read(&listing.pane_rows(), name, last_row)
+        })
+    }
+}

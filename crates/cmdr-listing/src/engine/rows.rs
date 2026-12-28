@@ -11,7 +11,7 @@ use crate::fuzzy_jump::FuzzyJumpError;
 use crate::listing_id::ListingId;
 use crate::stats::ListingStats;
 use crate::visible_rows::VisibleRows;
-use crate::{DeleteSelection, ListingLookupError, PaneSelection, RowBeside, RowSpan, SelectionSnapshot};
+use crate::{DeleteSelection, FilesAround, ListingLookupError, PaneSelection, RowBeside, RowSpan, SelectionSnapshot};
 
 use super::Listings;
 
@@ -56,6 +56,12 @@ impl Listings {
         include_hidden: bool,
     ) -> Result<Option<FileEntry>, ListingLookupError> {
         self.inner.get_file_beside(id, name, side, include_hidden)
+    }
+
+    /// The nearest files (no folders) before and after the one named `name`, among the rows its
+    /// pane shows. A file that's gone stands at `last_row`, the row it was last on.
+    pub fn files_around(&self, id: &ListingId, name: &str, last_row: usize) -> Result<FilesAround, ListingLookupError> {
+        self.inner.files_around(id, name, last_row)
     }
 
     /// The entry on row `row`.
