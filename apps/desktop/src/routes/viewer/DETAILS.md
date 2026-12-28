@@ -272,6 +272,8 @@ the ordinary `viewer_open`, reason `step`.
   Following a link or picking the file's own view drops it. Raw views apply in `applyOpenResult`, so a file never
   flashes its own view first. A picture picked as text opens its natural way and then as text: only the first says it is
   a picture, which is what lets the toolbar offer it as one again.
+- **The ends say so in a notice**, never by wrapping around: the folder's last or first file, or the selected files'
+  (`AtEnd`'s `amongSelected`) when the window was opened on a selection.
 - The followed links belonged to the file before, so Back / Forward start over (`navigation.start`).
 - The Go menu greys with `viewerSetStepState`, pushed like the history: after a step while this window has focus, and on
   its focus-gain, when the folder may have changed.

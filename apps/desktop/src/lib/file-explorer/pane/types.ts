@@ -1,3 +1,4 @@
+import type { ViewerSelection } from './opening/viewer-selection'
 import type { OperationHold } from './file-operations/operation-hold.svelte'
 import type { FileEntry, NetworkHost } from '../types'
 import type { DragAutoScrollFrameResult, DragAutoScrollPointer } from '../drag/drag-auto-scroll'
@@ -323,6 +324,8 @@ export interface FilePaneAPI {
   selectServerRowWhenListed(rowId: string): void
 
   getSelectedIndices(): number[]
+  /** The selected files F3 steps through, when there are several (`opening/viewer-selection.ts`). */
+  readViewerSelection(): Promise<ViewerSelection>
   /** The selection in the mirror's shape (frontend rows): a range and its exceptions after ⌘A, never every row. */
   getMirrorSelection(): PaneSelection
   isAllSelected(): boolean

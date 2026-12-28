@@ -146,7 +146,8 @@ suite:
   `default-app-open.ts`: the default-app open itself, and `view-in-app.ts`: View in app (§ "Opening a file in its
   default app"). `selection-open.ts`: Enter with several files selected (§ "Enter on a selection");
   `selected-entries.ts` reads the rows, `closed-files.ts` words what stayed closed, and `open-many-prompt.svelte.ts`
-  holds the question before a big one.
+  holds the question before a big one. `viewer-selection.ts`: the selected files F3 steps through
+  (`src-tauri/src/file_viewer/DETAILS.md` § "Stepping through a folder").
 - `breadcrumb-bar.ts`: the displayed path plus the segment-click, context-menu, and volume-switch handlers. A Windows
   drive or share reads like Explorer's address bar, its whole path from the root (`C:\Windows`, the root alone as
   `C:\`), with the root as the first, clickable segment; every other volume reads relative to its mount point.

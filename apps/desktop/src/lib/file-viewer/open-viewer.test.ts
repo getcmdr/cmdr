@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { created, registerStepOrigin } = vi.hoisted(() => ({
   created: [] as { label: string; options: Record<string, unknown> }[],
-  registerStepOrigin: vi.fn((_label: string, _listingId: string, _name: string) => Promise.resolve()),
+  registerStepOrigin: vi.fn((..._args: unknown[]) => Promise.resolve()),
 }))
 
 vi.mock('#lib/tauri-commands/index.js', () => ({
@@ -62,7 +62,14 @@ describe('openFileViewer', () => {
 
     await openFileViewer('/photos/a.jpg', 'root', { stepOrigin: { listingId: 'lst-1', name: 'a.jpg' } })
 
-    expect(registerStepOrigin).toHaveBeenCalledExactlyOnceWith(created[0].label, 'lst-1', 'a.jpg')
+    expect(registerStepOrigin).toHaveBeenCalledExactlyOnceWith(created[0].label, 'lst-1', 'a.jpg', null)
+  })
+
+  it('passes on the selected files to step through', async () => {
+    const stepOrigin = { listingId: 'lst-1', name: 'a.jpg', among: ['a.jpg', 'c.jpg'] }
+    await openFileViewer('/photos/a.jpg', 'root', { stepOrigin })
+
+    expect(registerStepOrigin).toHaveBeenCalledWith(created[0].label, 'lst-1', 'a.jpg', ['a.jpg', 'c.jpg'])
   })
 
   it('opens the file even when it can’t say where from, and says nothing for one with no listing', async () => {

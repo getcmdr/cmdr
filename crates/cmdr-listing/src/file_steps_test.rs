@@ -1,5 +1,7 @@
 //! Tests for `files_around`: going through a pane's files one at a time.
 
+use std::collections::HashSet;
+
 use cmdr_fs::entry::FileEntry;
 
 use super::testing::{TestEngine, TestListing, TestListingGuard, publish_replacement};
@@ -28,7 +30,17 @@ fn listing(tag: &str, names: &[&str], include_hidden: bool) -> TestListingGuard 
 
 /// The file before `name`, its row, and the file after it.
 fn around(guard: &TestListingGuard, name: &str, last_row: usize) -> (Option<String>, usize, Option<String>) {
-    let around = guard.engine().files_around(guard.id(), name, last_row).unwrap();
+    around_among(guard, name, last_row, None)
+}
+
+/// The same, among the files of `names` alone.
+fn around_among(
+    guard: &TestListingGuard,
+    name: &str,
+    last_row: usize,
+    names: Option<&HashSet<String>>,
+) -> (Option<String>, usize, Option<String>) {
+    let around = guard.engine().files_around(guard.id(), name, last_row, names).unwrap();
     let name_of = |entry: Option<FileEntry>| entry.map(|entry| entry.listed_name().into_owned());
     (name_of(around.previous), around.row, name_of(around.next))
 }
@@ -106,4 +118,21 @@ fn a_folder_with_no_files_has_none_around() {
     let listing = listing("steps-no-files", &["folder/", "other/"], true);
 
     assert_eq!(around(&listing, "gone.txt", 1), (None, 1, None));
+}
+
+#[test]
+fn among_named_files_the_rest_are_passed_over() {
+    let listing = listing(
+        "steps-among",
+        &["a.jpg", "b.txt", "c.jpg", "folder/", "d.txt", "e.jpg", "f.txt"],
+        true,
+    );
+    // The folder's name in the set doesn't make it a file.
+    let photos: HashSet<String> = ["a.jpg", "c.jpg", "e.jpg", "folder"].map(String::from).into();
+    let around = |name, row| around_among(&listing, name, row, Some(&photos));
+
+    assert_eq!(around("a.jpg", 0), (None, 0, some("c.jpg")));
+    assert_eq!(around("c.jpg", 2), (some("a.jpg"), 2, some("e.jpg")));
+    // `f.txt` comes after it, and isn't one of them.
+    assert_eq!(around("e.jpg", 5), (some("c.jpg"), 5, None));
 }

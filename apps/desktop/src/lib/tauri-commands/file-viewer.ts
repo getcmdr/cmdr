@@ -308,7 +308,8 @@ export const viewerSetHistoryState = unwrapVoidIpc(() => commands.viewerSetHisto
 
 /**
  * Says the viewer window `windowLabel` is about to open the file `name` of the pane listing
- * `listingId`, so it can step through that folder. Call it before creating the window.
+ * `listingId`, so it can step through that folder, or through the files named in `among` alone.
+ * Call it before creating the window.
  */
 export const viewerRegisterStepOrigin = forwardIpc(() => commands.viewerRegisterStepOrigin)
 

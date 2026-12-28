@@ -5,6 +5,11 @@
 //! pane's own answer (`CachedListing::pane_rows`: hidden files, scratch, quick filter). One
 //! snapshot answers the lot, as `get_file_beside` does, but this also answers when the file
 //! itself is gone: one that was deleted or renamed stands at the row it was last on.
+//!
+//! A caller that goes through some of the files alone (the ones a person selected) names them in
+//! `among`; `None` is every file.
+
+use std::collections::HashSet;
 
 use cmdr_fs::entry::FileEntry;
 
@@ -24,7 +29,7 @@ pub struct FilesAround {
 }
 
 impl FilesAround {
-    fn read(rows: &VisibleRows<'_>, name: &str, last_row: usize) -> Self {
+    fn read(rows: &VisibleRows<'_>, name: &str, last_row: usize, among: Option<&HashSet<String>>) -> Self {
         // The file's own row is on neither side. Without it, the row that moved up into its
         // place counts as after it.
         let (row, after) = match rows.row_of(name) {
@@ -34,7 +39,10 @@ impl FilesAround {
                 (row, row)
             }
         };
-        let file = |row: usize| rows.get(row).filter(|entry| !entry.is_directory).cloned();
+        let counts = |entry: &FileEntry| {
+            !entry.is_directory && among.is_none_or(|names| names.contains(entry.listed_name().as_ref()))
+        };
+        let file = |row: usize| rows.get(row).filter(|entry| counts(entry)).cloned();
         Self {
             row,
             previous: (0..row).rev().find_map(file),
@@ -50,9 +58,10 @@ impl Inner {
         listing_id: &ListingId,
         name: &str,
         last_row: usize,
+        among: Option<&HashSet<String>>,
     ) -> Result<FilesAround, ListingLookupError> {
         self.with_listing(listing_id, |listing| {
-            FilesAround::read(&listing.pane_rows(), name, last_row)
+            FilesAround::read(&listing.pane_rows(), name, last_row, among)
         })
     }
 }

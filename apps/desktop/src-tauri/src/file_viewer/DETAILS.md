@@ -355,6 +355,11 @@ it's on; the rows and their order are the listing engine's (`Listings::files_aro
 - **Decision: a step only moves, ❌ it doesn't open.** Why: the open keeps its one path (pull progress, stall rule,
   retry, unlock, "View as text"), and a file that can't be opened doesn't trap the window, since the next step starts
   from it. No per-window generation either: `begin_pending_open` already abandons the open a newer step overtook.
+- **Several files selected: the window steps among those alone.** F3 names them in the registration (`among`), starting
+  at the cursor's file when it's one of them, else at the first
+  (`apps/desktop/src/lib/file-explorer/pane/opening/viewer-selection.ts`). The set is frozen when the window opens: what
+  the person selects afterwards is about the pane, and a file that's gone since is passed over. Fewer than two files is
+  the whole folder, folders not counting.
 - **The pane left the folder**: any other listing of the same folder on the same volume serves (the other pane, or the
   same one back from a detour), found by the listing's own volume and path, which for an archive aren't the drive its
   files open through. With none, `FolderGone`.

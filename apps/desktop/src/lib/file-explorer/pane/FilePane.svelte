@@ -146,6 +146,7 @@
     import { openDiskImageInApp } from './opening/open-disk-image-in-app'
     import { createSelectionOpen } from './opening/selection-open'
     import { readSelectedEntries } from './opening/selected-entries'
+    import { readViewerSelection as readViewerSelectionOf, type ViewerSelection } from './opening/viewer-selection'
     import { createPanePointer } from './input/pane-pointer'
     import { contextMenuSelectionSizeBytes } from '../selection/context-menu-target'
     import { createBreadcrumbHandlers } from './chrome/breadcrumb-bar'
@@ -1896,6 +1897,10 @@
     const selectionSource = { getListingId, getSelectedIndices, getCursorIndex, hasParentEntry, getLastSequence,
         getIncludeHidden: () => includeHidden,
         getSearchResults: () => (isSearchResultsView ? (searchResultsViewRef?.getEntries() ?? []) : null) }
+    /** The selected files F3 steps through, when there are several. */
+    export function readViewerSelection(): Promise<ViewerSelection> {
+        return readViewerSelectionOf(selectionSource)
+    }
     // Enter, or ⌘↓ on a plain file, with several files selected, when the person had it open them all
     // (`selection-open.ts`). The keys only: a double-click, the menu's Open, and the tools act on one row.
     const selectionOpen = createSelectionOpen({

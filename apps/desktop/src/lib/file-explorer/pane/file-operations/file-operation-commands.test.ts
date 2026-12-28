@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { emit } from '@tauri-apps/api/event'
+import type { FileEntry } from '../../types'
 import type { TransferOperationType } from '../../types'
 
 // Stubs and fixtures live in `file-operation-commands.test-harness.ts`, shared
@@ -516,6 +517,45 @@ describe('openViewerForCursor', () => {
     }
 
     expect(openFileViewerSpy).not.toHaveBeenCalled()
+  })
+
+  describe('with several files selected', () => {
+    const photo = (name: string) => fileEntry({ name, path: `/photos/${name}` })
+    const files = [photo('a.jpg'), photo('c.jpg'), photo('d.jpg')]
+    const among = ['a.jpg', 'c.jpg', 'd.jpg']
+    const openWithCursorOn = async (cursorEntry: FileEntry | null) => {
+      const left = buildPaneRef({ listingId: 'lst-1', cursorEntry, viewerSelection: { kind: 'files', files } })
+      await create(buildAccess({ paneRefs: { left } }), buildDialogs()).openViewerForCursor()
+    }
+
+    it('starts at the cursor’s file when it is one of them', async () => {
+      await openWithCursorOn(photo('c.jpg'))
+      expect(openFileViewerSpy).toHaveBeenCalledExactlyOnceWith('/photos/c.jpg', 'root', {
+        stepOrigin: { listingId: 'lst-1', name: 'c.jpg', among },
+      })
+    })
+
+    it.each([
+      ['a file outside the selection', photo('b.txt')],
+      ['a folder', fileEntry({ name: 'raw', isDirectory: true })],
+      ['the parent row', fileEntry({ name: '..', isDirectory: true })],
+      ['no file at all', null],
+    ])('starts at the first of them with the cursor on %s', async (_what, cursorEntry) => {
+      await openWithCursorOn(cursorEntry)
+      expect(openFileViewerSpy).toHaveBeenCalledExactlyOnceWith('/photos/a.jpg', 'root', {
+        stepOrigin: { listingId: 'lst-1', name: 'a.jpg', among },
+      })
+    })
+
+    it('opens nothing when the selected rows never settled', async () => {
+      const left = buildPaneRef({
+        listingId: 'lst-1',
+        cursorEntry: photo('c.jpg'),
+        viewerSelection: { kind: 'unsettled' },
+      })
+      await create(buildAccess({ paneRefs: { left } }), buildDialogs()).openViewerForCursor()
+      expect(openFileViewerSpy).not.toHaveBeenCalled()
+    })
   })
 
   it('opens the file the checked cursor read names, never an unchecked row lookup', async () => {

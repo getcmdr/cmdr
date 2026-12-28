@@ -5,6 +5,7 @@ import { addToast } from '#lib/ui/toast/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getSnapshot, resolveSnapshotEntries, snapshotIdFromPanePath } from '#lib/search/snapshot-store.svelte.js'
 import { resolveSnapshotSourceVolume } from '../search-results/snapshot-source-volume'
+import { pickFileToView } from '../opening/viewer-selection'
 import { openFileViewer } from '#lib/file-viewer/open-viewer.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { getInitialFolderName } from '#lib/file-operations/mkdir/new-folder-operations.js'
@@ -369,18 +370,20 @@ export function createFileOperationCommands(
   /**
    * Opens the file viewer for the file under the cursor, read through the pane's
    * checked cursor read (`refreshCursorEntry`), so a watcher insert can't open the neighbor.
+   * With several files selected, it's one of those (`viewer-selection.ts`).
    */
   async function openViewerForCursor() {
     const paneRef = access.getPaneRef(access.getFocusedPane())
     const listingId = paneRef?.getListingId()
     if (!paneRef || !listingId) return
 
-    const file = await paneRef.refreshCursorEntry()
-    if (!file || file.isDirectory || file.name === '..') return
+    const picked = await pickFileToView(paneRef)
+    if (!picked) return
 
     // Pass the pane's DRIVE volume id (an archive pane keeps its parent drive's
     // id) so a file inside a remote-hosted zip previews through that volume.
-    void openFileViewer(file.path, paneRef.getVolumeId(), { stepOrigin: { listingId, name: file.name } })
+    const { file, among } = picked
+    void openFileViewer(file.path, paneRef.getVolumeId(), { stepOrigin: { listingId, name: file.name, among } })
   }
 
   /** Opens the transfer dialog with the current selection info. */

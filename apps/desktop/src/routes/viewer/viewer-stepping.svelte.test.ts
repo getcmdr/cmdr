@@ -34,8 +34,8 @@ function answer(path: string, canStep = BOTH): void {
   stepMock.mockResolvedValueOnce(step)
 }
 
-function refuse(kind: ViewerStepError['kind']): void {
-  const refusal: StepAnswer = { status: 'error', error: { kind } }
+function refuse(error: ViewerStepError): void {
+  const refusal: StepAnswer = { status: 'error', error }
   stepMock.mockResolvedValueOnce(refusal)
 }
 
@@ -78,23 +78,28 @@ describe('createViewerStepping', () => {
   })
 
   it.each([
-    ['next', 'viewer.step.lastFile'],
-    ['previous', 'viewer.step.firstFile'],
-  ] as const)('says so at the %s end, and leaves the file on screen', async (direction, key) => {
-    const { stepping, open, show } = setup()
-    refuse('atEnd')
+    ['next', false, 'viewer.step.lastFile'],
+    ['previous', false, 'viewer.step.firstFile'],
+    ['next', true, 'viewer.step.lastSelected'],
+    ['previous', true, 'viewer.step.firstSelected'],
+  ] as const)(
+    'says so at the %s end (of a selection: %s), and leaves the file on screen',
+    async (direction, amongSelected, key) => {
+      const { stepping, open, show } = setup()
+      refuse({ kind: 'atEnd', amongSelected })
 
-    await stepping.step(direction)
+      await stepping.step(direction)
 
-    expect(addToast).toHaveBeenCalledExactlyOnceWith(key, { level: 'info', id: 'viewer-step' })
-    expect(open).not.toHaveBeenCalled()
-    expect(show).not.toHaveBeenCalled()
-    expect(stepping.canStep[direction]).toBe(false)
-  })
+      expect(addToast).toHaveBeenCalledExactlyOnceWith(key, { level: 'info', id: 'viewer-step' })
+      expect(open).not.toHaveBeenCalled()
+      expect(show).not.toHaveBeenCalled()
+      expect(stepping.canStep[direction]).toBe(false)
+    },
+  )
 
   it('says so when no pane shows the folder anymore, and greys both ways', async () => {
     const { stepping, open } = setup()
-    refuse('folderGone')
+    refuse({ kind: 'folderGone' })
 
     await stepping.step('next')
 
@@ -105,7 +110,7 @@ describe('createViewerStepping', () => {
 
   it('keeps quiet in a window that came from no folder', async () => {
     const { stepping } = setup()
-    refuse('notStepping')
+    refuse({ kind: 'notStepping' })
 
     await stepping.step('next')
 

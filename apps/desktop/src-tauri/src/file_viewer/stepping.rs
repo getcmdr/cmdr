@@ -14,8 +14,8 @@
 //! The rows are the listing engine's (`Listings::files_around`), read afresh on every step: no
 //! copy of the folder lives here to go stale.
 
-use std::collections::HashMap;
-use std::sync::{Mutex, MutexGuard};
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -67,8 +67,9 @@ impl From<&FilesAround> for ViewerCanStep {
 pub enum ViewerStepError {
     /// The window wasn't opened from a folder's pane.
     NotStepping,
-    /// No file that way.
-    AtEnd,
+    /// No file that way: of the selected files when the window steps among those, else of the
+    /// folder.
+    AtEnd { among_selected: bool },
     /// No pane shows the folder anymore, so there's no order to step in.
     FolderGone,
 }
@@ -104,6 +105,9 @@ struct StepContext {
     name: String,
     /// The row it was last on, which is where the way on starts once the file is gone.
     row: usize,
+    /// The names of the files to step among, the ones selected when the window opened; `None`
+    /// is every file. Frozen then: what's selected later is about the pane, not this window.
+    among: Option<Arc<HashSet<String>>>,
 }
 
 /// The viewer windows that can step, by window label. One per app, in its managed state.
@@ -117,13 +121,22 @@ impl ViewerStepping {
         self.windows.lock_ignore_poison()
     }
 
-    /// The window `label` opens on the file `name` of `listing`. A listing that's gone
-    /// already registers nothing: the window opens, and can't step.
-    pub fn register(&self, listings: &Listings, label: &str, listing: ListingId, name: String) {
+    /// The window `label` opens on the file `name` of `listing`, to step through its files or
+    /// through those named in `among` alone. A listing that's gone already registers nothing:
+    /// the window opens, and can't step.
+    pub fn register(
+        &self,
+        listings: &Listings,
+        label: &str,
+        listing: ListingId,
+        name: String,
+        among: Option<Vec<String>>,
+    ) {
         let Some(folder) = listings.location(&listing) else {
             return;
         };
-        let Ok(around) = listings.files_around(&listing, &name, 0) else {
+        let among = among.map(|names| Arc::new(names.into_iter().collect::<HashSet<_>>()));
+        let Ok(around) = listings.files_around(&listing, &name, 0, among.as_deref()) else {
             return;
         };
         self.windows().insert(
@@ -133,6 +146,7 @@ impl ViewerStepping {
                 folder,
                 name,
                 row: around.row,
+                among,
             },
         );
     }
@@ -175,7 +189,9 @@ impl ViewerStepping {
             ViewerStepDirection::Previous => around.previous,
             ViewerStepDirection::Next => around.next,
         }
-        .ok_or(ViewerStepError::AtEnd)?;
+        .ok_or(ViewerStepError::AtEnd {
+            among_selected: context.among.is_some(),
+        })?;
 
         context.name = file.listed_name().into_owned();
         context.row = around.row;
@@ -200,7 +216,9 @@ impl ViewerStepping {
 
 /// The files around the one the window is on, or `None` once the listing is gone.
 fn files_around(listings: &Listings, listing: &ListingId, context: &StepContext) -> Option<FilesAround> {
-    listings.files_around(listing, &context.name, context.row).ok()
+    listings
+        .files_around(listing, &context.name, context.row, context.among.as_deref())
+        .ok()
 }
 
 /// The listing to step in: the window's own while a pane still shows it, else any other

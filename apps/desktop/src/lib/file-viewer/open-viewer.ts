@@ -58,6 +58,8 @@ export interface ViewerStepOrigin {
   listingId: string
   /** The file's name, as the listing spells it. */
   name: string
+  /** The names of the selected files to step through; left out, it's every file of the folder. */
+  among?: string[]
 }
 
 interface OpenViewerOptions {
@@ -73,7 +75,7 @@ interface OpenViewerOptions {
 async function registerStepOrigin(label: string, origin: ViewerStepOrigin | undefined): Promise<void> {
   if (!origin) return
   try {
-    await viewerRegisterStepOrigin(label, origin.listingId, origin.name)
+    await viewerRegisterStepOrigin(label, origin.listingId, origin.name, origin.among ?? null)
   } catch (error) {
     log.warn('The viewer won’t step through its folder: {error}', { error })
   }

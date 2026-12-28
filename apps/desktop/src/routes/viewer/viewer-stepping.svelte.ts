@@ -52,6 +52,12 @@ export function stepForKey(event: KeyboardEvent): ViewerStepDirection | null {
   return null
 }
 
+/** What the end of the way says: the folder's last or first file, or the selected files'. */
+function endKey(direction: ViewerStepDirection, amongSelected: boolean) {
+  if (amongSelected) return direction === 'next' ? 'viewer.step.lastSelected' : 'viewer.step.firstSelected'
+  return direction === 'next' ? 'viewer.step.lastFile' : 'viewer.step.firstFile'
+}
+
 export function createViewerStepping<Opened>(deps: ViewerSteppingDeps<Opened>) {
   /** Which ways there's a file, for the Go menu of the bar this window's page draws. */
   let canStep = $state<ViewerCanStep>(NOWHERE)
@@ -94,10 +100,7 @@ export function createViewerStepping<Opened>(deps: ViewerSteppingDeps<Opened>) {
         return
       case 'atEnd':
         setCanStep({ ...canStep, [direction]: false })
-        addToast(tString(direction === 'next' ? 'viewer.step.lastFile' : 'viewer.step.firstFile'), {
-          level: 'info',
-          id: TOAST_ID,
-        })
+        addToast(tString(endKey(direction, error.amongSelected)), { level: 'info', id: TOAST_ID })
         return
       case 'folderGone':
         setCanStep(NOWHERE)

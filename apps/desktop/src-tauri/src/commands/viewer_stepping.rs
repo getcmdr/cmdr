@@ -12,6 +12,9 @@ use cmdr_listing::ListingId;
 /// The viewer window `window_label` is about to open the file `name` of the pane's listing
 /// `listing_id`, so it can step through that folder. The pane calls this BEFORE it creates the
 /// window: the window asks `viewer_can_step` as soon as it's up.
+///
+/// `among` keeps it to those files of the folder, the ones selected when it opened; `None` is
+/// all of them.
 #[tauri::command]
 #[specta::specta]
 pub async fn viewer_register_step_origin(
@@ -19,10 +22,12 @@ pub async fn viewer_register_step_origin(
     window_label: String,
     listing_id: String,
     name: String,
+    among: Option<Vec<String>>,
 ) {
+    let listing = ListingId::from_wire(listing_id);
     app_handle
         .state::<ViewerStepping>()
-        .register(listings(), &window_label, ListingId::from_wire(listing_id), name);
+        .register(listings(), &window_label, listing, name, among);
 }
 
 /// Which ways the window can step now, for its Go menu. Neither for a window that wasn't

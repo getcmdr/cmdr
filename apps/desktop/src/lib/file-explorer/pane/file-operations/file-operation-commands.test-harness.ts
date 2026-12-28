@@ -1,3 +1,4 @@
+import type { ViewerSelection } from '../opening/viewer-selection'
 import { vi } from 'vitest'
 import type { PaneAccess } from '../pane-access'
 import type { FilePaneAPI } from '../types'
@@ -74,6 +75,8 @@ export function buildPaneRef(
     getViewGeneration: () => number
     /** What the pane's checked cursor read (`refreshCursorEntry`) answers. */
     cursorEntry: FileEntry | null
+    /** The files F3 steps through (`readViewerSelection`). */
+    viewerSelection: ViewerSelection
   }> = {},
 ): FilePaneAPI {
   const stub = {
@@ -87,6 +90,7 @@ export function buildPaneRef(
     getVolumeId: () => overrides.volumeId ?? 'root',
     hasParentEntry: () => overrides.hasParent ?? false,
     getSelectedIndices: () => overrides.selectedIndices ?? [],
+    readViewerSelection: () => Promise.resolve(overrides.viewerSelection ?? { kind: 'none' }),
     isAllSelected: () => overrides.allSelected ?? false,
     isQuickFilterActive: () => overrides.quickFilterActive ?? false,
     getCursorIndex: () => overrides.cursorIndex ?? 0,

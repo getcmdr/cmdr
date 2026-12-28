@@ -4638,9 +4638,12 @@ export const commands = {
    *  The viewer window `window_label` is about to open the file `name` of the pane's listing
    *  `listing_id`, so it can step through that folder. The pane calls this BEFORE it creates the
    *  window: the window asks `viewer_can_step` as soon as it's up.
+   *
+   *  `among` keeps it to those files of the folder, the ones selected when it opened; `None` is
+   *  all of them.
    */
-  viewerRegisterStepOrigin: (windowLabel: string, listingId: string, name: string) =>
-    __TAURI_INVOKE<void>('viewer_register_step_origin', { windowLabel, listingId, name }),
+  viewerRegisterStepOrigin: (windowLabel: string, listingId: string, name: string, among: string[] | null) =>
+    __TAURI_INVOKE<void>('viewer_register_step_origin', { windowLabel, listingId, name, among }),
   /**
    *  Which ways the window can step now, for its Go menu. Neither for a window that wasn't
    *  opened from a folder's pane.
@@ -34731,8 +34734,11 @@ export type ViewerStepDirection =
 export type ViewerStepError =
   // The window wasn't opened from a folder's pane.
   | { kind: 'notStepping' }
-  // No file that way.
-  | { kind: 'atEnd' }
+  /**
+   *  No file that way: of the selected files when the window steps among those, else of the
+   *  folder.
+   */
+  | { kind: 'atEnd'; amongSelected: boolean }
   // No pane shows the folder anymore, so there's no order to step in.
   | { kind: 'folderGone' }
 

@@ -27,7 +27,7 @@ fn pane(engine: &TestEngine, tag: &str, names: &[&str]) -> TestListingGuard {
 /// A window opened from `pane` on `name`.
 fn window_on(pane: &TestListingGuard, name: &str) -> ViewerStepping {
     let stepping = ViewerStepping::default();
-    stepping.register(pane.engine(), WINDOW, pane.id().clone(), name.to_string());
+    stepping.register(pane.engine(), WINDOW, pane.id().clone(), name.to_string(), None);
     stepping
 }
 
@@ -50,7 +50,10 @@ fn each_step_starts_where_the_last_one_landed() {
 
     assert_eq!(step(&stepping, &engine, Next).as_deref(), Ok("/dir/b.txt"));
     assert_eq!(step(&stepping, &engine, Next).as_deref(), Ok("/dir/c.txt"));
-    assert_eq!(step(&stepping, &engine, Next), Err(ViewerStepError::AtEnd));
+    assert_eq!(
+        step(&stepping, &engine, Next),
+        Err(ViewerStepError::AtEnd { among_selected: false })
+    );
     // The refused step moved nothing.
     assert_eq!(step(&stepping, &engine, Previous).as_deref(), Ok("/dir/b.txt"));
 }
@@ -150,7 +153,42 @@ fn a_listing_that_is_gone_already_registers_nothing() {
         WINDOW,
         ListingId::from_wire("never-listed"),
         "a.txt".to_string(),
+        None,
     );
 
     assert_eq!(step(&stepping, &engine, Next), Err(ViewerStepError::NotStepping));
+}
+
+#[test]
+fn a_window_opened_on_selected_files_steps_among_those_alone() {
+    let engine = TestEngine::new();
+    let pane = pane(
+        &engine,
+        "stepping-among",
+        &["a.jpg", "b.txt", "c.jpg", "d.txt", "e.jpg"],
+    );
+    let stepping = ViewerStepping::default();
+    let photos = ["a.jpg", "c.jpg", "e.jpg"].map(String::from).to_vec();
+    stepping.register(&engine, WINDOW, pane.id().clone(), "a.jpg".to_string(), Some(photos));
+
+    assert_eq!(step(&stepping, &engine, Next).as_deref(), Ok("/dir/c.jpg"));
+    // One of them goes, and a file nobody selected arrives.
+    publish_replacement(
+        &engine,
+        pane.id(),
+        entries(&["a.jpg", "b.txt", "c.jpg", "d.jpg", "d.txt"]),
+        0,
+    );
+    assert_eq!(
+        stepping.can_step(&engine, WINDOW),
+        ViewerCanStep {
+            previous: true,
+            next: false
+        }
+    );
+    assert_eq!(
+        step(&stepping, &engine, Next),
+        Err(ViewerStepError::AtEnd { among_selected: true })
+    );
+    assert_eq!(step(&stepping, &engine, Previous).as_deref(), Ok("/dir/a.jpg"));
 }

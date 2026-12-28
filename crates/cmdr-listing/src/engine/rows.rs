@@ -1,7 +1,7 @@
 //! Row-space reads: every index here is a row of the pane asking, never a
 //! position in the listing's entries, which no caller sees.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
@@ -60,8 +60,15 @@ impl Listings {
 
     /// The nearest files (no folders) before and after the one named `name`, among the rows its
     /// pane shows. A file that's gone stands at `last_row`, the row it was last on.
-    pub fn files_around(&self, id: &ListingId, name: &str, last_row: usize) -> Result<FilesAround, ListingLookupError> {
-        self.inner.files_around(id, name, last_row)
+    /// `among` keeps it to the files of those names.
+    pub fn files_around(
+        &self,
+        id: &ListingId,
+        name: &str,
+        last_row: usize,
+        among: Option<&HashSet<String>>,
+    ) -> Result<FilesAround, ListingLookupError> {
+        self.inner.files_around(id, name, last_row, among)
     }
 
     /// The entry on row `row`.

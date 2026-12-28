@@ -21,8 +21,8 @@ remembered media kind, so supported images and PDFs never warn, even in Text mod
 
 ## User interaction
 
-- **F3** in file list opens the viewer for the file under the cursor. **N / P** step through its folder
-  (`openFileViewer`'s `stepOrigin`).
+- **F3** in file list opens the viewer for the file under the cursor. **N / P** step through its folder, or the selected
+  files (`openFileViewer`'s `stepOrigin`).
 - **Cmd+F / Ctrl+F** opens the search bar (case toggle remembered, 100ms debounce); **Enter / Shift+Enter** =
   next/previous match; **Escape** closes the search bar (if open) else the window.
 - **W** toggles word wrap (per-line heights for FullLoad, averaged for others).

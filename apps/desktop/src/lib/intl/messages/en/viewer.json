@@ -532,6 +532,18 @@
     "screenshot": "viewer-search.png",
     "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
   },
+  "viewer.step.lastSelected": "That’s the last of the selected files.",
+  "@viewer.step.lastSelected": {
+    "description": "Short notice that pops up briefly when the user presses the Next file key (N) in the file viewer. They had selected several files before opening the viewer, so it only goes through those, and it already shows the last one. Compare viewer.step.lastFile, for a whole folder.",
+    "screenshot": "viewer-search.png",
+    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
+  },
+  "viewer.step.firstSelected": "That’s the first of the selected files.",
+  "@viewer.step.firstSelected": {
+    "description": "Short notice that pops up briefly when the user presses the Previous file key (P) in the file viewer. They had selected several files before opening the viewer, so it only goes through those, and it already shows the first one. The counterpart of viewer.step.lastSelected.",
+    "screenshot": "viewer-search.png",
+    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
+  },
   "viewer.step.folderGone": "To go on to the next or previous file, open this file’s folder in a pane again.",
   "@viewer.step.folderGone": {
     "description": "Short notice that pops up briefly when the user presses the Next file or Previous file key (N or P) in the file viewer, but neither of the main window's two panes shows the file's folder anymore. The viewer goes through the files in the order a pane lists them, so it needs the folder open. The current file stays shown.",
