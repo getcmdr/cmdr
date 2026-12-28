@@ -18,8 +18,8 @@ use cmdr_operations::{OperationSnapshot, WriteProgressEvent};
 use tauri::{AppHandle, Manager};
 
 use crate::ignore_poison::IgnorePoison;
-pub(crate) use aggregate::measured_fraction;
 use aggregate::{Aggregate, ShellProgress};
+pub(crate) use aggregate::{is_instant, is_live, measured_fraction};
 
 /// The shortest gap between two OS updates. The bar moves in whole percents,
 /// so a big copy changes it at most about once a second anyway; this caps the

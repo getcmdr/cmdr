@@ -17,7 +17,7 @@ use cmdr_about::text::ItemText;
 
 use cmdr_about::owner::OwnerQuestion;
 
-use super::digest::{app_data_fact, folder_digest_fact};
+use super::digest::{app_data_fact, folder_digest_fact, now_secs};
 use super::git::git_fact;
 use super::history::{History, cmdr_operation};
 use super::image::{ImagePlace, image_contents_fact};
@@ -34,13 +34,6 @@ fn is_folder_like(target: AboutTarget) -> bool {
         target,
         AboutTarget::Folder | AboutTarget::AppBundle | AboutTarget::Package
     )
-}
-
-/// Unix seconds now, for the importance explanation's recency terms.
-fn now_secs() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs())
 }
 
 /// The rows this host gathers: every kind in the vocabulary.

@@ -53,11 +53,6 @@ fn not_an_account() -> KeychainError {
     KeychainError::Other("the provider doesn't make an endpoint".to_string())
 }
 
-/// The answer when the secret store didn't come back in time.
-fn keychain_timed_out() -> KeychainError {
-    KeychainError::Other("the secret store didn't answer".to_string())
-}
-
 /// Saves the secret access key for one account.
 ///
 /// ❗ **This command IS the "remember the secret" switch**, the WebDAV twin's
@@ -75,15 +70,19 @@ pub async fn save_s3_credentials(
     let Some(service) = s3_volume_wiring::credential_service(&provider, &access_key_id) else {
         return Err(not_an_account());
     };
-    blocking_with_timeout(Duration::from_secs(15), Err(keychain_timed_out()), move || {
-        keychain::save_credentials(
-            crate::secrets::store(),
-            &service,
-            Some(&access_key_id),
-            &access_key_id,
-            &secret,
-        )
-    })
+    blocking_with_timeout(
+        Duration::from_secs(15),
+        Err(KeychainError::store_did_not_answer()),
+        move || {
+            keychain::save_credentials(
+                crate::secrets::store(),
+                &service,
+                Some(&access_key_id),
+                &access_key_id,
+                &secret,
+            )
+        },
+    )
     .await
 }
 
@@ -111,9 +110,11 @@ pub(crate) async fn delete_s3_credentials(
     let Some(service) = s3_volume_wiring::credential_service(&provider, &access_key_id) else {
         return Err(not_an_account());
     };
-    blocking_with_timeout(Duration::from_secs(15), Err(keychain_timed_out()), move || {
-        keychain::delete_credentials(crate::secrets::store(), &service, Some(&access_key_id))
-    })
+    blocking_with_timeout(
+        Duration::from_secs(15),
+        Err(KeychainError::store_did_not_answer()),
+        move || keychain::delete_credentials(crate::secrets::store(), &service, Some(&access_key_id)),
+    )
     .await
 }
 

@@ -27,29 +27,15 @@ pub(crate) struct Transfers {
     live: Vec<Transfer>,
 }
 
-/// Rename and create are over before anyone could read a row about them; the status corner and
-/// the Dock bar leave them out for the same reason.
-fn is_instant(operation_type: WriteOperationType) -> bool {
-    matches!(
-        operation_type,
-        WriteOperationType::Rename | WriteOperationType::CreateFolder | WriteOperationType::CreateFile
-    )
-}
-
-fn is_live(status: LifecycleStatus) -> bool {
-    matches!(
-        status,
-        LifecycleStatus::Queued | LifecycleStatus::Running | LifecycleStatus::Paused
-    )
-}
-
 impl Transfers {
     /// A new `operations-changed` snapshot: the live rows, each keeping the progress it had.
     pub(crate) fn note_operations(&mut self, operations: &[OperationSnapshot]) {
         let previous = std::mem::take(&mut self.live);
         self.live = operations
             .iter()
-            .filter(|row| !is_instant(row.operation_type) && is_live(row.status))
+            .filter(|row| {
+                !crate::shell_progress::is_instant(row.operation_type) && crate::shell_progress::is_live(row.status)
+            })
             .map(|row| Transfer {
                 id: row.operation_id.clone(),
                 operation_type: row.operation_type,

@@ -474,7 +474,7 @@ async fn copy_secret(from: &SecretKey, to: &SecretKey) -> Result<SecretCopy, ()>
     let (from, to) = (from.clone(), to.clone());
     let copied = cmdr_fs::deadline::blocking_with_timeout(
         SECRET_STORE_BUDGET,
-        Err(KeychainError::Other("the secret store didn't answer".to_string())),
+        Err(KeychainError::store_did_not_answer()),
         move || {
             copy_secret_with(
                 || keychain::get_credentials(crate::secrets::store(), &from.service, Some(&from.scope)),
@@ -516,7 +516,7 @@ fn copy_secret_with(
 async fn delete_secret(key: SecretKey) {
     let deleted = cmdr_fs::deadline::blocking_with_timeout(
         SECRET_STORE_BUDGET,
-        Err(KeychainError::Other("the secret store didn't answer".to_string())),
+        Err(KeychainError::store_did_not_answer()),
         move || keychain::delete_credentials(crate::secrets::store(), &key.service, Some(&key.scope)),
     )
     .await;

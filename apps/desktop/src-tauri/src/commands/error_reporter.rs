@@ -153,7 +153,11 @@ pub async fn send_error_report(
     id: Option<String>,
 ) -> Result<SendResult, ErrorReportSendError> {
     server_request::check_policy(Egress::ErrorReport).await?;
-    let bundle = error_reporter::build_bundle(&app, flow_a_request(id, user_note, email)?)
+    build_and_upload(&app, flow_a_request(id, user_note, email)?).await
+}
+
+async fn build_and_upload(app: &tauri::AppHandle, request: BundleRequest) -> Result<SendResult, ErrorReportSendError> {
+    let bundle = error_reporter::build_bundle(app, request)
         .await
         .map_err(|detail| ErrorReportSendError::BundleUnavailable { detail })?;
     let capped = error_reporter::cap_bundle_to_mb(bundle.zip_bytes, FLOW_A_BUNDLE_CAP_MB);
@@ -307,12 +311,7 @@ pub async fn send_crash_log_report(
         user_note: Some(crash_log_note(&crash_short_id)),
         email: None,
     };
-    let bundle = error_reporter::build_bundle(&app, request)
-        .await
-        .map_err(|detail| ErrorReportSendError::BundleUnavailable { detail })?;
-    let capped = error_reporter::cap_bundle_to_mb(bundle.zip_bytes, FLOW_A_BUNDLE_CAP_MB);
-    let result = error_reporter::upload(capped, &bundle.manifest, &error_reporter::error_report_url()).await?;
-    Ok(SendResult { id: result.id })
+    build_and_upload(&app, request).await
 }
 
 /// The note tying a crash-log bundle to its crash row.

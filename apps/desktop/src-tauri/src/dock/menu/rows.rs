@@ -292,7 +292,7 @@ fn take_locations(
             (None, Some(_)) if !candidate.path.is_empty() => candidate.path.clone(),
             (None, _) => continue,
         };
-        let key = normalize_for_dedup(&path);
+        let key = crate::favorites::store::normalize_for_dedup(&path);
         if seen.contains(&key) {
             continue;
         }
@@ -323,19 +323,6 @@ fn menuable_path(raw: &str, home: Option<&Path>) -> Option<String> {
     }
     let rest = raw.strip_prefix("~/")?;
     Some(home.join(rest).to_string_lossy().into_owned())
-}
-
-/// The comparable form of a path: one trailing separator gone, but never the root's.
-/// Mirrors `favorites::store`'s rule, including its case-sensitivity limitation (on
-/// case-insensitive APFS `/Foo` and `/foo` compare unequal, worst case a row that
-/// looks like a duplicate).
-fn normalize_for_dedup(path: &str) -> String {
-    let trimmed = path.trim_end_matches('/');
-    if trimmed.is_empty() {
-        "/".to_string()
-    } else {
-        trimmed.to_string()
-    }
 }
 
 /// What a row is called before anything collides: the favorite's own label, else

@@ -10,6 +10,7 @@ use std::collections::HashMap;
 
 use tauri::{AppHandle, Manager};
 
+use super::now_secs;
 use cmdr_main_db::AgentDb;
 use cmdr_main_db::proposals::ClaimOutcome;
 use cmdr_tools::propose::rename::{
@@ -262,14 +263,6 @@ fn store_hiccup(error: impl std::fmt::Display) -> BulkRenameError {
     BulkRenameError::Unexpected {
         detail: error.to_string(),
     }
-}
-
-fn now_secs() -> i64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
 }
 
 /// Replaces one row's proposed name with the one the user typed in the review, and answers the

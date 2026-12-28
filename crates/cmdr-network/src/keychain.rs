@@ -43,6 +43,14 @@ pub enum KeychainError {
 }
 
 impl KeychainError {
+    /// The answer when the secret store didn't come back in time.
+    ///
+    /// ❗ `Other`, ❌ not `AccessDenied`: a store that never answered is not the same
+    /// event as a user saying no, and the frontend words those differently.
+    pub fn store_did_not_answer() -> Self {
+        Self::Other("the secret store didn't answer".to_string())
+    }
+
     /// The variant as a stable log token, next to the full message in `detail=`.
     pub fn kind(&self) -> &'static str {
         match self {

@@ -38,6 +38,13 @@ fn child_path(parent: &str, name: &str) -> String {
     format!("{}/{name}", parent.trim_end_matches('/'))
 }
 
+/// The wall clock the digest and the importance score count from, in Unix seconds.
+pub(crate) fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+}
+
 /// What the folder at `place` holds, from the index.
 ///
 /// Always `Known`: the folder's class comes from its name, so `node_modules` is

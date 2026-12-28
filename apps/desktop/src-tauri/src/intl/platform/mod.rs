@@ -79,7 +79,8 @@ mod tests {
     /// tag we'd hand `Intl` without flinching (or none at all, where the webview default stands).
     #[test]
     fn the_live_format_answer_is_a_well_formed_tag() {
-        use super::super::format_locale::{is_language_subtag, is_region_subtag};
+        use super::super::format_locale::is_language_subtag;
+        use super::super::resolve::is_region_subtag;
 
         let Some(tag) = super::format_locale() else {
             return;

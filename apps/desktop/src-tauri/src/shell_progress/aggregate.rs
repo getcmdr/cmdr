@@ -61,14 +61,14 @@ pub(crate) struct Aggregate {
 
 /// Rename and create run inline and are over before the eye lands on them; the
 /// status corner leaves them out for the same reason (`operation-chip.ts`).
-fn is_instant(operation_type: WriteOperationType) -> bool {
+pub(crate) fn is_instant(operation_type: WriteOperationType) -> bool {
     matches!(
         operation_type,
         WriteOperationType::Rename | WriteOperationType::CreateFolder | WriteOperationType::CreateFile
     )
 }
 
-fn is_live(status: LifecycleStatus) -> bool {
+pub(crate) fn is_live(status: LifecycleStatus) -> bool {
     matches!(
         status,
         LifecycleStatus::Queued | LifecycleStatus::Running | LifecycleStatus::Paused

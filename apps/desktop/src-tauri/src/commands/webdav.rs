@@ -147,7 +147,7 @@ pub async fn save_webdav_credentials(url: String, username: String, secret: Stri
     };
     cmdr_fs::deadline::blocking_with_timeout(
         std::time::Duration::from_secs(15),
-        Err(keychain_timed_out()),
+        Err(KeychainError::store_did_not_answer()),
         move || keychain::save_credentials(crate::secrets::store(), &service, Some(&username), &username, &secret),
     )
     .await
@@ -179,18 +179,10 @@ pub(crate) async fn delete_webdav_credentials(url: String, username: String) -> 
     };
     cmdr_fs::deadline::blocking_with_timeout(
         std::time::Duration::from_secs(15),
-        Err(keychain_timed_out()),
+        Err(KeychainError::store_did_not_answer()),
         move || keychain::delete_credentials(crate::secrets::store(), &service, Some(&username)),
     )
     .await
-}
-
-/// The answer when the secret store didn't come back in time.
-///
-/// ❗ `Other`, ❌ not `AccessDenied`: a store that never answered is not the same
-/// event as a user saying no, and the frontend words those differently.
-fn keychain_timed_out() -> KeychainError {
-    KeychainError::Other("the secret store didn't answer".to_string())
 }
 
 // ============================================================================

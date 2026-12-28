@@ -20,6 +20,9 @@
 //! `None` on Linux, where WebKit reads the same environment the desktop formats
 //! from); this file is the pure string work they share.
 
+#[cfg(any(target_os = "macos", target_os = "windows", test))]
+use super::resolve::{is_region_subtag, is_script_subtag};
+
 /// Composes the formatting tag from a Windows locale name
 /// (`GetUserDefaultLocaleName`): `en-SE`, `sr-Latn-RS`, or `de-DE_phoneb`, whose
 /// `_phoneb` names an alternate sort, not a convention, and is dropped. Any other
@@ -76,19 +79,6 @@ pub(super) fn compose_format_locale(language: &str, script: Option<&str>, region
 #[cfg(any(target_os = "macos", target_os = "windows", test))]
 pub(super) fn is_language_subtag(part: &str) -> bool {
     matches!(part.len(), 2 | 3) && part.chars().all(|c| c.is_ascii_alphabetic()) && !part.eq_ignore_ascii_case("und")
-}
-
-/// Four letters (`Hans`, `Latn`).
-#[cfg(any(target_os = "macos", target_os = "windows", test))]
-fn is_script_subtag(part: &str) -> bool {
-    part.len() == 4 && part.chars().all(|c| c.is_ascii_alphabetic())
-}
-
-/// Two letters (`SE`) or three digits (the UN M49 codes, `419`).
-#[cfg(any(target_os = "macos", target_os = "windows", test))]
-pub(super) fn is_region_subtag(part: &str) -> bool {
-    (part.len() == 2 && part.chars().all(|c| c.is_ascii_alphabetic()))
-        || (part.len() == 3 && part.chars().all(|c| c.is_ascii_digit()))
 }
 
 /// `hans` → `Hans`, the casing BCP-47 writes scripts in.

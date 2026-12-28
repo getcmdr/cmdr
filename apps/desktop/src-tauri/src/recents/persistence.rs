@@ -3,7 +3,6 @@
 //! read and never lets one be saved over.
 
 use serde::{Deserialize, Serialize};
-use std::fs;
 use std::path::Path;
 
 use super::RecentEntry;
@@ -31,7 +30,7 @@ struct Envelope<C> {
 /// been one version, so a migrator would be speculative; when v2 lands, this version
 /// check becomes a `match`.
 pub(super) fn read<E: RecentEntry>(path: &Path) -> crate::state_recovery::StateRead<Vec<E>> {
-    cleanup_tmp_file(path);
+    crate::state_recovery::remove_leftover_temp(path);
     crate::state_recovery::read_state_file(path, E::STATE_FILE, |bytes| {
         match serde_json::from_slice::<Envelope<Vec<E>>>(bytes) {
             Ok(envelope) if envelope.schema_version == E::SCHEMA_VERSION => Ok(envelope.entries),
@@ -57,18 +56,11 @@ pub(super) fn write<E: RecentEntry>(path: &Path, entries: &[E]) -> Result<(), cr
     crate::state_recovery::write_state_file(path, &json)
 }
 
-/// Drops a temp file a killed write left behind, so it can't shadow a later one.
-fn cleanup_tmp_file(path: &Path) {
-    let tmp = path.with_extension("json.tmp");
-    if tmp.exists() {
-        let _ = fs::remove_file(&tmp);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::recents::test_support::{TestEntry, entry};
+    use std::fs;
 
     fn read_list(path: &Path) -> Vec<TestEntry> {
         read(path).into_value().unwrap_or_default()

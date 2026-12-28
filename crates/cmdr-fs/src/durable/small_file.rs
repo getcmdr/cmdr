@@ -21,7 +21,7 @@ use crate::log_private::LogPrivate;
 /// that outlasts it comes back as the rename's `Err`. That wait is on the caller's thread.
 ///
 /// The caller owns the temp-path convention (it picks `tmp`) so each store keeps its existing
-/// `cleanup_tmp_file` stale-temp recovery. The parent-directory fsync is best-effort: some
+/// stale-temp recovery (`state_recovery::remove_leftover_temp`). The parent-directory fsync is best-effort: some
 /// filesystems reject opening a directory for fsync, so a failure there is logged and ignored
 /// rather than failing the whole write (the file's data is already durable at that point).
 pub fn durable_write_json(path: &Path, tmp: &Path, content: &str) -> std::io::Result<()> {

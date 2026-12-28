@@ -5,7 +5,6 @@
 use cmdr_fs::log_private::LogPrivate;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
-use std::fs;
 use std::path::Path;
 
 /// The ledger's name in the app data dir.
@@ -54,7 +53,7 @@ fn appended(days: &[String], today: Date) -> Option<Vec<String>> {
 /// and this launch starts fresh in memory. When the set-aside can't happen, [`write`](fn@write) refuses to
 /// write over the file for the session.
 pub(super) fn read(path: &Path) -> Vec<String> {
-    cleanup_tmp_file(path);
+    crate::state_recovery::remove_leftover_temp(path);
     crate::state_recovery::read_state_file(path, crate::state_recovery::StateFile::LaunchDays, |bytes| {
         match serde_json::from_slice::<Envelope>(bytes) {
             Ok(envelope) if envelope.schema_version == SCHEMA_VERSION => Ok(envelope.launch_days),
@@ -94,17 +93,10 @@ fn write(path: &Path, days: &[String]) -> Result<(), crate::state_recovery::Stat
     crate::state_recovery::write_state_file(path, &json)
 }
 
-/// Drops a temp file a killed write left behind, so it can't shadow a later one.
-fn cleanup_tmp_file(path: &Path) {
-    let tmp = path.with_extension("json.tmp");
-    if tmp.exists() {
-        let _ = fs::remove_file(&tmp);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     fn day(year: i16, month: i8, date: i8) -> Date {
         Date::new(year, month, date).expect("a real calendar day")

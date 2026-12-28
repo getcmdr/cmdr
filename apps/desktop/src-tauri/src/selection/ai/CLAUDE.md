@@ -7,11 +7,10 @@ system-dir exclusion).
 
 ## Module map
 
-- **`mod.rs`**: re-exports `build_classification_prompt`, `parse_selection_response`,
-  `build_selection_translate_result`, and the `ParsedSelectionLlmResponse` / `SelectionTranslateResult` types
+- **`mod.rs`**: re-exports `build_classification_prompt`, `parse_selection_response`, and `SelectionTranslateResult`
 - **`prompt.rs`**: `build_classification_prompt(sample_names, current_type)` + `format_sample_block`. Pure
 - **`parser.rs`**: `parse_selection_response(text)` → `ParsedSelectionLlmResponse`
-- **`query_builder.rs`**: `build_selection_translate_result(parsed)` + `generate_caveat` / `build_label`
+- **`query_builder.rs`**: `build_selection_translate_result(parsed)` + `generate_caveat`; the label is `cmdr_search::translate::build_label`
 - **`real_llm_eval_test.rs`**: six `#[ignore]`-gated integration tests against the live OpenAI API
 
 The IPC entry (`translate_selection_query`) lives in `crate::commands::selection`. Prompt design, parser tolerances, and

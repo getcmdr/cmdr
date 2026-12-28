@@ -158,8 +158,9 @@ const LABEL_MAX_CHARS: usize = 40;
 /// Returns the LLM-produced snapshot label, trimmed and truncated to fit the
 /// breadcrumb. Returns `None` when the LLM omitted the field or the value is
 /// blank after trimming (the frontend then falls back to the original prompt).
-pub fn build_label(parsed: &ParsedLlmResponse) -> Option<String> {
-    let raw = parsed.label.as_deref()?.trim();
+/// Selection labels its translations with it too.
+pub fn build_label(label: Option<&str>) -> Option<String> {
+    let raw = label?.trim();
     if raw.is_empty() {
         return None;
     }
@@ -388,7 +389,10 @@ mod tests {
             label: Some("Big PDFs from this week".to_string()),
             ..Default::default()
         };
-        assert_eq!(build_label(&parsed).as_deref(), Some("Big PDFs from this week"));
+        assert_eq!(
+            build_label(parsed.label.as_deref()).as_deref(),
+            Some("Big PDFs from this week")
+        );
     }
 
     #[test]
@@ -397,7 +401,7 @@ mod tests {
             label: Some("a".repeat(80)),
             ..Default::default()
         };
-        let label = build_label(&parsed).unwrap();
+        let label = build_label(parsed.label.as_deref()).unwrap();
         assert_eq!(label.chars().count(), LABEL_MAX_CHARS);
         assert!(label.ends_with('\u{2026}'));
     }
@@ -408,13 +412,13 @@ mod tests {
             label: Some("Recent invoices.".to_string()),
             ..Default::default()
         };
-        assert_eq!(build_label(&parsed).as_deref(), Some("Recent invoices"));
+        assert_eq!(build_label(parsed.label.as_deref()).as_deref(), Some("Recent invoices"));
     }
 
     #[test]
     fn label_returns_none_when_missing() {
         let parsed = ParsedLlmResponse::default();
-        assert!(build_label(&parsed).is_none());
+        assert!(build_label(parsed.label.as_deref()).is_none());
     }
 
     #[test]
@@ -423,7 +427,7 @@ mod tests {
             label: Some("   ".to_string()),
             ..Default::default()
         };
-        assert!(build_label(&parsed).is_none());
+        assert!(build_label(parsed.label.as_deref()).is_none());
     }
 
     #[test]
@@ -434,14 +438,14 @@ mod tests {
             label: Some(s40.clone()),
             ..Default::default()
         };
-        assert_eq!(build_label(&p).unwrap().chars().count(), 40);
+        assert_eq!(build_label(p.label.as_deref()).unwrap().chars().count(), 40);
 
         let s41: String = "🦀".repeat(41);
         let p = ParsedLlmResponse {
             label: Some(s41),
             ..Default::default()
         };
-        let out = build_label(&p).unwrap();
+        let out = build_label(p.label.as_deref()).unwrap();
         assert_eq!(out.chars().count(), LABEL_MAX_CHARS);
         assert!(out.ends_with('\u{2026}'));
     }
@@ -478,7 +482,10 @@ mod tests {
         // The chip shows the user's days: the range starts on 2026-10-01 and ends at 2026-11-01.
         assert_eq!(display["modifiedAfter"], "2026-10-01");
         assert_eq!(display["modifiedBefore"], "2026-11-01");
-        assert_eq!(build_label(&parsed).as_deref(), Some("Last month's invoices"));
+        assert_eq!(
+            build_label(parsed.label.as_deref()).as_deref(),
+            Some("Last month's invoices")
+        );
         assert!(
             query.name_pattern.as_deref().is_some_and(|p| p.contains("invoice")),
             "{:?}",

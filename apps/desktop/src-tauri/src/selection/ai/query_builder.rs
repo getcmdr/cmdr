@@ -82,7 +82,7 @@ pub fn build_selection_translate_result(parsed: &ParsedSelectionLlmResponse) -> 
         modified_after: parsed.modified_after.clone(),
         modified_before: parsed.modified_before.clone(),
         caveat: generate_caveat(parsed),
-        label: build_label(parsed),
+        label: cmdr_search::translate::build_label(parsed.label.as_deref()),
     }
 }
 
@@ -112,37 +112,6 @@ pub fn generate_caveat(parsed: &ParsedSelectionLlmResponse) -> Option<String> {
     }
 
     None
-}
-
-// ── Label generation ──────────────────────────────────────────────────────
-
-/// Maximum visible characters for a selection label. Mirrors Search's
-/// `LABEL_MAX_CHARS` so both consumers truncate the same way.
-const LABEL_MAX_CHARS: usize = 40;
-
-/// Returns the LLM-produced label, trimmed and truncated. Returns `None` when the
-/// LLM omitted the field or the value is blank after trimming.
-pub fn build_label(parsed: &ParsedSelectionLlmResponse) -> Option<String> {
-    let raw = parsed.label.as_deref()?.trim();
-    if raw.is_empty() {
-        return None;
-    }
-    let trimmed = raw.trim_end_matches(['.', '!', '?', ';', ':', ',']).trim();
-    if trimmed.is_empty() {
-        return None;
-    }
-    Some(truncate_chars(trimmed, LABEL_MAX_CHARS))
-}
-
-fn truncate_chars(text: &str, max: usize) -> String {
-    if text.chars().count() <= max {
-        return text.to_string();
-    }
-    let keep = max.saturating_sub(1).max(1);
-    let kept: String = text.chars().take(keep).collect();
-    let mut trimmed = kept.trim_end().to_string();
-    trimmed.push('\u{2026}');
-    trimmed
 }
 
 #[cfg(test)]
@@ -358,7 +327,10 @@ mod tests {
             label: Some("Recent log files".to_string()),
             ..Default::default()
         };
-        assert_eq!(build_label(&p).as_deref(), Some("Recent log files"));
+        assert_eq!(
+            build_selection_translate_result(&p).label.as_deref(),
+            Some("Recent log files")
+        );
     }
 
     #[test]
@@ -367,8 +339,8 @@ mod tests {
             label: Some("a".repeat(80)),
             ..Default::default()
         };
-        let label = build_label(&p).unwrap();
-        assert_eq!(label.chars().count(), LABEL_MAX_CHARS);
+        let label = build_selection_translate_result(&p).label.unwrap();
+        assert_eq!(label.chars().count(), 40);
         assert!(label.ends_with('\u{2026}'));
     }
 
@@ -378,17 +350,24 @@ mod tests {
             label: Some("Recent log files.".to_string()),
             ..Default::default()
         };
-        assert_eq!(build_label(&p).as_deref(), Some("Recent log files"));
+        assert_eq!(
+            build_selection_translate_result(&p).label.as_deref(),
+            Some("Recent log files")
+        );
     }
 
     #[test]
     fn label_returns_none_when_missing_or_blank() {
-        assert!(build_label(&ParsedSelectionLlmResponse::default()).is_none());
+        assert!(
+            build_selection_translate_result(&ParsedSelectionLlmResponse::default())
+                .label
+                .is_none()
+        );
         let p = ParsedSelectionLlmResponse {
             label: Some("   ".to_string()),
             ..Default::default()
         };
-        assert!(build_label(&p).is_none());
+        assert!(build_selection_translate_result(&p).label.is_none());
     }
 
     // ── Result-level integration ─────────────────────────────────────

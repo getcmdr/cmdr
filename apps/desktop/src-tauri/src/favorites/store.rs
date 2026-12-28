@@ -40,7 +40,6 @@ pub use super::model::{Favorite, FavoriteVolume};
 use cmdr_fs::volume::app_paths::{path_under, rebase};
 use cmdr_fs::volume::path_grammar::{PathFlavor, app_spelling};
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use uuid::Uuid;
@@ -135,7 +134,7 @@ fn name_from_path(path: &str) -> String {
 /// `/`). Case-sensitivity is a known limitation, same as `go_to_path/history.rs`: on
 /// case-insensitive APFS `/Users/x/Foo` and `/Users/x/foo` compare unequal. Worst case is a
 /// duplicate-looking row.
-fn normalize_for_dedup(path: &str) -> String {
+pub(crate) fn normalize_for_dedup(path: &str) -> String {
     let trimmed = path.trim_end_matches('/');
     if trimmed.is_empty() {
         "/".to_string()
@@ -315,20 +314,13 @@ fn favorites_path() -> PathBuf {
         .join(FAVORITES_FILE_NAME)
 }
 
-fn cleanup_tmp_file(path: &Path) {
-    let tmp = path.with_extension("json.tmp");
-    if tmp.exists() {
-        let _ = fs::remove_file(&tmp);
-    }
-}
-
 /// Reads the store from disk. Returns `None` when the file is absent (the signal to seed). A file
 /// that can't be read or parsed, or carries a schema version this build doesn't know, is set aside
 /// (`crate::state_recovery::read_state_file`) and reads as a fresh default store: present is not
 /// "first launch", so the defaults stay out. When the set-aside can't happen, the file stays and
 /// [`write_store_to_path`] refuses to write over it for the session.
 fn read_store_from_path(path: &Path) -> Option<FavoritesStore> {
-    cleanup_tmp_file(path);
+    state_recovery::remove_leftover_temp(path);
     let read =
         state_recovery::read_state_file(
             path,

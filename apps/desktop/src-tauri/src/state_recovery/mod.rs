@@ -25,6 +25,14 @@ pub use plugin_stores::{license_file_recovered, recover_plugin_stores, settings_
 
 const LOG_TARGET: &str = "state_recovery";
 
+/// Removes the temp file a killed write of `path` left, so it can't shadow a later one.
+pub(crate) fn remove_leftover_temp(path: &std::path::Path) {
+    let tmp = path.with_extension("json.tmp");
+    if tmp.exists() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+}
+
 /// Typed `state-recovery-queued` event: a recovery is waiting in the queue. Carries nothing on
 /// purpose: the main window drains the queue, so a recovery is shown once however many nudges
 /// and window starts race it.

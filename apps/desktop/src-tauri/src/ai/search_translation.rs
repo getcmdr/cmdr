@@ -63,7 +63,7 @@ pub async fn translate_search_query_with<R: tauri::Runtime>(
     let query = ai::search_query(&parsed);
     let display = ai::translate_display(&parsed, &query);
     let caveat = translate::generate_caveat(&parsed, &query);
-    let label = translate::build_label(&parsed);
+    let label = translate::build_label(parsed.label.as_deref());
     let translated_query = translate::build_translated_query(&query);
 
     Ok(TranslateResult {

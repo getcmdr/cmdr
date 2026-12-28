@@ -300,9 +300,7 @@ impl DialOffer {
         // async runtime stalls every volume.
         let written = cmdr_fs::deadline::blocking_with_timeout(
             std::time::Duration::from_secs(15),
-            Err(crate::keychain::KeychainError::Other(
-                "the secret store didn't answer".to_string(),
-            )),
+            Err(crate::keychain::KeychainError::store_did_not_answer()),
             move || crate::keychain::save_credentials(&*secrets, &service, Some(&account), &account, &secret),
         )
         .await;

@@ -4,8 +4,8 @@
 use super::RedactionContext;
 use super::SAFE_PARENT_DIR_NAMES;
 use super::context::TokenDomain;
+use super::identity_token;
 use super::names::{split_cmdr_suffix, unescape_debug};
-use super::placeholders::is_placeholder;
 use super::tokens::is_redacted_segment;
 
 /// What a path walk makes of the path's last segment.
@@ -196,7 +196,7 @@ pub(super) fn redact_labeled_mount(
     let volume = if preserve_redacted_segments && is_redacted_segment(label) {
         label.to_string()
     } else {
-        token_for("volume", label, context, TokenDomain::Volume)
+        identity_token("volume", TokenDomain::Volume, label, context)
     };
     format!(
         "{prefix_out}/{volume}{}",
@@ -289,33 +289,21 @@ fn redact_leaf_in_domain(seg: &str, is_file: bool, context: Option<&RedactionCon
         return if keeps_parent_name(seg) {
             seg.to_string()
         } else {
-            token_for("dir", seg, context, domain)
+            identity_token("dir", domain, seg, context)
         };
     }
     // File: keep the extension when it's conservatively one (`conservative_extension`).
     if let Some(ext) = conservative_extension(seg) {
-        return format!("{}.{ext}", token_for("file", seg, context, domain));
+        return format!("{}.{ext}", identity_token("file", domain, seg, context));
     }
-    token_for("file", seg, context, domain)
+    identity_token("file", domain, seg, context)
 }
 
 pub(super) fn dir_token(seg: &str, context: Option<&RedactionContext>) -> String {
     if is_os_junk_name(seg) {
         return seg.to_string();
     }
-    token_for("dir", seg, context, TokenDomain::Path)
-}
-
-/// The token for one name, or the span pass's placeholder back unchanged so the span's own token
-/// lands there (`markers.rs`).
-fn token_for(kind: &str, value: &str, context: Option<&RedactionContext>, domain: TokenDomain) -> String {
-    if is_placeholder(value) {
-        return value.to_string();
-    }
-    context.map_or_else(
-        || format!("<{kind}>"),
-        |context| format!("<{kind}:{}>", context.token(domain, value)),
-    )
+    identity_token("dir", TokenDomain::Path, seg, context)
 }
 
 pub(super) fn is_safe_parent_dir(name: &str) -> bool {

@@ -12,8 +12,8 @@ here.
 - **`parser.rs`**: `parse_selection_response(text)` → `ParsedSelectionLlmResponse`. One `key: value` per line, split on
   the first `:` only. Unknown keys, blank values, and malformed `kind` / `type` / `size_*` / `modified_*` drop to
   `None`. `type` accepts only `file` / `folder`; `both`/unknown → `None`.
-- **`query_builder.rs`**: `build_selection_translate_result(parsed)` plus `generate_caveat` / `build_label`. Assembles
-  the camelCase IPC result. Defaults `kind` to `"glob"` when `pattern` is present and `kind` missing; clears `kind` when
+- **`query_builder.rs`**: `build_selection_translate_result(parsed)` plus `generate_caveat`; the label rule is
+  Search's, `cmdr_search::translate::build_label`. Assembles the camelCase IPC result. Defaults `kind` to `"glob"` when `pattern` is present and `kind` missing; clears `kind` when
   `pattern` drops. Maps `item_type` → `is_directory` (`folder → true`, `file → false`, absent → `None`).
 
 The IPC entry point `translate_selection_query` (in `crate::commands::selection`) calls `build_classification_prompt`,

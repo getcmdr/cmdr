@@ -168,12 +168,12 @@ fn script_of<'a>(tag: &'a str, entry: &'a ShippedLocale) -> &'a str {
 
 /// Whether a subtag is a script: four letters (`hant`). Unambiguous, because a
 /// four-character BCP-47 variant has to start with a digit.
-fn is_script_subtag(part: &str) -> bool {
+pub(super) fn is_script_subtag(part: &str) -> bool {
     part.len() == 4 && part.chars().all(|c| c.is_ascii_alphabetic())
 }
 
 /// Whether a subtag is a region: two letters (`tw`) or three digits (`419`).
-fn is_region_subtag(part: &str) -> bool {
+pub(super) fn is_region_subtag(part: &str) -> bool {
     (part.len() == 2 && part.chars().all(|c| c.is_ascii_alphabetic()))
         || (part.len() == 3 && part.chars().all(|c| c.is_ascii_digit()))
 }

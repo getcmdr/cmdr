@@ -27,7 +27,7 @@ use cmdr_about::text::ItemText;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{Volume, VolumeError, VolumeId, XattrReadMode};
 
-use super::digest::folder_digest_fact;
+use super::digest::{folder_digest_fact, now_secs};
 use super::image::{ImagePlace, image_contents_fact};
 use super::index::{IndexPlace, importance_fact, recursive_size_fact};
 use super::platform;
@@ -256,12 +256,6 @@ pub(crate) fn jobs(
         .filter(|kind| volume_answers || !asks_the_volume(*kind))
         .filter_map(|kind| job(kind, through.clone(), sub_jobs.clone()).map(|job| (kind, job)))
         .collect()
-}
-
-fn now_secs() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs())
 }
 
 fn job(kind: FactKind, through: Through, sub_jobs: SubJobs) -> Option<Job<AboutFact>> {

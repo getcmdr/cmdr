@@ -1,5 +1,6 @@
 use super::*;
 use cmdr_fs::testing::test_volume_id;
+use std::fs;
 
 fn store_with(paths: &[(&str, &str)]) -> FavoritesStore {
     FavoritesStore {

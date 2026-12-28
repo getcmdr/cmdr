@@ -141,11 +141,7 @@ fn path<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<PathBuf> {
 /// parse, or has a schema version we don't know, is set aside and the list starts
 /// empty: the person's own list is in the set-aside copy.
 fn read(path: &Path) -> Vec<SyncPreset> {
-    let tmp = path.with_extension("json.tmp");
-    if tmp.exists() {
-        // A killed write's leftover, so it can't shadow a later one.
-        let _ = std::fs::remove_file(&tmp);
-    }
+    crate::state_recovery::remove_leftover_temp(path);
     let read =
         crate::state_recovery::read_state_file(path, StateFile::SyncPresets, |bytes| {
             match serde_json::from_slice::<Envelope<Vec<SyncPreset>>>(bytes) {

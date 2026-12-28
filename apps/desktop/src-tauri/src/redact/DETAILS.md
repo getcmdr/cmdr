@@ -107,7 +107,7 @@ The parser rules, each pinned in `markers_tests.rs`:
    which the path tails take as ordinary path chars), and `Spans::fill` puts the tokens in afterwards. So a hostile
    balanced pair inside an unmarked path (`/Users/me/Photos/My <pair> rest/child dir/x.pdf`), a bare label, or a quoted
    Bonjour instance still goes whole, and `abs_path` may start at a placeholder, for a wrapped dir glued to an unwrapped
-   name. A segment, field value, or identity that IS one placeholder stays for `fill` (`token_for`, `identity_token`);
+   name. A segment, field value, or identity that IS one placeholder stays for `fill` (`identity_token`);
    one holding more text is a name and is hashed whole.
 
 **Decision: placeholders, never tokens, during the regex.** Writing the tokens into the line first let the fallback
