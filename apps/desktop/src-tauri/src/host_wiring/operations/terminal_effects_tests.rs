@@ -125,6 +125,7 @@ fn cancelled_event(operation_id: &str) -> WriteCancelledEvent {
     WriteCancelledEvent {
         operation_id: operation_id.to_string(),
         operation_type: WriteOperationType::Copy,
+        not_transferred: None,
         files_processed: 1,
         rollback: CancelRollback::none(),
     }

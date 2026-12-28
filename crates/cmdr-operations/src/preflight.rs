@@ -68,6 +68,7 @@ impl<'a> Preflight<'a> {
             self.events.emit_cancelled(WriteCancelledEvent {
                 operation_id: self.operation_id.to_string(),
                 operation_type: self.operation_type,
+                not_transferred: None,
                 files_processed: 0,
                 rollback: CancelRollback::none(),
             });

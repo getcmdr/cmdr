@@ -91,6 +91,7 @@ impl Case<'_> {
         let stopped = WriteCancelledEvent {
             operation_id: "op".to_owned(),
             operation_type,
+            not_transferred: None,
             files_processed: 0,
             rollback,
         };

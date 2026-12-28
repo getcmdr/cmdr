@@ -267,7 +267,7 @@ pub(super) async fn scan_volume_sources(
     );
 
     if state.work_stopped() {
-        return Err(cancelled_failure(events, operation_id, operation_type));
+        return Err(cancelled_failure(events, operation_id, operation_type, state));
     }
     // Cached preview from the TransferDialog: same scan results, no second
     // walk over the device. Unless it describes a different transfer: the local
@@ -422,7 +422,7 @@ pub(super) async fn scan_volume_sources(
             // Reported as a failure instead, it would reach the user as an error
             // about a share that was fine, over their own click.
             if matches!(e, VolumeError::Cancelled(_)) {
-                return Err(cancelled_failure(events, operation_id, operation_type));
+                return Err(cancelled_failure(events, operation_id, operation_type, state));
             }
             // A wait that ended without the share: the connection is the
             // cause, the folder it was listing the context.
@@ -725,7 +725,7 @@ pub(crate) async fn wait_for_gone_volumes(
         operation_type,
     };
     match wait_while_out(state, volumes, Some(&announce)).await {
-        OutageEnd::Cancelled => Err(cancelled_failure(events, operation_id, operation_type)),
+        OutageEnd::Cancelled => Err(cancelled_failure(events, operation_id, operation_type, state)),
         OutageEnd::Back | OutageEnd::GaveUp { .. } | OutageEnd::NotWaitable => Ok(()),
     }
 }
@@ -740,10 +740,12 @@ fn cancelled_failure(
     events: &dyn OperationEventSink,
     operation_id: &OperationId,
     operation_type: WriteOperationType,
+    state: &WriteOperationState,
 ) -> WriteFailure {
     events.emit_cancelled(WriteCancelledEvent {
         operation_id: operation_id.to_string(),
         operation_type,
+        not_transferred: state.carry_on.not_transferred(),
         files_processed: 0,
         rollback: CancelRollback::none(),
     });

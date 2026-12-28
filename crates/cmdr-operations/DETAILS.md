@@ -4075,10 +4075,10 @@ yet): without it the first failure ends the operation. `carry_on.rs` holds the s
   there, a barrier, and the removal of an original.
 - **A refused name goes on the list without a question** (§ "A name the destination refuses" is for an engine that
   stops): asking about each would hold up the rest.
-- **The list is `NotTransferred`** on `write-complete` and `write-error`: the first 500 items, each with its typed
-  reason and whether what it was to replace still stands, and the count of every file. A folder that fails after a file
-  in it did takes that file along, so nothing is listed twice. A `write-complete` can have a list, so ❌ don't read that
-  event alone as "all of it arrived".
+- **The list is `NotTransferred`** on `write-complete`, `write-error`, and `write-cancelled`: the first 500 items, each
+  with its typed reason and whether what it was to replace still stands, and the count of every file. A folder that
+  fails after a file in it did takes that file along, listed or only counted, so nothing counts twice. A
+  `write-complete` can have a list, so ❌ don't read that event alone as "all of it arrived".
 - ❗ **The history counts every one of them as skipped**, an empty folder (or one nobody could count) as one: it has no
   status of its own for a job like that yet, so the count is all that tells it from one that did everything.
 - **An archive read as one stream** that breaks has everything after that point on the list, and the operation ends as

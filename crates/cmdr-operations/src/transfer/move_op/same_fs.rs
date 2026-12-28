@@ -547,6 +547,7 @@ pub(super) fn move_with_rename(
         events.emit_cancelled(WriteCancelledEvent {
             operation_id: operation_id.to_string(),
             operation_type: WriteOperationType::Move,
+            not_transferred: state.carry_on.not_transferred(),
             files_processed,
             rollback,
         });
@@ -575,6 +576,7 @@ pub(super) fn move_with_rename(
         events.emit_cancelled(WriteCancelledEvent {
             operation_id: operation_id.to_string(),
             operation_type: WriteOperationType::Move,
+            not_transferred: state.carry_on.not_transferred(),
             files_processed,
             rollback,
         });

@@ -31,6 +31,7 @@ fn a_stopped_parts_originals_and_doubtful_items_are_kept_for_the_run() {
     let ending = WriteCancelledEvent {
         operation_id: "part".into(),
         operation_type: WriteOperationType::Copy,
+        not_transferred: None,
         files_processed: 0,
         rollback: CancelRollback::none()
             .with_recovered(vec![original.clone()])

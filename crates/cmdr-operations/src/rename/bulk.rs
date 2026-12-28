@@ -362,6 +362,7 @@ impl crate::Operations {
                     events_for_task.emit_cancelled(WriteCancelledEvent {
                         operation_id: operation_id_for_task.to_string(),
                         operation_type: WriteOperationType::Rename,
+                        not_transferred: None,
                         files_processed: run.processed(),
                         rollback: CancelRollback::none(),
                     });

@@ -239,7 +239,7 @@ impl Operations {
                     Ok(Ok(())) => {} // Handler already emitted write-complete or write-cancelled
                     Ok(Err(ref e)) if matches!(e, WriteOperationError::Cancelled { .. }) => {
                         // The handler emitted write-cancelled, or stopped while it still prepared.
-                        ending.say_cancelled(&op_id, operation_type);
+                        ending.say_cancelled(&op_id, operation_type, state_for_net.carry_on.not_transferred());
                     }
                     Ok(Err(_)) if errored.load(Ordering::Relaxed) => {
                         // Handler already emitted write-error (trash, copy): one per failure.

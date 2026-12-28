@@ -70,7 +70,7 @@ impl Terminal {
         let list = match self {
             Self::Complete(event) => event.not_transferred.as_ref(),
             Self::Failed(event) => event.not_transferred.as_ref(),
-            Self::Cancelled(_) => None,
+            Self::Cancelled(event) => event.not_transferred.as_ref(),
         };
         list.map_or(0, |list| list.files)
     }
@@ -80,7 +80,7 @@ impl Terminal {
         let list = match &mut self {
             Self::Complete(event) => event.not_transferred.as_mut(),
             Self::Failed(event) => event.not_transferred.as_mut(),
-            Self::Cancelled(_) => None,
+            Self::Cancelled(event) => event.not_transferred.as_mut(),
         };
         for item in list.into_iter().flat_map(|list| &mut list.items) {
             item.path = spelled(&item.path);

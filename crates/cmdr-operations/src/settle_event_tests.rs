@@ -201,6 +201,7 @@ fn settled_event_order_is_after_terminal_outcome_event() {
         sink.emit_cancelled(super::types::WriteCancelledEvent {
             operation_id: op_id.clone(),
             operation_type: WriteOperationType::Delete,
+            not_transferred: None,
             files_processed: 7,
             rollback: CancelRollback::none(),
         });

@@ -8,7 +8,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::host::{OperationEventSink, SinkDecorator};
-use crate::types::{CancelRollback, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationType};
+use crate::types::{
+    CancelRollback, NotTransferred, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationType,
+};
 
 /// Hears an operation's terminal event on its way out, and forwards every event unchanged.
 pub(crate) struct EndingSaid {
@@ -26,13 +28,20 @@ impl EndingSaid {
 
     /// For an engine that answered `Cancelled`: says it, unless the engine did. Nothing had
     /// landed then, since whoever lands or removes anything says its own ending.
-    pub(crate) fn say_cancelled(&self, operation_id: &OperationId, operation_type: WriteOperationType) {
+    /// `not_transferred` is what a copy or move had left out by then.
+    pub(crate) fn say_cancelled(
+        &self,
+        operation_id: &OperationId,
+        operation_type: WriteOperationType,
+        not_transferred: Option<NotTransferred>,
+    ) {
         if !self.said.load(Ordering::Acquire) {
             SinkDecorator::emit_cancelled(
                 self,
                 WriteCancelledEvent {
                     operation_id: operation_id.to_string(),
                     operation_type,
+                    not_transferred,
                     files_processed: 0,
                     rollback: CancelRollback::none(),
                 },

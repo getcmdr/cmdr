@@ -154,6 +154,7 @@ pub(super) async fn await_claimed_preview(
             events.emit_cancelled(WriteCancelledEvent {
                 operation_id: operation_id.to_string(),
                 operation_type,
+                not_transferred: None,
                 files_processed: 0,
                 rollback: CancelRollback::none(),
             });

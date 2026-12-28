@@ -715,18 +715,71 @@ async fn a_missing_file_goes_on_and_a_missing_folder_stops() {
     assert!(rig.at_dest(BAD).await && rig.at_dest("/loose.txt").await);
 }
 
-/// A Cancel after a failed file is a cancel, and keeps every original that hasn't gone.
+/// A Cancel after a failed file is a cancel, keeps every original that hasn't gone, and says what had
+/// failed by then: a copy that keeps what landed or takes it back, and a move.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_cancel_after_a_failure_is_still_a_cancel() {
-    let rig = Rig::new(1, unreadable("/later/last.txt"), unarmed).await;
-    let cancels = Clicks::on(&rig.journaled).then_cancel(landed(2), false);
-    let picked = app_path_bufs(["/later", "/photos"]);
-    let into = app_path_buf("/to");
+async fn a_cancel_after_a_failure_is_still_a_cancel_and_lists_it() {
+    for (route, rolls_back) in [(COPY, false), (COPY, true), (MOVE, false)] {
+        let rig = Rig::new(1, unreadable("/later/last.txt"), unarmed).await;
+        let cancels = Clicks::on(&rig.journaled).then_cancel(landed(2), rolls_back);
+        rig.journaled
+            .transfer(
+                route,
+                app_path_bufs(["/later", "/photos"]),
+                &app_path_buf("/to"),
+                ConflictResolution::Skip,
+                Arc::new(cancels),
+            )
+            .await;
+        let events = &rig.journaled.events;
+        let cancelled = events.cancelled.lock_ignore_poison();
+        assert_eq!(cancelled.len(), 1);
+        assert!(events.complete.lock_ignore_poison().is_empty() && events.errors.lock_ignore_poison().is_empty());
+        let list = cancelled[0].not_transferred.clone().expect("❗ what had failed");
+        assert_eq!((list.files, &*list.items[0].path), (1, "/later/last.txt"), "{list:?}");
+        assert!(rig.at_source("/later/last.txt").await && rig.at_source("/photos/z.txt").await);
+    }
+}
+
+/// The same inside one volume, where a move renames.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cancelled_rename_lists_what_had_failed() {
+    let place = "/later/loose.txt";
+    let refuse = |volume: Faulty| volume.failing_call_at(FaultyOp::Rename, place, 1, denied(place));
+    let rig = Rig::new(1, refuse, unarmed).await;
+    for path in ["/one.txt", "/two.txt"] {
+        put(rig.source.inner(), path, path).await;
+    }
+    let cancels = Clicks::on(&rig.journaled).then_cancel(landed(1), false);
     rig.journaled
-        .transfer(MOVE, picked, &into, ConflictResolution::Skip, Arc::new(cancels))
+        .transfer(
+            Route { to: "src", ..MOVE },
+            app_path_bufs(["/loose.txt", "/one.txt", "/two.txt"]),
+            &app_path_buf("/later"),
+            ConflictResolution::Skip,
+            Arc::new(cancels),
+        )
         .await;
-    let events = &rig.journaled.events;
-    assert_eq!(events.cancelled.lock_ignore_poison().len(), 1);
-    assert!(events.complete.lock_ignore_poison().is_empty() && events.errors.lock_ignore_poison().is_empty());
-    assert!(rig.at_source("/later/last.txt").await && rig.at_source("/photos/z.txt").await);
+    let cancelled = rig.journaled.events.cancelled.lock_ignore_poison();
+    let list = cancelled.first().expect("it's canceled").not_transferred.clone();
+    assert_eq!(list.expect("❗ what had failed").items[0].path, "/loose.txt");
+    assert!(rig.at_source("/loose.txt").await);
+}
+
+/// ❗ An engine that stops at its first failure has nothing to list, a cancel included.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn without_the_switch_a_cancel_has_no_list() {
+    let rig = Rig::on(false, 1, unarmed, unarmed).await;
+    let cancels = Clicks::on(&rig.journaled).then_cancel(landed(2), false);
+    rig.journaled
+        .transfer(
+            COPY,
+            app_path_bufs(PICKED),
+            &app_path_buf("/to"),
+            ConflictResolution::Skip,
+            Arc::new(cancels),
+        )
+        .await;
+    let cancelled = rig.journaled.events.cancelled.lock_ignore_poison();
+    assert!(cancelled.first().expect("it's canceled").not_transferred.is_none());
 }
