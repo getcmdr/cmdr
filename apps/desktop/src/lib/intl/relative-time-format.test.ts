@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { _setLocaleForTests } from './locale'
-import { formatTimeAgo, relativeTimeParts } from './relative-time-format'
+import { formatDaysAgo, formatTimeAgo, relativeTimeParts } from './relative-time-format'
 
 const NOW = 1_800_000_000
 const MINUTE = 60
@@ -40,5 +40,23 @@ describe('formatTimeAgo', () => {
   it('speaks the UI language', () => {
     _setLocaleForTests('de')
     expect(formatTimeAgo(NOW - 3 * DAY, NOW)).toBe('vor 3 Tagen')
+  })
+})
+
+describe('formatDaysAgo', () => {
+  afterEach(() => {
+    _setLocaleForTests(null)
+  })
+
+  it('counts days where formatTimeAgo would round to weeks', () => {
+    _setLocaleForTests('en')
+    expect(formatDaysAgo(NOW - 12 * DAY, NOW)).toBe('12 days ago')
+    expect(formatDaysAgo(NOW - DAY, NOW)).toBe('yesterday')
+  })
+
+  it('leaves the ends to formatTimeAgo', () => {
+    _setLocaleForTests('en')
+    expect(formatDaysAgo(NOW - 5 * HOUR, NOW)).toBe('5 hours ago')
+    expect(formatDaysAgo(NOW - 65 * DAY, NOW)).toBe('2 months ago')
   })
 })

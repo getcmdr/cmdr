@@ -885,6 +885,25 @@ default, so the switcher of someone who never uses favorites stays the drive lis
 the first volume, so Enter straight after ⌥F1 opens or folds the section. With a checked row — the ordinary case — the
 cursor lands there as before.
 
+### Drive status
+
+One drive, one status. `drive-status.ts::driveStatus` is the pure function every surface reads: the facts about a drive
+in, and the glyph, words, tone, tooltip, spoken name, and menu out. It asks three questions and lets the first answer
+that isn't "fine" speak: can I use this drive, can I trust its sizes and search, is it slower than it could be.
+`RANKED_STATES` is that order, one state per rank; the menu lists the rest. `drive-status.test.ts` pins every state and
+every pair.
+
+- **An outdated index is an amber clock at once**, with the last scan's age in the tooltip, and gets its words only once
+  the last full scan is `OUTDATED_WORDS_AFTER_SECS` (seven days) old. Decision/Why: shares, phones, and external drives
+  load as stale on every start and reconnect, so words from day one would be there every day and say nothing.
+- **Silent on purpose**: a check for changes (every size stays on screen), image search (it runs for hours and nothing
+  waits for it), USB 2.0 (many phones can't do more, and Cmdr can't tell which), and the slower system connection once
+  the person switched the direct one off.
+- **"Indexing is off" is a gray magnifier with a slash**, wordless: the person's own choice, so it ranks last and isn't
+  mentioned beside a state that speaks, yet it never looks like "all fine".
+- **`opensOn`** is where the menu's cursor opens: the speaking line's first action when that's a fix, else the line
+  itself. ❗ `FIXES` never holds "Turn off", "Stop", or "Forget", so Enter, Enter can't throw an index away.
+
 ### USB link-speed indicator (MTP)
 
 MTP volumes carry `usbSpeed: UsbSpeed` (`'low' | 'full' | 'high' | 'super' | 'super_plus'`) sourced from `mtp-rs` via

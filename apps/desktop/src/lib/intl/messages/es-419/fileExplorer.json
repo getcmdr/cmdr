@@ -503,6 +503,26 @@
   "@fileExplorer.navigation.driveIndex.menuIndexingOffNote": {
     "sourceHash": "11044cf"
   },
+  "fileExplorer.driveStatus.note.directOff": "Desactivaste la conexión directa de Cmdr.",
+  "@fileExplorer.driveStatus.note.directOff": {
+    "sourceHash": "515ffc2"
+  },
+  "fileExplorer.driveStatus.note.reconnecting": "Se cortó la conexión. Cmdr está intentando recuperarla.",
+  "@fileExplorer.driveStatus.note.reconnecting": {
+    "sourceHash": "1be1aeb"
+  },
+  "fileExplorer.driveStatus.note.gaveUp": "Cmdr lo intentó varias veces, pero el servidor no volvió.",
+  "@fileExplorer.driveStatus.note.gaveUp": {
+    "sourceHash": "d2fdb69"
+  },
+  "fileExplorer.driveStatus.note.keyChanged": "El servidor se reinstaló, o hay algo entre tú y él. Comprueba la clave antes de conectarte.",
+  "@fileExplorer.driveStatus.note.keyChanged": {
+    "sourceHash": "d258eb3"
+  },
+  "fileExplorer.driveStatus.note.indexStopped": "Cmdr no pudo guardar el índice de esta unidad. Un nuevo análisis lo reconstruye.",
+  "@fileExplorer.driveStatus.note.indexStopped": {
+    "sourceHash": "aceaed3"
+  },
   "fileExplorer.dragOut.failed": "{count, plural, =1 {No se pudo copiar “{name}”.} one {No se pudo copiar {countText} elemento.} many {No se pudieron copiar {countText} elementos.} other {No se pudieron copiar {countText} elementos.}}",
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "87b817e"

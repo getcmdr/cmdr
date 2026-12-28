@@ -2583,6 +2583,190 @@
   "@fileExplorer.navigation.driveIndex.menuIndexingOffNote": {
     "sourceHash": "90d82ab"
   },
+  "fileExplorer.driveStatus.buttonName": "{name}，驱动器状态：{state}",
+  "@fileExplorer.driveStatus.buttonName": {
+    "sourceHash": "2a9f48c"
+  },
+  "fileExplorer.driveStatus.buttonNameAlso": "{name}，驱动器状态：{state}。另外：{others}",
+  "@fileExplorer.driveStatus.buttonNameAlso": {
+    "sourceHash": "045c1d4"
+  },
+  "fileExplorer.driveStatus.menuName": "驱动器状态，{name}",
+  "@fileExplorer.driveStatus.menuName": {
+    "sourceHash": "c5d3d67"
+  },
+  "fileExplorer.driveStatus.fineTooltip": "这个驱动器没有需要你处理的事。",
+  "@fileExplorer.driveStatus.fineTooltip": {
+    "sourceHash": "5b6ea24"
+  },
+  "fileExplorer.driveStatus.words.fine": "没有需要你处理的事",
+  "@fileExplorer.driveStatus.words.fine": {
+    "sourceHash": "c88baa7"
+  },
+  "fileExplorer.driveStatus.words.keyChanged": "密钥已更改",
+  "@fileExplorer.driveStatus.words.keyChanged": {
+    "sourceHash": "c5afc2d"
+  },
+  "fileExplorer.driveStatus.words.cantConnect": "无法连接",
+  "@fileExplorer.driveStatus.words.cantConnect": {
+    "sourceHash": "f8557a3"
+  },
+  "fileExplorer.driveStatus.words.reconnecting": "正在重新连接…",
+  "@fileExplorer.driveStatus.words.reconnecting": {
+    "sourceHash": "27b8037"
+  },
+  "fileExplorer.driveStatus.words.indexStopped": "索引已停止",
+  "@fileExplorer.driveStatus.words.indexStopped": {
+    "sourceHash": "2f3e295"
+  },
+  "fileExplorer.driveStatus.words.indexPaused": "索引已暂停",
+  "@fileExplorer.driveStatus.words.indexPaused": {
+    "sourceHash": "f4ec803"
+  },
+  "fileExplorer.driveStatus.words.indexing": "正在建立索引…",
+  "@fileExplorer.driveStatus.words.indexing": {
+    "sourceHash": "740c08d"
+  },
+  "fileExplorer.driveStatus.words.indexOutdated": "索引已过时",
+  "@fileExplorer.driveStatus.words.indexOutdated": {
+    "sourceHash": "1b4f98d"
+  },
+  "fileExplorer.driveStatus.words.indexOff": "索引已关闭",
+  "@fileExplorer.driveStatus.words.indexOff": {
+    "sourceHash": "a1b39f5"
+  },
+  "fileExplorer.driveStatus.words.slowConnection": "连接较慢",
+  "@fileExplorer.driveStatus.words.slowConnection": {
+    "sourceHash": "5e362c0"
+  },
+  "fileExplorer.driveStatus.words.slowUsb": "USB 较慢",
+  "@fileExplorer.driveStatus.words.slowUsb": {
+    "sourceHash": "32c772d"
+  },
+  "fileExplorer.driveStatus.fact.connection": "连接",
+  "@fileExplorer.driveStatus.fact.connection": {
+    "sourceHash": "639a40e"
+  },
+  "fileExplorer.driveStatus.fact.index": "索引",
+  "@fileExplorer.driveStatus.fact.index": {
+    "sourceHash": "39c3be1"
+  },
+  "fileExplorer.driveStatus.fact.images": "图像搜索",
+  "@fileExplorer.driveStatus.fact.images": {
+    "sourceHash": "a4a68f1"
+  },
+  "fileExplorer.driveStatus.value.direct": "直接连接",
+  "@fileExplorer.driveStatus.value.direct": {
+    "sourceHash": "002c7c6"
+  },
+  "fileExplorer.driveStatus.value.throughSystem": "{platform, select, macos {通过 macOS} windows {通过 Windows} other {通过你的系统}}",
+  "@fileExplorer.driveStatus.value.throughSystem": {
+    "sourceHash": "364414c"
+  },
+  "fileExplorer.driveStatus.value.off": "关闭",
+  "@fileExplorer.driveStatus.value.off": {
+    "sourceHash": "ca7981b"
+  },
+  "fileExplorer.driveStatus.value.stopped": "已停止",
+  "@fileExplorer.driveStatus.value.stopped": {
+    "sourceHash": "1a4f630"
+  },
+  "fileExplorer.driveStatus.value.paused": "已暂停",
+  "@fileExplorer.driveStatus.value.paused": {
+    "sourceHash": "e159b06"
+  },
+  "fileExplorer.driveStatus.value.upToDate": "已是最新",
+  "@fileExplorer.driveStatus.value.upToDate": {
+    "sourceHash": "ce29b7f"
+  },
+  "fileExplorer.driveStatus.value.behind": "可能稍有滞后",
+  "@fileExplorer.driveStatus.value.behind": {
+    "sourceHash": "439667e"
+  },
+  "fileExplorer.driveStatus.value.outdated": "已过时",
+  "@fileExplorer.driveStatus.value.outdated": {
+    "sourceHash": "c759f42"
+  },
+  "fileExplorer.driveStatus.value.usb": "{label}，最高 {mbps} MB/s",
+  "@fileExplorer.driveStatus.value.usb": {
+    "sourceHash": "0784330"
+  },
+  "fileExplorer.driveStatus.note.slowSystem": "{platform, select, macos {macOS 自己到这个共享的连接比 Cmdr 的慢。} windows {Windows 自己到这个共享的连接比 Cmdr 的慢。} other {你的系统自己到这个共享的连接比 Cmdr 的慢。}}",
+  "@fileExplorer.driveStatus.note.slowSystem": {
+    "sourceHash": "81149de"
+  },
+  "fileExplorer.driveStatus.note.directOff": "你关闭了 Cmdr 的直接连接。",
+  "@fileExplorer.driveStatus.note.directOff": {
+    "sourceHash": "fcd908b"
+  },
+  "fileExplorer.driveStatus.note.reconnecting": "连接断开了。Cmdr 正在想办法重新连上。",
+  "@fileExplorer.driveStatus.note.reconnecting": {
+    "sourceHash": "58af304"
+  },
+  "fileExplorer.driveStatus.note.gaveUp": "Cmdr 试了几次，但服务器没有恢复。",
+  "@fileExplorer.driveStatus.note.gaveUp": {
+    "sourceHash": "3e2c4ef"
+  },
+  "fileExplorer.driveStatus.note.signedOut": "服务器要求你重新登录。",
+  "@fileExplorer.driveStatus.note.signedOut": {
+    "sourceHash": "2e3da3c"
+  },
+  "fileExplorer.driveStatus.note.keyChanged": "服务器重装过，或者有东西夹在你和它之间。连接之前，请先核对密钥。",
+  "@fileExplorer.driveStatus.note.keyChanged": {
+    "sourceHash": "0574d9f"
+  },
+  "fileExplorer.driveStatus.note.saved": "已保存。打开它即可连接。",
+  "@fileExplorer.driveStatus.note.saved": {
+    "sourceHash": "4d94616"
+  },
+  "fileExplorer.driveStatus.note.indexOff": "打开索引即可在这里查看文件夹大小并搜索。",
+  "@fileExplorer.driveStatus.note.indexOff": {
+    "sourceHash": "9dbf651"
+  },
+  "fileExplorer.driveStatus.note.indexStopped": "Cmdr 没能保存此驱动器的索引。重新扫描会重建索引。",
+  "@fileExplorer.driveStatus.note.indexStopped": {
+    "sourceHash": "5d1fd75"
+  },
+  "fileExplorer.driveStatus.note.indexing": "Cmdr 扫描到哪里，哪里的文件夹大小就会显示出来。",
+  "@fileExplorer.driveStatus.note.indexing": {
+    "sourceHash": "610fcf9"
+  },
+  "fileExplorer.driveStatus.note.checking": "期间你的文件夹大小会一直显示。",
+  "@fileExplorer.driveStatus.note.checking": {
+    "sourceHash": "6141267"
+  },
+  "fileExplorer.driveStatus.note.behind": "驱动器断开期间的变动，重新扫描后才会显示。",
+  "@fileExplorer.driveStatus.note.behind": {
+    "sourceHash": "1583166"
+  },
+  "fileExplorer.driveStatus.note.outdated": "大小和搜索结果也许会有些偏差。",
+  "@fileExplorer.driveStatus.note.outdated": {
+    "sourceHash": "7d97971"
+  },
+  "fileExplorer.driveStatus.note.phoneUnwatched": "Cmdr 自己做的更改会及时更新到这个索引里。直接在手机上做的更改，要重新扫描后才会显示。",
+  "@fileExplorer.driveStatus.note.phoneUnwatched": {
+    "sourceHash": "d5a58a7"
+  },
+  "fileExplorer.driveStatus.note.lastFullScan": "上次完整扫描：{age}。",
+  "@fileExplorer.driveStatus.note.lastFullScan": {
+    "sourceHash": "288d6a9"
+  },
+  "fileExplorer.driveStatus.note.lastIndexed": "上次建立索引于 {date}，用时 {duration}。",
+  "@fileExplorer.driveStatus.note.lastIndexed": {
+    "sourceHash": "ce1596c"
+  },
+  "fileExplorer.driveStatus.note.usbSlow": "这个速度非常慢。请换一根线缆或换个端口试试。",
+  "@fileExplorer.driveStatus.note.usbSlow": {
+    "sourceHash": "a467fe8"
+  },
+  "fileExplorer.driveStatus.note.usbNegotiated": "针对此线缆、端口和设备协商得出。",
+  "@fileExplorer.driveStatus.note.usbNegotiated": {
+    "sourceHash": "323a388"
+  },
+  "fileExplorer.driveStatus.action.connectDirectly": "直接连接",
+  "@fileExplorer.driveStatus.action.connectDirectly": {
+    "sourceHash": "367540b"
+  },
   "fileExplorer.dragOut.failed": "{count, plural, =1 {无法拷贝“{name}”。} other {无法拷贝 {countText} 个项目。}}",
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "73468bd"

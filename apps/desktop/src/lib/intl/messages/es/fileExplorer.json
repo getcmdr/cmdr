@@ -2592,6 +2592,190 @@
   "@fileExplorer.navigation.driveIndex.menuIndexingOffNote": {
     "sourceHash": "90d82ab"
   },
+  "fileExplorer.driveStatus.buttonName": "{name}, estado de la unidad: {state}",
+  "@fileExplorer.driveStatus.buttonName": {
+    "sourceHash": "2a9f48c"
+  },
+  "fileExplorer.driveStatus.buttonNameAlso": "{name}, estado de la unidad: {state}. Además: {others}",
+  "@fileExplorer.driveStatus.buttonNameAlso": {
+    "sourceHash": "045c1d4"
+  },
+  "fileExplorer.driveStatus.menuName": "Estado de la unidad, {name}",
+  "@fileExplorer.driveStatus.menuName": {
+    "sourceHash": "c5d3d67"
+  },
+  "fileExplorer.driveStatus.fineTooltip": "No tienes que hacer nada en esta unidad.",
+  "@fileExplorer.driveStatus.fineTooltip": {
+    "sourceHash": "5b6ea24"
+  },
+  "fileExplorer.driveStatus.words.fine": "nada que hacer",
+  "@fileExplorer.driveStatus.words.fine": {
+    "sourceHash": "c88baa7"
+  },
+  "fileExplorer.driveStatus.words.keyChanged": "Clave cambiada",
+  "@fileExplorer.driveStatus.words.keyChanged": {
+    "sourceHash": "c5afc2d"
+  },
+  "fileExplorer.driveStatus.words.cantConnect": "Sin conexión",
+  "@fileExplorer.driveStatus.words.cantConnect": {
+    "sourceHash": "f8557a3"
+  },
+  "fileExplorer.driveStatus.words.reconnecting": "Reconectando…",
+  "@fileExplorer.driveStatus.words.reconnecting": {
+    "sourceHash": "27b8037"
+  },
+  "fileExplorer.driveStatus.words.indexStopped": "Índice detenido",
+  "@fileExplorer.driveStatus.words.indexStopped": {
+    "sourceHash": "2f3e295"
+  },
+  "fileExplorer.driveStatus.words.indexPaused": "Índice en pausa",
+  "@fileExplorer.driveStatus.words.indexPaused": {
+    "sourceHash": "f4ec803"
+  },
+  "fileExplorer.driveStatus.words.indexing": "Indexando…",
+  "@fileExplorer.driveStatus.words.indexing": {
+    "sourceHash": "740c08d"
+  },
+  "fileExplorer.driveStatus.words.indexOutdated": "Índice desactualizado",
+  "@fileExplorer.driveStatus.words.indexOutdated": {
+    "sourceHash": "1b4f98d"
+  },
+  "fileExplorer.driveStatus.words.indexOff": "Indexación desactivada",
+  "@fileExplorer.driveStatus.words.indexOff": {
+    "sourceHash": "a1b39f5"
+  },
+  "fileExplorer.driveStatus.words.slowConnection": "Conexión lenta",
+  "@fileExplorer.driveStatus.words.slowConnection": {
+    "sourceHash": "5e362c0"
+  },
+  "fileExplorer.driveStatus.words.slowUsb": "USB lento",
+  "@fileExplorer.driveStatus.words.slowUsb": {
+    "sourceHash": "32c772d"
+  },
+  "fileExplorer.driveStatus.fact.connection": "Conexión",
+  "@fileExplorer.driveStatus.fact.connection": {
+    "sourceHash": "639a40e"
+  },
+  "fileExplorer.driveStatus.fact.index": "Índice",
+  "@fileExplorer.driveStatus.fact.index": {
+    "sourceHash": "39c3be1"
+  },
+  "fileExplorer.driveStatus.fact.images": "Búsqueda de imágenes",
+  "@fileExplorer.driveStatus.fact.images": {
+    "sourceHash": "a4a68f1"
+  },
+  "fileExplorer.driveStatus.value.direct": "Directa",
+  "@fileExplorer.driveStatus.value.direct": {
+    "sourceHash": "002c7c6"
+  },
+  "fileExplorer.driveStatus.value.throughSystem": "{platform, select, macos {A través de macOS} windows {A través de Windows} other {A través de tu sistema}}",
+  "@fileExplorer.driveStatus.value.throughSystem": {
+    "sourceHash": "364414c"
+  },
+  "fileExplorer.driveStatus.value.off": "Desactivado",
+  "@fileExplorer.driveStatus.value.off": {
+    "sourceHash": "ca7981b"
+  },
+  "fileExplorer.driveStatus.value.stopped": "Detenido",
+  "@fileExplorer.driveStatus.value.stopped": {
+    "sourceHash": "1a4f630"
+  },
+  "fileExplorer.driveStatus.value.paused": "En pausa",
+  "@fileExplorer.driveStatus.value.paused": {
+    "sourceHash": "e159b06"
+  },
+  "fileExplorer.driveStatus.value.upToDate": "Al día",
+  "@fileExplorer.driveStatus.value.upToDate": {
+    "sourceHash": "ce29b7f"
+  },
+  "fileExplorer.driveStatus.value.behind": "Puede ir algo atrasado",
+  "@fileExplorer.driveStatus.value.behind": {
+    "sourceHash": "439667e"
+  },
+  "fileExplorer.driveStatus.value.outdated": "Desactualizado",
+  "@fileExplorer.driveStatus.value.outdated": {
+    "sourceHash": "c759f42"
+  },
+  "fileExplorer.driveStatus.value.usb": "{label}, hasta {mbps} MB/s",
+  "@fileExplorer.driveStatus.value.usb": {
+    "sourceHash": "0784330"
+  },
+  "fileExplorer.driveStatus.note.slowSystem": "{platform, select, macos {La conexión de macOS con este recurso compartido es más lenta que la de Cmdr.} windows {La conexión de Windows con este recurso compartido es más lenta que la de Cmdr.} other {La conexión de tu sistema con este recurso compartido es más lenta que la de Cmdr.}}",
+  "@fileExplorer.driveStatus.note.slowSystem": {
+    "sourceHash": "81149de"
+  },
+  "fileExplorer.driveStatus.note.directOff": "Has desactivado la conexión directa de Cmdr.",
+  "@fileExplorer.driveStatus.note.directOff": {
+    "sourceHash": "fcd908b"
+  },
+  "fileExplorer.driveStatus.note.reconnecting": "Se ha cortado la conexión. Cmdr está intentando recuperarla.",
+  "@fileExplorer.driveStatus.note.reconnecting": {
+    "sourceHash": "58af304"
+  },
+  "fileExplorer.driveStatus.note.gaveUp": "Cmdr lo ha intentado varias veces, pero el servidor no ha vuelto.",
+  "@fileExplorer.driveStatus.note.gaveUp": {
+    "sourceHash": "3e2c4ef"
+  },
+  "fileExplorer.driveStatus.note.signedOut": "El servidor pide que vuelvas a iniciar sesión.",
+  "@fileExplorer.driveStatus.note.signedOut": {
+    "sourceHash": "2e3da3c"
+  },
+  "fileExplorer.driveStatus.note.keyChanged": "El servidor se ha reinstalado, o hay algo entre tú y él. Comprueba la clave antes de conectarte.",
+  "@fileExplorer.driveStatus.note.keyChanged": {
+    "sourceHash": "0574d9f"
+  },
+  "fileExplorer.driveStatus.note.saved": "Guardado. Ábrelo para conectar.",
+  "@fileExplorer.driveStatus.note.saved": {
+    "sourceHash": "4d94616"
+  },
+  "fileExplorer.driveStatus.note.indexOff": "Activa la indexación para ver los tamaños de carpeta y buscar aquí.",
+  "@fileExplorer.driveStatus.note.indexOff": {
+    "sourceHash": "9dbf651"
+  },
+  "fileExplorer.driveStatus.note.indexStopped": "Cmdr no ha podido guardar el índice de esta unidad. Un nuevo análisis lo reconstruye.",
+  "@fileExplorer.driveStatus.note.indexStopped": {
+    "sourceHash": "5d1fd75"
+  },
+  "fileExplorer.driveStatus.note.indexing": "Los tamaños de carpeta van apareciendo a medida que Cmdr llega a ellos.",
+  "@fileExplorer.driveStatus.note.indexing": {
+    "sourceHash": "610fcf9"
+  },
+  "fileExplorer.driveStatus.note.checking": "Los tamaños de tus carpetas siguen visibles mientras tanto.",
+  "@fileExplorer.driveStatus.note.checking": {
+    "sourceHash": "6141267"
+  },
+  "fileExplorer.driveStatus.note.behind": "Los cambios hechos mientras la unidad estaba desconectada aparecen tras un nuevo análisis.",
+  "@fileExplorer.driveStatus.note.behind": {
+    "sourceHash": "1583166"
+  },
+  "fileExplorer.driveStatus.note.outdated": "Los tamaños y la búsqueda podrían estar algo desactualizados.",
+  "@fileExplorer.driveStatus.note.outdated": {
+    "sourceHash": "7d97971"
+  },
+  "fileExplorer.driveStatus.note.phoneUnwatched": "Cmdr mantiene este índice al día con los cambios que hace. Los cambios hechos en el propio teléfono aparecen tras un nuevo análisis.",
+  "@fileExplorer.driveStatus.note.phoneUnwatched": {
+    "sourceHash": "d5a58a7"
+  },
+  "fileExplorer.driveStatus.note.lastFullScan": "Último análisis completo: {age}.",
+  "@fileExplorer.driveStatus.note.lastFullScan": {
+    "sourceHash": "288d6a9"
+  },
+  "fileExplorer.driveStatus.note.lastIndexed": "Última indexación: {date}, tardó {duration}.",
+  "@fileExplorer.driveStatus.note.lastIndexed": {
+    "sourceHash": "ce1596c"
+  },
+  "fileExplorer.driveStatus.note.usbSlow": "Es muy lento. Prueba con otro cable o puerto.",
+  "@fileExplorer.driveStatus.note.usbSlow": {
+    "sourceHash": "a467fe8"
+  },
+  "fileExplorer.driveStatus.note.usbNegotiated": "Negociada para este cable, puerto y dispositivo.",
+  "@fileExplorer.driveStatus.note.usbNegotiated": {
+    "sourceHash": "323a388"
+  },
+  "fileExplorer.driveStatus.action.connectDirectly": "Conectar directamente",
+  "@fileExplorer.driveStatus.action.connectDirectly": {
+    "sourceHash": "367540b"
+  },
   "fileExplorer.dragOut.failed": "{count, plural, =1 {No se ha podido copiar “{name}”.} one {No se ha podido copiar {countText} elemento.} many {No se han podido copiar {countText} elementos.} other {No se han podido copiar {countText} elementos.}}",
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "73468bd"

@@ -2587,6 +2587,191 @@
   "@fileExplorer.navigation.driveIndex.menuIndexingOffNote": {
     "sourceHash": "90d82ab"
   },
+  "fileExplorer.driveStatus.buttonName": "{name}, meghajtó állapota: {state}",
+  "@fileExplorer.driveStatus.buttonName": {
+    "sourceHash": "2a9f48c"
+  },
+  "fileExplorer.driveStatus.buttonNameAlso": "{name}, meghajtó állapota: {state}. Továbbá: {others}",
+  "@fileExplorer.driveStatus.buttonNameAlso": {
+    "sourceHash": "045c1d4"
+  },
+  "fileExplorer.driveStatus.menuName": "Meghajtó állapota, {name}",
+  "@fileExplorer.driveStatus.menuName": {
+    "sourceHash": "c5d3d67"
+  },
+  "fileExplorer.driveStatus.fineTooltip": "Ezzel a meghajtóval nincs teendőd.",
+  "@fileExplorer.driveStatus.fineTooltip": {
+    "sourceHash": "5b6ea24"
+  },
+  "fileExplorer.driveStatus.words.fine": "nincs teendőd",
+  "@fileExplorer.driveStatus.words.fine": {
+    "sourceHash": "c88baa7"
+  },
+  "fileExplorer.driveStatus.words.keyChanged": "Kulcs megváltozott",
+  "@fileExplorer.driveStatus.words.keyChanged": {
+    "sourceHash": "c5afc2d"
+  },
+  "fileExplorer.driveStatus.words.cantConnect": "Nincs kapcsolat",
+  "@fileExplorer.driveStatus.words.cantConnect": {
+    "sourceHash": "f8557a3"
+  },
+  "fileExplorer.driveStatus.words.reconnecting": "Újracsatlakozás…",
+  "@fileExplorer.driveStatus.words.reconnecting": {
+    "sourceHash": "27b8037"
+  },
+  "fileExplorer.driveStatus.words.indexStopped": "Index leállítva",
+  "@fileExplorer.driveStatus.words.indexStopped": {
+    "sourceHash": "2f3e295"
+  },
+  "fileExplorer.driveStatus.words.indexPaused": "Index szüneteltetve",
+  "@fileExplorer.driveStatus.words.indexPaused": {
+    "sourceHash": "f4ec803"
+  },
+  "fileExplorer.driveStatus.words.indexing": "Indexelés…",
+  "@fileExplorer.driveStatus.words.indexing": {
+    "sourceHash": "740c08d"
+  },
+  "fileExplorer.driveStatus.words.indexOutdated": "Elavult index",
+  "@fileExplorer.driveStatus.words.indexOutdated": {
+    "sourceHash": "1b4f98d"
+  },
+  "fileExplorer.driveStatus.words.indexOff": "Indexelés kikapcsolva",
+  "@fileExplorer.driveStatus.words.indexOff": {
+    "sourceHash": "a1b39f5"
+  },
+  "fileExplorer.driveStatus.words.slowConnection": "Lassú kapcsolat",
+  "@fileExplorer.driveStatus.words.slowConnection": {
+    "sourceHash": "5e362c0"
+  },
+  "fileExplorer.driveStatus.words.slowUsb": "Lassú USB",
+  "@fileExplorer.driveStatus.words.slowUsb": {
+    "sourceHash": "32c772d"
+  },
+  "fileExplorer.driveStatus.fact.connection": "Kapcsolat",
+  "@fileExplorer.driveStatus.fact.connection": {
+    "sourceHash": "639a40e"
+  },
+  "fileExplorer.driveStatus.fact.index": "Index",
+  "@fileExplorer.driveStatus.fact.index": {
+    "sourceHash": "39c3be1",
+    "sameAsSourceJustification": "“Index” is the Hungarian word for a drive’s index too, as driveIndex.menuForget uses it."
+  },
+  "fileExplorer.driveStatus.fact.images": "Képkeresés",
+  "@fileExplorer.driveStatus.fact.images": {
+    "sourceHash": "a4a68f1"
+  },
+  "fileExplorer.driveStatus.value.direct": "Közvetlen",
+  "@fileExplorer.driveStatus.value.direct": {
+    "sourceHash": "002c7c6"
+  },
+  "fileExplorer.driveStatus.value.throughSystem": "{platform, select, macos {A macOS-en keresztül} windows {A Windowson keresztül} other {A rendszereden keresztül}}",
+  "@fileExplorer.driveStatus.value.throughSystem": {
+    "sourceHash": "364414c"
+  },
+  "fileExplorer.driveStatus.value.off": "Ki",
+  "@fileExplorer.driveStatus.value.off": {
+    "sourceHash": "ca7981b"
+  },
+  "fileExplorer.driveStatus.value.stopped": "Leállítva",
+  "@fileExplorer.driveStatus.value.stopped": {
+    "sourceHash": "1a4f630"
+  },
+  "fileExplorer.driveStatus.value.paused": "Szüneteltetve",
+  "@fileExplorer.driveStatus.value.paused": {
+    "sourceHash": "e159b06"
+  },
+  "fileExplorer.driveStatus.value.upToDate": "Naprakész",
+  "@fileExplorer.driveStatus.value.upToDate": {
+    "sourceHash": "ce29b7f"
+  },
+  "fileExplorer.driveStatus.value.behind": "Lehet kicsit lemaradva",
+  "@fileExplorer.driveStatus.value.behind": {
+    "sourceHash": "439667e"
+  },
+  "fileExplorer.driveStatus.value.outdated": "Elavult",
+  "@fileExplorer.driveStatus.value.outdated": {
+    "sourceHash": "c759f42"
+  },
+  "fileExplorer.driveStatus.value.usb": "{label}, legfeljebb {mbps} MB/s",
+  "@fileExplorer.driveStatus.value.usb": {
+    "sourceHash": "0784330"
+  },
+  "fileExplorer.driveStatus.note.slowSystem": "{platform, select, macos {A macOS saját kapcsolata ehhez a megosztáshoz lassabb, mint a Cmdré.} windows {A Windows saját kapcsolata ehhez a megosztáshoz lassabb, mint a Cmdré.} other {A rendszered saját kapcsolata ehhez a megosztáshoz lassabb, mint a Cmdré.}}",
+  "@fileExplorer.driveStatus.note.slowSystem": {
+    "sourceHash": "81149de"
+  },
+  "fileExplorer.driveStatus.note.directOff": "Kikapcsoltad a Cmdr közvetlen kapcsolatát.",
+  "@fileExplorer.driveStatus.note.directOff": {
+    "sourceHash": "fcd908b"
+  },
+  "fileExplorer.driveStatus.note.reconnecting": "Megszakadt a kapcsolat. A Cmdr dolgozik a helyreállításán.",
+  "@fileExplorer.driveStatus.note.reconnecting": {
+    "sourceHash": "58af304"
+  },
+  "fileExplorer.driveStatus.note.gaveUp": "A Cmdr többször próbálta, de a szerver nem tért vissza.",
+  "@fileExplorer.driveStatus.note.gaveUp": {
+    "sourceHash": "3e2c4ef"
+  },
+  "fileExplorer.driveStatus.note.signedOut": "A szerver azt kéri, hogy jelentkezz be újra.",
+  "@fileExplorer.driveStatus.note.signedOut": {
+    "sourceHash": "2e3da3c"
+  },
+  "fileExplorer.driveStatus.note.keyChanged": "A szervert újratelepítették, vagy valami beékelődött közéd és a szerver közé. Ellenőrizd a kulcsot, mielőtt kapcsolódnál.",
+  "@fileExplorer.driveStatus.note.keyChanged": {
+    "sourceHash": "0574d9f"
+  },
+  "fileExplorer.driveStatus.note.saved": "Mentve. Nyisd meg a kapcsolódáshoz.",
+  "@fileExplorer.driveStatus.note.saved": {
+    "sourceHash": "4d94616"
+  },
+  "fileExplorer.driveStatus.note.indexOff": "Kapcsold be az indexelést a mappaméretek és a keresés használatához.",
+  "@fileExplorer.driveStatus.note.indexOff": {
+    "sourceHash": "9dbf651"
+  },
+  "fileExplorer.driveStatus.note.indexStopped": "A Cmdr nem tudta elmenteni a meghajtó indexét. Egy újbóli átvizsgálás újraépíti.",
+  "@fileExplorer.driveStatus.note.indexStopped": {
+    "sourceHash": "5d1fd75"
+  },
+  "fileExplorer.driveStatus.note.indexing": "A mappaméretek sorban megjelennek, ahogy a Cmdr odaér.",
+  "@fileExplorer.driveStatus.note.indexing": {
+    "sourceHash": "610fcf9"
+  },
+  "fileExplorer.driveStatus.note.checking": "A mappaméretek közben végig láthatók maradnak.",
+  "@fileExplorer.driveStatus.note.checking": {
+    "sourceHash": "6141267"
+  },
+  "fileExplorer.driveStatus.note.behind": "Ami a meghajtó leválasztása alatt változott, egy újbóli átvizsgálás után jelenik meg.",
+  "@fileExplorer.driveStatus.note.behind": {
+    "sourceHash": "1583166"
+  },
+  "fileExplorer.driveStatus.note.outdated": "A méretek és a keresés kissé pontatlan lehet.",
+  "@fileExplorer.driveStatus.note.outdated": {
+    "sourceHash": "7d97971"
+  },
+  "fileExplorer.driveStatus.note.phoneUnwatched": "A Cmdr a saját változtatásaival tartja naprakészen ezt az indexet. A közvetlenül a telefonon végzett változtatások egy újbóli átvizsgálás után jelennek meg.",
+  "@fileExplorer.driveStatus.note.phoneUnwatched": {
+    "sourceHash": "d5a58a7"
+  },
+  "fileExplorer.driveStatus.note.lastFullScan": "Utolsó teljes átvizsgálás: {age}.",
+  "@fileExplorer.driveStatus.note.lastFullScan": {
+    "sourceHash": "288d6a9"
+  },
+  "fileExplorer.driveStatus.note.lastIndexed": "Utolsó indexelés: {date}, időtartam: {duration}.",
+  "@fileExplorer.driveStatus.note.lastIndexed": {
+    "sourceHash": "ce1596c"
+  },
+  "fileExplorer.driveStatus.note.usbSlow": "Ez nagyon lassú. Próbálj másik kábelt vagy portot.",
+  "@fileExplorer.driveStatus.note.usbSlow": {
+    "sourceHash": "a467fe8"
+  },
+  "fileExplorer.driveStatus.note.usbNegotiated": "Ehhez a kábelhez, porthoz és eszközhöz egyeztetve.",
+  "@fileExplorer.driveStatus.note.usbNegotiated": {
+    "sourceHash": "323a388"
+  },
+  "fileExplorer.driveStatus.action.connectDirectly": "Közvetlen csatlakozás",
+  "@fileExplorer.driveStatus.action.connectDirectly": {
+    "sourceHash": "367540b"
+  },
   "fileExplorer.dragOut.failed": "{count, plural, =1 {Nem sikerült átmásolni: „{name}”.} one {Nem sikerült átmásolni {countText} elemet.} other {Nem sikerült átmásolni {countText} elemet.}}",
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "73468bd"

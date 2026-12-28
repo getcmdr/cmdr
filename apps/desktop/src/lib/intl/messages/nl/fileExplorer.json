@@ -2608,6 +2608,192 @@
   "@fileExplorer.navigation.driveIndex.menuIndexingOffNote": {
     "sourceHash": "90d82ab"
   },
+  "fileExplorer.driveStatus.buttonName": "{name}, schijfstatus: {state}",
+  "@fileExplorer.driveStatus.buttonName": {
+    "sourceHash": "2a9f48c"
+  },
+  "fileExplorer.driveStatus.buttonNameAlso": "{name}, schijfstatus: {state}. Ook: {others}",
+  "@fileExplorer.driveStatus.buttonNameAlso": {
+    "sourceHash": "045c1d4"
+  },
+  "fileExplorer.driveStatus.menuName": "Schijfstatus, {name}",
+  "@fileExplorer.driveStatus.menuName": {
+    "sourceHash": "c5d3d67"
+  },
+  "fileExplorer.driveStatus.fineTooltip": "Je hoeft niets te doen voor deze schijf.",
+  "@fileExplorer.driveStatus.fineTooltip": {
+    "sourceHash": "5b6ea24"
+  },
+  "fileExplorer.driveStatus.words.fine": "niets te doen",
+  "@fileExplorer.driveStatus.words.fine": {
+    "sourceHash": "c88baa7"
+  },
+  "fileExplorer.driveStatus.words.keyChanged": "Sleutel gewijzigd",
+  "@fileExplorer.driveStatus.words.keyChanged": {
+    "sourceHash": "c5afc2d"
+  },
+  "fileExplorer.driveStatus.words.cantConnect": "Geen verbinding",
+  "@fileExplorer.driveStatus.words.cantConnect": {
+    "sourceHash": "f8557a3"
+  },
+  "fileExplorer.driveStatus.words.reconnecting": "Opnieuw verbinden…",
+  "@fileExplorer.driveStatus.words.reconnecting": {
+    "sourceHash": "27b8037"
+  },
+  "fileExplorer.driveStatus.words.indexStopped": "Index gestopt",
+  "@fileExplorer.driveStatus.words.indexStopped": {
+    "sourceHash": "2f3e295"
+  },
+  "fileExplorer.driveStatus.words.indexPaused": "Index gepauzeerd",
+  "@fileExplorer.driveStatus.words.indexPaused": {
+    "sourceHash": "f4ec803"
+  },
+  "fileExplorer.driveStatus.words.indexing": "Indexeren…",
+  "@fileExplorer.driveStatus.words.indexing": {
+    "sourceHash": "740c08d"
+  },
+  "fileExplorer.driveStatus.words.indexOutdated": "Index verouderd",
+  "@fileExplorer.driveStatus.words.indexOutdated": {
+    "sourceHash": "1b4f98d"
+  },
+  "fileExplorer.driveStatus.words.indexOff": "Indexeren uit",
+  "@fileExplorer.driveStatus.words.indexOff": {
+    "sourceHash": "a1b39f5"
+  },
+  "fileExplorer.driveStatus.words.slowConnection": "Trage verbinding",
+  "@fileExplorer.driveStatus.words.slowConnection": {
+    "sourceHash": "5e362c0"
+  },
+  "fileExplorer.driveStatus.words.slowUsb": "Trage USB",
+  "@fileExplorer.driveStatus.words.slowUsb": {
+    "sourceHash": "32c772d"
+  },
+  "fileExplorer.driveStatus.fact.connection": "Verbinding",
+  "@fileExplorer.driveStatus.fact.connection": {
+    "sourceHash": "639a40e"
+  },
+  "fileExplorer.driveStatus.fact.index": "Index",
+  "@fileExplorer.driveStatus.fact.index": {
+    "sourceHash": "39c3be1",
+    "sameAsSourceJustification": "“Index” is the Dutch word for a drive’s index too, as driveIndex.menuForget uses it."
+  },
+  "fileExplorer.driveStatus.fact.images": "Doorzoeken van afbeeldingen",
+  "@fileExplorer.driveStatus.fact.images": {
+    "sourceHash": "a4a68f1"
+  },
+  "fileExplorer.driveStatus.value.direct": "Direct",
+  "@fileExplorer.driveStatus.value.direct": {
+    "sourceHash": "002c7c6",
+    "sameAsSourceJustification": "“Direct” is the Dutch word too, as in “Verbind direct”."
+  },
+  "fileExplorer.driveStatus.value.throughSystem": "{platform, select, macos {Via macOS} windows {Via Windows} other {Via je systeem}}",
+  "@fileExplorer.driveStatus.value.throughSystem": {
+    "sourceHash": "364414c"
+  },
+  "fileExplorer.driveStatus.value.off": "Uit",
+  "@fileExplorer.driveStatus.value.off": {
+    "sourceHash": "ca7981b"
+  },
+  "fileExplorer.driveStatus.value.stopped": "Gestopt",
+  "@fileExplorer.driveStatus.value.stopped": {
+    "sourceHash": "1a4f630"
+  },
+  "fileExplorer.driveStatus.value.paused": "Gepauzeerd",
+  "@fileExplorer.driveStatus.value.paused": {
+    "sourceHash": "e159b06"
+  },
+  "fileExplorer.driveStatus.value.upToDate": "Up-to-date",
+  "@fileExplorer.driveStatus.value.upToDate": {
+    "sourceHash": "ce29b7f"
+  },
+  "fileExplorer.driveStatus.value.behind": "Loopt misschien iets achter",
+  "@fileExplorer.driveStatus.value.behind": {
+    "sourceHash": "439667e"
+  },
+  "fileExplorer.driveStatus.value.outdated": "Verouderd",
+  "@fileExplorer.driveStatus.value.outdated": {
+    "sourceHash": "c759f42"
+  },
+  "fileExplorer.driveStatus.value.usb": "{label}, tot {mbps} MB/s",
+  "@fileExplorer.driveStatus.value.usb": {
+    "sourceHash": "0784330"
+  },
+  "fileExplorer.driveStatus.note.slowSystem": "{platform, select, macos {De eigen verbinding van macOS met deze gedeelde map is trager dan die van Cmdr.} windows {De eigen verbinding van Windows met deze gedeelde map is trager dan die van Cmdr.} other {De eigen verbinding van je systeem met deze gedeelde map is trager dan die van Cmdr.}}",
+  "@fileExplorer.driveStatus.note.slowSystem": {
+    "sourceHash": "81149de"
+  },
+  "fileExplorer.driveStatus.note.directOff": "Je hebt de directe verbinding van Cmdr uitgezet.",
+  "@fileExplorer.driveStatus.note.directOff": {
+    "sourceHash": "fcd908b"
+  },
+  "fileExplorer.driveStatus.note.reconnecting": "De verbinding is verbroken. Cmdr probeert opnieuw verbinding te maken.",
+  "@fileExplorer.driveStatus.note.reconnecting": {
+    "sourceHash": "58af304"
+  },
+  "fileExplorer.driveStatus.note.gaveUp": "Cmdr heeft het meerdere keren geprobeerd, maar de server kwam niet terug.",
+  "@fileExplorer.driveStatus.note.gaveUp": {
+    "sourceHash": "3e2c4ef"
+  },
+  "fileExplorer.driveStatus.note.signedOut": "De server wil dat je opnieuw inlogt.",
+  "@fileExplorer.driveStatus.note.signedOut": {
+    "sourceHash": "2e3da3c"
+  },
+  "fileExplorer.driveStatus.note.keyChanged": "De server is opnieuw geïnstalleerd, of er zit iets tussen jou en de server. Controleer de sleutel voordat je verbinding maakt.",
+  "@fileExplorer.driveStatus.note.keyChanged": {
+    "sourceHash": "0574d9f"
+  },
+  "fileExplorer.driveStatus.note.saved": "Opgeslagen. Open de server om te verbinden.",
+  "@fileExplorer.driveStatus.note.saved": {
+    "sourceHash": "4d94616"
+  },
+  "fileExplorer.driveStatus.note.indexOff": "Zet het indexeren aan om hier mapgroottes te zien en te zoeken.",
+  "@fileExplorer.driveStatus.note.indexOff": {
+    "sourceHash": "9dbf651"
+  },
+  "fileExplorer.driveStatus.note.indexStopped": "Cmdr kon de index van deze schijf niet bewaren. Een nieuwe scan bouwt de index opnieuw op.",
+  "@fileExplorer.driveStatus.note.indexStopped": {
+    "sourceHash": "5d1fd75"
+  },
+  "fileExplorer.driveStatus.note.indexing": "Mapgroottes verschijnen zodra Cmdr bij de mappen is.",
+  "@fileExplorer.driveStatus.note.indexing": {
+    "sourceHash": "610fcf9"
+  },
+  "fileExplorer.driveStatus.note.checking": "Je mapgroottes blijven ondertussen zichtbaar.",
+  "@fileExplorer.driveStatus.note.checking": {
+    "sourceHash": "6141267"
+  },
+  "fileExplorer.driveStatus.note.behind": "Wijzigingen van toen de schijf losgekoppeld was, verschijnen na een nieuwe scan.",
+  "@fileExplorer.driveStatus.note.behind": {
+    "sourceHash": "1583166"
+  },
+  "fileExplorer.driveStatus.note.outdated": "Groottes en zoeken kunnen wat afwijken.",
+  "@fileExplorer.driveStatus.note.outdated": {
+    "sourceHash": "7d97971"
+  },
+  "fileExplorer.driveStatus.note.phoneUnwatched": "Cmdr werkt deze index bij met zijn eigen wijzigingen. Wijzigingen op de telefoon zelf verschijnen nadat je opnieuw scant.",
+  "@fileExplorer.driveStatus.note.phoneUnwatched": {
+    "sourceHash": "d5a58a7"
+  },
+  "fileExplorer.driveStatus.note.lastFullScan": "Laatste volledige scan: {age}.",
+  "@fileExplorer.driveStatus.note.lastFullScan": {
+    "sourceHash": "288d6a9"
+  },
+  "fileExplorer.driveStatus.note.lastIndexed": "Laatst geïndexeerd op {date}, duurde {duration}.",
+  "@fileExplorer.driveStatus.note.lastIndexed": {
+    "sourceHash": "ce1596c"
+  },
+  "fileExplorer.driveStatus.note.usbSlow": "Dat is erg traag. Probeer een andere kabel of poort.",
+  "@fileExplorer.driveStatus.note.usbSlow": {
+    "sourceHash": "a467fe8"
+  },
+  "fileExplorer.driveStatus.note.usbNegotiated": "Onderhandeld voor deze kabel, poort en dit apparaat.",
+  "@fileExplorer.driveStatus.note.usbNegotiated": {
+    "sourceHash": "323a388"
+  },
+  "fileExplorer.driveStatus.action.connectDirectly": "Verbind direct",
+  "@fileExplorer.driveStatus.action.connectDirectly": {
+    "sourceHash": "367540b"
+  },
   "fileExplorer.dragOut.failed": "{count, plural, =1 {Kon ‘{name}’ niet kopiëren.} one {Kon {countText} onderdeel niet kopiëren.} other {Kon {countText} onderdelen niet kopiëren.}}",
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "73468bd"

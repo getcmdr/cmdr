@@ -40,6 +40,7 @@ import IconFolder from '~icons/lucide/folder'
 import IconFolderInput from '~icons/lucide/folder-input'
 import IconFolderOpen from '~icons/lucide/folder-open'
 import IconFolderPlus from '~icons/lucide/folder-plus'
+import IconGauge from '~icons/lucide/gauge'
 import IconGitBranch from '~icons/lucide/git-branch'
 import IconGitCommitHorizontal from '~icons/lucide/git-commit-horizontal'
 import IconGitFork from '~icons/lucide/git-fork'
@@ -72,6 +73,7 @@ import IconRefreshCw from '~icons/lucide/refresh-cw'
 import IconRotateCcw from '~icons/lucide/rotate-ccw'
 import IconRotateCw from '~icons/lucide/rotate-cw'
 import IconSearch from '~icons/lucide/search'
+import IconSearchSlash from '~icons/lucide/search-slash'
 import IconServer from '~icons/lucide/server'
 import IconSettings from '~icons/lucide/settings'
 import IconShieldCheck from '~icons/lucide/shield-check'
@@ -152,6 +154,7 @@ export const ICON_COMPONENTS = {
   'folder-input': IconFolderInput,
   'folder-open': IconFolderOpen,
   'folder-plus': IconFolderPlus,
+  gauge: IconGauge,
   'git-branch': IconGitBranch,
   'git-commit-horizontal': IconGitCommitHorizontal,
   'git-fork': IconGitFork,
@@ -186,6 +189,7 @@ export const ICON_COMPONENTS = {
   'rotate-ccw': IconRotateCcw,
   'rotate-cw': IconRotateCw,
   search: IconSearch,
+  'search-slash': IconSearchSlash,
   server: IconServer,
   settings: IconSettings,
   'shield-check': IconShieldCheck,

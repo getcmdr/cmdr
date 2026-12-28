@@ -21,6 +21,9 @@ const WEEK = 7 * DAY
 const MONTH = 30 * DAY
 const YEAR = 365 * DAY
 
+/** Past this, "2 months ago" says more than "63 days ago". */
+const DAYS_BEFORE_MONTHS = 60
+
 const formatterCache = new Map<string, Intl.RelativeTimeFormat | null>()
 
 function formatter(): Intl.RelativeTimeFormat | null {
@@ -59,4 +62,14 @@ export function formatTimeAgo(thenSecs: number, nowSecs: number): string | undef
   if (!rtf) return undefined
   const { value, unit } = relativeTimeParts(nowSecs - thenSecs)
   return rtf.format(-value, unit)
+}
+
+/**
+ * {@link formatTimeAgo}, but in days for as long as days still count ("12 days ago", where that one
+ * says "last week"): for a line whose point is how many days it has been.
+ */
+export function formatDaysAgo(thenSecs: number, nowSecs: number): string | undefined {
+  const days = Math.floor(Math.max(0, nowSecs - thenSecs) / DAY)
+  if (days < 1 || days >= DAYS_BEFORE_MONTHS) return formatTimeAgo(thenSecs, nowSecs)
+  return formatter()?.format(-days, 'day')
 }

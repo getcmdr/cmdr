@@ -4104,6 +4104,217 @@
       "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
     }
   },
+  "fileExplorer.driveStatus.buttonName": "{name}, drive status: {state}",
+  "@fileExplorer.driveStatus.buttonName": {
+    "description": "What a screen reader says on the drive status button. Never shown.",
+    "placeholders": {
+      "name": "the drive’s name, like “Backup SSD”",
+      "state": "the drive’s state in a few words, one of the driveStatus.words texts, like “Index outdated” or “nothing needs you”"
+    },
+    "visibility": "screen-reader"
+  },
+  "fileExplorer.driveStatus.buttonNameAlso": "{name}, drive status: {state}. Also: {others}",
+  "@fileExplorer.driveStatus.buttonNameAlso": {
+    "description": "What a screen reader says on the drive status button when more than one thing is going on. Never shown.",
+    "placeholders": {
+      "name": "the drive’s name, like “Backup SSD”",
+      "state": "the most important state, like “Signed out”",
+      "others": "the other states, as a comma-separated list, like “Index outdated, Slow connection”"
+    },
+    "visibility": "screen-reader"
+  },
+  "fileExplorer.driveStatus.menuName": "Drive status, {name}",
+  "@fileExplorer.driveStatus.menuName": {
+    "description": "The name of the menu the drive status button opens, for screen readers. Never shown.",
+    "placeholders": {
+      "name": "the drive’s name, like “Backup SSD”"
+    },
+    "visibility": "screen-reader"
+  },
+  "fileExplorer.driveStatus.fineTooltip": "Nothing on this drive needs you.",
+  "@fileExplorer.driveStatus.fineTooltip": {
+    "description": "Tooltip of the drive status button when it shows only its quiet gray glyph: the drive is fine, and there’s nothing to do."
+  },
+  "fileExplorer.driveStatus.words.fine": "nothing needs you",
+  "@fileExplorer.driveStatus.words.fine": {
+    "description": "The drive’s state when all is well, said by screen readers after “drive status:” (driveStatus.buttonName). Lowercase, since it continues that phrase. Never shown.",
+    "visibility": "screen-reader"
+  },
+  "fileExplorer.driveStatus.words.keyChanged": "Key changed",
+  "@fileExplorer.driveStatus.words.keyChanged": {
+    "description": "Words on the drive status button, a small button at the right end of a pane’s location bar; also in the volume switcher’s row for the drive and as a screen reader’s name for the state. Keep it to two short words where the language allows: space is tight. The server’s identity key (SSH host key) isn’t the one Cmdr trusts, so it won’t connect. Red."
+  },
+  "fileExplorer.driveStatus.words.cantConnect": "Can’t connect",
+  "@fileExplorer.driveStatus.words.cantConnect": {
+    "description": "Words on the drive status button, a small button at the right end of a pane’s location bar; also in the volume switcher’s row for the drive and as a screen reader’s name for the state. Keep it to two short words where the language allows: space is tight. Cmdr gave up reconnecting to the server, or the server refuses the connection. Amber."
+  },
+  "fileExplorer.driveStatus.words.reconnecting": "Reconnecting…",
+  "@fileExplorer.driveStatus.words.reconnecting": {
+    "description": "Words on the drive status button, a small button at the right end of a pane’s location bar; also in the volume switcher’s row for the drive and as a screen reader’s name for the state. Keep it to two short words where the language allows: space is tight. The connection dropped, and Cmdr is getting it back right now. Gray, with a spinner."
+  },
+  "fileExplorer.driveStatus.words.indexStopped": "Index stopped",
+  "@fileExplorer.driveStatus.words.indexStopped": {
+    "description": "Words on the drive status button, a small button at the right end of a pane’s location bar; also in the volume switcher’s row for the drive and as a screen reader’s name for the state. Keep it to two short words where the language allows: space is tight. The drive’s index broke and needs a rescan. Red."
+  },
+  "fileExplorer.driveStatus.words.indexPaused": "Index paused",
+  "@fileExplorer.driveStatus.words.indexPaused": {
+    "description": "Words on the drive status button, a small button at the right end of a pane’s location bar; also in the volume switcher’s row for the drive and as a screen reader’s name for the state. Keep it to two short words where the language allows: space is tight. Indexing waits because the disk that holds the index is almost full. Amber."
+  },
+  "fileExplorer.driveStatus.words.indexing": "Indexing…",
+  "@fileExplorer.driveStatus.words.indexing": {
+    "description": "Words on the drive status button, a small button at the right end of a pane’s location bar; also in the volume switcher’s row for the drive and as a screen reader’s name for the state. Keep it to two short words where the language allows: space is tight. The drive’s first scan or a full rescan is running. Gray, with a spinner."
+  },
+  "fileExplorer.driveStatus.words.indexOutdated": "Index outdated",
+  "@fileExplorer.driveStatus.words.indexOutdated": {
+    "description": "Words on the drive status button, a small button at the right end of a pane’s location bar; also in the volume switcher’s row for the drive and as a screen reader’s name for the state. Keep it to two short words where the language allows: space is tight. The last full scan is more than a week old, and the drive may have changed since. Beside an amber clock."
+  },
+  "fileExplorer.driveStatus.words.indexOff": "Indexing off",
+  "@fileExplorer.driveStatus.words.indexOff": {
+    "description": "Words on the drive status button, a small button at the right end of a pane’s location bar; also in the volume switcher’s row for the drive and as a screen reader’s name for the state. Keep it to two short words where the language allows: space is tight. Drive indexing is switched off. Here only screen readers say it: the button shows a glyph."
+  },
+  "fileExplorer.driveStatus.words.slowConnection": "Slow connection",
+  "@fileExplorer.driveStatus.words.slowConnection": {
+    "description": "Words on the drive status button, a small button at the right end of a pane’s location bar; also in the volume switcher’s row for the drive and as a screen reader’s name for the state. Keep it to two short words where the language allows: space is tight. A network share runs through the operating system’s own, slower connection. Gray."
+  },
+  "fileExplorer.driveStatus.words.slowUsb": "Slow USB",
+  "@fileExplorer.driveStatus.words.slowUsb": {
+    "description": "Words on the drive status button, a small button at the right end of a pane’s location bar; also in the volume switcher’s row for the drive and as a screen reader’s name for the state. Keep it to two short words where the language allows: space is tight. A phone is connected at USB 1 speed, which means a bad cable or port. “USB” stays as it is. Gray."
+  },
+  "fileExplorer.driveStatus.fact.connection": "Connection",
+  "@fileExplorer.driveStatus.fact.connection": {
+    "description": "Name of a line in the drive status menu, at the left, in bold; its value sits at the right. How Cmdr is connected to the server, share, or phone."
+  },
+  "fileExplorer.driveStatus.fact.index": "Index",
+  "@fileExplorer.driveStatus.fact.index": {
+    "description": "Name of a line in the drive status menu, at the left, in bold; its value sits at the right. The drive’s index, which gives folder sizes and search."
+  },
+  "fileExplorer.driveStatus.fact.images": "Image search",
+  "@fileExplorer.driveStatus.fact.images": {
+    "description": "Name of a line in the drive status menu, at the left, in bold; its value sits at the right. Searching images by what’s in them; the value says how many are indexed."
+  },
+  "fileExplorer.driveStatus.value.direct": "Direct",
+  "@fileExplorer.driveStatus.value.direct": {
+    "description": "Value at the right of a line in the drive status menu. Line “Connection”: Cmdr talks to the network share itself, the fast way."
+  },
+  "fileExplorer.driveStatus.value.throughSystem": "{platform, select, macos {Through macOS} windows {Through Windows} other {Through your system}}",
+  "@fileExplorer.driveStatus.value.throughSystem": {
+    "description": "Value at the right of a line in the drive status menu. Line “Connection”: the network share runs through the operating system’s own, slower connection."
+  },
+  "fileExplorer.driveStatus.value.off": "Off",
+  "@fileExplorer.driveStatus.value.off": {
+    "description": "Value at the right of a line in the drive status menu. Lines “Index” and “Image search”: the feature is switched off."
+  },
+  "fileExplorer.driveStatus.value.stopped": "Stopped",
+  "@fileExplorer.driveStatus.value.stopped": {
+    "description": "Value at the right of a line in the drive status menu. Line “Index”: indexing stopped because of a problem and won’t go on by itself."
+  },
+  "fileExplorer.driveStatus.value.paused": "Paused",
+  "@fileExplorer.driveStatus.value.paused": {
+    "description": "Value at the right of a line in the drive status menu. Line “Index”: indexing waits and goes on by itself."
+  },
+  "fileExplorer.driveStatus.value.upToDate": "Up to date",
+  "@fileExplorer.driveStatus.value.upToDate": {
+    "description": "Value at the right of a line in the drive status menu. Line “Index”."
+  },
+  "fileExplorer.driveStatus.value.behind": "May be a bit behind",
+  "@fileExplorer.driveStatus.value.behind": {
+    "description": "Value at the right of a line in the drive status menu. Line “Index”: the drive was away or can’t be watched, so recent changes may be missing. The last full scan is less than a week old."
+  },
+  "fileExplorer.driveStatus.value.outdated": "Outdated",
+  "@fileExplorer.driveStatus.value.outdated": {
+    "description": "Value at the right of a line in the drive status menu. Line “Index”: like “May be a bit behind”, but the last full scan is more than a week old."
+  },
+  "fileExplorer.driveStatus.value.usb": "{label}, up to {mbps} MB/s",
+  "@fileExplorer.driveStatus.value.usb": {
+    "description": "Value at the right of a line in the drive status menu. Line “USB”: the USB generation a phone is connected with, and its top speed.",
+    "placeholders": {
+      "label": "the USB generation’s name, like “USB 2.0”; not translated",
+      "mbps": "the top speed as a formatted number, like “60”"
+    }
+  },
+  "fileExplorer.driveStatus.note.slowSystem": "{platform, select, macos {macOS’s own connection to this share is slower than Cmdr’s.} windows {Windows’ own connection to this share is slower than Cmdr’s.} other {Your system’s own connection to this share is slower than Cmdr’s.}}",
+  "@fileExplorer.driveStatus.note.slowSystem": {
+    "description": "Explanation under a line of the drive status menu, also the button’s tooltip. Shown when a network share runs through the operating system. The action under it is “Connect directly”."
+  },
+  "fileExplorer.driveStatus.note.directOff": "You switched Cmdr’s direct connection off.",
+  "@fileExplorer.driveStatus.note.directOff": {
+    "description": "Explanation under a line of the drive status menu, also the button’s tooltip. The network share runs through the operating system because the person chose that, for this share or for all of them in Settings."
+  },
+  "fileExplorer.driveStatus.note.reconnecting": "The connection dropped. Cmdr is working on getting it back.",
+  "@fileExplorer.driveStatus.note.reconnecting": {
+    "description": "Explanation under a line of the drive status menu, also the button’s tooltip. Shown while Cmdr reconnects to a server or share."
+  },
+  "fileExplorer.driveStatus.note.gaveUp": "Cmdr tried several times, but the server didn’t come back.",
+  "@fileExplorer.driveStatus.note.gaveUp": {
+    "description": "Explanation under a line of the drive status menu, also the button’s tooltip. Shown once Cmdr stopped reconnecting. The action under it is “Retry now”."
+  },
+  "fileExplorer.driveStatus.note.signedOut": "The server wants you to sign in again.",
+  "@fileExplorer.driveStatus.note.signedOut": {
+    "description": "Explanation under a line of the drive status menu, also the button’s tooltip. The action under it is “Sign in…”."
+  },
+  "fileExplorer.driveStatus.note.keyChanged": "The server was reinstalled, or something sits between you and it. Check the key before you connect.",
+  "@fileExplorer.driveStatus.note.keyChanged": {
+    "description": "Explanation under a line of the drive status menu, also the button’s tooltip. The server’s identity key (SSH host key) isn’t the one Cmdr trusts. Calm but clear: someone could be intercepting the connection. The action under it is “Check the key”."
+  },
+  "fileExplorer.driveStatus.note.saved": "Saved. Open it to connect.",
+  "@fileExplorer.driveStatus.note.saved": {
+    "description": "Explanation under a line of the drive status menu, also the button’s tooltip. A saved server or share that isn’t connected."
+  },
+  "fileExplorer.driveStatus.note.indexOff": "Turn it on to see folder sizes and search here.",
+  "@fileExplorer.driveStatus.note.indexOff": {
+    "description": "Explanation under a line of the drive status menu, also the button’s tooltip. “It” is indexing: the line above says “Index” and “Off”. The action under it is “Turn on indexing for this drive”."
+  },
+  "fileExplorer.driveStatus.note.indexStopped": "Cmdr couldn’t save this drive’s index. A rescan builds it anew.",
+  "@fileExplorer.driveStatus.note.indexStopped": {
+    "description": "Explanation under a line of the drive status menu, also the button’s tooltip. The action under it is “Rescan now”."
+  },
+  "fileExplorer.driveStatus.note.indexing": "Folder sizes fill in as Cmdr gets to them.",
+  "@fileExplorer.driveStatus.note.indexing": {
+    "description": "Explanation under a line of the drive status menu, also the button’s tooltip. Shown under the scan’s live steps during a first scan or a full rescan."
+  },
+  "fileExplorer.driveStatus.note.checking": "Your folder sizes stay visible while this runs.",
+  "@fileExplorer.driveStatus.note.checking": {
+    "description": "Explanation under a line of the drive status menu, also the button’s tooltip. Shown while Cmdr checks an existing index for changes."
+  },
+  "fileExplorer.driveStatus.note.behind": "Changes made while the drive was away show up after a rescan.",
+  "@fileExplorer.driveStatus.note.behind": {
+    "description": "Explanation under a line of the drive status menu, also the button’s tooltip. Follows “Last full scan 2 days ago.” (driveStatus.note.lastFullScan)."
+  },
+  "fileExplorer.driveStatus.note.outdated": "Sizes and search might be a bit off.",
+  "@fileExplorer.driveStatus.note.outdated": {
+    "description": "Explanation under a line of the drive status menu, also the button’s tooltip. Follows “Last full scan 12 days ago.” (driveStatus.note.lastFullScan). “Sizes” are folder sizes."
+  },
+  "fileExplorer.driveStatus.note.phoneUnwatched": "Cmdr keeps this index current with the changes it makes. Changes made on the phone itself show up after a rescan.",
+  "@fileExplorer.driveStatus.note.phoneUnwatched": {
+    "description": "Explanation under a line of the drive status menu, also the button’s tooltip. For an Android phone, which can’t tell Cmdr when its files change."
+  },
+  "fileExplorer.driveStatus.note.lastFullScan": "Last full scan {age}.",
+  "@fileExplorer.driveStatus.note.lastFullScan": {
+    "description": "Explanation under a line of the drive status menu, also the button’s tooltip. Another sentence follows it.",
+    "placeholders": {
+      "age": "how long ago, in the reader’s language, like “2 days ago”, “yesterday”, or “5 hours ago”. It comes in lowercase and with its own preposition, so a colon before it is fine"
+    }
+  },
+  "fileExplorer.driveStatus.note.lastIndexed": "Last indexed {date}, took {duration}.",
+  "@fileExplorer.driveStatus.note.lastIndexed": {
+    "description": "Explanation under a line of the drive status menu, also the button’s tooltip. ",
+    "placeholders": {
+      "date": "the date in ISO form, like “2026-12-27”",
+      "duration": "how long the scan took, like “3 min, 12 s”"
+    }
+  },
+  "fileExplorer.driveStatus.note.usbSlow": "That’s very slow. Try another cable or port.",
+  "@fileExplorer.driveStatus.note.usbSlow": {
+    "description": "Explanation under a line of the drive status menu, also the button’s tooltip. For a phone connected at USB 1 speed."
+  },
+  "fileExplorer.driveStatus.note.usbNegotiated": "Negotiated for this cable, port, and device.",
+  "@fileExplorer.driveStatus.note.usbNegotiated": {
+    "description": "Explanation under a line of the drive status menu, also the button’s tooltip. Says what the USB speed on the line above depends on."
+  },
+  "fileExplorer.driveStatus.action.connectDirectly": "Connect directly",
+  "@fileExplorer.driveStatus.action.connectDirectly": {
+    "description": "Action in the drive status menu and in a network share’s submenu in the volume switcher: Cmdr opens its own, faster connection to the share. A verb, as on a button."
+  },
   "fileExplorer.dragOut.failed": "{count, plural, =1 {Couldn’t copy “{name}”.} one {Couldn’t copy {countText} item.} other {Couldn’t copy {countText} items.}}",
   "@fileExplorer.dragOut.failed": {
     "description": "Error toast after the user dragged items out of Cmdr into another app (Finder, Mail, a browser upload) and none of them arrived. macOS shows its own alert with the technical reason, so this line only says what didn’t make it. With exactly one item it names it in quotes; with more it counts them (“items” covers files and folders). Avoid the words “error” and “failed”.",
