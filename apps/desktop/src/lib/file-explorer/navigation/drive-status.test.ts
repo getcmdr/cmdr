@@ -450,6 +450,18 @@ describe('the index line', () => {
     expect(fact.notes[1]).toContain('the check running right now will put them right')
   })
 
+  it('says a check’s reassurance once: the checklist has it while files are being found', () => {
+    const steps = deriveSteps({
+      runKind: 'local',
+      phase: 'scanning',
+      aggregationSubPhase: undefined,
+      scanRunKind: 'change_check',
+    })
+    const fact = line({ run: 'changeCheck', steps, status: { freshness: 'scanning' } })
+    expect(fact.notes).toEqual([])
+    expect(fact.spoken).toContain('Your folder sizes stay visible while this runs.')
+  })
+
   it('says a scan’s steps aloud, since the surface only draws them', () => {
     const steps = deriveSteps({ runKind: 'network', phase: 'scanning', aggregationSubPhase: undefined })
     const fact = line({ run: 'firstScan', steps, found: 412_118, status: { freshness: 'scanning' } })

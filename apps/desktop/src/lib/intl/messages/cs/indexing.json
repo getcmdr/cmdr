@@ -221,17 +221,17 @@
   "@indexing.staleDialog.title": {
     "sourceHash": "7de163b"
   },
-  "indexing.staleDialog.body": "Zatímco byl disk {name} odpojený, mohly se na něm změnit soubory. Velikosti složek a výsledky hledání můžou být trochu nepřesné, dokud disk znovu neprohledáte. Kdykoli se to stane, ukáže to žlutý indikátor stavu vedle disku, a nové prohledání ho obnoví.",
+  "indexing.staleDialog.body": "Zatímco byl disk {name} odpojený, mohly se na něm změnit soubory. Velikosti složek a výsledky hledání můžou být trochu nepřesné, dokud disk znovu neprohledáte. Když se to stane, ukážou se vedle cesty oranžové hodiny. Po novém prohledání zmizí.",
   "@indexing.staleDialog.body": {
-    "sourceHash": "c04519a"
+    "sourceHash": "e281327"
   },
   "indexing.staleDialog.titlePhone": "Index tohoto telefonu může být zastaralý",
   "@indexing.staleDialog.titlePhone": {
     "sourceHash": "1f41e08"
   },
-  "indexing.staleDialog.bodyPhone": "Telefon {name} Cmdru nehlásí změny svých souborů, takže Cmdr udržuje index aktuální podle změn, které sám provede. Změny provedené přímo v telefonu, třeba nové fotky, se ve velikostech složek a v hledání projeví po novém prohledání. Žlutý indikátor stavu vedle telefonu zůstane jako připomínka.",
+  "indexing.staleDialog.bodyPhone": "Telefon {name} Cmdru nehlásí změny svých souborů, takže Cmdr udržuje index aktuální podle změn, které sám provede. Změny provedené přímo v telefonu, třeba nové fotky, se ve velikostech složek a v hledání projeví po novém prohledání. Oranžové hodiny vedle cesty zůstanou jako připomínka.",
   "@indexing.staleDialog.bodyPhone": {
-    "sourceHash": "2751fdf"
+    "sourceHash": "235ff95"
   },
   "indexing.staleDialog.neverShowAgain": "Už nikdy nezobrazovat",
   "@indexing.staleDialog.neverShowAgain": {

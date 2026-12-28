@@ -254,6 +254,11 @@ export function createMenu<T = unknown>(deps: MenuDeps<T>): MenuController<T> {
     return navigableValues(sections()).includes(value)
   }
 
+  /** A row with nothing to click, so the pointer leaves the cursor on the row it was on. */
+  function informsOnly(value: string): boolean {
+    return itemOf(sections(), value)?.informs === true
+  }
+
   function setHighlight(value: string | null): void {
     if (value === null || isNavigable(value)) highlightedValue = value
   }
@@ -366,7 +371,7 @@ export function createMenu<T = unknown>(deps: MenuDeps<T>): MenuController<T> {
       return
     }
     const item = itemOf(sections(), value)
-    if (!item || item.disabled) return
+    if (!item || item.disabled || item.informs) return
     // A `keepsMenuOpen` pick closes only its submenu, and the parent row keeps the cursor,
     // so the next `→` goes straight back in.
     if (item.keepsMenuOpen) closeSubmenu()
@@ -588,6 +593,7 @@ export function createMenu<T = unknown>(deps: MenuDeps<T>): MenuController<T> {
       // ❗ The whole hover is off in keyboard mode, the submenu half included: a resting
       // mouse over a row with a submenu would otherwise open it and take the cursor.
       if (keyboardMode) return
+      if (informsOnly(value)) return
       setHighlight(value)
       if (itemOf(sections(), value)?.submenu?.length) openSubmenu(value, false)
       else closeSubmenu()
@@ -606,7 +612,7 @@ export function createMenu<T = unknown>(deps: MenuDeps<T>): MenuController<T> {
       // ❗ The cursor goes to the row the pointer is already on. Without this there would be
       // two: `:hover` starts painting again the moment keyboard mode drops, and no
       // `mouseover` is coming for a row the pointer never left.
-      if (valueUnderPointer !== null) setHighlight(valueUnderPointer)
+      if (valueUnderPointer !== null && !informsOnly(valueUnderPointer)) setHighlight(valueUnderPointer)
     },
     // Everything that reaches the surface's `activate` is a click: the keyboard paths
     // go through `handleKey` and never come back out here.

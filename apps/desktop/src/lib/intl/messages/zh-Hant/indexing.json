@@ -221,17 +221,17 @@
   "@indexing.staleDialog.title": {
     "sourceHash": "7de163b"
   },
-  "indexing.staleDialog.body": "{name} 沒有連接的期間，上面的檔案可能有變動。在你重新掃描之前，資料夾大小和搜尋結果可能會有一點出入。發生這種情況時，磁碟機旁邊一定會顯示黃色狀態，重新掃描就會更新它。",
+  "indexing.staleDialog.body": "{name} 沒有連接的期間，上面的檔案可能有變動。在你重新掃描之前，資料夾大小和搜尋結果可能會有一點出入。發生這種情況時，路徑旁邊會顯示橘色時鐘，重新掃描後就會消失。",
   "@indexing.staleDialog.body": {
-    "sourceHash": "c04519a"
+    "sourceHash": "e281327"
   },
   "indexing.staleDialog.titlePhone": "這支手機的索引可能過時了",
   "@indexing.staleDialog.titlePhone": {
     "sourceHash": "1f41e08"
   },
-  "indexing.staleDialog.bodyPhone": "{name} 不會在檔案有變動時告訴 Cmdr，所以 Cmdr 會讓索引跟上自己做的變動。在手機上做的變動（例如新照片），重新掃描後就會出現在資料夾大小和搜尋結果裡。手機旁邊的黃色狀態會一直留著，提醒你這件事。",
+  "indexing.staleDialog.bodyPhone": "{name} 不會在檔案有變動時告訴 Cmdr，所以 Cmdr 會讓索引跟上自己做的變動。在手機上做的變動（例如新照片），重新掃描後就會出現在資料夾大小和搜尋結果裡。路徑旁邊的橘色時鐘會一直留著，提醒你這件事。",
   "@indexing.staleDialog.bodyPhone": {
-    "sourceHash": "2751fdf"
+    "sourceHash": "235ff95"
   },
   "indexing.staleDialog.neverShowAgain": "不要再顯示",
   "@indexing.staleDialog.neverShowAgain": {

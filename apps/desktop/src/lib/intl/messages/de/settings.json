@@ -1324,9 +1324,9 @@
   "@settings.indexing.staleNotify.label": {
     "sourceHash": "690692a"
   },
-  "settings.indexing.staleNotify.description": "Du siehst den gelben Status weiterhin, auch wenn du das ausschaltest.",
+  "settings.indexing.staleNotify.description": "Du siehst die orange Uhr neben dem Pfad weiterhin, auch wenn du das ausschaltest.",
   "@settings.indexing.staleNotify.description": {
-    "sourceHash": "03af10e"
+    "sourceHash": "96d7fd8"
   },
   "settings.indexing.staleNotify.keywords": "Laufwerk, Index, veraltet, alt, benachrichtigen, Benachrichtigung, getrennt, trennen, Netzwerk",
   "@settings.indexing.staleNotify.keywords": {

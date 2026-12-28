@@ -2274,10 +2274,6 @@
   "@fileExplorer.navigation.volumeChooserButtonLabel": {
     "sourceHash": "fd14c96"
   },
-  "fileExplorer.navigation.volumeOptionsTooltip": "Параметры тома",
-  "@fileExplorer.navigation.volumeOptionsTooltip": {
-    "sourceHash": "570fb94"
-  },
   "fileExplorer.navigation.connectionTooltipDisconnected": "Подключение прервано. Cmdr пытается восстановить его.",
   "@fileExplorer.navigation.connectionTooltipDisconnected": {
     "sourceHash": "58af304"

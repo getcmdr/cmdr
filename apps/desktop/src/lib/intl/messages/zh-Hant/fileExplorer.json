@@ -2271,10 +2271,6 @@
   "@fileExplorer.navigation.volumeChooserButtonLabel": {
     "sourceHash": "fd14c96"
   },
-  "fileExplorer.navigation.volumeOptionsTooltip": "卷宗選項",
-  "@fileExplorer.navigation.volumeOptionsTooltip": {
-    "sourceHash": "570fb94"
-  },
   "fileExplorer.navigation.connectionTooltipDisconnected": "連線中斷了。Cmdr 正在想辦法重新接上。",
   "@fileExplorer.navigation.connectionTooltipDisconnected": {
     "sourceHash": "58af304"

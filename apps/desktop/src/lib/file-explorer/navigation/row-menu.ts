@@ -13,14 +13,18 @@
  * `VolumeContextActionKind` stays the action vocabulary, so a pick lands in the handlers the
  * palette and the breadcrumb's native Eject already use.
  *
- * **Four named groups**, in this order (`RowMenu`): the row's ACTIONS on the volume (Open,
+ * **Five named groups**, in this order (`RowMenu`): the row's ACTIONS on the volume (Open,
  * Eject, Disconnect, the pin, the forgets), then one-shot FIXES for the row's current state
- * ("Connect directly now"), then, below a rule, per-row SETTINGS (checkboxes), then, below
- * another, the volume's COLORS (a grid, plus "No color"). A fix shows
+ * ("Connect directly"), then, each below a rule, what its INDEX can do (rescan, on, off), per-row
+ * SETTINGS (checkboxes), and the volume's COLORS (a grid, plus "No color"). A fix shows
  * only while its state needs it, and reads as something to do now, so it runs straight on
  * from the actions; a setting is a standing choice, so it gets the rule. A new item goes
- * into its group's builder (`serverActions` / `detachAction`, `rowFixes`, `rowToggles`, `rowColors`), ❌
- * never spliced in by position.
+ * into its group's builder (`serverActions` / `detachAction`, `rowFixes`, `rowIndexActions`,
+ * `rowToggles`, `rowColors`), ❌ never spliced in by position.
+ *
+ * **The drive status button and the palette show this list too**, ❌ never one of their own: the
+ * rules (`drive-status.ts`) say WHICH fixes and index actions a drive offers right now, by id,
+ * `volumeRowMenu` makes the entries, and `driveStatusSections` / `driveStatusEntry` find them.
  *
  * Adding a row's checkbox (a per-row setting): give `RowToggleKind` a member, give
  * `VolumeRowFacts` the value it shows, push a `toggle` entry in `rowToggles`, and handle
@@ -28,9 +32,9 @@
  * `../network/servers-list-actions.ts`), each a `Record<RowToggleKind, …>` that stops
  * compiling until you do. The surfaces fill the fact from their stores.
  *
- * Adding a fix: give `RowFixKind` a member, push a `fix` entry in `rowFixes` gated on the
- * state it repairs, and give `runRowFix`'s `Record<RowFixKind, …>` its runner. Every surface
- * already sends a `fix` pick to `runRowFix`.
+ * Adding a fix: give `RowFixKind` a member, let the state it repairs name it in
+ * `drive-status.ts`, and give `FIX_LOOKS` its words and `runRowFix`'s `Record<RowFixKind, …>` its
+ * runner. Every surface already sends a `fix` pick to `runRowFix`.
  */
 
 import type { VolumeContextActionKind } from '#lib/ipc/bindings.js'
@@ -39,9 +43,12 @@ import { tString } from '#lib/intl/messages.svelte.js'
 import type { IconName } from '#lib/ui/icons/icon-map.js'
 import type { MenuItem, MenuSection } from '#lib/ui/menu-types.js'
 import { connectDirectly } from '../network/direct-connect'
+import { checkHostKey, retryConnection, signInToVolume, type PaneOnVolume } from './connection-fixes'
 import { showsDisconnect } from './connection-state'
 import { detachControlFor, detachSubjectOf, type DetachSubject } from './detach-control'
 import { detachAllOnDisk, runDetach } from './detach-volume'
+import { driveIndexMenuLabelKey, type DriveIndexMenuAction } from './drive-index-status'
+import type { DriveStatus, DriveStatusAction } from './drive-status'
 import { isServerPlaceRow, runServerRowAction } from './server-row-actions'
 import { volumeScheme } from '#lib/volume-scheme.js'
 import { VOLUME_TINT_COLORS } from '#lib/settings/setting-value-types.js'
@@ -53,7 +60,7 @@ import type { SignedInAs } from '../network/signed-in-as'
 export type RowToggleKind = 'direct-connection' | 'share-parent-row' | 'auto-reconnect'
 
 /** A one-shot repair a row offers only while its current state needs it. */
-export type RowFixKind = 'connect-directly'
+export type RowFixKind = 'connect-directly' | 'sign-in' | 'retry' | 'check-key'
 
 /** An action on the volume itself. */
 export interface RowActionEntry {
@@ -74,8 +81,16 @@ export interface RowFixEntry {
   fix: RowFixKind
   label: string
   icon: IconName
-  /** Why the fix is on offer, since it appears and disappears with the row's state. */
-  tooltip: string
+  /** Why the fix is on offer, where the row's own words don't say it. */
+  tooltip?: string
+}
+
+/** Something to do about the drive's index. */
+export interface RowIndexEntry {
+  type: 'index'
+  index: DriveIndexMenuAction
+  label: string
+  icon: IconName
 }
 
 /** A per-row setting, drawn as a checkbox. */
@@ -135,8 +150,8 @@ export interface RowShareEntry {
   icon: IconName
 }
 
-/** One row of a volume row's menu: an action to run, a fix to apply, a switch to flip, or a color to take. */
-export type RowMenuEntry = RowActionEntry | RowFixEntry | RowToggleEntry | RowColorEntry
+/** One row of a volume row's menu: an action to run, a fix to apply, an index to act on, a switch to flip, or a color to take. */
+export type RowMenuEntry = RowActionEntry | RowFixEntry | RowIndexEntry | RowToggleEntry | RowColorEntry
 
 /**
  * One row of a menu on an SMB server's rows (its Servers row, a share-list row, the
@@ -145,12 +160,13 @@ export type RowMenuEntry = RowActionEntry | RowFixEntry | RowToggleEntry | RowCo
 export type ServerRowMenuEntry = RowMenuEntry | RowAccountEntry | RowShareEntry
 
 /**
- * A row's menu in its four named groups (the header says why this order). `A` is what the
+ * A row's menu in its five named groups (the header says why this order). `A` is what the
  * actions group holds: a volume row's actions, or (`ServerRowMenu`) an SMB server row's.
  */
 export interface RowMenu<A extends ActionsGroupEntry = RowActionEntry> {
   actions: A[]
   fixes: RowFixEntry[]
+  index: RowIndexEntry[]
   settings: RowToggleEntry[]
   colors: RowColorEntry[]
 }
@@ -159,15 +175,15 @@ export interface RowMenu<A extends ActionsGroupEntry = RowActionEntry> {
 export type ServerRowMenu = RowMenu<Exclude<ActionsGroupEntry, RowAppEntry>>
 
 /** A row that offers nothing. Spread it and replace a group, ❌ never push into one: the arrays are shared. */
-export const EMPTY_ROW_MENU: RowMenu = { actions: [], fixes: [], settings: [], colors: [] }
+export const EMPTY_ROW_MENU: RowMenu = { actions: [], fixes: [], index: [], settings: [], colors: [] }
 
 /**
  * The groups as the menu draws them, a rule between each two: the actions and the fixes
- * share a block (both are things to do), and the settings and the colors each sit below a rule.
+ * share a block (both are things to do), and the index, the settings, and the colors each sit below a rule.
  * Empty blocks drop out, so a lone block draws no rule.
  */
 function ruledBlocks<A extends ActionsGroupEntry>(menu: RowMenu<A>): EntryOf<A>[][] {
-  const blocks: EntryOf<A>[][] = [[...menu.actions, ...menu.fixes], menu.settings, menu.colors]
+  const blocks: EntryOf<A>[][] = [[...menu.actions, ...menu.fixes], menu.index, menu.settings, menu.colors]
   return blocks.filter((block) => block.length > 0)
 }
 
@@ -175,7 +191,7 @@ function ruledBlocks<A extends ActionsGroupEntry>(menu: RowMenu<A>): EntryOf<A>[
 type ActionsGroupEntry = RowActionEntry | RowAccountEntry | RowShareEntry | RowAppEntry
 
 /** Any entry of a menu whose actions group holds `A`. */
-type EntryOf<A extends ActionsGroupEntry> = A | RowFixEntry | RowToggleEntry | RowColorEntry
+type EntryOf<A extends ActionsGroupEntry> = A | RowFixEntry | RowIndexEntry | RowToggleEntry | RowColorEntry
 
 /** What the row's own fields can't say, read by the surface from its stores. */
 export interface VolumeRowFacts {
@@ -205,6 +221,8 @@ export interface VolumeRowFacts {
   canSetShortcut: boolean
   /** The volume's own color, `null` for none, or `undefined` where the surface offers no colors. */
   color: VolumeColor | null | undefined
+  /** The drive's status, whose fixes and index actions the row offers, or `null` where it has none. */
+  status: DriveStatus | null
 }
 
 /** A pick a surface hands back: the entry, and the volume it acts on. */
@@ -318,26 +336,65 @@ function ejectAllAction(detach: RowActionEntry): RowActionEntry {
   }
 }
 
-/**
- * The fixes group: one-shot repairs, each gated on the state it repairs.
- *
- * "Connect directly now" shows ONLY while the share's switch is ON and the share is still
- * on the macOS mount (the auto upgrade couldn't dial: no saved credentials, the server
- * asleep, the pane-open cooldown). With the switch OFF, checking it already connects, and
- * a direct share has nothing to fix, so in both the checkbox stands alone.
- */
-function rowFixes(volume: VolumeInfo, facts: VolumeRowFacts): RowFixEntry[] {
-  const fixes: RowFixEntry[] = []
-  if (facts.directConnection === true && volume.connectionState === 'os_mount') {
-    fixes.push({
-      type: 'fix',
-      fix: 'connect-directly',
-      label: tString('fileExplorer.navigation.connectDirectlyNow'),
-      icon: 'zap',
-      tooltip: tString('fileExplorer.navigation.connectDirectlyNowTooltip'),
+const FIX_LOOKS: Record<RowFixKind, { labelKey: MessageKey; icon: IconName; tooltipKey?: MessageKey }> = {
+  'connect-directly': {
+    labelKey: 'fileExplorer.driveStatus.action.connectDirectly',
+    icon: 'zap',
+    tooltipKey: 'fileExplorer.navigation.connectDirectlyNowTooltip',
+  },
+  'sign-in': { labelKey: 'servers.paneState.signIn', icon: 'user' },
+  retry: { labelKey: 'servers.paneState.retryNow', icon: 'rotate-cw' },
+  'check-key': { labelKey: 'servers.paneState.checkHostKey', icon: 'key' },
+}
+
+const INDEX_ICONS: Record<DriveIndexMenuAction, IconName> = {
+  enable: 'search',
+  rescan: 'rotate-cw',
+  disable: 'circle-slash',
+  stop: 'x',
+  forget: 'trash-2',
+}
+
+function isFix(action: DriveStatusAction): action is RowFixKind {
+  return action in FIX_LOOKS
+}
+
+function isIndexAction(action: DriveStatusAction): action is DriveIndexMenuAction {
+  return action in INDEX_ICONS
+}
+
+/** Every action the drive's status names, in the status menu's order. */
+function statusActions(status: DriveStatus | null): DriveStatusAction[] {
+  return status?.menu.flatMap((fact) => fact.actions) ?? []
+}
+
+/** The fixes group: one-shot repairs, each offered only while the drive's state needs it. */
+function rowFixes({ status }: VolumeRowFacts): RowFixEntry[] {
+  return statusActions(status)
+    .filter(isFix)
+    .map((fix) => {
+      const { labelKey, icon, tooltipKey } = FIX_LOOKS[fix]
+      return { type: 'fix', fix, label: tString(labelKey), icon, tooltip: tooltipKey && tString(tooltipKey) }
     })
+}
+
+/** The index group: what the drive's index can do right now. */
+function rowIndexActions({ status }: VolumeRowFacts): RowIndexEntry[] {
+  return statusActions(status)
+    .filter(isIndexAction)
+    .map((index) => ({ type: 'index', index, label: tString(driveIndexMenuLabelKey(index)), icon: INDEX_ICONS[index] }))
+}
+
+/**
+ * The entry a status action stands for in the row's menu, or `undefined` when the row doesn't offer
+ * it. "Disconnect" is the row's own detach item, whatever it's worded as there ("Eject (media)").
+ */
+export function driveStatusEntry(menu: RowMenu, action: DriveStatusAction): RowMenuEntry | undefined {
+  if (action === 'disconnect') {
+    return menu.actions.find((entry) => entry.action === 'disconnect' || entry.action === 'eject')
   }
-  return fixes
+  if (isIndexAction(action)) return menu.index.find((entry) => entry.index === action)
+  return menu.fixes.find((entry) => entry.fix === action)
 }
 
 /** The switches group: per-row settings, below a rule. */
@@ -413,7 +470,13 @@ export function volumeRowMenu(volume: VolumeInfo, facts: VolumeRowFacts): RowMen
     )
     actions.splice(firstForget === -1 ? actions.length : firstForget, 0, shortcutAction())
   }
-  return { actions, fixes: rowFixes(volume, facts), settings: rowToggles(facts), colors: rowColors(facts) }
+  return {
+    actions,
+    fixes: rowFixes(facts),
+    index: rowIndexActions(facts),
+    settings: rowToggles(facts),
+    colors: rowColors(facts),
+  }
 }
 
 /**
@@ -542,10 +605,11 @@ export function accountMenu(facts: ServerAccountFacts): ServerRowMenu {
   return { ...EMPTY_ROW_MENU, actions: serverAccountEntries(facts) }
 }
 
-/** The entry's name within its row: the action, or the fix, toggle, color, account, share verb, or app behind its prefix. */
+/** The entry's name within its row: the action, or the fix, index action, toggle, color, account, share verb, or app behind its prefix. */
 function entryKey(entry: ServerRowMenuEntry | RowAppEntry): string {
   if (entry.type === 'action') return entry.action
   if (entry.type === 'fix') return `fix:${entry.fix}`
+  if (entry.type === 'index') return `index:${entry.index}`
   if (entry.type === 'account') return `account:${entry.account}`
   if (entry.type === 'share') return `share:${entry.share}`
   if (entry.type === 'color') return `color:${entry.color ?? 'none'}`
@@ -622,16 +686,61 @@ export function rowMenuSections<A extends ActionsGroupEntry, T>(
   }))
 }
 
-/** What each fix runs. A `Record`, so a new `RowFixKind` won't compile until it's handled. */
-const fixRunners: Record<RowFixKind, (volume: VolumeInfo) => Promise<unknown>> = {
-  // The ONE "Connect directly" flow (`../network/DETAILS.md` § "Connect directly"), the one
-  // the chip's yellow dot and the fallback notice run, with its sign-in sheet and toasts.
-  'connect-directly': (volume) => connectDirectly({ volumeId: volume.id, shareName: volume.name }),
+/** A line of the drive status menu by the fact it's about, or a row that acts. */
+export type DriveStatusRow = { kind: 'fact'; fact: DriveStatus['menu'][number] } | RowMenuPick
+
+const factRowValue = (kind: string): string => `fact:${kind}`
+
+/**
+ * The drive status menu: a section per fact, its informing line first, then the entries of the row's
+ * own menu its actions stand for. The line says why a fix is on offer, so no row repeats it as a tooltip.
+ */
+export function driveStatusSections(
+  volume: VolumeInfo,
+  status: DriveStatus,
+  menu: RowMenu,
+): MenuSection<DriveStatusRow>[] {
+  return status.menu.map((fact) => ({
+    id: fact.kind,
+    items: [
+      { value: factRowValue(fact.kind), label: fact.spoken, informs: true, data: { kind: 'fact', fact } },
+      ...fact.actions.flatMap((action): MenuItem<DriveStatusRow>[] => {
+        const entry = driveStatusEntry(menu, action)
+        if (!entry) return []
+        const item = entryItem(volume.id, entry, (picked): DriveStatusRow => ({
+          kind: 'row-entry',
+          volume,
+          entry: picked,
+        }))
+        // A pick here is the one thing the menu was opened for, so it always closes.
+        return [{ ...item, tooltip: undefined, keepsMenuOpen: undefined }]
+      }),
+    ],
+  }))
 }
 
-/** Runs a row's fix, whichever surface it was picked on. */
-export async function runRowFix(payload: { volume: VolumeInfo; fix: RowFixKind }): Promise<void> {
-  await fixRunners[payload.fix](payload.volume)
+/** The row the drive status menu's cursor opens on: the fix, else the line that speaks. */
+export function driveStatusOpensOn(volume: VolumeInfo, { opensOn }: DriveStatus, menu: RowMenu): string {
+  const entry = opensOn.action === null ? undefined : driveStatusEntry(menu, opensOn.action)
+  return entry ? `row:${volume.id}:${entryKey(entry)}` : factRowValue(opensOn.fact)
+}
+
+/** What each fix runs. A `Record`, so a new `RowFixKind` won't compile until it's handled. */
+const fixRunners: Record<RowFixKind, (volume: VolumeInfo, pane?: PaneOnVolume) => Promise<unknown>> = {
+  // The ONE "Connect directly" flow (`../network/DETAILS.md` § "Connect directly"), the one
+  // the fallback notice runs, with its sign-in sheet and toasts.
+  'connect-directly': (volume) => connectDirectly({ volumeId: volume.id, shareName: volume.name }),
+  'sign-in': (volume, pane) => signInToVolume(volume.id, pane),
+  retry: (volume) => {
+    retryConnection(volume.id)
+    return Promise.resolve()
+  },
+  'check-key': (volume, pane) => checkHostKey(volume.id, pane),
+}
+
+/** Runs a row's fix, whichever surface it was picked on. `pane` is the one standing on the volume, if any. */
+export async function runRowFix(payload: { volume: VolumeInfo; fix: RowFixKind; pane?: PaneOnVolume }): Promise<void> {
+  await fixRunners[payload.fix](payload.volume, payload.pane)
 }
 
 /**

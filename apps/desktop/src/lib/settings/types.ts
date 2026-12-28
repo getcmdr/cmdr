@@ -507,7 +507,7 @@ export interface SettingsValues {
   'indexing.enabled': boolean
   /** Gates the per-drive first-connect "turn on indexing?" notification (D6). On by default. */
   'indexing.askForEachDrive': boolean
-  /** Gates the one-time "your drive went stale" dialog (D2). The yellow badge shows regardless. On by default. */
+  /** Gates the one-time "your drive went stale" dialog (D2). The amber clock shows regardless. On by default. */
   'indexing.staleNotify': boolean
   /**
    * Internal (FE-owned): JSON array of volume ids the user silenced via "Don''t ask

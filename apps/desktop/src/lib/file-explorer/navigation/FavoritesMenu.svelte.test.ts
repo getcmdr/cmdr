@@ -15,6 +15,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, tick, flushSync } from 'svelte'
 import VolumeBreadcrumb from './VolumeBreadcrumb.svelte'
+import { stubStatuses } from './test-drive-statuses.svelte'
 import type { VolumeChangePayload } from '../pane/types'
 
 const addFavorite = vi.fn(() => Promise.resolve())
@@ -247,6 +248,7 @@ function mountBreadcrumb(props: BreadcrumbProps = {}): { instance: BreadcrumbIns
       currentPath: stubs.currentPath,
       // Nothing checked: the switcher's cursor then opens on its first row.
       containingVolumeId: null,
+      statuses: stubStatuses(),
       ...props,
     },
   }) as unknown as BreadcrumbInstance

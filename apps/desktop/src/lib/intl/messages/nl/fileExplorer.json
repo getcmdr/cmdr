@@ -2293,10 +2293,6 @@
   "@fileExplorer.navigation.volumeChooserButtonLabel": {
     "sourceHash": "fd14c96"
   },
-  "fileExplorer.navigation.volumeOptionsTooltip": "Volume-opties",
-  "@fileExplorer.navigation.volumeOptionsTooltip": {
-    "sourceHash": "570fb94"
-  },
   "fileExplorer.navigation.connectionTooltipDisconnected": "De verbinding is verbroken. Cmdr probeert opnieuw verbinding te maken.",
   "@fileExplorer.navigation.connectionTooltipDisconnected": {
     "sourceHash": "58af304"

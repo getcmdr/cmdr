@@ -221,17 +221,17 @@
   "@indexing.staleDialog.title": {
     "sourceHash": "7de163b"
   },
-  "indexing.staleDialog.body": "Während {name} getrennt war, haben sich Dateien darauf vielleicht geändert. Ordnergrößen und Suchergebnisse können bis zu einem erneuten Durchlauf etwas abweichen. Der gelbe Status neben dem Laufwerk zeigt das immer an, und ein erneuter Durchlauf bringt alles auf den neuesten Stand.",
+  "indexing.staleDialog.body": "Während {name} getrennt war, haben sich Dateien darauf vielleicht geändert. Ordnergrößen und Suchergebnisse können bis zu einem erneuten Durchlauf etwas abweichen. Eine orange Uhr neben dem Pfad zeigt das an. Nach einem erneuten Durchlauf ist sie weg.",
   "@indexing.staleDialog.body": {
-    "sourceHash": "c04519a"
+    "sourceHash": "e281327"
   },
   "indexing.staleDialog.titlePhone": "Der Index dieses Telefons ist womöglich nicht mehr aktuell",
   "@indexing.staleDialog.titlePhone": {
     "sourceHash": "1f41e08"
   },
-  "indexing.staleDialog.bodyPhone": "{name} teilt Cmdr nicht mit, wenn sich Dateien darauf ändern, daher hält Cmdr den Index mit den eigenen Änderungen aktuell. Änderungen auf dem Telefon, etwa neue Fotos, sind nach einem erneuten Durchlauf in Ordnergrößen und Suchergebnissen sichtbar. Der gelbe Status neben dem Telefon bleibt zur Erinnerung stehen.",
+  "indexing.staleDialog.bodyPhone": "{name} teilt Cmdr nicht mit, wenn sich Dateien darauf ändern, daher hält Cmdr den Index mit den eigenen Änderungen aktuell. Änderungen auf dem Telefon, etwa neue Fotos, sind nach einem erneuten Durchlauf in Ordnergrößen und Suchergebnissen sichtbar. Die orange Uhr neben dem Pfad bleibt zur Erinnerung stehen.",
   "@indexing.staleDialog.bodyPhone": {
-    "sourceHash": "2751fdf"
+    "sourceHash": "235ff95"
   },
   "indexing.staleDialog.neverShowAgain": "Nie mehr anzeigen",
   "@indexing.staleDialog.neverShowAgain": {

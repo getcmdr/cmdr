@@ -47,7 +47,7 @@
         path: string
         /** An account action listed the server: the pane re-lists, through its normal path. */
         onListed: () => void
-        /** So the chip can keep one header menu open at a time (`VolumeBreadcrumb.noteAccountMenu`). */
+        /** So the chip can keep one header menu open at a time (`VolumeBreadcrumb.noteBarMenu`). */
         onOpenChange: (change: { open: boolean; close: () => void }) => void
         /** A share row's Open: the pane mounts the share, as Enter does. */
         onOpenShare: (entry: FileEntry) => void
@@ -197,7 +197,7 @@
 {/if}
 
 <style>
-    /* The breadcrumb's own trigger look (`VolumeBreadcrumb.svelte`'s `.breadcrumb-options-trigger`): muted until
+    /* The breadcrumb's own trigger look (`VolumeBreadcrumb.svelte`'s `.volume-name`): muted until
        pointed at, so the account reads as a quiet aside to the server's name. */
     .share-list-account {
         font: inherit;

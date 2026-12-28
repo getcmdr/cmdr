@@ -1325,9 +1325,9 @@
   "@settings.indexing.staleNotify.label": {
     "sourceHash": "690692a"
   },
-  "settings.indexing.staleNotify.description": "Je ziet de gele status nog steeds als je dit uitzet.",
+  "settings.indexing.staleNotify.description": "Je ziet de oranje klok naast het pad nog steeds als je dit uitzet.",
   "@settings.indexing.staleNotify.description": {
-    "sourceHash": "03af10e"
+    "sourceHash": "96d7fd8"
   },
   "settings.indexing.staleNotify.keywords": "schijf, externe schijf, index, verouderd, oud, melden, melding, waarschuwen, losgekoppeld, verbinding verbroken, netwerk",
   "@settings.indexing.staleNotify.keywords": {

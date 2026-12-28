@@ -1321,9 +1321,9 @@
   "@settings.indexing.staleNotify.label": {
     "sourceHash": "690692a"
   },
-  "settings.indexing.staleNotify.description": "即便你关闭这一项，仍会看到黄色状态。",
+  "settings.indexing.staleNotify.description": "即便你关闭这一项，仍会看到路径旁边的橙色时钟。",
   "@settings.indexing.staleNotify.description": {
-    "sourceHash": "03af10e"
+    "sourceHash": "96d7fd8"
   },
   "settings.indexing.staleNotify.keywords": "驱动器、磁盘、外置、索引、过时、过期、通知、提醒、断开、网络",
   "@settings.indexing.staleNotify.keywords": {

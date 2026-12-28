@@ -89,6 +89,8 @@
        - The contents (icon + label) center vertically via the chip's own
          inline-flex `align-items: center`. */
     align-self: stretch;
+    margin-inline-start: var(--spacing-xs);
+    flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     gap: var(--spacing-xs);

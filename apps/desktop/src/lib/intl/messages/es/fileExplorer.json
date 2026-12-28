@@ -2278,10 +2278,6 @@
   "@fileExplorer.navigation.volumeChooserButtonLabel": {
     "sourceHash": "fd14c96"
   },
-  "fileExplorer.navigation.volumeOptionsTooltip": "Opciones del volumen",
-  "@fileExplorer.navigation.volumeOptionsTooltip": {
-    "sourceHash": "570fb94"
-  },
   "fileExplorer.navigation.connectionTooltipDisconnected": "Se ha cortado la conexión. Cmdr está intentando recuperarla.",
   "@fileExplorer.navigation.connectionTooltipDisconnected": {
     "sourceHash": "58af304"

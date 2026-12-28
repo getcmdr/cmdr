@@ -137,7 +137,7 @@ import type { SpaceInfo } from '#lib/tauri-commands/index.js'
 import type { VolumeInfo } from '../types'
 import type { FavoritesMenuController } from './favorites-menu.svelte'
 import type { VolumeSpaceManager } from './volume-space-manager.svelte'
-import type { DriveBadges } from './drive-badges.svelte'
+import { stubStatuses } from './test-drive-statuses.svelte'
 
 // These components share one jsdom document, the badge menu portals out of its
 // container, and axe resolves ARIA id references document-wide. Clearing between
@@ -349,6 +349,7 @@ describe('VolumeBreadcrumb a11y', () => {
         volumeId: 'root',
         currentPath: '/Users/test',
         containingVolumeId: 'root',
+        statuses: stubStatuses(),
       },
     })
     await tick()
@@ -365,6 +366,7 @@ describe('VolumeBreadcrumb a11y', () => {
         volumeId: 'network',
         currentPath: 'smb://',
         containingVolumeId: null,
+        statuses: stubStatuses(),
       },
     })
     await tick()
@@ -449,15 +451,6 @@ describe('switcher row pieces a11y', () => {
  * audit looks at the whole document.
  */
 describe('VolumeChooserMenu a11y', () => {
-  /** The index dots are the chip's to own, so the list takes them as a prop; nothing to show. */
-  const noBadges: DriveBadges = {
-    statusFor: () => undefined,
-    imageStateFor: () => undefined,
-    fetchForRows: () => {},
-    runAction: () => {},
-    destroy: () => {},
-  }
-
   // Folded, the favorites section is one disclosure row (`aria-expanded`); unfolded, its
   // favorite rows sit in the same group under it, with their own submenus.
   it.each([
@@ -476,7 +469,7 @@ describe('VolumeChooserMenu a11y', () => {
         volumeId: 'root',
         currentPath: '/',
         containingVolumeId: 'root',
-        badges: noBadges,
+        statuses: stubStatuses(),
         getAnchor: () => anchor,
         getChipCluster: () => anchor,
         onSwitchPane: () => {},

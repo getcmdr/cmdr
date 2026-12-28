@@ -36,6 +36,8 @@ vi.mock('#lib/logging/logger.js', () => ({
 import {
   EMPTY_ROW_MENU,
   accountMenu,
+  driveStatusOpensOn,
+  driveStatusSections,
   favoriteRowMenu,
   serverAccountEntries,
   shareRowMenu,
@@ -50,6 +52,7 @@ import {
   type ServerAccountFacts,
   type ServerRowMenu,
 } from './row-menu'
+import { driveStatus, type DriveStatusFacts } from './drive-status'
 import type { VolumeInfo } from '../types'
 import { addToast } from '#lib/ui/toast/index.js'
 import { withPlatform } from '#lib/platform/test-platform.js'
@@ -63,6 +66,7 @@ const idle = {
   shareParentRow: undefined,
   canSetShortcut: false,
   color: undefined,
+  status: null,
 }
 
 const usbDrive: VolumeInfo = {
@@ -102,9 +106,45 @@ const place: VolumeInfo = {
   pinned: false,
 }
 
+/** A drive's status off the real rules, from the facts a test cares about. */
+function statusFrom(patch: Partial<DriveStatusFacts>) {
+  const facts = { name: 'media', connection: null, index: null, images: null, usbSpeed: null, nowSecs: 1_800_000_000 }
+  return driveStatus({ ...facts, ...patch })
+}
+
+/** The status of a share on the OS mount, with its direct connection wanted or switched off. */
+const throughTheOs = (wantsDirect: boolean) =>
+  statusFrom({
+    connection: { state: 'os_mount', hasOsMountFallback: true, cycle: null, wantsDirect, canSignIn: true },
+  })
+
+const staleIndex: DriveStatusFacts['index'] = {
+  status: {
+    volumeId: 'v',
+    enabled: true,
+    freshness: 'stale',
+    failure: null,
+    scanCompletedAt: 1_799_000_000,
+    scanDurationMs: 1000,
+    coalescedSignalsSinceSweep: 0,
+    unreadableLocations: 0,
+    unreadableRetried: false,
+    unreadableSettled: true,
+    nextSweepDueAt: null,
+    liveWatch: true,
+    holdsIndexStorage: false,
+  },
+  masterEnabled: true,
+  answers: true,
+  run: null,
+  steps: [],
+  found: 0,
+}
+
 function nameOf(entry: RowMenuEntry): string {
   if (entry.type === 'action') return entry.action
   if (entry.type === 'fix') return `fix:${entry.fix}`
+  if (entry.type === 'index') return `index:${entry.index}`
   if (entry.type === 'color') return `color:${entry.color ?? 'none'}`
   return `toggle:${entry.toggle}`
 }
@@ -112,14 +152,14 @@ function nameOf(entry: RowMenuEntry): string {
 /** Each non-empty named group as its entries' names, so an assertion reads like the menu. */
 function shape(menu: RowMenu): Partial<Record<keyof RowMenu, string[]>> {
   const out: Partial<Record<keyof RowMenu, string[]>> = {}
-  for (const group of ['actions', 'fixes', 'settings', 'colors'] as const) {
+  for (const group of ['actions', 'fixes', 'index', 'settings', 'colors'] as const) {
     if (menu[group].length > 0) out[group] = menu[group].map(nameOf)
   }
   return out
 }
 
 function allEntries(menu: RowMenu): RowMenuEntry[] {
-  return [...menu.actions, ...menu.fixes, ...menu.settings, ...menu.colors]
+  return [...menu.actions, ...menu.fixes, ...menu.index, ...menu.settings, ...menu.colors]
 }
 
 function entry(menu: RowMenu, name: string) {
@@ -261,8 +301,8 @@ describe('volumeRowMenu', () => {
 describe('volumeRowMenu: an SMB share’s direct connection', () => {
   const direct: VolumeInfo = { ...share, connectionState: 'direct' }
 
-  it('switch ON but still on the macOS mount: offers “Connect directly now” as a fix, between Eject and the switch', () => {
-    const menu = volumeRowMenu(share, { ...idle, directConnection: true })
+  it('switch ON but still on the macOS mount: offers “Connect directly” as a fix, between Eject and the switch', () => {
+    const menu = volumeRowMenu(share, { ...idle, directConnection: true, status: throughTheOs(true) })
     expect(shape(menu)).toEqual({
       actions: ['eject'],
       fixes: ['fix:connect-directly'],
@@ -270,7 +310,7 @@ describe('volumeRowMenu: an SMB share’s direct connection', () => {
     })
     expect(entry(menu, 'fix:connect-directly')).toMatchObject({
       type: 'fix',
-      label: 'Connect directly now',
+      label: 'Connect directly',
       tooltip: expect.stringContaining('faster access') as unknown,
     })
     expect(entry(menu, 'toggle:direct-connection')).toMatchObject({ type: 'toggle', checked: true })
@@ -283,14 +323,16 @@ describe('volumeRowMenu: an SMB share’s direct connection', () => {
     })
   })
 
-  it('switch OFF: only the switch, since checking it already connects', () => {
-    expect(shape(volumeRowMenu(share, { ...idle, directConnection: false }))).toEqual({
+  // The drive status menu offers it there too, and the doors show one list.
+  it('switch OFF: the fix all the same, beside the switch', () => {
+    expect(shape(volumeRowMenu(share, { ...idle, directConnection: false, status: throughTheOs(false) }))).toEqual({
       actions: ['eject'],
+      fixes: ['fix:connect-directly'],
       settings: ['toggle:direct-connection'],
     })
   })
 
-  it('offers no fix before Rust has answered for the switch', () => {
+  it('offers no fix where the row has no status', () => {
     expect(entry(volumeRowMenu(share, idle), 'fix:connect-directly')).toBeUndefined()
   })
 
@@ -387,7 +429,7 @@ describe('rowMenuItems', () => {
   })
 
   it('runs a fix straight on from the actions, with no rule between, and its explanation as the tooltip', () => {
-    const menu = volumeRowMenu(share, { ...idle, directConnection: true })
+    const menu = volumeRowMenu(share, { ...idle, directConnection: true, status: throughTheOs(true) })
     const items = rowMenuItems(share.id, menu, (e) => e)
     expect(items?.map((item) => [item.value, item.separatorBefore])).toEqual([
       ['row:smb-testshare-media:eject', false],
@@ -436,9 +478,67 @@ describe('rowMenuItems', () => {
   })
 })
 
+describe('the drive status menu', () => {
+  const both = statusFrom({
+    connection: { state: 'os_mount', hasOsMountFallback: true, cycle: null, wantsDirect: true, canSignIn: true },
+    index: staleIndex,
+  })
+  if (both === null) throw new Error('a share has a status')
+
+  it('shows a line per fact, each with the row menu’s own entries under it', () => {
+    const menu = volumeRowMenu(share, { ...idle, directConnection: true, status: both })
+    expect(shape(menu)).toEqual({
+      actions: ['eject'],
+      fixes: ['fix:connect-directly'],
+      index: ['index:rescan', 'index:disable', 'index:forget'],
+      settings: ['toggle:direct-connection'],
+    })
+    const sections = driveStatusSections(share, both, menu)
+    expect(sections.map((section) => section.items.map((item) => item.value))).toEqual([
+      ['fact:connection', 'row:smb-testshare-media:fix:connect-directly'],
+      [
+        'fact:index',
+        'row:smb-testshare-media:index:rescan',
+        'row:smb-testshare-media:index:disable',
+        'row:smb-testshare-media:index:forget',
+      ],
+    ])
+    const [line, rescan] = sections[1].items
+    expect(line).toMatchObject({ informs: true })
+    expect(line.label).toMatch(/^Index: Outdated\. Last full scan 11 days ago\./)
+    expect(rescan).toMatchObject({ label: 'Rescan now', icon: { lucide: 'rotate-cw' } })
+    // The very entry the submenu row runs, not one like it.
+    expect(rescan.data).toEqual({ kind: 'row-entry', volume: share, entry: menu.index[0] })
+  })
+
+  it('opens on the fix for the state that speaks, ❌ never on the first thing to click', () => {
+    const menu = volumeRowMenu(share, { ...idle, status: both })
+    expect(driveStatusOpensOn(share, both, menu)).toBe('row:smb-testshare-media:index:rescan')
+  })
+
+  it('uses the row’s own detach for a server that can’t connect', () => {
+    const gone = statusFrom({
+      connection: {
+        state: 'disconnected',
+        hasOsMountFallback: false,
+        cycle: 'gave-up',
+        wantsDirect: true,
+        canSignIn: true,
+      },
+    })
+    if (gone === null) throw new Error('a server has a status')
+    const volume: VolumeInfo = { ...place, connectionState: 'disconnected' }
+    const menu = volumeRowMenu(volume, { ...idle, status: gone })
+    const [section] = driveStatusSections(volume, gone, menu)
+    expect(section.items.map((item) => item.label).slice(1)).toEqual(['Retry now', 'Disconnect'])
+    // Here a pick is done with the menu, where the switcher stays up for the next drive.
+    expect(section.items[2].keepsMenuOpen).toBeUndefined()
+  })
+})
+
 describe('rowMenuSections', () => {
   it('puts the actions and fixes in one section and the settings in the next, so the primitive draws the rule', () => {
-    const menu = volumeRowMenu(share, { ...idle, directConnection: true })
+    const menu = volumeRowMenu(share, { ...idle, directConnection: true, status: throughTheOs(true) })
     const sections = rowMenuSections(share.id, menu, (e) => e)
     expect(sections.map((section) => section.items.map((item) => item.value))).toEqual([
       ['row:smb-testshare-media:eject', 'row:smb-testshare-media:fix:connect-directly'],

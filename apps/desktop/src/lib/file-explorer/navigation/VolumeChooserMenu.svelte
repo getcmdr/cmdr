@@ -57,7 +57,6 @@
     import ImageIndexDriveBadge from './ImageIndexDriveBadge.svelte'
     import UsbSpeedDot from './UsbSpeedDot.svelte'
     import VolumeSpaceLine from './VolumeSpaceLine.svelte'
-    import { createDirectConnectionSwitches } from './direct-connection-switch.svelte'
     import {
         isSmbShareVolume,
         loadShareParent,
@@ -67,6 +66,7 @@
     } from '../network/share-parent-row.svelte'
     import { setVolumeColor } from '../pane/volume/volume-colors'
     import { getVolumeColor } from '../pane/volume/volume-tint.svelte'
+    import type { PaneOnVolume } from './connection-fixes'
     import { detachControlFor } from './detach-control'
     import { runDetach } from './detach-volume'
     import { isDriveRow } from './drive-index-manager.svelte'
@@ -75,8 +75,6 @@
     import { pathForPickedVolume } from './picked-volume-path'
     import {
         rowMenuItems,
-        runRowFix,
-        runVolumeRowAction,
         volumeRowMenu,
         type RowMenuPick,
         type RowToggleKind,
@@ -85,7 +83,7 @@
     import { shouldShowCheckmark } from './volume-checkmark'
     import { groupByCategory } from './volume-grouping'
     import { createVolumeSpaceManager, spaceRefreshKey } from './volume-space-manager.svelte'
-    import type { DriveBadges } from './drive-badges.svelte'
+    import type { DriveStatuses } from './drive-statuses.svelte'
 
     interface Props {
         /** Which pane this switcher belongs to: where a refused favorite's toast goes. */
@@ -95,8 +93,8 @@
         currentPath: string
         /** The volume the pane's path really sits on: the row wearing the checkmark. */
         containingVolumeId: string | null
-        /** The index dots, shared with the chip so both placements fetch and subscribe once. */
-        badges: DriveBadges
+        /** The drives' statuses, shared with the location bar's button so the facts are fetched once. */
+        statuses: DriveStatuses
         /** The chip the list hangs under, read at open time. */
         getAnchor: () => HTMLElement | undefined
         /** The chip's whole control cluster: pressing a control in it doesn't close the list. */
@@ -118,7 +116,7 @@
         volumeId,
         currentPath,
         containingVolumeId,
-        badges,
+        statuses,
         getAnchor,
         getChipCluster,
         onVolumeChange,
@@ -202,7 +200,15 @@
         setSetting('behavior.switcherFavoritesExpanded', expanded)
     }
 
-    const directSwitches = createDirectConnectionSwitches()
+    /** This pane, for a fix on the volume it stands on. */
+    const pane: PaneOnVolume = {
+        getVolumeId: () => volumeId,
+        getVolumePath: () => volumes.find((volume) => volume.id === volumeId)?.path ?? currentPath,
+        getCurrentPath: () => currentPath,
+        enter: (change) => { onVolumeChange?.(change) },
+    }
+
+    const directSwitches = $derived(statuses.directSwitches)
 
     /**
      * The places a saved server entry backs, re-read on every open: Edit and Forget server need
@@ -232,9 +238,9 @@
      * right-click opens too). An SMB share's "Use Cmdr's fast direct connection" is a switch,
      * on every share Rust knows a switch for, direct ones too, so a direct share can go back
      * to the macOS mount from here; checking it on a share the OS mounted runs "Connect
-     * directly", and while it's on but the share is still OS-mounted, "Connect directly now"
-     * offers the same flow as a fix. Both read the switch value re-fetched on every open and
-     * the live `connectionState`, so neither is stale. ❗ A pick closes the whole menu before
+     * directly". What the drive's status offers (the fixes, the index actions) is the status
+     * button's own list. All of it reads values re-fetched on every open and the live
+     * `connectionState`, so nothing is stale. ❗ A pick closes the whole menu before
      * `onSelect`, so nobody sees the check flip: the next open shows it, re-read from Rust.
      */
     function rowSubmenu(volume: VolumeInfo): MenuItem<SwitcherRow>[] | undefined {
@@ -248,6 +254,7 @@
             canSetShortcut: true,
             // The Servers row is a door to every server, so there's no one volume to color.
             color: volume.id === 'network' ? undefined : getVolumeColor(volume.id),
+            status: statuses.statusOf(volume),
         })
         return rowMenuItems(volume.id, menu, (entry) => ({ kind: 'row-entry', volume, entry }))
     }
@@ -368,8 +375,7 @@
             onOpenChange(open)
             if (!open) return
             void spaceManager.fetchVolumeSpaces(volumes)
-            badges.fetchForRows(volumes)
-            void directSwitches.fetchForRows(volumes)
+            statuses.fetchForRows(volumes)
             for (const volume of volumes) if (isSmbShareVolume(volume)) void loadShareParent(volume.id)
             void listSavedPlaces().then((places) => {
                 savedPlaces = places
@@ -441,19 +447,15 @@
             setVolumeColor(volume.id, entry.color)
             return
         }
-        if (entry.type === 'fix') {
-            await runRowFix({ volume, fix: entry.fix })
-            return
-        }
-        if (entry.action === 'open') {
+        if (entry.type === 'action' && entry.action === 'open') {
             openVolume(volume)
             return
         }
-        if (entry.action === 'edit-shortcut') {
+        if (entry.type === 'action' && entry.action === 'edit-shortcut') {
             letters.startEdit(volume.id)
             return
         }
-        await runVolumeRowAction({ volume, action: entry.action })
+        await statuses.runEntry({ kind: 'row-entry', volume, entry }, volume.id === containingVolumeId ? pane : undefined)
     }
 
     /** What flipping each row switch does. A `Record`, so a new `RowToggleKind` won't compile until it's handled. */
@@ -484,7 +486,7 @@
         awaitingFirstConnect = null
         // Self-gates on settings, per-drive silence, and whether the drive is already indexed.
         void maybePromptFirstConnect(volume.id, volume.name, {
-            onEnable: (vid) => { badges.runAction(vid, 'enable') },
+            onEnable: (vid) => { statuses.runAction(vid, 'enable') },
             onSilenceDrive: (vid) => { silenceDrive(vid) },
             onSilenceAll: () => { setSetting('indexing.askForEachDrive', false) },
         })
@@ -589,17 +591,17 @@
                     <UsbSpeedDot speed={volume.usbSpeed} />
                 {/if}
                 {#if isDriveRow(volume)}
-                    {@const indexStatus = badges.statusFor(volume.id)}
+                    {@const indexStatus = statuses.statusFor(volume.id)}
                     {#if indexStatus}
                         <DriveIndexBadge
                             volumeId={volume.id}
                             status={indexStatus}
                             driveName={volume.name}
                             answers={answersNow(volume)}
-                            onAction={badges.runAction}
+                            onAction={statuses.runAction}
                         />
                     {/if}
-                    {@const imageState = badges.imageStateFor(volume.id)}
+                    {@const imageState = statuses.imageStateFor(volume.id)}
                     {#if imageState}
                         <ImageIndexDriveBadge volumeId={volume.id} volumeState={imageState} />
                     {/if}

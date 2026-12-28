@@ -1155,3 +1155,39 @@ describe('placement', () => {
     expect(placed.bottom).toBe(580)
   })
 })
+
+describe('a row that only informs', () => {
+  const informing = (): MenuSection[] => [
+    {
+      id: 'index',
+      items: [
+        { value: 'fact', label: 'Index: Outdated. Last full scan 12 days ago.', informs: true },
+        { value: 'rescan', label: 'Rescan now', icon: { lucide: 'rotate-cw' } },
+      ],
+    },
+  ]
+
+  it('is a stop for the arrow keys, but takes no pick and no pointer', async () => {
+    const onSelect = vi.fn()
+    const { menu } = await open({}, { getSections: informing, onSelect })
+    menu.highlight('rescan')
+    row('fact')?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    expect(menu.highlightedValue).toBe('rescan')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+    await tick()
+    expect(menu.highlightedValue).toBe('fact')
+    expect(row('fact')?.textContent.trim()).toBe('Index: Outdated. Last full scan 12 days ago.')
+    expect(row('fact')?.getAttribute('aria-disabled')).toBe('true')
+    // Not a greyed row, though: it's there to be read.
+    expect(row('fact')?.classList.contains('is-disabled')).toBe(false)
+    expect(row('fact')?.querySelector('.menu-icon-placeholder, .menu-check-placeholder')).toBeNull()
+    // Its neighbors' glyphs start where its text does.
+    expect(row('rescan')?.querySelector('.menu-check-placeholder')).toBeNull()
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    row('fact')?.click()
+    await tick()
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(menu.isOpen).toBe(true)
+  })
+})

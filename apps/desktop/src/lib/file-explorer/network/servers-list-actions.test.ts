@@ -217,6 +217,7 @@ const nothingMounted = { hasMounts: false }
 function keyOf(entry: ServerRowMenuEntry): string {
   if (entry.type === 'action') return entry.action
   if (entry.type === 'fix') return entry.fix
+  if (entry.type === 'index') return `index:${entry.index}`
   if (entry.type === 'toggle') return entry.toggle
   if (entry.type === 'account') return `account:${entry.account}`
   if (entry.type === 'color') return `color:${entry.color ?? 'none'}`

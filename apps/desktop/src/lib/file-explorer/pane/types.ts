@@ -535,8 +535,18 @@ export interface VolumeBreadcrumbAPI {
   /** Whether ANY header menu is up, which is what suppresses the panes' keys behind it. */
   isHeaderMenuOpen(): boolean
   closeHeaderMenu(): void
-  /** A share list's account menu opened or closed (`ShareListAccountChip.svelte`): the header's third menu. */
-  noteAccountMenu(change: { open: boolean; close: () => void }): void
+  /** One of the bar's own menus opened or closed, so it joins the one-at-a-time rule. */
+  noteBarMenu(change: BarMenuChange): void
+}
+
+/** The location bar's menus that don't hang off the chip: a server list's account and row menu, and the drive's status. */
+export type BarMenu = 'account' | 'status'
+
+/** What a bar menu reports as it opens or closes. */
+export interface BarMenuChange {
+  menu: BarMenu
+  open: boolean
+  close: () => void
 }
 
 /**
@@ -594,7 +604,7 @@ export interface RowMenuHostAPI {
  * Exported API of `chrome/LocationBar.svelte`, the pane's location bar: the volume chip's menus,
  * the row menu beside the path (on a share list or the Servers list), and its focus entry.
  */
-export interface LocationBarAPI extends Omit<VolumeBreadcrumbAPI, 'noteAccountMenu'> {
+export interface LocationBarAPI extends Omit<VolumeBreadcrumbAPI, 'noteBarMenu'> {
   /** Opens a share list's or the Servers list's row menu; a no-op on any other kind. */
   openRowMenu(entry: FileEntry, anchor: { x: number; y: number } | null | undefined): void
   /** Focuses the bar's first control (the volume button); false before it mounts. */

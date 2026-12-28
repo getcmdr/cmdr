@@ -406,7 +406,7 @@ and `drive-index-prefs.ts` (the persisted one-shots both read).
 behind three gates it checks in order: the payload is `freshness: 'stale'` for a volume that isn't `root` (the local
 disk is journaled and never goes stale), the `indexing.staleNotify` setting is on, and the persisted one-shot
 (`indexing.firstStaleDialogShown`, via `drive-index-prefs.ts`) is still clear. It stamps that flag before showing, so
-the explainer appears once per machine; the yellow badge keeps showing regardless. The body names the volume through the
+the explainer appears once per machine; the amber clock keeps showing regardless. The body names the volume through the
 volume store and falls back to the raw id for a volume that isn't in it.
 
 It picks its copy from the volume's status (`getVolumeIndexStatusById`, read after the stamp so a second edge can't open

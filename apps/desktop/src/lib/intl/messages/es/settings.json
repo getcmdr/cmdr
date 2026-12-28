@@ -1323,9 +1323,9 @@
   "@settings.indexing.staleNotify.label": {
     "sourceHash": "690692a"
   },
-  "settings.indexing.staleNotify.description": "Seguirás viendo el estado amarillo aunque desactives esto.",
+  "settings.indexing.staleNotify.description": "Seguirás viendo el reloj naranja junto a la ruta aunque desactives esto.",
   "@settings.indexing.staleNotify.description": {
-    "sourceHash": "03af10e"
+    "sourceHash": "96d7fd8"
   },
   "settings.indexing.staleNotify.keywords": "unidad, disco, externo, índice, desactualizado, obsoleto, avisar, notificar, notificación, desconectar, red",
   "@settings.indexing.staleNotify.keywords": {

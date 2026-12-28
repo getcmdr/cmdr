@@ -58,6 +58,7 @@ let spaceCalculatesFolderSize = $state<boolean>(true)
 let typeToJumpMode = $state<TypeToJumpMode>('jump')
 let driveIndexingEnabled = $state<boolean>(true)
 let mediaIndexEnabled = $state<boolean>(false)
+let directSmbConnection = $state<boolean>(true)
 let operationLogRecording = $state<boolean>(true)
 let mediaIndexShowFileStatusIcons = $state<boolean>(true)
 let showVirtualGitPortal = $state<boolean>(true)
@@ -125,6 +126,7 @@ async function runInit(options?: { restrictedWindow?: boolean }): Promise<void> 
     typeToJumpMode = getSetting('fileExplorer.typeToJump.mode')
     driveIndexingEnabled = getSetting('indexing.enabled')
     mediaIndexEnabled = getSetting('mediaIndex.enabled')
+    directSmbConnection = getSetting('network.directSmbConnection')
     operationLogRecording = getSetting('operationLog.enabled')
     mediaIndexShowFileStatusIcons = getSetting('mediaIndex.showFileStatusIcons')
     showVirtualGitPortal = getSetting('fileExplorer.git.showVirtualGitPortal')
@@ -243,6 +245,9 @@ function applySettingChange(id: string, value: unknown): void {
       break
     case 'mediaIndex.enabled':
       mediaIndexEnabled = value as boolean
+      break
+    case 'network.directSmbConnection':
+      directSmbConnection = value as boolean
       break
     case 'operationLog.enabled':
       operationLogRecording = value as boolean
@@ -478,6 +483,14 @@ export function getDriveIndexingEnabled(): boolean {
  */
 export function getOperationLogRecording(): boolean {
   return operationLogRecording
+}
+
+/**
+ * Whether Cmdr connects to SMB shares directly (`network.directSmbConnection`). Off, a share on
+ * the OS mount is where the person wants it, so the drive status says so in its menu alone.
+ */
+export function getDirectSmbConnection(): boolean {
+  return directSmbConnection
 }
 
 /** Whether image-content (OCR) indexing is on (the `mediaIndex.enabled` master toggle). */

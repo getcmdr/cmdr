@@ -48,7 +48,7 @@ vi.mock('../network/direct-connect', () => ({
   connectDirectly: (args: { volumeId: string; shareName: string }) => connectDirectly(args),
 }))
 
-import { createDriveBadges } from './drive-badges.svelte'
+import { createDriveStatuses } from './drive-statuses.svelte'
 import type { VolumeInfo } from '../types'
 
 const drive: VolumeInfo = {
@@ -63,15 +63,15 @@ function ok(outcome: EnableIndexingOutcome): IndexingAnswer {
   return Promise.resolve({ status: 'ok' as const, data: outcome })
 }
 
-describe('drive-badges', () => {
+describe('drive-statuses', () => {
   let dispose: (() => void) | undefined
 
   function create() {
-    let badges!: ReturnType<typeof createDriveBadges>
+    let statuses!: ReturnType<typeof createDriveStatuses>
     dispose = $effect.root(() => {
-      badges = createDriveBadges({ getVolumes: () => [drive], getActiveVolume: () => undefined })
+      statuses = createDriveStatuses({ getVolumes: () => [drive], getActiveVolume: () => undefined })
     })
-    return badges
+    return statuses
   }
 
   beforeEach(() => {
@@ -85,8 +85,8 @@ describe('drive-badges', () => {
 
   it('a started rescan says nothing: the dot going blue is the feedback', async () => {
     rescanDriveIndex.mockReturnValueOnce(ok({ status: 'started' }))
-    const badges = create()
-    badges.runAction(drive.id, 'rescan')
+    const statuses = create()
+    statuses.runAction(drive.id, 'rescan')
     await vi.waitFor(() => {
       expect(rescanDriveIndex).toHaveBeenCalledWith(drive.id)
     })
@@ -95,8 +95,8 @@ describe('drive-badges', () => {
 
   it('turning a drive on confirms it in a toast that leaves after five seconds', async () => {
     enableDriveIndex.mockReturnValueOnce(ok({ status: 'started' }))
-    const badges = create()
-    badges.runAction(drive.id, 'enable')
+    const statuses = create()
+    statuses.runAction(drive.id, 'enable')
     await vi.waitFor(() => {
       expect(addToast).toHaveBeenCalled()
     })
@@ -105,8 +105,8 @@ describe('drive-badges', () => {
 
   it('a deferred rescan promises it in a toast, so the button never looks dead', async () => {
     rescanDriveIndex.mockReturnValueOnce(ok({ status: 'deferred_until_search_ends' }))
-    const badges = create()
-    badges.runAction(drive.id, 'rescan')
+    const statuses = create()
+    statuses.runAction(drive.id, 'rescan')
     await vi.waitFor(() => {
       expect(addToast).toHaveBeenCalled()
     })
@@ -116,8 +116,8 @@ describe('drive-badges', () => {
   // ❗ Not a toast: a missing credential is fixed by signing in, which the connect flow does.
   it('a credentials refusal goes to the connect flow, not to a message', async () => {
     enableDriveIndex.mockReturnValueOnce(ok({ status: 'refused', reason: 'credentials_needed' }))
-    const badges = create()
-    badges.runAction(drive.id, 'enable')
+    const statuses = create()
+    statuses.runAction(drive.id, 'enable')
     await vi.waitFor(() => {
       expect(connectDirectly).toHaveBeenCalledWith({ volumeId: drive.id, shareName: 'Backup' })
     })
@@ -125,10 +125,10 @@ describe('drive-badges', () => {
   })
 
   it('stop and disable both turn the drive off; forget deletes its index', async () => {
-    const badges = create()
-    badges.runAction(drive.id, 'stop')
-    badges.runAction(drive.id, 'disable')
-    badges.runAction(drive.id, 'forget')
+    const statuses = create()
+    statuses.runAction(drive.id, 'stop')
+    statuses.runAction(drive.id, 'disable')
+    statuses.runAction(drive.id, 'forget')
     await vi.waitFor(() => {
       expect(forgetDriveIndex).toHaveBeenCalledWith(drive.id)
     })
@@ -139,8 +139,8 @@ describe('drive-badges', () => {
   // `driveIndexActionFeedback` answers; a real transport break is what lands here.
   it('a broken call still says something', async () => {
     enableDriveIndex.mockReturnValueOnce(Promise.reject(new Error('nope')))
-    const badges = create()
-    badges.runAction(drive.id, 'enable')
+    const statuses = create()
+    statuses.runAction(drive.id, 'enable')
     await vi.waitFor(() => {
       expect(addToast).toHaveBeenCalled()
     })
@@ -155,13 +155,13 @@ describe('drive-badges', () => {
       category: 'favorite',
       isEjectable: false,
     }
-    const badges = create()
-    badges.fetchForRows([drive, favorite])
+    const statuses = create()
+    statuses.fetchForRows([drive, favorite])
     await vi.waitFor(() => {
-      expect(badges.imageStateFor(drive.id)).not.toBeUndefined()
+      expect(statuses.imageStateFor(drive.id)).not.toBeUndefined()
     })
     // A favorite is a shortcut into a drive, not a drive: no badge, and no fetch for it.
-    expect(badges.imageStateFor(favorite.id)).toBeUndefined()
+    expect(statuses.imageStateFor(favorite.id)).toBeUndefined()
     expect(mediaIndexVolumeState).toHaveBeenCalledTimes(1)
   })
 })

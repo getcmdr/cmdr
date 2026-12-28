@@ -19,11 +19,11 @@
 import { wordEjectRefusal } from '../../navigation/eject-error-messages'
 import { raiseEjectRefusal, retireEjectRefusal } from '#lib/file-explorer/navigation/eject-refusal-toast.js'
 import { disconnectPlace, disconnectSmbVolume } from '#lib/tauri-commands/index.js'
-import { connectPlace, type ConnectedPlace } from '#lib/servers/connect-flow.js'
-import { openSignInForPlace } from '#lib/servers/open-sign-in.js'
+import { connectPlace } from '#lib/servers/connect-flow.js'
 import { isServerVolumeId } from '#lib/servers/server-path-utils.js'
 import { reconnectCycleLines, smbReconnectManager } from '../../network/smb-reconnect-manager.svelte'
 import { openSettingsToSmbEncryption } from '../../network/smb-encryption-setting'
+import { checkHostKey, signInToVolume } from '../../navigation/connection-fixes'
 import { hasReconnectLoop } from '../../navigation/connection-state'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
@@ -199,34 +199,11 @@ export function createSmbViewState(deps: SmbViewStateDeps): SmbViewState {
   })
 
   /**
-   * The signed-out banner's button, through `connectPlace`'s arm 2.
-   *
-   * ❗ Through the FLOW rather than straight to the sheet, so the one place that
-   * picks a move by a volume's standing keeps picking it: arm 2 is what supplies
-   * `registered: true` (a volume is filed under this id, so the sheet MENDS it
-   * with `reconnectVolumeWithCredentials` rather than dialing, which would
-   * register a second volume under a second id) AND the `needs_credentials`
-   * reason the sheet's first round says out loud.
-   *
-   * The manager's `needs-auth` IS the volume's `needs_sign_in`: the backend
-   * stopped for a missing credential and said so, which is the event that
-   * flipped this status.
+   * The signed-out banner's button. The manager's `needs-auth` IS the volume's `needs_sign_in`: the
+   * backend stopped for a missing credential and said so, which is the event that flipped this status.
    */
   function handleSignIn(): void {
-    void signIn()
-  }
-
-  async function signIn(): Promise<void> {
-    const volumeId = deps.getVolumeId()
-    const result = await connectPlace({ volumeId, connectionState: 'needs_sign_in', openSignIn: openSignInForPlace })
-    // Another account added from the sheet is another place. A sign-in that worked needs nothing here:
-    // the pane's own volume reports it. ❗ Only while the pane still stands where the sheet was opened.
-    if (result.kind !== 'connected_elsewhere' || deps.getVolumeId() !== volumeId) return
-    enterPlace(result.place)
-  }
-
-  function enterPlace({ volumeId, root }: ConnectedPlace): void {
-    deps.enter({ volumeId, volumePath: root, targetPath: root })
+    void signInToVolume(deps.getVolumeId(), deps)
   }
 
   /**
@@ -258,42 +235,9 @@ export function createSmbViewState(deps: SmbViewStateDeps): SmbViewState {
     deps.navigateToFallback(null)
   }
 
-  /**
-   * The changed-key banner's "Check the key": the two manual steps (Disconnect,
-   * then open the place again) as one, ending on the sheet's key step.
-   *
-   * ❗ The backend keeps no pending prompt for a REGISTERED volume, so this drops
-   * the dead session first, and only then dials the saved place through
-   * `connectPlace`'s arm 3: that dial's `needs_host_key_approval` carries the key
-   * the server presents NOW, and the sheet shows it with its own choices. ❌ It
-   * trusts nothing itself. The dial stops at the host key, before any secret is
-   * offered, and dialing while the volume is still registered would answer
-   * `already_connected` instead of a prompt.
-   *
-   * Dropping the session sends the pane home (`volume-unmounted`), so a sheet
-   * that connects puts it back where it was; a cancelled one leaves it home, the
-   * same place Disconnect does.
-   */
+  /** The changed-key banner's "Check the key" (`checkHostKey`). */
   function handleCheckHostKey(): void {
-    void checkHostKey()
-  }
-
-  async function checkHostKey(): Promise<void> {
-    const volumeId = deps.getVolumeId()
-    const volumePath = deps.getVolumePath()
-    const targetPath = deps.getCurrentPath()
-    smbReconnectManager.cancel(volumeId)
-    try {
-      await disconnectPlace(volumeId)
-    } catch (e) {
-      log.warn('Disconnecting the place {volumeId} broke down: {error}', { volumeId, error: e })
-    }
-    const result = await connectPlace({ volumeId, connectionState: 'saved', openSignIn: openSignInForPlace })
-    if (result.kind === 'connected' || result.kind === 'already_live') {
-      deps.enter({ volumeId, volumePath, targetPath })
-    } else if (result.kind === 'connected_elsewhere') {
-      enterPlace(result.place)
-    }
+    void checkHostKey(deps.getVolumeId(), deps)
   }
 
   /** Skips the current wait and attempts now. Also the gave-up banner's Retry. */

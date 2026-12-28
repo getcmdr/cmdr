@@ -2887,9 +2887,6 @@
     "accept": ["verversen"],
     "chosen": "Ververs",
     "confidence": "high",
-    "exceptions": {
-      "indexing.staleDialog.body": "\"A rescan refreshes it\": opnieuw doorzoeken werkt alles weer bij."
-    },
     "sources": "Double Commander (Refresh → Verversen)"
   },
   "reject": {

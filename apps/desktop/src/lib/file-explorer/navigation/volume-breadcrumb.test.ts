@@ -3,6 +3,7 @@
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { mount, tick } from 'svelte'
+import { stubStatuses } from './test-drive-statuses.svelte'
 import VolumeBreadcrumb from './VolumeBreadcrumb.svelte'
 import { waitForUpdates, useMountTarget } from '../pane/integration-test-utils'
 import { getVolumes } from '#lib/stores/volume-store.svelte.js'
@@ -241,6 +242,7 @@ describe('VolumeBreadcrumb', () => {
           volumeId: 'root',
           currentPath: '/',
           containingVolumeId: 'root',
+          statuses: stubStatuses(),
         },
       })
 
@@ -257,6 +259,7 @@ describe('VolumeBreadcrumb', () => {
           volumeId: 'root',
           currentPath: '/',
           containingVolumeId: 'root',
+          statuses: stubStatuses(),
         },
       })
 
@@ -276,6 +279,7 @@ describe('VolumeBreadcrumb', () => {
           volumeId: 'root',
           currentPath: '/',
           containingVolumeId: 'root',
+          statuses: stubStatuses(),
         },
       })
 
@@ -292,6 +296,7 @@ describe('VolumeBreadcrumb', () => {
           volumeId: 'root',
           currentPath: '/',
           containingVolumeId: 'root',
+          statuses: stubStatuses(),
         },
       })
 
@@ -319,6 +324,7 @@ describe('VolumeBreadcrumb', () => {
           volumeId: 'root',
           currentPath: '/',
           containingVolumeId: 'root',
+          statuses: stubStatuses(),
         },
       })
 
@@ -344,6 +350,7 @@ describe('VolumeBreadcrumb', () => {
           volumeId: 'root',
           currentPath: '/',
           containingVolumeId: 'root',
+          statuses: stubStatuses(),
           onVolumeChange: volumeChangeFn,
         },
       })
@@ -378,6 +385,7 @@ describe('VolumeBreadcrumb', () => {
           volumeId: 'root',
           currentPath: '/',
           containingVolumeId: 'root',
+          statuses: stubStatuses(),
         },
       })
 
@@ -409,6 +417,7 @@ describe('VolumeBreadcrumb', () => {
           volumeId: 'root',
           currentPath: '/',
           containingVolumeId: 'root',
+          statuses: stubStatuses(),
         },
       })
 
@@ -446,6 +455,7 @@ describe('VolumeBreadcrumb', () => {
           volumeId: 'root',
           currentPath: '/',
           containingVolumeId: 'root',
+          statuses: stubStatuses(),
         },
       })
       await waitForUpdates(100)
@@ -463,6 +473,7 @@ describe('VolumeBreadcrumb', () => {
           volumeId: 'root',
           currentPath: '/',
           containingVolumeId: 'root',
+          statuses: stubStatuses(),
         },
       })
 
@@ -479,6 +490,7 @@ describe('VolumeBreadcrumb', () => {
           volumeId: 'root',
           currentPath: '/',
           containingVolumeId: 'root',
+          statuses: stubStatuses(),
         },
       })
 
@@ -503,6 +515,7 @@ describe('VolumeBreadcrumb', () => {
           volumeId: 'root',
           currentPath: '/',
           containingVolumeId: 'root',
+          statuses: stubStatuses(),
         },
       })
 
@@ -596,6 +609,7 @@ describe('VolumeBreadcrumb', () => {
           volumeId: 'root',
           currentPath: '/',
           containingVolumeId: 'root',
+          statuses: stubStatuses(),
           onVolumeChange: volumeChangeFn,
         },
       })
@@ -643,6 +657,7 @@ describe('VolumeBreadcrumb', () => {
           volumeId: 'root',
           currentPath: '/',
           containingVolumeId: 'root',
+          statuses: stubStatuses(),
           onSwitchPane,
         },
       })
@@ -670,6 +685,7 @@ describe('VolumeBreadcrumb', () => {
           volumeId: 'root',
           currentPath: '/',
           containingVolumeId: 'root',
+          statuses: stubStatuses(),
           onSwitchPane,
         },
       })
@@ -690,6 +706,7 @@ describe('VolumeBreadcrumb', () => {
           volumeId: 'root',
           currentPath: '/',
           containingVolumeId: 'root',
+          statuses: stubStatuses(),
           onSwitchPane,
         },
       })
@@ -759,7 +776,13 @@ describe('VolumeBreadcrumb', () => {
       ])
       const component = mount(VolumeBreadcrumb, {
         target: getTarget(),
-        props: { paneId: 'left' as const, volumeId: 'root', currentPath: '/', containingVolumeId: 'root' },
+        props: {
+          paneId: 'left' as const,
+          volumeId: 'root',
+          currentPath: '/',
+          containingVolumeId: 'root',
+          statuses: stubStatuses(),
+        },
       })
       await waitForUpdates(100)
       ;(component as unknown as { toggleFavoritesMenu: () => void }).toggleFavoritesMenu()

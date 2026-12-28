@@ -1320,9 +1320,9 @@
   "@settings.indexing.staleNotify.label": {
     "sourceHash": "690692a"
   },
-  "settings.indexing.staleNotify.description": "Bạn vẫn thấy trạng thái vàng nếu tắt mục này.",
+  "settings.indexing.staleNotify.description": "Bạn vẫn thấy đồng hồ màu cam bên cạnh đường dẫn nếu tắt mục này.",
   "@settings.indexing.staleNotify.description": {
-    "sourceHash": "03af10e"
+    "sourceHash": "96d7fd8"
   },
   "settings.indexing.staleNotify.keywords": "ổ đĩa, ổ đĩa ngoài, chỉ mục, cũ, lỗi thời, báo, thông báo, ngắt kết nối, mạng",
   "@settings.indexing.staleNotify.keywords": {

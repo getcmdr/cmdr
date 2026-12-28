@@ -1,20 +1,30 @@
 <script lang="ts">
     /**
      * The pane's location bar: the volume button, the path's clickable segments (fitted to the
-     * bar's width), a share list's account chip or the Servers list's row menu, and the repo chip.
+     * bar's width), a share list's account chip or the Servers list's row menu, the drive status
+     * button, and the repo chip.
+     *
+     * ❗ The status button sits at the right end, so its words grow leftward out of the path's own
+     * room: the volume's name, the start of the path, and the repo chip never move for them.
      *
      * It owns its DOM and the path's display pipeline (display path → segments → click targets →
      * width fit) and writes no pane state: every action goes out through a callback, and FilePane
      * reaches the menus and the focus entry through the `LocationBarAPI` exports.
      */
     import type { FileEntry } from '../../types'
-    import type { VolumeChangePayload, VolumeBreadcrumbAPI, RowMenuHostAPI } from '../types'
+    import { onDestroy } from 'svelte'
+    import type { BarMenuChange, VolumeChangePayload, VolumeBreadcrumbAPI, RowMenuHostAPI } from '../types'
     import type { VolumeKind } from '../volume/volume-capabilities'
     import type { RepoInfo } from '../../git/git-store.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
+    import { getVolumes } from '#lib/stores/volume-store.svelte.js'
     import { shownSeparator } from '#lib/path/grammar.js'
     import VolumeBreadcrumb from '../../navigation/VolumeBreadcrumb.svelte'
     import BreadcrumbPath from '../../navigation/BreadcrumbPath.svelte'
+    import DriveStatusButton from '../../navigation/DriveStatusButton.svelte'
+    import { createDriveStatuses } from '../../navigation/drive-statuses.svelte'
+    import { paneVolumeOf } from '../../navigation/pane-volume'
+    import type { PaneOnVolume } from '../../navigation/connection-fixes'
     import { splitPathSegments } from '../../navigation/path-segments'
     import { enrichBreadcrumbSegments } from '../../navigation/breadcrumb-navigation'
     import RepoChip from '../../git/RepoChip.svelte'
@@ -116,9 +126,42 @@
     // What sits between the names: `\` for a Windows local path, `/` everywhere else.
     const breadcrumbSeparator = $derived(shownSeparator(currentPath))
 
-    const noteAccountMenu = (change: { open: boolean; close: () => void }): void => {
-        volumeBreadcrumbRef?.noteAccountMenu(change)
+    const noteAccountMenu = (change: Omit<BarMenuChange, 'menu'>): void => {
+        volumeBreadcrumbRef?.noteBarMenu({ menu: 'account', ...change })
     }
+    const noteStatusMenu = (change: Omit<BarMenuChange, 'menu'>): void => {
+        volumeBreadcrumbRef?.noteBarMenu({ menu: 'status', ...change })
+    }
+
+    /** The volume the pane is on, or none on the Servers list, a share list, and search results. */
+    const volume = $derived(
+        volumeId === 'network' || isSearchResultsView
+            ? undefined
+            : paneVolumeOf(getVolumes(), volumeId, currentPath, containingVolumeId),
+    )
+    const statuses = createDriveStatuses({ getVolumes, getActiveVolume: () => volume })
+    onDestroy(() => {
+        statuses.destroy()
+    })
+
+    /** This pane, for a fix that has to put it somewhere. */
+    const pane: PaneOnVolume = {
+        getVolumeId: () => volumeId,
+        getVolumePath: () => volumePath,
+        getCurrentPath: () => currentPath,
+        enter: (change) => {
+            onVolumeChange(change)
+        },
+    }
+
+    /**
+     * At or under this content width the status button drops its words, and the path keeps the room.
+     * Measured, ❌ not an `@container` query: that needs Safari 16 and Cmdr's floor is Safari 15.
+     */
+    const NARROW_BAR_PX = 360
+    let barWidth = $state(0)
+    // 0 is "not measured yet", not "narrower than everything".
+    const narrow = $derived(barWidth > 0 && barWidth <= NARROW_BAR_PX)
 
     export function toggleVolumeChooser(): void {
         volumeBreadcrumbRef?.toggleVolumeChooser()
@@ -157,6 +200,7 @@
 <div
     class="header type-small"
     bind:this={headerEl}
+    bind:clientWidth={barWidth}
     oncontextmenu={onContextMenu}
     role="toolbar"
     aria-label={tString('fileExplorer.pane.locationBarAriaLabel')}
@@ -168,6 +212,7 @@
         {volumeId}
         {currentPath}
         {containingVolumeId}
+        {statuses}
         {onVolumeChange}
         {onSwitchPane}
     />
@@ -178,6 +223,9 @@
         <ShareListAccountChip bind:this={rowMenuHostRef} path={currentPath} {onListed} onOpenChange={noteAccountMenu} onOpenShare={onOpenRow} />
     {:else if kind === 'network'}
         <ServersListRowMenu bind:this={rowMenuHostRef} onOpenChange={noteAccountMenu} {onOpenRow} />
+    {/if}
+    {#if volume}
+        <DriveStatusButton {volume} {statuses} compact={narrow} {pane} onOpenChange={noteStatusMenu} />
     {/if}
     {#if repoChipInfo}
         <RepoChip info={repoChipInfo} />

@@ -24,6 +24,7 @@ import {
   setSmbDirectConnectionEnabled,
   stubs,
   switcherSurface,
+  testStatuses,
   volumeRows,
 } from './test-volume-breadcrumb-harness'
 import VolumeBreadcrumb from './VolumeBreadcrumb.svelte'
@@ -545,7 +546,7 @@ describe('VolumeBreadcrumb share submenu', () => {
   // Switch ON, yet the share is still on the macOS mount (the auto upgrade couldn't dial): the
   // checked box alone would leave no one-click way to connect, so a one-shot fix sits between
   // Eject and the switch, and only the switch gets the rule.
-  it('an OS-mounted share with its switch on offers Eject, then “Connect directly now”, then the switch below a rule', async () => {
+  it('an OS-mounted share with its switch on offers Eject, then “Connect directly”, then the switch below a rule', async () => {
     await openWithSwitches([share])
     await openShareSubmenu()
 
@@ -553,7 +554,7 @@ describe('VolumeBreadcrumb share submenu', () => {
     expect(rows.map((row) => row.textContent.trim())).toEqual([
       'Eject (Share)',
       'Set shortcut key…',
-      'Connect directly now',
+      'Connect directly',
       'Use Cmdr’s fast direct connection',
     ])
     expect(rows[2].previousElementSibling?.getAttribute('role')).not.toBe('separator')
@@ -561,7 +562,7 @@ describe('VolumeBreadcrumb share submenu', () => {
     expect(rows[3].previousElementSibling?.getAttribute('role')).toBe('separator')
   })
 
-  it('“Connect directly now” runs "Connect directly" for the share, leaving the switch alone', async () => {
+  it('“Connect directly” runs the one connect flow for the share, leaving the switch alone', async () => {
     await openWithSwitches([share])
     await openShareSubmenu()
 
@@ -574,8 +575,9 @@ describe('VolumeBreadcrumb share submenu', () => {
     expect(setSmbDirectConnectionEnabled).not.toHaveBeenCalled()
   })
 
-  // Checking the box already connects, so an OFF switch needs no second door.
-  it('an OS-mounted share with its switch off holds Eject, then the switch below a rule', async () => {
+  // The drive status menu offers the fix here too (the person switched the direct connection off, and
+  // may want it back), and the doors show one list, so the submenu has it beside the switch.
+  it('an OS-mounted share with its switch off offers the fix all the same, beside the unchecked switch', async () => {
     stubs.directSwitch = false
     await openWithSwitches([share])
     await openShareSubmenu()
@@ -584,23 +586,28 @@ describe('VolumeBreadcrumb share submenu', () => {
     expect(rows.map((row) => row.textContent.trim())).toEqual([
       'Eject (Share)',
       'Set shortcut key…',
+      'Connect directly',
       'Use Cmdr’s fast direct connection',
     ])
-    expect(rows[2].hasAttribute('data-checked')).toBe(false)
-    expect(rows[2].previousElementSibling?.getAttribute('role')).toBe('separator')
+    expect(rows[3].hasAttribute('data-checked')).toBe(false)
+    expect(rows[3].previousElementSibling?.getAttribute('role')).toBe('separator')
   })
 
   it('a direct share with its switch on has nothing to fix', async () => {
     await openWithSwitches([{ ...share, connectionState: 'direct' }])
     await openShareSubmenu()
-    expect(submenuRows().map((row) => row.textContent.trim())).not.toContain('Connect directly now')
+    expect(submenuRows().map((row) => row.textContent.trim())).not.toContain('Connect directly')
   })
 
-  it('a share Rust has no switch for gets its Eject alone', async () => {
+  it('a share Rust has no switch for gets no switch', async () => {
     stubs.directSwitch = null
     await openWithSwitches([share])
     await openShareSubmenu()
-    expect(submenuRows().map((row) => row.textContent.trim())).toEqual(['Eject (Share)', 'Set shortcut key…'])
+    expect(submenuRows().map((row) => row.textContent.trim())).toEqual([
+      'Eject (Share)',
+      'Set shortcut key…',
+      'Connect directly',
+    ])
   })
 
   it('ejects from the submenu and leaves the switcher up, so several can go in a row', async () => {
@@ -618,7 +625,8 @@ describe('VolumeBreadcrumb share submenu', () => {
     await openWithSwitches([share])
     await openShareSubmenu()
 
-    // Past Eject and Set shortcut key… to the switch.
+    // Past Eject, Set shortcut key…, and the fix to the switch.
+    press('ArrowDown')
     press('ArrowDown')
     press('ArrowDown')
     expect(press('Enter')).toBe(true)
@@ -721,7 +729,13 @@ describe('VolumeBreadcrumb dropdown placement', () => {
     pane.appendChild(footer)
     const instance = mount(VolumeBreadcrumb, {
       target,
-      props: { paneId: 'left' as const, volumeId: 'root', currentPath: '/Users/test', containingVolumeId: null },
+      props: {
+        paneId: 'left' as const,
+        volumeId: 'root',
+        currentPath: '/Users/test',
+        containingVolumeId: null,
+        statuses: testStatuses().statuses,
+      },
     }) as unknown as BreadcrumbInstance
     flushSync()
     const anchor = target.querySelector('.volume-name') as HTMLElement

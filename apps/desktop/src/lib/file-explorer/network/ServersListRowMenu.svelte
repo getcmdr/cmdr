@@ -26,7 +26,7 @@
     import type { FileEntry } from '../types'
 
     interface Props {
-        /** So the chip keeps one header menu open at a time (`VolumeBreadcrumb.noteAccountMenu`). */
+        /** So the chip keeps one header menu open at a time (`VolumeBreadcrumb.noteBarMenu`). */
         onOpenChange: (change: { open: boolean; close: () => void }) => void
         /** The menu's Open, and an account action that listed: the pane opens the row, as Enter does. */
         onOpenRow: (entry: FileEntry) => void

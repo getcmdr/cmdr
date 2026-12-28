@@ -1668,9 +1668,9 @@
     "description": "Label for the toggle that controls whether Cmdr shows a one-time explanation the first time an external drive’s index may be out of date (because the drive was disconnected). In Settings > Behavior > File system watching.",
     "screenshot": "settings-indexing-drive-indexing.png"
   },
-  "settings.indexing.staleNotify.description": "You’ll still see the yellow status if you turn this off.",
+  "settings.indexing.staleNotify.description": "You’ll still see the amber clock beside the path if you turn this off.",
   "@settings.indexing.staleNotify.description": {
-    "description": "Help text under the stale-notification toggle, reassuring that the yellow drive-index status dot stays visible even with the notification turned off.",
+    "description": "Help text under the stale-notification toggle, reassuring that the amber clock on the drive status button (at the right end of the bar that shows the pane’s path) stays visible even with the notification turned off.",
     "screenshot": "settings-indexing-drive-indexing.png",
     "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },

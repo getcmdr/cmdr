@@ -3608,11 +3608,6 @@
     "screenshot": "main-window.png",
     "visibility": "screenReader"
   },
-  "fileExplorer.navigation.volumeOptionsTooltip": "Volume options",
-  "@fileExplorer.navigation.volumeOptionsTooltip": {
-    "description": "Hover tooltip on the breadcrumb options button (the chevron next to an OS-mounted network volume) that opens the connect-directly popup.",
-    "visibility": "tooltip"
-  },
   "fileExplorer.navigation.connectionTooltipDisconnected": "The connection dropped. Cmdr is working on getting it back.",
   "@fileExplorer.navigation.connectionTooltipDisconnected": {
     "description": "Hover tooltip on the connection dot of a server row whose session dropped. Cmdr's reconnect loop is running, so this is a statement of what is happening, not something the user has to act on.",
@@ -4111,7 +4106,7 @@
       "name": "the drive’s name, like “Backup SSD”",
       "state": "the drive’s state in a few words, one of the driveStatus.words texts, like “Index outdated” or “nothing needs you”"
     },
-    "visibility": "screen-reader"
+    "visibility": "screenReader"
   },
   "fileExplorer.driveStatus.buttonNameAlso": "{name}, drive status: {state}. Also: {others}",
   "@fileExplorer.driveStatus.buttonNameAlso": {
@@ -4121,7 +4116,7 @@
       "state": "the most important state, like “Signed out”",
       "others": "the other states, as a comma-separated list, like “Index outdated, Slow connection”"
     },
-    "visibility": "screen-reader"
+    "visibility": "screenReader"
   },
   "fileExplorer.driveStatus.menuName": "Drive status, {name}",
   "@fileExplorer.driveStatus.menuName": {
@@ -4129,7 +4124,7 @@
     "placeholders": {
       "name": "the drive’s name, like “Backup SSD”"
     },
-    "visibility": "screen-reader"
+    "visibility": "screenReader"
   },
   "fileExplorer.driveStatus.fineTooltip": "Nothing on this drive needs you.",
   "@fileExplorer.driveStatus.fineTooltip": {
@@ -4138,7 +4133,7 @@
   "fileExplorer.driveStatus.words.fine": "nothing needs you",
   "@fileExplorer.driveStatus.words.fine": {
     "description": "The drive’s state when all is well, said by screen readers after “drive status:” (driveStatus.buttonName). Lowercase, since it continues that phrase. Never shown.",
-    "visibility": "screen-reader"
+    "visibility": "screenReader"
   },
   "fileExplorer.driveStatus.words.keyChanged": "Key changed",
   "@fileExplorer.driveStatus.words.keyChanged": {

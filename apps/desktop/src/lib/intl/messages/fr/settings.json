@@ -1325,9 +1325,9 @@
   "@settings.indexing.staleNotify.label": {
     "sourceHash": "690692a"
   },
-  "settings.indexing.staleNotify.description": "Vous verrez toujours le statut jaune si vous désactivez cette option.",
+  "settings.indexing.staleNotify.description": "Vous verrez toujours l’horloge orange à côté du chemin si vous désactivez cette option.",
   "@settings.indexing.staleNotify.description": {
-    "sourceHash": "03af10e"
+    "sourceHash": "96d7fd8"
   },
   "settings.indexing.staleNotify.keywords": "disque, index, obsolète, périmé, pas à jour, prévenir, notifier, notification, déconnecter, réseau, externe",
   "@settings.indexing.staleNotify.keywords": {

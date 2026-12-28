@@ -20,7 +20,7 @@ import type { MediaIndexVolumeState, UsbSpeed, VolumeIndexStatus } from '#lib/ip
 import type { IndexRunLabel, IndexStep } from '#lib/indexing/indexing-steps.js'
 import type { VolumeEnrichActivity } from '#lib/indexing/media-enrich-state.svelte.js'
 import type { IconName } from '#lib/ui/icons/icon-map.js'
-import { stepKindToLabelKey } from '#lib/indexing/indexing-steps.js'
+import { activeStep, stepKindToLabelKey } from '#lib/indexing/indexing-steps.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { formatInteger, getNumberFormatter } from '#lib/intl/number-format.js'
 import { formatDaysAgo } from '#lib/intl/relative-time-format.js'
@@ -577,6 +577,9 @@ function readScan(
 ): Reading {
   // A check for changes leaves every size on screen, so nothing changes for the person: menu only.
   const quiet = run === 'changeCheck' || run === 'update'
+  // The checklist's own line under "Find files" says this already, so the menu doesn't say it twice.
+  const checkingNote = tString('fileExplorer.driveStatus.note.checking')
+  const saidByChecklist = run === 'changeCheck' && activeStep(steps)?.kind === 'findFiles'
   const checklist = steps.map(
     (step) => `${tString(stepKindToLabelKey[step.kind])}, ${tString(STEP_STATUS_KEYS[step.status])}`,
   )
@@ -587,9 +590,9 @@ function readScan(
       ...shared,
       value: tString(quiet ? 'indexing.run.changeCheck' : 'fileExplorer.driveStatus.words.indexing'),
       showsProgress: true,
-      spokenExtra: [...checklist, ...count],
+      spokenExtra: [...checklist, ...count, ...(saidByChecklist ? [checkingNote] : [])],
       notes: [
-        tString(quiet ? 'fileExplorer.driveStatus.note.checking' : 'fileExplorer.driveStatus.note.indexing'),
+        ...(saidByChecklist ? [] : [quiet ? checkingNote : tString('fileExplorer.driveStatus.note.indexing')]),
         ...footnotes,
       ],
     }),

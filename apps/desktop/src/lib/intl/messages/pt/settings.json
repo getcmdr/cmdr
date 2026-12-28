@@ -1323,9 +1323,9 @@
   "@settings.indexing.staleNotify.label": {
     "sourceHash": "690692a"
   },
-  "settings.indexing.staleNotify.description": "Você ainda verá o status amarelo se desativar isso.",
+  "settings.indexing.staleNotify.description": "Você ainda verá o relógio laranja ao lado do caminho se desativar isso.",
   "@settings.indexing.staleNotify.description": {
-    "sourceHash": "03af10e"
+    "sourceHash": "96d7fd8"
   },
   "settings.indexing.staleNotify.keywords": "disco, externo, índice, desatualizado, antigo, notificar, avisar, notificação, desconectar, rede",
   "@settings.indexing.staleNotify.keywords": {

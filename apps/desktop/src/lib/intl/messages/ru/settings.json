@@ -1320,9 +1320,9 @@
   "@settings.indexing.staleNotify.label": {
     "sourceHash": "690692a"
   },
-  "settings.indexing.staleNotify.description": "Если выключить, желтый индикатор по-прежнему будет виден.",
+  "settings.indexing.staleNotify.description": "Если выключить, оранжевые часы рядом с путем по-прежнему будут видны.",
   "@settings.indexing.staleNotify.description": {
-    "sourceHash": "03af10e"
+    "sourceHash": "96d7fd8"
   },
   "settings.indexing.staleNotify.keywords": "диск, индекс, устаревший, неактуальный, уведомлять, уведомление, отключение, отключен, сеть, внешний",
   "@settings.indexing.staleNotify.keywords": {

@@ -222,17 +222,17 @@
   "@indexing.staleDialog.title": {
     "sourceHash": "7de163b"
   },
-  "indexing.staleDialog.body": "Trong khi {name} bị ngắt kết nối, các tệp trên đó có thể đã thay đổi. Kích cỡ thư mục và kết quả tìm kiếm có thể hơi lệch cho đến khi bạn quét lại. Trạng thái màu vàng bên cạnh ổ đĩa luôn hiện ra khi điều này xảy ra, và một lần quét lại sẽ làm mới nó.",
+  "indexing.staleDialog.body": "Trong khi {name} bị ngắt kết nối, các tệp trên đó có thể đã thay đổi. Kích cỡ thư mục và kết quả tìm kiếm có thể hơi lệch cho đến khi bạn quét lại. Một đồng hồ màu cam bên cạnh đường dẫn sẽ hiện ra khi điều này xảy ra, và biến mất sau một lần quét lại.",
   "@indexing.staleDialog.body": {
-    "sourceHash": "c04519a"
+    "sourceHash": "e281327"
   },
   "indexing.staleDialog.titlePhone": "Chỉ mục của điện thoại này có thể đã lỗi thời",
   "@indexing.staleDialog.titlePhone": {
     "sourceHash": "1f41e08"
   },
-  "indexing.staleDialog.bodyPhone": "{name} không báo cho Cmdr biết khi các tệp trên đó thay đổi, nên Cmdr luôn cập nhật chỉ mục của điện thoại theo những thay đổi do chính Cmdr thực hiện. Những thay đổi thực hiện trên điện thoại, như ảnh mới, sẽ xuất hiện trong kích cỡ thư mục và kết quả tìm kiếm sau một lần quét lại. Trạng thái màu vàng bên cạnh điện thoại vẫn hiện ra để nhắc bạn điều này.",
+  "indexing.staleDialog.bodyPhone": "{name} không báo cho Cmdr biết khi các tệp trên đó thay đổi, nên Cmdr luôn cập nhật chỉ mục của điện thoại theo những thay đổi do chính Cmdr thực hiện. Những thay đổi thực hiện trên điện thoại, như ảnh mới, sẽ xuất hiện trong kích cỡ thư mục và kết quả tìm kiếm sau một lần quét lại. Đồng hồ màu cam bên cạnh đường dẫn vẫn hiện ra để nhắc bạn điều này.",
   "@indexing.staleDialog.bodyPhone": {
-    "sourceHash": "2751fdf"
+    "sourceHash": "235ff95"
   },
   "indexing.staleDialog.neverShowAgain": "Không bao giờ hiển thị lại",
   "@indexing.staleDialog.neverShowAgain": {

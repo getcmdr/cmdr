@@ -222,17 +222,17 @@
   "@indexing.staleDialog.title": {
     "sourceHash": "7de163b"
   },
-  "indexing.staleDialog.body": "Mientras {name} estuvo sin conectar, los archivos que contiene pueden haber cambiado. Los tamaños de carpetas y los resultados de búsqueda podrían no coincidir del todo hasta que vuelvas a analizar la unidad. El estado amarillo junto a la unidad siempre aparece cuando pasa esto, y un nuevo análisis lo actualiza.",
+  "indexing.staleDialog.body": "Mientras {name} estuvo sin conectar, los archivos que contiene pueden haber cambiado. Los tamaños de carpetas y los resultados de búsqueda podrían no coincidir del todo hasta que vuelvas a analizar la unidad. Un reloj naranja junto a la ruta aparece cuando pasa esto, y un nuevo análisis lo quita.",
   "@indexing.staleDialog.body": {
-    "sourceHash": "c04519a"
+    "sourceHash": "e281327"
   },
   "indexing.staleDialog.titlePhone": "El índice de este teléfono puede estar desactualizado",
   "@indexing.staleDialog.titlePhone": {
     "sourceHash": "1f41e08"
   },
-  "indexing.staleDialog.bodyPhone": "{name} no avisa a Cmdr cuando cambian sus archivos, así que Cmdr mantiene el índice al día con los cambios que hace el propio Cmdr. Los cambios hechos en el teléfono, como fotos nuevas, aparecen en los tamaños de carpetas y en la búsqueda tras un nuevo análisis. El estado amarillo junto al teléfono sigue ahí para recordártelo.",
+  "indexing.staleDialog.bodyPhone": "{name} no avisa a Cmdr cuando cambian sus archivos, así que Cmdr mantiene el índice al día con los cambios que hace el propio Cmdr. Los cambios hechos en el teléfono, como fotos nuevas, aparecen en los tamaños de carpetas y en la búsqueda tras un nuevo análisis. El reloj naranja junto a la ruta sigue ahí para recordártelo.",
   "@indexing.staleDialog.bodyPhone": {
-    "sourceHash": "2751fdf"
+    "sourceHash": "235ff95"
   },
   "indexing.staleDialog.neverShowAgain": "No volver a mostrar",
   "@indexing.staleDialog.neverShowAgain": {

@@ -48,7 +48,7 @@ export const indexingSettings: SettingDefinitionSource[] = [
     component: 'switch',
   },
   {
-    // Gates the one-time "your drive went stale" dialog (D2). The yellow badge
+    // Gates the one-time "your drive went stale" dialog (D2). The amber clock
     // shows regardless of this toggle.
     id: 'indexing.staleNotify',
     section: ['Indexing', 'Drive indexing'],

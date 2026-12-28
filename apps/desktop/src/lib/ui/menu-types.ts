@@ -61,6 +61,13 @@ export interface MenuItem<T = unknown> {
   shortcut?: string
   /** Greyed, skipped by the keyboard and the pointer's cursor, never activates. Submenu rows too. */
   disabled?: boolean
+  /**
+   * The row only informs: the cursor stops on it, so a screen reader reads it, but nothing happens
+   * on a pick, the pointer never lights it, and it isn't greyed. It draws no leading columns, and
+   * the `label` snippet draws its content, several lines if it needs them.
+   * Top-level rows only.
+   */
+  informs?: boolean
   tooltip?: string
   /**
    * One level only: a submenu item's own `submenu` is ignored. A right-click on the row opens

@@ -2997,8 +2997,7 @@
     "chosen": "aktualisieren",
     "confidence": "high",
     "exceptions": {
-      "fileExplorer.navigation.driveIndex.tooltipStale": "Rescan to refresh → Ein erneuter Durchlauf bringt alles auf den neuesten Stand",
-      "indexing.staleDialog.body": "until you rescan → bis zu einem erneuten Durchlauf"
+      "fileExplorer.navigation.driveIndex.tooltipStale": "Rescan to refresh → Ein erneuter Durchlauf bringt alles auf den neuesten Stand"
     },
     "sources": "macOS Finder (Aktualisieren)"
   },

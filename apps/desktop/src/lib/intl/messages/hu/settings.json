@@ -1322,9 +1322,9 @@
   "@settings.indexing.staleNotify.label": {
     "sourceHash": "690692a"
   },
-  "settings.indexing.staleNotify.description": "A sárga állapotot akkor is látod, ha ezt kikapcsolod.",
+  "settings.indexing.staleNotify.description": "Az útvonal melletti narancssárga órát akkor is látod, ha ezt kikapcsolod.",
   "@settings.indexing.staleNotify.description": {
-    "sourceHash": "03af10e"
+    "sourceHash": "96d7fd8"
   },
   "settings.indexing.staleNotify.keywords": "meghajtó, index, elavult, régi, értesítés, értesít, leválasztás, hálózat, külső",
   "@settings.indexing.staleNotify.keywords": {

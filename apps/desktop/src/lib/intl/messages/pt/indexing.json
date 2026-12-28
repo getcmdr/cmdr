@@ -222,17 +222,17 @@
   "@indexing.staleDialog.title": {
     "sourceHash": "7de163b"
   },
-  "indexing.staleDialog.body": "Enquanto {name} esteve desconectado, arquivos nele podem ter mudado. Os tamanhos das pastas e os resultados da busca podem ficar um pouco imprecisos até você fazer uma nova varredura. O status amarelo ao lado do disco sempre mostra quando isso acontece, e uma nova varredura o atualiza.",
+  "indexing.staleDialog.body": "Enquanto {name} esteve desconectado, arquivos nele podem ter mudado. Os tamanhos das pastas e os resultados da busca podem ficar um pouco imprecisos até você fazer uma nova varredura. Um relógio laranja ao lado do caminho mostra quando isso acontece, e uma nova varredura o remove.",
   "@indexing.staleDialog.body": {
-    "sourceHash": "c04519a"
+    "sourceHash": "e281327"
   },
   "indexing.staleDialog.titlePhone": "O índice deste celular pode estar desatualizado",
   "@indexing.staleDialog.titlePhone": {
     "sourceHash": "1f41e08"
   },
-  "indexing.staleDialog.bodyPhone": "{name} não avisa o Cmdr quando os arquivos do celular mudam, então o Cmdr mantém o índice atualizado com as mudanças feitas pelo próprio Cmdr. As mudanças feitas no celular, como fotos novas, aparecem nos tamanhos das pastas e na busca depois de uma nova varredura. O status amarelo ao lado do celular fica como lembrete.",
+  "indexing.staleDialog.bodyPhone": "{name} não avisa o Cmdr quando os arquivos do celular mudam, então o Cmdr mantém o índice atualizado com as mudanças feitas pelo próprio Cmdr. As mudanças feitas no celular, como fotos novas, aparecem nos tamanhos das pastas e na busca depois de uma nova varredura. O relógio laranja ao lado do caminho fica como lembrete.",
   "@indexing.staleDialog.bodyPhone": {
-    "sourceHash": "2751fdf"
+    "sourceHash": "235ff95"
   },
   "indexing.staleDialog.neverShowAgain": "Nunca mais mostrar",
   "@indexing.staleDialog.neverShowAgain": {

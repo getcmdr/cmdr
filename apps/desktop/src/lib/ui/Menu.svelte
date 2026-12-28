@@ -330,6 +330,9 @@
         menu.sections.some((section) => section.items.some((item) => item.accelerator != null)),
     )
 
+    /** Beside rows that only inform there's nothing to check, and the actions' glyphs line up with the lines' text. */
+    const hasInforming = $derived(menu.sections.some((section) => section.items.some((item) => item.informs)))
+
     /** The glyph column follows the same all-or-nothing rule, per surface. */
     const hasIcons = $derived(
         menu.sections.some(
@@ -389,10 +392,10 @@
 
 <!-- A row's leading columns, shared by top-level and submenu rows so the two can't drift: the
      accelerator column (top-level only, and only where something declares one), the checkmark
-     column (reserved on every row, checked or not), and the glyph, with a blank in its place on
+     column (reserved on every row, checked or not, except in a menu with rows that only inform), and the glyph, with a blank in its place on
      a row without one wherever a sibling has one. Every placeholder is what keeps the labels on
      one line. -->
-{#snippet rowLead(item: MenuItem<unknown>, withAccelerators: boolean, withIcons: boolean)}
+{#snippet rowLead(item: MenuItem<unknown>, withAccelerators: boolean, withIcons: boolean, withChecks = true)}
     {#if withAccelerators}
         <!-- `aria-keyshortcuts` on the row already says it, so the glyph is decoration. -->
         {#if item.accelerator}
@@ -403,7 +406,7 @@
     {/if}
     {#if showsCheckmark(item)}
         <span class="menu-check"><Icon name="check" size={14} aria-hidden="true" /></span>
-    {:else}
+    {:else if withChecks}
         <span class="menu-check-placeholder"></span>
     {/if}
     {#if item.icon}
@@ -575,6 +578,7 @@
                             class="menu-row"
                             class:is-highlighted={context.highlighted}
                             class:is-disabled={item.disabled}
+                            class:is-informing={item.informs}
                             class:is-dragging={context.dragging}
                             class:is-drop-above={cue === 'above'}
                             class:is-drop-below={cue === 'below'}
@@ -583,7 +587,7 @@
                             tabindex="-1"
                             aria-checked={a11y.checked}
                             aria-current={a11y.current}
-                            aria-disabled={item.disabled ? 'true' : undefined}
+                            aria-disabled={item.disabled || item.informs ? 'true' : undefined}
                             aria-haspopup={item.submenu?.length ? 'menu' : undefined}
                             aria-expanded={item.submenu?.length ? menu.openSubmenuValue === item.value : undefined}
                             aria-controls={menu.openSubmenuValue === item.value ? submenuId : undefined}
@@ -614,7 +618,7 @@
                             }}
                         >
                             <!-- eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Svelte {@render} syntax -->
-                            {@render rowLead(item, hasAccelerators, hasIcons)}
+                            {#if !item.informs}{@render rowLead(item, hasAccelerators, hasIcons, !hasInforming)}{/if}
                             {#if label}
                                 {@render label(context)}
                             {:else}
@@ -736,7 +740,7 @@
 
     /* One cursor at a time: hover paints only while the keyboard isn't driving. */
     /*noinspection CssUnusedSymbol*/
-    .menu-surface:not(.keyboard-mode) .menu-row:not(.is-disabled):hover,
+    .menu-surface:not(.keyboard-mode) .menu-row:not(.is-disabled, .is-informing):hover,
     .menu-row.is-highlighted {
         background-color: var(--color-accent-subtle);
     }

@@ -1324,9 +1324,9 @@
   "@settings.indexing.staleNotify.label": {
     "sourceHash": "690692a"
   },
-  "settings.indexing.staleNotify.description": "Du ser fortfarande den gula statusen om du stänger av det här.",
+  "settings.indexing.staleNotify.description": "Du ser fortfarande den orange klockan bredvid sökvägen om du stänger av det här.",
   "@settings.indexing.staleNotify.description": {
-    "sourceHash": "03af10e"
+    "sourceHash": "96d7fd8"
   },
   "settings.indexing.staleNotify.keywords": "enhet, index, inaktuell, föråldrad, avisera, avisering, koppla från, frånkopplad, nätverk",
   "@settings.indexing.staleNotify.keywords": {

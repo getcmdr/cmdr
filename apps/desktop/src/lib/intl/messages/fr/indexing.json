@@ -221,17 +221,17 @@
   "@indexing.staleDialog.title": {
     "sourceHash": "7de163b"
   },
-  "indexing.staleDialog.body": "Pendant que {name} était déconnecté, des fichiers qui s’y trouvent ont pu changer. La taille des dossiers et les résultats de recherche peuvent être un peu décalés jusqu’à une nouvelle analyse. Le statut jaune à côté du disque le signale toujours, et une nouvelle analyse l’actualise.",
+  "indexing.staleDialog.body": "Pendant que {name} était déconnecté, des fichiers qui s’y trouvent ont pu changer. La taille des dossiers et les résultats de recherche peuvent être un peu décalés jusqu’à une nouvelle analyse. Une horloge orange à côté du chemin le signale, et une nouvelle analyse la fait disparaître.",
   "@indexing.staleDialog.body": {
-    "sourceHash": "c04519a"
+    "sourceHash": "e281327"
   },
   "indexing.staleDialog.titlePhone": "L’index de ce téléphone est peut-être obsolète",
   "@indexing.staleDialog.titlePhone": {
     "sourceHash": "1f41e08"
   },
-  "indexing.staleDialog.bodyPhone": "{name} ne prévient pas Cmdr quand ses fichiers changent, donc Cmdr met l’index à jour avec les changements qu’il fait lui-même. Les changements faits sur le téléphone, comme de nouvelles photos, sont pris en compte dans la taille des dossiers et la recherche après une nouvelle analyse. Le statut jaune à côté du téléphone reste affiché pour vous le rappeler.",
+  "indexing.staleDialog.bodyPhone": "{name} ne prévient pas Cmdr quand ses fichiers changent, donc Cmdr met l’index à jour avec les changements qu’il fait lui-même. Les changements faits sur le téléphone, comme de nouvelles photos, sont pris en compte dans la taille des dossiers et la recherche après une nouvelle analyse. L’horloge orange à côté du chemin reste affichée pour vous le rappeler.",
   "@indexing.staleDialog.bodyPhone": {
-    "sourceHash": "2751fdf"
+    "sourceHash": "235ff95"
   },
   "indexing.staleDialog.neverShowAgain": "Ne plus jamais afficher",
   "@indexing.staleDialog.neverShowAgain": {

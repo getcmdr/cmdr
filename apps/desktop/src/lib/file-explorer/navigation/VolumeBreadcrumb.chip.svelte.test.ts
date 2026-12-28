@@ -1,6 +1,6 @@
 /**
  * Behavioral tests for the chip (`VolumeBreadcrumb.svelte`) itself: what it tells assistive tech,
- * its connection dot, its own detach control, and which volume it names. The switcher it opens is
+ * its own detach control, and which volume it names. The switcher it opens is
  * `VolumeBreadcrumb.switcher.svelte.test.ts`.
  */
 
@@ -16,9 +16,9 @@ import {
 } from './test-volume-breadcrumb-harness'
 
 /**
- * The chip and its options trigger are real buttons, so a screen reader (and, once pane chrome
- * is reachable, the keyboard) finds them and hears what they open. They used to be `<span>`s
- * with a click handler, which VoiceOver skipped entirely.
+ * The chip is a real button, so a screen reader (and the keyboard, through pane chrome) finds it
+ * and hears what it opens. It used to be a `<span>` with a click handler, which VoiceOver skipped
+ * entirely.
  */
 describe('VolumeBreadcrumb buttons for assistive tech', () => {
   const share = {
@@ -66,21 +66,6 @@ describe('VolumeBreadcrumb buttons for assistive tech', () => {
     flushSync()
     expect(chip()?.getAttribute('aria-expanded')).toBe('true')
   })
-
-  it('makes the OS-mount options trigger a disclosure button, and its popup item a button', async () => {
-    await mountOn({ ...share, connectionState: 'os_mount' })
-    const trigger = document.querySelector<HTMLElement>('.breadcrumb-options-trigger')
-    expect(trigger?.tagName).toBe('BUTTON')
-    expect(trigger?.getAttribute('aria-expanded')).toBe('false')
-    expect(computeAccessibleName(trigger as Element)).toBe('Volume options')
-
-    trigger?.click()
-    flushSync()
-    expect(trigger?.getAttribute('aria-expanded')).toBe('true')
-    const item = document.querySelector<HTMLElement>('.breadcrumb-popup-item')
-    expect(item?.tagName).toBe('BUTTON')
-    expect(computeAccessibleName(item as Element)).toBe('Connect directly for faster access')
-  })
 })
 
 /**
@@ -125,24 +110,6 @@ describe('VolumeBreadcrumb chip control', () => {
   afterEach(() => {
     stubs.volumes = null
     stubs.containingVolumeId = 'root'
-  })
-
-  // The chip only ever shows a live session's dot (`direct`), so on a server with no
-  // OS-mount alternative it could only say "connected" about a place the pane is browsing.
-  it('shows no connection dot on a server with only one way in', async () => {
-    await mountOn({ ...place, capabilities: { hasOsMountFallback: false } })
-    expect(document.querySelector('.volume-breadcrumb .smb-indicator')).toBeNull()
-  })
-
-  it("keeps the green dot on an SMB share's direct session, where the OS mount is the other way in", async () => {
-    await mountOn({
-      ...place,
-      id: 'smb-share',
-      fsType: 'smbfs',
-      path: '/Volumes/share',
-      capabilities: { hasOsMountFallback: true },
-    })
-    expect(document.querySelector('.volume-breadcrumb .smb-indicator-direct')).toBeTruthy()
   })
 
   it('says Disconnect on a server, and closes the session rather than asking for an eject', async () => {

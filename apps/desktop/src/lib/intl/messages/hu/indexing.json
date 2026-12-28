@@ -222,17 +222,17 @@
   "@indexing.staleDialog.title": {
     "sourceHash": "7de163b"
   },
-  "indexing.staleDialog.body": "Amíg {name} le volt választva, a rajta lévő fájlok megváltozhattak. A mappaméretek és a keresési találatok kissé pontatlanok lehetnek, amíg újra nem vizsgálod át. A meghajtó melletti sárga állapot mindig jelzi, ha ez történik, és egy újbóli átvizsgálás frissíti.",
+  "indexing.staleDialog.body": "Amíg {name} le volt választva, a rajta lévő fájlok megváltozhattak. A mappaméretek és a keresési találatok kissé pontatlanok lehetnek, amíg újra nem vizsgálod át. Ilyenkor egy narancssárga óra látszik az útvonal mellett, és egy újbóli átvizsgálás eltünteti.",
   "@indexing.staleDialog.body": {
-    "sourceHash": "c04519a"
+    "sourceHash": "e281327"
   },
   "indexing.staleDialog.titlePhone": "Ennek a telefonnak az indexe elavulhatott",
   "@indexing.staleDialog.titlePhone": {
     "sourceHash": "1f41e08"
   },
-  "indexing.staleDialog.bodyPhone": "{name} nem szól a Cmdrnek, amikor megváltoznak rajta a fájlok, ezért az indexét a Cmdr a saját változtatásaival tartja naprakészen. A telefonon végzett változtatások, például az új fotók, egy újbóli átvizsgálás után jelennek meg a mappaméretekben és a keresésben. A telefon melletti sárga állapot emlékeztetőül ott marad.",
+  "indexing.staleDialog.bodyPhone": "{name} nem szól a Cmdrnek, amikor megváltoznak rajta a fájlok, ezért az indexét a Cmdr a saját változtatásaival tartja naprakészen. A telefonon végzett változtatások, például az új fotók, egy újbóli átvizsgálás után jelennek meg a mappaméretekben és a keresésben. Az útvonal melletti narancssárga óra emlékeztetőül ott marad.",
   "@indexing.staleDialog.bodyPhone": {
-    "sourceHash": "2751fdf"
+    "sourceHash": "235ff95"
   },
   "indexing.staleDialog.neverShowAgain": "Soha ne jelenjen meg újra",
   "@indexing.staleDialog.neverShowAgain": {

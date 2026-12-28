@@ -221,17 +221,17 @@
   "@indexing.staleDialog.title": {
     "sourceHash": "7de163b"
   },
-  "indexing.staleDialog.body": "Medan {name} var frånkopplad kan filer på den ha ändrats. Mappstorlekar och sökresultat kan vara lite missvisande tills du söker igenom på nytt. Den gula statusen bredvid enheten visar alltid när det här händer, och en ny genomsökning uppdaterar den.",
+  "indexing.staleDialog.body": "Medan {name} var frånkopplad kan filer på den ha ändrats. Mappstorlekar och sökresultat kan vara lite missvisande tills du söker igenom på nytt. En orange klocka bredvid sökvägen visar när det här händer, och en ny genomsökning tar bort den.",
   "@indexing.staleDialog.body": {
-    "sourceHash": "c04519a"
+    "sourceHash": "e281327"
   },
   "indexing.staleDialog.titlePhone": "Den här telefonens index kan vara inaktuellt",
   "@indexing.staleDialog.titlePhone": {
     "sourceHash": "1f41e08"
   },
-  "indexing.staleDialog.bodyPhone": "{name} talar inte om för Cmdr när filer på den ändras, så Cmdr håller indexet uppdaterat med de ändringar Cmdr själv gör. Ändringar som görs på telefonen, till exempel nya bilder, syns i mappstorlekar och sökresultat efter en ny genomsökning. Den gula statusen bredvid telefonen finns kvar som en påminnelse.",
+  "indexing.staleDialog.bodyPhone": "{name} talar inte om för Cmdr när filer på den ändras, så Cmdr håller indexet uppdaterat med de ändringar Cmdr själv gör. Ändringar som görs på telefonen, till exempel nya bilder, syns i mappstorlekar och sökresultat efter en ny genomsökning. Den orange klockan bredvid sökvägen finns kvar som en påminnelse.",
   "@indexing.staleDialog.bodyPhone": {
-    "sourceHash": "2751fdf"
+    "sourceHash": "235ff95"
   },
   "indexing.staleDialog.neverShowAgain": "Visa aldrig igen",
   "@indexing.staleDialog.neverShowAgain": {

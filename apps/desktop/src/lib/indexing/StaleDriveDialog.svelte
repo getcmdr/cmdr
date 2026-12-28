@@ -5,7 +5,7 @@
      * on a real value change), and the FIRST time any external drive flips to
      * Stale — gated on the `indexing.staleNotify` setting and a persisted
      * one-shot flag — shows this explainer so the user learns the concept. The
-     * yellow badge keeps showing regardless of this dialog.
+     * amber clock keeps showing regardless of this dialog.
      *
      * A volume nothing watches (a phone over ADB, per its status's `liveWatch`)
      * is stale while it's still plugged in, so it gets the phone copy, which

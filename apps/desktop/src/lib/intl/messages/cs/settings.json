@@ -1320,9 +1320,9 @@
   "@settings.indexing.staleNotify.label": {
     "sourceHash": "690692a"
   },
-  "settings.indexing.staleNotify.description": "Žlutý indikátor stavu uvidíte i po vypnutí.",
+  "settings.indexing.staleNotify.description": "Oranžové hodiny vedle cesty uvidíte i po vypnutí.",
   "@settings.indexing.staleNotify.description": {
-    "sourceHash": "03af10e"
+    "sourceHash": "96d7fd8"
   },
   "settings.indexing.staleNotify.keywords": "disk, index, zastaralý, neaktuální, upozornit, oznámení, odpojení, síť",
   "@settings.indexing.staleNotify.keywords": {

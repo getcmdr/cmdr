@@ -222,17 +222,17 @@
   "@indexing.staleDialog.title": {
     "sourceHash": "7de163b"
   },
-  "indexing.staleDialog.body": "Terwijl {name} losgekoppeld was, zijn bestanden erop mogelijk veranderd. Mapgroottes en zoekresultaten kunnen iets afwijken totdat je opnieuw doorzoekt. De gele status naast de schijf toont altijd wanneer dit gebeurt, en opnieuw doorzoeken werkt alles weer bij.",
+  "indexing.staleDialog.body": "Terwijl {name} losgekoppeld was, zijn bestanden erop mogelijk veranderd. Mapgroottes en zoekresultaten kunnen iets afwijken totdat je opnieuw doorzoekt. Een oranje klok naast het pad toont wanneer dit gebeurt, en na opnieuw doorzoeken verdwijnt die.",
   "@indexing.staleDialog.body": {
-    "sourceHash": "c04519a"
+    "sourceHash": "e281327"
   },
   "indexing.staleDialog.titlePhone": "De index van deze telefoon is mogelijk verouderd",
   "@indexing.staleDialog.titlePhone": {
     "sourceHash": "1f41e08"
   },
-  "indexing.staleDialog.bodyPhone": "{name} laat Cmdr niet weten wanneer de bestanden erop veranderen, dus Cmdr werkt de index bij met de wijzigingen die Cmdr zelf aanbrengt. Wijzigingen op de telefoon, zoals nieuwe foto''s, verschijnen in mapgroottes en zoekresultaten nadat je opnieuw doorzoekt. De gele status naast de telefoon blijft zichtbaar als herinnering.",
+  "indexing.staleDialog.bodyPhone": "{name} laat Cmdr niet weten wanneer de bestanden erop veranderen, dus Cmdr werkt de index bij met de wijzigingen die Cmdr zelf aanbrengt. Wijzigingen op de telefoon, zoals nieuwe foto''s, verschijnen in mapgroottes en zoekresultaten nadat je opnieuw doorzoekt. De oranje klok naast het pad blijft zichtbaar als herinnering.",
   "@indexing.staleDialog.bodyPhone": {
-    "sourceHash": "2751fdf"
+    "sourceHash": "235ff95"
   },
   "indexing.staleDialog.neverShowAgain": "Nooit meer tonen",
   "@indexing.staleDialog.neverShowAgain": {

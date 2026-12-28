@@ -1321,9 +1321,9 @@
   "@settings.indexing.staleNotify.label": {
     "sourceHash": "690692a"
   },
-  "settings.indexing.staleNotify.description": "即使你關閉這一項，仍會看到黃色狀態。",
+  "settings.indexing.staleNotify.description": "即使你關閉這一項，仍會看到路徑旁邊的橘色時鐘。",
   "@settings.indexing.staleNotify.description": {
-    "sourceHash": "03af10e"
+    "sourceHash": "96d7fd8"
   },
   "settings.indexing.staleNotify.keywords": "磁碟機, 外接, 索引, 過期, 過時, 通知, 中斷連線, 網路",
   "@settings.indexing.staleNotify.keywords": {

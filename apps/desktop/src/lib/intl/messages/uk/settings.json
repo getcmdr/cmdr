@@ -1320,9 +1320,9 @@
   "@settings.indexing.staleNotify.label": {
     "sourceHash": "690692a"
   },
-  "settings.indexing.staleNotify.description": "Якщо вимкнути це, жовту позначку стану однаково буде видно.",
+  "settings.indexing.staleNotify.description": "Якщо вимкнути це, помаранчевий годинник біля шляху однаково буде видно.",
   "@settings.indexing.staleNotify.description": {
-    "sourceHash": "03af10e"
+    "sourceHash": "96d7fd8"
   },
   "settings.indexing.staleNotify.keywords": "неактуальний, старий, оновити, попередження, повідомлення, відключено, мережа, зовнішній",
   "@settings.indexing.staleNotify.keywords": {
