@@ -19,17 +19,26 @@ const MAC_HOME: &str = "/Users/someone";
 const LINUX_HOME: &str = "/home/someone";
 const WINDOWS_HOME: &str = "C:/Users/someone";
 
-/// The managed preferences an organization's profile writes for Cmdr on a Mac, for the machine and for
-/// one user. They can hold the organization's license key, so no agent reads them. They carry Cmdr's
-/// own identifier, so they count as its data.
+/// Where an OS keeps what an organization manages, which can hold Cmdr's license key, so no agent reads
+/// it: Cmdr's own file on a Mac (its identifier makes it Cmdr's data), and the files that hold every app's
+/// values together.
 #[test]
-fn cmdrs_managed_preferences_are_its_own_data() {
+fn an_organizations_managed_values_are_never_read() {
     for path in [
         "/Library/Managed Preferences/com.veszelovszki.cmdr.plist",
         "/Library/Managed Preferences/someone/com.veszelovszki.cmdr.plist",
     ] {
         assert_eq!(classify_plain(path), Some(Protected::CmdrData), "{path}");
     }
+    for path in [
+        "/Library/Managed Preferences/someone/complete.plist",
+        "/Volumes/Backup/Library/Managed Preferences/com.example.app.plist",
+        "C:/Windows/System32/GroupPolicy/Machine/Registry.pol",
+        "C:/Windows/System32/GroupPolicy/User/registry.pol",
+    ] {
+        assert_eq!(classify_plain(path), Some(Credentials), "{path}");
+    }
+    assert_eq!(classify_plain("/Library/Preferences/com.example.app.plist"), None);
 }
 
 /// Paths under a macOS home folder.

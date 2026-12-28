@@ -180,8 +180,9 @@ download, and the user-initiated feedback and beta signup.
   `ProvisionedLicense::Unreadable`: still managed, and a license that doesn't work.
 - **It never leaves**: `ManagedLicenseKey` prints as "redacted" and has no `Display`, `Serialize`, or `specta::Type`; the
   warning for an unreadable value names the key only, ❌ never the value (the other keys' warnings quote theirs); a
-  change logs that it changed. It's in no view, event, lock, summary, or security log entry. The AI tools refuse
-  Cmdr's managed preference files as its own data (`crates/cmdr-tools/src/sensitive/locations_tests.rs` pins it).
+  change logs that it changed. It's in no view, event, lock, summary, or security log entry. The AI tools
+  refuse every file under `Library/Managed Preferences`, and Windows' `Registry.pol`, which holds the policy values in
+  the clear (`crates/cmdr-tools/src/sensitive/locations_tests.rs` pins it).
 - **Accepted**: any program on the computer can read the value where the OS keeps it. MDM has no private channel for one,
   and `/trust` and the template tell admins.
 - **A change** is its own (`Reread::license_changed`), since a new key moves no restriction. `PolicyApplied::LicenseKeyChanged`

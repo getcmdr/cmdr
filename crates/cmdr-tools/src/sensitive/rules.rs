@@ -126,6 +126,9 @@ const RULES: &[Rule] = &[
     rule(&[WinRoaming, WinLocal], &["microsoft", "vault"], Credentials),
     rule(&[WinRoaming], &["microsoft", "protect"], Credentials),
     rule(&[WinRoaming], &["microsoft", "crypto"], Credentials),
+    // What an organization's profiles set, license keys included. The whole folder: beside each app's own
+    // file, macOS merges a user's into one that names no app.
+    rule(&[Anywhere], &["library", "managed preferences"], Credentials),
     // Password managers.
     family(&[MacSupport, XdgConfig, WinRoaming], &["bitwarden"], Credentials),
     rule(
@@ -491,6 +494,8 @@ const CREDENTIAL_FILE_NAMES: &[&str] = &[
     "rclone.conf",
     ".s3cfg",
     "credentials.tfrc.json",
+    // Every value Group Policy set on a PC, license keys included, in one file.
+    "registry.pol",
 ];
 
 /// What may follow a family rule's last part in a longer name of the same family.

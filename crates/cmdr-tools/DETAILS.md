@@ -1741,6 +1741,10 @@ parentheses; a location marked "from memory" wasn't.
     and the DPAPI master keys that open them in `%APPDATA%\Microsoft\Protect` (Microsoft Q&A 6025889, which quotes all
     three). `Microsoft\Vault` (both `AppData` folders, Web Credentials) and `%APPDATA%\Microsoft\Crypto` (the user's
     private keys): GhostPack SharpDPAPI's README and Kraft Kennedy's UE-V roaming write-up both list them.
+- **What an organization manages** (`Credentials`), not named on the consent screen: macOS's
+  `Library/Managed Preferences` and Windows' `Registry.pol` (Microsoft, "Registry Policy File Format", checked
+  2026-12-28). They hold license keys, Cmdr's own `LicenseKey` among them. The whole folder on macOS, since a user's
+  profiles also land merged in a `complete.plist` there (from memory; a managed Mac has to show it).
 - **Password managers** (`Credentials`), not named on the consent screen: Bitwarden's desktop and CLI data on all three
   OSes, its Mac App Store container, Microsoft Store package, snap, and flatpak (bitwarden.com/help/data-storage), and
   1Password's `Library/Group Containers/2BUA8C4S2C.com.1password`, `%LOCALAPPDATA%\1Password`, and `.config/1Password`
