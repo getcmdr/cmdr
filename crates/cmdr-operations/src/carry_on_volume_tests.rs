@@ -734,7 +734,7 @@ async fn a_cancel_after_a_failure_is_still_a_cancel_and_lists_it() {
             )
             .await;
         let events = &rig.journaled.events;
-        let cancelled = events.cancelled.lock_ignore_poison();
+        let cancelled = events.cancelled.lock_ignore_poison().clone();
         assert_eq!(cancelled.len(), 1);
         assert!(events.complete.lock_ignore_poison().is_empty() && events.errors.lock_ignore_poison().is_empty());
         let list = cancelled[0].not_transferred.clone().expect("❗ what had failed");
@@ -762,7 +762,7 @@ async fn a_cancelled_rename_lists_what_had_failed() {
             Arc::new(cancels),
         )
         .await;
-    let cancelled = rig.journaled.events.cancelled.lock_ignore_poison();
+    let cancelled = rig.journaled.events.cancelled.lock_ignore_poison().clone();
     let list = cancelled.first().expect("it's canceled").not_transferred.clone();
     assert_eq!(list.expect("❗ what had failed").items[0].path, "/loose.txt");
     assert!(rig.at_source("/loose.txt").await);

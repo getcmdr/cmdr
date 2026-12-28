@@ -298,11 +298,11 @@ impl Between {
     }
 
     pub(crate) async fn at_source(&self, path: &str) -> bool {
-        has(&**self.source.inner(), path).await
+        has(self.source.inner(), path).await
     }
 
     pub(crate) async fn at_dest(&self, path: &str) -> bool {
-        has(&*self.dest, path).await
+        has(&self.dest, path).await
     }
 
     pub(crate) async fn all_at_source(&self) -> bool {

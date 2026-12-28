@@ -88,17 +88,14 @@ impl NotSure {
 /// One item on its way to one place, held by the route that knows both for as long as it works on it.
 pub(crate) struct UntilSure<'a> {
     not_sure: &'a NotSure,
-    /// Taken as it's listed.
+    /// Taken as it's listed. `None` for an operation that stops at its first failure, which lists nothing.
     item: Option<NotSureItem>,
 }
 
 impl<'a> UntilSure<'a> {
-    /// `None` for an operation that stops at its first failure, which lists nothing.
-    pub(crate) fn of(not_sure: &'a NotSure, item: impl FnOnce() -> NotSureItem) -> Option<Self> {
-        not_sure.is_kept.then(|| Self {
-            not_sure,
-            item: Some(item()),
-        })
+    pub(crate) fn of(not_sure: &'a NotSure, item: impl FnOnce() -> NotSureItem) -> Self {
+        let item = not_sure.is_kept.then(item);
+        Self { not_sure, item }
     }
 
     /// It's at its place, whatever went unanswered on the way there.
