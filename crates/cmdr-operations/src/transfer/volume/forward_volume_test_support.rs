@@ -1,11 +1,9 @@
 //! [`forward_volume_methods!`]: the forwarding every `Volume` double builds on, so a
 //! double spends its lines on what it changes and forwards the rest.
 //!
-//! It has an arm for every `Volume` trait method but two: `as_any` (it must
-//! return the wrapper itself) and the `playwright-e2e`-gated `inject_error`
-//! (the feature is cmdr-fs', so a forward of it would be cfg'd on the caller's
-//! own features). `forward_volume_tests.rs` reads the trait's source and fails
-//! the day a trait method has no arm.
+//! It has an arm for every `Volume` trait method but two: `as_any` (it must return the wrapper itself)
+//! and the `playwright-e2e`-gated `inject_error` (the feature is cmdr-fs', so a forward of it would be
+//! cfg'd on the caller's own features). `forward_volume_tests.rs` fails the day a trait method has no arm.
 
 /// Generates forwarding bodies for `Volume` methods, in two forms.
 ///
@@ -167,8 +165,7 @@ macro_rules! forward_volume_methods {
         use $crate::transfer::volume::{CannotFail as _, FailsWithError as _};
         $fail.and_then(|error| (&$probe).answer(error))
     }};
-    // The `&AppPath` and `&[AppPathBuf]` arguments among `args`, in order, as
-    // owned paths (`TracedArg`'s two traits pick by type).
+    // The `&AppPath` and `&[AppPathBuf]` arguments among `args`, in order, as owned paths (`TracedArg`).
     (@paths $($arg:ident),*) => {{
         #[allow(unused_imports, reason = "a method with no arguments calls neither trait")]
         use $crate::transfer::volume::{TracesNothing as _, TracesPaths as _};
@@ -259,9 +256,11 @@ macro_rules! forward_volume_methods {
         $crate::forward_volume_methods!(@async $i $w, 'a, get_metadata(path: &'a ::cmdr_fs::app_path::AppPath)
             -> Result<::cmdr_fs::entry::FileEntry, ::cmdr_fs::volume::VolumeError>);
     };
+    // As the trait has it, so a double that changes `get_metadata` is asked here too: only a phone's answer differs.
     (@one $i:ident $w:tt, fresh_metadata) => {
-        $crate::forward_volume_methods!(@async $i $w, 'a, fresh_metadata(path: &'a ::cmdr_fs::app_path::AppPath)
-            -> Result<::cmdr_fs::entry::FileEntry, ::cmdr_fs::volume::VolumeError>);
+        fn fresh_metadata<'a>(&'a self, path: &'a ::cmdr_fs::app_path::AppPath) -> ::std::pin::Pin<Box<dyn ::std::future::Future<Output = Result<::cmdr_fs::entry::FileEntry, ::cmdr_fs::volume::VolumeError>> + Send + 'a>> {
+            if self.$i.stat_lists_the_parent() { self.$i.fresh_metadata(path) } else { self.get_metadata(path) }
+        }
     };
     (@one $i:ident $w:tt, stat_lists_the_parent) => { $crate::forward_volume_methods!(@sync $i $w, stat_lists_the_parent() -> bool); };
     (@one $i:ident $w:tt, exists) => { $crate::forward_volume_methods!(@async $i $w, 'a, exists(path: &'a ::cmdr_fs::app_path::AppPath) -> bool); };

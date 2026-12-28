@@ -72,6 +72,36 @@ crate::forward_volume_methods!(impl Volume for Passthrough, inner => every_other
     }
 });
 
+/// A double that says something of its own about each file, in a module of its own as the full forward asks.
+mod says_empty {
+    use std::pin::Pin;
+    use std::sync::Arc;
+
+    use cmdr_fs::app_path::AppPath;
+    use cmdr_fs::entry::FileEntry;
+    use cmdr_fs::volume::{InMemoryVolume, VolumeError};
+
+    pub(super) struct SaysEmpty {
+        pub(super) inner: Arc<InMemoryVolume>,
+    }
+
+    crate::forward_volume_methods!(impl Volume for SaysEmpty, inner => every_other_method {
+        fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+        fn get_metadata<'a>(
+            &'a self,
+            path: &'a AppPath,
+        ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
+            Box::pin(async move {
+                let mut row = self.inner.get_metadata(path).await?;
+                row.size = Some(0);
+                Ok(row)
+            })
+        }
+    });
+}
+
 fn passthrough(inner: InMemoryVolume) -> (Arc<InMemoryVolume>, Arc<Passthrough>) {
     let inner = Arc::new(inner);
     (Arc::clone(&inner), Arc::new(Passthrough { inner }))
@@ -131,4 +161,16 @@ async fn a_copy_within_one_wrapped_volume_runs_on_the_server() {
 
     assert_eq!(inner.server_copies(), 1, "the server made the copy");
     assert!(inner.exists(app_path!("/backup/notes.txt")).await);
+}
+
+/// The engine looks at a file through both right before it deletes it, so a double that heard only one
+/// would let its cell pass with nothing tested.
+#[tokio::test]
+async fn a_double_that_changes_a_files_look_changes_its_fresh_one_too() {
+    let inner = Arc::new(InMemoryVolume::new("Source"));
+    let file = app_path!("/a.txt");
+    inner.create_file(file, b"alpha").await.expect("seed");
+    let double = says_empty::SaysEmpty { inner };
+    assert_eq!(double.get_metadata(file).await.expect("there").size, Some(0));
+    assert_eq!(double.fresh_metadata(file).await.expect("there").size, Some(0));
 }
