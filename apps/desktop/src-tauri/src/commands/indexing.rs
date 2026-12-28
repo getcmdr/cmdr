@@ -3,7 +3,6 @@
 //! Thin wrappers around `indexing` module functions, exposed to the frontend via Tauri commands.
 
 use cmdr_fs::volume::{VolumeId, root_volume_id};
-use tauri::AppHandle;
 
 use crate::drive_indexing::{self, start_drive_index_as};
 use crate::index_host::index;
@@ -176,7 +175,7 @@ pub async fn set_indexing_enabled(enabled: bool) -> Result<(), String> {
 /// watcher starts at most once per process.
 #[tauri::command]
 #[specta::specta]
-pub async fn start_indexing_after_fda_decision(app: AppHandle) -> Result<(), String> {
+pub async fn start_indexing_after_fda_decision() -> Result<(), String> {
     // Its own task: an indexer start never waits for a wedged cloud folder.
     drop(crate::volume_discovery::open_disk_access_gate(|| {
         // Only with the grant: see "No proactive `volumes-changed`" above. macOS may still not have
@@ -187,7 +186,7 @@ pub async fn start_indexing_after_fda_decision(app: AppHandle) -> Result<(), Str
     // Disk access is the wake loop's second gate, and it caches the answer.
     cmdr_agent::wake::refresh_readiness();
 
-    crate::mtp::start_mtp_watcher(&app);
+    crate::mtp::start_mtp_watcher();
 
     index()
         .start_volume(&root_volume_id())

@@ -9189,9 +9189,6 @@ export const events = {
   mtpDeviceDisconnected: makeEvent<MtpDeviceDisconnected>('mtp-device-disconnected'),
   mtpExclusiveAccessError: makeEvent<MtpExclusiveAccessError>('mtp-exclusive-access-error'),
   mtpPermissionError: makeEvent<MtpPermissionError>('mtp-permission-error'),
-  mtpPtpcameradRestored: makeEvent<MtpPtpcameradRestored>('mtp-ptpcamerad-restored'),
-  mtpPtpcameradSuppressed: makeEvent<MtpPtpcameradSuppressed>('mtp-ptpcamerad-suppressed'),
-  mtpStorageRemoved: makeEvent<MtpStorageRemoved>('mtp-storage-removed'),
   multiRenameMediaProgress: makeEvent<MultiRenameMediaProgress>('multi-rename-media-progress'),
   mutationSettled: makeEvent<MutationSettled>('mutation-settled'),
   nativeDragDrop: makeEvent<NativeDragDrop>('native-drag-drop'),
@@ -21020,15 +21017,6 @@ export type MtpPermissionError = {
 }
 
 /**
- *  Emitted (macOS) when Cmdr restores `ptpcamerad` (MTP disabled or no devices
- *  remain connected).
- */
-export type MtpPtpcameradRestored = null
-
-// Emitted (macOS) when Cmdr suppresses `ptpcamerad` to claim a device.
-export type MtpPtpcameradSuppressed = null
-
-/**
  *  Information about a storage area on an MTP device.
  *
  *  Android devices typically have one or more storages: "Internal Storage", "SD Card", etc.
@@ -21054,12 +21042,6 @@ export type MtpStorageInfo = {
    *  the moment of the write, so a `false` here isn't a promise.
    */
   isReadOnly: boolean
-}
-
-// Emitted when a storage area is removed from a connected device.
-export type MtpStorageRemoved = {
-  deviceId: string
-  storageId: number
 }
 
 // Why a session, a preview, or an apply didn't answer. Typed, so the frontend words it.

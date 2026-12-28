@@ -1,16 +1,15 @@
 //! The MTP events the frontend subscribes to, and the adapter that produces
 //! them.
 //!
-//! Every `tauri_specta::Event` payload MTP has lives here: the five the session
-//! layer reports through `connection::events::MtpDeviceEvents`, plus the two
-//! `ptpcamerad` ones the hotplug watcher emits itself. The session layer speaks
+//! Every `tauri_specta::Event` payload MTP has lives here, one per device event the
+//! frontend hears from `connection::events::MtpDeviceEvents`. The session layer speaks
 //! typed values; this is the one place that turns them into wire events, which
 //! is what keeps `specta` derives and English words out of the code that talks
 //! to the device.
 //!
 //! ❗ A struct name kebab-cases to its wire event name, so renaming one here
 //! silently renames the event the frontend listens for. `ipc.rs` registers all
-//! seven in `collect_events!`.
+//! four in `collect_events!`.
 
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
@@ -37,14 +36,6 @@ pub struct MtpDeviceDisconnected {
     pub reason: MtpDisconnectReason,
 }
 
-/// Emitted when a storage area is removed from a connected device.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
-#[serde(rename_all = "camelCase")]
-pub struct MtpStorageRemoved {
-    pub device_id: String,
-    pub storage_id: u32,
-}
-
 /// Emitted when opening a device fails because another process holds exclusive
 /// access: `ptpcamerad` on macOS, the desktop's own MTP mount on Linux. The
 /// frontend's device-in-use dialog says what frees it on this OS, with
@@ -63,15 +54,6 @@ pub struct MtpExclusiveAccessError {
 pub struct MtpPermissionError {
     pub device_id: String,
 }
-
-/// Emitted (macOS) when Cmdr suppresses `ptpcamerad` to claim a device.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
-pub struct MtpPtpcameradSuppressed;
-
-/// Emitted (macOS) when Cmdr restores `ptpcamerad` (MTP disabled or no devices
-/// remain connected).
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
-pub struct MtpPtpcameradRestored;
 
 /// Turns the session layer's typed device events into the frontend's.
 ///
@@ -104,9 +86,8 @@ impl MtpDeviceEvents for TauriMtpDeviceEvents {
             MtpDeviceEvent::Disconnected { device_id, reason } => {
                 MtpDeviceDisconnected { device_id, reason }.emit(&self.app)
             }
-            MtpDeviceEvent::StorageRemoved { device_id, storage_id } => {
-                MtpStorageRemoved { device_id, storage_id }.emit(&self.app)
-            }
+            // Detaching its volume already told every window the list changed (`volume_wiring.rs`).
+            MtpDeviceEvent::StorageRemoved { .. } => return,
             MtpDeviceEvent::ExclusiveAccess {
                 device_id,
                 blocking_process,

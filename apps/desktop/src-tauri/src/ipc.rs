@@ -69,10 +69,7 @@ use crate::host_wiring::listing::events::{
 };
 use crate::listing_index_sizes::ListingIndexSizesChanged;
 use crate::managed_policy::ManagedPolicyChanged;
-use crate::mtp::{
-    MtpDeviceConnected, MtpDeviceDisconnected, MtpExclusiveAccessError, MtpPermissionError, MtpPtpcameradRestored,
-    MtpPtpcameradSuppressed, MtpStorageRemoved,
-};
+use crate::mtp::{MtpDeviceConnected, MtpDeviceDisconnected, MtpExclusiveAccessError, MtpPermissionError};
 use crate::operations_host::{VolumesBusyChanged, wire};
 use crate::proxy::RefusedProxyQueued;
 use crate::reveal::{RevealDelivered, RevealNotShown, RevealTabsDropped};
@@ -1470,11 +1467,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             // kebab-case directly to the wire names, so no `event_name` override.
             MtpDeviceConnected,
             MtpDeviceDisconnected,
-            MtpStorageRemoved,
             MtpExclusiveAccessError,
             MtpPermissionError,
-            MtpPtpcameradSuppressed,
-            MtpPtpcameradRestored,
             // Network + git (network/, crates/cmdr-drives/src/git/, menu/menu_handlers.rs).
             // Host-found / host-resolved flatten the bare
             // `NetworkHost`; `git-state-changed` pins its wire name via `event_name`

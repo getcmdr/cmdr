@@ -10,13 +10,9 @@ use cmdr_mtp::HotplugEvent;
 use log::{debug, error, info, warn};
 use std::collections::HashSet;
 use std::sync::{Mutex, OnceLock};
-use tauri::AppHandle;
 
 use super::MtpDisconnectReason;
 use super::auto_connect::{Arrival, AutoConnectEnd, KnownDevices, WAITING_ROW_DELAY, connect_while_present};
-
-/// Global app handle for emitting events from the watcher
-static APP_HANDLE: OnceLock<AppHandle> = OnceLock::new();
 
 /// The MTP devices the watcher last saw, each with the arrival that saw it come.
 /// An auto-connect retry loop keeps going only while its arrival is current.
@@ -268,16 +264,11 @@ fn auto_disconnect_device(device_id: String, reason: MtpDisconnectReason) {
 /// Starts the USB hotplug watcher for MTP devices.
 /// Also auto-connects any devices that are already plugged in at startup.
 /// Call this once at app initialization.
-pub fn start_mtp_watcher(app: &AppHandle) {
+pub fn start_mtp_watcher() {
     // Only start once
     if WATCHER_STARTED.set(()).is_err() {
         debug!("MTP watcher already initialized");
         return;
-    }
-
-    // Store app handle for event emission
-    if APP_HANDLE.set(app.clone()).is_err() {
-        warn!("MTP watcher app handle already set");
     }
 
     // Enumerate what's already plugged in. This runs synchronously, before the
@@ -316,10 +307,7 @@ pub fn start_mtp_watcher(app: &AppHandle) {
 
     // Spawn the async hotplug watcher using Tauri's async runtime
     // (tokio::spawn doesn't work here as we're in a synchronous setup hook)
-    let app_handle = app.clone();
-    tauri::async_runtime::spawn(async move {
-        run_hotplug_watcher(app_handle).await;
-    });
+    tauri::async_runtime::spawn(run_hotplug_watcher());
 }
 
 /// The async hotplug watcher loop.
@@ -338,7 +326,7 @@ pub fn start_mtp_watcher(app: &AppHandle) {
 /// The stream reports already-connected devices as `Arrived` on its first poll.
 /// That can't double-count: `start_mtp_watcher` seeds `KNOWN_DEVICES` synchronously
 /// before spawning this task, so the initial burst diffs to nothing.
-async fn run_hotplug_watcher(_app: AppHandle) {
+async fn run_hotplug_watcher() {
     let hotplug_stream = match cmdr_mtp::watch_devices() {
         Ok(stream) => stream,
         Err(e) => {
@@ -401,12 +389,9 @@ fn needs_ptpcamerad_suppression<'a>(devices: impl IntoIterator<Item = &'a str>) 
 }
 
 /// Suppresses ptpcamerad before connecting to MTP devices, unless none of `devices`
-/// needs it. Emits `mtp-ptpcamerad-suppressed` on success so the frontend can toast.
+/// needs it.
 #[cfg(target_os = "macos")]
 fn suppress_ptpcamerad_if_needed<'a>(devices: impl IntoIterator<Item = &'a str>) {
-    use super::events::MtpPtpcameradSuppressed;
-    use tauri_specta::Event;
-
     if !needs_ptpcamerad_suppression(devices) {
         debug!("Skipping ptpcamerad suppression: no device present needs it");
         return;
@@ -415,9 +400,6 @@ fn suppress_ptpcamerad_if_needed<'a>(devices: impl IntoIterator<Item = &'a str>)
     match super::macos_workaround::suppress_ptpcamerad() {
         Ok(true) => {
             info!("Suppressed ptpcamerad for MTP device access");
-            if let Some(app) = APP_HANDLE.get() {
-                let _ = MtpPtpcameradSuppressed.emit(app);
-            }
             // Give the daemon time to die before we try to claim the USB device
             std::thread::sleep(std::time::Duration::from_millis(200));
         }
@@ -430,18 +412,11 @@ fn suppress_ptpcamerad_if_needed<'a>(devices: impl IntoIterator<Item = &'a str>)
 }
 
 /// Restores ptpcamerad unconditionally (used when MTP is disabled).
-/// Emits `mtp-ptpcamerad-restored` event on success.
 #[cfg(target_os = "macos")]
 fn restore_ptpcamerad_unconditionally() {
-    use super::events::MtpPtpcameradRestored;
-    use tauri_specta::Event;
-
     match super::macos_workaround::restore_ptpcamerad() {
         Ok(true) => {
             info!("Restored ptpcamerad (MTP disabled)");
-            if let Some(app) = APP_HANDLE.get() {
-                let _ = MtpPtpcameradRestored.emit(app);
-            }
         }
         Ok(false) => {} // Wasn't suppressed
         Err(e) => warn!("Failed to restore ptpcamerad: {}", e),
@@ -449,12 +424,8 @@ fn restore_ptpcamerad_unconditionally() {
 }
 
 /// Restores ptpcamerad when no MTP devices remain connected.
-/// Emits `mtp-ptpcamerad-restored` event on success.
 #[cfg(target_os = "macos")]
 fn restore_ptpcamerad_if_no_devices() {
-    use super::events::MtpPtpcameradRestored;
-    use tauri_specta::Event;
-
     let remaining = get_current_mtp_devices();
     if !remaining.is_empty() {
         return;
@@ -463,9 +434,6 @@ fn restore_ptpcamerad_if_no_devices() {
     match super::macos_workaround::restore_ptpcamerad() {
         Ok(true) => {
             info!("Restored ptpcamerad (no MTP devices remaining)");
-            if let Some(app) = APP_HANDLE.get() {
-                let _ = MtpPtpcameradRestored.emit(app);
-            }
         }
         Ok(false) => {} // Wasn't suppressed
         Err(e) => warn!("Failed to restore ptpcamerad: {}", e),

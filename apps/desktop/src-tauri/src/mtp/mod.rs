@@ -38,10 +38,7 @@ pub use cmdr_mtp::{
     ConnectedDeviceInfo, DeviceWatch, MtpConnectionError, MtpConnectionManager, MtpDeviceInfo, MtpDisconnectReason,
     MtpVolumeRegistrar, list_mtp_devices,
 };
-pub use events::{
-    MtpDeviceConnected, MtpDeviceDisconnected, MtpExclusiveAccessError, MtpPermissionError, MtpPtpcameradRestored,
-    MtpPtpcameradSuppressed, MtpStorageRemoved,
-};
+pub use events::{MtpDeviceConnected, MtpDeviceDisconnected, MtpExclusiveAccessError, MtpPermissionError};
 pub use watcher::{set_mtp_enabled, set_mtp_enabled_flag, start_mtp_watcher};
 
 /// The manager [`install_connection_manager`] built.

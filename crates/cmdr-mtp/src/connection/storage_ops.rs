@@ -152,7 +152,7 @@ impl MtpConnectionManager {
         self.detach_storage_volume(device_id, storage_id);
         info!(target: "cmdr_mtp::connection", "MTP storage {storage_id} removed from {device_id}");
 
-        // Report it so the frontend drops the storage from the sidebar.
+        // Report it; detaching the volume above is what takes its row off the list.
         self.events.device_event(MtpDeviceEvent::StorageRemoved {
             device_id: device_id.to_string(),
             storage_id,

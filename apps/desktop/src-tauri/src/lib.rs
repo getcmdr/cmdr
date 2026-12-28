@@ -667,7 +667,7 @@ pub fn run() {
             // and a fresh launch with the FDA decision already made (allow path)
             // both call `start_mtp_watcher` after the gate has cleared.
             if !fda_gate::is_fda_pending_runtime() {
-                mtp::start_mtp_watcher(app.handle());
+                mtp::start_mtp_watcher();
             }
 
             // Follow the ADB server's device list (`host:track-devices`). Talks
