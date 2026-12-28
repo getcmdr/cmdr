@@ -3,7 +3,7 @@
   "preferenceDomain": "com.veszelovszki.cmdr",
   "windowsPolicyKey": "SOFTWARE\\Policies\\Rymd\\Cmdr",
   "groupPolicy": {
-    "revision": "1.1",
+    "revision": "1.2",
     "vendorCategory": "Rymd",
     "namespaceVendor": "Rymdskottkarra",
     "productCategory": "Cmdr",
@@ -78,6 +78,13 @@
       "kind": "bool",
       "displayName": "Turn off agent access",
       "explain": "Cmdr lets no agent in: the agent socket never starts, so no program can drive Cmdr through its MCP tools, and the \"Let agents use Cmdr\" setting stays off. An agent already connected is disconnected when the policy arrives.\n\nIf you disable or don't configure this policy, users choose in Cmdr's settings."
+    },
+    {
+      "name": "LicenseKey",
+      "kind": "string",
+      "displayName": "Cmdr license key",
+      "label": "License key:",
+      "explain": "Activates your organization's Cmdr license on this PC, with nothing for users to type. Paste the full license key, which works without a connection, or the short code (CMDR-XXXX-XXXX-XXXX), which needs one connection to api.getcmdr.com. Settings > License says that your organization manages the license, and users can't remove or change it. A license a user activated themselves is kept, and comes back when this policy goes.\n\nIf the key isn't valid, Cmdr works as it does without a license, and only Settings > License says so. Anyone who can read this PC's policies can read the key.\n\nIf you disable or don't configure this policy, users can enter a license key themselves."
     }
   ]
 }

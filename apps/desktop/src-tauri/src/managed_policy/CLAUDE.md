@@ -14,6 +14,7 @@ macOS reads the FORCED layer of the `com.veszelovszki.cmdr` preferences domain; 
   `override_watch.rs`: the live re-read of the `CMDR_MANAGED_PREFS_FILE` plist (debug and E2E builds).
 - `keys.rs`: key names and the one parse. `source.rs`: the source trait, the test-build plist file, the fake.
 - `agent.rs`: the five agent keys' typed answers (`agents()`), `AgentGrantPlace`.
+- `provisioning.rs`: `managed_license()`, the organization's `LicenseKey`, beside the policy.
 - `ceiling.rs`, `hosts.rs`: `MaxUpdateVersion` and `AllowedCloudAIHosts`. `egress.rs`: `allows(Egress)`. `refusal.rs`:
   `ManagedAiRefusal`. `locked.rs`: `locked_settings`, `refuses_write`, and `overlay`. `view.rs`: `ManagedPolicyView`,
   the command, the event. Frontend half: `apps/desktop/src/lib/managed-policy/CLAUDE.md`.
@@ -24,6 +25,8 @@ macOS reads the FORCED layer of the `com.veszelovszki.cmdr` preferences domain; 
   fails until a new key reaches both and `policies.json` (the definition the website and template read). ❌ In Rust,
   spell a key name only in `keys.rs`.
 - **Policy only restricts.** No key turns anything on; a key forced to its permissive value is "not managed".
+  `LicenseKey` gives something, so ❌ it never joins `ManagedPolicy`, `ALL_KEYS`, the view, or the security log.
+- **`LicenseKey` is a credential.** ❌ Never log, serialize, or send it; `ManagedLicenseKey` can't be printed.
 - **Only forced values count.** `CfPrefsSource` asks `CFPreferencesAppValueIsForced` before `CopyAppValue`, which
   merges the user's own `defaults write` too. ❌ Never read the domain any other way. On Windows only admins can write
   under `Policies`, so all of it counts.

@@ -37,6 +37,20 @@ pub(super) struct StoredLicense {
     pub short_code: Option<String>,
 }
 
+/// The secret-store entry holding [`ExchangedKey`] as JSON. ❗ Beside the person's own entry, never
+/// in it, so theirs is untouched while the organization manages the license.
+const MANAGED_SECRET_KEY: &str = "license.managed";
+
+/// The full key the server gave for the organization's short code, so an offline launch needs no
+/// server.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ExchangedKey {
+    /// Which managed value it was exchanged for (`managed_key::KeyBinding`).
+    pub binding: String,
+    pub license_key: String,
+}
+
 /// The slice of `license.json` this module touches: the tauri store in production, a map in tests.
 pub(super) trait LicenseFile {
     fn get(&self, key: &str) -> Option<Value>;
@@ -202,6 +216,36 @@ pub(super) fn clear(file: &impl LicenseFile, secrets: &dyn SecretStore) {
     file.delete(FILE_KEY_IN_SECRET_STORE);
     file.delete(FILE_KEY_LEGACY_LICENSE);
     file.delete(FILE_KEY_LEGACY_SHORT_CODE);
+}
+
+/// Keeps the key an organization's short code was exchanged for.
+pub(super) fn save_exchanged(secrets: &dyn SecretStore, key: &ExchangedKey) -> Result<(), SecretStoreError> {
+    let bytes = serde_json::to_vec(key)
+        .map_err(|e| SecretStoreError::Other(format!("Couldn't serialize the managed license entry: {e}")))?;
+    secrets.set(MANAGED_SECRET_KEY, &bytes)
+}
+
+/// The full key kept for the managed value `binding` names. A store that can't answer reads as
+/// "none": the short code is still there to exchange again.
+pub(super) fn load_exchanged(secrets: &dyn SecretStore, binding: &str) -> Option<String> {
+    match secrets.get(MANAGED_SECRET_KEY) {
+        Ok(bytes) => serde_json::from_slice::<ExchangedKey>(&bytes)
+            .ok()
+            .filter(|key| key.binding == binding)
+            .map(|key| key.license_key),
+        Err(SecretStoreError::NotFound(_)) => None,
+        Err(e) => {
+            log::warn!("Couldn't read the managed license from the secret store: {e}");
+            None
+        }
+    }
+}
+
+pub(super) fn clear_exchanged(secrets: &dyn SecretStore) {
+    match secrets.delete(MANAGED_SECRET_KEY) {
+        Ok(()) | Err(SecretStoreError::NotFound(_)) => {}
+        Err(e) => log::warn!("Couldn't remove the managed license from the secret store: {e}"),
+    }
 }
 
 /// What [`restore_marker`] did, for the log.

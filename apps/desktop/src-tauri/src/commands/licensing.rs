@@ -44,6 +44,13 @@ pub fn get_license_info(app: tauri::AppHandle) -> Option<licensing::LicenseInfo>
     licensing::get_license_info(&app)
 }
 
+/// How the license the organization manages is doing, or `null` when it manages none.
+#[tauri::command]
+#[specta::specta]
+pub fn get_managed_license_state(app: tauri::AppHandle) -> Option<licensing::ManagedLicenseState> {
+    licensing::managed_license_state(&app)
+}
+
 /// Mark the expiration modal as shown (so it won't show again).
 #[tauri::command]
 #[specta::specta]
@@ -58,7 +65,7 @@ pub fn mark_commercial_reminder_dismissed(app: tauri::AppHandle) {
     licensing::mark_commercial_reminder_dismissed(&app);
 }
 
-/// Reset license data (debug builds only). On a blocking task, since it deletes the Keychain entry.
+/// Reset the person's own license data. Does nothing while the organization manages the license. On a blocking task, since it deletes the Keychain entry.
 #[tauri::command]
 #[specta::specta]
 pub async fn reset_license(app: tauri::AppHandle) {

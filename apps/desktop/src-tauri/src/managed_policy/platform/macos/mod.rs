@@ -58,7 +58,7 @@ impl ManagedPrefsSource for CfPrefsSource {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::managed_policy::keys::{self, DISABLE_USAGE_STATS};
+    use crate::managed_policy::keys::{self, DISABLE_USAGE_STATS, LICENSE_KEY};
     use cmdr_os_shell::platform::cf_plist::{ScratchDomain, from_plist};
 
     #[test]
@@ -78,6 +78,24 @@ mod tests {
         let source = CfPrefsSource::synchronized(scratch.domain());
         assert_eq!(source.forced_value(DISABLE_USAGE_STATS), None);
         assert!(!keys::parse(&source).policy.is_managed());
+    }
+
+    /// The license is the one value a program would gain from planting.
+    #[test]
+    fn a_license_in_the_users_own_layer_is_not_the_organizations() {
+        let scratch = ScratchDomain::new("com.getcmdr.policytest.userlicense");
+        let value = from_plist(&plist::Value::String("CMDR-TEST-TEST-TEST".into())).expect("encode");
+        scratch.set(LICENSE_KEY, Some(&value));
+
+        let key = objc2_core_foundation::CFString::from_str(LICENSE_KEY);
+        let domain = objc2_core_foundation::CFString::from_str(scratch.domain());
+        assert!(
+            objc2_core_foundation::CFPreferencesCopyAppValue(&key, &domain).is_some(),
+            "the scratch write must be visible, or this test proves nothing"
+        );
+
+        let source = CfPrefsSource::synchronized(scratch.domain());
+        assert_eq!(keys::parse(&source).license, None);
     }
 
     #[test]

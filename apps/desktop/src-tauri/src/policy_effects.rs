@@ -28,6 +28,7 @@ fn apply<R: Runtime>(app: &AppHandle<R>, applied: &PolicyApplied) {
             stop_and_tell(app, change);
             crate::mcp::restore_after_policy(app, &change.old, &change.new);
         }
+        PolicyApplied::LicenseKeyChanged => crate::licensing::on_managed_key_changed(app),
     }
 }
 

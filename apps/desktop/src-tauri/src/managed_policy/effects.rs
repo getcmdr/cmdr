@@ -25,6 +25,9 @@ pub enum PolicyApplied {
     Change(PolicyChange),
     /// A change noticed before the app connected its effects, so before anything started.
     ChangeBeforeLaunch(PolicyChange),
+    /// `LicenseKey` came, changed, or went (`provisioning.rs`). It restricts nothing, so it's no
+    /// [`PolicyChange`], and it carries no value: licensing reads that itself.
+    LicenseKeyChanged,
 }
 
 type Effects = Arc<dyn Fn(PolicyApplied) + Send + Sync>;
@@ -76,6 +79,16 @@ impl Listener {
         };
         run_effects(PolicyApplied::Change(change));
     }
+
+    /// Tells of a changed `LicenseKey`. Before the connection there's nothing to tell: licensing
+    /// starts after it, and reads the key in force then.
+    fn tell_license(&self) {
+        let run_effects = match &*self.0.lock_ignore_poison() {
+            Connection::Waiting(_) => return,
+            Connection::Connected(effects) => Arc::clone(effects),
+        };
+        run_effects(PolicyApplied::LicenseKeyChanged);
+    }
 }
 
 /// The launch's part of `init`: connects the effects, which runs those of every change that came
@@ -99,6 +112,12 @@ pub(super) fn apply_change(change: PolicyChange) {
         summary(&change.old)
     );
     LISTENER.tell(change);
+}
+
+/// Logs that the managed license changed (❌ never the key), then has the app act on it.
+pub(super) fn apply_license_change() {
+    log::info!(target: "managed_policy", "The managed license key came, changed, or went");
+    LISTENER.tell_license();
 }
 
 /// Sends every window the policy now in force. One of the effects of a change, so its place in the
@@ -188,7 +207,9 @@ mod tests {
             let (when, change) = match applied {
                 PolicyApplied::Change(change) => ("live", change),
                 PolicyApplied::ChangeBeforeLaunch(change) => ("before", change),
-                PolicyApplied::Launch(_) => unreachable!("nothing launched"),
+                PolicyApplied::Launch(_) | PolicyApplied::LicenseKeyChanged => {
+                    unreachable!("no launch and no license here")
+                }
             };
             let keys = restricting(&change.new).join(" ");
             sink.lock_ignore_poison().push(format!("{when} {keys}"));

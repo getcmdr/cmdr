@@ -1,6 +1,7 @@
 //! The key names and the one pure parse from a source to a [`ManagedPolicy`]. The ONLY place a key
 //! name is spelled in Rust. Parse rules: `DETAILS.md` § Value parsing.
 
+use super::provisioning::{self, ProvisionedLicense};
 use super::source::ManagedPrefsSource;
 use super::{AgentGrantPlace, AgentPolicy, HostPattern, ManagedPolicy, UpdateCeiling};
 
@@ -20,7 +21,12 @@ pub const DISABLE_AGENT_GRANT_CONTENTS: &str = "DisableAgentGrantContents";
 pub const ALLOWED_AGENT_GRANT_PLACES: &str = "AllowedAgentGrantPlaces";
 pub const DISABLE_AGENT_GRANT_DEFAULTS: &str = "DisableAgentGrantDefaults";
 
-/// Every key Cmdr reads. The drift guard compares the sample profile and `/trust` against it.
+/// The one key that gives Cmdr something instead of restricting it: the organization's license.
+/// ❗ Not in [`ALL_KEYS`] and no part of [`ManagedPolicy`], so "policy only restricts" stays true;
+/// `provisioning.rs` reads it.
+pub const LICENSE_KEY: &str = "LicenseKey";
+
+/// Every key that restricts. The drift guard compares the sample profile and `/trust` against it.
 pub const ALL_KEYS: [&str; 15] = [
     DISABLE_USAGE_STATS,
     DISABLE_CRASH_AND_ERROR_REPORTS,
@@ -54,20 +60,23 @@ pub const UNPUBLISHED_KEYS: [&str; 4] = [
     DISABLE_AGENT_GRANT_DEFAULTS,
 ];
 
-/// Every key the public mirrors list, in [`ALL_KEYS`] order.
+/// Every key the public mirrors list: [`ALL_KEYS`] in order, then [`LICENSE_KEY`].
 #[cfg(test)]
 pub fn published_keys() -> Vec<&'static str> {
     ALL_KEYS
         .into_iter()
         .filter(|key| !UNPUBLISHED_KEYS.contains(key))
+        .chain([LICENSE_KEY])
         .collect()
 }
 
-/// A parse result: the policy, plus one line per value we couldn't read as written. The cache logs
+/// A parse result: the policy, the license beside it, plus one line per value we couldn't read as written. The cache logs
 /// the warnings when they change, so a bad profile warns once, not on every read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Parsed {
     pub policy: ManagedPolicy,
+    /// What `LicenseKey` holds. `None`: nothing manages the license.
+    pub license: Option<ProvisionedLicense>,
     pub warnings: Vec<String>,
 }
 
@@ -116,8 +125,10 @@ pub fn parse(source: &dyn ManagedPrefsSource) -> Parsed {
         .forced_value(ALLOWED_AGENT_GRANT_PLACES)
         .map(|value| read_places(&value, &mut warnings));
 
+    let license = provisioning::read_license(source, &mut warnings);
+
     for key in source.listed_keys() {
-        if !ALL_KEYS.contains(&key.as_str()) {
+        if key != LICENSE_KEY && !ALL_KEYS.contains(&key.as_str()) {
             // allowed-log-private: a managed-policy key an admin wrote, not the user's data
             log::debug!(target: "managed_policy", "Ignoring the unknown managed key {key:?}");
         }
@@ -143,6 +154,7 @@ pub fn parse(source: &dyn ManagedPrefsSource) -> Parsed {
                 allowed_places,
             },
         },
+        license,
         warnings,
     }
 }

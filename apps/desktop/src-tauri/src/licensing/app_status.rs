@@ -6,10 +6,16 @@
 //! - Caching that verdict, and the clock guard for time-limited licenses
 //! - Mock mode for local testing
 //!
+//! ❗ The license an organization manages wins over the person's own while it's there, whatever it's
+//! worth, and every reader here asks for it first (`managed_key.rs`). The store keys below are the
+//! person's; the managed one has its own slot (`managed_slot.rs`).
+//!
 //! What a license is worth offline is decided in `offline_policy.rs`.
 
 use crate::licensing::key_storage::{self, save_license_file};
-use crate::licensing::license_key::{self, LicenseInfo, get_license_info};
+use crate::licensing::license_key::{self, LicenseInfo, own_license_info};
+use crate::licensing::managed_key::{self, KeyState, ManagedKey};
+use crate::licensing::managed_slot;
 use crate::licensing::offline_policy::{self, CachedLicenseStatus, KeyTerms, LicenseState};
 use crate::licensing::status_listeners::tell_status_listeners;
 use crate::licensing::verification::{LicenseActivationError, SignedValidationAnswer};
@@ -48,6 +54,9 @@ const STORE_KEY_REMINDER_LAST_DISMISSED: &str = "commercial_reminder_last_dismis
 /// it, so setting the clock back doesn't stretch one. A verified server answer resets it.
 const STORE_KEY_CLOCK_HIGH_WATER: &str = "license_clock_high_water";
 
+/// Why the person can't change the license, for the log and the developer-facing error text.
+const MANAGED_REFUSAL: &str = "The organization manages this license";
+
 /// Current status of the application license.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -71,13 +80,97 @@ pub enum AppStatus {
     },
 }
 
+/// How the license the organization manages is doing, for Settings > License.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ManagedLicenseState {
+    /// It licenses this install.
+    Active,
+    /// It ran out.
+    Expired,
+    /// A short code that no server answered for yet. Cmdr keeps trying.
+    WaitingForServer,
+    /// Unreadable, invalid, unknown to the server, or revoked. Cmdr works as without a license.
+    NotWorking,
+}
+
+/// `None`: nothing manages the license, so it's the person's own.
+pub fn managed_license_state<R: Runtime>(app: &tauri::AppHandle<R>) -> Option<ManagedLicenseState> {
+    let key = managed_key::current(app)?;
+    if matches!(key.state, KeyState::ShortCode(_)) {
+        return Some(ManagedLicenseState::WaitingForServer);
+    }
+    Some(match managed_status(app, &key) {
+        AppStatus::Commercial { .. } => ManagedLicenseState::Active,
+        AppStatus::Expired { .. } => ManagedLicenseState::Expired,
+        AppStatus::Personal { .. } => ManagedLicenseState::NotWorking,
+    })
+}
+
+/// The license in force, if any: the organization's while it manages one, else the person's own.
+pub fn get_license_info<R: Runtime>(app: &tauri::AppHandle<R>) -> Option<LicenseInfo> {
+    match managed_key::current(app) {
+        Some(key) => match key.state {
+            KeyState::Verified(license) => Some(license.info),
+            KeyState::ShortCode(_) | KeyState::Refused => None,
+        },
+        None => own_license_info(app),
+    }
+}
+
+/// What the managed license is worth. Never a reminder or an expiration popup: the person can't act
+/// on either, so Settings > License is the one place that says anything.
+fn managed_status<R: Runtime>(app: &tauri::AppHandle<R>, key: &ManagedKey) -> AppStatus {
+    let unlicensed = AppStatus::Personal {
+        show_commercial_reminder: false,
+    };
+    let KeyState::Verified(license) = &key.state else {
+        return unlicensed;
+    };
+    let record = managed_slot::read(app, &key.binding);
+    let now = current_timestamp().max(record.as_ref().map_or(0, |record| record.clock_high_water));
+    let cached = record.as_ref().map(|record| &record.verdict);
+    let organization_name = organization_of(cached, &license.info);
+    match offline_policy::resolve_license_state(&terms_of(&license.info), cached, now) {
+        LicenseState::Active {
+            license_type,
+            expires_at,
+        } => AppStatus::Commercial {
+            license_type,
+            organization_name,
+            expires_at,
+        },
+        LicenseState::Expired { expired_at } => AppStatus::Expired {
+            organization_name,
+            expired_at,
+            show_modal: false,
+        },
+        LicenseState::Unlicensed => unlicensed,
+    }
+}
+
+fn terms_of(info: &LicenseInfo) -> KeyTerms {
+    KeyTerms {
+        license_type: info.license_type.as_deref().and_then(string_to_license_type),
+        expires_at: info.expires_at.clone(),
+    }
+}
+
+/// The server's name for the organization wins over the key's.
+fn organization_of(cached: Option<&CachedLicenseStatus>, info: &LicenseInfo) -> Option<String> {
+    cached
+        .and_then(|cached| cached.organization_name.clone())
+        .or_else(|| info.organization_name.clone())
+}
+
 /// Get the current application status.
 ///
 /// Priority:
 /// 1. Check for mock mode (debug and E2E builds only)
-/// 2. Check for stored license key
-/// 3. Validate with server if needed (every 7 days)
-/// 4. Fall back to cached status or personal use
+/// 2. Check for a license the organization manages
+/// 3. Check for stored license key
+/// 4. Validate with server if needed (every 7 days)
+/// 5. Fall back to cached status or personal use
 pub fn get_app_status<R: Runtime>(app: &tauri::AppHandle<R>) -> AppStatus {
     // In debug and E2E builds, check for mock mode first
     #[cfg(any(debug_assertions, feature = "playwright-e2e"))]
@@ -85,8 +178,12 @@ pub fn get_app_status<R: Runtime>(app: &tauri::AppHandle<R>) -> AppStatus {
         return status;
     }
 
+    if let Some(key) = managed_key::current(app) {
+        return managed_status(app, &key);
+    }
+
     // Check for a valid license key
-    let license_info = match get_license_info(app) {
+    let license_info = match own_license_info(app) {
         Some(info) => info,
         None => {
             return AppStatus::Personal {
@@ -99,7 +196,8 @@ pub fn get_app_status<R: Runtime>(app: &tauri::AppHandle<R>) -> AppStatus {
     get_cached_or_validate(app, &license_info)
 }
 
-/// Check if license needs re-validation (called by frontend to trigger async validation).
+/// Check if license needs re-validation (called by frontend to trigger async validation). Never for
+/// a managed one, which `managed_activation.rs` keeps up to date by itself.
 pub fn needs_validation<R: Runtime>(app: &tauri::AppHandle<R>) -> bool {
     // In mock mode, skip server validation entirely
     #[cfg(any(debug_assertions, feature = "playwright-e2e"))]
@@ -107,6 +205,10 @@ pub fn needs_validation<R: Runtime>(app: &tauri::AppHandle<R>) -> bool {
         return false;
     }
 
+    !managed_key::is_managed() && own_needs_validation(app)
+}
+
+fn own_needs_validation<R: Runtime>(app: &tauri::AppHandle<R>) -> bool {
     let store = match key_storage::license_store(app) {
         Ok(s) => s,
         Err(_) => return true,
@@ -124,7 +226,10 @@ pub fn needs_validation<R: Runtime>(app: &tauri::AppHandle<R>) -> bool {
 /// Check if a server validation has ever completed successfully.
 /// Returns false if no `last_validation_timestamp` exists (license was committed locally but never
 /// server-verified).
-pub fn has_been_validated(app: &tauri::AppHandle) -> bool {
+pub fn has_been_validated<R: Runtime>(app: &tauri::AppHandle<R>) -> bool {
+    if let Some(key) = managed_key::current(app) {
+        return managed_slot::read(app, &key.binding).is_some_and(|record| record.validated_at.is_some());
+    }
     let store = match key_storage::license_store(app) {
         Ok(s) => s,
         Err(_) => return false,
@@ -132,8 +237,10 @@ pub fn has_been_validated(app: &tauri::AppHandle) -> bool {
     store.get(STORE_KEY_LAST_VALIDATION).and_then(|v| v.as_u64()).is_some()
 }
 
-/// Validate the license with the server, and return the updated status. A given `transaction_id` is
-/// used directly (before a commit); `None` reads the stored license (the 7-day re-validation).
+/// Validate the person's own license with the server, and return the updated status. A given
+/// `transaction_id` is used directly (before a commit); `None` reads the stored license (the 7-day
+/// re-validation). While the organization manages the license there's nothing to ask here: no request
+/// goes out, `None` answers the status in force, and an activation is refused.
 pub async fn validate_license_async<R: Runtime>(
     app: &tauri::AppHandle<R>,
     transaction_id: Option<&str>,
@@ -146,10 +253,17 @@ pub async fn validate_license_async<R: Runtime>(
         return Ok(status);
     }
 
+    if managed_key::is_managed() {
+        return match transaction_id {
+            None => Ok(get_app_status(app)),
+            Some(_) => Err(MANAGED_REFUSAL.to_string()),
+        };
+    }
+
     // Resolve the transaction ID: use explicit parameter or fall back to stored license
     let resolved_transaction_id = match transaction_id {
         Some(id) => id.to_string(),
-        None => match get_license_info(app) {
+        None => match own_license_info(app) {
             Some(info) => info.transaction_id,
             None => {
                 return Ok(AppStatus::Personal {
@@ -166,7 +280,7 @@ pub async fn validate_license_async<R: Runtime>(
     // Periodic revalidation (no explicit transaction ID) can short-circuit; explicit activation
     // always goes through.
     if transaction_id.is_none() {
-        if !needs_validation(app) {
+        if !own_needs_validation(app) {
             // Another caller validated successfully while we waited for the lock.
             return Ok(get_app_status(app));
         }
@@ -199,6 +313,11 @@ pub async fn validate_license_async<R: Runtime>(
                 set_clock_high_water(app, server_now);
             }
 
+            // The answer is about the person's own license, which the organization's may have replaced
+            // while it was on its way.
+            if managed_key::is_managed() {
+                return Ok(get_app_status(app));
+            }
             Ok(response_to_app_status(app, &answer))
         }
         ValidationOutcome::Unverified => {
@@ -277,16 +396,9 @@ fn get_cached_or_validate<R: Runtime>(app: &tauri::AppHandle<R>, license_info: &
         .and_then(|store| store.get(STORE_KEY_CACHED_STATUS))
         .and_then(|v| serde_json::from_value(v).ok());
 
-    let key = KeyTerms {
-        license_type: license_info.license_type.as_deref().and_then(string_to_license_type),
-        expires_at: license_info.expires_at.clone(),
-    };
-    let organization_name = cached
-        .as_ref()
-        .and_then(|c| c.organization_name.clone())
-        .or_else(|| license_info.organization_name.clone());
+    let organization_name = organization_of(cached.as_ref(), license_info);
 
-    match offline_policy::resolve_license_state(&key, cached.as_ref(), effective_now(app)) {
+    match offline_policy::resolve_license_state(&terms_of(license_info), cached.as_ref(), effective_now(app)) {
         LicenseState::Active {
             license_type,
             expires_at,
@@ -395,12 +507,18 @@ pub fn mark_commercial_reminder_dismissed(app: &tauri::AppHandle) {
 /// Persist a verified license key and seed the cached status from it.
 /// This is the "save it" step: only call after verification confirms the key is good
 /// (or on network fallback when the key is crypto-valid but the server is unreachable).
-/// On `Err`, nothing was stored.
+/// On `Err`, nothing was stored. Refused while the organization manages the license: the person's own
+/// would be stored and not used, which looks like a broken activation.
 pub fn commit_license<R: Runtime>(
     app: &tauri::AppHandle<R>,
     license_key: &str,
     short_code: Option<&str>,
 ) -> Result<LicenseInfo, LicenseActivationError> {
+    if managed_key::is_managed() {
+        return Err(LicenseActivationError::StorageError {
+            detail: MANAGED_REFUSAL.to_string(),
+        });
+    }
     let info = license_key::store_license(app, license_key, short_code)?;
 
     // Write an initial cached status so get_app_status returns the correct license type
@@ -515,8 +633,14 @@ pub fn refresh_window_title<R: Runtime>(app: &tauri::AppHandle<R>) {
     }
 }
 
-/// Reset license data, returning the app to unlicensed (Personal) state.
+/// Reset the person's own license data, returning the app to unlicensed (Personal) state. Does nothing
+/// while the organization manages the license: theirs isn't the person's to remove, and the person's
+/// own waits untouched.
 pub fn reset_license<R: Runtime>(app: &tauri::AppHandle<R>) {
+    if managed_key::is_managed() {
+        log::info!("Kept the license as it is: {MANAGED_REFUSAL}");
+        return;
+    }
     license_key::clear_license_cache();
     key_storage::clear_stored_license(app);
     if let Ok(store) = key_storage::license_store(app) {
@@ -531,7 +655,7 @@ pub fn reset_license<R: Runtime>(app: &tauri::AppHandle<R>) {
     refresh_window_title(app);
 }
 
-fn current_timestamp() -> u64 {
+pub(super) fn current_timestamp() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or(Duration::ZERO)
@@ -598,198 +722,5 @@ fn get_mock_status<R: Runtime>(_app: &tauri::AppHandle<R>) -> Option<AppStatus> 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The title's words live in the catalog now, so these three pin the part
-    /// this function still owns: WHICH key each licence status maps to. They also
-    /// hold the locale lock and pin English, because `menu_t` reads a
-    /// process-wide catalog that another test writes — unpinned, they'd assert
-    /// English on a contributor's Hungarian Mac and fail.
-    #[test]
-    fn test_get_window_title_personal() {
-        let _guard = crate::intl::native_strings::lock_active_locale_for_tests();
-        crate::intl::set_language_preference(Some("en".to_string()));
-        let status = AppStatus::Personal {
-            show_commercial_reminder: false,
-        };
-        assert_eq!(get_window_title(&status), "Cmdr – Personal use only");
-    }
-
-    #[test]
-    fn test_get_window_title_personal_with_reminder() {
-        let _guard = crate::intl::native_strings::lock_active_locale_for_tests();
-        crate::intl::set_language_preference(Some("en".to_string()));
-        let status = AppStatus::Personal {
-            show_commercial_reminder: true,
-        };
-        assert_eq!(get_window_title(&status), "Cmdr – Personal use only");
-    }
-
-    #[test]
-    fn test_get_window_title_commercial() {
-        let status = AppStatus::Commercial {
-            license_type: LicenseType::CommercialSubscription,
-            organization_name: Some("Test Corp".to_string()),
-            expires_at: Some("2027-01-01".to_string()),
-        };
-        assert_eq!(get_window_title(&status), "Cmdr");
-    }
-
-    #[test]
-    fn test_get_window_title_commercial_perpetual() {
-        let status = AppStatus::Commercial {
-            license_type: LicenseType::CommercialPerpetual,
-            organization_name: None,
-            expires_at: None,
-        };
-        assert_eq!(get_window_title(&status), "Cmdr");
-    }
-
-    #[test]
-    fn test_get_window_title_expired() {
-        let _guard = crate::intl::native_strings::lock_active_locale_for_tests();
-        crate::intl::set_language_preference(Some("en".to_string()));
-        let status = AppStatus::Expired {
-            organization_name: Some("Old Corp".to_string()),
-            expired_at: "2026-01-01".to_string(),
-            show_modal: true,
-        };
-        assert_eq!(get_window_title(&status), "Cmdr – Personal use only");
-    }
-
-    #[test]
-    fn test_license_type_serialization() {
-        assert_eq!(
-            serde_json::to_string(&LicenseType::CommercialSubscription).unwrap(),
-            "\"commercial_subscription\""
-        );
-        assert_eq!(
-            serde_json::to_string(&LicenseType::CommercialPerpetual).unwrap(),
-            "\"commercial_perpetual\""
-        );
-    }
-
-    #[test]
-    fn test_app_status_personal_serialization() {
-        let status = AppStatus::Personal {
-            show_commercial_reminder: true,
-        };
-        let json = serde_json::to_string(&status).unwrap();
-        assert!(json.contains("\"type\":\"personal\""));
-        assert!(json.contains("\"showCommercialReminder\":true"));
-    }
-
-    #[test]
-    fn test_app_status_commercial_serialization() {
-        let status = AppStatus::Commercial {
-            license_type: LicenseType::CommercialSubscription,
-            organization_name: Some("Acme".to_string()),
-            expires_at: Some("2027-01-01".to_string()),
-        };
-        let json = serde_json::to_string(&status).unwrap();
-        assert!(json.contains("\"type\":\"commercial\""));
-        // Fields are camelCase due to serde rename_all
-        assert!(json.contains("Acme"));
-        assert!(json.contains("commercial_subscription")); // LicenseType is snake_case
-    }
-
-    #[test]
-    fn test_app_status_expired_serialization() {
-        let status = AppStatus::Expired {
-            organization_name: None,
-            expired_at: "2026-01-01".to_string(),
-            show_modal: true,
-        };
-        let json = serde_json::to_string(&status).unwrap();
-        assert!(json.contains("\"type\":\"expired\""));
-        // Fields are camelCase due to serde rename_all on AppStatus
-        assert!(json.contains("2026-01-01"));
-        assert!(json.contains("true")); // showModal value
-    }
-
-    #[test]
-    fn test_cached_license_status_round_trip() {
-        let cached = CachedLicenseStatus {
-            status: "active".to_string(),
-            license_type: Some(LicenseType::CommercialSubscription),
-            organization_name: Some("Test Inc".to_string()),
-            expires_at: Some("2027-06-15".to_string()),
-            cached_at: 1704067200,
-        };
-
-        let json = serde_json::to_string(&cached).unwrap();
-        let deserialized: CachedLicenseStatus = serde_json::from_str(&json).unwrap();
-
-        assert_eq!(deserialized.status, "active");
-        assert_eq!(deserialized.license_type, Some(LicenseType::CommercialSubscription));
-        assert_eq!(deserialized.organization_name, Some("Test Inc".to_string()));
-        assert_eq!(deserialized.expires_at, Some("2027-06-15".to_string()));
-        assert_eq!(deserialized.cached_at, 1704067200);
-    }
-
-    #[test]
-    fn test_failed_validation_recently() {
-        // Never failed
-        assert!(!failed_validation_recently(0, 1_000_000));
-        // Failed just now
-        assert!(failed_validation_recently(1_000_000, 1_000_000));
-        // Failed inside the cooldown window
-        assert!(failed_validation_recently(
-            1_000_000,
-            1_000_000 + FAILED_VALIDATION_RETRY_COOLDOWN_SECS - 1
-        ));
-        // Failed exactly at the cooldown boundary: retry allowed
-        assert!(!failed_validation_recently(
-            1_000_000,
-            1_000_000 + FAILED_VALIDATION_RETRY_COOLDOWN_SECS
-        ));
-    }
-
-    #[test]
-    fn test_commercial_reminder_interval_is_30_days() {
-        // Verify the constant is 30 days in seconds
-        assert_eq!(COMMERCIAL_REMINDER_INTERVAL_SECS, 30 * 24 * 60 * 60);
-    }
-
-    #[test]
-    fn test_expired_status_structure() {
-        // Test that expired status has correct structure
-        let status = AppStatus::Expired {
-            organization_name: Some("Expired Corp".to_string()),
-            expired_at: "2026-01-01T00:00:00Z".to_string(),
-            show_modal: true,
-        };
-        assert!(matches!(status, AppStatus::Expired { show_modal: true, .. }));
-
-        let status_no_modal = AppStatus::Expired {
-            organization_name: Some("Expired Corp".to_string()),
-            expired_at: "2026-01-01T00:00:00Z".to_string(),
-            show_modal: false,
-        };
-        assert!(matches!(status_no_modal, AppStatus::Expired { show_modal: false, .. }));
-    }
-
-    #[test]
-    fn test_commercial_status_structure() {
-        // Test commercial subscription
-        let subscription = AppStatus::Commercial {
-            license_type: LicenseType::CommercialSubscription,
-            organization_name: Some("Test Corporation".to_string()),
-            expires_at: Some("2027-01-10T00:00:00Z".to_string()),
-        };
-        if let AppStatus::Commercial { organization_name, .. } = subscription {
-            assert_eq!(organization_name, Some("Test Corporation".to_string()));
-        }
-
-        // Test commercial perpetual
-        let perpetual = AppStatus::Commercial {
-            license_type: LicenseType::CommercialPerpetual,
-            organization_name: Some("Perpetual Inc.".to_string()),
-            expires_at: None,
-        };
-        if let AppStatus::Commercial { expires_at, .. } = perpetual {
-            assert_eq!(expires_at, None);
-        }
-    }
-}
+#[path = "app_status_test.rs"]
+mod tests;

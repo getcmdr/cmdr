@@ -32,7 +32,9 @@ pub fn at_startup(
     refresh_command_label: CommandLabelRefresh<tauri::Wry>,
 ) -> tauri::Result<()> {
     // Check if there's an existing license (for menu text)
-    let has_existing_license = licensing::get_license_info(app.handle()).is_some();
+    // One the organization manages counts even when it doesn't work: there's no key to enter then.
+    let has_existing_license =
+        licensing::managed_license_state(app.handle()).is_some() || licensing::get_license_info(app.handle()).is_some();
 
     // The menu bar is built next, and it reads the catalog through
     // `menu_t`, so the language the user pinned (or `'system'`, meaning

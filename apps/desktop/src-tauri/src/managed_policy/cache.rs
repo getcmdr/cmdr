@@ -9,6 +9,7 @@ use crate::ignore_poison::{IgnorePoison, RwLockIgnorePoison};
 use super::ManagedPolicy;
 use super::effects::{self, PolicyApplied, PolicyChange};
 use super::keys::{self, Parsed};
+use super::provisioning::ProvisionedLicense;
 
 /// Names a plist file that replaces the managed layer, in debug and E2E builds only.
 #[cfg(any(debug_assertions, feature = "playwright-e2e", test))]
@@ -30,16 +31,19 @@ pub fn current() -> Arc<ManagedPolicy> {
     CACHE.current()
 }
 
+/// The license the organization manages, from the same read pass as [`current`]. `None`: nothing
+/// manages it. ❌ Never derive a restriction from it: it's beside the policy, not in it.
+pub fn managed_license() -> Option<ProvisionedLicense> {
+    CACHE.license()
+}
+
 /// Re-reads the policy now and applies a change (event plus immediate stops). Blocking: call it off
-/// the main thread. Returns whether the policy changed.
+/// the main thread. Returns whether the policy or the managed license changed.
 pub fn refresh() -> bool {
-    match CACHE.refresh() {
-        Some(change) => {
-            effects::apply_change(change);
-            true
-        }
-        None => false,
-    }
+    let reread = CACHE.refresh();
+    let changed = reread.changed_anything();
+    reread.apply();
+    changed
 }
 
 /// The policy as it is right now, for a path about to send bytes off the Mac (rule 6). Reads
@@ -58,11 +62,9 @@ pub async fn for_egress() -> Arc<ManagedPolicy> {
 
 /// Re-reads on a blocking thread, and runs a change's effects there too. ❗ Not after the `await`:
 /// a caller dropped while it waits would leave the new policy in the cache with its stops never run.
-async fn reread_for_egress(reread: impl FnOnce() -> Option<PolicyChange> + Send + 'static) {
+async fn reread_for_egress(reread: impl FnOnce() -> Reread + Send + 'static) {
     let applied = tauri::async_runtime::spawn_blocking(move || {
-        if let Some(change) = reread() {
-            effects::apply_change(change);
-        }
+        reread().apply();
     });
     if let Err(e) = applied.await {
         log::warn!(target: "managed_policy", "The egress policy read panicked ({e}); using the cached policy");
@@ -122,8 +124,33 @@ fn read_configured_source() -> Parsed {
     keys::parse(&*super::platform::system_source())
 }
 
+/// What a re-read found changed.
+#[derive(Debug, Default)]
+struct Reread {
+    policy: Option<PolicyChange>,
+    license_changed: bool,
+}
+
+impl Reread {
+    fn changed_anything(&self) -> bool {
+        self.policy.is_some() || self.license_changed
+    }
+
+    /// Runs what the change sets off, on this thread. ❗ The policy first: its order is a security
+    /// promise (`policy_effects.rs`), and a license waits.
+    fn apply(self) {
+        if let Some(change) = self.policy {
+            effects::apply_change(change);
+        }
+        if self.license_changed {
+            effects::apply_license_change();
+        }
+    }
+}
+
 struct Snapshot {
     policy: Arc<ManagedPolicy>,
+    license: Option<ProvisionedLicense>,
     warnings: Vec<String>,
     read_at: Instant,
 }
@@ -133,6 +160,7 @@ impl Snapshot {
         log_warnings(&parsed.warnings);
         Self {
             policy: Arc::new(parsed.policy),
+            license: parsed.license,
             warnings: parsed.warnings,
             read_at: Instant::now(),
         }
@@ -173,25 +201,29 @@ impl PolicyCache {
         Arc::clone(&self.state().read_ignore_poison().policy)
     }
 
+    fn license(&self) -> Option<ProvisionedLicense> {
+        self.state().read_ignore_poison().license.clone()
+    }
+
     fn is_fresh(&self, max_age: Duration) -> bool {
         self.state().read_ignore_poison().read_at.elapsed() < max_age
     }
 
-    fn refresh(&self) -> Option<PolicyChange> {
+    fn refresh(&self) -> Reread {
         self.reload(None)
     }
 
-    fn refresh_if_older_than(&self, max_age: Duration) -> Option<PolicyChange> {
+    fn refresh_if_older_than(&self, max_age: Duration) -> Reread {
         self.reload(Some(max_age))
     }
 
     /// Reads the source again (unless a read under `max_age` old already happened while this one
-    /// waited its turn) and swaps the result in. Returns the change, if the policy changed.
-    fn reload(&self, max_age: Option<Duration>) -> Option<PolicyChange> {
+    /// waited its turn) and swaps the result in. Returns what changed.
+    fn reload(&self, max_age: Option<Duration>) -> Reread {
         let state = self.state();
         let _turn = self.refresh_lock.lock_ignore_poison();
         if max_age.is_some_and(|max_age| self.is_fresh(max_age)) {
-            return None;
+            return Reread::default();
         }
         let parsed = (self.load)();
 
@@ -201,12 +233,17 @@ impl PolicyCache {
             snapshot.warnings = parsed.warnings;
         }
         snapshot.read_at = Instant::now();
-        if *snapshot.policy == parsed.policy {
-            return None;
+        let license_changed = snapshot.license != parsed.license;
+        snapshot.license = parsed.license;
+        let policy = (*snapshot.policy != parsed.policy).then(|| {
+            let new = Arc::new(parsed.policy);
+            let old = std::mem::replace(&mut snapshot.policy, Arc::clone(&new));
+            PolicyChange { old, new }
+        });
+        Reread {
+            policy,
+            license_changed,
         }
-        let new = Arc::new(parsed.policy);
-        let old = std::mem::replace(&mut snapshot.policy, Arc::clone(&new));
-        Some(PolicyChange { old, new })
     }
 }
 
@@ -214,7 +251,7 @@ impl PolicyCache {
 mod tests {
     use super::*;
     use crate::managed_policy::UpdatePolicy;
-    use crate::managed_policy::keys::{DISABLE_UPDATES, DISABLE_USAGE_STATS};
+    use crate::managed_policy::keys::{DISABLE_UPDATES, DISABLE_USAGE_STATS, LICENSE_KEY};
     use crate::managed_policy::source::FakeSource;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::mpsc;
@@ -238,10 +275,13 @@ mod tests {
         let (finish_read, read_waits) = mpsc::channel();
         let mut request = Box::pin(reread_for_egress(move || {
             read_waits.recv().expect("the test lets it finish");
-            Some(PolicyChange {
-                old: Arc::new(ManagedPolicy::default()),
-                new: Arc::new(updates_off().policy),
-            })
+            Reread {
+                policy: Some(PolicyChange {
+                    old: Arc::new(ManagedPolicy::default()),
+                    new: Arc::new(updates_off().policy),
+                }),
+                license_changed: false,
+            }
         }));
         tokio::select! {
             biased;
@@ -273,12 +313,65 @@ mod tests {
         assert!(cache.current().usage_stats_disabled());
         assert!(!matches!(cache.current().updates(), UpdatePolicy::Disabled));
 
-        let change = cache.refresh().expect("the second read changes the policy");
+        let change = cache.refresh().policy.expect("the second read changes the policy");
         assert!(!matches!(change.old.updates(), UpdatePolicy::Disabled));
         assert_eq!(change.new.updates(), UpdatePolicy::Disabled);
         assert_eq!(cache.current().updates(), UpdatePolicy::Disabled);
 
-        assert!(cache.refresh().is_none(), "the same policy again is no change");
+        assert!(
+            !cache.refresh().changed_anything(),
+            "the same policy again is no change"
+        );
+    }
+
+    /// A `LicenseKey` alone moves no restriction, so the policy comparison can't see it.
+    #[test]
+    fn a_license_that_comes_changes_or_goes_is_a_change_of_its_own() {
+        static COUNT: AtomicUsize = AtomicUsize::new(0);
+        fn license_scripted() -> Parsed {
+            let key = |text: &str| vec![(LICENSE_KEY, plist::Value::String(text.into()))];
+            keys::parse(&FakeSource::with(&match COUNT.fetch_add(1, Ordering::SeqCst) {
+                0 => vec![],
+                1 | 2 => key("CMDR-TEST-TEST-0001"),
+                3 => key("CMDR-TEST-TEST-0002"),
+                _ => vec![],
+            }))
+        }
+        let cache = PolicyCache::new(license_scripted);
+        assert!(cache.license().is_none());
+
+        let mut changes = Vec::new();
+        for _ in 0..4 {
+            let reread = cache.refresh();
+            assert!(reread.policy.is_none(), "a license restricts nothing");
+            changes.push((reread.license_changed, cache.license().is_some()));
+        }
+
+        assert_eq!(changes, [(true, true), (false, true), (true, true), (true, false)]);
+    }
+
+    /// One read can find both. The policy's stops are over before the license hears.
+    #[test]
+    fn a_policy_change_goes_before_a_license_change() {
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        let sink = Arc::clone(&heard);
+        effects::connect_for_test(move |applied| {
+            sink.lock_ignore_poison().push(match applied {
+                PolicyApplied::LicenseKeyChanged => "license",
+                _ => "policy",
+            });
+        });
+
+        Reread {
+            policy: Some(PolicyChange {
+                old: Arc::new(ManagedPolicy::default()),
+                new: Arc::new(updates_off().policy),
+            }),
+            license_changed: true,
+        }
+        .apply();
+
+        assert_eq!(*heard.lock_ignore_poison(), ["policy", "license"]);
     }
 
     #[test]
@@ -293,11 +386,11 @@ mod tests {
         assert_eq!(COUNT.load(Ordering::SeqCst), 1);
 
         assert!(cache.is_fresh(Duration::from_secs(60)));
-        assert!(cache.refresh_if_older_than(Duration::from_secs(60)).is_none());
+        assert!(!cache.refresh_if_older_than(Duration::from_secs(60)).changed_anything());
         assert_eq!(COUNT.load(Ordering::SeqCst), 1, "a fresh cache isn't re-read");
 
         assert!(!cache.is_fresh(Duration::ZERO));
-        assert!(cache.refresh_if_older_than(Duration::ZERO).is_none());
+        assert!(!cache.refresh_if_older_than(Duration::ZERO).changed_anything());
         assert_eq!(COUNT.load(Ordering::SeqCst), 2, "a stale cache is re-read");
     }
 }

@@ -156,7 +156,7 @@ impl ManagedPrefsSource for RegistryPolicy {
 mod tests {
     use super::*;
     use crate::managed_policy::keys::{
-        self, ALLOWED_CLOUD_AI_HOSTS, DISABLE_AI, DISABLE_UPDATES, DISABLE_USAGE_STATS, MAX_UPDATE_VERSION,
+        self, ALLOWED_CLOUD_AI_HOSTS, DISABLE_AI, DISABLE_UPDATES, DISABLE_USAGE_STATS, LICENSE_KEY, MAX_UPDATE_VERSION,
     };
     use plist::Value;
 
@@ -323,12 +323,42 @@ mod tests {
                 ),
             };
             assert!(on.warnings.is_empty(), "{name}: {:?}", on.warnings);
+            if name == LICENSE_KEY {
+                assert!(on.license.is_some(), "the license is read");
+                assert!(keys::restricting(&on.policy).is_empty(), "and restricts nothing");
+                continue;
+            }
             assert_eq!(
                 keys::restricting(&on.policy),
                 vec![name],
                 "the policy {name} must restrict"
             );
         }
+    }
+
+    /// The license follows the same rule: the machine's wins, and only a `REG_SZ` can hold one.
+    #[test]
+    fn the_license_reads_from_the_registry() {
+        let hive = |text: &str| Hive {
+            values: vec![entry(LICENSE_KEY, REG_SZ, sz(text))],
+            lists: Vec::new(),
+        };
+        let license = |hive: Hive| keys::parse(&RegistryPolicy::merge(hive, Hive::default())).license;
+        let merged = keys::parse(&RegistryPolicy::merge(
+            hive("CMDR-TEST-TEST-0001"),
+            hive("CMDR-TEST-TEST-0002"),
+        ));
+        assert_eq!(merged.license, license(hive("CMDR-TEST-TEST-0001")));
+        assert_ne!(merged.license, license(hive("CMDR-TEST-TEST-0002")));
+
+        let binary = Hive {
+            values: vec![entry(LICENSE_KEY, REG_BINARY, vec![1, 2, 3])],
+            lists: Vec::new(),
+        };
+        assert_eq!(
+            license(binary),
+            Some(crate::managed_policy::ProvisionedLicense::Unreadable)
+        );
     }
 
     /// Every key reads off registry types the way the same plist value would, so a GPO and a
