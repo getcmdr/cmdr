@@ -72,6 +72,12 @@ fn paths(list: &NotTransferred) -> Vec<&str> {
     list.not_sure.iter().map(|item| &*item.path).collect()
 }
 
+/// Waits for `nas` to lose its session.
+async fn until_gone(nas: &OutageVolume) {
+    let is_gone = || nas.connection_state() != Some(ConnectionState::Direct);
+    cmdr_fs::testing::wait_until_async(Duration::from_secs(60), "the server to go", is_gone).await;
+}
+
 impl Nas {
     /// `at_once`: how many files go at once.
     async fn new(carries_on: bool, at_once: usize) -> Self {
@@ -207,9 +213,7 @@ async fn a_landing_that_rode_out_the_drop_is_no_ones_doubt() {
         }
         let nas = Arc::clone(&rig.nas);
         let comes_back = async move {
-            while nas.connection_state() == Some(ConnectionState::Direct) {
-                tokio::time::sleep(Duration::from_millis(100)).await;
-            }
+            until_gone(&nas).await;
             nas.become_reachable();
         };
         let (ended, ()) = tokio::join!(rig.run(true), comes_back);
@@ -229,9 +233,7 @@ async fn a_cancel_while_a_landing_is_in_doubt_lists_it() {
         rig.nas.drop_at_rename(1, SIDES[1]);
         let (nas, state) = (Arc::clone(&rig.nas), Arc::clone(&rig.state));
         let cancels = async move {
-            while nas.connection_state() == Some(ConnectionState::Direct) {
-                tokio::time::sleep(Duration::from_millis(100)).await;
-            }
+            until_gone(&nas).await;
             state.request_stop(StopRequest::KeepPartials).expect("it runs");
         };
         let (ended, ()) = tokio::join!(rig.run(true), cancels);

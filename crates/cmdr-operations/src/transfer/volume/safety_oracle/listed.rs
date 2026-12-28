@@ -96,7 +96,7 @@ pub(super) fn assert_list_is_true(
         let held = held_in(before, transfer, &item.path);
         assert!(
             item.files == held,
-            "{LIST_UNTRUE}: it says it counted {item:?}, which holds {held} files\n  after:{}",
+            "{LIST_UNTRUE}: it says it counted {item:?}, and the count is {held}\n  after:{}",
             scene(after, ctx)
         );
     }

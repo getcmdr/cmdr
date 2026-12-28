@@ -356,10 +356,7 @@ async fn run(
                             .asides_out_of_reach
                             .push((volume, name.wire().into_owned()));
                     }
-                    if matches!(
-                        step.interrupt.kind,
-                        InterruptKind::SessionGone | InterruptKind::LostLanding { .. }
-                    ) {
+                    if step.interrupt.kind.ends_the_session() {
                         // The session stayed away until the step settled; the
                         // server comes back, so the next step's wait reconnects.
                         if let Some(outage) = &sides.get(fired.side).outage {

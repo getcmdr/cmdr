@@ -91,9 +91,8 @@ pub(super) struct SourceSweep {
     /// paths inside a directory merge, each with why. Never in `landed_files` either, so this
     /// only decides what the sweep SAYS about a source, not what it removes.
     skipped: HashMap<PathBuf, NotLanded>,
-    /// Links back up their own path the scan left out
-    /// (`ScanResult::loops_left_out`), and the folders it couldn't open (`ScanResult::unreadable`):
-    /// known, so no newcomer, and never looked into.
+    /// What the scan left out itself, links back up their own path (`ScanResult::loops_left_out`) and
+    /// folders it couldn't open (`ScanResult::unreadable`): no newcomer, and never looked into.
     loops: HashSet<PathBuf>,
     /// Where the move landed, when nobody was warned about extra data streams its
     /// drive can't store: an original that would lose some stays.

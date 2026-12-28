@@ -353,6 +353,11 @@ seeds! {
         carrying_on(led_nowhere(vec![
             with_fault(transfer(Move, (B, 11, 0b11), (A, 1), Skip), Fault::LostDone(24)),
         ])) => ["failed, not sure of 1"];
+    // An empty one, which nothing but the move's own list keeps from its last sweep.
+    a_staged_move_leaves_an_empty_folder_that_wont_open:
+        carrying_on(led_nowhere(vec![
+            with_fault(transfer(Move, (B, EMPTY, 0b1000), (A, 1), Skip), Fault::ClosedFolder(INBOX - 1)),
+        ])) => ["completed but for 1"];
     a_copy_whose_landing_went_unanswered_names_the_file:
         carrying_on(twins(vec![
             with_fault(transfer(Copy, (A, NOTES, 0b11), (B, INBOX), Skip), Fault::LostUndone(0)),

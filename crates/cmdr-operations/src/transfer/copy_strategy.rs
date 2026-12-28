@@ -141,6 +141,8 @@ pub(super) struct StrategyCopyOutcome {
     /// Empty unless the caller asked for [`PostLanding::HandBack`] and the file
     /// has an ACL or flags that would refuse its next rename.
     pub handed_back: LandedMetadata,
+    /// Whether the file's bytes came off its drive. An APFS clone reads none.
+    pub read_the_source: bool,
 }
 
 /// How the bytes of one local file get from source to destination.
@@ -169,21 +171,6 @@ pub(super) enum LocalCopyStrategy {
     /// the chunked loop as its per-file fallback where the call can't apply.
     #[cfg(target_os = "windows")]
     WindowsCopyFileEx,
-}
-
-impl LocalCopyStrategy {
-    /// Whether a copy that went through read the file's bytes off its drive. An APFS clone reads none.
-    fn reads_the_source(self) -> bool {
-        match self {
-            #[cfg(target_os = "macos")]
-            Self::AppleClone => false,
-            Self::Chunked => true,
-            #[cfg(target_os = "linux")]
-            Self::KernelCopyRange => true,
-            #[cfg(target_os = "windows")]
-            Self::WindowsCopyFileEx => true,
-        }
-    }
 }
 
 /// Picks the mechanism for copying `source` to `dest`.
@@ -251,7 +238,7 @@ pub(super) fn copy_file_with_strategy(
     };
     let copied = copy_file_using(strategy, state, source, dest, onto, post_landing, Some(&noting));
     match &copied {
-        Ok(outcome) if strategy.reads_the_source() => state.carry_on.read_whole(before, outcome.bytes),
+        Ok(outcome) if outcome.read_the_source => state.carry_on.read_whole(before, outcome.bytes),
         _ => {}
     }
     copied.map_err(|error| bad_spot::told_apart(error, source, read_so_far.get(), state))
@@ -291,6 +278,7 @@ pub(super) fn copy_file_using(
                 bytes: landed.bytes,
                 data_covered: true,
                 handed_back: landed.handed_back,
+                read_the_source: false,
             })
         }
         LocalCopyStrategy::Chunked => {
@@ -303,6 +291,7 @@ pub(super) fn copy_file_using(
                 bytes: landed.bytes,
                 data_covered: true,
                 handed_back: landed.handed_back,
+                read_the_source: true,
             })
         }
         #[cfg(target_os = "linux")]
@@ -333,6 +322,7 @@ pub(super) fn copy_file_using(
                 bytes: landed.bytes,
                 data_covered: chunked,
                 handed_back: landed.handed_back,
+                read_the_source: true,
             })
         }
         #[cfg(target_os = "windows")]
@@ -384,6 +374,7 @@ pub(super) fn copy_file_using(
                 bytes: landed.bytes,
                 data_covered: true,
                 handed_back: landed.handed_back,
+                read_the_source: true,
             })
         }
     }

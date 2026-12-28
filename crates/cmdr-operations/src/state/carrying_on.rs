@@ -3,6 +3,7 @@
 
 use std::sync::atomic::Ordering;
 
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::ignore_poison::IgnorePoison;
 
 use super::WriteOperationState;
@@ -35,6 +36,12 @@ impl WriteOperationState {
                 // A drive that left answers like a missing file, and only the mount table knows.
                 && self.sides.as_ref().is_none_or(|sides| sides.vanished_side(None).is_none())
         })
+    }
+
+    /// Nobody can tell whether what was to land at `place` did.
+    pub(crate) fn note_landing_in_doubt(&self, place: &AppPath) {
+        self.landing_in_doubt.store(true, Ordering::Relaxed);
+        self.carry_on.not_sure.may_have_landed(|| place.wire().into_owned());
     }
 
     /// Whether a landing left something at the destination that only a stopped operation's message

@@ -258,8 +258,7 @@ const TOTAL_SHOWS_AFTER: Duration = if cfg!(test) {
 
 /// Bridges the mutator's control seam to the operation's live state: cancel from
 /// `OperationIntent`, pause from the `PauseGate`, throttled progress events, the
-/// downloads-watcher ignore registration for the temp + final paths, and the E2E
-/// per-entry pacing.
+/// downloads-watcher ignore registration for both paths, and the E2E per-entry pacing.
 pub(super) struct MutatorHooks {
     state: Arc<WriteOperationState>,
     events: Arc<dyn OperationEventSink>,

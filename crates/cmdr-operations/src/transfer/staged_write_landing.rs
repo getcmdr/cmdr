@@ -9,7 +9,6 @@
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 
 use super::super::super::carry::NobodyToTell;
 use super::super::super::in_flight_temps::{self, TrackedRecord};
@@ -325,12 +324,7 @@ impl Landing {
 impl Drop for Landing {
     fn drop(&mut self) {
         if self.in_doubt {
-            self.state.landing_in_doubt.store(true, Ordering::Relaxed);
-            let place = &self.final_path;
-            self.state
-                .carry_on
-                .not_sure
-                .may_have_landed(|| place.wire().into_owned());
+            self.state.note_landing_in_doubt(&self.final_path);
         }
         self.keep_landing();
         if let Some(aside) = self.aside.take() {
