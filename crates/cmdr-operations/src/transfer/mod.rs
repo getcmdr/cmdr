@@ -9,6 +9,8 @@
 //! resolution, transfer driver design, platform-specific copy backends, and
 //! volume-aware copy/move details.
 
+#[cfg(not(target_family = "wasm"))]
+mod bad_spot;
 pub(super) mod checkpoint_stream;
 #[cfg(not(target_family = "wasm"))]
 pub(super) mod chunked_copy;

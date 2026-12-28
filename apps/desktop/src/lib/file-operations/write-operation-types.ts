@@ -420,6 +420,9 @@ export type WriteOperationError =
   // The share only accepts encrypted connections, and the connection agreed on no way to encrypt.
   | { type: 'smb_encryption_unavailable'; path: string }
   | { type: 'read_error'; path: string; message: string }
+  // The source's drive couldn't read the file: a bad spot on it, or a drive that's dying. Only an
+  // operation told to carry on past a failure tells it apart from `read_error` and `io_error`.
+  | { type: 'source_damaged'; path: string; message: string }
   | { type: 'write_error'; path: string; message: string }
   | { type: 'name_too_long'; path: string }
   | { type: 'invalid_name'; path: string; message: string }

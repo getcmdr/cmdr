@@ -38,7 +38,25 @@ pub(crate) struct CarryOn {
     /// The places where a folder took a file's name, or a file a folder's.
     replaced: Mutex<Vec<String>>,
     broken_archive: Mutex<Option<WriteOperationError>>,
+    bad_spots: Mutex<BadSpots>,
 }
+
+/// The files the source's drive couldn't read ([`WriteOperationError::SourceDamaged`]).
+// DEFAULT-OK: none yet.
+#[derive(Debug, Default)]
+struct BadSpots {
+    met: usize,
+    /// How many of them since a file was last read whole.
+    in_a_row: usize,
+}
+
+/// This many files in a row that the drive couldn't read is a drive that's dying, ❌ not that many bad
+/// spots: the operation stops on the last of them.
+pub(crate) const BAD_SPOTS_IN_A_ROW: usize = 3;
+
+/// How many bad spots an operation had met as it began to read a file ([`CarryOn::before_a_read`]).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct BeforeARead(usize);
 
 // DEFAULT-OK: nothing left out yet.
 #[derive(Debug, Default)]
@@ -86,6 +104,8 @@ impl CarryOn {
             && match after(failed.error) {
                 After::GoOn => true,
                 After::GoOnIfOnlyTheItemLeft => failed.source == SourceLook::OnlyTheItemLeft,
+                // ❗ Counted whatever the look says.
+                After::GoOnIfTheDriveAnswers => self.is_one_more_bad_spot() && failed.source == SourceLook::BothAnswer,
                 After::Stop => false,
             }
             && failed.at_its_place != AtItsPlace::OriginalMissing
@@ -163,6 +183,29 @@ impl CarryOn {
         self.broken_archive.lock_ignore_poison().clone()
     }
 
+    /// Asked right before a file is read, for [`Self::read_whole`].
+    pub(crate) fn before_a_read(&self) -> BeforeARead {
+        BeforeARead(self.bad_spots.lock_ignore_poison().met)
+    }
+
+    /// All of a file's `bytes` were read off the source, so its drive still works. ❗ Not where a bad
+    /// spot came up while it was read, by another task: the file may have been read before that. Nor by
+    /// one without a byte, which asked the drive nothing.
+    pub(crate) fn read_whole(&self, before: BeforeARead, bytes: u64) {
+        let mut bad_spots = self.bad_spots.lock_ignore_poison();
+        if bytes > 0 && bad_spots.met == before.0 {
+            bad_spots.in_a_row = 0;
+        }
+    }
+
+    /// Whether the drive may still be fine with one more file it couldn't read.
+    fn is_one_more_bad_spot(&self) -> bool {
+        let mut bad_spots = self.bad_spots.lock_ignore_poison();
+        bad_spots.met += 1;
+        bad_spots.in_a_row += 1;
+        bad_spots.in_a_row < BAD_SPOTS_IN_A_ROW
+    }
+
     /// How many files it left out so far.
     pub(crate) fn files_left_out(&self) -> usize {
         self.left_out.lock_ignore_poison().files
@@ -188,14 +231,16 @@ impl NotLanded {
     }
 }
 
-/// What a look at the source said about an item that wasn't found.
+/// What a look at the source said about an item that wasn't found, or whose bytes couldn't be read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SourceLook {
     /// Nobody looked.
     NotAsked,
     /// The item is gone and the folder it was in is there: one file that left.
     OnlyTheItemLeft,
-    /// Anything else: the folder is gone too, the item is there after all, or no answer.
+    /// The item is there, and so is the folder it's in: the drive still answers.
+    BothAnswer,
+    /// Anything else, no answer included.
     CantTell,
 }
 
@@ -245,6 +290,9 @@ enum After {
     /// It's about this item alone if the item left by itself. A source that went as a whole gives the
     /// same answer.
     GoOnIfOnlyTheItemLeft,
+    /// It's about this item alone while the drive it's on still answers, and reads others. One that's
+    /// dying starts the same way.
+    GoOnIfTheDriveAnswers,
     /// It's about every item, or something the person has to hear about now, or nobody can tell.
     Stop,
 }
@@ -255,6 +303,7 @@ fn after(error: &WriteOperationError) -> After {
     use WriteOperationError as E;
     match error {
         E::SourceNotFound { .. } => After::GoOnIfOnlyTheItemLeft,
+        E::SourceDamaged { .. } => After::GoOnIfTheDriveAnswers,
 
         // One item's own: its rights, its name, its bytes, or what stands in its place.
         E::PermissionDenied { .. }
@@ -346,7 +395,8 @@ fn after(error: &WriteOperationError) -> After {
         | E::ArchiveEncryptedEntry { .. }
         | E::ArchiveEntryUnderFile { .. }
         | E::ArchiveEntryNotFound { .. }
-        // Nobody can tell whose these are: a bad sector and a dying drive answer the same.
+        // Nobody can tell whose these are. A read that the source's own drive refused has a type of its
+        // own, and what these hold is the rest: a folder, a write, a share, a drive nobody could ask.
         | E::ReadError { .. }
         | E::WriteError { .. }
         | E::IoError { .. } => After::Stop,

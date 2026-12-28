@@ -404,6 +404,14 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
       message: 'os error 5: Input/output error (block 2,398,112)',
     },
   },
+  source_damaged: {
+    operationType: 'copy',
+    error: {
+      type: 'source_damaged',
+      path: '/Volumes/Tëstkamera/DCIM/104MSDCF/DSC09241.ARW',
+      message: 'os error 5: Input/output error (block 2,398,112)',
+    },
+  },
   write_error: {
     operationType: 'copy',
     error: {

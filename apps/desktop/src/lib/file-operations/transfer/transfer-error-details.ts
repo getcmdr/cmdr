@@ -46,6 +46,7 @@ const pathOnlyTypes = new Set<WriteOperationError['type']>([
 /** Error types where technical details include path + error message. */
 const pathAndMessageTypes = new Set<WriteOperationError['type']>([
   'read_error',
+  'source_damaged',
   'write_error',
   'invalid_name',
   'io_error',

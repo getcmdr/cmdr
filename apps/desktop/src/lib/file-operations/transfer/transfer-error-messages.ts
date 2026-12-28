@@ -157,6 +157,12 @@ const simpleMessageFactories: Partial<
     message: w('readError.message'),
     suggestion: w('readError.suggestion'),
   }),
+  // Worded as the failure it is one kind of, until the summary dialog gives it words of its own (#261).
+  source_damaged: (op) => ({
+    title: titleForOperation('readError.title', op),
+    message: w('readError.message'),
+    suggestion: w('readError.suggestion'),
+  }),
   write_error: (op) => ({
     title: titleForOperation('writeError.title', op),
     message: w('writeError.message'),

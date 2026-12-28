@@ -92,6 +92,8 @@ mod carry_on;
 #[cfg(all(test, unix))] // Archives on a real disk, as the other archive cells read them.
 mod carry_on_archive_tests;
 #[cfg(test)]
+mod carry_on_drive_tests;
+#[cfg(test)]
 mod carry_on_local_tests;
 #[cfg(test)]
 mod carry_on_volume_tests;

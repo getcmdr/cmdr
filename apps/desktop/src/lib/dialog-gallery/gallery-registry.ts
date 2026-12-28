@@ -371,6 +371,7 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
       { id: 'server_connection_lost-delete', label: 'Lost the connection to a server (delete)' },
       { id: 'changed_while_disconnected', label: 'Delete left a file that changed while disconnected' },
       { id: 'read_error', label: 'Read error' },
+      { id: 'source_damaged', label: 'Read error, off a damaged drive' },
       { id: 'write_error', label: 'Write error' },
       { id: 'name_too_long', label: 'Name too long' },
       { id: 'invalid_name', label: 'Invalid name' },

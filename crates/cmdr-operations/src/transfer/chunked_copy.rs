@@ -307,10 +307,17 @@ fn copy_data_chunked(
         #[cfg(test)]
         chunk_park::park_if_due(source, total_bytes);
 
-        let bytes_read = src_file.read(&mut buffer).map_err(|e| WriteOperationError::ReadError {
+        let unread = |e: std::io::Error| WriteOperationError::ReadError {
             path: source.display().to_string(),
             message: format!("Failed to read from source: {}", e).into(),
-        })?;
+        };
+        #[cfg(test)]
+        state
+            .scope()
+            .host()
+            .misread(source, total_bytes, CHUNK_SIZE as u64)
+            .map_err(unread)?;
+        let bytes_read = src_file.read(&mut buffer).map_err(unread)?;
 
         if bytes_read == 0 {
             break; // EOF

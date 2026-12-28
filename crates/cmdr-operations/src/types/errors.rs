@@ -558,6 +558,15 @@ pub enum WriteOperationError {
         path: String,
         message: cmdr_fs::error_detail::ErrorDetail,
     },
+    /// The drive the source is on couldn't read this file (`EIO`; Windows' `ERROR_CRC` and
+    /// `ERROR_IO_DEVICE`): a bad spot on it, or the start of a drive that's dying, which only a look at
+    /// the rest of it tells apart (`carry_on.rs`). ❗ Only a read of the file's own bytes, off a drive
+    /// of this computer, makes one, and only in an operation told to carry on past a failure: any
+    /// other has the [`ReadError`](Self::ReadError) or [`IoError`](Self::IoError) it always had.
+    SourceDamaged {
+        path: String,
+        message: cmdr_fs::error_detail::ErrorDetail,
+    },
     /// Couldn't write to the destination.
     WriteError {
         path: String,

@@ -78,6 +78,7 @@ describe('getErrorDisplayMeta', () => {
     { error: { type: 'file_locked', path: '/p' }, category: 'needs_action', retryHint: false },
     { error: { type: 'trash_not_supported', path: '/p' }, category: 'needs_action', retryHint: false },
     { error: { type: 'read_error', path: '/p', message: 'm' }, category: 'serious', retryHint: true },
+    { error: { type: 'source_damaged', path: '/p', message: 'm' }, category: 'serious', retryHint: true },
     { error: { type: 'write_error', path: '/p', message: 'm' }, category: 'serious', retryHint: true },
     { error: { type: 'name_too_long', path: '/p' }, category: 'needs_action', retryHint: false },
     { error: { type: 'invalid_name', path: '/p', message: 'm' }, category: 'needs_action', retryHint: false },

@@ -258,7 +258,11 @@ impl WriteOperationError {
         match self {
             // What may be ours to fix: an unclassified I/O failure, a read or write the
             // device couldn't do, a link loop the walker should have caught.
-            Self::ReadError { .. } | Self::WriteError { .. } | Self::IoError { .. } | Self::SymlinkLoop { .. } => false,
+            Self::ReadError { .. }
+            | Self::SourceDamaged { .. }
+            | Self::WriteError { .. }
+            | Self::IoError { .. }
+            | Self::SymlinkLoop { .. } => false,
             Self::OriginalsKeptAside { cause, .. }
             | Self::SourceNotRemoved { cause, .. }
             | Self::FolderStayed {
