@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('#lib/tauri-commands/index.js', () => ({
   getLicenseStatus: vi.fn(),
+  getManagedLicenseState: vi.fn(() => Promise.resolve(null)),
+  onManagedLicenseChanged: vi.fn(),
   needsLicenseValidation: vi.fn(() => Promise.resolve(false)),
   hasLicenseBeenValidated: vi.fn(() => Promise.resolve(true)),
   validateLicenseWithServer: vi.fn(),
@@ -9,7 +11,12 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
 vi.mock('#lib/commands/command-registry.js', () => ({ updateLicenseCommandName: vi.fn() }))
 
 import { updateLicenseCommandName } from '#lib/commands/command-registry.js'
-import { getLicenseStatus, type LicenseStatus } from '#lib/tauri-commands/index.js'
+import {
+  getLicenseStatus,
+  getManagedLicenseState,
+  onManagedLicenseChanged,
+  type LicenseStatus,
+} from '#lib/tauri-commands/index.js'
 import { createLicensingDialogs } from './licensing-dialogs.svelte'
 import { resetForTesting, setCachedStatus } from './licensing-store.svelte'
 
@@ -71,6 +78,45 @@ describe('licensing dialogs', () => {
     await dialogs.load()
     expect(dialogs.startupModalOpen).toBe(false)
     expect(dialogs.isPersonalUse).toBe(false)
+  })
+
+  it('follows the organization’s license as it comes and goes, and opens nothing for it', async () => {
+    let changed = () => {}
+    const unlisten = vi.fn()
+    vi.mocked(onManagedLicenseChanged).mockImplementation((handler) => {
+      changed = handler
+      return Promise.resolve(unlisten)
+    })
+    const dialogs = await launchedWith({ type: 'personal', showCommercialReminder: false })
+    expect(await dialogs.followManagedLicense()).toBe(unlisten)
+    expect(dialogs.isPersonalUse).toBe(true)
+
+    vi.mocked(getLicenseStatus).mockResolvedValue(commercial)
+    vi.mocked(getManagedLicenseState).mockResolvedValue('active')
+    changed()
+    await vi.waitFor(() => {
+      expect(dialogs.isPersonalUse).toBe(false)
+    })
+
+    // Expired: the title says so, and the popup stays the person's own license's.
+    vi.mocked(getLicenseStatus).mockResolvedValue({
+      type: 'expired',
+      organizationName: 'Test Corp',
+      expiredAt: '2026-01-01',
+      showModal: false,
+    })
+    vi.mocked(getManagedLicenseState).mockResolvedValue('expired')
+    changed()
+    await vi.waitFor(() => {
+      expect(dialogs.isPersonalUse).toBe(true)
+    })
+    expect(dialogs.startupModalOpen).toBe(false)
+  })
+
+  it('offers details, not a key field, for an organization’s key that does not work', async () => {
+    vi.mocked(getManagedLicenseState).mockResolvedValueOnce('notWorking')
+    await launchedWith({ type: 'personal', showCommercialReminder: false })
+    expect(updateLicenseCommandName).toHaveBeenCalledExactlyOnceWith(true)
   })
 
   it('swaps the key dialog for About once a key is accepted', async () => {

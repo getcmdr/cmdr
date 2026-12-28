@@ -475,5 +475,17 @@
   "licensing.section.statusActive": "Активна",
   "@licensing.section.statusActive": {
     "sourceHash": "9234069"
+  },
+  "licensing.section.managed": "Под управлением вашей организации",
+  "@licensing.section.managed": {
+    "sourceHash": "5450801"
+  },
+  "licensing.section.managedWaiting": "Cmdr активирует лицензию, как только сможет связаться с сервером лицензий.",
+  "@licensing.section.managedWaiting": {
+    "sourceHash": "b62ed7a"
+  },
+  "licensing.section.managedNotWorking": "Лицензионный ключ вашей организации не работает, поэтому Cmdr работает без лицензии. Это может исправить ваш ИТ-отдел.",
+  "@licensing.section.managedNotWorking": {
+    "sourceHash": "2a4dca8"
   }
 }

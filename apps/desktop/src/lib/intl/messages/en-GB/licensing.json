@@ -178,5 +178,17 @@
   "licensing.section.commercialNeeded": "Using Cmdr for work, including a job, contract work, or your own business, needs a commercial licence. You can try it at work for up to 14 days first.",
   "@licensing.section.commercialNeeded": {
     "sourceHash": "a3d7314"
+  },
+  "licensing.section.managed": "Managed by your organisation",
+  "@licensing.section.managed": {
+    "sourceHash": "5450801"
+  },
+  "licensing.section.managedWaiting": "Cmdr will activate the licence once it can reach the licence server.",
+  "@licensing.section.managedWaiting": {
+    "sourceHash": "b62ed7a"
+  },
+  "licensing.section.managedNotWorking": "Your organisation’s licence key isn’t working, so Cmdr is running without a licence. Your IT team can fix this.",
+  "@licensing.section.managedNotWorking": {
+    "sourceHash": "2a4dca8"
   }
 }

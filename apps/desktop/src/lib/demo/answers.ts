@@ -166,6 +166,7 @@ export const appAnswers = {
   checkFullDiskAccessQuiet: on,
   getLicenseStatus: () => ({ type: 'personal', showCommercialReminder: false }),
   needsLicenseValidation: off,
+  getManagedLicenseState: none,
   getManagedPolicy: () => ({
     managed: false,
     usageStatsDisabled: false,

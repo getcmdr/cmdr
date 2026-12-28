@@ -476,5 +476,17 @@
   "licensing.section.statusActive": "Aktiv",
   "@licensing.section.statusActive": {
     "sourceHash": "9234069"
+  },
+  "licensing.section.managed": "Hanteras av din organisation",
+  "@licensing.section.managed": {
+    "sourceHash": "5450801"
+  },
+  "licensing.section.managedWaiting": "Cmdr aktiverar licensen så snart det går att nå licensservern.",
+  "@licensing.section.managedWaiting": {
+    "sourceHash": "b62ed7a"
+  },
+  "licensing.section.managedNotWorking": "Din organisations licensnyckel fungerar inte, så Cmdr körs utan licens. Din IT-avdelning kan lösa det.",
+  "@licensing.section.managedNotWorking": {
+    "sourceHash": "2a4dca8"
   }
 }

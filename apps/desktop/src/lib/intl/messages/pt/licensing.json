@@ -476,5 +476,17 @@
   "licensing.section.statusActive": "Ativa",
   "@licensing.section.statusActive": {
     "sourceHash": "9234069"
+  },
+  "licensing.section.managed": "Gerenciada pela sua organização",
+  "@licensing.section.managed": {
+    "sourceHash": "5450801"
+  },
+  "licensing.section.managedWaiting": "O Cmdr vai ativar a licença assim que conseguir acessar o servidor de licenças.",
+  "@licensing.section.managedWaiting": {
+    "sourceHash": "b62ed7a"
+  },
+  "licensing.section.managedNotWorking": "A chave de licença da sua organização não está funcionando, então o Cmdr está rodando sem licença. Sua equipe de TI pode resolver isso.",
+  "@licensing.section.managedNotWorking": {
+    "sourceHash": "2a4dca8"
   }
 }

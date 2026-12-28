@@ -475,5 +475,17 @@
   "licensing.section.statusActive": "有效",
   "@licensing.section.statusActive": {
     "sourceHash": "9234069"
+  },
+  "licensing.section.managed": "由你的組織管理",
+  "@licensing.section.managed": {
+    "sourceHash": "5450801"
+  },
+  "licensing.section.managedWaiting": "連上授權伺服器後，Cmdr 就會啟用授權。",
+  "@licensing.section.managedWaiting": {
+    "sourceHash": "b62ed7a"
+  },
+  "licensing.section.managedNotWorking": "你的組織提供的授權碼無法使用，所以 Cmdr 目前在沒有授權的情況下執行。你的 IT 團隊可以解決這個問題。",
+  "@licensing.section.managedNotWorking": {
+    "sourceHash": "2a4dca8"
   }
 }
