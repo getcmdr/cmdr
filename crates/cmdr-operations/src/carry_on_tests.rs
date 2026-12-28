@@ -230,6 +230,25 @@ fn several_files_in_a_row_that_cant_be_read_stop_the_operation() {
     assert!(!unread(&state, "/c", SourceLook::BothAnswer));
 }
 
+/// ❗ An item nobody can tell about ends the operation, though its error is one item's own: the look at it
+/// was refused, say, once its server was back. Nor does anything go on once one has ended like that.
+#[test]
+fn an_item_in_doubt_stops_the_operation_whatever_its_error_says() {
+    let refused = denied("/a");
+    let state = carrying_on();
+    state.carry_on.not_sure.may_have_landed(|| item("/b", &refused).place);
+    assert!(state.leaves_out(item("/a", &refused)), "it's another item's place");
+    assert!(!state.leaves_out(item("/b", &refused)));
+
+    let state = carrying_on();
+    state.carry_on.not_sure.list(crate::types::NotSureItem {
+        path: "/b".into(),
+        is_folder: false,
+        place: "/to/b".into(),
+    });
+    assert!(!state.leaves_out(item("/a", &refused)));
+}
+
 /// A failed Overwrite whose original isn't there is no ordinary failure.
 #[test]
 fn a_failed_overwrite_goes_on_only_while_the_original_stands() {

@@ -6,6 +6,7 @@
 
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::testing::UnreadableFolder;
 use cmdr_fs::volume::BackendKind;
 
@@ -83,6 +84,26 @@ async fn a_move_leaves_an_empty_folder_that_wont_open() {
         !rig.dir.join("from/photos").exists(),
         "a folder that moved whole is gone"
     );
+}
+
+/// ❗ Only a missing right is the folder's own. A drive or a share that fails to list one may fail to list
+/// them all, so nothing is copied, moved, or removed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_folder_that_fails_to_list_in_any_other_way_stops_the_job() {
+    for class in [OsErrorClass::Io, OsErrorClass::TimedOut, OsErrorClass::NotFound] {
+        for (is_move, staged) in [(false, false), (true, true)] {
+            let rig = OnDisk::new(true, staged, &[]);
+            let code = class.host_code().expect("every OS has a code for it");
+            let failing = UnreadableFolder::answering(&rig.dir.join("from/photos/deep"), code);
+            rig.run(is_move).await;
+            drop(failing);
+            let (_, list) = stopped(&rig.journaled);
+            assert!(list.is_none(), "{class:?}: {list:?}");
+            for path in FILES {
+                assert!(rig.at_source(path) && !rig.at_dest(path), "❗ {class:?}, {path}");
+            }
+        }
+    }
 }
 
 /// A picked one, beside a picked one that goes.
@@ -192,6 +213,33 @@ async fn a_move_between_volumes_leaves_an_empty_folder_that_wont_open() {
         rig.source.inner().is_directory(&closed).await.unwrap_or(false),
         "❗ it's gone"
     );
+    assert!(rig.at_dest("zeta/last.txt").await);
+}
+
+/// ❗ One that opens again by the time the move removes what it carried is no emptier for it: nothing of it
+/// was carried, so it stays, and the folder that holds nothing else.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_folder_that_opens_again_before_the_originals_go_stays_all_the_same() {
+    use crate::transfer::volume::FaultyOp;
+    use cmdr_fs::volume::{Volume, VolumeError};
+    let closed = "/zeta/alone/closed";
+    let refuses_once = |source: crate::transfer::volume::FaultyVolume<_>| {
+        let error = VolumeError::PermissionDenied {
+            path: closed.to_owned(),
+            raw_os_error: None,
+        };
+        source.failing_call_at(FaultyOp::ListDirectory, closed, 1, error)
+    };
+    let rig = Between::new(true, BackendKind::Local, 1, refuses_once).await;
+    let folder: AppPathBuf = app_path_buf(closed);
+    let source = rig.source.inner();
+    source.create_directory_all(&folder).await.expect("a folder");
+    rig.run(true).await;
+    assert!(rig.source.fault_fired(FaultyOp::ListDirectory));
+    // By the time it was counted for the list it opened, so the count is a true one.
+    assert_eq!(finished(&rig.journaled).items[0].path, closed);
+    let stands = rig.source.inner().is_directory(&folder).await;
+    assert!(stands.unwrap_or(false), "❗ it's gone");
     assert!(rig.at_dest("zeta/last.txt").await);
 }
 

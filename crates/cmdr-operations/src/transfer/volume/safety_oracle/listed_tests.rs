@@ -255,6 +255,21 @@ fn the_list_of_an_operation_that_stopped_is_judged_too() {
     catch_unwind(AssertUnwindSafe(|| judge(&stopped(true)))).expect_err("nothing was there");
 }
 
+/// ❗ A folder that says it was counted holds that many files, ❌ never fewer.
+#[test]
+fn a_folder_nobody_counted_has_to_say_so() {
+    let judge = |files, holds_uncounted| {
+        let folder = NotTransferredItem {
+            files,
+            holds_uncounted,
+            ..item("/src/album", true, false)
+        };
+        judge(&start(), &start(), &act(true), &completed(2, files, vec![folder]))
+    };
+    assert_eq!((judge(2, false), judge(1, true)), (Ok(()), Ok(())));
+    trips(LIST_UNTRUE, judge(1, false));
+}
+
 /// Judges a stop that isn't sure of [`BAD`], at `place`, after `act`.
 fn judge_doubt(act: &StepAct, after: &Entries, failed: Vec<NotTransferredItem>, place: &str) -> Result<(), String> {
     let error = WriteOperationError::ConnectionInterrupted { path: PLACE.to_owned() };

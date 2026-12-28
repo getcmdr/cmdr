@@ -248,6 +248,17 @@ pub(crate) enum InterruptKind {
     /// From here on, the volumes refuse one in three of the calls that carry an item over
     /// (`interrupt.rs::CARRIES`): several items fail in one step.
     RefuseSome,
+    /// The next file that is opened for reading can't be read, now or later in the step: its drive has a
+    /// bad spot there.
+    BadSector,
+    /// From here on, no file can be read, while every look still answers: a drive that's dying.
+    DyingDrive,
+    /// The account has no rights to list a folder on the side the step names, for the whole step.
+    ClosedFolder,
+    /// The session goes for good on a rename, whose answer never comes. `performed`: the server did it.
+    LostLanding {
+        performed: bool,
+    },
 }
 
 impl InterruptKind {
@@ -255,7 +266,7 @@ impl InterruptKind {
     /// byte no later kind takes reads as it did before the list grew.
     const FOLDED: u8 = 9;
     /// The last kind's.
-    const LAST: u8 = 10;
+    const LAST: u8 = 14;
 
     fn decode(byte: u8) -> Self {
         let low = byte & 0x0f;
@@ -270,7 +281,13 @@ impl InterruptKind {
             7 => Self::SessionGone,
             8 => Self::LateLanding,
             9 => Self::NameTaken,
-            _ => Self::RefuseSome,
+            10 => Self::RefuseSome,
+            11 => Self::BadSector,
+            12 => Self::DyingDrive,
+            13 => Self::ClosedFolder,
+            _ => Self::LostLanding {
+                performed: byte & 0x10 != 0,
+            },
         }
     }
 
@@ -287,6 +304,10 @@ impl InterruptKind {
             Self::LateLanding => 8,
             Self::NameTaken => 9,
             Self::RefuseSome => 10,
+            Self::BadSector => 11,
+            Self::DyingDrive => 12,
+            Self::ClosedFolder => 13,
+            Self::LostLanding { performed } => 14 | u8::from(performed) << 4,
         }
     }
 }

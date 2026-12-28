@@ -4,12 +4,13 @@
 //! what the disk held before and after it. Why each choice: `DETAILS.md`.
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::UnreadableFolder;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{DEFAULT_VOLUME_ID, VolumeId, root_volume_id};
 use cmdr_operation_log::types::{Initiator, OperationId};
@@ -63,6 +64,8 @@ pub(super) struct StepRecord {
     pub(super) faulted: bool,
     /// How many files it listed as not transferred.
     pub(super) listed: usize,
+    /// How many items it isn't sure of.
+    pub(super) not_sure: usize,
 }
 
 /// How a step ended.
@@ -121,6 +124,14 @@ enum Trouble {
     Took(String, Vec<u8>),
     /// The disk refused one, and has been asked so many times since.
     Refusing(usize),
+    /// The disk can't read the file at this path.
+    BadSpot(PathBuf),
+    /// Nor any other.
+    Dying,
+    /// This folder won't list while the guard lives.
+    Closed { _until: UnreadableFolder },
+    /// A rename went unanswered.
+    Lost,
 }
 
 impl Moments {
@@ -133,8 +144,46 @@ impl Moments {
             .collect();
         count.fault = match fault {
             Fault::Never => Trouble::None,
-            Fault::NameTaken(k) | Fault::Refused(k) => Trouble::Waiting(fault, usize::from(k)),
+            // The step closes it itself, since only it knows the folders (`close_a_folder`).
+            Fault::ClosedFolder(_) => Trouble::None,
+            Fault::NameTaken(k)
+            | Fault::Refused(k)
+            | Fault::BadSpot(k)
+            | Fault::DyingDrive(k)
+            | Fault::LostUndone(k)
+            | Fault::LostDone(k) => Trouble::Waiting(fault, usize::from(k)),
         };
+    }
+
+    /// The folder at `path` won't list until the fault is disarmed.
+    fn close_a_folder(&self, path: &Path) {
+        let _until = UnreadableFolder::at(path);
+        self.state.lock_ignore_poison().fault = Trouble::Closed { _until };
+    }
+
+    /// Whether the disk can't read the file at `source`, as it's about to be read.
+    pub(super) fn cant_read(&self, source: &Path) -> bool {
+        let mut count = self.state.lock_ignore_poison();
+        match &count.fault {
+            Trouble::BadSpot(bad) => return bad == source,
+            Trouble::Dying => return true,
+            Trouble::Waiting(Fault::BadSpot(_), 0) => count.fault = Trouble::BadSpot(source.to_path_buf()),
+            Trouble::Waiting(Fault::DyingDrive(_), 0) => count.fault = Trouble::Dying,
+            _ => return false,
+        }
+        true
+    }
+
+    /// Whether the rename that is about to go out gets no answer, and then whether it's done.
+    pub(super) fn lose_the_answer(&self) -> Option<bool> {
+        let mut count = self.state.lock_ignore_poison();
+        let is_done = match count.fault {
+            Trouble::Waiting(Fault::LostUndone(_), 0) => false,
+            Trouble::Waiting(Fault::LostDone(_), 0) => true,
+            _ => return None,
+        };
+        count.fault = Trouble::Lost;
+        Some(is_done)
     }
 
     /// Ends the step's fault, and answers what it did.
@@ -421,6 +470,7 @@ impl Done {
                 cancelled: false,
                 faulted: false,
                 listed: 0,
+                not_sure: 0,
             },
             act,
             terminal: None,
@@ -470,6 +520,14 @@ impl Rig {
         };
         self.moments.arm(&self.engine, step.cancel);
         self.moments.arm_fault(step.fault, before);
+        if let Fault::ClosedFolder(k) = step.fault {
+            // The side's own folder is no item of it.
+            let folders = self.disk.folders(step.from);
+            if let Some(folder) = folders[1..].get(usize::from(k) % folders.len().saturating_sub(1).max(1)) {
+                let closed = crate::testing::start_native_of(&self.disk.start_path(folder));
+                self.moments.close_a_folder(&closed);
+            }
+        }
         let (from, into, dest_text) = (
             DEFAULT_VOLUME_ID.to_owned(),
             DEFAULT_VOLUME_ID.to_owned(),
@@ -506,7 +564,9 @@ impl Rig {
         let cancelled = self.moments.disarm();
         let (faulted, took) = match self.moments.disarm_fault() {
             Trouble::None | Trouble::Waiting(..) => (false, None),
-            Trouble::Refusing(_) => (true, None),
+            Trouble::Refusing(_) | Trouble::BadSpot(_) | Trouble::Dying | Trouble::Closed { .. } | Trouble::Lost => {
+                (true, None)
+            }
             Trouble::Took(path, bytes) => (true, Some((path, bytes))),
         };
         let terminal = sink
@@ -524,6 +584,7 @@ impl Rig {
                 cancelled,
                 faulted,
                 listed: terminal.as_ref().map_or(0, Terminal::files_listed),
+                not_sure: terminal.as_ref().map_or(0, Terminal::not_sure),
             },
             act: Some(StepAct::Transfer(Transfer {
                 is_move,

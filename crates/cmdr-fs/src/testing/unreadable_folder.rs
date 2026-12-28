@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::ignore_poison::IgnorePoison;
 
-static FOLDERS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+static FOLDERS: Mutex<Vec<(PathBuf, i32)>> = Mutex::new(Vec::new());
 /// How many there are, so the check costs one relaxed load while there is none.
 static COUNT: AtomicUsize = AtomicUsize::new(0);
 
@@ -23,8 +23,13 @@ pub struct UnreadableFolder(PathBuf);
 impl UnreadableFolder {
     /// Refuses listing `dir`, a folder this test alone uses.
     pub fn at(dir: &Path) -> Self {
+        Self::answering(dir, NO_RIGHTS)
+    }
+
+    /// The same with an OS code of the test's own, for a failure that isn't about rights.
+    pub fn answering(dir: &Path, code: i32) -> Self {
         let mut folders = FOLDERS.lock_ignore_poison();
-        folders.push(dir.to_path_buf());
+        folders.push((dir.to_path_buf(), code));
         COUNT.store(folders.len(), Ordering::Relaxed);
         Self(dir.to_path_buf())
     }
@@ -33,15 +38,19 @@ impl UnreadableFolder {
 impl Drop for UnreadableFolder {
     fn drop(&mut self) {
         let mut folders = FOLDERS.lock_ignore_poison();
-        folders.retain(|dir| *dir != self.0);
+        folders.retain(|(dir, _)| *dir != self.0);
         COUNT.store(folders.len(), Ordering::Relaxed);
     }
 }
 
 /// `Err` when a living [`UnreadableFolder`] refuses listing `dir`.
 pub(crate) fn refuse_listing(dir: &Path) -> io::Result<()> {
-    match COUNT.load(Ordering::Relaxed) != 0 && FOLDERS.lock_ignore_poison().iter().any(|held| held == dir) {
-        true => Err(io::Error::from_raw_os_error(NO_RIGHTS)),
-        false => Ok(()),
+    if COUNT.load(Ordering::Relaxed) == 0 {
+        return Ok(());
+    }
+    let folders = FOLDERS.lock_ignore_poison();
+    match folders.iter().find(|(held, _)| held == dir) {
+        Some(&(_, code)) => Err(io::Error::from_raw_os_error(code)),
+        None => Ok(()),
     }
 }
