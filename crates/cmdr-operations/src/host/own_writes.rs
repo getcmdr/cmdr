@@ -107,7 +107,8 @@ impl<'a> Announced<'a> {
             return Ok(());
         };
         if did_it {
-            std::fs::rename(from, self.0)?;
+            // ❗ Never over somebody's file: a server refuses that, and a refusal is an answer.
+            crate::local_disk::rename_exclusive(from, self.0)?;
         }
         let timed_out = cmdr_fs::os_error::OsErrorClass::TimedOut.host_code();
         Err(std::io::Error::from_raw_os_error(

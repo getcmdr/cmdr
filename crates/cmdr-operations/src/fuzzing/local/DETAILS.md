@@ -25,6 +25,9 @@ this shares: `../DETAILS.md`.
   file from there on (`OwnWrites::bad_spot`); a folder of the side it reads won't list for the whole step
   (`cmdr_fs::testing::UnreadableFolder`); or a rename onto its final name gets no answer, done or not, as on a share
   whose server is lost (`OwnWrites::loses_the_answer`).
+- **What a rename without an answer can't be held to**: its item is no row of the history, so the undo clauses ask
+  nothing about a transfer that met one. On an engine that stops at its first failure such a rename is never done: it
+  takes the item it then finds at the name for a clash.
 - **Not covered yet**: batch renames, trash, delete, compress, a crash, a fault at any other syscall, pause, a scan
   preview handed to the start, an agent's answers, an interrupted undo, and names that differ by case or Unicode form
   alone.
