@@ -1146,9 +1146,9 @@ because of what stands somewhere else**, and it does that only on a record's wor
   the time. The skip is `MovedCopyInUse`, which gets the retries above, or `MovedCopyStays` for any other refusal.
 - **A moved copy saved over while its bytes were on their way home** isn't deleted in the first place: the save isn't in
   what came home. `move_file_across_volumes` looks at it before the read and again right before the delete, and unless
-  that's provably the same file (`FileLook::is_still`), it's `BothKept` (`HalfMoved::refused` is `None`). So a look that
-  failed keeps both, and so does a file without a size or a date: from a server that reports no dates, no undo of a move
-  removes the moved copy. A link is known by where it leads instead.
+  that's provably the same file (`FileLook::is_still`, each look through `Volume::fresh_metadata`), it's `BothKept`
+  (`HalfMoved::refused` is `None`). So a look that failed keeps both, and so does a file without a size or a date: from
+  a server that reports no dates, no undo of a move removes the moved copy. A link is known by where it leads instead.
 - **Nor is one whose bytes aren't proven to be on the drive at home.** The home volume's barrier
   (`Volume::flush_writes`) runs after the copy landed and before those last looks. Refused, it's `BothKept` too, and
   `HalfMoved::landed` stays blank, so no later undo deletes the moved copy either: comparing the bytes would read them

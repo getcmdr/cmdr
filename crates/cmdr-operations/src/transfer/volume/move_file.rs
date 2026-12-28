@@ -200,7 +200,7 @@ pub(crate) async fn remove_landed_source(
     }
     // ❗ An `Ok` flush isn't proof that the drive is still there: the kernel can take writes moments
     // before a cable leaves (`held_sweeps.rs`). So what landed has to be there to see.
-    if landed == FileLook::default() && dest_volume.get_metadata(dest_app).await.is_err() {
+    if landed == FileLook::default() && dest_volume.fresh_metadata(dest_app).await.is_err() {
         return stays(None);
     }
     // ❗ Someone may have saved over the source while its bytes were on their way, minutes for a
@@ -214,7 +214,7 @@ pub(crate) async fn remove_landed_source(
     if !unchanged {
         // A source that's gone by now is what the removal is for.
         if matches!(
-            source_volume.get_metadata(source_app).await,
+            source_volume.fresh_metadata(source_app).await,
             Err(VolumeError::NotFound(_))
         ) {
             return Ok(());

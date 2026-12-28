@@ -27,7 +27,9 @@ impl FileLook {
     /// The plain file at `path` right now. Blank for a folder, a link, or anything the volume
     /// can't say, and a blank look proves nothing ([`Self::is_still`]).
     pub async fn at(volume: &dyn Volume, path: &AppPath) -> Self {
-        let Ok(entry) = volume.get_metadata(path).await else {
+        // ❗ ❌ Never `get_metadata`, which a phone answers from a listing up to five seconds old: an
+        // undo deletes the moved copy on this look's word.
+        let Ok(entry) = volume.fresh_metadata(path).await else {
             return Self::default();
         };
         if entry.is_directory || entry.is_symlink {
