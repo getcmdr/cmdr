@@ -998,6 +998,7 @@ impl cmdr_fs::volume::ScanStopSignal for WriteOperationState {
 // them together is what makes the two stopping tiers legible side by side.
 mod activity;
 mod answers;
+mod carrying_on;
 mod controls;
 mod new_root;
 // The registry every by-id lookup goes through, and its walks over all of them.

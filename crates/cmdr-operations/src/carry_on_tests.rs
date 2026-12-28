@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use super::*;
+use crate::state::WriteOperationState;
 use crate::testing::TestOperations;
 
 fn denied(path: &str) -> WriteOperationError {

@@ -4,8 +4,8 @@
 //! guards". Clause 1 holds besides, with nothing authorized: a removed copy's
 //! original must still be somewhere (#518).
 
-use super::super::snapshot::{NameClass, Node, Snapshot, name_class};
-use super::landing::{may_land, same};
+use super::super::snapshot::{NameClass, Node, Snapshot, name_class, same};
+use super::landing::may_land;
 use super::messages::{UNDO_LEFT_UNSAID, UNDO_NOT_WHOLE, UNDO_TOUCHED_OTHERS};
 use super::{Ctx, Transfer, describe, scene};
 

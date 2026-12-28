@@ -5,8 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use super::super::snapshot::{Node, Snapshot, archive_of, is_at_or_under};
-use super::landing::same;
+use super::super::snapshot::{Node, Snapshot, archive_of, is_at_or_under, same};
 use super::messages::{LIST_UNTRUE, LISTED_NOT_KEPT};
 use super::plan::rename_pick::may_be_a_rename_pick;
 use super::plan::{Fate, Plan, effective_policy, join, leaf, meets_a_picked_item, parent};
