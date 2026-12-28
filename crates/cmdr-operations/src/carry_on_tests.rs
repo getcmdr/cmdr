@@ -153,6 +153,59 @@ fn a_missing_source_is_one_items_failure_only_when_its_folder_stands() {
     }
 }
 
+fn damaged(path: &str) -> WriteOperationError {
+    WriteOperationError::SourceDamaged {
+        path: path.to_owned(),
+        message: "unread".into(),
+    }
+}
+
+/// `path` couldn't be read, and its drive answered the look at it as `source`.
+fn unread(state: &WriteOperationState, path: &str, source: SourceLook) -> bool {
+    let error = damaged(path);
+    state.leaves_out(FailedItem {
+        source,
+        ..item(path, &error)
+    })
+}
+
+/// ❗ A bad spot is one file's own only while the drive it's on still answers.
+#[test]
+fn a_file_that_cant_be_read_is_left_out_only_while_its_drive_answers() {
+    for (source, goes_on) in [
+        (SourceLook::BothAnswer, true),
+        (SourceLook::OnlyTheItemLeft, false),
+        (SourceLook::CantTell, false),
+        (SourceLook::NotAsked, false),
+    ] {
+        assert_eq!(unread(&carrying_on(), "/a", source), goes_on, "{source:?}");
+    }
+}
+
+/// ❗ Several in a row are a dying drive, whatever it answers a look with. Only a file read whole since
+/// then says otherwise, ❌ not an empty one, nor one that may have been read before the spot was met.
+#[test]
+fn several_files_in_a_row_that_cant_be_read_stop_the_operation() {
+    let state = carrying_on();
+    let two = |state: &WriteOperationState| {
+        assert!(unread(state, "/a", SourceLook::BothAnswer));
+        assert!(unread(state, "/b", SourceLook::BothAnswer));
+    };
+    two(&state);
+    let before = state.carry_on.before_a_read();
+    state.carry_on.read_whole(before, 1);
+    two(&state);
+    assert!(!unread(&state, "/c", SourceLook::BothAnswer), "the third in a row");
+    assert_eq!(state.carry_on.not_transferred().expect("a list").files, 4);
+
+    let state = carrying_on();
+    let before = state.carry_on.before_a_read();
+    two(&state);
+    state.carry_on.read_whole(before, 1);
+    state.carry_on.read_whole(state.carry_on.before_a_read(), 0);
+    assert!(!unread(&state, "/c", SourceLook::BothAnswer));
+}
+
 /// A failed Overwrite whose original isn't there is no ordinary failure.
 #[test]
 fn a_failed_overwrite_goes_on_only_while_the_original_stands() {

@@ -8,14 +8,15 @@
 use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, PathArithmetic};
-use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
+use cmdr_fs::os_error::OsErrorClass;
+use cmdr_fs::volume::{BackendKind, EntryKind, MountClass, Volume, VolumeError};
 
 use super::super::super::carry_on::{AtItsPlace, FailedItem, SourceLook};
 use super::super::super::endings::NotLanded;
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::WriteOperationError;
 use super::super::transfer_driver::SourceLeaves;
-use super::transfer_error::{PathedVolumeError, failed_path_text};
+use super::transfer_error::{PathRole, PathedVolumeError, failed_path_text};
 use crate::transfer_sides::root_is_listed;
 use crate::wire_paths::native_root;
 
@@ -44,7 +45,33 @@ impl Ends<'_> {
     /// Whether the operation goes on without `item`, which is then on its list. The caller keeps it
     /// out of every ledger of what was carried.
     pub(super) async fn leaves_out(&self, item: Failed<'_>, error: &PathedVolumeError) -> bool {
-        self.leaves_out_as(item, &error.clone().into_write_error()).await
+        self.leaves_out_as(item, &self.reason_of(&item, error)).await
+    }
+
+    /// `error` as the list has it. A read that the drive under the source refused is told apart from
+    /// every other failure there ([`WriteOperationError::SourceDamaged`]).
+    fn reason_of(&self, item: &Failed<'_>, error: &PathedVolumeError) -> WriteOperationError {
+        let reason = error.clone().into_write_error();
+        let is_a_read_of_it = error.role == PathRole::Source && *error.path == *item.source && !item.is_folder;
+        match reason {
+            WriteOperationError::IoError { path, message }
+                if is_a_read_of_it && error.error.os_class() == Some(OsErrorClass::Io) && self.is_on_a_drive_here() =>
+            {
+                WriteOperationError::SourceDamaged { path, message }
+            }
+            other => other,
+        }
+    }
+
+    /// Whether the source's own drive answers a read here: a disk of this computer, or an archive on
+    /// one. ❗ A server, a phone, and a share the OS mounted pass on what they please, and mean a lost
+    /// connection by it too.
+    fn is_on_a_drive_here(&self) -> bool {
+        match self.source.backend_kind() {
+            BackendKind::Local => matches!(self.source.mount_class(), None | Some(MountClass::LocalDisk)),
+            BackendKind::Archive => self.source.local_backing_file().is_some(),
+            _ => false,
+        }
     }
 
     /// [`Self::leaves_out`] for a route whose failures are the operation's own type.
@@ -55,6 +82,7 @@ impl Ends<'_> {
         }
         let source = match error {
             WriteOperationError::SourceNotFound { .. } => self.look_at_source(item.source).await,
+            WriteOperationError::SourceDamaged { .. } => self.look_at_its_drive(item.source).await,
             _ => SourceLook::NotAsked,
         };
         // By what the entry is: a link there is what was there, wherever it leads.
@@ -85,19 +113,59 @@ impl Ends<'_> {
         if !matches!(self.source.entry_kind(item).await, Err(VolumeError::NotFound(_))) {
             return SourceLook::CantTell;
         }
+        match self.its_folder_stands(item).await {
+            true => SourceLook::OnlyTheItemLeft,
+            false => SourceLook::CantTell,
+        }
+    }
+
+    /// Whether the folder `item` is in answers, on a mount that is still one.
+    async fn its_folder_stands(&self, item: &AppPath) -> bool {
         let Some(folder) = item.parent() else {
-            return SourceLook::CantTell;
+            return false;
         };
         // A drive that left can leave its mount point behind, an empty folder that stands. Nobody noted
         // which roots were mounts when this began, so any that isn't one now counts as gone.
         let mount = self.source.local_path().and_then(|mount| native_root(&mount));
         if mount.is_some_and(|mount| root_is_listed(&mount) == Some(false)) {
-            return SourceLook::CantTell;
+            return false;
         }
-        match self.source.entry_kind(folder).await {
-            Ok(EntryKind::Directory) => SourceLook::OnlyTheItemLeft,
-            _ => SourceLook::CantTell,
+        matches!(self.source.entry_kind(folder).await, Ok(EntryKind::Directory))
+    }
+
+    /// Whether the drive that couldn't read `item` still answers for it and for its folder. An archive
+    /// lists its entries from memory, so there it's the archive's own file that is looked at. ❗ One read
+    /// as a single stream has nothing after the spot it broke at, so that's never one entry's failure.
+    async fn look_at_its_drive(&self, item: &AppPath) -> SourceLook {
+        if let Some(archive) = self.source.local_backing_file() {
+            return match self.source.extraction_is_sequential(item) {
+                true => SourceLook::CantTell,
+                false => self.look_at_a_file(archive).await,
+            };
         }
+        let is_there = matches!(
+            self.source.entry_kind(item).await,
+            Ok(EntryKind::File | EntryKind::Symlink)
+        );
+        match is_there && self.its_folder_stands(item).await {
+            true => SourceLook::BothAnswer,
+            false => SourceLook::CantTell,
+        }
+    }
+
+    /// The look at a file of this computer's disk, off the runtime's workers.
+    async fn look_at_a_file(&self, file: &AppPath) -> SourceLook {
+        #[cfg(not(target_family = "wasm"))]
+        if let Ok(file) = file.to_native_row() {
+            let look = move || match crate::local_disk::is_on_network_mount(&file) {
+                true => SourceLook::CantTell,
+                false => crate::transfer::failed_local::look_at_its_drive(&file),
+            };
+            let asked = self.state.scope().host().runtime().spawn_blocking(look).await;
+            return asked.unwrap_or(SourceLook::CantTell);
+        }
+        let _ = file;
+        SourceLook::CantTell
     }
 
     /// [`Self::leaves_out`] for a picked source, as the scan counted it (`leaves`). `landed_any`:
@@ -113,7 +181,7 @@ impl Ends<'_> {
         if landed_any || !self.state.carry_on.is_on() {
             return false;
         }
-        let reason = error.clone().into_write_error();
+        let reason = self.reason_of(&source, error);
         if !self.leaves_out_source_as(source, leaves, &reason).await {
             return false;
         }
@@ -181,6 +249,93 @@ mod tests {
                 replaces: false,
             };
             assert_eq!(ends.leaves_out_as(failed, &missing).await, listed);
+        }
+    }
+
+    fn unread(source: &AppPath) -> PathedVolumeError {
+        let error = VolumeError::io_of_class("unread", OsErrorClass::Io);
+        PathedVolumeError::new(PathRole::Source, source, error)
+    }
+
+    /// ❗ A file its drive couldn't read, while the drive answers for it, once it has gone, and once the
+    /// drive left the mount table.
+    #[tokio::test]
+    async fn a_file_that_cant_be_read_is_left_out_only_while_its_drive_answers() {
+        let dir = TestDir::new("carry-on-volume-silent");
+        std::fs::write(dir.join("bad.txt"), "bad").expect("write");
+        let host = crate::host::testing::pane_order_host();
+        let root = dir.to_str().expect("a UTF-8 path");
+        let volume: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder("Stick", root, host));
+        let dest = app_path_of(&dir.join("to.txt"));
+        for (name, listed, goes_on) in [
+            ("bad.txt", true, true),
+            ("bad.txt", false, false),
+            ("gone.txt", true, false),
+        ] {
+            let _table = test_hook::answer(move |_| Some(Some(listed)));
+            let state = TestOperations::new().new_operation_state(Duration::ZERO).carrying_on();
+            let ends = Ends {
+                state: &state,
+                source: &volume,
+                destination: &volume,
+            };
+            let source = app_path_of(&dir.join(name));
+            let failed = Failed {
+                source: &source,
+                dest: &dest,
+                is_folder: false,
+                files: 1,
+                replaces: false,
+            };
+            assert_eq!(
+                ends.leaves_out(failed, &unread(&source)).await,
+                goes_on,
+                "{name}, {listed}"
+            );
+        }
+    }
+
+    /// An archive lists from memory, so its own file is looked at. ❗ One read as a single stream has
+    /// nothing after the spot it broke at.
+    #[tokio::test]
+    async fn an_entry_that_cant_be_read_is_left_out_of_a_zip_on_a_drive_that_answers() {
+        use cmdr_archive::{ArchiveFormat, ArchiveVolume, TarCodec};
+        let dir = TestDir::new("carry-on-archive-silent");
+        let parent: Arc<dyn Volume> = Arc::new(cmdr_fs::volume::InMemoryVolume::new("disk").with_local_fs_access());
+        let remote: Arc<dyn Volume> = Arc::new(cmdr_fs::volume::InMemoryVolume::new("nas"));
+        for (name, format, parent, is_there, goes_on) in [
+            ("box.zip", ArchiveFormat::Zip, &parent, true, true),
+            ("box.zip", ArchiveFormat::Zip, &parent, false, false),
+            ("box.zip", ArchiveFormat::Zip, &remote, true, false),
+            ("box.tar.gz", ArchiveFormat::Tar(TarCodec::Gzip), &parent, true, false),
+        ] {
+            let path = dir.join(name);
+            match is_there {
+                true => std::fs::write(&path, "an archive").expect("write"),
+                false => std::fs::remove_file(&path).expect("it goes"),
+            }
+            let host = cmdr_fs::volume::host::VolumeHost::detached();
+            let archive = ArchiveVolume::new_at(Arc::clone(parent), app_path_of(&path), format, host);
+            let volume: Arc<dyn Volume> = Arc::new(archive);
+            let state = TestOperations::new().new_operation_state(Duration::ZERO).carrying_on();
+            let ends = Ends {
+                state: &state,
+                source: &volume,
+                destination: &remote,
+            };
+            let source = app_path_of(&path.join("bad.txt"));
+            let failed = Failed {
+                source: &source,
+                dest: &source,
+                is_folder: false,
+                files: 1,
+                replaces: false,
+            };
+            assert_eq!(
+                ends.leaves_out(failed, &unread(&source)).await,
+                goes_on,
+                "{name}, there: {is_there}"
+            );
         }
     }
 

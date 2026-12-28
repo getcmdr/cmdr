@@ -75,6 +75,7 @@ impl FailedLocal<'_> {
         };
         let source = match error {
             WriteOperationError::SourceNotFound { .. } => look_at_source(self.original),
+            WriteOperationError::SourceDamaged { .. } => look_at_its_drive(self.original),
             _ => SourceLook::NotAsked,
         };
         state.leaves_out(FailedItem {
@@ -97,6 +98,19 @@ fn look_at_source(original: &Path) -> SourceLook {
         SourceLook::OnlyTheItemLeft
     } else {
         SourceLook::CantTell
+    }
+}
+
+/// Whether the drive of an `original` it couldn't read still answers for the file and for its folder.
+pub(super) fn look_at_its_drive(original: &Path) -> SourceLook {
+    let lists = |folder: &Path| {
+        let mut entries = cmdr_fs::dir_read::read_dir(folder).ok()?;
+        entries.next()?.ok()
+    };
+    let is_there = fs::symlink_metadata(original).is_ok_and(|look| look.is_file());
+    match is_there && original.parent().and_then(lists).is_some() {
+        true => SourceLook::BothAnswer,
+        false => SourceLook::CantTell,
     }
 }
 
@@ -132,6 +146,40 @@ mod tests {
                 place: &Place::before(&state, || dir.join("to").join("gone.txt")),
             };
             assert_eq!(failed.is_left_out(&state, &error), gone.is_none(), "{gone:?} left");
+        }
+    }
+
+    /// ❗ A file the drive couldn't read is its own failure only while the file and its folder still answer,
+    /// on a drive that's still in the mount table.
+    #[test]
+    fn a_file_that_cant_be_read_on_a_drive_that_doesnt_answer_stops_the_operation() {
+        let engine = TestOperations::new();
+        let dir = TestDir::new("carry-on-drive-silent");
+        for name in ["from", "to"] {
+            std::fs::create_dir(dir.join(name)).expect("mkdir");
+        }
+        let original = dir.join("from").join("bad.txt");
+        let error = WriteOperationError::SourceDamaged {
+            path: "x".into(),
+            message: "unread".into(),
+        };
+        for (is_there, left, goes_on) in [(true, None, true), (false, None, false), (true, Some("from"), false)] {
+            match is_there {
+                true => std::fs::write(&original, "bad").expect("write"),
+                false => std::fs::remove_file(&original).expect("it goes"),
+            }
+            let side = |name: &str| TransferSide::new(test_volume_id(name), name.to_owned(), dir.join(name));
+            let state = engine.new_operation_state(Duration::ZERO).carrying_on();
+            let state = state.with_sides(Some(TransferSides::new(side("from"), side("to"))));
+            let left = left.map(|name: &str| dir.join(name));
+            let _table = test_hook::answer(move |root| Some(Some(left.as_deref() != Some(root))));
+            let failed = FailedLocal {
+                original: &original,
+                is_folder: false,
+                files: 1,
+                place: &Place::before(&state, || dir.join("to").join("bad.txt")),
+            };
+            assert_eq!(failed.is_left_out(&state, &error), goes_on, "there: {is_there}");
         }
     }
 

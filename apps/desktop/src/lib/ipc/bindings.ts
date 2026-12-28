@@ -1998,6 +1998,14 @@ export const commands = {
       | { type: 'smb_encryption_unavailable'; path: string }
       // Couldn't read from the source.
       | { type: 'read_error'; path: string; message: string }
+      /**
+       *  The drive the source is on couldn't read this file (`EIO`; Windows' `ERROR_CRC` and
+       *  `ERROR_IO_DEVICE`): a bad spot on it, or the start of a drive that's dying, which only a look at
+       *  the rest of it tells apart (`carry_on.rs`). ❗ Only a read of the file's own bytes, off a drive
+       *  of this computer, makes one, and only in an operation told to carry on past a failure: any
+       *  other has the [`ReadError`](Self::ReadError) or [`IoError`](Self::IoError) it always had.
+       */
+      | { type: 'source_damaged'; path: string; message: string }
       // Couldn't write to the destination.
       | { type: 'write_error'; path: string; message: string }
       // Filename exceeds the destination filesystem's length limit.
@@ -2792,6 +2800,14 @@ export const commands = {
       | { type: 'smb_encryption_unavailable'; path: string }
       // Couldn't read from the source.
       | { type: 'read_error'; path: string; message: string }
+      /**
+       *  The drive the source is on couldn't read this file (`EIO`; Windows' `ERROR_CRC` and
+       *  `ERROR_IO_DEVICE`): a bad spot on it, or the start of a drive that's dying, which only a look at
+       *  the rest of it tells apart (`carry_on.rs`). ❗ Only a read of the file's own bytes, off a drive
+       *  of this computer, makes one, and only in an operation told to carry on past a failure: any
+       *  other has the [`ReadError`](Self::ReadError) or [`IoError`](Self::IoError) it always had.
+       */
+      | { type: 'source_damaged'; path: string; message: string }
       // Couldn't write to the destination.
       | { type: 'write_error'; path: string; message: string }
       // Filename exceeds the destination filesystem's length limit.
@@ -36318,6 +36334,14 @@ export type WriteOperationError =
   | { type: 'smb_encryption_unavailable'; path: string }
   // Couldn't read from the source.
   | { type: 'read_error'; path: string; message: string }
+  /**
+   *  The drive the source is on couldn't read this file (`EIO`; Windows' `ERROR_CRC` and
+   *  `ERROR_IO_DEVICE`): a bad spot on it, or the start of a drive that's dying, which only a look at
+   *  the rest of it tells apart (`carry_on.rs`). ❗ Only a read of the file's own bytes, off a drive
+   *  of this computer, makes one, and only in an operation told to carry on past a failure: any
+   *  other has the [`ReadError`](Self::ReadError) or [`IoError`](Self::IoError) it always had.
+   */
+  | { type: 'source_damaged'; path: string; message: string }
   // Couldn't write to the destination.
   | { type: 'write_error'; path: string; message: string }
   // Filename exceeds the destination filesystem's length limit.

@@ -111,8 +111,15 @@ pub(crate) fn copy_single_file_linux(
             )
         };
 
+        #[cfg(test)]
+        let (result, misread) = match state.scope().host().misread(source, bytes_copied, chunk as u64) {
+            Ok(()) => (result, None),
+            Err(error) => (-1, Some(error)),
+        };
         if result < 0 {
             let err = std::io::Error::last_os_error();
+            #[cfg(test)]
+            let err = misread.unwrap_or(err);
             drop(dst_file);
             let _ = fs::remove_file(destination);
             if bytes_copied == 0 && cant_apply(&err) {

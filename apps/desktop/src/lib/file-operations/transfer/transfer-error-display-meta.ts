@@ -56,6 +56,7 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   // they were, so running the same move again is exactly the way out.
   move_not_confirmed: { category: 'needs_action', retryHint: true },
   read_error: { category: 'serious', retryHint: true },
+  source_damaged: { category: 'serious', retryHint: true },
   write_error: { category: 'serious', retryHint: true },
   io_error: { category: 'serious', retryHint: true },
   // No Retry. The two reasons that reach here in practice are permission-shaped, and

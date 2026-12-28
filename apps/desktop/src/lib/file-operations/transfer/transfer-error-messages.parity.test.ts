@@ -365,6 +365,16 @@ const cases: Case[] = [
     },
   },
   {
+    name: 'source_damaged (move), in the words of read_error',
+    error: { type: 'source_damaged', path: '/p', message: 'm' },
+    op: 'move',
+    expected: {
+      title: 'Couldn’t move',
+      message: 'Couldn’t read from the source.',
+      suggestion: 'Try again. If the problem persists, check the technical details below.',
+    },
+  },
+  {
     name: 'write_error (copy)',
     error: { type: 'write_error', path: '/p', message: 'm' },
     expected: {

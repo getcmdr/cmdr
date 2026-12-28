@@ -499,9 +499,11 @@ impl FileRun<'_> {
     /// `fault` when a step before the runner already failed. A landed file is
     /// this operation's own from here (`placed_entries.rs`).
     async fn run_to_the_end(&mut self, fault: Option<Fault>) -> Result<PipedFile, PathedVolumeError> {
+        let before = self.state.carry_on.before_a_read();
         let ran = self.run_checkpoints(fault).await;
-        if ran.is_ok() {
+        if let Ok(piped) = &ran {
             self.state.placed.note_app(self.dest_app);
+            self.state.carry_on.read_whole(before, piped.bytes);
         }
         ran.map(|piped| PipedFile {
             unsynced: self.unsynced,

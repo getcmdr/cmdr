@@ -23,7 +23,19 @@ pub trait OwnWrites: Send + Sync {
     fn refuses(&self, _path: &Path) -> bool {
         false
     }
+
+    /// Test seam: the byte of the file at `source` that its drive can't read, and what the OS answers a
+    /// read of it. Asked before each read of a source on the local disk
+    /// ([`EngineHost::misread`](super::EngineHost::misread)).
+    #[cfg(test)]
+    fn bad_spot(&self, _source: &Path) -> Option<(u64, i32)> {
+        None
+    }
 }
+
+/// What a drive that can't read a spot of a file answers here: `EIO`, or Windows' `ERROR_CRC`.
+#[cfg(test)]
+pub(crate) const BAD_SPOT: i32 = if cfg!(windows) { 23 } else { 5 };
 
 /// The answer for a host with nobody listening: a bench, a tool, an engine
 /// before the app wired its own.

@@ -15,6 +15,7 @@ macro_rules! item_path_of {
         match $error {
             WriteOperationError::IoError { path, .. }
             | WriteOperationError::ReadError { path, .. }
+            | WriteOperationError::SourceDamaged { path, .. }
             | WriteOperationError::ArchiveEntryDamaged { path, .. }
             | WriteOperationError::WriteError { path, .. }
             | WriteOperationError::SourceNotFound { path }

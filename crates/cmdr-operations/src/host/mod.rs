@@ -72,6 +72,8 @@ pub use name_order::NameOrder;
 pub use operation_sink::OperationEventSink;
 pub(crate) use operation_sink::SinkDecorator;
 pub(crate) use own_writes::AnnouncedOnVolume;
+#[cfg(test)]
+pub(crate) use own_writes::BAD_SPOT;
 use own_writes::NoOwnWrites;
 pub use own_writes::{Announced, OwnWrites};
 use pacing::NoPacing;
@@ -319,6 +321,18 @@ impl EngineHost {
         return Announced::heard_by(path, &*self.own_writes);
         #[cfg(not(test))]
         Announced::new(path)
+    }
+
+    /// Test seam: `Err` when the test has the drive unable to read a spot of the file at `source` among
+    /// the `len` bytes from `at` on, as the read itself would answer.
+    #[cfg(test)]
+    pub(crate) fn misread(&self, source: &Path, at: u64, len: u64) -> std::io::Result<()> {
+        match self.own_writes.bad_spot(source) {
+            Some((spot, code)) if (at..at.saturating_add(len)).contains(&spot) => {
+                Err(std::io::Error::from_raw_os_error(code))
+            }
+            _ => Ok(()),
+        }
     }
 
     /// [`Self::announce`] for `path` as `volume` addresses it: the host hears its local

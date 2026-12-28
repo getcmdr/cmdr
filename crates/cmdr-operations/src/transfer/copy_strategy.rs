@@ -49,6 +49,7 @@ use super::super::host::Announced;
 use super::super::overwrite::{PostLanding, stage_and_land_file};
 use super::super::state::WriteOperationState;
 use super::super::types::WriteOperationError;
+use super::bad_spot;
 #[cfg(target_os = "linux")]
 use super::chunked_copy::is_network_filesystem;
 use super::chunked_copy::{ChunkedCopyProgressFn, chunked_copy_with_metadata};
@@ -170,6 +171,21 @@ pub(super) enum LocalCopyStrategy {
     WindowsCopyFileEx,
 }
 
+impl LocalCopyStrategy {
+    /// Whether a copy that went through read the file's bytes off its drive. An APFS clone reads none.
+    fn reads_the_source(self) -> bool {
+        match self {
+            #[cfg(target_os = "macos")]
+            Self::AppleClone => false,
+            Self::Chunked => true,
+            #[cfg(target_os = "linux")]
+            Self::KernelCopyRange => true,
+            #[cfg(target_os = "windows")]
+            Self::WindowsCopyFileEx => true,
+        }
+    }
+}
+
 /// Picks the mechanism for copying `source` to `dest`.
 ///
 /// The only reason to prefer a platform-native API is filesystem-level cloning;
@@ -199,6 +215,13 @@ pub(super) fn select_local_copy_strategy(source: &Path, dest: &Path) -> LocalCop
     }
 }
 
+/// Test seam: a mechanism that copies in one call fails in it on a spot its source's drive can't read.
+#[cfg(all(test, any(target_os = "macos", target_os = "windows")))]
+fn misread_anywhere(state: &WriteOperationState, source: &Path) -> Result<(), WriteOperationError> {
+    let met = state.scope().host().misread(source, 0, u64::MAX);
+    met.map_err(|error| crate::error_classification::classify_copy_io_error(&error, source, source))
+}
+
 /// Copies file contents using the best strategy for the source/destination combination.
 pub(super) fn copy_file_with_strategy(
     state: &Arc<WriteOperationState>,
@@ -214,7 +237,24 @@ pub(super) fn copy_file_with_strategy(
         LogPrivate::file_path(source),
         LogPrivate::file_path(dest.path())
     );
-    copy_file_using(strategy, state, source, dest, onto, post_landing, progress_callback)
+    if !state.carry_on.is_on() {
+        return copy_file_using(strategy, state, source, dest, onto, post_landing, progress_callback);
+    }
+    // How far the source was read, for whoever asks why the rest wasn't.
+    let read_so_far = std::cell::Cell::new(0);
+    let before = state.carry_on.before_a_read();
+    let noting = |done: u64, total: u64| {
+        read_so_far.set(done);
+        if let Some(progress) = progress_callback {
+            progress(done, total);
+        }
+    };
+    let copied = copy_file_using(strategy, state, source, dest, onto, post_landing, Some(&noting));
+    match &copied {
+        Ok(outcome) if strategy.reads_the_source() => state.carry_on.read_whole(before, outcome.bytes),
+        _ => {}
+    }
+    copied.map_err(|error| bad_spot::told_apart(error, source, read_so_far.get(), state))
 }
 
 /// [`copy_file_with_strategy`] with the mechanism chosen by the caller.
@@ -241,6 +281,8 @@ pub(super) fn copy_file_using(
         LocalCopyStrategy::AppleClone => {
             let context = CopyProgressContext::with_cancellation(state.intent().clone());
             let landed = stage_and_land_file(state, dest, onto, post_landing, |target| {
+                #[cfg(test)]
+                misread_anywhere(state, source)?;
                 copy_single_file_native(source, target, false, Some(&context))
                     .map(super::super::overwrite::Staged::bytes)
             })?;
@@ -300,6 +342,8 @@ pub(super) fn copy_file_using(
             let mut dropped_streams = false;
             let landed = stage_and_land_file(state, dest, onto, post_landing, |target| {
                 use super::windows_copy::{NativeCopy, copy_single_file_windows};
+                #[cfg(test)]
+                misread_anywhere(state, source)?;
                 match copy_single_file_windows(source, target, state, progress_callback)? {
                     NativeCopy::Copied {
                         staged,

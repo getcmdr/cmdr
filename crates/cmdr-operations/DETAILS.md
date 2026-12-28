@@ -4054,9 +4054,22 @@ yet): without it the first failure ends the operation. `carry_on.rs` holds the s
 - **One question, one `match`.** Every route asks `WriteOperationState::leaves_out(FailedItem)`, and `after` sorts the
   typed error with no wildcard: about this item alone (its rights, name, or bytes) goes on; about every item, about
   something the person has to hear now, or unclear stops. **Decision/Why unsure means stop**: stopping never lost
-  anybody a file, and an untyped `IoError` can be a bad sector or a dying drive.
+  anybody a file.
 - **"Not found" goes on only when a look shows that the item alone left**: it's gone, its folder stands, and its mount
   is still in the mount table. A source that left as a whole answers the same.
+- **A file its drive can't read is `SourceDamaged`**, apart from every other I/O failure, by the code's class
+  (`OsErrorClass::Io`: `EIO`, Windows' `ERROR_CRC` and `ERROR_IO_DEVICE`). It goes on the list while the file and its
+  folder still answer on a mount that's listed. ❗ The third in a row (`BAD_SPOTS_IN_A_ROW`) is a drive that's dying,
+  and stops the job whatever it answers: only a file read whole since then starts the count over, ❌ not an empty one,
+  nor one a second worker began before. A stopped job never makes this type, so nothing the app shows today changed.
+  - The local engines read the source once more, from where the copy got to (`transfer/bad_spot.rs`): one call copies
+    from one drive to another, so its `EIO` can be either's. A read that goes through the second time is unclear, and
+    stops. The volume engines have the read apart from the write already (`source_reads.rs`).
+  - ❌ Never for a server, a phone, or a share the OS mounted: they pass an I/O failure on for reasons of their own, a
+    connection that's going among them. Those stop.
+  - An archive on this computer's disk has it for an entry it can read apart from the others (a zip), and looks at the
+    archive's own file, since its listing answers from memory. One read as a single stream stops. A move that renames
+    reads no file, so it never meets one.
 - **What else stops**, whatever the error: a cancel; an original that was to be replaced and isn't there; a failure
   inside a folder that took a file's place (`note_replaced`: only a stop gives the person their file back); and a
   landing that left something at the destination that only a stopped operation's message names.
@@ -4088,7 +4101,8 @@ yet): without it the first failure ends the operation. `carry_on.rs` holds the s
 
 Held by the safety oracle too (clauses 13 and 14, `src/transfer/volume/DETAILS.md` § "The step oracle"), over generated
 programs with failures scripted into both engines (`src/fuzzing/DETAILS.md`). Pinned by `carry_on_tests.rs` (the
-decision), `carry_on_volume_tests.rs`, `carry_on_local_tests.rs`, and `carry_on_archive_tests.rs`.
+decision), `carry_on_volume_tests.rs`, `carry_on_local_tests.rs`, `carry_on_drive_tests.rs` (what a drive can't read),
+and `carry_on_archive_tests.rs`.
 
 ## Archive edits
 
