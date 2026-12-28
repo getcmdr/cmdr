@@ -313,10 +313,7 @@ async fn at_every_call(work: Work) {
         call += 1;
         assert!(call < 200, "{work:?} never runs out of calls");
     }
-    assert!(
-        call > 2,
-        "{work:?} asked the old connection {call} times, so nothing was tried"
-    );
+    assert!(call > 2, "{work:?} ran out at call {call}, so nothing was tried");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
