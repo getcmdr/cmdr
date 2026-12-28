@@ -1,0 +1,2098 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Drive status button: design plan for #741</title>
+    <script>
+      document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    </script>
+    <style>
+      /* Tokens copied from apps/desktop/src/app.css (light, then dark). */
+      :root {
+        --color-bg-primary: #fff;
+        --color-bg-secondary: #f5f5f5;
+        --color-bg-tertiary: #e8e8e8;
+        --color-bg-tab-inactive: #e6e6e6;
+        --color-text-primary: #262626;
+        --color-text-secondary: #666;
+        --color-text-tertiary: #666;
+        --color-text-quiet: #4d4d4d;
+        --color-border: #ddd;
+        --color-border-strong: #bbb;
+        --color-border-subtle: #e8e8e8;
+        --color-accent: #d4a006;
+        --color-accent-text: #4a3802;
+        --color-accent-ring: #a07905;
+        --color-accent-subtle: color-mix(in oklch, var(--color-accent), transparent 85%);
+        --color-cursor-active: color-mix(in oklch, var(--color-accent), transparent 80%);
+        --color-cursor-outline: color-mix(in oklch, var(--color-accent), transparent 65%);
+        --color-allow: #2e7d32;
+        --color-error: #d32f2f;
+        --color-error-bg: #fef2f2;
+        --color-error-border: #fecaca;
+        --color-error-text: #b91c1c;
+        --color-warning: #e65100;
+        --color-warning-bg: rgba(230, 81, 0, 0.1);
+        --color-warning-text: #9a3412;
+        --color-apple-blue: #087aff;
+        --color-apple-yellow: #ffc601;
+        --color-disk-ok: color-mix(in srgb, var(--color-allow) 60%, var(--color-border));
+        --color-disk-track: var(--color-border);
+        --color-git-portal: #0d7c8a;
+        --color-tint-teal: #14b8a6;
+        --pane-tint: 10%;
+        --glass: rgb(245 245 245 / 0.8);
+        --color-border-glass: rgba(0, 0, 0, 0.12);
+        --shadow-glass:
+          0 12px 32px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.1), inset 0 0.5px 0 rgba(255, 255, 255, 0.7);
+        --color-pane-text-muted: #595959;
+        --color-bg-stripe: rgba(0, 0, 0, 0.04);
+        --page: #fafafa;
+        --card: #fff;
+        --font-system: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+        --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+        color-scheme: light;
+      }
+      :root[data-theme='dark'] {
+        --color-bg-primary: #1e1e1e;
+        --color-bg-secondary: #2a2a2a;
+        --color-bg-tertiary: #333;
+        --color-bg-tab-inactive: #1e1e1e;
+        --color-text-primary: #ddd;
+        --color-text-secondary: #c4c4c4;
+        --color-text-tertiary: #aaa;
+        --color-text-quiet: #aaa;
+        --color-border: #444;
+        --color-border-strong: #555;
+        --color-border-subtle: #333;
+        --color-accent: #ffc206;
+        --color-accent-text: #ffc206;
+        --color-accent-ring: #ffc206;
+        --color-allow: #66bb6a;
+        --color-error: #f44336;
+        --color-error-bg: #450a0a;
+        --color-error-border: #7f1d1d;
+        --color-error-text: #fca5a5;
+        --color-warning: #f5a623;
+        --color-warning-bg: rgba(245, 166, 35, 0.15);
+        --color-warning-text: #fdba74;
+        --pane-tint: 15%;
+        --glass: rgb(46 46 46 / 0.86);
+        --color-border-glass: rgba(255, 255, 255, 0.14);
+        --shadow-glass:
+          0 12px 32px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3), inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
+        --color-pane-text-muted: #c9c9c9;
+        --color-bg-stripe: rgba(255, 255, 255, 0.04);
+        --color-git-portal: #4fb8c6;
+        --page: #141414;
+        --card: #1e1e1e;
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--color-text-primary);
+        font: 15px/1.5 var(--font-system);
+      }
+      main {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 40px 20px 80px;
+      }
+      h1 {
+        font-size: 28px;
+        line-height: 1.2;
+        font-weight: 650;
+        margin: 0 0 12px;
+        letter-spacing: -0.01em;
+        text-wrap: balance;
+      }
+      h2 {
+        font-size: 20px;
+        line-height: 1.25;
+        font-weight: 650;
+        margin: 64px 0 12px;
+      }
+      h3 {
+        font-size: 15px;
+        font-weight: 600;
+        margin: 0 0 4px;
+      }
+      p {
+        margin: 0 0 12px;
+        max-width: 72ch;
+      }
+      .muted {
+        color: var(--color-text-secondary);
+      }
+      .small {
+        font-size: 13px;
+      }
+      code,
+      .key {
+        font-family: var(--font-mono);
+        font-size: 0.88em;
+      }
+      .key {
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: var(--color-bg-tertiary);
+        white-space: nowrap;
+      }
+      .top {
+        display: flex;
+        gap: 24px;
+        align-items: flex-start;
+        justify-content: space-between;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 2px solid var(--color-accent-ring);
+        outline-offset: 2px;
+      }
+      /* page controls */
+      .seg {
+        display: inline-flex;
+        border: 1px solid var(--color-border-strong);
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--card);
+        flex-wrap: nowrap;
+      }
+      .seg button {
+        border: 0;
+        background: none;
+        padding: 5px 11px;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      .seg button + button {
+        border-left: 1px solid var(--color-border);
+      }
+      .seg button[aria-pressed='true'] {
+        background: var(--color-accent-subtle);
+        font-weight: 600;
+      }
+      .seg button:focus-visible {
+        outline-offset: -2px;
+      }
+      .states {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px 20px;
+        margin: 0 0 16px;
+      }
+      .states h3 {
+        font-size: 13px;
+        margin-bottom: 8px;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .chip {
+        border: 1px solid var(--color-border-strong);
+        border-radius: 8px;
+        background: var(--card);
+        padding: 4px 9px;
+        font-size: 13px;
+        text-align: left;
+      }
+      .chip:hover {
+        background: var(--color-bg-tertiary);
+      }
+      .chip[aria-pressed='true'] {
+        border-color: var(--color-accent-ring);
+        box-shadow: 0 0 0 1px var(--color-accent-ring);
+        font-weight: 600;
+      }
+      .opts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 22px;
+        align-items: center;
+        margin: 0 0 16px;
+        font-size: 13px;
+      }
+      .opts label {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .opts .grp {
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+      }
+      input[type='checkbox'] {
+        accent-color: var(--color-accent);
+        margin: 0;
+      }
+      .note {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+        margin-top: 14px;
+        font-size: 13px;
+        min-height: 66px;
+      }
+      .note b {
+        display: block;
+        margin-bottom: 2px;
+      }
+      /* === the app === */
+      .stage {
+        position: relative;
+      }
+      .win {
+        position: relative;
+        border-radius: 12px;
+        border: 0.5px solid var(--color-border-strong);
+        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.18);
+        background: var(--color-bg-secondary);
+        font-size: 12px;
+        line-height: 1.4;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .title {
+        height: 29px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        background: var(--color-bg-secondary);
+        border-radius: 12px 12px 0 0;
+        font-weight: 500;
+        color: var(--color-text-secondary);
+        font-size: 13px;
+      }
+      .lights {
+        position: absolute;
+        left: 10px;
+        display: flex;
+        gap: 8px;
+      }
+      .lights i {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+      }
+      .corner {
+        position: absolute;
+        right: 8px;
+        top: 6px;
+        color: var(--color-text-tertiary);
+        display: inline-flex;
+      }
+      .panes {
+        display: flex;
+        height: 530px;
+      }
+      .pane {
+        flex: 1 1 0;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .pane + .pane {
+        border-left: 1px solid var(--color-border);
+      }
+      .panes.narrow .pane:first-child {
+        flex: 0 0 330px;
+      }
+      .tabs {
+        height: 28px;
+        background: var(--color-bg-tab-inactive);
+        display: flex;
+        align-items: stretch;
+        justify-content: space-between;
+      }
+      .tab {
+        width: 180px;
+        background: var(--color-bg-secondary);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 500;
+        border-top: 2px solid color-mix(in oklch, var(--color-accent), transparent 50%);
+      }
+      .focused .tab {
+        border-top-color: var(--color-accent);
+      }
+      .tabs > span:last-child {
+        display: inline-flex;
+        align-items: center;
+        padding: 0 8px;
+        color: var(--color-text-secondary);
+      }
+      .bar {
+        padding: 8px 8px 4px;
+        background: var(--color-bg-secondary);
+        white-space: nowrap;
+        display: flex;
+        align-items: center;
+        font-size: 12px;
+        line-height: 17px;
+        min-width: 0;
+      }
+      .vol {
+        font: inherit;
+        line-height: 17px;
+        border: 0;
+        background: none;
+        font-weight: 500;
+        padding: 2px 4px;
+        border-radius: 4px;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        flex: 0 1 auto;
+        min-width: 56px;
+        max-width: 55%;
+      }
+      .vol:hover,
+      .vol[aria-expanded='true'] {
+        background: var(--color-bg-tertiary);
+      }
+      .vol .ic {
+        margin-right: 4px;
+        width: 16px;
+        height: 16px;
+        flex: none;
+        display: inline-flex;
+        color: var(--color-text-secondary);
+      }
+      .vol .nm {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .chev {
+        width: 0;
+        height: 0;
+        border-left: 4px solid transparent;
+        border-right: 4px solid transparent;
+        border-top: 5px solid var(--color-text-tertiary);
+        flex: none;
+      }
+      .iconbtn {
+        border: 0;
+        background: none;
+        padding: 2px;
+        margin-left: 4px;
+        border-radius: 4px;
+        color: var(--color-text-secondary);
+        display: inline-flex;
+        flex: none;
+      }
+      .iconbtn:hover {
+        background: var(--color-bg-tertiary);
+        color: var(--color-text-primary);
+      }
+      .sepa {
+        margin: 0 4px;
+        font-size: 10px;
+        color: var(--color-text-tertiary);
+        flex: none;
+      }
+      .path {
+        flex: 1 1 0;
+        min-width: 0;
+        overflow: hidden;
+        color: var(--color-text-secondary);
+      }
+      .path button {
+        border: 0;
+        background: none;
+        padding: 0;
+        color: inherit;
+        line-height: inherit;
+      }
+      .path button:hover {
+        color: var(--color-text-primary);
+      }
+      .path button:focus-visible {
+        outline-offset: -2px;
+      }
+      .path i {
+        font-style: normal;
+        color: var(--color-text-tertiary);
+      }
+      .repo {
+        align-self: stretch;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0 8px;
+        border-radius: 99px;
+        font: 500 10px/1 var(--font-mono);
+        background: var(--color-bg-tertiary);
+        color: var(--color-text-secondary);
+        box-shadow: inset 0 0 0 1px var(--color-border);
+        margin-left: 4px;
+        flex: none;
+      }
+      .repo svg {
+        color: var(--color-git-portal);
+      }
+      /* the status button */
+      .st {
+        font: inherit;
+        line-height: 17px;
+        border: 0;
+        background: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 6px;
+        border-radius: 4px;
+        color: var(--color-text-tertiary);
+        flex: none;
+        margin-left: 4px;
+        transition: background-color 0.1s ease;
+      }
+      .st .w {
+        max-width: 160px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .st .g {
+        width: 14px;
+        height: 14px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+      }
+      .st.news {
+        color: var(--color-text-secondary);
+      }
+      .st.waits {
+        color: var(--color-warning-text);
+      }
+      .st.stopped {
+        color: var(--color-error-text);
+      }
+      .st:hover,
+      .st[aria-expanded='true'] {
+        background: var(--color-bg-tertiary);
+        color: var(--color-text-primary);
+      }
+      :is([data-look='B'], [data-look='C']) .st.waits,
+      :is([data-look='B'], [data-look='C']) .st.stopped {
+        border-radius: 99px;
+      }
+      :is([data-look='B'], [data-look='C']) .st.waits {
+        background: var(--color-warning-bg);
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-warning) 30%, transparent);
+        color: var(--color-warning-text);
+      }
+      :is([data-look='B'], [data-look='C']) .st.stopped {
+        background: var(--color-error-bg);
+        box-shadow: inset 0 0 0 1px var(--color-error-border);
+        color: var(--color-error-text);
+      }
+      [data-look='C'] .st.quiet {
+        display: none;
+      }
+      .spin {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        border: 2px solid var(--color-border);
+        border-top-color: var(--color-accent);
+        animation: spin 0.8s linear infinite;
+        flex: none;
+        display: inline-block;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(1turn);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .spin {
+          animation: none;
+        }
+      }
+      /* today's dots */
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        opacity: 0.8;
+        flex: none;
+        margin-left: 4px;
+        display: inline-block;
+      }
+      /* list */
+      .cols {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 70px 128px;
+        gap: 8px;
+        padding: 2px 12px 4px;
+        color: var(--color-text-secondary);
+        height: 26px;
+      }
+      .cols span:first-child {
+        color: var(--color-accent-text);
+        font-weight: 500;
+        padding-left: 24px;
+      }
+      .cols span:not(:first-child) {
+        text-align: right;
+      }
+      .content {
+        flex: 1;
+        background: var(--color-bg-primary);
+        padding: 4px;
+        min-height: 0;
+        overflow: hidden;
+        font-size: 13px;
+        position: relative;
+      }
+      .tinted .content {
+        background: color-mix(in oklch, var(--color-bg-primary), var(--color-tint-teal) var(--pane-tint));
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 16px minmax(0, 1fr) 70px 128px;
+        gap: 8px;
+        padding: 2px 8px;
+        height: 20px;
+        align-items: center;
+        line-height: 1;
+        white-space: nowrap;
+        border-radius: 4px;
+      }
+      .row span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: 16px;
+      }
+      .row span:nth-child(n + 3) {
+        text-align: right;
+        color: var(--color-pane-text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .row.cur {
+        background: color-mix(in srgb, var(--color-bg-tertiary), transparent 60%);
+        box-shadow: inset 0 0 0 1px var(--color-cursor-outline);
+      }
+      .focused .row.cur {
+        background: var(--color-cursor-active);
+      }
+      .narrow .pane:first-child .row {
+        grid-template-columns: 16px minmax(0, 1fr) 70px;
+      }
+      .narrow .pane:first-child .row span:last-child,
+      .narrow .pane:first-child .cols span:last-child {
+        display: none;
+      }
+      .narrow .pane:first-child .cols {
+        grid-template-columns: minmax(0, 1fr) 70px;
+      }
+      .foot {
+        height: 27px;
+        background: var(--color-bg-secondary);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 12px;
+        color: var(--color-text-secondary);
+        border-top: 1px solid var(--color-border);
+        white-space: nowrap;
+        overflow: hidden;
+        gap: 12px;
+      }
+      .panes .pane:first-child .foot {
+        border-radius: 0 0 0 12px;
+      }
+      .panes .pane:last-child .foot {
+        border-radius: 0 0 12px 0;
+      }
+      .view {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 8px;
+        padding: 0 24px;
+        white-space: normal;
+      }
+      .view b {
+        font-weight: 500;
+        font-size: 14px;
+      }
+      .view p {
+        margin: 0;
+        font-size: 12px;
+        color: var(--color-text-secondary);
+        max-width: 44ch;
+      }
+      .view .btns {
+        display: flex;
+        gap: 8px;
+        margin-top: 6px;
+      }
+      .view .btns span {
+        border: 1px solid var(--color-border-strong);
+        border-radius: 6px;
+        padding: 3px 10px;
+        font-size: 12px;
+        background: var(--color-bg-primary);
+      }
+      /* menus */
+      .menu {
+        position: absolute;
+        z-index: 20;
+        padding: 4px 0;
+        background: var(--glass);
+        -webkit-backdrop-filter: saturate(180%) blur(24px);
+        backdrop-filter: saturate(180%) blur(24px);
+        border: 0.5px solid var(--color-border-glass);
+        border-radius: 12px;
+        box-shadow: var(--shadow-glass);
+        outline: none;
+        font-size: 12px;
+        line-height: 1.4;
+        white-space: nowrap;
+        color: var(--color-text-primary);
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .menu.status {
+        width: 324px;
+        white-space: normal;
+      }
+      .mrow {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 4px;
+        padding: 8px;
+        border-radius: 6px;
+        min-height: 33px;
+      }
+      .mrow.hl {
+        background: var(--color-accent-subtle);
+      }
+      .mrow .lb {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .mrow .ic {
+        width: 16px;
+        height: 16px;
+        display: inline-flex;
+        color: var(--color-text-secondary);
+        flex: none;
+      }
+      .mrow .ck {
+        width: 14px;
+        flex: none;
+        display: inline-flex;
+      }
+      .msep {
+        height: 1px;
+        margin: 4px 12px;
+        background: var(--color-border-glass);
+      }
+      .mhead {
+        padding: 8px 12px 4px;
+        font-weight: 500;
+        color: var(--color-text-tertiary);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+      .fact {
+        margin: 0 4px;
+        padding: 7px 8px 4px;
+        border-radius: 6px;
+      }
+      .fact.hl {
+        background: var(--color-accent-subtle);
+      }
+      .fact .l1 {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .fact .l1 b {
+        font-weight: 600;
+      }
+      .fact .l1 .v {
+        margin-left: auto;
+        display: inline-flex;
+        gap: 5px;
+        align-items: center;
+        color: var(--color-text-secondary);
+      }
+      .fact .v.waits {
+        color: var(--color-warning-text);
+      }
+      .fact .v.stopped {
+        color: var(--color-error-text);
+      }
+      .fact p {
+        margin: 3px 0 0;
+        color: var(--color-text-secondary);
+      }
+      .status .mrow {
+        padding: 5px 8px;
+        min-height: 27px;
+      }
+      .status .mrow .ic {
+        width: 14px;
+      }
+      .steps {
+        margin: 4px 0 0;
+        padding: 0;
+        list-style: none;
+        color: var(--color-text-secondary);
+      }
+      .steps li {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        padding: 1px 0;
+      }
+      .steps li span:last-child {
+        margin-left: auto;
+        font-variant-numeric: tabular-nums;
+      }
+      .space {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px 4px 58px;
+        font-size: 10px;
+        color: var(--color-text-tertiary);
+        margin-top: -3px;
+      }
+      .space .tr {
+        flex: 1;
+        height: 2px;
+        background: var(--color-disk-track);
+        border-radius: 2px;
+        min-width: 24px;
+      }
+      .space .tr i {
+        display: block;
+        height: 100%;
+        background: var(--color-disk-ok);
+        border-radius: 2px;
+      }
+      .space .sw {
+        display: inline-flex;
+        gap: 4px;
+        align-items: center;
+        color: var(--color-text-secondary);
+      }
+      .space .sw.waits {
+        color: var(--color-warning-text);
+      }
+      .space .sw.stopped {
+        color: var(--color-error-text);
+      }
+      .space svg {
+        width: 11px;
+        height: 11px;
+      }
+      .space .spin {
+        width: 9px;
+        height: 9px;
+        border-width: 1.5px;
+      }
+      .arrow {
+        border-top: 4px solid transparent;
+        border-bottom: 4px solid transparent;
+        border-left: 5px solid var(--color-text-tertiary);
+        flex: none;
+      }
+      .fs {
+        font-size: 10px;
+        color: var(--color-text-tertiary);
+        flex: none;
+      }
+      /* page parts */
+      .shot {
+        border: 0.5px solid var(--color-border-strong);
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--color-bg-secondary);
+        user-select: none;
+      }
+      .shot .bar {
+        padding: 6px 8px;
+      }
+      .shot .bar + .bar {
+        border-top: 1px solid var(--color-border);
+      }
+      .shot button {
+        pointer-events: none;
+      }
+      .compare {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+      }
+      .looks {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 20px;
+      }
+      .looks > div > p {
+        font-size: 13px;
+        margin: 8px 0 0;
+      }
+      .rec {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--color-accent-text);
+        background: var(--color-accent-subtle);
+        border-radius: 4px;
+        padding: 1px 6px;
+        margin-left: 6px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 14px;
+      }
+      th {
+        font-weight: 600;
+        font-size: 13px;
+        text-align: left;
+        color: var(--color-text-secondary);
+      }
+      th,
+      td {
+        padding: 7px 14px 7px 0;
+        border-bottom: 1px solid var(--color-border);
+        vertical-align: top;
+      }
+      td .st {
+        margin: -2px 0;
+        font-size: 12px;
+        pointer-events: none;
+      }
+      tr.g td {
+        font-weight: 600;
+        padding-top: 18px;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      ul,
+      ol {
+        margin: 0 0 12px;
+        padding-left: 20px;
+        max-width: 76ch;
+      }
+      li {
+        margin: 0 0 6px;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 32px;
+      }
+      @media (max-width: 860px) {
+        .states,
+        .compare,
+        .looks,
+        .two,
+        .note {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .states {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .top {
+          flex-direction: column;
+        }
+        .stage {
+          overflow-x: auto;
+          padding-bottom: 30px;
+        }
+        .win {
+          min-width: 760px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="top">
+        <div>
+          <h1>One status button instead of five dots</h1>
+          <p>
+            Each drive gets one button. It’s a small gray glyph while nothing needs you, and two words when something
+            does. Click it, and one menu says everything about the drive and lets you fix it.
+          </p>
+        </div>
+        <div class="seg" role="group" aria-label="Theme" id="theme">
+          <button data-v="light">Light</button><button data-v="dark">Dark</button>
+        </div>
+      </div>
+      <div class="compare" style="margin-top: 20px">
+        <div>
+          <h3>Today</h3>
+          <div class="shot" id="today"></div>
+        </div>
+        <div>
+          <h3>Proposed</h3>
+          <div class="shot" id="after"></div>
+        </div>
+      </div>
+
+      <h2>Try it</h2>
+      <p class="muted">
+        Pick a state, then click the button in the left pane, or the volume’s name to see the switcher. Fixes work:
+        “Rescan now” starts a scan. The bar, menus, colors, and icons use Cmdr’s own values; the drive and folder icons
+        are stand-ins for macOS’s.
+      </p>
+      <div class="states" id="states"></div>
+      <div class="opts">
+        <span class="grp"
+          >Look
+          <span class="seg" role="group" aria-label="Look" id="look"
+            ><button data-v="A">A Plain</button><button data-v="B">B Pill when it waits for you</button
+            ><button data-v="C">C Nothing when quiet</button></span
+          ></span
+        >
+        <span class="grp"
+          >Place
+          <span class="seg" role="group" aria-label="Place" id="place"
+            ><button data-v="end">Right end</button><button data-v="name">Next to the name</button></span
+          ></span
+        >
+        <label><input type="checkbox" id="narrow" />Narrow pane</label>
+        <label><input type="checkbox" id="long" />Long name</label>
+        <label><input type="checkbox" id="both" />Same drive in both panes</label>
+        <label><input type="checkbox" id="tint" />Drive color</label>
+      </div>
+      <div class="stage" id="stage"></div>
+      <div class="note">
+        <div><b>Why it shows this</b><span id="why"></span></div>
+        <div><b>VoiceOver says</b><span id="vo" aria-live="off"></span></div>
+      </div>
+
+      <h2>What wins, and what stays silent</h2>
+      <p>
+        The button asks three questions in this order and shows the first answer that isn’t “fine”. A drive has only one
+        connection state and one index state at a time, so there’s never a tie. The menu always lists the rest.
+      </p>
+      <div class="scroll"><table id="wins"></table></div>
+      <p style="margin-top: 16px">
+        Gray words are news: they pass on their own, or can wait. Amber waits for you. Red has stopped and won’t come
+        back without you.
+      </p>
+      <h3 style="margin-top: 20px">Silent, only in the menu</h3>
+      <ul>
+        <li><b>Everything fine</b>, and <b>indexing off</b> for the drive or in Settings: that was your choice.</li>
+        <li>
+          <b>Image search</b>, always. It runs for hours, nothing waits for it, and the hourglass in the corner shows it
+          already.
+        </li>
+        <li><b>Checking for changes.</b> Folder sizes stay visible during it, so nothing changes for you.</li>
+        <li>
+          <b>An index that’s only a few days behind.</b> Shares, phones, and external drives come back as “outdated”
+          each time Cmdr starts or the drive reconnects. Said every time, it would be the yellow dot again.
+        </li>
+        <li><b>A phone nothing can watch</b> (over ADB): its index is always a bit behind.</li>
+        <li><b>USB 2.0.</b> Many phones can’t do more, and Cmdr can’t tell which.</li>
+        <li><b>The slower system connection, if you switched the direct one off yourself.</b></li>
+      </ul>
+
+      <h2>Three looks</h2>
+      <div class="looks" id="looks"></div>
+
+      <h2>Nothing jumps</h2>
+      <ul>
+        <li>
+          <b>The button sits at the right end of the bar</b>, before the repo chip, and its words grow to the left into
+          empty space. The volume name, the eject button, the start of the path, and the repo chip never move. Next to
+          the name, as in the October proposal, words push the path along: switch “Place” above and click through a few
+          states.
+        </li>
+        <li>
+          <b>In a full bar</b>, the path’s middle folders get shorter, as they do today. The folder you’re in stays
+          whole as long as it fits.
+        </li>
+        <li>
+          <b>In a narrow pane</b>, the words go and the state’s own glyph stays, in its color. A long volume name gets
+          an ellipsis, where today it pushes the path out.
+        </li>
+        <li>
+          <b>No blinking:</b> a state has to last one second before it gets words, and the words stay for at least
+          three.
+        </li>
+        <li>
+          <b>No percentage in the bar.</b> Indexing has several steps, each with its own, so it would reach 99% and
+          start over. A first scan has no reliable one at all. The menu shows the steps.
+        </li>
+        <li>
+          <b>In the switcher</b>, the words sit on the free-space line that’s already there, so rows keep their height.
+        </li>
+      </ul>
+
+      <h2>Keyboard and VoiceOver</h2>
+      <div class="two">
+        <div>
+          <ul>
+            <li>
+              <span class="key">⌃F5</span> goes to the pane’s controls as today, <span class="key">→</span> walks to the
+              button, <span class="key">Enter</span> opens the menu.
+            </li>
+            <li>Faster: a “Show drive status” command in the palette, which can get a shortcut.</li>
+            <li>
+              The menu opens with the cursor on the fix for what the button says, so “Index outdated” is Enter, Enter.
+              With nothing to fix, it opens on the first line, never on “Turn off” or “Forget”.
+            </li>
+            <li><span class="key">Esc</span> closes it and goes back to the button.</li>
+            <li>
+              In the switcher, the same actions are in the row’s <span class="key">→</span> submenu. Today the index
+              actions there need a mouse.
+            </li>
+          </ul>
+        </div>
+        <div>
+          <p><b>Reading order</b>, for a drive with an outdated index:</p>
+          <ol id="order"></ol>
+          <p class="small muted">
+            Every line is a stop for the arrow keys, also one with nothing to click. Color never carries a meaning
+            alone.
+          </p>
+        </div>
+      </div>
+
+      <h2>“This is mostly just front-end, no?”</h2>
+      <p>
+        Yes. It’s practically all frontend: every fact the button needs already reaches it, and I found no Rust work.
+        The October estimate of “L” was high; it’s an M, in four pieces.
+      </p>
+      <p>
+        It’s still more than swapping five dots for one, because the dots live in two places (bar and switcher), carry
+        two different menus, and are the only way to some actions. The rest is texts: about 30 new short ones in 16 more
+        languages, with their screenshots, plus the tests and docs that name the dots.
+      </p>
+      <div class="scroll">
+        <table>
+          <tr>
+            <th>Piece</th>
+            <th>What lands</th>
+            <th>Size</th>
+          </tr>
+          <tr>
+            <td><b>1. The rules</b></td>
+            <td>One tested function: all facts about a drive in, words, color, and menu out. Nothing visible yet.</td>
+            <td>XS</td>
+          </tr>
+          <tr>
+            <td><b>2. The bar</b></td>
+            <td>
+              The button and its menu replace all dots in the bar. The house menu learns lines that only inform. This is
+              the piece you’ll feel.
+            </td>
+            <td>S</td>
+          </tr>
+          <tr>
+            <td><b>3. The switcher</b></td>
+            <td>
+              Words instead of dots in the rows, index actions in the <span class="key">→</span> submenu. The four dot
+              components go.
+            </td>
+            <td>S</td>
+          </tr>
+          <tr>
+            <td><b>4. The palette</b></td>
+            <td>Show drive status, rescan, turn indexing on or off, connect directly.</td>
+            <td>XS</td>
+          </tr>
+        </table>
+      </div>
+      <p class="small muted" style="margin-top: 12px">
+        Sizes as on the board; translators don’t count there. Pieces 2 to 4 need 1, and nothing else blocks anything.
+        Between 2 and 3 the switcher still has its dots, which works but looks unfinished, so I’d release them together.
+        All of it goes on top of the drive colors (#1616), which change the same switcher code. Drive colors tint the
+        file list, not the bar, so the button never sits on one.
+      </p>
+
+      <h2>Your decisions</h2>
+      <ol>
+        <li><b>Which look?</b> I’d take B: calm for news, and you can’t miss what waits for you.</li>
+        <li><b>Right end, or next to the name?</b> Right end. It’s the only place where nothing moves.</li>
+        <li>
+          <b>When does an old index speak up?</b> Seven days after the last full scan. Before that, only the menu says
+          it.
+        </li>
+        <li><b>Does USB 2.0 get words?</b> No, only USB 1, which means a bad cable or port.</li>
+        <li><b>Does image search ever get words?</b> No.</li>
+        <li>
+          <b>Is the gray glyph fine when all is quiet?</b> Yes, keep it: it’s where the menu lives, for the mouse and
+          the keyboard. Look C shows the bar without it.
+        </li>
+      </ol>
+    </main>
+    <script>
+      const ICON = {
+        'circle-x':
+          '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m15 9l-6 6m0-6l6 6"/></g>',
+        info: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/></g>',
+        key: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m2 21l9.6-9.6m-4.1 4.1l2.3 2.3a1 1 0 0 1 0 1.4l-2.1 2.1a1 1 0 0 1-1.4 0L4 19"/><circle cx="15.5" cy="7.5" r="5.5"/></g>',
+        unplug:
+          '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 5l3-3M2 22l3-3m1.3 1.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6l-2.3 2.3a2.4 2.4 0 0 0 0 3.4Zm1.2-6.8L10 11m.5 5.5L13 14m-1-8l6 6l2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z"/>',
+        zap: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"/>',
+        'rotate-cw':
+          '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></g>',
+        'circle-pause':
+          '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M10 15V9m4 6V9"/></g>',
+        'circle-slash':
+          '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m9 15l6-6"/></g>',
+        check:
+          '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 6L9 17l-5-5"/>',
+        search:
+          '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m21 21l-4.34-4.34"/><circle cx="11" cy="11" r="8"/></g>',
+        eject:
+          '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M4 13a1 1 0 0 1-.72-1.695l7.257-7.668a2 2 0 0 1 2.926 0l7.256 7.668A1 1 0 0 1 20 13z"/><rect width="18" height="4" x="3" y="17" rx="1"/></g>',
+        smartphone:
+          '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect width="12" height="20" x="6" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></g>',
+        globe:
+          '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20a14.5 14.5 0 0 0 0-20M2 12h20"/></g>',
+        server:
+          '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><path d="M6 6h.01M6 18h.01"/></g>',
+        'trash-2':
+          '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 11v6m4-6v6m5-11v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+        'git-branch':
+          '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></g>',
+        plus: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-7-7v14"/>',
+        x: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12"/>',
+        gauge:
+          '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m12 14l4-4M3.34 19a10 10 0 1 1 17.32 0"/>',
+        star: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/>',
+        hourglass:
+          '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 22h14M5 2h14m-2 20v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
+        circle:
+          '<circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>',
+        clock:
+          '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></g>',
+        user: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></g>',
+      }
+      const EJECT =
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 14 L12 5 L19 14 Z"/><line x1="5" y1="19" x2="19" y2="19"/></svg>'
+      const DRIVE =
+        '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2.5" y="1" width="11" height="14" rx="1.6" fill="#b9bcc1" stroke="#7d8188" stroke-width=".7"/><rect x="2.5" y="10.6" width="11" height="4.4" rx="1.2" fill="#8d9198"/><circle cx="11.3" cy="12.8" r=".8" fill="#dfe3e8"/></svg>'
+      const FOLDER =
+        '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M1.5 4c0-.8.6-1.4 1.4-1.4h3l1.4 1.5h5.8c.8 0 1.4.6 1.4 1.4v6.6c0 .8-.6 1.4-1.4 1.4H2.900c-.8 0-1.4-.6-1.4-1.4z" fill="#e0a010"/><path d="M1.500 6h13v6.100c0 .8-.6 1.400-1.400 1.400H2.900c-.8 0-1.400-.6-1.400-1.400z" fill="#fbc02d"/></svg>'
+      const FILE =
+        '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3.500 1.500h6l3 3v10h-9z" fill="#fafafa" stroke="#a8a8a8" stroke-width=".7"/></svg>'
+      const ic = (n, s = 14) =>
+        n === 'spin'
+          ? '<span class="spin"></span>'
+          : n === 'eject'
+            ? EJECT
+            : `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`
+      const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+
+      const VOL = {
+        hd: {
+          name: 'Macintosh HD',
+          icon: 'drive',
+          fs: 'APFS',
+          path: ['~', 'projects', 'cmdr'],
+          repo: 1,
+          free: '345 GB of 995 GB free',
+          used: 65,
+        },
+        ssd: {
+          name: 'Backup SSD',
+          icon: 'drive',
+          fs: 'APFS',
+          eject: 1,
+          path: ['Volumes', 'Backup SSD', 'Photos'],
+          free: '1.2 TB of 2 TB free',
+          used: 40,
+        },
+        share: {
+          name: 'test-share',
+          icon: 'server',
+          fs: 'SMB',
+          eject: 1,
+          path: ['Volumes', 'test-share', 'Projects'],
+          free: '3.1 TB of 8 TB free',
+          used: 61,
+        },
+        sftp: {
+          name: 'test-server',
+          icon: 'server',
+          fs: 'SFTP',
+          eject: 1,
+          path: ['srv', 'www'],
+          free: '80 GB of 200 GB free',
+          used: 60,
+        },
+        phone: {
+          name: 'Test phone',
+          icon: 'smartphone',
+          fs: 'MTP',
+          eject: 1,
+          path: ['DCIM', 'Camera'],
+          free: '41 GB of 128 GB free',
+          used: 68,
+        },
+      }
+      /* Facts are in the menu's fixed order: Connection, Index, Image search, USB. */
+      const A = {
+        rescan: ['Rescan now', 'rotate-cw'],
+        off: ['Turn off indexing for this drive', 'circle-slash'],
+        on: ['Turn on indexing for this drive', 'search'],
+        stop: ['Stop indexing', 'x'],
+        forget: ['Forget this drive’s index', 'trash-2'],
+        direct: ['Connect directly', 'zap'],
+        signin: ['Sign in…', 'user'],
+        retry: ['Retry now', 'rotate-cw'],
+        check: ['Check the key', 'key'],
+        disc: ['Disconnect', 'unplug'],
+      }
+      const conn = {
+        direct: { t: 'Connection', v: 'Direct', vo: 'direct' },
+        ok: { t: 'Connection', v: 'Connected' },
+        slow: {
+          t: 'Connection',
+          v: 'Through macOS',
+          p: 'macOS’s own connection to this share is slower than Cmdr’s.',
+          a: ['direct'],
+        },
+        slowChosen: {
+          t: 'Connection',
+          v: 'Through macOS',
+          p: 'You switched Cmdr’s direct connection off for this share.',
+          a: ['direct'],
+        },
+        out: {
+          t: 'Connection',
+          v: 'Signed out',
+          tone: 'waits',
+          p: 'The server wants you to sign in again.',
+          a: ['signin', 'disc'],
+        },
+        again: {
+          t: 'Connection',
+          v: 'Reconnecting…',
+          p: 'The connection dropped. Cmdr is working on getting it back.',
+          a: ['retry', 'disc'],
+        },
+        gone: {
+          t: 'Connection',
+          v: 'Can’t connect',
+          tone: 'waits',
+          p: 'Cmdr tried several times, but the server didn’t come back.',
+          a: ['retry', 'disc'],
+        },
+        key: {
+          t: 'Connection',
+          v: 'Key changed',
+          tone: 'stopped',
+          p: 'The server was reinstalled, or something sits between you and it. Check the key before you connect.',
+          a: ['check', 'disc'],
+        },
+      }
+      const idx = {
+        ok: (d) => ({
+          t: 'Index',
+          v: 'Up to date',
+          p: `Last indexed ${d || '2026-12-27'}, took 3 min, 12 s.`,
+          a: ['rescan', 'off', 'forget'],
+        }),
+        behind: {
+          t: 'Index',
+          v: 'May be a bit behind',
+          p: 'Last full scan 2 days ago. Changes made while the drive was away show up after a rescan.',
+          a: ['rescan', 'off', 'forget'],
+        },
+        old: {
+          t: 'Index',
+          v: 'Outdated',
+          p: 'Last full scan 12 days ago. Sizes and search might be a bit off.',
+          a: ['rescan', 'off', 'forget'],
+        },
+        first: {
+          t: 'Index',
+          v: 'Indexing…',
+          steps: [
+            ['spin', 'Find files', '412,118 so far'],
+            ['circle', 'Save the file list', ''],
+            ['circle', 'Compute folder sizes', ''],
+          ],
+          p: 'Folder sizes fill in as Cmdr gets to them.',
+          a: ['stop', 'forget'],
+        },
+        check: {
+          t: 'Index',
+          v: 'Checking for changes',
+          p: 'Your folder sizes stay visible while this runs.',
+          a: ['stop', 'forget'],
+        },
+        dead: {
+          t: 'Index',
+          v: 'Stopped',
+          tone: 'stopped',
+          p: 'Cmdr couldn’t save this drive’s index. A rescan builds it anew.',
+          a: ['rescan', 'forget'],
+        },
+        paused: {
+          t: 'Index',
+          v: 'Paused',
+          tone: 'waits',
+          p: 'Your startup disk is almost full. Indexing goes on by itself once there’s more free space.',
+          a: ['off', 'forget'],
+        },
+        off: { t: 'Index', v: 'Off', p: 'Turn it on to see folder sizes and search here.', a: ['on'] },
+      }
+      const img = {
+        ok: { t: 'Image search', v: 'All 4,812 images indexed' },
+        run: { t: 'Image search', v: '1,204 of 5,000 images' },
+        off: { t: 'Image search', v: 'Off' },
+      }
+      const usb = {
+        two: { t: 'USB', v: 'USB 2.0, up to 60 MB/s', p: 'Negotiated for this cable, port, and device.' },
+        one: { t: 'USB', v: 'USB 1.1, up to 1.5 MB/s', p: 'That’s very slow. Try another cable or port.' },
+      }
+      /* b: words, g: glyph, tone, w: index of the fact the button speaks for */
+      const S = {
+        ok: { n: 'All fine', vol: 'hd', f: [idx.ok(), img.ok], why: 'Nothing needs you, so there are no words.' },
+        offs: {
+          n: 'Indexing off',
+          vol: 'ssd',
+          f: [idx.off],
+          why: 'You turned it off, or never turned it on. That’s no problem to report.',
+        },
+        images: {
+          n: 'Indexing images',
+          vol: 'hd',
+          f: [idx.ok(), img.run],
+          why: 'It takes hours and nothing waits for it. The hourglass in the corner shows it, too.',
+        },
+        check: {
+          n: 'Checking for changes',
+          vol: 'hd',
+          f: [idx.check, img.ok],
+          why: 'Sizes and search keep working during the check.',
+        },
+        behind: {
+          n: 'Index 2 days old',
+          vol: 'share',
+          f: [conn.direct, idx.behind, img.off],
+          why: 'True for every share after every start, so only the menu says it. After seven days, the button does.',
+        },
+        usb2: {
+          n: 'USB 2.0 phone',
+          vol: 'phone',
+          f: [idx.ok('2026-12-28'), usb.two],
+          why: 'Many phones can’t go faster, so there may be nothing to fix.',
+        },
+        key: {
+          n: 'Key changed',
+          vol: 'sftp',
+          b: 'Key changed',
+          g: 'key',
+          tone: 'stopped',
+          w: 0,
+          f: [conn.key],
+          view: [
+            'Cmdr won’t connect to test-server',
+            'Its key changed. That can mean the server was reinstalled, or that something is sitting between you and it.',
+            ['Check the key', 'Disconnect'],
+          ],
+          why: 'Can I use this drive? No, and only you can decide. The pane says it in full.',
+        },
+        out: {
+          n: 'Signed out',
+          vol: 'share',
+          b: 'Signed out',
+          g: 'user',
+          tone: 'waits',
+          w: 0,
+          f: [conn.out, idx.behind],
+          view: ['Signed out of test-share', '', ['Sign in…']],
+          why: 'Can I use this drive? Not before you sign in.',
+        },
+        gone: {
+          n: 'Can’t connect',
+          vol: 'share',
+          b: 'Can’t connect',
+          g: 'unplug',
+          tone: 'waits',
+          w: 0,
+          f: [conn.gone, idx.behind],
+          view: [
+            'Couldn’t reach test-share',
+            'Cmdr tried reconnecting several times but the server didn’t come back.',
+            ['Retry', 'Disconnect'],
+          ],
+          why: 'Can I use this drive? No, and Cmdr has stopped trying.',
+        },
+        again: {
+          n: 'Reconnecting',
+          vol: 'share',
+          b: 'Reconnecting…',
+          g: 'spin',
+          tone: 'news',
+          w: 0,
+          f: [conn.again, idx.behind],
+          view: [
+            'Reconnecting to test-share…',
+            'Will keep trying for a total of 1 minute.',
+            ['Retry now', 'Disconnect'],
+          ],
+          why: 'Can I use this drive? Not right now, but Cmdr is on it, so the words stay gray.',
+        },
+        saved: {
+          n: 'Saved server',
+          vol: 'hd',
+          f: [idx.ok(), img.ok],
+          sw: 1,
+          why: 'A saved server has no bar until you open it, so look at the switcher: “old-server” is gray and says “Not connected”.',
+        },
+        dead: {
+          n: 'Index stopped',
+          vol: 'ssd',
+          b: 'Index stopped',
+          g: 'circle-x',
+          tone: 'stopped',
+          w: 0,
+          f: [idx.dead, img.off],
+          why: 'Can I trust sizes and search? There are none until you rescan.',
+        },
+        paused: {
+          n: 'Index paused',
+          vol: 'hd',
+          b: 'Index paused',
+          g: 'circle-pause',
+          tone: 'waits',
+          w: 0,
+          f: [idx.paused, img.ok],
+          why: 'Can I trust sizes and search? Not fully. It resumes by itself, but only once you’ve made room.',
+        },
+        first: {
+          n: 'Indexing',
+          vol: 'ssd',
+          b: 'Indexing…',
+          g: 'spin',
+          tone: 'news',
+          w: 0,
+          f: [idx.first, img.off],
+          why: 'Can I trust sizes and search? Not yet: they fill in during the first scan or a full rescan.',
+        },
+        old: {
+          n: 'Index outdated',
+          vol: 'ssd',
+          b: 'Index outdated',
+          g: 'clock',
+          tone: 'news',
+          w: 0,
+          f: [idx.old, img.off],
+          why: 'Can I trust sizes and search? Mostly. The last full scan is more than seven days old.',
+        },
+        slow: {
+          n: 'Slow connection',
+          vol: 'share',
+          b: 'Slow connection',
+          g: 'gauge',
+          tone: 'news',
+          w: 0,
+          f: [conn.slow, idx.ok(), img.off],
+          why: 'Is it slower than it could be? Yes, and one click fixes it.',
+        },
+        usb1: {
+          n: 'USB 1 phone',
+          vol: 'phone',
+          b: 'Slow USB',
+          g: 'gauge',
+          tone: 'news',
+          w: 1,
+          f: [idx.ok('2026-12-28'), usb.one],
+          why: 'Is it slower than it could be? Yes: no phone is this slow, so it’s the cable or the port.',
+        },
+        several: {
+          n: 'Several at once',
+          vol: 'share',
+          b: 'Index stopped',
+          g: 'circle-x',
+          tone: 'stopped',
+          w: 1,
+          f: [conn.slow, idx.dead, img.run],
+          why: 'The index is stopped and the connection is slow. “Can I trust it?” comes before “is it slow?”, so the index speaks and the menu lists both.',
+        },
+        fixed: {
+          hidden: 1,
+          vol: 'share',
+          f: [conn.direct, idx.ok('2026-12-28'), img.off],
+          why: 'Fixed, so the words are gone and nothing moved.',
+        },
+        fixed2: { hidden: 1, vol: 'phone', f: [idx.ok('2026-12-28'), usb.two], why: 'Quiet again.' },
+      }
+      const NEXT = {
+        rescan: 'first',
+        on: 'first',
+        stop: 'offs',
+        off: 'offs',
+        forget: 'offs',
+        direct: 'fixed',
+        signin: 'fixed',
+        retry: 'again',
+        check: 'key',
+        disc: 'saved',
+      }
+      const GROUPS = [
+        ['1. Can I use it?', ['key', 'out', 'gone', 'again']],
+        ['2. Can I trust sizes and search?', ['dead', 'paused', 'first', 'old', 'several']],
+        ['3. Is it slower than it could be?', ['slow', 'usb1']],
+        ['Silent', ['ok', 'offs', 'images', 'check', 'behind', 'usb2', 'saved']],
+      ]
+      const ui = { s: 'ok', look: 'B', place: 'end', narrow: false, long: false, both: false, tint: false }
+      let open = null
+      const $ = (id) => document.getElementById(id)
+      const FIX = ['rescan', 'direct', 'signin', 'check', 'retry', 'on']
+      const cur = () => {
+        const s = S[ui.s]
+        if (!ui.vk || ui.vk === s.vol) return s
+        const f = [...(ui.vk === 'share' ? [conn.direct] : []), ...s.f.filter((x) => x.t !== 'Connection')]
+        return { ...s, vol: ui.vk, f, w: s.b ? f.findIndex((x) => x.t === 'Index') : undefined }
+      }
+      const volOf = (s) => {
+        const v = { ...VOL[s.vol] }
+        if (ui.long) v.name = 'Test drive with a very long volume name 2026'
+        return v
+      }
+
+      function stBtn(s, compact) {
+        const words = s.b && !compact ? `<span class="w">${s.b}</span>` : ''
+        return `<button type="button" class="st ${s.b ? s.tone : 'quiet'}" aria-haspopup="menu" aria-expanded="false" data-k="status"><span class="g">${ic(s.b ? s.g : 'info')}</span>${words}</button>`
+      }
+      function volIcon(i) {
+        return i === 'drive' ? DRIVE : ic(i, 16)
+      }
+      function bar(s, v, o) {
+        const st = stBtn(s, o.compact)
+        const segs = v.path
+          .map(
+            (p, i) =>
+              `${i || v.path[0] !== '~' ? '<i>/</i>' : ''}<button type="button" data-k="seg" data-full="${esc(p)}">${esc(p)}</button>`,
+          )
+          .join('')
+        return `<div class="bar" role="toolbar" aria-label="Location"><button type="button" class="vol" data-k="vol" aria-haspopup="menu" aria-expanded="false"><span class="ic">${volIcon(v.icon)}</span><span class="nm">${esc(v.name)}</span><span class="chev"></span></button>${v.eject ? `<button type="button" class="iconbtn" data-k="eject" aria-label="${v.icon === 'drive' || v.fs === 'SMB' ? 'Eject' : 'Disconnect'} ${esc(v.name)}">${ic(v.icon === 'drive' || v.fs === 'SMB' ? 'eject' : 'unplug')}</button>` : ''}${o.place === 'name' ? st : ''}<span class="sepa">▸</span><span class="path">${segs}</span>${o.place === 'end' ? st : ''}${v.repo ? `<span class="repo">${ic('git-branch', 12)}main</span>` : ''}</div>`
+      }
+      const ROWS = {
+        hd: [
+          ['..', ''],
+          ['apps', '1.8 GB'],
+          ['brand', '41.5 MB'],
+          ['crates', '212 MB'],
+          ['docs', '18.9 MB'],
+          ['scripts', '6.4 MB'],
+          ['tools', '3.1 MB'],
+          ['AGENTS.md', '21 kB'],
+          ['Cargo.toml', '9.3 kB'],
+          ['package.json', '4.1 kB'],
+          ['README.md', '7.7 kB'],
+        ],
+        x: [
+          ['..', ''],
+          ['2024', '212 GB'],
+          ['2025', '340 GB'],
+          ['2026', '187 GB'],
+          ['Exports', '18.9 GB'],
+          ['Scans', '6.4 GB'],
+          ['index.txt', '4.1 kB'],
+          ['notes.txt', '7.7 kB'],
+        ],
+      }
+      function pane(s, v, cls, compact) {
+        const noSizes =
+          (['first', 'dead', 'offs'].includes(ui.s) && cls.includes('L')) ||
+          (ui.both && ['first', 'dead', 'offs'].includes(ui.s)) ||
+          (ui.s === 'several' && cls.includes('L'))
+        const list = (s.vol === 'hd' ? ROWS.hd : ROWS.x)
+          .map(
+            (r, i) =>
+              `<div class="row${i === 2 ? ' cur' : ''}">${r[0].includes('.') && r[0] !== '..' ? FILE : FOLDER}<span>${r[0]}</span><span>${r[0] === '..' ? '' : noSizes && !r[0].includes('.') ? 'DIR' : r[1]}</span><span>${r[0] === '..' ? '' : `2026-1${i % 3}-${10 + i} 1${i % 10}:2${i % 10}`}</span></div>`,
+          )
+          .join('')
+        const body = s.view
+          ? `<div class="view"><b>${s.view[0]}</b>${s.view[1] ? `<p>${s.view[1]}</p>` : ''}<div class="btns">${s.view[2].map((b) => `<span>${b}</span>`).join('')}</div></div>`
+          : list
+        return `<div class="pane ${cls}"><div class="tabs"><span class="tab">${esc(v.path[v.path.length - 1])}</span><span>${ic('plus')}</span></div>${bar(s, v, { place: ui.place, compact })}<div class="cols"><span>Name ▴</span><span>Size</span><span>Modified</span></div><div class="content">${body}</div><div class="foot"><span>${s.view ? '' : 'No selection'}</span><span>${s.view ? '' : v.free}</span></div></div>`
+      }
+      const right = { vol: 'hd', f: [idx.ok(), img.ok] }
+      function render(focusK) {
+        const s = cur(),
+          v = volOf(s)
+        let rs = right,
+          rv = { ...VOL.hd, path: ['~', 'Documents'], repo: 0 }
+        if (ui.both) {
+          rs = s
+          rv = { ...v, path: [...v.path.slice(0, -1), 'Archive'], repo: 0 }
+        }
+        const corner = ['first', 'images', 'check', 'several'].includes(ui.s)
+          ? `<span class="corner">${ic('hourglass')}</span>`
+          : ''
+        $('stage').innerHTML =
+          `<div class="win" data-look="${ui.look}"><div class="title"><span class="lights"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></span>Cmdr${corner}</div><div class="panes${ui.narrow ? ' narrow' : ''}">${pane(s, v, 'L focused' + (ui.tint ? ' tinted' : ''), ui.narrow)}${pane(rs, rv, 'R' + (ui.tint && ui.both ? ' tinted' : ''), false)}</div></div>`
+        fitAll($('stage'))
+        open = null
+        $('why').textContent = s.why
+        say(btnName(s, v))
+        document.querySelectorAll('#states .chip').forEach((c) => c.setAttribute('aria-pressed', c.dataset.v === ui.s))
+        for (const k of ['look', 'place'])
+          document
+            .querySelectorAll(`#${k} button`)
+            .forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === ui[k]))
+        if (focusK) $('stage').querySelector(`.L [data-k=${focusK}]`)?.focus()
+        if (s.sw) openSwitcher($('stage').querySelector('.L .vol'), s, v, 'old')
+      }
+      /* Shrinks the widest ancestors around a middle ellipsis, as breadcrumb-fit.ts does. */
+      function fitAll(root) {
+        root.querySelectorAll('.path').forEach((p) => {
+          const b = [...p.querySelectorAll('button')]
+          let guard = 400
+          b.forEach((x) => {
+            x.textContent = x.dataset.full
+            delete x.dataset.n
+          })
+          while (p.scrollWidth > p.clientWidth + 1 && guard--) {
+            const c = b
+              .slice(0, -1)
+              .concat(guard < 200 ? b.slice(-1) : [])
+              .filter((x) => x.textContent.length > 1)
+              .sort((x, y) => y.offsetWidth - x.offsetWidth)[0]
+            if (!c && guard >= 200) {
+              guard = 200
+              continue
+            }
+            if (!c) break
+            const f = [...c.dataset.full],
+              n = (c.dataset.n ? +c.dataset.n : f.length) - 1
+            c.dataset.n = n
+            c.textContent =
+              n < 2 ? '…' : f.slice(0, Math.ceil(n / 2)).join('') + '…' + f.slice(f.length - Math.floor(n / 2)).join('')
+          }
+        })
+      }
+      const say = (t) => {
+        $('vo').textContent = t
+      }
+      const voFact = (f) =>
+        `${f.t}: ${f.v.replace('…', '')}${f.p ? '. ' + f.p : ''}${f.steps ? ' ' + f.steps.map((x) => x[1] + (x[2] ? ', ' + x[2] : ', not started')).join('. ') + '.' : ''}`
+      const btnName = (s, v) => {
+        const also = s.b
+          ? s.f
+              .filter((f, i) => i !== s.w && (f.v === 'Through macOS' || f.tone))
+              .map((f) => (f.v === 'Through macOS' ? 'slow connection' : f.v))
+          : []
+        return `“${v.name}, drive status: ${s.b ? s.b.replace('…', '') : 'nothing needs you'}${also.length ? '. Also: ' + also.join(', ') : ''}. Menu button.”`
+      }
+      function closeMenu(focus) {
+        if (!open) return
+        open.el.remove()
+        open.sub?.remove()
+        open.anchor.setAttribute('aria-expanded', 'false')
+        const a = open.anchor
+        open = null
+        if (focus) a.focus()
+      }
+      function placeMenu(el, anchor, alignRight) {
+        const st = $('stage').getBoundingClientRect(),
+          r = anchor.getBoundingClientRect()
+        let x = alignRight ? r.right - st.left - el.offsetWidth : r.left - st.left
+        x = Math.max(4, Math.min(x, st.width - el.offsetWidth - 4))
+        el.style.left = x + 'px'
+        el.style.top = r.bottom - st.top + 4 + 'px'
+      }
+      function statusMenu(s) {
+        let h = '',
+          stops = []
+        s.f.forEach((f, i) => {
+          if (i) h += '<div class="msep"></div>'
+          h += `<div role="group" aria-label="${f.t}"><div class="fact" role="menuitem" aria-disabled="true" data-i="${stops.length}"><div class="l1"><b>${f.t}</b><span class="v ${f.tone || ''}">${f.v}</span></div>${f.steps ? `<ul class="steps">${f.steps.map((x) => `<li>${ic(x[0], 12)}<span>${x[1]}</span><span>${x[2]}</span></li>`).join('')}</ul>` : ''}${f.p ? `<p>${f.p}</p>` : ''}</div>`
+          stops.push({ vo: voFact(f) })
+          ;(f.a || []).forEach((a, j) => {
+            if (i === (s.w ?? -1) && j === 0 && FIX.includes(a)) stops.start = stops.length
+            h += `<div class="mrow" role="menuitem" data-i="${stops.length}"><span class="ic">${ic(A[a][1])}</span><span class="lb">${A[a][0]}</span></div>`
+            stops.push({ vo: A[a][0], a })
+          })
+          h += '</div>'
+        })
+        return { h, stops }
+      }
+      function openStatus(anchor, s, v, kb) {
+        closeMenu()
+        const m = statusMenu(s),
+          el = document.createElement('div')
+        el.className = 'menu status'
+        el.setAttribute('role', 'menu')
+        el.setAttribute('aria-label', 'Drive status, ' + v.name)
+        el.tabIndex = -1
+        el.innerHTML = m.h
+        $('stage').append(el)
+        placeMenu(el, anchor, ui.place === 'end')
+        anchor.setAttribute('aria-expanded', 'true')
+        open = { el, anchor, stops: m.stops, at: -1, s, v }
+        el.focus({ preventScroll: true })
+        move(
+          m.stops.start ??
+            Math.max(
+              0,
+              m.stops.findIndex((x) => x.vo.startsWith(s.f[s.w ?? 0].t + ':')),
+            ),
+          true,
+        )
+      }
+      function move(i, first) {
+        const o = open
+        if (i < 0 || i >= o.stops.length) return
+        o.at = i
+        ;(o.sub || o.el).querySelectorAll('.hl').forEach((x) => x.classList.remove('hl'))
+        const r = (o.sub || o.el).querySelector(`[data-i="${i}"]`)
+        r?.classList.add('hl')
+        say(
+          `“${first ? `Drive status, ${o.v.name}, menu. ` : ''}${o.stops[i].vo.replace(/\.$/, '')}${o.stops[i].a || o.stops[i].row ? '' : ', dimmed'}”`,
+        )
+      }
+      function run(a) {
+        const was = ui.s,
+          vol = cur().vol
+        closeMenu()
+        ui.s = a === 'retry' && was === 'again' ? 'fixed' : NEXT[a]
+        ui.vk = ['disc', 'check'].includes(a) || (a === 'retry' && was !== 'again') ? null : vol
+        render(a === 'disc' ? null : 'status')
+      }
+      /* switcher */
+      const ROWSW = [
+        ['h', 'Volumes'],
+        ['hd'],
+        ['ssd'],
+        ['h', 'Mobile'],
+        ['phone'],
+        ['h', 'Network'],
+        ['servers'],
+        ['share'],
+        ['sftp'],
+        ['old'],
+      ]
+      function openSwitcher(anchor, s, v, mark) {
+        closeMenu()
+        let h = `<div class="mrow"><span class="ck"><span class="arrow"></span></span><span class="ic">${ic('star', 16)}</span><span class="lb">Favorites</span><span class="fs">⌃D</span></div>`,
+          stops = []
+        for (const [k, l] of ROWSW) {
+          if (k === 'h') {
+            h += `<div class="msep"></div><div class="mhead">${l}</div>`
+            continue
+          }
+          if (k === 'servers' || k === 'old') {
+            h += `<div class="mrow" role="menuitem" data-i="${stops.length}"><span class="ck"></span><span class="ic">${ic(k === 'old' ? 'server' : 'globe', 16)}</span><span class="lb" ${k === 'old' ? 'style="color:var(--color-text-quiet)"' : ''}>${k === 'old' ? 'old-server' : 'Servers'}</span>${k === 'old' ? '<span class="fs">SFTP</span><span class="fs">Not connected</span><span class="arrow"></span>' : ''}</div>`
+            stops.push({ row: 1, k, vo: k === 'old' ? 'old-server, not connected' : 'Servers' })
+            continue
+          }
+          const cur = (k === s.vol && !s.sw) || (s.sw && k === 'hd'),
+            q = k === s.vol ? s : null,
+            V = k === s.vol ? v : VOL[k]
+          h += `<div class="mrow" role="menuitem" data-i="${stops.length}"><span class="ck">${cur ? ic('check') : ''}</span><span class="ic">${volIcon(V.icon)}</span><span class="lb" style="max-width:190px">${esc(V.name)}</span><span class="fs">${V.fs}</span>${V.eject ? `<span class="ic" style="width:14px">${ic(V.icon === 'drive' || V.fs === 'SMB' ? 'eject' : 'unplug')}</span>` : ''}<span class="arrow"></span></div>`
+          const w = q && q.b ? `<span class="sw ${q.tone}">${ic(q.g)}${q.b}</span>` : ''
+          h += q?.view
+            ? `<div class="space">${w}</div>`
+            : `<div class="space"><span class="tr"><i style="width:${V.used}%"></i></span>${w}<span>${V.free}</span></div>`
+          stops.push({
+            row: 1,
+            k,
+            s: q || { f: [idx.ok()] },
+            vo: `${V.name}, ${q?.b ? q.b.replace('…', '') + ', ' : ''}${q?.view ? '' : V.free}, submenu`,
+          })
+        }
+        const el = document.createElement('div')
+        el.className = 'menu'
+        el.style.width = '318px'
+        el.setAttribute('role', 'menu')
+        el.setAttribute('aria-label', 'Volume switcher')
+        el.tabIndex = -1
+        el.innerHTML = h
+        $('stage').append(el)
+        placeMenu(el, anchor, false)
+        anchor.setAttribute('aria-expanded', 'true')
+        open = { el, anchor, stops, at: -1, s, v, sw: 1 }
+        if (!mark) el.focus({ preventScroll: true })
+        const at = stops.findIndex((x) => x.k === (mark || (s.sw ? 'hd' : s.vol)))
+        open.at = at
+        el.querySelector(`[data-i="${at}"]`).classList.add('hl')
+        say(`“Volume switcher, menu. ${stops[at].vo}”`)
+      }
+      function openSub() {
+        const o = open,
+          p = o.stops[o.at]
+        if (o.sub || !p?.s) return
+        const el = document.createElement('div')
+        el.className = 'menu status'
+        el.style.width = '250px'
+        el.setAttribute('role', 'menu')
+        const acts = [...new Set(p.s.f.flatMap((f) => f.a || []))]
+        const isDrive = p.k !== 'hd'
+        const st = acts.map((a) => ({ a, vo: A[a][0] }))
+        if (isDrive && !acts.includes('disc')) st.unshift({ vo: 'Eject', eject: 1, row: 1 })
+        el.innerHTML = st
+          .map(
+            (x, i) =>
+              `<div class="mrow" role="menuitem" data-i="${i}"><span class="ic">${ic(x.eject ? 'eject' : A[x.a][1])}</span><span class="lb">${x.vo}</span></div>`,
+          )
+          .join('')
+        $('stage').append(el)
+        const r = o.el.querySelector(`[data-i="${o.at}"]`).getBoundingClientRect(),
+          b = $('stage').getBoundingClientRect()
+        el.style.left = r.right - b.left + 'px'
+        el.style.top = r.top - b.top - 4 + 'px'
+        o.back = { stops: o.stops, at: o.at }
+        o.stops = st
+        o.sub = el
+        move(0)
+      }
+      function closeSub() {
+        const o = open
+        o.sub.remove()
+        o.sub = null
+        o.stops = o.back.stops
+        move(o.back.at)
+      }
+      $('stage').addEventListener('click', (e) => {
+        const m = e.target.closest('.menu')
+        if (m) {
+          const r = e.target.closest('[data-i]')
+          if (!r) return
+          const i = +r.dataset.i
+          if (open.sub && m === open.el) closeSub()
+          const x = open.stops[i]
+          if (x.a) return run(x.a)
+          if (open.sw && !open.sub) {
+            move(i)
+            openSub()
+          }
+          return
+        }
+        const b = e.target.closest('[data-k]')
+        if (!b || !b.closest('.pane')) return closeMenu()
+        const L = b.closest('.L'),
+          s = L || ui.both ? cur() : right,
+          v = L || ui.both ? volOf(s) : VOL.hd
+        if (open && open.anchor === b) return closeMenu(true)
+        if (b.dataset.k === 'status') openStatus(b, s, v, e.detail === 0)
+        else if (b.dataset.k === 'vol') openSwitcher(b, s, v)
+        else closeMenu()
+      })
+      $('stage').addEventListener('mouseover', (e) => {
+        const r = e.target.closest('.menu [data-i]')
+        if (!r || !open) return
+        if (r.closest('.menu') === open.sub || (!open.sub && r.closest('.menu') === open.el)) {
+          if (r.classList.contains('fact')) return
+          if (+r.dataset.i !== open.at) move(+r.dataset.i)
+        }
+      })
+      $('stage').addEventListener('focusin', (e) => {
+        const k = e.target.dataset?.k
+        if (!k || open) return
+        const L = e.target.closest('.L'),
+          s = L || ui.both ? cur() : right,
+          v = L || ui.both ? volOf(s) : VOL.hd
+        say(
+          k === 'status'
+            ? btnName(s, v)
+            : k === 'vol'
+              ? `“${v.name}, choose a volume. Menu button.”`
+              : `“${e.target.getAttribute('aria-label') || e.target.dataset.full}, button.”`,
+        )
+      })
+      document.addEventListener('keydown', (e) => {
+        const k = e.key
+        if (open && (open.el.contains(document.activeElement) || open.sub?.contains(document.activeElement))) {
+          const n = open.stops.length
+          if (k === 'ArrowDown') move((open.at + 1) % n)
+          else if (k === 'ArrowUp') move((open.at - 1 + n) % n)
+          else if (k === 'Home') move(0)
+          else if (k === 'End') move(n - 1)
+          else if (k === 'ArrowRight' && open.sw) openSub()
+          else if (k === 'ArrowLeft' && open.sub) closeSub()
+          else if (k === 'Escape') {
+            open.sub ? closeSub() : closeMenu(true)
+          } else if (k === 'Enter' || k === ' ') {
+            const x = open.stops[open.at]
+            if (x?.a) run(x.a)
+            else if (open.sw && !open.sub) openSub()
+          } else if (k === 'Tab') {
+            closeMenu(true)
+            return
+          } else return
+          e.preventDefault()
+          return
+        }
+        if (k === 'Escape' && open) return closeMenu(true)
+        const bar = document.activeElement?.closest?.('#stage .bar')
+        if (bar && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(k)) {
+          const c = [...bar.querySelectorAll('button')].filter((x) => x.offsetParent),
+            i = c.indexOf(document.activeElement)
+          const t = k === 'Home' ? 0 : k === 'End' ? c.length - 1 : i + (k === 'ArrowRight' ? 1 : -1)
+          c[t]?.focus()
+          e.preventDefault()
+        }
+      })
+      document.addEventListener('mousedown', (e) => {
+        if (open && !$('stage').contains(e.target)) closeMenu()
+      })
+      /* page */
+      $('states').innerHTML = GROUPS.map(
+        ([h, l]) =>
+          `<div role="group" aria-label="${h}"><h3>${h}</h3><div class="chips">${l.map((k) => `<button class="chip" type="button" data-v="${k}">${S[k].n}</button>`).join('')}</div></div>`,
+      ).join('')
+      $('states').onclick = (e) => {
+        const b = e.target.closest('.chip')
+        if (b) {
+          ui.s = b.dataset.v
+          ui.vk = null
+          render()
+        }
+      }
+      for (const k of ['look', 'place'])
+        $(k).onclick = (e) => {
+          const b = e.target.closest('button')
+          if (b) {
+            ui[k] = b.dataset.v
+            render()
+          }
+        }
+      for (const k of ['narrow', 'long', 'both', 'tint'])
+        $(k).onchange = (e) => {
+          ui[k] = e.target.checked
+          render()
+        }
+      const setTheme = (t) => {
+        document.documentElement.dataset.theme = t
+        document.querySelectorAll('#theme button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === t))
+      }
+      $('theme').onclick = (e) => {
+        const b = e.target.closest('button')
+        if (b) setTheme(b.dataset.v)
+      }
+      setTheme(document.documentElement.dataset.theme)
+      matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) =>
+        setTheme(e.matches ? 'dark' : 'light'),
+      )
+      const still = (k, p = 'end') => bar(S[k], VOL[S[k].vol], { place: p })
+      const dots = (k, ds, ch) =>
+        bar(S[k], VOL[S[k].vol], { place: 'none' }).replace(
+          '<span class="sepa">',
+          ds.map((c) => `<span class="dot" style="background:var(${c})"></span>`).join('') +
+            (ch ? '<span class="chev" style="margin-left:4px"></span>' : '') +
+            '<span class="sepa">',
+        )
+      $('today').innerHTML =
+        dots('ok', ['--color-allow', '--color-allow']) +
+        dots('old', ['--color-warning', '--color-text-tertiary']) +
+        dots('several', ['--color-warning', '--color-error', '--color-warning'], 0) +
+        dots('usb2', ['--color-apple-yellow', '--color-allow'])
+      $('after').dataset.look = 'B'
+      $('after').innerHTML = still('ok') + still('old') + still('several') + still('usb2')
+      const LOOKS = [
+        [
+          'A',
+          'Plain',
+          'Words in the state’s color, no background. The calmest, and closest to Finder. Costs nothing extra, but amber words on gray are easy to miss.',
+        ],
+        [
+          'B',
+          'Pill when it waits for you',
+          'Gray news stays plain. Amber and red get the pill the repo chip already has. Costs a few lines of CSS, and an amber status can sit beside an amber repo chip.',
+        ],
+        [
+          'C',
+          'Nothing when quiet',
+          'B without the gray glyph. The cleanest bar, but a quiet drive’s menu is then only in the switcher, and the keyboard loses its fixed stop. Costs an XS more.',
+        ],
+      ]
+      $('looks').innerHTML = LOOKS.map(
+        ([k, n, d]) =>
+          `<div><h3>${k} ${n}${k === 'B' ? '<span class="rec">Recommended</span>' : ''}</h3><div class="shot" data-look="${k}">${['ok', 'old', 'out', 'dead'].map((x) => still(x)).join('')}</div><p class="muted">${d}</p></div>`,
+      ).join('')
+      const W = [
+          ['key', 'The server’s key isn’t the trusted one'],
+          ['out', 'The server wants you to sign in'],
+          ['gone', 'Cmdr gave up reconnecting'],
+          ['again', 'The connection dropped, and Cmdr is getting it back'],
+        ],
+        W2 = [
+          ['dead', 'The index broke and needs a rescan'],
+          ['paused', 'The disk that holds the index is almost full'],
+          ['first', 'First scan or full rescan: sizes are still filling in'],
+          ['old', 'Last full scan more than seven days ago, and the drive was away since'],
+        ],
+        W3 = [
+          ['slow', 'A share runs through macOS although you want it direct'],
+          ['usb1', 'A phone on USB 1: a bad cable or port'],
+        ]
+      $('wins').innerHTML =
+        '<tr><th style="width:190px">Button</th><th>When</th><th style="width:210px">First fix in the menu</th></tr>' +
+        [
+          ['1. Can I use this drive at all?', W],
+          ['2. Can I trust its sizes and search?', W2],
+          ['3. Is it slower than it could be?', W3],
+        ]
+          .map(
+            ([h, l]) =>
+              `<tr class="g"><td colspan="3">${h}</td></tr>` +
+              l
+                .map(
+                  ([k, t]) =>
+                    `<tr><td data-look="B">${stBtn(S[k])}</td><td>${t}</td><td>${(S[k].f[S[k].w].a || []).filter((a) => FIX.includes(a)).map((a) => A[a][0])[0] || (k === 'first' ? 'None needed' : k === 'paused' ? 'None: make room on the disk' : 'None: try another cable or port')}</td></tr>`,
+                )
+                .join(''),
+          )
+          .join('')
+      document.querySelectorAll('.shot button,#wins button').forEach((b) => {
+        b.tabIndex = -1
+        b.removeAttribute('aria-haspopup')
+        b.removeAttribute('aria-expanded')
+      })
+      $('order').innerHTML = [
+        ['On the button', btnName(S.old, VOL.ssd)],
+        ['The menu opens', `“Drive status, Backup SSD, menu. Rescan now”`],
+        ['↑', `“${voFact(idx.old).replace(/\.$/, '')}, dimmed”`],
+        ['↓ ↓', '“Turn off indexing for this drive”'],
+        ['↓', '“Forget this drive’s index”'],
+        ['↓', '“Image search: Off, dimmed”'],
+      ]
+        .map(([a, b]) => `<li><b>${a}:</b> ${b}</li>`)
+        .join('')
+      document.querySelectorAll('.shot').forEach(fitAll)
+      addEventListener('resize', () => {
+        document.querySelectorAll('.shot').forEach(fitAll)
+        if (!open) render()
+      })
+      ui.s = 'old'
+      render()
+    </script>
+  </body>
+</html>
