@@ -333,6 +333,8 @@ struct Transferred {
     undone: bool,
     /// See [`Done::between_disks`].
     between_disks: bool,
+    /// Whether one of its renames went unanswered.
+    lost_an_answer: bool,
 }
 
 /// What a step reaches while it runs.
@@ -436,6 +438,7 @@ async fn run(program: &Program, patience: Duration) -> Ran {
                 at,
                 undone: false,
                 between_disks: done.between_disks,
+                lost_an_answer: matches!(step.fault, Fault::LostUndone(_) | Fault::LostDone(_)) && done.record.faulted,
             });
         }
         before = after;
@@ -519,7 +522,12 @@ impl Rig {
             ..VolumeCopyConfig::default()
         };
         self.moments.arm(&self.engine, step.cancel);
-        self.moments.arm_fault(step.fault, before);
+        // An engine that stops takes the item it finds at the name for a clash, and says it left it out.
+        let fault = match step.fault {
+            Fault::LostDone(k) if !self.carries_on => Fault::LostUndone(k),
+            fault => fault,
+        };
+        self.moments.arm_fault(fault, before);
         if let Fault::ClosedFolder(k) = step.fault {
             // The side's own folder is no item of it.
             let folders = self.disk.folders(step.from);
@@ -661,8 +669,10 @@ impl Rig {
             asked: transfer.asked.clone(),
             before: transfer.before.clone(),
             after: transfer.after.clone(),
-            right_after: transfer.at == last,
-            again: std::mem::replace(&mut transfer.undone, true),
+            // Nobody knows where an item is whose rename went unanswered, its undo included: it's no row
+            // of the history, so neither clause can ask for it back (`again` turns off the other).
+            right_after: transfer.at == last && !transfer.lost_an_answer,
+            again: std::mem::replace(&mut transfer.undone, true) || transfer.lost_an_answer,
             skipped: report.skipped,
             refused,
             said: said.clone(),
