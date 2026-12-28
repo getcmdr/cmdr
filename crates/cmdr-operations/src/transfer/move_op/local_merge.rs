@@ -108,6 +108,7 @@ pub(super) fn merge_move_directory(
                     let place = Place::At {
                         path: dest_child,
                         was_taken: true,
+                        ends_up: None,
                     };
                     if !merge.leaves_out(source_child, place, &e) {
                         break Err(e);

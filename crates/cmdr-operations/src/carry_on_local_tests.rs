@@ -256,6 +256,8 @@ fn a_staged_move_keeps_an_original_it_couldnt_copy_and_every_folder_above_it() {
     // A FAT stick on Linux takes no name with a trailing period.
     let refused = "photos/deep/alone/refused.";
     write(&by_hand.at("from", refused), refused);
+    let taken = by_hand.at("to", refused);
+    write(&taken, "the person's own");
     by_hand
         .state
         .destination_names
@@ -269,6 +271,8 @@ fn a_staged_move_keeps_an_original_it_couldnt_copy_and_every_folder_above_it() {
         matches!(list.items[0].reason, WriteOperationError::InvalidName { .. }),
         "{list:?}"
     );
+    assert!(list.items[0].original_stands, "{list:?}");
+    assert!(holds(&taken, "the person's own"), "❗ the original");
     assert!(holds(&by_hand.at("from", refused), refused), "❗ the only copy");
     for path in FILES {
         assert!(!by_hand.at("from", path).exists(), "{path} moved");
