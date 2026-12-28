@@ -68,6 +68,16 @@ async function openToggle(): Promise<HTMLButtonElement> {
   return toggle
 }
 
+/** Clicks the control labeled with `key`, wherever in the dialog or its popover it is. */
+function dispatchButton(key: Parameters<typeof tString>[0]): void {
+  const label = tString(key)
+  const button = Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find((candidate) =>
+    candidate.textContent.trim().startsWith(label),
+  )
+  if (!button) throw new Error(`no button says ${label}`)
+  button.click()
+}
+
 const asked = (): SearchQuery[] => searchFilesMock.mock.calls.map(([query]) => query as SearchQuery)
 
 describe('"Don’t use the index"', () => {
@@ -101,6 +111,29 @@ describe('"Don’t use the index"', () => {
     await settle()
 
     expect(asked().map((query) => query.skipIndex ?? false)).toEqual([false, true])
+  })
+
+  // Nothing re-runs by itself while the toggle is on, so rows on screen answer the filters before the change.
+  it.each([
+    ['a scope', 'queryUi.scope.thisVolume'],
+    ['a type', 'queryUi.filters.type.folders'],
+    ['a mode', 'queryUi.mode.regex.label'],
+  ] as const)('keeps Enter for the search after %s changed over its results', async (_what, control) => {
+    const entry = { name: 'report.txt', path: '/Users/test/report.txt', parentPath: '/Users/test', isDirectory: false }
+    searchFilesMock.mockResolvedValue({ entries: [entry as never], totalCount: 1 })
+    const { overlay } = await mountDialog()
+    setQuery('report')
+    ;(await openToggle()).click()
+    await tick()
+    dispatchKey(overlay, 'Enter')
+    await settle()
+    expect(asked()).toHaveLength(1)
+
+    dispatchButton(control)
+    await tick()
+    dispatchKey(overlay, 'Enter')
+    await settle()
+    expect(asked().map((query) => query.skipIndex ?? false)).toEqual([true, true])
   })
 
   it('runs nothing by itself while it’s on, and searches the index again once it’s off', async () => {

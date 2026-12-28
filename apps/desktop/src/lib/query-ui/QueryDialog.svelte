@@ -452,11 +452,20 @@
         }
     }
 
+    /**
+     * After any filter change: ⏎ runs the changed query, since the rows on screen answer the one before.
+     * It shows where nothing re-runs by itself ("Don't use the index", auto-apply off).
+     */
+    function searchAfterFilterEdit(): void {
+        config.state.setLastDialogEvent('filter-edited')
+        runner.scheduleSearch()
+    }
+
     function handleModeChange(newMode: SearchMode): void {
         if (config.state.getMode() === newMode) return
         config.state.switchMode(newMode)
         // Switching mode preserves the typed query; only re-trigger auto-apply for non-AI modes.
-        if (newMode !== 'ai') runner.scheduleSearch()
+        if (newMode !== 'ai') searchAfterFilterEdit()
     }
 
     /**
@@ -747,7 +756,7 @@
             onToggleSkipIndex={config.filterChipsExtras.onToggleSkipIndex}
             onSetScope={config.filterChipsExtras.onSetScope}
             onClearAiPattern={config.filterChipsExtras.onClearAiPattern}
-            scheduleSearch={runner.scheduleSearch}
+            scheduleSearch={searchAfterFilterEdit}
             onFocusBar={focusInput}
         />
 

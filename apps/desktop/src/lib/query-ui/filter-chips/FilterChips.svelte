@@ -289,10 +289,8 @@
         scheduleSearch()
     }
 
-    /** Another way to answer the same question, so ⏎ runs it again rather than opening a row. */
     function toggleSkipIndex(): void {
         onToggleSkipIndex?.()
-        filterState.setLastDialogEvent('filter-edited')
         scheduleSearch()
     }
 
