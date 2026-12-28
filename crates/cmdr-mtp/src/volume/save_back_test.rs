@@ -78,3 +78,25 @@ async fn a_fresh_look_sees_what_the_phone_just_saved() {
     assert!(root.is_directory);
     device.teardown(manager).await;
 }
+
+/// ❗ A move off a phone asks about each of its originals, so one look may cost no more than its own
+/// `GetObjectInfo`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fresh_looks_share_one_storage_lookup_and_no_listing() {
+    let _guard = device_lock().await;
+    let manager = test_connection_manager();
+    let device = connect_virtual_device(manager).await;
+    let volume = volume_for(manager, &device, Some("/Documents")).await;
+    let listings = manager.wire_listing_count(&device.id).await;
+
+    for _ in 0..3 {
+        volume
+            .fresh_metadata(app_path!("/Documents/notes.txt"))
+            .await
+            .expect("there");
+    }
+
+    assert_eq!(manager.storage_lookup_count(&device.id).await, 1);
+    assert_eq!(manager.wire_listing_count(&device.id).await, listings);
+    device.teardown(manager).await;
+}

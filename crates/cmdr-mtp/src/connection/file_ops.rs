@@ -81,8 +81,8 @@ struct HeldDevice {
 
 /// What a read needs from the device entry, cloned out under the registry lock
 /// so the read never re-enters `devices` while it owns the device lock.
-struct ReadTarget {
-    device_arc: Arc<Mutex<MtpDevice>>,
+pub(super) struct ReadTarget {
+    pub(super) device_arc: Arc<Mutex<MtpDevice>>,
     gate: DevicePriorityGate,
     storage_cache: Arc<RwLock<HashMap<u32, Arc<Storage>>>>,
     storage_id: u32,
@@ -93,7 +93,7 @@ struct ReadTarget {
 impl ReadTarget {
     /// The storage handle, from the per-device cache or, on a miss, one
     /// `GetStorageInfo` that fills it. The caller holds the device lock.
-    async fn storage(&self, device: &MtpDevice) -> Result<Arc<Storage>, mtp_rs::Error> {
+    pub(super) async fn storage(&self, device: &MtpDevice) -> Result<Arc<Storage>, mtp_rs::Error> {
         let cached = self
             .storage_cache
             .read()
@@ -271,7 +271,7 @@ pub(super) async fn pull_window<S: ChunkSource>(
 
 impl MtpConnectionManager {
     /// The device entry's read-side handles, or `NotConnected`.
-    async fn read_target(&self, device_id: &str, storage_id: u32) -> Result<ReadTarget, MtpConnectionError> {
+    pub(super) async fn read_target(&self, device_id: &str, storage_id: u32) -> Result<ReadTarget, MtpConnectionError> {
         let devices = self.devices.lock().await;
         let entry = devices.get(device_id).ok_or_else(|| MtpConnectionError::NotConnected {
             device_id: device_id.to_string(),

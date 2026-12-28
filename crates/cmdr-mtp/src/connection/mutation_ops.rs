@@ -283,10 +283,11 @@ impl MtpConnectionManager {
         object_path: &str,
     ) -> Result<Attempt<ObjectInfo>, MtpConnectionError> {
         let (object, parent) = self.resolve_with_parent(device_id, storage_id, object_path).await?;
-        let device_arc = self.device_arc(device_id).await?;
-        let device = acquire_device_lock(&device_arc, device_id, "object_now").await?;
-        let storage = device
-            .storage(StorageId(u64::from(storage_id)))
+        // The kept storage handle, as a read's: a move asks about each of its originals.
+        let target = self.read_target(device_id, storage_id).await?;
+        let device = acquire_device_lock(&target.device_arc, device_id, "object_now").await?;
+        let storage = target
+            .storage(&device)
             .await
             .map_err(|e| self.map_device_error(e, device_id))?;
         let info = self.object_at(&storage, device_id, object, object_path, parent).await?;

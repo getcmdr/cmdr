@@ -379,7 +379,7 @@ pub trait Volume: Send + Sync {
 
     /// [`get_metadata`](Self::get_metadata), ❗ asked of the backend now and never answered from
     /// memory: what decides whether a file is still the one an edit was made from, right before it's
-    /// replaced (`cmdr-operations`' `OriginalLook`). Default: `get_metadata`, for every backend whose
+    /// replaced (`cmdr-operations`' `OriginalLook`), or the one a move copied, right before it goes. Default: `get_metadata`, for every backend whose
     /// stat is a round trip. One that remembers listings (MTP) overrides it.
     fn fresh_metadata<'a>(
         &'a self,
