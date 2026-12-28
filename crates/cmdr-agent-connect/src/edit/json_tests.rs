@@ -11,18 +11,19 @@ fn entry() -> Entry {
     vec![("command", json!("/Applications/cmdr")), ("args", json!(["mcp"]))]
 }
 
-fn added(text: &str) -> String {
-    match connect(JSONC, text.as_bytes(), &entry(), None) {
+fn written(plan: Result<Plan, Problem>) -> String {
+    match plan {
         Ok(Plan::Write(bytes)) => String::from_utf8(bytes).expect("UTF-8 in, UTF-8 out"),
-        other => panic!("{text:?} gave {other:?}"),
+        other => panic!("expected new bytes, got {other:?}"),
     }
 }
 
+fn added(text: &str) -> String {
+    written(connect(JSONC, text.as_bytes(), &entry(), None))
+}
+
 fn removed(text: &str) -> String {
-    match disconnect(JSONC, text.as_bytes(), &entry(), None) {
-        Ok(Plan::Write(bytes)) => String::from_utf8(bytes).expect("UTF-8 in, UTF-8 out"),
-        other => panic!("{text:?} gave {other:?}"),
-    }
+    written(disconnect(JSONC, text.as_bytes(), &entry(), None))
 }
 
 fn refusal(format: Format, text: &[u8]) -> Problem {
@@ -310,6 +311,41 @@ proptest! {
         } else {
             prop_assert_eq!(without, file);
         }
+    }
+
+    #[test]
+    fn a_yes_for_another_entry_changes_nothing_around_it(
+        (before, after) in (prop::collection::vec((gap(), value(), gap()), 0..3), prop::collection::vec((gap(), value(), gap()), 0..3)),
+        (a, b, c, d) in (gap(), gap(), gap(), gap()),
+        (theirs, trailing) in (value(), any::<bool>()),
+    ) {
+        let members = |list: &[(String, String, String)], name: &str| -> Vec<String> {
+            list.iter().enumerate().map(|(at, (a, value, b))| format!("{a}\"{name}{at}\": {value}{b}")).collect()
+        };
+        let start: String = members(&before, "b").iter().map(|member| format!("{member},")).collect();
+        let mut end: String = members(&after, "a").iter().map(|member| format!(",{member}")).collect();
+        end.push_str(if trailing { "," } else { "" });
+        let (start, end) = (format!("{a}{{\"mcpServers\":{b}{{{start}{c}"), format!("{d}{end}{a}}}{b}}}{c}"));
+        let file = format!("{start}\"cmdr\":{b}{theirs}{end}");
+
+        let Ok(Plan::Ask(seen)) = connect(JSONC, file.as_bytes(), &entry(), None) else {
+            panic!("{file:?} should ask");
+        };
+        let replaced = written(connect(JSONC, file.as_bytes(), &entry(), Some(&seen)));
+        prop_assert!(replaced.starts_with(&start) && replaced.ends_with(&end), "{file:?} became {replaced:?}");
+
+        let without = written(disconnect(JSONC, file.as_bytes(), &entry(), Some(&seen)));
+        let solid = |text: &str| text.split_whitespace().collect::<String>();
+        let commas = |text: &str| text.matches(',').count();
+        let others = !before.is_empty() || !after.is_empty() || trailing;
+        prop_assert_eq!(solid(&without).replace(',', ""), solid(&format!("{start}{end}")).replace(',', ""));
+        prop_assert_eq!(commas(&without) + usize::from(others), commas(&format!("{start}{end}")));
+        // Every comment is still one, and says what it said.
+        let around = file.replacen(seen.text(), "\"cmdr\": 0", 1);
+        let comments = |text: &str| -> Vec<String> {
+            json::Json::read(text).expect("it parsed").comment_texts().iter().map(ToString::to_string).collect()
+        };
+        prop_assert_eq!(comments(&without), comments(&around), "{:?} became {:?}", file, without);
     }
 
     #[test]

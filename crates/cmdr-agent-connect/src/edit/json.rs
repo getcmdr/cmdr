@@ -234,6 +234,15 @@ impl<'a> Json<'a> {
             .map_or("", |braces| &self.text[braces.open..braces.close])
     }
 
+    /// Every comment, as it's written.
+    #[cfg(test)]
+    pub(super) fn comment_texts(&self) -> Vec<&str> {
+        self.comments
+            .iter()
+            .map(|comment| &self.text[comment.clone()])
+            .collect()
+    }
+
     fn entry(&self) -> Result<(&Braces, usize, &Member), Problem> {
         let servers = self.servers.as_ref().ok_or(Problem::CantEditShape)?;
         let (index, member) = only(servers, ENTRY_NAME)?.ok_or(Problem::CantEditShape)?;

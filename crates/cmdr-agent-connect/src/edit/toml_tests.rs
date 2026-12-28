@@ -236,4 +236,37 @@ proptest! {
         prop_assert!(with.starts_with(&file));
         prop_assert_eq!(removed(&with), file);
     }
+
+    #[test]
+    fn a_yes_for_another_entry_changes_nothing_around_it(
+        (before, after) in (prop::collection::vec(0usize..7, 0..4), prop::collection::vec(0usize..7, 0..4)),
+        spelling in 0usize..6,
+        (crlf, ends) in (any::<bool>(), any::<bool>()),
+    ) {
+        let blocks = ["# c\n", "\n", "[t{}]\nk = 1\n", "[[l]] # [mcp_servers.cmdr]\nk = \'\'\'\n[mcp_servers.cmdr]\n\'\'\'\n",
+            "[mcp_servers.s{}]\ncommand = \"é\"\n\n# end\n", "[mcp_servers.s{}.env]\nA = \"1\" # c\n", "  [mcp_servers.\"cmdr {}\"]\n\tk = [ 1, # c\n  2 ]\n"];
+        let spellings = ["[mcp_servers.cmdr]\ncommand = \"y\" # z\n", "  [ mcp_servers . \'cmdr\' ]\n\n  # in\n  env = { A = \"1\" }\n",
+            "[mcp_servers.cmdr.env]\nA = \"1\"\n", "[mcp_servers.cmdr]\ncommand = \"y\"\n\n# in\n[mcp_servers.cmdr.env]\nA = \"1\"\n",
+            "[[mcp_servers.cmdr]]\na = 1\n[[mcp_servers.cmdr]]\n", "[\"mcp_servers\".\"\\u0063mdr\"]\n"];
+        let build = |picks: &[usize], from: usize| -> String {
+            picks.iter().enumerate().map(|(at, pick)| blocks[*pick].replace("{}", &(from + at).to_string())).collect()
+        };
+        let eol = |text: String| if crlf { text.replace('\n', "\r\n") } else { text };
+        let (start, theirs) = (eol(build(&before, 0)), eol(spellings[spelling].to_owned()));
+        let mut end = eol(build(&after, 10));
+        if ends {
+            end.truncate(end.trim_end().len());
+        }
+        let file = format!("{start}{theirs}{end}");
+        prop_assume!(value_of(TOML, &file).is_ok());
+
+        let seen = seen(&file);
+        prop_assert_eq!(seen.text(), &theirs);
+        let replaced = written(connect(TOML, file.as_bytes(), &entry(), Some(&seen)));
+        prop_assert!(replaced.starts_with(&start) && replaced.ends_with(&end), "{file:?} became {replaced:?}");
+        // One blank line above a header is the entry's own.
+        let without = written(disconnect(TOML, file.as_bytes(), &entry(), Some(&seen)));
+        let above = start.strip_suffix(eol("\n".into()).as_str()).filter(|rest| rest.is_empty() || rest.ends_with('\n'));
+        prop_assert_eq!(without, format!("{}{end}", above.unwrap_or(&start)));
+    }
 }
