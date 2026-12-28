@@ -78,7 +78,8 @@ backend decides and activates (`src-tauri/src/licensing/DETAILS.md` § The organ
 - **Settings > License** says "Managed by your organization", plus one sentence for `waitingForServer` and `notWorking`,
   and shows no button and no Personal list.
 - **The license dialog** opens on its details view with the same words and no "Use a different key". If the organization
-  takes the license over, or gives it up, while the dialog is open, it closes: what it offered no longer holds.
+  takes the license over, or gives it up, while the dialog is open, it closes: what it offered no longer holds. When the
+  organization's license only changes, the open dialog reads everything again, so no old line stays beside a new one.
 - **Live**: `managed-license-changed` makes the store, the title bar, and the palette's label
   (`licensing-dialogs.svelte.ts`) and the Settings section ask again. It never opens a popup.
 

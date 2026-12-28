@@ -5,12 +5,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount, unmount } from 'svelte'
 import LicenseKeyDialog from './LicenseKeyDialog.svelte'
+import { resetForTesting, setCachedStatus } from './licensing-store.svelte'
 import { tString } from '#lib/intl/messages.svelte.js'
 import {
   commitLicense,
+  getLicenseInfo,
+  getLicenseStatus,
   getManagedLicenseState,
   onManagedLicenseChanged,
   verifyLicense,
+  type LicenseInfo,
 } from '#lib/tauri-commands/index.js'
 
 vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => ({
@@ -21,6 +25,8 @@ vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => ({
   verifyLicense: vi.fn(),
   commitLicense: vi.fn(() => Promise.resolve()),
   getLicenseInfo: vi.fn(() => Promise.resolve(null)),
+  getLicenseStatus: vi.fn(() => Promise.resolve({ type: 'personal', showCommercialReminder: false })),
+  hasLicenseBeenValidated: vi.fn(() => Promise.resolve(true)),
   getManagedLicenseState: vi.fn(() => Promise.resolve(null)),
   onManagedLicenseChanged: vi.fn(() => Promise.resolve(() => {})),
 }))
@@ -31,6 +37,7 @@ afterEach(async () => {
   if (dialog) await unmount(dialog)
   dialog = undefined
   document.body.innerHTML = ''
+  resetForTesting()
 })
 
 describe('LicenseKeyDialog', () => {
@@ -64,6 +71,47 @@ describe('LicenseKeyDialog', () => {
     await vi.waitFor(() => {
       expect(onClose).toHaveBeenCalledOnce()
     })
+  })
+
+  it('shows the organization’s new license, and nothing of the old one, when it changes under the open dialog', async () => {
+    const info: LicenseInfo = {
+      email: '',
+      transactionId: '',
+      issuedAt: '2026-10-05T12:00:00.000Z',
+      organizationName: 'Test Org',
+      licenseType: 'commercial_perpetual',
+      shortCode: null,
+      expiresAt: null,
+    }
+    setCachedStatus({
+      type: 'commercial',
+      licenseType: 'commercial_perpetual',
+      organizationName: 'Test Org',
+      expiresAt: null,
+    })
+    vi.mocked(getManagedLicenseState).mockResolvedValueOnce('active')
+    vi.mocked(getLicenseInfo).mockResolvedValueOnce(info)
+    const onClose = vi.fn()
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    dialog = mount(LicenseKeyDialog, { target, props: { onClose, onSuccess: () => {} } })
+    await vi.waitFor(() => {
+      expect(target.textContent).toContain(tString('licensing.dialog.validityPerpetual'))
+    })
+
+    // The server took it back, and the new key names another organization.
+    vi.mocked(getManagedLicenseState).mockResolvedValue('notWorking')
+    vi.mocked(getLicenseInfo).mockResolvedValueOnce({ ...info, organizationName: 'Test Org Two' })
+    vi.mocked(getLicenseStatus).mockResolvedValueOnce({ type: 'personal', showCommercialReminder: false })
+    vi.mocked(onManagedLicenseChanged).mock.lastCall?.[0]()
+
+    await vi.waitFor(() => {
+      expect(target.textContent).toContain('Test Org Two')
+    })
+    vi.mocked(getManagedLicenseState).mockResolvedValue(null)
+    expect(target.textContent).toContain(tString('licensing.section.managedNotWorking'))
+    expect(target.textContent).not.toContain(tString('licensing.dialog.validityPerpetual'))
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   it('says a newer Cmdr is needed for a key signed with one this version doesn’t know, and stores nothing', async () => {

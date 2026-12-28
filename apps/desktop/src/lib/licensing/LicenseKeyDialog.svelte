@@ -76,7 +76,8 @@
 
     const SUPPORT_EMAIL = 'hello@getcmdr.com'
 
-    const status = getCachedStatus()
+    let status = $state(getCachedStatus())
+    let pendingVerification = $state(isPendingVerification())
 
     const showsDetails = $derived(existingLicense !== null || managed !== null)
     const cleanedKey = $derived(licenseKey.replace(/\s/g, ''))
@@ -110,7 +111,6 @@
     }
 
     const licenseTypeLabel = $derived(getLicenseTypeLabel(existingLicense?.licenseType))
-    const pendingVerification = $derived(isPendingVerification())
     const validityText = $derived(getValidityText(status, pendingVerification))
     const orgName = $derived(existingLicense?.organizationName ?? null)
     const shortCode = $derived(existingLicense?.shortCode ?? null)
@@ -169,15 +169,34 @@
         scope.dispose()
     })
 
-    /** Whose license this is changed under the open dialog, so what it offers no longer holds. */
-    async function closeIfTheOwnerChanged() {
-        const now = await getManagedLicenseState()
-        if ((now === null) !== (managed === null)) onClose()
-        else managed = now
+    /** Only the newest read counts, so a slow one can't put an older answer back. */
+    let newestRead = 0
+
+    /**
+     * The organization's license changed under the open dialog. When it came or went, what the dialog
+     * offers no longer holds, so it closes; else it shows what's true now, all from one read.
+     */
+    async function followManagedLicense() {
+        const thisRead = ++newestRead
+        const [now, info, freshStatus] = await Promise.all([
+            getManagedLicenseState(),
+            getLicenseInfo(),
+            loadLicenseStatus(),
+        ])
+        if (thisRead !== newestRead) return
+        if ((now === null) !== (managed === null)) {
+            onClose()
+            return
+        }
+        if (now === null) return
+        managed = now
+        existingLicense = info
+        status = freshStatus
+        pendingVerification = isPendingVerification()
     }
 
     onMount(async () => {
-        void onManagedLicenseChanged(() => void closeIfTheOwnerChanged()).then((unlisten) => {
+        void onManagedLicenseChanged(() => void followManagedLicense()).then((unlisten) => {
             scope.add(unlisten)
         })
         try {
