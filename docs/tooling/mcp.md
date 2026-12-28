@@ -439,6 +439,16 @@ driver_session action: "start", port: <that number>
 (Per-worktree dev sessions live at `…/com.veszelovszki.cmdr-dev-<slug>/tauri-mcp.port`; prod at the non-`-dev` data
 dir.) Use `driver_session action: "status"` to check, `"stop"` to disconnect.
 
+### A built debug app (real Windows): set `CMDR_MCP_BRIDGE_PORT`
+
+An app started from its binary (`pnpm tauri build --debug --no-bundle`, how the Windows laptop runs it) has no wrapper
+to pick a port or write `tauri-mcp.port`. Start it with `CMDR_MCP_BRIDGE_PORT=<free port>` and its own `CMDR_DATA_DIR`,
+forward the port (`ssh -N -L <port>:127.0.0.1:<port> mami`), and `driver_session action: "start", port: <port>`.
+
+The variable also makes scripts work there: the MCP server injects an inline helper the app's CSP blocks, and only the
+main window may send results back. With it set, a debug build allows inline scripts and lets every window answer
+(`tauri_builder.rs`); without it, `webview_*` calls fail with "Resolve-ref helper was not available" (#1306).
+
 ### After an app restart, `stop` the session before starting a new one
 
 Across an app restart every `webview_*` call fails with an EMPTY error, and re-pointing the session at the new port on

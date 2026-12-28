@@ -289,7 +289,7 @@ pub fn run() {
     let open_file_limit = cmdr_fs::open_file_limit::raise();
 
     // Every OS-default dir hangs off the build's own identifier (#820): record it first.
-    let context = tauri::generate_context!();
+    let context = tauri_builder::ready_for_bridge(tauri::generate_context!());
     config::set_app_identifier(&context.config().identifier);
 
     // Before any window exists: Windows reads the taskbar button's AppUserModelID when it

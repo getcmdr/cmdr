@@ -135,6 +135,11 @@ security risk in production (untrusted JS could access system APIs, not good), s
    [JSON Merge Patch (RFC 7396)](https://datatracker.ietf.org/doc/html/rfc7396). Prod builds skip the wrapper's instance
    composition entirely, so canonical `tauri.conf.json` (with `withGlobalTauri: false`) governs the bundle.
 
+A debug build started with `CMDR_MCP_BRIDGE_PORT` set also allows inline scripts in the webview CSP's `script-src` and
+lets every window call the bridge's `script_result` (`tauri_builder.rs`, `ready_for_bridge` and
+`bridge_answers_plugin`). Both are `#[cfg(debug_assertions)]`, so a release build keeps the shipped CSP and
+capabilities.
+
 To avoid security issues in dev mode, always add a condition to **disable** that functionality in dev mode. This way,
 malicious websites can't access the system APIs even on your machine.
 

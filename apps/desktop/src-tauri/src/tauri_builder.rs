@@ -97,12 +97,77 @@ fn register_mcp_bridge(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<ta
         spawn_bridge_port_probe(port);
     }
 
-    builder.plugin(plugin)
+    let builder = builder.plugin(plugin);
+    if expected_bridge_port.is_some() {
+        builder.plugin(bridge_answers_plugin())
+    } else {
+        builder
+    }
 }
 
 #[cfg(not(debug_assertions))]
 fn register_mcp_bridge(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     builder
+}
+
+/// Lets a script the bridge ran in any window send its result back.
+///
+/// Off macOS the bridge has no native evaluation: the page returns a result by invoking
+/// `script_result`, which only the main window's capability grants (`mcp-bridge:default`), so every
+/// call into Settings or a viewer timed out. Granted at runtime because a file in `capabilities/`
+/// would widen release builds too.
+#[cfg(debug_assertions)]
+fn bridge_answers_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    use tauri::Manager;
+    tauri::plugin::Builder::new("cmdr-bridge-answers")
+        .setup(|app, _| {
+            app.add_capability(
+                tauri::ipc::CapabilityBuilder::new("mcp-bridge-answers")
+                    .window("*")
+                    .permission("mcp-bridge:allow-script-result"),
+            )?;
+            Ok(())
+        })
+        .build()
+}
+
+/// Lets the bridge's helper scripts run in a built debug app.
+///
+/// The MCP server puts its helper in the page as an inline `<script>` before its first call, and
+/// the app's CSP blocks it, so every script fails with "WebView execution failed" (#1306).
+/// `pnpm dev` never hits this: Vite serves those pages, without the CSP. Debug builds only, and
+/// only when `CMDR_MCP_BRIDGE_PORT` asks for the bridge, so any other run keeps the shipped CSP.
+#[cfg(debug_assertions)]
+pub fn ready_for_bridge(mut context: tauri::Context<tauri::Wry>) -> tauri::Context<tauri::Wry> {
+    if std::env::var_os("CMDR_MCP_BRIDGE_PORT").is_some() {
+        allow_inline_scripts(&mut context.config_mut().app.security);
+    }
+    context
+}
+
+#[cfg(not(debug_assertions))]
+pub fn ready_for_bridge(context: tauri::Context<tauri::Wry>) -> tauri::Context<tauri::Wry> {
+    context
+}
+
+/// Adds `'unsafe-inline'` to the CSP's `script-src` and leaves the other directives alone.
+///
+/// Tauri must also stop adding its hashes and nonces there: with one present, browsers ignore
+/// `'unsafe-inline'`.
+#[cfg(debug_assertions)]
+fn allow_inline_scripts(security: &mut tauri::utils::config::SecurityConfig) {
+    use std::collections::HashMap;
+    use tauri::utils::config::{CspDirectiveSources, DisabledCspModificationKind};
+
+    let Some(csp) = security.csp.take() else { return };
+    let mut directives: HashMap<String, CspDirectiveSources> = csp.into();
+    directives
+        .entry("script-src".to_string())
+        .or_default()
+        .push("'unsafe-inline'");
+    security.csp = Some(directives.into());
+    security.dangerous_disable_asset_csp_modification =
+        DisabledCspModificationKind::List(vec!["script-src".to_string()]);
 }
 
 /// 500 ms after registration, try to connect on the expected port.
@@ -177,4 +242,39 @@ fn register_updater(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri
 #[cfg(target_os = "macos")]
 fn register_updater(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     builder
+}
+
+#[cfg(all(test, debug_assertions))]
+mod tests {
+    use super::allow_inline_scripts;
+    use std::collections::HashMap;
+    use tauri::utils::config::{CspDirectiveSources, SecurityConfig};
+
+    #[test]
+    fn the_bridge_opens_script_src_to_inline_scripts_and_nothing_else() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.windows.conf.json")).expect("the config is JSON");
+        let mut security: SecurityConfig =
+            serde_json::from_value(config["app"]["security"].clone()).expect("a security config");
+        let sources = |security: &SecurityConfig| -> HashMap<String, Vec<String>> {
+            let directives: HashMap<String, CspDirectiveSources> =
+                security.csp.clone().expect("the config sets a CSP").into();
+            directives.into_iter().map(|(name, list)| (name, list.into())).collect()
+        };
+
+        let mut expected = sources(&security);
+        expected
+            .get_mut("script-src")
+            .expect("the CSP names script-src")
+            .push("'unsafe-inline'".to_string());
+        allow_inline_scripts(&mut security);
+
+        assert_eq!(sources(&security), expected);
+        let kind = &security.dangerous_disable_asset_csp_modification;
+        assert!(
+            !kind.can_modify("script-src"),
+            "a hash there would switch 'unsafe-inline' off"
+        );
+        assert!(kind.can_modify("style-src"));
+    }
 }

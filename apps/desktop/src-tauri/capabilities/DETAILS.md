@@ -97,6 +97,12 @@ the app's own commands, but the `tauri-plugin` crate's build script passes `None
 is unaffected, since every production capability is in `capabilities/`. The fix would be merging
 `removeUnusedCommands: false` into the E2E build through its own `--config`.
 
+## The MCP bridge's runtime grant
+
+`mcp-bridge:allow-script-result` goes to every window at runtime, in debug builds started with `CMDR_MCP_BRIDGE_PORT`
+(`src/tauri_builder.rs`, `bridge_answers_plugin`): off macOS a script's result comes back through that command. ❌ Don't
+add it to the per-window files here, which release builds read too.
+
 ## The boot guard's exit
 
 `default.json` grants `process:allow-exit` for exactly one caller: the Quit button on the old-WebKit block screen in
