@@ -56,7 +56,7 @@ mod child_window_state;
 mod cli;
 mod clipboard;
 mod commands;
-pub mod config;
+mod config;
 mod crash_reporter;
 mod crate_deps;
 mod data_wipe;
@@ -64,7 +64,7 @@ mod data_wipe;
 /// `dialog-inset.spec.ts` drives the gallery, and the disk-backed dialogs need a
 /// real tree to scan. Never in a shipped build.
 #[cfg(any(debug_assertions, feature = "playwright-e2e"))]
-pub mod dev_fixtures;
+mod dev_fixtures;
 mod device_volumes;
 mod diagnostics_snapshot;
 // The macOS Dock: reading `persistent-apps` and putting Cmdr in it. No other platform has one.
@@ -81,13 +81,13 @@ mod drive_indexing;
 mod drives_host;
 mod drop_in;
 mod error_reporter;
-pub mod events;
+mod events;
 mod favorite_gate;
 mod favorites;
 mod fda_gate;
 mod feedback;
 mod file_system;
-pub mod file_viewer;
+mod file_viewer;
 mod fkey_mode;
 mod font_metrics;
 mod go_to_path;
@@ -105,7 +105,7 @@ mod after_update;
 mod install_location;
 mod instance_lock;
 mod intl;
-pub mod licensing;
+mod licensing;
 #[cfg(target_os = "linux")]
 mod linux_icons;
 mod listing_host;
@@ -139,12 +139,12 @@ mod permissions;
 mod platform;
 mod platform_startup;
 mod policy_effects;
-pub mod priority;
+mod priority;
 mod prod_instance;
 mod proxy;
 mod quick_look;
 mod quit;
-pub mod recents;
+mod recents;
 mod redact;
 mod remote_edit;
 mod report_state;
@@ -154,12 +154,12 @@ mod restricted_paths;
 // inline. The three macOS-only submodules are gated inside (`reveal/mod.rs`).
 mod reveal;
 mod s3_costs;
-pub mod search;
+mod search;
 mod secrets;
 mod security_advisories;
 mod security_log;
 mod security_notices;
-pub mod selection;
+mod selection;
 mod send_schedule;
 // `Cmdr > Services`: what Cmdr tells AppKit it can hand a service, and what the selection is at the
 // moment one is picked. macOS only. An outer `///` here would merge with the module's own `//!`
@@ -171,7 +171,7 @@ mod server_move;
 // Saved servers: listed, saved, edited, dialed. Below `commands` and `cmdr-agent`.
 mod saved_servers;
 #[cfg(target_os = "macos")]
-pub mod services_menu;
+mod services_menu;
 mod settings;
 // `cmdr://settings/…` links, on every OS.
 mod settings_link;
@@ -210,7 +210,7 @@ mod tauri_builder;
 /// references (Tauri reads them at build time).
 #[cfg(test)]
 mod tauri_config;
-pub mod test_mode;
+mod test_mode;
 /// The sanctioned way to wait for background work in a Rust test. See `docs/testing.md`.
 #[cfg(test)]
 pub(crate) mod test_support;
@@ -224,7 +224,6 @@ mod unregistered_volumes;
 mod update_schedule;
 mod updater;
 mod usage;
-mod usb_speed;
 mod visits_host;
 mod volume_broadcast;
 mod volume_discovery;

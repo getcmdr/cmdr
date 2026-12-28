@@ -16,6 +16,6 @@ pub mod query_builder;
 #[cfg(test)]
 mod real_llm_eval_test;
 
-pub use parser::{ParsedSelectionLlmResponse, parse_selection_response};
-pub use prompt::{build_classification_prompt, format_sample_block};
-pub use query_builder::{SelectionTranslateResult, build_selection_translate_result, generate_caveat};
+pub use parser::parse_selection_response;
+pub use prompt::build_classification_prompt;
+pub use query_builder::SelectionTranslateResult;

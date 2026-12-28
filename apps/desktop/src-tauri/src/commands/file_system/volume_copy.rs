@@ -6,8 +6,8 @@
 //! a backend caller start the same transfer with its own injected sink.
 
 use crate::commands::wire_path;
-use crate::file_system::ScanConflict;
 use crate::operations_host::{NotInstalled, event_sink, operations, refuse_not_installed};
+use cmdr_fs::volume::ScanConflict;
 use cmdr_fs::volume::VolumeId;
 use cmdr_operations::{
     CONFLICT_CHECK_BUDGET, CompressEncryption, OperationEventSink, Operations, SourceItemInput, VolumeCopyConfig,

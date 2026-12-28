@@ -7,9 +7,8 @@
 //!   task and gives it back by drop, so a share the user is waiting on reads as
 //!   busy for however long the listing actually takes.
 //! - **A TIMESTAMP** of the last foreground activity, written by the hot
-//!   foreground filesystem IPC via [`note_foreground_activity`] /
-//!   [`note_foreground_activity_on`] and refreshed when a lease is released. It
-//!   covers the GAP AFTER an operation, so a burst of arrow-key presses reads as
+//!   foreground filesystem IPC via [`note_foreground_activity_on`] and refreshed
+//!   when a lease is released. It covers the GAP AFTER an operation, so a burst of arrow-key presses reads as
 //!   one continuous action instead of one park per keystroke.
 //!
 //! Neither half alone is right: a timestamp decays while the operation it protects
@@ -27,7 +26,7 @@
 //!   names a volume, and there is no app-wide claim to hold. Taking or releasing
 //!   one stamps this timestamp, so a long listing keeps the app looking busy in
 //!   the same decaying way a navigation does.
-//! - **Per volume** ([`ForegroundActivity::idle_for_volume`] +
+//! - **Per volume** ([`ForegroundActivity::volume_quiet_for`] +
 //!   [`ForegroundActivity::volume_lease_count`]): the network index scan
 //!   (`indexing::network_scanner::scan_pace`) and cross-volume transfers
 //!   (`SmbVolume`'s `Volume` foreground-yield methods) use both halves. Their
@@ -119,12 +118,6 @@ impl ForegroundActivity {
         }
     }
 
-    /// Record that foreground activity just happened, without attributing it to a
-    /// volume (called from foreground IPC that has no volume id to hand).
-    pub fn note(&self) {
-        self.last_activity_millis.store(millis_now(), Ordering::Relaxed);
-    }
-
     /// Stamp `volume_id` (and the app) as active NOW, and adjust its in-flight
     /// lease count under the same write lock.
     ///
@@ -212,15 +205,16 @@ impl ForegroundActivity {
     }
 
     /// How long `volume_id` has been quiet, or `None` when nobody has browsed it.
-    /// The raw signal behind [`idle_for_volume`](Self::idle_for_volume), for a
-    /// caller that needs the remaining window rather than a yes or no.
+    /// How much of the window remains is the caller's to work out.
     pub fn volume_quiet_for(&self, volume_id: &VolumeId) -> Option<Duration> {
         let (now, last) = self.volume_activity_millis(volume_id)?;
         Some(Duration::from_millis(now.saturating_sub(last)))
     }
 
     /// Whether `volume_id` has been idle (no foreground activity on THIS volume)
-    /// for at least `threshold`. A volume nobody has browsed reads as idle.
+    /// for at least `threshold`. A volume nobody has browsed reads as idle. For tests:
+    /// production asks `cmdr_fs::volume::host::activity::volume_busy_for_user`.
+    #[cfg(test)]
     pub fn idle_for_volume(&self, volume_id: &VolumeId, threshold: Duration) -> bool {
         match self.volume_activity_millis(volume_id) {
             Some((now, last)) => is_idle(now, last, threshold),
@@ -265,12 +259,6 @@ static GLOBAL: LazyLock<ForegroundActivity> = LazyLock::new(ForegroundActivity::
 /// The process-global foreground-activity tracker.
 pub fn global() -> &'static ForegroundActivity {
     &GLOBAL
-}
-
-/// Record foreground activity on the global tracker, unattributed. Called from the
-/// hot foreground filesystem IPC that has no volume id to hand.
-pub fn note_foreground_activity() {
-    GLOBAL.note();
 }
 
 /// Record foreground activity ON a volume (the hot listing IPC, which knows which
@@ -318,7 +306,7 @@ mod tests {
     #[test]
     fn note_then_immediately_check_is_not_idle() {
         let tracker = ForegroundActivity::new();
-        tracker.note();
+        tracker.note_on(&root_volume_id());
         assert!(
             !tracker.idle_for(Duration::from_secs(1)),
             "just noted activity ⇒ not idle for a 1s window"

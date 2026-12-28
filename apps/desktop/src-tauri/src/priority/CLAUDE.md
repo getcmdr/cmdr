@@ -24,7 +24,7 @@ take. This module owns the SIGNALS and pure decisions; consumers compose them at
 - **A foreground timestamp of `None` means "never browsed" = idle.** ❌ Don't collapse it to `0`, a real clock point:
   every background user would stall for the app's first threshold. An ENTRY says nothing; subscribing creates one.
 - **The foreground signal is a LEASE plus a timestamp, composed only by
-  `cmdr_fs::volume::host::activity::volume_busy_for_user`.** ❌ Reading `idle_for_volume` alone re-opens the bug the
+  `cmdr_fs::volume::host::activity::volume_busy_for_user`.** ❌ Reading the timestamp alone re-opens the bug the
   lease closed. The lease is released by DROP alone (❌ no manual release, ❌ never bind it to `_`) and restamps on the
   way out, which starts the debounce. Every write also bumps the volume's change counter (`watch_volume`), which is how
   a parked transfer wakes; ❌ never skip it.

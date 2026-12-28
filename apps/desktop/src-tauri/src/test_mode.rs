@@ -48,6 +48,7 @@ static SCAN_PREVIEW_DELAY_OVERRIDE: AtomicI64 = AtomicI64::new(-1);
 /// `Some(ms)` pins the copy loop to that per-file delay, and an archive edit's
 /// rewrite to that per-entry delay (`archive_edit/engine.rs`). Used by E2E specs
 /// that need a known window in which to click Cancel/Rollback.
+#[cfg(any(test, feature = "playwright-e2e"))]
 pub fn set_copy_throttle_override(ms: Option<u64>) {
     let v = match ms {
         Some(n) => n.min(i64::MAX as u64) as i64,
@@ -75,13 +76,14 @@ static PACED_SOURCE_ROOT: std::sync::OnceLock<(PathBuf, u64)> = std::sync::OnceL
 
 /// Paces every copy whose source sits under `root` by `ms` per file. The first
 /// call wins: the root is the same app-data folder for the whole run.
+#[cfg(any(test, debug_assertions, feature = "playwright-e2e"))]
 pub fn pace_copies_from(root: PathBuf, ms: u64) {
     // A second call names the same folder, so losing the race changes nothing.
     let _ = PACED_SOURCE_ROOT.set((root, ms));
 }
 
 /// [`effective_copy_throttle_ms`], plus the gallery's pace for a file copied out
-/// of its paced folder ([`pace_copies_from`]). A spec's throttle wins.
+/// of its paced folder (`pace_copies_from`). A spec's throttle wins.
 pub fn effective_copy_throttle_ms_for(source: &std::path::Path) -> Option<u64> {
     effective_copy_throttle_ms().or_else(|| {
         PACED_SOURCE_ROOT
@@ -128,6 +130,7 @@ static ROLLBACK_THROTTLE_ENV_MS: LazyLock<Option<u64>> = LazyLock::new(|| {
 /// gives an E2E spec a known window in which to watch a reversal run and press
 /// Cancel on it. `Some(0)` reads as "no pause": a zero-length sleep would still
 /// yield to the runtime on every item.
+#[cfg(any(test, feature = "playwright-e2e"))]
 pub fn set_rollback_throttle_override(ms: Option<u64>) {
     let v = match ms {
         Some(n) => n.min(i64::MAX as u64) as i64,
@@ -430,6 +433,7 @@ pub fn e2e_scan_preview_delay_ms() -> Option<u64> {
 /// Sets the IPC-driven scan-preview delay override. `None` clears it and falls
 /// back to `CMDR_E2E_SCAN_PREVIEW_DELAY_MS`. Per-test rather than per-process,
 /// so one spec's scanning window doesn't slow down the whole run.
+#[cfg(feature = "playwright-e2e")]
 pub fn set_scan_preview_delay_override(ms: Option<u64>) {
     let v = match ms {
         Some(n) => n.min(i64::MAX as u64) as i64,
@@ -453,6 +457,7 @@ static LISTING_ARM_RELEASED: Condvar = Condvar::new();
 
 /// Holds (`true`) or releases (`false`) every listing watch's arm. Releasing wakes every
 /// parked arm.
+#[cfg(feature = "playwright-e2e")]
 pub fn set_listing_arm_hold(held: bool) {
     log::debug!("listing arm hold: {}", if held { "held" } else { "released" });
     LISTING_ARM_HOLD.lock_ignore_poison().held = held;
@@ -460,6 +465,7 @@ pub fn set_listing_arm_hold(held: bool) {
 }
 
 /// How many listing arms are parked on the latch.
+#[cfg(feature = "playwright-e2e")]
 pub fn parked_listing_arms() -> usize {
     LISTING_ARM_HOLD.lock_ignore_poison().parked
 }
@@ -469,7 +475,7 @@ pub fn parked_listing_arms() -> usize {
 /// Under fseventsd load an arm lands seconds after the listing read, and a change in
 /// that window is caught only by `watcher::arm_and_reconcile`'s mtime check. On a quiet
 /// machine the window is too short to land a write in, so `file-watching.spec.ts` holds
-/// it open, writes once [`parked_listing_arms`] says the arm is waiting, then releases.
+/// it open, writes once `parked_listing_arms` says the arm is waiting, then releases.
 /// A no-op outside `CMDR_E2E_MODE`, so production never waits. Runs on the blocking
 /// pool, where parking a thread is fine.
 pub fn wait_for_listing_arm_release() {

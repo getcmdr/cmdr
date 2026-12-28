@@ -200,25 +200,3 @@ pub use mock::{
     read_file_urls_from_clipboard, read_pasteboard_data, read_text_from_clipboard, write_file_urls_to_clipboard,
     write_text_to_clipboard,
 };
-
-/// E2E-only admin surface: returns a snapshot of the in-process clipboard
-/// store. Used by Playwright specs to assert clipboard contents without
-/// reading back through IPC (and without touching the real pasteboard).
-#[cfg(all(target_os = "macos", feature = "playwright-e2e"))]
-#[allow(
-    dead_code,
-    reason = "Exported for future Playwright specs that assert clipboard contents directly."
-)]
-pub fn snapshot_mock_clipboard() -> Option<store::ClipboardEntry> {
-    store::snapshot()
-}
-
-/// E2E-only admin surface: clears the in-process clipboard store.
-#[cfg(all(target_os = "macos", feature = "playwright-e2e"))]
-#[allow(
-    dead_code,
-    reason = "Exported for future Playwright specs that reset clipboard state between tests."
-)]
-pub fn clear_mock_clipboard() {
-    store::clear();
-}

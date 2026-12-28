@@ -1604,11 +1604,9 @@ which swaps the real `NSPasteboard` interop for an in-process mock store
 through the same IPC commands as production but the bytes live in a Rust `Mutex<Option<ClipboardEntry>>`, not the system
 pasteboard. So `pbpaste` in your shell will NOT see test contents (good: the test doesn't trash your real clipboard),
 and a test that wants to assert clipboard state can't read it via `pbpaste` either. Inspection of the mock from a spec
-needs to go through the existing clipboard IPC commands (paste-side IPCs read from the same mock). The admin helpers
-`snapshot_mock_clipboard` and `clear_mock_clipboard` exist in `apps/desktop/src-tauri/src/clipboard/mod.rs` as Rust pub
-fns under the E2E feature, NOT as Tauri commands; if a future spec needs to read the mock state from TS, add a thin
-`#[tauri::command]` wrapper gated on the same `playwright-e2e` feature so the prod surface stays unchanged. See
-`apps/desktop/src-tauri/src/clipboard/CLAUDE.md`.
+needs to go through the existing clipboard IPC commands (paste-side IPCs read from the same mock). If a future spec
+needs more of the mock's state from TS, add a thin `#[tauri::command]` over `clipboard/store.rs`, gated on the same
+`playwright-e2e` feature so the prod surface stays unchanged. See `apps/desktop/src-tauri/src/clipboard/CLAUDE.md`.
 
 Text Cmdr copies through `copy_to_clipboard` lands in the same mock on macOS, and `read_clipboard_text` reads it back;
 on Linux both use the container's own X clipboard, so a spec can assert a copied text on either

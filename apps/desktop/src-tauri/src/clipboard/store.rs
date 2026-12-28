@@ -53,25 +53,11 @@ pub fn read_text() -> Option<String> {
     guard.as_ref().map(|e| e.text.clone())
 }
 
-/// Clears the store. Exposed primarily for tests and the mock admin surface.
-#[allow(
-    dead_code,
-    reason = "Unused in the prod-feature build; consumed by the E2E admin surface and unit tests."
-)]
-pub fn clear() {
+/// Clears the store, for the tests, which share it.
+#[cfg(test)]
+pub(crate) fn clear() {
     let mut guard = STORE.lock().unwrap_or_else(|e| e.into_inner());
     *guard = None;
-}
-
-/// Returns a snapshot of the current entry. Used by E2E to verify clipboard
-/// state without round-tripping through the read functions.
-#[allow(
-    dead_code,
-    reason = "Unused in the prod-feature build; consumed by the E2E admin surface and unit tests."
-)]
-pub fn snapshot() -> Option<ClipboardEntry> {
-    let guard = STORE.lock().unwrap_or_else(|e| e.into_inner());
-    guard.clone()
 }
 
 /// Typed pasteboard flavors for the "paste clipboard content as a file" flow
@@ -158,7 +144,6 @@ mod tests {
         clear();
         assert!(read_paths().is_empty());
         assert!(read_text().is_none());
-        assert!(snapshot().is_none());
     }
 
     #[test]
@@ -167,6 +152,5 @@ mod tests {
         write_paths(&[PathBuf::from("/tmp/x")]);
         clear();
         assert!(read_paths().is_empty());
-        assert!(snapshot().is_none());
     }
 }

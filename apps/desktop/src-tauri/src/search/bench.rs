@@ -48,9 +48,10 @@ use cmdr_index::ReadPool;
 use super::context::SearchContext;
 use super::engine::ResolvedScope;
 use super::engine::search_ranked;
-use super::index::{SearchEntry, SearchIndex, load_search_index};
+use super::index::{SearchIndex, load_search_index};
 use super::ranking::ImportanceWeights;
 use super::types::{PatternType, SearchQuery};
+use cmdr_search::arena::SearchEntry;
 
 // ── Fixtures ─────────────────────────────────────────────────────────
 

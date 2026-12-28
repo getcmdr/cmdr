@@ -38,21 +38,6 @@ pub struct ParsedSelectionLlmResponse {
     pub label: Option<String>,
 }
 
-impl ParsedSelectionLlmResponse {
-    /// Returns `true` if every field is `None` (LLM emitted nothing useful).
-    pub fn is_empty(&self) -> bool {
-        self.pattern.is_none()
-            && self.kind.is_none()
-            && self.item_type.is_none()
-            && self.size_min.is_none()
-            && self.size_max.is_none()
-            && self.modified_after.is_none()
-            && self.modified_before.is_none()
-            && self.note.is_none()
-            && self.label.is_none()
-    }
-}
-
 /// Parses a key-value LLM response into a `ParsedSelectionLlmResponse`.
 ///
 /// Each line is split on the first `:` only (values may contain colons, for example
@@ -173,7 +158,7 @@ label: Recent log files";
     #[test]
     fn parse_garbage_response_yields_empty() {
         let parsed = parse_selection_response("nothing useful here\nat all\n!!!");
-        assert!(parsed.is_empty());
+        assert_eq!(parsed, ParsedSelectionLlmResponse::default());
     }
 
     #[test]
@@ -260,6 +245,6 @@ label: Recent log files";
 
     #[test]
     fn empty_response_is_empty() {
-        assert!(parse_selection_response("").is_empty());
+        assert_eq!(parse_selection_response(""), ParsedSelectionLlmResponse::default());
     }
 }

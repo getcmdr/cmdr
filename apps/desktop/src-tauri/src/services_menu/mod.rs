@@ -19,7 +19,7 @@
 pub mod responder;
 pub mod selection;
 
-pub use selection::{SelectedRows, ServicesSelection};
+pub use selection::ServicesSelection;
 
 use tauri::{AppHandle, Manager, Wry};
 

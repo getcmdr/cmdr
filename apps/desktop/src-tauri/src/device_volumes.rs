@@ -20,8 +20,8 @@ use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::volume::app_paths::path_is_under;
 use cmdr_fs::volume::{DeviceReadiness, VolumeId};
 
-use crate::usb_speed::UsbSpeed;
 use crate::volumes::{LocationCategory, LocationInfo};
+use cmdr_fs::volume::UsbSpeed;
 
 /// One device storage as its provider lists it. [`append_from`] turns it into
 /// the `LocationInfo` the frontend reads, filling in everything a mobile device

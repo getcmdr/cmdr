@@ -12,10 +12,3 @@ pub mod volume;
 
 /// The file tools, each under its own name.
 pub(crate) use cmdr_file_tools::*;
-
-// Re-export volume types (some not used externally yet)
-#[allow(unused_imports, reason = "Public API re-exports for future use")]
-pub use volume::{
-    BatchScanResult, CopyScanResult, InMemoryVolume, MutationEvent, ScanConflict, SourceItemInfo, SpaceInfo, Volume,
-    VolumeError,
-};

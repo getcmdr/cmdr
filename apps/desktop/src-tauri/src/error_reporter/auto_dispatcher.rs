@@ -112,15 +112,6 @@ pub fn set_enabled(value: bool) {
     ENABLED.store(value, Ordering::Relaxed);
 }
 
-/// Returns whether auto-send is currently enabled.
-#[allow(
-    dead_code,
-    reason = "Public API; useful for diagnostics and the macro's hot-path peek"
-)]
-pub fn is_enabled() -> bool {
-    ENABLED.load(Ordering::Relaxed)
-}
-
 /// Stash the app handle so the macro-driven entry point can spawn flush tasks without
 /// receiving an `AppHandle` argument. Called once from `lib.rs::setup`.
 ///
@@ -163,7 +154,7 @@ pub fn set_app_handle(handle: AppHandle<Wry>, on_delivered: OnDelivered) {
 ///
 /// Hot-path constraint: the disabled fast-path must do no work and no allocation. The
 /// `format!()` in the macro happens regardless (cheap for short error strings; the
-/// macro user controls the size), but everything past the `is_enabled()` check is gated.
+/// macro user controls the size), but everything past the `ENABLED` check is gated.
 pub fn on_error_logged(LoggedError { target, message }: LoggedError<'_>) {
     // State capture fires regardless of the Flow B opt-in: a user who later runs the manual
     // flow needs the history too. It's process-local, throttled internally, and never in a log.

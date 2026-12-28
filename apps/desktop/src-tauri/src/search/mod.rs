@@ -34,10 +34,7 @@ pub(crate) use cmdr_search::{context, engine, excludes, matcher, query, ranking,
 pub(crate) use cmdr_search::NameRules;
 
 // types.rs
-pub use types::{ParsedScope, PatternType, SearchQuery, SearchResult, SearchResultEntry, SearchSort};
-
-// index.rs
-pub use index::{OptU64, SearchEntry, SearchIndex};
+pub use types::{ParsedScope, PatternType, SearchQuery, SearchResult, SearchSort};
 
 // volumes.rs (per-volume registry + dialog lifecycle)
 pub(crate) use volumes::{

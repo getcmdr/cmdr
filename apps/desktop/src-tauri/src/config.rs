@@ -10,16 +10,6 @@ use tauri::{AppHandle, Manager, Runtime};
 /// Icon size in pixels (32x32 for retina display)
 pub const ICON_SIZE: u32 = 32;
 
-/// When true (macOS only): Show the associated app's icon for document types that don't
-/// have custom document icons bundled. This results in colorful app icons, and they stay
-/// up to date immediately when file associations change (for example, via Finder → Get Info).
-///
-/// When false: Fall back to system-generated document icons (Finder-style, with a small
-/// app badge). These look more consistent with Finder, but may be stale until the next system
-/// restart when file associations change (due to macOS Launch Services icon cache).
-/// TODO: Move this to a setting once we have a settings window in place
-pub const USE_APP_ICONS_AS_DOCUMENT_ICONS: bool = true;
-
 /// Returns the app data directory. Priority:
 /// 1. `CMDR_DATA_DIR` env var (set by `tauri-wrapper.js` for dev, by test harness for E2E)
 /// 2. Tauri default (production)

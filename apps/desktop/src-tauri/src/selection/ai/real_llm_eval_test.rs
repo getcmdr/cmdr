@@ -20,9 +20,8 @@
 use genai::chat::ChatOptions;
 
 use crate::ai::client::{AiBackend, chat_completion};
-use crate::selection::ai::{
-    SelectionTranslateResult, build_classification_prompt, build_selection_translate_result, parse_selection_response,
-};
+use crate::selection::ai::query_builder::build_selection_translate_result;
+use crate::selection::ai::{SelectionTranslateResult, build_classification_prompt, parse_selection_response};
 
 const BASE_URL: &str = "https://api.openai.com/v1/";
 const MODEL: &str = "gpt-4o-mini";

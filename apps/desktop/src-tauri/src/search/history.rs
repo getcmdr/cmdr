@@ -10,9 +10,7 @@
 
 use crate::recents::{RecentEntry, RecentsFile};
 
-pub use cmdr_search::history::{
-    DEFAULT_MAX_COUNT, HistoryEntry, HistoryFilters, HistoryMode, filters_fingerprint, flag, normalize_query,
-};
+pub use cmdr_search::history::{DEFAULT_MAX_COUNT, HistoryEntry};
 
 /// The recent-searches list. Loaded at startup; read and written through
 /// `crate::commands::search`.

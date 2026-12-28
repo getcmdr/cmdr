@@ -889,7 +889,7 @@ cursor lands there as before.
 ### USB link-speed indicator (MTP)
 
 MTP volumes carry `usbSpeed: UsbSpeed` (`'low' | 'full' | 'high' | 'super' | 'super_plus'`) sourced from `mtp-rs` via
-the shared `crate::usb_speed::UsbSpeed`. `describeUsbSpeed(speed)` in `#lib/file-explorer/types` maps each tier to
+the shared `cmdr_fs::volume::UsbSpeed`. `describeUsbSpeed(speed)` in `#lib/file-explorer/types` maps each tier to
 `{ tier, label, maxMBps }`; the breadcrumb renders a 5-tier rainbow dot (red → orange → yellow → light green → dark
 green; dark green is `--color-allow`, same shade as SMB direct) on the right of both the closed chip and each dropdown
 row. Tooltip shows `<label> (Max. <N> MB/s)\nNegotiated for this cable, port, and device` (the global tooltip CSS uses

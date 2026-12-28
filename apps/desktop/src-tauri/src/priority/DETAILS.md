@@ -60,7 +60,7 @@ cancellation machinery for no behavior we need. The priority order is enforced b
 **Composing the two is `cmdr_fs::volume::host::activity::volume_busy_for_user`, and only that.** Both background
 consumers (a storage backend through `UserActivity`, the index through `AppHostPolicy::clearance`'s `volume_idle`) go
 through it, so they cannot drift on what "the user is waiting on this volume" means. A consumer reading
-`idle_for_volume` alone would silently lose the whole point: the operation stops counting while the user is still
+the timestamp alone would silently lose the whole point: the operation stops counting while the user is still
 waiting on it.
 - **`transfers`** — a per-volume COUNT of in-flight user-initiated write operations. Fed from the one write-op
   lifecycle choke point (the engine's `StatusCache::register` / `unregister`, heard through
