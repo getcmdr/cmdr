@@ -4065,8 +4065,10 @@ yet): without it the first failure ends the operation. `carry_on.rs` holds the s
 - **What else stops**, whatever the error: a cancel; an original that was to be replaced and isn't there; a failure
   inside a folder that took a file's place (`note_replaced`: only a stop gives the person their file back); and a
   landing that left something at the destination that only a stopped operation's message names.
-- ❗ **The first "stop" latches** (`stopping`). A failure climbs through several folders and drivers on its way out, and
-  none of them may take it for one of its own.
+- **What it says stands at the destination is the person's own**: something this operation put there itself
+  (`state.placed`), a folder made before its own listing failed for one, is no original.
+- ❗ **The first "stop" latches** (`stopping`), also from a route that can't name the item. A failure climbs through
+  several folders and drivers on its way out, and none of them may take it for one of its own.
 - ❗ **A failed item is an item left out** (`NotLanded::FAILED`), and takes a Skip's way through every engine: it's in
   no ledger of what was carried, so the source sweeps keep it and every folder above it, no row says it landed, and the
   undo has nothing of it to reverse. ❌ Never a way of its own: a sweep that doesn't know about it deletes the only
@@ -4079,8 +4081,11 @@ yet): without it the first failure ends the operation. `carry_on.rs` holds the s
 - **A refused name goes on the list without a question** (§ "A name the destination refuses" is for an engine that
   stops): asking about each would hold up the rest.
 - **The list is `NotTransferred`** on `write-complete` and `write-error`: the first 500 items, each with its typed
-  reason and whether what it was to replace still stands, and the count of every file. A `write-complete` can have one,
-  so ❌ don't read that event alone as "all of it arrived". The history counts these files as skipped.
+  reason and whether what it was to replace still stands, and the count of every file. A folder that fails after a file
+  in it did takes that file along, so nothing is listed twice. A `write-complete` can have a list, so ❌ don't read that
+  event alone as "all of it arrived".
+- ❗ **The history counts every one of them as skipped**, an empty folder (or one nobody could count) as one: it has no
+  status of its own for a job like that yet, so the count is all that tells it from one that did everything.
 - **An archive read as one stream** that breaks has everything after that point on the list, and the operation ends as
   that failure (`note_broken_archive`), list included.
 - **A move out of a zip leaves a picked folder whole in the zip** when something in it failed, since the zip edit takes

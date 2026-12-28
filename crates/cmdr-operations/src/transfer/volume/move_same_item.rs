@@ -150,9 +150,9 @@ pub(super) async fn move_same_volume_item(item: SameVolumeItem) -> Result<Transf
     let (source, dest) = (item.source_app.clone(), item.dest_item_app.clone());
     let hint = item.source_hints.get(&source).copied();
     let replaces = item.overwritten_sources.lock_ignore_poison().contains(&source);
-    let moved_some = Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let error = match move_or_fail(item, &moved_some).await {
-        Err(error) if !moved_some.load(std::sync::atomic::Ordering::Relaxed) => error,
+    let seen = Seen::default();
+    let error = match move_or_fail(item, &seen).await {
+        Err(error) if !seen.moved_some.load(std::sync::atomic::Ordering::Relaxed) => error,
         moved => return moved,
     };
     let ends = Ends {
@@ -163,7 +163,7 @@ pub(super) async fn move_same_volume_item(item: SameVolumeItem) -> Result<Transf
     let failed = Failed {
         source: &source,
         dest: &dest,
-        is_folder: hint.is_some_and(|hint| hint.is_directory),
+        is_folder: ends.is_a_folder(&source, seen.is_folder.get().copied()).await,
         // The unit of a rename is the item, whatever it holds.
         files: 1,
         replaces,
@@ -177,10 +177,17 @@ pub(super) async fn move_same_volume_item(item: SameVolumeItem) -> Result<Transf
     Err(error)
 }
 
-async fn move_or_fail(
-    item: SameVolumeItem,
-    moved_some: &std::sync::atomic::AtomicBool,
-) -> Result<TransferOutcome, WriteOperationError> {
+/// What [`move_or_fail`] had seen of its item by the time it failed.
+// DEFAULT-OK: it hasn't looked yet, and nothing has moved.
+#[derive(Default)]
+struct Seen {
+    /// Something in a folder it merged had moved.
+    moved_some: std::sync::atomic::AtomicBool,
+    /// Whether the item is a folder, once it knew.
+    is_folder: std::sync::OnceLock<bool>,
+}
+
+async fn move_or_fail(item: SameVolumeItem, seen: &Seen) -> Result<TransferOutcome, WriteOperationError> {
     let SameVolumeItem {
         volume,
         source_hints,
@@ -212,6 +219,8 @@ async fn move_or_fail(
     // link on some backends, and a link here moves as the link.
     let hint = source_hints.get(&source_app).copied();
     let source_is_dir = moved_source_is_a_folder(&state, &volume, &source_app, &dest_item_app, hint).await?;
+    // allowed-discarded-outcome: this is the one place that says it.
+    let _ = seen.is_folder.set(source_is_dir);
 
     // Operation-log: a same-volume move is a same-FS-style move, so
     // the top-level item is the `rollback_unit` row and the subtree's
@@ -298,7 +307,7 @@ async fn move_or_fail(
         // twin in `move_op/same_fs.rs`.
         if merged.is_err() && moved_any.load(std::sync::atomic::Ordering::Relaxed) {
             journal::note_not_rollbackable(state.scope(), NotRollbackableReason::DirectoryMerge);
-            moved_some.store(true, std::sync::atomic::Ordering::Relaxed);
+            seen.moved_some.store(true, std::sync::atomic::Ordering::Relaxed);
             let renamed = renamed.load(std::sync::atomic::Ordering::Relaxed);
             state.endings.merge_broke_off(renamed);
         }

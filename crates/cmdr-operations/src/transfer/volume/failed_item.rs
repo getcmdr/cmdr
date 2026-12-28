@@ -66,8 +66,19 @@ impl Ends<'_> {
             place: failed_path_text(item.dest),
             error,
             source,
-            at_its_place: AtItsPlace::of(item.replaces, stands),
+            at_its_place: AtItsPlace::of(item.replaces, stands, self.state.placed.named_app(item.dest)),
         })
+    }
+
+    /// Whether the picked `source` is a folder, as its route `knows` it or, where nobody told, by a
+    /// look, and a file where that fails too. For what the list says of it. ❗ Only once it failed, so an
+    /// operation that stops asks nothing more.
+    pub(super) async fn is_a_folder(&self, source: &AppPath, knows: Option<bool>) -> bool {
+        match knows {
+            Some(is_folder) => is_folder,
+            None if !self.state.carry_on.is_on() => false,
+            None => matches!(self.source.entry_kind(source).await, Ok(EntryKind::Directory)),
+        }
     }
 
     async fn look_at_source(&self, item: &AppPath) -> SourceLook {
@@ -170,6 +181,27 @@ mod tests {
                 replaces: false,
             };
             assert_eq!(ends.leaves_out_as(failed, &missing).await, listed);
+        }
+    }
+
+    /// A preview can hand a move its sources without saying what they are.
+    #[tokio::test]
+    async fn a_picked_folder_no_scan_told_the_kind_of_is_still_listed_as_one() {
+        let dir = TestDir::new("carry-on-no-hint");
+        std::fs::create_dir(dir.join("photos")).expect("mkdir");
+        std::fs::write(dir.join("one.txt"), "one").expect("write");
+        let host = crate::host::testing::pane_order_host();
+        let root = dir.to_str().expect("a UTF-8 path");
+        let volume: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder("Disk", root, host));
+        let state = TestOperations::new().new_operation_state(Duration::ZERO).carrying_on();
+        let ends = Ends {
+            state: &state,
+            source: &volume,
+            destination: &volume,
+        };
+        for (name, is_folder) in [("photos", true), ("one.txt", false)] {
+            let source = app_path_of(&dir.join(name));
+            assert_eq!(ends.is_a_folder(&source, None).await, is_folder, "{name}");
         }
     }
 }

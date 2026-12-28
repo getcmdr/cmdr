@@ -674,6 +674,11 @@ pub(super) async fn leave_failed_child(
     if is_folder {
         created.record_skipped_subtree(child.source.to_owned(), files, NotLanded::FAILED);
         progress.skip_leaves(files, bytes, child.node, NotLanded::FAILED);
+        // ❗ An empty folder, or one nobody could count, is the one item the list has it as. Else the
+        // history says that everything was done, over a folder that never came.
+        if files == 0 {
+            ends.state.endings.record(NotLanded::FAILED.ending(0), 1);
+        }
     } else {
         leave_failed_leaf(created, progress, child.source.to_owned(), bytes, child.node);
     }

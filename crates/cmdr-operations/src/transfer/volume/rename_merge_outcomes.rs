@@ -39,7 +39,7 @@ impl MergeLevel {
             return false;
         }
         let Some(entry) = self.next.checked_sub(1).and_then(|at| self.source_entries.get(at)) else {
-            return false;
+            return ctx.state.carry_on.stop();
         };
         let name = entry.name.wire();
         let source = listed_path(entry);
@@ -53,7 +53,7 @@ impl MergeLevel {
         let dest = (ListedName::new(look_alike.as_deref().unwrap_or(&name)).ok())
             .and_then(|name| name.under(&self.dest_dir_app).ok());
         let (Ok(source), Some(dest)) = (source, dest) else {
-            return false;
+            return ctx.state.carry_on.stop();
         };
         let failed = Failed {
             source: &source,

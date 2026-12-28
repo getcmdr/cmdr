@@ -22005,7 +22005,8 @@ export type NotRollbackableReason =
 export type NotTransferred = {
   /**
    *  How many files these are, the ones `items` has no room for included: a folder that failed
-   *  whole counts every file in it. Never 0.
+   *  whole counts every file in it, or 1 where the move would have renamed it as the one item it is
+   *  (inside one volume). Never 0.
    */
   files: number
   // The first ones, in the order they failed. Capped, so `files` can be far more.
@@ -22016,9 +22017,12 @@ export type NotTransferred = {
 export type NotTransferredItem = {
   // Where it is, on the source: a move left it there, and every folder above it.
   path: string
-  // Whether it's a folder, none of which was transferred.
+  // Whether it's a folder, none of which was transferred. `false` too where nobody could tell.
   isFolder: boolean
-  // How many files it is: 1, or what a folder holds.
+  /**
+   *  How many files it is: 1, or what a folder holds. A folder counts as 1 where it's empty, nobody
+   *  could count it, or the move would have renamed it whole.
+   */
   files: number
   // Why. Its own `path` may name the destination, where that is what refused.
   reason: WriteOperationError
