@@ -421,7 +421,9 @@ async fn move_or_fail(item: SameVolumeItem, seen: &Seen) -> Result<TransferOutco
     // A rename whose reply a dropped session swallowed is
     // settled from both ends once the share is back
     // (`cut_off_rename.rs`, ERR-QYM6X), ❌ never failed blind.
-    if !landed_in_one_step && let Err(e) = rename_riding_out_drops(&state, &volume, &source_app, &dest_item_app).await {
+    if !landed_in_one_step
+        && let Err(e) = rename_riding_out_drops(&state, &volume, &source_app, &dest_item_app, source_is_dir).await
+    {
         let cause = name_an_item_already_moved(&*volume, &source_app, &dest_item_app, e.into_write_error()).await;
         let Some(displaced) = displaced else { return Err(cause) };
         return Err(match displaced.restore(&volume).await {

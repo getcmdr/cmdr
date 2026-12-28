@@ -13,8 +13,9 @@ use cmdr_fs::volume::{BackendKind, EntryKind, MountClass, Volume, VolumeError};
 
 use super::super::super::carry_on::{AtItsPlace, FailedItem, SourceLook};
 use super::super::super::endings::NotLanded;
+use super::super::super::not_sure::UntilSure;
 use super::super::super::state::WriteOperationState;
-use super::super::super::types::WriteOperationError;
+use super::super::super::types::{NotSureItem, WriteOperationError};
 use super::super::transfer_driver::SourceLeaves;
 use super::transfer_error::{PathRole, PathedVolumeError, failed_path_text};
 use crate::transfer_sides::root_is_listed;
@@ -41,6 +42,19 @@ pub(super) struct Failed<'a> {
     pub(super) is_uncounted: bool,
     /// Whether it was to replace what has that place.
     pub(super) replaces: bool,
+}
+
+/// A leaf's, for the route that writes it [`UntilSure`].
+pub(super) fn until_sure<'a>(
+    state: &'a WriteOperationState,
+    source: &AppPath,
+    dest: &AppPath,
+) -> Option<UntilSure<'a>> {
+    UntilSure::of(&state.carry_on.not_sure, || NotSureItem {
+        path: failed_path_text(source),
+        is_folder: false,
+        place: failed_path_text(dest),
+    })
 }
 
 impl Ends<'_> {
@@ -157,18 +171,22 @@ impl Ends<'_> {
     }
 
     /// The look at a file of this computer's disk, off the runtime's workers.
-    async fn look_at_a_file(&self, file: &AppPath) -> SourceLook {
+    async fn look_at_a_file(&self, file: &std::path::Path) -> SourceLook {
         #[cfg(not(target_family = "wasm"))]
-        if let Ok(file) = file.to_native_row() {
+        {
+            let file = file.to_path_buf();
             let look = move || match crate::local_disk::is_on_network_mount(&file) {
                 true => SourceLook::CantTell,
                 false => crate::transfer::failed_local::look_at_its_drive(&file),
             };
             let asked = self.state.scope().host().runtime().spawn_blocking(look).await;
-            return asked.unwrap_or(SourceLook::CantTell);
+            asked.unwrap_or(SourceLook::CantTell)
         }
-        let _ = file;
-        SourceLook::CantTell
+        #[cfg(target_family = "wasm")]
+        {
+            let _ = file;
+            SourceLook::CantTell
+        }
     }
 
     /// [`Self::leaves_out`] for a picked source, as the scan counted it (`leaves`). `landed_any`:

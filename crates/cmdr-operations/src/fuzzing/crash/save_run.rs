@@ -41,6 +41,7 @@ const EDITED: &[u8] = b"edited|the version from the person's own editor, which n
 pub(super) fn save(backend: Backend, to: SaveTo) -> (Pair, Vec<CrashedStep>) {
     let pair = Pair::normalize(backend as u16, 0, true);
     let world = World {
+        carries_on: false,
         layout: Layout::Nested,
         pair,
         zip: ZipOn::A,

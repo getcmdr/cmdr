@@ -61,7 +61,7 @@ pub(super) async fn check_transfer_source(
 ) -> Result<(), WriteFailure> {
     match check_source(volume, events, operation_id, operation_type, state).await {
         Ok(()) => Ok(()),
-        Err(VolumeError::Cancelled(_)) => Err(cancelled_failure(events, operation_id, operation_type)),
+        Err(VolumeError::Cancelled(_)) => Err(cancelled_failure(events, operation_id, operation_type, state)),
         Err(error) => {
             let first = source_paths.first().map_or_else(|| volume.root(), |path| path);
             Err(WriteFailure::from_volume(first, PathRole::Source, error))

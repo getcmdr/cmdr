@@ -19,6 +19,7 @@ use crate::error_classification::IoResultExt;
 use crate::event_sinks::OperationEventSink;
 use crate::ledger::WrittenFile;
 use crate::locked_sources::{LockedPlan, Unlocked};
+use crate::not_sure::list_local;
 use crate::out_of_reach::note_unreached_paths;
 use crate::share_links::FolderRemoval;
 use crate::state::WriteOperationState;
@@ -202,6 +203,7 @@ impl LocalMerge<'_, '_> {
     /// Skip, and its folders with it (`crate::carry_on`).
     fn leaves_out(&mut self, child: PathBuf, place: Place, error: &WriteOperationError) -> bool {
         let is_folder = is_real_directory(&child);
+        list_local(&self.state.carry_on.not_sure, &self.original(&child), is_folder);
         let failed = FailedLocal {
             original: &self.original(&child),
             is_folder,

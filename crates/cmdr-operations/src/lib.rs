@@ -98,6 +98,8 @@ mod carry_on_local_tests;
 #[cfg(test)]
 mod carry_on_unreadable_tests;
 #[cfg(test)]
+mod carry_on_unsure_tests;
+#[cfg(test)]
 mod carry_on_volume_tests;
 mod check_ended;
 mod compress_estimate;
@@ -172,6 +174,7 @@ mod mutation_reply;
 mod name_rules;
 #[cfg(test)]
 mod non_utf8_name_tests;
+mod not_sure;
 mod operation_intent;
 mod out_of_reach;
 mod outage_slot;

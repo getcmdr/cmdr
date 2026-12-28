@@ -40,7 +40,7 @@ use super::removal::placeholder::{Cleared, clear_locally};
 use super::share_links::FolderRemoval;
 use super::state::WriteOperationState;
 use super::types::{KeptAsideReason, WriteOperationError};
-use super::unanswered_rename::{asked, may_have_happened};
+use super::unanswered_rename::{asked, asked_to_land, is_landing_in_doubt};
 use cmdr_fs::staging::StagingTemp;
 
 use super::displaced_entry::{DisplacedEntry, name_in_the_failure, no_folder_took_it, wasnt_set_aside};
@@ -176,6 +176,8 @@ where
         crate::error_classification::IoResultExt::with_path(dest.refusal(), target)?;
         write_bytes(target)
     };
+    #[cfg(test)]
+    let announced = dest;
     let dest = dest.path();
     let onto = onto.into();
     let replacing = onto == Onto::Replaced;
@@ -257,6 +259,7 @@ where
             }
             // The old file is at its name, whole.
             OneStep::Failed(e) => {
+                is_landing_in_doubt(state, &e, temp_path, dest);
                 discard_temp(state, &temp_record);
                 return Err(landing_failure(&e, dest));
             }
@@ -319,7 +322,11 @@ where
     // Step 3: give the bytes their real name.
     onto.make_way(dest);
     if let Err(e) = land_clearing_blockers(temp_path, &mut landed, || {
-        asked(state, temp_path, dest, || land_temp(temp_path, dest, replacing))
+        asked_to_land(state, temp_path, dest, || {
+            #[cfg(test)]
+            announced.renamed_unanswered(temp_path)?;
+            land_temp(temp_path, dest, replacing)
+        })
     }) {
         // Restore the aside if we set one. If the restore ALSO fails, the user's
         // original survives orphaned under the recognizable `.cmdr-temp-<uuid>`
@@ -336,7 +343,7 @@ where
             let attempt = AsideAttempt::LandingRestore {
                 original: dest.to_path_buf(),
             };
-            let took_it = if may_have_happened(&e, temp_path, dest) {
+            let took_it = if is_landing_in_doubt(state, &e, temp_path, dest) {
                 KeptAsideReason::ReplaceUnanswered
             } else {
                 KeptAsideReason::NameTaken
@@ -468,7 +475,7 @@ where
         return Err(e.on_item_instead(temp_path, dest));
     }
     onto.make_way(dest);
-    if let Err(e) = asked(state, temp_path, dest, || {
+    if let Err(e) = asked_to_land(state, temp_path, dest, || {
         land_temp(temp_path, dest, onto == Onto::Replaced)
     }) {
         discard_temp(state, &temp_record);

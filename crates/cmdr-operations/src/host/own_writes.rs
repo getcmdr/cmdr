@@ -31,6 +31,13 @@ pub trait OwnWrites: Send + Sync {
     fn bad_spot(&self, _source: &Path) -> Option<(u64, i32)> {
         None
     }
+
+    /// Test seam: whether a rename onto `to`, right after this, gets no answer from the share it's on, and
+    /// then whether the share did it ([`Announced::renamed_unanswered`]).
+    #[cfg(test)]
+    fn loses_the_answer(&self, _to: &Path) -> Option<bool> {
+        None
+    }
 }
 
 /// What a drive that can't read a spot of a file answers here: `EIO`, or Windows' `ERROR_CRC`.
@@ -90,6 +97,22 @@ impl<'a> Announced<'a> {
             true => Err(std::io::Error::from_raw_os_error(NO_RIGHTS)),
             false => Ok(()),
         }
+    }
+
+    /// Test seam: the rename of `from` onto this path, where the test has its answer lost.
+    /// Each writer asks right before its own rename.
+    #[cfg(test)]
+    pub(crate) fn renamed_unanswered(self, from: &Path) -> std::io::Result<()> {
+        let Some(did_it) = self.1.0.and_then(|host| host.loses_the_answer(self.0)) else {
+            return Ok(());
+        };
+        if did_it {
+            std::fs::rename(from, self.0)?;
+        }
+        let timed_out = cmdr_fs::os_error::OsErrorClass::TimedOut.host_code();
+        Err(std::io::Error::from_raw_os_error(
+            timed_out.expect("every OS has a code for it"),
+        ))
     }
 
     /// `path`, for a test that drives a writer directly and so stands in for

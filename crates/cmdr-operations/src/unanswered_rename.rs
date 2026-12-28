@@ -12,6 +12,8 @@ use std::path::Path;
 use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::volume::VolumeError;
 
+use super::wire_paths::engine_text;
+
 /// What the error a rename ended in says about whether it was done.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Says {
@@ -135,6 +137,35 @@ pub(crate) fn asked(
             state.endings.something_unaccounted();
         }
     })
+}
+
+/// [`asked`], for the rename that gives an item its name at the destination: one in doubt is marked,
+/// so the operation can name the item (`not_sure.rs`).
+pub(crate) fn asked_to_land(
+    state: &super::state::WriteOperationState,
+    from: &Path,
+    to: &Path,
+    rename: impl FnOnce() -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    asked(state, from, to, rename).inspect_err(|e| {
+        is_landing_in_doubt(state, e, from, to);
+    })
+}
+
+/// [`may_have_happened`] for the rename that was to give an item its name, marking `to` when so. ❗ Once
+/// in doubt it stays so, whatever a later look at the disk says.
+pub(crate) fn is_landing_in_doubt(
+    state: &super::state::WriteOperationState,
+    failed_with: &std::io::Error,
+    from: &Path,
+    to: &Path,
+) -> bool {
+    let not_sure = &state.carry_on.not_sure;
+    let in_doubt = not_sure.is_unsure_of(&engine_text(to)) || may_have_happened(failed_with, from, to);
+    if in_doubt {
+        not_sure.may_have_landed(|| engine_text(to));
+    }
+    in_doubt
 }
 
 /// Test seam: which local renames of an operation get no answer.
@@ -287,5 +318,43 @@ mod tests {
         assert!(may_have_happened(&not_found, &from, &to));
         drop(mount);
         assert!(!may_have_happened(&not_found, &from, &to), "a local disk answers once");
+    }
+
+    /// ❗ Marked for an operation that carries on past failures, and for good: a later look that finds the
+    /// item back at its old name may be answered from memory.
+    #[test]
+    fn a_landing_in_doubt_is_marked_and_stays_in_doubt() {
+        let dir = TestDir::new("unanswered-rename-marked");
+        let engine = crate::testing::TestOperations::new();
+        let state = || engine.new_operation_state(std::time::Duration::ZERO);
+        let (from, to) = (dir.join("from"), dir.join("to"));
+        std::fs::write(&from, "from").expect("write");
+        let lost = || error(OsErrorClass::TimedOut).expect("every OS has it");
+        let refused = error(OsErrorClass::AccessDenied).expect("every OS has it");
+        let place = engine_text(&to);
+
+        let carrying_on = state().carrying_on();
+        asked_to_land(&carrying_on, &from, &to, || {
+            Err(error(OsErrorClass::AccessDenied).expect("a code"))
+        })
+        .expect_err("refused");
+        assert!(
+            !carrying_on.carry_on.not_sure.is_unsure_of(&place),
+            "a refusal is an answer"
+        );
+        asked_to_land(&carrying_on, &from, &to, || Err(lost())).expect_err("no answer");
+        assert!(carrying_on.carry_on.not_sure.is_unsure_of(&place));
+        assert!(is_landing_in_doubt(&carrying_on, &refused, &from, &to));
+
+        let stopping = state();
+        asked_to_land(&stopping, &from, &to, || Err(lost())).expect_err("no answer");
+        assert!(
+            !stopping.carry_on.not_sure.is_unsure_of(&place),
+            "nothing is kept with the switch off"
+        );
+        assert!(
+            is_landing_in_doubt(&stopping, &lost(), &from, &to),
+            "but the doubt is the same"
+        );
     }
 }

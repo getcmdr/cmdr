@@ -9,8 +9,8 @@
 
 use std::collections::BTreeSet;
 
-use super::super::snapshot::{NameClass, Node, Snapshot, is_at_or_under, name_class, outer_file};
-use super::landing::{landed, matches_place, may_land, same};
+use super::super::snapshot::{NameClass, Node, Snapshot, is_at_or_under, name_class, outer_file, same};
+use super::landing::{landed, matches_place, may_land};
 use super::messages::{CRASH_LEFT_PARTIAL, CRASH_LEFT_SCRATCH, CRASH_LOST_ORIGINAL, CRASH_UNREPORTED};
 use super::plan::{join, leaf, parent, plan};
 use super::{StepAct, Transfer, ZipChange, describe, rewritten};

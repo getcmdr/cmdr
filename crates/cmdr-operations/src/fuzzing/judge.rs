@@ -68,12 +68,16 @@ impl Terminal {
     /// How many files it lists as not transferred.
     #[cfg(test)]
     pub(crate) fn files_listed(&self) -> usize {
-        let list = match self {
+        self.list().map_or(0, |list| list.files)
+    }
+
+    #[cfg(test)]
+    fn list(&self) -> Option<&crate::types::NotTransferred> {
+        match self {
             Self::Complete(event) => event.not_transferred.as_ref(),
             Self::Failed(event) => event.not_transferred.as_ref(),
             Self::Cancelled(event) => event.not_transferred.as_ref(),
-        };
-        list.map_or(0, |list| list.files)
+        }
     }
 
     /// With each item it lists as not transferred spelled as `spelled` answers.
@@ -83,8 +87,14 @@ impl Terminal {
             Self::Failed(event) => event.not_transferred.as_mut(),
             Self::Cancelled(event) => event.not_transferred.as_mut(),
         };
-        for item in list.into_iter().flat_map(|list| &mut list.items) {
-            item.path = spelled(&item.path);
+        if let Some(list) = list {
+            for item in &mut list.items {
+                item.path = spelled(&item.path);
+            }
+            for item in &mut list.not_sure {
+                item.path = spelled(&item.path);
+                item.place = spelled(&item.place);
+            }
         }
         self
     }

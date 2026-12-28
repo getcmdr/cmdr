@@ -23,6 +23,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 
 use super::endings::{LeftOut, NotLanded};
+use super::not_sure::NotSure;
 use super::types::{NOT_TRANSFERRED_CAP, NotTransferred, NotTransferredItem, WriteOperationError};
 
 /// What one operation failed on and carried on past. Lives on the op state
@@ -41,6 +42,7 @@ pub(crate) struct CarryOn {
     bad_spots: Mutex<BadSpots>,
     /// The folders a scan couldn't open, by their wire paths on the source.
     uncounted: Mutex<Vec<String>>,
+    pub(crate) not_sure: NotSure,
 }
 
 /// The files the source's drive couldn't read ([`WriteOperationError::SourceDamaged`]).
@@ -96,6 +98,9 @@ impl CarryOn {
 
     pub(crate) fn switch(&mut self, on: bool) {
         self.on = on;
+        if on {
+            self.not_sure.keep();
+        }
     }
 
     /// Whether the operation goes on without `failed`, which is then on the list. `false`: the failure
@@ -115,6 +120,7 @@ impl CarryOn {
             }
             && failed.at_its_place != AtItsPlace::OriginalMissing
             && !self.is_in_a_replaced(&failed.place)
+            && !self.not_sure.is_unsure_of(&failed.place)
             && rest_allows();
         if !goes_on {
             return self.stop();
@@ -225,12 +231,14 @@ impl CarryOn {
         self.left_out.lock_ignore_poison().files
     }
 
-    /// The list for the operation's result; `None` while it has left nothing out.
+    /// The list for the operation's result; `None` while it has left nothing out and is sure of the rest.
     pub(crate) fn not_transferred(&self) -> Option<NotTransferred> {
+        let not_sure = self.not_sure.items();
         let left_out = self.left_out.lock_ignore_poison();
-        (left_out.files > 0).then(|| NotTransferred {
+        (left_out.files > 0 || !not_sure.is_empty()).then(|| NotTransferred {
             files: left_out.files,
             items: left_out.items.clone(),
+            not_sure,
         })
     }
 }

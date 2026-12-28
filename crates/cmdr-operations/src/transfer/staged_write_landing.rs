@@ -326,6 +326,11 @@ impl Drop for Landing {
     fn drop(&mut self) {
         if self.in_doubt {
             self.state.landing_in_doubt.store(true, Ordering::Relaxed);
+            let place = &self.final_path;
+            self.state
+                .carry_on
+                .not_sure
+                .may_have_landed(|| place.wire().into_owned());
         }
         self.keep_landing();
         if let Some(aside) = self.aside.take() {

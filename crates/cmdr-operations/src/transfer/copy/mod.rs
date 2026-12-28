@@ -22,6 +22,7 @@ use super::super::event_sinks::OperationEventSink;
 use super::super::free_space::check_local_copy_space;
 use super::super::host::OperationErrorReport;
 use super::super::ledger::CopyTransaction;
+use super::super::not_sure::list_local;
 use super::super::scan::scan_sources;
 use super::super::scan_dry_run::handle_dry_run;
 use super::super::scan_source_tracker::{FileVerdict, SourceItemTracker, top_level_source_path};
@@ -490,6 +491,7 @@ pub(crate) fn copy_files_with_progress_inner(
                 &row,
             )
             .or_else(|error| {
+                list_local(&state.carry_on.not_sure, &file_info.path, false);
                 let totals = LoopTotals {
                     events: ctx.events,
                     state,

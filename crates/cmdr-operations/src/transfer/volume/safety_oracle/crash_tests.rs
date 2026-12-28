@@ -49,6 +49,7 @@ fn after<'a>(gone: &[(&str, &str)], more: &Entries<'a>) -> Entries<'a> {
 
 fn transfer(is_move: bool, policy: ConflictResolution) -> CrashedAct {
     CrashedAct::Step(StepAct::Transfer(Transfer {
+        carries_on: false,
         is_move,
         source_volume: A.to_owned(),
         sources: vec!["/src/one.txt".to_owned()],

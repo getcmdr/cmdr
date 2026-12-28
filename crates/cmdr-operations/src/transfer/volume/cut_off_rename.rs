@@ -41,7 +41,7 @@ use cmdr_fs::app_path::AppPath;
 use std::sync::Arc;
 
 use super::super::super::state::WriteOperationState;
-use super::super::super::types::WriteOperationError;
+use super::super::super::types::{NotSureItem, WriteOperationError};
 use super::super::cut_off_call::{CutOff, Settled, ride_out_drops};
 use super::super::volume_outage::{OutageEnd, OutageFailure, lost_connection};
 use super::preflight::{SourceHint, source_merges_as_a_directory};
@@ -56,12 +56,14 @@ use cmdr_fs::volume::{Volume, VolumeError};
 /// the lost connection when a wait ended the item.
 ///
 /// A landed rename puts this operation's own entry at `dest`
-/// (`placed_entries.rs`).
+/// (`placed_entries.rs`). One that ends with nobody knowing is on the operation's list of those
+/// (`../../not_sure.rs`).
 pub(super) async fn rename_riding_out_drops(
     state: &Arc<WriteOperationState>,
     volume: &Arc<dyn Volume>,
     source: &AppPath,
     dest: &AppPath,
+    is_folder: bool,
 ) -> Result<(), PathedVolumeError> {
     // No announce: the move's own probe carries its wait to the UI.
     let ridden = ride_out_drops(
@@ -72,18 +74,26 @@ pub(super) async fn rename_riding_out_drops(
         || rename_settled(volume.as_ref(), source, dest),
     )
     .await;
-    ridden.map_err(|cut_off| rename_failure(volume, source, cut_off))?;
+    ridden.map_err(|cut_off| rename_failure(state, volume, (source, dest, is_folder), cut_off))?;
     state.placed.note_app(dest);
     Ok(())
 }
 
-/// A rename of `source` that ended without landing, as the item's failure: a stop, the lost
-/// connection a wait gave up on, or the refusal itself.
+/// A rename of `source` onto `dest` that ended without a proof that it landed, as the item's failure:
+/// a stop, the lost connection a wait gave up on, or the refusal itself.
 pub(super) fn rename_failure(
+    state: &WriteOperationState,
     volume: &Arc<dyn Volume>,
-    source: &AppPath,
-    CutOff { error, ended }: CutOff,
+    (source, dest, is_folder): (&AppPath, &AppPath, bool),
+    CutOff { error, ended, in_doubt }: CutOff,
 ) -> PathedVolumeError {
+    if in_doubt {
+        state.carry_on.not_sure.list(NotSureItem {
+            path: failed_path_text(source),
+            is_folder,
+            place: failed_path_text(dest),
+        });
+    }
     let failure = PathedVolumeError::new(PathRole::Source, source, error);
     match ended {
         OutageEnd::Cancelled => failure.into_cancelled(),

@@ -624,11 +624,12 @@ async fn a_failure_that_dooms_the_rest_stops_the_operation() {
             let read: std::collections::HashSet<_> = read.map(|(_, path)| path).collect();
             assert!(read.len() <= 4, "{what}: ❗ {} files tried it all the same", read.len());
             assert!(rig.at_source("/many/11.txt").await);
-            assert!(
-                rig.journaled.events.errors.lock_ignore_poison()[0]
-                    .not_transferred
-                    .is_none()
-            );
+            // None is a file's own failure, and only the unconfirmed write leaves anybody unsure.
+            let list = rig.journaled.events.errors.lock_ignore_poison()[0]
+                .not_transferred
+                .clone();
+            assert_eq!(list.is_some(), what == "not confirmed", "{what}: {list:?}");
+            assert!(list.is_none_or(|list| list.files == 0));
         }
     }
 }
@@ -671,7 +672,8 @@ async fn a_server_lost_for_good_stops_the_operation() {
             matches!(error, WriteOperationError::ServerConnectionLost { .. }),
             "{error:?}"
         );
-        assert!(state.carry_on.not_transferred().is_none(), "it's no file's own failure");
+        let list = state.carry_on.not_transferred();
+        assert!(list.is_none_or(|list| list.files == 0), "it's no file's own failure");
         assert!(holds(&*source, "/5.txt", "/5.txt").await);
     }
 }

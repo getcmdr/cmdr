@@ -23,7 +23,7 @@ use super::super::types::WriteOperationError;
 // The suites below `use super::*` for these.
 #[cfg(test)]
 use super::super::types::{SourceItemOutcome, WriteOperationType, WriteSourceItemDoneEvent};
-use super::super::unanswered_rename::{asked, may_have_happened};
+use super::super::unanswered_rename::{asked_to_land, is_landing_in_doubt};
 use super::super::validation::{is_real_directory, refuse_if_cant_tell};
 use crate::conflict::Onto;
 use cmdr_fs::log_private::LogPrivate;
@@ -370,9 +370,11 @@ fn occupant_is_the_item_itself(item: &MovedItem, at: &Path, occupant: &fs::Metad
 /// The three no-conflict landings (`same_fs`'s top level, `merge_move_directory`
 /// per child, `cross_fs`'s staging-to-final) all come through here.
 fn rename_onto_free_name(state: &WriteOperationState, source: &Path, dest: Announced<'_>) -> std::io::Result<()> {
-    asked(state, source, dest.path(), || {
+    asked_to_land(state, source, dest.path(), || {
         #[cfg(test)]
         dest.refusal()?;
+        #[cfg(test)]
+        dest.renamed_unanswered(source)?;
         rename_no_replace(source, dest.path())
     })
 }
@@ -420,10 +422,10 @@ fn move_resolved_into_place(
         // move the source in.
         let source_path = source.to_path_buf();
         safe_overwrite_dir(state, landing, |target| {
-            asked(state, &source_path, target, || fs::rename(&source_path, target)).map_err(|e| {
+            asked_to_land(state, &source_path, target, || fs::rename(&source_path, target)).map_err(|e| {
                 let path = crate::wire_paths::engine_text(&source_path);
                 // ❗ What's at the name now can be the only copy of the moved item.
-                if may_have_happened(&e, &source_path, target) {
+                if is_landing_in_doubt(state, &e, &source_path, target) {
                     return NotMade::CantTell(classify_io_error(&e, path));
                 }
                 NotMade::Refused(WriteOperationError::IoError {
@@ -437,7 +439,7 @@ fn move_resolved_into_place(
         // tell the two apart, since they might be one file (a folder and a file never
         // are, so the branch above needs no check).
         refuse_if_cant_tell(source, landing)?;
-        asked(state, source, landing, || {
+        asked_to_land(state, source, landing, || {
             #[cfg(test)]
             announced.refusal()?;
             fs::rename(source, landing)

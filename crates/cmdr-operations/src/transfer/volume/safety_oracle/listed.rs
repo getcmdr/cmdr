@@ -10,7 +10,7 @@ use super::messages::{LIST_UNTRUE, LISTED_NOT_KEPT};
 use super::plan::rename_pick::may_be_a_rename_pick;
 use super::plan::{Fate, Plan, effective_policy, join, leaf, meets_a_picked_item, parent};
 use super::{Ctx, Outcome, Transfer, describe, scene};
-use crate::types::{ConflictResolution, NotTransferred, NotTransferredItem};
+use crate::types::{ConflictResolution, NotSureItem, NotTransferred, NotTransferredItem};
 use cmdr_fs::name_fold::{composed, differ_only_in_form};
 
 /// The list on a terminal event.
@@ -66,10 +66,19 @@ pub(super) fn assert_list_is_true(
     for item in &list.items {
         assert_kept(before, after, transfer, item, ctx);
     }
+    assert!(
+        list.not_sure.is_empty() || !matches!(ctx.outcome, Outcome::Complete(_)),
+        "{LIST_UNTRUE}: it finished, and isn't sure of {:?}\n  after:{}",
+        list.not_sure,
+        scene(after, ctx)
+    );
+    for item in &list.not_sure {
+        assert_in_doubt(before, after, transfer, item, ctx);
+    }
     let counted: usize = list.items.iter().map(|item| item.files).sum();
     let named = files_in(before, transfer, list);
     assert!(
-        list.files > 0 && counted == list.files && list.files <= named,
+        (list.files > 0 || !list.not_sure.is_empty()) && counted == list.files && list.files <= named,
         "{LIST_UNTRUE}: it counts {} files, its items {counted}, and they hold {named}: {list:?}\n  after:{}",
         list.files,
         scene(after, ctx)
@@ -86,6 +95,34 @@ pub(super) fn assert_list_is_true(
     for item in &list.items {
         assert_original_as_said(before, after, transfer, plan, item, ctx);
     }
+}
+
+/// Clause 14 for an item nobody can tell about: it was there to be picked, it isn't among the failures,
+/// and it's at its source as it was. ❗ Only a rename inside one volume, which takes the original
+/// itself, may have put it at its place instead, whole.
+fn assert_in_doubt(before: &Snapshot, after: &Snapshot, transfer: &Transfer, item: &NotSureItem, ctx: &Ctx<'_>) {
+    let (from, into) = (&transfer.source_volume, &transfer.dest_volume);
+    let is_whole_at = |volume: &str, root: &str| {
+        let mut nodes = before.under(from, &item.path);
+        nodes.all(|(path, node)| {
+            let now = after.get(volume, &format!("{root}{}", &path[item.path.len()..]));
+            same(now, Some(node))
+        })
+    };
+    let is_renamed = transfer.is_move && from == into;
+    let was_there = headed_for(before, transfer, &item.path).is_some() && before.get(from, &item.path).is_some();
+    let has_failed = Listed::on(ctx.outcome).covers(&item.path);
+    assert!(
+        was_there && !has_failed,
+        "{LIST_UNTRUE}: nobody picked {item:?}, or it's listed as failed too\n  after:{}",
+        scene(after, ctx)
+    );
+    assert!(
+        is_whole_at(from, &item.path) || (is_renamed && is_whole_at(into, &item.place)),
+        "{LISTED_NOT_KEPT}: {from}:{} is nowhere whole, and the operation isn't sure of it\n  after:{}",
+        item.path,
+        scene(after, ctx)
+    );
 }
 
 /// How many files the listed items hold, each once whatever other item it's in. An empty folder is one. A

@@ -158,7 +158,7 @@ async fn in_one_step(
         },
     )
     .await;
-    let Err(CutOff { error, ended }) = ridden else {
+    let Err(CutOff { error, ended, in_doubt }) = ridden else {
         return Ok(true);
     };
     let found = *look.lock_ignore_poison();
@@ -182,7 +182,8 @@ async fn in_one_step(
             return Ok(false);
         }
     }
-    Err(rename_failure(volume, source, CutOff { error, ended }).into_write_error())
+    let cut_off = CutOff { error, ended, in_doubt };
+    Err(rename_failure(state, volume, (source, dest, false), cut_off).into_write_error())
 }
 
 /// What a drop left at `dest`, and what that says about the rename (module docs).

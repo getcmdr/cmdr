@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::super::super::ledger::WrittenFile;
+use super::super::super::not_sure::list_local;
 use super::{MoveSource, MoveTransaction, merge_move_directory, move_resolved_into_place, rename_onto_free_name};
 
 use crate::conflict::{ApplyToAll, ClashOutcome, IncomingItem, note_clash_skip, resolve_conflict};
@@ -35,7 +36,7 @@ use crate::types::{
     WriteOperationConfig, WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent,
     WriteSourceItemDoneEvent,
 };
-use crate::unanswered_rename::may_have_happened;
+use crate::unanswered_rename::is_landing_in_doubt;
 use crate::validation::{is_real_directory, path_exists_or_is_symlink};
 use crate::{journal, journal_search};
 use cmdr_operation_log::types::{NotRollbackableReason, SkipReason};
@@ -256,7 +257,7 @@ pub(super) fn move_with_rename(
                     }
                     // ❗ Never a clash with itself: what's at the name can be this item, and the move
                     // stops without saying that it stayed.
-                    Err(e) if may_have_happened(&e, source, &dest_path) => return Err(e).with_path(source),
+                    Err(e) if is_landing_in_doubt(state, &e, source, &dest_path) => return Err(e).with_path(source),
                     // Back on where it was: the clash branch unlocks it again for its own act.
                     Err(_) if path_exists_or_is_symlink(&dest_path) => {
                         drop(unlocked);
@@ -483,6 +484,7 @@ pub(super) fn move_with_rename(
                 Ok(())
             };
             if let Err(error) = move_it() {
+                list_local(&state.carry_on.not_sure, source, folders.contains(source.as_path()));
                 let failed = FailedLocal {
                     original: source,
                     is_folder: folders.contains(source.as_path()),
