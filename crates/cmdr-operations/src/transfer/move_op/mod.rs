@@ -370,8 +370,11 @@ fn occupant_is_the_item_itself(item: &MovedItem, at: &Path, occupant: &fs::Metad
 /// The three no-conflict landings (`same_fs`'s top level, `merge_move_directory`
 /// per child, `cross_fs`'s staging-to-final) all come through here.
 fn rename_onto_free_name(state: &WriteOperationState, source: &Path, dest: Announced<'_>) -> std::io::Result<()> {
-    let dest = dest.path();
-    asked(state, source, dest, || rename_no_replace(source, dest))
+    asked(state, source, dest.path(), || {
+        #[cfg(test)]
+        dest.refusal()?;
+        rename_no_replace(source, dest.path())
+    })
 }
 
 /// Lands a move source at the path a `resolve_conflict` result chose, honoring
@@ -434,7 +437,12 @@ fn move_resolved_into_place(
         // tell the two apart, since they might be one file (a folder and a file never
         // are, so the branch above needs no check).
         refuse_if_cant_tell(source, landing)?;
-        asked(state, source, landing, || fs::rename(source, landing)).with_path(source)?;
+        asked(state, source, landing, || {
+            #[cfg(test)]
+            announced.refusal()?;
+            fs::rename(source, landing)
+        })
+        .with_path(source)?;
     }
     move_tx.record(
         source.to_path_buf(),

@@ -224,6 +224,24 @@
       "replace": "    let unchanged = match &link.as_ref().filter(|_| false) {",
       "input": "a_moved_link_and_the_file_beside_it_come_home_from_another_disk",
       "expect": "an undo right after its operation didn't put everything back"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "a staged move forgets a source that failed to land, so it removes that original with the ones that made it",
+      "file": "crates/cmdr-operations/src/transfer/move_op/cross_fs.rs",
+      "find": "skipped_source_paths.insert(source.clone(), NotLanded::FAILED);",
+      "replace": "let _ = &skipped_source_paths;",
+      "input": "a_staged_move_goes_on_past_what_it_cannot_land_and_undoes",
+      "expect": "a listed failure wasn't kept as it was"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "the list says that an original stands where nothing was, and that none does where one was to be replaced",
+      "file": "crates/cmdr-operations/src/carry_on.rs",
+      "find": "original_stands: failed.at_its_place == AtItsPlace::TheOriginal,",
+      "replace": "original_stands: failed.at_its_place != AtItsPlace::TheOriginal,",
+      "input": "a_copy_goes_on_past_what_the_disk_refuses_and_undoes",
+      "expect": "the list of failures isn't true"
     }
   ]
 }

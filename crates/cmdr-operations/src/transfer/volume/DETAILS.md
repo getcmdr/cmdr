@@ -352,28 +352,38 @@ The clauses, narrowest first so a fault trips the clause that names it before th
    `fuzzing/interrupt.rs::Fired::refused_looks`): anywhere else "unproven" is a false alarm, and the clause trips. Two
    archive routes keep sources and say so: a move into an archive that skipped anything keeps every source, and a move
    out whose destination couldn't confirm its writes durable keeps them all (`durability_unconfirmed`); out of an
-   archive, a source with a skip under it stays whole, so it counts once (`archive_edit/DETAILS.md`, move out).
+   archive, a source with a skip under it stays whole, so it counts once (`archive_edit/DETAILS.md`, move out). What a
+   list names as failed is clause 13's instead, and accounts for itself alone, never for another file that stayed.
 6. **"a move changed a folder it was to leave"** (10), however the move ended: a picked folder that meets a same-named
    folder on a move that skips folder merges (`Transfer::skips_folder_merges`, an agent's move inside one volume) keeps
    every entry it held. Its files get no delivery to judge, and its twin at the destination is dest-only, so clause 2
    holds that side. Checked right after the plan, before the clauses above.
-7. **"a rollback left new files"** (7), on `write-cancelled` only: `RolledBack` leaves no destination entry the step
+7. **"a listed failure wasn't kept as it was"** (13), on every ending with a list (`NotTransferred`,
+   `../../../DETAILS.md` § "Carrying on past a file that fails"): everything at and under a listed item is at the source
+   byte for byte, and each file's place at the destination holds what it held. A place that another picked item left or
+   landed at says nothing. A folder may have been made there before its own listing failed.
+8. **"the list of failures isn't true"** (14): only a transfer told to carry on has a list (`Transfer::carries_on`); its
+   items were picked, are of the kind it says (a picked folder may read as a file, where no scan told its kind and the
+   disk wouldn't), and add up to its count, which is no more than they hold; a completion counts at least as many as
+   left out; and an item says that an original stands only where something stood before, and always when it was to be
+   overwritten. Checked with 13, right after 10. Pins: `listed_tests.rs`.
+9. **"a rollback left new files"** (7), on `write-cancelled` only: `RolledBack` leaves no destination entry the step
    created (by path, against the before snapshot) at a user's name, beyond the event's `recovered` paths, and a new
    folder stays only to hold something kept (a scratch leftover, a recovered original: the reversal prunes created
    folders empty-only); `PartiallyRolledBack` leaves no more new files than its `skips` count. `NotRolledBack` promises
    nothing of the kind (cancel keeps copied files). Scratch names are clause 8's.
-8. **"a rollback didn't put things back"** (12), on `write-cancelled` only: `RolledBack` leaves every picked entry where
-   it was, folders included, and no replaced file with the new version in it; `PartiallyRolledBack` leaves no more of
-   them than its `skips` count. An original an Overwrite replaced may be gone (§ "Overwrite isn't reversible").
-9. **"something landed that nobody asked for"** (11), however the transfer ended: every entry that's new or changed at a
-   user's name is a picked item, whole, at a place it may land. So a stopped copy leaves no part of a file, no empty
-   ` (N)` it reserved, and no other name than the person's.
-10. **"user bytes lost"** (1): every content the before snapshot held at a user's or rescue name, somewhere not
+10. **"a rollback didn't put things back"** (12), on `write-cancelled` only: `RolledBack` leaves every picked entry
+    where it was, folders included, and no replaced file with the new version in it; `PartiallyRolledBack` leaves no
+    more of them than its `skips` count. An original an Overwrite replaced may be gone (§ "Overwrite isn't reversible").
+11. **"something landed that nobody asked for"** (11), however the transfer ended: every entry that's new or changed at
+    a user's name is a picked item, whole, at a place it may land. So a stopped copy leaves no part of a file, no empty
+    ` (N)` it reserved, and no other name than the person's.
+12. **"user bytes lost"** (1): every content the before snapshot held at a user's or rescue name, somewhere not
     authorized, is in the after snapshot at a user's name (or a rescue name it already had, wherever the step carried
     it: same count of ` (recovered)` marks, so a moved rescue-named file or its ` (N)` stays the user's and a fresh
     rescue of it doesn't), or at an engine-chosen name the event accounts for; a byte only under a scratch or new rescue
     name counts against the volume's new-data groups (`StagedLeftoverFate::holds_new_data`).
-11. **"a temp was left unreported"** (8): every scratch file the step left (one the before snapshot didn't hold) is
+13. **"a temp was left unreported"** (8): every scratch file the step left (one the before snapshot didn't hold) is
     named by the event, counted by its groups, or one the volume refused to delete (`Leniency`): a volume that refuses
     every delete, one whose session went away mid-step and stayed away until it settled (a stop's cleanup never waits on
     the share), or a path whose one delete the volume turned down during the step (a swap's aside whose delete is

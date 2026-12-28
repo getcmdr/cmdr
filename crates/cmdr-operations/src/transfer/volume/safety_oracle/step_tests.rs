@@ -69,6 +69,7 @@ fn transfer(is_move: bool, policy: ConflictResolution) -> StepAct {
         answer: ConflictResolution::Skip,
         rewrites: None,
         skips_folder_merges: false,
+        carries_on: false,
     })
 }
 
@@ -215,6 +216,7 @@ fn clause_1_a_rescue_named_source_carried_under_its_own_name_stays_the_users() {
             answer: ConflictResolution::Skip,
             rewrites: None,
             skips_folder_merges: false,
+            carries_on: false,
         })
     };
     let event = complete(WriteOperationType::Move);
@@ -396,6 +398,7 @@ fn clause_4_lets_a_picked_item_a_clash_kept_move_on_by_itself() {
             answer: ConflictResolution::Skip,
             rewrites: None,
             skips_folder_merges: false,
+            carries_on: false,
         })
     };
     let mut event = complete(WriteOperationType::Move);
@@ -562,6 +565,7 @@ fn clause_4_leaves_a_name_a_rename_pick_may_take_unjudged_and_judges_the_rest() 
         answer: ConflictResolution::Skip,
         rewrites: None,
         skips_folder_merges: false,
+        carries_on: false,
     });
     let event = complete(WriteOperationType::Copy);
     let numbered_on = entries(&[
@@ -645,6 +649,7 @@ fn clause_8_a_leftover_temp_a_move_carried_under_a_cross_type_clash_is_no_temp_i
         answer: ConflictResolution::Skip,
         rewrites: None,
         skips_folder_merges: false,
+        carries_on: false,
     });
     let event = complete(WriteOperationType::Move);
     judge(&before, &after, &act, Outcome::Complete(&event));
@@ -957,6 +962,7 @@ fn clause_10_a_folder_the_move_was_to_leave_that_changed_trips_it() {
             answer: ConflictResolution::Skip,
             rewrites: None,
             skips_folder_merges,
+            carries_on: false,
         })
     };
     let before = snapshot(&scene());

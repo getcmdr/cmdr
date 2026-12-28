@@ -59,6 +59,14 @@ local engines'; their fault cells are `transfer/move_op/move_agent_tests.rs` and
 `cmdr-operation-log/src/capture/retract_tests.rs`. Bit 7 of byte 5 was free: a pinned raw input that had it set was
 re-spelled with it cleared.
 
+## Programs that carry on past a failure
+
+A program with the carry-on bit runs on an engine built with `carrying_on_past_failures()`, so a copy or a move lists an
+item that fails for good and goes on. The oracle holds the list to its word (clauses 13 and 14). The interrupt that
+feeds it is `RefuseSome` (§ "Interrupts"): one `Fail` alone fails one item. Every seed replays on such an engine as
+well, once as it is (where nothing fails and one order is possible, the transcript is the very same) and four times
+losing one in three of its calls. Zip edits and moves into a zip stop at their first failure, whatever the bit says.
+
 ## Personalities
 
 A side's 16 input bits, low to high:
@@ -151,7 +159,8 @@ still runs on the store.
 and everything past `MAX_INPUT_LEN`, 56, are ignored), and `Program::encode` is its inverse (`program_tests.rs`).
 Header:
 
-- **Byte 0** low two bits: the `Layout` (Flat, Nested, Deep, Mirrored; append-only).
+- **Byte 0** low two bits: the `Layout` (Flat, Nested, Deep, Mirrored; append-only). Bit 2: carry on past a failure (§
+  "Programs that carry on past a failure"); pinned raw inputs that had it set were re-spelled with it cleared.
 - **Bytes 1–4**: side A's and side B's personality bits (§ "Personalities").
 - **Byte 5**: bit 0 same-volume pair, bits 1–2 the zip side (none, A, B; B reads as A in a same-volume pair), bits 3–5
   files per side minus one, bit 6 barriers at the end (else after every note), bit 7 agent (§ "Agent programs").
@@ -167,8 +176,8 @@ Each step is six bytes:
   OverwriteOlder).
 - **b3**: bits 0–2 the Stop answer (the five non-Stop policies), bits 3–4 the zip edit (delete, rename, mkdir).
 - **b4**: bits 0–3 the interrupt kind (none, fail, cancel, cancel with rollback, pause then resume, pause then cancel,
-  session blip, session gone, late landing, name taken; a value past the list folds onto the first nine), bits 4–5 the
-  fault for a fail (I/O, permission, full, disconnected).
+  session blip, session gone, late landing, name taken, refuse some; a value past the list folds onto the first nine),
+  bits 4–5 the fault for a fail (I/O, permission, full, disconnected).
 - **b5**: the interrupt's call index `k` (zero when the kind is none), leaning toward a step's first calls
   (`program.rs::decode_k`): bytes 0–191 fold onto `k` 0–47 (a byte below 48 reads as itself, so every listed seed kept
   its bytes), and 192–255 reach 48–237 in steps of three. Why: a step makes 20–60 calls, and with `k` uniform over a
@@ -253,6 +262,9 @@ edit, and b2's folder index picks among the archive's folders (root first) for a
     the engine's next call on that write's target, once that call returns, the partial (`late<step>|…`, unique bytes)
     appears there if nothing is, the way a server that reads the dropped request late stores it. `Fired::planted` says
     whether it did.
+  - **refuse some**: the first call at or past `k` that carries an item over (`interrupt.rs::CARRIES`: an open, a write,
+    a rename, a folder, a listing), and every third such call after it, answers `PermissionDenied`. ❌ No delete,
+    barrier, or look: those failing is another story, which `Fail` tells.
   - **name taken**: at an `exists` that finds nothing at a name no scratch file wears, somebody else's file
     (`taken<step>|…`, unique bytes) appears there once the call returned. The judge's before snapshot gets it too, so
     the step owes it what it owes every file it found. Only in a move within one volume, which renames onto the name,
@@ -293,6 +305,8 @@ edit, and b2's folder index picks among the archive's folders (root first) for a
   `write-settled`, then for `leftover_cleanups_settled`. Clause 9's waiting arms assert here, by message
   (`transfer::volume::messages::NEVER_SETTLED`, `SETTLED_TWICE`, the second also for a second terminal event; rechecked
   for every step after the program). A start that refuses records `Refused` and waits for nothing.
+- **At the end** the turnstile opens for good (`Turnstile::over`) before the runtime drops: a reader of a zip whose copy
+  was refused can still be asking for its parent's bytes on the blocking pool, and the drop waits for the pool.
 - **`Ran`**: the call trace, the calls off the runtime (neither its thread nor its blocking pool), a `StepRecord` per
   step (resolved operands, outcome, interrupt fate, what wasn't built), and the transcript and its digest.
 - **The transcript**: one line per call (side, method, paths), per recorded event (progress, terminal, prompts, settle;
@@ -426,13 +440,15 @@ different calls or ended differently until the named fix.
   paths, and its occurrence in the step), found by tracing the program before and after the change, ❌ never by
   searching for a `k` that passes.
 - **The per-land replay** is eight `#[test]` shards (`replay_shard_0`…`7`, seed index modulo 8), each replaying its
-  seeds from the committed bytes twice, then again in reverse. Each run passes the oracle, makes no call off the
-  runtime, leaves the fallback runtime unbuilt, refuses no start (but the one step a seed names in `refused_at`, a fixed
-  finding the engine now turns down whole, which must refuse), acts in every other step, fires every drawn interrupt,
-  and reaches every route its seed names. `every_interrupt_stops_where_its_seeds_name_says` pins the call each interrupt
-  stops at: an engine that asks one more question moves every count behind it. Verdicts only, no digests (tokio's RNG is
-  unseeded here). Shard times (2026-12-04, dev profile, Apple-silicon laptop, 43 seeds,
-  `cargo nextest run -p cmdr-operations replay_shard`): 0.60–1.10 s each, under the 2.5 s budget per shard.
+  seeds from the committed bytes twice, then again in reverse, then on an engine that carries on past a failure. Eight
+  more (`refuse_shard_0`…`7`) run each seed on such an engine with refusals from four calls on (`replay_refusing_some`).
+  Each run passes the oracle, makes no call off the runtime, leaves the fallback runtime unbuilt, refuses no start (but
+  the one step a seed names in `refused_at`, a fixed finding the engine now turns down whole, which must refuse), acts
+  in every other step, fires every drawn interrupt, and reaches every route its seed names.
+  `every_interrupt_stops_where_its_seeds_name_says` pins the call each interrupt stops at: an engine that asks one more
+  question moves every count behind it. Verdicts only, no digests (tokio's RNG is unseeded here). Shard times
+  (2026-12-04, dev profile, Apple-silicon laptop, 43 seeds, `cargo nextest run -p cmdr-operations replay_shard`):
+  0.60–1.10 s each, under the 2.5 s budget per shard.
 - **What the seeds cover**: one program per backend row reaching its route (a Local source onto SMB; an Overwrite onto
   SMB and NFS in one step, onto SFTP through the aside, onto S3 in place; a same-volume copy on SMB, SFTP, and ADB on
   the server; a WebDAV destination; S3 moving a folder by copy and a file by one rename; an MTP phone through the serial

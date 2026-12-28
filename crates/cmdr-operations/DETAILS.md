@@ -4111,8 +4111,9 @@ yet): without it the first failure ends the operation. `carry_on.rs` holds the s
 - **A move out of a zip leaves a picked folder whole in the zip** when something in it failed, since the zip edit takes
   picked items. What did land is then in both places.
 
-Pinned by `carry_on_tests.rs` (the decision), `carry_on_volume_tests.rs`, `carry_on_local_tests.rs`, and
-`carry_on_archive_tests.rs`.
+Held by the safety oracle too (clauses 13 and 14, `src/transfer/volume/DETAILS.md` § "The step oracle"), over generated
+programs with failures scripted into both engines (`src/fuzzing/DETAILS.md`). Pinned by `carry_on_tests.rs` (the
+decision), `carry_on_volume_tests.rs`, `carry_on_local_tests.rs`, and `carry_on_archive_tests.rs`.
 
 ## Archive edits
 

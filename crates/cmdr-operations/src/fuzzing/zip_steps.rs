@@ -30,6 +30,14 @@ fn snapshot_path(path: &str) -> String {
     entry_path(ZIP, path.strip_prefix(ZIP).unwrap_or(path).trim_start_matches('/'))
 }
 
+/// [`snapshot_path`] for a path in the archive, and any other as it is.
+fn snapshot_path_of_any(path: &str) -> String {
+    match path.strip_prefix(ZIP) {
+        Some(inside) if inside.starts_with('/') => snapshot_path(path),
+        _ => path.to_owned(),
+    }
+}
+
 /// An app path inside the archive as its inner path (`album/one.bin`).
 fn inner(path: &str) -> String {
     path.strip_prefix(ZIP).unwrap_or(path).trim_matches('/').to_owned()
@@ -121,6 +129,8 @@ impl StepContext<'_> {
             answer: step.answer,
             rewrites: Some(ZIP.to_owned()),
             skips_folder_merges: false,
+            // An archive edit stops at its first failure.
+            carries_on: false,
         });
         let (source_id, dest_id) = (self.sides.id(from), self.sides.id(zip_side));
         self.start_transfer(
@@ -169,6 +179,7 @@ impl StepContext<'_> {
             answer: step.answer,
             rewrites: is_move.then(|| ZIP.to_owned()),
             skips_folder_merges: false,
+            carries_on: self.carries_on,
         });
         let (source_id, dest_id) = (self.sides.id(zip_side), self.sides.id(to));
         self.start_transfer(
@@ -238,7 +249,11 @@ impl StepContext<'_> {
                 .await
         };
         let outcome = settle(self.engine, &sink, started).await;
-        ran(record(resolved, outcome), act, &sink)
+        let mut record = ran(record(resolved, outcome), act, &sink);
+        record.terminal = record
+            .terminal
+            .map(|terminal| terminal.listing_as(&snapshot_path_of_any));
+        record
     }
 
     /// A delete, rename, or new folder inside the archive.

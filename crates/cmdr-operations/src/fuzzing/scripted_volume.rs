@@ -80,6 +80,8 @@ pub(crate) struct Turnstile {
 struct Gate {
     parked: bool,
     held: bool,
+    /// The program is over, and the runtime with it.
+    over: bool,
 }
 
 impl Turnstile {
@@ -115,6 +117,14 @@ impl Turnstile {
         gate.parked = false;
     }
 
+    /// Lets every call through from here on: the program is over, so the runtime parks no more. A pool
+    /// call may still come then, from a reader whose copy was refused, and the runtime's drop waits
+    /// for the pool: held back, the two would wait for each other.
+    pub(crate) fn over(&self) {
+        self.state.lock_ignore_poison().over = true;
+        self.changed.notify_all();
+    }
+
     /// Runs `record` on the runtime's thread at once, and on any other thread
     /// once the runtime has parked, holding it parked until `record` is done.
     fn admit<T>(&self, record: impl FnOnce() -> T) -> T {
@@ -122,7 +132,7 @@ impl Turnstile {
             return record();
         }
         let mut gate = self.state.lock_ignore_poison();
-        while !gate.parked || gate.held {
+        while !gate.over && (!gate.parked || gate.held) {
             gate = self
                 .changed
                 .wait(gate)

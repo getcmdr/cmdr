@@ -171,6 +171,11 @@ pub(super) fn stage_and_land_file<F>(
 where
     F: FnOnce(&Path) -> Result<Staged, WriteOperationError>,
 {
+    #[cfg(test)]
+    let write_bytes = |target: &Path| {
+        crate::error_classification::IoResultExt::with_path(dest.refusal(), target)?;
+        write_bytes(target)
+    };
     let dest = dest.path();
     let onto = onto.into();
     let replacing = onto == Onto::Replaced;
@@ -444,6 +449,11 @@ pub(super) fn stage_and_land_link<F>(
 where
     F: FnOnce(&Path) -> Result<(), WriteOperationError>,
 {
+    #[cfg(test)]
+    let make_link = |target: &Path| {
+        crate::error_classification::IoResultExt::with_path(dest.refusal(), target)?;
+        make_link(target)
+    };
     let dest = dest.path();
     let temp = StagingTemp::mint_with_uuid(dest, cmdr_fs::staging::scratch_uuid(), state.liveness_token());
     let temp_path = temp.path();

@@ -6,7 +6,7 @@
 //! `Result`, a cancel or pause once the step's operation is registered, a
 //! session drop on a side under the outage double, a late landing on a write to
 //! a volume whose cut-off uploads land late, a name taken at an `exists` that
-//! finds nothing). What each kind does:
+//! finds nothing). One kind goes on after it fired: it refuses some of the calls that come after. What each kind does:
 //! `DETAILS.md` § "Interrupts".
 
 use std::sync::{Arc, Mutex, Weak};
@@ -63,6 +63,8 @@ pub(crate) struct Armed {
     sides: Vec<SideHooks>,
     handle: Handle,
     phase: Phase,
+    /// How many calls [`InterruptKind::RefuseSome`] has met since it fired.
+    since: usize,
     /// The pause's resume (or cancel), stopped when the step is disarmed.
     tasks: Vec<JoinHandle<()>>,
 }
@@ -84,6 +86,7 @@ impl Armed {
             sides,
             handle: Handle::current(),
             phase: Phase::Waiting,
+            since: 0,
             tasks: Vec::new(),
         }
     }
@@ -115,6 +118,11 @@ impl Armed {
             InterruptKind::None => return None,
             InterruptKind::Fail(fault) if fallible => Action::Fail(fault_error(fault, call)),
             InterruptKind::Fail(_) => return None,
+            InterruptKind::RefuseSome if fallible && carries(call) => {
+                self.phase = Phase::Refusing(fired);
+                return Some(Action::Fail(fault_error(Fault::PermissionDenied, call)));
+            }
+            InterruptKind::RefuseSome => return None,
             InterruptKind::Cancel | InterruptKind::CancelWithRollback => {
                 let (engine, id) = self.operation()?;
                 let rollback = self.interrupt.kind == InterruptKind::CancelWithRollback;
@@ -167,6 +175,15 @@ impl Armed {
         Some(action)
     }
 
+    /// For [`InterruptKind::RefuseSome`], once it fired: every third call that carries an item over.
+    fn refuse_another(&mut self, call: &Call, fallible: bool) -> Option<Action> {
+        if !(fallible && carries(call)) {
+            return None;
+        }
+        self.since += 1;
+        (self.since.is_multiple_of(3)).then(|| Action::Fail(fault_error(Fault::PermissionDenied, call)))
+    }
+
     /// For a late landing: at the engine's next call on the cut-off write's
     /// target, plant its partial there once that call returns, the way a
     /// server that reads the dropped request late stores what arrived.
@@ -187,6 +204,28 @@ impl Armed {
     }
 }
 
+/// The calls that carry an item over, which [`InterruptKind::RefuseSome`] refuses. ❌ No delete, no
+/// barrier, no look, and no listing of an aside that is to go: each failing is another story, which
+/// `Fail` tells.
+const CARRIES: [&str; 11] = [
+    "open_read_stream",
+    "open_read_stream_with_hint",
+    "open_read_stream_for_copy",
+    "write_from_stream",
+    "write_and_land",
+    "publish_whole",
+    "copy_on_server",
+    "rename",
+    "create_directory",
+    "list_directory",
+    "list_directory_as_source",
+];
+
+fn carries(call: &Call) -> bool {
+    let is_aside = |path: &AppPathBuf| path.wire().contains(cmdr_fs::staging::STAGING_ASIDE_MARKER);
+    CARRIES.contains(&call.method) && !(call.method == "list_directory" && call.paths.iter().any(is_aside))
+}
+
 /// What somebody else's file at a taken name holds in step `step`: bytes nothing else has.
 pub(crate) fn taken_name_bytes(step: usize) -> Vec<u8> {
     format!("taken{step}|somebody else's file").into_bytes()
@@ -198,6 +237,8 @@ enum Phase {
     Waiting,
     /// A late landing's write failed; its partial lands at the next call on `target`.
     Planting { fired: Fired, target: AppPathBuf },
+    /// Fired, and refusing some of what comes after.
+    Refusing(Fired),
     /// Done.
     Fired(Fired),
 }
@@ -349,7 +390,7 @@ impl Script {
         }
         match armed.phase {
             Phase::Waiting => None,
-            Phase::Planting { fired, .. } | Phase::Fired(fired) => Some(fired),
+            Phase::Planting { fired, .. } | Phase::Refusing(fired) | Phase::Fired(fired) => Some(fired),
         }
     }
 
@@ -401,6 +442,7 @@ impl CallHook for Script {
             match armed.phase {
                 Phase::Waiting if at >= usize::from(armed.interrupt.k) => armed.fire(at, call, fallible),
                 Phase::Planting { .. } => armed.plant(call),
+                Phase::Refusing(_) => armed.refuse_another(call, fallible),
                 Phase::Waiting | Phase::Fired(_) => None,
             }
         };

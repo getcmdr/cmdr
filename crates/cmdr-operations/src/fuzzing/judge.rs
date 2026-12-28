@@ -65,6 +65,30 @@ impl Terminal {
         }
     }
 
+    /// How many files it lists as not transferred.
+    #[cfg(test)]
+    pub(crate) fn files_listed(&self) -> usize {
+        let list = match self {
+            Self::Complete(event) => event.not_transferred.as_ref(),
+            Self::Failed(event) => event.not_transferred.as_ref(),
+            Self::Cancelled(_) => None,
+        };
+        list.map_or(0, |list| list.files)
+    }
+
+    /// With each item it lists as not transferred spelled as `spelled` answers.
+    pub(crate) fn listing_as(mut self, spelled: &dyn Fn(&str) -> String) -> Self {
+        let list = match &mut self {
+            Self::Complete(event) => event.not_transferred.as_mut(),
+            Self::Failed(event) => event.not_transferred.as_mut(),
+            Self::Cancelled(_) => None,
+        };
+        for item in list.into_iter().flat_map(|list| &mut list.items) {
+            item.path = spelled(&item.path);
+        }
+        self
+    }
+
     /// With every path the oracle reads spelled from `folder` (`/left/x` for
     /// `<folder>/left/x`), as the local harness's snapshots spell theirs.
     #[cfg(test)]
@@ -74,7 +98,7 @@ impl Terminal {
             Self::Cancelled(event) => respell_kept(&mut event.rollback.recovered, folder),
             Self::Failed(event) => respell_error(&mut event.error, folder),
         }
-        self
+        self.listing_as(&|path| path.strip_prefix(folder).unwrap_or(path).to_owned())
     }
 }
 
