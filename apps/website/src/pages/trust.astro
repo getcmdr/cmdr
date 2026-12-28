@@ -278,11 +278,12 @@ const toc = [
 
   <h3 id="mdm-keys">Keys</h3>
   <p>
-    Every key but one only turns something off or narrows it: <code>LicenseKey</code> gives Cmdr your organization's
-    license, which Cmdr then checks like any other. Two keep something on, and each takes a choice away:
-    <code>DisableSecurityLogOptOut</code> stops users from turning off the local security event log, which never leaves
-    the Mac, and <code>RequireSMBEncryption</code> stops them from connecting to an SMB share without encryption. No key
-    turns on anything else that sends data. A key that's missing, or set to false, leaves that part up to each user.
+    Every key but one only turns something off or narrows it: <code>LicenseKey</code>, in releases after 0.66.0, gives
+    Cmdr your organization's license, which Cmdr then checks like any other. Two keep something on, and each takes a
+    choice away: <code>DisableSecurityLogOptOut</code> stops users from turning off the local security event log, which
+    never leaves the Mac, and <code>RequireSMBEncryption</code> stops them from connecting to an SMB share without
+    encryption. No key turns on anything else that sends data. A key that's missing, or set to false, leaves that part
+    up to each user.
   </p>
   <ul>
     {managedPreferenceKeys.map((entry) => <li>
@@ -299,7 +300,8 @@ const toc = [
     <li>
       <strong>Values</strong>: a Boolean also accepts the strings <code>true</code>, <code>false</code>,
       <code>yes</code>, <code>no</code>, <code>1</code>, and <code>0</code>, and a number (0 is false). A value Cmdr
-      can't read counts as the strictest setting of that key, and Cmdr logs a warning.
+      can't read counts as the strictest setting of that key (for <code>LicenseKey</code>, no license), and Cmdr logs a
+      warning.
     </li>
     <li>
       <strong>Only managed values count.</strong> Cmdr reads only what a profile sets (in

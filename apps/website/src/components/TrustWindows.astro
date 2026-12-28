@@ -6,8 +6,9 @@ import { policyNamed, windowsPolicyKey } from '../lib/trust-mdm'
 
 const machinePolicyKey = `HKLM\\${windowsPolicyKey}`
 const userPolicyKey = `HKCU\\${windowsPolicyKey}`
-// The page's one string key and one list key, checked against the definition at build time.
+// The string keys and the list key the page names, checked against the definition at build time.
 const versionKey = policyNamed('MaxUpdateVersion', 'string')
+const licenseKey = policyNamed('LicenseKey', 'string')
 const hostsKey = policyNamed('AllowedCloudAIHosts', 'stringList')
 const noCloudKey = policyNamed('DisableCloudAI', 'bool')
 ---
@@ -31,12 +32,13 @@ const noCloudKey = policyNamed('DisableCloudAI', 'bool')
 <ul>
   <li>
     <strong>Values</strong>: an on/off key takes a <code>REG_DWORD</code>, where 0 is off and anything else is on.
-    <code>{versionKey}</code> takes a <code>REG_SZ</code> string like <code>0.52</code>. <code>{hostsKey}</code> takes a
-    <code>REG_MULTI_SZ</code>, or a subkey of string values named <code>1</code>, <code>2</code>, and so on. An empty
+    <code>{versionKey}</code> takes a <code>REG_SZ</code> string like <code>0.52</code>, and
+    <code>{licenseKey}</code> takes the license key as one. <code>{hostsKey}</code> takes a <code>REG_MULTI_SZ</code>,
+    or a subkey of string values named <code>1</code>, <code>2</code>, and so on. An empty
     <code>REG_MULTI_SZ</code> allows no host, as on a Mac, but an empty subkey counts as not set: Group Policy leaves
     one behind both when the policy is disabled and when it's enabled with no entries, so the two can't be told apart.
     To allow no cloud host, set <code>{noCloudKey}</code>. Names are compared without regard to case, as Windows does. A
-    value Cmdr can't read counts as the strictest setting of that key.
+    value Cmdr can't read counts as the strictest setting of that key (for <code>{licenseKey}</code>, no license).
   </li>
   <li>
     <strong>Changes apply while Cmdr runs</strong>: Cmdr watches these keys, and reads them again before each send.

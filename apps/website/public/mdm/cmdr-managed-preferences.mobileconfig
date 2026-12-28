@@ -93,7 +93,7 @@
             <key>DisableAgentAccess</key>
             <false/>
 
-            <!-- Your organization's Cmdr license: it activates by itself, users can't remove it, and one a user activated comes back when you take this away. Uncomment these two lines and paste your full license key, or the short code from the license email. This is the one key here that gives Cmdr something instead of turning something off.
+            <!-- For Cmdr releases after 0.66.0. Your organization's Cmdr license: it activates by itself, users can't remove it, and one a user activated comes back when you take this away. Uncomment these two lines and paste your full license key, or the short code from the license email. This is the one key here that gives Cmdr something instead of turning something off.
             <key>LicenseKey</key>
             <string>YOUR-LICENSE-KEY</string>
             -->
