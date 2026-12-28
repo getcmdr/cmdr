@@ -345,7 +345,7 @@
   },
   "indexing.staleDialog.neverShowAgain": "Never show again",
   "@indexing.staleDialog.neverShowAgain": {
-    "description": "Button in the one-time stale-drive dialog that turns off this notification for good (the yellow status still shows). Sentence case.",
+    "description": "Button in the one-time stale-drive dialog that turns off this notification for good (the amber clock still shows). Sentence case.",
     "screenshot": "drive-index-stale-default.png"
   },
   "indexing.staleDialog.close": "Close",
