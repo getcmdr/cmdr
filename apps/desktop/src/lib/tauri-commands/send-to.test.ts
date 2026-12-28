@@ -14,6 +14,11 @@ vi.mock('#lib/ipc/bindings.js', () => ({
     sendToList: vi.fn(),
     sendToRemove: vi.fn(),
     sendToSetLetter: vi.fn(),
+    openWithMenuOffered: vi.fn(),
+    openWithMenuRemembered: vi.fn(),
+    openWithMenuApps: vi.fn(),
+    openWithMenuPick: vi.fn(),
+    openWithMenuPickOther: vi.fn(),
   },
   events: {
     sendToChanged: {
@@ -26,8 +31,19 @@ vi.mock('#lib/ipc/bindings.js', () => ({
 }))
 
 import { commands } from '#lib/ipc/bindings.js'
-import type { RuleApp, SendToList, SendToView } from '#lib/ipc/bindings.js'
-import { onSendToChanged, SendToRefused, sendToList, sendToRemove, sendToSetLetter } from './send-to'
+import type { OpenWithMenuApps, OpenWithMenuRows, RuleApp, SendToList, SendToView } from '#lib/ipc/bindings.js'
+import {
+  onSendToChanged,
+  openWithMenuApps,
+  openWithMenuOffered,
+  openWithMenuPick,
+  openWithMenuPickOther,
+  openWithMenuRemembered,
+  SendToRefused,
+  sendToList,
+  sendToRemove,
+  sendToSetLetter,
+} from './send-to'
 
 const editor: RuleApp = {
   bundleId: 'com.example.editor',
@@ -77,5 +93,33 @@ describe('send-to wrappers', () => {
     await onSendToChanged(handler)
     listeners.changed?.({ payload: { list: listed } })
     expect(handler).toHaveBeenCalledWith(listed)
+  })
+})
+
+describe('the "Open with" menu wrappers', () => {
+  const rows: OpenWithMenuRows = { paths: ['/tmp/a.txt', '/tmp/b.txt'], listingId: 'listing-1', holdAFolder: false }
+
+  it('asks about the very rows the menu went up over', async () => {
+    const offered: OpenWithMenuApps = { suggested: [], holdAFolder: false }
+    vi.mocked(commands.openWithMenuOffered).mockResolvedValueOnce(true)
+    vi.mocked(commands.openWithMenuApps).mockResolvedValueOnce(offered)
+    expect(await openWithMenuOffered(rows)).toBe(true)
+    expect(await openWithMenuApps(rows)).toEqual(offered)
+    expect(commands.openWithMenuOffered).toHaveBeenCalledWith(rows)
+    expect(commands.openWithMenuApps).toHaveBeenCalledWith(rows)
+  })
+
+  it('answers the remembered apps with the revision', async () => {
+    vi.mocked(commands.openWithMenuRemembered).mockResolvedValueOnce(listed)
+    expect(await openWithMenuRemembered()).toEqual(listed)
+  })
+
+  it('hands a pick its app and rows, and answers how it went', async () => {
+    vi.mocked(commands.openWithMenuPick).mockResolvedValueOnce('notInstalled')
+    vi.mocked(commands.openWithMenuPickOther).mockResolvedValueOnce('cancelled')
+    expect(await openWithMenuPick(editor, rows)).toBe('notInstalled')
+    expect(await openWithMenuPickOther(rows)).toBe('cancelled')
+    expect(commands.openWithMenuPick).toHaveBeenCalledWith(editor, rows)
+    expect(commands.openWithMenuPickOther).toHaveBeenCalledWith(rows)
   })
 })
