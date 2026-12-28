@@ -73,6 +73,29 @@ fn the_list_is_capped_and_the_count_beside_it_is_the_real_one() {
     assert_eq!(list.items[0].path, "/0", "the first ones, in order");
 }
 
+/// A file in a folder that then fails as a whole is that folder's, ❌ not one more. One beside it isn't.
+#[test]
+fn a_folder_that_fails_takes_along_what_failed_in_it() {
+    let state = carrying_on();
+    let failure = denied("/a");
+    for path in ["/folder/a", "/folder/b/c", "/folder two/a"] {
+        assert!(state.leaves_out(item(path, &failure)));
+    }
+    let folder = |path: &str, files| FailedItem {
+        is_folder: true,
+        files,
+        ..item(path, &failure)
+    };
+    // `files` is what its copy still held.
+    assert!(state.leaves_out(folder("/folder", 3)));
+    assert!(state.leaves_out(folder("/empty", 0)));
+
+    let list = state.carry_on.not_transferred().expect("a list");
+    let items: Vec<(&str, usize)> = list.items.iter().map(|item| (&*item.path, item.files)).collect();
+    assert_eq!(items, [("/folder two/a", 1), ("/folder", 5), ("/empty", 1)]);
+    assert_eq!(list.files, 7);
+}
+
 /// ❗ The failure that ends an operation climbs out through folders and drivers that would each take
 /// it, or a later one, for an item's own.
 #[test]

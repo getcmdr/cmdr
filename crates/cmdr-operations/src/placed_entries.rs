@@ -61,6 +61,12 @@ impl PlacedEntries {
         self.apps.lock_ignore_poison().insert(path.to_owned());
     }
 
+    /// Whether this operation placed something under the very name `path`, or a folder above it. It
+    /// asks no volume, so it's for a report, ❌ not for what may be replaced.
+    pub(crate) fn named_app(&self, path: &AppPath) -> bool {
+        self.matches_on_volume(path).iter().any(|pair| pair.picked == pair.met)
+    }
+
     /// Where this operation may have placed the entry at `path`, or a folder above it: it did as
     /// soon as one pair is one entry, which only the volume can say.
     pub(crate) fn matches_on_volume(&self, path: &AppPath) -> Vec<Pair<AppPathBuf>> {

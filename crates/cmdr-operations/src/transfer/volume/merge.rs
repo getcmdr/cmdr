@@ -392,7 +392,7 @@ impl<'a> Walk<'a, '_> {
             .and_then(|at| level.entries.get(at))
             .and_then(|entry| Some((entry, listed_path(entry).ok()?)))
         else {
-            return false;
+            return self.state.carry_on.stop();
         };
         let name = entry.name.wire();
         let met = level.dest_index.as_ref().map(|index| index.lookup(Some(&*name)));
@@ -406,7 +406,7 @@ impl<'a> Walk<'a, '_> {
             .ok()
             .and_then(|name| name.under(&level.join_dir).ok())
         else {
-            return false;
+            return self.state.carry_on.stop();
         };
         let is_folder = merges_as_a_directory(entry);
         let failed = FailedChild {

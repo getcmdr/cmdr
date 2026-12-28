@@ -12,7 +12,8 @@ use super::WriteOperationError;
 #[serde(rename_all = "camelCase")]
 pub struct NotTransferred {
     /// How many files these are, the ones `items` has no room for included: a folder that failed
-    /// whole counts every file in it. Never 0.
+    /// whole counts every file in it, or 1 where the move would have renamed it as the one item it is
+    /// (inside one volume). Never 0.
     pub files: usize,
     /// The first ones, in the order they failed. Capped, so `files` can be far more.
     pub items: Vec<NotTransferredItem>,
@@ -24,9 +25,10 @@ pub struct NotTransferred {
 pub struct NotTransferredItem {
     /// Where it is, on the source: a move left it there, and every folder above it.
     pub path: String,
-    /// Whether it's a folder, none of which was transferred.
+    /// Whether it's a folder, none of which was transferred. `false` too where nobody could tell.
     pub is_folder: bool,
-    /// How many files it is: 1, or what a folder holds.
+    /// How many files it is: 1, or what a folder holds. A folder counts as 1 where it's empty, nobody
+    /// could count it, or the move would have renamed it whole.
     pub files: usize,
     /// Why. Its own `path` may name the destination, where that is what refused.
     pub reason: WriteOperationError,

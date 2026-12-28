@@ -68,7 +68,8 @@ impl FailedLocal<'_> {
         else {
             return false;
         };
-        let at_its_place = match AtItsPlace::of(*was_taken, path_exists_or_is_symlink(path)) {
+        let ours = state.placed.holds(path);
+        let at_its_place = match AtItsPlace::of(*was_taken, path_exists_or_is_symlink(path), ours) {
             AtItsPlace::Nothing if ends_up.as_deref().is_some_and(path_exists_or_is_symlink) => AtItsPlace::TheOriginal,
             there => there,
         };
