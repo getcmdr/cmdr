@@ -133,7 +133,7 @@ owns its real body. Remove a line when its body lands.
   the chunked loop only where the call answers "unsupported". Still stubbed: a FOLDER the copy creates gets no
   attributes beyond Hidden (`copy/folder_metadata.rs`), and a copy through the volume engine (`LocalWindowsVolume`'s
   read and write streams, the cross-volume routes) carries a file's bytes and xattrs, ❌ not another program's data
-  streams, and doesn't say they stayed behind.
+  streams, and doesn't say so, not even on a move, which deletes the original.
 - `cmdr_fs::file_identity` on Windows (`file_identity/platform/windows.rs`), tasks 35 and 36: the path readers are real
   (`FileId::at`, `same_node_at`, `device_at`, through a handle), but every `Metadata` reader (`FileId::of`, `device_of`,
   `link_count`) answers `None`, since stable std's `Metadata` carries no id, serial, or link count there. So a walk's

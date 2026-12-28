@@ -50,6 +50,8 @@ fn a_delete_hears_an_error_where_a_note_hears_none() {
     let folder = dir.join("folder");
     std::fs::create_dir(&folder).unwrap();
     assert!(!try_holds_extra_stream_at(&folder).unwrap(), "a folder with no stream");
+    write_stream(&folder, "AFP_Resource", b"");
+    assert!(!try_holds_extra_stream_at(&folder).unwrap(), "a fork a Mac cleared");
     write_stream(&folder, "tags", b"red");
     assert!(try_holds_extra_stream_at(&folder).unwrap());
 

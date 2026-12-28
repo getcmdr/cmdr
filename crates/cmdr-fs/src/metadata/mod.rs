@@ -194,8 +194,8 @@ pub enum MetadataComparison {
     TagsDiffer,
     /// Something other than the tags differs. The tags may too.
     OthersDiffer,
-    /// A side couldn't report its metadata (a filesystem without attributes, a refused read,
-    /// Windows), or the comparison was stopped, so nothing is known.
+    /// A side couldn't report its metadata (a filesystem without attributes, a refused read), or the
+    /// comparison was stopped, so nothing is known.
     Unknown,
 }
 

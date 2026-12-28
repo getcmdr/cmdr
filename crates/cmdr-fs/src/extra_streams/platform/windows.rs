@@ -17,7 +17,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 use super::records;
 pub(crate) use super::records::NamedStream;
 pub(crate) use super::stream_io::{copy_stream, read_stream, read_stream_at, remove_stream, write_stream};
-use crate::metadata::stream_names::{is_cleared, xattr_of_stream};
+use crate::metadata::stream_names::xattr_of_stream;
 
 const _: () = {
     assert!(offset_of!(FILE_STREAM_INFO, NextEntryOffset) == records::NEXT_ENTRY_OFFSET);
@@ -123,15 +123,24 @@ pub fn carry_other_streams(from: &File, to: &File) -> bool {
         // A drive without streams has none to carry.
         Err(e) => return e.kind() == io::ErrorKind::Unsupported,
     };
+    let others: Vec<_> = streams
+        .into_iter()
+        .map(|stream| (String::from_utf16_lossy(&stream.name), stream))
+        .filter(|(name, _)| xattr_of_stream(name).is_none())
+        .collect();
+    // ❗ Asked first, as every write here: nobody can say what a drive without streams makes of a
+    // name with a `:` in it.
+    let has_room = others.is_empty() || volume_of_open_keeps_extra_streams(to) == Some(true);
     let mut carried_all = true;
-    for stream in streams {
-        let name = String::from_utf16(&stream.name);
-        if name.as_ref().is_ok_and(|name| xattr_of_stream(name).is_some()) {
-            continue;
-        }
-        if let Err(e) = copy_stream(from, to, &stream.name) {
+    for (name, stream) in others {
+        let copied = if has_room {
+            copy_stream(from, to, &stream.name)
+        } else {
+            Err(io::ErrorKind::Unsupported.into())
+        };
+        if let Err(e) = copied {
             log::debug!(target: "metadata", "an item's stream stayed behind: {e}");
-            carried_all &= name.is_ok_and(|name| records::is_bookkeeping(&name));
+            carried_all &= !records::counts(&name, stream.size);
         }
     }
     carried_all
@@ -156,13 +165,7 @@ pub fn wears_every_stream_of(copy: &Path, original: &Path) -> bool {
     let there = streams_at(copy).unwrap_or_default();
     wanted
         .iter()
-        .filter(|stream| {
-            // An attribute that was cleared is none, so no copy puts it on.
-            !String::from_utf16(&stream.name).is_ok_and(|name| {
-                records::is_bookkeeping(&name)
-                    || xattr_of_stream(&name).is_some_and(|xattr| is_cleared(&xattr, stream.size))
-            })
-        })
+        .filter(|stream| records::counts(&String::from_utf16_lossy(&stream.name), stream.size))
         .all(|stream| there.contains(stream))
 }
 

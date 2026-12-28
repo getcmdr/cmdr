@@ -6,7 +6,8 @@ use std::ffi::OsStr;
 use std::ops::ControlFlow;
 
 use super::super::is_windows_own;
-use crate::metadata::{is_download_mark, is_sync_note};
+use crate::metadata::is_sync_note;
+use crate::metadata::stream_names::{is_cleared, xattr_of_stream};
 
 /// Where `FILE_STREAM_INFO`'s fields sit (asserted against `windows-sys` in the Windows arm).
 pub(super) const NEXT_ENTRY_OFFSET: usize = 0;
@@ -57,7 +58,7 @@ fn walk<B>(records: &[u8], mut visit: impl FnMut(&[u16], u64) -> ControlFlow<B>)
 /// Whether `records` name a stream beside the file's own bytes and mere [bookkeeping](is_bookkeeping). `None`
 /// once a record makes no sense: what the caller makes of that depends on what it decides.
 pub(super) fn names_an_extra_stream(records: &[u8]) -> Option<bool> {
-    let walked = walk(records, |name, _| match is_extra(name) {
+    let walked = walk(records, |name, size| match is_extra(name, size) {
         Some(false) => ControlFlow::Continue(()),
         answer => ControlFlow::Break(answer),
     })?;
@@ -90,23 +91,29 @@ pub(super) fn named_streams(records: &[u8]) -> Option<Vec<NamedStream>> {
     walked.is_continue().then_some(streams)
 }
 
-/// Whether the UTF-16 stream name `:name:$TYPE` is one that counts; `None` for text of another
-/// shape. An empty name is a list with nothing in it.
-fn is_extra(name: &[u16]) -> Option<bool> {
+/// Whether the UTF-16 stream name `:name:$TYPE`, `size` bytes long, is one that counts; `None` for
+/// text of another shape. An empty name is a list with nothing in it.
+fn is_extra(name: &[u16], size: u64) -> Option<bool> {
     let text = String::from_utf16_lossy(name);
     if text.is_empty() {
         return Some(false);
     }
     let name = text.strip_prefix(':')?.split(':').next()?;
-    Some(!name.is_empty() && !is_bookkeeping(name))
+    Some(!name.is_empty() && counts(name, size))
 }
 
-/// Whether the stream called `name` says nothing a person would miss: Windows' own, a Mac's mark on a
-/// download, or a sync app's note on a file it holds, which Dropbox puts on every one.
-pub(super) fn is_bookkeeping(name: &str) -> bool {
+/// Whether a person could miss the stream called `name`, of `size` bytes: not mere
+/// [bookkeeping](is_bookkeeping), nor an attribute that was [cleared](is_cleared).
+pub(super) fn counts(name: &str, size: u64) -> bool {
+    !is_bookkeeping(name) && !xattr_of_stream(name).is_some_and(|xattr| is_cleared(&xattr, size))
+}
+
+/// Whether the stream called `name` says nothing a person would miss: Windows' own, or a sync app's
+/// note on a file it holds, which Dropbox puts on every one. ❌ Not a Mac's quarantine: an app without
+/// it is one Gatekeeper never checks.
+fn is_bookkeeping(name: &str) -> bool {
     // allowed-native-text: a stream's name, not a path
-    let key = OsStr::new(name);
-    is_windows_own(name) || is_download_mark(key) || is_sync_note(key)
+    is_windows_own(name) || is_sync_note(OsStr::new(name))
 }
 
 #[cfg(test)]
@@ -145,8 +152,8 @@ mod tests {
             (&["::$DATA", ":Zone.Identifier:$DATA", ":SmartScreen:$DATA"], false),
             (&["::$DATA", ":encryptable:$DATA"], false),
             (&["::$DATA", ":SmartScreen:$DATA", ":extra:$DATA"], true),
-            // A Mac's own mark on a download, and tags.
-            (&["::$DATA", ":com.apple.quarantine:$DATA"], false),
+            // What makes Gatekeeper check a downloaded app, and all an unzipped one wears.
+            (&["::$DATA", ":com.apple.quarantine:$DATA"], true),
             (&["::$DATA", ":com.apple.metadata\u{F022}_kMDItemUserTags:$DATA"], true),
             // What Dropbox puts on every file it syncs, and the tags it keeps for a Mac there.
             (&["::$DATA", ":com.dropbox.attrs:$DATA"], false),
@@ -207,6 +214,22 @@ mod tests {
         assert_eq!(named_streams(&records(&["no colon"])), None);
         assert_eq!(named_streams(&records(&[":a:b:$DATA"])), None);
         assert_eq!(named_streams(&bytes[..bytes.len() - 8]), None, "cut short");
+    }
+
+    /// A Mac clears Finder Info or a fork over a share by emptying its stream, so nobody lacks one.
+    #[test]
+    fn a_cleared_finder_info_or_fork_is_no_stream_to_lose() {
+        for name in [":AFP_AfpInfo:$DATA", ":AFP_Resource:$DATA"] {
+            let mut bytes = records(&[name]);
+            assert_eq!(names_an_extra_stream(&bytes), Some(false), "{name}, empty");
+            bytes[STREAM_SIZE] = 60;
+            assert_eq!(
+                names_an_extra_stream(&bytes),
+                Some(true),
+                "{name}, with something in it"
+            );
+        }
+        assert_eq!(names_an_extra_stream(&records(&[":extra:$DATA"])), Some(true));
     }
 
     /// A list the filesystem filled nothing into: every byte is still zero.

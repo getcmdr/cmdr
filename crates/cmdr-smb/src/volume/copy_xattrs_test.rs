@@ -61,6 +61,8 @@ fn a_windows_disk_and_a_share_name_an_xattrs_stream_alike() {
         "com.apple.FinderInfo",
         "com.apple.ResourceFork",
         "com.apple.lastuseddate#PS",
+        // What Gatekeeper goes by once an app is back on a Mac.
+        "com.apple.quarantine",
         "user.ends in a space ",
         "user.ends in a period.",
         &format!("user.{every_character}"),

@@ -768,9 +768,10 @@ there; Cmdr says it, twice:
 - **Decision: what Windows writes by itself never counts** (`cmdr_fs::extra_streams::is_windows_own`): the download mark
   `Zone.Identifier`, SmartScreen's beside it, and Explorer's on a `Thumbs.db`. None is a person's data. On every
   downloaded file they'd turn the note into noise and keep the original on every move, and File Explorer drops them on a
-  stick too. Nor does a Mac's `com.apple.quarantine`, or a sync app's own note (`cmdr_fs::metadata::is_sync_note`),
-  which Dropbox puts on every file. Any other name counts, an empty stream included, since Cmdr can't know what it means
-  to its app.
+  stick too. Nor does a sync app's own note (`cmdr_fs::metadata::is_sync_note`), which Dropbox puts on every file, or a
+  Finder Info or fork a Mac emptied to clear it. Any other name counts, an empty stream included, since Cmdr can't know
+  what it means to its app. ❗ A Mac's `com.apple.quarantine` counts too: an app that lost it on its way through a stick
+  is one Gatekeeper never checks, and an unzipped app wears nothing else.
 - **A copy onto NTFS pays one question per operation, ❌ nothing per file.** `DestinationStreams` asks the volume for
   its `FILE_NAMED_STREAMS` flag at the first item (one open, one call), and every later file reads that answer from
   memory. Only a drive that drops streams makes the engine list them, with one call on the handle the copy already
@@ -789,7 +790,8 @@ there; Cmdr says it, twice:
   (`wears_every_stream_of`): a file or folder that lacks a stream counts, and a move leaves its original
   (`DestinationStreams::note_copied_without`) even where the drive keeps streams, since the dialog never warns about
   such a drive. A link only logs.
-- **Gaps**: a compress packs none and says nothing.
+- **Gaps**: a compress on Windows packs none, attributes included, and says nothing. One that deletes its originals, and
+  a move into a zip, keep each original that has a stream that counts (`../packed_originals.rs`).
 - Pinned on the Windows lane by `stream_losses_tests.rs` (whose sweep cells play the streams, so they run everywhere)
   and `crates/cmdr-fs/src/extra_streams/`, whose record reader is tested everywhere. No test can mount a FAT stick, so
   its cells preset the drive's answer; Wine keeps no streams at all.
