@@ -45,8 +45,9 @@ against the page's "yours forever" promise. Prices, wiring, and what each type g
 - **`commit_license` writes `cached_license_status` but NOT `last_validation_timestamp`.** So `needs_validation()` stays
   true and the frontend derives `pendingVerification` from `hasLicenseBeenValidated()` until a real server validation
   writes the timestamp. When set (never for perpetual), the validity row shows "Not yet verified" with a 7-day hint.
-- **`resetForTesting()` must stay in sync with `licenseState`**: a new field there needs clearing here. Tests use it
-  rather than `vi.resetModules()`, which costs a module re-parse.
+- **An organization can manage the license** (`getManagedLicenseState()`). Then nothing here enters or removes one, and
+  ❌ no popup speaks of it.
+- **`resetForTesting()` must stay in sync with `licenseState`**: a new field there needs clearing here. Tests use it.
 - **Classify activation errors by typed code, never English substrings.** `getFriendlyError` uses
   `parseActivationError(e)` to extract a `LicenseActivationError` with a `code` field (`badSignature`,
   `unknownSigningKey`, …) and switches on it. The error message (red, `--color-error`) and help text (secondary) are
@@ -54,11 +55,9 @@ against the page's "yours forever" promise. Prices, wiring, and what each type g
 - **License details reads org name and type from `LicenseInfo`**, and only `validityText` (expiry) from the
   server-sourced `getCachedStatus()`. `isServerInvalid` catches a stored key later rejected on a 7-day re-validation
   (`existingLicense !== null` AND cached type `'personal'`).
-- **Mailto links use `openExternalUrl`** (via `@tauri-apps/plugin-opener`), never raw `<a href="mailto:">` (Tauri blocks
-  that navigation).
-- **`CMDR_MOCK_LICENSE` bypasses validation in debug builds only** (silently ignored in release). Values: `personal`,
-  `personal_reminder`, `commercial`, `perpetual`, `expired`, `expired_no_modal`. Example:
-  `CMDR_MOCK_LICENSE=commercial pnpm dev`; `personal_reminder` pops the reminder on launch without waiting 30 days.
+- **Mailto links use `openExternalUrl`**, never raw `<a href="mailto:">` (Tauri blocks that navigation).
+- **`CMDR_MOCK_LICENSE` bypasses validation in debug builds only**. Values: `personal`, `personal_reminder`,
+  `commercial`, `perpetual`, `expired`, `expired_no_modal`.
 
 ## Development
 

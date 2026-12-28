@@ -475,5 +475,17 @@
   "licensing.section.statusActive": "Activa",
   "@licensing.section.statusActive": {
     "sourceHash": "9234069"
+  },
+  "licensing.section.managed": "Tu organización gestiona la licencia",
+  "@licensing.section.managed": {
+    "sourceHash": "5450801"
+  },
+  "licensing.section.managedWaiting": "Cmdr activará la licencia en cuanto pueda conectar con el servidor de licencias.",
+  "@licensing.section.managedWaiting": {
+    "sourceHash": "b62ed7a"
+  },
+  "licensing.section.managedNotWorking": "La clave de licencia de tu organización no funciona, así que Cmdr se está ejecutando sin licencia. Tu equipo de TI puede solucionarlo.",
+  "@licensing.section.managedNotWorking": {
+    "sourceHash": "2a4dca8"
   }
 }

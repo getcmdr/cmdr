@@ -106,5 +106,9 @@
   "licensing.section.statusExpiredOn": "Venció el {date}",
   "@licensing.section.statusExpiredOn": {
     "sourceHash": "0d214a6"
+  },
+  "licensing.section.managed": "Tu organización administra la licencia",
+  "@licensing.section.managed": {
+    "sourceHash": "7c428fb"
   }
 }

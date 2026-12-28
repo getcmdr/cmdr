@@ -670,5 +670,17 @@
   "licensing.section.statusActive": "Active",
   "@licensing.section.statusActive": {
     "description": "Status value in the settings License section for an active license with no specific date shown."
+  },
+  "licensing.section.managed": "Managed by your organization",
+  "@licensing.section.managed": {
+    "description": "Line at the top of the settings License section (and of the license details dialog) when the organization's IT team set the license up on this computer, so the person can't enter or remove one. A full statement about the license, not a card title. Match the wording of settings.managed.rowNote."
+  },
+  "licensing.section.managedWaiting": "Cmdr will activate the license once it can reach the license server.",
+  "@licensing.section.managedWaiting": {
+    "description": "Under licensing.section.managed, while the organization's license still needs its first connection and the computer is offline. Nothing for the person to do: Cmdr keeps trying by itself. Calm tone."
+  },
+  "licensing.section.managedNotWorking": "Your organization’s license key isn’t working, so Cmdr is running without a license. Your IT team can fix this.",
+  "@licensing.section.managedNotWorking": {
+    "description": "Under licensing.section.managed, when the key the IT team set up is mistyped, unknown, or withdrawn. Cmdr still works like an install with no license. The person can't fix it, their IT team can. Calm, no blame; not worded as an error."
   }
 }

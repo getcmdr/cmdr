@@ -477,5 +477,17 @@
   "licensing.section.statusActive": "Actief",
   "@licensing.section.statusActive": {
     "sourceHash": "9234069"
+  },
+  "licensing.section.managed": "Beheerd door je organisatie",
+  "@licensing.section.managed": {
+    "sourceHash": "5450801"
+  },
+  "licensing.section.managedWaiting": "Cmdr activeert de licentie zodra de licentieserver bereikbaar is.",
+  "@licensing.section.managedWaiting": {
+    "sourceHash": "b62ed7a"
+  },
+  "licensing.section.managedNotWorking": "De licentiesleutel van je organisatie werkt niet, dus Cmdr draait zonder licentie. Je IT-team kan dit oplossen.",
+  "@licensing.section.managedNotWorking": {
+    "sourceHash": "2a4dca8"
   }
 }

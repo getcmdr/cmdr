@@ -1,13 +1,16 @@
 <script lang="ts">
-    import { onMount } from 'svelte'
+    import { onDestroy, onMount } from 'svelte'
     import SettingsSection from '../components/SettingsSection.svelte'
     import {
         openExternalUrl,
         getLicenseInfo,
         getLicenseStatus,
+        getManagedLicenseState,
+        onManagedLicenseChanged,
         emitExecuteCommand,
         type LicenseInfo,
         type LicenseStatus,
+        type ManagedLicenseState,
     } from '#lib/tauri-commands/index.js'
     import Button from '#lib/ui/Button.svelte'
     import SectionCard from '#lib/ui/SectionCard.svelte'
@@ -15,22 +18,39 @@
     import { tString } from '#lib/intl/messages.svelte.js'
     import { getLicenseTypeLabel, getStatusText } from './license-section-utils'
     import { closeSelfWindow } from '#lib/child-window-close.js'
+    import { createMountScope } from '#lib/utils/mount-scope.js'
 
     let licenseInfo = $state<LicenseInfo | null>(null)
     let licenseStatus = $state<LicenseStatus | null>(null)
+    /** The organization manages the license when this isn't null, whatever its key is worth. */
+    let managed = $state<ManagedLicenseState | null>(null)
     let isLoading = $state(true)
+    /** Only the newest read counts, so a slow one can't put an older answer back. */
+    let newestRead = 0
 
-    onMount(async () => {
-        try {
-            const [info, status] = await Promise.all([
-                getLicenseInfo().catch(() => null),
-                getLicenseStatus().catch(() => null),
-            ])
-            licenseInfo = info
-            licenseStatus = status
-        } finally {
-            isLoading = false
-        }
+    async function load() {
+        const thisRead = ++newestRead
+        const [info, status, managedState] = await Promise.all([
+            getLicenseInfo().catch(() => null),
+            getLicenseStatus().catch(() => null),
+            getManagedLicenseState().catch(() => null),
+        ])
+        if (thisRead !== newestRead) return
+        licenseInfo = info
+        licenseStatus = status
+        managed = managedState
+        isLoading = false
+    }
+
+    const scope = createMountScope()
+    onDestroy(() => {
+        scope.dispose()
+    })
+    onMount(() => {
+        void onManagedLicenseChanged(() => void load()).then((unlisten) => {
+            scope.add(unlisten)
+        })
+        void load()
     })
 
     const hasLicense = $derived(licenseInfo !== null)
@@ -67,7 +87,18 @@
         <p class="loading-text type-hint">{tString('licensing.section.loading')}</p>
     {:else}
         <SectionCard>
-            <div class="license-info">
+            {#if managed}
+                <!-- Nothing below enters or removes a license: that's the organization's to do. -->
+                <div class="managed">
+                    <p>{tString('licensing.section.managed')}</p>
+                    {#if managed === 'waitingForServer'}
+                        <p class="managed-detail">{tString('licensing.section.managedWaiting')}</p>
+                    {:else if managed === 'notWorking'}
+                        <p class="managed-detail">{tString('licensing.section.managedNotWorking')}</p>
+                    {/if}
+                </div>
+            {/if}
+            <div class="license-info" class:last={managed !== null}>
                 <div class="info-row">
                     <span class="info-label">{tString('licensing.section.labelType')}</span>
                     <span class="info-value type-field-label">{getLicenseTypeLabel(licenseInfo)}</span>
@@ -96,7 +127,7 @@
                 {/if}
             </div>
 
-            {#if !hasLicense}
+            {#if !hasLicense && !managed}
                 <div class="included">
                     <h3 class="included-title type-small-heading">{tString('licensing.section.includedTitle')}</h3>
                     <ul class="included-list">
@@ -111,6 +142,7 @@
                 </div>
             {/if}
 
+            {#if !managed}
             <div class="actions">
                 {#if hasLicense}
                     <Button variant="secondary" size="mini" onclick={handleManageLicense}
@@ -125,6 +157,7 @@
                     >
                 {/if}
             </div>
+            {/if}
         </SectionCard>
     {/if}
 </SettingsSection>
@@ -138,6 +171,22 @@
        card frame, so this is just the rows-plus-separator block inside it. */
     .license-info {
         margin-bottom: var(--spacing-md);
+    }
+
+    .license-info.last {
+        margin-bottom: 0;
+    }
+
+    .managed {
+        margin-bottom: var(--spacing-sm);
+    }
+
+    .managed p {
+        margin: 0;
+    }
+
+    .managed-detail {
+        color: var(--color-text-secondary);
     }
 
     .info-row {

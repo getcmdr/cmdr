@@ -475,5 +475,17 @@
   "licensing.section.statusActive": "Aktív",
   "@licensing.section.statusActive": {
     "sourceHash": "9234069"
+  },
+  "licensing.section.managed": "A szervezeted kezeli",
+  "@licensing.section.managed": {
+    "sourceHash": "5450801"
+  },
+  "licensing.section.managedWaiting": "A Cmdr aktiválja a licencet, amint eléri a licencszervert.",
+  "@licensing.section.managedWaiting": {
+    "sourceHash": "b62ed7a"
+  },
+  "licensing.section.managedNotWorking": "A szervezeted licenckulcsa nem működik, ezért a Cmdr licenc nélkül fut. Az IT-csapatod meg tudja oldani.",
+  "@licensing.section.managedNotWorking": {
+    "sourceHash": "2a4dca8"
   }
 }

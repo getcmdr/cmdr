@@ -4,10 +4,12 @@
 
 import {
   getLicenseStatus,
+  getManagedLicenseState,
   needsLicenseValidation,
   hasLicenseBeenValidated,
   validateLicenseWithServer,
   type LicenseStatus,
+  type ManagedLicenseState,
 } from '#lib/tauri-commands/index.js'
 
 /**
@@ -18,6 +20,8 @@ const licenseState = {
   shouldShowModal: false,
   /** True when activation succeeded locally but server verification hasn't completed yet (network error). */
   pendingVerification: false,
+  /** How the organization's license is doing, or null when it manages none. */
+  managed: null as ManagedLicenseState | null,
 }
 
 /** Resets all state to initial values. For use in tests only. */
@@ -25,15 +29,17 @@ export function resetForTesting(): void {
   licenseState.cachedStatus = null
   licenseState.shouldShowModal = false
   licenseState.pendingVerification = false
+  licenseState.managed = null
 }
 
 /**
- * Loads the license status from the backend.
- * Should be called once at app startup.
+ * Loads the license status from the backend: at app startup, and again when the organization's
+ * license changes.
  */
 export async function loadLicenseStatus(): Promise<LicenseStatus> {
-  const status = await getLicenseStatus()
+  const [status, managed] = await Promise.all([getLicenseStatus(), getManagedLicenseState()])
   licenseState.cachedStatus = status
+  licenseState.managed = managed
 
   // Derive pending verification: license exists and is non-personal, but server has never confirmed it
   if (status.type === 'commercial') {
@@ -92,6 +98,11 @@ export function hideExpirationModal(): void {
  */
 export function getCachedStatus(): LicenseStatus | null {
   return licenseState.cachedStatus
+}
+
+/** Whether the organization manages the license, so nobody here can enter or remove one. */
+export function isLicenseManaged(): boolean {
+  return licenseState.managed !== null
 }
 
 /** Directly sets the cached status (used after activation to avoid a redundant backend round trip). */

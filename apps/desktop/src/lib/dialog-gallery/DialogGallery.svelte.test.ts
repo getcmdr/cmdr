@@ -91,6 +91,8 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   commitLicense: vi.fn(() => Promise.resolve(null)),
   validateLicenseWithServer: vi.fn(() => Promise.resolve(null)),
   getLicenseInfo: vi.fn(() => Promise.resolve(null)),
+  getManagedLicenseState: vi.fn(() => Promise.resolve(null)),
+  onManagedLicenseChanged: vi.fn(() => Promise.resolve(() => {})),
   resetLicense: vi.fn(() => Promise.resolve(null)),
   parseActivationError: vi.fn(() => ({ message: '' })),
   translateSelectionQuery: vi.fn(() => Promise.resolve(null)),

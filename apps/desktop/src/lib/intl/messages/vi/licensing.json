@@ -476,5 +476,17 @@
   "licensing.section.statusActive": "Đang hoạt động",
   "@licensing.section.statusActive": {
     "sourceHash": "9234069"
+  },
+  "licensing.section.managed": "Do tổ chức của bạn quản lý",
+  "@licensing.section.managed": {
+    "sourceHash": "5450801"
+  },
+  "licensing.section.managedWaiting": "Cmdr sẽ kích hoạt giấy phép ngay khi kết nối được tới máy chủ giấy phép.",
+  "@licensing.section.managedWaiting": {
+    "sourceHash": "b62ed7a"
+  },
+  "licensing.section.managedNotWorking": "Khóa giấy phép của tổ chức bạn không hoạt động, nên Cmdr đang chạy mà không có giấy phép. Bộ phận IT có thể khắc phục việc này.",
+  "@licensing.section.managedNotWorking": {
+    "sourceHash": "2a4dca8"
   }
 }

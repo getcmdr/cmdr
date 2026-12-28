@@ -477,5 +477,17 @@
   "@licensing.section.statusActive": {
     "sourceHash": "9234069",
     "sameAsSourceJustification": "'Active' is identical in French (feminine of 'actif', agreeing with 'licence'); per the glossary, license status stays 'Active'."
+  },
+  "licensing.section.managed": "Géré par votre organisation",
+  "@licensing.section.managed": {
+    "sourceHash": "5450801"
+  },
+  "licensing.section.managedWaiting": "Cmdr activera la licence dès qu’il pourra joindre le serveur de licences.",
+  "@licensing.section.managedWaiting": {
+    "sourceHash": "b62ed7a"
+  },
+  "licensing.section.managedNotWorking": "La clé de licence de votre organisation ne fonctionne pas, Cmdr s’exécute donc sans licence. Votre équipe informatique peut y remédier.",
+  "@licensing.section.managedNotWorking": {
+    "sourceHash": "2a4dca8"
   }
 }

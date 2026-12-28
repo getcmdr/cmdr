@@ -1,14 +1,15 @@
 // License commands
 
-import { commands, type AppStatus, type LicenseActivationError } from '#lib/ipc/bindings.js'
+import type { UnlistenFn } from '@tauri-apps/api/event'
+import { commands, events, type AppStatus, type LicenseActivationError } from '#lib/ipc/bindings.js'
 import { forwardIpc, throwIpcError, unwrapIpc } from './ipc-types'
 
-export type { LicenseType } from '#lib/ipc/bindings.js'
+export type { LicenseType, ManagedLicenseState } from '#lib/ipc/bindings.js'
 
 /** Application license status */
 export type LicenseStatus = AppStatus
 
-/** License information from activation */
+/** License information. One the organization manages leaves `email`, `transactionId`, and `shortCode` empty. */
 export interface LicenseInfo {
   email: string
   transactionId: string
@@ -99,6 +100,16 @@ export const commitLicense = unwrapIpc(() => commands.commitLicense)
  * @returns License info if a valid license is stored, null otherwise
  */
 export const getLicenseInfo = forwardIpc(() => commands.getLicenseInfo)
+
+/** How the license the organization manages is doing, or null when the license is the person's own business. */
+export const getManagedLicenseState = forwardIpc(() => commands.getManagedLicenseState)
+
+/** The organization's license came, went, or changed what it's worth. Ask for the status again. */
+export function onManagedLicenseChanged(handler: () => void): Promise<UnlistenFn> {
+  return events.managedLicenseChanged.listen(() => {
+    handler()
+  })
+}
 
 /**
  * Marks the expiration modal as shown to prevent showing it again.

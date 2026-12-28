@@ -1,15 +1,18 @@
 <script lang="ts">
-    import { onMount, tick } from 'svelte'
+    import { onDestroy, onMount, tick } from 'svelte'
     import {
         verifyLicense,
         commitLicense,
         validateLicenseWithServer,
         getLicenseInfo,
+        getManagedLicenseState,
+        onManagedLicenseChanged,
         resetLicense,
         openExternalUrl,
         parseActivationError,
         type LicenseInfo,
         type LicenseStatus,
+        type ManagedLicenseState,
     } from '#lib/tauri-commands/index.js'
     import {
         loadLicenseStatus,
@@ -27,6 +30,7 @@
     import { tString } from '#lib/intl/messages.svelte.js'
     import { formatLicenseDate } from '#lib/settings/sections/license-section-utils.js'
     import { addToast } from '#lib/ui/toast/toast-store.svelte.js'
+    import { createMountScope } from '#lib/utils/mount-scope.js'
 
     interface Props {
         onClose: () => void
@@ -42,6 +46,8 @@
     let inputElement: HTMLInputElement | undefined = $state()
 
     let existingLicense = $state<LicenseInfo | null>(null)
+    /** The organization manages the license when this isn't null: details only, no key to enter or remove. */
+    let managed = $state<ManagedLicenseState | null>(null)
     let isLoading = $state(true)
     let isConfirmingReset = $state(false)
     let isServerInvalidError = $state(false)
@@ -72,7 +78,7 @@
 
     const status = getCachedStatus()
 
-    const hasExistingLicense = $derived(existingLicense !== null)
+    const showsDetails = $derived(existingLicense !== null || managed !== null)
     const cleanedKey = $derived(licenseKey.replace(/\s/g, ''))
 
 
@@ -108,7 +114,7 @@
     const validityText = $derived(getValidityText(status, pendingVerification))
     const orgName = $derived(existingLicense?.organizationName ?? null)
     const shortCode = $derived(existingLicense?.shortCode ?? null)
-    const isServerInvalid = $derived(existingLicense !== null && status?.type === 'personal')
+    const isServerInvalid = $derived(managed === null && existingLicense !== null && status?.type === 'personal')
 
     function getFriendlyError(e: unknown): { error: string; hint: string } {
         const parsed = parseActivationError(e)
@@ -158,8 +164,24 @@
         }
     }
 
+    const scope = createMountScope()
+    onDestroy(() => {
+        scope.dispose()
+    })
+
+    /** Whose license this is changed under the open dialog, so what it offers no longer holds. */
+    async function closeIfTheOwnerChanged() {
+        const now = await getManagedLicenseState()
+        if ((now === null) !== (managed === null)) onClose()
+        else managed = now
+    }
+
     onMount(async () => {
+        void onManagedLicenseChanged(() => void closeIfTheOwnerChanged()).then((unlisten) => {
+            scope.add(unlisten)
+        })
         try {
+            managed = await getManagedLicenseState().catch(() => null)
             existingLicense = await getLicenseInfo()
         } catch {
             // No existing license
@@ -167,7 +189,7 @@
             isLoading = false
         }
 
-        if (!existingLicense) {
+        if (!showsDetails) {
             await tick()
             inputElement?.focus()
         }
@@ -302,7 +324,7 @@
     }
 
     function handleKeydown(event: KeyboardEvent) {
-        if (event.key === 'Enter' && !isActivating && !hasExistingLicense) {
+        if (event.key === 'Enter' && !isActivating && !showsDetails) {
             // Claimed, so `ModalDialog` doesn't press the default button too.
             event.preventDefault()
             void handleActivate()
@@ -310,7 +332,7 @@
     }
 
     function handleInputKeydown(event: KeyboardEvent) {
-        if (event.key === 'Enter' && !isActivating && !hasExistingLicense) {
+        if (event.key === 'Enter' && !isActivating && !showsDetails) {
             event.preventDefault()
             event.stopPropagation()
             void handleActivate()
@@ -334,10 +356,12 @@
 
 <!-- One footer for the three views; none while the license loads, so no empty row shows. -->
 {#snippet actions()}
-    {#if hasExistingLicense && !isConfirmingReset}
-        <Button variant="secondary" onclick={() => (isConfirmingReset = true)}
-            >{tString('licensing.dialog.useDifferentKey')}</Button
-        >
+    {#if showsDetails && !isConfirmingReset}
+        {#if !managed}
+            <Button variant="secondary" onclick={() => (isConfirmingReset = true)}
+                >{tString('licensing.dialog.useDifferentKey')}</Button
+            >
+        {/if}
         <Button variant="primary" onclick={onClose}>{tString('licensing.dialog.close')}</Button>
     {:else if isConfirmingReset}
         <Button variant="secondary" onclick={() => (isConfirmingReset = false)}
@@ -377,7 +401,7 @@
     {#snippet title()}
         {#if isLoading}
             {tString('licensing.dialog.loading')}
-        {:else if hasExistingLicense}
+        {:else if showsDetails}
             {tString('licensing.dialog.detailsTitle')}
         {:else}
             {tString('licensing.dialog.enterTitle')}
@@ -385,7 +409,7 @@
     {/snippet}
 
     <div class="dialog-body">
-        {#if !isLoading && hasExistingLicense && !isConfirmingReset}
+        {#if !isLoading && showsDetails && !isConfirmingReset}
             {#if isServerInvalid}
                 <div class="warning-banner">
                     <span class="warning-text">
@@ -398,6 +422,18 @@
                 </div>
             {/if}
 
+            {#if managed}
+                <div class="managed">
+                    <p>{tString('licensing.section.managed')}</p>
+                    {#if managed === 'waitingForServer'}
+                        <p class="type-description">{tString('licensing.section.managedWaiting')}</p>
+                    {:else if managed === 'notWorking'}
+                        <p class="type-description">{tString('licensing.section.managedNotWorking')}</p>
+                    {/if}
+                </div>
+            {/if}
+
+            {#if existingLicense}
             <div class="info-box">
                 {#if licenseTypeLabel}
                     <div class="info-row">
@@ -435,6 +471,7 @@
                     </div>
                 {/if}
             </div>
+            {/if}
         {:else if !isLoading && isConfirmingReset}
             <p class="description type-description">{tString('licensing.dialog.resetConfirm')}</p>
         {:else if !isLoading}
@@ -501,6 +538,14 @@
     .description {
         margin: 0 0 var(--spacing-xl);
         line-height: var(--font-line-height-prose);
+    }
+
+    .managed {
+        margin-bottom: var(--spacing-lg);
+    }
+
+    .managed p {
+        margin: 0;
     }
 
     .info-box {

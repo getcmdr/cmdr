@@ -910,6 +910,8 @@ export {
   verifyLicense,
   commitLicense,
   getLicenseInfo,
+  getManagedLicenseState,
+  onManagedLicenseChanged,
   markExpirationModalShown,
   markCommercialReminderDismissed,
   resetLicense,
@@ -920,6 +922,7 @@ export {
 } from './licensing'
 export type {
   LicenseType,
+  ManagedLicenseState,
   LicenseStatus,
   LicenseInfo,
   VerifyResult,

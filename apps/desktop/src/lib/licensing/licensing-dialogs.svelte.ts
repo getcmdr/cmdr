@@ -7,10 +7,12 @@
 import {
   getCachedStatus,
   hideExpirationModal,
+  isLicenseManaged,
   loadLicenseStatus,
   triggerValidationIfNeeded,
 } from './licensing-store.svelte'
 import { updateLicenseCommandName } from '#lib/commands/command-registry.js'
+import { onManagedLicenseChanged, type LicenseStatus } from '#lib/tauri-commands/index.js'
 
 export function createLicensingDialogs() {
   let showExpired = $state(false)
@@ -32,6 +34,32 @@ export function createLicensingDialogs() {
    */
   let isPersonalUse = $state(false)
 
+  /** What the main window says about the license when no popup is open. */
+  function show(licenseStatus: LicenseStatus): void {
+    // Update command palette label to match native menu. With the organization's license there's no
+    // key to enter, whatever that one is worth.
+    updateLicenseCommandName(licenseStatus.type !== 'personal' || isLicenseManaged())
+
+    // Window title: personal and expired both read as "personal use".
+    isPersonalUse = licenseStatus.type !== 'commercial'
+  }
+
+  /** Follows the organization's license while the app runs. Never opens a popup. Returns the unsubscriber. */
+  async function followManagedLicense(): Promise<() => void> {
+    try {
+      return await onManagedLicenseChanged(() => {
+        loadLicenseStatus()
+          .then(show)
+          .catch(() => {
+            // Like at launch: the app goes on with what it knew.
+          })
+      })
+    } catch {
+      // No backend (a page outside Tauri): there's nothing to follow.
+      return () => {}
+    }
+  }
+
   /** At launch: reads the status from the cache (fast, no network) and opens the popup it asks for, if any. */
   async function load(): Promise<void> {
     try {
@@ -51,11 +79,7 @@ export function createLicensingDialogs() {
         showCommercialReminder = true
       }
 
-      // Update command palette label to match native menu
-      updateLicenseCommandName(licenseStatus.type !== 'personal')
-
-      // Window title: personal and expired both read as "personal use".
-      isPersonalUse = licenseStatus.type !== 'commercial'
+      show(licenseStatus)
     } catch {
       // License check failed (expected in E2E tests without Tauri backend)
       // App continues without license features
@@ -89,6 +113,7 @@ export function createLicensingDialogs() {
       return showExpired || showCommercialReminder
     },
     load,
+    followManagedLicense,
     setAbout: (show: boolean) => {
       showAbout = show
     },

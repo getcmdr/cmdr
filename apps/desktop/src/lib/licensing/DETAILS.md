@@ -70,6 +70,18 @@ a 7-day hint. `isPendingVerification()` reads false for a commercial perpetual s
 license is valid on its signature alone, and calling it unverified forever (a Mac that never reaches the server) would
 be both alarming and untrue.
 
+## The organization's license
+
+`getManagedLicenseState()` is `active`, `expired`, `waitingForServer`, `notWorking`, or null (nobody manages it); the
+backend decides and activates (`src-tauri/src/licensing/DETAILS.md` § The organization's license).
+
+- **Settings > License** says "Managed by your organization", plus one sentence for `waitingForServer` and `notWorking`,
+  and shows no button and no Personal list.
+- **The license dialog** opens on its details view with the same words and no "Use a different key". If the organization
+  takes the license over, or gives it up, while the dialog is open, it closes: what it offered no longer holds.
+- **Live**: `managed-license-changed` makes the store, the title bar, and the palette's label
+  (`licensing-dialogs.svelte.ts`) and the Settings section ask again. It never opens a popup.
+
 ## Other gotchas
 
 - **Commercial reminder timing**: tracked in `license.json` via `firstRunTimestamp`. Shows 30 days after first launch,

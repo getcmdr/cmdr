@@ -475,5 +475,17 @@
   "licensing.section.statusActive": "有效",
   "@licensing.section.statusActive": {
     "sourceHash": "9234069"
+  },
+  "licensing.section.managed": "由你的组织管理",
+  "@licensing.section.managed": {
+    "sourceHash": "5450801"
+  },
+  "licensing.section.managedWaiting": "连接到许可证服务器后，Cmdr 会激活许可证。",
+  "@licensing.section.managedWaiting": {
+    "sourceHash": "b62ed7a"
+  },
+  "licensing.section.managedNotWorking": "你的组织提供的许可证密钥无效，所以 Cmdr 目前在没有许可证的情况下运行。你的 IT 团队可以解决这个问题。",
+  "@licensing.section.managedNotWorking": {
+    "sourceHash": "2a4dca8"
   }
 }
