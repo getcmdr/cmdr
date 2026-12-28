@@ -298,6 +298,11 @@ pub async fn validate_license_async<R: Runtime>(
     match outcome {
         ValidationOutcome::Success(answer) => {
             LAST_FAILED_VALIDATION_AT.store(0, Ordering::Relaxed);
+            // About a key being entered, which `commit_license` refuses now, so the answer mustn't
+            // become the verdict on the license the person already has.
+            if transaction_id.is_some() && managed_key::is_managed() {
+                return Err(MANAGED_REFUSAL.to_string());
+            }
             let license_type = answer.license_type.as_deref().and_then(string_to_license_type);
 
             // The server signed a definitive answer for this request: cache it, and take its clock

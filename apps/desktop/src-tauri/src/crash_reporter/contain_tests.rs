@@ -23,7 +23,7 @@ fn hold_the_hook() -> std::sync::MutexGuard<'static, ()> {
 /// Install the production hook body (minus the process-wide statics) as THE panic hook
 /// while `f` runs, then put the previous hook back. Returns how many times the hook saw a
 /// panic it reported (vs. contained).
-fn with_hook_recording_to<T>(
+pub(super) fn with_hook_recording_to<T>(
     crash_path: &Path,
     already_written: &Arc<AtomicBool>,
     f: impl FnOnce() -> T,

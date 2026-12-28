@@ -94,10 +94,13 @@ managed state; `managed_key::current()` answers everyone else with no network an
   asks at once.
 - **The person can't change it**: `reset_license` does nothing, and `commit_license` and a pre-commit
   `validate_license_async` refuse, in the backend, whatever a window offers. **Why refuse their own key** rather than
-  store it for later: it would be accepted and then not used, which reads as a broken activation.
+  store it for later: it would be accepted and then not used, which reads as a broken activation. When the
+  organization's key arrives while the server thinks about the one being entered, that answer is dropped, or it would
+  become the verdict on the license the person already has.
 - **What must not leave**: `LicenseInfo` for a managed license has no email, transaction id, or short code, so no window
   gets them. A failed exchange logs that it failed, ❌ never the error's detail: `serde_json` quotes what it couldn't
-  parse, which can be the key. `managed_activation_test.rs` reads every log line, answer, and `license.json` for them.
+  parse, which can be the key. `managed_activation_test.rs` reads every log line, answer, `license.json`, and a whole
+  error report for them, and `crash_reporter/managed_license_tests.rs` a whole crash report.
 - **Live**: `on_managed_key_changed` (`../policy_effects.rs`) and each finished round refresh the title and the menu bar item,
   and emit `managed-license-changed`, on which windows ask again. The native menu's "Enter license key" follows at the
   next launch, as for the person's own.

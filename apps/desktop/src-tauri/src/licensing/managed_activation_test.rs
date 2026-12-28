@@ -11,12 +11,13 @@ use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
 use super::*;
+use crate::error_reporter::{BundleKind, BundleRequest, BundleScope, build_bundle};
 use crate::licensing::app_status::{self, AppStatus, ManagedLicenseState, get_app_status, managed_license_state};
 use crate::licensing::key_storage::license_store;
 use crate::licensing::license_key;
 use crate::licensing::validation_client::TEST_SERVER_URL;
 use crate::licensing::verification::tests::{keyed_answer, test_only_dev_k2};
-use crate::test_support::{TestDir, capture_logs, isolate_secrets};
+use crate::test_support::{CapturedLog, TestDir, capture_logs, isolate_secrets};
 
 const SHORT_CODE: &str = "CMDR-TEST-TEST-0001";
 const OTHER_SHORT_CODE: &str = "CMDR-TEST-TEST-0002";
@@ -114,6 +115,16 @@ async fn server() -> MockServer {
     let server = MockServer::start().await;
     TEST_SERVER_URL.set(server.uri()).expect("one server per test process");
     server
+}
+
+/// An address nobody listens on. ❌ Not a dropped `MockServer`: wiremock keeps its listener for the next
+/// test, and that answers 404, which means "no such code".
+fn no_server() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a free port");
+    let address = listener.local_addr().expect("its address");
+    TEST_SERVER_URL
+        .set(format!("http://{address}"))
+        .expect("one server per test process");
 }
 
 async fn answers_activate(server: &MockServer, answer: ResponseTemplate) {
@@ -359,6 +370,102 @@ async fn the_persons_own_license_waits_untouched_and_comes_back() {
     );
 }
 
+/// The organization's key arrives while the server thinks about one the person is entering. That one is
+/// refused, so the answer about it must not become the verdict on the license they already have.
+#[tokio::test]
+async fn an_answer_about_a_key_being_entered_leaves_the_persons_own_license_alone() {
+    let setup = setup();
+    let app = setup.app();
+    let server = server().await;
+    app_status::commit_license(app, &own_license(), None).expect("stored");
+    let before = setup.license_json();
+    let file = setup.data.join("managed.plist");
+    answers_validate(&server, move |request| {
+        push(&file, Some(&org_license()));
+        verdict(request, "invalid")
+    })
+    .await;
+
+    let activation = app_status::validate_license_async(app, Some("manual-TESTOTHER001")).await;
+
+    assert!(activation.is_err());
+    assert_eq!(setup.license_json(), before);
+    setup.push(None);
+    assert_eq!(organization(&get_app_status(app)), Some("Test Person"));
+}
+
+/// The weekly check of the person's own license is on its way when the organization's key arrives: the
+/// answer is kept for theirs, and says nothing about the one in force.
+#[tokio::test]
+async fn a_check_of_the_persons_own_license_lands_on_theirs_when_a_key_arrives_meanwhile() {
+    let setup = setup();
+    let app = setup.app();
+    let server = server().await;
+    app_status::commit_license(app, &own_license(), None).expect("stored");
+    let file = setup.data.join("managed.plist");
+    answers_validate(&server, move |request| {
+        push(&file, Some(&org_license()));
+        verdict(request, "invalid")
+    })
+    .await;
+
+    let answered = app_status::validate_license_async(app, None).await.expect("answered");
+
+    assert_eq!(organization(&answered), Some("Test Org"));
+    assert_eq!(managed_license_state(app), Some(ManagedLicenseState::Active));
+    setup.push(None);
+    assert_eq!(organization(&get_app_status(app)), None, "the server took theirs back");
+}
+
+/// The profile goes and comes back while the server thinks: the answer is about the key in force.
+#[tokio::test]
+async fn an_answer_counts_for_a_key_that_went_and_came_back() {
+    let setup = setup();
+    let server = server().await;
+    let file = setup.data.join("managed.plist");
+    answers_validate(&server, move |request| {
+        push(&file, None);
+        push(&file, Some(&org_license()));
+        verdict(request, "invalid")
+    })
+    .await;
+    setup.push(Some(&org_license()));
+
+    assert_eq!(round(setup.app()).await, Next::In(LONGEST_WAIT));
+
+    assert_eq!(
+        managed_license_state(setup.app()),
+        Some(ManagedLicenseState::NotWorking)
+    );
+}
+
+/// A launch with no server at all: a full key works, a new short code waits, and the person's own
+/// license, checked by nobody meanwhile, is there when the organization's goes.
+#[tokio::test]
+async fn an_offline_launch_settles_nothing_for_good() {
+    let mut setup = setup();
+    no_server();
+    app_status::commit_license(setup.app(), &own_license(), None).expect("stored");
+    for (key, next, state) in [
+        (org_license(), Next::Retry, ManagedLicenseState::Active),
+        (
+            SHORT_CODE.to_string(),
+            Next::Retry,
+            ManagedLicenseState::WaitingForServer,
+        ),
+    ] {
+        setup.push(Some(&key));
+        setup.relaunch();
+        assert_eq!(round(setup.app()).await, next);
+        assert_eq!(managed_license_state(setup.app()), Some(state));
+    }
+
+    setup.push(None);
+    setup.relaunch();
+    assert_eq!(round(setup.app()).await, Next::WhenKeyChanges);
+    assert_eq!(organization(&get_app_status(setup.app())), Some("Test Person"));
+}
+
 #[tokio::test]
 async fn a_changed_key_inherits_no_verdict() {
     let setup = setup();
@@ -458,8 +565,33 @@ async fn a_key_pushed_while_running_is_taken_up() {
     running.abort();
 }
 
-/// Every way out of the process this feature writes to: the log (and so an error report, which carries
-/// it), `license.json`, and what a window is answered. The garbled answer is the nasty one: its parse
+/// Every entry of the error report a person would send now, with `logs` as its log file.
+async fn whole_error_report(setup: &Setup, logs: &[CapturedLog]) -> String {
+    let log_dir = setup.data.join("logs");
+    std::fs::create_dir_all(&log_dir).expect("a log folder");
+    let now = crate::logging::dispatch::file_timestamp();
+    let lines: String = logs
+        .iter()
+        .filter_map(|line| Some(format!("{now} {}\n", line.file_line().split_once(' ')?.1)))
+        .collect();
+    std::fs::write(log_dir.join("cmdr.log"), lines).expect("a log file");
+    crate::logging::set_log_dir(log_dir);
+    let request = BundleRequest {
+        kind: BundleKind::User,
+        scope: BundleScope::flow_a_default(),
+        id: None,
+        user_note: None,
+        email: None,
+    };
+    let bundle = build_bundle(setup.app(), request).await.expect("a report");
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bundle.zip_bytes)).expect("a zip");
+    (0..zip.len())
+        .map(|n| std::io::read_to_string(zip.by_index(n).expect("an entry")).expect("text"))
+        .collect()
+}
+
+/// Every way out of the process this feature writes to: the log, a whole error report, `license.json`,
+/// and what a window is answered (a crash report: `crash_reporter/managed_license_tests.rs`). The garbled answer is the nasty one: its parse
 /// message quotes what the server sent.
 #[test]
 fn neither_the_key_nor_the_code_nor_the_buyer_leaves() {
@@ -513,8 +645,14 @@ fn neither_the_key_nor_the_code_nor_the_buyer_leaves() {
     assert!(logs.len() > 1, "it did log");
     let signature = key.rsplit('.').next().expect("a signature").trim_end_matches('=');
     let payload = key.split('.').nth(2).expect("a payload");
+    setup.push(Some(&key));
+    let report = runtime.block_on(whole_error_report(&setup, &logs));
+    assert!(
+        report.contains("The license key the organization manages doesn't work"),
+        "the report carries the log: {report}"
+    );
     let lines = logs.into_iter().map(|line| line.message);
-    for text in answers.into_iter().chain(lines) {
+    for text in answers.into_iter().chain(lines).chain([report]) {
         for secret in [SHORT_CODE, &signature[..16], &payload[..16], ORG_EMAIL] {
             assert!(
                 !text.to_lowercase().contains(&secret.to_lowercase()),
