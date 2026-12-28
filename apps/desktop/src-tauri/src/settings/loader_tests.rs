@@ -285,24 +285,6 @@ fn restricted_window_settings_wrong_types_are_none() {
 }
 
 #[test]
-fn parses_drive_indexing_freshness_keys() {
-    // The drive-indexing freshness toggles round-trip from their literal
-    // dot-notation keys. A missing key stays `None` (the FE applies the
-    // registry default: both ON).
-    let json = r#"{ "indexing.askForEachDrive": false, "indexing.staleNotify": true }"#;
-    let parsed = parse_settings(json).expect("valid settings json");
-    assert_eq!(parsed.indexing_ask_for_each_drive, Some(false));
-    assert_eq!(parsed.indexing_stale_notify, Some(true));
-
-    let empty = parse_settings("{}").expect("empty settings json");
-    assert_eq!(
-        empty.indexing_ask_for_each_drive, None,
-        "missing key → None (FE default)"
-    );
-    assert_eq!(empty.indexing_stale_notify, None, "missing key → None (FE default)");
-}
-
-#[test]
 fn reasoning_efforts_read_as_the_stored_json_string() {
     assert_eq!(
         parse_ai_reasoning_efforts(r#"{ "ai.reasoningEfforts": "{\"anthropic/claude-opus-5-5\":\"max\"}" }"#),

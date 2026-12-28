@@ -34,202 +34,126 @@ pub enum FullDiskAccessChoice {
     Unanswered,
 }
 
-/// User settings structure, matching the frontend settings-store.ts
-/// Note: Uses serde aliases to support both camelCase (settings.json) and snake_case
-#[derive(Debug, Deserialize)]
+/// User settings structure, matching the frontend settings-store.ts. Built by [`parse_settings`],
+/// which names each field's key.
+#[derive(Debug)]
 pub struct Settings {
-    #[serde(alias = "listing.showHiddenFiles", default = "default_show_hidden")]
     pub show_hidden_files: bool,
     /// The UI language the user pinned, or `None` for `'system'` (follow the OS).
     /// Read at startup so the native menu bar, which is built before the frontend
     /// exists, comes up in the same language the webview will.
-    #[serde(alias = "appearance.language", default)]
     pub appearance_language: Option<String>,
-    #[serde(alias = "onboarding.fullDiskAccessChoice", alias = "fullDiskAccessChoice", default)]
     pub full_disk_access_choice: FullDiskAccessChoice,
     /// `agents.enabled`: whether agents can reach this Cmdr (the agent socket). Absent means the
     /// legacy `developer_mcp_enabled` carries over, else the build's default (`settings::agent_access`).
-    #[serde(alias = "agents.enabled", default)]
     pub agents_enabled: Option<bool>,
     /// What the old `developer.mcpEnabled` says about agents, only before migration 12 ran
     /// (`settings::agent_access::legacy_carry_over`); `None` afterward.
-    #[serde(skip)]
     pub agents_carry_over: Option<bool>,
     /// `developer.mcpEnabled`: the HTTP door's switch (debug and E2E builds), and before
     /// `agents.enabled` existed the only agent switch.
-    #[serde(alias = "developer.mcpEnabled", default)]
     pub developer_mcp_enabled: Option<bool>,
-    #[serde(alias = "developer.mcpPort", default)]
     pub developer_mcp_port: Option<u16>,
-    #[serde(alias = "indexing.enabled", default)]
     pub indexing_enabled: Option<bool>,
-    /// Drive-indexing freshness UX. All three gate FRONTEND behavior (the
-    /// first-connect notification and the one-time stale dialog), so the FE owns
-    /// reads/writes via the settings registry; they're parsed here for
-    /// completeness and crash-report correlation, mirroring
-    /// `network.firstTriggerDone`. A missing key means the registry default
-    /// (`ask_for_each_drive` ON, `stale_notify` ON).
-    ///
-    /// Gates the per-drive first-connect "Enable indexing?" notification (D6).
-    #[serde(alias = "indexing.askForEachDrive", default)]
-    #[allow(dead_code, reason = "FE-gating setting; parsed for completeness/crash correlation")]
-    pub indexing_ask_for_each_drive: Option<bool>,
-    /// Gates the one-time "a drive went stale" dialog (D2). The yellow stale
-    /// badge shows regardless of this toggle.
-    #[serde(alias = "indexing.staleNotify", default)]
-    #[allow(dead_code, reason = "FE-gating setting; parsed for completeness/crash correlation")]
-    pub indexing_stale_notify: Option<bool>,
-    #[serde(alias = "updates.crashReports", default)]
-    #[allow(
-        dead_code,
-        reason = "Read by frontend; Rust Settings struct preserves it for crash reporter"
-    )]
     pub crash_reports_enabled: Option<bool>,
-    #[serde(alias = "ai.provider", default)]
-    #[allow(dead_code, reason = "Included in crash reports for feature correlation")]
     pub ai_provider: Option<String>,
-    #[serde(alias = "developer.verboseLogging", default)]
-    #[allow(dead_code, reason = "Included in crash reports for feature correlation")]
     pub verbose_logging: Option<bool>,
-    #[serde(alias = "network.directSmbConnection", default)]
     pub direct_smb_connection: Option<bool>,
     /// "Always require SMB encryption", read at launch before any SMB session is built.
-    #[serde(alias = "network.requireSmbEncryption", default)]
     pub require_smb_encryption: Option<bool>,
     /// "Keep SMB shares inside Cmdr only": Cmdr's own SMB connects make no
     /// system mount. Read at launch like `direct_smb_connection`.
-    #[serde(alias = "network.smbInAppOnly", default)]
     pub smb_in_app_only: Option<bool>,
-    #[serde(alias = "advanced.showSafeSaveFiles", default)]
     pub show_safe_save_files: Option<bool>,
-    #[serde(alias = "advanced.showStagingTempFiles", default)]
     pub show_staging_temp_files: Option<bool>,
-    #[serde(alias = "fileOperations.mtpEnabled", default)]
     pub mtp_enabled: Option<bool>,
     /// Whether Cmdr follows the ADB server's device list. Absent means on: the
     /// tracker only talks to a local socket, so an install without Android
     /// tooling pays nothing for it.
-    #[serde(alias = "fileOperations.adbEnabled", default)]
     pub adb_enabled: Option<bool>,
     /// Where the user says their `adb` binary is. Absent hands it back to the
     /// platform search (`cmdr_adb::locate_adb_binary`).
-    #[serde(alias = "fileOperations.adbBinaryPath", default)]
     pub adb_binary_path: Option<String>,
-    #[serde(alias = "advanced.diskSpaceChangeThreshold", default)]
     pub disk_space_change_threshold_mb: Option<u64>,
     /// `"binary"` or `"si"`: the base the disk-space readout rounds in, which the poller's emit
     /// gate has to match (`space_poller/readout.rs`).
-    #[serde(alias = "appearance.fileSizeFormat", default)]
     pub appearance_file_size_format: Option<String>,
-    #[serde(alias = "behavior.fileSystemWatching.lowDiskSpaceNotifications", default)]
     pub low_disk_space_notifications: Option<String>,
-    #[serde(alias = "behavior.fileSystemWatching.lowDiskSpaceThresholdPercent", default)]
     pub low_disk_space_threshold_percent: Option<u64>,
     /// Free-space percent of the boot volume below which the drive index pauses,
     /// separate from the warning's threshold above (`space_poller/low_space.rs`).
-    #[serde(alias = "advanced.indexPauseFreeSpacePercent", default)]
     pub index_pause_free_space_percent: Option<u64>,
     /// The biggest archive entry Quick Look copies out to preview, in decimal MB
     /// (`apps/desktop/src-tauri/src/quick_look/platform/macos/size_limit.rs`).
-    #[serde(alias = "advanced.quickLookSizeLimitMb", default)]
     pub quick_look_size_limit_mb: Option<u64>,
-    #[serde(alias = "network.smbConcurrency", default)]
     pub smb_concurrency: Option<u16>,
     /// The SMB share listing's timeout (`cmdr_network::smb_cache`).
-    #[serde(alias = "network.timeout", default)]
     pub network_timeout_ms: Option<u64>,
     /// How long an SMB share listing stays cached (`cmdr_network::smb_cache`).
-    #[serde(alias = "network.shareCacheDuration", default)]
     pub share_cache_duration_ms: Option<u64>,
-    #[serde(alias = "advanced.maxLogStorageMb", default)]
-    #[allow(
-        dead_code,
-        reason = "Read via early-load helper before plugin init; kept here for completeness"
-    )]
     pub max_log_storage_mb: Option<u64>,
-    #[serde(alias = "updates.errorReports", default)]
     pub error_reports_enabled: Option<bool>,
-    #[serde(alias = "fileExplorer.git.showVirtualGitPortal", default)]
     pub show_virtual_git_portal: Option<bool>,
-    #[serde(alias = "network.enabled", default)]
     pub network_enabled: Option<bool>,
-    #[serde(alias = "network.firstTriggerDone", default)]
     pub network_first_trigger_done: Option<bool>,
     /// `keyboard.standardFunctionKeys`: standard F-keys while Cmdr is active (`fkey_mode/`). Read
     /// at startup so a launch undoes nothing it shouldn't and flips before the frontend loads;
     /// later changes arrive through the applier's push.
-    #[serde(alias = "keyboard.standardFunctionKeys", default)]
     pub standard_function_keys: bool,
     /// The master "Index image contents" toggle for the media-ML enrichment
     /// subsystem (`media_index`). Off by default and sparse-persisted, so an absent
     /// key means off. Seeded into `media_index::gate` at startup; live changes flow
     /// through `set_image_index_enabled`.
-    #[serde(alias = "mediaIndex.enabled", default)]
     pub image_index_enabled: Option<bool>,
     /// Volume ids the user opted into background network (SMB) image enrichment
     /// (`media_index` network enrichment). Off by default per volume: enabling the master toggle
     /// does NOT auto-enrich network volumes. Seeded into
     /// `media_index::network::config` at startup; live changes flow through
     /// `set_media_index_network_volume_enabled`.
-    #[serde(alias = "mediaIndex.networkVolumes", default)]
-    #[serde(with = "cmdr_fs::volume::stored_volume_id::list")]
     pub media_index_network_volumes: Vec<VolumeId>,
     /// The three Settings › Opening files rows (`behavior.archiveExtensions.*`), folded
     /// into which names the backend browses as archives (`archive_extensions.rs`).
     /// Seeded into `cmdr_fs::archive_format` at startup, before any listing; live
     /// changes flow through `set_archive_extensions`.
-    #[serde(skip)]
     pub archive_extensions: cmdr_fs::archive_format::ArchiveExtensionOverrides,
     /// Volume ids marked "always index": enrich regardless of the importance
     /// threshold (a rarely-browsed NAS scores low on navigation-based importance, so
     /// its photos would otherwise defer forever). Seeded + live-applied like the opt-in.
-    #[serde(alias = "mediaIndex.alwaysIndexVolumes", default)]
-    #[serde(with = "cmdr_fs::volume::stored_volume_id::list")]
     pub media_index_always_index_volumes: Vec<VolumeId>,
     /// Absolute folder paths (OS-mount form) marked "always index": every image at or
     /// under one enriches regardless of importance. Seeded + live-applied like the opt-in.
-    #[serde(alias = "mediaIndex.alwaysIndexFolders", default)]
     pub media_index_always_index_folders: Vec<String>,
     /// The lowest folder-importance level (`0.0..=1.0`) to image-index — the importance
     /// settings slider. Absent means the default (enrich every scored folder). Seeded
     /// into `media_index::gate` at startup; live changes flow through
     /// `set_media_index_importance_threshold`.
-    #[serde(alias = "mediaIndex.importanceThreshold", default)]
     pub media_index_importance_threshold: Option<f64>,
     /// How many parallel enrichment workers to run (the `mediaIndex.parallelism` slider).
     /// Absent means the default (1, byte-for-byte today's single worker). Clamped to
     /// `1..=CPU-count` by `media_index::gate`. Seeded into `gate` at startup; live changes
     /// flow through `media_index_set_parallelism`.
-    #[serde(alias = "mediaIndex.parallelism", default)]
     pub media_index_parallelism: Option<u16>,
     /// Absolute folder paths the user EXCLUDED from photo-search indexing (the privacy
     /// complement to the opt-in). Seeded + live-applied like the opt-in.
-    #[serde(alias = "mediaIndex.excludedFolders", default)]
     pub media_index_excluded_folders: Vec<String>,
     /// Which folders image indexing may cover: `"chosen"` (only the folders/volumes the
     /// user named) or `"importance"` (those plus every folder above the threshold).
     /// Absent on any install predating the setting, which `media_index::gate::scope_from_settings`
     /// resolves against `image_index_enabled`. Seeded into `media_index::gate` at
     /// startup; live changes flow through `media_index_set_scope`.
-    #[serde(alias = "mediaIndex.scope", default)]
     pub media_index_scope: Option<String>,
     /// The CLIP semantic-search on/off. Absent means ON (with no model installed it's
     /// inert anyway, so defaulting on keeps the download-then-search flow one step).
     /// Seeded into `media_index::gate` at startup; live changes flow through
     /// `media_index_set_semantic_search_enabled`.
-    #[serde(alias = "mediaIndex.semanticSearch.enabled", default)]
     pub media_index_semantic_search_enabled: Option<bool>,
 }
 
 /// Dotfiles stay out of a listing until the user asks for them. The one place the
 /// backend spells this out: `parse_settings` (an existing `settings.json` without the
-/// key), `Settings::default` (no file at all, so the first run), and the serde attribute
-/// all read it, and they'd contradict each other if each carried its own literal.
+/// key) and `Settings::default` (no file at all, so the first run) both read it, and they'd
+/// contradict each other if each carried its own literal.
 const DEFAULT_SHOW_HIDDEN_FILES: bool = false;
-
-fn default_show_hidden() -> bool {
-    DEFAULT_SHOW_HIDDEN_FILES
-}
 
 impl Settings {
     /// Whether the low-disk-space warning is on: any mode except `"off"`.
@@ -250,8 +174,6 @@ impl Default for Settings {
             developer_mcp_enabled: None,
             developer_mcp_port: None,
             indexing_enabled: None,
-            indexing_ask_for_each_drive: None,
-            indexing_stale_notify: None,
             crash_reports_enabled: None,
             ai_provider: None,
             verbose_logging: None,
@@ -379,8 +301,6 @@ fn parse_settings(contents: &str) -> Result<Settings, serde_json::Error> {
         .and_then(|v| u16::try_from(v).ok());
 
     let indexing_enabled = json.get("indexing.enabled").and_then(|v| v.as_bool());
-    let indexing_ask_for_each_drive = json.get("indexing.askForEachDrive").and_then(|v| v.as_bool());
-    let indexing_stale_notify = json.get("indexing.staleNotify").and_then(|v| v.as_bool());
 
     let crash_reports_enabled = json.get("updates.crashReports").and_then(|v| v.as_bool());
     let ai_provider = json.get("ai.provider").and_then(|v| v.as_str()).map(String::from);
@@ -453,8 +373,6 @@ fn parse_settings(contents: &str) -> Result<Settings, serde_json::Error> {
         developer_mcp_enabled,
         developer_mcp_port,
         indexing_enabled,
-        indexing_ask_for_each_drive,
-        indexing_stale_notify,
         crash_reports_enabled,
         ai_provider,
         verbose_logging,

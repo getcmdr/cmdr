@@ -6,12 +6,12 @@ helpers, and the file format.
 ## Settings struct
 
 Each field is `parse_settings`-extracted from a literal dot-notation key in `settings.json`, as STORED: no managed
-lock applies here. The struct's doc comments in `loader.rs` are the complete list (the image-index, ADB, and
-drive-indexing fields are documented there only); the notes below cover the fields with non-obvious behavior. Source
+lock applies here. The struct's doc comments in `loader.rs` are the complete list (the image-index and
+ADB fields are documented there only); the notes below cover the fields with non-obvious behavior. Source
 key noted where it differs from the field name.
 
-- `show_hidden_files: bool` (default off). The three backend spellings of that default (the serde attribute,
-  `Settings::default` for a missing/unreadable file, and `parse_settings` for a file without the key) all read one
+- `show_hidden_files: bool` (default off). The two backend spellings of that default (`Settings::default`
+  for a missing/unreadable file, and `parse_settings` for a file without the key) both read one
   `DEFAULT_SHOW_HIDDEN_FILES` const, so they can't drift. The frontend registry
   (`src/lib/settings/definitions/appearance.ts`) carries the matching default; nothing checks the two sides
   mechanically, so tests on each side stand in for a parity check.
