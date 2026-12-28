@@ -32,8 +32,11 @@ import {
   isMountSignInQuestion,
   openSmbSignInSheet,
   refusalForMountError,
+  refusalForShareError,
   savedSmbPassword,
+  type SmbCredentialAnswer,
 } from '../../network/smb-sign-in'
+import { listWithAccount } from '../../network/share-list-sign-in'
 import { allowDirectConnection } from '../../network/allow-direct-connection'
 import { asMountError } from '../../network/mount-error'
 import { renderMountError } from '../../network/mount-error-messages'
@@ -314,6 +317,8 @@ export function createShareMount(deps: ShareMountDeps): ShareMount {
     // that's still up.
     if (signingIn) return
     signingIn = true
+    // The sheet stays open over a mounted share when its password couldn't be kept.
+    let mounted = false
     try {
       const result = await openSmbSignInSheet({
         host: on.host,
@@ -324,7 +329,12 @@ export function createShareMount(deps: ShareMountDeps): ShareMount {
         guestAllowed: false,
         initialUsername: lastMountAttempt?.username ?? undefined,
         refusal: refusalForMountError(firstError),
-        attempt: (answer) => remountWith(share, on, answer),
+        attempt: async (answer) => {
+          if (mounted) return await proveByListing(on, answer)
+          const outcome = await remountWith(share, on, answer)
+          mounted = outcome.kind === 'handed_off' && outcome.rememberRefused === true
+          return outcome
+        },
       })
       if (result.kind === 'cancelled') leaveCancelledAsk(firstError)
     } finally {
@@ -349,7 +359,7 @@ export function createShareMount(deps: ShareMountDeps): ShareMount {
   async function remountWith(
     share: ShareInfo,
     on: ShareMountServer,
-    answer: { username: string | null; password: string | null; remember: boolean },
+    answer: SmbCredentialAnswer,
   ): Promise<SignInAttemptOutcome> {
     const credentials = answer.username === null ? null : { username: answer.username, password: answer.password ?? '' }
     const error = await mountShare(share, credentials, on)
@@ -368,6 +378,19 @@ export function createShareMount(deps: ShareMountDeps): ShareMount {
     // about the SHARE or the server, and the pane's refusal is what has the words and the retry.
     if (!isMountSignInQuestion(error)) return { kind: 'handed_off' }
     return { kind: 'refused', refusal: refusalForMountError(error) }
+  }
+
+  /**
+   * Another account or password, offered once the share is mounted: the server's share list
+   * proves it, and files it when it's to be kept. ❌ Never a second mount, which hands back the
+   * mount that's there whatever the password, so a typo would be filed over one that works.
+   */
+  async function proveByListing(on: ShareMountServer, answer: SmbCredentialAnswer): Promise<SignInAttemptOutcome> {
+    const listing = await listWithAccount({ host: on.host, label: on.label ?? on.host.name }, answer, 'typed')
+    if (listing.kind === 'refused') return listing
+    // The share is up, so there's no pane state to say it: the sheet does.
+    if (listing.kind === 'failed') return { kind: 'refused', refusal: refusalForShareError(listing.error) }
+    return { kind: 'handed_off', ...(listing.rememberRefused && { rememberRefused: true as const }) }
   }
 
   function back() {

@@ -29,6 +29,7 @@ const h = vi.hoisted(() => ({
   resolvePathVolume: vi.fn(),
   updateLeftPaneState: vi.fn((_state: unknown) => Promise.resolve()),
   openSignInSheet: vi.fn(),
+  listWithAccount: vi.fn(),
   addToast: vi.fn(() => 'id'),
   warn: vi.fn(),
 }))
@@ -46,6 +47,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   updateRightPaneState: vi.fn(() => Promise.resolve()),
 }))
 vi.mock('#lib/servers/sign-in-sheet-state.svelte.js', () => ({ openSignInSheet: h.openSignInSheet }))
+vi.mock('../../network/share-list-sign-in', () => ({ listWithAccount: h.listWithAccount }))
 vi.mock('#lib/settings/network-settings.js', () => ({ getMountTimeoutMs: () => 15000 }))
 vi.mock('#lib/logging/logger.js', () => ({
   getAppLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: h.warn, error: vi.fn() }),
@@ -192,6 +194,47 @@ describe('a mount a credential answers', () => {
     expect(await sheetRequest().attempt(answer)).toEqual({ kind: 'handed_off' })
     expect(h.mountNetworkShare).toHaveBeenCalledTimes(mounts)
     expect(h.saveSmbCredentials).toHaveBeenCalledTimes(2)
+  })
+
+  it('files another password only once the server took it: a mounted share mounts again with any', async () => {
+    h.mountNetworkShare
+      .mockRejectedValueOnce(refused(authFailed))
+      .mockResolvedValueOnce({ mountPath: '/Volumes/testshare', alreadyMounted: false })
+      .mockResolvedValue({ mountPath: '/Volumes/testshare', alreadyMounted: true })
+    h.openSignInSheet.mockReturnValue(new Promise(() => {}))
+    h.saveSmbCredentials.mockRejectedValueOnce(new Error('denied'))
+    const { mount } = create()
+    void mount.mount(testshare, null)
+    await vi.waitFor(() => {
+      expect(h.openSignInSheet).toHaveBeenCalled()
+    })
+    const typed = (secret: string) => ({
+      mode: 'sign-in' as const,
+      secret: { secret, remember: true },
+      username: 'test_user_3',
+    })
+    await sheetRequest().attempt(typed('hunter2'))
+    const saves = h.saveSmbCredentials.mock.calls.length
+    const mounts = h.mountNetworkShare.mock.calls.length
+
+    h.listWithAccount.mockResolvedValueOnce({ kind: 'refused', refusal: 'authentication_rejected' })
+    expect(await sheetRequest().attempt(typed('huntre2'))).toEqual({
+      kind: 'refused',
+      refusal: 'authentication_rejected',
+    })
+    h.listWithAccount.mockResolvedValueOnce({ kind: 'failed', error: { type: 'timeout', message: 'slow' } })
+    expect(await sheetRequest().attempt(typed('hunter3'))).toEqual({ kind: 'refused', refusal: 'timed_out' })
+    h.listWithAccount.mockResolvedValueOnce({ kind: 'listed', result: {}, rememberRefused: true })
+    expect(await sheetRequest().attempt(typed('hunter4'))).toEqual({ kind: 'handed_off', rememberRefused: true })
+
+    // The listing files what it proved, so nothing here does, and nothing mounts.
+    expect(h.listWithAccount).toHaveBeenLastCalledWith(
+      { host, label: 'Testnas' },
+      { username: 'test_user_3', password: 'hunter4', remember: true },
+      'typed',
+    )
+    expect(h.saveSmbCredentials).toHaveBeenCalledTimes(saves)
+    expect(h.mountNetworkShare).toHaveBeenCalledTimes(mounts)
   })
 
   it('still lands on a share that mounted when asking for its volume breaks down', async () => {

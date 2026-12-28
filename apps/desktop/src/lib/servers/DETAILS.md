@@ -192,7 +192,9 @@ The last two pass `guestAllowed: false`: an unauthenticated attempt is what just
 would be inert. All three answer `handed_off` on success (none of them connects a VOLUME), and hand anything that isn't
 a credential refusal back to the pane, which has the words and the retry for it. ❗ A listing or a mount that worked
 while the Keychain refused the password answers `handed_off` with `rememberRefused`, ❌ never a refused listing: the
-sheet stays open on `secret_not_stored`, and sending the same account again only files it (`smb-sign-in.ts`).
+sheet stays open on `secret_not_stored`, and sending the same account again only files it (`smb-sign-in.ts`). Another
+account or password over a share that just mounted is proven by a listing (`proveByListing` in `share-mount.svelte.ts`),
+❌ never by a second mount: a mounted share comes back whatever the password, and the typo would be filed.
 
 ❗ **`open-sign-in.ts` is where the standing picks the command**: a REGISTERED volume is mended with
 `reconnectVolumeWithCredentials`, an absent one is dialed with `connectSavedPlace`, and a typed server goes through
