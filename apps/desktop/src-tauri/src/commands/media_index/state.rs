@@ -68,7 +68,7 @@ pub async fn media_index_covered_count(
             // The enabled volumes + their OS mount roots, resolved by the ONE shared rule
             // (local always, SMB only when opted in, MTP / LocalExternal never); a requested
             // volume that isn't ready comes back `pending`.
-            let (volumes, mut pending) = resolve_enabled_volumes(&super::adopt_ids(volume_ids));
+            let (volumes, mut pending) = resolve_enabled_volumes(&volume_ids);
 
             let mut folders = 0u64;
             let mut images = 0u64;

@@ -365,29 +365,14 @@ pub async fn list_smb_volumes() -> Vec<SmbVolumeRef> {
     let mut out = Vec::new();
     for (id, name) in manager.list_volumes() {
         let Some(vol) = manager.get(&id) else { continue };
-        // Hold the Arc<dyn Volume> across the await — downcast is sync,
-        // returns a borrow tied to `vol`, so the await stays inside the
-        // borrow's scope.
-        if vol.as_any().downcast_ref::<SmbVolume>().is_none() {
+        // The borrow is tied to `vol`, which outlives the await.
+        let Some(smb) = vol.as_any().downcast_ref::<SmbVolume>() else {
             continue;
-        }
-        // Re-downcast to call the async diagnostics() method. Cheap.
-        let server: String;
-        let disconnected: bool;
-        if let Some(smb) = vol.as_any().downcast_ref::<SmbVolume>() {
-            match smb.diagnostics().await {
-                Some(diag) => {
-                    server = diag.primary.server.clone();
-                    disconnected = diag.primary.disconnected;
-                }
-                None => {
-                    server = String::new();
-                    disconnected = true;
-                }
-            }
-        } else {
-            continue;
-        }
+        };
+        let (server, disconnected) = match smb.diagnostics().await {
+            Some(diag) => (diag.primary.server, diag.primary.disconnected),
+            None => (String::new(), true),
+        };
         out.push(SmbVolumeRef {
             volume_id: id,
             name,

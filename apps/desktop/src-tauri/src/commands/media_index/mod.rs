@@ -24,8 +24,6 @@
 //! This file keeps only what more than one of them needs: the hit-limit clamp. The ONE
 //! enabled-volume rule and the blocking budget are `crate::media_index_state`'s.
 
-use cmdr_fs::volume::VolumeId;
-
 mod clip_model;
 mod file_status;
 pub mod policy;
@@ -69,11 +67,6 @@ const MAX_LIMIT: u32 = 1000;
 /// caller value is clamped to [`MAX_LIMIT`].
 fn resolve_limit(limit: Option<u32>) -> usize {
     limit.unwrap_or(DEFAULT_LIMIT).min(MAX_LIMIT) as usize
-}
-
-/// The volume ids a command got from the frontend.
-fn adopt_ids(volume_ids: Vec<VolumeId>) -> Vec<VolumeId> {
-    volume_ids.into_iter().collect()
 }
 
 #[cfg(test)]

@@ -368,15 +368,7 @@ pub fn viewer_follow_markdown_link(session_id: String, href: String) -> Result<f
 #[tauri::command]
 #[specta::specta]
 pub async fn viewer_get_bytes(session_id: String, offset: u64, count: usize) -> Result<Vec<u8>, ViewerError> {
-    blocking_typed_result_with_timeout(
-        VIEWER_TIMEOUT,
-        || ViewerError::TimedOut,
-        |message| ViewerError::Io {
-            message: message.into(),
-        },
-        move || file_viewer::app_viewer().get_bytes(&session_id, offset, count),
-    )
-    .await
+    blocking_viewer_op(move || file_viewer::app_viewer().get_bytes(&session_id, offset, count)).await
 }
 
 /// Starts a background search in the viewer session.
@@ -424,15 +416,7 @@ pub fn viewer_search_cancel(session_id: String) -> Result<(), String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn viewer_byte_search_start(session_id: String, query: ByteQuery) -> Result<ByteSearchStart, ViewerError> {
-    blocking_typed_result_with_timeout(
-        VIEWER_TIMEOUT,
-        || ViewerError::TimedOut,
-        |message| ViewerError::Io {
-            message: message.into(),
-        },
-        move || file_viewer::app_viewer().byte_search_start(&session_id, query),
-    )
-    .await
+    blocking_viewer_op(move || file_viewer::app_viewer().byte_search_start(&session_id, query)).await
 }
 
 /// Polls a byte search: its status and the match offsets found since `since_index`.
@@ -628,10 +612,9 @@ pub fn viewer_get_encoding_options(session_id: String) -> Result<EncodingOptions
 /// timeout as `TimedOut`, so the frontend words "the disk is slow" apart from "the file
 /// is gone". On timeout the detached blocking task still finishes its work; the next FS
 /// event or reload settles the backend.
-async fn blocking_viewer_op<F>(op: F) -> Result<(), ViewerError>
-where
-    F: FnOnce() -> Result<(), ViewerError> + Send + 'static,
-{
+async fn blocking_viewer_op<T: Send + 'static>(
+    op: impl FnOnce() -> Result<T, ViewerError> + Send + 'static,
+) -> Result<T, ViewerError> {
     blocking_typed_result_with_timeout(
         VIEWER_TIMEOUT,
         || ViewerError::TimedOut,
