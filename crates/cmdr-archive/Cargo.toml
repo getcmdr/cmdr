@@ -38,8 +38,6 @@ tokio = { version = "1", features = ["rt"] }
 # on the archive's PARENT directory, so a safe-overwrite's inode swap can't
 # silence it.
 notify-debouncer-full = "0.8.0"
-# The unique suffix a mutation's same-directory temp ends in.
-uuid = { version = "1.29.3", features = ["v4"] }
 # The zip WRITE side (temp+rename mutation), plus the read side's decrypt path:
 # rc-zip parses the central directory but does NOT decrypt, so an encrypted entry's
 # bytes go through this crate's `by_index_decrypt`. `aes-crypto` adds WinZip AES
@@ -171,8 +169,6 @@ cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
 tempfile = "3"
 # `#[tokio::test]` needs `macros`; the watch tests need a multi-threaded runtime.
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
-# Unique fixture paths under the system temp dir.
-uuid = { version = "1.29.3", features = ["v4"] }
 # `examples/zip_on_smb_bench.rs`: a real `SmbVolume` parent for the zip-on-SMB
 # extraction bench (`docs/notes/performance/zip-on-smb-extraction-bench.md`).
 cmdr-smb = { path = "../cmdr-smb" }

@@ -511,7 +511,6 @@ dependencies = [
  "tar",
  "thiserror",
  "tokio",
- "uuid",
  "xattr",
  "zeroize",
  "zip",
