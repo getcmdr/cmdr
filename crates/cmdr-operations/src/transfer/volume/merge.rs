@@ -395,21 +395,27 @@ impl<'a> Walk<'a, '_> {
             return false;
         };
         let name = entry.name.wire();
-        let Some(dest) = ListedName::new(&name)
+        let met = level.dest_index.as_ref().map(|index| index.lookup(Some(&*name)));
+        // A look-alike has the place under a spelling of its own, as the walk addresses it.
+        let (look_alike, replaces) = match &met {
+            Some(DestLookup::Present(_)) => (None, true),
+            Some(DestLookup::LookAlike(hit)) => (Some(hit.name.wire()), true),
+            _ => (None, false),
+        };
+        let Some(dest) = ListedName::new(look_alike.as_deref().unwrap_or(&name))
             .ok()
             .and_then(|name| name.under(&level.join_dir).ok())
         else {
             return false;
         };
         let is_folder = merges_as_a_directory(entry);
-        let met = level.dest_index.as_ref().map(|index| index.lookup(Some(&*name)));
         let failed = FailedChild {
             source: &source,
             dest: &dest,
             is_folder,
             size: entry.size,
             node: level.tree.child(&name, is_folder, entry.size.unwrap_or(0)),
-            replaces: matches!(met, Some(DestLookup::Present(_))),
+            replaces,
         };
         leave_failed_child(pool, self.ends(), self.created, self.progress, failed, error).await
     }
