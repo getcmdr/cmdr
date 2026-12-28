@@ -3,7 +3,7 @@
 //! The struct, the rename primitive, and the query/mutation half of
 //! `impl Volume` live here. The concerns big enough to read on their own sit
 //! beside it, the way the MTP backend splits: `scan` (the copy-scan family),
-//! `links`, `xattrs`, and `attributes` (what "Change attributes" offers on a path).
+//! `links`, and `attributes` (what "Change attributes" offers on a path).
 //! Byte movement in and out of a file is `crate::streams`, and a landed item's metadata
 //! `crate::item_metadata`, both shared with the Windows sibling. A trait impl can't span
 //! files, so those methods stay here as one-line delegations to the bodies over
@@ -14,7 +14,6 @@ mod links;
 mod mutations;
 pub use links::refused_by_a_fat_driver;
 mod scan;
-mod xattrs;
 
 use crate::reading::{
     LinkFollow, ListingDir, ListingTally, Named, Pick, Row, list_reporting_progress, single_entry, supported_dates_of,
@@ -545,7 +544,7 @@ impl Volume for LocalPosixVolume {
         name: &'a str,
         mode: XattrReadMode,
     ) -> Pin<Box<dyn Future<Output = Vec<XattrAnswer>> + Send + 'a>> {
-        Box::pin(xattrs::read_many(
+        Box::pin(crate::xattrs::read_many(
             paths.iter().map(|path| self.os_path(path)).collect(),
             name.to_string(),
             mode,
@@ -556,7 +555,9 @@ impl Volume for LocalPosixVolume {
         &'a self,
         paths: &'a [AppPathBuf],
     ) -> Pin<Box<dyn Future<Output = Vec<XattrNames>> + Send + 'a>> {
-        Box::pin(xattrs::list_many(paths.iter().map(|path| self.os_path(path)).collect()))
+        Box::pin(crate::xattrs::list_many(
+            paths.iter().map(|path| self.os_path(path)).collect(),
+        ))
     }
 
     fn write_xattr<'a>(
@@ -565,7 +566,7 @@ impl Volume for LocalPosixVolume {
         name: &'a str,
         value: &'a [u8],
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(async move { xattrs::write(self.os_path(path)?, name.to_string(), value.to_vec()).await })
+        Box::pin(async move { crate::xattrs::write(self.os_path(path)?, name.to_string(), value.to_vec()).await })
     }
 
     fn remove_xattr<'a>(
@@ -573,7 +574,7 @@ impl Volume for LocalPosixVolume {
         path: &'a AppPath,
         name: &'a str,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(async move { xattrs::remove(self.os_path(path)?, name.to_string()).await })
+        Box::pin(async move { crate::xattrs::remove(self.os_path(path)?, name.to_string()).await })
     }
 
     /// Per path, from the filesystem under it (`crate::attributes`): an exFAT stick or an

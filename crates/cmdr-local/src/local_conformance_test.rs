@@ -435,15 +435,51 @@ async fn a_link_lands_verbatim() {
 /// The contract under `user.*`, a name both macOS and Linux take. The reading of a Finder tag
 /// lives with the rest of the tag rules (`file_system/tags_write_test.rs`).
 #[tokio::test]
-#[cfg_attr(
-    target_os = "windows",
-    ignore = "#1375: supports_xattrs is false until alternate data streams back them"
-)]
 async fn xattrs_keep_the_shared_contract() {
     let test_dir = AppTestDir::new("xattrs_contract_test");
     let volume = volume_at(&test_dir);
     volume.create_file(&at(&volume, "plain.txt"), b"x").await.unwrap();
     conformance::assert_xattrs_keep_their_promises(&volume, &at(&volume, "plain.txt"), &at(&volume, "gone.txt")).await;
+}
+
+/// A tag write, a rewrite, and a removal leave the Modified date alone, on a file and a folder:
+/// writing a stream moves it on NTFS, where `setxattr` doesn't.
+#[tokio::test]
+async fn xattrs_leave_the_modified_date_alone() {
+    const NAME: &str = "user.cmdr-dated";
+    let test_dir = AppTestDir::new("xattrs_dates_test");
+    let volume = volume_at(&test_dir);
+    volume.create_file(&at(&volume, "a.txt"), b"x").await.unwrap();
+    volume.create_directory(&at(&volume, "folder")).await.unwrap();
+    let long_ago = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_500_000_000);
+    for name in ["a.txt", "folder"] {
+        let path = at(&volume, name);
+        let dated = cmdr_fs::metadata::CarriedMetadata::default();
+        volume.apply_metadata(&path, &dated, Some(long_ago)).await;
+        let modified = || {
+            std::fs::metadata(test_dir.native().join(name))
+                .unwrap()
+                .modified()
+                .unwrap()
+        };
+        assert_eq!(modified(), long_ago, "fixture precondition");
+        for value in [&b"a first value"[..], b"another"] {
+            volume.write_xattr(&path, NAME, value).await.expect("write");
+            assert_eq!(modified(), long_ago, "{name}: a write");
+        }
+        volume.remove_xattr(&path, NAME).await.expect("remove");
+        assert_eq!(modified(), long_ago, "{name}: a removal");
+    }
+}
+
+/// A Mac's attributes come through a copy onto a Windows disk and off it again. Linux keeps only
+/// `user.*`, and macOS's half runs through its own copy cells.
+#[cfg(target_os = "windows")]
+#[tokio::test]
+async fn a_copy_keeps_a_macs_xattrs() {
+    let test_dir = AppTestDir::new("xattrs_copy_test");
+    let volume = volume_at(&test_dir);
+    conformance::assert_a_copy_keeps_xattrs(&volume, &at(&volume, "copied")).await;
 }
 
 /// The shared "Change attributes" contract on the local disk: an exact round trip, untouched

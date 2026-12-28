@@ -22,8 +22,8 @@ pub struct Xattr {
 
 /// Windows' Mark of the Web as an xattr: the `Zone.Identifier` alternate data stream a
 /// browser writes on a download, its value the stream's bytes (`[ZoneTransfer]`,
-/// `ZoneId=3`, …). The one xattr the Windows local disk keeps, as that stream; every
-/// other name has nowhere to go there yet (#1375).
+/// `ZoneId=3`, …). ❗ No attribute on a Windows disk (`stream_names.rs`): nothing lists,
+/// reads, or removes it as one. Only an extract hands it over, for a file it writes.
 pub const MARK_OF_THE_WEB_XATTR: &str = "Zone.Identifier";
 
 /// macOS's twin, Gatekeeper's quarantine.

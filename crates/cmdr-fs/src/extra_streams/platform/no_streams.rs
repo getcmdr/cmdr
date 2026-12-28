@@ -26,6 +26,24 @@ pub fn try_holds_extra_stream_at(_path: &Path) -> std::io::Result<bool> {
     Ok(false)
 }
 
+/// No item holds one here, so none stays behind.
+#[inline]
+pub fn carry_other_streams(_from: &File, _to: &File) -> bool {
+    true
+}
+
+/// No item holds one here, so none stays behind.
+#[inline]
+pub fn carry_other_streams_at(_from: &Path, _to: &Path) -> bool {
+    true
+}
+
+/// No item holds one here, so a copy lacks none.
+#[inline]
+pub fn wears_every_stream_of(_copy: &Path, _original: &Path) -> bool {
+    true
+}
+
 /// No volume keeps them here.
 pub fn volume_of_open_keeps_extra_streams(_file: &File) -> Option<bool> {
     None

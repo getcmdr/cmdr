@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::Volume;
 use cmdr_fs::volume::host::VolumeHost;
 
@@ -46,7 +47,26 @@ pub(crate) fn with_mode(options: &mut std::fs::OpenOptions, _mode: u32) -> &mut 
 /// `ERROR_PRIVILEGE_NOT_HELD` ([`link_needs_privilege`]).
 pub(crate) fn copy_link(source: &Path, link: &Path) -> Result<(), LinkCopyFailure> {
     let carried = cmdr_local::LocalLink::read(source).map_err(LinkCopyFailure::Read)?;
-    carried.make_at(link).map_err(LinkCopyFailure::Make)
+    carried.make_at(link).map_err(LinkCopyFailure::Make)?;
+    carry_link_streams(source, link);
+    Ok(())
+}
+
+/// What the link itself holds beside where it leads, as a Mac's copy keeps a link's own attributes:
+/// ❌ never its target's. Best effort, like every class of metadata: the link is the copy.
+fn carry_link_streams(source: &Path, link: &Path) {
+    use cmdr_fs::metadata::{CarriedMetadata, StagedItem, StagedTimes, apply_staged};
+    let own = cmdr_fs::disk::symlink_metadata(source).map(|meta| CarriedMetadata {
+        created: None,
+        ..CarriedMetadata::of_local_link(source, &meta)
+    });
+    let others = cmdr_fs::extra_streams::carry_other_streams_at(source, link);
+    let kept = own.is_ok_and(|own| {
+        own.xattrs.is_empty() || !apply_staged(StagedItem::Link(link), &own, StagedTimes::default()).any_refused()
+    });
+    if !(others && kept) {
+        log::warn!(target: "transfer", "the copied link {} landed without all of its own attributes", LogPrivate::path(link));
+    }
 }
 
 /// `ERROR_PRIVILEGE_NOT_HELD`: no Developer Mode and no elevated token. A junction never

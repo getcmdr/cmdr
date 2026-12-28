@@ -36,7 +36,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 pub(crate) struct DestinationStreams {
     /// `Some(None)` once asked: a volume that can't say.
     keeps: OnceLock<Option<bool>>,
-    /// Originals whose copy got their own bytes alone, whatever the volume keeps
+    /// Originals whose copy lacks one of their streams, whatever the volume keeps
     /// ([`Self::note_copied_without`]).
     copied_without: Mutex<HashSet<PathBuf>>,
     #[cfg(test)]
@@ -59,9 +59,7 @@ impl DestinationStreams {
         self.keeps_at(landing) == Some(true)
     }
 
-    /// `original` was copied by the plain loop, which leaves every stream behind (Windows, where
-    /// `CopyFileExW` can't copy to that place).
-    #[allow(dead_code, reason = "only Windows' native copy has the plain loop stand in for it")]
+    /// `original`'s copy lacks a stream it has, though the drive could hold it.
     pub(crate) fn note_copied_without(&self, original: &Path) {
         self.copied_without.lock_ignore_poison().insert(original.to_path_buf());
     }

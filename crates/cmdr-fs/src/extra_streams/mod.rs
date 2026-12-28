@@ -3,8 +3,9 @@
 //! Windows' own copy drops them there without a word (#1841).
 //!
 //! What Windows writes by itself doesn't count ([`is_windows_own`]): its marks on a downloaded file,
-//! not a person's or an app's data, which File Explorer drops on a stick too. Nor does a sync app's
-//! own note on a file it holds (`crate::metadata::is_sync_note`). Every other named stream does, an
+//! not a person's or an app's data, which File Explorer drops on a stick too. Nor does a
+//! Mac's own mark on a download, or a sync app's note on a file it holds
+//! (`crate::metadata::is_sync_note`). Every other named stream does, an
 //! empty one included: Cmdr can't know what another app keeps there.
 //!
 //! macOS and Linux have no such streams, so there nothing is ever carried or dropped.
@@ -48,6 +49,25 @@ pub use platform::holds_extra_stream_at;
 ///
 /// When nothing could say.
 pub use platform::try_holds_extra_stream_at;
+
+#[cfg(target_os = "windows")]
+pub(crate) use platform::{
+    copy_stream, named_streams, open_item_itself, read_stream, read_stream_at, remove_stream, write_stream,
+};
+
+/// Copies every stream of the open `from` onto the open `to`, a new item, but for the ones that hold
+/// attributes (`crate::metadata::stream_names`), which go on with the metadata: another program's
+/// data, and Windows' own marks. For a path that lands an item without Windows' own copy. ❗ Before
+/// the dates. `false` when one that counts stayed behind. Always `true` on macOS and Linux.
+pub use platform::carry_other_streams;
+
+/// [`carry_other_streams`] between the items at two paths, folders and links too, ❌ never through a
+/// link.
+pub use platform::carry_other_streams_at;
+
+/// Whether the item at `copy` has every stream of `original` that counts, attributes included, each
+/// as long. ❗ `false` for any doubt. Always `true` on macOS and Linux.
+pub use platform::wears_every_stream_of;
 
 /// Whether the volume the open `file` is on keeps extra streams; `None` when Windows can't say, and
 /// always on macOS and Linux.

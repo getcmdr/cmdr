@@ -151,6 +151,22 @@ pub(crate) fn read_xattr_at(path: &Path, name: &OsStr) -> std::io::Result<Option
     xattr::get(path, name)
 }
 
+pub(crate) fn set_xattr_at(path: &Path, name: &OsStr, value: &[u8]) -> std::io::Result<()> {
+    xattr::set(path, name, value)
+}
+
+/// Asked for first, since removing an absent one answers each OS's own `ENOATTR`.
+pub(crate) fn remove_xattr_at(path: &Path, name: &OsStr) -> std::io::Result<()> {
+    match xattr::get(path, name)? {
+        None => Ok(()),
+        Some(_) => xattr::remove(path, name),
+    }
+}
+
+pub(crate) fn open_for_fork(path: &Path) -> std::io::Result<File> {
+    File::open(path)
+}
+
 pub(crate) fn xattrs_at(path: &Path) -> Vec<Xattr> {
     match xattr::list(path) {
         Ok(names) => names

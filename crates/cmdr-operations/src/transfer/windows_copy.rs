@@ -107,9 +107,13 @@ pub(super) fn copy_single_file_windows(
         let src_meta = src_file
             .metadata()
             .map_err(|e| classify_copy_io_error(&e, source, temp))?;
-        // Read whole: the source closes before the copy, and Windows has no resource fork
-        // to leave at it.
-        let carried = CarriedMetadata::of_local_file_wanting(&src_file, &src_meta, MetadataClasses::ALL);
+        // ❌ Not the xattrs: they're streams, which the call carries with every other one, or drops
+        // with them all (`dropped_streams`).
+        let carried = CarriedMetadata::of_local_file_wanting(
+            &src_file,
+            &src_meta,
+            MetadataClasses::ALL.without(MetadataClasses::XATTRS),
+        );
         let times = StagedTimes {
             modified: src_meta.modified().ok(),
             accessed: src_meta.accessed().ok(),

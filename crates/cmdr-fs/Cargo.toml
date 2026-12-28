@@ -190,6 +190,9 @@ ctor = { version = "1.0.15", default-features = false, optional = true }
 # This crate's OWN tests compile `testing` with the feature off, so they need `ctor`
 # the way they need the `tempfile` dev-dependency below.
 ctor = { version = "1.0.15", default-features = false }
+# A sync folder with an online-only file in it, for the cell that reads one's attributes
+# (`metadata/platform/windows_placeholder_tests.rs`). The version above.
+windows-sys = { version = "0.61", features = ["Win32_Storage_CloudFilters"] }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 # A browser's randomness source (`crypto.getRandomValues`) for the scratch-name

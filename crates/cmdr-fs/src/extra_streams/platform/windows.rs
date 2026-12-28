@@ -15,10 +15,13 @@ use windows_sys::Win32::Storage::FileSystem::{
 };
 
 use super::records;
+pub(crate) use super::records::NamedStream;
+pub(crate) use super::stream_io::{copy_stream, read_stream, read_stream_at, remove_stream, write_stream};
 
 const _: () = {
     assert!(offset_of!(FILE_STREAM_INFO, NextEntryOffset) == records::NEXT_ENTRY_OFFSET);
     assert!(offset_of!(FILE_STREAM_INFO, StreamNameLength) == records::STREAM_NAME_LENGTH);
+    assert!(offset_of!(FILE_STREAM_INFO, StreamSize) == records::STREAM_SIZE);
     assert!(offset_of!(FILE_STREAM_INFO, StreamName) == records::STREAM_NAME);
 };
 
@@ -48,8 +51,46 @@ pub fn try_holds_extra_stream_at(path: &Path) -> io::Result<bool> {
     })
 }
 
+/// What the filesystem lists for an item.
+enum Listed {
+    Records(Vec<u8>),
+    /// A folder with no stream.
+    Nothing,
+    /// More than NTFS keeps.
+    TooMany,
+}
+
 /// Whether `file`'s list of streams names an extra one.
 fn list_streams(file: &File) -> io::Result<bool> {
+    match read_records(file)? {
+        Listed::Records(bytes) => {
+            records::names_an_extra_stream(&bytes).ok_or_else(|| io::ErrorKind::InvalidData.into())
+        }
+        Listed::Nothing => Ok(false),
+        // A list this long holds more than the file's bytes and a download mark.
+        Listed::TooMany => Ok(true),
+    }
+}
+
+/// Every stream `file` holds beside its own bytes.
+///
+/// # Errors
+///
+/// `Unsupported` on a volume that keeps none (FAT, exFAT, some shares), or why the list didn't read.
+pub(crate) fn named_streams(file: &File) -> io::Result<Vec<NamedStream>> {
+    let records = read_records(file).map_err(|refusal| match volume_of_open_keeps_extra_streams(file) {
+        Some(false) => io::ErrorKind::Unsupported.into(),
+        Some(true) | None => refusal,
+    })?;
+    match records {
+        Listed::Records(bytes) => records::named_streams(&bytes),
+        Listed::Nothing => Some(Vec::new()),
+        Listed::TooMany => None,
+    }
+    .ok_or_else(|| io::ErrorKind::InvalidData.into())
+}
+
+fn read_records(file: &File) -> io::Result<Listed> {
     let mut words = FIRST_WORDS;
     while words <= MOST_WORDS {
         let mut buffer = vec![0u64; words];
@@ -60,21 +101,65 @@ fn list_streams(file: &File) -> io::Result<bool> {
             GetFileInformationByHandleEx(file.as_raw_handle(), FileStreamInfo, buffer.as_mut_ptr().cast(), size)
         };
         if ok != 0 {
-            // SAFETY: the same `size` bytes, initialized (zeroed, then written by the call), read as
-            // `u8`, which any bytes are, while `buffer` stays borrowed.
-            let bytes = unsafe { std::slice::from_raw_parts(buffer.as_ptr().cast::<u8>(), size as usize) };
-            return records::names_an_extra_stream(bytes).ok_or_else(|| io::ErrorKind::InvalidData.into());
+            return Ok(Listed::Records(
+                buffer.iter().flat_map(|word| word.to_ne_bytes()).collect(),
+            ));
         }
         let refusal = io::Error::last_os_error();
         match refusal.raw_os_error().and_then(|code| u32::try_from(code).ok()) {
             Some(ERROR_MORE_DATA) => words *= 4,
-            // A folder with no stream.
-            Some(ERROR_HANDLE_EOF) => return Ok(false),
+            Some(ERROR_HANDLE_EOF) => return Ok(Listed::Nothing),
             _ => return Err(refusal),
         }
     }
-    // A list this long holds more than the file's bytes and a download mark.
-    Ok(true)
+    Ok(Listed::TooMany)
+}
+
+/// See the re-export in `../mod.rs`.
+pub fn carry_other_streams(from: &File, to: &File) -> bool {
+    let streams = match named_streams(from) {
+        Ok(streams) => streams,
+        // A drive without streams has none to carry.
+        Err(e) => return e.kind() == io::ErrorKind::Unsupported,
+    };
+    let mut carried_all = true;
+    for stream in streams {
+        let name = String::from_utf16(&stream.name);
+        if name
+            .as_ref()
+            .is_ok_and(|name| crate::metadata::stream_names::xattr_of_stream(name).is_some())
+        {
+            continue;
+        }
+        if let Err(e) = copy_stream(from, to, &stream.name) {
+            log::debug!(target: "metadata", "an item's stream stayed behind: {e}");
+            carried_all &= name.is_ok_and(|name| records::is_bookkeeping(&name));
+        }
+    }
+    carried_all
+}
+
+/// See the re-export in `../mod.rs`.
+pub fn carry_other_streams_at(from: &Path, to: &Path) -> bool {
+    match (open_item_itself(from), open_item_itself(to)) {
+        (Ok(from), Ok(to)) => carry_other_streams(&from, &to),
+        _ => false,
+    }
+}
+
+/// See the re-export in `../mod.rs`.
+pub fn wears_every_stream_of(copy: &Path, original: &Path) -> bool {
+    let streams_at = |path| open_item_itself(path).and_then(|item| named_streams(&item));
+    let wanted = match streams_at(original) {
+        Ok(wanted) => wanted,
+        // A drive without streams has none to miss.
+        Err(e) => return e.kind() == io::ErrorKind::Unsupported,
+    };
+    let there = streams_at(copy).unwrap_or_default();
+    wanted
+        .iter()
+        .filter(|stream| !String::from_utf16(&stream.name).is_ok_and(|name| records::is_bookkeeping(&name)))
+        .all(|stream| there.contains(stream))
 }
 
 pub(crate) fn keeps_extra_streams(path: &Path) -> Option<bool> {
@@ -107,7 +192,7 @@ pub fn volume_of_open_keeps_extra_streams(file: &File) -> Option<bool> {
 }
 
 /// The item itself (a folder too, a link as the link), shared with everyone, its bytes unread.
-fn open_item_itself(path: &Path) -> io::Result<File> {
+pub(crate) fn open_item_itself(path: &Path) -> io::Result<File> {
     open_for_attributes(path, FILE_FLAG_OPEN_REPARSE_POINT)
 }
 
