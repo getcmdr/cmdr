@@ -18,6 +18,7 @@ use std::os::windows::fs::{FileExt as _, OpenOptionsExt as _};
 use std::os::windows::io::AsRawHandle as _;
 use std::path::PathBuf;
 
+use super::records::names_one_stream;
 use windows_sys::Win32::Foundation::FILETIME;
 use windows_sys::Win32::Storage::FileSystem::{
     DELETE, FILE_APPEND_DATA, FILE_DISPOSITION_INFO, FILE_FLAG_OPEN_NO_RECALL, FILE_FLAG_OPEN_REPARSE_POINT,
@@ -26,8 +27,8 @@ use windows_sys::Win32::Storage::FileSystem::{
     SetFileTime,
 };
 
-/// The longest value held in memory to put back after a write that failed: a sidecar's cap, far past
-/// any tag or comment. Only a resource fork is ever longer.
+/// The longest value written over, since it's held in memory to put back should the write fail: a
+/// sidecar's cap, far past any tag or comment. Only a resource fork is ever longer.
 const PUT_BACK_UP_TO: u64 = 16 * 1024 * 1024;
 
 /// How much of a stream a copy holds at once.
@@ -53,18 +54,18 @@ pub(crate) fn read_stream_at(item: &File, name: &[u16], buf: &mut [u8], position
 /// ❗ One that turned up meanwhile is refused, ❌ never written over: nobody has said whose it is.
 ///
 /// Written where it is, since NTFS renames no stream over one that holds something. When that
-/// fails, what it held is put back, and one this made goes again.
+/// fails, what it held is put back, and one this made goes again. One too long to put back
+/// ([`PUT_BACK_UP_TO`]) is refused untouched.
 pub(crate) fn write_stream(item: &File, name: &[u16], value: &[u8], is_there: bool) -> io::Result<()> {
     let stream = open_to_write(item, name, is_there)?;
     let held = if is_there {
-        match usize::try_from(stream_len(&stream)?) {
-            Ok(len) if len as u64 <= PUT_BACK_UP_TO => {
-                let mut held = vec![0; len];
-                read_whole(&stream, &mut held)?;
-                Some(held)
-            }
-            _ => None,
+        let len = stream_len(&stream)?;
+        if len > PUT_BACK_UP_TO {
+            return Err(io::ErrorKind::FileTooLarge.into());
         }
+        let mut held = vec![0; usize::try_from(len).map_err(|_| io::ErrorKind::FileTooLarge)?];
+        read_whole(&stream, &mut held)?;
+        Some(held)
     } else {
         None
     };
@@ -207,6 +208,9 @@ fn open_to_write(item: &File, name: &[u16], is_there: bool) -> io::Result<File> 
 }
 
 fn open(options: &mut OpenOptions, item: &File, name: &[u16]) -> io::Result<File> {
+    if !names_one_stream(name) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
     let mut path = path_of_open(item)?.into_os_string();
     path.push(":");
     path.push(OsString::from_wide(name));

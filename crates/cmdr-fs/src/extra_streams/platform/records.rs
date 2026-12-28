@@ -91,6 +91,15 @@ pub(super) fn named_streams(records: &[u8]) -> Option<Vec<NamedStream>> {
     walked.is_continue().then_some(streams)
 }
 
+/// Whether `name` can only be read as one stream's name, whatever path it's put behind. ❗ An empty
+/// one is the item's own bytes, and a separator leads somewhere else.
+pub(super) fn names_one_stream(name: &[u16]) -> bool {
+    !name.is_empty()
+        && !name
+            .iter()
+            .any(|unit| [0, b'/', b'\\', b':'].map(u16::from).contains(unit))
+}
+
 /// Whether the UTF-16 stream name `:name:$TYPE`, `size` bytes long, is one that counts; `None` for
 /// text of another shape. An empty name is a list with nothing in it.
 fn is_extra(name: &[u16], size: u64) -> Option<bool> {
@@ -230,6 +239,24 @@ mod tests {
             );
         }
         assert_eq!(names_an_extra_stream(&records(&[":extra:$DATA"])), Some(true));
+    }
+
+    /// ❗ What a server says a stream is called goes into a path, on this computer's disk too.
+    #[test]
+    fn a_name_that_could_lead_anywhere_but_to_a_stream_is_none() {
+        let named = |name: &str| names_one_stream(&name.encode_utf16().collect::<Vec<_>>());
+        for name in ["", ":$DATA", "a:$DATA", "..\\..\\other.txt", "a/b", "a\0"] {
+            assert!(!named(name), "{name:?}");
+        }
+        for name in [
+            "Zone.Identifier",
+            "com.apple.metadata\u{F022}_kMDItemUserTags",
+            "$DATA",
+            "..",
+            "a. ",
+        ] {
+            assert!(named(name), "{name:?}");
+        }
     }
 
     /// A list the filesystem filled nothing into: every byte is still zero.

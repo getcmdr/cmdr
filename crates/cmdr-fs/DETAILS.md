@@ -2353,9 +2353,10 @@ Mac's SMB client and a NAS put them. So a tag Cmdr writes on a Windows drive is 
 - **No write moves the Modified date.** NTFS dates the file for any stream written. Each writing handle is told to leave
   the dates alone (`SetFileTime`, all bits set) before its first byte. **Why not put the date back after**: a crash in
   between would leave the wrong one, and so would another program's save.
-- **A write that fails puts the old value back**, or removes a stream it made. **Why in place**: NTFS renames a stream
-  only onto a name that's free or empty (Microsoft's `FILE_RENAME_INFORMATION`), so a value can't be swapped in one
-  step. ❗ A power cut in the middle of a write can still cost the one attribute being written.
+- **A write that fails puts the old value back**, or removes a stream it made; one over a value past 16 MiB (only a fork
+  is) is refused untouched, since that couldn't be held to put back. **Why in place**: NTFS renames a stream only onto a
+  name that's free or empty (Microsoft's `FILE_RENAME_INFORMATION`), so a value can't be swapped in one step. ❗ A power
+  cut in the middle of a write can still cost the one attribute being written.
 - **The item itself, ❌ never a link's target** (`FILE_FLAG_OPEN_REPARSE_POINT`), and an online-only file stays in the
   cloud. A read-only file refuses a write and a removal, as a Mac's locked file does. ❗ A read-only folder refuses a
   write too, NTFS's own rule, though the bit there is only Explorer's mark on a customized one.

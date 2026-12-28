@@ -133,6 +133,21 @@ fn a_write_that_fails_keeps_the_old_value_and_the_date() {
     assert_eq!(modified(&file), long_ago());
 }
 
+/// A write holds the old value to put back, so one too long to hold is never begun.
+#[test]
+fn a_value_too_long_to_put_back_is_not_written_over() {
+    let dir = TestDir::new("windows_xattrs_too_long");
+    let file = dir.join("a.txt");
+    std::fs::write(&file, b"x").unwrap();
+    let fork = vec![7u8; (16 << 20) + 1];
+    set(&file, FORK, &fork).unwrap();
+    assert_eq!(
+        set(&file, FORK, b"a new fork").unwrap_err().kind(),
+        ErrorKind::FileTooLarge
+    );
+    assert!(get(&file, FORK) == Some(fork), "the old fork, whole");
+}
+
 /// ❗ Nothing of another program's is listed, read, replaced, or removed, even when asked by name.
 #[test]
 fn another_programs_streams_are_out_of_reach() {
