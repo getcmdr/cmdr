@@ -13,9 +13,16 @@ use super::judge_test::Verdict;
 use super::run_test::{Ran, Sitting};
 use crate::model_eval::{Attempt, pct, percentile, readable, spend_section};
 
-/// The summary as Markdown, and every class and start whose repeats didn't all pass. `not_started` counts what the budget
-/// kept from starting.
-pub(super) fn summary(sitting: &Sitting<'_>, not_started: usize) -> (String, Vec<String>) {
+/// What the budget kept from starting.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct NotStarted {
+    pub(super) turns: usize,
+    pub(super) judge_calls: usize,
+}
+
+/// The summary as Markdown, and what missed the bar: every class and start whose repeats didn't all pass, and turns that
+/// never ran, since a pass speaks for every repeat asked for. The judge moves no bar, so its missing calls don't either.
+pub(super) fn summary(sitting: &Sitting<'_>, not_started: NotStarted) -> (String, Vec<String>) {
     let home = homes::messy_downloads();
     let runs = sitting.runs();
     let judgments = readable(sitting.judgments());
@@ -27,10 +34,11 @@ pub(super) fn summary(sitting: &Sitting<'_>, not_started: usize) -> (String, Vec
     }
 
     let mut out = String::from("# Cleanup eval results\n\n");
-    if not_started > 0 {
+    let NotStarted { turns, judge_calls } = not_started;
+    if turns + judge_calls > 0 {
         let _ = writeln!(
             out,
-            "- ❗ The budget kept {not_started} calls from starting, so this is a part of the run.\n" // allowed-pluralize-noun: a dev-only count
+            "- ❗ The budget kept {turns} turns and {judge_calls} judge calls from starting, so this is a part of the run.\n" // allowed-pluralize-noun: a dev-only count
         );
     }
     let _ = writeln!(
@@ -38,6 +46,9 @@ pub(super) fn summary(sitting: &Sitting<'_>, not_started: usize) -> (String, Vec
         "- Asked, a run passes when it accounts for every item with no mistake. Woken, with no mistake.\n\n## Per class and start\n"
     );
     let mut misses = Vec::new();
+    if turns > 0 {
+        misses.push(format!("{turns} turns that never started")); // allowed-pluralize-noun: a dev-only count
+    }
     for (group, runs) in &groups {
         let passed = runs.iter().filter(|(ran, score)| passes(ran, score)).count();
         if passed < runs.len() {
@@ -212,7 +223,7 @@ mod tests {
         judge_runs(&sitting, &budget, &judge, "test-judge").await;
         assert_eq!(judge.calls_seen().len(), 2);
 
-        let (text, misses) = summary(&sitting, 0);
+        let (text, misses) = summary(&sitting, NotStarted::default());
         assert_eq!(misses, ["messy-downloads|Asked|Opus"]);
         assert!(
             text.contains("messy-downloads|Asked|Sonnet: 2 of 2 passed; 100% of items covered"),
@@ -228,7 +239,32 @@ mod tests {
         assert!(!text.contains("Sonnet|1` says something"), "{text}");
         assert!(text.contains("- app_state: 2"), "{text}");
         assert!(!text.contains("The budget kept"), "{text}");
-        assert!(summary(&sitting, 3).0.contains("The budget kept 3 calls from starting"));
+        let unjudged = NotStarted {
+            judge_calls: 3,
+            ..NotStarted::default()
+        };
+        let (text, misses) = summary(&sitting, unjudged);
+        assert!(
+            text.contains("The budget kept 0 turns and 3 judge calls from starting"),
+            "{text}"
+        );
+        assert_eq!(misses.len(), 1, "the judge moves no bar");
+    }
+
+    /// A budget too small for one turn runs nothing, and nothing failing isn't a pass.
+    #[tokio::test]
+    async fn turns_the_budget_kept_from_starting_are_a_miss() {
+        let dir = TestDir::new("home-eval-short");
+        let sitting = Sitting { out: &dir, width: 1 };
+        let llm = |_| scripted(script::cleanup_turns(script::groups(), script::REPLY));
+        let models = Models { slot: &slot, llm: &llm };
+        let jobs = plan_jobs(&[Class::Sonnet], &[Start::Asked], 3, 1.0);
+        let turns = run_jobs(&sitting, &Budget::new(0, 0), jobs, &models).await;
+        let not_started = NotStarted {
+            turns,
+            ..NotStarted::default()
+        };
+        assert_eq!(summary(&sitting, not_started).1, ["3 turns that never started"]);
     }
 
     /// The bar is every repeat: one bad run of three is a miss, and a run that never answered is one too.
@@ -245,7 +281,7 @@ mod tests {
             let models = Models { slot: &slot, llm: &llm };
             let jobs = plan_jobs(&[Class::Sonnet], &[Start::Woken], 3, 1.0);
             run_jobs(&sitting, &Budget::new(i64::MAX, 0), jobs, &models).await;
-            let (text, misses) = summary(&sitting, 0);
+            let (text, misses) = summary(&sitting, NotStarted::default());
             assert_eq!(misses, ["messy-downloads|Woken|Sonnet"], "{text}");
             assert!(text.contains("2 of 3 passed"), "{text}");
         }

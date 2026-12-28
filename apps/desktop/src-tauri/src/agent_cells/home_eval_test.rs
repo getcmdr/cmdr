@@ -21,7 +21,8 @@
 //! without an answer again, and counts what they all cost against the budget.
 //!
 //! Writes `runs.jsonl` (every staged group, call, reply, and note), `judgments.jsonl`, and `summary.md`, and fails when
-//! a class and start pair misses the bar: **every run passes `Score::passes`**, so one mistake in any repeat is a miss.
+//! a class and start pair misses the bar: **every run passes `Score::passes`**, so one mistake in any repeat is a miss,
+//! and so is a turn the budget kept from starting.
 //! The judge moves no bar. Read each of its flags yourself: it's a model too.
 
 #[path = "home_eval/judge_test.rs"]
@@ -81,7 +82,7 @@ async fn home_eval() {
         out: &out,
         width: env_number("CMDR_HOME_EVAL_JOBS").unwrap_or(2),
     };
-    let mut not_started = 0;
+    let mut not_started = report_test::NotStarted::default();
     if stages.contains("run") || stages.contains("judge") {
         let dollars: f64 = env_number("CMDR_HOME_EVAL_BUDGET_USD").expect("name a CMDR_HOME_EVAL_BUDGET_USD");
         #[allow(clippy::cast_possible_truncation, reason = "a budget is a few dollars")]
@@ -102,11 +103,11 @@ async fn home_eval() {
                 slot: &|class| slots[&class].clone(),
                 llm: &|class| -> Box<dyn AgentLlm> { Caller::cloud(class, &key, slots[&class].call).llm },
             };
-            not_started += run_jobs(&sitting, &budget, jobs, &models).await;
+            not_started.turns = run_jobs(&sitting, &budget, jobs, &models).await;
         }
         if stages.contains("judge") {
             let judge = Caller::cloud(Class::Opus, &key, JUDGE_CALL);
-            not_started += judge_runs(&sitting, &budget, judge.llm.as_ref(), Class::Opus.model()).await;
+            not_started.judge_calls = judge_runs(&sitting, &budget, judge.llm.as_ref(), Class::Opus.model()).await;
         }
     }
 
