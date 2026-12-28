@@ -564,6 +564,7 @@ impl ScanPreviews {
             tree: cached.tree,
             loops_left_out: cached.loops_left_out,
             out_of_reach: cached.out_of_reach,
+            unreadable: Vec::new(),
         })
     }
 }

@@ -104,6 +104,8 @@ pub struct ReadDir {
 /// Opens `path` for listing, like `std::fs::read_dir`.
 pub fn read_dir<P: AsRef<Path>>(path: P) -> io::Result<ReadDir> {
     let path = path.as_ref();
+    #[cfg(any(test, feature = "testing"))]
+    crate::testing::unreadable_folder::refuse_listing(path)?;
     let stream = platform::Stream::open(path)?;
     Ok(ReadDir::new(path, stream))
 }

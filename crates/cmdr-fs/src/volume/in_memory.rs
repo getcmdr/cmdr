@@ -263,6 +263,8 @@ pub struct InMemoryVolume {
     /// routes a folder into a destructive file-shaped branch. Set via
     /// [`Self::set_stat_failing`]. Empty by default.
     stat_failing: RwLock<HashMap<AppPathBuf, VolumeError>>,
+    /// [`Self::set_unreadable_folder`]. Empty by default.
+    unreadable_folders: RwLock<HashSet<AppPathBuf>>,
     /// What [`Volume::connection_state`] reports. `None` (the default) is a
     /// volume with no session at all; `Some` lets a test drive a code path gated
     /// on a live remote session without a server.
@@ -358,6 +360,7 @@ impl InMemoryVolume {
             refuses_links: false,
             delete_batches: std::sync::Mutex::new(Vec::new()),
             stat_failing: RwLock::new(HashMap::new()),
+            unreadable_folders: RwLock::new(HashSet::new()),
             connection_state: None,
             backend_kind: BackendKind::Local,
             own_alphabet_only: false,

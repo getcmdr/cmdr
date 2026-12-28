@@ -173,6 +173,18 @@ pub(super) async fn await_claimed_preview(
             );
             ScanWait::Proceed
         }
+        // A folder the preview couldn't open is no reason to stop for an operation that goes on past
+        // what fails (`carry_on.rs`): its own walk meets the folder again, and leaves it out.
+        ScanOutcome::Error(WriteOperationError::PermissionDenied { path, .. }) if state.carry_on.is_on() => {
+            previews.abandon_claim(&preview_id);
+            engine.manager().end_scan_wait(operation_id);
+            log::info!(
+                target: "copy",
+                "op={operation_id}: its preview couldn't open {}; the operation walks for itself",
+                LogPrivate::path(&path)
+            );
+            ScanWait::Proceed
+        }
         ScanOutcome::Error(error) => {
             previews.abandon_claim(&preview_id);
             engine.manager().end_scan_wait(operation_id);

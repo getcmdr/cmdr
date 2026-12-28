@@ -1,0 +1,47 @@
+//! A test's folder that won't open: an account without the rights gets that from the OS, and the root
+//! account tests run as in a container never does.
+
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use crate::ignore_poison::IgnorePoison;
+
+static FOLDERS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+/// How many there are, so the check costs one relaxed load while there is none.
+static COUNT: AtomicUsize = AtomicUsize::new(0);
+
+/// `EACCES`, or Windows' `ERROR_ACCESS_DENIED`.
+const NO_RIGHTS: i32 = if cfg!(windows) { 5 } else { 13 };
+
+/// While held, every listing of the folder over an OS path ([`crate::dir_read`]) is refused as one that
+/// the account has no rights to. The folder itself still stats, as such a one does.
+#[must_use = "the folder opens again when the guard drops"]
+pub struct UnreadableFolder(PathBuf);
+
+impl UnreadableFolder {
+    /// Refuses listing `dir`, a folder this test alone uses.
+    pub fn at(dir: &Path) -> Self {
+        let mut folders = FOLDERS.lock_ignore_poison();
+        folders.push(dir.to_path_buf());
+        COUNT.store(folders.len(), Ordering::Relaxed);
+        Self(dir.to_path_buf())
+    }
+}
+
+impl Drop for UnreadableFolder {
+    fn drop(&mut self) {
+        let mut folders = FOLDERS.lock_ignore_poison();
+        folders.retain(|dir| *dir != self.0);
+        COUNT.store(folders.len(), Ordering::Relaxed);
+    }
+}
+
+/// `Err` when a living [`UnreadableFolder`] refuses listing `dir`.
+pub(crate) fn refuse_listing(dir: &Path) -> io::Result<()> {
+    match COUNT.load(Ordering::Relaxed) != 0 && FOLDERS.lock_ignore_poison().iter().any(|held| held == dir) {
+        true => Err(io::Error::from_raw_os_error(NO_RIGHTS)),
+        false => Ok(()),
+    }
+}

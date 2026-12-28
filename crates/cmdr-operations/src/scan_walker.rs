@@ -90,6 +90,10 @@ pub(super) struct WalkContext<'a, E> {
     /// (`cmdr_fs::listed_once`), by the path its row spells, once per row. The caller owes it an
     /// answer: the item stays, and the person hears so.
     pub(super) on_out_of_reach: &'a dyn Fn(&Path),
+    /// Asked about each folder that wouldn't open: `true` leaves it out, unlisted and uncounted, and the
+    /// walk goes on. The caller then owes it an answer: it stays where it is, and the person hears so.
+    /// `false` fails the walk with [`Self::on_io_error`].
+    pub(super) on_unreadable_folder: &'a dyn Fn(&Path, &std::io::Error) -> bool,
     /// `Some` stops the walk at a directory another filesystem is mounted on
     /// (`mount_boundary::is_mount_boundary`), failing with this error for that
     /// mount point. A delete's walks set it, its preview's included: a delete
@@ -473,7 +477,16 @@ impl<E> Walk<'_, '_, E> {
                     Children::Cached(cached.into_iter())
                 }
                 None => {
-                    let entries = cmdr_fs::dir_read::read_dir(path).map_err(|e| (ctx.on_io_error)(path, e))?;
+                    let entries = match cmdr_fs::dir_read::read_dir(path) {
+                        Ok(entries) => entries,
+                        Err(e) if (ctx.on_unreadable_folder)(path, &e) => {
+                            // Nothing below it was met, so it's the last one noted.
+                            self.dirs.pop();
+                            self.tick_after(path);
+                            return Ok(None);
+                        }
+                        Err(e) => return Err((ctx.on_io_error)(path, e)),
+                    };
                     let mut rows = ListedOnce::default();
                     let mut repeated = Vec::new();
                     let kept: Vec<PathBuf> = entries

@@ -28,7 +28,7 @@ use super::super::copy::{
     JournalDestUnder, LoopTotals, apply_created_dirs_metadata, apply_dir_remap, copy_single_item,
     create_scanned_dirs_at_destination, leave_out_failed,
 };
-use super::super::failed_local::{FailedLocal, Place};
+use super::super::failed_local::{FailedLocal, Place, leave_out_unreadable};
 use super::super::links_left_out::LinksLeftOut;
 use super::super::named_destination::Landings;
 use super::MoveTransaction;
@@ -134,6 +134,11 @@ pub(in crate::transfer) fn move_with_staging(
             WriteOperationType::Move,
         )?
     };
+
+    // Before anything is staged. ❗ What wouldn't open stays, with every folder above it: it's in no list
+    // that Phase 4 removes, and Phase 4 hears of it (`skipped_source_paths`).
+    let final_landings = Landings::new(sources, destination, &config.leaves);
+    leave_out_unreadable(state, &scan_result.unreadable, |folder| final_landings.of(folder))?;
 
     // What no path reaches stays, with its folder: Phase 4 removes only what landed.
     crate::out_of_reach::note_unreached_paths(state, &scan_result.out_of_reach);
@@ -267,6 +272,7 @@ pub(in crate::transfer) fn move_with_staging(
     );
 
     let mut tracker = SourceItemTracker::new(&scan_result.files);
+    tracker.note_unreadable(sources, &scan_result.unreadable);
     let mut links = LinksLeftOut::new(sources, &scan_result.files);
 
     // The originals Phase 2 actually staged. Phase 4 removes THIS list, so a
@@ -278,7 +284,11 @@ pub(in crate::transfer) fn move_with_staging(
     // consults this for what it SAYS about a source (the ledger above already
     // decides what it removes). Holds whole top-level sources (a single-file /
     // type-mismatch Skip) and per-child paths inside a directory merge.
-    let mut skipped_source_paths: HashMap<PathBuf, NotLanded> = HashMap::new();
+    let mut skipped_source_paths: HashMap<PathBuf, NotLanded> = scan_result
+        .unreadable
+        .iter()
+        .map(|folder| (folder.path.clone(), NotLanded::FAILED))
+        .collect();
 
     let copy_result: Result<(), WriteOperationError> = (|| {
         for file_info in &scan_result.files {
@@ -661,6 +671,7 @@ pub(in crate::transfer) fn move_with_staging(
                     original: source,
                     is_folder: is_real_directory(source),
                     files: staged.count(),
+                    is_uncounted: false,
                     place: &place,
                 };
                 if !failed.is_left_out(state, &error) {

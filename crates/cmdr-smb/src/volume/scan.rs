@@ -139,9 +139,12 @@ impl SmbVolume {
                 let listed_smb = self.smb_path_of(&self.to_display_path(&folder_smb))?;
                 // A listing a dropped share cut off runs again once the scan's
                 // owner has waited it out; nothing below counts until it answers.
-                let listing = boundary
+                let listed = boundary
                     .through_outages(&folder_caller, || self.list_smb_directory_with_nodes(&listed_smb))
-                    .await?;
+                    .await;
+                let Some(listing) = boundary.or_unreadable(&folder_caller, listed.map(Some))? else {
+                    continue;
+                };
                 // The folder's own id, from its `.` row, so a link straight back
                 // to it (or to the walk's root) is caught on the first lap.
                 let descent = descent.named(listing.own_node);

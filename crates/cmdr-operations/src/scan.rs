@@ -16,11 +16,14 @@ use std::time::Duration;
 
 use super::cancellable::run_cancellable_scoped;
 use super::endings::NotLanded;
+use super::error_classification::classify_io_error;
 use super::event_sinks::OperationEventSink;
 use super::mount_boundary::refused_at;
 use super::protected_check::{self, Unchecked, Verdict};
+use super::scan_cache::UnreadableFolder;
 use super::scan_walker::{WalkContext, walk_dir_recursive};
 use super::transfer::volume::{PathRole, failed_path_text, map_volume_error};
+use cmdr_fs::os_error::OsErrorClass;
 use cmdr_operation_log::types::SkipReason;
 
 use super::state::{ScanResult, WriteOperationState};
@@ -198,7 +201,23 @@ fn scan_sources_internal(
     };
     let loops_left_out = std::cell::RefCell::new(Vec::new());
     let out_of_reach = std::cell::RefCell::new(Vec::new());
+    let unreadable = std::cell::RefCell::new(Vec::new());
     let ctx = WalkContext {
+        // ❗ Only the rights to it, by the OS's own code: any other failure may be the whole drive's.
+        on_unreadable_folder: &|path, error| {
+            let no_rights = matches!(
+                OsErrorClass::of_io(error),
+                Some(OsErrorClass::AccessDenied | OsErrorClass::NotPermitted)
+            );
+            let is_left_out = no_rights && state.carry_on.is_on();
+            if is_left_out {
+                unreadable.borrow_mut().push(UnreadableFolder {
+                    path: path.to_path_buf(),
+                    error: classify_io_error(error, crate::wire_paths::engine_text(path)),
+                });
+            }
+            is_left_out
+        },
         on_out_of_reach: &|path| out_of_reach.borrow_mut().push(path.to_path_buf()),
         sidecars: &sidecars,
         os_junk: state.os_junk,
@@ -323,6 +342,7 @@ fn scan_sources_internal(
         tree: None,
         loops_left_out: loops_left_out.into_inner(),
         out_of_reach: out_of_reach.into_inner(),
+        unreadable: unreadable.into_inner(),
     })
 }
 

@@ -81,6 +81,7 @@ fn item(path: &str, is_folder: bool, original_stands: bool) -> NotTransferredIte
         path: path.to_owned(),
         is_folder,
         files: 1,
+        holds_uncounted: false,
         reason: WriteOperationError::FileLocked { path: path.to_owned() },
         original_stands,
     }

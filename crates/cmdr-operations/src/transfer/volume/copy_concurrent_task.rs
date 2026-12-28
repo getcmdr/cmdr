@@ -330,6 +330,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
                 dest: &dest_path,
                 is_folder: source_is_dir,
                 files: 1,
+                is_uncounted: false,
                 replaces: replaces.overwrites(),
             };
             if ends.leaves_out_source(failed, leaves, false, &e).await {

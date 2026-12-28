@@ -143,6 +143,7 @@ impl ConcurrentCopy<'_> {
                         dest: &dest_item_path,
                         is_folder: source_is_dir,
                         files: 1,
+                        is_uncounted: false,
                         replaces: true,
                     };
                     let leaves = SourceHint::leaves_of(source_hint);

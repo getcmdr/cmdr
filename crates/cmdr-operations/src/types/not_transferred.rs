@@ -13,7 +13,8 @@ use super::WriteOperationError;
 pub struct NotTransferred {
     /// How many files these are, the ones `items` has no room for included: a folder that failed
     /// whole counts every file in it, or 1 where the move would have renamed it as the one item it is
-    /// (inside one volume). Never 0.
+    /// (inside one volume). Never 0. ❗ At least so many, where an item
+    /// [holds more than anybody could count](NotTransferredItem::holds_uncounted).
     pub files: usize,
     /// The first ones, in the order they failed. Capped, so `files` can be far more.
     pub items: Vec<NotTransferredItem>,
@@ -30,6 +31,9 @@ pub struct NotTransferredItem {
     /// How many files it is: 1, or what a folder holds. A folder counts as 1 where it's empty, nobody
     /// could count it, or the move would have renamed it whole.
     pub files: usize,
+    /// It's a folder that holds what nobody counted: itself or a folder in it wouldn't open, or the move
+    /// would have renamed it whole. `files` says only what is known then, ❌ never what the folder holds.
+    pub holds_uncounted: bool,
     /// Why. Its own `path` may name the destination, where that is what refused.
     pub reason: WriteOperationError,
     /// Something that was at the destination before still has the name this was to take: after a

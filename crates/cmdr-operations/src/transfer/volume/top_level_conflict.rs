@@ -120,6 +120,7 @@ impl TopLevelConflicts {
                     dest: &initial_dest,
                     is_folder: ends.is_a_folder(&source_path, source_is_directory_hint).await,
                     files: 1,
+                    is_uncounted: false,
                     replaces: true,
                 };
                 let leaves = SourceHint::leaves_of(source_hint);

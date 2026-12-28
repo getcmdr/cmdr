@@ -246,6 +246,18 @@ impl InMemoryVolume {
         self.stat_failing.write_ignore_poison().insert(normalized, error);
     }
 
+    /// Test helper: the account may not list `folder`, for a pane, a copy, or a scan, as a server or a
+    /// disk says of a folder without the rights. It still stats.
+    pub fn set_unreadable_folder(&self, folder: &(impl FixturePath + ?Sized)) {
+        let normalized = self.normalize(&folder.fixture_path()).into_owned();
+        self.unreadable_folders.write_ignore_poison().insert(normalized);
+    }
+
+    /// Every folder lists again.
+    pub fn clear_unreadable_folders(&self) {
+        self.unreadable_folders.write_ignore_poison().clear();
+    }
+
     /// Every stat answers again.
     pub fn clear_stats_failing(&self) {
         self.stat_failing.write_ignore_poison().clear();

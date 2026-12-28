@@ -166,6 +166,7 @@ pub(super) async fn move_same_volume_item(item: SameVolumeItem) -> Result<Transf
         is_folder: ends.is_a_folder(&source, seen.is_folder.get().copied()).await,
         // The unit of a rename is the item, whatever it holds.
         files: 1,
+        is_uncounted: true,
         replaces,
     };
     if ends.leaves_out_as(failed, &error).await {

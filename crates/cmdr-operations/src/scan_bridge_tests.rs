@@ -232,6 +232,34 @@ async fn an_operation_consumes_its_previews_result_rather_than_re_walking() {
 // The terminal-outcome contract
 // ============================================================================
 
+/// ❗ A preview that met a folder it has no rights to open ends the operation, as every failure does. One
+/// told to carry on past a failure walks for itself instead, and leaves that folder out.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_preview_stopped_by_a_closed_folder_ends_only_an_operation_that_stops() {
+    for carries_on in [false, true] {
+        let engine = TestOperations::with(|b| if carries_on { b.carrying_on_past_failures() } else { b });
+        let (events, _, preview_id, _dir) = start_copy_awaiting_preview(&engine, "scanwait-closed").await;
+        engine.stores().previews().settle_preview(
+            &preview_id,
+            ScanOutcome::Error(WriteOperationError::permission_denied(
+                "/src/closed".to_string(),
+                "no",
+                None,
+                None,
+                None,
+            )),
+            None,
+        );
+        wait_until_async(WAIT, "an ending", || {
+            !events.errors.lock().expect("collector mutex").is_empty()
+                || !events.complete.lock().expect("collector mutex").is_empty()
+        })
+        .await;
+        let completed = events.complete.lock().expect("collector mutex").len();
+        assert_eq!(completed, usize::from(carries_on), "carries on: {carries_on}");
+    }
+}
+
 /// A preview that errored fails its operation with the walk's own failure,
 /// unchanged. Unimplementable against a bare "the preview finished" pulse,
 /// which is how this pins the outcome contract rather than a completion signal.

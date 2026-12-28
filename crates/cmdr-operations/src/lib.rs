@@ -96,6 +96,8 @@ mod carry_on_drive_tests;
 #[cfg(test)]
 mod carry_on_local_tests;
 #[cfg(test)]
+mod carry_on_unreadable_tests;
+#[cfg(test)]
 mod carry_on_volume_tests;
 mod check_ended;
 mod compress_estimate;

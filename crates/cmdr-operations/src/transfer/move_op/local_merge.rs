@@ -210,6 +210,7 @@ impl LocalMerge<'_, '_> {
                 Some(_) if is_folder => files_under(&child),
                 _ => 1,
             },
+            is_uncounted: self.staged.is_none(),
             place: &place,
         };
         if !failed.is_left_out(self.state, error) {

@@ -382,9 +382,10 @@ fn walk_directory<'a>(
                 boundary.dir(&dir).await?;
                 // A listing a dropped session cut off runs again once the owner has
                 // waited it out; its entries are counted only after it answers.
-                let entries = boundary
+                let listed = boundary
                     .through_outages(&dir, || unless_stopped(source, boundary, source.scan_list(&dir)))
-                    .await?;
+                    .await;
+                let entries = boundary.or_unreadable(&dir, listed)?;
                 inside.push((dir, entries.into_iter()));
             }
             let Some((dir, entries)) = inside.last_mut() else {

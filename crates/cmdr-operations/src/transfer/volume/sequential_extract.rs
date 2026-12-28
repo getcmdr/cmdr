@@ -434,6 +434,7 @@ async fn leaves_member_out(
         dest: &planned.dest_path,
         is_folder: false,
         files: 1,
+        is_uncounted: false,
         replaces: planned.replaces.overwrites(),
     };
     if !ends.leaves_out(failed, error).await {
