@@ -54,6 +54,9 @@ Read this before adding, wiping, or reorganizing a spec.
   baseline that lends nothing), `admit` judging writes to run unattended or queue, a store only Cmdr's signature reaches
   on macOS, the dialog, Settings > Agents, the menu bar's announcements, attribution per agent, TC4b's sealed stamp, and
   the signing work with what David does when. Issue: [#1994](https://github.com/getcmdr/cmdr/issues/1994).
+- `cli-output-contract.md`: **A script that runs `cmdr <verb>` needs an output it can count on.** The contract: how a
+  tool becomes a command, the JSON for answers, refusals, and progress, the exit codes, waiting, `cmdr status`, what's
+  stable, and the cards that build it. Issue: [#1995](https://github.com/getcmdr/cmdr/issues/1995).
 - `network-flow-control-plan.md`: **Uploads to a network server run at fixed limits, so a NAS with a slow disk gets
   flooded until it stops answering** (a 155 GB copy died that way). One latency-driven controller per destination lane
   in `cmdr-operations`, for SMB, SFTP, and WebDAV: a live-resizable file window plus SMB's byte cap, an adaptive
