@@ -17,6 +17,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 use super::records;
 pub(crate) use super::records::NamedStream;
 pub(crate) use super::stream_io::{copy_stream, read_stream, read_stream_at, remove_stream, write_stream};
+use crate::metadata::stream_names::{is_cleared, xattr_of_stream};
 
 const _: () = {
     assert!(offset_of!(FILE_STREAM_INFO, NextEntryOffset) == records::NEXT_ENTRY_OFFSET);
@@ -125,10 +126,7 @@ pub fn carry_other_streams(from: &File, to: &File) -> bool {
     let mut carried_all = true;
     for stream in streams {
         let name = String::from_utf16(&stream.name);
-        if name
-            .as_ref()
-            .is_ok_and(|name| crate::metadata::stream_names::xattr_of_stream(name).is_some())
-        {
+        if name.as_ref().is_ok_and(|name| xattr_of_stream(name).is_some()) {
             continue;
         }
         if let Err(e) = copy_stream(from, to, &stream.name) {
@@ -158,7 +156,13 @@ pub fn wears_every_stream_of(copy: &Path, original: &Path) -> bool {
     let there = streams_at(copy).unwrap_or_default();
     wanted
         .iter()
-        .filter(|stream| !String::from_utf16(&stream.name).is_ok_and(|name| records::is_bookkeeping(&name)))
+        .filter(|stream| {
+            // An attribute that was cleared is none, so no copy puts it on.
+            !String::from_utf16(&stream.name).is_ok_and(|name| {
+                records::is_bookkeeping(&name)
+                    || xattr_of_stream(&name).is_some_and(|xattr| is_cleared(&xattr, stream.size))
+            })
+        })
         .all(|stream| there.contains(stream))
 }
 

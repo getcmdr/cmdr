@@ -342,4 +342,11 @@ fn the_other_streams_are_carried_beside_the_attributes() {
     assert!(!wears_every_stream_of(&to, &from), "the tags are still missing");
     set(&to, TAGS, b"red").unwrap();
     assert!(wears_every_stream_of(&to, &from));
+
+    // A cleared attribute is none, so a copy without it lacks nothing.
+    std::fs::write(stream(&from, "AFP_AfpInfo"), b"").unwrap();
+    std::fs::write(stream(&from, "AFP_Resource"), b"").unwrap();
+    assert!(wears_every_stream_of(&to, &from));
+    std::fs::write(stream(&from, "AFP_Resource"), b"a fork").unwrap();
+    assert!(!wears_every_stream_of(&to, &from));
 }

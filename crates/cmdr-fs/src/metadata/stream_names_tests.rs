@@ -139,3 +139,13 @@ fn finder_info_sits_in_the_sixty_bytes_macs_and_samba_use() {
     assert_eq!(afp_info_with(b"another program's", &info), None);
     assert_eq!(finder_info_in(b"another program's"), None);
 }
+
+/// Only the two `AFP_` ones: any other attribute may be empty and still be there.
+#[test]
+fn an_empty_fork_or_finder_info_was_cleared() {
+    for name in [FINDER_INFO_XATTR, RESOURCE_FORK_XATTR] {
+        assert!(is_cleared(name, 0));
+        assert!(!is_cleared(name, 1));
+    }
+    assert!(!is_cleared("com.apple.metadata:_kMDItemUserTags", 0));
+}

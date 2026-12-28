@@ -13,7 +13,7 @@ use std::path::Path;
 
 use super::super::items::{MARK_OF_THE_WEB_XATTR, StagedItem, Xattr};
 use super::super::stream_names::{
-    FINDER_INFO_XATTR, RESOURCE_FORK_XATTR, afp_info_with, finder_info_in, stream_of_xattr, xattr_of_stream,
+    FINDER_INFO_XATTR, RESOURCE_FORK_XATTR, afp_info_with, finder_info_in, is_cleared, stream_of_xattr, xattr_of_stream,
 };
 use super::super::{ClassOutcome, FORK_STREAM_THRESHOLD};
 use super::imp::native_spelling;
@@ -30,15 +30,13 @@ struct Kept {
     size: u64,
 }
 
-/// The attributes `item` has. An empty fork or Finder Info is how one that was cleared looks, and Macs
-/// show neither.
+/// The attributes `item` has, but for a [cleared](is_cleared) one.
 fn kept_on(item: &File) -> io::Result<Vec<Kept>> {
     Ok(named_streams(item)?
         .into_iter()
         .filter_map(|stream| {
             let xattr = xattr_of_stream(&String::from_utf16(&stream.name).ok()?)?;
-            let cleared = stream.size == 0 && (xattr == FINDER_INFO_XATTR || xattr == RESOURCE_FORK_XATTR);
-            (!cleared).then_some(Kept {
+            (!is_cleared(&xattr, stream.size)).then_some(Kept {
                 xattr,
                 stream: stream.name,
                 size: stream.size,
