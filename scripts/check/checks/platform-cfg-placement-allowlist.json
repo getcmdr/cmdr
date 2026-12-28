@@ -16,8 +16,8 @@
       "outsideSeam": 5
     },
     "apps/desktop/src-tauri/src/child_window_lifecycle/ledger.rs": {
-      "negated": 2,
-      "outsideSeam": 2
+      "negated": 1,
+      "outsideSeam": 1
     },
     "apps/desktop/src-tauri/src/child_window_lifecycle/mod.rs": {
       "negated": 3,
@@ -25,7 +25,7 @@
     },
     "apps/desktop/src-tauri/src/clipboard/mod.rs": {
       "negated": 3,
-      "outsideSeam": 15
+      "outsideSeam": 13
     },
     "apps/desktop/src-tauri/src/commands/confirm_dialog.rs": {
       "negated": 3,
@@ -109,7 +109,7 @@
       "outsideSeam": 1
     },
     "apps/desktop/src-tauri/src/intl/format_locale.rs": {
-      "outsideSeam": 6
+      "outsideSeam": 5
     },
     "apps/desktop/src-tauri/src/ipc.rs": {
       "outsideSeam": 9
@@ -174,8 +174,7 @@
       "outsideSeam": 2
     },
     "apps/desktop/src-tauri/src/quick_look/mod.rs": {
-      "negated": 1,
-      "outsideSeam": 3
+      "outsideSeam": 2
     },
     "apps/desktop/src-tauri/src/quit/relaunch.rs": {
       "outsideSeam": 18

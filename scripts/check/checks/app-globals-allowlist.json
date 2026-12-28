@@ -160,7 +160,7 @@
       "calls": 1
     },
     "mtp": {
-      "globals": 5,
+      "globals": 4,
       "calls": 3
     },
     "multi_rename": {
