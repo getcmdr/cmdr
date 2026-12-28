@@ -10,7 +10,8 @@
 //!
 //! macOS and Linux have no such streams, so there nothing is ever carried or dropped.
 
-mod platform;
+/// `metadata`'s Windows arm reads and writes one stream at a time through it.
+pub(crate) mod platform;
 
 use std::path::Path;
 
@@ -49,11 +50,6 @@ pub use platform::holds_extra_stream_at;
 ///
 /// When nothing could say.
 pub use platform::try_holds_extra_stream_at;
-
-#[cfg(target_os = "windows")]
-pub(crate) use platform::{
-    copy_stream, named_streams, open_item_itself, read_stream, read_stream_at, remove_stream, write_stream,
-};
 
 /// Copies every stream of the open `from` onto the open `to`, a new item, but for the ones that hold
 /// attributes (`crate::metadata::stream_names`), which go on with the metadata: another program's

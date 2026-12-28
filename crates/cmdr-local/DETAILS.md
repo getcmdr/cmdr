@@ -560,7 +560,7 @@ nearly every method and hide which answers are real.
   the attributes ride as user flags, ❌ not as a mode. **Why**: they are what Finder's Hidden and Locked are on macOS,
   so a copy between the two OSes (over SMB too, `cmdr-smb`'s `user_flags_of`) keeps them by the classes the engine
   already carries, and a POSIX mode's `0444` has no honest Windows reading for a folder (its read-only bit is Explorer's
-  customization marker). The mode and xattrs stay `NotApplicable`; append-only and no-dump have no attribute.
+  customization marker). The mode stays `NotApplicable`; append-only and no-dump have no attribute.
 - **Write access** (`write_access_at`, `src/platform/local_windows/write_access.rs`) asks two things of the nearest
   folder that exists: the volume's `FILE_READ_ONLY_VOLUME` flag (`GetVolumeInformationByHandleW`) and whether the
   folder's DACL grants this process's token `FILE_ADD_FILE` (`AccessCheck`). What the two mean together is
@@ -581,12 +581,12 @@ nearly every method and hide which answers are real.
   link has a DACL of its own (`write_access_of_a_folder_link_is_its_targets`). A folder that can't say where it is (a
   server may refuse that below a folder this user can't list) is taken to be where the nearest level above it that can
   say is (`may_be_on_a_share`), ❌ never where its text says: `C:\nas\team` may sit on a share through `C:\nas`.
-- **Decision**: no xattrs yet (`supports_xattrs` false), ❌ not alternate data streams as they are. **Why**: the
-  contract doesn't map onto streams cleanly (#1375): an xattr name holds `:`, which a stream name can't, so it needs the
-  same private-use mapping macOS's SMB client and Samba's `fruit` use or a tag reads as another attribute over SMB;
-  writing a stream bumps the file's last-write time, where `setxattr` doesn't, so tagging would change Modified; a
-  file's stream list mixes in `Zone.Identifier` (Mark of the Web, tasks 36 and 37) and other apps' streams; FAT and
-  exFAT hold none, while `supports_xattrs` is one backend-wide answer; and `link:stream` follows a link.
+- **Xattrs are NTFS streams** (`crates/cmdr-fs/DETAILS.md` § "Extended attributes on Windows"), through the body both
+  siblings share, `src/xattrs.rs`. **Decision**: whether the drive keeps any is learned once per volume, on the side,
+  after its first good listing (`local_windows/drive_streams.rs`), and until then `supports_xattrs` and `metadata_caps`
+  say yes. **Why**: both answer without touching a path, asking a dead share can take minutes, and a wrong yes costs
+  nothing: each write asks its own item's drive, answers `NotSupported`, and a copy counts the loss. The answer is the
+  root's; a stick mounted in a folder of `C:` is told apart by those same per-item answers.
 - **Decision**: no owner name on Windows (`FileEntry::owner` stays empty, its "unknown"). **Why**: a Windows owner is a
   SID in each entry's security descriptor, a handle open per entry, about doubling a listing's cost, and nothing shows
   `FileEntry::owner` on any OS today (the About card's owner is the app that made a file). Reading it only on a single
@@ -594,7 +594,7 @@ nearly every method and hide which answers are real.
   owner on demand.
 
 What's real and what's stubbed, by name: the windows-port plan, § "Windows build state" and task 35's entry. Every
-capability not yet real keeps the trait's conservative default (xattrs), so nothing answers by guessing.
+capability not yet real keeps the trait's conservative default, so nothing answers by guessing.
 `local_conformance_test.rs` and `local_volume_test.rs` run on Windows too, each cell the Windows volume can't keep yet
 ignored there (`cfg_attr(target_os = "windows", ignore = …)`) with what it lacks; their folder-link cells build a
 junction there (`local_conformance_test::link_to_folder`, `mklink /J`, which needs no privilege).
@@ -735,9 +735,8 @@ Both siblings answer "Change attributes" through `attributes.rs`: three `Volume`
 
 - **Every OS by default.** A cell over `LocalVolume` builds its folder with `AppTestDir` and its volume with
   `test_support::volume_at`, and runs on macOS, Linux, and Windows; a cell the Windows volume can't keep yet is
-  `cfg_attr(target_os = "windows", ignore = …)` with what it lacks (metadata, links, xattrs), a named debt that turns on
-  when the capability lands. Only a file or module that needs a POSIX or Win32 feature is gated, with the reason on the
-  gate.
+  `cfg_attr(target_os = "windows", ignore = …)` with what it lacks, a named debt that turns on when the capability
+  lands. Only a file or module that needs a POSIX or Win32 feature is gated, with the reason on the gate.
 - `local_conformance_test.rs` (every OS): the shared `cmdr_fs::volume::conformance` assertions, the way every crate
   backend keeps its own. The roster and what each defends: `crates/cmdr-fs/DETAILS.md` § "The shared assertions in
   `volume::conformance`".

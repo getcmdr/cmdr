@@ -768,8 +768,9 @@ there; Cmdr says it, twice:
 - **Decision: what Windows writes by itself never counts** (`cmdr_fs::extra_streams::is_windows_own`): the download mark
   `Zone.Identifier`, SmartScreen's beside it, and Explorer's on a `Thumbs.db`. None is a person's data. On every
   downloaded file they'd turn the note into noise and keep the original on every move, and File Explorer drops them on a
-  stick too. Nor does a sync app's own note (`cmdr_fs::metadata::is_sync_note`), which Dropbox puts on every file. Any
-  other name counts, an empty stream included, since Cmdr can't know what it means to its app.
+  stick too. Nor does a Mac's `com.apple.quarantine`, or a sync app's own note (`cmdr_fs::metadata::is_sync_note`),
+  which Dropbox puts on every file. Any other name counts, an empty stream included, since Cmdr can't know what it means
+  to its app.
 - **A copy onto NTFS pays one question per operation, ❌ nothing per file.** `DestinationStreams` asks the volume for
   its `FILE_NAMED_STREAMS` flag at the first item (one open, one call), and every later file reads that answer from
   memory. Only a drive that drops streams makes the engine list them, with one call on the handle the copy already
@@ -782,11 +783,13 @@ there; Cmdr says it, twice:
   with the dialog), so nothing has to cancel it. Only the boot drive's scan lists its items; every other drive's counts
   them through its volume (`CachedScanResult::native_tops`), so the look walks those again, only when the destination
   drops streams.
-- **The chunked fallback counts on every drive**: it copies the file's own bytes alone, NTFS or not. A move notes each
-  file that went that way (`DestinationStreams::note_copied_without`), so its original stays for its streams even where
-  the drive keeps them: the dialog never warns about such a drive.
-- **Gaps**: a folder's streams aren't carried, onto NTFS either (the windows-port plan, § "Windows build state"), and
-  only a drive that couldn't hold them counts as a loss. A compress packs none and says nothing.
+- **What lands without `CopyFileExW` carries the streams itself**: the chunked fallback, a folder the copy creates, a
+  link, and a zip that's edited. The attributes among them go on with the metadata, the rest through
+  `cmdr_fs::extra_streams::carry_other_streams`, both before the dates. The copy is then compared with its source
+  (`wears_every_stream_of`): a file or folder that lacks a stream counts, and a move leaves its original
+  (`DestinationStreams::note_copied_without`) even where the drive keeps streams, since the dialog never warns about
+  such a drive. A link only logs.
+- **Gaps**: a compress packs none and says nothing.
 - Pinned on the Windows lane by `stream_losses_tests.rs` (whose sweep cells play the streams, so they run everywhere)
   and `crates/cmdr-fs/src/extra_streams/`, whose record reader is tested everywhere. No test can mount a FAT stick, so
   its cells preset the drive's answer; Wine keeps no streams at all.

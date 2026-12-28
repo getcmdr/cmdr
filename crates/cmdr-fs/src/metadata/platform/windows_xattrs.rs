@@ -17,7 +17,7 @@ use super::super::stream_names::{
 };
 use super::super::{ClassOutcome, FORK_STREAM_THRESHOLD};
 use super::imp::native_spelling;
-use crate::extra_streams::{
+use crate::extra_streams::platform::{
     copy_stream, named_streams, open_item_itself, read_stream, read_stream_at, remove_stream,
     volume_of_open_keeps_extra_streams, write_stream,
 };
@@ -137,7 +137,6 @@ fn read_leaving(file: &File, whole_up_to: u64) -> (Vec<Xattr>, Option<u64>) {
                     value,
                 }),
                 Err(e) => {
-                    // allowed-log-private: an xattr key (`com.apple.…`), the triage clue, not a file's name
                     log::debug!(target: "metadata", "couldn't read xattr {:?}: {e}", kept.xattr);
                     None
                 }

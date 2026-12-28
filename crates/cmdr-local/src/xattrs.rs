@@ -51,7 +51,6 @@ pub(crate) async fn list_many(paths: Vec<Result<PathBuf, VolumeError>>) -> Vec<X
 }
 
 fn read_one(path: &Path, name: &str, mode: XattrReadMode) -> XattrAnswer {
-    // allowed-native-text: an xattr key, not a path
     match xattr_at(path, name.as_ref()) {
         Err(e) if e.kind() == io::ErrorKind::NotFound && mode == XattrReadMode::AssumePathsExist => Ok(None),
         answer => answer.map_err(|e| refusal(&e, path)),
@@ -63,7 +62,6 @@ pub(crate) async fn write(path: PathBuf, name: String, value: Vec<u8>) -> Result
         // ❗ On a link that a share's mount acts through, the value would replace the content of the
         // file it leads to.
         refuse_acting_through(&path)
-            // allowed-native-text: an xattr key, not a path
             .and_then(|()| set_xattr_at(&path, name.as_ref(), &value))
             .map_err(|e| refusal(&e, &path))
     })
@@ -74,7 +72,6 @@ pub(crate) async fn write(path: PathBuf, name: String, value: Vec<u8>) -> Result
 pub(crate) async fn remove(path: PathBuf, name: String) -> Result<(), VolumeError> {
     spawn_blocking(move || {
         refuse_acting_through(&path)
-            // allowed-native-text: an xattr key, not a path
             .and_then(|()| remove_xattr_at(&path, name.as_ref()))
             .map_err(|e| refusal(&e, &path))
     })

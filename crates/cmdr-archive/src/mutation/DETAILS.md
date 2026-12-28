@@ -120,8 +120,9 @@ sink, pause gate, cancel intent via the `MutationHooks` seam, and the remote pul
   failed every edit there, and dates set before the flush lose the mtime to the server's close (verified against the
   Docker Samba guest share via `mount_smbfs`, macOS 27.0, 2026-10-12; no automated cell, since no lane mounts a share
   for this crate). xattrs include Finder tags, quarantine, and `com.apple.FinderInfo` VERBATIM (a faithful copy that
-  keeps the custom-icon flag, so the `tags.rs` FinderInfo gotcha doesn't apply). Best-effort: metadata loss never fails
-  a data-safe edit. `copyfile(COPYFILE_STAT)` never set birth on a non-clone copy, so this is what keeps it
+  keeps the custom-icon flag, so the `tags.rs` FinderInfo gotcha doesn't apply). On Windows the archive's other streams
+  go along too, its download mark among them (`cmdr_fs::extra_streams::carry_other_streams`). Best-effort: metadata loss
+  never fails a data-safe edit. `copyfile(COPYFILE_STAT)` never set birth on a non-clone copy, so this is what keeps it
   (`mutator_test.rs::archive_file_metadata`, which also pins the edit-time mtime).
 - **Entries' xattrs ride AppleDouble sidecars, the shape Finder's Compress writes** (`__MACOSX/<parent>/._<name>`, codec
   in `../apple_double.rs`). An added local file's sidecar is read off the fd the add already holds
