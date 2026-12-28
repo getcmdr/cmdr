@@ -4072,7 +4072,8 @@ so naming `cmdr_agent::` fails to compile instead of costing every session a lin
 
 A copy or a move can go on without an item that fails for good, and list it in its result. **Off unless the engine is
 built with `OperationsBuilder::carrying_on_past_failures`, which the app doesn't call** (it has nothing to show the list
-yet): without it the first failure ends the operation. `carry_on.rs` holds the switch, the list, and the decision.
+yet): without it the first failure ends the operation. `carry_on.rs` holds the switch, the list, and the decision;
+`src/state/carrying_on.rs` asks it, adding what only the whole state knows (a stop, a drive that left).
 
 - **Only a copy, a move, and a move out of a zip take the switch** (`state.carrying_on_like_its_engine()` at the start).
   Compress, delete, synchronize, and a rename that runs as a move stop at the first failure.

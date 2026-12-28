@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use super::super::snapshot::{
-    ARCHIVE_MARK, NameClass, Node, Snapshot, archive_of, is_at_or_under, name_class, outer_file,
+    ARCHIVE_MARK, NameClass, Node, Snapshot, archive_of, is_at_or_under, name_class, outer_file, same,
 };
 use super::messages::{DELIVERY_MISSING, LANDED_UNASKED, MOVE_REMOVED_UNLANDED, ROLLBACK_NOT_HOME};
 use super::plan::rename_pick::is_numbered_of;
@@ -13,15 +13,6 @@ use super::plan::{Clash, Plan, effective_policy, join, leaf, parent};
 use super::{Accounts, Ctx, Listed, Outcome, Transfer, describe, scene};
 use crate::types::{CancelRollbackOutcome, ConflictResolution};
 use cmdr_fs::name_fold::differ_only_in_form;
-
-/// One entry, unchanged: a folder that's still one, or a file with the same bytes.
-pub(super) fn same(one: Option<&Node>, other: Option<&Node>) -> bool {
-    match (one, other) {
-        (None, None) | (Some(Node::Dir), Some(Node::Dir)) => true,
-        (Some(one), Some(other)) => one.bytes().is_some() && one.bytes() == other.bytes(),
-        _ => false,
-    }
-}
 
 /// Whether `transfer` may land the entry `source` of the picked `root` at `at`:
 /// its own place under the destination folder, each name as it was, or with a

@@ -3,11 +3,12 @@
 //!
 //! **Off unless the engine was built with it** ([`OperationsBuilder::carrying_on_past_failures`],
 //! which nothing in the app calls), and then only for the starts that ask for it
-//! ([`WriteOperationState::carrying_on_like_its_engine`]): copy and move. Compress, delete, a
+//! (`WriteOperationState::carrying_on_like_its_engine`): copy and move. Compress, delete, a
 //! synchronize run, and a rename that runs as a move stop at the first failure.
 //!
-//! Every route asks one question, [`WriteOperationState::leaves_out`], and every answer comes from one
-//! `match` on the typed error ([`after`]). A "yes" has listed the item. The route then treats it like
+//! Every route asks one question, `WriteOperationState::leaves_out` (`state/carrying_on.rs`, which adds
+//! what only the whole state knows), and every answer comes from one `match` on the typed error
+//! ([`after`]). A "yes" has listed the item. The route then treats it like
 //! any item left out ([`NotLanded::FAILED`]): nothing of it is in a ledger
 //! of what was carried, so a move keeps it and every folder above it.
 //!
@@ -22,7 +23,6 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 
 use super::endings::{LeftOut, NotLanded};
-use super::state::WriteOperationState;
 use super::types::{NOT_TRANSFERRED_CAP, NotTransferred, NotTransferredItem, WriteOperationError};
 
 /// What one operation failed on and carried on past. Lives on the op state
@@ -64,6 +64,59 @@ impl LeftOutItems {
 impl CarryOn {
     pub(crate) fn is_on(&self) -> bool {
         self.on
+    }
+
+    pub(crate) fn switch(&mut self, on: bool) {
+        self.on = on;
+    }
+
+    /// Whether the operation goes on without `failed`, which is then on the list. `false`: the failure
+    /// is the operation's, as it always was. `rest_allows` is what the rest of the operation says to
+    /// going on, asked last and only when nothing here says no.
+    pub(crate) fn leaves_out(&self, failed: FailedItem<'_>, rest_allows: impl FnOnce() -> bool) -> bool {
+        if !self.on {
+            return false;
+        }
+        let goes_on = !self.stopping.load(Ordering::Relaxed)
+            && match after(failed.error) {
+                After::GoOn => true,
+                After::GoOnIfOnlyTheItemLeft => failed.source == SourceLook::OnlyTheItemLeft,
+                After::Stop => false,
+            }
+            && failed.at_its_place != AtItsPlace::OriginalMissing
+            && !self.is_in_a_replaced(&failed.place)
+            && rest_allows();
+        if !goes_on {
+            return self.stop();
+        }
+        self.list(failed);
+        true
+    }
+
+    fn list(&self, failed: FailedItem<'_>) {
+        let mut left_out = self.left_out.lock_ignore_poison();
+        // A folder that stays whole takes along what failed in it before: a staged move can meet both.
+        let inside = match failed.is_folder {
+            true => left_out.take_what_is_in(&failed.path),
+            false => 0,
+        };
+        let files = (failed.files + inside).max(1);
+        left_out.files += files;
+        if left_out.items.len() < NOT_TRANSFERRED_CAP {
+            log::warn!(
+                target: "copy",
+                "carrying on without {}: detail={:?}",
+                LogPrivate::path(&failed.path),
+                failed.error.log_detail(),
+            );
+            left_out.items.push(NotTransferredItem {
+                path: failed.path,
+                is_folder: failed.is_folder,
+                files,
+                reason: failed.error.clone(),
+                original_stands: failed.at_its_place == AtItsPlace::TheOriginal,
+            });
+        }
     }
 
     /// "Stop", from a route that can't even name the item the failure is about. Latched like any other
@@ -163,7 +216,7 @@ impl AtItsPlace {
     }
 }
 
-/// One item that failed, for [`WriteOperationState::leaves_out`].
+/// One item that failed, for [`CarryOn::leaves_out`].
 pub(crate) struct FailedItem<'a> {
     /// Its wire path on the source, as the person has it.
     pub(crate) path: String,
@@ -175,80 +228,6 @@ pub(crate) struct FailedItem<'a> {
     pub(crate) error: &'a WriteOperationError,
     pub(crate) source: SourceLook,
     pub(crate) at_its_place: AtItsPlace,
-}
-
-impl WriteOperationState {
-    /// Carries on past a failed item if the engine was built to.
-    pub(crate) fn carrying_on_like_its_engine(mut self) -> Self {
-        self.carry_on.on = self.scope().host().carries_on_past_failures();
-        self
-    }
-
-    /// [`Self::carrying_on_like_its_engine`], whatever the engine.
-    #[cfg(test)]
-    pub(crate) fn carrying_on(mut self) -> Self {
-        self.carry_on.on = true;
-        self
-    }
-
-    /// Whether the operation goes on without `failed`, which is then on its list. `false`: the failure
-    /// is the operation's, as it always was.
-    ///
-    /// ❗ A "yes" obliges the caller to keep the item out of every ledger of what was carried. When in
-    /// doubt this says no: stopping never lost anybody a file.
-    pub(crate) fn leaves_out(&self, failed: FailedItem<'_>) -> bool {
-        if !self.carry_on.on {
-            return false;
-        }
-        let goes_on = !self.carry_on.stopping.load(Ordering::Relaxed)
-            && !self.work_stopped()
-            && match after(failed.error) {
-                After::GoOn => true,
-                After::GoOnIfOnlyTheItemLeft => failed.source == SourceLook::OnlyTheItemLeft,
-                After::Stop => false,
-            }
-            && failed.at_its_place != AtItsPlace::OriginalMissing
-            && !self.carry_on.is_in_a_replaced(&failed.place)
-            && !self.has_something_to_tell_about_the_destination()
-            // A drive that left answers like a missing file, and only the mount table knows.
-            && self.sides.as_ref().is_none_or(|sides| sides.vanished_side(None).is_none());
-        if !goes_on {
-            return self.carry_on.stop();
-        }
-        let mut left_out = self.carry_on.left_out.lock_ignore_poison();
-        // A folder that stays whole takes along what failed in it before: a staged move can meet both.
-        let inside = match failed.is_folder {
-            true => left_out.take_what_is_in(&failed.path),
-            false => 0,
-        };
-        let files = (failed.files + inside).max(1);
-        left_out.files += files;
-        if left_out.items.len() < NOT_TRANSFERRED_CAP {
-            log::warn!(
-                target: "copy",
-                "carrying on without {}: detail={:?}",
-                LogPrivate::path(&failed.path),
-                failed.error.log_detail(),
-            );
-            left_out.items.push(NotTransferredItem {
-                path: failed.path,
-                is_folder: failed.is_folder,
-                files,
-                reason: failed.error.clone(),
-                original_stands: failed.at_its_place == AtItsPlace::TheOriginal,
-            });
-        }
-        true
-    }
-
-    /// Whether a landing left something at the destination that only a stopped operation's message
-    /// names: complete files waiting for their name, or an original beside its own.
-    fn has_something_to_tell_about_the_destination(&self) -> bool {
-        self.landing_in_doubt.load(Ordering::Relaxed)
-            || !self.kept_landings.lock_ignore_poison().is_empty()
-            || !self.rescued_landings.lock_ignore_poison().is_empty()
-            || !self.kept_originals.lock_ignore_poison().is_empty()
-    }
 }
 
 /// What a failure means for the items after it.

@@ -11,12 +11,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::snapshot::{NameClass, Node, Snapshot, head, is_at_or_under, name_class, outer_file, recovered_marks_of};
+use super::snapshot::{
+    NameClass, Node, Snapshot, head, is_at_or_under, name_class, outer_file, recovered_marks_of, same,
+};
 use crate::types::{
     CancelRollbackOutcome, ConflictResolution, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent,
 };
 use cmdr_operation_log::types::SkipReason;
-use landing::same;
 use plan::{Fate, Plan, plan};
 
 /// Every clause's message: the `expect` text of its mutant record, so ❌ never

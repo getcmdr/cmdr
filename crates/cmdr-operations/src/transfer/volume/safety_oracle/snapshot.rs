@@ -54,6 +54,15 @@ impl Node {
     }
 }
 
+/// One entry, unchanged: a folder that's still one, or a file with the same bytes.
+pub(crate) fn same(one: Option<&Node>, other: Option<&Node>) -> bool {
+    match (one, other) {
+        (None, None) | (Some(Node::Dir), Some(Node::Dir)) => true,
+        (Some(one), Some(other)) => one.bytes().is_some() && one.bytes() == other.bytes(),
+        _ => false,
+    }
+}
+
 /// Whose name a path wears.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum NameClass {
