@@ -76,6 +76,13 @@ pub fn xattr_of_stream(stream: &str) -> Option<String> {
     (stream_of_xattr(&name).as_deref() == Some(stream)).then_some(name)
 }
 
+/// Whether the attribute `xattr`, in a stream of `size` bytes, was cleared: an empty fork or Finder
+/// Info is how that looks, and Macs show neither.
+#[must_use]
+pub fn is_cleared(xattr: &str, size: u64) -> bool {
+    size == 0 && (xattr == FINDER_INFO_XATTR || xattr == RESOURCE_FORK_XATTR)
+}
+
 /// The private-use character that stands for `c` in a stream's name, for one Windows refuses there.
 /// A space and a period are refused only at the end.
 fn stand_in(c: char, is_last: bool) -> Option<char> {

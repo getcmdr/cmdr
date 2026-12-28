@@ -28,6 +28,7 @@ impl DriveStreams {
             return;
         }
         let Some(root) = root() else {
+            self.answer(None);
             return;
         };
         let this = self.clone();
@@ -54,6 +55,11 @@ mod tests {
         let drive = DriveStreams::default();
         assert!(drive.may_be_kept());
         drive.answer(None);
+        drive.learn_in_background(|| None);
+        assert!(
+            !drive.asking.load(Ordering::Relaxed),
+            "a root with no path is asked again"
+        );
         assert!(drive.may_be_kept(), "one that can't say isn't taken to drop them");
         drive.answer(Some(false));
         assert!(!drive.may_be_kept());

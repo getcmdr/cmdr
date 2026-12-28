@@ -194,8 +194,9 @@ pub(crate) fn open_parent_folder(_child: &Path) -> ParentOpening {
 }
 
 /// The dates, the flags (Locked as a file's read-only attribute, and Hidden), and the xattrs. ❗ What
-/// NTFS keeps: a volume on a drive without streams takes the xattrs out of its own answer. The flags go on after the landing (`staged_flags` empty), as on
-/// macOS: a read-only temp would refuse the replacing rename an Overwrite lands it with.
+/// NTFS keeps: a volume on a drive without streams takes the xattrs out of its own answer. The flags
+/// go on after the landing (`staged_flags` empty), as on macOS: a read-only temp would refuse the
+/// replacing rename an Overwrite lands it with.
 pub const LOCAL_DISK_CAPS: MetadataCaps = MetadataCaps {
     stores: KEPT,
     reports: KEPT,
