@@ -33,7 +33,6 @@ import { addToast } from '#lib/ui/toast/index.js'
 import { startsInBackground } from '#lib/file-operations/background-by-default.js'
 import { getSetting } from '#lib/settings/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
-import { itemsDone } from '#lib/file-operations/transfer/transfer-complete-toast.js'
 import type { HiddenLinksDoubt } from '#lib/file-operations/delete/delete-scan-state.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { transferOpLabel } from '../file-operations/transfer-op-label'
@@ -73,10 +72,10 @@ import { connectDirectly } from '../../network/direct-connect'
 import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
 import { isAnySoftDialogOpen } from '#lib/ui/open-dialogs.svelte.js'
 import { announceOperationBlocked } from '../file-operations/operation-start-gate'
-import { extractLandedNothing } from '../file-operations/extract-starts'
 import type { SoftDialogId } from '#lib/ui/dialog-registry.js'
 import { pluralize } from '#lib/utils/pluralize.js'
 import { createCompletionAnnouncer } from './completion-announcer'
+import { backgroundEndingSpeaks } from './background-ending'
 import { createConfirmDialogs } from './confirm-dialogs.svelte'
 import { createNewItemDialogs } from './new-item-dialogs.svelte'
 import { createTransferErrorDialog } from './transfer-error-dialog.svelte'
@@ -279,20 +278,7 @@ export function createDialogState(deps: DialogStateDeps) {
     },
     onNeedsPassword: promptBackgroundPassword,
     onCompleted: (props, payload, operationId) => {
-      // A trash keeps its Undo toast wherever it ran: it's the safe, reversible
-      // delete, and the toast is how it's reversed. Everything else finishing in
-      // the background stays quiet, as a job sent off with Queue does.
-      // A trash that moved nothing (every item left while it queued) has nothing to undo; the
-      // sources-gone toast already says why (`#lib/file-operations/sources-gone.svelte.ts`). One that
-      // kept a compress's originals because nothing could vouch for them does have to say so.
-      // A compress that asked about its archive says how that ended: Cmdr can't open the new
-      // archive, or it's a zip now. An extract that landed nothing says that too, and so does a copy
-      // that took only some files.
-      const saysMore =
-        props.operationType === 'trash'
-          ? itemsDone(payload) > 0 || payload.appearedDuringMove !== null
-          : payload.askedAboutArchive !== null || payload.leftOutByFilter > 0 || extractLandedNothing(props, payload)
-      if (saysMore) announcer.announceCompletion(props, payload, operationId)
+      if (backgroundEndingSpeaks(props, payload, operationId)) announcer.announceCompletion(props, payload, operationId)
       afterCompress(props, payload, operationId)
     },
   })

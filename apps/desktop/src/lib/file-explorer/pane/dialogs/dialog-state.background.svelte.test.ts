@@ -21,6 +21,7 @@
 import { summarizeDeleteItems } from '#lib/file-operations/delete/delete-dialog-utils.js'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushSync } from 'svelte'
+import type { WriteCompleteEvent } from '#lib/ipc/bindings.js'
 import type { WriteOperationError } from '../../types'
 
 vi.mock('#lib/tauri-commands/index.js', async () => ({
@@ -351,6 +352,54 @@ describe('a background job that finishes', () => {
     vi.mocked(addToast).mockClear()
 
     complete('copy', null)
+    await settle()
+
+    expect(addToast).not.toHaveBeenCalled()
+  })
+
+  // Nobody watched it, so the toast is the only one to say it (#1631 made this the everyday copy).
+  it.each([
+    ['its files aren’t confirmed on the disk', { durabilityUnconfirmed: { volumeName: 'Stick' } }, 'Stick'],
+    ['the archive still holds files no pane shows', { unlistedInArchive: 2 }, '2'],
+    ['nobody could check the disk image', { sourceUnchecked: true }, ''],
+    [
+      'the destination couldn’t keep the creation dates',
+      { metadataLeftBehind: { classes: [{ class: 'creationDates', itemCount: 1 }] } },
+      'creation dates',
+    ],
+  ] satisfies [string, Partial<WriteCompleteEvent>, string][])(
+    'says so for a copy when %s',
+    async (_what, ending, words) => {
+      await startCopyInBackground()
+      vi.mocked(addToast).mockClear()
+
+      listeners.complete?.({
+        operationId: 'op-1',
+        operationType: 'copy',
+        filesProcessed: 1,
+        filesSkipped: 0,
+        bytesProcessed: 10,
+        ...ending,
+      })
+      await settle()
+
+      expect(addToast).toHaveBeenCalledWith(expect.stringContaining(words), expect.anything())
+    },
+  )
+
+  it('leaves that to the view, when the job is watched through Show', async () => {
+    await startCopyInBackground()
+    vi.mocked(addToast).mockClear()
+    setForegroundOperationId('op-1')
+
+    listeners.complete?.({
+      operationId: 'op-1',
+      operationType: 'copy',
+      filesProcessed: 1,
+      filesSkipped: 0,
+      bytesProcessed: 10,
+      sourceUnchecked: true,
+    })
     await settle()
 
     expect(addToast).not.toHaveBeenCalled()

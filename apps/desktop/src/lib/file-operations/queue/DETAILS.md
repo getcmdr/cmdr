@@ -305,9 +305,9 @@ also made PR #390's "F2 closes the queue window" moot).
 later speaks for the job's ending takes its place: `raiseCompletionToasts` in `dialog-state.svelte.ts` (a trash's Undo
 toast) and the failure toast (`operation-failure-watch.svelte.ts`) both call `dismissQueueHandoffToast` first, and
 `showQueueHandoffToast` skips a job whose main-window row already reads `failed`. A job that ends quietly (copy, move,
-compress: no completion toast in the background) keeps its handoff toast, its only word. **Why:** a plain local trash
-finishes about as fast as the handoff toast appears, so F2 left "Sent to the background" stacked beside the Undo toast,
-stale the moment it showed (2026-10-11).
+compress, with nothing to tell but counts) keeps its handoff toast, its only word. **Why:** a plain local trash finishes
+about as fast as the handoff toast appears, so F2 left "Sent to the background" stacked beside the Undo toast, stale the
+moment it showed (2026-10-11).
 
 ## The main window's instance
 
