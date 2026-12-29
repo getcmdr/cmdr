@@ -840,6 +840,7 @@ async fn a_copy_preflight_onto_a_phone_nobody_dialed_says_it_is_not_connected() 
         phone.sdcard.to_string_lossy().into_owned(),
         Some(local.volume_id.to_string()),
         Some(vec!["photo.jpg".to_string()]),
+        None,
     )
     .await
     .err();

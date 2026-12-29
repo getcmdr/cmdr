@@ -110,6 +110,7 @@ fn complete_event(operation_id: &str, operation_type: WriteOperationType) -> Wri
         already_gone: None,
         attribute_skips: None,
         left_out: None,
+        left_out_by_filter: 0,
         skip_reasons: Vec::new(),
         out_of_reach: None,
         asked_about_archive: None,
