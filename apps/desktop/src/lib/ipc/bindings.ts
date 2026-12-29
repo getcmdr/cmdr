@@ -22185,7 +22185,8 @@ export type NotSureItem = {
 }
 
 /**
- *  The items a copy or move left out because each failed for good, while the rest went on.
+ *  The items a copy or move left out because each failed for good, while the rest went on, and those
+ *  it can't tell about.
  *
  *  ❗ An operation that has one didn't do all it was asked, whatever event it ended with.
  */

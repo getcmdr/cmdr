@@ -208,20 +208,14 @@ crate::forward_volume_methods!(impl Volume for Camera, inner => every_other_meth
         Box::pin(self.look(path))
     }
     fn open_read_stream<'a>(&'a self, path: &'a AppPath) -> Answering<'a, Box<dyn VolumeReadStream>> {
-        Box::pin(async move {
-            self.reads(path)?;
-            self.inner.open_read_stream(path).await
-        })
+        Box::pin(async move { self.reads(path)?; self.inner.open_read_stream(path).await })
     }
     fn open_read_stream_with_hint<'a>(
         &'a self,
         path: &'a AppPath,
         size_hint: Option<u64>,
     ) -> Answering<'a, Box<dyn VolumeReadStream>> {
-        Box::pin(async move {
-            self.reads(path)?;
-            self.inner.open_read_stream_with_hint(path, size_hint).await
-        })
+        Box::pin(async move { self.reads(path)?; self.inner.open_read_stream_with_hint(path, size_hint).await })
     }
     fn open_read_stream_for_copy<'a>(
         &'a self,
@@ -229,10 +223,7 @@ crate::forward_volume_methods!(impl Volume for Camera, inner => every_other_meth
         size_hint: Option<u64>,
         ask: MetadataAsk,
     ) -> Answering<'a, Box<dyn VolumeReadStream>> {
-        Box::pin(async move {
-            self.reads(path)?;
-            self.inner.open_read_stream_for_copy(path, size_hint, ask).await
-        })
+        Box::pin(async move { self.reads(path)?; self.inner.open_read_stream_for_copy(path, size_hint, ask).await })
     }
     fn stat_lists_the_parent(&self) -> bool {
         self.remembered.lock_ignore_poison().is_some()
@@ -472,15 +463,9 @@ async fn an_original_whose_copy_failed_is_never_offered_and_never_goes() {
         let (_, deleted) = rig.delete(&moved).await;
 
         assert_eq!(deleted.files_processed, others as usize, "{failed}");
-        assert!(
-            rig.camera.has(failed).await,
-            "❗ {failed} is gone, and it was the only one"
-        );
+        assert!(rig.camera.has(failed).await, "❗ {failed} is gone");
         let asked_to_delete = rig.camera.asked_to_delete.lock_ignore_poison().clone();
-        assert!(
-            !asked_to_delete.iter().any(|path| path.as_app_path() == at(failed)),
-            "❗ {failed}"
-        );
+        assert!(!asked_to_delete.contains(&at(failed).to_owned()), "❗ {failed}");
         assert_eq!(rig.left_on_the_camera().await.len(), 3 - others as usize, "{failed}");
     }
     // One picked by itself leaves nothing to ask about at all.
