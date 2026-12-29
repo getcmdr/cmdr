@@ -20,7 +20,7 @@ import { lookupCommand, resolveKeyCombo } from '#lib/shortcuts/shortcut-dispatch
 import { isTextInputFocused, isTextInputTarget } from '#lib/utils/text-input-focus.js'
 import { paneChromeOwnsKey } from '#lib/file-explorer/pane/chrome/pane-chrome.js'
 import { toastStackOwnsKey } from '#lib/ui/toast/toast-focus.js'
-import type { CommandId } from '#lib/commands/index.js'
+import { startsFileOperation, type CommandId } from '#lib/commands/index.js'
 import type { DialogsOnScreen } from './command-dispatch-context'
 import { isRefusedOverDialog } from './dialog-command-gate'
 import { nativeTextKeys } from './native-text-keys'
@@ -33,6 +33,8 @@ export type GlobalKeyAction =
   | { kind: 'ignore' }
   /** `preventDefault` + `stopPropagation`, then dispatch this command down the keyboard road. */
   | { kind: 'dispatch'; commandId: CommandId }
+  /** Claimed like a dispatch, but starts nothing: the auto-repeat of a key that starts a file operation. */
+  | { kind: 'heldRepeat'; commandId: CommandId }
   /** `preventDefault`, then open the debug window (dev only). */
   | { kind: 'openDebugWindow' }
   /** `preventDefault` and nothing else: a browser default we don't want. */
@@ -171,7 +173,7 @@ export function resolveGlobalKeyAction(event: KeyboardEvent, onScreen: DialogsOn
     commandId &&
     !isRefusedOverDialog({ commandId, source: 'keyboard', onScreen, textInputFocused: isTextInputFocused() })
   ) {
-    return { kind: 'dispatch', commandId }
+    return { kind: isHeldStart(event, commandId) ? 'heldRepeat' : 'dispatch', commandId }
   }
 
   // Special cases not handled by centralized dispatch:
@@ -180,6 +182,14 @@ export function resolveGlobalKeyAction(event: KeyboardEvent, onScreen: DialogsOn
   if (isDebugWindowShortcut(event)) return { kind: 'openDebugWindow' }
   if (shouldSuppressKey(event) || isUnclaimedListScrollKey(event)) return { kind: 'suppress' }
   return IGNORE
+}
+
+/**
+ * One press, one operation: a start that leaves no dialog on screen has nothing to take the rest of
+ * a held key. In a text field ⌘V inserts text, and repeats like any typing.
+ */
+function isHeldStart(event: KeyboardEvent, commandId: CommandId): boolean {
+  return event.repeat && startsFileOperation(commandId) && !isTextInputFocused()
 }
 
 /** The keys WebKit scrolls a focused scroller with, when nobody cancels them. */

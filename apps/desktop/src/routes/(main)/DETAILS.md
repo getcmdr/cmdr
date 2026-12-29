@@ -97,6 +97,9 @@ here:
   webview-keydown double fire. The source is the dispatch's own road (`ctx.source`). Same-source repeats (a user
   pressing a key twice) and the other roads (palette, MCP, mouse, explorer) always pass. Unit-tested with injectable
   time.
+- **One press, one operation**: a held key's auto-repeat starts no `FILE_STARTING_COMMAND_IDS` command outside a text
+  field (`global-keydown.ts` § `isHeldStart`). A background start leaves no dialog to take the rest of the press. The
+  repeat is noted with `dispatch-dedup.ts`, so the menu's twin of it is dropped too.
 - **`gesture-copy-guard.ts` ignores a FILE copy right after a double-click or a window drag** (§ Copy right after a
   mouse gesture). Started by `window-services.ts`, read by the `edit.copy` handler.
 - **`+page.svelte` mounts Ask Cmdr's bulk-rename review beside the rail, but doesn't own it**: the rail owns its user

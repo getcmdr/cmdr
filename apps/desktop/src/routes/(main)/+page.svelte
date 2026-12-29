@@ -77,6 +77,7 @@
         DispatchSource,
     } from './command-dispatch-context'
     import { navCommandForMouseButton } from './mouse-nav'
+    import { shouldDropCrossSourceDuplicate } from './dispatch-dedup'
     import { resolveGlobalKeyAction, unclaimedDispatchWarning } from './global-keydown'
     import { exitFullScreenOnEscape, installEscapeStopClaims } from './escape-key'
     import { hasCapability, pageDrawsMenuBar, platformConventions } from '#lib/platform/index.js'
@@ -307,6 +308,12 @@
                 void dispatchers.keyboard(action.commandId)
                 break
             }
+            case 'heldRepeat':
+                e.preventDefault()
+                e.stopPropagation()
+                // Noted as the keyboard's half, so the menu's twin of this same repeat is dropped too.
+                shouldDropCrossSourceDuplicate(action.commandId, 'keyboard')
+                break
             case 'openDebugWindow':
                 e.preventDefault()
                 void openDebugWindow()

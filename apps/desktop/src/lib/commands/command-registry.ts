@@ -62,6 +62,29 @@ export const FILE_MOVING_COMMAND_IDS = [
   'cloud.removeDownload',
 ] as const satisfies readonly CommandId[]
 
+/**
+ * The commands that can start a file operation from one press, with no dialog left on screen to take
+ * the rest of a held key: with "Run file operations in the background" (or "Skip confirmation") on, a
+ * held ⌘V would paste over and over, and a held F8 would trash one file after the other. Their
+ * keyboard auto-repeat starts nothing (`routes/(main)/global-keydown.ts`).
+ */
+export const FILE_STARTING_COMMAND_IDS = [
+  'file.copy',
+  'file.move',
+  'file.compress',
+  'file.extract',
+  'file.delete',
+  'file.deletePermanently',
+  'file.duplicate',
+  'edit.paste',
+  'edit.pasteAsMove',
+] as const satisfies readonly CommandId[]
+
+/** Whether `commandId` can start a file operation from one press (`FILE_STARTING_COMMAND_IDS`). */
+export function startsFileOperation(commandId: CommandId): boolean {
+  return (FILE_STARTING_COMMAND_IDS as readonly CommandId[]).includes(commandId)
+}
+
 /** Whether `commandId` moves or removes files (`FILE_MOVING_COMMAND_IDS`). */
 export function movesFiles(commandId: CommandId): boolean {
   return (FILE_MOVING_COMMAND_IDS as readonly CommandId[]).includes(commandId)

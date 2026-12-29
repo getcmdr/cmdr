@@ -96,6 +96,25 @@ describe('resolveGlobalKeyAction', () => {
       })
     })
 
+    it('starts nothing on the auto-repeat of a key that starts a file operation', () => {
+      // A background start leaves no dialog to take the rest of a held key (#1631).
+      const held = (key: string, init: KeyboardEventInit = {}) =>
+        resolveGlobalKeyAction(new KeyboardEvent('keydown', { key, repeat: true, ...init }), NOTHING_OPEN)
+
+      expect(held('v', { metaKey: true })).toEqual({ kind: 'heldRepeat', commandId: 'edit.paste' })
+      expect(held('F5')).toEqual({ kind: 'heldRepeat', commandId: 'file.copy' })
+      expect(held('F8')).toEqual({ kind: 'heldRepeat', commandId: 'file.delete' })
+      // Everything else repeats as before.
+      expect(held('Tab')).toEqual({ kind: 'dispatch', commandId: 'pane.switch' })
+    })
+
+    it('keeps repeating a held ⌘V in a text field, where it inserts text', () => {
+      cleanupFocus = focus('input')
+      expect(
+        resolveGlobalKeyAction(new KeyboardEvent('keydown', { key: 'v', metaKey: true, repeat: true }), NOTHING_OPEN),
+      ).toEqual({ kind: 'dispatch', commandId: 'edit.paste' })
+    })
+
     it('ignores a combo no command claims', () => {
       expect(resolveGlobalKeyAction(new KeyboardEvent('keydown', { key: 'q' }), NOTHING_OPEN)).toEqual({
         kind: 'ignore',
