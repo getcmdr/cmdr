@@ -117,6 +117,7 @@ describe('NavigationAndFileOpsSection', () => {
     expect(fors).toContain('behavior.doubleClickPaneNavigatesToParent')
     expect(fors).toContain('fileOperations.allowFileExtensionChanges')
     expect(fors).toContain('fileOperations.defaultConflictPolicy')
+    expect(fors).toContain('fileOperations.runInBackground')
     expect(fors).toContain('fileOperations.useTrash')
     expect(fors).toContain('fileOperations.undatedOriginals')
     expect(fors).toContain('behavior.textEditorApp')

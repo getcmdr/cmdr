@@ -77,6 +77,7 @@
     const osJunkFilesDef = getSettingDefinition('fileOperations.osJunkFiles') ?? defaultDef
     const undatedOriginalsDef = getSettingDefinition('fileOperations.undatedOriginals') ?? defaultDef
     const skipConfirmationDef = getSettingDefinition('fileOperations.skipConfirmation') ?? defaultDef
+    const runInBackgroundDef = getSettingDefinition('fileOperations.runInBackground') ?? defaultDef
     const useTrashDef = getSettingDefinition('fileOperations.useTrash') ?? defaultDef
     const conflictPolicyDef = getSettingDefinition('fileOperations.defaultConflictPolicy') ?? defaultDef
     const keepProgressOpenDef = getSettingDefinition('fileOperations.keepProgressOpenWhenDone') ?? defaultDef
@@ -140,6 +141,7 @@
         'fileOperations.osJunkFiles',
         'fileOperations.undatedOriginals',
         'fileOperations.skipConfirmation',
+        'fileOperations.runInBackground',
         'fileOperations.useTrash',
         'fileOperations.defaultConflictPolicy',
         'fileOperations.keepProgressOpenWhenDone',
@@ -193,6 +195,16 @@
                     {searchQuery}
                 >
                     <SettingSwitch id="fileOperations.skipConfirmation" />
+                </SettingRow>
+            {/if}
+            {#if shouldShow('fileOperations.runInBackground')}
+                <SettingRow
+                    id="fileOperations.runInBackground"
+                    label={runInBackgroundDef.label}
+                    description={runInBackgroundDef.description}
+                    {searchQuery}
+                >
+                    <SettingSwitch id="fileOperations.runInBackground" />
                 </SettingRow>
             {/if}
             {#if shouldShow('fileOperations.useTrash')}

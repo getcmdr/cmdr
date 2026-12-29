@@ -249,6 +249,19 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     component: 'switch',
   },
   {
+    // FE-owned: `file-operations/background-by-default.ts` reads it for every start a person makes.
+    id: 'fileOperations.runInBackground',
+    section: ['Behavior', 'Navigation & file ops'],
+    cardKey: 'settings.navigationAndFileOps.card.fileOperations',
+    labelKey: 'settings.fileOperations.runInBackground.label',
+    descriptionKey: 'settings.fileOperations.runInBackground.description',
+    keywordsKey: 'settings.fileOperations.runInBackground.keywords',
+    terms: ['F2'],
+    type: 'boolean',
+    default: false,
+    component: 'switch',
+  },
+  {
     // FE-owned: off, every delete confirmation opens as a permanent delete with a
     // line saying the trash is off (`file-explorer/pane/dialogs/trash-preference.ts`),
     // so a permanent delete still always asks, "Skip confirmation" or not.

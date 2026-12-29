@@ -124,6 +124,7 @@
       "label": "Skip confirmation for copy, move, and trash",
       "windows": "Skip confirmation for copy, move, and delete"
     },
+    "fileOperations.runInBackground": "Run file operations in the background",
     "fileOperations.useTrash": {
       "label": "Use the trash",
       "windows": "Use the Recycle Bin"

@@ -38,6 +38,7 @@ Umbrella-level files:
 - `StartInBackgroundButton.svelte` + `start-in-background-key.ts`: the setup dialogs' Background / Queue button and
   their dialog-scoped F2, shared by the transfer and delete dialogs (`transfer/DETAILS.md` § "Starting in the
   background").
+- `background-by-default.ts`: the setting that swaps Enter and F2 (`transfer/DETAILS.md` § "Background by default").
 - `reversal-wording.ts` + `op-kind.ts`: what a reversal will DO to the files, and every surface's wording for it (§
   "Rollback asks first"). `op-kind.ts` is the two `Record`s that turn the registry snapshot's `WriteOperationType` and
   the progress dialog's `TransferOperationType` into the `OpKind` those decisions are taken in.

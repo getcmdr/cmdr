@@ -67,7 +67,7 @@ vi.mock('#lib/file-operations/queue/queue-window.js', () => ({ openQueueWindow: 
 
 vi.mock('#lib/settings/index.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#lib/settings/index.js')>()),
-  getSetting: vi.fn(() => 500),
+  getSetting: vi.fn((id: string) => (id === 'fileOperations.runInBackground' ? false : 500)),
 }))
 
 vi.mock('#lib/stores/volume-store.svelte.js', () => ({

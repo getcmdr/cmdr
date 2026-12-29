@@ -1427,6 +1427,14 @@
   "@fileOperations.backgroundStart.tooltip": {
     "sourceHash": "06543f5"
   },
+  "fileOperations.backgroundStart.showProgress": "Show progress",
+  "@fileOperations.backgroundStart.showProgress": {
+    "sourceHash": "46d0200"
+  },
+  "fileOperations.backgroundStart.showProgressTooltip": "Start this with its progress window open (F2)",
+  "@fileOperations.backgroundStart.showProgressTooltip": {
+    "sourceHash": "2b09a4c"
+  },
   "fileOperations.backgroundStart.startedToast": "已转到后台。",
   "@fileOperations.backgroundStart.startedToast": {
     "sourceHash": "6d85cb1"

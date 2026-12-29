@@ -30,6 +30,7 @@
 
 import { getForegroundOperationId } from '#lib/file-operations/foreground-operation.svelte.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { startsInBackground } from '#lib/file-operations/background-by-default.js'
 import { getSetting } from '#lib/settings/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { itemsDone } from '#lib/file-operations/transfer/transfer-complete-toast.js'
@@ -514,14 +515,15 @@ export function createDialogState(deps: DialogStateDeps) {
     showNewFolder: newItems.showNewFolder,
     showNewFile: newItems.showNewFile,
 
-    /** Opens the progress dialog directly, skipping the destination picker (used by
-     *  clipboard paste). Refuses, and says so, when the slot is taken. */
+    /** Paste and Duplicate, which have no dialog. In the foreground, refuses (and says so) with the slot taken. */
     startTransferProgress(props: TransferProgressPropsData): OperationStartVerdict {
-      return startBirthOperation(props)
+      if (!startsInBackground('main')) return startBirthOperation(props)
+      void background.start({ ...props, startInBackground: true })
+      deps.onRefocus()
+      return 'started'
     },
 
-    /** Shows an operation that is already running (the queue row's Show button).
-     *  Refuses an occupied slot; see `adopted-operation.svelte.ts`. */
+    /** Shows a running operation (the queue row's Show button). Refuses an occupied slot: `adopted-operation.svelte.ts`. */
     foregroundOperation: adopted.foregroundOperation,
 
     /** The tag editor popover, and the rename dialog ⌘R puts in its place (`tag-editor-slots.svelte.ts`). */

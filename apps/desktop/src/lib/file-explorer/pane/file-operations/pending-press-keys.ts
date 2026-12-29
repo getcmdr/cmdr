@@ -29,6 +29,7 @@
  */
 
 import { claimMenuCommand } from '#lib/commands/menu-claims.js'
+import { startsInBackground } from '#lib/file-operations/background-by-default.js'
 import { isStartInBackgroundKey, swallowHeldKeyRepeat } from '#lib/file-operations/start-in-background-key.js'
 import type { DialogOperation, QueuedConfirmKey } from '#lib/file-operations/write-operation-types.js'
 import { isMacOS } from '#lib/platform/index.js'
@@ -123,8 +124,13 @@ const NOBODY_WAITS: WaitingPress = { goOn: () => ({ operations: [] }), isCalledO
 type WaitingKeys = HeldPress & { opens?: OpensDialog }
 
 /** Whether the dialog has the F2 that confirms and starts in the background (`isStartInBackgroundKey`). */
-function startsInBackground(opens: OpensDialog | undefined): boolean {
+function hasBackgroundKey(opens: OpensDialog | undefined): boolean {
   return opens === 'transfer' || opens === 'delete'
+}
+
+/** Whether a held Enter starts it with no progress dialog to take the rest of the press. */
+function confirmsInBackground(opens: OpensDialog | undefined): boolean {
+  return hasBackgroundKey(opens) && startsInBackground('main')
 }
 
 /** Whether ⌥ typed this character, as macOS layouts do (`@` is ⌥2 on the Swedish one). Elsewhere Alt is the menus'. */
@@ -150,7 +156,7 @@ export function createPendingPressKeys(): PendingPressKeys {
   function begin({ opens }: { opens?: OpensDialog }): () => HeldPress {
     const press: WaitingKeys = { operations: [], opens }
     current = press
-    const releaseMenu = startsInBackground(opens) ? claimMenuRename() : undefined
+    const releaseMenu = hasBackgroundKey(opens) ? claimMenuRename() : undefined
     let finished = false
     return () => {
       const answer: HeldPress = {
@@ -172,7 +178,7 @@ export function createPendingPressKeys(): PendingPressKeys {
    * already confirmed, the rest of a long press would open the rename editor.
    */
   function holdBackgroundStart(): boolean {
-    if (current === null || current.key === 'Escape' || !startsInBackground(current.opens)) return false
+    if (current === null || current.key === 'Escape' || !hasBackgroundKey(current.opens)) return false
     swallowHeldKeyRepeat('F2')
     current.key ??= 'F2'
     return true
@@ -182,7 +188,7 @@ export function createPendingPressKeys(): PendingPressKeys {
   function holdForDialog(press: WaitingKeys, e: KeyboardEvent): boolean {
     if (press.key === 'Escape') return false
     if (press.opens === 'name') return holdForName(press, e)
-    if (!isStartInBackgroundKey(e) || !startsInBackground(press.opens)) return false
+    if (!isStartInBackgroundKey(e) || !hasBackgroundKey(press.opens)) return false
     // Noted with the dispatch core's dedup, which this keydown never reaches: it then drops the
     // menu's half of the same press, even one that lands after the wait. The other way round, this
     // is the echo, maybe of an F2 the press before this one took.
@@ -235,6 +241,8 @@ export function createPendingPressKeys(): PendingPressKeys {
         return true
       }
       if (e.key === 'Enter') {
+        // Like F2's (`holdBackgroundStart`): started in the background, the rest of a long press would open a file.
+        if (confirmsInBackground(current.opens)) swallowHeldKeyRepeat('Enter')
         if (!e.shiftKey || current.opens === 'name') current.key ??= 'Enter'
         return true
       }

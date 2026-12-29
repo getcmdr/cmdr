@@ -2289,6 +2289,15 @@
     "screenshot": "delete-confirm.png",
     "visibility": "tooltip"
   },
+  "fileOperations.backgroundStart.showProgress": "Show progress",
+  "@fileOperations.backgroundStart.showProgress": {
+    "description": "Button in the copy, move, compress, extract, and move-to-trash confirmation dialogs, beside the main confirm button. It takes the place of fileOperations.backgroundStart.background when the user turned on the setting settings.fileOperations.runInBackground.label: the main button then starts the operation out of sight, and this one confirms AND starts it with its progress window open. A verb, the thing the button does. Short control label."
+  },
+  "fileOperations.backgroundStart.showProgressTooltip": "Start this with its progress window open (F2)",
+  "@fileOperations.backgroundStart.showProgressTooltip": {
+    "description": "Tooltip on the “Show progress” button (fileOperations.backgroundStart.showProgress) of the copy, move, compress, extract, and move-to-trash confirmation dialogs. The operation starts right away, and its progress window opens. F2 is the keyboard shortcut for the same button while the dialog is open; keep it as is.",
+    "visibility": "tooltip"
+  },
   "fileOperations.backgroundStart.startedToast": "Sent to the background.",
   "@fileOperations.backgroundStart.startedToast": {
     "description": "Quiet toast shown after the user starts a copy, move, compress, or move to trash in the background from its confirmation dialog (F2 or the Background / Queue button). No window opens at all; the toast carries a \"Show in operation queue\" button (queue.handoffToast.action) under this sentence. It may be running already or waiting its turn behind other operations, so the wording must not claim either."

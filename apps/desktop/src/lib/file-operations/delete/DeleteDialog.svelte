@@ -43,6 +43,7 @@
     import { createDeleteScanState, type HiddenLinksDoubt } from './delete-scan-state.svelte'
     import type { QueuedConfirmKey } from '../write-operation-types'
     import { isStartInBackgroundKey, swallowHeldKeyRepeat } from '../start-in-background-key'
+    import { pressOfQueuedKey, startsInBackground, type StartPress } from '../background-by-default'
     import { connectingMayHelp, hiddenLinksMessage, isSwitchedOff } from '../transfer/share-link-error-messages'
     import { homeFolderMessage } from '../transfer/refusal-error-messages'
     import { foldersNotWritableMessage } from '../transfer/folders-not-writable-message'
@@ -180,6 +181,9 @@
      *  (the switch, a held Shift, online-only content, an archive, a volume with no
      *  trash), and goes the moment it reads "Delete permanently". */
     const canTrashInBackground = $derived(!isPermanent && onConfirmInBackground !== undefined)
+    /** Read once, so the buttons can't trade places under a press. */
+    const backgroundByDefault = startsInBackground('main')
+    const mainStartsInBackground = $derived(canTrashInBackground && backgroundByDefault)
 
     /** The backend won't delete this: it's the person's own home folder, or holds
      *  it. The dialog then says why and offers only Close (`home_folder.rs`). */
@@ -302,7 +306,7 @@
     onMount(() => {
         if (shiftUpgradesToPermanent) watchShift()
         scan.start()
-        if (queuedKey && !isPermanent) void handleConfirm({ startInBackground: queuedKey === 'F2' })
+        if (queuedKey && !isPermanent) confirmFromUser(pressOfQueuedKey(queuedKey))
     })
 
     onDestroy(() => {
@@ -389,6 +393,14 @@
         return true
     }
 
+    /** A person's confirm: the buttons, Enter, and F2. ❗ F2 is a trash's key alone: it must never reach a
+     *  permanent delete, whichever start it stands for. ❌ Not for MCP, which says itself how to start. */
+    function confirmFromUser(press: StartPress = 'main') {
+        if (press === 'other' && !canTrashInBackground) return
+        const startInBackground = press === 'main' ? mainStartsInBackground : !mainStartsInBackground
+        void handleConfirm({ startInBackground })
+    }
+
     /** Deletes what can go whole. The walk goes along: the backend takes the others' part of it, so a file that
      *  landed in one of their folders since stays. */
     function handleDeleteOthers() {
@@ -427,7 +439,9 @@
             if (refusalText || blocked) return
             // Claimed, so `ModalDialog` doesn't press the default button too.
             event.preventDefault()
-            void handleConfirm()
+            // Nothing mounts after a background start, so a held Enter's repeats would open the cursor's file.
+            if (mainStartsInBackground) swallowHeldKeyRepeat(event.key)
+            confirmFromUser()
             return
         }
         // Dialog-scoped F2, like the progress dialog's: `ModalDialog`'s overlay
@@ -436,7 +450,7 @@
         if (isStartInBackgroundKey(event)) {
             event.preventDefault()
             swallowHeldKeyRepeat(event.key)
-            void handleConfirm({ startInBackground: true })
+            confirmFromUser('other')
         }
     }
 
@@ -653,13 +667,14 @@
         <Button variant="secondary" onclick={handleCancel}>{tString('fileOperations.button.cancel')}</Button>
         {#if canTrashInBackground}
             <StartInBackgroundButton
-                onclick={() => void handleConfirm({ startInBackground: true })}
+                showsProgress={mainStartsInBackground}
+                onclick={() => { confirmFromUser('other'); }}
                 disabled={confirming}
             />
         {/if}
         <!-- The default button: Return confirms, as before. Permanent, it's a danger default, so
              Return on Cancel (or any other button) never deletes instead (`ModalDialog`). -->
-        <Button variant={confirmVariant} isDefault onclick={() => void handleConfirm()}>
+        <Button variant={confirmVariant} isDefault onclick={() => { confirmFromUser(); }}>
             {#if confirming}<span class="confirm-spinner"><Spinner size="sm" /></span>{/if}{confirmLabel}
         </Button>
         {/if}

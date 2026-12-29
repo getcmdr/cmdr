@@ -32,6 +32,7 @@ import {
   fileExistsInFocusedPane,
   fileExistsInPane,
   moveCursorToFile,
+  pressKey,
   setRenameInput,
   executeViaCommandPalette,
   MKDIR_DIALOG,
@@ -39,6 +40,7 @@ import {
   TRANSFER_DIALOG,
   CTRL_OR_META,
 } from './helpers.js'
+import { defaultKey } from './helpers/registry-keys.js'
 
 // Recreate lightweight fixtures (text files + dirs, not bulk .dat files)
 // before each test so file operations don't leak state between tests.
@@ -53,7 +55,44 @@ test.afterEach(() => {
   restoreFixtureTree(getFixtureRoot())
 })
 
+const RUN_IN_BACKGROUND = 'fileOperations.runInBackground'
+
 // ── Tests ────────────────────────────────────────────────────────────────────
+
+test.describe('File operations in the background by default', () => {
+  test('Enter in the copy dialog copies with no progress dialog, and so does Duplicate', async ({ tauriPage }) => {
+    await ensureAppReady(tauriPage)
+    const fixtureRoot = getFixtureRoot()
+    await ensureMcpClient(tauriPage)
+    await mcpCall('set_setting', { id: RUN_IN_BACKGROUND, value: true })
+    try {
+      expect(await moveCursorToFile(tauriPage, 'file-a.txt')).toBe(true)
+      await tauriPage.keyboard.press('F5')
+      await tauriPage.waitForSelector(TRANSFER_DIALOG, 5000)
+
+      // The button that carries F2 is the way back to the progress dialog now.
+      expect(await tauriPage.textContent(`${TRANSFER_DIALOG} button[aria-keyshortcuts~="F2"]`)).toContain(
+        'Show progress',
+      )
+      await tauriPage.keyboard.press('Enter')
+      await expect
+        .poll(() => fs.existsSync(path.join(fixtureRoot, 'right', 'file-a.txt')), { timeout: waitBudget(8000) })
+        .toBeTruthy()
+      // Only a background start says this; the progress dialog's copy ends with "Copied 1 file."
+      await expectAndDismissToast(tauriPage, 'Sent to the background.')
+
+      expect(await moveCursorToFile(tauriPage, 'file-a.txt')).toBe(true)
+      await pressKey(tauriPage, defaultKey('file.duplicate'))
+      await expect
+        .poll(() => fs.existsSync(path.join(fixtureRoot, 'left', 'file-a (1).txt')), { timeout: waitBudget(8000) })
+        .toBeTruthy()
+      await expectAndDismissToast(tauriPage, 'Sent to the background.')
+    } finally {
+      // One app serves the shard, so the setting goes back as found.
+      await mcpCall('set_setting', { id: RUN_IN_BACKGROUND, value: false })
+    }
+  })
+})
 
 test.describe('Copy round-trip', () => {
   test('copies file-a.txt from left pane to right pane via F5', async ({ tauriPage }) => {

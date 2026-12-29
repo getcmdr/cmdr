@@ -2078,3 +2078,25 @@ change, but it holds the slot until the id lands and can flash a frame.
 with the operation's id; the delete one answers `refusedPermanentDelete` instead of pressing, and a press a guard stops
 answers `notStarted`, both reaching the agent as `data.refusal`. Flow and contract:
 `crates/cmdr-tools/src/actions/DETAILS.md` (the dialogs entry).
+
+### Background by default
+
+`fileOperations.runInBackground` ("Run file operations in the background", default off, #1631) swaps a person's two
+starts: Enter and the main button start in the background, and F2 with its button (now "Show progress") opens the
+progress dialog. `../background-by-default.ts` is the one reader. It answers for a PRESS (`main` or `other`), so the
+main button keeps its verb and everything after the press is the path above, unchanged.
+
+- **Asked only where a person starts something**: the two setup dialogs' `confirmFromUser`, a skipped confirmation, a
+  key typed ahead (`pressOfQueuedKey`), and `dialog-state`'s `startTransferProgress` (paste and Duplicate, which have no
+  dialog). ❌ Not in `handleConfirm`: an MCP `dialog_confirm` says itself which start it wants, whatever the setting. ❌
+  Not in `startBirthOperation`: a permanent delete, Change attributes, a tag rename, and a Retry start there too.
+- **A permanent delete never changes**: Enter shows its progress, and F2 stays dead. In the delete dialog, `other` now
+  stands for a FOREGROUND start, which `handleConfirm` would run as a delete, so `confirmFromUser` drops it itself.
+- **Several archives to extract always run in the background** (`extract-starts.ts`), so that dialog keeps the usual two
+  buttons.
+- **A dialog reads the setting once, as it opens**, so the buttons can't trade places under a press.
+- **A held key must not go on without the dialog.** A held Enter's repeats would open the cursor's file, so a background
+  Enter arms `swallowHeldKeyRepeat` (here, in the delete dialog, and in `pending-press-keys.ts`). A held ⌘V, Duplicate,
+  or F8 would start one operation after another, so the auto-repeat of a `FILE_STARTING_COMMAND_IDS` key starts nothing
+  (`routes/(main)/global-keydown.ts` § `isHeldStart`), whatever the setting says.
+- **A paste onto itself opens no rename editor**, like any background start.

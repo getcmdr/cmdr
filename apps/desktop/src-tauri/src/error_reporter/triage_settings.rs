@@ -29,6 +29,7 @@ pub(super) const TRIAGE_SETTING_KEYS: &[&str] = &[
     "fileOperations.osJunkFiles",
     "fileOperations.undatedOriginals",
     "fileOperations.skipConfirmation",
+    "fileOperations.runInBackground",
     "fileOperations.useTrash",
     "fileOperations.defaultConflictPolicy",
     "fileOperations.mtpEnabled",

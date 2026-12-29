@@ -94,6 +94,7 @@ pub const SETTINGS: &[Group] = &[
             "fileOperations.pasteClipboardAsFile",
             "fileOperations.osJunkFiles",
             "fileOperations.keepProgressOpenWhenDone",
+            "fileOperations.runInBackground",
             "fileOperations.progressUpdateInterval",
             "fileOperations.maxConflictsToShow",
             "fileOperations.showAlreadyGoneToast",

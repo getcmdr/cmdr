@@ -30,6 +30,7 @@ sections compose).
   `behavior.doubleClickPaneNavigatesToParent` switch, the `fileExplorer.typeToJump.mode` jump-or-filter toggle, and the
   `listing.spaceCalculatesFolderSize` switch), File operations (the extension-change confirmation row
   `allowFileExtensionChanges` + the `pasteClipboardAsFile` toggle group + the `skipConfirmation` switch + the
+  `runInBackground` switch (`lib/file-operations/transfer/DETAILS.md` § "Background by default") + the
   `defaultConflictPolicy` select, the copy dialog's starting "files already exist" choice, which the dialog's "Remember
   this choice" box also sets: `lib/file-operations/transfer/DETAILS.md` § "The remembered conflict policy", + the
   `undatedOriginals` toggle group, which the question's "Always do this" also sets: `lib/file-operations/DETAILS.md` §

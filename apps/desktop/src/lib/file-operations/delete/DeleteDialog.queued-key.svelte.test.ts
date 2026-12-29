@@ -42,7 +42,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
 }))
 
 vi.mock('#lib/settings/index.js', () => ({
-  getSetting: vi.fn(() => 500),
+  getSetting: vi.fn((id: string) => (id === 'fileOperations.runInBackground' ? false : 500)),
 }))
 
 vi.mock('#lib/settings/reactive-settings.svelte.js', () => ({

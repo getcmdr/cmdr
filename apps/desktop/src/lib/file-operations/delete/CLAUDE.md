@@ -23,7 +23,8 @@ Delete or trash: confirmation, scan preview, and progress (`TransferProgressDial
   keep the `keydown`/`keyup` listeners in the CAPTURE phase: `ModalDialog`'s overlay stops keydown, so a bubble-phase
   listener never sees the hold. DETAILS § Shift-hold upgrade.
 - **F2 / Background only TRASH, ❌ never delete**: shown only while the FINAL `isPermanent` is false;
-  `onConfirmInBackground` takes no mode. `../transfer/DETAILS.md` § "Starting in the background".
+  `onConfirmInBackground` takes no mode. People press `confirmFromUser`. `../transfer/DETAILS.md` § "Starting in the
+  background".
 - **`DeleteDialog` must forward `sourceVolumeId` into `startScanPreview`**, or a non-local volume (MTP, SMB) runs the
   local-FS walker and sticks at "0 files".
 - **`supportsTrash` drives the mode** (per volume, DETAILS § "Which volumes have a trash"). When false, the dialog

@@ -139,8 +139,11 @@ export function toastMock() {
 export function settingsMock() {
   return {
     // Key-aware so the archive compression level is distinguishable from the
-    // progress-interval / max-conflicts settings (all others resolve to 200).
-    getSetting: vi.fn((key: string) => (key === 'behavior.archiveCompressionLevel' ? 6 : 200)),
+    // progress-interval / max-conflicts settings (all others resolve to 200), and
+    // so a start with no dialog keeps its progress dialog, the default.
+    getSetting: vi.fn((key: string) =>
+      key === 'fileOperations.runInBackground' ? false : key === 'behavior.archiveCompressionLevel' ? 6 : 200,
+    ),
   }
 }
 

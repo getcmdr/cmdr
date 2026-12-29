@@ -26,9 +26,13 @@ vi.mock('#lib/stores/volume-store.svelte.js', () => ({
 vi.mock('#lib/ui/toast/index.js', () => ({ addToast: vi.fn() }))
 
 /** "Use the trash", which `showDeleteConfirmation` reads as it opens; each `makeState` sets it. */
-const settings = vi.hoisted(() => ({ useTrash: true }))
+const settings = vi.hoisted(() => ({ useTrash: true, runInBackground: false }))
 vi.mock('#lib/settings/index.js', () => ({
-  getSetting: (id: string) => (id === 'fileOperations.useTrash' ? settings.useTrash : undefined),
+  getSetting: (id: string) =>
+    ({
+      'fileOperations.useTrash': settings.useTrash,
+      'fileOperations.runInBackground': settings.runInBackground,
+    })[id],
 }))
 vi.mock('#lib/search/snapshot-store.svelte.js', () => ({ removeEntryFromAllSnapshots: vi.fn() }))
 vi.mock('#lib/file-operations/mkdir/new-folder-operations.js', () => ({ moveCursorToNewFolder: vi.fn() }))
@@ -109,6 +113,7 @@ function deleteProps(overrides: Partial<DeleteDialogPropsData> = {}): DeleteDial
 }
 
 beforeEach(() => {
+  settings.runInBackground = false
   vi.clearAllMocks()
 })
 
@@ -275,5 +280,74 @@ describe('showDeleteConfirmation with the trash turned off', () => {
 
     expect(dialogs.showDeleteDialog).toBe(true)
     expect(dialogs.showTransferProgressDialog).toBe(false)
+  })
+})
+
+describe('confirmations skipped, with the background as the default (#1631)', () => {
+  beforeEach(() => {
+    settings.runInBackground = true
+  })
+
+  it('starts a transfer and a trash in the background', () => {
+    const dialogs = makeState(true)
+    dialogs.showTransfer(transferProps())
+    dialogs.showDeleteConfirmation(deleteProps())
+
+    expect(startInBackground).toHaveBeenNthCalledWith(1, expect.objectContaining({ operationType: 'copy' }))
+    expect(startInBackground).toHaveBeenNthCalledWith(2, expect.objectContaining({ operationType: 'trash' }))
+    expect(dialogs.showTransferProgressDialog).toBe(false)
+  })
+
+  it.each(['transfer', 'trash'] as const)('shows the progress of a %s for an F2 typed ahead', (kind) => {
+    const dialogs = makeState(true)
+    if (kind === 'transfer') dialogs.showTransfer(transferProps({ queuedKey: 'F2' }))
+    else dialogs.showDeleteConfirmation(deleteProps({ queuedKey: 'F2' }))
+
+    expect(startInBackground).not.toHaveBeenCalled()
+    expect(dialogs.showTransferProgressDialog).toBe(true)
+  })
+
+  it('still asks before a permanent delete', () => {
+    const dialogs = makeState(true)
+    dialogs.showDeleteConfirmation(deleteProps({ isPermanent: true }))
+
+    expect(dialogs.showDeleteDialog).toBe(true)
+    expect(startInBackground).not.toHaveBeenCalled()
+  })
+})
+
+describe('a start with no dialog (paste, Duplicate)', () => {
+  const pasteProps = (): TransferProgressPropsData => ({
+    initiator: 'user',
+    operationType: 'copy',
+    sourcePaths: [`${SOURCE_FOLDER}/first.jpg`],
+    sourceFolderPath: SOURCE_FOLDER,
+    sourcePaneSide: 'left',
+    destinationPath: '/Users/me/backup',
+    direction: 'right',
+    previewId: null,
+    sourceVolumeId: 'root',
+    destVolumeId: 'root',
+    duplicateFollowUp: 'openRenameEditor',
+  })
+
+  it('shows its progress by default', () => {
+    const dialogs = makeState(false)
+
+    expect(dialogs.startTransferProgress(pasteProps())).toBe('started')
+    expect(dialogs.showTransferProgressDialog).toBe(true)
+    expect(startInBackground).not.toHaveBeenCalled()
+  })
+
+  it('starts in the background when that is the default, without taking the progress slot', () => {
+    settings.runInBackground = true
+    const dialogs = makeState(false)
+
+    expect(dialogs.startTransferProgress(pasteProps())).toBe('started')
+    expect(dialogs.startTransferProgress(pasteProps()), 'a second one needs no slot').toBe('started')
+    expect(startInBackground).toHaveBeenCalledTimes(2)
+    expect(startInBackground).toHaveBeenCalledWith({ ...pasteProps(), startInBackground: true })
+    expect(dialogs.showTransferProgressDialog).toBe(false)
+    expect(dialogs.transferProgressProps).toBeNull()
   })
 })

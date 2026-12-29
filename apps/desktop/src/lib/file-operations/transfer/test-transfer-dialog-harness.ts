@@ -183,7 +183,9 @@ vi.mock('#lib/settings/index.js', () => ({
       ? hoistedSettings.settingOverrides.get(key)
       : key === 'behavior.archiveCompressionLevel'
         ? 6
-        : 500,
+        : key === 'fileOperations.runInBackground'
+          ? false
+          : 500,
   ),
   // Compress mode renders `CompressLevelControl` → `SettingSlider`, which reads
   // its metadata and default through the barrel and writes via `setSetting`.

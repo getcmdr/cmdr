@@ -445,6 +445,7 @@ export interface SettingsValues {
   'fileOperations.osJunkFiles': OsJunkFilesPolicy
   'fileOperations.undatedOriginals': UndatedOriginalsPolicy
   'fileOperations.skipConfirmation': boolean
+  'fileOperations.runInBackground': boolean
   'fileOperations.useTrash': boolean
   'fileOperations.defaultConflictPolicy': DefaultConflictPolicy
   'fileOperations.keepProgressOpenWhenDone': boolean

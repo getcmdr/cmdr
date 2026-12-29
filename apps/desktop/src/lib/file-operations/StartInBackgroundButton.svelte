@@ -7,6 +7,9 @@
      * queue is empty. The F2 chip inside it is how a mouse user learns the key.
      * No `aria-label`: the name is the visible word (WCAG 2.5.3, label in name),
      * the tooltip describes it, and `aria-keyshortcuts` carries F2.
+     *
+     * With "Run file operations in the background" on, the main button does that, and this one is
+     * the way back: "Show progress", still on F2 (`background-by-default.ts`).
      * `transfer/DETAILS.md` § "Starting in the background".
      */
     import Button from '#lib/ui/Button.svelte'
@@ -17,9 +20,11 @@
     interface Props {
         onclick: () => void
         disabled?: boolean
+        /** The main button starts in the background, so this one shows the progress dialog. */
+        showsProgress?: boolean
     }
 
-    const { onclick, disabled = false }: Props = $props()
+    const { onclick, disabled = false, showsProgress = false }: Props = $props()
 
     /** No operation of its own yet, so nothing to exclude. */
     const queueHasOtherWork = $derived(hasOtherQueuedWork(getMainWindowOperationRows(), null))
@@ -31,9 +36,15 @@
     {disabled}
     keyHint="F2"
     aria-keyshortcuts="F2"
-    tooltipContent={tString('fileOperations.backgroundStart.tooltip')}
+    tooltipContent={showsProgress
+        ? tString('fileOperations.backgroundStart.showProgressTooltip')
+        : tString('fileOperations.backgroundStart.tooltip')}
 >
-    {queueHasOtherWork
-        ? tString('fileOperations.backgroundStart.queue')
-        : tString('fileOperations.backgroundStart.background')}
+    {#if showsProgress}
+        {tString('fileOperations.backgroundStart.showProgress')}
+    {:else if queueHasOtherWork}
+        {tString('fileOperations.backgroundStart.queue')}
+    {:else}
+        {tString('fileOperations.backgroundStart.background')}
+    {/if}
 </Button>

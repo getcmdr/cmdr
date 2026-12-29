@@ -15,6 +15,11 @@ vi.mock('#lib/shortcuts/shortcuts-store.js', async (importOriginal) => {
   }
 })
 
+const settings = vi.hoisted(() => ({ runInBackground: false }))
+vi.mock('#lib/file-operations/background-by-default.js', () => ({
+  startsInBackground: (press: string) => (press === 'main') === settings.runInBackground,
+}))
+
 function key(name: string, init: KeyboardEventInit = {}) {
   return new KeyboardEvent('keydown', { key: name, cancelable: true, ...init })
 }
@@ -35,6 +40,30 @@ describe('createPendingPressKeys', () => {
     expect(finish()).toEqual({ operations: [] })
     // The press is over: Enter is the pane's again.
     expect(keys.hold(key('Enter'))).toBe(false)
+  })
+
+  it.each([
+    [true, 0],
+    [false, 1],
+  ])('with the background default %s, lets %i repeats of a held Enter out after the wait', (byDefault, expected) => {
+    settings.runInBackground = byDefault
+    onTestFinished(() => {
+      settings.runInBackground = false
+      window.dispatchEvent(new Event('blur'))
+    })
+    const openFile = vi.fn()
+    document.body.addEventListener('keydown', openFile)
+    onTestFinished(() => {
+      document.body.removeEventListener('keydown', openFile)
+    })
+    const keys = createPendingPressKeys()
+    const finish = keys.begin({ opens: 'transfer' })
+    keys.hold(key('Enter'))
+    finish()
+
+    // Started with no dialog, and the key is still down.
+    document.body.dispatchEvent(key('Enter', { repeat: true, bubbles: true }))
+    expect(openFile).toHaveBeenCalledTimes(expected)
   })
 
   it('lets Escape win over an Enter, whichever came first', () => {

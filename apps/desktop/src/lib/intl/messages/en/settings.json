@@ -899,6 +899,18 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "description": "Search keywords for the “Skip confirmation for copy, move, and trash” setting (settings.fileOperations.skipConfirmation.label) in Settings > Behavior > Navigation & file ops. What it does: makes copy, move, and move-to-trash act at once, without a confirmation dialog. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
+  "settings.fileOperations.runInBackground.label": "Run file operations in the background",
+  "@settings.fileOperations.runInBackground.label": {
+    "description": "Settings switch label, off by default. In Settings > Behavior > Navigation & file ops > File operations, under the skip-confirmation switch. When on, copy, move, compress, extract, move to trash, paste, and Duplicate start without a progress window, and the user follows them in the operation queue. Deleting permanently isn’t affected."
+  },
+  "settings.fileOperations.runInBackground.description": "Enter starts without a progress window, and F2 shows it. Deleting permanently always shows it.",
+  "@settings.fileOperations.runInBackground.description": {
+    "description": "Text under the switch settings.fileOperations.runInBackground.label. Says what turning it on changes: in the copy, move, compress, extract, and move-to-trash dialogs, Enter starts the operation out of sight, and F2 (the other way around from the default) starts it with its progress window. Enter and F2 are keyboard keys; keep F2 as is. The last sentence reassures: a permanent delete always shows its progress window, whatever this switch says."
+  },
+  "settings.fileOperations.runInBackground.keywords": "background, queue, progress, window, dialog, hide, silent, copy, move, compress, extract, paste, duplicate, default",
+  "@settings.fileOperations.runInBackground.keywords": {
+    "description": "Search keywords for the “Run file operations in the background” setting (settings.fileOperations.runInBackground.label) in Settings > Behavior > Navigation & file ops. What it does: starts copies, moves, and other file operations without a progress window. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+  },
   "settings.fileOperations.useTrash.label": "{platform, select, windows {Use the Recycle Bin} other {Use the trash}}",
   "@settings.fileOperations.useTrash.label": {
     "description": "Settings switch label, on by default. On: Delete moves items to the trash, where they can be restored. Off: Delete removes them for good. In Settings > Behavior > Navigation & file ops > File operations. The windows branch names the Recycle Bin (use your language’s Windows name for it); the other branch (macOS and Linux) says “the trash” (use that OS’s localized name).",

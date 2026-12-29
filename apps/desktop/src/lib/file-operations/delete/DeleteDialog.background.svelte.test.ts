@@ -33,7 +33,8 @@ afterEach(() => {
   unpinMintedIds()
 })
 
-const { scanProgress, queueRows } = vi.hoisted(() => ({
+const { scanProgress, queueRows, settings } = vi.hoisted(() => ({
+  settings: { runInBackground: false },
   scanProgress: { emit: null as ((event: Record<string, unknown>) => void) | null },
   queueRows: { rows: [] as { snapshot: OperationSnapshot }[] },
 }))
@@ -54,7 +55,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
 }))
 
 vi.mock('#lib/settings/index.js', () => ({
-  getSetting: vi.fn(() => 500),
+  getSetting: vi.fn((id: string) => (id === 'fileOperations.runInBackground' ? settings.runInBackground : 500)),
 }))
 
 vi.mock('#lib/settings/reactive-settings.svelte.js', () => ({
@@ -179,6 +180,7 @@ function liveRow(id: string): { snapshot: OperationSnapshot } {
 beforeEach(() => {
   document.body.innerHTML = ''
   queueRows.rows = []
+  settings.runInBackground = false
   scanProgress.emit = null
 })
 
@@ -352,5 +354,94 @@ describe('F2 is the dialog’s only while it’s open', () => {
     } finally {
       window.removeEventListener('keydown', onGlobalKeydown)
     }
+  })
+})
+
+describe('with the background as the default (#1631)', () => {
+  beforeEach(() => {
+    settings.runInBackground = true
+  })
+
+  function mainButton(target: HTMLElement): HTMLButtonElement {
+    const button = [...target.querySelectorAll<HTMLButtonElement>('button.btn-primary, button.btn-danger')].at(-1)
+    if (!button) throw new Error('main button not found')
+    return button
+  }
+
+  it('trashes in the background on Enter and on the main button', async () => {
+    const byKey = mountDialog()
+    await settle()
+    typeKey(byKey.target, { key: 'Enter' })
+    await settle()
+    expect(byKey.backgrounds).toEqual(['preview-1'])
+    expect(byKey.confirms).toEqual([])
+
+    document.body.innerHTML = ''
+    const byButton = mountDialog()
+    await settle()
+    mainButton(byButton.target).click()
+    await settle()
+    expect(byButton.backgrounds).toEqual(['preview-1'])
+    expect(byButton.confirms).toEqual([])
+  })
+
+  it('shows the progress of a trash on F2 and on the button that carries it', async () => {
+    const byKey = mountDialog()
+    await settle()
+    expect(buttonWord(backgroundButton(byKey.target))).toBe('Show progress')
+    typeKey(byKey.target, { key: 'F2' })
+    await settle()
+    expect(byKey.confirms).toEqual([false])
+    expect(byKey.backgrounds).toEqual([])
+
+    document.body.innerHTML = ''
+    const byButton = mountDialog()
+    await settle()
+    backgroundButton(byButton.target)?.click()
+    await settle()
+    expect(byButton.confirms).toEqual([false])
+    expect(byButton.backgrounds).toEqual([])
+  })
+
+  it('deletes for good in the foreground on Enter, and never on F2', async () => {
+    const dialog = mountDialog({ isPermanent: true })
+    await settle()
+    expect(backgroundButton(dialog.target)).toBeNull()
+    typeKey(dialog.target, { key: 'F2' })
+    await settle()
+    expect(dialog.confirms, 'F2 stands for "show progress" here, and must not delete').toEqual([])
+
+    typeKey(dialog.target, { key: 'Enter' })
+    await settle()
+    expect(dialog.confirms).toEqual([true])
+    expect(dialog.backgrounds).toEqual([])
+  })
+
+  it('neither trashes nor deletes when Shift goes down while Enter waits for the scan to start', async () => {
+    let startScan: (value: { previewId: string }) => void = () => {}
+    vi.mocked(startScanPreview).mockReturnValueOnce(
+      new Promise((resolve) => {
+        startScan = resolve
+      }),
+    )
+    const dialog = mountDialog()
+    await tick()
+    typeKey(dialog.target, { key: 'Enter' })
+    await tick()
+    typeKey(dialog.target, { key: 'Shift', shiftKey: true })
+    await tick()
+    startScan({ previewId: 'preview-late' })
+    await settle()
+
+    expect(dialog.backgrounds).toEqual([])
+    expect(dialog.confirms).toEqual([])
+  })
+
+  it('leaves an MCP confirm to say itself how it starts', async () => {
+    const dialog = mountDialog()
+    await settle()
+    expect(await dialog.press()()).toBe('pressed')
+    expect(dialog.confirms).toEqual([false])
+    expect(dialog.backgrounds).toEqual([])
   })
 })

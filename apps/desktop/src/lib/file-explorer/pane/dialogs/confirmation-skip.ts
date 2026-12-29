@@ -13,10 +13,10 @@
  * destination it prefills (the other pane, volume-relative like its path box),
  * the volume it opened on, "Ask for each" on conflicts (the progress dialog asks),
  * and no scan preview (the backend walks the sources itself, as it does for
- * paste and Duplicate). An F2 typed while the press waited (`queuedKey`) starts it
- * in the background, as in the dialog. Nobody saw the dialog's line about what a move
- * loses at the destination either, so the backend keeps those originals
- * (`warnedOfLostStreams`).
+ * paste and Duplicate). It starts as the dialog's Enter would, or as its F2 when that
+ * was typed while the press waited (`queuedKey`, `background-by-default.ts`). Nobody
+ * saw the dialog's line about what a move loses at the destination either, so the
+ * backend keeps those originals (`warnedOfLostStreams`).
  *
  * The dialog still shows whenever it carries something the user has to see or
  * decide, which is what every `null` below means:
@@ -45,6 +45,7 @@
  *   initiator, or a payload that names none, gets the dialog.
  */
 
+import { pressOfQueuedKey, startsInBackground } from '#lib/file-operations/background-by-default.js'
 import { getPathValidationError } from '#lib/file-operations/transfer/transfer-dialog-logic.js'
 import { toVolumeRelativePath } from '#lib/file-operations/transfer/transfer-dialog-utils.js'
 import { validateDirectoryPath } from '#lib/utils/filename-validation.js'
@@ -137,7 +138,7 @@ export function skippedTransferConfirmation(
     conflictResolution: 'stop',
     operationType,
     preKnownConflicts: [],
-    ...(props.queuedKey === 'F2' ? { startInBackground: true } : {}),
+    ...(startsInBackground(pressOfQueuedKey(props.queuedKey)) ? { startInBackground: true } : {}),
   }
 }
 

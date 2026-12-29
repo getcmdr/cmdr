@@ -73,6 +73,10 @@
       "lines": 823,
       "reason": "The wiring seam itself: script 524 / markup 229 / style 81, where the script is event handlers plus the documented lifecycle contracts and the markup is prop threading into `QueryBar`, `ModeChips`, `FilterChips` (about 32 props), `QueryResults` (about 30), and `RecentItemsPopover`. The logic already lives in the four tested siblings `query-runner.svelte.ts`, `recent-popover.svelte.ts`, `query-shortcuts.ts`, and `result-actions.ts`, the split `query-ui/CLAUDE.md` § Module map states; what remains is the one place those pieces meet, plus the three state-ownership contracts spelled out in the file header."
     },
+    "apps/desktop/src/lib/settings/definitions/behavior.ts": {
+      "lines": 804,
+      "reason": "flat registry data, one object literal per Behavior setting in page order (no logic), like `advanced.ts`; length tracks how many settings the Behavior pages hold"
+    },
     "apps/desktop/src/lib/settings/definitions/advanced.ts": {
       "lines": 938,
       "reason": "flat registry data, one object literal per Advanced setting in page order (no logic); length tracks how many settings the Advanced page holds, and splitting it would only scatter one page's rows across files"
