@@ -772,13 +772,13 @@
   "@settings.fileOperations.runInBackground.label": {
     "sourceHash": "906c910"
   },
-  "settings.fileOperations.runInBackground.description": "Enter start zonder voortgangsvenster, F2 toont het wel. Bij definitief verwijderen verschijnt het altijd.",
+  "settings.fileOperations.runInBackground.description": "Enter start zonder voortgangsvenster, F2 met. Bij definitief verwijderen verschijnt het altijd.",
   "@settings.fileOperations.runInBackground.description": {
-    "sourceHash": "7709b14"
+    "sourceHash": "66232d5"
   },
-  "settings.fileOperations.runInBackground.keywords": "wachtrij, voortgang, dialoogvenster, verbergen, verborgen, onzichtbaar, stil, ongemerkt, meteen, kopiëren, verplaatsen, comprimeren, inpakken, uitpakken, plakken, dupliceren, standaard, return",
+  "settings.fileOperations.runInBackground.keywords": "{platform, select, windows {wachtrij, voortgang, dialoogvenster, verbergen, verborgen, onzichtbaar, stil, ongemerkt, meteen, kopiëren, verplaatsen, comprimeren, inpakken, uitpakken, plakken, dupliceren, standaard, return, prullenbak} other {wachtrij, voortgang, dialoogvenster, verbergen, verborgen, onzichtbaar, stil, ongemerkt, meteen, kopiëren, verplaatsen, comprimeren, inpakken, uitpakken, plakken, dupliceren, standaard, return, prullenmand}}",
   "@settings.fileOperations.runInBackground.keywords": {
-    "sourceHash": "0021339"
+    "sourceHash": "67f9a49"
   },
   "settings.fileOperations.useTrash.label": "{platform, select, windows {Prullenbak gebruiken} other {Prullenmand gebruiken}}",
   "@settings.fileOperations.useTrash.label": {

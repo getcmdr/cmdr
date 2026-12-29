@@ -770,11 +770,11 @@
   },
   "settings.fileOperations.runInBackground.description": "Enter запускает операцию без окна хода выполнения, а F2 — с этим окном. При безвозвратном удалении оно показывается всегда.",
   "@settings.fileOperations.runInBackground.description": {
-    "sourceHash": "7709b14"
+    "sourceHash": "66232d5"
   },
-  "settings.fileOperations.runInBackground.keywords": "фон, фоном, фоновый, очередь, прогресс, диалог, скрыть, свернуть, незаметно, тихо, копирование, перемещение, сжатие, архив, распаковка, вставка, дублирование, по умолчанию",
+  "settings.fileOperations.runInBackground.keywords": "{platform, select, windows {фон, фоном, фоновый, очередь, прогресс, диалог, скрыть, свернуть, незаметно, тихо, копирование, перемещение, сжатие, архив, распаковка, вставка, дублирование, по умолчанию, корзина} other {фон, фоном, фоновый, очередь, прогресс, диалог, скрыть, свернуть, незаметно, тихо, копирование, перемещение, сжатие, архив, распаковка, вставка, дублирование, по умолчанию, корзина}}",
   "@settings.fileOperations.runInBackground.keywords": {
-    "sourceHash": "0021339"
+    "sourceHash": "67f9a49"
   },
   "settings.fileOperations.useTrash.label": "{platform, select, windows {Использовать Корзину} other {Использовать Корзину}}",
   "@settings.fileOperations.useTrash.label": {

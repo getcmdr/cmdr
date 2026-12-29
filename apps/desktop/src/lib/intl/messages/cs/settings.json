@@ -770,11 +770,11 @@
   },
   "settings.fileOperations.runInBackground.description": "Klávesa Enter spustí operaci bez okna s průběhem a F2 s ním. Trvalé smazání okno zobrazí vždy.",
   "@settings.fileOperations.runInBackground.description": {
-    "sourceHash": "7709b14"
+    "sourceHash": "66232d5"
   },
-  "settings.fileOperations.runInBackground.keywords": "fronta, dialog, dialogové okno, skrýt, schovat, tiše, potichu, minimalizovat, postup, ukazatel, kopírovat, přesunout, komprimovat, zabalit, extrahovat, rozbalit, vložit, duplikovat, výchozí",
+  "settings.fileOperations.runInBackground.keywords": "{platform, select, windows {fronta, dialog, dialogové okno, skrýt, schovat, tiše, potichu, minimalizovat, postup, ukazatel, kopírovat, přesunout, komprimovat, zabalit, extrahovat, rozbalit, vložit, duplikovat, výchozí, koš} other {fronta, dialog, dialogové okno, skrýt, schovat, tiše, potichu, minimalizovat, postup, ukazatel, kopírovat, přesunout, komprimovat, zabalit, extrahovat, rozbalit, vložit, duplikovat, výchozí, koš}}",
   "@settings.fileOperations.runInBackground.keywords": {
-    "sourceHash": "0021339"
+    "sourceHash": "67f9a49"
   },
   "settings.fileOperations.useTrash.label": "{platform, select, windows {Používat koš} other {Používat koš}}",
   "@settings.fileOperations.useTrash.label": {

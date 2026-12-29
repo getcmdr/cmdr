@@ -783,6 +783,10 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "98e385b"
   },
+  "settings.fileOperations.runInBackground.keywords": "{platform, select, windows {fondo, cola, diálogo, cuadro de diálogo, ocultar, esconder, silencioso, discreto, minimizar, avance, barra, copiar, mover, comprimir, extraer, descomprimir, pegar, duplicar, por defecto, predeterminado, papelera, papelera de reciclaje} other {fondo, cola, diálogo, cuadro de diálogo, ocultar, esconder, silencioso, discreto, minimizar, avance, barra, copiar, mover, comprimir, extraer, descomprimir, pegar, duplicar, por defecto, predeterminado, papelera, basurero}}",
+  "@settings.fileOperations.runInBackground.keywords": {
+    "sourceHash": "bddbcd4"
+  },
   "settings.fileOperations.keepProgressOpenWhenDone.description": "Hasta que cierres la ventana, muestra lo que hizo la operación: cuánto procesó, cuánto tardó y lo que haya omitido.",
   "@settings.fileOperations.keepProgressOpenWhenDone.description": {
     "sourceHash": "e6291e0"

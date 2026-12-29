@@ -770,11 +770,11 @@
   },
   "settings.fileOperations.runInBackground.description": "Nhấn Enter để bắt đầu mà không mở cửa sổ tiến trình, còn nhấn F2 thì cửa sổ này sẽ mở. Khi xóa vĩnh viễn, cửa sổ luôn hiển thị.",
   "@settings.fileOperations.runInBackground.description": {
-    "sourceHash": "7709b14"
+    "sourceHash": "66232d5"
   },
-  "settings.fileOperations.runInBackground.keywords": "chạy ngầm, chạy nền, hàng đợi, tiến độ, hộp thoại, ẩn, im lặng, sao chép, chép, di chuyển, chuyển, nén, giải nén, dán, nhân bản, thùng rác, mặc định",
+  "settings.fileOperations.runInBackground.keywords": "{platform, select, windows {chạy ngầm, chạy nền, hàng đợi, tiến độ, hộp thoại, ẩn, im lặng, sao chép, chép, di chuyển, chuyển, nén, giải nén, dán, nhân bản, thùng rác, mặc định} other {chạy ngầm, chạy nền, hàng đợi, tiến độ, hộp thoại, ẩn, im lặng, sao chép, chép, di chuyển, chuyển, nén, giải nén, dán, nhân bản, thùng rác, mặc định}}",
   "@settings.fileOperations.runInBackground.keywords": {
-    "sourceHash": "0021339"
+    "sourceHash": "67f9a49"
   },
   "settings.fileOperations.useTrash.label": "{platform, select, windows {Dùng Thùng rác} other {Dùng thùng rác}}",
   "@settings.fileOperations.useTrash.label": {

@@ -770,13 +770,13 @@
   "@settings.fileOperations.runInBackground.label": {
     "sourceHash": "906c910"
   },
-  "settings.fileOperations.runInBackground.description": "Az Enter folyamatjelző ablak nélkül indítja el a műveletet, az F2 pedig megjeleníti az ablakot. Végleges törléskor az ablak mindig megjelenik.",
+  "settings.fileOperations.runInBackground.description": "Az Enter folyamatjelző ablak nélkül indítja el a műveletet, az F2 pedig ablakkal. Végleges törléskor az ablak mindig megjelenik.",
   "@settings.fileOperations.runInBackground.description": {
-    "sourceHash": "7709b14"
+    "sourceHash": "66232d5"
   },
-  "settings.fileOperations.runInBackground.keywords": "műveleti sor, várólista, előrehaladás, folyamat, párbeszédablak, elrejtés, rejtett, láthatatlan, csendes, csendben, azonnal, másolás, áthelyezés, tömörítés, kicsomagolás, beillesztés, megkettőzés, alapértelmezett",
+  "settings.fileOperations.runInBackground.keywords": "{platform, select, windows {műveleti sor, várólista, előrehaladás, folyamat, párbeszédablak, elrejtés, rejtett, láthatatlan, csendes, csendben, azonnal, másolás, áthelyezés, tömörítés, kicsomagolás, beillesztés, megkettőzés, alapértelmezett, lomtár} other {műveleti sor, várólista, előrehaladás, folyamat, párbeszédablak, elrejtés, rejtett, láthatatlan, csendes, csendben, azonnal, másolás, áthelyezés, tömörítés, kicsomagolás, beillesztés, megkettőzés, alapértelmezett, kuka}}",
   "@settings.fileOperations.runInBackground.keywords": {
-    "sourceHash": "0021339"
+    "sourceHash": "67f9a49"
   },
   "settings.fileOperations.useTrash.label": "{platform, select, windows {Lomtár használata} other {Kuka használata}}",
   "@settings.fileOperations.useTrash.label": {

@@ -771,11 +771,11 @@
   },
   "settings.fileOperations.runInBackground.description": "按 Enter 會直接開始，不開進度視窗，按 F2 則會顯示進度視窗。永久刪除時一律會顯示。",
   "@settings.fileOperations.runInBackground.description": {
-    "sourceHash": "7709b14"
+    "sourceHash": "66232d5"
   },
-  "settings.fileOperations.runInBackground.keywords": "佇列, 排隊, 隱藏, 靜默, 安靜, 最小化, 對話框, 對話方塊, 複製, 移動, 壓縮, 解壓縮, 貼上, 製作副本, 垃圾桶, 資源回收筒, 預設",
+  "settings.fileOperations.runInBackground.keywords": "{platform, select, windows {佇列, 排隊, 隱藏, 靜默, 安靜, 最小化, 對話框, 對話方塊, 複製, 移動, 壓縮, 解壓縮, 貼上, 製作副本, 資源回收筒, 預設} other {佇列, 排隊, 隱藏, 靜默, 安靜, 最小化, 對話框, 對話方塊, 複製, 移動, 壓縮, 解壓縮, 貼上, 製作副本, 垃圾桶, 預設}}",
   "@settings.fileOperations.runInBackground.keywords": {
-    "sourceHash": "0021339"
+    "sourceHash": "67f9a49"
   },
   "settings.fileOperations.useTrash.label": "{platform, select, windows {使用資源回收筒} other {使用垃圾桶}}",
   "@settings.fileOperations.useTrash.label": {

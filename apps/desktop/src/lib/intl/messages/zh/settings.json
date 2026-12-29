@@ -771,11 +771,11 @@
   },
   "settings.fileOperations.runInBackground.description": "按 Enter 键直接开始，不打开进度窗口；按 F2 键则会显示进度窗口。彻底删除时始终显示。",
   "@settings.fileOperations.runInBackground.description": {
-    "sourceHash": "7709b14"
+    "sourceHash": "66232d5"
   },
-  "settings.fileOperations.runInBackground.keywords": "队列、排队、隐藏、静默、悄悄、最小化、对话框、弹窗、拷贝、复制、移动、压缩、解压、粘贴、副本、废纸篓、回收站、默认",
+  "settings.fileOperations.runInBackground.keywords": "{platform, select, windows {队列、排队、隐藏、静默、悄悄、最小化、对话框、弹窗、拷贝、复制、移动、压缩、解压、粘贴、副本、回收站、默认} other {队列、排队、隐藏、静默、悄悄、最小化、对话框、弹窗、拷贝、复制、移动、压缩、解压、粘贴、副本、废纸篓、回收站、默认}}",
   "@settings.fileOperations.runInBackground.keywords": {
-    "sourceHash": "0021339"
+    "sourceHash": "67f9a49"
   },
   "settings.fileOperations.useTrash.label": "{platform, select, windows {使用回收站} other {使用废纸篓}}",
   "@settings.fileOperations.useTrash.label": {

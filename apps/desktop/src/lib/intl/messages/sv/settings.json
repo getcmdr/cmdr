@@ -772,13 +772,13 @@
   "@settings.fileOperations.runInBackground.label": {
     "sourceHash": "906c910"
   },
-  "settings.fileOperations.runInBackground.description": "Retur startar utan förloppsfönster och F2 visar det. Vid permanent radering visas det alltid.",
+  "settings.fileOperations.runInBackground.description": "Retur startar utan förloppsfönster och F2 med. Vid permanent radering visas det alltid.",
   "@settings.fileOperations.runInBackground.description": {
-    "sourceHash": "7709b14"
+    "sourceHash": "66232d5"
   },
-  "settings.fileOperations.runInBackground.keywords": "kö, förlopp, dialog, göm, dölj, dold, osynlig, tyst, direkt, kopiera, flytta, komprimera, packa, extrahera, packa upp, papperskorg, klistra in, duplicera, standard, enter, returtangent",
+  "settings.fileOperations.runInBackground.keywords": "{platform, select, windows {kö, förlopp, dialog, göm, dölj, dold, osynlig, tyst, direkt, kopiera, flytta, komprimera, packa, extrahera, packa upp, papperskorg, klistra in, duplicera, standard, enter, returtangent} other {kö, förlopp, dialog, göm, dölj, dold, osynlig, tyst, direkt, kopiera, flytta, komprimera, packa, extrahera, packa upp, papperskorg, klistra in, duplicera, standard, enter, returtangent}}",
   "@settings.fileOperations.runInBackground.keywords": {
-    "sourceHash": "0021339"
+    "sourceHash": "67f9a49"
   },
   "settings.fileOperations.useTrash.label": "{platform, select, windows {Använd Papperskorgen} other {Använd papperskorgen}}",
   "@settings.fileOperations.useTrash.label": {

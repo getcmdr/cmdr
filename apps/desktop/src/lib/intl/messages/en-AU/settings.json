@@ -251,6 +251,10 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
+  "settings.fileOperations.runInBackground.keywords": "{platform, select, windows {background, queue, progress, window, dialog, hide, silent, copy, move, compress, extract, paste, duplicate, default, recycle bin} other {background, queue, progress, window, dialog, hide, silent, copy, move, compress, extract, paste, duplicate, default, trash, bin}}",
+  "@settings.fileOperations.runInBackground.keywords": {
+    "sourceHash": "67f9a49"
+  },
   "settings.fileOperations.keepProgressOpenWhenDone.keywords": "{platform, select, windows {progress, done, finished, complete, summary, result, report, stay, keep, close, window, dialog, copy, move, delete, recycle bin} other {progress, done, finished, complete, summary, result, report, stay, keep, close, window, dialog, copy, move, delete, trash, bin}}",
   "@settings.fileOperations.keepProgressOpenWhenDone.keywords": {
     "sourceHash": "1f64fb0"

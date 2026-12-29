@@ -771,13 +771,13 @@
   "@settings.fileOperations.runInBackground.label": {
     "sourceHash": "906c910"
   },
-  "settings.fileOperations.runInBackground.description": "Intro inicia las operaciones sin ventana de progreso y F2 la muestra. Eliminar permanentemente siempre la muestra.",
+  "settings.fileOperations.runInBackground.description": "Intro inicia las operaciones sin ventana de progreso, y F2, con ella. Eliminar permanentemente siempre la muestra.",
   "@settings.fileOperations.runInBackground.description": {
-    "sourceHash": "7709b14"
+    "sourceHash": "66232d5"
   },
-  "settings.fileOperations.runInBackground.keywords": "fondo, cola, diálogo, cuadro de diálogo, ocultar, esconder, silencioso, discreto, minimizar, avance, barra, copiar, mover, comprimir, extraer, descomprimir, pegar, duplicar, por defecto, predeterminado",
+  "settings.fileOperations.runInBackground.keywords": "{platform, select, windows {fondo, cola, diálogo, cuadro de diálogo, ocultar, esconder, silencioso, discreto, minimizar, avance, barra, copiar, mover, comprimir, extraer, descomprimir, pegar, duplicar, por defecto, predeterminado, papelera, papelera de reciclaje} other {fondo, cola, diálogo, cuadro de diálogo, ocultar, esconder, silencioso, discreto, minimizar, avance, barra, copiar, mover, comprimir, extraer, descomprimir, pegar, duplicar, por defecto, predeterminado, papelera}}",
   "@settings.fileOperations.runInBackground.keywords": {
-    "sourceHash": "0021339"
+    "sourceHash": "67f9a49"
   },
   "settings.fileOperations.useTrash.label": "{platform, select, windows {Usar la Papelera de reciclaje} other {Usar la papelera}}",
   "@settings.fileOperations.useTrash.label": {
