@@ -382,6 +382,52 @@ async fn undoing_a_filtered_copy_takes_away_only_what_it_made() {
     }
 }
 
+/// "Keep both" numbers only what lands, and Skip counts only what the filter takes, also from a clash
+/// list the dialog made before the filter was typed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn keep_both_and_skip_settle_only_the_files_that_go() {
+    for (policy, landed, skipped) in [
+        (ConflictResolution::Rename, Some("a (1).jpg"), 0),
+        (ConflictResolution::Skip, None, 1),
+    ] {
+        for rig in Rig::both().await {
+            for theirs in ["a.jpg", "b.txt"] {
+                rig.write(&rig.to, theirs, "mine").await;
+            }
+            let config = VolumeCopyConfig {
+                conflict_resolution: policy,
+                pre_known_conflicts: vec!["a.jpg".to_owned(), "b.txt".to_owned()],
+                ..taking(&only("*.jpg"))
+            };
+            let (_, complete) = rig.copy(&["a.jpg", "b.txt"], config).await;
+            let expected = ["a.jpg", "b.txt"].into_iter().chain(landed).map(str::to_owned);
+            assert_eq!(rig.tree(&rig.to).await, expected.collect(), "{policy:?}");
+            assert_eq!(complete.files_skipped, skipped, "{policy:?}");
+            assert_eq!(complete.left_out_by_filter, 1, "{policy:?}");
+        }
+    }
+}
+
+/// A copy into the folder the items are in makes a second one of what matches, under a free name.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_filtered_duplicate_holds_the_matches_alone() {
+    for mut rig in Rig::both().await {
+        rig.to = rig.from.clone();
+        let before = rig.tree(&rig.from).await;
+        let (_, complete) = rig.copy(&["album", "b.txt"], taking(&only("*.jpg"))).await;
+        let made: BTreeSet<String> = rig.tree(&rig.to).await.difference(&before).cloned().collect();
+        let expected = [
+            "album (1)/",
+            "album (1)/c.JPG",
+            "album (1)/deep/",
+            "album (1)/deep/e.jpg",
+        ];
+        assert_eq!(made, expected.map(str::to_owned).into());
+        assert!(before.is_subset(&rig.tree(&rig.from).await), "the originals stay");
+        assert_eq!(complete.left_out_by_filter, 2);
+    }
+}
+
 /// A selected file left out isn't told off the selection as done or as skipped: it has no result.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_selected_file_left_out_is_never_reported_done() {
@@ -399,7 +445,7 @@ async fn a_selected_file_left_out_is_never_reported_done() {
 /// Only a copy to a folder can hold a filter. Every other start says no before it touches anything,
 /// since dropping one silently would pack or move what the person left out.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_move_and_a_compress_refuse_a_filter() {
+async fn a_move_a_compress_and_an_extract_refuse_a_filter() {
     for rig in Rig::both().await {
         let before = rig.tree(&rig.from).await;
         let engine = &rig.engine.engine;
@@ -428,7 +474,19 @@ async fn a_move_and_a_compress_refuse_a_filter() {
                 Initiator::User,
             )
             .await;
-        for refused in [moved, packed] {
+        let extracted = engine
+            .start_extract(
+                rig.engine.events.clone(),
+                rig.from.0.clone(),
+                under(&rig.from.1, "a.jpg"),
+                rig.to.0.clone(),
+                into.clone(),
+                crate::types::ExtractLanding::Loose,
+                taking(&only("*.jpg")),
+                Initiator::User,
+            )
+            .await;
+        for refused in [moved, packed, extracted] {
             assert!(
                 matches!(refused, Err(WriteOperationError::IoError { .. })),
                 "{refused:?}"
@@ -588,6 +646,54 @@ mod links {
             assert_eq!(complete.left_out_by_filter, 1);
             let landed = ["real/", "real/p.jpg"].map(str::to_owned);
             assert_eq!(rig.tree(&rig.to).await, BTreeSet::from(landed));
+        }
+    }
+
+    /// F5 out of an open archive is an ordinary copy, but its links land in a pass of their own at the
+    /// end: that pass leaves out what the filter does too, picked or in a folder.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_copy_out_of_an_archive_takes_only_the_matches() {
+        use cmdr_archive::test_fixtures::{LinkItem, LinksFormat, links_archive};
+        for preview_id in [None, Some("archive".to_owned())] {
+            let mut rig = Rig::on_the_disk();
+            let disk = rig.from.1.to_native().expect("a path on this disk");
+            let items = [
+                LinkItem::Dir("album"),
+                LinkItem::File("album/in.JPG", b"picture"),
+                LinkItem::File("album/in.txt", b"words"),
+                LinkItem::Link("album/shown.jpg", b"in.JPG"),
+                LinkItem::Link("album/hidden", b"in.JPG"),
+                LinkItem::File("loose.jpg", b"loose"),
+                LinkItem::File("loose.txt", b"words"),
+                LinkItem::Link("link.jpg", b"loose.jpg"),
+                LinkItem::Link("link", b"loose.jpg"),
+            ];
+            std::fs::write(disk.join("box.zip"), links_archive(LinksFormat::Zip, &items)).expect("write");
+            let zip = under(&rig.from.1, "box.zip");
+            let inside = cmdr_archive::ArchiveVolume::new_at(
+                rig.volume(&rig.from),
+                zip.clone(),
+                cmdr_archive::ArchiveFormat::Zip,
+                cmdr_fs::volume::host::VolumeHost::detached(),
+            );
+            let volumes = rig.engine.engine.volumes();
+            volumes.route(&zip, cmdr_fs::volume::RoutedKind::Archive, Arc::new(inside));
+            rig.from.1 = zip;
+
+            let names = ["album", "loose.jpg", "loose.txt", "link.jpg", "link"];
+            let filter = only("*.jpg");
+            if let Some(id) = &preview_id {
+                let preview = rig.preview(id, &names, &filter).await;
+                assert_eq!((preview.files_total, preview.left_out_by_filter), (4, 4));
+            }
+            let config = VolumeCopyConfig {
+                preview_id,
+                ..taking(&filter)
+            };
+            let (_, complete) = rig.copy(&names, config).await;
+            let expected = ["album/", "album/in.JPG", "album/shown.jpg", "link.jpg", "loose.jpg"];
+            assert_eq!(rig.tree(&rig.to).await, expected.map(str::to_owned).into());
+            assert_eq!((complete.files_processed, complete.left_out_by_filter), (4, 4));
         }
     }
 
