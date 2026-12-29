@@ -110,11 +110,12 @@ oracle pins them.
 - **Hidden** is a leading dot (`cmdr_fs::entry::is_hidden_by_name`), and a hidden folder leaves with its subtree. The
   walk already drops hidden entries (§ "The walk", which also sees macOS's flag); classify repeats the dot rule so its
   answer never depends on how the tree was walked.
-- **The filter** (`NameFilter`) is whole-name Total Commander wildcards, `*` and `?`, case- and form-insensitive, `*.*`
-  meaning every name. The frontend splits the Filter field's house syntax (`*.jpg, *.png, !*.tmp`: commas or semicolons
-  between patterns, `!` to leave out, as the Search dialog's scope field) into the two lists
-  (`apps/desktop/src/lib/sync/name-filter.ts`). It takes files and symlinks only: folders always recurse, so `*.txt`
-  still finds `docs/a.txt`. (The pane's quick filter matches anywhere in a name; a sync mask is whole-name, as in TC.)
+- **The filter** (`cmdr_fs::name_filter`, shared with a copy's "Only some files") is whole-name Total Commander
+  wildcards, `*` and `?`, case- and form-insensitive, `*.*` meaning every name. The frontend splits the Filter field's
+  house syntax (`*.jpg, *.png, !*.tmp`: commas or semicolons between patterns, `!` to leave out, as the Search dialog's
+  scope field) into the two lists (`apps/desktop/src/lib/utils/name-filter.ts`). It takes files and symlinks only:
+  folders always recurse, so `*.txt` still finds `docs/a.txt`. (The pane's quick filter matches anywhere in a name; a
+  sync mask is whole-name, as in TC.)
 - **Subfolders off compares the roots' files only**: folders, and type conflicts against one, are left out, since their
   contents were never read and acting on them would copy or delete unseen entries. This is ⇧F2's shape too.
 
@@ -336,7 +337,7 @@ a new item beyond those is argued here first.
   `classify`, and `apply_content`; `plan`'s `default_action`, `plan`, `set_action`, `acts_whole` (the run's copies and
   the grid both ask it), and `summarize`, with their wire types `ActionRefusal`, `SyncSummary`, and `SummaryGroup`;
   `guards::check`; and the four preset list ops, re-exported from `cmdr-presets` (Multi-rename keeps the same rules, so
-  neither crate owns them). Subtree walking, the filter's patterns, and the guard tallies stay private.
+  neither crate owns them). Subtree walking and the guard tallies stay private.
 - **The view adds a module and sixteen** (2026-12-05): the grid is a concern of its own, and pure, so the browser could
   draw one. Its five wire types (`SyncShowFilters`, `SyncCounts`, `SyncEntry`, `SyncRow`, `SyncRowRange`), `SyncView`,
   and the ten methods the app's session calls (`new`, `refresh`, `set_filters`, `set_expanded`, `filters`, `counts`,

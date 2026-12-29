@@ -40,6 +40,7 @@ use std::ffi::OsStr;
 
 use cmdr_fs::app_path::{Namer, respelled_text};
 use cmdr_fs::entry::is_hidden_by_name;
+use cmdr_fs::name_filter::NamePatterns;
 use cmdr_fs::name_fold::fold_name;
 
 use crate::model::{
@@ -251,74 +252,6 @@ fn row_time_order(left: Option<&SyncNode>, right: Option<&SyncNode>, options: &C
         .flatten()
 }
 
-// ── The name filter ──────────────────────────────────────────────────
-
-/// [`NameFilter`]'s patterns, folded once: `*` is any run, `?` any one character,
-/// case and Unicode form ignored, and `*.*` takes every name (Total Commander's
-/// "all files", dot or not).
-struct Patterns {
-    include: Vec<Vec<char>>,
-    exclude: Vec<Vec<char>>,
-}
-
-impl Patterns {
-    fn of(filter: &NameFilter) -> Self {
-        let compile = |patterns: &[String]| -> Vec<Vec<char>> {
-            patterns
-                .iter()
-                .map(|p| p.trim())
-                .filter(|p| !p.is_empty())
-                .map(|p| if p == "*.*" { "*" } else { p })
-                .map(|p| fold_name(p).chars().collect())
-                .collect()
-        };
-        Self {
-            include: compile(&filter.include),
-            exclude: compile(&filter.exclude),
-        }
-    }
-
-    fn is_empty(&self) -> bool {
-        self.include.is_empty() && self.exclude.is_empty()
-    }
-
-    fn takes(&self, name: &str) -> bool {
-        if self.is_empty() {
-            return true;
-        }
-        let name: Vec<char> = fold_name(name).chars().collect();
-        let matches = |pattern: &Vec<char>| wildcard_match(pattern, &name);
-        (self.include.is_empty() || self.include.iter().any(matches)) && !self.exclude.iter().any(matches)
-    }
-}
-
-/// `*` / `?` matching, linear-ish: backtracks only to the last `*`.
-fn wildcard_match(pattern: &[char], name: &[char]) -> bool {
-    let (mut p, mut n) = (0, 0);
-    let mut star: Option<(usize, usize)> = None;
-    while n < name.len() {
-        match pattern.get(p) {
-            Some('*') => {
-                star = Some((p, n));
-                p += 1;
-            }
-            Some(&c) if c == '?' || c == name[n] => {
-                p += 1;
-                n += 1;
-            }
-            _ => match star {
-                Some((star_p, star_n)) => {
-                    p = star_p + 1;
-                    n = star_n + 1;
-                    star = Some((star_p, star_n + 1));
-                }
-                None => return false,
-            },
-        }
-    }
-    pattern[p..].iter().all(|&c| c == '*')
-}
-
 // ── Both trees ───────────────────────────────────────────────────────
 
 /// One folder pair's children, being emitted.
@@ -346,7 +279,7 @@ struct Classifier<'a> {
     left: &'a SyncTree,
     right: &'a SyncTree,
     options: &'a CompareOptions,
-    patterns: Patterns,
+    patterns: NamePatterns,
     pairs: SyncPairs,
 }
 
@@ -363,7 +296,7 @@ pub fn classify(left: &SyncTree, right: &SyncTree, options: &CompareOptions) -> 
         left,
         right,
         options,
-        patterns: Patterns::of(&options.filter),
+        patterns: NamePatterns::of(&options.filter),
         pairs: SyncPairs::new(),
     };
     classifier.run();

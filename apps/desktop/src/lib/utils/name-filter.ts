@@ -1,10 +1,11 @@
 /**
- * The Filter field's text, in Cmdr's house syntax (the Search dialog's scope field speaks it
- * too): comma-separated patterns, each prefixed with `!` to leave its names out, so
+ * A name filter's text, in Cmdr's house syntax (the Search dialog's scope field speaks it too):
+ * comma-separated patterns, each prefixed with `!` to leave its names out, so
  * `*.jpg, *.png, !*.tmp` takes the photos and drops the temp files. `;` separates too, so text
  * pasted from Total Commander's include list still reads. A pattern holding a separator goes in
- * double quotes (`"Draft, final*"`). Matching is the backend's (`crates/cmdr-sync/DETAILS.md` §
- * Classification): whole-name `*` and `?`, case-insensitive. Pure: text to `NameFilter` and back.
+ * double quotes (`"Draft, final*"`). Synchronize folders' Filter field and the copy dialog's
+ * "Only some files" both read it. Matching is the backend's (`crates/cmdr-fs/src/name_filter.rs`):
+ * whole-name `*` and `?`, case-insensitive. Pure: text to `NameFilter` and back.
  */
 
 import type { NameFilter } from '#lib/tauri-commands/sync.js'

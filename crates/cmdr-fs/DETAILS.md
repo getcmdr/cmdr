@@ -187,16 +187,17 @@ the next section.
   share list didn't list: `ShareListError`, which `cmdr-smb` fills and re-exports, and `ShareListRefusal`, the
   `VolumeError::ShareListRefused` payload), `finder_tags.rs` (the Finder tag codec, name rule, and edits, plus
   `read_tags` and `try_read_tags`, a local file's own tags, the second telling "none" from "couldn't ask": § "Finder tag
-  names"), `numbered_names.rs` (the ONE ` (N)` numbering, `w (1).zip`, for every name that would clash), `name_fold.rs`
-  (the ONE "same name, spelled another way" key: NFC + lowercase, shared by share IDs, transfer conflict buckets, the
-  SMB spelling resolve, and cursor placement; beside it `normalize_for_comparison`, the local filesystem's own key,
-  which the drive index stores and the write engine matches sources under, per OS: NFD + lowercase on macOS, lowercase
-  on Windows, the name itself on Linux), `log_rollup`, `log_private` + `log_detail` (`LogPrivate`, the wrapper a log
-  site marks a user-derived value with, over the ONE marker table and lexer the app's span pass reads too; `LogDetail`
-  for external OS/server/CLI text as one Debug-quoted, 1 KiB-capped field, and `LoggedText` for our own; `log_error`,
-  the `LogError` a path-carrying error logs through, `error_detail`, the message field that keeps its cause typed for
-  it, and `log_json`, a value's JSON with its fields marked; § "Marked log values"), `native_text` (the crates' named
-  doors for a NATIVE path that arrives as text or an `OsString`: an env var, a tool's output, a hardcoded OS folder, a
+  names"), `name_filter.rs` (the house `*.jpg, !*.tmp` filter: Synchronize folders and a copy's "Only some files" ask
+  it), `numbered_names.rs` (the ONE ` (N)` numbering, `w (1).zip`, for every name that would clash), `name_fold.rs` (the
+  ONE "same name, spelled another way" key: NFC + lowercase, shared by share IDs, transfer conflict buckets, the SMB
+  spelling resolve, and cursor placement; beside it `normalize_for_comparison`, the local filesystem's own key, which
+  the drive index stores and the write engine matches sources under, per OS: NFD + lowercase on macOS, lowercase on
+  Windows, the name itself on Linux), `log_rollup`, `log_private` + `log_detail` (`LogPrivate`, the wrapper a log site
+  marks a user-derived value with, over the ONE marker table and lexer the app's span pass reads too; `LogDetail` for
+  external OS/server/CLI text as one Debug-quoted, 1 KiB-capped field, and `LoggedText` for our own; `log_error`, the
+  `LogError` a path-carrying error logs through, `error_detail`, the message field that keeps its cause typed for it,
+  and `log_json`, a value's JSON with its fields marked; § "Marked log values"), `native_text` (the crates' named doors
+  for a NATIVE path that arrives as text or an `OsString`: an env var, a tool's output, a hardcoded OS folder, a
   database's or log's own sibling; ❌ never app text, which crosses typed; the app keeps its own twin for launch text;
   `app-path-std-bridge`'s ban doesn't match them), `tcc_paths`, `ignore_poison`, `pluralize`, `typed_path`
   (`resolve_typed_with`: text a person or an agent typed, turned into an app path with each `..` answered by the volume

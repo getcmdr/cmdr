@@ -63,10 +63,10 @@ preset). The file is `sync-last.json`, the Multi-rename sheet's last-settings sh
     led the action); the list itself while that row isn't drawn.
 - Options apply at once: `sync_set_options` (a running job is cancelled first, an older answer dropped). The Filter
   field waits `FILTER_DEBOUNCE_MS`. Its text is the house syntax the Search dialog's scope field speaks
-  (`name-filter.ts`): `*.jpg, *.png, !*.tmp`, commas or semicolons between patterns, `!` to leave names out, quotes
-  around a pattern holding a separator. Decision/Why not Total Commander's `include | exclude`: one syntax across Cmdr's
-  pattern fields; `;` still separates, so a pasted TC include list reads. Compare by content runs the content pass by
-  itself once the walk lands.
+  (`#lib/utils/name-filter.ts`, shared with the copy dialog): `*.jpg, *.png, !*.tmp`, commas or semicolons between
+  patterns, `!` to leave names out, quotes around a pattern holding a separator. Decision/Why not Total Commander's
+  `include | exclude`: one syntax across Cmdr's pattern fields; `;` still separates, so a pasted TC include list reads.
+  Compare by content runs the content pass by itself once the walk lands.
 - **The review waits for the options on screen** (`optionsPending`): going there sends a Filter text that hasn't rested
   yet, and makes a re-compare that was stopped or failed again; when that doesn't land either, it stays on the list with
   the notice. Without it the review, and Start, were of the plan from before: deletes of files the new filter leaves

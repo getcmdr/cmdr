@@ -83,6 +83,7 @@ pub mod metadata;
 // Host-only: the browser has no mounts.
 #[cfg(cmdr_host)]
 pub mod mount_layout;
+pub mod name_filter;
 pub mod name_fold;
 pub mod native_text;
 pub mod numbered_names;

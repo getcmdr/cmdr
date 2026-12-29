@@ -10,8 +10,8 @@ in `routes/(main)/+page.svelte`.
 - `sync-state.svelte.ts` the session; `shown-review.svelte.ts` the review on screen and the word for its deletes;
   `sync-grid.svelte.ts` the paged rows, cursor, and selection; `sync-options.ts` the defaults and the last settings.
 - Pure: `sync-labels.ts` (every word and glyph), `row-actions.ts` (a row key to each row's action), `sync-keys.ts` (keys
-  to intents), `name-filter.ts` (the Filter field's syntax), `sync-request.ts` (⌥⇧F5 to a request), `sync-ask.ts` (the
-  `mcp-sync` payload), `preset-match.ts`, `row-menu.ts`.
+  to intents), `sync-request.ts` (⌥⇧F5 to a request), `sync-ask.ts` (the `mcp-sync` payload), `preset-match.ts`,
+  `row-menu.ts`.
 
 ## Must-knows
 

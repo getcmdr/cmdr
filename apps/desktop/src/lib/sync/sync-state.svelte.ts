@@ -66,7 +66,7 @@ import type { HiddenLinksDoubt } from '#lib/file-operations/delete/delete-scan-s
 import type { CompareInput } from '#lib/file-compare/compare-inputs.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { createSyncGrid, type SyncGrid } from './sync-grid.svelte'
-import { formatNameFilter, parseNameFilter } from './name-filter'
+import { formatNameFilter, parseNameFilter } from '#lib/utils/name-filter.js'
 import { presetMatches } from './preset-match'
 import { actionFor, leadPlanOf, type LeadPlan, type RowActionKind } from './row-actions'
 import { isFilePair } from './row-menu'

@@ -9,6 +9,7 @@
 //! `DETAILS.md` § "Memory layout".
 
 use cmdr_fs::app_path::{AppName, RelativeAppPath};
+pub use cmdr_fs::name_filter::NameFilter;
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
@@ -384,18 +385,6 @@ pub enum CompareBy {
     /// Same bytes, read in full. Pairs whose sizes match stay
     /// [`Verdict::ContentPending`] until the content pass reaches them.
     Content,
-}
-
-/// Which names a comparison looks at: whole-name patterns with `*` and `?` (the Filter
-/// field's `*.jpg, !*.tmp`). An empty `include` takes every name; `exclude` wins over it.
-// DEFAULT-OK: no filter at all is the state before the user types one.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase", default)]
-pub struct NameFilter {
-    /// Patterns a name must match one of; empty takes every name.
-    pub include: Vec<String>,
-    /// Patterns that leave a name out.
-    pub exclude: Vec<String>,
 }
 
 /// How a comparison runs. `subfolders` and `include_hidden` decide what the walk
