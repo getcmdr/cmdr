@@ -764,15 +764,15 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
-  "settings.fileOperations.runInBackground.label": "Run file operations in the background",
+  "settings.fileOperations.runInBackground.label": "Выполнять файловые операции в фоновом режиме",
   "@settings.fileOperations.runInBackground.label": {
     "sourceHash": "906c910"
   },
-  "settings.fileOperations.runInBackground.description": "Enter starts without a progress window, and F2 shows it. Deleting permanently always shows it.",
+  "settings.fileOperations.runInBackground.description": "Enter запускает операцию без окна хода выполнения, а F2 — с этим окном. При безвозвратном удалении оно показывается всегда.",
   "@settings.fileOperations.runInBackground.description": {
     "sourceHash": "7709b14"
   },
-  "settings.fileOperations.runInBackground.keywords": "background, queue, progress, window, dialog, hide, silent, copy, move, compress, extract, paste, duplicate, default",
+  "settings.fileOperations.runInBackground.keywords": "фон, фоном, фоновый, очередь, прогресс, диалог, скрыть, свернуть, незаметно, тихо, копирование, перемещение, сжатие, архив, распаковка, вставка, дублирование, по умолчанию",
   "@settings.fileOperations.runInBackground.keywords": {
     "sourceHash": "0021339"
   },

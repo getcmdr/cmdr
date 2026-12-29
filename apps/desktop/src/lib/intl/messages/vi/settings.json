@@ -764,15 +764,15 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
-  "settings.fileOperations.runInBackground.label": "Run file operations in the background",
+  "settings.fileOperations.runInBackground.label": "Chạy thao tác tệp ở chế độ nền",
   "@settings.fileOperations.runInBackground.label": {
     "sourceHash": "906c910"
   },
-  "settings.fileOperations.runInBackground.description": "Enter starts without a progress window, and F2 shows it. Deleting permanently always shows it.",
+  "settings.fileOperations.runInBackground.description": "Nhấn Enter để bắt đầu mà không mở cửa sổ tiến trình, còn nhấn F2 thì cửa sổ này sẽ mở. Khi xóa vĩnh viễn, cửa sổ luôn hiển thị.",
   "@settings.fileOperations.runInBackground.description": {
     "sourceHash": "7709b14"
   },
-  "settings.fileOperations.runInBackground.keywords": "background, queue, progress, window, dialog, hide, silent, copy, move, compress, extract, paste, duplicate, default",
+  "settings.fileOperations.runInBackground.keywords": "chạy ngầm, chạy nền, hàng đợi, tiến độ, hộp thoại, ẩn, im lặng, sao chép, chép, di chuyển, chuyển, nén, giải nén, dán, nhân bản, thùng rác, mặc định",
   "@settings.fileOperations.runInBackground.keywords": {
     "sourceHash": "0021339"
   },

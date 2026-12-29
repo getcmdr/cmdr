@@ -768,15 +768,15 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
-  "settings.fileOperations.runInBackground.label": "Run file operations in the background",
+  "settings.fileOperations.runInBackground.label": "Dateivorgänge im Hintergrund ausführen",
   "@settings.fileOperations.runInBackground.label": {
     "sourceHash": "906c910"
   },
-  "settings.fileOperations.runInBackground.description": "Enter starts without a progress window, and F2 shows it. Deleting permanently always shows it.",
+  "settings.fileOperations.runInBackground.description": "Die Eingabetaste startet ohne Fortschrittsfenster, mit F2 wird es angezeigt. Beim endgültigen Löschen erscheint es immer.",
   "@settings.fileOperations.runInBackground.description": {
     "sourceHash": "7709b14"
   },
-  "settings.fileOperations.runInBackground.keywords": "background, queue, progress, window, dialog, hide, silent, copy, move, compress, extract, paste, duplicate, default",
+  "settings.fileOperations.runInBackground.keywords": "Warteschlange, Fortschritt, Dialog, ausblenden, verbergen, unsichtbar, still, leise, nebenbei, sofort, kopieren, bewegen, verschieben, komprimieren, entpacken, Papierkorb, einsetzen, einfügen, duplizieren, Standard, Enter, Return",
   "@settings.fileOperations.runInBackground.keywords": {
     "sourceHash": "0021339"
   },

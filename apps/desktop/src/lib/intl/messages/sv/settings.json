@@ -768,15 +768,15 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
-  "settings.fileOperations.runInBackground.label": "Run file operations in the background",
+  "settings.fileOperations.runInBackground.label": "Kör filåtgärder i bakgrunden",
   "@settings.fileOperations.runInBackground.label": {
     "sourceHash": "906c910"
   },
-  "settings.fileOperations.runInBackground.description": "Enter starts without a progress window, and F2 shows it. Deleting permanently always shows it.",
+  "settings.fileOperations.runInBackground.description": "Retur startar utan förloppsfönster och F2 visar det. Vid permanent radering visas det alltid.",
   "@settings.fileOperations.runInBackground.description": {
     "sourceHash": "7709b14"
   },
-  "settings.fileOperations.runInBackground.keywords": "background, queue, progress, window, dialog, hide, silent, copy, move, compress, extract, paste, duplicate, default",
+  "settings.fileOperations.runInBackground.keywords": "kö, förlopp, dialog, göm, dölj, dold, osynlig, tyst, direkt, kopiera, flytta, komprimera, packa, extrahera, packa upp, papperskorg, klistra in, duplicera, standard, enter, returtangent",
   "@settings.fileOperations.runInBackground.keywords": {
     "sourceHash": "0021339"
   },

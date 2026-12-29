@@ -768,15 +768,15 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
-  "settings.fileOperations.runInBackground.label": "Run file operations in the background",
+  "settings.fileOperations.runInBackground.label": "Bestandsbewerkingen op de achtergrond uitvoeren",
   "@settings.fileOperations.runInBackground.label": {
     "sourceHash": "906c910"
   },
-  "settings.fileOperations.runInBackground.description": "Enter starts without a progress window, and F2 shows it. Deleting permanently always shows it.",
+  "settings.fileOperations.runInBackground.description": "Enter start zonder voortgangsvenster, F2 toont het wel. Bij definitief verwijderen verschijnt het altijd.",
   "@settings.fileOperations.runInBackground.description": {
     "sourceHash": "7709b14"
   },
-  "settings.fileOperations.runInBackground.keywords": "background, queue, progress, window, dialog, hide, silent, copy, move, compress, extract, paste, duplicate, default",
+  "settings.fileOperations.runInBackground.keywords": "wachtrij, voortgang, dialoogvenster, verbergen, verborgen, onzichtbaar, stil, ongemerkt, meteen, kopiëren, verplaatsen, comprimeren, inpakken, uitpakken, plakken, dupliceren, standaard, return",
   "@settings.fileOperations.runInBackground.keywords": {
     "sourceHash": "0021339"
   },

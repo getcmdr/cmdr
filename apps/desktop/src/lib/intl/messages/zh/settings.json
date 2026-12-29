@@ -765,15 +765,15 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
-  "settings.fileOperations.runInBackground.label": "Run file operations in the background",
+  "settings.fileOperations.runInBackground.label": "在后台运行文件操作",
   "@settings.fileOperations.runInBackground.label": {
     "sourceHash": "906c910"
   },
-  "settings.fileOperations.runInBackground.description": "Enter starts without a progress window, and F2 shows it. Deleting permanently always shows it.",
+  "settings.fileOperations.runInBackground.description": "按 Enter 键直接开始，不打开进度窗口；按 F2 键则会显示进度窗口。彻底删除时始终显示。",
   "@settings.fileOperations.runInBackground.description": {
     "sourceHash": "7709b14"
   },
-  "settings.fileOperations.runInBackground.keywords": "background, queue, progress, window, dialog, hide, silent, copy, move, compress, extract, paste, duplicate, default",
+  "settings.fileOperations.runInBackground.keywords": "队列、排队、隐藏、静默、悄悄、最小化、对话框、弹窗、拷贝、复制、移动、压缩、解压、粘贴、副本、废纸篓、回收站、默认",
   "@settings.fileOperations.runInBackground.keywords": {
     "sourceHash": "0021339"
   },

@@ -764,15 +764,15 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
-  "settings.fileOperations.runInBackground.label": "Run file operations in the background",
+  "settings.fileOperations.runInBackground.label": "Виконувати операції з файлами у фоновому режимі",
   "@settings.fileOperations.runInBackground.label": {
     "sourceHash": "906c910"
   },
-  "settings.fileOperations.runInBackground.description": "Enter starts without a progress window, and F2 shows it. Deleting permanently always shows it.",
+  "settings.fileOperations.runInBackground.description": "Enter запускає операцію без вікна перебігу, а F2 — з ним. Під час остаточного видалення це вікно показується завжди.",
   "@settings.fileOperations.runInBackground.description": {
     "sourceHash": "7709b14"
   },
-  "settings.fileOperations.runInBackground.keywords": "background, queue, progress, window, dialog, hide, silent, copy, move, compress, extract, paste, duplicate, default",
+  "settings.fileOperations.runInBackground.keywords": "фон, фоном, фонові, черга, прогрес, діалог, сховати, згорнути, непомітно, тихо, копіювання, переміщення, стиснення, архів, розпакування, вставлення, дублювання, типово, за замовчуванням",
   "@settings.fileOperations.runInBackground.keywords": {
     "sourceHash": "0021339"
   },

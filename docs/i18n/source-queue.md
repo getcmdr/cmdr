@@ -20,6 +20,11 @@ Process feedback (a translator's homemade scripts and workarounds) goes under it
   `{total}` count. `sync.guard.tooManyRemovals` also writes "{limitText} %" spaced. (de, es, fr, pt, ru, uk)
 - `sync.column.side`: `{column}` arrives lowercased, wrong for German nouns and odd sentence-initially; pass the header
   as displayed, or say in the description whether case matters. (de, es, vi)
+- `settings.fileOperations.runInBackground.description`: "F2 shows it" can read as opening the window of an operation
+  that already runs; "F2 starts with it" says what the note says. Its `keywords` has no "trash", though moving there is
+  covered: a per-OS value, as in `settings.fileOperations.skipConfirmation.keywords`. (all)
+- The `background` and `queue` rulings in several `terms.json` files still name `backgroundAria` and `queueAria` keys
+  the English catalog no longer has. (all but cs, uk)
 - `sync.filter.label` asks for a noun ("Filter"), but `term-consistency` pulls it to the quick filter's verb (de, sv).
   `sync.refresh` and `sync.mode.updateRight` both come out "Atualizar" in pt; the arrow tells them apart.
 - `transfer.leftOutByFilter` points at `sync.filter.label` for its word, but that label is a verb or a verbal noun in
@@ -666,6 +671,9 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
 - "Only some files" batch (#707, three parallel translators, cloud container without a reference pile):
   `term-consistency` isn't scoped to `--keys-file`, so a clean batch still exits 1 on "Indexing", "Managed by your
   organization" (es, pt), or "Skipped" (sv). `i18n:check-locale` passes two minutes when several run at once. (all)
+- "Run file operations in the background" batch (#1631, three parallel translators, cloud container without a reference
+  pile): `term-consistency` isn't scoped to `--keys-file`, so a clean batch still exits 1 on older divergences like
+  "Indexing", and on "Skipped" (sv). No tool searches shipped values by English text, so one was scripted again. (all)
 - Tag filter batch (#2130), translated with no reference pile on the machine: wordings without a ruling rest on the
   shipped catalog and are marked `tentative`; mine the pile for them once. (all)
 - Several translators measured text widths with one-off scripts: a width check for keys that share a row would replace

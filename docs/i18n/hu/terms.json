@@ -3029,7 +3029,7 @@
   "progress": {
     "chosen": "előrehaladás",
     "accept": ["folyamatban", "folyamatjelző"],
-    "forms": "No progress for {duration} → {duration} óta nincs előrehaladás; aria Méret-előrehaladás, Fájl-előrehaladás; the progress window / dialog → folyamatjelző ablak / párbeszédablak (named after its indicator; előrehaladási ablak reads as a calque)",
+    "forms": "No progress for {duration} → {duration} óta nincs előrehaladás; aria Méret-előrehaladás, Fájl-előrehaladás; the Show progress button → Előrehaladás megjelenítése; the progress window / dialog → folyamatjelző ablak / párbeszédablak (named after its indicator; előrehaladási ablak reads as a calque)",
     "confidence": "high",
     "sources": "macOS Finder (Előrehaladás paraméterei); Xfce Thunar (Fájlművelet előrehaladása)"
   },

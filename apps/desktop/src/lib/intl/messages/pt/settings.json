@@ -767,15 +767,15 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
-  "settings.fileOperations.runInBackground.label": "Run file operations in the background",
+  "settings.fileOperations.runInBackground.label": "Executar operações de arquivo em segundo plano",
   "@settings.fileOperations.runInBackground.label": {
     "sourceHash": "906c910"
   },
-  "settings.fileOperations.runInBackground.description": "Enter starts without a progress window, and F2 shows it. Deleting permanently always shows it.",
+  "settings.fileOperations.runInBackground.description": "O Enter inicia as operações sem janela de progresso, e o F2 mostra a janela. Apagar permanentemente sempre mostra a janela.",
   "@settings.fileOperations.runInBackground.description": {
     "sourceHash": "7709b14"
   },
-  "settings.fileOperations.runInBackground.keywords": "background, queue, progress, window, dialog, hide, silent, copy, move, compress, extract, paste, duplicate, default",
+  "settings.fileOperations.runInBackground.keywords": "fundo, fila, diálogo, caixa de diálogo, ocultar, esconder, silencioso, discreto, minimizar, andamento, barra, rodar, copiar, mover, compactar, comprimir, extrair, descompactar, colar, duplicar, padrão",
   "@settings.fileOperations.runInBackground.keywords": {
     "sourceHash": "0021339"
   },

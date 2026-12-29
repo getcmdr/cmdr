@@ -1434,11 +1434,11 @@
   "@fileOperations.backgroundStart.tooltip": {
     "sourceHash": "06543f5"
   },
-  "fileOperations.backgroundStart.showProgress": "Show progress",
+  "fileOperations.backgroundStart.showProgress": "Fortschritt anzeigen",
   "@fileOperations.backgroundStart.showProgress": {
     "sourceHash": "46d0200"
   },
-  "fileOperations.backgroundStart.showProgressTooltip": "Start this with its progress window open (F2)",
+  "fileOperations.backgroundStart.showProgressTooltip": "Mit geöffnetem Fortschrittsfenster starten (F2)",
   "@fileOperations.backgroundStart.showProgressTooltip": {
     "sourceHash": "2b09a4c"
   },

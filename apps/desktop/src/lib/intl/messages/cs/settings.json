@@ -764,15 +764,15 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
-  "settings.fileOperations.runInBackground.label": "Run file operations in the background",
+  "settings.fileOperations.runInBackground.label": "Spouštět operace se soubory na pozadí",
   "@settings.fileOperations.runInBackground.label": {
     "sourceHash": "906c910"
   },
-  "settings.fileOperations.runInBackground.description": "Enter starts without a progress window, and F2 shows it. Deleting permanently always shows it.",
+  "settings.fileOperations.runInBackground.description": "Klávesa Enter spustí operaci bez okna s průběhem a F2 s ním. Trvalé smazání okno zobrazí vždy.",
   "@settings.fileOperations.runInBackground.description": {
     "sourceHash": "7709b14"
   },
-  "settings.fileOperations.runInBackground.keywords": "background, queue, progress, window, dialog, hide, silent, copy, move, compress, extract, paste, duplicate, default",
+  "settings.fileOperations.runInBackground.keywords": "fronta, dialog, dialogové okno, skrýt, schovat, tiše, potichu, minimalizovat, postup, ukazatel, kopírovat, přesunout, komprimovat, zabalit, extrahovat, rozbalit, vložit, duplikovat, výchozí",
   "@settings.fileOperations.runInBackground.keywords": {
     "sourceHash": "0021339"
   },

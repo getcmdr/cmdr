@@ -766,15 +766,15 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
-  "settings.fileOperations.runInBackground.label": "Run file operations in the background",
+  "settings.fileOperations.runInBackground.label": "Fájlműveletek futtatása a háttérben",
   "@settings.fileOperations.runInBackground.label": {
     "sourceHash": "906c910"
   },
-  "settings.fileOperations.runInBackground.description": "Enter starts without a progress window, and F2 shows it. Deleting permanently always shows it.",
+  "settings.fileOperations.runInBackground.description": "Az Enter folyamatjelző ablak nélkül indítja el a műveletet, az F2 pedig megjeleníti az ablakot. Végleges törléskor az ablak mindig megjelenik.",
   "@settings.fileOperations.runInBackground.description": {
     "sourceHash": "7709b14"
   },
-  "settings.fileOperations.runInBackground.keywords": "background, queue, progress, window, dialog, hide, silent, copy, move, compress, extract, paste, duplicate, default",
+  "settings.fileOperations.runInBackground.keywords": "műveleti sor, várólista, előrehaladás, folyamat, párbeszédablak, elrejtés, rejtett, láthatatlan, csendes, csendben, azonnal, másolás, áthelyezés, tömörítés, kicsomagolás, beillesztés, megkettőzés, alapértelmezett",
   "@settings.fileOperations.runInBackground.keywords": {
     "sourceHash": "0021339"
   },

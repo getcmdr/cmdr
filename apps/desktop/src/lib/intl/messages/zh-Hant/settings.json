@@ -765,15 +765,15 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
-  "settings.fileOperations.runInBackground.label": "Run file operations in the background",
+  "settings.fileOperations.runInBackground.label": "在背景執行檔案操作",
   "@settings.fileOperations.runInBackground.label": {
     "sourceHash": "906c910"
   },
-  "settings.fileOperations.runInBackground.description": "Enter starts without a progress window, and F2 shows it. Deleting permanently always shows it.",
+  "settings.fileOperations.runInBackground.description": "按 Enter 會直接開始，不開進度視窗，按 F2 則會顯示進度視窗。永久刪除時一律會顯示。",
   "@settings.fileOperations.runInBackground.description": {
     "sourceHash": "7709b14"
   },
-  "settings.fileOperations.runInBackground.keywords": "background, queue, progress, window, dialog, hide, silent, copy, move, compress, extract, paste, duplicate, default",
+  "settings.fileOperations.runInBackground.keywords": "佇列, 排隊, 隱藏, 靜默, 安靜, 最小化, 對話框, 對話方塊, 複製, 移動, 壓縮, 解壓縮, 貼上, 製作副本, 垃圾桶, 資源回收筒, 預設",
   "@settings.fileOperations.runInBackground.keywords": {
     "sourceHash": "0021339"
   },

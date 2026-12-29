@@ -125,6 +125,8 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
   `shortcuts.conflict.takenByLinuxDesktops`.
 - **`fileExplorer.openSelection.reason.timedOut` → `Nem érkezett időben válasz, így még megnyílhat:`**: subjectless, so
   it fits one file or many; confirm it reads naturally above a list of filenames.
+- **`fileOperations.backgroundStart.showProgress` → `Előrehaladás megjelenítése`** (26 vs 13 chars) sits beside the main
+  button in the copy and move dialogs; the shorter `Folyamat megjelenítése` would drop the `progress` ruling.
 
 ## Own sort per folder (`menu.sort.pinFolder`, `menu.sort.always*`, `commands.sortToggleFolderPin.*`)
 
