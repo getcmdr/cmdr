@@ -447,6 +447,7 @@ fn a_move_that_carries_on_stops_at_a_rename_in_doubt_and_names_the_item() {
             let text = |path: String| crate::wire_paths::engine_text(&share.dir.join(path));
             assert_eq!(unsure.path, text(format!("from/{item}")), "{what}");
             assert_eq!(unsure.place, text(format!("to/{item}")), "{what}");
+            assert_eq!(unsure.is_folder, moved != item, "{what}");
         }
     }
 }

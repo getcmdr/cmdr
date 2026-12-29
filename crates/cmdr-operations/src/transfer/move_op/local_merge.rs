@@ -111,7 +111,7 @@ pub(super) fn merge_move_directory(
                         was_taken: true,
                         ends_up: None,
                     };
-                    if !merge.leaves_out(source_child, place, &e) {
+                    if !merge.leaves_out(source_child, true, place, &e) {
                         break Err(e);
                     }
                 }
@@ -122,7 +122,7 @@ pub(super) fn merge_move_directory(
             }
             Err(e) => {
                 let at_hand = dir.at_hand.take();
-                if !at_hand.is_some_and(|(child, place)| merge.leaves_out(child, place, &e)) {
+                if !at_hand.is_some_and(|(child, is_folder, place)| merge.leaves_out(child, is_folder, place, &e)) {
                     break Err(e);
                 }
             }
@@ -164,8 +164,9 @@ struct MergingDir {
     /// which holds one) per level, one file descriptor per level against a soft
     /// limit often 256. It also lists the folder once before renaming out of it.
     entries: std::vec::IntoIter<std::io::Result<PathBuf>>,
-    /// The child being moved and its place, for a merge that carries on past one that fails.
-    at_hand: Option<(PathBuf, Place)>,
+    /// The child being moved, whether it's a folder, and its place, for a merge that carries on past one
+    /// that fails. ❗ Asked before the rename: one that got no answer may have taken the child away.
+    at_hand: Option<(PathBuf, bool, Place)>,
 }
 
 impl LocalMerge<'_, '_> {
@@ -201,8 +202,7 @@ impl LocalMerge<'_, '_> {
 
     /// Whether the merge goes on without a child that failed, nothing of which moved: it stays, like a
     /// Skip, and its folders with it (`crate::carry_on`).
-    fn leaves_out(&mut self, child: PathBuf, place: Place, error: &WriteOperationError) -> bool {
-        let is_folder = is_real_directory(&child);
+    fn leaves_out(&mut self, child: PathBuf, is_folder: bool, place: Place, error: &WriteOperationError) -> bool {
         list_local(&self.state.carry_on.not_sure, &self.original(&child), is_folder);
         let failed = FailedLocal {
             original: &self.original(&child),
@@ -279,7 +279,7 @@ impl LocalMerge<'_, '_> {
             }
             if state.carry_on.is_on() {
                 let place = Place::before(state, || dest_child.clone());
-                dir.at_hand = Some((source_child.clone(), place));
+                dir.at_hand = Some((source_child.clone(), is_real_directory(&source_child), place));
             }
 
             // Locked and staying: like a conflict Skip, it keeps its folder too.
