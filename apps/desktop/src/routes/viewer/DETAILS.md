@@ -272,7 +272,8 @@ the ordinary `viewer_open`, reason `step`.
   turn from the key press until the file shows (`stepping.stepping`), since either would abandon its open.
 - **`.file-content` stays mounted from one text file to the next**, so `leaveFile` runs `scroll.forgetFile()`: back to
   the top, no wrapped-row heights or width off the last file, and a row fetch still out is dropped. An answer that
-  outlives its file checks `sessionId` before it touches the page.
+  outlives its file (rows, encoding, tail, index status, search matches, a reload, a followed link) checks that
+  `sessionId` is still the one it asked about before it touches the page. ❗ A new `await` on a session needs it too.
 - **A picked view stays** (`pickedMode`): Hex or Binary over any file, Text over a picture, a PDF, or Markdown.
   Following a link or picking the file's own view drops it. Raw views apply in `applyOpenResult`, so a file never
   flashes its own view first. A picture picked as text opens its natural way and then as text: only the first says it is

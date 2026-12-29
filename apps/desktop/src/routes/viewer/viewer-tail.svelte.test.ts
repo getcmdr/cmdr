@@ -73,6 +73,27 @@ describe('createViewerTail', () => {
     expect(getToasts()).toHaveLength(0)
   })
 
+  it('a reload that answers after the window went on touches nothing of the new file', () => {
+    let sessionId = 'sess-1'
+    const onReloaded = vi.fn()
+    const tail = createViewerTail({
+      getSessionId: () => sessionId,
+      getTailMode: () => false,
+      onAppendDetected: vi.fn(),
+      onReloaded,
+    })
+    tail.testOnlyDispatch({ kind: 'grew', newSize: 100 })
+    const props = getToasts()[0].props as { onReloaded: () => void; onReloadRefused: (key: string) => void }
+
+    tail.destroy()
+    sessionId = 'sess-2'
+    props.onReloaded()
+    props.onReloadRefused('viewer.reloadToast.gone')
+
+    expect(onReloaded).not.toHaveBeenCalled()
+    expect(getToasts()).toHaveLength(0)
+  })
+
   it('grew event with tail off pushes a persistent reload toast', () => {
     const { tail, onAppendDetected } = makeTail({ tailMode: false })
     tail.testOnlyDispatch({ kind: 'grew', newSize: 4096 })

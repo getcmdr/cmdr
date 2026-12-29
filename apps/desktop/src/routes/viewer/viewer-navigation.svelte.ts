@@ -109,6 +109,8 @@ export function createViewerNavigation<OpenResult>(deps: ViewerNavigationDeps<Op
       if (!sessionId || navigating) return
       try {
         const link = await viewerFollowMarkdownLink(sessionId, href)
+        // The window went on to another file meanwhile, or is about to: that one wins.
+        if (sessionId !== deps.getSessionId() || deps.isBusy()) return
         switch (link.kind) {
           case 'external':
             return

@@ -244,3 +244,41 @@ describe('createViewerSearch ESC behavior', () => {
     cleanup()
   })
 })
+
+describe('createViewerSearch going on to another file', () => {
+  it('drops the matches still on their way for the last file', async () => {
+    vi.useFakeTimers()
+    let answer: (value: unknown) => void = () => {}
+    // By session, since a poll another test left running would use up a once-only answer.
+    pollMock.mockImplementation((session: string) =>
+      session === 'last-file'
+        ? new Promise((resolve) => {
+            answer = resolve
+          })
+        : Promise.reject(new Error('not this test’s session')),
+    )
+    let sessionId = 'last-file'
+    const search = createViewerSearch({ ...emptyDeps(), getSessionId: () => sessionId })
+    search.openSearch()
+    search.searchQuery = 'needle'
+    search.runDebounceEffect()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(pollMock).toHaveBeenCalled()
+
+    search.closeSearch()
+    sessionId = 'next-file'
+    answer({
+      status: { status: 'running' },
+      newMatches: [{ row: 3, column: 0, length: 6, byteOffset: 30 }],
+      totalMatchCount: 1,
+      totalBytes: 1000,
+      bytesScanned: 500,
+      matchLimitReached: false,
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(search.searchMatches).toEqual([])
+    expect(search.searchStatus).toBe('idle')
+    search.destroy()
+  })
+})

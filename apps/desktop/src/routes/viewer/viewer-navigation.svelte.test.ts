@@ -27,12 +27,13 @@ const log = { warn: vi.fn(), debug: vi.fn(), info: vi.fn(), error: vi.fn() }
 
 function setup() {
   let scrollTop = 0
+  let busy = false
   const open = vi.fn((path: string) => Promise.resolve({ opened: path }))
   const swapTo = vi.fn(() => Promise.resolve())
   const scrollToElement = vi.fn()
   const navigation = createViewerNavigation<{ opened: string }>({
     getSessionId: () => 'sess-1',
-    isBusy: () => false,
+    isBusy: () => busy,
     getMarkdownScrollTop: () => scrollTop,
     scrollToElement,
     open,
@@ -45,6 +46,9 @@ function setup() {
     open,
     swapTo,
     scrollToElement,
+    setBusy: (next: boolean) => {
+      busy = next
+    },
     scrollTo: (top: number) => {
       scrollTop = top
     },
@@ -154,5 +158,24 @@ describe('createViewerNavigation', () => {
 
     await navigation.step('back')
     expect({ back: navigation.canGoBack, forward: navigation.canGoForward }).toEqual({ back: false, forward: true })
+  })
+})
+
+describe('a link whose answer comes while the window goes on to another file', () => {
+  it('is let go, so it can’t take the window off the file the step opens', async () => {
+    const { navigation, open, setBusy } = setup()
+    let answer: (link: MarkdownLink) => void = () => {}
+    followMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+
+    const following = navigation.followLink('b.md')
+    setBusy(true)
+    answer({ kind: 'file', path: '/docs/b.md', elementId: null })
+    await following
+
+    expect(open).not.toHaveBeenCalled()
   })
 })

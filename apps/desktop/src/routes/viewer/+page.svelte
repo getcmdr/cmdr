@@ -241,15 +241,19 @@
      */
     async function setTailMode(next: boolean): Promise<void> {
         if (!sessionId) return
+        const askedOf = sessionId
         tailMode = next
         const op: SessionOp = next ? 'tailOn' : 'tailOff'
         try {
-            const res = await viewerSetTailMode(sessionId, next)
+            const res = await viewerSetTailMode(askedOf, next)
+            // The window may have gone on to another file since, which starts untailed.
+            if (sessionId !== askedOf) return
             if (res.status === 'error') {
                 tailMode = !next
                 reportSessionOpFailure(op, res.error)
             }
         } catch (e) {
+            if (sessionId !== askedOf) return
             log.error('viewer_set_tail_mode threw: {error}', { error: e })
             tailMode = !next
             reportSessionOpFailure(op, null)
@@ -373,10 +377,13 @@
      */
     async function handleEncodingChange(encoding: FileEncoding): Promise<void> {
         if (!sessionId || encoding === currentEncoding) return
+        const askedOf = sessionId
         const prev = currentEncoding
         currentEncoding = encoding
         try {
-            const res = await viewerSetEncoding(sessionId, encoding)
+            const res = await viewerSetEncoding(askedOf, encoding)
+            // The window may have gone on to another file since, with an encoding of its own.
+            if (sessionId !== askedOf) return
             if (res.status === 'error') {
                 currentEncoding = prev
                 reportSessionOpFailure('encoding', res.error)
@@ -391,6 +398,7 @@
             // self-terminates when the backend reports `is_indexing: false`.
             indexingPoll.start()
         } catch (e) {
+            if (sessionId !== askedOf) return
             log.error('set_encoding threw: {error}', { error: e })
             currentEncoding = prev
             reportSessionOpFailure('encoding', null)
@@ -1095,7 +1103,8 @@
     }
 
     async function retryOpen() {
-        if (!filePath) return
+        // A step on its way opens another file, which this open would abandon.
+        if (!filePath || isOpeningFile()) return
         // A picture that stopped arriving has a session (and token) for the fresh one to replace.
         if (sessionId) {
             await reopenNatural()

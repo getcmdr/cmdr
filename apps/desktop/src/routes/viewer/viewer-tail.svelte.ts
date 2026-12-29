@@ -74,9 +74,12 @@ export function createViewerTail(deps: CreateViewerTailDeps): ViewerTail {
         sessionId,
         kind,
         failureKey,
-        onReloaded: deps.onReloaded,
+        // A reload can answer after the window went on to another file, which it says nothing about.
+        onReloaded: () => {
+          if (sessionId === deps.getSessionId()) deps.onReloaded()
+        },
         onReloadRefused: (key: MessageKey) => {
-          showReloadToast(sessionId, kind, key)
+          if (sessionId === deps.getSessionId()) showReloadToast(sessionId, kind, key)
         },
       },
     })

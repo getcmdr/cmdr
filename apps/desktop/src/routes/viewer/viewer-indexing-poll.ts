@@ -26,6 +26,8 @@ export function createIndexingPoll(deps: IndexingPollDeps) {
     if (!sessionId) return
     try {
       const status = await viewerGetStatus(sessionId)
+      // The window went on to another file, whose own poll this answer mustn't feed or stop.
+      if (sessionId !== deps.getSessionId()) return
       deps.onStatus({
         backendType: status.backendType,
         isIndexing: status.isIndexing,
@@ -37,7 +39,7 @@ export function createIndexingPoll(deps: IndexingPollDeps) {
         stop()
       }
     } catch {
-      stop()
+      if (sessionId === deps.getSessionId()) stop()
     }
   }
 

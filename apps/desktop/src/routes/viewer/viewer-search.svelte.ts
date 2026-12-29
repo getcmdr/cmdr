@@ -114,6 +114,8 @@ export function createViewerSearch(deps: SearchDeps) {
     if (!sessionId) return
     try {
       const result = await viewerSearchPoll(sessionId, searchMatches.length)
+      // The window went on to another file: these are the last one's matches.
+      if (sessionId !== deps.getSessionId()) return
       if (result.newMatches.length > 0) {
         searchMatches = [...searchMatches, ...result.newMatches]
       }
@@ -128,6 +130,7 @@ export function createViewerSearch(deps: SearchDeps) {
         stopSearchPoll()
       }
     } catch {
+      if (sessionId !== deps.getSessionId()) return
       stopSearchPoll()
       searchStatus = 'idle'
       searchError = null
@@ -153,6 +156,7 @@ export function createViewerSearch(deps: SearchDeps) {
 
     try {
       await viewerSearchStart(sessionId, query, currentMode())
+      if (sessionId !== deps.getSessionId()) return
       pollSearch()
     } catch {
       searchStatus = 'idle'
