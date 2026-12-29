@@ -630,3 +630,21 @@ fn a_nested_links_target_reads_from_beside_its_folder() {
         );
     }
 }
+
+/// Reading the picked links is a round trip each on a server, so a stop has to end it: a filter
+/// typed letter by letter would otherwise leave a walk behind for each one.
+#[tokio::test]
+async fn reading_links_stops_when_told_to() {
+    let volume = InMemoryVolume::new("links").with_links();
+    let mut links = Vec::new();
+    for n in 0..50 {
+        let link = format!("/link-{n}");
+        volume.plant_symlink(Path::new(&link), Path::new("/real"));
+        links.push(AppPath::from_normalized(&link).expect("a canonical path").to_owned());
+    }
+    assert_eq!(super::links_among(&volume, links.clone(), &|| false).await.len(), 50);
+
+    let asked = std::sync::atomic::AtomicUsize::new(0);
+    let stopped = || asked.fetch_add(1, std::sync::atomic::Ordering::Relaxed) >= 5;
+    assert_eq!(super::links_among(&volume, links, &stopped).await.len(), 5);
+}

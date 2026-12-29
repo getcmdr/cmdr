@@ -304,8 +304,8 @@ pub(crate) async fn run_volume_scan_preview(
 /// past 2^64, and a wrapped sum would pass every space check.
 ///
 /// `recorder` hears every entry either branch walks, for a transfer's live
-/// tree. A cached top-level child the listing doesn't know reaches it as a
-/// subtree with totals only, since that branch never walks it.
+/// tree, a top-level child the cached listing doesn't know included: the volume's
+/// own scan answers for that one.
 #[allow(
     clippy::too_many_arguments,
     reason = "One batch's inputs: the listings that vouch for a folder, what to scan and where, and who hears it"
@@ -517,7 +517,7 @@ pub(crate) async fn run_oracle_aware_batch_scan(
             .filter(|&&index| leaves_out.choice().filter.leaves_out_item(&sources[index]))
             .map(|&index| sources[index].clone())
             .collect();
-        let links = links_among(volume, by_name).await;
+        let links = links_among(volume, by_name, is_cancelled).await;
         cold.retain(|&index| !(links.contains_key(&sources[index]) && leaves_out.leaves_out_selected(&sources[index])));
         if !cold.is_empty() {
             // Cold cache for these sources. Delegate to the volume's own batch

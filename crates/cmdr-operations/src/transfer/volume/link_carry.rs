@@ -76,9 +76,19 @@ pub(super) struct LinkCarry {
 
 /// The links among `paths`, items the person selected, with their targets. One whose target can't
 /// be read isn't among them: the scan and the copy report a real failure in their own words.
-pub(crate) async fn links_among(volume: &dyn Volume, paths: Vec<AppPathBuf>) -> HashMap<AppPathBuf, PathBuf> {
+///
+/// Each read is a round trip on a server, so none starts once `stopped` says yes. ❗ The answer is
+/// short then: the caller's next step has to be one that ends on the same stop.
+pub(crate) async fn links_among(
+    volume: &dyn Volume,
+    paths: Vec<AppPathBuf>,
+    stopped: &(dyn Fn() -> bool + Sync),
+) -> HashMap<AppPathBuf, PathBuf> {
     let read: Vec<Option<(AppPathBuf, PathBuf)>> = stream::iter(paths)
         .map(|path| async move {
+            if stopped() {
+                return None;
+            }
             let target = volume.read_link_target(&path).await.ok().flatten();
             target.map(|target| (path, target))
         })
@@ -138,7 +148,9 @@ impl LinkCarry {
             .iter()
             .cloned()
             .partition(|path| state.copy_filter.leaves_out_item(path));
-        carry.filtered_out = links_among(source_volume.as_ref(), left_out)
+        // The scan right after this ends a stopped copy.
+        let stopped = || state.intent().is_cancelled();
+        carry.filtered_out = links_among(source_volume.as_ref(), left_out, &stopped)
             .await
             .into_keys()
             .collect();
@@ -147,7 +159,7 @@ impl LinkCarry {
         if source_volume.links_land_last() || !(carry.possible || share_one_namespace(source_volume, dest_volume)) {
             return carry;
         }
-        let selected = links_among(source_volume.as_ref(), goes).await;
+        let selected = links_among(source_volume.as_ref(), goes, &stopped).await;
         if !carry.possible {
             carry.selected_followed = selected.into_keys().collect();
         } else if !selected.is_empty() {
