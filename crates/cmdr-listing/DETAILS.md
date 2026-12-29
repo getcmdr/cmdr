@@ -276,8 +276,9 @@ wanting a neighbour doesn't compose two calls; reach for those instead of a loop
 `files_around` answers the nearest FILE before and after a named one: what the viewer's N / P walk (#1136;
 `apps/desktop/src-tauri/src/file_viewer/DETAILS.md` § "Stepping through a folder"). Rows are the pane's own
 (`pane_rows`: its sort, its hidden files), folders passed over. A file that was deleted or renamed since stands at the
-row it was last on, so the way on from it goes to what took its place. `among` narrows it to files of given names, the
-ones a person selected.
+row it was last on, so the way on from it goes to what took its place. One the pane left out since (its quick filter,
+hidden files off) is still in the entries, so it stands where it would be (`place_of_left_out`). `among` narrows it to
+files of given names, the ones a person selected.
 
 ## Compare directories (compare.rs)
 

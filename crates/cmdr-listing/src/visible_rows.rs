@@ -381,6 +381,14 @@ impl<'a> VisibleRows<'a> {
         self.iter().position(|entry| entry.listed_name() == name)
     }
 
+    /// Where the entry named `name` stands among the rows when the pane leaves it out (its quick
+    /// filter, or hidden files off): the number of rows above it, which is the row right after it.
+    /// `None` when the listing holds no such entry.
+    pub(crate) fn place_of_left_out(&self, name: &str) -> Option<usize> {
+        let entry_index = self.entries.iter().position(|entry| entry.listed_name() == name)?;
+        Some(self.rows_before(entry_index))
+    }
+
     /// [`row_of`](Self::row_of) for a name that may be spelled another way than
     /// this listing holds it (another Unicode form, another case): a cursor name
     /// carried from the macOS kernel mount, an MCP call, or a reveal from Finder.

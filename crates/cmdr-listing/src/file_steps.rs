@@ -4,7 +4,8 @@
 //! Folders and `..` are no files, so they're passed over, and which rows there are is the
 //! pane's own answer (`CachedListing::pane_rows`: hidden files, scratch, quick filter). One
 //! snapshot answers the lot, as `get_file_beside` does, but this also answers when the file
-//! itself is gone: one that was deleted or renamed stands at the row it was last on.
+//! itself is gone: one that was deleted or renamed stands at the row it was last on, and one
+//! the pane has filtered out or hidden since stands where it would be.
 //!
 //! A caller that goes through some of the files alone (the ones a person selected) names them in
 //! `among`; `None` is every file.
@@ -20,7 +21,7 @@ use crate::{Inner, ListingId};
 /// The nearest files before and after one of a pane's files.
 #[derive(Debug, Clone)]
 pub struct FilesAround {
-    /// The file's own row; for one the listing no longer holds, the row it was last on.
+    /// The file's own row; for one the pane no longer shows, the row that follows it.
     pub row: usize,
     /// The nearest file before it.
     pub previous: Option<FileEntry>,
@@ -35,7 +36,8 @@ impl FilesAround {
         let (row, after) = match rows.row_of(name) {
             Some(row) => (row, row + 1),
             None => {
-                let row = last_row.min(rows.len());
+                // Still in the folder, but filtered out or hidden by now: its own place counts.
+                let row = rows.place_of_left_out(name).unwrap_or_else(|| last_row.min(rows.len()));
                 (row, row)
             }
         };

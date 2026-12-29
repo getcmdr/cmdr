@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use cmdr_fs::entry::FileEntry;
 
 use super::testing::{TestEngine, TestListing, TestListingGuard, publish_replacement};
-use super::{DirectorySortMode, PaneMarks, SortColumn, SortOrder};
+use super::{DirectorySortMode, OnNoMatch, PaneFilter, PaneMarks, SortColumn, SortOrder};
 
 /// `dir/` makes a folder, anything else a file.
 fn make_entry(name: &str) -> FileEntry {
@@ -102,6 +102,45 @@ fn a_deleted_file_stands_at_the_row_it_was_on() {
 
     // `c.txt` moved up into `b.txt`'s row, so it's the next one, not one too far.
     assert_eq!(around(&listing, "b.txt", 1), (some("a.txt"), 1, some("c.txt")));
+}
+
+/// Narrowing the pane while the viewer is open: the file on screen keeps its place among the
+/// rows that are left, ❌ not its old row number, which is past most of them by now.
+#[test]
+fn a_file_the_quick_filter_left_out_stands_where_it_would_be() {
+    let listing = listing(
+        "steps-filtered",
+        &["a.txt", "b.jpg", "c.txt", "d.txt", "e.txt", "f.jpg", "g.jpg"],
+        true,
+    );
+    let only_photos = PaneFilter {
+        name: "jpg".to_string(),
+        ..PaneFilter::default()
+    };
+    listing
+        .engine()
+        .set_name_filter_guarded(
+            listing.id(),
+            &only_photos,
+            true,
+            PaneMarks::default(),
+            OnNoMatch::Refuse,
+            None,
+        )
+        .unwrap();
+
+    assert_eq!(around(&listing, "e.txt", 4), (some("b.jpg"), 1, some("f.jpg")));
+}
+
+#[test]
+fn a_file_hidden_since_stands_where_it_would_be() {
+    let listing = listing("steps-hidden-since", &[".a", ".b", ".c", "d.txt", "e.txt"], true);
+    listing
+        .engine()
+        .set_include_hidden(listing.id(), false, None, PaneMarks::default())
+        .unwrap();
+
+    assert_eq!(around(&listing, ".c", 2), (None, 0, some("d.txt")));
 }
 
 #[test]
