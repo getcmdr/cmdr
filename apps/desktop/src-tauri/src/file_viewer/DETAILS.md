@@ -265,7 +265,7 @@ The viewer window exists before `viewer_open` runs (the FE opens the window, and
 pull can report progress to that window and stop when it closes. `pending_open.rs` holds one open's shared state;
 `commands/file_viewer.rs::open_viewer` wires it.
 
-- **Every open is a pending open.** `begin_pending_open(window_label, reason)` registers it for the whole command, pulling or
+- **Every open is a pending open.** `begin_pending_open(window_label)` registers it for the whole command, pulling or
   not, and `end_pending_open` removes it. `close_session_for_window` (the `WindowEvent::Destroyed` net) abandons the
   window's pending open BEFORE it reads the window → session link. A plain open that times out at 2 s is abandoned
   too, so the session it builds late is closed.
@@ -355,6 +355,9 @@ it's on; the rows and their order are the listing engine's (`Listings::files_aro
 - **Decision: a step only moves, ❌ it doesn't open.** Why: the open keeps its one path (pull progress, stall rule,
   retry, unlock, "View as text"), and a file that can't be opened doesn't trap the window, since the next step starts
   from it. No per-window generation either: `begin_pending_open` already abandons the open a newer step overtook.
+- **A cloud-only file downloads when a step lands on it**, as F3 does, and nothing downloads ahead. An open overtaken
+  while its cloud check ran stops there (`open_viewer`), ❗ before the first read, which would start a download nobody
+  waits for. From then on the page refuses steps until the download ends.
 - **Several files selected: the window steps among those alone.** F3 names them in the registration (`among`), starting
   at the cursor's file when it's one of them, else at the first
   (`apps/desktop/src/lib/file-explorer/pane/opening/viewer-selection.ts`). The set is frozen when the window opens: what

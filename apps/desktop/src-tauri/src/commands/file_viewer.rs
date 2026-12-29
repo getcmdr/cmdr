@@ -130,6 +130,12 @@ async fn open_viewer(app_handle: tauri::AppHandle, request: OpenRequest) -> Resu
         open.leave_uncounted();
     }
     let cloud = file_viewer::cloud_wait::cloud_download_of(&request.path).await;
+    // Overtaken while it asked: a newer step, or the window closed. ❗ Before the first read, which
+    // is what makes a provider download the whole file, and nothing can take that back.
+    if let Some(abandoned) = open.abandoned_error() {
+        file_viewer::app_viewer().end_pending_open(&window_label, &open);
+        return Err(abandoned);
+    }
     if let Some(news) = &cloud
         && !window_label.is_empty()
     {
