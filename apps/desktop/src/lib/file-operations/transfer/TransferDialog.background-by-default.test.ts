@@ -4,7 +4,7 @@
  * it show one. Off is `TransferDialog.background.test.ts`.
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TransferConfirmPayload, TransferConfirmer } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
 import {
   destinationExistsMock,
@@ -21,6 +21,11 @@ vi.mock('#lib/file-operations/queue/main-window-operations.svelte.js', () => ({
 
 beforeEach(() => {
   settingOverrides.set('fileOperations.runInBackground', true)
+})
+
+afterEach(() => {
+  // The key comes up, so no test inherits the last one's swallowed repeats.
+  window.dispatchEvent(new Event('blur'))
 })
 
 type DialogProps = NonNullable<Parameters<typeof mountDialog>[0]>
@@ -139,6 +144,23 @@ describe('the dialog with the background as the default', () => {
     expect(wordOf(f2Button(target))).toBe('Show progress')
   })
 
+  it('sends "Only some files" along (#707), typed right before Enter', async () => {
+    const onConfirm = vi.fn<ConfirmFn>()
+    const target = mountDialog({ onConfirm })
+    await flushMicrotasks()
+    target.querySelector<HTMLButtonElement>('.copy-filter .disclosure')?.click()
+    await flushMicrotasks()
+    const field = target.querySelector<HTMLInputElement>('#copy-filter-field')
+    if (!field) throw new Error('no filter field')
+    field.value = '*.jpg'
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    await flushMicrotasks()
+
+    expect(onConfirm).toHaveBeenCalledOnce()
+    expect(onConfirm.mock.calls[0][0]).toMatchObject({ startInBackground: true, onlyFiles: { include: ['*.jpg'] } })
+  })
+
   it('keeps the usual two buttons for several archives, which always run in the background', async () => {
     const archives = ['one.zip', 'two.7z'].map((name) => ({ path: `/Users/test/${name}`, name }))
     const props: DialogProps = {
@@ -193,6 +215,66 @@ describe('the dialog with the background as the default', () => {
 
     expect(await pressAs({ mcpRequestId: 'req-1' })).toBeUndefined()
     expect(await pressAs({ mcpRequestId: 'req-2', startInBackground: true })).toBe(true)
+  })
+
+  it('swallows the second half of a double-click on the main button, so it never opens the row beneath', async () => {
+    const target = mountDialog()
+    await flushMicrotasks()
+    const onRow = vi.fn()
+    const kinds = ['mousedown', 'click', 'dblclick'] as const
+    kinds.forEach((kind) => {
+      document.body.addEventListener(kind, onRow)
+    })
+    const press = (detail: number) => {
+      ;[...kinds.slice(0, 2), ...(detail === 2 ? kinds.slice(2) : [])].forEach((kind) => {
+        document.body.dispatchEvent(new MouseEvent(kind, { detail, bubbles: true }))
+      })
+    }
+    try {
+      // On the button itself, out of `onRow`'s sight: the dialog is gone before the second press lands.
+      mainButton(target).dispatchEvent(new MouseEvent('click', { detail: 1 }))
+      press(2)
+      expect(onRow).not.toHaveBeenCalled()
+
+      press(1)
+      press(2)
+      expect(onRow, 'a fresh double-click works again').toHaveBeenCalledTimes(5)
+    } finally {
+      kinds.forEach((kind) => {
+        document.body.removeEventListener(kind, onRow)
+      })
+    }
+  })
+
+  it.each([
+    ['the main button pressed by Enter, as on Windows and Linux', {}],
+    [
+      'several archives, which always start in the background',
+      {
+        operationType: 'extract',
+        extractable: {
+          archives: ['one.zip', 'two.7z'].map((name) => ({ path: `/Users/test/${name}`, name })),
+          skipped: 0,
+        },
+        sourcePaths: ['/Users/test/one.zip', '/Users/test/two.7z'],
+      },
+    ],
+  ] satisfies [string, DialogProps][])('swallows a held Enter’s auto-repeat after %s', async (_what, props) => {
+    destinationExistsMock.mockImplementation(({ path }) =>
+      Promise.resolve({ data: path === '/Users/test/dest', timedOut: false }),
+    )
+    const target = mountDialog(props)
+    await flushMicrotasks()
+    const globalOpen = vi.fn()
+    document.body.addEventListener('keydown', globalOpen)
+    try {
+      mainButton(target).click()
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true }))
+      expect(globalOpen).not.toHaveBeenCalled()
+    } finally {
+      document.body.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }))
+      document.body.removeEventListener('keydown', globalOpen)
+    }
   })
 
   it('swallows a held Enter’s auto-repeat, so it never opens the cursor’s file', async () => {

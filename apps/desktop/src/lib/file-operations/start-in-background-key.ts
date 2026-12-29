@@ -37,3 +37,35 @@ export function swallowHeldKeyRepeat(key: string): void {
   window.addEventListener('keyup', release, true)
   window.addEventListener('blur', release)
 }
+
+/** What one mouse press sends, in order. */
+const MOUSE_PRESS_EVENTS = ['mousedown', 'mouseup', 'click', 'dblclick'] as const
+
+/**
+ * Swallows the second half of a double-click, until a fresh press. `detail` is the OS's own click
+ * count, so a slow second click passes as the new press it is.
+ */
+function swallowRestOfDoubleClick(): void {
+  const release = (): void => {
+    for (const kind of MOUSE_PRESS_EVENTS) window.removeEventListener(kind, onMouse, true)
+  }
+  const onMouse = (event: MouseEvent): void => {
+    if (event.detail >= 2) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    } else if (event.type === 'mousedown') {
+      release()
+    }
+  }
+  for (const kind of MOUSE_PRESS_EVENTS) window.addEventListener(kind, onMouse, true)
+}
+
+/**
+ * For a confirm that mounts nothing after it, by Enter or a click: the rest of that same press lands
+ * on the pane. A held Enter would open the cursor's file, and a double-click on the button the row
+ * underneath (or go up a folder, on the empty background).
+ */
+export function swallowRestOfConfirm(): void {
+  swallowHeldKeyRepeat('Enter')
+  swallowRestOfDoubleClick()
+}

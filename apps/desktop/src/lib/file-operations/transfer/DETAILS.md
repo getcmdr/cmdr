@@ -2069,6 +2069,9 @@ change, but it holds the slot until the id lands and can flash a frame.
   (every item left while it queued) raises none: there's nothing to undo, and the sources-gone toast says why.
 - **Copy / move / compress success, pane refresh, cancel's selection restore, duplicate rename editor**: deliberately
   absent, matching a job sent to the background from the progress dialog (the file watcher updates the panes).
+- **An ending with more than its counts does speak** (originals a move left, files not confirmed on the disk, an archive
+  that still holds files no pane shows, metadata the destination couldn't keep): the foreground's own completion toast,
+  since nothing else on screen would say it. `../../file-explorer/pane/dialogs/background-ending.ts` is the rule.
 - **Cancel and rollback**: from the queue window's row, like any background job. **Quit gate**: backend-owned, it sees
   the registry, so nothing to do here. **Foreground claim**: none, on purpose (above).
 
@@ -2095,8 +2098,11 @@ main button keeps its verb and everything after the press is the path above, unc
 - **Several archives to extract always run in the background** (`extract-starts.ts`), so that dialog keeps the usual two
   buttons.
 - **A dialog reads the setting once, as it opens**, so the buttons can't trade places under a press.
-- **A held key must not go on without the dialog.** A held Enter's repeats would open the cursor's file, so a background
-  Enter arms `swallowHeldKeyRepeat` (here, in the delete dialog, and in `pending-press-keys.ts`). A held ⌘V, Duplicate,
-  or F8 would start one operation after another, so the auto-repeat of a `FILE_STARTING_COMMAND_IDS` key starts nothing
-  (`routes/(main)/global-keydown.ts` § `isHeldStart`), whatever the setting says.
+- **A held key must not go on without the dialog.** A held Enter's repeats would open the cursor's file, and the second
+  half of a double-click on the button would open the row under it, so any confirm that mounts nothing arms
+  `swallowRestOfConfirm` (here and in the delete dialog; `pending-press-keys.ts` swallows its own Enter). A held ⌘V,
+  Duplicate, or F8 would start one operation after another, so the auto-repeat of a `FILE_STARTING_COMMAND_IDS` key
+  starts nothing (`routes/(main)/global-keydown.ts` § `isHeldStart`), whatever the setting says.
 - **A paste onto itself opens no rename editor**, like any background start.
+- **"Connect directly" on a refused background paste starts it in the background again**: a paste asked nothing first,
+  so there's no dialog to reopen (`../../file-explorer/pane/dialogs/transfer-error-dialog.svelte.ts`).

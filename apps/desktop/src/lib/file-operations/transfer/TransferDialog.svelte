@@ -6,7 +6,7 @@
     import type { ConfirmOptions, TransferConfirmPayload, TransferConfirmer } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
     import { isStillConnecting } from '#lib/adb/device-readiness.js'
     import StartInBackgroundButton from '../StartInBackgroundButton.svelte'
-    import { isStartInBackgroundKey, swallowHeldKeyRepeat } from '../start-in-background-key'
+    import { isStartInBackgroundKey, swallowHeldKeyRepeat, swallowRestOfConfirm } from '../start-in-background-key'
     import { pressOfQueuedKey, startsInBackground, type StartPress } from '../background-by-default'
     import {
         validateDirectoryPath,
@@ -36,8 +36,7 @@
     import { operationTypeFor, type ExtractableRows } from './extract-types'
     import { CompressOptions } from './compress-options.svelte'
     import CopyFilterSection from './CopyFilterSection.svelte'
-    import { createCopyFilter } from './copy-filter.svelte'
-    import { sameNameFilter } from '#lib/utils/name-filter.js'
+    import { createCopyFilter, leavesOutEveryFile } from './copy-filter.svelte'
     import { COMPRESS_FORMATS, compressFormatFromPath, withArchiveExtension } from './compress-format'
     import { isInsideSignedPackage, pathCrossesArchiveBoundary } from '#lib/file-explorer/pane/volume/archive-paths.js'
     import TransferConflictsSection from './TransferConflictsSection.svelte'
@@ -497,16 +496,10 @@
         log,
     })
     const nothingToExtract = $derived(isExtract && extract.blocksConfirm)
-    /** The filter leaves out every file. Only a finished walk with what the field says NOW can tell. */
-    const nothingMatches = $derived(
-        copyFilter.latest !== null &&
-            sameNameFilter(copyFilter.latest, scan.walkedOnlyFiles ?? undefined) &&
-            scan.scanComplete &&
-            scan.filesFound === 0 &&
-            scan.leftOutByFilter > 0,
-    )
+    const nothingMatches = $derived(leavesOutEveryFile(copyFilter.latest, scan))
     /** Several archives always run in the background (`extract-starts.ts`): no "Show progress" to offer there. */
-    const mainStartsInBackground = $derived(backgroundByDefault && !(isExtract && (extractable?.archives.length ?? 0) > 1))
+    const severalArchives = $derived(isExtract && (extractable?.archives.length ?? 0) > 1)
+    const mainStartsInBackground = $derived(backgroundByDefault && !severalArchives)
     /** The modes with no list of names to check: compress makes ONE new file (the dest-exists affordance
      *  answers), a rename's new name was checked, and only the archives know what an extract lands. */
     const skipsConflictCheck = $derived(isRenameMode || isExtract || activeOperationType === 'compress')
@@ -1125,6 +1118,7 @@
     function confirmFromUser(press: StartPress = 'main') {
         if (targetRefusal || nothingToExtract || nothingMatches) return
         const startInBackground = (press === 'main') === mainStartsInBackground
+        if (startInBackground || severalArchives) swallowRestOfConfirm()
         // Taken at the press: a line that shows up while the confirm waits warned nobody.
         void handleConfirm({ startInBackground }, toldOfLoss.current)
     }
@@ -1133,17 +1127,11 @@
         !!pathError || !!targetRefusal || !!scan.sourceRefusal || compressPasswordBlocksConfirm || nothingToExtract || nothingMatches || confirmPending,
     )
 
-    /** With nothing mounting after it, a held Enter's repeats would open the cursor's file. */
-    function confirmWithEnter() {
-        if (mainStartsInBackground) swallowHeldKeyRepeat('Enter')
-        confirmFromUser()
-    }
-
     function handleKeydown(event: KeyboardEvent) {
         if (event.key === 'Enter') {
             // Claimed, so `ModalDialog` doesn't press the default button too.
             event.preventDefault()
-            confirmWithEnter()
+            confirmFromUser()
             return
         }
         // Dialog-scoped F2 = confirm and background, Total Commander's "F2 Queue".
@@ -1163,7 +1151,7 @@
         if (event.key === 'Enter') {
             event.preventDefault()
             event.stopPropagation()
-            confirmWithEnter()
+            confirmFromUser()
         }
     }
 </script>
@@ -1413,7 +1401,7 @@
                     {isScanning}
                     sourceIsLocal={sourceVolumeId === DEFAULT_VOLUME_ID}
                     onFormatChange={changeCompressFormat}
-                    onSubmit={confirmWithEnter}
+                    onSubmit={() => { confirmFromUser(); }}
                 />
             </div>
         {/if}

@@ -403,6 +403,22 @@ describe('with the background as the default (#1631)', () => {
     expect(byButton.backgrounds).toEqual([])
   })
 
+  it('swallows the second half of a double-click on "Move to trash", so it never opens the row beneath', async () => {
+    const dialog = mountDialog()
+    await settle()
+    const onRow = vi.fn()
+    document.body.addEventListener('dblclick', onRow)
+    try {
+      mainButton(dialog.target).click()
+      document.body.dispatchEvent(new MouseEvent('mousedown', { detail: 2, bubbles: true }))
+      document.body.dispatchEvent(new MouseEvent('dblclick', { detail: 2, bubbles: true }))
+      expect(onRow).not.toHaveBeenCalled()
+    } finally {
+      document.body.dispatchEvent(new MouseEvent('mousedown', { detail: 1, bubbles: true }))
+      document.body.removeEventListener('dblclick', onRow)
+    }
+  })
+
   it('deletes for good in the foreground on Enter, and never on F2', async () => {
     const dialog = mountDialog({ isPermanent: true })
     await settle()

@@ -10,8 +10,9 @@
  * conflict check goes by; `applied` follows once the typing rests, which is what the scan walks for.
  */
 
-import { parseNameFilter } from '#lib/utils/name-filter.js'
+import { parseNameFilter, sameNameFilter } from '#lib/utils/name-filter.js'
 import type { NameFilter } from '#lib/tauri-commands/index.js'
+import type { createTransferScanState } from './transfer-scan-state.svelte'
 
 /** How long the field rests before the source is walked again: Synchronize folders' own beat. */
 export const COPY_FILTER_DEBOUNCE_MS = 300
@@ -69,6 +70,23 @@ export function createCopyFilter({ getApplies }: { getApplies: () => boolean }) 
       return applied
     },
   }
+}
+
+/** Whether `filter` leaves out every file. Only a finished walk with that very filter can tell. */
+export function leavesOutEveryFile(
+  filter: NameFilter | null,
+  scan: Pick<
+    ReturnType<typeof createTransferScanState>,
+    'walkedOnlyFiles' | 'scanComplete' | 'filesFound' | 'leftOutByFilter'
+  >,
+): boolean {
+  return (
+    filter !== null &&
+    sameNameFilter(filter, scan.walkedOnlyFiles ?? undefined) &&
+    scan.scanComplete &&
+    scan.filesFound === 0 &&
+    scan.leftOutByFilter > 0
+  )
 }
 
 export type CopyFilter = ReturnType<typeof createCopyFilter>

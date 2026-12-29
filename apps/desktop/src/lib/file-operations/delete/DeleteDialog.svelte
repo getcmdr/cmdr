@@ -42,7 +42,7 @@
     import StartInBackgroundButton from '../StartInBackgroundButton.svelte'
     import { createDeleteScanState, type HiddenLinksDoubt } from './delete-scan-state.svelte'
     import type { QueuedConfirmKey } from '../write-operation-types'
-    import { isStartInBackgroundKey, swallowHeldKeyRepeat } from '../start-in-background-key'
+    import { isStartInBackgroundKey, swallowHeldKeyRepeat, swallowRestOfConfirm } from '../start-in-background-key'
     import { pressOfQueuedKey, startsInBackground, type StartPress } from '../background-by-default'
     import { connectingMayHelp, hiddenLinksMessage, isSwitchedOff } from '../transfer/share-link-error-messages'
     import { homeFolderMessage } from '../transfer/refusal-error-messages'
@@ -398,6 +398,7 @@
     function confirmFromUser(press: StartPress = 'main') {
         if (press === 'other' && !canTrashInBackground) return
         const startInBackground = press === 'main' ? mainStartsInBackground : !mainStartsInBackground
+        if (startInBackground) swallowRestOfConfirm()
         void handleConfirm({ startInBackground })
     }
 
@@ -439,8 +440,6 @@
             if (refusalText || blocked) return
             // Claimed, so `ModalDialog` doesn't press the default button too.
             event.preventDefault()
-            // Nothing mounts after a background start, so a held Enter's repeats would open the cursor's file.
-            if (mainStartsInBackground) swallowHeldKeyRepeat(event.key)
             confirmFromUser()
             return
         }
