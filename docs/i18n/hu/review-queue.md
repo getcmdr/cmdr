@@ -133,3 +133,8 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
   `A mappa rendezése mindig így`, which loses "this folder" and reads clipped. Confirm it sits well beside the nominal
   items in `Nézet > Rendezés módja`, and check the width of
   `Ez a mappa mindig a módosítás dátuma szerint legyen rendezve, csökkenő sorrendben`.
+
+## Stepping between files in the viewer (`viewer.step.folderGone`)
+
+- `Ha a következő vagy az előző fájlra szeretnél lépni, nyisd meg újra ennek a fájlnak a mappáját egy panelen.` runs
+  longer than English (106 vs 79 characters) in a short-lived notice. Confirm the wording and that it fits.

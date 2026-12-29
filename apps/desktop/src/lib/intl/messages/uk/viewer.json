@@ -310,6 +310,26 @@
   "@viewer.markdown.link.unreadable": {
     "sourceHash": "e199e8c"
   },
+  "viewer.step.lastFile": "Це останній файл у папці.",
+  "@viewer.step.lastFile": {
+    "sourceHash": "eb35149"
+  },
+  "viewer.step.firstFile": "Це перший файл у папці.",
+  "@viewer.step.firstFile": {
+    "sourceHash": "4fda3d4"
+  },
+  "viewer.step.lastSelected": "Це останній із вибраних файлів.",
+  "@viewer.step.lastSelected": {
+    "sourceHash": "7b31c07"
+  },
+  "viewer.step.firstSelected": "Це перший із вибраних файлів.",
+  "@viewer.step.firstSelected": {
+    "sourceHash": "6d53aa1"
+  },
+  "viewer.step.folderGone": "Щоб перейти до наступного або попереднього файлу, знову відкрийте папку з цим файлом на одній із панелей.",
+  "@viewer.step.folderGone": {
+    "sourceHash": "1c10ef3"
+  },
   "viewer.toolbar.encoding.placeholder": "Кодування",
   "@viewer.toolbar.encoding.placeholder": {
     "sourceHash": "4d25a47"

@@ -303,3 +303,8 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
 - Tentative, settled without the reference pile: the direction sits before the column
   (`Sorteer deze map altijd aflopend op grootte`) instead of after a comma as in English, and the way back is
   `Sorteer deze map net als andere mappen`. Confirm.
+
+## Van bestand naar bestand in de viewer (`menu.viewer.previousFile`, `menu.viewer.nextFile`, `viewer.step.*`)
+
+- `Vorig bestand` / `Volgend bestand` sit right below `Vorige` / `Volgende` (Back / Forward, `menu.go.back`,
+  `menu.go.forward`) in the viewer's Go menu. Confirm the two pairs stay apart for a reader.

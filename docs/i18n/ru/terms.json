@@ -3777,7 +3777,7 @@
   "previous-next": {
     "chosen": "Далее",
     "accept": ["далее", "назад", "предыдущ", "следующ", "вперед"],
-    "forms": "wizard Next → «Далее», Back/previous step → «Назад» / к предыдущему шагу; Previous match / Next match → Предыдущее совпадение / Следующее совпадение",
+    "forms": "wizard Next → «Далее», Back/previous step → «Назад» / к предыдущему шагу; Previous match / Next match → Предыдущее совпадение / Следующее совпадение; the viewer's Previous file / Next file → Предыдущий файл / Следующий файл (command: Перейти к предыдущему / следующему файлу в папке)",
     "avoid": [
       {
         "form": "Ранее",

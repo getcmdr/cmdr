@@ -5321,5 +5321,12 @@
     "chosen": "立即開始",
     "confidence": "tentative",
     "sources": "the catalog says 尚未開始 for not started"
+  },
+  "previous-next": {
+    "chosen": "下一個",
+    "accept": ["上一個", "上一步", "下一步", "上一項", "下一項", "上一處", "下一處", "上一份", "下一份"],
+    "confidence": "tentative",
+    "sources": "catalog (commands.tabNext / tabPrev, viewer.search.previous / next, onboarding.wizard.next, commands.queueCursorUp); no pile lookup yet",
+    "forms": "previous / next + noun 上一個 / 下一個 (the viewer's Previous file / Next file 上一個檔案 / 下一個檔案); wizard steps 上一步 / 下一步; the classifier follows the noun (上一項操作, 下一處變更, 上一份文件)"
   }
 }

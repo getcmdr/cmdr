@@ -311,6 +311,26 @@
   "@viewer.markdown.link.unreadable": {
     "sourceHash": "e199e8c"
   },
+  "viewer.step.lastFile": "Đây là tệp cuối cùng trong thư mục này.",
+  "@viewer.step.lastFile": {
+    "sourceHash": "eb35149"
+  },
+  "viewer.step.firstFile": "Đây là tệp đầu tiên trong thư mục này.",
+  "@viewer.step.firstFile": {
+    "sourceHash": "4fda3d4"
+  },
+  "viewer.step.lastSelected": "Đây là tệp cuối cùng trong số các tệp đã chọn.",
+  "@viewer.step.lastSelected": {
+    "sourceHash": "7b31c07"
+  },
+  "viewer.step.firstSelected": "Đây là tệp đầu tiên trong số các tệp đã chọn.",
+  "@viewer.step.firstSelected": {
+    "sourceHash": "6d53aa1"
+  },
+  "viewer.step.folderGone": "Để đi tới tệp tiếp theo hoặc trước đó, hãy mở lại thư mục chứa tệp này trong một khung.",
+  "@viewer.step.folderGone": {
+    "sourceHash": "1c10ef3"
+  },
   "viewer.toolbar.encoding.placeholder": "Mã hóa ký tự",
   "@viewer.toolbar.encoding.placeholder": {
     "sourceHash": "4d25a47"

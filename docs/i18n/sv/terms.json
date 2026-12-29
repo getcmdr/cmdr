@@ -2614,7 +2614,7 @@
     "accept": ["nästa"],
     "chosen": "föregående",
     "confidence": "high",
-    "forms": "Föregående träff / Nästa träff",
+    "forms": "Föregående träff / Nästa träff; Föregående fil / Nästa fil (the file viewer's Go menu)",
     "sources": "macOS"
   },
   "privacy-and-security": {

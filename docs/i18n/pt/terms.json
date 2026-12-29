@@ -2436,7 +2436,8 @@
     "chosen": "Anterior",
     "accept": ["Próxim", "Avançar"],
     "confidence": "high",
-    "sources": "shipped pt catalog"
+    "sources": "shipped pt catalog",
+    "forms": "wizard Next → Avançar; with a noun, anterior follows it and próximo leads: the viewer's Previous file / Next file → Arquivo anterior / Próximo arquivo, like Aba anterior / Próxima aba; the command → Ir para o arquivo anterior / próximo arquivo da pasta"
   },
   "privacy-and-security": {
     "chosen": "Privacidade e Segurança",

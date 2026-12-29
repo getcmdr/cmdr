@@ -311,6 +311,26 @@
   "@viewer.markdown.link.unreadable": {
     "sourceHash": "e199e8c"
   },
+  "viewer.step.lastFile": "Ez az utolsó fájl ebben a mappában.",
+  "@viewer.step.lastFile": {
+    "sourceHash": "eb35149"
+  },
+  "viewer.step.firstFile": "Ez az első fájl ebben a mappában.",
+  "@viewer.step.firstFile": {
+    "sourceHash": "4fda3d4"
+  },
+  "viewer.step.lastSelected": "Ez az utolsó a kijelölt fájlok közül.",
+  "@viewer.step.lastSelected": {
+    "sourceHash": "7b31c07"
+  },
+  "viewer.step.firstSelected": "Ez az első a kijelölt fájlok közül.",
+  "@viewer.step.firstSelected": {
+    "sourceHash": "6d53aa1"
+  },
+  "viewer.step.folderGone": "Ha a következő vagy az előző fájlra szeretnél lépni, nyisd meg újra ennek a fájlnak a mappáját egy panelen.",
+  "@viewer.step.folderGone": {
+    "sourceHash": "1c10ef3"
+  },
   "viewer.toolbar.encoding.placeholder": "Kódolás",
   "@viewer.toolbar.encoding.placeholder": {
     "sourceHash": "4d25a47"

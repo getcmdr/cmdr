@@ -4182,7 +4182,7 @@
   "previous-next": {
     "chosen": "Další",
     "accept": ["další", "předchozí"],
-    "forms": "wizard Next → Další; Previous → Předchozí; go to previous step → přejít na předchozí krok",
+    "forms": "wizard Next → Další; Previous → Předchozí; go to previous step → přejít na předchozí krok; the viewer's Previous file / Next file → Předchozí soubor / Další soubor, like Předchozí záložka / Další záložka; the command → Přejít na předchozí / další soubor ve složce",
     "confidence": "high",
     "sources": "Microsoft terminology next → Další and previous → Předchozí (wizard navigation buttons); AppKit FunctionKeyNames Next → Další; Double Commander Next → Další; Cmdr commands.tabPrev.label Předchozí záložka"
   },

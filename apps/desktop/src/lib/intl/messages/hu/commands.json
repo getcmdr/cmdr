@@ -804,6 +804,14 @@
   "@commands.viewerGoForward.label": {
     "sourceHash": "a07317a"
   },
+  "commands.viewerNextFile.label": "Ugrás a mappa következő fájljára",
+  "@commands.viewerNextFile.label": {
+    "sourceHash": "0f29b9f"
+  },
+  "commands.viewerPreviousFile.label": "Ugrás a mappa előző fájljára",
+  "@commands.viewerPreviousFile.label": {
+    "sourceHash": "e3c589e"
+  },
   "commands.viewerSearch.label": "Keresés a fájlban",
   "@commands.viewerSearch.label": {
     "sourceHash": "e6e698b"

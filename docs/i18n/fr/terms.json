@@ -2665,7 +2665,7 @@
     "accept": ["suivant"],
     "chosen": "Précédent",
     "confidence": "high",
-    "forms": "agrees with its noun (correspondance précédente / suivante, étape suivante)",
+    "forms": "agrees with its noun (correspondance précédente / suivante, étape suivante); the viewer's Previous file / Next file → Fichier précédent / Fichier suivant, like Onglet précédent / Onglet suivant; the command → Aller au fichier précédent / suivant du dossier",
     "sources": "macOS"
   },
   "privacy-and-security": {

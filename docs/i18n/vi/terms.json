@@ -2469,7 +2469,8 @@
     "accept": ["tiếp", "sau"],
     "chosen": "trước",
     "confidence": "tentative",
-    "sources": "catalog"
+    "sources": "catalog (commands.tabPrev, commands.paletteUp, commands.navUp, commands.viewerGoBack)",
+    "forms": "short labels: <noun> trước / <noun> tiếp theo (Tab trước, Kết quả trước, Tệp trước / Tệp tiếp theo); in a longer command or sentence previous → trước đó (Đi tới tệp trước đó trong thư mục)"
   },
   "privacy-and-security": {
     "chosen": "Quyền riêng tư & Bảo mật",

@@ -916,6 +916,14 @@
   "@menu.viewer.wordWrap": {
     "sourceHash": "9e210f3"
   },
+  "menu.viewer.previousFile": "Előző fájl",
+  "@menu.viewer.previousFile": {
+    "sourceHash": "1db0d01"
+  },
+  "menu.viewer.nextFile": "Következő fájl",
+  "@menu.viewer.nextFile": {
+    "sourceHash": "96a7485"
+  },
   "menu.dock.openCmdr": "Cmdr megnyitása",
   "@menu.dock.openCmdr": {
     "sourceHash": "f898c5b"

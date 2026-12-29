@@ -696,3 +696,10 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
   `sameAsSourceJustification` (de `fileOperations.extract.listLabel`). 16 of the 24 keys were one sentence frame times
   eight columns and two directions, so all three translators generated `values.json` with a script; a frame input to
   `i18n:apply` would replace it, and `i18n:values --en-match <regex>` a script that searched the shipped values. (all)
+- Next and previous file in the viewer batch (#1136, cloud container): Dutch and French name Back and Forward
+  (`menu.go.back`, `menu.go.forward`) with their words for "previous" and "next", so the viewer's Go menu lists two
+  look-alike pairs; a viewer-specific Back and Forward would keep them apart. `viewer.step.*` are toasts, but their
+  screenshot shows the find bar. (nl, fr, ru, uk, vi, zh, zh-Hant)
+  - Process: `i18n:check-locale` can't end all ✓ in the main clone, because `citations` wants a worktree or `-m` and the
+    command can't pass it. The reference pile isn't in a cloud container, so the menu labels rest on shipped pairs.
+    (all)

@@ -804,6 +804,14 @@
   "@commands.viewerGoForward.label": {
     "sourceHash": "a07317a"
   },
+  "commands.viewerNextFile.label": "Перейти к следующему файлу в папке",
+  "@commands.viewerNextFile.label": {
+    "sourceHash": "0f29b9f"
+  },
+  "commands.viewerPreviousFile.label": "Перейти к предыдущему файлу в папке",
+  "@commands.viewerPreviousFile.label": {
+    "sourceHash": "e3c589e"
+  },
   "commands.viewerSearch.label": "Искать в файле",
   "@commands.viewerSearch.label": {
     "sourceHash": "e6e698b"

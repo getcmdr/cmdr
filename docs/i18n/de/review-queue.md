@@ -213,3 +213,8 @@ German runs 20–35% longer than English. Look at these against the pseudolocale
   (`Diesen Ordner immer nach Größe absteigend sortieren`) instead of after a comma as in English;
   `Rechtsklick zum Aufheben` for "Right-click to undo" (`fileExplorer.columns.sortPinnedNote`), since `Widerrufen` is
   the ⌘Z action. Confirm.
+
+## Von Datei zu Datei in der Dateivorschau (`menu.viewer.previousFile`, `menu.viewer.nextFile`, `viewer.step.*`)
+
+- Tentative, settled without the reference pile: `Vorherige Datei` / `Nächste Datei`, after the catalog's own
+  `Vorheriger` / `Nächster Tab`. Confirm against a German image viewer.

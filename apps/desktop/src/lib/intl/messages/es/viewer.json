@@ -311,6 +311,26 @@
   "@viewer.markdown.link.unreadable": {
     "sourceHash": "e199e8c"
   },
+  "viewer.step.lastFile": "Es el último archivo de esta carpeta.",
+  "@viewer.step.lastFile": {
+    "sourceHash": "eb35149"
+  },
+  "viewer.step.firstFile": "Es el primer archivo de esta carpeta.",
+  "@viewer.step.firstFile": {
+    "sourceHash": "4fda3d4"
+  },
+  "viewer.step.lastSelected": "Es el último de los archivos seleccionados.",
+  "@viewer.step.lastSelected": {
+    "sourceHash": "7b31c07"
+  },
+  "viewer.step.firstSelected": "Es el primero de los archivos seleccionados.",
+  "@viewer.step.firstSelected": {
+    "sourceHash": "6d53aa1"
+  },
+  "viewer.step.folderGone": "Para pasar al archivo siguiente o anterior, vuelve a abrir la carpeta de este archivo en un panel.",
+  "@viewer.step.folderGone": {
+    "sourceHash": "1c10ef3"
+  },
   "viewer.toolbar.encoding.placeholder": "Codificación",
   "@viewer.toolbar.encoding.placeholder": {
     "sourceHash": "4d25a47"

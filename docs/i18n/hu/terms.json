@@ -2987,7 +2987,8 @@
     "chosen": "Előző",
     "accept": ["következő", "tovább"],
     "confidence": "high",
-    "sources": "macOS; Double Commander"
+    "sources": "macOS; Double Commander",
+    "forms": "Előző / Következő találat; Előző / Következő fájl (the file viewer's Go menu); wizard Next → Tovább"
   },
   "privacy-and-security": {
     "chosen": "Adatvédelem és biztonság",

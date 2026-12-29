@@ -2522,7 +2522,8 @@
     "chosen": "Anterior",
     "accept": ["Siguiente", "anterior", "siguiente"],
     "confidence": "high",
-    "sources": "standard"
+    "sources": "standard",
+    "forms": "follows its noun: the viewer's Previous file / Next file → Archivo anterior / Archivo siguiente, like Pestaña anterior / Pestaña siguiente; the command → Ir al archivo anterior / siguiente de la carpeta"
   },
   "privacy-and-security": {
     "chosen": "Privacidad y seguridad",

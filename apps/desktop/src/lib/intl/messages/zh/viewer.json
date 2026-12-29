@@ -310,6 +310,26 @@
   "@viewer.markdown.link.unreadable": {
     "sourceHash": "e199e8c"
   },
+  "viewer.step.lastFile": "已经是这个文件夹中的最后一个文件了。",
+  "@viewer.step.lastFile": {
+    "sourceHash": "eb35149"
+  },
+  "viewer.step.firstFile": "已经是这个文件夹中的第一个文件了。",
+  "@viewer.step.firstFile": {
+    "sourceHash": "4fda3d4"
+  },
+  "viewer.step.lastSelected": "已经是所选文件中的最后一个了。",
+  "@viewer.step.lastSelected": {
+    "sourceHash": "7b31c07"
+  },
+  "viewer.step.firstSelected": "已经是所选文件中的第一个了。",
+  "@viewer.step.firstSelected": {
+    "sourceHash": "6d53aa1"
+  },
+  "viewer.step.folderGone": "要前往下一个或上一个文件，请在窗格中重新打开这个文件所在的文件夹。",
+  "@viewer.step.folderGone": {
+    "sourceHash": "1c10ef3"
+  },
   "viewer.toolbar.encoding.placeholder": "编码",
   "@viewer.toolbar.encoding.placeholder": {
     "sourceHash": "4d25a47"

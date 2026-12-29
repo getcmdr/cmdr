@@ -3178,7 +3178,10 @@
       "previous operation",
       "next operation",
       "previous button",
-      "next button"
+      "next button",
+      "previous file",
+      "next file",
+      "next or previous file"
     ],
     "sense": "A paired previous/next control (wizard steps, search matches, the Go menu)."
   },

@@ -918,6 +918,14 @@
   "@menu.viewer.wordWrap": {
     "sourceHash": "9e210f3"
   },
+  "menu.viewer.previousFile": "Fichier précédent",
+  "@menu.viewer.previousFile": {
+    "sourceHash": "1db0d01"
+  },
+  "menu.viewer.nextFile": "Fichier suivant",
+  "@menu.viewer.nextFile": {
+    "sourceHash": "96a7485"
+  },
   "menu.dock.openCmdr": "Ouvrir Cmdr",
   "@menu.dock.openCmdr": {
     "sourceHash": "f898c5b"

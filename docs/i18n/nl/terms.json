@@ -2723,7 +2723,7 @@
     "accept": ["Volgende", "Vorig", "Volgend"],
     "chosen": "Vorige",
     "confidence": "high",
-    "forms": "wizard Volgende / Vorige; search matches Volgend / Vorig resultaat",
+    "forms": "wizard Volgende / Vorige; search matches Volgend / Vorig resultaat; the file viewer's Go menu Vorig / Volgend bestand (het-word), below Vorige / Volgende for Back / Forward",
     "sources": "macOS (Next → Volgende)"
   },
   "privacy-and-security": {

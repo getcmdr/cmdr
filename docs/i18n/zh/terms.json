@@ -2636,7 +2636,7 @@
     "accept": ["上一个", "上一步", "下一步", "上一项", "下一项"],
     "chosen": "下一个",
     "confidence": "high",
-    "forms": "previous / next result 上一个 / 下一个结果; wizard steps 上一步 / 下一步; an operation takes the classifier 项 (上一项操作 / 下一项操作)",
+    "forms": "previous / next result 上一个 / 下一个结果; the viewer's Previous file / Next file 上一个文件 / 下一个文件; wizard steps 上一步 / 下一步; an operation takes the classifier 项 (上一项操作 / 下一项操作)",
     "sources": "standard"
   },
   "privacy-and-security": {

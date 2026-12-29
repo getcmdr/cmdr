@@ -3200,7 +3200,7 @@
   "previous-next": {
     "chosen": "Далі",
     "accept": ["далі", "назад", "наступн", "попередн"],
-    "forms": "wizard: Назад / Далі; matches and operations: Попередній / Наступний (agree in gender with the noun)",
+    "forms": "wizard: Назад / Далі; matches and operations: Попередній / Наступний (agree in gender with the noun); the viewer's Previous file / Next file → Попередній файл / Наступний файл (command: Перейти до попереднього / наступного файлу в папці)",
     "confidence": "high",
     "sources": "macOS AppKit FunctionKeyNames (Next → Далі), AccessibilityImageDescriptions (previous → назад); live Preview (Previous → Попередня, Next → Наступна); MS (Next → Далі); Double Commander, Nautilus"
   },

@@ -912,6 +912,14 @@
   "@menu.viewer.wordWrap": {
     "sourceHash": "9e210f3"
   },
+  "menu.viewer.previousFile": "Předchozí soubor",
+  "@menu.viewer.previousFile": {
+    "sourceHash": "1db0d01"
+  },
+  "menu.viewer.nextFile": "Další soubor",
+  "@menu.viewer.nextFile": {
+    "sourceHash": "96a7485"
+  },
   "menu.dock.openCmdr": "Otevřít Cmdr",
   "@menu.dock.openCmdr": {
     "sourceHash": "f898c5b"

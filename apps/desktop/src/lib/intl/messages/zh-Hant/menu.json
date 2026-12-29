@@ -916,6 +916,14 @@
   "@menu.viewer.wordWrap": {
     "sourceHash": "9e210f3"
   },
+  "menu.viewer.previousFile": "上一個檔案",
+  "@menu.viewer.previousFile": {
+    "sourceHash": "1db0d01"
+  },
+  "menu.viewer.nextFile": "下一個檔案",
+  "@menu.viewer.nextFile": {
+    "sourceHash": "96a7485"
+  },
   "menu.dock.openCmdr": "開啟 Cmdr",
   "@menu.dock.openCmdr": {
     "sourceHash": "f898c5b"

@@ -807,6 +807,14 @@
   "@commands.viewerGoForward.label": {
     "sourceHash": "a07317a"
   },
+  "commands.viewerNextFile.label": "Ga naar het volgende bestand in de map",
+  "@commands.viewerNextFile.label": {
+    "sourceHash": "0f29b9f"
+  },
+  "commands.viewerPreviousFile.label": "Ga naar het vorige bestand in de map",
+  "@commands.viewerPreviousFile.label": {
+    "sourceHash": "e3c589e"
+  },
   "commands.viewerSearch.label": "Zoek in het bestand",
   "@commands.viewerSearch.label": {
     "sourceHash": "e6e698b"
