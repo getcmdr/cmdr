@@ -21,7 +21,7 @@ import {
   type ViewerStepError,
 } from '#lib/tauri-commands/index.js'
 import { eventMatchesCommand } from '#lib/shortcuts/index.js'
-import { addToast } from '#lib/ui/toast/toast-store.svelte.js'
+import { addToast, dismissToast } from '#lib/ui/toast/toast-store.svelte.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import type { Logger } from '#lib/logging/logger.js'
 
@@ -91,6 +91,8 @@ export function createViewerStepping<Opened>(deps: ViewerSteppingDeps<Opened>) {
       return null
     }
     setCanStep(answer.data.canStep)
+    // "That's the last file" isn't true anymore.
+    dismissToast(TOAST_ID)
     latest += 1
     return { path: answer.data.path, turn: latest }
   }

@@ -274,12 +274,16 @@ the ordinary `viewer_open`, reason `step`.
   the top, no wrapped-row heights or width off the last file, and a row fetch still out is dropped. An answer that
   outlives its file (rows, encoding, tail, index status, search matches, a reload, a followed link) checks that
   `sessionId` is still the one it asked about before it touches the page. ❗ A new `await` on a session needs it too.
+- **The last picture stays up until the next one can be drawn** (`openStepped` loads it ahead, `MediaImageView` shows a
+  complete one as it mounts), or about one step in six flashed the bare checkerboard for 50 ms (measured on 24-megapixel
+  JPEGs, macOS 27.2, 2026-12-30). After 250 ms the page goes on and shows its own loading state. A picture coming off a
+  volume never waits: it has progress to show.
 - **A picked view stays** (`pickedMode`): Hex or Binary over any file, Text over a picture, a PDF, or Markdown.
   Following a link or picking the file's own view drops it. Raw views apply in `applyOpenResult`, so a file never
   flashes its own view first. A picture picked as text opens its natural way and then as text: only the first says it is
   a picture, which is what lets the toolbar offer it as one again.
 - **The ends say so in a notice**, never by wrapping around: the folder's last or first file, or the selected files'
-  (`AtEnd`'s `amongSelected`) when the window was opened on a selection.
+  (`AtEnd`'s `amongSelected`) when the window was opened on a selection. A step that goes somewhere takes it down.
 - The followed links belonged to the file before, so Back / Forward start over (`navigation.start`).
 - The Go menu greys with `viewerSetStepState`, pushed like the history: after a step while this window has focus, and on
   its focus-gain, when the folder may have changed.

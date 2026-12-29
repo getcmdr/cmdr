@@ -10,11 +10,12 @@ import type { ViewerStep, ViewerStepError } from '#lib/ipc/bindings.js'
 
 type StepAnswer = { status: 'ok'; data: ViewerStep } | { status: 'error'; error: ViewerStepError }
 
-const { stepMock, canStepMock, setStepStateMock, addToast } = vi.hoisted(() => ({
+const { stepMock, canStepMock, setStepStateMock, addToast, dismissToast } = vi.hoisted(() => ({
   stepMock: vi.fn<() => Promise<unknown>>(),
   canStepMock: vi.fn(() => Promise.resolve({ previous: false, next: true })),
   setStepStateMock: vi.fn(() => Promise.resolve()),
   addToast: vi.fn(),
+  dismissToast: vi.fn(),
 }))
 
 vi.mock('#lib/tauri-commands/index.js', () => ({
@@ -23,7 +24,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   viewerSetStepState: setStepStateMock,
   asViewerError: (e: unknown) => (e as { viewerError?: { kind: string } }).viewerError ?? null,
 }))
-vi.mock('#lib/ui/toast/toast-store.svelte.js', () => ({ addToast }))
+vi.mock('#lib/ui/toast/toast-store.svelte.js', () => ({ addToast, dismissToast }))
 vi.mock('#lib/intl/messages.svelte.js', () => ({ tString: (key: string) => key }))
 
 const log = { warn: vi.fn(), debug: vi.fn(), info: vi.fn(), error: vi.fn() }
@@ -96,6 +97,17 @@ describe('createViewerStepping', () => {
       expect(stepping.canStep[direction]).toBe(false)
     },
   )
+
+  it('takes the notice about the end down once a step goes the other way', async () => {
+    const { stepping } = setup()
+    refuse({ kind: 'atEnd', amongSelected: false })
+    await stepping.step('next')
+    expect(dismissToast).not.toHaveBeenCalled()
+
+    answer('/photos/a.jpg')
+    await stepping.step('previous')
+    expect(dismissToast).toHaveBeenCalledExactlyOnceWith('viewer-step')
+  })
 
   it('says so when no pane shows the folder anymore, and greys both ways', async () => {
     const { stepping, open } = setup()

@@ -62,6 +62,14 @@
     loadState = 'loaded'
   }
 
+  /**
+   * A picture the page loaded ahead (`viewer-step-open.ts`) is complete as it mounts, but its
+   * `load` event comes a task later, and a frame of bare backdrop can slip in between.
+   */
+  function showIfReady(img: HTMLImageElement): void {
+    if (img.complete && img.naturalWidth > 0) loadState = 'loaded'
+  }
+
   function handleImgError(): void {
     loadState = 'error'
   }
@@ -202,6 +210,7 @@
     it via the stage background, so transparency reads correctly.
   -->
   <img
+    {@attach showIfReady}
     class="media-image"
     class:hidden={loadState !== 'loaded'}
     {src}

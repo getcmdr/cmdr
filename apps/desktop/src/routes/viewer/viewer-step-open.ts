@@ -4,7 +4,7 @@
  */
 
 import type { OpenReason, ViewerContentKind, ViewerOpenResult } from '#lib/ipc/bindings.js'
-import { isMediaKind } from './media-view'
+import { isMediaKind, mediaUrl } from './media-view'
 import type { RawViewMode } from './raw-byte-view'
 import type { PickedMode } from './viewer-view-mode'
 
@@ -13,6 +13,32 @@ export interface SteppedOpen {
   result: ViewerOpenResult
   view: RawViewMode | null
   naturalKind: ViewerContentKind | null
+  /** The picture, loaded ahead. ❗ Held until the page draws its own, or WebKit may drop the decode. */
+  picture?: HTMLImageElement
+}
+
+/**
+ * How long the last picture stays up while the next one loads. A big photo takes some 50 ms; past
+ * this the page goes on without it and shows its own loading state.
+ */
+const PICTURE_WAIT_MS = 250
+
+/**
+ * Loads a picture before the window goes on to it, so stepping never flashes the empty backdrop
+ * between two pictures. One that breaks or takes too long is the view's to show.
+ */
+async function loadAhead(token: string): Promise<HTMLImageElement> {
+  const picture = new Image()
+  picture.src = mediaUrl(token)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([
+    picture.decode().catch(() => {}),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, PICTURE_WAIT_MS)
+    }),
+  ])
+  clearTimeout(timer)
+  return picture
 }
 
 interface SteppedOpenDeps {
@@ -37,7 +63,12 @@ export async function openStepped(
   const result = await opening
   // Overtaken by a newer step: a second open for this file would abandon that one's.
   if (picked !== 'text' || turn !== opens() || !isMediaKind(result.kind)) {
-    return { result, view: picked === 'text' ? null : picked, naturalKind: null }
+    const view = picked === 'text' ? null : picked
+    // Nothing to load ahead: an overtaken file never shows, Hex and Binary draw no picture, and one
+    // still coming off a volume has its own progress to show.
+    const isDrawn = turn === opens() && view === null && result.kind === 'image' && !result.mediaFromVolume
+    if (!isDrawn || result.mediaToken === null) return { result, view, naturalKind: null }
+    return { result, view, naturalKind: null, picture: await loadAhead(result.mediaToken) }
   }
   try {
     return { result: await request(path, true, 'step'), view: null, naturalKind: result.kind }
