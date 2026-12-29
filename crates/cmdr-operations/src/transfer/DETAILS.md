@@ -1599,7 +1599,7 @@ A copy can take only the files whose names match ("Only some files", #707): `Vol
   `WriteCompleteEvent::left_out_by_filter`, ❌ never in `files_skipped`: a skip is something the copy was asked to
   carry.
 - **After the scan, both engines go on without the selected files left out** (`LeftOutByFilter::left_of`), so they get
-  no clash, no row, and no per-item result, and the pane keeps them selected.
+  no clash, no row, and no per-item result: no event tells the pane that one is done.
 - **The conflict check forgets them too** (`CopyFilter::conflicts_it_meets`), so nobody is asked about a file that won't
   land.
 - A log line never prints the patterns: they're the person's text.

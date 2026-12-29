@@ -21,13 +21,13 @@ Process feedback (a translator's homemade scripts and workarounds) goes under it
 - `sync.column.side`: `{column}` arrives lowercased, wrong for German nouns and odd sentence-initially; pass the header
   as displayed, or say in the description whether case matters. (de, es, vi)
 - `sync.filter.label` asks for a noun ("Filter"), but `term-consistency` pulls it to the quick filter's verb (de, sv).
+  `sync.refresh` and `sync.mode.updateRight` both come out "Atualizar" in pt; the arrow tells them apart.
 - `transfer.leftOutByFilter` points at `sync.filter.label` for its word, but that label is a verb or a verbal noun in
   de, sv, hu, es, and fr. Point it at the `filter` concept's noun.
 - "Left out" (files the person's own patterns keep out) and "skipped" (files that already existed) are kept apart by two
   `@key` notes alone. Widen `exclude` in `concepts.json` to filters, with key-scoped matches for
   `fileOperations.transferDialog.onlySomeFiles.leftOut`, `fileOperations.transferDialog.onlySomeFiles.hint`, and
   `transfer.leftOutByFilter`. Hungarian's shipped `sync.filter.tooltip` says "leave out" with its word for skipped.
-  `sync.refresh` and `sync.mode.updateRight` both come out "Atualizar" in pt; the arrow tells them apart.
 - A key-scoped sense split for `sync.start` (the verb, vs Multi-rename's range and counter start, the noun) would
   replace the six per-locale "Start" entries in `apps/desktop/scripts/i18n-term-consistency-allowlist.json`. (cs, es,
   fr, pt, ru, uk)
